@@ -1376,12 +1376,17 @@ pub(super) const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
 
 /// The session tells the photo mode on, `on`, through every command sent so far.
 pub(super) fn told(harness: &mut Harness<'_, Bench>, on: Option<(PhotoModeRef, PhotoModeKind)>) {
+    told_marks(harness, on, Vec::new());
+}
+
+/// [`told`], the photo mode on with `marks`.
+pub(super) fn told_marks(
+    harness: &mut Harness<'_, Bench>,
+    on: Option<(PhotoModeRef, PhotoModeKind)>,
+    marks: Vec<apertrust_engine::session::on_photo::Mark>,
+) {
     let through = harness.state().record.count();
-    let on = on.map(|(mode, kind)| PhotoModeOn {
-        mode,
-        kind,
-        marks: Vec::new(),
-    });
+    let on = on.map(|(mode, kind)| PhotoModeOn { mode, kind, marks });
     harness.state().queue(Event::PhotoMode { through, on });
     harness.run();
 }

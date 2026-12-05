@@ -413,6 +413,10 @@ pub struct Colors {
     /// label's text (`darkroom.c:437-438`).
     #[serde(with = "hex")]
     pub overlay_halo: Color32,
+    /// The photo outside a crop area on it: darktable's grey at 20%, laid at 80%
+    /// (`ashift.c:4178-4179`).
+    #[serde(with = "hex")]
+    pub overlay_dim: Color32,
     /// The ring round a selected photo's cell in the Browser, and round the active one
     /// in a thicker line: the icons' grey (`text_secondary`), never the accent, so the cell's
     /// own colours are not judged against it; the high-contrast theme's brighter.
@@ -1294,6 +1298,7 @@ impl Theme {
             ("mask_overlay", c.mask_overlay),
             ("overlay_line", c.overlay_line),
             ("overlay_halo", c.overlay_halo),
+            ("overlay_dim", c.overlay_dim),
             ("frame_ring", c.frame_ring),
             ("thumb_scrim", c.thumb_scrim),
             ("text_on_thumb_scrim", c.text_on_thumb_scrim),

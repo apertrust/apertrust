@@ -15,11 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Straighten on the photo, through the app's frame (decision 124; `docs/cursors.md`,
-//! Photo modes): its presses sent as `Gesture` drags, the secondary press its own.
+//! Photo modes): its presses sent as `Gesture` drags, the secondary press its own, and its
+//! marks drawn where the session's fact puts them.
 
 use apertrust_engine::picker::DEFAULT_AREA;
 use apertrust_engine::session::PickerReading;
-use apertrust_engine::session::on_photo::PhotoGesture;
+use apertrust_engine::session::on_photo::{Mark, PhotoGesture, Shape, Style};
 use apertrust_ui::Mode;
 use apertrust_ui::testing::{long_press, touch};
 use egui::{PointerButton, TouchPhase};
@@ -395,5 +396,65 @@ fn a_right_click_opens_no_menu_while_straighten_is_on() {
         right_click_at(&mut harness, at);
         assert!(harness.query_by_role(Role::Menu).is_none(), "{at:?}");
         assert_eq!(gestures(&mut harness), [], "{at:?}");
+    }
+}
+
+/// The crop area `[left, top, right, bottom]` in the photo's coordinates, as Straighten's
+/// marks give it in Original format, a press grabbing it.
+fn crop([left, top, right, bottom]: [f32; 4]) -> Mark {
+    Mark {
+        shape: Shape::Outline(vec![
+            [left, top],
+            [right, top],
+            [right, bottom],
+            [left, bottom],
+        ]),
+        style: Style::Crop,
+        grabs: true,
+    }
+}
+
+/// The pointer over `at` on the photo.
+fn pointer_at(harness: &mut Harness<'_, Bench>, at: egui::Pos2) -> egui::CursorIcon {
+    harness.hover_at(at);
+    harness.run();
+    harness.output().platform_output.cursor_icon
+}
+
+/// The crop area is where the fact puts it, at Fit and at 100%: the move pointer inside
+/// it, the arrow outside, and a press where the pointer moves it is sent inside it.
+#[test]
+fn the_crop_area_is_where_the_fact_puts_it_at_fit_and_at_100_percent() {
+    let photo = photo_rect();
+    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+    told_marks(&mut harness, adjust, vec![crop([0.25, 0.25, 0.75, 0.75])]);
+    let on = |x: f32| photo.min + egui::vec2(x * photo.width(), 0.5 * photo.height());
+    assert_eq!(pointer_at(&mut harness, on(0.3)), egui::CursorIcon::Move);
+    assert_eq!(pointer_at(&mut harness, on(0.2)), egui::CursorIcon::Default);
+    // At 100% a hundredth of the photo is 60 points across: 50 points from the middle is
+    // inside an area 2% wide, 70 outside it.
+    harness.state_mut().shell.zoom.zoomed = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+    told_marks(&mut harness, adjust, vec![crop([0.49, 0.49, 0.51, 0.51])]);
+    harness.state_mut().forget_sent();
+    let middle = photo.center();
+    for (by, inside) in [(50.0, true), (70.0, false)] {
+        let at = middle + egui::vec2(by, 0.0);
+        let shown = pointer_at(&mut harness, at);
+        assert_eq!(shown == egui::CursorIcon::Move, inside, "{by}: {shown:?}");
+        let to = at + egui::vec2(0.0, 30.0);
+        drag(
+            &mut harness,
+            PointerButton::Primary,
+            Modifiers::NONE,
+            [at, to],
+            2,
+        );
+        let sent = gestures(&mut harness);
+        let Some((PhotoGesture::Drag { from, .. }, true)) = sent.last().copied() else {
+            panic!("a release: {sent:?}");
+        };
+        let pressed_inside = (0.49..0.51).contains(&from[0]) && (0.49..0.51).contains(&from[1]);
+        assert_eq!(pressed_inside, inside, "{by}: {from:?}");
     }
 }

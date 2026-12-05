@@ -29,12 +29,16 @@
 //!   its press is this area's. A line it draws ([`AdjustDef::draws_line`]) shorter than
 //!   [`LEAST_LINE`] on the screen is let go as a drag of no length, changing nothing.
 //! - **A pinch, or A held,** ends a drag where it was, as it ends a picker's.
+//! - **Its marks,** its tool's controls on the photo as the session's `PhotoMode` fact
+//!   gives them, drawn with the on-photo overlay by their style ([`paint`]), the move
+//!   pointer over one a press grabs and while it is dragged.
 
-use apertrust_engine::session::on_photo::{LEAST_LINE, PhotoGesture};
+use apertrust_engine::session::on_photo::{LEAST_LINE, Mark, PhotoGesture, Shape, Style};
 use apertrust_tools::AdjustDef;
 use apertrust_ui::Mode;
+use apertrust_ui::overlay::{self, Overlay, Weight};
 use apertrust_ui::touch::{self, Secondary};
-use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Response, Sense};
+use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Response, Sense, pos2};
 
 use crate::pickers;
 
@@ -81,12 +85,21 @@ pub fn press_area(ui: &mut egui::Ui, slot: Rect, panning: bool) -> Response {
     ui.interact(slot, id(), sense)
 }
 
+/// The radius of the circle at each end of a line, in points: darktable's 3 at the ends of
+/// rotate and perspective's line (`ashift.c:4277-4282`).
+const LINE_END: f32 = 3.0;
+
+/// How near a line, in points, a press grabs it: half a square handle's 10.
+const NEAR_LINE: f32 = 5.0;
+
 /// The Adjust photo mode on, as its presses read it.
-pub struct Adjusting {
+pub struct Adjusting<'a> {
     pub adjust: &'static AdjustDef,
     /// The whole photo's rectangle on the screen, at the zoom: a gesture's points are 0 to
-    /// 1 across it, past them over the Viewer round it.
+    /// 1 across it, past them over the Viewer round it, and so are its marks'.
     pub photo: Rect,
+    /// Its marks, as the session's latest fact gives them.
+    pub marks: &'a [Mark],
     /// A held: the pan takes the pointer.
     pub panning: bool,
 }
@@ -103,13 +116,19 @@ struct Press {
     /// finger.
     button: PointerButton,
     secondary: bool,
+    /// Whether it went down on a mark a press grabs.
+    grabbed: bool,
     /// Where the drag was sent to last, once past the click's 6 points.
     last: Option<Pos2>,
 }
 
 /// The gestures the presses on `response`, the area [`press_area`] registered, made this
 /// frame, each with whether it is done, in order.
-pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting) -> Vec<(PhotoGesture, bool)> {
+pub fn gestures(
+    ui: &egui::Ui,
+    response: &Response,
+    on: &Adjusting<'_>,
+) -> Vec<(PhotoGesture, bool)> {
     let ctx = ui.ctx();
     let key = press_key();
     let mut press: Option<Press> = ctx.data(|d| d.get_temp(key));
@@ -152,6 +171,7 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting) -> Vec<(Phot
             from: crate::viewer::photo_point(on.photo, origin),
             button,
             secondary,
+            grabbed: grabs(on.marks, on.photo, origin),
             last: None,
         });
     }
@@ -196,9 +216,16 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting) -> Vec<(Phot
             press = None;
         }
     }
-    // The crosshair while a line is drawn, as darktable's.
-    if press.is_some_and(|p| p.last.is_some() && on.adjust.draws_line(p.secondary)) {
-        ctx.set_cursor_icon(CursorIcon::Crosshair);
+    // The crosshair while a line is drawn, as darktable's; the move pointer over a mark a
+    // press grabs and while it is dragged.
+    let over = pos.is_some_and(|pos| response.hovered() && grabs(on.marks, on.photo, pos));
+    match press {
+        Some(p) if p.last.is_some() && on.adjust.draws_line(p.secondary) => {
+            ctx.set_cursor_icon(CursorIcon::Crosshair);
+        }
+        Some(p) if p.grabbed && !p.secondary => ctx.set_cursor_icon(CursorIcon::Move),
+        None if over && !on.panning => ctx.set_cursor_icon(CursorIcon::Move),
+        Some(_) | None => {}
     }
     ctx.data_mut(|d| match press {
         Some(p) => {
@@ -207,4 +234,61 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting) -> Vec<(Phot
         None => d.remove::<Press>(key),
     });
     sent
+}
+
+/// Whether `at`, on the screen, is on a mark of `marks` a press grabs, placed over `photo`:
+/// inside an outline, or within [`NEAR_LINE`] of a line.
+fn grabs(marks: &[Mark], photo: Rect, at: Pos2) -> bool {
+    let screen = |[x, y]: [f32; 2]| overlay::to_screen(photo, pos2(x, y));
+    let place = |points: &[[f32; 2]]| -> Vec<Pos2> { points.iter().map(|&p| screen(p)).collect() };
+    (marks.iter())
+        .filter(|mark| mark.grabs)
+        .any(|mark| match &mark.shape {
+            Shape::Outline(corners) => inside(&place(corners), at),
+            Shape::Line(ends) => {
+                let [a, b] = ends.map(screen);
+                let along = b - a;
+                let t = ((at - a).dot(along) / along.length_sq().max(f32::EPSILON)).clamp(0.0, 1.0);
+                (a + along * t).distance(at) <= NEAR_LINE
+            }
+        })
+}
+
+/// Whether `at` is inside the outline through `corners`: an odd number of its sides cross
+/// the line from `at` to the right.
+fn inside(corners: &[Pos2], at: Pos2) -> bool {
+    let n = corners.len();
+    (0..n)
+        .filter(|&i| {
+            let (a, b) = (corners[i], corners[(i + 1) % n]);
+            (a.y > at.y) != (b.y > at.y) && at.x < a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x)
+        })
+        .count()
+        % 2
+        == 1
+}
+
+/// Draws `marks` with the on-photo overlay, `overlay` placing them over the whole photo
+/// (`docs/gui.md`, On-photo overlays): a crop area's outside dimmed first, then every mark
+/// in the overlay's line, a crop area and an outline as a closed outline, a line with a
+/// circle at each end, as darktable draws rotate and perspective's
+/// (`ashift.c:4178-4198`, `4269-4285`).
+pub fn paint(overlay: &Overlay<'_>, marks: &[Mark]) {
+    let at = |[x, y]: [f32; 2]| pos2(x, y);
+    for mark in marks {
+        if let (Shape::Outline(corners), Style::Crop) = (&mark.shape, mark.style) {
+            overlay.dim_outside(&corners.iter().map(|&p| at(p)).collect::<Vec<_>>());
+        }
+    }
+    for mark in marks {
+        let drawn = overlay::Mark::new(Weight::Normal);
+        let drawn = match &mark.shape {
+            Shape::Outline(corners) => drawn.outline(corners.iter().map(|&p| at(p))),
+            Shape::Line([from, to]) => drawn
+                .line([at(*from), at(*to)])
+                .circle(at(*from), LINE_END)
+                .circle(at(*to), LINE_END),
+        };
+        overlay.stroke(&drawn);
+    }
 }

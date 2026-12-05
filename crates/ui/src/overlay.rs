@@ -135,6 +135,15 @@ impl Mark {
         self
     }
 
+    /// A closed outline through `corners` in order, as a crop area's.
+    pub fn outline(mut self, corners: impl IntoIterator<Item = Pos2>) -> Self {
+        self.parts.push(Part::Line {
+            points: corners.into_iter().collect(),
+            closed: true,
+        });
+        self
+    }
+
     /// A square handle at `at`, for what bounds or resizes: an area's corner.
     pub fn square(mut self, at: Pos2) -> Self {
         self.parts.push(Part::Square(at));
@@ -294,7 +303,7 @@ impl<'a> Overlay<'a> {
 
     /// Where `at`, in the photo's coordinates, is on screen.
     pub fn to_screen(&self, at: Pos2) -> Pos2 {
-        self.photo.min + vec2(at.x * self.photo.width(), at.y * self.photo.height())
+        to_screen(self.photo, at)
     }
 
     /// Half a frame pixel in points, rounded, never less than `overlay.half_pixel`
@@ -308,6 +317,26 @@ impl<'a> Overlay<'a> {
     /// the active picker's at Fit, 20 for a stored one's, twice that selected.
     pub fn reach(&self, point: Point, weight: Weight) -> f32 {
         point.reach() * self.half_pixel() * weight.scale()
+    }
+
+    /// Darkens the photo outside `outline`, a convex outline in the photo's coordinates, a
+    /// crop area's, with `overlay_dim`: darktable's grey at 20% laid at 80% over the photo
+    /// outside rotate and perspective's crop area (`ashift.c:4178-4190`). One mesh, with no
+    /// feather, in pieces that never overlap (`outside`), so nothing is darkened twice.
+    pub fn dim_outside(&self, outline: &[Pos2]) {
+        let outline: Vec<Pos2> = outline.iter().map(|&at| self.to_screen(at)).collect();
+        let colour = self.t.colors.overlay_dim;
+        let mut mesh = egui::Mesh::default();
+        for piece in outside(self.photo, &outline) {
+            let first = mesh.vertices.len() as u32;
+            for &at in &piece {
+                mesh.colored_vertex(at, colour);
+            }
+            for i in 1..piece.len() as u32 - 1 {
+                mesh.add_triangle(first, first + i, first + i + 1);
+            }
+        }
+        self.painter.add(Shape::mesh(mesh));
     }
 
     /// Strokes `mark`: its black, then its white.
@@ -628,6 +657,73 @@ impl<'a> Overlay<'a> {
     }
 }
 
+/// Where `at`, in the coordinates of the photo drawn at `photo`, 0 to 1 across it, is on
+/// screen: [`Overlay::to_screen`]'s, for what places marks with no painter at hand.
+pub fn to_screen(photo: Rect, at: Pos2) -> Pos2 {
+    photo.min + vec2(at.x * photo.width(), at.y * photo.height())
+}
+
+/// The part of `rect` outside the convex outline `outline`, as convex pieces that never
+/// overlap: for each side in turn, the part of what the sides before it kept that lies
+/// outside it. An outline of fewer than three corners, or of no area, keeps nothing.
+fn outside(rect: Rect, outline: &[Pos2]) -> Vec<Vec<Pos2>> {
+    let corners = vec![
+        rect.left_top(),
+        rect.right_top(),
+        rect.right_bottom(),
+        rect.left_bottom(),
+    ];
+    let n = outline.len();
+    if n < 3 {
+        return vec![corners];
+    }
+    let cross = |a: Vec2, b: Vec2| a.x * b.y - a.y * b.x;
+    // Which way the outline turns, so that each side's inside is on the same hand: twice
+    // its area, signed, taken from its first corner so the screen's offsets don't round.
+    let first = outline[0];
+    let turn: f32 = (0..n)
+        .map(|i| cross(outline[i] - first, outline[(i + 1) % n] - first))
+        .sum();
+    // An outline of no area, a crop area whose margins met, keeps nothing: its sides
+    // repeat corners, which would each keep the whole photo outside them.
+    if turn.abs() < 1e-3 {
+        return vec![corners];
+    }
+    let hand = if turn < 0.0 { -1.0 } else { 1.0 };
+    let mut pieces = Vec::new();
+    let mut kept = corners;
+    for i in 0..n {
+        let (a, b) = (outline[i], outline[(i + 1) % n]);
+        let inside = |at: Pos2| hand * cross(b - a, at - a);
+        let out = clip(&kept, |at| -inside(at));
+        if out.len() >= 3 {
+            pieces.push(out);
+        }
+        kept = clip(&kept, inside);
+        if kept.len() < 3 {
+            break;
+        }
+    }
+    pieces
+}
+
+/// The part of the convex polygon `points` where `side` is 0 or more: Sutherland and
+/// Hodgman's clip by one line.
+fn clip(points: &[Pos2], side: impl Fn(Pos2) -> f32) -> Vec<Pos2> {
+    let mut kept = Vec::new();
+    for (i, &p) in points.iter().enumerate() {
+        let q = points[(i + 1) % points.len()];
+        let (at_p, at_q) = (side(p), side(q));
+        if at_p >= 0.0 {
+            kept.push(p);
+        }
+        if (at_p >= 0.0) != (at_q >= 0.0) {
+            kept.push(p + (q - p) * (at_p / (at_p - at_q)));
+        }
+    }
+    kept
+}
+
 /// `at` on the pixels of a screen of `ppp` pixels a point, for a line `width` points wide:
 /// a pixel's centre for a line an odd number of pixels wide, its edge for an even one, so
 /// the line is sharp, as darktable puts its one-pixel line on a pixel's centre
@@ -728,7 +824,8 @@ mod tests {
     use egui::{Color32, Event, Key, Modifiers, PointerButton, Rect, Shape, pos2, vec2};
 
     use super::{
-        Gaps, Labelled, Near, Overlay, Weight, badge_place, dashes, label_place, snap, square_ends,
+        Gaps, Labelled, Near, Overlay, Weight, badge_place, dashes, label_place, outside, snap,
+        square_ends,
     };
     use crate::theme::contrast;
     use crate::{Builtin, Theme};
@@ -955,5 +1052,70 @@ mod tests {
                 vec![pos2(2.0, 6.0), pos2(0.0, 6.0), pos2(0.0, 4.0)],
             ]
         );
+    }
+
+    /// The area of the polygon through `points`, by the shoelace.
+    fn area(points: &[egui::Pos2]) -> f32 {
+        let n = points.len();
+        let twice: f32 = (0..n)
+            .map(|i| {
+                let (a, b) = (points[i], points[(i + 1) % n]);
+                a.x * b.y - b.x * a.y
+            })
+            .sum();
+        twice.abs() / 2.0
+    }
+
+    /// The pieces outside a crop area cover the photo but the area, each part once: a
+    /// tilted quad inside the photo, either way round, and one past its edge.
+    #[test]
+    fn the_dimmed_pieces_cover_the_photo_outside_the_outline_once() {
+        let photo = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, 200.0));
+        let tilted = [
+            pos2(60.0, 40.0),
+            pos2(250.0, 60.0),
+            pos2(240.0, 170.0),
+            pos2(50.0, 150.0),
+        ];
+        let mut reversed = tilted;
+        reversed.reverse();
+        for outline in [tilted, reversed] {
+            let pieces = outside(photo, &outline);
+            let dimmed: f32 = pieces.iter().map(|piece| area(piece)).sum();
+            let expected = 300.0 * 200.0 - area(&outline);
+            assert!((dimmed - expected).abs() < 0.01, "{dimmed} {expected}");
+        }
+        // Half past the right-hand edge: only the part inside the photo is kept clear.
+        let past = [
+            pos2(200.0, 50.0),
+            pos2(400.0, 50.0),
+            pos2(400.0, 150.0),
+            pos2(200.0, 150.0),
+        ];
+        let dimmed: f32 = outside(photo, &past).iter().map(|p| area(p)).sum();
+        assert!(
+            (dimmed - (60_000.0 - 100.0 * 100.0)).abs() < 0.01,
+            "{dimmed}"
+        );
+        // No outline keeps nothing, and nor does one of no area, a crop area whose left and
+        // right margins met at the photo's edge, or a point: the photo dimmed once.
+        assert_eq!(outside(photo, &[]).len(), 1);
+        let met = [
+            pos2(300.0, 50.0),
+            pos2(300.0, 50.0),
+            pos2(300.0, 150.0),
+            pos2(300.0, 150.0),
+        ];
+        // The same off the grid, as a crop area's margins times the photo's size give.
+        let off = [
+            pos2(213.37, 41.13),
+            pos2(213.37, 41.13),
+            pos2(213.37, 187.91),
+            pos2(213.37, 187.91),
+        ];
+        for outline in [met, off, [pos2(100.0, 100.0); 4]] {
+            let dimmed: f32 = outside(photo, &outline).iter().map(|p| area(p)).sum();
+            assert!((dimmed - 60_000.0).abs() < 0.01, "{outline:?}: {dimmed}");
+        }
     }
 }

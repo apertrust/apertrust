@@ -28,6 +28,7 @@ use apertrust_tools::PickerKind;
 use apertrust_ui::components::{
     Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
 };
+use apertrust_ui::overlay::Overlay;
 use apertrust_ui::{Mode, Translator, components, popup, theme, tr, translator};
 use eframe::egui::{self, os::OperatingSystem};
 
@@ -562,20 +563,27 @@ impl App {
         {
             self.picker_on_photo(ui, area, photo, pixels, fitted);
         }
-        // The Adjust photo mode on takes the photo and the Viewer round it.
-        if let (Some(response), Some((_, photo, ..)), Some(adjust)) =
+        // The Adjust photo mode on takes the photo and the Viewer round it, its marks drawn
+        // over the photo.
+        if let (Some(response), Some((area, photo, pixels, _)), Some(adjust)) =
             (adjusting, *picking, self.adjusting())
         {
             let panning = matches!(
                 self.shell.cursors.mode.press(self.taking()),
                 cursors::Press::Pan
             );
+            let marks = self.mirror.photo_modes.marks();
             let on = adjust::Adjusting {
                 adjust,
                 photo,
+                marks,
                 panning,
             };
-            for (gesture, done) in adjust::gestures(ui, response, &on) {
+            let gestures = adjust::gestures(ui, response, &on);
+            let painter = ui.painter_at(area);
+            let zoom = photo.width() / pixels[0].max(1) as f32;
+            adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
+            for (gesture, done) in gestures {
                 self.send_gesture(gesture, done);
             }
         }
