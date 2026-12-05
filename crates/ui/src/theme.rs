@@ -274,9 +274,9 @@ pub struct Colors {
     /// The tick on a ticked checkbox.
     #[serde(with = "hex")]
     pub check_mark: Color32,
-    /// A tool's rocker (decision 115): its one grey for every line, its outline, its inner
-    /// edge and O, and its filled paddle. Neutral, never the accent, and as dim as 3:1
-    /// against the panel allows.
+    /// A tool's rocker while the tool is off (decision 115): the grey of its lines, its
+    /// outline, its inner edge and its filled paddle at rest, a rocker On or Fixed taking
+    /// `text`. Neutral, never the accent, and as dim as 3:1 against the panel allows.
     #[serde(with = "hex")]
     pub rocker: Color32,
     /// The rocker's ground, under its blank and its hollow paddle: a step below the panel.
@@ -1042,7 +1042,8 @@ impl Theme {
                 c.sunken,
                 CONTROL,
             ),
-            // A tool's rocker, its lines and filled paddle on the header (decision 115).
+            // A tool's rocker while the tool is off, its lines and filled paddle on the header
+            // (decision 115).
             ("rocker", c.rocker, "panel", c.panel, CONTROL),
             // Its lines on its plate, under the pointer and pressed, in `text_secondary`.
             (

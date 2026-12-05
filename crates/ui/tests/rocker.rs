@@ -86,13 +86,19 @@ fn click_at(harness: &mut Harness<'_, impl Sized>, at: Pos2) {
     harness.run();
 }
 
+/// The shape and the mark carry the form; at rest a rocker applied, On or Fixed, is drawn
+/// in `text` and one Off in the dimmer `rocker`, so the tools applied stand out.
 #[test]
-fn each_form_is_drawn_by_its_shape_in_the_rocker_s_greys() {
+fn each_form_is_drawn_by_its_shape_in_text_while_applied_and_grey_while_off() {
     for which in Builtin::ALL {
         let t = Theme::builtin(which);
         let c = &t.colors;
         for form in RockerForm::ALL {
             let harness = alone(t.clone(), form, true);
+            let line = match form {
+                RockerForm::On | RockerForm::Fixed => c.text,
+                RockerForm::Off => c.rocker,
+            };
             let rocker = rocker_rect(&harness, &t);
             assert_eq!(
                 (rocker.width(), rocker.height()),
@@ -124,16 +130,13 @@ fn each_form_is_drawn_by_its_shape_in_the_rocker_s_greys() {
                     _ => {}
                 }
             }
-            // Never the accent: every colour is one of the rocker's three.
+            // Never the accent: every fill is its form's line or the ground.
             for (_, fill) in &filled {
-                assert!(
-                    [c.rocker, c.rocker_ground].contains(fill),
-                    "{which:?} {form:?}"
-                );
+                assert!([line, c.rocker_ground].contains(fill), "{which:?} {form:?}");
             }
             let paddles: Vec<Rect> = filled
                 .iter()
-                .filter(|(rect, fill)| *fill == c.rocker && (rect.width() - paddle).abs() < 0.01)
+                .filter(|(rect, fill)| *fill == line && (rect.width() - paddle).abs() < 0.01)
                 .map(|(rect, _)| *rect)
                 .collect();
             match form {
@@ -158,7 +161,7 @@ fn each_form_is_drawn_by_its_shape_in_the_rocker_s_greys() {
                 }
                 // Filled end to end, at full strength, with I.
                 RockerForm::Fixed => {
-                    assert!(filled.contains(&(rocker, c.rocker)), "{which:?}");
+                    assert!(filled.contains(&(rocker, line)), "{which:?}");
                     assert_eq!(circles, 0, "{which:?}");
                     assert_eq!(lines.len(), 1, "{which:?}");
                     assert_eq!(lines[0].1, c.rocker_mark, "{which:?}");
@@ -511,7 +514,7 @@ fn icon_colour(theme: Theme, state: ButtonState) -> Color32 {
 
 /// Under the pointer, held down and disabled, the rocker's lines take the colour of the
 /// header's icon buttons' icons (↺, presets, ⋯), in every theme; at rest and focused they
-/// keep `rocker`.
+/// keep their form's colour, `text` On and `rocker` Off.
 #[test]
 fn the_rocker_s_lines_follow_the_header_buttons_under_the_pointer_and_held() {
     for which in Builtin::ALL {
@@ -540,6 +543,9 @@ fn the_rocker_s_lines_follow_the_header_buttons_under_the_pointer_and_held() {
                     })
                     .expect("an outline");
                 let expected = match state {
+                    ButtonState::Rest | ButtonState::Focus if form == RockerForm::On => {
+                        t.colors.text
+                    }
                     ButtonState::Rest | ButtonState::Focus => t.colors.rocker,
                     _ => icon_colour(t.clone(), state),
                 };
