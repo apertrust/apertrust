@@ -32,6 +32,10 @@
 # glue for the app, the design system's gallery and apertrust-display, under clippy too.
 # The NDK is ANDROID_NDK_HOME, or ANDROID_NDK_LATEST_HOME, which CI's Ubuntu runner sets;
 # its clang is handed to the build scripts for that target alone.
+# Every other platform than the machine's gets tools/stand-in-cc.sh as its C compiler and
+# archiver: ring, the downloader's TLS (decision 129), compiles C with the target's C
+# headers, which only that platform's own tools have; clippy never links, so empty objects
+# do.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -50,6 +54,13 @@ case "${1:-}" in
     ;;
 esac
 
+stand_in="$PWD/tools/stand-in-cc.sh"
+# Windows runs no shell script as a program: cc takes bash as the compiler, the script its
+# first argument.
+if [[ "$host" == *-windows-* ]]; then
+  stand_in="bash $stand_in"
+fi
+
 failed=()
 for target in "${targets[@]}"; do
   echo "clippy: $target"
@@ -66,12 +77,11 @@ for target in "${targets[@]}"; do
       fi
       bin=$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin)
       # API level 30, the app's (decision 122); the compilers' names hold it.
-      CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang" \
+      export CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang" \
         CXX_aarch64_linux_android="$bin/aarch64-linux-android30-clang++" \
-        AR_aarch64_linux_android="$bin/llvm-ar" \
-        cargo clippy --workspace --all-targets --target "$target" -- -D warnings ||
-        failed+=("$target")
-      continue
+        AR_aarch64_linux_android="$bin/llvm-ar"
+    else
+      export "CC_${target//-/_}=$stand_in" "AR_${target//-/_}=$stand_in"
     fi
     cargo clippy --workspace --all-targets --target "$target" -- -D warnings ||
       failed+=("$target")

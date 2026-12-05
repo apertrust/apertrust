@@ -167,6 +167,10 @@ impl Engine {
                 self.import(photos, settings, None);
                 return;
             }
+            LibraryCommand::GetSamples { release, parent } => {
+                self.get_samples(release, parent);
+                return;
+            }
             // The live photo's thumbnail is chosen again under it.
             LibraryCommand::RawThumbnails(raw) => {
                 self.thumbnails.raw = raw;

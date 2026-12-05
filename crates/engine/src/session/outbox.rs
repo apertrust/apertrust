@@ -235,6 +235,8 @@ fn kind(event: &Event) -> &'static str {
             LibraryEvent::CardOut { .. } => "Library CardOut",
             LibraryEvent::ImportPreview { .. } => "Library ImportPreview",
             LibraryEvent::Imported { .. } => "Library Imported",
+            LibraryEvent::SamplesGot { .. } => "Library SamplesGot",
+            LibraryEvent::SamplesFailed { .. } => "Library SamplesFailed",
         },
         Event::Cache(_) => "Cache",
         Event::History(_) => "History",

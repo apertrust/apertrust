@@ -45,11 +45,7 @@ impl App {
                 let help_why = help::why_not(&self.shell.help, ctx);
                 open_settings(&mut self.dialogs, &self.keeper, shown, at, help_why, ctx);
             }
-            Ask::ShowJobs => {
-                let (show, at) = (jobs::Show::Front, self.shell.jobs_window.position);
-                let dialogs = &mut self.dialogs;
-                jobs::refresh(&self.jobs_view, Vec::new(), dialogs, show, at, ctx);
-            }
+            Ask::ShowJobs => self.show_jobs(ctx),
             Ask::ExportAgain => self.export_again(ctx),
             Ask::Task(content) => {
                 // Touch mode always opens it inside; the start window never does.
@@ -85,6 +81,7 @@ impl App {
                 self.dialogs.open_log(window, place.position, ctx);
             }
             Ask::Help(topic) => self.help(topic.as_ref(), ctx),
+            Ask::GetSamples => self.get_samples(ctx),
             Ask::Open => return Some(dialogs::Pick::Files),
             Ask::OpenFolder => return Some(dialogs::Pick::Folder),
             // Asked under the main window or the start window: its chooser opens a later
@@ -99,5 +96,12 @@ impl App {
             Ask::Locate(path) => return Some(dialogs::Pick::Locate(path)),
         }
         None
+    }
+
+    /// The jobs window opened, or brought to the front where it is open, where it was left.
+    pub(crate) fn show_jobs(&mut self, ctx: &egui::Context) {
+        let (show, at) = (jobs::Show::Front, self.shell.jobs_window.position);
+        let dialogs = &mut self.dialogs;
+        jobs::refresh(&self.jobs_view, Vec::new(), dialogs, show, at, ctx);
     }
 }

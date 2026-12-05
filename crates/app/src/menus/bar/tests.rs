@@ -204,18 +204,18 @@ fn settings_and_quit_sit_where_each_platform_puts_them() {
     }
 }
 
-/// Help › Apertrust Guide, then Show Log, on every platform, first, Show Log enabled
-/// whether or not a log is kept: the window says why it is empty.
+/// Help › Apertrust Guide, Get Sample Photos…, then Show Log, on every platform, first,
+/// Show Log enabled whether or not a log is kept: the window says why it is empty.
 #[test]
-fn the_guide_and_show_log_open_help_on_every_platform() {
+fn the_guide_the_sample_photos_and_show_log_open_help_on_every_platform() {
     for os in PLATFORMS {
         let help = menus(os)
             .find(|menu| menu.title == "menu-help")
             .expect("a Help menu");
         let mut ids = Vec::new();
         placed_in(help, os, &mut ids);
-        let first = [ActionId::GUIDE, ActionId::SHOW_LOG];
-        assert_eq!(ids.get(..2), Some(&first[..]), "{os:?}");
+        let first = [ActionId::GUIDE, ActionId::SAMPLE_PHOTOS, ActionId::SHOW_LOG];
+        assert_eq!(ids.get(..3), Some(&first[..]), "{os:?}");
         let keymap = Keymap::defaults(registry(), os);
         let item = shown(
             ActionId::SHOW_LOG,

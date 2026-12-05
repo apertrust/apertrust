@@ -100,6 +100,7 @@ mod recents;
 mod recovery;
 mod restart;
 mod reveal;
+mod samples;
 mod scopes;
 mod selection;
 mod session_link;
@@ -326,6 +327,8 @@ struct App {
     preset_asked: Option<presets::Confirming>,
     /// The page of the Apertrust Guide Help asked to open, until its question is answered.
     help_asked: Option<help::Asked>,
+    /// Get Sample Photos…, its folder's look and the `GetSamples` sent (decision 129).
+    samples: samples::Samples,
     /// Whether Quit waits for the open dialog's answer ([`hold_for_panel`]).
     quit_held: bool,
     /// The alert asked and not yet answered (`docs/gui.md`, Dialogs and alerts).
@@ -1138,6 +1141,7 @@ impl App {
             discarding: None,
             preset_asked: None,
             help_asked: None,
+            samples: samples::Samples::default(),
             quit_held: false,
             alerts: alerts::Alerts::default(),
             quit: alerts::Guard::default(),
@@ -1244,6 +1248,8 @@ impl App {
         let history = self.mirror.history.as_ref().filter(|_| takes);
         let options = history_options(&self.mirror, self.shell.discard, ctx.os());
         let styles = styles::can_create(&self.mirror) && self.shell.presets.styles().is_some();
+        // It asks first, but where the folder is there, into the Pictures folder (decision 129).
+        let samples_why = samples::why_not(ctx.os(), self.places.pictures.as_deref());
         let mut state = State {
             shown: !self.mirror.folder.order().is_empty(),
             waiting: self.mirror.photo.asked().is_some() && !self.mirror.live(),
@@ -1252,6 +1258,7 @@ impl App {
             view_only: self.view_only(),
             unreadable: options.unreadable,
             discard_why: history::discard_why(options),
+            samples_why,
             exportable: selection::exportable(&self.mirror),
             // The photos selected, the active one at least while there is one.
             photos: (self.mirror.selected_count())
@@ -1265,6 +1272,7 @@ impl App {
             (ActionId::UNDO, history.is_some_and(|h| h.undo.is_some())),
             (ActionId::REDO, history.is_some_and(|h| h.redo.is_some())),
             (ActionId::CREATE_STYLE, styles),
+            (ActionId::SAMPLE_PHOTOS, samples_why.is_none()),
             (ActionId::SAVE_STYLE, styles),
             (
                 ActionId::COPY_EDIT,
@@ -1583,6 +1591,8 @@ impl App {
         if !modal && let Some(opened) = self.opened.looked() {
             self.carry_out_opening(dropped_opens(opened), ctx);
         }
+        // Get Sample Photos…'s folder, looked for, opened or asked about likewise.
+        self.samples_looked(modal, ctx);
         if dropped::hovering(ctx, modal) {
             dropped::show_target(ctx, target);
         }

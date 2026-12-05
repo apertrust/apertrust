@@ -99,6 +99,9 @@ impl ActionId {
     pub const ABOUT: ActionId = ActionId("about");
     /// Help › Apertrust Guide: the Guide's start page (decision 97).
     pub const GUIDE: ActionId = ActionId("guide");
+    /// Help › Get Sample Photos…: the sample photos opened, got first where they are not
+    /// there (decision 129; `samples`).
+    pub const SAMPLE_PHOTOS: ActionId = ActionId("get-sample-photos");
     /// Help, last in the browser bar's options, the Tools panel's ⋮ and the toolbar menu,
     /// each its own place's page of the Guide (decision 97).
     pub const HELP: ActionId = ActionId("help");
@@ -440,6 +443,9 @@ pub enum Intent {
     /// in the system's browser, asked first unless its address was agreed to (decision 97;
     /// `help`).
     Help(Option<Topic>),
+    /// Get Sample Photos…: Apertrust Sample Photos opened, asked first and got where it is
+    /// not there (decision 129; `samples`).
+    GetSamples,
     /// The log window, opened or brought to the front (`log_window`).
     ShowLog,
     /// The jobs window, opened or brought to the front as the spinner's click does, so it
@@ -703,6 +709,9 @@ pub struct State {
     /// Windows' until its task dialog, as its items say ([`why_unavailable`]): a message's
     /// id, `history::discard_why`'s.
     pub discard_why: Option<&'static str>,
+    /// Why Get Sample Photos… cannot run, as its item says ([`why_unavailable`]): a
+    /// message's id, `samples::why_not`'s.
+    pub samples_why: Option<&'static str>,
     /// Whether the photo open can be exported: one open for viewing only is left out, as the
     /// Export tool leaves it, so File › Export Again rests.
     pub exportable: bool,
@@ -804,7 +813,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 27] = [
+const FACTS: [ActionId; 28] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -832,6 +841,7 @@ const FACTS: [ActionId; 27] = [
     ActionId::GUIDES,
     ActionId::TOUCH_MODE,
     ActionId::GUIDE,
+    ActionId::SAMPLE_PHOTOS,
 ];
 
 const _: () = assert!(FACTS.len() <= u32::BITS as usize);

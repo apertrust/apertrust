@@ -100,6 +100,7 @@ impl Action {
             Intent::Rate(rate) => state.rating.and_then(|r| rate.checked(r)),
             Intent::About
             | Intent::Help(_)
+            | Intent::GetSamples
             | Intent::ShowLog
             | Intent::ShowJobs
             | Intent::Settings
@@ -252,6 +253,9 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if HELP.contains(&id) && !helps(state) {
         return Some(crate::help::NO_ALERT);
     }
+    if let Some(why) = state.samples_why.filter(|_| id == ActionId::SAMPLE_PHOTOS) {
+        return Some(why);
+    }
     state
         .discard_why
         .filter(|_| id == ActionId::DISCARD_HISTORY)
@@ -300,7 +304,12 @@ pub fn ask_files() {
 
 /// The actions that open the person's files, beside Open Recent's, which rest without
 /// them ([`files`]).
-const READS_FILES: [ActionId; 3] = [ActionId::OPEN, ActionId::OPEN_FOLDER, ActionId::IMPORT];
+const READS_FILES: [ActionId; 4] = [
+    ActionId::OPEN,
+    ActionId::OPEN_FOLDER,
+    ActionId::IMPORT,
+    ActionId::SAMPLE_PHOTOS,
+];
 
 /// The message that says All files access is needed first, where it is not allowed
 /// ([`files`]).
@@ -579,6 +588,19 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: help_runs,
         emits: Emit::Intent(Intent::Help(None)),
+    },
+    // Help › Get Sample Photos…: asked first over the main window unless the folder is
+    // there, so it rests under a modal dialog as the Guide does, and where the person's
+    // files cannot be read or the platform shows no alert, as the shell's fact says
+    // (`dialog_host::platform::shows_alerts`).
+    Action {
+        id: ActionId::SAMPLE_PHOTOS,
+        message: "action-get-sample-photos",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| chooses(s) && s.can.contains(ActionId::SAMPLE_PHOTOS),
+        emits: Emit::Intent(Intent::GetSamples),
     },
     // Help for what has the focus, with no default key: a tool's header its tool's page.
     // In a place's menu, the browser bar's options, the Tools panel's ⋮ and the toolbar

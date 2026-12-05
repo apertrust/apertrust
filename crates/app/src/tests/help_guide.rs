@@ -34,21 +34,6 @@ pub(super) fn helped(help: settings::Help) -> Harness<'static, Bench> {
     helped_on(OperatingSystem::Nix, with_drawn_alerts(), help)
 }
 
-/// The app on `os` with the dialog host `host` and Help's settings `help`.
-pub(super) fn helped_on(
-    os: OperatingSystem,
-    host: FakeHost,
-    help: settings::Help,
-) -> Harness<'static, Bench> {
-    let settings = Settings {
-        help,
-        ..Settings::default()
-    };
-    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
-    let size = egui::vec2(1200.0, 600.0);
-    bench_on(os, &settings, size, 1.0, host, restart)
-}
-
 /// Help › Apertrust Guide chosen from the menu button's Help menu.
 fn choose_guide(harness: &mut Harness<'_, Bench>) {
     alt(harness, Key::H, Some("h"));
@@ -104,6 +89,7 @@ fn the_guide_opens_without_asking_once_its_address_was_agreed_to() {
     let mut harness = helped(settings::Help {
         url: url.clone(),
         allowed: Some(url),
+        samples: None,
     });
     harness.run();
     choose_guide(&mut harness);
@@ -140,6 +126,7 @@ fn the_guide_asks_again_at_an_address_not_agreed_to() {
     let mut harness = helped(settings::Help {
         url: "http://localhost:4321/".to_owned(),
         allowed: Some("https://guide.apertrust.org".to_owned()),
+        samples: None,
     });
     harness.run();
     choose_guide(&mut harness);
@@ -183,6 +170,7 @@ fn without_alerts_the_guide_runs_only_once_its_address_was_agreed_to() {
     let agreed = settings::Help {
         url: url.clone(),
         allowed: Some(url),
+        samples: None,
     };
     let mut harness = helped_on(os, FakeHost::on(os), agreed);
     harness.run();

@@ -59,7 +59,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use apertrust_engine::session::library::Thumbnail;
+use apertrust_engine::session::library::{SamplesFailure, Thumbnail};
 use apertrust_engine::session::{
     ActionState, BatchEvent, Command, ControlState, ControlValue, CoordinateState, Event,
     ExportPreview, Frame, History, LibraryEvent, MetadataState, OpenPreview, Photo, PhotoModeKind,
@@ -128,6 +128,12 @@ pub enum Reaction {
     /// A batch on several photos ended (decision 109): the notice over the photo says how,
     /// with its Undo while the batch stands.
     Batch(BatchEvent),
+    /// The `GetSamples` numbered `open` got the sample photos into this folder, or failed
+    /// (decision 129): the folder opens, or an alert says why, where it is the app's last.
+    Samples {
+        open: u64,
+        got: Result<PathBuf, SamplesFailure>,
+    },
 }
 
 /// What the Tools panel's editing tabs draw (`docs/gui.md`, The Tools panel): the values
@@ -796,6 +802,19 @@ impl Mirror {
             // The Metadata tool keeps the answer to its latest request.
             Event::Summary { through, summary } => {
                 reactions.push(Reaction::Summary { through, summary });
+            }
+            // The sample photos' answer, Get Sample Photos…'s (decision 129).
+            Event::Library(LibraryEvent::SamplesGot { open, folder }) => {
+                reactions.push(Reaction::Samples {
+                    open,
+                    got: Ok(folder),
+                });
+            }
+            Event::Library(LibraryEvent::SamplesFailed { open, failure }) => {
+                reactions.push(Reaction::Samples {
+                    open,
+                    got: Err(failure),
+                });
             }
             // The folder took its own in above; Import's go to its sheet, with a thumbnail of
             // another number than the folder's latest, which may be its source's; the cards

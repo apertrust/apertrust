@@ -199,6 +199,7 @@ fn everything() -> Settings {
         help: Help {
             url: "http://localhost:4321".to_owned(),
             allowed: Some("http://localhost:4321".to_owned()),
+            samples: Some(2),
         },
         display_profile: "/Library/ColorSync/Profiles/Display P3.icc".to_owned(),
     }
@@ -373,6 +374,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             help: Help {
                 url: "https://guide.apertrust.org".to_owned(),
                 allowed: None,
+                samples: None,
             },
             // The display's own profile, sRGB until a platform reads one (decision 26).
             display_profile: "system".to_owned(),
@@ -578,6 +580,9 @@ stars_2 = \"Fine\"
 stars_3 = \"Print candidates\"
 stars_4 = \"Keepers\"
 stars_5 = \"Portfolio\"
+
+[samples]
+release = 2
 
 [scopes]
 channels = [\"red\", \"blue\", \"luminance\"]

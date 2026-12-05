@@ -565,7 +565,11 @@ pub static MENUS: [Menu; 8] = [
         role: Role::Help,
         on: Platforms::All,
         groups: &[
-            &[item(ActionId::GUIDE), item(ActionId::SHOW_LOG)],
+            &[
+                item(ActionId::GUIDE),
+                item(ActionId::SAMPLE_PHOTOS),
+                item(ActionId::SHOW_LOG),
+            ],
             &[Entry::Action(ActionId::ABOUT, Platforms::NotMac)],
         ],
     },

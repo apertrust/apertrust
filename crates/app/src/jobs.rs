@@ -413,6 +413,13 @@ impl Mirror {
             .then(|| (last.progress.done, last.progress.total.unwrap_or(0)))
     }
 
+    /// Whether a job of `kind` is queued or running.
+    pub fn runs(&self, kind: &str) -> bool {
+        self.rows
+            .iter()
+            .any(|row| row.kind == kind && row.phase.active())
+    }
+
     /// The jobs the user started that are queued or running, as quitting counts them. A
     /// command sent and not yet added has no id to cancel, so it is waited for.
     pub fn running(&self) -> Running {

@@ -166,6 +166,7 @@ impl App {
                         self.view_sync.sent = None;
                     }
                     Reaction::Unzoomed { .. } => {}
+                    Reaction::Samples { open, got } => self.samples_answered(open, got, ctx),
                     Reaction::Batch(ended) => {
                         let time = ctx.input(|i| i.time);
                         let notice = batch_notice::batch_notice(&ended, &translator(ctx));

@@ -786,6 +786,19 @@ kind = "text"
 optional = true
 applies = "at-once"
 
+# The release of the sample photos Help's Get Sample Photos… downloads (decision 129): unset,
+# the build's own, pinned in apertrust-library's samples with its size and SHA-256; another
+# number, that release, its zip's size and SHA-256 read from GitHub's API, to try a new set
+# before a build pins it. A whole number above 0. Hidden: on no page of Settings, changed
+# only in settings.toml.
+[samples.release]
+owner = "app"
+kind = "number"
+above = 0
+decimals = 0
+optional = true
+applies = "at-once"
+
 # The GPU adapter the engine opens: the one of exactly this name, else the first whose
 # name holds this text, ignoring case; "cpu", reserved, the chosen API's software adapter
 # (WARP, lavapipe) whatever its name (decision 82). Empty takes wgpu's high-performance

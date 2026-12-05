@@ -704,6 +704,9 @@ fn every_message_formats_without_errors() {
             args.set("promise", "Drag along a line.");
             // Where Help opens the Apertrust Guide (decision 97).
             args.set("address", "https://guide.apertrust.org");
+            // The sample photos' release and the server's answer (decision 129).
+            args.set("release", 2);
+            args.set("status", 503);
             let mut errors = Vec::new();
             bundle.format_pattern(pattern, Some(&args), &mut errors);
             assert!(errors.is_empty(), "{} {id}: {errors:?}", locale.id());
