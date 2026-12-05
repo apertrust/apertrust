@@ -15,14 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::testing::display_colour::{display_p3, followed};
+use crate::testing::display_colour::{display_p3, followed, probe};
 use crate::testing::settings::Folder;
-
-/// What `ctx`'s window converts with in the pass under way.
-fn taken(ctx: &egui::Context) -> Conversion {
-    ctx.data(|d| d.get_temp::<Conversion>(conversion_id()))
-        .flatten()
-}
 
 fn pass(ctx: &egui::Context) {
     ctx.run_ui(egui::RawInput::default(), |_| {})
@@ -79,12 +73,83 @@ fn a_window_takes_a_new_transform_as_its_next_pass_begins() {
     let p3 = display_p3(&folder.0);
     let display = Display::default();
     let ctx = egui::Context::default();
-    install(&ctx, &display, "main");
+    let _ = install(&ctx, &display, "main");
     pass(&ctx);
-    assert!(taken(&ctx).is_none());
+    assert!(conversion(&ctx).is_none());
     followed(&display, &p3.to_string_lossy());
-    assert!(taken(&ctx).is_none());
+    assert!(conversion(&ctx).is_none());
     pass(&ctx);
-    assert_eq!(taken(&ctx), display.applied().conversion);
-    assert!(taken(&ctx).is_some());
+    assert_eq!(conversion(&ctx), display.applied().conversion);
+    assert!(conversion(&ctx).is_some());
+}
+
+/// Display P3's LUT, built from its profile as the app builds it.
+fn p3_lut() -> &'static Lut {
+    let folder = Folder::new("display-colour-lut");
+    let display = Display::default();
+    followed(&display, &display_p3(&folder.0).to_string_lossy());
+    display.applied().conversion.expect("a LUT")
+}
+
+#[test]
+fn a_colour_is_converted_with_its_alpha_kept() {
+    let lut = p3_lut();
+    let red = lut.colour(Color32::from_rgb(255, 0, 0));
+    assert_eq!(red, Color32::from_rgb(234, 51, 35));
+    // Half covered: unpremultiplied, converted, premultiplied again.
+    let half = lut.colour(Color32::from_rgba_unmultiplied(255, 0, 0, 128));
+    assert_eq!(half, Color32::from_rgba_unmultiplied(234, 51, 35, 128));
+    assert_eq!(lut.colour(Color32::TRANSPARENT), Color32::TRANSPARENT);
+}
+
+/// Every shape's colours and every image uploaded go through it, but the font atlas, whose
+/// white coverage the text's colour tints, and text's mark for its fallback colour.
+#[test]
+fn the_output_is_converted_but_the_font_atlas() {
+    use egui::TextureOptions;
+    use egui::emath::TSTransform;
+    use egui::epaint::{ClippedShape, ImageDelta, Shape};
+    let lut = Lut::of(probe());
+    let red = Color32::from_rgb(255, 0, 0);
+    let image =
+        |colour| ImageDelta::full(ColorImage::filled([2, 2], colour), TextureOptions::LINEAR);
+    let mut output = egui::FullOutput::default();
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(4.0, 4.0));
+    output.shapes = vec![
+        ClippedShape {
+            clip_rect: rect,
+            shape: Shape::rect_filled(rect, 0.0, red),
+            transform_after_tessellation: TSTransform::IDENTITY,
+        },
+        ClippedShape {
+            clip_rect: rect,
+            shape: Shape::line_segment([rect.min, rect.max], (1.0, Color32::PLACEHOLDER)),
+            transform_after_tessellation: TSTransform::IDENTITY,
+        },
+    ];
+    let (atlas, picture) = (TextureId::Managed(0), TextureId::Managed(1));
+    output
+        .textures_delta
+        .set
+        .insert(atlas, [image(Color32::WHITE)].into());
+    output
+        .textures_delta
+        .set
+        .insert(picture, [image(red)].into());
+    lut.output(&mut output);
+    let Shape::Rect(converted) = &output.shapes[0].shape else {
+        panic!("a rectangle");
+    };
+    assert_eq!(converted.fill, Color32::BLACK);
+    let Shape::LineSegment { stroke, .. } = &output.shapes[1].shape else {
+        panic!("a line");
+    };
+    assert_eq!(stroke.color, Color32::PLACEHOLDER);
+    let pixels = |id| {
+        let ImageData::Color(image) = &output.textures_delta.set[&id][0].image;
+        image.pixels.clone()
+    };
+    assert_eq!(pixels(atlas), vec![Color32::WHITE; 4]);
+    assert_eq!(pixels(picture), vec![Color32::BLACK; 4]);
+    output.textures_delta.clear();
 }

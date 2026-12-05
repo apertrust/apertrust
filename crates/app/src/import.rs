@@ -629,9 +629,10 @@ pub struct ImportSheet {
     /// listing's generation in the language.
     words: Vec<CellWords>,
     words_of: Option<(u64, Locale)>,
-    /// The pictures' textures, by the photos' places in the listing's order.
+    /// The pictures' textures, by the photos' places in the listing's order, as of the
+    /// pictures that had come and the display transform's generation (decision 26).
     textures: HashMap<usize, egui::TextureHandle>,
-    textures_of: Option<u64>,
+    textures_of: Option<(u64, u64)>,
     /// What screen readers heard as the listing ended, said politely.
     said: Option<String>,
     /// The latest `PreviewImport`'s number, 0 where none was sent for no photos checked,
@@ -789,7 +790,13 @@ impl ImportSheet {
                 .map(|photo| cell_words(photo, words, folders, home))
                 .collect();
         }
-        let came = self.listing.came();
+        let came = (self.listing.came(), apertrust_ui::display_generation(ctx));
+        if self
+            .textures_of
+            .is_some_and(|(_, display)| display != came.1)
+        {
+            self.textures.clear();
+        }
         if self.textures_of != Some(came) {
             self.textures_of = Some(came);
             for (at, image) in self.listing.pictures() {

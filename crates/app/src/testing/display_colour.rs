@@ -15,11 +15,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Display colour's fixtures (decision 26): a display's ICC profile written as a file, as
-//! `display.profile` names one, and its transform built as the app builds it.
+//! `display.profile` names one, its transform built as the app builds it, and a probe
+//! transform that shows what it leaves unconverted.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
+
+use apertrust_color::display::{DisplayTransform, GRID};
 
 use crate::display_colour::Display;
 
@@ -44,4 +47,10 @@ pub fn followed(display: &Display, profile: &str) {
     waited
         .recv_timeout(Duration::from_secs(30))
         .expect("the transform built");
+}
+
+/// A transform that takes every colour to black: a frame drawn through it is black
+/// wherever it draws, so a colour that reaches the window unconverted shows.
+pub fn probe() -> DisplayTransform {
+    DisplayTransform::from_cells(vec![[0.0; 3]; GRID * GRID * GRID]).expect("GRID³ cells")
 }

@@ -33,6 +33,8 @@ use std::time::Duration;
 use apertrust_ui::components::Placed;
 use eframe::egui;
 
+use crate::viewer::KeptPicture;
+
 /// How long the picture takes to fade out over the live frame.
 pub const FADE: Duration = Duration::from_millis(120);
 
@@ -51,12 +53,12 @@ impl Fade {
     /// within a frame of the click.
     pub fn begin(
         ctx: &egui::Context,
-        kept: &mut Option<(u64, egui::TextureHandle)>,
+        kept: &mut KeptPicture,
         open: u64,
         generation: u64,
         reduce_motion: bool,
     ) -> Option<Fade> {
-        let (made, texture) = kept.take()?;
+        let (made, _, texture) = kept.take()?;
         let still = reduce_motion || ctx.global_style().animation_time <= 0.0;
         let now = ctx.input(|input| input.time);
         (made == generation && !still).then_some(Fade {
@@ -139,22 +141,22 @@ mod tests {
     fn a_fade_takes_the_drawn_picture_unless_motion_is_off_or_another_was_drawn() {
         let ctx = egui::Context::default();
         ctx.global_style_mut(|style| style.animation_time = 0.1);
-        let mut kept = Some((3, texture(&ctx)));
+        let mut kept = Some((3, 0, texture(&ctx)));
         assert!(Fade::begin(&ctx, &mut kept, 2, 3, true).is_none());
         assert!(
             kept.is_none(),
             "with reduce motion on, the texture goes at once"
         );
-        let mut kept = Some((3, texture(&ctx)));
+        let mut kept = Some((3, 0, texture(&ctx)));
         assert!(Fade::begin(&ctx, &mut kept, 2, 4, false).is_none());
         assert!(kept.is_none(), "another picture's texture is never faded");
         assert!(Fade::begin(&ctx, &mut None, 2, 3, false).is_none());
-        let mut kept = Some((3, texture(&ctx)));
+        let mut kept = Some((3, 0, texture(&ctx)));
         assert!(Fade::begin(&ctx, &mut kept, 2, 3, false).is_some());
         assert!(kept.is_none());
         // The theme's motion at zero: a cut, as the spinner holds still.
         ctx.global_style_mut(|style| style.animation_time = 0.0);
-        let mut kept = Some((3, texture(&ctx)));
+        let mut kept = Some((3, 0, texture(&ctx)));
         assert!(Fade::begin(&ctx, &mut kept, 2, 3, false).is_none());
         assert!(kept.is_none());
     }
@@ -200,7 +202,7 @@ mod tests {
         let ctx = harness.ctx.clone();
         // The harness holds egui's animations still; the theme's motion would not.
         ctx.global_style_mut(|style| style.animation_time = 0.1);
-        let mut kept = Some((3, texture(&ctx)));
+        let mut kept = Some((3, 0, texture(&ctx)));
         harness.state_mut().fade = Fade::begin(&ctx, &mut kept, 2, 3, false);
         let textures = || ctx.tex_manager().read().num_allocated();
         let with_fade = textures();
@@ -224,7 +226,7 @@ mod tests {
         let ctx = harness.ctx.clone();
         // The harness holds egui's animations still; the theme's motion would not.
         ctx.global_style_mut(|style| style.animation_time = 0.1);
-        let mut kept = Some((3, texture(&ctx)));
+        let mut kept = Some((3, 0, texture(&ctx)));
         harness.state_mut().fade = Fade::begin(&ctx, &mut kept, 2, 3, false);
         harness.step();
         assert!(harness.state().fade.is_some());

@@ -39,6 +39,7 @@ pub mod overlay;
 pub mod popup;
 #[cfg(feature = "testing")]
 pub mod testing;
+mod textures;
 pub mod theme;
 mod tip;
 pub mod touch;
@@ -48,6 +49,7 @@ use std::sync::Arc;
 pub use i18n::{Locale, Translator};
 pub use icons::{Icon, Picture};
 pub use mode::{Mode, mode, set_mode};
+pub use textures::{display_generation, set_display_generation};
 pub use theme::{
     Background, Builtin, FontSizes, Theme, chosen_theme, set_font_sizes, set_theme, theme,
 };

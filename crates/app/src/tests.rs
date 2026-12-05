@@ -95,6 +95,7 @@ mod cursor_well;
 mod customising;
 mod dialog_windows;
 mod disk_cache;
+mod display_colour;
 mod drops;
 mod editing;
 mod export_alerts;

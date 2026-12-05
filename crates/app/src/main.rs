@@ -335,12 +335,12 @@ struct App {
     /// Quit is to run again before the next frame: the quit alert was answered yes, or
     /// could not be shown.
     quit_again: bool,
-    /// The display's profile the windows convert their colours to, and its transform
-    /// (decision 26).
-    display: display_colour::Display,
+    /// The conversion to the display's profile the main window took as its frame began,
+    /// for its clear colour (decision 26).
+    display: display_colour::Taken,
     /// The texture of the mirror's picture of a photo opening, with its generation
     /// (decision 77).
-    picture: Option<(u64, egui::TextureHandle)>,
+    picture: viewer::KeptPicture,
     /// That picture fading out over the photo's first live frame, its texture taken from
     /// `picture` (decision 77).
     fade: Option<fade::Fade>,
@@ -1080,8 +1080,7 @@ impl App {
         prepare(ctx, &shell, settings.scale);
         // The main window's colours converted to the display's profile, which the first
         // frame asks for (decision 26).
-        let display = display_colour::Display::default();
-        display_colour::install(ctx, &display, "main");
+        let display = display_colour::install(ctx, &display_colour::Display::default(), "main");
         let Launch {
             reopen_last,
             restart,
@@ -1990,13 +1989,19 @@ impl eframe::App for App {
         self.other_outputs(&mut taken, ctx);
         // The display's profile, Settings' change included, built off this thread and
         // swapped in before a later frame.
-        let wake = ctx.clone();
-        (self.display).follow(&self.shell.display_profile, move || wake.request_repaint());
+        display_colour::follow(ctx, &self.shell.display_profile);
         self.close_windows(ctx);
         // Rule 7: Quit again only after every other action of the frame.
         self.settle_and_quit(taken.quit, jobs_hold, ctx);
         // Rule 8: the Undo and Redo words last.
         self.name_undo_redo(ctx);
+    }
+
+    /// eframe's default, converted to the display's profile as the frame's colours are
+    /// (decision 26).
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        let eframe = egui::Color32::from_rgba_unmultiplied(12, 12, 12, 180);
+        self.display.clear(eframe.to_normalized_gamma_f32())
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {

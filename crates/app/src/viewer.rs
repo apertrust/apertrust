@@ -1125,7 +1125,7 @@ pub fn paint_picture(
     zoomed: Option<egui::Rect>,
     picture: &Picture,
     generation: u64,
-    kept: &mut Option<(u64, egui::TextureHandle)>,
+    kept: &mut KeptPicture,
 ) -> egui::Rect {
     let image = (picture.image.width, picture.image.height);
     let rect = picture_rect(placed, zoomed, image, painter.pixels_per_point());
@@ -1151,16 +1151,22 @@ pub fn picture_shows(
     drawn.intersect(placed.photo).is_positive()
 }
 
+/// The texture of the mirror's picture of a photo opening, kept with the picture's
+/// generation and the display transform's it was made at (decisions 77 and 26).
+pub type KeptPicture = Option<(u64, u64, egui::TextureHandle)>;
+
 /// The texture of the mirror's picture of a photo opening, `picture` of `generation`, made
-/// once for each and kept in `kept` (decision 77).
+/// once for each, and again once the display's transform changes, and kept in `kept`
+/// (decision 77).
 fn picture_texture(
     ctx: &egui::Context,
-    kept: &mut Option<(u64, egui::TextureHandle)>,
+    kept: &mut KeptPicture,
     picture: &Picture,
     generation: u64,
 ) -> egui::TextureHandle {
-    if let Some((made, texture)) = kept
-        && *made == generation
+    let display = apertrust_ui::display_generation(ctx);
+    if let Some((made, made_for, texture)) = kept
+        && (*made, *made_for) == (generation, display)
     {
         return texture.clone();
     }
@@ -1168,7 +1174,7 @@ fn picture_texture(
     let size = [image.width as usize, image.height as usize];
     let pixels = egui::ColorImage::from_rgba_unmultiplied(size, &image.pixels);
     let texture = ctx.load_texture("opening picture", pixels, egui::TextureOptions::LINEAR);
-    *kept = Some((generation, texture.clone()));
+    *kept = Some((generation, display, texture.clone()));
     texture
 }
 
