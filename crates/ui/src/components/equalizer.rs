@@ -52,14 +52,15 @@
 //! A drag reports every change and once more, marked done, on release, so history merges
 //! it into one step.
 
-use egui::accesskit::{Action, ActionData};
+use egui::accesskit::Action;
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::os::OperatingSystem;
 use egui::{
-    Align2, Color32, EventFilter, FontId, Id, Key, Painter, Pos2, Rect, Role, Sense, Shape, Stroke,
+    Align2, Color32, EventFilter, FontId, Key, Painter, Pos2, Rect, Role, Sense, Shape, Stroke,
     StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use super::band_graph::{asked, node_id};
 use super::curve::pressed_once;
 use super::keep_keys;
 use super::steps::take_presses;
@@ -845,34 +846,6 @@ fn set_band(bands: &[f32], i: usize, to: f32) -> Option<EqualizerAction> {
             done: true,
         }
     })
-}
-
-/// A screen reader's step of node `id`, moved as `nudge` moves a key's, or the value it
-/// typed, in EV.
-fn asked(ui: &Ui, id: Id, value: f32, step: f32, nudge: impl Fn(f32) -> f32) -> Option<f32> {
-    let (more, less, typed) = ui.input(|i| {
-        (
-            i.num_accesskit_action_requests(id, Action::Increment),
-            i.num_accesskit_action_requests(id, Action::Decrement),
-            i.accesskit_action_requests(id, Action::SetValue)
-                .filter_map(|request| match request.data {
-                    Some(ActionData::NumericValue(v)) => Some(v),
-                    _ => None,
-                })
-                .last(),
-        )
-    });
-    if let Some(typed) = typed {
-        Some(typed as f32)
-    } else if more != less {
-        Some(value + nudge((more as f32 - less as f32) * step))
-    } else {
-        None
-    }
-}
-
-fn node_id(graph: Id, index: usize) -> Id {
-    graph.with(("node", index))
 }
 
 /// Where the mask overflows the bands, in words, as darktable's signs show it.

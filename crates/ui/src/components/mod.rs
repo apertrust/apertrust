@@ -31,6 +31,7 @@
 mod about;
 mod action_row;
 mod alert;
+mod band_graph;
 mod batch_bar;
 mod bottom_sheet;
 mod browser;
