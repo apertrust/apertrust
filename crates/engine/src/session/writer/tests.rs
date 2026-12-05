@@ -471,3 +471,102 @@ fn an_edit_handed_over_during_a_save_goes_before_the_queue_s_order() {
     writer.flush(None);
     remove(&photo);
 }
+
+/// Sidecars of `count` photos beside `photo`, each holding `xml`, as an export's snapshot
+/// reads them.
+fn sidecars(photo: &Path, count: usize, xml: &str) -> Vec<PathBuf> {
+    let paths: Vec<_> = (0..count)
+        .map(|n| sidecar::path_for(&photo.with_file_name(format!("{n}.ARW"))))
+        .collect();
+    for path in &paths {
+        std::fs::write(path, xml).unwrap();
+    }
+    paths
+}
+
+/// What each sidecar a read answered with holds.
+fn held(read: Vec<Snapshot>) -> Vec<Option<String>> {
+    read.into_iter().map(|read| read.xml().unwrap()).collect()
+}
+
+/// A snapshot of many sidecars is read one a turn (#1062): a close's classification, handed
+/// over after it, goes before its last sidecar's read, not behind every one, as the next
+/// photo's read does, the queue running in its order. The classification marks the last
+/// sidecar as it runs, as another program would, which the snapshot finds only where it
+/// reads that sidecar later.
+#[test]
+fn a_close_goes_between_a_snapshot_s_reads() {
+    let photo = scratch("snapshot-between");
+    let paths = sidecars(&photo, 8, XML);
+    let last = paths.last().unwrap().clone();
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    let marked = "<x:xmpmeta>after the close</x:xmpmeta>";
+    writer.on_classified(Arc::new(move || {
+        std::fs::write(&last, marked).unwrap();
+    }));
+    let permit = writer.hold();
+    let snapshot = writer.read(paths.clone());
+    writer.classify(photo.with_file_name("closed.ARW"), 1);
+    drop(permit);
+    let snapshot = snapshot
+        .recv_timeout(TEST_WAIT)
+        .expect("the snapshot is read");
+    let held = held(snapshot);
+    assert_eq!(held[0].as_deref(), Some(XML));
+    assert_eq!(
+        held.last().unwrap().as_deref(),
+        Some(marked),
+        "the close waited behind the snapshot's last read"
+    );
+    assert_eq!(writer.take_classified(true).len(), 1);
+    remove(&photo);
+}
+
+/// A snapshot read one sidecar a turn still holds each as it was when its first was read
+/// (D12, decision 56's "none after"): an edit and a write over a file as read, handed over
+/// once it has begun, are written only after the snapshot has read their files. A read
+/// handed over after them finds them.
+#[test]
+fn a_snapshot_holds_each_sidecar_as_it_began() {
+    let photo = scratch("snapshot-as-begun");
+    let paths = sidecars(&photo, 8, XML);
+    let (edited, batched) = (paths[5].clone(), paths[6].clone());
+    let (sent, _saved) = outbox::channel(Arc::new(|| {}));
+    let writer = Writer::start(sent);
+    let mut as_read = (writer.read(vec![batched.clone()]).recv_timeout(TEST_WAIT)).unwrap();
+    let stamp = as_read.remove(0).file_stamp();
+    // The snapshot begun, then the writer held in a classification handed over after it.
+    let (running, runs) = mpsc::channel();
+    let (go, goes) = mpsc::channel::<()>();
+    let held_up = Mutex::new(Some((running, goes)));
+    writer.on_classified(Arc::new(move || {
+        if let Some((running, goes)) = held_up.lock().unwrap().take() {
+            let _ = running.send(());
+            let _ = goes.recv();
+        }
+    }));
+    let permit = writer.hold();
+    let snapshot = writer.read(paths.clone());
+    writer.classify(photo.with_file_name("closed.ARW"), 1);
+    drop(permit);
+    runs.recv_timeout(TEST_WAIT)
+        .expect("the snapshot has begun");
+    let (edit, batch) = (
+        "<x:xmpmeta>edit</x:xmpmeta>",
+        "<x:xmpmeta>batch</x:xmpmeta>",
+    );
+    let base = crate::session::history::Base::default;
+    writer.write(edited.clone(), edit.to_owned(), 1, false, base());
+    let over = writer.write_over(batched.clone(), batch.to_owned(), stamp);
+    drop(go);
+    let snapshot = snapshot
+        .recv_timeout(TEST_WAIT)
+        .expect("the snapshot is read");
+    assert!(matches!(answered(over), Over::Written));
+    writer.flush(None);
+    assert_eq!(held(snapshot), vec![Some(XML.to_owned()); paths.len()]);
+    let later = (writer.read(vec![edited, batched]).recv_timeout(TEST_WAIT)).unwrap();
+    assert_eq!(held(later), [Some(edit.to_owned()), Some(batch.to_owned())]);
+    remove(&photo);
+}
