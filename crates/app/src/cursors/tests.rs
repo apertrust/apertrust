@@ -18,7 +18,7 @@ use super::*;
 
 /// The built-in registry: Select, Pan, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance RGB's four hue pickers', in
-/// its page's order.
+/// its page's order, then Geometry with Straighten's.
 #[test]
 fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
     let groups: Vec<(CursorGroup, Vec<Cursor>)> = (registry().groups().iter())
@@ -46,6 +46,7 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                     tool("colorbalancergb", "midtones_hue"),
                 ]
             ),
+            (CursorGroup::Geometry, vec![tool("ashift", "straighten")]),
         ]
     );
 }
@@ -276,6 +277,10 @@ const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
     mode: "exposure",
 };
+const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
+    tool: "ashift",
+    mode: "straighten",
+};
 const REFERENCE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     tool: "exposure",
     mode: "reference",
@@ -466,6 +471,56 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
         turned_words(&words, tools, &both(Some(Ended::Asked)), Some(1), &values),
         "Exposure picker on"
     );
+}
+
+/// Straighten, an Adjust photo mode, said as it turns on, replacing a picker in one
+/// announcement, and as a script's `Off` ends it: never with a picker's reasons, another
+/// photo, the photo closed or its tool turned off, which leave it on (decision 124).
+#[test]
+fn straighten_turning_on_and_off_is_said_without_a_picker_s_reasons() {
+    let words = Translator::new(apertrust_ui::Locale::EnGb);
+    let tools = apertrust_tools::TOOLS;
+    let mut values = crate::testing::mirror::mirror().values;
+    let on = Turned {
+        on: Some(STRAIGHTEN),
+        off: None,
+    };
+    let said = turned_words(&words, tools, &on, Some(1), &values);
+    assert_eq!(said, "Straighten on");
+    let picker = Following {
+        mode: SPOT_PICKER,
+        cursor: Some(spot()),
+        open: Some(1),
+    };
+    let replacing = Turned {
+        on: Some(STRAIGHTEN),
+        off: Some((picker, None)),
+    };
+    assert_eq!(
+        turned_words(&words, tools, &replacing, Some(1), &values),
+        "White balance picker off. Straighten on"
+    );
+    let off = Turned {
+        on: None,
+        off: Some((
+            Following {
+                mode: STRAIGHTEN,
+                cursor: Some(Cursor {
+                    owner: Owner::Tool("ashift"),
+                    id: "straighten",
+                }),
+                open: Some(1),
+            },
+            None,
+        )),
+    };
+    for state in &mut values.tools {
+        state.enabled &= state.tool != "ashift";
+    }
+    for open in [Some(1), Some(2), None] {
+        let said = turned_words(&words, tools, &off, open, &values);
+        assert_eq!(said, "Straighten off", "{open:?}");
+    }
 }
 
 /// A reason noted for a command that left the picker on, as a change to a keep-active

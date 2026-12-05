@@ -126,19 +126,32 @@ fn its_page_is_in_the_tool_s_own_order() {
             ..
         }
     ));
-    // Straighten and the Structure line's items drawn disabled until built; Auto one of
-    // the tool's actions.
+    // Straighten's button built, the Structure line's items drawn disabled until built;
+    // Auto one of the tool's actions.
     let ends: Vec<&End> = DEFINITION.rows().flat_map(Row::end).collect();
     let ids: Vec<&str> = ends.iter().map(|end| end.id()).collect();
     assert_eq!(
         ids,
         ["straighten", "vertical", "horizontal", "rectangle", "auto"]
     );
-    assert!(ends.iter().all(|end| match end {
-        End::Mode(mode) => mode.unported,
-        End::Compute(compute) => compute.unported,
-        _ => false,
-    }));
+    let unported: Vec<bool> = (ends.iter())
+        .map(|end| match end {
+            End::Mode(mode) => mode.unported,
+            End::Compute(compute) => compute.unported,
+            _ => false,
+        })
+        .collect();
+    assert_eq!(unported, [false, true, true, true, true]);
+    // Straighten's cursor, the first of Geometry, with no key (decisions 104 and 124).
+    let [cursor] = DEFINITION.tool.cursors else {
+        panic!("one cursor: {:?}", DEFINITION.tool.cursors);
+    };
+    assert_eq!(
+        (cursor.cursor.id, cursor.mode, cursor.cursor.group),
+        ("straighten", "straighten", CursorGroup::Geometry)
+    );
+    assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 100));
+    assert_eq!(cursor.cursor.icon, "straighten");
     assert_eq!(DEFINITION.own_actions(), [("auto", true)]);
     // Straighten's button names its Adjust photo mode, the operation's margins full in the
     // viewport while it is on, taking a drag and a secondary drag (decision 124); the

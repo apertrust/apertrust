@@ -1715,6 +1715,7 @@ cursor-pan-how = Перетягніть, щоб зсунути збільшен�
 cursor-group-select = Вибір
 cursor-group-pan = Зсув
 cursor-group-pick = Піпетки
+cursor-group-geometry = Геометрія
 cursor-well-no-photo = Відкрийте фото, щоб вибрати курсор
 
 ## Плашки піпетки (docs/pickers.md, Declaring pickers).

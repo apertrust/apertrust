@@ -324,12 +324,12 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
     // and the check.
 }
 
-/// The built tools' picker cursors (decision 104; `docs/cursors.md`, The API): White
-/// balance's `spot` on K, and Exposure's `exposure` and `reference`, Colour calibration's
-/// `illuminant` and Colour balance RGB's four hue pickers' with no key, its advanced fulcrum
-/// pickers having none, each turning on its tool's picker of the same id, declaring no
-/// gestures, each icon one `apertrust-ui` has, Colour balance RGB's four sharing one, and no
-/// key on two.
+/// The built tools' photo modes' cursors (decisions 104 and 124; `docs/cursors.md`, The
+/// API): White balance's `spot` on K, and Exposure's `exposure` and `reference`, Colour
+/// calibration's `illuminant` and Colour balance RGB's four hue pickers' with no key, its
+/// advanced fulcrum pickers having none, and Rotate and perspective's Straighten with no
+/// key, each turning on its tool's photo mode of the same id, declaring no gestures, each
+/// icon one `apertrust-ui` has, Colour balance RGB's four sharing one, and no key on two.
 #[test]
 fn the_built_in_tools_declare_their_picker_cursors() {
     let cursors: Vec<(&str, &str, &str, Option<&str>)> = TOOLS
@@ -346,6 +346,7 @@ fn the_built_in_tools_declare_their_picker_cursors() {
         cursors,
         [
             ("temperature", "spot", "spot", Some("K")),
+            ("ashift", "straighten", "straighten", None),
             ("exposure", "exposure", "exposure", None),
             ("exposure", "reference", "reference", None),
             ("channelmixerrgb", "illuminant", "illuminant", None),

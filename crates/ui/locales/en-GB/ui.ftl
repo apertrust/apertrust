@@ -2201,6 +2201,7 @@ cursor-pan-how = Drag to pan a zoomed photo, over marks too; or hold A with any 
 cursor-group-select = Select
 cursor-group-pan = Pan
 cursor-group-pick = Pick
+cursor-group-geometry = Geometry
 # The well's tooltip while no photo is shown.
 cursor-well-no-photo = Open a photo to choose a cursor
 

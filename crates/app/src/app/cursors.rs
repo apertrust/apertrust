@@ -68,6 +68,26 @@ impl App {
         number
     }
 
+    /// Turns the Adjust photo mode `mode` on (decision 124), from its button or its cursor,
+    /// shown at once: an `On` with nothing of a picker's, the picker on, if any, shown off
+    /// with it, as the session turns it off.
+    pub(crate) fn send_adjust(&mut self, mode: PhotoModeRef) -> u64 {
+        let command = PhotoModeCommand::On {
+            mode,
+            area: false,
+            keys: PickKeys::default(),
+            settings: Vec::new(),
+            channel: None,
+        };
+        let number = self.session.send(Command::PhotoMode(command.clone()));
+        let tools = self.mirror.tools();
+        self.mirror.photo_modes.sent(number, &command, tools);
+        if self.mirror.pickers.active().is_some() {
+            self.mirror.pickers.asked(number, None);
+        }
+        number
+    }
+
     /// Keeps what the cursors' readiness reads of the photo up to date for this frame
     /// (decision 104): why no pick can be made, the photo still opening or open for
     /// viewing only, as a tool's picker button says, and the photo open.

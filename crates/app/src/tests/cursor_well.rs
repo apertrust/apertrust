@@ -448,17 +448,6 @@ fn a_picker_cursor_that_cannot_act_is_never_chosen() {
     );
 }
 
-/// The picker commands sent since the last look.
-fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PhotoModeCommand> {
-    let commands = harness.state_mut().take_commands();
-    (commands.into_iter())
-        .filter_map(|command| match command {
-            Command::PhotoMode(command) => Some(command),
-            _ => None,
-        })
-        .collect()
-}
-
 /// A picker cursor is its picker's second door (decision 104's 104.6; `docs/cursors.md`,
 /// A cursor): its face, its line in Pick's list and its key each send its picker's `On`,
 /// as its button does, from the area the picker holds, with the tool's settings, and the

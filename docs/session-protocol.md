@@ -173,7 +173,7 @@ pub struct Mark {
 - **`On` and `Off`** for every kind; the Pick kind's moves, `Point`, `Area`, `Switch`, `Reset`, `Settings`, `Channel` and `Once`, as the table above has them; `Gesture` for the Adjust kind, and later the Mask kind.
 - **`Event::PhotoMode { through, on }`** is sent as a photo mode turns on or off, whatever turned it off, and as its marks change; a client follows it for what is on. `Event::Picker` carries a picker's readings alone ([pickers.md](pickers.md#events)).
 - **What ends one,** by kind: every kind `Off` and another `On`; a picker also as another photo opens or its tool changes by anything but its picks; an Adjust photo mode nothing else, kept across photos and with no photo open; a mask's, planned, as another photo opens or its layer is removed.
-- **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, `Gesture` with `NoGesture`, and the fact with its marks. Planned with #524: the app following the fact for every kind, drawing the marks and sending the gestures.
+- **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, `Gesture` with `NoGesture`, and the fact with its marks. The app follows the fact for every kind. Planned with #524: the app drawing the marks and sending the gestures.
 
 ### The selection
 
