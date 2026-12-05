@@ -534,6 +534,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "apertrust-op-crop"
+version = "0.0.0"
+dependencies = [
+ "apertrust-color",
+ "apertrust-plugin",
+]
+
+[[package]]
 name = "apertrust-op-demosaic"
 version = "0.0.0"
 dependencies = [
@@ -668,6 +676,7 @@ dependencies = [
  "apertrust-op-colorequal",
  "apertrust-op-colorin",
  "apertrust-op-colorout",
+ "apertrust-op-crop",
  "apertrust-op-demosaic",
  "apertrust-op-exposure",
  "apertrust-op-filmicrgb",

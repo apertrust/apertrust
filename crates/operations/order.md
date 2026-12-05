@@ -15,6 +15,7 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | flip (orientation) | camera RGB 16 | yes | 16; at no rotation it runs no pass and leaves the plan, as darktable disables its piece | Orientation |
 | exposure | camera RGB 21 | yes | 21 | Exposure |
 | toneequal | camera RGB 24 | no | 24.0, before crop and colorin | Tone equalizer |
+| crop | camera RGB 24.5 | no, as in darktable (decision 32) | 24.5, after the tone equalizer, before colorin; a window keeping the whole input leaves the plan | Crop, once its tool owns it (#815) |
 | colorin | camera RGB 28 | yes | 28 | Input colour profile |
 | channelmixerrgb (colour calibration) | working space 28.5 | yes | 28.5, first of its group | Colour calibration, its CAT tab included (decision 27) |
 | primaries | working space 28.9 | no, as in darktable | 28.5, last of its group | RGB primaries |

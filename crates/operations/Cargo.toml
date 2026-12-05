@@ -18,6 +18,7 @@ apertrust-op-colorbalancergb.workspace = true
 apertrust-op-colorequal.workspace = true
 apertrust-op-colorin.workspace = true
 apertrust-op-colorout.workspace = true
+apertrust-op-crop.workspace = true
 apertrust-op-demosaic.workspace = true
 apertrust-op-exposure.workspace = true
 apertrust-op-filmicrgb.workspace = true
