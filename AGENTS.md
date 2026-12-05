@@ -209,7 +209,7 @@ What each crate has built and planned is in [docs/crates.md](docs/crates.md).
 | `apertrust-operations` | The list of built-in operations, in darktable's order |
 | `apertrust-base` | The foundations below every crate: nothing that decodes images, nothing of colour, the GPU or the UI (decision 43): logging, version, folders, settings, the safe write, darktable's control jobs, darktable's variables with `Places` (decision 85), the disk cache (decision 76) |
 | `apertrust-plugin` | The operation interface |
-| `apertrust-color` | Colour maths shared by operations, and numerical helpers two ports share (decision 65), and geometry an operation and its tool share (decision 125): Slang for kernels, Rust for setup |
+| `apertrust-color` | Colour maths shared by operations, and numerical helpers two ports share (decision 65), and geometry an operation and its tool share (decision 125): Slang for kernels, Rust for setup; the display's transform the app converts with (decision 26) |
 | `apertrust-tools` | Tools (decision 28): what a person works with, bound to operation parameters, a processing tool in `src/processing/`, a utility in `src/utility/`; no egui, wgpu, engine or operation crate |
 | `apertrust-export` | What an export writes and where, with no GPU (decision 56): settings, size, file-on-disk rules, JPEG and PNG; darktable's variables re-exported from `apertrust-base` |
 | `apertrust-library` | One photo, folders and optional Libraries, with no GPU (decisions 46, 47, 52 to 55 and 101); never depends on the engine, tools, plugin or wgpu |

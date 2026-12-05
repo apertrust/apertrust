@@ -129,7 +129,7 @@ The server is a library crate the CLI runs, not a program of its own; `apertrust
 | `apertrust-plugin` | The operation interface: manifest, schema, parameter values, passes, image context; no wgpu ([plugins.md](plugins.md)) | Phase 1 |
 | `apertrust-op-<id>` | One operation each, in `crates/op/<id>`: Slang source, generated WGSL, `prepare`, manifest, schema, provenance | Phase 1 |
 | `apertrust-operations` | The explicit list of built-in operations | Phase 1 |
-| `apertrust-color` | Shared colour maths and numerical helpers: Slang for kernels, Rust for setups | Phase 1 |
+| `apertrust-color` | Shared colour maths and numerical helpers: Slang for kernels, Rust for setups; the display's transform the app converts with (decision 26) | Phase 1 |
 | `apertrust-raw` | Raw decoding with rawler, wrapped in Apertrust's own types; planned, the other images' Rust decoders (decision 111) | Phase 0 |
 | `apertrust-base` | The foundations below every crate, with nothing that decodes images, nothing of colour, the GPU or the UI: logging and the banner, the version, folders, settings, the safe write, jobs, darktable's variables (decision 85) and the disk cache (decision 76), each behind a feature ([settings.md](settings.md#where-it-lives)) | Phase 2 |
 | `apertrust-export` | What an export writes and where, with no GPU: the export settings, darktable's size computation, the file-on-disk rules, the JPEG and PNG writers (decision 56), darktable's variables re-exported from `apertrust-base` (decision 85) | Phase 2 |

@@ -32,10 +32,10 @@ How does Apertrust turn camera RGB into its working space and the working space 
 
 **Display colour, in two tiers behind one abstraction:**
 
-1. **App-managed**, the baseline, X11 included (planned): the app converts on the way to the screen, never the engine or the pipe, into the 8-bit surface eframe configures. Its two places, below, cover the whole window.
+1. **App-managed**, the baseline, X11 included (built, from `display.profile`): the app converts on the way to the screen, never the engine or the pipe, into the 8-bit surface eframe configures. Its two places, below, cover the whole window.
 2. **System-managed** where the OS supports it (Phase 7): linear float16 tagged with its colour space, the compositor mapping it to the display, the only route to HDR and EDR headroom. FP16 scRGB on Windows; `CAMetalLayer` with rgba16Float in extended linear Display P3 on macOS; the Wayland colour-management protocol where the compositor supports it.
 
-**The app-managed conversion** (planned):
+**The app-managed conversion** (built):
 
 - **The transform,** `DisplayTransform` in `apertrust-color`, from moxcms: perceptual intent, black-point compensation off, as darktable's display transform; a 3D LUT over sRGB-encoded values, 33³, measured against 65³ when built. The photo's source is the edit's output profile, the interface's sRGB.
 - **No transform** where the display is sRGB or none is known, judged by the LUT (every cell within 0.5/255 of its input): nothing runs, and the output is identical to the unconverted one.
@@ -44,7 +44,7 @@ How does Apertrust turn camera RGB into its working space and the working space 
 - **A paint callback** converts its own pixels with one shared WGSL function, the viewport's photo among them; eframe's clear colour is converted where the app gives it.
 - **A change of profile** builds the new transform off the UI thread and swaps it in before a frame's run, so no frame is half old, half new. Texture caches (icons, thumbnails, the opening picture) fold a generation number into their keys and upload again.
 - **Blending happens in the display's encoding,** so partly covered edges of saturated colours and translucent overlays may differ by up to about 5/255 from a compositor's conversion of the final frame (sRGB red at 50% over black on an 8-bit Display P3 display: green 0.100 against 0.080). The photo's own pixels are exact: the callback draws them with no blend.
-- **Its cost** is measured first, on the UI thread at 4K on the M4, estimated at 1 to 3 ms a redrawn frame, only while a transform is set; if it is too high, converted text is cached across frames.
+- **Its cost,** only while a transform is set, measured at 4K ([gui.md](../gui.md#display-colour)): the hook 0.09 ms a frame on the UI thread of a Ryzen 7 8845HS, so converted text needs no cache, and 26 ms for each 1024 × 1024 thumbnail uploaded; the shader nothing measurable on an RTX 5060 and 5.7 ms on lavapipe.
 
 `apertrust-display`, an FFI crate, reaches the native layer where wgpu does not: today `tag_window` tags the Mac's Metal layer sRGB or Display P3 every frame, since wgpu leaves it untagged and macOS would show it unmanaged. Interface colours are authored in sRGB and converted when the surface is extended-linear.
 
