@@ -49,6 +49,7 @@ use egui::{
     UiBuilder, WidgetInfo, pos2, scroll_area::ScrollBarVisibility, vec2,
 };
 
+use super::slider::taking_finger_scroll;
 use super::{
     IconButton, context_click, focus_ring, keep_keys, menu_asked, pull_down, report_shortcut,
 };
@@ -1099,11 +1100,12 @@ impl<'a> PanelBody<'a> {
         ui.data_mut(|d| d.insert_temp(panel_height_id(), height));
         if let Some(pinned) = self.pinned {
             scroll_area(ui, &t, |ui| {
-                ScrollArea::vertical()
-                    .id_salt("pinned sections")
+                let area = ScrollArea::vertical()
                     .max_height(height * 0.7)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| ui.scope(|ui| restore(ui, pinned)));
+                    .auto_shrink([false, true]);
+                taking_finger_scroll(ui, "pinned sections", area, |ui| {
+                    ui.scope(|ui| restore(ui, pinned))
+                });
             });
             let (band, _) = ui.allocate_exact_size(vec2(ui.available_width(), 4.0), Sense::hover());
             ui.painter().rect_filled(band, 0.0, t.colors.separator);
@@ -1117,11 +1119,12 @@ impl<'a> PanelBody<'a> {
         });
         let mut scrolled = false;
         scroll_area(ui, &t, |ui| {
-            let out = ScrollArea::vertical()
-                .id_salt(self.scroll_id.unwrap_or("scrolling sections"))
+            let area = ScrollArea::vertical()
                 .auto_shrink([false, false])
-                .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)
-                .show(ui, |ui| ui.scope(|ui| restore(ui, scrolling)));
+                .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible);
+            let name = self.scroll_id.unwrap_or("scrolling sections");
+            let out =
+                taking_finger_scroll(ui, name, area, |ui| ui.scope(|ui| restore(ui, scrolling)));
             scrolled = out.state.clamped_offset().y > 0.0;
         });
         // Over what scrolls under it, painted after it.
