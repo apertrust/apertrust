@@ -22,7 +22,7 @@ use clap::{CommandFactory, FromArgMatches};
 
 use super::*;
 use crate::sidecar_edit::saved_edit;
-use crate::testing::{Card, WITH_SAMPLE, apply, flags, refusal};
+use crate::testing::{Card, WITH_SAMPLE, apply, apply_on, flags, refusal};
 use crate::{Cli, Command, OPERATIONS, TOOLS};
 
 /// A switched tool on at its defaults is shown on, not as no settings, and its
@@ -190,6 +190,87 @@ fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
     assert_eq!(pivot(&edit), (Some(-10.0), Some(Mark::Kept)));
 }
 
+/// `--set` and `--reset` run the tool's follow writes, as the session's `SetControl` and
+/// `ResetControl` do (decision 27): Rotate and perspective's rotation refits the margins
+/// its crop fit gives, which its reset makes full again, each change one step of the tool.
+#[test]
+fn set_and_reset_run_the_tool_s_follow_writes() {
+    use apertrust_engine::history::{Change, Wrote};
+    use apertrust_tools::processing::rotate_and_perspective::{
+        ASHIFT, MARGINS, RotateAndPerspective,
+    };
+
+    let image = apertrust_tools::testing::image();
+    let mut edit = Edit::default();
+    let rotated = flags(&["ashift.rotation=2"], &[]);
+    apply_on(&mut edit, &rotated, OPERATIONS, TOOLS, &image).unwrap();
+    let values = edit.tool(ASHIFT).unwrap();
+    let margins = MARGINS.map(|id| values.number(id).unwrap_or(f32::NAN));
+    let mut every = RotateAndPerspective.defaults(&image);
+    every.set("rotation", ControlValue::Number(2.0));
+    let fit = RotateAndPerspective.follow("rotation", &every, &image);
+    assert_eq!(margins, MARGINS.map(|id| fit.number(id)), "{margins:?}");
+    assert!(margins[0] > 0.0 && margins[1] < 1.0, "{margins:?}");
+    assert!(MARGINS.iter().all(|id| values.mark(id) == Some(Mark::Kept)));
+    let wrote = [Wrote::Tool(ASHIFT.to_owned())];
+    assert_eq!(Change::between(&Edit::default(), &edit, &wrote).len(), 1);
+
+    let set = edit.clone();
+    reset_control(&mut edit, TOOLS, "ashift.rotation", &image).unwrap();
+    // The fit of no rotation, full but for float error, as the session's reset leaves it.
+    let values = edit.tool(ASHIFT).unwrap();
+    assert_eq!(values.get("rotation"), None);
+    let full = MARGINS.map(|id| (values.number(id)).is_none_or(|m| m < 1e-6 || m > 1.0 - 1e-6));
+    assert_eq!(full, [true; 4], "{values:?}");
+    assert_eq!(Change::between(&set, &edit, &wrote).len(), 1);
+}
+
+/// `--set` and `--reset` of a control of each tool with follow writes write the control,
+/// then its follow writes, then bring the numbers inside their ranges, the order the
+/// session's `SetControl` and `ResetControl` take.
+#[test]
+fn set_and_reset_write_the_control_then_its_follows_then_clamp() {
+    let image = apertrust_tools::testing::image();
+    // `Engine::apply_command`'s `SetControl` and `ResetControl` arms, with `change_holding`'s
+    // clamp: write, follow, clamp.
+    let session = |edit: &mut Edit, set: Option<ControlValue>, tool: &str, control: &str| {
+        let tool = edit::tool(TOOLS, tool).unwrap();
+        let before = edit.clone();
+        match set {
+            Some(value) => edit.set_control(tool, control, value, &image).unwrap(),
+            None => edit.reset_control(tool, control).unwrap(),
+        }
+        edit.follow(&before, tool, edit::written(tool, control), &image)
+            .unwrap();
+        edit.clamp(&before, TOOLS, &image).unwrap();
+    };
+    let number = ControlValue::Number;
+    for (flag, value) in [
+        ("ashift.rotation=2", number(2.0)),
+        ("ashift.lensshift_v=0.3", number(0.3)),
+        ("temperature.red=1.5", number(1.5)),
+        ("channelmixerrgb.illuminant=a", ControlValue::Choice(1)),
+        (
+            "channelmixerrgb.illuminant=planckian",
+            ControlValue::Choice(6),
+        ),
+        ("channelmixerrgb.x=0.35", number(0.35)),
+    ] {
+        let (target, _) = flag.split_once('=').unwrap();
+        let (tool, control) = target.split_once('.').unwrap();
+        let mut cli = Edit::default();
+        apply_on(&mut cli, &flags(&[flag], &[]), OPERATIONS, TOOLS, &image).unwrap();
+        let mut expected = Edit::default();
+        session(&mut expected, Some(value), tool, control);
+        assert_eq!(cli, expected, "--set {flag}");
+        // A follow wrote another control too.
+        assert!(cli.tool(tool).unwrap().values().count() > 1, "--set {flag}");
+        reset_control(&mut cli, TOOLS, target, &image).unwrap();
+        session(&mut expected, None, tool, control);
+        assert_eq!(cli, expected, "--reset {target}");
+    }
+}
+
 #[test]
 fn param_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs() {
     let mut edit = Edit::default();
@@ -297,8 +378,8 @@ fn the_edit_command_saves_what_its_flags_set_beside_the_photo() {
         )
     };
     run(&["sample.grain=40"], &["exposure.black=0.01"], &[], false).unwrap();
-    // A choice's options are the photo's (decision 30), so setting one decodes the
-    // raw, which this file is not: refused, the saved edit as it was.
+    // A choice's options are the photo's (decision 30), so setting one reads the raw's
+    // metadata, which this file has not: refused, the saved edit as it was.
     let refused = run(&["sample.size=fine"], &[], &[], false).unwrap_err();
     assert!(
         format!("{refused:#}").contains("for its options"),

@@ -89,8 +89,9 @@ fn read_set<'m>(tools: &[&'m dyn ProcessingTool], set: &'m str) -> Result<Contro
     })
 }
 
-/// Sets each control read on the photo `image`, bringing back inside its range a number
-/// the change's move of a range leaves outside (decision 30).
+/// Sets each control read on the photo `image`, with its tool's follow writes, then brings
+/// back inside its range a number the change's move of a range leaves outside (decision
+/// 30), as the session's `SetControl` does.
 pub(crate) fn set_controls(
     edit: &mut Edit,
     sets: &[ControlSet],
@@ -98,7 +99,9 @@ pub(crate) fn set_controls(
 ) -> Result<()> {
     for set in sets {
         let before = edit.clone();
+        let written = edit::written(set.tool, set.control.id);
         edit.set_control(set.tool, set.control.id, set.value.clone(), image)
+            .and_then(|()| edit.follow(&before, set.tool, written, image))
             .and_then(|()| edit.clamp(&before, &[set.tool], image))
             .with_context(|| format!("--set {}", set.flag))?;
         // A change of its tool, which applies it where a saved end leaves it not applied,

@@ -1968,10 +1968,11 @@ fn follow(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> C
   - A write to a control the tool lacks or that `set` holds, but a listed fallback (decision 126), a value its control refuses, or a `follow` that panics is `EditError::FollowFailed`, naming the control followed, and the edit is `before` again, so the command changes nothing.
   - A control set to the value it holds moves nothing, so follows nothing, as darktable's widgets call `gui_changed` only for a change.
 - **In the session** it runs after `SetControl` and `ResetControl`, inside the one change each makes, so a change and its follow writes render once and save once. Its `change_holding` prunes the held coordinates whether the change was refused or not.
+- **In the CLI** it runs after each `--set` and `--reset` of `edit`, and each `--set` of `export`, on the photo's image context as the session reads it, so the CLI's edit is the app's.
 - **`ApplyPreset` runs none:** an option's values are the tool's own for every control the row writes, as darktable's `_preset_tune_callback` writes its parameters without `gui_changed`, and White balance's Settings writes `preset` itself, which a follow write may not rewrite.
 - **`check::sweep`** calls `follow` for each control at each value of its sweep, refusing a write to the control itself, but its listed fallback (decision 126), to one the tool lacks or outside its range.
 - **Tested.** `testing::Following`, Sample with a grain that writes its size, or a write out of range, to a control Sample lacks, to the grain itself, or a panic, drives the engine's tests; Sample itself has none, so the tests that drive it keep their meaning. The session's tests of real follow writes are Colour calibration's, choosing daylight, and White balance's, a coefficient writing user modified while a Settings option writes none (`a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none`).
-- **Not yet:** neither the CLI's `edit`, which reads no image context, nor the app's pending display applies follow writes; the app shows them once the session reports them.
+- **Not yet:** the app's pending display applies no follow writes; the app shows them once the session reports them.
 
 ### A range that follows other controls
 
@@ -1991,7 +1992,7 @@ pub struct Range { pub min: f32, pub max: f32, pub soft: (f32, f32), pub step: f
 - **The clamp.** After a change's own writes and its follow writes (a set, a reset, a preset option, a view's coordinate, a tool's reset), a number its moved range leaves outside is written at the nearer end, kept, in the same change and history step. A write of its default resets it, as a follow write's does. It is one pass, which the sweep holds enough.
   - darktable does the same: AgX's `_update_pivot_x` clamps and stores the pivot, and bauhaus writes a slider's value when its hard range moves. A moved soft range clamps nothing.
   - A clamp of a control the change wrote itself, the command's or a follow write's, is the tool's failure, refused as a wrong follow write is.
-  - One function in `apertrust-tools` computes the clamp, so the edit and the app's pending display clamp alike. The CLI's `--set` and `--reset` run it too; their follow writes are still to come.
+  - One function in `apertrust-tools` computes the clamp, so the edit and the app's pending display clamp alike. The CLI's `--set` and `--reset` run it too, after their follow writes.
 - **Reported:** `ControlState::range`, as above, under `catch_unwind`. A tool whose `range` panics or gives one that does not hold (not finite, `min` not below `max`, outside the definition's range, a track outside `min..=max`, a step not above 0) has the definition's, with a warning in the pipe domain once for the photo.
 - **The pending display** asks `range` on the values shown where its answer moves from the values before, as it asks `available`, and shows a value clamped through the same function. So a drag of black moves the pivot's track and pushes its handle in the same frame; the session's report stands elsewhere and when it comes.
 - **What is built:**

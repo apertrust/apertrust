@@ -29,12 +29,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
+use apertrust_engine::edit::Edit;
 use apertrust_engine::history::{
     Clock, Described, HistoryStep, Log, MachineId, Note, StepSource, advance, default_tools,
     latest, on_by_default,
 };
 use apertrust_engine::sidecar::{self, Reason, ViewOnly};
-use apertrust_engine::{edit::Edit, raw};
 use apertrust_library::clock::format_when;
 use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::{ControlValue, ProcessingTool};
@@ -434,9 +434,8 @@ fn counted(count: usize, what: &str) -> String {
 /// metadata alone, in milliseconds; where it cannot be read, a photo with none, so the
 /// listing still shows, a default that depends on the photo then the definition's.
 fn image_of(photo: &Path) -> ImageContext {
-    let read = apertrust_raw::RawFile::open(photo).and_then(|file| file.metadata());
-    match read {
-        Ok((raw, _)) => raw::image_context(&raw),
+    match crate::sidecar_edit::image_of(photo) {
+        Ok(image) => image,
         Err(error) => {
             tracing::debug!(target: "raw", "{}: no metadata, described without: {error}", photo.display());
             ImageContext::full(0, 0)
