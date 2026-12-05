@@ -1862,6 +1862,7 @@ fn quad_and_preset_row() -> &'static ProcessingDefinition {
         pickers: &[("camera", "spread")],
         follows: false,
         typed: &[],
+        custom: false,
     }]));
     let pickers = (sample.pickers.iter())
         .filter(|picker| ["brightness", "spread"].contains(&picker.id))

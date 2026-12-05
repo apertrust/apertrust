@@ -488,7 +488,17 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
         .map(|option| words.text(&messages::preset_option(tool, id, option)))
         .collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let custom = words.text(messages::PRESET_CUSTOM);
+    // Custom, in the tool's words for the values where the row says its own.
+    let custom = match shown.custom.as_ref().filter(|_| row.custom) {
+        Some(said) => {
+            let mut args = Args::new();
+            for (name, value) in said {
+                args.set(name.as_str(), f64::from(*value));
+            }
+            words.text_with(&messages::preset_custom(tool, id), Some(&args))
+        }
+        None => words.text(messages::PRESET_CUSTOM),
+    };
     let picker_of = |option: &str| {
         (row.pickers.iter())
             .find(|(turning, _)| *turning == option)

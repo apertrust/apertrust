@@ -1035,6 +1035,7 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
                 pickers: Box::leak(turning.into()),
                 follows: false,
                 typed: &[],
+                custom: false,
             }])),
             ..page(with_mode(&all))
         }
@@ -1382,6 +1383,7 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
             pickers: &[],
             follows: false,
             typed: &[],
+            custom: false,
         }],
         ..PAGE
     };
@@ -1417,6 +1419,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
             pickers: &[],
             follows: false,
             typed: &[],
+            custom: false,
         };
         with(Box::leak(Box::new([preset])), &[LOOK, AMOUNT])
     };
@@ -1432,6 +1435,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         pickers: &[],
         follows: false,
         typed: &[],
+        custom: false,
     }];
     assert_eq!(with(presets, &[AMOUNT]), Ok(()));
     // A control in no row of its own shows through a preset row that writes it, once
@@ -1487,6 +1491,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         pickers: &[],
         follows: false,
         typed: &[],
+        custom: false,
     };
     let twice = Box::leak(Box::new([named("look"), named("look")]));
     assert_eq!(
@@ -1618,6 +1623,7 @@ fn a_coordinate_has_an_id_of_its_own_a_range_and_one_slider_row_at_most() {
                 pickers: &[],
                 follows: false,
                 typed: &[],
+                custom: false,
             }],
             ..PAGE
         }

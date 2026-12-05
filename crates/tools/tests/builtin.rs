@@ -910,6 +910,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
         pickers: &[],
         follows: false,
         typed: &[],
+        custom: false,
     }],
     views: &[],
     pickers: &[],
