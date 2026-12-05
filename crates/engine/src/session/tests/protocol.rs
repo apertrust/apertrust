@@ -871,19 +871,19 @@ fn every_event() -> Vec<Event> {
                 },
                 kind: PhotoModeKind::Adjust,
                 marks: vec![
-                    on_photo::Mark {
-                        shape: on_photo::Shape::Outline(vec![
+                    photo_modes::Mark {
+                        shape: photo_modes::Shape::Outline(vec![
                             [0.125, 0.25],
                             [0.875, 0.25],
                             [0.875, 0.75],
                             [0.125, 0.75],
                         ]),
-                        style: on_photo::Style::Crop,
+                        style: photo_modes::Style::Crop,
                         grabs: true,
                     },
-                    on_photo::Mark {
-                        shape: on_photo::Shape::Line([[0.25, 0.5], [0.75, 0.375]]),
-                        style: on_photo::Style::Normal,
+                    photo_modes::Mark {
+                        shape: photo_modes::Shape::Line([[0.25, 0.5], [0.75, 0.375]]),
+                        style: photo_modes::Style::Normal,
                         grabs: false,
                     },
                 ],

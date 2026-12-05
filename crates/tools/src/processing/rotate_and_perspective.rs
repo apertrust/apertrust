@@ -54,7 +54,7 @@ use crate::definition::{
     Curve, End, Face, Followed, Gesture, Group, GroupKind, LineStart, ModeEnd,
     ProcessingDefinition, Row, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
 };
-use crate::on_photo::{Mark, OperationGesture, Stage};
+use crate::photo_modes::{Mark, OperationGesture, Stage};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct RotateAndPerspective;

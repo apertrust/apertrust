@@ -46,7 +46,7 @@ pub mod check;
 mod definition;
 pub mod help;
 pub mod messages;
-pub mod on_photo;
+pub mod photo_modes;
 pub mod pick;
 pub mod processing;
 pub mod settings;
@@ -72,7 +72,7 @@ pub use definition::{
     Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Unit, View, Widget, Word,
     check_menus, check_section, check_toolbar, slider_step,
 };
-use on_photo::{OperationGesture, Stage};
+use photo_modes::{OperationGesture, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
 pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 
@@ -493,7 +493,7 @@ pub trait ProcessingTool: Send + Sync {
         _values: Option<&Controls>,
         _under_way: Option<&OperationGesture>,
         _image: &ImageContext,
-    ) -> Vec<on_photo::Mark> {
+    ) -> Vec<photo_modes::Mark> {
         Vec::new()
     }
 
