@@ -101,7 +101,7 @@ fn the_theme_and_the_language_survive_a_new_shell() {
                 // What Settings' window changed, as `App::logic` hands it on.
                 let changes = std::mem::take(&mut kept.changes);
                 apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
-                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true, None);
             },
             Kept {
                 shell,
@@ -151,7 +151,7 @@ fn import_s_folders_from_settings_reach_the_file_and_the_next_import() {
                 let ctx = ui.ctx().clone();
                 let changes = std::mem::take(&mut kept.changes);
                 apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
-                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true, None);
             },
             Kept {
                 shell,
@@ -205,7 +205,7 @@ fn open_import_from_settings_reaches_the_file_and_the_next_import() {
                 let ctx = ui.ctx().clone();
                 let changes = std::mem::take(&mut kept.changes);
                 apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
-                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true, None);
             },
             Kept {
                 shell,
@@ -308,7 +308,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
                         kept.shell.toggle_group(tool, group);
                     }
                 }
-                keep(&mut kept.shell, &mut kept.keeper, &ctx, true);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true, None);
             },
             Kept {
                 shell,

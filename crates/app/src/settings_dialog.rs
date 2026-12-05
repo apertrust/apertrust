@@ -49,6 +49,9 @@
 //!   setting's `applies` says: it goes to the app as a
 //!   [`Change`], which keeps it through the settings' keeper and shows it in the main
 //!   window; the theme and the language are shown in this dialog's own window at once too.
+//! - A setting the main window changes while the dialog is open, as View › Touch Mode
+//!   does beside the Mac's modeless window, shows in its row at once, the app handing it
+//!   over ([`Handed::Settings`]); the other rows stay as they are.
 //! - A page that holds nothing yet is listed dimmed and cannot be chosen. The page last
 //!   shown is kept, `settings_window.page`.
 //! - Find a setting, at the page list's top, finds the rows whose label or help holds what
@@ -322,8 +325,9 @@ impl Dialog for Settings {
         })
     }
 
-    /// Takes Storage's view where it shows another, and its Hardware acceleration group
-    /// again ([`Settings::set_hardware`]); what is a task window's, nothing.
+    /// Takes Storage's view where it shows another, its Hardware acceleration group again
+    /// ([`Settings::set_hardware`]), and what the main window changed of its rows
+    /// ([`Settings::set_values`]); what is a task window's, nothing.
     fn hand(&mut self, handed: Handed) -> bool {
         match handed {
             Handed::Storage(view) if self.storage != view => {
@@ -331,6 +335,7 @@ impl Dialog for Settings {
                 true
             }
             Handed::Hardware { running, changes } => self.set_hardware(running, &changes),
+            Handed::Settings(changes) => self.set_values(&changes),
             Handed::Storage(_) | Handed::Library(_) | Handed::Folder(_) => false,
         }
     }
@@ -380,6 +385,19 @@ impl Settings {
     /// `--conf` sets, whose value the store refuses to change: whether it changed anything,
     /// so its window is drawn again.
     pub fn set_hardware(&mut self, running: hardware::Running, changes: &[Change]) -> bool {
+        let mut changed = self.set_values(changes);
+        if self.hardware.running() != &running {
+            self.hardware.set_running(running);
+            changed = true;
+        }
+        changed
+    }
+
+    /// Takes in `changes` the app made to the settings outside the dialog, its rows showing
+    /// them, but for a row `--conf` sets, whose value the store refuses to change: whether
+    /// it changed anything, so its window is drawn again. Only their rows change: a value
+    /// typed in another row and not yet committed stays as it is.
+    pub fn set_values(&mut self, changes: &[Change]) -> bool {
         let mut changed = false;
         for change in changes {
             let (id, value) = change.parts();
@@ -389,10 +407,6 @@ impl Settings {
                 changed |= row.value != value;
                 row.value = value;
             }
-        }
-        if self.hardware.running() != &running {
-            self.hardware.set_running(running);
-            changed = true;
         }
         changed
     }

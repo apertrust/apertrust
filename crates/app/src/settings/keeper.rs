@@ -30,6 +30,10 @@ use super::{Settings, registries, warnings};
 /// which writes them on a thread of its own once they have stood still, and on exit.
 pub struct Keeper {
     pub(super) store: Store,
+    /// The settings [`apply`](Keeper::apply) took since the last frame, which Settings
+    /// changed or the app hands it itself, so [`frame_shown`](Keeper::frame_shown) never
+    /// hands them back.
+    applied: Vec<&'static str>,
 }
 
 impl Keeper {
@@ -81,7 +85,11 @@ impl Keeper {
             }
         }
         let settings = Settings::read(&store);
-        (Keeper { store }, settings)
+        let keeper = Keeper {
+            store,
+            applied: Vec::new(),
+        };
+        (keeper, settings)
     }
 
     /// Whether `--conf` sets `setting` for this run, so the Settings dialog draws its row
@@ -135,7 +143,9 @@ impl Keeper {
         value: Option<&toml::Value>,
     ) -> Settings {
         settings.write(&mut self.store);
-        match (registries().into_iter().find(|s| s.id() == id), value) {
+        let setting = registries().into_iter().find(|s| s.id() == id);
+        self.applied.extend(setting.map(|setting| setting.id()));
+        match (setting, value) {
             (Some(setting), Some(value)) => {
                 if !self.store.set_value(setting, value) {
                     tracing::warn!(target: "settings", "{id} cannot be {value}; not kept");
@@ -213,8 +223,35 @@ impl Keeper {
     /// Takes in a frame's settings at `now`, which the store writes once they have stood
     /// still for a second. Returns how long until they will have, for a frame then.
     pub fn frame(&mut self, now: Instant, settings: &Settings) -> Option<Duration> {
+        self.applied.clear();
         settings.write(&mut self.store);
         self.store.poll(now)
+    }
+
+    /// Takes in a frame's settings as [`frame`](Keeper::frame) does, and returns, with how
+    /// long until they will have stood still, what that changed of `shown`'s values, the
+    /// Settings dialog's rows', as `settings.toml` keeps them (none for an optional
+    /// setting's none): what the main window changed, as View › Touch Mode does, for an
+    /// open Settings to show. A setting [`apply`](Keeper::apply) took since the last frame
+    /// is left out: Settings changed it, or the app hands it Settings itself, and the frame
+    /// may still hold the value it changed from, as the scale, which egui takes at its next
+    /// frame.
+    pub fn frame_shown(
+        &mut self,
+        now: Instant,
+        settings: &Settings,
+        shown: &[&'static dyn Declared],
+    ) -> (Option<Duration>, Vec<(&'static str, Option<toml::Value>)>) {
+        let before: Vec<_> = (shown.iter())
+            .filter(|setting| !self.applied.contains(&setting.id()))
+            .map(|setting| (*setting, self.value(*setting)))
+            .collect();
+        let wait = self.frame(now, settings);
+        let changed = before.into_iter().filter_map(|(setting, was)| {
+            let value = self.value(setting);
+            (value != was).then_some((setting.id(), value))
+        });
+        (wait, changed.collect())
     }
 
     /// When winit reports `Suspended` on Android, as the app leaves the screen: hands what

@@ -232,6 +232,29 @@ fn in_touch_mode_settings_draws_the_names_rows_disabled_saying_why() {
     }
 }
 
+/// Settings open in its own window on the Mac, modeless, takes what View › Toolbar Labels
+/// and View › Touch Mode change from the main window: Toolbar labels shows off, then the
+/// Interface row shows Touch and Open Import is drawn disabled, never waiting for Settings
+/// to open again.
+#[test]
+fn settings_open_beside_the_main_window_shows_what_the_view_menu_changes() {
+    let host = FakeHost::on(OperatingSystem::Mac);
+    let mut harness = settings_opened(&host, false);
+    let mut window = host.draw(OperatingSystem::Mac);
+    host.focus(false);
+    press_action(&mut harness, ActionId::TOOLBAR_LABELS);
+    harness.run();
+    window.run();
+    let labels = window.get_by_role_and_label(Role::Switch, "Toolbar labels");
+    assert_eq!(labels.accesskit_node().toggled(), Some(Toggled::False));
+    press_action(&mut harness, ActionId::TOUCH_MODE);
+    harness.run();
+    window.run();
+    let touch = window.get_by_role_and_label(Role::RadioButton, "Touch");
+    assert_eq!(touch.accesskit_node().toggled(), Some(Toggled::True));
+    open_import_row(&mut window, true);
+}
+
 /// Decision 94: in Touch mode a line of pickers leaves its 44-point buttons their room, so
 /// Colour calibration's CAT tab, whose illuminant's swatch fills its line up to its picker,
 /// is laid inside the Tools panel: nothing past the panel's end, and the Viewer ending
