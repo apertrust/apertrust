@@ -44,6 +44,7 @@ extern crate self as apertrust_tools;
 pub mod about;
 pub mod check;
 mod definition;
+pub mod help;
 pub mod messages;
 pub mod pick;
 pub mod processing;
