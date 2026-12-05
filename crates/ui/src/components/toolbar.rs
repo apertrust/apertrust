@@ -77,6 +77,7 @@ use super::{
 };
 use crate::Tip as _;
 use crate::i18n::Args;
+use crate::theme::holding;
 use crate::touch::{self, Secondary};
 use crate::{Icon, popup, theme, tr, translator};
 
@@ -526,12 +527,27 @@ const SPARE: f32 = 16.0;
 const LABEL_TOP: f32 = 9.0;
 const LABEL_GAP: f32 = 4.0;
 
+/// What a labelled button holds over its word: its icon's square, [`LABEL_TOP`] under its
+/// top, and [`LABEL_GAP`] under that, the word's line starting there.
+const OVER_WORD: f32 = LABEL_TOP + ACTION_ICON + LABEL_GAP;
+
+/// A labelled button's height in theme `t`: `toolbar_item`, or where the caption's line
+/// needs more, the room over its word, the line and 6 points under it (`spacing.s`)
+/// ([`holding`]).
+fn item_height(t: &crate::Theme) -> f32 {
+    holding(
+        t.sizes.toolbar_item,
+        t.text.caption,
+        OVER_WORD + t.spacing.s,
+    )
+}
+
 /// A labelled button's rectangle in the panel `bar`, in theme `t`, `width` wide and centred
-/// on `x`: `toolbar_item` high, centred above the panel's bottom line, so a margin is left
+/// on `x`: [`item_height`] high, centred above the panel's bottom line, so a margin is left
 /// above and below for the focus ring.
 fn labelled_rect(t: &crate::Theme, bar: Rect, x: f32, width: f32) -> Rect {
     let middle = bar.center().y - t.shape.separator_width / 2.0;
-    Rect::from_center_size(pos2(x, middle), vec2(width, t.sizes.toolbar_item))
+    Rect::from_center_size(pos2(x, middle), vec2(width, item_height(t)))
 }
 
 /// The square a labelled button's icon is drawn in, at rest or on its plate while
@@ -612,12 +628,15 @@ impl<'a> Toolbar<'a> {
     }
 
     /// The panel's height in theme `t` with labels `on` or off ([`Toolbar::labels`]): the
-    /// theme's `toolbar_labelled` or `toolbar`. It follows the setting alone, never the
-    /// width. The app sizes the panel it draws
-    /// the Toolbar in, and the window's own buttons placed in it, by this.
+    /// theme's `toolbar_labelled`, or where the words' caption needs more, a labelled
+    /// button's height holding its word and 6 points more (`spacing.s`), half above it
+    /// and half below ([`holding`]); or `toolbar`. It follows the setting and the type
+    /// alone, never the width. The app sizes the panel it draws the Toolbar in, and the
+    /// window's own buttons placed in it, by this.
     pub fn height(t: &crate::Theme, on: bool) -> f32 {
         if on {
-            t.sizes.toolbar_labelled
+            let room = OVER_WORD + 2.0 * t.spacing.s;
+            holding(t.sizes.toolbar_labelled, t.text.caption, room)
         } else {
             t.sizes.toolbar
         }
@@ -1940,7 +1959,7 @@ fn linux_caption_button(ui: &mut Ui, glyph: Icon, name: &str, t: &crate::Theme) 
 }
 
 /// A button with its word under its icon (decision 92, Labels), as the Tools panel's tab
-/// names are set: `toolbar_item` high, centred in the taller panel, 9 points below its top
+/// names are set: `toolbar_item` high, more where its word needs it ([`item_height`]), centred in the taller panel, 9 points below its top
 /// (in Standard's sizes 11 below the panel's), the icon in `text_secondary` in a 22-point
 /// square, as the tabs' icons, so every word stands on one line, 4 points, then the word,
 /// centred, at the caption size, Regular, in `text`. Otherwise an

@@ -33,8 +33,10 @@ use serde::{Deserialize, Serialize};
 use crate::Mode;
 
 pub use font_sizes::FontSizes;
+pub use holding::{holding, line_height};
 
 mod font_sizes;
+mod holding;
 
 /// The built-in themes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -1397,14 +1399,16 @@ pub fn set_theme(ctx: &egui::Context, theme: Theme) {
 }
 
 /// Makes the theme chosen last, the default one before any, current in the mode in use and
-/// at the Font size given, if any: as [`set_theme`], [`set_mode`](crate::set_mode) or
+/// at the Font size given, if any, its heights holding its type
+/// ([`Theme::holding_its_type`]): as [`set_theme`], [`set_mode`](crate::set_mode) or
 /// [`set_font_sizes`] changes one of them.
 pub(crate) fn show(ctx: &egui::Context) {
     let theme = chosen_theme(ctx).in_mode(crate::mode(ctx));
     let theme = match font_sizes(ctx) {
         Some(sizes) => theme.following(&sizes),
         None => theme,
-    };
+    }
+    .holding_its_type();
     ctx.all_styles_mut(|style| theme.apply(style));
     ctx.data_mut(|data| data.insert_temp(theme_id(), Arc::new(theme)));
 }

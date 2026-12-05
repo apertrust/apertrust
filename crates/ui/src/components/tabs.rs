@@ -73,7 +73,7 @@ impl<'a> Tabs<'a> {
     /// Returns the tab the user chose this frame.
     pub fn show(self, ui: &mut Ui) -> Option<usize> {
         let t = theme(ui.ctx());
-        // The tab strip is a row high, 26 points.
+        // The tab strip is a row high, 26 points, more where the type needs it.
         let height = t.sizes.row;
         let (row, list) =
             ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());

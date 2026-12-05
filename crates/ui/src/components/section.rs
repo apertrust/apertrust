@@ -772,7 +772,7 @@ impl<'a> Section<'a> {
                     .scope_builder(
                         UiBuilder::new().max_rect(Rect::from_min_max(
                             pos2(header.left() + margin - hang, header.bottom()),
-                            pos2(header.right() - margin, header.bottom() + 40.0),
+                            pos2(header.right() - margin, header.bottom() + t.sizes.row),
                         )),
                         |ui| {
                             let (disabled, tip) = self.disabled_tabs;
