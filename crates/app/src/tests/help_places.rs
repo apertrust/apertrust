@@ -38,18 +38,67 @@ fn page(topic: &str) -> String {
 fn choose_help(harness: &mut Harness<'_, Bench>, opener: &str) {
     harness.get_by_role_and_label(Role::Button, opener).click();
     harness.run();
+    choose_last_help(harness, opener);
+}
+
+/// Help chosen in the menu open, `what`: its last item.
+fn choose_last_help(harness: &mut Harness<'_, Bench>, what: &str) {
     let items: Vec<String> = (harness.query_all_by_role(Role::MenuItem))
         .filter_map(|item| item.accesskit_node().label())
         .collect();
     assert_eq!(
         items.last().map(String::as_str),
         Some("Help"),
-        "{opener}: {items:?}"
+        "{what}: {items:?}"
     );
     harness
         .get_by_role_and_label(Role::MenuItem, "Help")
         .click();
     harness.run();
+}
+
+/// Where each place's menu opens: the browser bar's options and the Browser's own menu on
+/// a right-click, on the bar and on the list's empty space; the Tools panel's ⋮ on a
+/// click; the toolbar menu on a right-click on Undo. Each with the topic its Help opens.
+const PLACES: [(&str, &str); 4] = [
+    ("browser bar", "browser"),
+    ("browser", "browser"),
+    ("tools panel", "tools-panel"),
+    ("toolbar", "toolbar"),
+];
+
+/// Opens the menu of `place` ([`PLACES`]), checking it is that menu, by its name.
+fn open_place(harness: &mut Harness<'_, Bench>, place: &str) {
+    let rect =
+        |harness: &Harness<'_, Bench>, role, name| harness.get_by_role_and_label(role, name).rect();
+    match place {
+        "browser bar" => {
+            let bar = rect(harness, Role::Toolbar, "Browser bar");
+            right_click_at(harness, bar.center());
+        }
+        "browser" => {
+            let list = rect(harness, Role::List, "Browser");
+            right_click_at(harness, list.center());
+        }
+        "tools panel" => {
+            harness
+                .get_by_role_and_label(Role::Button, "Tab options")
+                .click();
+            harness.run();
+        }
+        "toolbar" => {
+            let undo = rect(harness, Role::Button, "Undo");
+            right_click_at(harness, undo.center());
+        }
+        other => panic!("no place {other}"),
+    }
+    let menu = match place {
+        "browser bar" => "Browser options",
+        "browser" => "Browser",
+        "tools panel" => "Tab options",
+        _ => "Toolbar",
+    };
+    assert!(menu_open(harness, menu), "{place}: {menu}");
 }
 
 /// A Tools panel tool's ⋯ ends with Help, which opens its page: a processing tool's under
@@ -118,4 +167,76 @@ fn the_import_tool_s_options_take_no_help() {
         "{:?}",
         words(import)
     );
+}
+
+/// The browser bar's options, the Browser's own menu, the Tools panel's ⋮ and the toolbar
+/// menu each end with Help, a line before it, which opens the place's page.
+#[test]
+fn each_place_s_menu_ends_with_help_opening_its_page() {
+    for (place, topic) in PLACES {
+        let mut harness = helped(agreed());
+        harness.run();
+        open_place(&mut harness, place);
+        choose_last_help(&mut harness, place);
+        assert_eq!(harness.state().stand.urls(), [page(topic)], "{place}");
+    }
+}
+
+/// On Windows, until its task dialog is built, each place's Help is drawn disabled with
+/// Help › Apertrust Guide's reason, its address not yet agreed to, and opens nothing.
+#[test]
+fn without_alerts_each_place_s_help_is_disabled_saying_why() {
+    let os = OperatingSystem::Windows;
+    for (place, _) in PLACES {
+        let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
+        harness.run();
+        open_place(&mut harness, place);
+        let item = harness.get_by_role_and_label(Role::MenuItem, "Help");
+        assert!(item.accesskit_node().is_disabled(), "{place}");
+        let why = item.accesskit_node().description().unwrap_or_default();
+        assert!(why.contains("can’t be shown here yet"), "{place}: {why}");
+        item.click();
+        harness.run();
+        assert!(
+            harness.state().stand.urls().is_empty(),
+            "{place}: nothing opens"
+        );
+    }
+}
+
+/// The bench on `os` with Import open inside the main window, on a card, and Help's
+/// settings `help`.
+fn importing(os: OperatingSystem, help: settings::Help) -> Harness<'static, Bench> {
+    let settings = Settings {
+        help,
+        import_opens: components::ImportWindow::Inside,
+        ..Settings::default()
+    };
+    let mut harness = bench_in(os, &settings, egui::vec2(1440.0, 900.0), 1.0);
+    harness.run();
+    let ctx = harness.ctx.clone();
+    let sheet = crate::testing::import::on_card();
+    harness.state_mut().answer(Ask::Task(Box::new(sheet)), &ctx);
+    harness.run();
+    harness
+}
+
+/// The Import sheet's Help, at its footer's start, opens the page `import`; on Windows,
+/// its address not yet agreed to, it is drawn disabled, saying why, and opens nothing.
+#[test]
+fn the_import_sheet_s_help_opens_its_page() {
+    let mut harness = importing(OperatingSystem::Nix, agreed());
+    harness.get_by_role_and_label(Role::Button, "Help").click();
+    harness.run();
+    assert_eq!(harness.state().stand.urls(), [page("import")]);
+
+    let os = OperatingSystem::Windows;
+    let mut harness = importing(os, settings::Help::default());
+    let help = harness.get_by_role_and_label(Role::Button, "Help");
+    assert!(help.accesskit_node().is_disabled());
+    let why = help.accesskit_node().description().unwrap_or_default();
+    assert!(why.contains("can’t be shown here yet"), "{why}");
+    help.click();
+    harness.run();
+    assert!(harness.state().stand.urls().is_empty(), "nothing opens");
 }

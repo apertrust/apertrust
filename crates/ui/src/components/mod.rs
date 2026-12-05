@@ -51,6 +51,7 @@ mod field_well;
 mod fields_row;
 mod grid_cell;
 mod group;
+mod help_button;
 mod histogram;
 mod hue_curve;
 mod icon_button;
@@ -116,6 +117,7 @@ pub use grid_cell::{
     ColourLabels, GridCell, GridCellOutput, RatingNotes, rating_notes, set_rating_notes,
 };
 pub use group::{PlainGroup, group_label_text};
+pub use help_button::HelpButton;
 pub use histogram::{
     Channel, Clipped, Histogram, HistogramAction, HistogramBins, Scale, Scope, ScopeView,
     VectorscopeBins, WaveformBins,

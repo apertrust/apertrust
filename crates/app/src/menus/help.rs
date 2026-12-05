@@ -23,9 +23,10 @@ use super::bar::tip_words;
 use crate::actions::{self, ActionId, Bound, State};
 
 /// Help at the end of `entries`, a line before it where they hold anything: the item of
-/// `id`, `section-help` in a tool's ⋯, in its action's words with no keys, enabled where
-/// Help runs ([`actions::helps`]), else drawn disabled saying why
-/// ([`actions::why_unavailable`]). Nothing for an action the registry does not declare.
+/// `id`, `section-help` in a tool's ⋯ or `help` in a place's menu, in its action's words
+/// with no keys, enabled where its action can run in `state`, else drawn disabled, saying
+/// why where Help cannot run ([`actions::why_unavailable`]). Nothing for an action the
+/// registry does not declare.
 pub fn add_help(
     entries: &mut Vec<popup::Entry>,
     id: ActionId,
@@ -36,7 +37,7 @@ pub fn add_help(
     let Some(action) = bound.registry.action(id) else {
         return;
     };
-    let mut item = popup::Item::new(id.0, tr.text(action.message)).enabled(actions::helps(state));
+    let mut item = popup::Item::new(id.0, tr.text(action.message)).enabled(action.enabled(state));
     if let Some(why) = actions::why_unavailable(id, state) {
         item = item.tip(tip_words(why, tr));
     }

@@ -33,8 +33,8 @@ use crate::actions::{ActionId, Emit, Intent, SectionMove, State};
 use crate::settings::Settings;
 use crate::tool_panel::Change;
 use crate::{
-    Shell, actions, cursors, declaration, dialog_host, export, find, menus, pickers, tool_panel,
-    workspaces, zoom,
+    Shell, actions, cursors, declaration, dialog_host, export, find, help, menus, pickers,
+    tool_panel, workspaces, zoom,
 };
 
 /// The workspace as the Tools panel shows it (decision 96; `docs/gui.md`, Workspaces): the
@@ -1009,9 +1009,12 @@ impl Shell {
         let workspaces = self.workspace_items(&ctx);
         let add = (self.adding_to(None)).and_then(|tab| self.add_tool_entry(&ctx, tab));
         let items = menus::tools_panel(&ctx, self.bound(), state, tip, &workspaces, add);
+        let mut last = Vec::new();
+        menus::add_help(&mut last, ActionId::HELP, self.bound(), state, &words);
         match TabBar::new(&tabs, chosen, self.tab_names_shown())
             .customise(false)
             .items(items)
+            .last(last)
             .dot(says.as_deref())
             .focus(self.workspace.focus_tab.take())
             .show(ui)
@@ -1026,7 +1029,10 @@ impl Shell {
                     self.add_tool(tab, tool, state, &ctx);
                     None
                 }
-                None => menus::chosen(&self.registry, &id),
+                None => {
+                    let chosen = menus::chosen(&self.registry, &id);
+                    self.place_help(chosen, help::Place::ToolsPanel)
+                }
             },
             Some(TabBarAction::Menu(asked)) => {
                 self.open_tab_menu(&ctx, asked.tab, asked.at, asked.opener);

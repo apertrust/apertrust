@@ -31,7 +31,7 @@ use crate::menus::{Opened, context_popup};
 use crate::mirror::Mirror;
 use crate::opening::stay_closed;
 use crate::shell::PanelPlace;
-use crate::{App, actions, collections, folder, menus, rating, selection, thumbnails};
+use crate::{App, actions, collections, folder, help, menus, rating, selection, thumbnails};
 
 impl App {
     /// The Browser in its panel, `frame`, cut by a bottom sheet under it
@@ -67,7 +67,8 @@ impl App {
     /// menu keys, opens its photo's menu, the photo made active first unless it is already
     /// ([`App::thumbnail_menu`]); a right-click on its empty space, or the menu keys with no cell
     /// focused, opens its own ([`browser_menu`]). Returns the action a choice in the browser bar's
-    /// menus, its Labels, the cell's menu or the Browser's own runs.
+    /// menus, its Labels, the cell's menu or the Browser's own runs; Help in the bar's options or
+    /// its own menu asks for the Browser's page of the Apertrust Guide (decision 97).
     pub(crate) fn browser(&mut self, ui: &mut egui::Ui, lines: usize) -> Option<ActionId> {
         self.thumbnails.sync(ui.ctx(), &self.mirror.folder);
         let browser = self.shell.browser;
@@ -77,6 +78,8 @@ impl App {
         let side = browser.thumbnails.side() * if browser.square_thumbnails { 1.5 } else { 1.0 };
         let size = thumbnails::size_for(side, ui.pixels_per_point());
         let selecting = self.selecting();
+        // Help in the browser bar's options rests where it cannot run, saying why.
+        let help_why = help::why_not(&self.shell.help, ui.ctx());
         let (picked, asked, bar, menu, space, rated, select_mode) = {
             let mirror = &self.mirror;
             let textures = &self.thumbnails;
@@ -107,7 +110,8 @@ impl App {
                 .labels(browser.labels)
                 .square(browser.square_thumbnails)
                 // Photos opened alone are no collection the session selects in.
-                .several(listing.is_some());
+                .several(listing.is_some())
+                .help_unavailable(help_why.as_deref());
             if listing.is_some() {
                 // Select mode is offered where several photos can be selected.
                 panel = panel.select_mode(selecting);
@@ -139,7 +143,9 @@ impl App {
             });
             let shown = order.get(output.shown).unwrap_or_default();
             let asked = (self.thumbnails_asked).command(&mirror.folder, shown, size);
-            let (bar, space) = (output.bar, output.space_menu);
+            let bar = (output.bar.map(|chosen| ActionId(chosen.id())))
+                .or(output.help.then_some(ActionId::HELP));
+            let space = output.space_menu;
             (picked, asked, bar, menu, space, rated, output.select_mode)
         };
         if let Some(on) = select_mode {
@@ -185,7 +191,9 @@ impl App {
         let id = ui.make_persistent_id("browser menu");
         let state = self.state(ui.ctx());
         let own = browser_menu(ui.ctx(), id, space, self.shell.bound(), &state);
-        bar.map(|chosen| ActionId(chosen.id())).or(chosen).or(own)
+        // Help, from the browser bar's options or the Browser's own menu, opens its page.
+        let chosen = bar.or(chosen).or(own);
+        self.shell.place_help(chosen, help::Place::Browser)
     }
 
     /// A thumbnail's menu (decision 91), the popup `id`, asked for on a cell this frame by

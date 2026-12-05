@@ -27,7 +27,7 @@
 //! a golden image.
 
 use apertrust_ui::components::{
-    ButtonOrder, COLUMN_LEAST, Checks, PanelEdgeAction, Sheet, SheetCell, ThumbnailSize,
+    COLUMN_LEAST, Checks, PanelEdgeAction, Sheet, SheetCell, ThumbnailSize,
 };
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::testing::harness;
@@ -48,6 +48,7 @@ struct State {
     at_start: bool,
     primary: usize,
     close: usize,
+    help: usize,
     widths: Vec<f32>,
 }
 
@@ -92,6 +93,7 @@ fn drawn(
         at_start,
         primary: 0,
         close: 0,
+        help: 0,
         widths: Vec::new(),
     };
     let mut harness = harness()
@@ -123,6 +125,7 @@ fn drawn(
                 };
                 state.primary += usize::from(out.primary);
                 state.close += usize::from(out.close);
+                state.help += usize::from(out.help);
                 if let Some(apertrust_ui::components::PanelEdgeAction::Resize(width)) = out.column {
                     state.widths.push(width);
                 }
@@ -366,15 +369,10 @@ fn f6_moves_among_three_regions_landing_on_the_active_cell() {
         harness.run();
         stops.push(focused(&harness).unwrap_or_default());
     }
-    // The column's first stop, the footer's first, then the grid's active cell again. The
-    // footer's first is the platform's: the primary button first on Windows, Close first
-    // elsewhere.
-    let first = match ButtonOrder::platform().arrange(2, 0, Some(1))[0] {
-        0 => "Import 32 photos",
-        _ => "Close",
-    };
+    // The column's first stop, the footer's first, Help at its start, then the grid's
+    // active cell again.
     assert_eq!(stops[0], "Import");
-    assert_eq!(stops[1], first);
+    assert_eq!(stops[1], "Help");
     assert_eq!(stops[2], "DSCF1009.RAF");
     assert_eq!(stops[3], "Import");
     harness.key_press_modifiers(Modifiers::SHIFT, Key::F6);
@@ -716,18 +714,18 @@ fn the_mac_has_no_access_keys() {
     assert_eq!((harness.state().close, harness.state().primary), (0, 0));
 }
 
+/// The footer's Help, at its start, is reported pressed, and nothing else with it.
 #[test]
-fn help_is_drawn_disabled_saying_it_comes_later() {
+fn help_at_the_footer_s_start_is_reported_pressed() {
     let mut harness = wide();
     let help = harness.get_by_role_and_label(Role::Button, "Help");
-    assert!(help.accesskit_node().is_disabled());
-    assert_eq!(
-        help.accesskit_node().description().as_deref(),
-        Some("Comes in a later version")
-    );
-    help.hover();
+    assert!(!help.accesskit_node().is_disabled());
+    let close = harness.get_by_role_and_label(Role::Button, "Close").rect();
+    assert!(help.rect().right() < close.left());
+    help.click();
     harness.run();
-    assert!(harness.query_by_label("Comes in a later version").is_some());
+    let state = harness.state();
+    assert_eq!((state.help, state.primary, state.close), (1, 0, 0));
 }
 
 #[test]
@@ -818,14 +816,11 @@ fn one_photo(size: egui::Vec2, zoom: ThumbnailSize) -> Harness<'static, Vec<f32>
 fn f6_passes_over_a_column_with_nothing_to_focus() {
     let mut harness = one_photo(vec2(1280.0, 720.0), ThumbnailSize::Medium);
     assert_eq!(focused(&harness).as_deref(), Some("DSCF1001.RAF"));
-    let first = match ButtonOrder::platform().arrange(2, 0, Some(1))[0] {
-        0 => "Import",
-        _ => "Close",
-    };
+    // The footer's first stop, Help at its start.
     harness.key_press(Key::F6);
     harness.run();
     harness.run();
-    assert_eq!(focused(&harness).as_deref(), Some(first));
+    assert_eq!(focused(&harness).as_deref(), Some("Help"));
     harness.key_press_modifiers(Modifiers::SHIFT, Key::F6);
     harness.run();
     harness.run();
@@ -894,15 +889,11 @@ fn in_a_window_the_active_cell_takes_the_focus_and_the_keys_are_the_same() {
         harness.run();
         stops.push(focused(&harness).unwrap_or_default());
     }
-    let first = match ButtonOrder::platform().arrange(2, 0, Some(1))[0] {
-        0 => "Import 32 photos",
-        _ => "Close",
-    };
-    assert_eq!(stops, ["Import", first, "DSCF1009.RAF"]);
+    assert_eq!(stops, ["Import", "Help", "DSCF1009.RAF"]);
     harness.key_press_modifiers(Modifiers::SHIFT, Key::F6);
     harness.run();
     harness.run();
-    assert_eq!(focused(&harness).as_deref(), Some(first));
+    assert_eq!(focused(&harness).as_deref(), Some("Help"));
     harness.key_press(Key::F6);
     harness.run();
     harness.run();

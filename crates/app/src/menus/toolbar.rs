@@ -200,9 +200,10 @@ pub fn toolbar_added(id: &str) -> Option<&'static str> {
 }
 
 /// The toolbar menu (decision 92), on a right-click anywhere on the Toolbar: Toolbar Labels,
-/// checked while on, and Customise Toolbar…. Nothing in it changes the arrangement, which,
-/// Reset Toolbar included, is the customise mode's alone. Each item is its registry
-/// action's; none shows its keys, as context menus show none.
+/// checked while on, Customise Toolbar…, then Help, a line before it, opening the Guide's
+/// page of the Toolbar (decision 97). Nothing in it changes the arrangement, which, Reset
+/// Toolbar included, is the customise mode's alone. Each item is its registry action's;
+/// none shows its keys, as context menus show none.
 pub(super) fn toolbar_items(
     bound: Bound<'_>,
     state: &State,
@@ -218,7 +219,9 @@ pub(super) fn toolbar_items(
         })
     };
     let items = [ActionId::TOOLBAR_LABELS, ActionId::CUSTOMISE_TOOLBAR];
-    items.into_iter().filter_map(item).map(Into::into).collect()
+    let mut entries = items.into_iter().filter_map(item).map(Into::into).collect();
+    super::add_help(&mut entries, ActionId::HELP, bound, state, tr);
+    entries
 }
 
 #[cfg(test)]

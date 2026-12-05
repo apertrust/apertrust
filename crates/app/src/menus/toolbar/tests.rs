@@ -64,7 +64,7 @@ fn toolbar_menu(item: Option<&'static str>, state: &State, os: OperatingSystem) 
 
 /// Decision 92: on Guides, the toolbar menu opens Guides' own menu first, named Guides:
 /// darktable's ten types, the one in use checked, a line, Flip ▸ with its four, a line,
-/// then the toolbar menu's entries, Toolbar Labels first. None shows its keys. Elsewhere
+/// then the toolbar menu's entries, Toolbar Labels first and Help last. None shows its keys. Elsewhere
 /// on the Toolbar it is the toolbar menu alone.
 #[test]
 fn guides_opens_its_own_menu_then_the_toolbar_menu() {
@@ -95,6 +95,8 @@ fn guides_opens_its_own_menu_then_the_toolbar_menu() {
                 "—",
                 "Toolbar labels",
                 "Customise toolbar…",
+                "—",
+                "Help",
             ],
             "{os:?}"
         );
@@ -310,8 +312,9 @@ fn add_lists_what_is_not_placed() {
     assert_eq!(toolbar_added("toolbar-add/undo"), Some("undo"));
 }
 
-/// Decision 92: the toolbar menu, named Toolbar, holds Toolbar Labels, checked while the
-/// labels are on, and Customise Toolbar…, enabled, the same on an item, on the empty
+/// Decisions 92 and 97: the toolbar menu, named Toolbar, holds Toolbar Labels, checked
+/// while the labels are on, Customise Toolbar…, enabled, and Help, a line before it, the
+/// same on an item, on the empty
 /// areas and on the menu button: no Hide and no Reset Toolbar, since arranging and its
 /// reset are the customise mode's alone. None shows keys.
 #[test]
@@ -335,6 +338,8 @@ fn the_toolbar_menu_holds_its_items_as_their_states_say() {
                 &None,
             ),
             line("customise-toolbar", "Customise toolbar…", true, None, &None),
+            line("-", "", false, None, &None),
+            line("help", "Help", true, None, &None),
         ]
     };
     for labels in [true, false] {
@@ -354,14 +359,14 @@ fn the_toolbar_menu_holds_its_items_as_their_states_say() {
         let labels = state.checked.contains(ActionId::TOOLBAR_LABELS);
         assert_eq!(toolbar_lines(&mac), rest(labels), "{item}");
     }
-    // Under a modal dialog nothing runs: Toolbar Labels rests.
+    // Under a modal dialog nothing runs: Toolbar Labels and Help rest.
     let modal = State {
         modal: true,
         ..everything()
     };
     let lines = toolbar_lines(&toolbar_menu(Some("undo"), &modal, OperatingSystem::Nix));
     let ids: Vec<&str> = lines.iter().map(|(id, ..)| id.as_str()).collect();
-    assert_eq!(ids, ["toolbar-labels", "customise-toolbar"]);
+    assert_eq!(ids, ["toolbar-labels", "customise-toolbar", "-", "help"]);
     assert!(
         lines.iter().all(|(_, _, enabled, ..)| !enabled),
         "{lines:?}"

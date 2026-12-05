@@ -531,7 +531,8 @@ pub(crate) fn batch(ctx: &egui::Context, bound: Bound<'_>, state: &State) -> Vec
 /// The Browser's own menu, on its empty space (decision 91): Select All and Select None,
 /// a line, then the browser bar's options, built from the list the browser bar builds its
 /// own from ([`BrowserBarAction::OPTIONS`]), so the two hold the same items: Show Labels,
-/// then Position ▸. Each item is its registry action's, drawn disabled where it cannot
+/// then Position ▸, then Help, a line before it ([`super::add_help`]). Each item is its
+/// registry action's, drawn disabled where it cannot
 /// run, as the menu bar draws it: with no photos Show Labels rests, as View › Show Labels
 /// does, where the browser bar's own menu keeps it. None shows its keys, as the browser
 /// bar's and macOS's context menus show none.
@@ -555,17 +556,16 @@ fn browser_items(
         .filter_map(item)
         .collect();
     entries.push(popup::Entry::Separator);
-    entries.extend(
-        BrowserBarAction::OPTIONS
-            .iter()
-            .filter_map(|option| match *option {
-                BarOption::Choice(action) => chosen(&action),
-                BarOption::Submenu { title, choices } => {
-                    let items = choices.iter().filter_map(chosen).collect();
-                    Some(popup::Submenu::new(title, tr.text(title), items).into())
-                }
-            }),
-    );
+    for option in BrowserBarAction::OPTIONS {
+        match option {
+            BarOption::Choice(action) => entries.extend(chosen(&action)),
+            BarOption::Submenu { title, choices } => {
+                let items = choices.iter().filter_map(chosen).collect();
+                entries.push(popup::Submenu::new(title, tr.text(title), items).into());
+            }
+            BarOption::Help => super::add_help(&mut entries, ActionId::HELP, bound, state, tr),
+        }
+    }
     entries
 }
 

@@ -190,6 +190,9 @@ impl Shell {
                     self.help_on_tool(tool);
                 }
             }
+            // Run on its place by the place's menu alone ([`Shell::place_help`]): with no
+            // place it never runs from here.
+            Intent::HelpHere => {}
             // Run on its step by the step's menu alone ([`Shell::step_menu`]): with no step
             // it never runs from here.
             Intent::HistoryStep(_) => {}

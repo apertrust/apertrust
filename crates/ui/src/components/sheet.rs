@@ -79,7 +79,7 @@ use super::grid_cell::CellMark;
 use super::plate::{Plate, Touch, paint_focus, paint_plate};
 use super::tools_panel::{restore, scroll_area};
 use super::{
-    Button, ButtonOrder, CellCheck, CellPicture, CheckGesture, GridCell, IconButton, PanelEdge,
+    Button, ButtonOrder, CellCheck, CellPicture, CheckGesture, GridCell, HelpButton, PanelEdge,
     PanelEdgeAction, ThumbnailSize, ToolButton, ViewerBar, focus_tab, middle_cut, pull_down,
     truncated, wrapped_tab,
 };
@@ -184,6 +184,8 @@ pub struct SheetOutput<R> {
     pub primary: bool,
     /// Close pressed, by the pointer, Esc or Cmd+.
     pub close: bool,
+    /// The footer's Help pressed: the caller opens the Apertrust Guide's page of the sheet.
+    pub help: bool,
     /// What was done to the column's edge.
     pub column: Option<PanelEdgeAction>,
     /// The photos whose cells were drawn.
@@ -210,6 +212,7 @@ pub struct Sheet<'a, F: Fn(usize) -> SheetCell<'a>> {
     summary: Summary<'a>,
     primary: &'a str,
     why_not: Option<&'a str>,
+    help_why_not: Option<&'a str>,
     order: ButtonOrder,
     focus_given: bool,
     message: Option<GridMessage<'a>>,
@@ -254,6 +257,7 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
             summary: Summary::default(),
             primary: "",
             why_not: None,
+            help_why_not: None,
             order: ButtonOrder::platform(),
             focus_given: false,
             message: None,
@@ -312,6 +316,13 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
     pub fn primary(mut self, words: &'a str, why_not: Option<&'a str>) -> Self {
         self.primary = words;
         self.why_not = why_not;
+        self
+    }
+
+    /// Why the footer's Help cannot run, translated, where it cannot: drawn disabled,
+    /// saying so ([`HelpButton`]). It runs by default.
+    pub fn help_unavailable(mut self, why: Option<&'a str>) -> Self {
+        self.help_why_not = why;
         self
     }
 
@@ -482,6 +493,7 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
             select,
             primary,
             close,
+            help: pressed.help,
             column: resized,
             shown,
             inner,
@@ -731,7 +743,6 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
     /// The footer in `rect`: Help, the summary, Close and the primary button, their words
     /// marking their access keys, Close's `close_words`.
     fn footer(&self, ui: &mut Ui, t: &Theme, rect: Rect, close_words: &str) -> Pressed {
-        let ctx = ui.ctx().clone();
         ui.painter().hline(
             rect.x_range(),
             rect.top() + t.shape.hairline / 2.0,
@@ -744,13 +755,7 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
                 .layout(Layout::left_to_right(Align::Center)),
         );
         row.spacing_mut().item_spacing.x = t.spacing.m;
-        // Help, until the Apertrust Guide is built: disabled, saying so.
-        let later = tr(&ctx, "sheet-help-later");
-        let help = IconButton::new(Icon::Help, &tr(&ctx, "sheet-help"))
-            .tip(&later)
-            .enabled(false)
-            .show(&mut row);
-        ctx.accesskit_node_builder(help.id, |node| node.set_description(later.clone()));
+        let help = HelpButton::new(self.help_why_not).show(&mut row);
         // The buttons at the end, never cut, in the platform's order: the primary first in
         // the request, Close second.
         let words = [self.primary, close_words];
@@ -761,7 +766,10 @@ impl<'a, F: Fn(usize) -> SheetCell<'a>> Sheet<'a, F> {
         let room = (row.available_width() - buttons - t.spacing.m).max(0.0);
         let (lines, _) = row.allocate_exact_size(vec2(room, inner.height()), Sense::hover());
         self.summary_lines(&mut row, t, lines);
-        let mut pressed = Pressed::default();
+        let mut pressed = Pressed {
+            help,
+            ..Pressed::default()
+        };
         for i in self.order.arrange(2, 0, Some(1)) {
             if i == 0 {
                 let mut button = Button::new(self.primary)
@@ -1113,6 +1121,7 @@ struct Grid {
 struct Pressed {
     primary: bool,
     close: bool,
+    help: bool,
 }
 
 /// The grid's width that keeps two cells of `size` and the Select buttons whole, in points:

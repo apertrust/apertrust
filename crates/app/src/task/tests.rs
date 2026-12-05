@@ -133,6 +133,7 @@ fn a_task_window_asks_what_its_content_asks_and_closes_as_it_closes() {
         choose_folder: true,
         folder_start: Some(PathBuf::from("/Users/anna/Pictures")),
         started: Some(3),
+        help: Some(Topic::new("import")),
     };
     let (window, seen) = window(first);
     for os in [OperatingSystem::Mac, OperatingSystem::Nix] {
@@ -154,6 +155,7 @@ fn a_task_window_asks_what_its_content_asks_and_closes_as_it_closes() {
         Asked::Column(450.0),
         Asked::Started(3),
         Asked::ChooseFolder(Some(PathBuf::from("/Users/anna/Pictures"))),
+        Asked::Help(Topic::new("import")),
     ];
     let expected: Vec<Output> = asked
         .into_iter()
@@ -342,6 +344,7 @@ fn a_task_inside_draws_on_its_inset_panel_and_asks_what_it_asks_in_a_window() {
         choose_folder: true,
         folder_start: None,
         started: Some(3),
+        help: Some(Topic::new("import")),
     };
     let ctx = egui::Context::default();
     let (inside, seen) = inside(first, &ctx);
@@ -365,6 +368,7 @@ fn a_task_inside_draws_on_its_inset_panel_and_asks_what_it_asks_in_a_window() {
         Asked::Column(450.0),
         Asked::Started(3),
         Asked::ChooseFolder(None),
+        Asked::Help(Topic::new("import")),
     ];
     assert_eq!(asked, expected);
     assert!(closed);

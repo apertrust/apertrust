@@ -29,7 +29,8 @@
 //!
 //! ⋮ holds the app's items first, registry actions such as Show Hidden Tools and
 //! Workspace ▸, a line, then the tab bar's own, Show tab names, disabled in Touch mode,
-//! which always shows the names (decision 94), and Customise tabs…. It may
+//! which always shows the names (decision 94), and Customise tabs…, then the app's last
+//! items, Help, a line before them (decision 97). It may
 //! carry a dot, `accent` and 6 points, at its top end, saying why in its tooltip, to screen
 //! readers as its description and once, politely, as the dot appears (decision 96).
 //!
@@ -108,6 +109,7 @@ pub struct TabBar<'a> {
     names: bool,
     customise: bool,
     items: Vec<Entry>,
+    last: Vec<Entry>,
     dot: Option<&'a str>,
     /// The tab to give the focus this frame, where it shows.
     focus: Option<usize>,
@@ -139,6 +141,7 @@ impl<'a> TabBar<'a> {
             names,
             customise: true,
             items: Vec::new(),
+            last: Vec::new(),
             dot: None,
             focus: None,
         }
@@ -163,6 +166,13 @@ impl<'a> TabBar<'a> {
     /// a submenu's item's too, comes back as [`TabBarAction::Chosen`] with its id.
     pub fn items(mut self, items: Vec<Entry>) -> Self {
         self.items = items;
+        self
+    }
+
+    /// The app's items last in ⋮, after the tab bar's own, a line before them: Help
+    /// (decision 97). A choice comes back as [`TabBarAction::Chosen`] with its id.
+    pub fn last(mut self, items: Vec<Entry>) -> Self {
+        self.last = items;
         self
     }
 
@@ -399,7 +409,7 @@ impl<'a> TabBar<'a> {
         let said = self.dot.unwrap_or_default();
         let at = options_rect.left_top();
         super::announce(ui, list.id.with("dot live region"), at, said);
-        let items = self.items;
+        let (items, last) = (self.items, self.last);
         let chosen = pull_down(ui, &options, &name, || {
             let mut entries = items;
             if !entries.is_empty() {
@@ -419,6 +429,10 @@ impl<'a> TabBar<'a> {
                     .enabled(self.customise)
                     .into(),
             );
+            if !last.is_empty() {
+                entries.push(Entry::Separator);
+                entries.extend(last);
+            }
             entries
         });
         match chosen {

@@ -63,11 +63,11 @@ use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::{Icon, Locale, translator};
 use eframe::egui;
 
-use crate::SendCommand;
 use crate::format::{file_name, home_relative, naive, size};
 use crate::task::{self, Place, Shown};
 use crate::tool_panel::header::Head;
 use crate::tool_panel::utility;
+use crate::{SendCommand, help};
 
 pub mod cards;
 pub mod source;
@@ -1180,6 +1180,8 @@ impl task::Content for ImportSheet {
         let checked_said = with("import-grid-checked", &counts);
         let primary = with("import-primary", &[("count", checked as f64)]);
         let why_not = self.why_not(&words);
+        // The footer's Help rests where it cannot run, saying why (decision 97).
+        let help_why = help::why_not(&given.settings.help, &ctx);
         let bar_counts = self.counts(&words);
         let bar_name = words.text("import-bar-name");
         let selects: Vec<(Select, String)> = (Select::ALL.into_iter())
@@ -1255,6 +1257,7 @@ impl task::Content for ImportSheet {
         .column(place.column, place.at_start)
         .order(place.order)
         .primary(&primary, why_not.as_deref())
+        .help_unavailable(help_why.as_deref())
         // A card's import is the name typed and Return: Import name has the focus.
         .focus_given(name_first)
         .in_window(given.in_window)
@@ -1327,6 +1330,7 @@ impl task::Content for ImportSheet {
             groups: self.tool.take_toggled(),
             choose_folder,
             folder_start: choose_folder.then(|| self.tool.folder_start()).flatten(),
+            help: out.help.then(|| help::Place::Import.topic()),
         }
     }
 

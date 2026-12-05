@@ -142,6 +142,7 @@ impl Action {
             | Intent::Enable(_)
             | Intent::Section(_)
             | Intent::SectionHelp
+            | Intent::HelpHere
             | Intent::HistoryStep(_)
             | Intent::Job(_) => None,
         }
@@ -266,7 +267,7 @@ pub fn helps(state: &State) -> bool {
 
 /// The actions that open the Apertrust Guide, which rest where Help cannot run
 /// ([`helps`]).
-const HELP: [ActionId; 2] = [ActionId::GUIDE, ActionId::SECTION_HELP];
+const HELP: [ActionId; 3] = [ActionId::GUIDE, ActionId::HELP, ActionId::SECTION_HELP];
 
 /// Whether Open… and Open Folder… can run: where the person's files can be read
 /// ([`files`]) and no modal dialog is open.
@@ -572,6 +573,18 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: |s| helps(s) && no_modal_dialog(s),
         emits: Emit::Intent(Intent::Help(None)),
+    },
+    // Help in a place's menu, the browser bar's options, the Tools panel's ⋮ and the
+    // toolbar menu: run on its place by that menu alone (`Shell::place_help`), with no
+    // default key; resting, as the menus do, under a modal dialog.
+    Action {
+        id: ActionId::HELP,
+        message: "action-help",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| helps(s) && no_modal_dialog(s),
+        emits: Emit::Intent(Intent::HelpHere),
     },
     // Help › Show Log, logging on or off: off, the window says where to turn it on. Never
     // disabled: the log window opens beside any dialog, and in Touch mode inside the main

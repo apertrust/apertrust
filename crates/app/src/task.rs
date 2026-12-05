@@ -43,6 +43,7 @@
 use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::{Command, LibraryEvent};
+use apertrust_tools::help::Topic;
 use apertrust_ui::Mode;
 use apertrust_ui::components::{ButtonOrder, ImportWindow, PanelEdgeAction};
 use eframe::egui;
@@ -72,6 +73,8 @@ pub enum Asked {
     /// The size its window was left at, in points without the host's frame, to open at
     /// next (`<task>.window_size`).
     Sized(egui::Vec2),
+    /// The Apertrust Guide's page of this topic, its footer's Help pressed (decision 97).
+    Help(Topic),
 }
 
 /// Where a task's tool column is: its kept width, and whether it is at the window's
@@ -103,6 +106,8 @@ pub struct Shown {
     /// The job it started this frame, by its command's number, as Import's primary button
     /// sends `Import`: quitting waits for it, and its destination opens as it ends.
     pub started: Option<u64>,
+    /// The Guide's page its footer's Help asked for this frame, Import's `import`.
+    pub help: Option<Topic>,
 }
 
 /// What a task's form gives its content each frame: the settings as it opened, which its
@@ -313,6 +318,9 @@ pub fn asked(shown: Shown, place: &mut Place) -> Vec<Asked> {
     }
     if shown.choose_folder {
         asked.push(Asked::ChooseFolder(shown.folder_start));
+    }
+    if let Some(topic) = shown.help {
+        asked.push(Asked::Help(topic));
     }
     asked
 }

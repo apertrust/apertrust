@@ -120,6 +120,13 @@ pub fn offered(help: &settings::Help, os: OperatingSystem) -> bool {
     runs(alerts, help.allowed.as_deref(), &help.url)
 }
 
+/// Why a button or item offering Help outside the shell's actions rests, the browser bar's
+/// options, the Import sheet's and Settings' footers: where Help cannot run here
+/// ([`offered`]), saying so; none where it can.
+pub fn why_not(help: &settings::Help, ctx: &egui::Context) -> Option<String> {
+    (!offered(help, ctx.os())).then(|| tr(ctx, NO_ALERT))
+}
+
 /// A place offering Help that is not a tool (decision 97), each with its own topic: a
 /// tool's comes from its kind and id (`apertrust_tools::help::tool`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
