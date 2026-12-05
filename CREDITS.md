@@ -520,11 +520,13 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - windows-future 0.3.2: MIT OR Apache-2.0
 - windows-implement 0.60.2: MIT OR Apache-2.0
 - windows-interface 0.59.3: MIT OR Apache-2.0
+- windows-link 0.101.0: MIT OR Apache-2.0
 - windows-link 0.2.1: MIT OR Apache-2.0
 - windows-numerics 0.3.1: MIT OR Apache-2.0
 - windows-registry 0.6.1: MIT OR Apache-2.0
 - windows-result 0.4.1: MIT OR Apache-2.0
 - windows-strings 0.5.1: MIT OR Apache-2.0
+- windows-sys 0.101.0: MIT OR Apache-2.0
 - windows-sys 0.52.0: MIT OR Apache-2.0
 - windows-sys 0.61.2: MIT OR Apache-2.0
 - windows-targets 0.52.6: MIT OR Apache-2.0
