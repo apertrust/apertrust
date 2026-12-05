@@ -1273,6 +1273,11 @@ pub struct PresetState {
     /// `PhotoModeCommand::On` for it, and `ApplyPreset` refuses it.
     #[serde(deserialize_with = "apertrust_base::wire::id::vec")]
     pub available: Vec<&'static str>,
+    /// For a row that says its own Custom (`PresetRow::custom`), while no option matches:
+    /// the arguments of its words, each a name and a number (`ProcessingTool::custom`), as
+    /// Crop's Aspect's typed ratio. `None` otherwise, Custom then the shared words.
+    #[serde(default)]
+    pub custom: Option<Vec<(String, f32)>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

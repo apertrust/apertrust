@@ -1079,6 +1079,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
                 }))
                 .unwrap_or_default(),
                 available: Vec::new(),
+                custom: None,
             })
             .collect();
         let mut views = Vec::new();

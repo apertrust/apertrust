@@ -389,14 +389,23 @@ fn a_cursor_implies_its_words() {
     );
 }
 
-/// A preset row that takes typed text implies the words of each of its refusals.
+/// A preset row that takes typed text implies the words of each of its refusals, and one
+/// that says its own Custom implies those words.
 #[test]
-fn a_typed_preset_row_implies_its_refusals() {
+fn a_preset_row_implies_its_refusals_and_its_own_custom() {
     use crate::testing::{Follow, Following};
     let ids = of(Following(Follow::Look).definition());
+    for id in [
+        "tool-sample-preset-look-refused-number",
+        "tool-sample-preset-look-custom",
+    ] {
+        assert!(ids.iter().any(|found| found == id), "{id} in {ids:?}");
+    }
+    let plain = of(Sample.definition());
     assert!(
-        ids.iter()
-            .any(|id| id == "tool-sample-preset-look-refused-number"),
-        "{ids:?}"
+        !plain
+            .iter()
+            .any(|id| id == "tool-sample-preset-look-custom"),
+        "{plain:?}"
     );
 }

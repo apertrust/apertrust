@@ -204,6 +204,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         pickers: &[("spot", PICKER.id)],
         follows: false,
         typed: &[],
+        custom: false,
     }],
     views: &VIEWS,
     pickers: &[PICKER],
