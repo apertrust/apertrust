@@ -94,7 +94,7 @@ eframe = { version = "0.37.0", default-features = false, features = ["accesskit"
 # Without its default fonts, which fail the licence policy (decision 36).
 egui = { version = "0.37.0", default-features = false }
 # eframe's own, for its winit: the app places its window where settings say.
-egui-winit = { version = "0.37.0", default-features = false }
+egui-winit = { version = "0.38.0", default-features = false }
 # eframe's winit, on Linux: a dialog's Wayland parent in apertrust-display, and the
 # app's Adwaita frame with the system's title bar (decision 39).
 winit = { version = "0.30.13", default-features = false }
