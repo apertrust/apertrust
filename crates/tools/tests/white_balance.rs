@@ -673,6 +673,57 @@ fn w6_a_coefficient_temperature_or_tint_writes_user_modified() {
     }
 }
 
+/// W6: `preset` set or reset by itself writes the coefficients Settings' option writes, as
+/// darktable's `_preset_tune_callback` does, so no command reaches the late correction
+/// with other coefficients: after each step of each sequence set as the session sets it,
+/// red at 2.1 then as shot to reference first, on each camera with its matrix and
+/// without, the operation's parameters hold as shot to reference only with the as-shot
+/// coefficients.
+#[test]
+fn w6_as_shot_to_reference_holds_only_the_as_shot_coefficients() {
+    let (d65_late, d65) = (Some(setting("d65_late")), Some(setting("d65")));
+    let sequences: [&[(&str, Option<ControlValue>)]; 6] = [
+        &[("red", Some(number(2.1))), ("preset", d65_late.clone())],
+        &[("blue", Some(number(0.9))), ("preset", None)],
+        &[
+            ("temperature", Some(number(3500.0))),
+            ("preset", d65_late.clone()),
+        ],
+        &[("preset", d65.clone()), ("preset", d65_late.clone())],
+        &[("preset", d65), ("preset", None)],
+        &[("preset", d65_late), ("tint", Some(number(1.2)))],
+    ];
+    let mut images = cameras();
+    images.extend(cameras().into_iter().map(|mut image| {
+        image.camera.as_mut().unwrap().xyz_to_camera = None;
+        image
+    }));
+    for image in images {
+        let as_shot = WhiteBalance.preset(SETTINGS_ROW, "as_shot", &image);
+        let as_shot = coefficients(&as_shot.unwrap()).map(Value::Float);
+        for sequence in sequences {
+            let (mut edit, mut held) = (Edit::default(), Held::default());
+            for (control, value) in sequence {
+                match value {
+                    Some(value) => set(&mut edit, &mut held, control, value.clone(), &image),
+                    None => reset(&mut edit, &mut held, control, &image),
+                }
+                let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
+                    .all()
+                    .unwrap();
+                let set = &instances.iter().find(|i| id(i) == TOOL).unwrap().params;
+                let operation = apertrust_operations::operation(TOOL).unwrap();
+                let params = (operation.schema())
+                    .resolve_over(&operation.defaults(&image), set)
+                    .unwrap();
+                let late = params.get("preset") == Some(Value::Choice(4));
+                let bound = COEFFICIENTS.map(|control| params.get(control).unwrap());
+                assert!(!late || bound == as_shot, "{sequence:?}: {bound:?}");
+            }
+        }
+    }
+}
+
 // W7: darktable's match.
 
 /// W7: the temperature parameters of every golden sidecar that has them, version 4, set

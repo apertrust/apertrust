@@ -466,14 +466,31 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
     );
 }
 
+/// darktable's `gui_changed` and `_preset_tune_callback`: a coefficient writes user
+/// modified alone; the setting, taking each option from coefficients no option writes,
+/// writes the four coefficients Settings' option writes, never itself, and from image area
+/// and user modified none, on every photo.
 #[test]
-fn a_coefficient_writes_user_modified_and_the_setting_writes_nothing() {
-    let image = crate::testing::image();
-    let values = WhiteBalance.defaults(&image);
-    for control in COEFFICIENTS {
-        let writes = WhiteBalance.follow(control, &values, &image);
-        assert_eq!(writes.get("preset"), Some(&ControlValue::Choice(USER)));
-        assert_eq!(writes.iter().count(), 1);
+fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {
+    for image in images() {
+        let mut values = WhiteBalance.defaults(&image);
+        for control in COEFFICIENTS {
+            values.set(control, ControlValue::Number(2.1));
+            let writes = WhiteBalance.follow(control, &values, &image);
+            assert_eq!(writes.get("preset"), Some(&ControlValue::Choice(USER)));
+            assert_eq!(writes.iter().count(), 1);
+        }
+        for (setting, option) in SETTINGS.iter().enumerate() {
+            values.set("preset", ControlValue::Choice(setting as u32));
+            let writes = WhiteBalance.follow("preset", &values, &image);
+            let option = WhiteBalance.preset(SETTINGS_ROW, option, &image);
+            let expected = option.iter().flat_map(Controls::iter);
+            assert!(
+                writes
+                    .iter()
+                    .eq(expected.filter(|(control, _)| *control != "preset")),
+                "{writes:?}"
+            );
+        }
     }
-    assert!(WhiteBalance.follow("preset", &values, &image).is_empty());
 }

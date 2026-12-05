@@ -1794,7 +1794,7 @@ darktable's white balance over the raw-stage `temperature` (decision 27).
 - **The picker**, `spot`, an area of the mosaic at `temperature`'s input: darktable's `color_picker_apply`, the coefficients that make the area neutral, where every channel's mean is above darktable's 0.001 floor and every coefficient inside 0 to 8, and `preset` from image area (`ProcessingTool::pick`); redrawn, as the photo opens and after Undo, Redo or a move through history, from image area becomes what the coefficients match within 1e-5, as shot or camera reference, else user modified (`ProcessingTool::redrawn`).
 - **Temperature and Tint**, a view of the three coefficients through darktable's model, unavailable without the camera's matrix.
 - **The closed Channel coefficients group.** `various` is a control not ported, in no row, which Settings writes with the other three.
-- A coefficient, temperature or tint writes `preset` user modified (`ProcessingTool::follow`).
+- A coefficient, temperature or tint writes `preset` user modified, and `preset` set or reset to as shot, camera reference or as shot to reference writes that option's four coefficients (`ProcessingTool::follow`).
 - W3's proposed bound, and the view's reach outside 0 to 8, are ignored tests (decision 30).
 
 #### Rotate and perspective
