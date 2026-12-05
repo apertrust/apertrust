@@ -16,13 +16,13 @@
 
 //! Interaction tests for the equalizer, the tone equalizer's graph of its bands, driven as
 //! a person or a screen reader would and found through AccessKit (`docs/gui.md`, Testing),
-//! and a photograph of it under the pointer.
+//! and photographs of it under the pointer, in Standard and in Touch mode.
 
 use apertrust_ui::components::{
     Equalizer, EqualizerAction, MaskHistogram, Settle, SliderAction, SliderRow,
 };
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Theme};
+use apertrust_ui::{Builtin, Mode, Theme};
 use egui::accesskit::{Action, ActionRequest, Role};
 use egui::{Event, Key, Modifiers, Pos2, Rect, Shape, pos2, vec2};
 use egui_kittest::Harness;
@@ -59,6 +59,15 @@ impl Graph {
 }
 
 fn graph_with(bands: [f32; 9], setup: impl FnOnce(&mut Graph)) -> Harness<'static, Graph> {
+    graph_in(Mode::Standard, bands, setup)
+}
+
+/// The graph in `mode`, its bands and the rest as `setup` leaves them.
+fn graph_in(
+    mode: Mode,
+    bands: [f32; 9],
+    setup: impl FnOnce(&mut Graph),
+) -> Harness<'static, Graph> {
     let mut state = Graph {
         bands: bands.to_vec(),
         smoothing: std::f32::consts::SQRT_2,
@@ -72,7 +81,10 @@ fn graph_with(bands: [f32; 9], setup: impl FnOnce(&mut Graph)) -> Harness<'stati
         .with_size(vec2(320.0, 240.0))
         // Frames a sixtieth of a second apart, so two clicks make a double-click (0.3 s).
         .with_step_dt(1.0 / 60.0)
-        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark));
+            apertrust_ui::set_mode(ctx, mode);
+        })
         .build_ui_state(
             |ui, graph: &mut Graph| {
                 ui.set_width(296.0);
@@ -601,7 +613,7 @@ fn the_description_says_where_the_mask_overflows_the_bands() {
 }
 
 /// The graph under the pointer at −3.8 EV: the ring on the curve shows how far a drag
-/// reaches, σ/√2, and the −4 EV node, within reach, is filled.
+/// reaches, σ/√2, and the −4 EV node, within reach, is drawn larger.
 #[test]
 fn under_the_pointer_the_ring_shows_the_reach() {
     let mut harness = graph([0.0, 0.0, 0.2, 0.6, 0.9, 0.6, 0.1, -0.4, -0.8]);
@@ -611,11 +623,26 @@ fn under_the_pointer_the_ring_shows_the_reach() {
     harness.snapshot("equalizer-hovered");
 }
 
-/// A slider dragged over the graph fills no node and draws no reach ring there, which the
+/// In Touch mode, the same under the pointer with the larger nodes, 14 points across, the
+/// one within reach a point larger still.
+#[test]
+fn in_touch_mode_the_nodes_are_larger() {
+    let mut harness = graph_in(
+        Mode::Touch,
+        [0.0, 0.0, 0.2, 0.6, 0.9, 0.6, 0.1, -0.4, -0.8],
+        |_| {},
+    );
+    let plot = plot(&harness);
+    harness.hover_at(at(plot, -3.8, 0.0));
+    harness.step();
+    harness.snapshot("touch-equalizer-hovered");
+}
+
+/// A slider dragged over the graph grows no node and draws no reach ring there, which the
 /// pointer alone shows once the drag is over (`docs/gui.md`, Components).
 #[test]
 fn a_slider_dragged_over_the_graph_lights_no_node() {
-    let text = Theme::builtin(Builtin::Dark).colors.text;
+    let at_rest = Theme::builtin(Builtin::Dark).sizes.curve_point / 2.0;
     let mut harness = harness()
         .with_size(vec2(320.0, 280.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
@@ -632,14 +659,16 @@ fn a_slider_dragged_over_the_graph_lights_no_node() {
             0.0,
         );
     harness.run();
-    // A node filled, or the ring of radius σ/√2, 1.5 wide, round the pointer's place.
+    // On the graph, a node grown as under the pointer, or the ring of radius σ/√2 round the
+    // pointer's place: a circle larger than a node at rest.
     let lit = |harness: &Harness<'_, f64>| {
+        let graph = harness.get_by_role_and_label(Role::Group, NAME).rect();
         harness
             .output()
             .shapes
             .iter()
             .any(|clipped| match &clipped.shape {
-                Shape::Circle(circle) => circle.fill == text || circle.stroke.width == 1.5,
+                Shape::Circle(circle) => graph.contains(circle.center) && circle.radius > at_rest,
                 _ => false,
             })
     };
