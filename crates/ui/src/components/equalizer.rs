@@ -569,6 +569,7 @@ impl<'a> Equalizer<'a> {
                     hovered: near == Some(i),
                     dragged: false,
                     chosen: (focused || dragging) && state.selected == Some(i),
+                    lit: dragging && near == Some(i),
                     focused,
                 }
                 .paint(&painter, plot.node(i, value), &t, fade);

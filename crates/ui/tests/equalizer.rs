@@ -688,3 +688,46 @@ fn a_slider_dragged_over_the_graph_lights_no_node() {
     harness.run();
     assert!(lit(&harness));
 }
+
+/// A node is drawn in the accent only while a drag moves it, the node the drag reaches: not
+/// as the keys choose it, the graph focused, nor once the drag ends, where the tone curve
+/// keeps its chosen point lit (`docs/gui.md`, A graph's point).
+#[test]
+fn a_node_is_the_accent_only_while_dragged() {
+    let accent = Theme::builtin(Builtin::Dark).colors.accent;
+    let lit = |harness: &Harness<'_, Graph>| -> Vec<f32> {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                Shape::Circle(circle) if circle.fill == accent => Some(circle.center.x),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut harness = graph([0.0; 9]);
+    harness.get_by_role_and_label(Role::Group, NAME).focus();
+    harness.run();
+    // The keys choose the -8 EV node, far from the one the drag reaches.
+    press(&mut harness, Modifiers::NONE, Key::ArrowUp);
+    assert!(lit(&harness).is_empty(), "chosen by the keys");
+
+    let node = at(plot(&harness), -4.0, 0.0);
+    harness.hover_at(node);
+    harness.step();
+    harness.drag_at(node);
+    harness.step();
+    harness.hover_at(node + vec2(0.0, -10.0));
+    harness.step();
+    let during = lit(&harness);
+    assert!(
+        during.len() == 1 && (during[0] - node.x).abs() < 0.5,
+        "the dragged node alone while dragged: {during:?}, not {}",
+        node.x
+    );
+    harness.drop_at(node + vec2(0.0, -10.0));
+    harness.step();
+    harness.run();
+    assert!(lit(&harness).is_empty(), "once the drag ends");
+}

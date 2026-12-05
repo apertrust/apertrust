@@ -540,6 +540,7 @@ impl<'a> HueCurve<'a> {
                     hovered: on == Some(i),
                     dragged: state.drag.as_ref().is_some_and(|drag| drag.node == i),
                     chosen: (focused || dragging) && state.selected == Some(i),
+                    lit: state.drag.as_ref().is_some_and(|drag| drag.node == i),
                     focused,
                 }
                 .paint(&inside, p, &t, fade);

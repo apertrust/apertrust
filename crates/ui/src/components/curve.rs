@@ -717,6 +717,7 @@ impl<'a> Curve<'a> {
                     hovered: hovered == Some(i),
                     dragged: dragged == Some(i),
                     chosen: (focused || dragged.is_some()) && state.selected == Some(i),
+                    lit: (focused || dragged.is_some()) && state.selected == Some(i),
                     focused,
                 }
                 .paint(painter, plot.at(point), &t, fade);
