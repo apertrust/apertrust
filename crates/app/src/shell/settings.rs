@@ -68,6 +68,7 @@ impl Shell {
             import_opens: self.import.opens,
             card_connected: self.import.card_connected,
             import: self.import.settings.clone(),
+            help: self.help.clone(),
         }
     }
 

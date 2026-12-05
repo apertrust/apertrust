@@ -550,6 +550,9 @@ struct Shell {
     /// The person's notes for the ratings and colour labels, `ratings.note.*` and
     /// `labels.note.*`, which the components read from the context.
     rating_notes: RatingNotes,
+    /// Where Help opens the Apertrust Guide, and the address the person agreed to open
+    /// (`help.url`, `help.allowed`; decision 97).
+    help: settings::Help,
     /// The Styles tool's own state: the styles read, Find style's text, the folders open.
     styles: styles::tool::Kept,
     /// The edit Copy Edit copied, kept for the run, never on disk (decision 106): Apply
@@ -708,6 +711,7 @@ impl Shell {
             style_mode: settings.style_mode,
             style_mode_given: false,
             rating_notes: settings.rating_notes.clone(),
+            help: settings.help.clone(),
             styles: styles::tool::Kept::default(),
             copied: None,
             drawn_menus: os != OperatingSystem::Mac,
