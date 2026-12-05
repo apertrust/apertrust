@@ -1318,6 +1318,33 @@ fn unrelated_dialog_changes_preserve_the_runtime_mode_over_conf() {
     assert_eq!(keeper.store.get(&INTERFACE_MODE), Mode::Touch);
 }
 
+/// A frame hands Settings what the main window changed of its rows, as View › Touch Mode
+/// does, and never what Settings changed itself, though the frame still holds the scale
+/// it changed from, as egui takes a new one only at its next frame.
+#[test]
+fn a_frame_hands_settings_what_the_main_window_changed_alone() {
+    let shown = super::shown();
+    let (mut keeper, settings) = Keeper::nowhere();
+    let now = Instant::now();
+    let scale = Value::Float(1.5);
+    keeper.apply(&settings, SCALE.id(), Some(&scale));
+    let touch = Settings {
+        mode: Mode::Touch,
+        ..settings.clone()
+    };
+    let (_, changed) = keeper.frame_shown(now, &touch, &shown);
+    assert_eq!(changed, [(INTERFACE_MODE.id(), Some("touch".into()))]);
+    // The next frame's scale is the one Settings chose, which its row shows already.
+    let scaled = Settings {
+        scale: 1.5,
+        ..touch
+    };
+    let (_, changed) = keeper.frame_shown(now, &scaled, &shown);
+    assert_eq!(changed, [(SCALE.id(), Some(scale))]);
+    let (_, changed) = keeper.frame_shown(now, &scaled, &shown);
+    assert!(changed.is_empty(), "{changed:?}");
+}
+
 /// Picker target and Lightness survive a restart; an old `area_mode` key, which went
 /// with darktable's measure mode (decision 88), is an unknown key: read as nothing,
 /// Picker target at its default, and left in the file as it was.

@@ -1588,7 +1588,8 @@ impl App {
         popups::show(ctx, frame);
         let size = ctx.input(|i| i.viewport_rect().size()) * ctx.zoom_factor();
         let tracks = self.start.keeps_placement(size);
-        keep(&mut self.shell, &mut self.keeper, ctx, tracks);
+        let dialogs = Some(&mut self.dialogs);
+        keep(&mut self.shell, &mut self.keeper, ctx, tracks, dialogs);
         // Something opened from the start window, or all closed: the other is drawn at once,
         // never a frame of the main window with nothing open.
         if self.shows_start(ctx) != self.start.shown {
@@ -2314,7 +2315,7 @@ fn run_action(
 /// (`placed`), as [`keep`] keeps them.
 fn settle(quit: bool, placed: bool, shell: &mut Shell, keeper: &mut Keeper, ctx: &egui::Context) {
     if quit {
-        keep(shell, keeper, ctx, placed);
+        keep(shell, keeper, ctx, placed, None);
     }
 }
 
@@ -2426,13 +2427,36 @@ fn prepare(ctx: &egui::Context, shell: &Shell, scale: f32) {
 /// as the workspace's file is once its layout has, and asks for a frame then, should
 /// nothing else bring one; keeps the window's size and
 /// place, and maximises it once it shows, if it was, only where they are the main window's
-/// own (`placed`), never the start window's.
-fn keep(shell: &mut Shell, keeper: &mut Keeper, ctx: &egui::Context, placed: bool) {
+/// own (`placed`), never the start window's. Where a dialog is open (`dialogs`), Settings
+/// beside the main window on the Mac, it is handed what the frame changed of the settings
+/// its rows show, as View › Touch Mode changes one ([`Keeper::frame_shown`]).
+fn keep(
+    shell: &mut Shell,
+    keeper: &mut Keeper,
+    ctx: &egui::Context,
+    placed: bool,
+    dialogs: Option<&mut dialog_host::AppDialogs>,
+) {
     if placed {
         shell.maximise(ctx);
         shell.track_window(ctx);
     }
-    if let Some(wait) = keeper.frame(Instant::now(), &shell.to_settings(ctx)) {
+    let (now, settings) = (Instant::now(), shell.to_settings(ctx));
+    let wait = match dialogs.filter(|dialogs| dialogs.dialog_shown().is_some()) {
+        Some(dialogs) => {
+            let (wait, changed) = keeper.frame_shown(now, &settings, &settings::shown());
+            if !changed.is_empty() {
+                let changes = changed.into_iter().map(|(id, value)| match value {
+                    Some(value) => settings_dialog::Change::Set(id, value),
+                    None => settings_dialog::Change::Reset(id),
+                });
+                dialogs.hand(dialog_host::Handed::Settings(changes.collect()));
+            }
+            wait
+        }
+        None => keeper.frame(now, &settings),
+    };
+    if let Some(wait) = wait {
         ctx.request_repaint_after(wait);
     }
     // The workspace's file, once its layout has stood still, and what its writer found

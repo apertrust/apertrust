@@ -137,7 +137,7 @@ fn the_start_window_leaves_the_main_window_s_placement_as_kept() {
         run_frame(&ctx, input, |ui| {
             let size = ui.ctx().input(|i| i.viewport_rect().size()) * ui.ctx().zoom_factor();
             let tracks = start.keeps_placement(size);
-            keep(shell, &mut keeper, ui.ctx(), tracks);
+            keep(shell, &mut keeper, ui.ctx(), tracks, None);
         });
     };
     let centred = egui::pos2(325.0, 207.0);
