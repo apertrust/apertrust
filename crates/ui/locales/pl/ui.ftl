@@ -1223,6 +1223,16 @@ log-save = Zapisz do pliku…
 log-copy = Kopiuj do schowka
 log-save-title = Zapisz dziennik
 
+## Pomoc i przewodnik Apertrust
+
+action-guide = Przewodnik { app-name }
+help = Pomoc
+action-help = { help }
+alert-help-title = Otworzyć przewodnik { app-name }?
+alert-help-message = Pomoc otwiera przewodnik { app-name } pod adresem { $address } w przeglądarce internetowej.
+alert-help-button = Otwórz
+help-no-alert = Pomoc najpierw pyta, zanim po raz pierwszy otworzy przewodnik { app-name } w internecie, a tego pytania nie da się tu jeszcze pokazać.
+
 ## O programie Apertrust
 
 action-about = O programie { app-name }
@@ -1278,6 +1288,7 @@ action-section-show = Pokaż narzędzie na karcie
 action-section-reset = Resetuj
 action-section-copy-settings = Kopiuj ustawienia
 action-section-paste-settings = Wklej ustawienia
+action-section-help = { help }
 action-scale-up = Powiększ interfejs
 action-scale-down = Pomniejsz interfejs
 action-scale-reset = Normalny rozmiar interfejsu
@@ -2252,8 +2263,6 @@ metadata-flash_return-3 = Wykryto światło odbite lampy
 
 sheet-select = Zaznacz
 sheet-close = Zam&knij
-sheet-help = Pomoc
-sheet-help-later = Pojawi się w późniejszej wersji
 sheet-column-width = Szerokość kolumny narzędzia
 
 ## Arkusz importu (docs/gui.md, The Import sheet): nagłówek i siatka, podpowiedź i pole

@@ -52,12 +52,14 @@ use crate::actions::{Bound, State};
 
 pub(crate) mod bar;
 mod context;
+mod help;
 mod panel;
 mod toolbar;
 
 pub use bar::{Lists, Recent, Steps, WorkspaceItem, request, tip_words, words};
 pub(crate) use context::{Opened, batch, chosen_on_thumbnail, context_popup};
 pub use context::{Place, Target, context};
+pub use help::add_help;
 pub use panel::{
     AddTool, TabItem, add_tool, layout_items, options, tab_bar, tool_added, tools_panel,
 };

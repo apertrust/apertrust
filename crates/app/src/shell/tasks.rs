@@ -260,6 +260,7 @@ impl Shell {
             task::Asked::Sized(size) => {
                 self.import.window.size = Some([size.x.round(), size.y.round()]);
             }
+            task::Asked::Help(topic) => self.ask(Ask::Help(Some(topic))),
         }
     }
 }

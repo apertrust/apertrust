@@ -196,6 +196,10 @@ fn everything() -> Settings {
             place: "/Volumes/EOS_DIGITAL".to_owned(),
             folder: "/Volumes/EOS_DIGITAL/DCIM".to_owned(),
         },
+        help: Help {
+            url: "http://localhost:4321".to_owned(),
+            allowed: Some("http://localhost:4321".to_owned()),
+        },
     }
 }
 
@@ -364,6 +368,11 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             import_opens: ImportWindow::Separate,
             card_connected: CardConnected::Mark,
             import: Import::default(),
+            // The Guide online, and no address agreed to yet.
+            help: Help {
+                url: "https://guide.apertrust.org".to_owned(),
+                allowed: None,
+            },
         }
     );
     // What the app takes where nothing is kept.
@@ -503,6 +512,10 @@ width = 2048
 [guides]
 flip = \"both\"
 type = \"golden-spiral\"
+
+[help]
+allowed = \"http://localhost:4321\"
+url = \"http://localhost:4321\"
 
 [history]
 ask_before_discard = false

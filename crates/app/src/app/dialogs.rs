@@ -26,6 +26,7 @@ use eframe::egui::{self, os::OperatingSystem};
 use crate::actions::{ActionId, State};
 use crate::opening::lands;
 use crate::settings::Keeper;
+use crate::shell::Ask;
 use crate::{
     App, Shell, actions, apply_settings, dialog_host, dialogs, hardware, jobs, log_window, presets,
     recovery, reveal, settings, settings_dialog, start, storage, styles, task,
@@ -255,13 +256,15 @@ pub(crate) fn open_settings(
     keeper: &Keeper,
     shown: (&storage::View, &hardware::Running),
     at: Option<settings::Position>,
+    help_why: Option<String>,
     ctx: &egui::Context,
 ) {
     let close = ctx.os() != OperatingSystem::Mac;
     let (storage, hardware) = shown;
     let settings = settings_dialog::Settings::new(keeper, close)
         .with_storage(storage.clone())
-        .with_hardware(hardware.clone());
+        .with_hardware(hardware.clone())
+        .with_help_unavailable(help_why);
     dialogs.open(settings, at, ctx);
 }
 
@@ -300,6 +303,8 @@ pub(crate) fn take_dialogs(
             dialog_host::Output::Storage(asked) => storage.push(asked),
             // Settings' Restart now: the registry's action, run as the keys' are.
             dialog_host::Output::Restart => actions.push(ActionId::RESTART),
+            // Asked of the app as Help is from anywhere, answered at the frame's end.
+            dialog_host::Output::Help(topic) => shell.ask(Ask::Help(Some(topic))),
             dialog_host::Output::Placed { dialog, at } => match dialog {
                 dialog_host::KeptWindow::Settings => shell.settings_window.position = Some(at),
                 dialog_host::KeptWindow::Jobs => shell.jobs_window.position = Some(at),

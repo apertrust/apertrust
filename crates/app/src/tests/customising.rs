@@ -379,8 +379,9 @@ fn the_tools_panel_s_keys_rest_while_customising() {
     assert_eq!(harness.state().shell.workspace.panel_tab, PHOTOS);
 }
 
-/// Decision 92: the toolbar menu at rest holds Toolbar Labels and Customise Toolbar…,
-/// enabled, and no Hide or Reset Toolbar, on an item and on the menu button alike:
+/// Decision 92: the toolbar menu at rest holds Toolbar Labels, Customise Toolbar…,
+/// enabled, and Help (decision 97), and no Hide or Reset Toolbar, on an item and on the
+/// menu button alike:
 /// arranging and its reset are the customise mode's alone.
 #[test]
 fn the_toolbar_menu_at_rest_holds_no_hide() {
@@ -402,7 +403,7 @@ fn the_toolbar_menu_at_rest_holds_no_hide() {
         .center();
     right_click_bench(&mut harness, undo);
     let on_undo = labels(&harness);
-    assert_eq!(on_undo, ["Customise toolbar…", "Toolbar labels"]);
+    assert_eq!(on_undo, ["Customise toolbar…", "Help", "Toolbar labels"]);
     assert!(
         on_undo.iter().all(|l| !l.starts_with("Hide")),
         "{on_undo:?}"
@@ -411,7 +412,7 @@ fn the_toolbar_menu_at_rest_holds_no_hide() {
     assert!(!customise.accesskit_node().is_disabled());
     harness.key_press(Key::Escape);
     harness.run();
-    // Shift+F10 on the menu button: the same two.
+    // Shift+F10 on the menu button: the same three.
     harness.get_by_role_and_label(Role::Button, "Menu").focus();
     harness.run();
     harness.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
@@ -421,7 +422,7 @@ fn the_toolbar_menu_at_rest_holds_no_hide() {
         on_menu.iter().all(|l| !l.starts_with("Hide")),
         "{on_menu:?}"
     );
-    assert_eq!(on_menu, ["Customise toolbar…", "Toolbar labels"]);
+    assert_eq!(on_menu, ["Customise toolbar…", "Help", "Toolbar labels"]);
 }
 
 /// Decision 92: the customise menu's Reset Toolbar is drawn disabled while the draft is

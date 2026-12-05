@@ -161,7 +161,7 @@ pub fn header<'a>(
 ///
 /// What it asks of the layout, where `layout` places it in the workspace, goes to the
 /// shell apart, by the tool's id ([`layout_asked`]): Alt+↑ and Alt+↓ on its focused
-/// header, a layout item of ⋯, and screen readers' actions on its header, which it gives
+/// header, a layout item of ⋯ or its Help, and screen readers' actions on its header, which it gives
 /// them here; and whether its header has the focus. A task window's tool is drawn with no
 /// registry, its ⋯ holding none of its actions and its header no place in the layout.
 pub fn pressed(
@@ -176,7 +176,7 @@ pub fn pressed(
         moves(ui, registry, tool.id, out, placing);
     }
     let chosen = |id: &str| registry.and_then(|registry| crate::menus::chosen(registry, id));
-    let moves_section = |id| registry.is_some_and(|registry| registry.moves_section(id));
+    let on_section = |id| registry.is_some_and(|registry| registry.acts_on_section(id));
     let photo_id = ui.make_persistent_id(("options photo", tool.id));
     let before = ui.data(|d| d.get_temp::<Option<u64>>(photo_id));
     ui.data_mut(|d| d.insert_temp(photo_id, photo));
@@ -207,8 +207,8 @@ pub fn pressed(
         pressed.push(Pressed::Preset(id.clone()));
     } else if let Some(id) = out.chosen.as_deref() {
         match chosen(id) {
-            // The layout's, on this tool, whatever photo is open.
-            Some(action) if moves_section(action) => {
+            // The layout's and Help, on this tool, whatever photo is open.
+            Some(action) if on_section(action) => {
                 ask_layout(ui.ctx(), |asked| asked.run.push((tool.id, action)));
             }
             // Reset, as ↺ is pressed.
@@ -224,7 +224,7 @@ pub fn pressed(
 /// the shell to carry out after the frame ([`layout_asked`]).
 #[derive(Clone, Debug, Default)]
 pub struct LayoutAsked {
-    /// The layout's actions to run, each on its tool's section.
+    /// The actions on a section to run, the layout's and Help, each on its tool's.
     pub run: Vec<(&'static str, ActionId)>,
     /// Each header drawn, by its tool: the one with the focus is the one the registry's
     /// layout actions act on, and the focus may go to one.

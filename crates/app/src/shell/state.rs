@@ -22,7 +22,7 @@ use apertrust_ui::{Background, Mode, theme};
 use eframe::egui;
 
 use crate::actions::{self, ActionId, Focus, State};
-use crate::{Shell, workspaces, zoom};
+use crate::{Shell, help, workspaces, zoom};
 
 impl Shell {
     /// What the actions' availability depends on this frame; `photo` and `edited` come
@@ -54,6 +54,7 @@ impl Shell {
                     ActionId::SHOW_HIDDEN_TOOLS,
                     !self.workspace.show_hidden_given,
                 ),
+                (ActionId::GUIDE, help::offered(&self.help, ctx.os())),
             ]),
             checked: actions::ActionSet::of([
                 (

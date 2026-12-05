@@ -702,6 +702,8 @@ fn every_message_formats_without_errors() {
             args.set("subfolder", "../outside");
             // An end item drawn disabled until what it runs is built: its promise.
             args.set("promise", "Drag along a line.");
+            // Where Help opens the Apertrust Guide (decision 97).
+            args.set("address", "https://guide.apertrust.org");
             let mut errors = Vec::new();
             bundle.format_pattern(pattern, Some(&args), &mut errors);
             assert!(errors.is_empty(), "{} {id}: {errors:?}", locale.id());

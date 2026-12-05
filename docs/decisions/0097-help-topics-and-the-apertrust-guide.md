@@ -2,58 +2,68 @@
 
 ## Context
 
-Apertrust needs help a person can reach from where they are: every tool, and the other places that need explaining, such as the Browser, the workspaces and Settings. The help is a website of its own, built in its own repository, versioned with the app's releases and translated into the interface's languages. The app must link into it without breaking when its pages move, and old releases must keep working. darktable's help links each widget to a page path held in a table compiled into darktable (`src/common/usermanual_url.c`), its manual's languages in a list compiled in too, so a page that moves breaks the link in every release already shipped.
+Apertrust needs help a person can reach from where they are: every tool, and the other places that need explaining, such as the Browser, the Tools panel and Settings. The help is a website of its own, built in its own repository, versioned with the app's releases and translated into the interface's languages. The app must link into it without breaking when its pages move, and old releases must keep working. darktable's help links each widget to a page path held in a table compiled into darktable (`src/common/usermanual_url.c`), its manual's languages in a list compiled in too, so a page that moves breaks the link in every release already shipped.
 
 ## Decision
 
-**The Apertrust Guide.** The help is a website called the Apertrust Guide, at `guide.apertrust.org`, built from the repository `apertrust/apertrust-guide`. In the app, every item that opens it says Help; the Help menu's item says Apertrust Guide. The Guide is written as how-to's, not a technical reference (Content, below).
+**The Apertrust Guide.** The help is a website called the Apertrust Guide, at `guide.apertrust.org`, built from the repository `apertrust/apertrust-guide`. In the app, every item that opens it says Help; the Help menu's item says Apertrust Guide. Help always opens a reference page, the one for the place it is in; the reference page leads on to the how-to's and concepts (Content, below).
 
 **Topics are the Guide's page paths.** The app knows only topics, and a topic is the path of the page in the Guide that answers it: `tools/processing/exposure`, `browser`, `settings/storage`. A topic, once in a release, is never renamed or removed. When a page moves, merges or splits, the Guide keeps its old path answering with a redirect to the page that now answers it (The Guide's repository, below), so the app needs no change and every release already shipped still lands.
 
-- **A tool's topic** comes from its kind ([0093](0093-one-tool-model-processing-tools-and-utility-tools.md)) and its id, with nothing declared: `tools/processing/<id>` for a processing tool, as `tools/processing/exposure`; `tools/utility/<id>` for a utility tool, as `tools/utility/export`, `tools/utility/history` and `tools/utility/collections`. `ToolDefinition::help: Option<&'static str>` overrides it where a tool's help is elsewhere, which should be rare (planned).
-- **Every other place offering help names its topic:** `browser`, `viewer`, `workspaces` (the Tools panel's ⋮), `settings/<page>` for each page of Settings, `dialogs/<id>` for a dialog with a Help button. The Guide's start page needs none.
+- **A tool's topic** comes from its kind ([0093](0093-one-tool-model-processing-tools-and-utility-tools.md)) and its id, with nothing declared: `tools/processing/<id>` for a processing tool, as `tools/processing/exposure`; `tools/utility/<id>` for a utility tool, as `tools/utility/export`, `tools/utility/history` and `tools/utility/collections`. Built, but for `ToolDefinition::help: Option<&'static str>`, which will override it where a tool's help is elsewhere, which should be rare (planned).
+- **Every other place offering help names its topic:** `browser`, `viewer`, `toolbar`, `tools-panel` (the Tools panel, its name and its action's id), `import` (the Import sheet), `settings/<page>` for each page of Settings, `dialogs/<id>` for a dialog with a Help button. The Guide's start page needs none.
 
 **The URL.** The app joins four parts and opens the system's browser, through egui's `open_url` (eframe's `links`, already built in): `{base}/{version}/{language}/{topic}/` for a topic, for example `https://guide.apertrust.org/1.0/uk/tools/processing/exposure/`, answered by the page at that path, and `{base}/{version}/{language}/` for the Guide's start page, `https://guide.apertrust.org/1.0/uk/`.
 
-- **`base`** is the setting `help.url`, `https://guide.apertrust.org` by default, so a person can point it at a mirror or a copy of their own (planned).
-- **`version`** is the release's major and minor, `1.0`, for a build of a `release-X.Y.Z` tag; `development` for any other build, a commit after a tag and a nightly among them (decision 44's versions).
+- **`base`** is the setting `help.url`, `https://guide.apertrust.org` by default, so a person can point it at a mirror or a copy of their own (built). It is hidden: on no page of Settings, changed only in `settings.toml`.
+- **`version`** is the release's major and minor, `1.0`, for a build whose version is exactly a release's `X.Y.Z` (decision 44's versions); `development` for every other, a commit after a tag and a version git cannot read among them.
 - **`language`** is the interface's: `uk`, `pl`, and `en` for both British and American English, the Guide written in British English as the interface's source is; the pseudo-locale takes `en`.
-- The app holds no list of the Guide's pages or languages.
+- The app holds only the topics it opens, never a list of the Guide's pages or languages.
 
-**Asking first.** The first time a person chooses Help, the app asks whether to open the Apertrust Guide online, naming the address, and remembers the answer for that address; a new `help.url` asks again. Declined, Help does nothing but say where the Guide is (planned).
+**Asking first.** The first time a person chooses Help, the app asks whether to open the Apertrust Guide online, naming the address. Open opens it and keeps that address in the setting `help.allowed`, which the app keeps by itself, so Help opens it at once from then on; a new `help.url` asks again. Declined, nothing opens and nothing is kept: the next Help asks again, so the question is also where the Guide's address is said (built). Where the platform shows no alert, Windows' until its task dialog is built, Help runs only where it would not ask, `help.allowed` being `help.url`, its items drawn disabled otherwise, saying why, as Discard History's are; it never opens without asking (built).
 
-**Where Help is** (planned):
+**Where Help is** (built but for a dialog and the `help` action on the Viewer and the Browser, planned; Settings' button in its footer, which the Mac's window does not have):
 
 | Place | How | Topic |
 | --- | --- | --- |
 | A tool's ⋯ in the Tools panel | Help, its last item, after the layout's, a line before it: the registry action `section-help`, acting on its own section as the `section-*` items do | `tools/processing/<id>` or `tools/utility/<id>`, or its override |
 | The Help menu | Apertrust Guide, its first item after macOS's search: the action `guide` | None: the start page, `{base}/{version}/{language}/` |
 | The browser bar's options menu | Help, last | `browser` |
-| The Tools panel's ⋮ | Help, last | `workspaces` |
+| The Tools panel's ⋮ | Help, last | `tools-panel` |
+| The Toolbar's right-click menu, the toolbar menu | Help, last, after Customise Toolbar…, a line before it | `toolbar` |
 | Settings, and a dialog that needs explaining | A Help button, an icon at the footer's start, "Help" its tooltip and its name for screen readers | `settings/<page>`, `dialogs/<id>` |
 | What has the focus | The action `help`, no key by default: F1 to F5 are the colour labels, as darktable has them ([the default keyboard map](../gui.md#the-default-keyboard-map)), so a person binds one | Its own topic, a Tools panel tool's header its tool's, `tools/processing/<id>` or `tools/utility/<id>` or its override, as its ⋯'s Help; an Import sheet tool's header none, as its ⋯ |
 
-The photo's and a thumbnail's right-click menus hold no Help: they act on photos, and decision 91 bounds them to 16 items. The Import sheet's Help is a button at its footer's start, as Settings' is, opening the topic `import` ([0086](0086-import-in-a-window-of-the-dialog-host.md)); its Import tool's ⋯ holds no Help.
+The Viewer has no Help item of its own, and the Browser's is the browser bar's options' Help, which its own right-click menu repeats; the `help` action gives `viewer` or `browser` while one has the focus. The photo's and a thumbnail's right-click menus hold no Help: they act on photos, and decision 91 bounds them to 16 items. The Import sheet's Help is a button at its footer's start, as Settings' is, opening the topic `import` ([0086](0086-import-in-a-window-of-the-dialog-host.md)); its Import tool's ⋯ holds no Help.
 
-**The Guide's repository** (planned):
+**In the code** (built but for `Dialog(id)` and the action `help` on the Viewer and the Browser, planned), one way to name a page and one to open it, which every place, a later Learn and a later control's Help reuse:
 
-- **Astro with Starlight,** Astro's own theme for documentation, builds it, as Astro builds apertrust.org, and GitHub Pages serves it. Starlight brings what the Guide needs: languages with an English fallback, a search that runs in the browser (Pagefind), dark and light, and accessible navigation. A page's path is where readers find it and is its own topic; its front matter lists the other topics it answers, its own path implied (`topics: [tools/exposure]` on `tools/processing/exposure`, had it moved from there). An entry may name a heading on the page after a `#`: `workspaces/hidden-tools#hidden-tools` sends the topic `workspaces/hidden-tools` to the page's Hidden tools heading. The `#` is the front matter's alone; a topic never holds one, so the app's URL never carries a fragment, and the redirect adds the heading.
+- **`Topic`,** in `apertrust-tools` (`help.rs`), with no egui and no app types, so the CLI and the MCP server can name pages too: a page's path, lowercase ASCII, digits, `-`, `_` and `/`, no `#` and no slash at either end (built). `ProcessingDefinition::topic` and `UtilityDefinition::topic` give a tool's, from its kind and id, and `help::tool` a tool's by its id (built); `ToolDefinition::help` overriding it (planned).
+- **`Place`,** in the app's `help` module: one variant for each place offering Help that is not a tool (`Browser`, `Viewer`, `Toolbar`, `ToolsPanel`, `Import`, `Settings(page)`), its topic from an exhaustive match, so a new place has one before it builds; `every_topic` lists every Tools panel tool's and every place's, for the test and `--list-help-topics` (built). `Dialog(id)` comes with the first dialog that has a Help button (planned).
+- **`Guide`,** the URL from `help.url`, the build's version and the interface's locale, a function of them alone, tested on its own. The version is `X.Y` only where the version is exactly a release's `X.Y.Z`, before the first release tag `development` too, and for `0.0.0`, the version of a build git could not tell.
+- **`Intent::Help(Option<Topic>)`,** `None` the start page, Help › Apertrust Guide's, and every other place's Help, asks the app for a page (`Ask::Help`); the `help` module handles it, asking first, and opens the URL through `Platform::open_url`, egui's `open_url` on the desktop, recorded by the tests' platform so a frame test checks the URL a click opened ([0120](0120-tests-drive-the-apps-real-frame.md)).
+- **The pieces a place uses:** `HelpButton` in `apertrust-ui` for a footer, the Import sheet's first; one helper adding Help to a menu after a line (`menus::add_help`); the registry's `section-help`, `guide` and `help`, a place's menu running `help` on its place.
+
+**The Guide's repository** (built, but its checks against the app):
+
+- **Astro with Starlight,** Astro's own theme for documentation, builds it, as Astro builds apertrust.org, and GitHub Pages serves it. Starlight brings what the Guide needs: languages with an English fallback, a search that runs in the browser (Pagefind), dark and light, and accessible navigation. A page's path is where readers find it and is its own topic, but for a tool page, which sits at its title, `tools/processing/white-balance`, and claims the tool's id, `tools/processing/temperature`, a processing tool's id being darktable's module name, which a person never sees; its front matter lists the other topics it answers, its own path implied (`topics: [tools/exposure]` on `tools/processing/exposure`, had it moved from there). An entry may name a heading on the page after a `#`: `tools-panel/hidden-tools#hidden-tools` sends the topic `tools-panel/hidden-tools` to the page's Hidden tools heading, a heading whose id the page fixes so that it is the same in every translation. The `#` is the front matter's alone; a topic never holds one, so the app's URL never carries a fragment, and the redirect adds the heading.
 - **A topic other than a page's own path becomes a redirect page** at that path, `/{version}/{language}/{topic}/`, to the page that claims it, generated from the pages' `topics` as the site is built: a page that moved keeps its old path, and a topic for a heading lands on it. A path the site does not have, a topic no page claims among them, reaches the site's 404 page, which GitHub Pages serves for every such path: for any path under a version and a language it says the page is not written yet, in that version and language, with the search and a link to the start page. A page not translated is the English page with Starlight's line saying so; a language the Guide does not have reaches English through the same 404 page, so the app's URL always lands.
 - **Versions are branches:** `main` builds `/development/`; a `release-X.Y` branch, cut at the release of X.Y.0 and kept for its patch releases, builds `/X.Y/`, which shows the Guide of the newest X.Y release; `/latest/` redirects to the newest. One workflow builds every branch with its own base path into one site; every minor release's Guide stays published, its redirects its own.
-- **Translations** go through Weblate with po4a, as darktable's manual does, once the English pages settle: a changed English paragraph marks its translations for review instead of leaving them stale.
+- **Its structure,** the pages by kind and path, the sidebar and each kind's template, is the repository's `docs/structure.md`.
+- **Translations** (planned) go through Weblate with po4a, as darktable's manual does, once the English pages settle: a changed English paragraph marks its translations for review instead of leaving them stale.
 
-**Checks in both directions** (planned):
+**Checks in both directions** (the app's built, the Guide's planned):
 
 - In the app, a test holds every tool and every place that offers Help to a topic; places may share one.
 - `apertrust --list-help-topics` prints every topic the app uses, one a line, and opens no window, as `--list-adapters` does.
 - The Guide's CI builds the app at `main`, and a release branch at its release's tag, runs that, and fails on a topic no English page claims, its own path or its front matter; on a topic two pages claim; and on a topic in a page's front matter that is another page's own path.
 
-**Content.** The Guide is for people editing photos. It follows [Diátaxis](https://diataxis.fr/)'s four kinds, each page one kind, how-to's first:
+**Content.** The Guide is for people editing photos. It follows [Diátaxis](https://diataxis.fr/)'s four kinds, each page one kind:
 
 - **Getting started,** Diátaxis's tutorial: one walk from opening a raw to exporting it.
 - **How-to's,** named by what a person wants, not by a tool: "Fix a colour cast", "Recover blown highlights", "Straighten the horizon", "Export for the web"; a few numbered steps with pictures, each linking the tools it uses.
-- **Tool pages,** the reference, where a tool's Help lands, the same on every one: what it is for in a line, when to reach for it, links to the how-to's that use it, then each control and what it does.
-- **Concepts,** Diátaxis's explanation, short and optional: scene-referred editing, why the processing order is fixed, workspaces.
+- **Reference,** where Help lands: a page per tool, the same on every one (what it is for in a line, when to reach for it, links to the how-to's that use it, then each control and what it does), after an intro to both kinds of tools at `tools`; a page per place, the Browser, the Viewer, the Toolbar, the Tools panel and the Import sheet; a page per page of Settings.
+- **Concepts,** Diátaxis's explanation, short and optional, linked from the reference: the two kinds of tools, scene-referred editing, why the processing order is fixed.
 
 ## Options considered
 
@@ -68,12 +78,18 @@ The photo's and a thumbnail's right-click menus hold no Help: they act on photos
 - **Docusaurus,** with versions and translations built in: a React toolchain beside apertrust.org's Astro.
 - **"Manual" and `manual.apertrust.org`:** a manual reads as the technical reference the Guide is not. **`help.apertrust.org`:** the site's own name is the Guide, and help.* is where people look for support, which Apertrust may want for that later.
 - **Only the latest release's manual online,** as darktable's: a release's Help would land on a newer Guide's pages, describing controls it does not have.
-- **A reference first,** a page per tool listing its controls, as darktable's manual is: it answers what a control does, not how to get the photo a person wants.
+- **A reference alone,** a page per tool listing its controls, as darktable's manual is: it answers what a control does, not how to get the photo a person wants, which the how-to's do.
+- **Help opening a how-to** where a tool has one obvious task: Help asks what this is, which only reference answers; the how-to is a link down the page.
+- **`workspaces` for the Tools panel:** the panel is named Tools, and its page holds more than workspaces.
+- **A tool page at its id,** `tools/processing/temperature`: an address people see and share would name darktable's module, not the tool.
+- **`help.url` as a row of Settings:** almost nobody changes it, and a wrong address breaks Help only once the browser opens.
 - **Opening the browser without asking:** Help is the person's own choice, but it is the app's first reach to the Internet from the desktop, so it asks once.
+- **Keeping a No,** Help then only saying where the Guide is: a person who declined once would have no way back to the Guide from the app.
 
 ## Consequences
 
-- `apertrust-tools`: `ToolDefinition::help`, and a tool's topic from its kind and id (planned).
-- The app: a `help` module building the URL and asking first; the actions `section-help`, `guide` and `help`; Help in ⋯, the Help menu, the browser bar's options, the Tools panel's ⋮, Settings and the dialogs that need one; the settings `help.url` and the answer kept for its address; `--list-help-topics`; their messages in every language (planned).
-- The repository `apertrust/apertrust-guide`: Astro with Starlight, the topic redirects and the 404 page, the versioned build and its deployment to `guide.apertrust.org` on GitHub Pages, the CI against the app's topics, a stub page for every tool's topic, then the how-to's (planned).
-- gui.md's Help menu, ⋯, the browser bar's options and the Tools panel's ⋮ list the items; the roadmap lists the work.
+- `apertrust-tools`: `Topic` and a tool's topic from its kind and id (built); `ToolDefinition::help` (planned).
+- `apertrust-ui`: `HelpButton` (built).
+- The app: the `help` module, `Guide`, `Intent::Help` and asking first; `Platform::open_url`; the action `guide` in the Help menu; the hidden settings `help.url` and `help.allowed`; the action `section-help`, Help in a tool's ⋯; their messages in every language (built). `Place`, `every_topic` and `--list-help-topics`, with the test holding every tool and place to a topic (built). Help in the browser bar's options, the Tools panel's ⋮, the Toolbar's right-click menu, the Import sheet and Settings' footer on Windows and Linux (built). The action `help` for what has the focus on a Tools panel tool's header (built); on the Viewer and the Browser, and Help in the dialogs that need one (planned).
+- The repository `apertrust/apertrust-guide`: Astro with Starlight, the topic redirects and the 404 page, the versioned build and its deployment to `guide.apertrust.org` on GitHub Pages (built); the CI against the app's topics, fixed heading ids, a stub page for every topic, then the content (planned).
+- gui.md's Help menu, ⋯, the browser bar's options, the Tools panel's ⋮ and the toolbar menu list the items; the roadmap lists the work.

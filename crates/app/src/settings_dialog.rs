@@ -73,7 +73,7 @@ use apertrust_ui::components::settings::{
     Chips, Combo, Folder, Note, Number, RowGlyph, Search, Segmented, SettingRow, Slider, Switch,
     Text, TextArea,
 };
-use apertrust_ui::components::{ColourLabel, Variable, group_label_text};
+use apertrust_ui::components::{ColourLabel, HelpButton, Variable, group_label_text};
 use apertrust_ui::popup;
 use apertrust_ui::{Builtin, Icon, Locale, Mode, Theme, Translator, fonts, theme, tr, translator};
 use eframe::egui::os::OperatingSystem;
@@ -92,7 +92,7 @@ use crate::settings::registry::{
     IMPORT_WINDOW, INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES,
 };
 use crate::settings::{self, Keeper, Position};
-use crate::{storage, task};
+use crate::{help, storage, task};
 
 /// The dialog's width, in points, as its design has it.
 pub const WIDTH: f32 = 960.0;
@@ -209,6 +209,8 @@ pub struct Settings {
     hardware: Hardware,
     /// What Find a setting holds.
     query: String,
+    /// Why the footer's Help cannot run, translated, where it cannot (decision 97).
+    help_why_not: Option<String>,
 }
 
 /// What the user changed in the dialog: a setting set to a value, as `settings.toml` keeps
@@ -243,6 +245,8 @@ pub struct Asked {
     pub restart: bool,
     /// Its Close button was pressed.
     pub close: bool,
+    /// Its footer's Help was pressed: the Apertrust Guide's page of the page shown.
+    pub help: bool,
 }
 
 /// Settings in the dialog host: Apple's Settings window on the Mac, modeless, kept where it
@@ -306,8 +310,10 @@ impl Dialog for Settings {
         let change = asked.changes.into_iter().map(Output::Settings);
         let storage = asked.storage.into_iter().map(Output::Storage);
         let restart = asked.restart.then_some(Output::Restart);
+        let page = help::Place::Settings(self.page).topic();
+        let help = asked.help.then_some(Output::Help(page));
         Asks {
-            outputs: change.chain(storage).chain(restart).collect(),
+            outputs: change.chain(storage).chain(restart).chain(help).collect(),
             close: asked.close,
             keeps_escape: open || repeat,
             gives_escape,
@@ -355,12 +361,20 @@ impl Settings {
             focused: true,
             hardware: Hardware::default(),
             query: String::new(),
+            help_why_not: None,
         };
         let kept = keeper.page();
         if dialog.holds(kept, OperatingSystem::from_target_os()) {
             dialog.page = kept;
         }
         dialog
+    }
+
+    /// The dialog with its footer's Help drawn disabled, saying `why` it cannot run,
+    /// translated, where it cannot; it runs by default.
+    pub fn with_help_unavailable(mut self, why: Option<String>) -> Settings {
+        self.help_why_not = why;
+        self
     }
 
     /// The dialog with Storage's hand-built part showing `view`.
@@ -628,7 +642,7 @@ impl Settings {
         } else if !std::mem::replace(&mut self.sizes_asked, true) || back {
             asked.storage.push(storage::Asked::Sizes);
         }
-        // The footer, where the window has Close.
+        // The footer, where the window has Close: Help at its start, Close at its end.
         if self.close_button {
             let (line, _) = ui.allocate_exact_size(vec2(WIDTH, 1.0), Sense::hover());
             ui.painter().rect_filled(line, 0.0, t.colors.separator);
@@ -637,7 +651,13 @@ impl Settings {
                 .show(ui, |ui| {
                     ui.set_width(WIDTH - 2.0 * t.spacing.l);
                     let close = tr(&ctx, "settings-close");
-                    asked.close = crate::dialog_host::buttons(ui, &[&close]).is_some();
+                    ui.horizontal(|ui| {
+                        // Close's row, a row of its own, starts a target high, so Help and
+                        // Close centre on one line.
+                        ui.spacing_mut().interact_size.y = t.sizes.target_of(t.sizes.control);
+                        asked.help = HelpButton::new(self.help_why_not.as_deref()).show(ui);
+                        asked.close = crate::dialog_host::buttons(ui, &[&close]).is_some();
+                    });
                 });
         }
         asked

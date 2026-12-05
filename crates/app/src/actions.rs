@@ -70,11 +70,12 @@ pub(crate) use registry::declared;
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
     Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, browser_tip, files,
-    options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
+    help_runs, options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
 use apertrust_engine::session::Command;
+use apertrust_tools::help::Topic;
 use apertrust_ui::Background;
 use apertrust_ui::components::{BrowserBarAction, ToolsPanelPosition};
 use apertrust_ui::guides::{Guide, GuideFlip};
@@ -96,6 +97,11 @@ impl std::borrow::Borrow<str> for ActionId {
 
 impl ActionId {
     pub const ABOUT: ActionId = ActionId("about");
+    /// Help › Apertrust Guide: the Guide's start page (decision 97).
+    pub const GUIDE: ActionId = ActionId("guide");
+    /// Help, last in the browser bar's options, the Tools panel's ⋮ and the toolbar menu,
+    /// each its own place's page of the Guide (decision 97).
+    pub const HELP: ActionId = ActionId("help");
     /// Help › Show Log: the log window.
     pub const SHOW_LOG: ActionId = ActionId("show-log");
     /// View › Jobs: the jobs window.
@@ -226,6 +232,9 @@ impl ActionId {
     /// disabled until they are built.
     pub const SECTION_COPY_SETTINGS: ActionId = ActionId("section-copy-settings");
     pub const SECTION_PASTE_SETTINGS: ActionId = ActionId("section-paste-settings");
+    /// A tool's ⋯'s Help, last (decision 97): the Apertrust Guide's page of the tool whose
+    /// header has the focus, or in ⋯ its own.
+    pub const SECTION_HELP: ActionId = ActionId("section-help");
     pub const SCALE_UP: ActionId = ActionId("scale-up");
     pub const SCALE_DOWN: ActionId = ActionId("scale-down");
     pub const SCALE_RESET: ActionId = ActionId("scale-reset");
@@ -424,9 +433,13 @@ pub enum Emit {
 }
 
 /// A change to the interface's own state (`docs/gui.md`, A frame).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Intent {
     About,
+    /// Help: the Apertrust Guide's page of this topic, or its start page for none, opened
+    /// in the system's browser, asked first unless its address was agreed to (decision 97;
+    /// `help`).
+    Help(Option<Topic>),
     /// The log window, opened or brought to the front (`log_window`).
     ShowLog,
     /// The jobs window, opened or brought to the front as the spinner's click does, so it
@@ -558,6 +571,14 @@ pub enum Intent {
     /// A move of the section whose header has the focus, or whose ⋯ chose it (decisions
     /// 83 and 96): display order only, never the edit.
     Section(SectionMove),
+    /// Help for the tool whose header has the focus, or whose ⋯ chose it: the Apertrust
+    /// Guide's page of its topic, as [`Intent::Help`] opens it (decision 97).
+    SectionHelp,
+    /// Help for what has the focus (decision 97): a tool's header, its tool's page; in a
+    /// place's menu, the browser bar's options, the Browser's own menu, the Tools panel's ⋮
+    /// or the toolbar menu, the place's page, run on its place by that menu
+    /// (`Shell::place_help`).
+    HelpHere,
     /// One of a History step's menu's items, run on the step whose menu chose it (decision
     /// 91; `Shell::step_menu`).
     HistoryStep(StepItem),
@@ -783,7 +804,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 26] = [
+const FACTS: [ActionId; 27] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -810,6 +831,7 @@ const FACTS: [ActionId; 26] = [
     ActionId::TOOLBAR_LABELS,
     ActionId::GUIDES,
     ActionId::TOUCH_MODE,
+    ActionId::GUIDE,
 ];
 
 const _: () = assert!(FACTS.len() <= u32::BITS as usize);

@@ -41,9 +41,10 @@ impl Shell {
         regions: &[egui::Rect],
     ) -> Option<Command> {
         // A layout action's availability depends on where its section is as it runs, so
-        // two in one frame each see the other's move (decision 83).
+        // two in one frame each see the other's move (decision 83); a section's Help's on
+        // there being one.
         let placed;
-        let state = if self.registry.moves_section(id) {
+        let state = if self.registry.acts_on_section(id) {
             let section = self
                 .focused_section(ctx)
                 .and_then(|tool| self.placing(tool));
@@ -78,6 +79,7 @@ impl Shell {
     pub(crate) fn apply(&mut self, intent: Intent, ctx: &egui::Context, regions: &[egui::Rect]) {
         match intent {
             Intent::About => self.about.open(ctx),
+            Intent::Help(topic) => self.ask(Ask::Help(topic)),
             Intent::ShowLog => self.ask(Ask::ShowLog),
             Intent::ShowJobs => self.ask(Ask::ShowJobs),
             Intent::Settings => self.ask(Ask::Settings),
@@ -181,6 +183,13 @@ impl Shell {
             Intent::Section(change) => {
                 if let Some(tool) = self.focused_section(ctx) {
                     self.move_section(tool, change, ctx);
+                }
+            }
+            // In a place's menu, run on the place by the menu ([`Shell::place_help`]); from
+            // here, on the tool whose header has the focus, as a section's Help is.
+            Intent::SectionHelp | Intent::HelpHere => {
+                if let Some(tool) = self.focused_section(ctx) {
+                    self.help_on_tool(tool);
                 }
             }
             // Run on its step by the step's menu alone ([`Shell::step_menu`]): with no step

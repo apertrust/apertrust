@@ -32,7 +32,8 @@ impl App {
     /// stopped and goes on quitting, which waits for the others; an alert that could not be
     /// shown after all leaves; anything else stays, and the next Quit asks again. Save: Try
     /// Again writes the edit again. Discard: a yes sends Discard History to the photo it
-    /// was asked for, opened the same way ([`alerts::discard_confirmed`]).
+    /// was asked for, opened the same way ([`alerts::discard_confirmed`]). Help: Open opens
+    /// the Guide's page and keeps its address; anything else opens and keeps nothing.
     pub(crate) fn alert_answered(
         &mut self,
         purpose: alerts::Purpose,
@@ -46,6 +47,7 @@ impl App {
                 self.again.declined();
                 self.discarding = None;
                 self.preset_asked = None;
+                self.help_asked = None;
                 // The app stays: a restart asked with Quit is asked no more.
                 if purpose == alerts::Purpose::Quit {
                     self.restart.cancel();
@@ -75,6 +77,7 @@ impl App {
                     self.metadata.command_sent(&sent, number);
                 }
             }
+            alerts::Then::Help => self.help_answered(ctx),
             alerts::Then::Told => {}
         }
         if purpose == alerts::Purpose::ClearMetadata {

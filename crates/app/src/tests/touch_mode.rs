@@ -768,8 +768,8 @@ fn in_dialog(node: &egui_kittest::Node<'_>, name: &str) -> bool {
 
 /// Decision 94: Settings inside the main window in Touch mode takes Touch mode's sizes: on
 /// General every row's control, and each part of one a finger presses, is a target 44
-/// points each way at least, each page's line in the list 44 high, and nothing in the
-/// dialog runs past its card's sides.
+/// points each way at least, as is its footer's Help, on Close's line, each page's line in
+/// the list 44 high, and nothing in the dialog runs past its card's sides.
 #[test]
 fn in_touch_mode_settings_controls_are_44_point_targets_inside_its_card() {
     let settings = Settings {
@@ -811,6 +811,16 @@ fn in_touch_mode_settings_controls_are_44_point_targets_inside_its_card() {
         .filter(|(_, rect, _)| rect.width() < 44.0 || rect.height() < 44.0)
         .collect();
     assert!(small.is_empty(), "smaller than a target: {small:?}");
+    let help = harness.get_by_role_and_label(Role::Button, "Help").rect();
+    let close = (harness.query_all_by_role_and_label(Role::Button, "Close"))
+        .map(|close| close.rect())
+        .max_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("the footer's Close");
+    assert_eq!(help.center().y, close.center().y, "Help on Close's line");
+    assert!(
+        help.width() >= 44.0 && help.height() >= 44.0,
+        "Help: {help:?}"
+    );
     let over: Vec<_> = (parts.iter())
         .filter(|(_, rect, _)| rect.left() < card.left() - 0.5 || rect.right() > card.right() + 0.5)
         .collect();

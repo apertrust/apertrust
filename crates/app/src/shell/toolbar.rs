@@ -31,7 +31,7 @@ use crate::actions::{ActionId, State};
 use crate::menus::{Opened, context_popup};
 use crate::window::TitleBar;
 use crate::{
-    FromToolbar, Shell, ToolbarAsked, actions, cursors, customise, menus, reveal, tool_panel,
+    FromToolbar, Shell, ToolbarAsked, actions, cursors, customise, help, menus, reveal, tool_panel,
     toolbar, workspaces,
 };
 
@@ -90,7 +90,7 @@ impl Shell {
             }
             return None;
         }
-        Some(chosen)
+        self.place_help(Some(chosen), help::Place::Toolbar)
     }
 
     /// Applies `change` to the workspace's Toolbar (decision 92), the whole list as it now

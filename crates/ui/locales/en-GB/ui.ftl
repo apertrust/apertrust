@@ -1549,6 +1549,24 @@ log-copy = Copy to clipboard
 # The save dialog's title.
 log-save-title = Save the Log
 
+## Help and the Apertrust Guide (decision 97)
+
+# Help › Apertrust Guide: the Guide's start page, in the system's browser.
+action-guide = { app-name } Guide
+# Help: last in the browser bar's options, the Tools panel's ⋮ and the toolbar menu,
+# and the round ? at the start of Settings' and the Import sheet's footers, opening the
+# Guide's page of the place it is in.
+help = Help
+action-help = { help }
+# Asked before Help first opens the Guide, and again once its address changes; Cancel
+# opens nothing. $address is where the Guide is, as settings.toml's help.url gives it.
+alert-help-title = Open the { app-name } Guide?
+alert-help-message = Help opens the { app-name } Guide, at { $address }, in your web browser.
+alert-help-button = Open
+# Why every Help item and button is disabled where the platform can't show the question
+# yet, Windows' until its alert is built: as history-discard-no-alert.
+help-no-alert = Help asks before it first opens the { app-name } Guide online, and that question can’t be shown here yet.
+
 ## About Apertrust
 
 # The action, its item in the menus, and the dialog's name for screen readers.
@@ -1619,6 +1637,8 @@ action-section-show = Show Tool in Tab
 action-section-reset = Reset
 action-section-copy-settings = Copy Settings
 action-section-paste-settings = Paste Settings
+# A tool's options menu's last item: the Apertrust Guide's page of the tool (decision 97).
+action-section-help = { help }
 action-scale-up = Larger interface
 action-scale-down = Smaller interface
 action-scale-reset = Normal interface size
@@ -2733,15 +2753,13 @@ metadata-flash_return-2 = Strobe return light not detected
 metadata-flash_return-3 = Strobe return light detected
 
 ## A sheet, full-window inside the main window, as Import… opens (docs/gui.md, Sheets): its
-## bar's Select ▾, its footer's Help and Close, and its tool column's edge
+## bar's Select ▾, its footer's Close, and its tool column's edge
 
 sheet-select = Select
 # The & marks Close's access key, Alt with it pressing it on Windows and Linux (decision
 # 39): neither the primary button's (import-primary) nor a top-level menu's in the
 # language, typed without AltGr. The Mac shows none.
 sheet-close = &Close
-sheet-help = Help
-sheet-help-later = Comes in a later version
 sheet-column-width = Tool column width
 
 ## The Import sheet (docs/gui.md, The Import sheet): its heading and grid, what each cell's

@@ -308,6 +308,27 @@ pub struct Settings {
     pub card_connected: CardConnected,
     /// The Import tool's settings, `import.*` as the library declares them (decision 85).
     pub import: Import,
+    /// Where Help opens the Apertrust Guide, and the address the person agreed to open
+    /// (decision 97).
+    pub help: Help,
+}
+
+/// Help's settings (decision 97): `help.url`, where it opens the Apertrust Guide, hidden,
+/// changed only in `settings.toml`; and `help.allowed`, the `help.url` the person agreed
+/// to open, none until they first do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Help {
+    pub url: String,
+    pub allowed: Option<String>,
+}
+
+impl Default for Help {
+    fn default() -> Self {
+        Help {
+            url: HELP_URL.default().to_owned(),
+            allowed: None,
+        }
+    }
 }
 
 /// The Import tool's settings as the store keeps them, those the library declares
@@ -458,6 +479,7 @@ impl Default for Settings {
             import_opens: IMPORT_WINDOW.default(),
             card_connected: IMPORT_CARD_CONNECTED.default(),
             import: Import::default(),
+            help: Help::default(),
         }
     }
 }
@@ -548,6 +570,10 @@ impl Settings {
             import_opens: store.get(&IMPORT_WINDOW),
             card_connected: store.get(&IMPORT_CARD_CONNECTED),
             import: Import::read(store),
+            help: Help {
+                url: store.get(&HELP_URL),
+                allowed: store.get(&HELP_ALLOWED),
+            },
         }
     }
 
@@ -645,6 +671,12 @@ impl Settings {
         }
         if s.import != was.import {
             s.import.write(store, &was.import);
+        }
+        if s.help.url != was.help.url {
+            store.set(&HELP_URL, s.help.url.clone());
+        }
+        if s.help.allowed != was.help.allowed {
+            store.set(&HELP_ALLOWED, s.help.allowed.clone());
         }
         if s.viewer.margin != was.viewer.margin {
             store.set(&VIEWER_MARGIN, s.viewer.margin);

@@ -35,8 +35,9 @@
 # - applies: "at-once", "next-photo" or "after-restart".
 # - page and group: the Settings dialog's page that shows it as a row (general, import,
 #   photos, editing, processing, storage, shortcuts, presets or ai) and the titled group
-#   on it (snake_case), each with the other; neither for what the app keeps by itself,
-#   which the dialog never shows. A page's groups and rows are in this file's order.
+#   on it (snake_case), each with the other; neither for what the app keeps by itself, or
+#   for a hidden setting a person changes only in settings.toml, which the dialog never
+#   shows. A page's groups and rows are in this file's order.
 # - requires: on a setting with a page, the id of another boolean setting on a page, which
 #   its row needs on: the dialog draws the row disabled while that is off.
 # - platforms: on a setting with a page, the platforms the dialog draws its row on, a list
@@ -754,6 +755,25 @@ applies = "at-once"
 owner = "app"
 kind = "boolean"
 default = false
+applies = "at-once"
+
+# Where Help opens the Apertrust Guide (decision 97): the address the URL starts with,
+# before the version, the language and the topic; a / at its end is dropped. Hidden: on
+# no page of Settings, changed only in settings.toml, for a mirror or a copy of the Guide
+# served locally.
+[help.url]
+owner = "app"
+kind = "text"
+default = "https://guide.apertrust.org"
+applies = "at-once"
+
+# The help.url the person agreed to open, which the app keeps as they answer Open to its
+# question (decision 97): Help opens the Guide at once while it is help.url, and asks
+# again where help.url has changed since. None until they first agree.
+[help.allowed]
+owner = "app"
+kind = "text"
+optional = true
 applies = "at-once"
 
 # The GPU adapter the engine opens: the one of exactly this name, else the first whose

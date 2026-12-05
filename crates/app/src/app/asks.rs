@@ -21,7 +21,7 @@ use eframe::egui;
 
 use crate::app::dialogs::open_settings;
 use crate::shell::Ask;
-use crate::{App, dialogs, jobs, log_window, rating, selection, task};
+use crate::{App, dialogs, help, jobs, log_window, rating, selection, task};
 
 impl App {
     /// Answers what an action or a widget asked of the app ([`Ask`]), each in its own way,
@@ -41,7 +41,9 @@ impl App {
             Ask::Settings => {
                 let shown = (&self.storage_shown, &self.hardware);
                 let at = self.shell.settings_window.position;
-                open_settings(&mut self.dialogs, &self.keeper, shown, at, ctx);
+                // Its footer's Help rests where Help cannot run, saying why (decision 97).
+                let help_why = help::why_not(&self.shell.help, ctx);
+                open_settings(&mut self.dialogs, &self.keeper, shown, at, help_why, ctx);
             }
             Ask::ShowJobs => {
                 let (show, at) = (jobs::Show::Front, self.shell.jobs_window.position);
@@ -82,6 +84,7 @@ impl App {
                 let window = log_window::Window::new(self.kept.clone(), size);
                 self.dialogs.open_log(window, place.position, ctx);
             }
+            Ask::Help(topic) => self.help(topic.as_ref(), ctx),
             Ask::Open => return Some(dialogs::Pick::Files),
             Ask::OpenFolder => return Some(dialogs::Pick::Folder),
             // Asked under the main window or the start window: its chooser opens a later

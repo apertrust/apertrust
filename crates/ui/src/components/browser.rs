@@ -234,6 +234,9 @@ pub struct BrowserOutput {
     pub space_menu: Option<SpaceMenu>,
     /// Select mode asked on or off this frame by its toggle on the browser bar (decision 94).
     pub select_mode: Option<bool>,
+    /// Help chosen in the browser bar's options: the caller opens the Apertrust Guide's page
+    /// of the Browser (decision 97).
+    pub help: bool,
 }
 
 /// A photo's menu asked for on its cell: by a right-click or the Mac's Control-click, at
@@ -297,7 +300,8 @@ pub enum BrowserBarAction {
 }
 
 /// An entry of the browser bar's options menu: a choice, or a submenu of choices under
-/// `title`, a message id that is its id too.
+/// `title`, a message id that is its id too, or Help, a line before it, the app's action
+/// `help` (decision 97).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BarOption {
     Choice(BrowserBarAction),
@@ -305,13 +309,18 @@ pub enum BarOption {
         title: &'static str,
         choices: &'static [BrowserBarAction],
     },
+    Help,
 }
+
+/// Help's id in the browser bar's options, its action's, and its words' `action-help`.
+const HELP: &str = "help";
 
 impl BrowserBarAction {
     /// The browser bar's options menu, in its order: Show Labels, then Position ▸ Left,
-    /// Right, Bottom. The app's menu on the Browser's empty space lists the same, after
-    /// Select All and Select None (decision 91), so the two hold the same items.
-    pub const OPTIONS: [BarOption; 2] = [
+    /// Right, Bottom, then Help, a line before it. The app's menu on the Browser's empty
+    /// space lists the same, after Select All and Select None (decision 91), so the two
+    /// hold the same items.
+    pub const OPTIONS: [BarOption; 3] = [
         BarOption::Choice(BrowserBarAction::Labels),
         BarOption::Submenu {
             title: "browser-position",
@@ -321,6 +330,7 @@ impl BrowserBarAction {
                 BrowserBarAction::Position(BrowserPosition::Bottom),
             ],
         },
+        BarOption::Help,
     ];
 
     /// Every choice, in the menus' order.
@@ -400,6 +410,8 @@ pub struct Browser<'a, F: Fn(usize) -> Thumb<'a>> {
     labels: bool,
     square: bool,
     several: bool,
+    /// Why Help in the options menu cannot run, where it cannot.
+    help_why_not: Option<&'a str>,
     /// The photos selected and those shown, which the browser bar counts.
     tally: Option<(usize, usize)>,
     /// Whether Select mode is on, where its toggle is offered.
@@ -440,6 +452,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             several: true,
             tally: None,
             select: None,
+            help_why_not: None,
         }
     }
 
@@ -524,6 +537,13 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     /// and slides taken, in Touch mode alone. Not offered by default.
     pub fn select_mode(mut self, on: bool) -> Self {
         self.select = Some(on);
+        self
+    }
+
+    /// Why Help, last in the options menu, cannot run, translated, where it cannot: drawn
+    /// disabled, saying so. It runs by default.
+    pub fn help_unavailable(mut self, why: Option<&'a str>) -> Self {
+        self.help_why_not = why;
         self
     }
 
@@ -617,12 +637,13 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             if let Some(message) = self.empty {
                 empty(ui, area, message, self.hint);
             }
-            let (bar, keyed, select_mode) = self.bar(ui, header, bar_id);
+            let (bar, keyed, select_mode, help) = self.bar(ui, header, bar_id);
             return BrowserOutput {
                 action,
                 bar,
                 space_menu: space_menu.or(keyed),
                 select_mode,
+                help,
                 ..BrowserOutput::default()
             };
         }
@@ -802,7 +823,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                 });
         });
         // After the cells, so Tab reaches them first, then the browser bar's buttons.
-        let (bar, keyed, select_mode) = self.bar(ui, header, bar_id);
+        let (bar, keyed, select_mode, help) = self.bar(ui, header, bar_id);
         BrowserOutput {
             action,
             bar,
@@ -811,6 +832,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             menu,
             space_menu: space_menu.or(keyed),
             select_mode,
+            help,
         }
     }
 
@@ -822,14 +844,19 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     /// lines meet, Sort at its left end and Zoom at its right; at the bottom a column at the panel's left end, the same separator
     /// between it and the cells, Sort at its top and Zoom at its bottom. Returns what was
     /// chosen in their menus, the Browser's own menu where Sort's or Zoom's menu keys
-    /// asked for it, neither having a context menu of its own, and Select mode asked on or
-    /// off by its toggle.
+    /// asked for it, neither having a context menu of its own, Select mode asked on or
+    /// off by its toggle, and whether Help was chosen in the options menu.
     fn bar(
         &self,
         ui: &mut Ui,
         header: Rect,
         id: Id,
-    ) -> (Option<BrowserBarAction>, Option<SpaceMenu>, Option<bool>) {
+    ) -> (
+        Option<BrowserBarAction>,
+        Option<SpaceMenu>,
+        Option<bool>,
+        bool,
+    ) {
         let t = theme(ui.ctx());
         let ctx = ui.ctx().clone();
         let stacked = !self.position.is_column();
@@ -847,7 +874,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         let name = tr(&ctx, "browser-bar");
         toolbar.widget_info(|| WidgetInfo::labeled(Role::Toolbar, true, &name));
         ctx.accesskit_node_builder(toolbar.id, |_| {});
-        let options = self.options(ui, &toolbar);
+        let (options, help) = self.options(ui, &toolbar);
         let enabled = self.count > 0;
         let (sort, size) = (self.sort, self.size);
         let words = translator(&ctx);
@@ -963,30 +990,40 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                 &BrowserBarAction::ALL[6..10],
             );
             let chosen = sorted.0.or(zoomed.0);
-            (chosen.or(options), sorted.1.or(zoomed.1), select_mode)
+            (chosen.or(options), sorted.1.or(zoomed.1), select_mode, help)
         }
     }
 
     /// The browser bar's options menu, hung from the pointer where `toolbar` was
     /// right-clicked: [`BrowserBarAction::OPTIONS`], Show Labels, checked while the captions
-    /// show, then Position › Left, Right, Bottom, the one in use checked. Returns what was
-    /// chosen.
-    fn options(&self, ui: &Ui, toolbar: &Response) -> Option<BrowserBarAction> {
+    /// show, then Position › Left, Right, Bottom, the one in use checked, then Help, a line
+    /// before it, drawn disabled where it cannot run, saying why. Returns what was chosen,
+    /// and whether it was Help.
+    fn options(&self, ui: &Ui, toolbar: &Response) -> (Option<BrowserBarAction>, bool) {
         let ctx = ui.ctx();
         let id = toolbar.id.with("options");
         if touch::secondary_clicked(toolbar, Secondary::Menu)
             && let Some(at) = toolbar.interact_pointer_pos()
         {
-            let entries = BrowserBarAction::OPTIONS
-                .iter()
-                .map(|option| match *option {
-                    BarOption::Choice(action) => action.item(ui, self),
+            let mut entries = Vec::new();
+            for option in BrowserBarAction::OPTIONS {
+                match option {
+                    BarOption::Choice(action) => entries.push(action.item(ui, self)),
                     BarOption::Submenu { title, choices } => {
                         let items = choices.iter().map(|action| action.item(ui, self));
-                        Submenu::new(title, tr(ctx, title), items.collect()).into()
+                        entries.push(Submenu::new(title, tr(ctx, title), items.collect()).into());
                     }
-                })
-                .collect();
+                    BarOption::Help => {
+                        let words = tr(ctx, &format!("action-{HELP}"));
+                        let mut help = Item::new(HELP, words).enabled(self.help_why_not.is_none());
+                        if let Some(why) = self.help_why_not {
+                            help = help.tip(why);
+                        }
+                        entries.push(Entry::Separator);
+                        entries.push(help.into());
+                    }
+                }
+            }
             let anchor = Rect::from_min_size(at, vec2(0.0, 0.0));
             let request = Request::pull_down(anchor, tr(ctx, "browser-bar-options"), entries);
             popup::open(ctx, id, request);
@@ -995,8 +1032,9 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             popup::show(ctx);
         }
         match popup::answer(ctx, id) {
-            Some(Answer::Chosen(chosen)) => BrowserBarAction::from_id(&chosen),
-            _ => None,
+            Some(Answer::Chosen(chosen)) if chosen == HELP => (None, true),
+            Some(Answer::Chosen(chosen)) => (BrowserBarAction::from_id(&chosen), false),
+            _ => (None, false),
         }
     }
 }

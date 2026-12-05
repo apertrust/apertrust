@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The app's confirmations (`docs/gui.md`, Dialogs and alerts; decision 41): the system's
-//! alerts, asked through the dialog host and answered on a later frame. Nine so far:
+//! alerts, asked through the dialog host and answered on a later frame. Ten so far:
 //!
 //! - **Export's overwrite question** ([`Purpose::Overwrite`]): Export asks before it
 //!   replaces files, as darktable does, from the Export tool or Export Again.
@@ -39,6 +39,8 @@
 //!   (decision 106; `presets.rs`).
 //! - **Clear Metadata Fields** ([`Purpose::ClearMetadata`]): the Metadata tool's ⋯ asks
 //!   before it clears the fields of the photos described, with their count (decision 110).
+//! - **Open the Apertrust Guide?** ([`Purpose::Help`]): Help asks before it first opens
+//!   the Guide at its address, and again once the address changes (decision 97; `help`).
 //!
 //! One alert is up at a time ([`Alerts`]); the words are Fluent messages handed over as
 //! text.
@@ -79,6 +81,9 @@ pub enum Purpose {
     DeletePreset,
     /// The Metadata tool's fields are to be cleared: yes clears them.
     ClearMetadata,
+    /// Help is to open the Apertrust Guide at an address not agreed to yet: yes opens it
+    /// and keeps the address.
+    Help,
 }
 
 /// The open photo's edit as Quit finds it.
@@ -494,6 +499,8 @@ pub enum Then {
     DeletePreset,
     /// Clear the Metadata tool's fields asked about.
     ClearMetadata,
+    /// Open the Apertrust Guide's page asked about, and keep its address.
+    Help,
     /// Nothing: the alert only said something, so no question waits on its answer.
     Told,
 }
@@ -525,10 +532,12 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         Purpose::UpdatePreset if confirmed => Then::UpdatePreset,
         Purpose::DeletePreset if confirmed => Then::DeletePreset,
         Purpose::ClearMetadata if confirmed => Then::ClearMetadata,
+        Purpose::Help if confirmed => Then::Help,
         Purpose::Discard
         | Purpose::UpdatePreset
         | Purpose::DeletePreset
-        | Purpose::ClearMetadata => Then::Nothing,
+        | Purpose::ClearMetadata
+        | Purpose::Help => Then::Nothing,
         Purpose::Refused | Purpose::Running => Then::Told,
     }
 }

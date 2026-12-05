@@ -42,7 +42,7 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// on its job alone (decision 91); and the cursors', the well's and their keys' alone
 /// (decision 104); and the toolbar menu's Hide, which acts on its item alone (decision
 /// 92).
-const LEFT_OUT: [ActionId; 69] = [
+const LEFT_OUT: [ActionId; 71] = [
     ActionId::EDIT_VIEW,
     ActionId::NEXT_REGION,
     ActionId::PREVIOUS_REGION,
@@ -94,6 +94,10 @@ const LEFT_OUT: [ActionId; 69] = [
     ActionId::SECTION_RESET,
     ActionId::SECTION_COPY_SETTINGS,
     ActionId::SECTION_PASTE_SETTINGS,
+    // Help in a tool's ⋯ and in a place's menu, each on its own tool or place; Help ›
+    // Apertrust Guide opens the Guide (decision 97).
+    ActionId::SECTION_HELP,
+    ActionId::HELP,
     ActionId::ZOOM_SMALL,
     ActionId::ZOOM_FILL,
     ActionId::ZOOM_50,
@@ -200,17 +204,18 @@ fn settings_and_quit_sit_where_each_platform_puts_them() {
     }
 }
 
-/// Help › Show Log on every platform, first, and enabled whether or not a log is kept:
-/// the window says why it is empty.
+/// Help › Apertrust Guide, then Show Log, on every platform, first, Show Log enabled
+/// whether or not a log is kept: the window says why it is empty.
 #[test]
-fn show_log_opens_help_on_every_platform() {
+fn the_guide_and_show_log_open_help_on_every_platform() {
     for os in PLATFORMS {
         let help = menus(os)
             .find(|menu| menu.title == "menu-help")
             .expect("a Help menu");
         let mut ids = Vec::new();
         placed_in(help, os, &mut ids);
-        assert_eq!(ids.first(), Some(&ActionId::SHOW_LOG), "{os:?}");
+        let first = [ActionId::GUIDE, ActionId::SHOW_LOG];
+        assert_eq!(ids.get(..2), Some(&first[..]), "{os:?}");
         let keymap = Keymap::defaults(registry(), os);
         let item = shown(
             ActionId::SHOW_LOG,

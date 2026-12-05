@@ -20,8 +20,8 @@
 
 use apertrust_ui::components::{
     ActionRow, Button, Checkbox, Choice, ChoiceAction, ChoiceBox, ChoiceStyle, CollapsibleGroup,
-    IconButton, Mark, Marker, PlainGroup, Quad, ReadoutRow, Segmented, SliderAction, SliderRow,
-    Swatch, SwatchFill, Swatches, ToggleRow, WarningRow, announce,
+    HelpButton, IconButton, Mark, Marker, PlainGroup, Quad, ReadoutRow, Segmented, SliderAction,
+    SliderRow, Swatch, SwatchFill, Swatches, ToggleRow, WarningRow, announce,
 };
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Locale, Theme, Translator};
@@ -3359,6 +3359,28 @@ fn swatches_report_the_chosen_colour() {
     harness.run();
     drop(harness);
     assert_eq!(chosen, Some(2));
+}
+
+/// Help, the round ?, runs where it can, its name its description too; where it cannot it
+/// is drawn disabled, its reason its tooltip and its description to screen readers, and it
+/// does not click.
+#[test]
+fn help_says_why_it_rests_and_does_not_click_then() {
+    for why in [None, Some("Help can’t ask here")] {
+        let mut pressed = 0;
+        let mut harness = harness()
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui(|ui| pressed += usize::from(HelpButton::new(why).show(ui)));
+        harness.run();
+        let help = harness.get_by_role_and_label(Role::Button, "Help");
+        assert_eq!(help.accesskit_node().is_disabled(), why.is_some());
+        let said = help.accesskit_node().description();
+        assert_eq!(said.as_deref(), Some(why.unwrap_or("Help")));
+        help.click();
+        harness.run();
+        drop(harness);
+        assert_eq!(pressed, usize::from(why.is_none()), "{why:?}");
+    }
 }
 
 #[test]

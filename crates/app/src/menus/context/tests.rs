@@ -1137,7 +1137,7 @@ fn the_browser_s_menu_is_select_all_select_none_then_the_browser_bar_s_options()
         (id.to_owned(), text.to_owned(), enabled, checked, false)
     };
     // Select's two, enabled as Select's items are, then Show Labels and Position ▸, as
-    // they stand, with no keys shown.
+    // they stand, and Help, a line before it, with no keys shown.
     assert_eq!(
         flat(select),
         [
@@ -1154,6 +1154,8 @@ fn the_browser_s_menu_is_select_all_select_none_then_the_browser_bar_s_options()
             line("browser-position-left", "Left", Some(false)),
             line("browser-position-right", "Right", Some(true)),
             line("browser-position-bottom", "Bottom", Some(false)),
+            ("-".into(), String::new(), false, None, false),
+            line("help", "Help", None),
         ]
     );
 }

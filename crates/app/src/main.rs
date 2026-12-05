@@ -75,6 +75,7 @@ mod folder;
 mod format;
 mod frame_times;
 mod hardware;
+mod help;
 mod history;
 mod import;
 mod info;
@@ -321,6 +322,8 @@ struct App {
     discarding: Option<alerts::Discarding>,
     /// The preset or style Update or Delete asked about, until its alert is answered.
     preset_asked: Option<presets::Confirming>,
+    /// The page of the Apertrust Guide Help asked to open, until its question is answered.
+    help_asked: Option<help::Asked>,
     /// Whether Quit waits for the open dialog's answer ([`hold_for_panel`]).
     quit_held: bool,
     /// The alert asked and not yet answered (`docs/gui.md`, Dialogs and alerts).
@@ -550,6 +553,9 @@ struct Shell {
     /// The person's notes for the ratings and colour labels, `ratings.note.*` and
     /// `labels.note.*`, which the components read from the context.
     rating_notes: RatingNotes,
+    /// Where Help opens the Apertrust Guide, and the address the person agreed to open
+    /// (`help.url`, `help.allowed`; decision 97).
+    help: settings::Help,
     /// The Styles tool's own state: the styles read, Find style's text, the folders open.
     styles: styles::tool::Kept,
     /// The edit Copy Edit copied, kept for the run, never on disk (decision 106): Apply
@@ -708,6 +714,7 @@ impl Shell {
             style_mode: settings.style_mode,
             style_mode_given: false,
             rating_notes: settings.rating_notes.clone(),
+            help: settings.help.clone(),
             styles: styles::tool::Kept::default(),
             copied: None,
             drawn_menus: os != OperatingSystem::Mac,
@@ -1118,6 +1125,7 @@ impl App {
             task_open: std::rc::Rc::default(),
             discarding: None,
             preset_asked: None,
+            help_asked: None,
             quit_held: false,
             alerts: alerts::Alerts::default(),
             quit: alerts::Guard::default(),
@@ -1438,7 +1446,7 @@ impl App {
     }
 
     /// The end of each frame, the main window's or the start window's: the menu button's
-    /// menu, the Import window's Folder lookup, the open dialog and what it chose, drops and
+    /// menu, Help asked outside an action, the Import window's Folder lookup, the open dialog and what it chose, drops and
     /// what the system opened, over `target`, the title bar's `gesture`, the bands that
     /// resize the window, the menus, the Mac's popup menus and the settings kept. Where what
     /// ran changed whether the start window shows, the frame is drawn again before it is
@@ -1469,6 +1477,10 @@ impl App {
         let destination = (open.is_none() && !state.modal)
             .then(|| self.export.folder.looked())
             .flatten();
+        // Help asked outside an action, as a tool's ⋯ asks it (decision 97).
+        if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::Help(_))) {
+            self.answer(ask, ctx);
+        }
         // The Import window's Folder button.
         if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::ImportFolder(_))) {
             self.answer(ask, ctx);

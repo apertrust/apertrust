@@ -53,8 +53,8 @@ use crate::recents::Recents;
 use crate::settings::{self, Keeper};
 use crate::window::{APP_NAME, start_placement, window, window_title};
 use crate::{
-    App, build, dialog_host, export, hardware, instance, open_cache, presets, recovery, restart,
-    storage, workspaces,
+    App, build, dialog_host, export, hardware, help, instance, open_cache, presets, recovery,
+    restart, storage, workspaces,
 };
 
 /// What the command line asks of the app: `apertrust [-d DOMAIN]... [--user-data-dir DIR]
@@ -101,9 +101,10 @@ pub(crate) struct Arguments {
 /// files (`docs/packaging.md`, Opening a raw from the system).
 const IN_FOLDER_FLAG: &str = "--in-folder";
 
-/// What `--help` prints: the app's command line. `--list-adapters`, `--reopen-last` and
-/// `--no-reopen-last` are the app's own, for Settings' helper and a restart, and left out,
-/// as is `--in-folder`, which is ignored.
+/// What `--help` prints: the app's command line. `--list-adapters`, `--list-help-topics`,
+/// `--reopen-last` and `--no-reopen-last` are the app's own, for Settings' helper, the
+/// Apertrust Guide's checks and a restart, and left out, as is `--in-folder`, which is
+/// ignored.
 pub(crate) const USAGE: &str = "\
 Usage: apertrust [OPTIONS] [FILE... | FOLDER]
 
@@ -566,6 +567,12 @@ pub(crate) fn run() -> eframe::Result {
     // and not the app.
     if let Some(backend) = hardware::helper_asked(command_line().into_iter()) {
         hardware::print_listed(backend);
+        return Ok(());
+    }
+    // Every topic Help opens, for the Apertrust Guide's checks (decision 97): printed, one
+    // a line, with no window.
+    if help::topics_asked(command_line().into_iter()) {
+        print!("{}", help::topic_lines());
         return Ok(());
     }
     let Arguments {
