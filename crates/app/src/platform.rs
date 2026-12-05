@@ -16,7 +16,8 @@
 
 //! The platform as the app's frame reaches it (decision 120): the open dialog, the
 //! window's gestures on its title bar, the files the system asks the app to open with
-//! the Dock icon's click, and the system's preference for less motion. [`Desktop`] is
+//! the Dock icon's click, the system's preference for less motion, and the system's
+//! browser, which Help opens the Apertrust Guide in (decision 97). [`Desktop`] is
 //! the platform's own, made by `App::new`; the tests' stand-in is
 //! `testing::platform::Standing`. Everything else that takes eframe's frame (the colour
 //! tag, the window's buttons and shadow, the surface, the start window's reshape) does
@@ -65,6 +66,9 @@ pub(crate) trait Platform {
     /// for the shell, which holds no platform, to read as the Toolbar's customise mode
     /// begins.
     fn motion(&self) -> fn() -> bool;
+
+    /// Opens `url` in the system's browser, as Help opens the Apertrust Guide.
+    fn open_url(&mut self, url: &str, ctx: &egui::Context);
 }
 
 /// The platform the app runs on: rfd's open dialog ([`dialogs::Native`]), the window's
@@ -115,5 +119,11 @@ impl Platform for Desktop {
 
     fn motion(&self) -> fn() -> bool {
         apertrust_display::reduce_motion
+    }
+
+    /// Through egui's `open_url`, which eframe hands to the system's browser at the end of
+    /// the frame.
+    fn open_url(&mut self, url: &str, ctx: &egui::Context) {
+        ctx.open_url(egui::OpenUrl::new_tab(url));
     }
 }

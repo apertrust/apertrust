@@ -115,9 +115,10 @@ impl Default for Stub {
 }
 
 /// The app's platform in a test: the person answering the open dialog, the window's
-/// stand-in, and the files the system asks the app to open, in turn; the Dock icon is
-/// never clicked, and the system never asks for less motion, whatever the machine running
-/// the test does. A clone is a handle on the same, the test's beside the app's.
+/// stand-in, the files the system asks the app to open, in turn, and the URLs opened in
+/// the system's browser, recorded and never opened; the Dock icon is never clicked, and
+/// the system never asks for less motion, whatever the machine running the test does. A
+/// clone is a handle on the same, the test's beside the app's.
 #[derive(Clone, Default)]
 pub(crate) struct Standing(Rc<RefCell<Stand>>);
 
@@ -126,6 +127,7 @@ struct Stand {
     person: Person,
     window: Stub,
     opened: VecDeque<Vec<PathBuf>>,
+    urls: Vec<String>,
 }
 
 impl Standing {
@@ -142,6 +144,11 @@ impl Standing {
     /// The system asks the app to open `files`, as Finder does.
     pub(crate) fn open_files(&self, files: Vec<PathBuf>) {
         self.0.borrow_mut().opened.push_back(files);
+    }
+
+    /// The URLs the app opened in the system's browser, in turn.
+    pub(crate) fn urls(&self) -> Vec<String> {
+        self.0.borrow().urls.clone()
     }
 }
 
@@ -175,5 +182,9 @@ impl Platform for Standing {
 
     fn motion(&self) -> fn() -> bool {
         || false
+    }
+
+    fn open_url(&mut self, url: &str, _: &egui::Context) {
+        self.0.borrow_mut().urls.push(url.to_owned());
     }
 }

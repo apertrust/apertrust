@@ -1549,6 +1549,19 @@ log-copy = Copy to clipboard
 # The save dialog's title.
 log-save-title = Save the Log
 
+## Help and the Apertrust Guide (decision 97)
+
+# Help › Apertrust Guide: the Guide's start page, in the system's browser.
+action-guide = { app-name } Guide
+# Asked before Help first opens the Guide, and again once its address changes; Cancel
+# opens nothing. $address is where the Guide is, as settings.toml's help.url gives it.
+alert-help-title = Open the { app-name } Guide?
+alert-help-message = Help opens the { app-name } Guide, at { $address }, in your web browser.
+alert-help-button = Open
+# Why every Help item and button is disabled where the platform can't show the question
+# yet, Windows' until its alert is built: as history-discard-no-alert.
+help-no-alert = Help asks before it first opens the { app-name } Guide online, and that question can’t be shown here yet.
+
 ## About Apertrust
 
 # The action, its item in the menus, and the dialog's name for screen readers.

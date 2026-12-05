@@ -82,6 +82,7 @@ impl App {
                 let window = log_window::Window::new(self.kept.clone(), size);
                 self.dialogs.open_log(window, place.position, ctx);
             }
+            Ask::Help(topic) => self.help(topic.as_ref(), ctx),
             Ask::Open => return Some(dialogs::Pick::Files),
             Ask::OpenFolder => return Some(dialogs::Pick::Folder),
             // Asked under the main window or the start window: its chooser opens a later

@@ -75,6 +75,7 @@ pub use registry::{
 pub use shortcut::{Binding, Platforms, Shortcut};
 
 use apertrust_engine::session::Command;
+use apertrust_tools::help::Topic;
 use apertrust_ui::Background;
 use apertrust_ui::components::{BrowserBarAction, ToolsPanelPosition};
 use apertrust_ui::guides::{Guide, GuideFlip};
@@ -96,6 +97,8 @@ impl std::borrow::Borrow<str> for ActionId {
 
 impl ActionId {
     pub const ABOUT: ActionId = ActionId("about");
+    /// Help › Apertrust Guide: the Guide's start page (decision 97).
+    pub const GUIDE: ActionId = ActionId("guide");
     /// Help › Show Log: the log window.
     pub const SHOW_LOG: ActionId = ActionId("show-log");
     /// View › Jobs: the jobs window.
@@ -424,9 +427,13 @@ pub enum Emit {
 }
 
 /// A change to the interface's own state (`docs/gui.md`, A frame).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Intent {
     About,
+    /// Help: the Apertrust Guide's page of this topic, or its start page for none, opened
+    /// in the system's browser, asked first unless its address was agreed to (decision 97;
+    /// `help`).
+    Help(Option<Topic>),
     /// The log window, opened or brought to the front (`log_window`).
     ShowLog,
     /// The jobs window, opened or brought to the front as the spinner's click does, so it
@@ -783,7 +790,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 26] = [
+const FACTS: [ActionId; 27] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -810,6 +817,7 @@ const FACTS: [ActionId; 26] = [
     ActionId::TOOLBAR_LABELS,
     ActionId::GUIDES,
     ActionId::TOUCH_MODE,
+    ActionId::GUIDE,
 ];
 
 const _: () = assert!(FACTS.len() <= u32::BITS as usize);

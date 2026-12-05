@@ -75,6 +75,7 @@ mod folder;
 mod format;
 mod frame_times;
 mod hardware;
+mod help;
 mod history;
 mod import;
 mod info;
@@ -321,6 +322,8 @@ struct App {
     discarding: Option<alerts::Discarding>,
     /// The preset or style Update or Delete asked about, until its alert is answered.
     preset_asked: Option<presets::Confirming>,
+    /// The page of the Apertrust Guide Help asked to open, until its question is answered.
+    help_asked: Option<help::Asked>,
     /// Whether Quit waits for the open dialog's answer ([`hold_for_panel`]).
     quit_held: bool,
     /// The alert asked and not yet answered (`docs/gui.md`, Dialogs and alerts).
@@ -1122,6 +1125,7 @@ impl App {
             task_open: std::rc::Rc::default(),
             discarding: None,
             preset_asked: None,
+            help_asked: None,
             quit_held: false,
             alerts: alerts::Alerts::default(),
             quit: alerts::Guard::default(),

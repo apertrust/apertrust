@@ -1219,6 +1219,14 @@ log-save = Зберегти у файл…
 log-copy = Копіювати в буфер обміну
 log-save-title = Зберегти журнал
 
+## Довідка і посібник Apertrust
+
+action-guide = Посібник { app-name }
+alert-help-title = Відкрити посібник { app-name }?
+alert-help-message = Довідка відкриває посібник { app-name } за адресою { $address } у вашому веббраузері.
+alert-help-button = Відкрити
+help-no-alert = Довідка спершу питає, перш ніж уперше відкрити посібник { app-name } в інтернеті, а це питання тут поки не можна показати.
+
 ## Про Apertrust
 
 action-about = Про { app-name }

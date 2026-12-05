@@ -1223,6 +1223,14 @@ log-save = Zapisz do pliku…
 log-copy = Kopiuj do schowka
 log-save-title = Zapisz dziennik
 
+## Pomoc i przewodnik Apertrust
+
+action-guide = Przewodnik { app-name }
+alert-help-title = Otworzyć przewodnik { app-name }?
+alert-help-message = Pomoc otwiera przewodnik { app-name } pod adresem { $address } w przeglądarce internetowej.
+alert-help-button = Otwórz
+help-no-alert = Pomoc najpierw pyta, zanim po raz pierwszy otworzy przewodnik { app-name } w internecie, a tego pytania nie da się tu jeszcze pokazać.
+
 ## O programie Apertrust
 
 action-about = O programie { app-name }

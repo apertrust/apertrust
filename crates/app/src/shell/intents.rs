@@ -78,6 +78,7 @@ impl Shell {
     pub(crate) fn apply(&mut self, intent: Intent, ctx: &egui::Context, regions: &[egui::Rect]) {
         match intent {
             Intent::About => self.about.open(ctx),
+            Intent::Help(topic) => self.ask(Ask::Help(topic)),
             Intent::ShowLog => self.ask(Ask::ShowLog),
             Intent::ShowJobs => self.ask(Ask::ShowJobs),
             Intent::Settings => self.ask(Ask::Settings),

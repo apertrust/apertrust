@@ -27,6 +27,7 @@ pub(crate) mod dialogs;
 pub(crate) mod edit;
 mod export;
 mod hand_offs;
+mod help;
 mod kept;
 mod opening;
 mod presets;

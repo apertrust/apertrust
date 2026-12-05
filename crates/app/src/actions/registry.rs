@@ -74,11 +74,11 @@ impl Action {
     /// the one chosen in `state`, which its menu item shows by a check mark: Full Screen,
     /// and the Tools panel's tabs. None for a command.
     pub fn checked(&self, state: &State) -> Option<bool> {
-        let intent = match self.emits {
+        let intent = match &self.emits {
             Emit::Intent(intent) => intent,
             Emit::Command(_) | Emit::Later => return None,
         };
-        match intent {
+        match *intent {
             Intent::FullScreen
             | Intent::ToolbarLabels
             | Intent::TouchMode
@@ -99,6 +99,7 @@ impl Action {
             Intent::GuideFlip(flip) => Some(state.guide_flip == flip),
             Intent::Rate(rate) => state.rating.and_then(|r| rate.checked(r)),
             Intent::About
+            | Intent::Help(_)
             | Intent::ShowLog
             | Intent::ShowJobs
             | Intent::Settings
@@ -245,6 +246,9 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     }
     if id == ActionId::TOOLBAR_LABELS && state.mode.names_always_shown() {
         return Some("setting-toolbar-labels-touch");
+    }
+    if id == ActionId::GUIDE && !state.can.contains(ActionId::GUIDE) {
+        return Some(crate::help::NO_ALERT);
     }
     state
         .discard_why
@@ -543,6 +547,18 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: no_modal_dialog,
         emits: Emit::Intent(Intent::About),
+    },
+    // Help › Apertrust Guide: the Guide's start page, asked first over the main window
+    // unless its address was agreed to, so it rests under a modal dialog as About does,
+    // and where the platform shows no alert unless it would not ask (`help::runs`).
+    Action {
+        id: ActionId::GUIDE,
+        message: "action-guide",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| s.can.contains(ActionId::GUIDE) && no_modal_dialog(s),
+        emits: Emit::Intent(Intent::Help(None)),
     },
     // Help › Show Log, logging on or off: off, the window says where to turn it on. Never
     // disabled: the log window opens beside any dialog, and in Touch mode inside the main
