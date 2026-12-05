@@ -312,12 +312,22 @@ fn reads(g: &AshiftGeometry, input: &Extent, bounds: [u32; 4], pixel: [i64; 2]) 
     let extent = g.extent(input.full);
     let inverse = g.inverse_matrix(input.full);
     let clip = g.clip(extent, input.scale);
-    let [px, py] = AshiftGeometry::source(&inverse, clip, input.scale, pixel);
+    let position = AshiftGeometry::source(&inverse, clip, input.scale, pixel);
+    reads_at(g.interpolator, position, bounds)
+}
+
+/// Every pixel the taps at `position`, in the input stage at the pipe's scale, read,
+/// mirrored at `bounds`: none where its truncation falls outside them, `Pixel4c`'s
+/// `outside`, tested before the taps are made, so that a position millions of pixels
+/// away, near the horizon, never reaches them, and a sweep of many stays fast.
+fn reads_at(interpolator: Interpolator, [px, py]: [f32; 2], bounds: [u32; 4]) -> Vec<[u32; 2]> {
     let at = [px - bounds[0] as f32, py - bounds[1] as f32];
-    let sample = Pixel4c::new(g.interpolator, at, [bounds[2] as usize, bounds[3] as usize]);
-    if sample.outside {
+    let [width, height] = [bounds[2] as f32, bounds[3] as f32];
+    if !(at[0] > -1.0 && at[0] < width && at[1] > -1.0 && at[1] < height) {
         return Vec::new();
     }
+    let sample = Pixel4c::new(interpolator, at, [bounds[2] as usize, bounds[3] as usize]);
+    assert!(!sample.outside, "{at:?}");
     let mut all = Vec::new();
     for i in 0..sample.count {
         for j in 0..sample.count {
@@ -382,6 +392,139 @@ fn tile_region_holds_every_mirrored_tap() {
             }
         }
     }
+}
+
+/// The tiles of `tile` pixels across the output that the horizon crosses, the line where
+/// the inverse's w is 0: w is affine in the output, so those whose corners' w differ in
+/// sign. Each row of tiles is searched only around where the line crosses its first and
+/// last rows, since the output at the soft ends can be millions of tiles.
+fn crossing_tiles(g: &AshiftGeometry, input: &Extent, tile: u32) -> Vec<[u32; 4]> {
+    let extent = g.extent(input.full);
+    let inverse = g.inverse_matrix(input.full);
+    let clip = g.clip(extent, input.scale);
+    let scale = input.scale;
+    let w = |[x, y]: [u32; 2]| {
+        let pout = [
+            (x as f32 + clip[0]) / scale,
+            (y as f32 + clip[1]) / scale,
+            1.0,
+        ];
+        mat3mulv(&inverse, pout)[2]
+    };
+    // Where w is 0 on row y, in f64: a (x + cx) / s + b (y + cy) / s + c = 0.
+    let [a, b, c] = inverse[2].map(f64::from);
+    let [cx, cy] = clip.map(f64::from);
+    let s = f64::from(scale);
+    let zero = |y: u32| -(b * (f64::from(y) + cy) / s + c) * s / a - cx;
+    let [width, height] = extent;
+    let columns = width.div_ceil(tile);
+    let mut tiles = Vec::new();
+    for ty in (0..height).step_by(tile as usize) {
+        let th = tile.min(height - ty);
+        let (first, last) = if a == 0.0 {
+            (0, columns)
+        } else {
+            let [x0, x1] = [zero(ty), zero(ty + th - 1)];
+            let column = |x: f64| (x / f64::from(tile)).floor().clamp(0.0, f64::from(columns));
+            let first = column(x0.min(x1)) as u32;
+            (
+                first.saturating_sub(1),
+                (column(x0.max(x1)) as u32 + 2).min(columns),
+            )
+        };
+        for tx in (first..last).map(|column| column * tile) {
+            let tw = tile.min(width - tx);
+            let corners = [
+                [tx, ty],
+                [tx + tw - 1, ty],
+                [tx, ty + th - 1],
+                [tx + tw - 1, ty + th - 1],
+            ]
+            .map(w);
+            if corners.iter().any(|w| *w < 0.0) && corners.iter().any(|w| *w > 0.0) {
+                tiles.push([tx, ty, tw, th]);
+            }
+        }
+    }
+    tiles
+}
+
+/// Every pixel on the edges of output region `output`, and a grid of 33 by 33 across it:
+/// its positions inside the bounds reach furthest on its edges or where the bounds'
+/// corners map, which the grid comes near.
+fn samples([x, y, width, height]: [u32; 4]) -> Vec<[i64; 2]> {
+    let grid =
+        |start: u32, side: u32| (0..=32).map(move |k| i64::from(start + k * (side - 1) / 32));
+    let mut all: Vec<_> = grid(x, width)
+        .flat_map(|i| grid(y, height).map(move |j| [i, j]))
+        .collect();
+    let [left, top] = [x, y].map(i64::from);
+    let [right, bottom] = [x + width - 1, y + height - 1].map(i64::from);
+    all.extend((left..=right).flat_map(|i| [[i, top], [i, bottom]]));
+    all.extend((top..=bottom).flat_map(|j| [[left, j], [right, j]]));
+    all
+}
+
+/// The lens shifts at their soft ends with shear put the horizon inside the output, where
+/// the image of a tile it crosses is unbounded on either side of it, so an inner pixel's
+/// position need not lie in the box of the corners' (#1144). Over rotations of −30° to
+/// 30°, tiles of 256 and 1024 pixels that the horizon crosses still hold every tap their
+/// pixels read.
+#[test]
+fn tile_region_holds_every_tap_where_the_horizon_crosses_the_tile() {
+    let input = stage(1.0);
+    let (mut sets, mut horizons, mut crossing, mut reading) = (0, 0, 0, 0);
+    for rotation in [-30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0] {
+        for lensshift_v in [-1.0, 1.0] {
+            for lensshift_h in [-1.0, 1.0] {
+                for shear in [-0.2, 0.2] {
+                    sets += 1;
+                    let correction = Correction {
+                        rotation,
+                        lensshift_v,
+                        lensshift_h,
+                        shear,
+                        ..TEST_0018
+                    };
+                    let mut g = geometry(Margins::FULL, Interpolator::Bicubic);
+                    g.committed.correction = correction;
+                    let [w, h] = g.extent(SIZE);
+                    let bounds = g.input_region(&input, [0, 0, w, h]);
+                    let inverse = g.inverse_matrix(SIZE);
+                    let clip = g.clip([w, h], 1.0);
+                    let mut reached = false;
+                    for tile in [256, 1024] {
+                        for output in crossing_tiles(&g, &input, tile) {
+                            reached = true;
+                            crossing += 1;
+                            let region = g.tile_region(&input, output, bounds);
+                            let [rx, ry, rw, rh] = region;
+                            let mut reads_any = false;
+                            for pixel in samples(output) {
+                                let position = AshiftGeometry::source(&inverse, clip, 1.0, pixel);
+                                for [x, y] in reads_at(g.interpolator, position, bounds) {
+                                    reads_any = true;
+                                    assert!(
+                                        (rx..rx + rw).contains(&x) && (ry..ry + rh).contains(&y),
+                                        "{correction:?}: {output:?}'s pixel {pixel:?} reads \
+                                         ({x}, {y}) outside {region:?}"
+                                    );
+                                }
+                            }
+                            reading += usize::from(reads_any);
+                        }
+                    }
+                    horizons += usize::from(reached);
+                }
+            }
+        }
+    }
+    // The sweep reaches the case: the horizon inside most outputs, and tiles it crosses
+    // that read the photo.
+    assert!(
+        horizons > sets / 2 && reading >= 10,
+        "the horizon in {horizons} of {sets}, {reading} of {crossing} crossing tiles reading"
+    );
 }
 
 #[test]
