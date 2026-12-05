@@ -61,6 +61,37 @@ fn every_shape_the_window_draws_goes_through_the_display_s_transform() {
     assert_eq!(lit(&mut harness), 0);
 }
 
+/// A photo of every hue across, saturated at the top and grey at the bottom, `width` ×
+/// `height`: sRGB-encoded, as the session's frames are.
+fn hues(width: u32, height: u32) -> impl Fn(u32, u32) -> [f32; 4] {
+    move |x, y| {
+        let hue = x as f32 / width as f32 * 6.0;
+        let grey = y as f32 / (height - 1) as f32;
+        let channel = |offset: f32| {
+            let distance = ((hue - offset).rem_euclid(6.0) - 3.0).abs();
+            let pure = (distance - 1.0).clamp(0.0, 1.0);
+            pure + (0.5 - pure) * grey
+        };
+        [channel(0.0), channel(4.0), channel(2.0), 1.0]
+    }
+}
+
+/// With a Display P3 display, the window as it shows: the Toolbar, Exposure's page and a
+/// photo of every hue, each converted from sRGB, the photo in the viewport's shader.
+#[test]
+fn a_display_p3_window_looks_as_its_snapshot_shows() {
+    let folder = crate::testing::settings::Folder::new("display-colour-snapshot");
+    let p3 = crate::testing::display_colour::display_p3(&folder.0);
+    let mut harness = bench_drawing_the_photo(egui::vec2(1000.0, 600.0), 1.0);
+    harness.state_mut().shell.set_section_open("exposure", true);
+    harness.state().open_sized([3000, 2000]);
+    harness.state().frame_drawn([3000, 2000], hues(300, 200));
+    harness.state_mut().shell.display_profile = p3.to_string_lossy().into_owned();
+    converting(&mut harness);
+    harness.run();
+    harness.snapshot("display-colour-p3-dark");
+}
+
 /// The hook's cost on the UI thread for a 4K frame, 1920 × 1080 points at two pixels a
 /// point, a photo open and every tool of the Adjust tab open, through Display P3's
 /// transform: the frame's shapes converted as egui hands them over each frame, their text

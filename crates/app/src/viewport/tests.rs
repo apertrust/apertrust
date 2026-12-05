@@ -15,6 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
+use crate::display_colour::Lut;
 use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::view::{View as ViewOf, ViewScale, place};
 
@@ -75,6 +76,7 @@ struct Drawn {
     origin: [i32; 2],
     shown: [u32; 2],
     view: Shown,
+    conversion: Conversion,
 }
 
 /// A frame of `size` whose pixels `pixel` gives, uploaded.
@@ -125,7 +127,7 @@ fn render_all(
             shown: drawn.shown,
             size: drawn.size,
             view: drawn.view,
-            conversion: None,
+            conversion: drawn.conversion,
         };
         resources.prepare(device, queue, &photo);
     }
@@ -210,6 +212,7 @@ fn render_frame(
         origin: [3, 2],
         shown,
         view,
+        conversion: None,
     };
     render_unorm(format, &[drawn], &gpu)
 }
@@ -380,6 +383,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
         origin: [3, 2],
         shown: [8, 6],
         view: stretched([4, 3], [8, 6]),
+        conversion: None,
     };
     let detail = Drawn {
         buffer: frame(&gpu, [5, 3], |_, _| red),
@@ -387,6 +391,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
         origin: [3, 2],
         shown: [8, 6],
         view: exact([0.0, 0.0]),
+        conversion: None,
     };
     let target = render_unorm(wgpu::TextureFormat::Rgba8Unorm, &[overview, detail], &gpu);
     assert_target(&target, (3..11, 2..8), |x, y| {
@@ -403,6 +408,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
         origin: [3, 2],
         shown: [8, 6],
         view: exact([0.0, 0.0]),
+        conversion: None,
     };
     let target = render_unorm(wgpu::TextureFormat::Rgba8Unorm, &[detail], &gpu);
     assert_target(&target, (3..8, 2..5), |_, _| [255, 0, 0, 255]);
@@ -645,6 +651,7 @@ fn the_100_percent_view_shows_the_export_s_pixels() {
         origin: [5, 3],
         shown: area,
         view: shown,
+        conversion: None,
     };
     let target = [area[0] + 10, area[1] + 6];
     let format = wgpu::TextureFormat::Rgba32Float;
@@ -682,4 +689,200 @@ fn the_100_percent_view_shows_the_export_s_pixels() {
         }
     }
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Colours that cover the display transform's LUT: a ramp of each channel, of grey and of
+/// each primary's and secondary's mixes, and colours at random, `count` in all.
+fn colours(count: usize) -> Vec<[f32; 3]> {
+    let mut colours = Vec::new();
+    for step in 0..=255 {
+        let v = step as f32 / 255.0;
+        let ramps = [
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+            [1, 1, 0],
+            [0, 1, 1],
+            [1, 0, 1],
+        ];
+        colours.extend(ramps.map(|on| on.map(|on| if on == 1 { v } else { 0.0 })));
+        colours.push([v; 3]);
+    }
+    // xorshift: the same colours every run, with no dependency for them.
+    let mut state: u32 = 0x9e37_79b9;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        (state >> 8) as f32 / (1 << 24) as f32
+    };
+    while colours.len() < count {
+        colours.push([next(), next(), next()]);
+    }
+    colours
+}
+
+/// The shader converts the frame to the display's profile as `DisplayTransform::apply`
+/// does on the CPU, within 1/255, between the LUT's cells as on them: drawn one frame pixel
+/// per physical pixel into a float target, a pixel per colour.
+#[test]
+fn the_shader_converts_as_the_cpu_does() {
+    let transform = crate::testing::display_colour::display_p3_transform();
+    let (width, height) = (64, 64);
+    let colours = colours(width * height);
+    let gpu = gpu();
+    let size = [width as u32, height as u32];
+    let pixel = |x: u32, y: u32| {
+        let [r, g, b] = colours[y as usize * width + x as usize];
+        [r, g, b, 1.0]
+    };
+    let drawn = Drawn {
+        buffer: frame(&gpu, size, pixel),
+        size,
+        origin: [0, 0],
+        shown: size,
+        view: exact([0.0, 0.0]),
+        conversion: Some(Lut::of(transform.clone())),
+    };
+    let bytes = render_all(&gpu, wgpu::TextureFormat::Rgba32Float, size, &[drawn]);
+    let drawn: Vec<[f32; 4]> = bytemuck::pod_collect_to_vec(&bytes);
+    let mut worst = 0.0_f32;
+    for (colour, got) in colours.iter().zip(&drawn) {
+        let expected = transform.apply(*colour);
+        for c in 0..3 {
+            worst = worst.max((got[c] - expected[c]).abs());
+        }
+    }
+    assert!(worst <= 1.0 / 255.0, "{} of 255 apart", worst * 255.0);
+    // And it converts: Display P3's red, the last step of the first ramp, is not sRGB's.
+    assert!((drawn[255 * 7][0] - 1.0).abs() > 0.05);
+}
+
+/// The shader's cost for a 4K photo area, 3840 × 2160 physical pixels drawn one for one,
+/// with no display transform and with Display P3's: each the median of 30 draws by the
+/// GPU's timestamps, wall clock where it has none. Timed, not checked; run it with
+/// `--release --ignored --nocapture`, and on lavapipe with `VK_DRIVER_FILES` naming its
+/// ICD (`docs/gui.md`, Display colour).
+#[test]
+#[ignore = "a timing, for docs/gui.md"]
+fn the_shader_s_cost_at_4k() {
+    let gpu = gpu();
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let size = [3840, 2160];
+    let pixel = |x: u32, y: u32| [x as f32 / 3840.0, y as f32 / 2160.0, 0.5, 1.0];
+    let buffer = frame(&gpu, size, pixel);
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: size[0],
+            height: size[1],
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let target = texture.create_view(&Default::default());
+    let timestamps = device.features().contains(wgpu::Features::TIMESTAMP_QUERY);
+    let queries = timestamps.then(|| {
+        device.create_query_set(&wgpu::QuerySetDescriptor {
+            label: None,
+            ty: wgpu::QueryType::Timestamp,
+            count: 2,
+        })
+    });
+    let resolved = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: 16,
+        usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
+    let read = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: 16,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut resources = Resources::new(device, format);
+    let p3 = Lut::of(crate::testing::display_colour::display_p3_transform());
+    let mut medians = Vec::new();
+    for conversion in [None, Some(p3)] {
+        let photo = Photo {
+            buffer: buffer.clone(),
+            origin: [0, 0],
+            shown: size,
+            size,
+            view: exact([0.0, 0.0]),
+            conversion,
+        };
+        let mut times = Vec::new();
+        for run in 0..35 {
+            resources.prepare(device, queue, &photo);
+            let mut encoder = device.create_command_encoder(&Default::default());
+            {
+                let writes = queries
+                    .as_ref()
+                    .map(|query_set| wgpu::RenderPassTimestampWrites {
+                        query_set,
+                        beginning_of_pass_write_index: Some(0),
+                        end_of_pass_write_index: Some(1),
+                    });
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &target,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: writes,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                resources.draw(&mut pass, &buffer);
+            }
+            if let Some(query_set) = &queries {
+                encoder.resolve_query_set(query_set, 0..2, &resolved, 0);
+                encoder.copy_buffer_to_buffer(&resolved, 0, &read, 0, 16);
+            }
+            let began = std::time::Instant::now();
+            gpu.submit([encoder.finish()]);
+            gpu.wait().expect("the GPU finishes");
+            let mut ms = began.elapsed().as_secs_f64() * 1e3;
+            if timestamps {
+                read.map_async(wgpu::MapMode::Read, .., |result| result.expect("it maps"));
+                gpu.wait().expect("the GPU finishes");
+                let ticks: Vec<u64> =
+                    bytemuck::pod_collect_to_vec(&read.get_mapped_range(..).expect("mapped"));
+                read.unmap();
+                let period = f64::from(queue.get_timestamp_period());
+                ms = (ticks[1] - ticks[0]) as f64 * period / 1e6;
+            }
+            // The first draws warm the pipeline and the caches.
+            if run >= 5 {
+                times.push(ms);
+            }
+        }
+        times.sort_by(f64::total_cmp);
+        medians.push(times[times.len() / 2]);
+    }
+    println!(
+        "viewport at 4K on {}, by {}: {:.3} ms, {:.3} ms with Display P3's transform",
+        gpu.adapter.get_info().name,
+        if timestamps {
+            "timestamps"
+        } else {
+            "wall clock"
+        },
+        medians[0],
+        medians[1],
+    );
 }

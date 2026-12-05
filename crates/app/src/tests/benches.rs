@@ -688,18 +688,29 @@ impl Bench {
 
     /// The session reports the frame of the photo open, `extent` pixels large, the whole
     /// photo at a tenth of its size as a fitted frame is: the Viewer then draws the photo
-    /// live, and the active picker over it. Its buffer, on the test binary's device, holds
-    /// nothing, and a test that draws it to pixels has no use for it.
+    /// live, and the active picker over it. Its buffer, on the test binary's device, is
+    /// black.
     pub(super) fn frame_shown(&self, extent: [u32; 2]) {
+        self.frame_drawn(extent, |_, _| [0.0; 4]);
+    }
+
+    /// [`Bench::frame_shown`], the frame's pixels as `pixel` gives them, sRGB-encoded RGBA
+    /// as the session's are: for a test that draws the photo.
+    pub(super) fn frame_drawn(&self, extent: [u32; 2], pixel: impl Fn(u32, u32) -> [f32; 4]) {
         use apertrust_engine::session::Frame;
         use eframe::wgpu;
+        use eframe::wgpu::util::DeviceExt;
         const SCALE: f64 = 0.1;
         let [width, height] = extent.map(|side| (f64::from(side) * SCALE).round() as u32);
-        let buffer = apertrust_ui::testing::device().create_buffer(&wgpu::BufferDescriptor {
+        let pixels: Vec<[f32; 4]> = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .map(|(x, y)| pixel(x, y))
+            .collect();
+        let device = apertrust_ui::testing::device();
+        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("bench frame"),
-            size: u64::from(width) * u64::from(height) * 16,
+            contents: bytemuck::cast_slice(&pixels),
             usage: wgpu::BufferUsages::STORAGE,
-            mapped_at_creation: false,
         });
         self.record.queue(Event::Frame(Frame {
             buffer,
@@ -926,6 +937,25 @@ pub(super) fn bench_on(
         size,
         scale,
         host,
+        restart,
+    )
+}
+
+/// The bench `size` points large, at `scale` pixels a point, its renderer drawing the
+/// photo as the window's does (`viewport::install`): for a snapshot of the photo.
+pub(super) fn bench_drawing_the_photo(size: egui::Vec2, scale: f32) -> Harness<'static, Bench> {
+    let os = OperatingSystem::Nix;
+    let given = Overrides::default();
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let builder = apertrust_ui::testing::harness_installing(crate::viewport::install);
+    let settings = (&Settings::default(), &given);
+    bench_from(
+        builder,
+        os,
+        settings,
+        size,
+        scale,
+        FakeHost::on(os),
         restart,
     )
 }

@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use apertrust_color::display::{DisplayTransform, GRID};
+use apertrust_color::display::{DisplayTransform, GRID, Profile};
 
 use crate::display_colour::Display;
 
@@ -35,6 +35,17 @@ pub fn display_p3(folder: &Path) -> PathBuf {
     let path = folder.join("Display P3.icc");
     std::fs::write(&path, bytes).expect("the profile written");
     path
+}
+
+/// The transform from sRGB to Display P3, as moxcms writes its profile.
+pub fn display_p3_transform() -> DisplayTransform {
+    let bytes = moxcms::ColorProfile::new_display_p3()
+        .encode()
+        .expect("moxcms writes it");
+    let p3 = Profile::from_icc(&bytes).expect("a profile");
+    DisplayTransform::new(&Profile::srgb(), &p3)
+        .expect("a transform")
+        .expect("one that converts")
 }
 
 /// `display` following `profile`, `display.profile`'s value, once its transform is built
