@@ -458,3 +458,82 @@ fn the_crop_area_is_where_the_fact_puts_it_at_fit_and_at_100_percent() {
         assert_eq!(pressed_inside, inside, "{by}: {from:?}");
     }
 }
+
+/// Straighten's face in the well says its three gestures: a drag rotating, a drag inside
+/// the crop area in Original format moving it, a right-drag drawing a line.
+#[test]
+fn straighten_s_face_says_its_three_gestures() {
+    let harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let face = harness.get_by_role_and_label(Role::RadioButton, "Straighten");
+    let words = face.accesskit_node().description().unwrap_or_default();
+    assert_eq!(
+        words,
+        "Straighten — Drag to rotate, inside the crop area in Original format to move it, or \
+         right-drag along a line that should be level or upright."
+    );
+}
+
+/// Screen readers find each mark by its style, a crop area or a line, where it lies in
+/// percent of the photo.
+#[test]
+fn screen_readers_name_the_crop_area_and_the_line_where_they_lie() {
+    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let line = Mark {
+        shape: Shape::Line([[0.1, 0.7], [0.75, 0.35]]),
+        style: Style::Normal,
+        grabs: false,
+    };
+    let marks = vec![crop([0.25, 0.2, 0.75, 0.8]), line];
+    told_marks(
+        &mut harness,
+        Some((STRAIGHTEN, PhotoModeKind::Adjust)),
+        marks,
+    );
+    for (name, at) in [
+        ("Crop area", "from 25%, 20% to 75%, 80%"),
+        ("Line", "from 10%, 70% to 75%, 35%"),
+    ] {
+        let node = harness.get_by_role_and_label(Role::Group, name);
+        assert_eq!(node.value().as_deref(), Some(at), "{name}");
+    }
+}
+
+/// Once a drag's release is reported, the live region says the rotation it applied, and
+/// nothing before: not at its steps, nor at values reported through the step before it.
+#[test]
+fn the_live_region_says_the_rotation_once_the_release_is_reported() {
+    let photo = photo_rect();
+    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let rotated = |through: u64| {
+        let mut values = photo_values(0.0, through);
+        let ashift = values.tools.iter_mut().find(|t| t.tool == "ashift");
+        let rotation = (ashift.expect("Rotate and perspective").controls.iter_mut())
+            .find(|c| c.control == "rotation")
+            .expect("its rotation");
+        rotation.value = ControlValue::Number(3.4);
+        Event::Values(values)
+    };
+    let said = |harness: &Harness<'_, Bench>| {
+        (harness.query_all_by_role(Role::Status))
+            .filter_map(|node| node.accesskit_node().label())
+            .any(|label| label.contains("Rotation"))
+    };
+    let at = photo.center();
+    let steps = [at + egui::vec2(-40.0, 30.0), at + egui::vec2(40.0, -30.0)];
+    drag(
+        &mut harness,
+        PointerButton::Primary,
+        Modifiers::NONE,
+        steps,
+        3,
+    );
+    let sent = gestures(&mut harness);
+    assert_eq!(sent.last().map(|(_, done)| *done), Some(true), "{sent:?}");
+    let release = harness.state().record.count();
+    harness.state().queue(rotated(release - 1));
+    harness.run();
+    assert!(!said(&harness), "said before the release is reported");
+    harness.state().queue(rotated(release));
+    harness.run();
+    harness.get_by_role_and_label(Role::Status, "Rotation +3.40°");
+}

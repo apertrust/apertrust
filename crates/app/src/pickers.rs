@@ -1828,24 +1828,8 @@ pub fn said(
     let now = tool_values(reading.mode, values);
     let changed: Vec<String> = declared(tools, reading.mode)
         .map(|(definition, declared)| {
-            declared
-                .writes
-                .iter()
-                .filter_map(|&control| {
-                    let value = now.iter().find(|(c, _)| *c == control)?.1.clone();
-                    let was = before.iter().find(|(c, _)| *c == control).map(|(_, v)| v);
-                    if was == Some(&value) {
-                        return None;
-                    }
-                    let mut args = Args::new();
-                    args.set(
-                        "control",
-                        words.text(&messages::label(definition.tool.id, control)),
-                    );
-                    args.set("value", value_said(words, definition, control, &value)?);
-                    Some(words.text_with("picker-said-control", Some(&args)))
-                })
-                .collect()
+            let writes = declared.writes.iter().copied();
+            changed_words(words, definition, writes, before, &now)
         })
         .unwrap_or_default();
     if !changed.is_empty() {
@@ -1860,6 +1844,33 @@ pub fn said(
         args.set(name, words.format_number(byte, 0, false));
     }
     words.text_with("picker-said-rgb", Some(&args))
+}
+
+/// The words of each of `controls`, of `definition`'s tool, whose value in `now` differs
+/// from `before`: its label and its value as its row shows it, "Rotation +3.40°". A
+/// picker's pick and an Adjust photo mode's gesture ([`mod@crate::photo_modes::adjust`])
+/// say them.
+pub fn changed_words(
+    words: &Translator,
+    definition: &ProcessingDefinition,
+    controls: impl IntoIterator<Item = &'static str>,
+    before: &[(&'static str, ControlValue)],
+    now: &[(&'static str, ControlValue)],
+) -> Vec<String> {
+    (controls.into_iter())
+        .filter_map(|control| {
+            let value = &now.iter().find(|(c, _)| *c == control)?.1;
+            let was = before.iter().find(|(c, _)| *c == control).map(|(_, v)| v);
+            if was == Some(value) {
+                return None;
+            }
+            let mut args = Args::new();
+            let label = messages::label(definition.tool.id, control);
+            args.set("control", words.text(&label));
+            args.set("value", value_said(words, definition, control, value)?);
+            Some(words.text_with("picker-said-control", Some(&args)))
+        })
+        .collect()
 }
 
 /// A control's value as its row shows it: a number with its row's decimals, signed where

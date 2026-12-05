@@ -32,13 +32,20 @@
 //! - **Its marks,** its tool's controls on the photo as the session's `PhotoMode` fact
 //!   gives them, drawn with the on-photo overlay by their style ([`paint`]), the move
 //!   pointer over one a press grabs and while it is dragged.
+//! - **To screen readers** each mark a node named by its style, "Crop area" or "Line",
+//!   its value where it lies in percent of the photo ([`name_marks`]); and a polite live
+//!   region saying what a gesture changed once its release is reported, "Rotation +3.40°"
+//!   ([`Said`]).
 
 use apertrust_engine::session::on_photo::{LEAST_LINE, Mark, PhotoGesture, Shape, Style};
-use apertrust_tools::AdjustDef;
-use apertrust_ui::Mode;
+use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
+use apertrust_tools::{AdjustDef, ProcessingTool, Row};
+use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{self, Overlay, Weight};
 use apertrust_ui::touch::{self, Secondary};
+use apertrust_ui::{Mode, Translator};
 use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Response, Sense, pos2};
+use egui::accesskit::Role;
 
 use crate::pickers;
 
@@ -291,4 +298,109 @@ pub fn paint(overlay: &Overlay<'_>, marks: &[Mark]) {
         };
         overlay.stroke(&drawn);
     }
+}
+
+/// Names `marks` to screen readers, each a node over where it is drawn inside `area`, the
+/// photo area shown, placed over `photo`, the whole photo: by its style, a crop area, a
+/// line or an outline, its value where it lies in percent of the photo, a line's from its
+/// start to its end, an outline's from its box's top left to its bottom right. A mark
+/// wholly out of the part shown has none.
+pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
+    let words = apertrust_ui::translator(ui.ctx());
+    let percent = |share: f32| words.format_number(f64::from((share * 100.0).round()), 0, false);
+    for (i, mark) in marks.iter().enumerate() {
+        let name = match (&mark.shape, mark.style) {
+            (_, Style::Crop) => "photo-mark-crop",
+            (Shape::Line(_), Style::Normal) => "photo-mark-line",
+            (Shape::Outline(_), Style::Normal) => "photo-mark-outline",
+        };
+        let [start, end] = match &mark.shape {
+            Shape::Line(ends) => *ends,
+            Shape::Outline(corners) if corners.is_empty() => continue,
+            Shape::Outline(corners) => {
+                let along = |axis: usize| corners.iter().map(move |p| p[axis]);
+                let min = [0, 1].map(|axis| along(axis).fold(f32::INFINITY, f32::min));
+                let max = [0, 1].map(|axis| along(axis).fold(f32::NEG_INFINITY, f32::max));
+                [min, max]
+            }
+        };
+        let [start_at, end_at] = [start, end].map(|[x, y]| overlay::to_screen(photo, pos2(x, y)));
+        let drawn = Rect::from_two_pos(start_at, end_at);
+        let rect = drawn.expand(NEAR_LINE).intersect(area);
+        if !rect.is_positive() {
+            continue;
+        }
+        let response = ui.interact(rect, id().with(("mark", i)), Sense::hover());
+        let mut args = Args::new();
+        args.set("left", percent(start[0]));
+        args.set("top", percent(start[1]));
+        args.set("right", percent(end[0]));
+        args.set("bottom", percent(end[1]));
+        let label = words.text(name);
+        let value = words.text_with("photo-mark-at", Some(&args));
+        response.widget_info(|| egui::WidgetInfo::labeled(Role::Group, true, &label));
+        (ui.ctx()).accesskit_node_builder(response.id, |node| node.set_value(value));
+    }
+}
+
+/// What the polite live region says of the Adjust photo mode's gestures: once a gesture's
+/// release is reported, each of its tool's sliders it changed, with its value, "Rotation
+/// +3.40°", as a pick is said ([`pickers::changed_words`]).
+#[derive(Debug, Default)]
+pub struct Said {
+    /// The photo mode and its tool's values as the gesture began, until its release is
+    /// reported.
+    before: Option<(PhotoModeRef, Vec<(&'static str, ControlValue)>)>,
+    /// The release's command, once sent.
+    done: Option<u64>,
+    text: String,
+}
+
+impl Said {
+    /// The command numbered `number`, a gesture of `mode`, sent, `done` its release, with
+    /// `values` shown: the first of a gesture keeps the values it begins from.
+    pub fn sent(&mut self, number: u64, done: bool, mode: PhotoModeRef, values: &Values) {
+        if self.before.is_none() || self.done.is_some() {
+            self.before = Some((mode, pickers::tool_values(mode, values)));
+            self.done = None;
+        }
+        if done {
+            self.done = Some(number);
+        }
+    }
+
+    /// Says what the gesture let go changed, once `values` include its release, of its
+    /// tool among `tools`.
+    pub fn update(&mut self, values: &Values, tools: &[&dyn ProcessingTool], words: &Translator) {
+        if self.done.is_none_or(|done| values.through < done) {
+            return;
+        }
+        self.done = None;
+        let Some((mode, before)) = self.before.take() else {
+            return;
+        };
+        let PhotoModeRef::Tool { tool, .. } = mode else {
+            return;
+        };
+        let Some(found) = tools.iter().find(|t| t.definition().tool.id == tool) else {
+            return;
+        };
+        let definition = found.definition();
+        let sliders = definition.rows().filter_map(|row| match row {
+            Row::Slider(slider) => Some(slider.control),
+            _ => None,
+        });
+        let now = pickers::tool_values(mode, values);
+        self.text = pickers::changed_words(words, definition, sliders, &before, &now).join(", ");
+    }
+
+    /// What it says now.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
+/// The polite live region at `at`, saying `text`: a status that takes no room.
+pub fn live_region(ui: &mut egui::Ui, at: Pos2, text: &str) {
+    apertrust_ui::components::announce(ui, id().with("said"), at, text);
 }

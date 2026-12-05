@@ -346,6 +346,8 @@ struct App {
     fade: Option<fade::Fade>,
     /// What the colour picker's live region reads out (decision 79).
     picker_said: pickers::Said,
+    /// What the Adjust photo mode's live region says of its gestures (decision 124).
+    adjust_said: photo_modes::adjust::Said,
     /// The Browser's thumbnails as textures, made of what the mirror holds.
     thumbnails: thumbnails::Textures,
     /// The thumbnails asked for of the photos in the Browser's sight.
@@ -1146,6 +1148,7 @@ impl App {
             picture: None,
             fade: None,
             picker_said: pickers::Said::default(),
+            adjust_said: photo_modes::adjust::Said::default(),
             thumbnails: thumbnails::Textures::default(),
             thumbnails_asked: thumbnails::Asking::default(),
             kept,

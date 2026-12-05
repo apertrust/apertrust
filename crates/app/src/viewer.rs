@@ -583,9 +583,16 @@ impl App {
             let painter = ui.painter_at(area);
             let zoom = photo.width() / pixels[0].max(1) as f32;
             adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
+            adjust::name_marks(ui, area, photo, marks);
             for (gesture, done) in gestures {
-                self.send_gesture(gesture, done);
+                let number = self.send_gesture(gesture, done);
+                if let Some(mode) = self.mirror.photo_modes.active() {
+                    (self.adjust_said).sent(number, done, mode, &self.mirror.values);
+                }
             }
+            let words = translator(ui.ctx());
+            (self.adjust_said).update(&self.mirror.values, self.mirror.tools(), &words);
+            adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
         }
         if open {
             zoom_live_region(ui, slot.left_top(), &self.shell.zoom.said);

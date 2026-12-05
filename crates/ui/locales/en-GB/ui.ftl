@@ -2157,6 +2157,11 @@ picker-turned-off-why = { $picker } off: { $why }
 picker-turned-replaced = { $before } off: another picker turned on. { $picker } on
 # Said as an Adjust photo mode, as Straighten, replaces the picker on.
 photo-mode-turned-replaced = { $before } off. { $picker } on
+# An Adjust photo mode's marks on the photo, to screen readers, by their style.
+photo-mark-crop = Crop area
+photo-mark-line = Line
+photo-mark-outline = Outline
+photo-mark-at = from { $left }%, { $top }% to { $right }%, { $bottom }%
 # Why a picker turned off: another photo opened; the photo closed; a control of its tool
 # changed, $control its label; a tool changed, $tool its name; its tool turned off; its
 # tool's section closed; Undo, Redo or a move through the history; the edit reset; the
