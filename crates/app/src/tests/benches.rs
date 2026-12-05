@@ -1246,6 +1246,13 @@ pub(super) fn closing(harness: &Harness<'_, Dialogged>) -> bool {
     commanded(harness, &egui::ViewportCommand::Close)
 }
 
+/// The window's close button pressed, as egui-winit hands it to the next frame.
+pub(super) fn press_close_button(harness: &mut Harness<'_, Bench>) {
+    let input = harness.input_mut();
+    let root = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+    root.events.push(egui::ViewportEvent::Close);
+}
+
 // The alerts (`docs/gui.md`, Dialogs and alerts). The system's alert cannot be shown in
 // a test: these drive the app's decisions with a host that records what it is asked and
 // is answered as a person would.
