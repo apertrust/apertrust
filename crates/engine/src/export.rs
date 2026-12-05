@@ -386,7 +386,7 @@ async fn render_export(
             Some((full, edge)) if !past_the_resample(&whole, run) => Some((full, edge)),
             None if stage_of(run) != extent => {
                 let stage = stage_of(run);
-                let [.., width, height] = window_of(run).unwrap_or([0, 0, stage[0], stage[1]]);
+                let [.., width, height] = covered(stage, window_of(run));
                 let edge = if [width, height] == [extent[1], extent[0]] {
                     [tile_height, tile_width]
                 } else {
@@ -399,13 +399,9 @@ async fn render_export(
         let (round_extent, round_regions, round_resample) = match in_stage {
             Some((stage, edge)) => {
                 window = window_of(run);
-                let [x, y, width, height] = window.unwrap_or([0, 0, stage[0], stage[1]]);
-                own_stage = self::regions([width, height], edge)
-                    .into_iter()
-                    .map(|[left, top, w, h]| [x + left, y + top, w, h])
-                    .collect();
-                // A tile grows to the window's far edges, not past them.
-                ([x + width, y + height], &own_stage, None)
+                let (end, tiles) = window_tiles(stage, window, edge);
+                own_stage = tiles;
+                (end, &own_stage, None)
             }
             None => (extent, &regions, resample),
         };
@@ -895,6 +891,30 @@ pub(crate) fn grown(region: [u32; 4], extent: [u32; 2]) -> [u32; 4] {
         (width + 1).min(extent[0] - x),
         (height + 1).min(extent[1] - y),
     ]
+}
+
+/// The part of `stage`, an operation's stage at its first round's scale, the round covers:
+/// `window`, the part the whole output needs, before a geometry that keeps part of the
+/// stage (`PlannedOperation::window`, decision 16), or else the whole stage.
+fn covered(stage: [u32; 2], window: Option<[u32; 4]>) -> [u32; 4] {
+    window.unwrap_or([0, 0, stage[0], stage[1]])
+}
+
+/// A first round's tiles of the part of `stage` it covers, `window` or the whole stage
+/// ([`covered`]), at most `size`, placed in the stage, and the extent they end at, the
+/// part's far edges, to which a tile grows ([`grown`]) and not past. An export's and a
+/// detail's rounds alike (decisions 15, 16 and 99).
+pub(crate) fn window_tiles(
+    stage: [u32; 2],
+    window: Option<[u32; 4]>,
+    size: [u32; 2],
+) -> ([u32; 2], Vec<[u32; 4]>) {
+    let [x, y, width, height] = covered(stage, window);
+    let tiles = regions([width, height], size)
+        .into_iter()
+        .map(|[left, top, w, h]| [x + left, y + top, w, h])
+        .collect();
+    ([x + width, y + height], tiles)
 }
 
 /// The instances before the tiles and those in them.

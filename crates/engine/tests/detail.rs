@@ -34,8 +34,8 @@ use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{
     self, Chunking, Instance, Limits, Pipe, Pipeline, Plan, PlanError, PlannedOperation,
 };
-use apertrust_operations::{bilat, bloom, colorequal, hazeremoval, soften, toneequal};
-use apertrust_plugin::{Format, ImageDesc, Operation, ParamValues};
+use apertrust_operations::{bilat, bloom, colorequal, crop, hazeremoval, soften, toneequal};
+use apertrust_plugin::{Format, ImageDesc, Operation, ParamValues, Value};
 use common::fingerprint::{fnv, keys_before_geometry, structure};
 use common::raw::Raw;
 
@@ -465,6 +465,42 @@ fn a_detail_with_haze_removal_equals_the_exports_region() {
     let turn = [("flip", "orientation", 7.0)];
     let turned = scene.adding(&turn, &hazeremoval::HazeRemoval, haze_removal());
     equals_the_exports_regions(&gpu, &scene, &turned, &["hazeremoval"]);
+}
+
+/// Crop keeping a freehand part of the photo off its corner, so every operation before
+/// it covers a window of its stage (decision 16), wider than the smallest round tile.
+fn crop_off_the_corner() -> Instance<'static> {
+    let mut params = ParamValues::new();
+    for (name, value) in [("cx", 0.05), ("cy", 0.1), ("cw", 0.95), ("ch", 0.9)] {
+        params.set(name, Value::Float(value));
+    }
+    for name in ["ratio_d", "ratio_n"] {
+        params.set(name, Value::Int(0));
+    }
+    Instance {
+        operation: &crop::Crop,
+        params,
+    }
+}
+
+#[test]
+fn a_detail_with_haze_removal_before_a_crop_equals_the_exports_region() {
+    // Before crop's window haze removal estimates over the window alone, as the region's
+    // plan has it: the detail's whole-image plan and its round's tiles are told that
+    // window too, as an export's first round is, so they size its scratch alike (#1116).
+    // At 100% the export's pixels, its round whole and in tiles; at 37% the fitted
+    // viewport's at the scale, which estimates over the window at its own scale; not at
+    // 50%, where a crop alone already differs from the fitted viewport (#1232).
+    let gpu = gpu();
+    let scene = bayer();
+    let mut instances = scene.adding(&[], &hazeremoval::HazeRemoval, haze_removal());
+    instances.push(crop_off_the_corner());
+    let haze = ["hazeremoval"];
+    equals_the_exports_regions(&gpu, &scene, &instances, &haze);
+    let limits = tiling_budget(&gpu, &scene, &instances, 1.0);
+    equals_the_exports_regions_within(&gpu, &scene, &instances, &limits, &haze);
+    let scale = BELOW_100[1];
+    equals_the_fitted_regions_within(&gpu, &scene, &instances, scale, &Limits::NONE, &haze);
 }
 
 #[test]

@@ -265,18 +265,20 @@ impl Results {
 
     /// The detail's plan and its rounds, from `region`, a plan of `instances` for
     /// `Pipe::Detail` over its source, demosaic's image or the raw stage's output
-    /// ([`Pipeline::detail_source`]), whose content has the key `key`: its keys
-    /// chained from that ([`Plan::keyed_on`]), and each operation's whole-image passes left
-    /// out, its later passes binding the result held, of which only the scratch they bind
-    /// takes memory. A result is borrowed from `fitted` where it holds it at full
-    /// resolution (decision 15), or else, where its key changed, takes a round: tiles of
-    /// its stage within what both pipelines leave of the budget, `left`, what the fitted
-    /// pipeline leaves, less the detail's own buffers with each result's scratch at the
-    /// size the detail keeps, for an operation that opts in, or where none fit within
-    /// `limits`' budget, or less where `ceiling`, what the GPU's free memory leaves beside
-    /// the fitted pipeline, less the detail too, is less, logged (decision 99), never past
-    /// `ceiling` either way, the whole of it for the others. Refused, as an export is, where a held result binds more than the GPU
-    /// allows ([`ExportError::HeldScratch`]) or no tiles fit ([`ExportError::NoTiles`]).
+    /// ([`Pipeline::detail_source`]), whose content has the key `key`: its keys chained
+    /// from that ([`Plan::keyed_on`]), and each operation's whole-image passes left out,
+    /// its later passes binding the result held, of which only the scratch they bind takes
+    /// memory. A result is borrowed from `fitted` where it holds it at full resolution
+    /// (decision 15), or else, where its key changed, takes a round: tiles of its stage, or
+    /// of the window of it the region's plan tells the operation before a geometry that
+    /// keeps part of it (decision 16), within what both pipelines leave of the budget,
+    /// `left`, what the fitted pipeline leaves, less the detail's own buffers with each
+    /// result's scratch at the size the detail keeps, for an operation that opts in, or
+    /// where none fit within `limits`' budget, or less where `ceiling`, what the GPU's free
+    /// memory leaves beside the fitted pipeline, less the detail too, is less, logged
+    /// (decision 99), never past `ceiling` either way, the whole of it for the others.
+    /// Refused, as an export is, where a held result binds more than the GPU allows
+    /// ([`ExportError::HeldScratch`]) or no tiles fit ([`ExportError::NoTiles`]).
     #[allow(
         clippy::too_many_arguments,
         reason = "the region, its source, the edit and the budgets it is planned within"
@@ -315,20 +317,28 @@ impl Results {
             .collect();
         // The untiled plan at the detail's scale, through the last operation with
         // whole-image passes, whose keys hold no region: each result's key is its. Its
-        // output is that operation's stage at the scale, which its whole-image passes
-        // cover.
-        let [width, height] = operation(&plan, last).output_desc.scaled_extent;
+        // output is that operation's stage at the scale, whose whole-image passes cover
+        // it, or before a geometry that keeps part of it, as crop's window, that part
+        // alone, the window the region's plan tells the operation, which this plan,
+        // leaving out the geometries after it, is told as an export's first round is
+        // (decision 16).
+        let last_op = operation(&plan, last);
+        let [width, height] = last_op.output_desc.scaled_extent;
         let pipe = Pipe::Detail {
             region: [0, 0, width, height],
             scale,
+        };
+        let windowed = &ImageContext {
+            window: last_op.window,
+            ..image.clone()
         };
         let through = export::instances_through(&after, last);
         // Planned as the region's plan has its operations, with the full-resolution image
         // or not and at its operations' scale, which a geometry after the operation sets,
         // as it does in the fitted viewport.
         let as_region = Some(AsRegion::of(&plan));
-        let whole =
-            pipeline::plan_as(&through, image, plan.input, pipe, limits, as_region)?.keyed_on(key);
+        let whole = pipeline::plan_as(&through, windowed, plan.input, pipe, limits, as_region)?
+            .keyed_on(key);
         export::held_scratch_binds(&whole, &runs, limits)?;
         // Each whole-image pass left out first, each result's scratch at the size the
         // detail keeps: the detail's own buffers then, which the rounds' tiles fit beside.
@@ -643,8 +653,8 @@ fn lend(whole: &Plan, op: &PlannedOperation, lent: (u64, Vec<wgpu::Buffer>)) -> 
 /// the rest. Refused where the region's plan sizes that scratch otherwise than `whole`,
 /// the untiled plan, as an operation sized by its input rather than the whole image
 /// would, or runs it at another scale or over another stage at it, the stage its
-/// whole-image passes cover (`ImageDesc::scaled_extent`), which every round's tiles
-/// cut.
+/// whole-image passes cover (`ImageDesc::scaled_extent`), or its window before a crop,
+/// which every round's tiles cut.
 fn bound_sizes(plan: &mut Plan, whole: &Plan, run: &str) -> Result<Vec<Option<u64>>, PlanError> {
     let scratch = |plan: &Plan| -> Vec<u64> {
         let op = operation(plan, run);
@@ -734,31 +744,39 @@ struct Tiles<'a> {
 
 impl Tiles<'_> {
     /// The plans of the round of `op`, from the untiled plan, and the bytes of the largest
-    /// one's buffers beside the results held: tiles of its stage at the detail's scale,
-    /// the largest square ones, halving from 8192 to [`SMALLEST_TILE`], whose buffers,
-    /// their source among them as an export's tiles count their input, fit the budget
-    /// beside the results and bind, for an operation that opts in, or the whole stage for
-    /// any other (decision 15). At 1 each tile is an export's; below 1 a detail's at the
-    /// scale, downscaling its footprints (decision 99). The round's scratch the detail
-    /// does not keep, haze removal's copy of the image among it, is the round's own. The
-    /// first `skip` of `op`'s passes are left out, their result lent by the fitted
-    /// pipeline. A round of one tile, the whole stage's or a lent one's, that does not
-    /// bind is refused as one whose tiles never fit ([`ExportError::NoTiles`]); its bytes
-    /// past the budget are only logged, as no tile size makes them fewer.
+    /// one's buffers beside the results held: tiles of its stage at the detail's scale, or
+    /// of the window of it the untiled plan told `op` (decision 16), the largest square
+    /// ones, halving from 8192 to [`SMALLEST_TILE`], whose buffers, their source among them
+    /// as an export's tiles count their input, fit the budget beside the results and bind,
+    /// for an operation that opts in, or one of the whole stage or window for any other
+    /// (decision 15). At 1 each tile is an export's; below 1 a detail's at the scale,
+    /// downscaling its footprints (decision 99). The round's scratch the detail does not
+    /// keep, haze removal's copy of the image among it, is the round's own. The first
+    /// `skip` of `op`'s passes are left out, their result lent by the fitted pipeline. A
+    /// round of one tile, the whole stage's or a lent one's, that does not bind is refused
+    /// as one whose tiles never fit ([`ExportError::NoTiles`]); its bytes past the budget
+    /// are only logged, as no tile size makes them fewer.
     fn plan(&self, op: &PlannedOperation, skip: usize) -> Result<(Vec<Plan>, u64), ExportError> {
         let own = |plan: &Plan| plan.bytes() - export::held_bytes(plan, self.earlier) - self.kept;
         let largest = |plans: &[Plan]| plans.iter().map(own).max().unwrap_or(0);
-        let [width, height] = op.output_desc.scaled_extent;
+        let stage = op.output_desc.scaled_extent;
+        // Its tiles cut the part of its stage the whole output needs, the window before a
+        // geometry that keeps part of it, as an export's first round's do (decision 16),
+        // and grow to that part's far edges, `end`.
+        let (end, whole) = export::window_tiles(stage, op.window, stage);
         // With its first passes lent, the rest cover the whole image whatever the tile:
         // one of a pixel, every other operation's passes left out.
-        let whole = if skip > 0 { [1, 1] } else { [width, height] };
+        let whole = match whole[..] {
+            [[x, y, ..]] if skip > 0 => vec![[x, y, 1, 1]],
+            _ => whole,
+        };
         // Naming the most a tile was planned within: the budget, or less under a ceiling.
         let refused = || ExportError::NoTiles {
             binding: self.limits.binding,
             budget: self.fallback.min(self.limits.budget),
         };
         if skip > 0 || !takes_a_first_round(op) {
-            let plans = self.at(op, &[[0, 0, whole[0], whole[1]]], skip)?;
+            let plans = self.at(op, end, &whole, skip)?;
             if !plans.iter().all(|plan| plan.binds_within(self.limits)) {
                 return Err(refused());
             }
@@ -808,7 +826,7 @@ impl Tiles<'_> {
             }
             let mut edge = if tried == from { first_edge } else { 8192 };
             while edge >= SMALLEST_TILE {
-                let regions = export::regions(op.output_desc.scaled_extent, [edge, edge]);
+                let (_, regions) = export::window_tiles(stage, op.window, [edge, edge]);
                 let fit = |plan: &Plan| own(plan) <= budget && plan.binds_within(self.limits);
                 // One tile that does not fit rules its size out (issue 771). The first, a
                 // whole tile and usually the largest, and the last, the one the round plans
@@ -821,7 +839,7 @@ impl Tiles<'_> {
                 };
                 let probe: Vec<[u32; 4]> =
                     rest.first().into_iter().chain([last]).copied().collect();
-                let probed = self.at(op, &probe, skip)?;
+                let probed = self.at(op, end, &probe, skip)?;
                 if !probed.iter().all(fit) {
                     edge /= 2;
                     continue;
@@ -829,7 +847,7 @@ impl Tiles<'_> {
                 let plans = if regions.len() == probe.len() {
                     probed
                 } else {
-                    self.at(op, &regions, skip)?
+                    self.at(op, end, &regions, skip)?
                 };
                 if plans.iter().all(fit) {
                     let largest = largest(&plans);
@@ -852,12 +870,14 @@ impl Tiles<'_> {
         Err(refused())
     }
 
-    /// The plans of `op`'s round over `regions` of its stage, the earlier results' unbound
-    /// scratch taking no memory, and `op`'s first `skip` passes left out, with every other
-    /// operation's where there are some.
+    /// The plans of `op`'s round over `regions` of its stage, which grow to `end`, told the
+    /// window the untiled plan told `op`, the earlier results' unbound scratch taking no
+    /// memory, and `op`'s first `skip` passes left out, with every other operation's where
+    /// there are some.
     fn at(
         &self,
         op: &PlannedOperation,
+        end: [u32; 2],
         regions: &[[u32; 4]],
         skip: usize,
     ) -> Result<Vec<Plan>, PlanError> {
@@ -865,15 +885,18 @@ impl Tiles<'_> {
         PLANNED.set(PLANNED.get() + regions.len());
         let round = Round {
             run: op.id,
-            extent: op.output_desc.scaled_extent,
+            extent: end,
             regions,
             resample: None,
             detail: (self.scale < 1.0).then_some(self.scale),
             as_region: self.as_region,
         };
+        let image = &ImageContext {
+            window: op.window,
+            ..self.image.clone()
+        };
         let through = export::instances_through(self.after, op.id);
-        let mut plans =
-            round.plans(&through, self.image, self.source, self.earlier, self.limits)?;
+        let mut plans = round.plans(&through, image, self.source, self.earlier, self.limits)?;
         for plan in &mut plans {
             for id in self.earlier {
                 plan.drop_unbound_scratch(id);
