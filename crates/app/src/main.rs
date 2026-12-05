@@ -1783,7 +1783,7 @@ impl eframe::App for App {
             .frame(egui::Frame::NONE.fill(t.colors.panel))
             .show(ui, |ui| {
                 hide_from_readers(ui, covered);
-                place.show_inside(ui, names_shown, |ui| self.tools_panel(ui, peek))
+                place.show_inside(ui, names_shown, |ui, page| self.tools_panel(ui, peek, page))
             });
         let (asked, rest) = tools_panel.inner;
         run.extend(asked);

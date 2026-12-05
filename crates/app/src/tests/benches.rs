@@ -855,9 +855,16 @@ pub(super) fn title_typed(typed: &str) -> Harness<'static, Bench> {
 /// The bench of [`title_typed`], its photo's Metadata told with its fields empty, the tool
 /// not yet shown.
 pub(super) fn metadata_bench() -> Harness<'static, Bench> {
-    use apertrust_engine::session::{CopyState, MetadataState};
     let size = egui::vec2(1200.0, 1200.0);
     let harness = bench_in(OperatingSystem::Nix, &Settings::default(), size, 1.0);
+    tell_empty_metadata(&harness);
+    harness
+}
+
+/// The session tells `harness`'s photo open's Metadata, its fields empty, as the next
+/// frame reads it.
+pub(super) fn tell_empty_metadata(harness: &Harness<'static, Bench>) {
+    use apertrust_engine::session::{CopyState, MetadataState};
     harness.state().queue(Event::Metadata(MetadataState {
         through: 0,
         photo: PathBuf::from(OPEN_PHOTO),
@@ -870,7 +877,6 @@ pub(super) fn metadata_bench() -> Harness<'static, Bench> {
         preserved_file_name: None,
         darktable: false,
     }));
-    harness
 }
 
 /// `typed` typed into the Metadata tool's Title, shown, with no press to end it.
@@ -1037,7 +1043,7 @@ impl eframe::App for ToolsPanel {
                 .outer_margin(8.0)
                 .inner_margin(0.0);
             framed.show(ui, |ui| {
-                let clicked = self.0.app.tools_panel(ui, false);
+                let clicked = self.0.app.tools_panel(ui, false, true);
                 let ctx = ui.ctx().clone();
                 self.0.app.run_actions(clicked, &ctx, &[]);
             });
