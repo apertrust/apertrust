@@ -1468,6 +1468,7 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 | `jobs` | darktable's control jobs | the engine; the library is to |
 | `cache` | the disk cache, `UnusedAfter`, `CacheCommand` and `CacheEvent` among it; turns on `fs` | the engine, the app and the CLI; the library is to |
 | `variables` | darktable's variables and `Places` ([The variables](#the-variables)) | the export and the library (decision 85) |
+| `download` | planned: the downloader of pinned files over ureq and rustls with ring ([Planned](#planned-3)) | the library, for the sample photos, and later the AI code (decision 129) |
 | `testing` | `testing::gpu_lock`, the one lock tests hold while they make a GPU instance and device | the engine's and the design system's `testing`, for tests alone |
 | (none) | `settings`, `wire`, and `fs::file_name`, a file's name or the whole path where it has none | |
 
@@ -1596,6 +1597,8 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 **The cache folder and the cache,** with thumbnails (decisions 43 and 76; [cache.md](cache.md)):
 
 - `cache`, beside what its feature holds: `KINDS` taking `indexes`, kept or limited by the folders it covers, and `offline` in place of `libraries` and `copies` (decision 101); clearing indexes, one skipped while another process holds its `lock` file; `CacheCommand::Remove { index }` beside `Limit`, `Sizes` and `Clear { kind }`, and each kept index in `CacheEvent`, with the library's step 23; the offline thumbnails with step 27.
+
+**The downloader** (decision 129): `download`, every download a pinned file, its URL fixed to a release or a commit, its size and SHA-256 checked; a job with its progress and Cancel, a resumable `.part` beside the destination named with the hash's first 12 hex digits, connect and read timeouts, retries with backoff on 5xx, 408, 429 and timeouts, the hash checked, then a rename into place through `fs`; over ureq 3 and rustls with ring, webpki-roots' certificates built in, and sha2 ([dependencies.md](dependencies.md#downloads-ureq-rustls-with-ring-and-webpki-roots-planned)). Its tests run against a local HTTP server, never the Internet.
 
 ## apertrust-plugin
 
@@ -2175,6 +2178,7 @@ Where Import puts a photo (decision 85): Folder, then Subfolder worked out for i
 - darktable's `.xmp`'s keywords and its history (decision 51).
 - Include subfolders, a folder's `.apertrust/` albums and smart albums, and Move to… and Copy to…, on the checked copy (decision 101, steps 19 to 19d); then, in Phase 5, the saved index, folder records, Libraries, Keep Available Offline and Keep Edits on This Computer (steps 21 to 33).
 - A storage interface only when a second backend comes, the server's, later, if asked (decisions 54 and 71).
+- **The sample photos** (decision 129): `samples`, a pinned release of `apertrust/apertrust-sample-photos` (or `samples.release`'s, checked against GitHub's API), downloaded through base's `download`, its zip read with `zip`'s deflate alone, unpacked beside its destination and renamed to Apertrust Sample Photos in the Pictures folder ([library.md](library.md#the-sample-photos)).
 - **Built-in presets** (decision 106): Import's two, and in phase 2 darktable's presets of each ported tool, embedded by `presets` as Export's are.
 
 ## Planned crates

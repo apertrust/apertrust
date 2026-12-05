@@ -30,7 +30,7 @@ ONNX Runtime stays, with its native WebGPU execution provider as the default; ve
 - Neither has a build for Intel Macs, which get ONNX Runtime from Microsoft's release archives or run without AI features; decided with the AI spike.
 - The plugin is young (0.x). Before Phase 6 is built: that the `ort` crate, loading ONNX Runtime at run time, registers a plugin provider library (or the C API is called directly), and the notices go into `CREDITS.md`.
 
-**Acceleration packs** download on demand rather than shipping in every package: bundling CUDA and ROCm makes Flatpak and AppImage huge and complicates redistribution licences. The existing darktable work on execution providers carries over directly.
+**Acceleration packs** download on demand rather than shipping in every package: bundling CUDA and ROCm makes Flatpak and AppImage huge and complicates redistribution licences. They are pinned files through the one downloader, as models are ([Models](#models)). The existing darktable work on execution providers carries over directly.
 
 **Rejected as the default:**
 
@@ -60,6 +60,8 @@ Zero-copy means both devices use the same GPU memory allocation. On Vulkan, exte
 ## Models
 
 **Models are pipeline nodes** producing masks or pixels. They run on the user's computer, and the editor is complete without them (decision 1, principle 8). AI erase removes small distractions by filling from their surroundings; adding or replacing content is not built.
+
+**Where models come from** (decision 129, planned). A registry in the code names each model's files, each pinned: its URL fixed to a commit, its size and its SHA-256. Nothing is fetched on its own: on a feature's first use, the app says what it fetches, how big it is, and the model's licence and source, then `apertrust-base`'s downloader fetches it as a job, checks the size and hash, and writes the licence and source beside the files. Models live in a models folder of their own, kept until the person removes them, never in the disk cache, which evicts (decision 76).
 
 ## Agents
 

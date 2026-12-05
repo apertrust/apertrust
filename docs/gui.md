@@ -1058,6 +1058,7 @@ macOS only: the menu AppKit fills once it is the app's Windows menu.
 | --- | --- | --- | --- |
 | Search, macOS only, at the top | macOS's | Shift+Cmd+/ | macOS |
 | Apertrust Guide | `guide`: the Guide's start page ([Help and the Apertrust Guide](#help-and-the-apertrust-guide)) | — | Built; where the platform shows no alert, Windows' until its task dialog is built, drawn disabled, saying why, unless `help.allowed` is `help.url`, when it opens without asking |
+| Get Sample Photos… | `get-sample-photos`: asks first, with the size and the destination, Get Photos and Cancel; downloads the pinned set as a job with its progress and Cancel, unpacks it into Apertrust Sample Photos in the Pictures folder and opens it in folder mode; where that folder is there already, opens it and downloads nothing; a failure an alert with its reason (decision 129; [library.md](library.md#the-sample-photos)) | — | Planned |
 | Show Log | `show-log`: the log window, logging on or off ([The log window](#the-log-window)) | — | Built, every platform |
 | — | | | |
 | Keyboard Shortcuts | `keyboard-shortcuts`: Settings, at Shortcuts | Ctrl+? on Windows and Linux; none on macOS, where Cmd+? is the search | Phase 2, decision 98's step 3 |
