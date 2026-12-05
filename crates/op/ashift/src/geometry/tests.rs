@@ -277,6 +277,35 @@ fn a_region_wholly_past_the_edge_keeps_a_pixel_of_it() {
     assert!(w >= 1 && x + w <= size[0], "{:?}", [x, y, w, h]);
 }
 
+/// Test 0018's output regions past the photo's right and bottom edges, where darktable's
+/// region starts at the edge with no width or height, and a 5° rotation's corners: each
+/// input region holds a pixel and lies inside the input.
+#[test]
+fn a_region_off_the_photo_stays_inside_the_input() {
+    let input = stage(1.0);
+    for interpolator in Interpolator::ALL {
+        let g = geometry(Margins::FULL, interpolator);
+        for past in [[4053, 0, 32, 32], [0, 2720, 32, 32]] {
+            let [_, _, width, height] = dt_modify_roi_in(&g, &input, past, interpolator.width());
+            assert!(width <= 0 || height <= 0, "{interpolator:?}, {past:?}");
+            check_inside(&g, &input, past);
+        }
+        let mut rotated = g;
+        rotated.committed.correction.rotation = 5.0;
+        let [w, h] = rotated.extent(SIZE);
+        for [x, y] in [[0, 0], [w - 32, 0], [0, h - 32], [w - 32, h - 32]] {
+            check_inside(&rotated, &input, [x, y, 32, 32]);
+        }
+    }
+}
+
+fn check_inside(g: &AshiftGeometry, input: &Extent, output: [u32; 4]) {
+    let [x, y, w, h] = g.input_region(input, output);
+    let [iw, ih] = input.scaled;
+    assert!(w >= 1 && h >= 1, "{output:?}: {:?}", [x, y, w, h]);
+    assert!(x + w <= iw && y + h <= ih, "{output:?}: {:?}", [x, y, w, h]);
+}
+
 /// Every pixel of the input stage, at the pipe's scale, the taps of output pixel
 /// `pixel` read, mirrored at `bounds`, as the kernel is to read them.
 fn reads(g: &AshiftGeometry, input: &Extent, bounds: [u32; 4], pixel: [i64; 2]) -> Vec<[u32; 2]> {
