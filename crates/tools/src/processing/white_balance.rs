@@ -202,6 +202,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         controls: &["red", "green", "blue", "various", "preset"],
         // From image area turns the picker on, its one place until the button bar comes.
         pickers: &[("spot", PICKER.id)],
+        follows: false,
     }],
     views: &VIEWS,
     pickers: &[PICKER],
