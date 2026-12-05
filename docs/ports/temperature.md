@@ -114,7 +114,7 @@ None in the result: `whitebalance_1f` and `whitebalance_1f_xtrans` multiply by `
 White balance, darktable's white balance module, owns every parameter (decision 27; `docs/tools/white-balance.md`, `docs/tools/README.md`). It is built (`crates/tools/src/processing/white_balance.rs`).
 
 - **Settings** writes the four coefficients and `preset` together, as darktable's `_preset_tune_callback` does.
-- **Moving a coefficient, temperature or tint** writes `preset` user modified, as darktable's `gui_changed` does. So the late correction runs only with "as shot to reference" and the as-shot coefficients, the states darktable reaches.
+- **Moving a coefficient, temperature or tint** writes `preset` user modified, as darktable's `gui_changed` does; **setting `preset`** to as shot, camera reference or as shot to reference writes the coefficients Settings' option writes, as its `_preset_tune_callback` does. So through `SetControl` and `ResetControl` the late correction runs only with "as shot to reference" and the as-shot coefficients, the states darktable reaches.
 - **Temperature and tint** are darktable's model of the coefficients through the camera's matrix, a view of them.
 - **`various`** is a control not ported, in no row. Settings writes it with the other three coefficients, as darktable's `_temp_params_from_array` does: the fourth as-shot coefficient or 1, this operation's default.
 

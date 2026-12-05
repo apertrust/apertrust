@@ -47,7 +47,9 @@
 //! other three, as darktable's `_temp_params_from_array` writes all four. The defaults are
 //! the operation's for the photo: the as-shot coefficients, with "as shot to reference"
 //! where the camera has a colour matrix. Moving a coefficient, temperature or tint writes
-//! `preset` user modified, as darktable's `gui_changed` and `_temp_tint_callback` do
+//! `preset` user modified, as darktable's `gui_changed` and `_temp_tint_callback` do, and
+//! setting `preset` to as shot, camera reference or as shot to reference writes the
+//! coefficients Settings' option writes, as `_preset_tune_callback` does
 //! ([`ProcessingTool::follow`]), so colorin's late correction runs only with "as shot to
 //! reference" and the as-shot coefficients. The button bar and the camera's presets with
 //! Finetune come later (`docs/tools/white-balance.md`, Gaps).
@@ -350,16 +352,8 @@ impl ProcessingTool for WhiteBalance {
         if preset != SETTINGS_ROW {
             return None;
         }
-        let (coefficients, setting) = match option {
-            "as_shot" => (as_shot(image), AS_SHOT),
-            "d65" => (daylight(image), D65),
-            "d65_late" => (as_shot(image), D65_LATE),
-            _ => return None,
-        };
-        let mut values = Controls::new();
-        for (control, value) in FOUR.into_iter().zip(coefficients) {
-            values.set(control, ControlValue::Number(value));
-        }
+        let setting = SETTINGS.iter().position(|o| *o == option)? as u32;
+        let mut values = coefficients_for(setting, image)?;
         values.set("preset", ControlValue::Choice(setting));
         Some(values)
     }
@@ -520,14 +514,39 @@ impl ProcessingTool for WhiteBalance {
     }
 
     /// darktable's `gui_changed` and `_temp_tint_callback`: moving a coefficient, which
-    /// temperature and tint do too, sets the setting to user modified.
-    fn follow(&self, control: &str, _: &Controls, _: &ImageContext) -> Controls {
-        let mut writes = Controls::new();
-        if COEFFICIENTS.contains(&control) {
-            writes.set("preset", ControlValue::Choice(USER));
+    /// temperature and tint do too, sets the setting to user modified. And its
+    /// `_preset_tune_callback` (`temperature.c:1811-1834`): setting `preset` to as shot,
+    /// camera reference or as shot to reference writes the four coefficients Settings'
+    /// option writes, so the late correction never runs with others; from image area and
+    /// user modified write none, darktable's picker and memory being the session's.
+    fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
+        match control {
+            "preset" => coefficients_for(values.choice("preset"), image).unwrap_or_default(),
+            _ if COEFFICIENTS.contains(&control) => {
+                let mut writes = Controls::new();
+                writes.set("preset", ControlValue::Choice(USER));
+                writes
+            }
+            _ => Controls::new(),
         }
-        writes
     }
+}
+
+/// The four coefficients darktable's `_preset_tune_callback` writes for `setting`
+/// (`temperature.c:1811-1834`, `_temp_params_from_array`): as shot and as shot to
+/// reference, the as-shot ones; camera reference, the camera's D65 ones. `None` for from
+/// image area and user modified, which write none of their own.
+fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
+    let coefficients = match setting {
+        AS_SHOT | D65_LATE => as_shot(image),
+        D65 => daylight(image),
+        _ => return None,
+    };
+    let mut values = Controls::new();
+    for (control, value) in FOUR.into_iter().zip(coefficients) {
+        values.set(control, ControlValue::Number(value));
+    }
+    Some(values)
 }
 
 /// darktable's `gui_update` label (`temperature.c:1206-1340`), the setting by its value,
