@@ -48,7 +48,7 @@ One page, in this order (#135's Scope; the wireframe's [Rotate and perspective b
 
 **Presets:** none. darktable's module has no `init_presets`.
 
-**Commands.** A script sends `SetControl { tool: "ashift", control: "rotation", value: -1.14, done: true }`, the value as shown, the binding writing darktable's 1.14; `apertrust-cli edit --set ashift.rotation=-1.14` sets the same control, though without the follow writes below, so the margins stay as they were until the CLI runs them (planned, #1129). The cursors' and Apply's writes are `SetControl`s too, one change and one history step each.
+**Commands.** A script sends `SetControl { tool: "ashift", control: "rotation", value: -1.14, done: true }`, the value as shown, the binding writing darktable's 1.14; `apertrust-cli edit --set ashift.rotation=-1.14` sets the same control, with the follow writes below. The cursors' and Apply's writes are `SetControl`s too, one change and one history step each.
 
 ## Follow writes
 

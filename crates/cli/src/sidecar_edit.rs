@@ -24,7 +24,7 @@ use anyhow::{Context, Result, bail};
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::history::{Clock, Log, MachineId, advance, latest};
 use apertrust_engine::pipeline::Instance;
-use apertrust_engine::sidecar;
+use apertrust_engine::{raw, sidecar};
 use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::ProcessingTool;
 
@@ -71,6 +71,14 @@ pub(crate) fn saved_edit(
             (loaded.edit, newer)
         },
     ))
+}
+
+/// The photo's image context, which a control's default, a choice's options and a tool's
+/// follow writes read, from its metadata alone, as the session reads it as the photo
+/// opens, in milliseconds.
+pub(crate) fn image_of(photo: &Path) -> Result<ImageContext, apertrust_raw::Error> {
+    let (raw, _) = apertrust_raw::RawFile::open(photo)?.metadata()?;
+    Ok(raw::image_context(&raw))
 }
 
 /// Brings a saved edit's numbers inside the ranges its tools' values give on `image`

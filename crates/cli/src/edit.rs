@@ -24,12 +24,12 @@ use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::history::{
     Change, Clock, Entry, Log, MachineId, Note, StepSource, Wrote, advance, default_tools, latest,
 };
-use apertrust_engine::{raw, sidecar};
+use apertrust_engine::sidecar;
 use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::{Mark, ProcessingTool, ToolValues};
 
 use crate::set_flags::{ControlSet, SetFlags, read_sets, set_controls, set_params};
-use crate::sidecar_edit::{clamp_read, refuse_on_card, saved, stamp, write_history};
+use crate::sidecar_edit::{clamp_read, image_of, refuse_on_card, saved, stamp, write_history};
 
 /// `edit FILE` and the changes its flags make.
 #[derive(Debug, clap::Args)]
@@ -65,8 +65,9 @@ pub struct Args {
     pub clear: bool,
 }
 
-/// `--reset TOOL.CONTROL`, on the photo `image`, bringing back inside its range a
-/// number the reset's move of a range leaves outside (decision 30).
+/// `--reset TOOL.CONTROL`, on the photo `image`, with its tool's follow writes, as a
+/// change to the default, then bringing back inside its range a number the reset's move of
+/// a range leaves outside (decision 30), as the session's `ResetControl` does.
 fn reset_control(
     edit: &mut Edit,
     tools: &[&dyn ProcessingTool],
@@ -74,8 +75,10 @@ fn reset_control(
     image: &ImageContext,
 ) -> Result<()> {
     let (id, name) = reset.split_once('.').context("expected TOOL.CONTROL")?;
+    let tool = edit::tool(tools, id)?;
     let before = edit.clone();
-    edit.reset_control(edit::tool(tools, id)?, name)?;
+    edit.reset_control(tool, name)?;
+    edit.follow(&before, tool, edit::written(tool, name), image)?;
     edit.clamp(&before, tools, image)?;
     Ok(())
 }
@@ -308,15 +311,26 @@ pub(crate) fn edit_once(
         before.clone()
     };
     let sets = read_sets(&args.flags.sets, tools)?;
-    // Only a choice reads the photo, for the options it lists (decision 30), so the raw
-    // is decoded only for a --set that names one; any other is set on an empty image, as
-    // no range reads the photo (decision 30).
-    let image = if sets.iter().any(ControlSet::is_choice) {
-        let raw = apertrust_raw::decode_file(photo)
-            .with_context(|| format!("decoding {} for its options", photo.display()))?;
-        raw::image_context(&raw)
-    } else {
-        ImageContext::full(0, 0)
+    // A set or a reset reads the photo, as the session's does, from its metadata alone: a
+    // choice for the options it lists (decision 30), a tool's follow writes and the
+    // defaults they compare with, as Rotate and perspective's crop fit, for its size and
+    // camera. A choice on a photo whose metadata cannot be read is refused; anything else
+    // is set on an empty image then, with a warning, its follow writes running on no
+    // photo: Rotate and perspective's fit then fails, turning Automatic cropping off.
+    let choice = sets.iter().any(ControlSet::is_choice);
+    let image = match sets.is_empty() && args.resets.is_empty() {
+        true => ImageContext::full(0, 0),
+        false => match image_of(photo) {
+            Ok(image) => image,
+            Err(error) if choice => {
+                return Err(error)
+                    .with_context(|| format!("reading {} for its options", photo.display()));
+            }
+            Err(error) => {
+                tracing::warn!(target: "raw", "{}: its metadata cannot be read, so the flags are set without it: {error}", photo.display());
+                ImageContext::full(0, 0)
+            }
+        },
     };
     clamp_read(&mut edit, tools, &image);
     for reset in args.resets.iter() {
