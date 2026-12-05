@@ -33,8 +33,13 @@ use crate::{Shell, hide_from_readers};
 pub(crate) enum PanelPlace<'a> {
     /// At the window's side, its edge towards the photo.
     Side(PanelEdge<'a>),
-    /// A bottom sheet with its handle, `full` its height up to the Toolbar.
-    Sheet { handle: SheetHandle<'a>, full: f32 },
+    /// A bottom sheet with its handle, `collapsed` its height down to its tab bar and `full`
+    /// up to the Toolbar.
+    Sheet {
+        handle: SheetHandle<'a>,
+        collapsed: f32,
+        full: f32,
+    },
 }
 
 impl PanelPlace<'_> {
@@ -67,22 +72,29 @@ impl PanelPlace<'_> {
     /// Draws what the panel holds with `contents` in `ui`, the panel's: at the side as it
     /// is; in a sheet under its handle, which is drawn first, its drag reaching over the tab
     /// bar laid out right under it, the tabs' names shown where `names` holds, all of it cut
-    /// to the sheet ([`PanelPlace::cut`]). Returns what `contents` did, with the rest the
-    /// handle moved the sheet to.
+    /// to the sheet ([`PanelPlace::cut`]). `contents` is told whether to draw the tab's page
+    /// under the tab bar: not in a sheet laid out collapsed, which has no room for it, so
+    /// none of the page's controls takes the focus or is found by screen readers there.
+    /// Returns what `contents` did, with the rest the handle moved the sheet to.
     pub(crate) fn show_inside<R>(
         &self,
         ui: &mut egui::Ui,
         names: bool,
-        contents: impl FnOnce(&mut egui::Ui) -> R,
+        contents: impl FnOnce(&mut egui::Ui, bool) -> R,
     ) -> (R, Option<SheetRest>) {
-        let PanelPlace::Sheet { handle, .. } = self else {
-            return (contents(ui), None);
+        let PanelPlace::Sheet {
+            handle, collapsed, ..
+        } = self
+        else {
+            return (contents(ui, true), None);
         };
+        // As high as `frame` laid the sheet out, a drag in progress included.
+        let page = handle.height(ui.ctx()) > *collapsed;
         self.cut(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             let under = TabBar::height(ui.ctx(), names);
             let rest = handle.show(ui, under);
-            (contents(ui), rest)
+            (contents(ui, page), rest)
         })
     }
 
@@ -147,6 +159,7 @@ impl Shell {
         let handle = SheetHandle::new(&names[1], self.sheet, heights);
         PanelPlace::Sheet {
             handle,
+            collapsed: heights.of(SheetRest::Collapsed),
             full: heights.of(SheetRest::Full),
         }
     }

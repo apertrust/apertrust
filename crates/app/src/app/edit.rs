@@ -308,8 +308,9 @@ impl App {
         self.send_drafts_of(ctx, false);
     }
 
-    /// [`App::send_drafts`] as the Metadata tab is left, the photo staying: Copy's draft
-    /// goes too, as `RenameCopy`, where the photo it began on is still the one open.
+    /// [`App::send_drafts`] as the Metadata tab is left, or a collapsed sheet draws no page,
+    /// the photo staying: Copy's draft goes too, as `RenameCopy`, where the photo it began
+    /// on is still the one open.
     pub(crate) fn send_tab_drafts(&mut self, ctx: &egui::Context) {
         self.send_drafts_of(ctx, true);
     }

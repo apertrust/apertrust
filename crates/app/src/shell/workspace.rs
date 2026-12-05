@@ -1214,13 +1214,15 @@ impl Shell {
 
     /// The tab shown changed: the headers drawn in the one left no longer count, so a layout
     /// action later in the frame acts on none of its tools, and none takes the focus or is
-    /// scrolled to, a move's earlier in the frame included: the tab shown may draw a header
-    /// of the same tool, as Scopes'. The app sends the Metadata tool's drafts of the tab
-    /// left as it next looks ([`Shell::take_tab_left`]).
+    /// scrolled to, a move's earlier in the frame included, or a reveal still waiting for a
+    /// collapsed bottom sheet's page: the tab shown may draw a header of the same tool, as
+    /// Scopes'. The app sends the Metadata tool's drafts of the tab left as it next looks
+    /// ([`Shell::take_tab_left`]).
     fn left_tab(&mut self) {
         self.workspace.headers.clear();
         self.workspace.focus_section = None;
         self.workspace.reveal_header = None;
+        self.workspace.reveal = None;
         self.workspace.tab_left = true;
     }
 

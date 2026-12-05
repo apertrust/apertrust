@@ -55,19 +55,28 @@ impl App {
         self.shell.kept_export = self.export.tool.values().clone();
     }
 
-    /// The tab bar and the tab's sections, as the mirror's photo has them, which peek
-    /// while `peek` holds ([`edit_tab`]). What the sections ask for is sent or applied once
-    /// they are drawn. Returns the action of the tab clicked.
+    /// The tab bar and, where `page` holds, the tab's sections, as the mirror's photo has
+    /// them, which peek while `peek` holds ([`edit_tab`]); a bottom sheet collapsed to its
+    /// tab bar draws no page, so none of its controls takes the focus or has a node for
+    /// screen readers, its scroll kept for when it is drawn again
+    /// ([`PanelPlace::show_inside`](crate::PanelPlace::show_inside)). What the
+    /// sections ask for is sent or applied once they are drawn. Returns the action of the
+    /// tab clicked.
     #[expect(
         clippy::too_many_lines,
         reason = "the tab bar and its sections, drawn then applied in egui's order"
     )]
-    pub(crate) fn tools_panel(&mut self, ui: &mut egui::Ui, peek: bool) -> Option<ActionId> {
-        // The tab shown changed since the panel was last drawn: a Metadata field still being
-        // edited in the tab left is drawn no more to see its focus leave, so its draft goes
-        // to its photos now, before the tab shown is drawn and a reveal there handled, as a
-        // closed section sends it (decision 110).
-        if self.shell.take_tab_left() {
+    pub(crate) fn tools_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        peek: bool,
+        page: bool,
+    ) -> Option<ActionId> {
+        // The tab shown changed since the panel was last drawn, or its page is not drawn: a
+        // Metadata field still being edited there is drawn no more to see its focus leave,
+        // so its draft goes to its photos now, before the tab shown is drawn and a reveal
+        // there handled, as a closed section sends it (decision 110).
+        if self.shell.take_tab_left() || !page {
             self.send_tab_drafts(ui.ctx());
         }
         let state = self.state_in_window(ui.ctx());
@@ -171,17 +180,22 @@ impl App {
                 utility_section(ui, id, cx, &mut utilities, shell, &state, &mut asked);
             };
         let (mirror, panels) = (&self.mirror, &self.panels);
-        let tab = edit_tab(
-            ui,
-            &self.shell,
-            mirror,
-            &settings,
-            &state,
-            panels,
-            peek,
-            &mut others,
-        );
-        if revealed {
+        let tab = if page {
+            edit_tab(
+                ui,
+                &self.shell,
+                mirror,
+                &settings,
+                &state,
+                panels,
+                peek,
+                &mut others,
+            )
+        } else {
+            EditTab::default()
+        };
+        // A reveal waits for the page to be drawn, which scrolls to it.
+        if revealed && page {
             self.shell.workspace.reveal = None;
         }
         for change in tab.scopes {
