@@ -23,10 +23,13 @@
 //! (decision 37): Reject and a label turn on unless that photo has them; the photo's
 //! current star clears the rating. The active photo's rating is the one the session will
 //! have once the changes sent and not yet told land ([`applied`], `Mirror::rateable`), so
-//! a key pressed twice within one round trip goes back where it was. With several selected
-//! it is one batch on all of them (decision 109), the active photo deciding which way a
-//! toggle goes; with one, the active photo's alone, and a click on another cell's first
-//! line rates that photo as a batch of one, never opening it ([`cell_command`]).
+//! a key pressed twice within one round trip goes back where it was; with no photo open,
+//! where the listing's ratings decide, it sends the same change again. With several
+//! selected, or any with no photo open, it is one batch on all of them (decision 109), the
+//! active photo deciding which way a toggle goes, or with none open the rating they all
+//! share, as darktable decides on a list ([`shared`]); with one, the active photo's alone,
+//! and a click on another cell's first line rates that photo as a batch of one, never
+//! opening it ([`cell_command`]).
 
 use std::path::PathBuf;
 
@@ -118,6 +121,28 @@ pub fn applied(change: RatingChange, mut rating: Rating) -> Rating {
         RatingChange::ClearLabels => rating.labels = 0,
     }
     rating
+}
+
+/// The stars of [`shared`] where the photos' differ: past 5, so no star's item shows
+/// checked. [`Rate::change`] never reads a rating's stars.
+pub const MIXED_STARS: u8 = u8::MAX;
+
+/// The rating several photos share, which the rating's actions act from with no photo open
+/// (decision 110), as darktable's do on a list (`_ratings_apply` in `src/common/ratings.c`,
+/// `_colorlabels_execute` in `src/common/colorlabels.c`): rejected only where every one is
+/// and a label on only where every one has it, so Reject and a label turn on on all of them
+/// unless every one has it, and off on all where every one does; their stars where every
+/// one has the same, else [`MIXED_STARS`]. None for no photos.
+pub fn shared(ratings: impl IntoIterator<Item = Rating>) -> Option<Rating> {
+    ratings.into_iter().reduce(|shared, rating| Rating {
+        stars: if shared.stars == rating.stars {
+            shared.stars
+        } else {
+            MIXED_STARS
+        },
+        rejected: shared.rejected && rating.rejected,
+        labels: shared.labels & rating.labels,
+    })
 }
 
 /// A label's number, 0 red to 4 purple, darktable's order.
@@ -275,6 +300,31 @@ mod tests {
         assert_eq!(Rate::Label(0).checked(red), Some(true));
         assert_eq!(Rate::Stars(3).checked(red), Some(true));
         assert_eq!(Rate::ClearLabels.checked(red), None);
+    }
+
+    /// With no photo open, a toggle on several photos follows darktable's rule for a list:
+    /// on for all unless every one has it, off for all where every one does; a star shows
+    /// checked only where every photo has it.
+    #[test]
+    fn on_several_photos_a_toggle_turns_on_unless_every_one_has_it() {
+        assert_eq!(shared([]), None);
+        let some = shared([rated(3, true, 0b11), rated(2, false, 0b1)]).expect("two");
+        assert_eq!(some, rated(MIXED_STARS, false, 0b1));
+        assert_eq!(Rate::Reject.change(some), RatingChange::Rejected(true));
+        let green = Rate::Label(1).change(some);
+        assert_eq!(green, RatingChange::Label { label: 1, on: true });
+        let red = Rate::Label(0).change(some);
+        assert_eq!(
+            red,
+            RatingChange::Label {
+                label: 0,
+                on: false
+            }
+        );
+        assert!((0..=5).all(|stars| Rate::Stars(stars).checked(some) == Some(false)));
+        let every = shared([rated(3, true, 0), rated(3, true, 0)]).expect("two");
+        assert_eq!(Rate::Reject.change(every), RatingChange::Rejected(false));
+        assert_eq!(Rate::Stars(3).checked(every), Some(true));
     }
 
     /// A change sets the rating as the session does: stars take back the reject, a label

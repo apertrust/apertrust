@@ -690,8 +690,10 @@ pub struct State {
     pub text: bool,
     /// What the Select menu's items would change, from the mirror (`selection::selectable`).
     pub select: Selectable,
-    /// The active photo's rating where it can be rated (decision 110): open, not for
-    /// viewing only; none else, and the rating's actions rest.
+    /// The rating the rating's actions act from (decision 110, `selection::rateable`): the
+    /// active photo's where it can be rated, open, not for viewing only, or with no photo
+    /// open the rating the folder's selected photos share; none else, and the rating's
+    /// actions rest.
     pub rating: Option<apertrust_engine::session::Rating>,
     /// The photos selected: the active one alone until several can be (decision 91 hides
     /// what acts on one photo alone from a thumbnail's menu while several are).

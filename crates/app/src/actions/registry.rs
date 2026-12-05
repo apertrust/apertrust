@@ -319,8 +319,9 @@ fn on_main_window(state: &State) -> bool {
 }
 
 /// Whether the rating's actions can run: a photo is open that takes a rating, not for
-/// viewing only unless several are selected (`Mirror::rateable`), on the main window, with
-/// no modal dialog over it (decision 110).
+/// viewing only unless several are selected (`Mirror::rateable`), or none is open and the
+/// folder's photos are selected (`selection::rateable`), on the main window, with no modal
+/// dialog over it (decision 110).
 fn rateable(state: &State) -> bool {
     state.rating.is_some() && on_main_window(state) && !state.modal
 }

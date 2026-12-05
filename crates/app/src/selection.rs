@@ -54,7 +54,7 @@
 use std::path::{Path, PathBuf};
 
 use apertrust_engine::session::library::EditState;
-use apertrust_engine::session::{Command, Photo, SelectionCommand};
+use apertrust_engine::session::{Command, Photo, Rating, SelectionCommand};
 use apertrust_engine::sidecar::Reason;
 use apertrust_ui::components::BrowserAction;
 
@@ -63,6 +63,7 @@ use crate::actions::Selectable;
 use crate::folder::{self, Folder, Listing};
 use crate::mirror::{Mirror, PhotoState};
 use crate::opening::open_listed;
+use crate::rating;
 
 /// Does what `action` asks of the Browser's photos, `order` their paths in its sort, which
 /// its indices count; `alone` when they are photos opened alone. A click on empty space
@@ -445,8 +446,9 @@ pub(crate) fn exportable(mirror: &Mirror) -> bool {
     }
 }
 
-/// The collection, while an export takes its selection: several photos selected, or one
-/// with no photo open or opening, as a Ctrl-click with none active leaves it.
+/// The collection, while an export or a batch ([`batched`]) takes its selection: several
+/// photos selected, or one with no photo open or opening, as a Ctrl-click with none active
+/// leaves it.
 fn several(mirror: &Mirror) -> Option<Collection<'_>> {
     let selected = mirror.selected_count();
     let open = mirror.photo.asked().is_some();
@@ -516,11 +518,11 @@ fn selected<'a>(
 }
 
 /// The photos a style applied, or a rating set, now names (decisions 109 and 110): every
-/// selected photo, in the Browser's order, where several are selected, those open for
-/// viewing only among them, which the batch skips and names; none otherwise, the change
-/// the active photo's alone.
+/// selected photo, in the Browser's order, where several are selected, or one with no
+/// photo open or opening ([`several`]), those open for viewing only among them, which the
+/// batch skips and names; none otherwise, the change the active photo's alone.
 pub(crate) fn batched(mirror: &Mirror) -> Vec<PathBuf> {
-    if mirror.selection_pending() || mirror.selected_count() < 2 {
+    if mirror.selection_pending() || several(mirror).is_none() {
         return Vec::new();
     }
     in_order(mirror)
@@ -543,6 +545,23 @@ fn in_order(mirror: &Mirror) -> Vec<PathBuf> {
         photos.insert(0, active.to_owned());
     }
     photos
+}
+
+/// The rating the rating's actions act from (decision 110): the open photo's
+/// ([`Mirror::rateable`]); else, with no photo open or opening and the open folder's
+/// photos selected, the rating they share as listed ([`rating::shared`]), which decides
+/// which way a toggle goes on all of them ([`batched`]), those for viewing only left out,
+/// as the batch skips them; none else, and the rating's actions rest.
+pub(crate) fn rateable(mirror: &Mirror) -> Option<Rating> {
+    if mirror.photo.asked().is_some() || mirror.previous_pending() {
+        return mirror.rateable();
+    }
+    let listing = listing(mirror).filter(|_| !mirror.selection_pending())?;
+    let collection = Collection::Folder(listing);
+    let ratings = (0..collection.len())
+        .filter(|&i| !collection.view_only(i) && mirror.is_selected(&collection.path(i)))
+        .map(|i| listing.photos[i].rating);
+    rating::shared(ratings)
 }
 
 /// The session's collection as the Browser shows it (decision 37): the folder open's
@@ -580,8 +599,9 @@ impl Collection<'_> {
     }
 
     /// Whether the photo at `i` is known to be open for viewing only, which an export
-    /// leaves out: a folder's by its listed edit, a newer Apertrust's or an unreadable one.
-    /// None of the photos opened alone is, their edits unknown to the app.
+    /// leaves out and the rating's toggles do not follow ([`rateable`]): a folder's by its
+    /// listed edit, a newer Apertrust's or an unreadable one. None of the photos opened
+    /// alone is, their edits unknown to the app.
     fn view_only(self, i: usize) -> bool {
         match self {
             Collection::Folder(listing) => matches!(

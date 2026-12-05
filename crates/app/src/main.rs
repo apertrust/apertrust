@@ -1236,7 +1236,7 @@ impl App {
                 .max(usize::from(self.mirror.photo.asked().is_some())),
             exported: selection::exported_count(&self.mirror),
             select: selection::selectable(&self.mirror),
-            rating: self.mirror.rateable(),
+            rating: selection::rateable(&self.mirror),
             ..shell
         };
         state.can.extend([

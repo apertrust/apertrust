@@ -61,9 +61,9 @@ impl App {
                 selection::step(next, &mut self.mirror, send);
             }
             // On every selected photo, which way a toggle goes following the active photo
-            // (decision 37).
+            // (decision 37), or with none open the rating they share.
             Ask::Rate(rate) => {
-                if let Some(rating) = self.mirror.rateable() {
+                if let Some(rating) = selection::rateable(&self.mirror) {
                     let photos = selection::batched(&self.mirror);
                     self.send_rating(rating::command(rate.change(rating), photos));
                 }
