@@ -144,6 +144,7 @@ fn kind(event: &Event) -> Topic {
         Event::Frame(_) => Topic::Fact(Fact::Frame),
         Event::Scopes(_) => Topic::Fact(Fact::Scopes),
         Event::Picker { .. } => Topic::Fact(Fact::Picker),
+        Event::PhotoMode { .. } => Topic::Fact(Fact::PhotoMode),
         Event::Saved { .. } => Topic::Notice,
         Event::Batch(_) => Topic::Notice,
         Event::Job { event, .. } => match *event {

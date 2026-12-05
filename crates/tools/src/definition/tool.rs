@@ -177,6 +177,11 @@ pub struct ProcessingDefinition {
     /// Nothing is stored under them: the session measures the photo and the tool's
     /// [`crate::ProcessingTool::pick`] writes its controls.
     pub pickers: &'static [Picker],
+    /// Its Adjust photo modes (decision 124): its controls on the photo, each naming the
+    /// operation they are of and what the viewport shows while it is on, as Rotate and
+    /// perspective's Straighten, shown by an [`End::Mode`]. Their ids and its pickers' are
+    /// one namespace ([`Self::photo_modes`]). View state: nothing is stored under them.
+    pub adjust: &'static [AdjustDef],
     /// darktable's facts about the module the tool is, from its `description()` at the
     /// reference release (`docs/gui.md`, The header's tooltip): what its header's tooltip
     /// says after the tool's sentence, `tool-<tool>-description`. `None` for a tool that
@@ -270,6 +275,48 @@ pub struct Picker {
     pub words_by: Option<&'static str>,
 }
 
+/// One of the tool's Adjust photo modes (decision 124; `docs/cursors.md`, Photo modes):
+/// a way of working on the photo that measures nothing and puts the tool's controls on it,
+/// as Straighten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdjustDef {
+    /// snake_case ASCII and permanent, unique among the tool's photo modes, its pickers'
+    /// included: clients name it with the tool's id.
+    pub id: &'static str,
+    /// The operation whose controls it puts on the photo: one the tool owns a parameter of
+    /// ([`crate::check::accept`]).
+    pub operation: &'static str,
+    /// What the viewport shows while it is on: a word its operation's manifest lists in
+    /// `photo_mode_views`, which the engine's tests hold it to, or none.
+    pub view: Option<&'static str>,
+}
+
+/// One of the tool's photo modes, of either kind it declares (decision 124;
+/// [`ProcessingDefinition::photo_modes`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhotoModeDef {
+    /// A picker, of the Pick kind.
+    Pick(&'static Picker),
+    Adjust(&'static AdjustDef),
+}
+
+impl PhotoModeDef {
+    pub fn id(&self) -> &'static str {
+        match self {
+            PhotoModeDef::Pick(picker) => picker.id,
+            PhotoModeDef::Adjust(adjust) => adjust.id,
+        }
+    }
+
+    /// The operation it reads or puts on the photo.
+    pub fn operation(&self) -> &'static str {
+        match self {
+            PhotoModeDef::Pick(picker) => picker.operation,
+            PhotoModeDef::Adjust(adjust) => adjust.operation,
+        }
+    }
+}
+
 impl ProcessingDefinition {
     /// Whether the tool is on by default (decision 115): neither switched nor always on,
     /// one darktable has on for a new photo, or its workflow turns on, with an on/off
@@ -303,6 +350,21 @@ impl ProcessingDefinition {
 
     pub fn picker(&self, id: &str) -> Option<&'static Picker> {
         self.pickers.iter().find(|picker| picker.id == id)
+    }
+
+    pub fn adjust_mode(&self, id: &str) -> Option<&'static AdjustDef> {
+        self.adjust.iter().find(|adjust| adjust.id == id)
+    }
+
+    /// Its photo modes of both kinds (decision 124): its pickers, then its Adjust photo
+    /// modes.
+    pub fn photo_modes(&self) -> impl Iterator<Item = PhotoModeDef> {
+        (self.pickers.iter().map(PhotoModeDef::Pick))
+            .chain(self.adjust.iter().map(PhotoModeDef::Adjust))
+    }
+
+    pub fn photo_mode(&self, id: &str) -> Option<PhotoModeDef> {
+        self.photo_modes().find(|mode| mode.id() == id)
     }
 
     /// The readouts of its lines ([`Row::Line`]), in the rows' order.

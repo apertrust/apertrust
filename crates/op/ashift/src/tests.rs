@@ -17,7 +17,7 @@
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use apertrust_color::perspective::{Real, inverse_homography};
-use apertrust_plugin::{Camera, Geometry, PassHeader, PassKind, Pattern, Resource};
+use apertrust_plugin::{Camera, Geometry, PassHeader, PassKind, Pattern, PhotoModeView, Resource};
 
 use super::*;
 use crate::testing::{SIZE, TEST_0018};
@@ -168,6 +168,51 @@ fn neutral_is_no_geometry_and_no_pass() {
     assert!(commit(&values).is_neutral());
     values.set("mode", Value::Choice(SPECIFIC));
     assert!(!commit(&values).is_neutral());
+}
+
+/// Under Straighten's `uncropped` view (decision 124), the viewport's context naming the
+/// operation, the margins are full, the photo uncropped as darktable's focused module's;
+/// with none, they crop. Margins alone are then the identity, which the planner leaves out.
+/// Another operation's view, or another view of its own, leaves them.
+#[test]
+fn the_uncropped_view_takes_the_margins_full() {
+    let margins = [
+        ("cl", Value::Float(0.05)),
+        ("cr", Value::Float(0.93)),
+        ("ct", Value::Float(0.04)),
+        ("cb", Value::Float(0.97)),
+    ];
+    let rotated = params(&[margins.as_slice(), &[("rotation", Value::Float(2.0))]].concat());
+    let viewing = |operation: &str, view: Option<&str>| ImageContext {
+        photo_mode: Some(PhotoModeView {
+            operation: operation.to_owned(),
+            view: view.map(str::to_owned),
+        }),
+        ..photo(0.0, 0.0)
+    };
+    let image = photo(0.0, 0.0);
+    let shown = viewing(MANIFEST.id, Some(UNCROPPED));
+    assert!(MANIFEST.photo_mode_views.contains(&UNCROPPED));
+    let cropped = geometry(&rotated, &image).unwrap();
+    let uncropped = geometry(&rotated, &shown).unwrap();
+    assert_eq!(cropped.committed.margins, commit(&rotated).margins);
+    assert_eq!(uncropped.committed.margins, Margins::FULL);
+    let [cropped, uncropped] = [cropped, uncropped].map(|g| g.cropped_extent(SIZE).unwrap());
+    assert!(uncropped[0] > cropped[0] && uncropped[1] > cropped[1]);
+
+    let mut alone = SCHEMA.defaults();
+    for (name, value) in margins {
+        alone.set(name, value);
+    }
+    assert!(geometry(&alone, &image).is_some());
+    assert!(geometry(&alone, &shown).is_none());
+    for other in [
+        viewing("crop", Some(UNCROPPED)),
+        viewing(MANIFEST.id, None),
+        viewing(MANIFEST.id, Some("uncorrected")),
+    ] {
+        assert!(geometry(&alone, &other).is_some(), "{other:?}");
+    }
 }
 
 #[test]

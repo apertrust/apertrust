@@ -32,6 +32,7 @@ mod memory;
 mod metadata;
 mod numbering;
 mod opening;
+mod photo_mode;
 /// The colour pickers through the session (decision 79).
 mod pickers;
 mod protocol;

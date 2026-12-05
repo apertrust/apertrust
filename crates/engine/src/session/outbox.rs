@@ -194,6 +194,7 @@ fn kind(event: &Event) -> &'static str {
         Event::Frame(_) => "Frame",
         Event::Scopes(_) => "Scopes",
         Event::Picker { .. } => "Picker",
+        Event::PhotoMode { .. } => "PhotoMode",
         Event::Saved { .. } => "Saved",
         Event::Job { event, .. } => match event {
             JobEvent::Added { .. } => "Job Added",
@@ -286,6 +287,11 @@ impl fmt::Display for Line<'_> {
                 reading: None,
                 through,
             } => write!(f, ", through {through}, off")?,
+            Event::PhotoMode { through, on: None } => write!(f, ", through {through}, off")?,
+            Event::PhotoMode {
+                through,
+                on: Some(on),
+            } => write!(f, ", through {through}, {:?}", on.kind)?,
             Event::Saved { through, .. } | Event::ExportPreview { through, .. } => {
                 write!(f, ", through {through}")?
             }

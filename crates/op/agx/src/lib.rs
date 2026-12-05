@@ -53,6 +53,7 @@ static MANIFEST: Manifest = Manifest {
     differentiable: true,
     radius: 0,
     default_enabled: true,
+    photo_mode_views: &[],
     provenance: Some(Provenance {
         darktable_module: "agx",
         release: "5.6.2",

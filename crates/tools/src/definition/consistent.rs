@@ -570,14 +570,18 @@ impl ProcessingDefinition {
                 });
             }
         }
-        let mut pickers = BTreeSet::new();
+        // Its pickers' and Adjust photo modes' ids are one namespace, which clients name
+        // them by (decision 124).
+        let mut modes = BTreeSet::new();
+        for mode in self.photo_modes() {
+            if !is_id(mode.id()) {
+                return Err(DefinitionError::Id(mode.id()));
+            }
+            if !modes.insert(mode.id()) {
+                return Err(DefinitionError::DuplicatePhotoMode(mode.id()));
+            }
+        }
         for picker in self.pickers {
-            if !is_id(picker.id) {
-                return Err(DefinitionError::Id(picker.id));
-            }
-            if !pickers.insert(picker.id) {
-                return Err(DefinitionError::DuplicatePicker(picker.id));
-            }
             self.check_picker(picker, &settings)?;
             // Counted where they are named, so a row naming one twice shows it twice; a
             // drawn preset row's option that turns it on is a place too.

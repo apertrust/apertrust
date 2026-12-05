@@ -58,6 +58,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     // Planned only while a tool sets one of its parameters (decision 28).
     default_enabled: false,
+    photo_mode_views: &[],
     provenance: Some(Provenance {
         darktable_module: "rgbcurve",
         release: "5.6.2",

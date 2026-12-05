@@ -89,12 +89,12 @@ pub const DEFAULT_POINT: Region = Region::Point([0.5, 0.5]);
 /// (`dt_lib_colorpicker_reset_box_area`).
 pub const DEFAULT_AREA: Region = Region::Area([0.02, 0.02, 0.98, 0.98]);
 
-/// A picker, by its owner.
+/// A photo mode, by its owner (decision 124): a picker, or an Adjust photo mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PhotoModeRef {
-    /// A tool's picker, by its tool's id and the picker's id in its definition
-    /// (`ProcessingDefinition::pickers`).
+    /// A tool's picker or Adjust photo mode, by its tool's id and the photo mode's id in
+    /// its definition (`ProcessingDefinition::photo_modes`).
     Tool {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         tool: Id,
@@ -105,19 +105,38 @@ pub enum PhotoModeRef {
     ColourPicker,
 }
 
-/// What a client asks of the active colour picker (decision 79): view state, never a
-/// command on the edit. Points are in the photo's coordinates, each clamped to 0 to 1.
+/// The photo mode on, `Event::PhotoMode`'s (decision 124): a fact, `None` while none is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PhotoModeOn {
+    pub mode: PhotoModeRef,
+    pub kind: PhotoModeKind,
+}
+
+/// What a photo mode does (decision 124); the Mask kind comes with layers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PhotoModeKind {
+    /// A picker, measuring the photo.
+    Pick,
+    /// A tool's controls on the photo, measuring nothing, as Straighten.
+    Adjust,
+}
+
+/// What a client asks of the photo mode on (decisions 79 and 124): view state, never a
+/// command on the edit. `On` and `Off` are every kind's; the rest are the pickers'. Points
+/// are in the photo's coordinates, each clamped to 0 to 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PhotoModeCommand {
-    /// Turns `mode` on, the one on before it off: an area with `area` where the picker
-    /// takes both, else a point; a picker of one kind, that kind. It starts at the
-    /// picker's last point or area this session, else darktable's default. A tool's
-    /// picker turns its tool on, makes its operation the edited instance, and has its
-    /// first reading applied as one completed change; `settings` are the settings the
-    /// tool's pickers read, as the client keeps them, and `channel` the channel tab the
-    /// tool shows. Refused before the photo is live, and for a tool's picker on a
-    /// photo open for viewing only.
+    /// Turns `mode` on, the one on before it off, whatever their kinds. A picker: an area
+    /// with `area` where the picker takes both, else a point; a picker of one kind, that
+    /// kind. It starts at the picker's last point or area this session, else darktable's
+    /// default. A tool's picker turns its tool on, makes its operation the edited
+    /// instance, and has its first reading applied as one completed change; `settings`
+    /// are the settings the tool's pickers read, as the client keeps them, and `channel`
+    /// the channel tab the tool shows. Refused before the photo is live, and for a tool's
+    /// picker on a photo open for viewing only. An Adjust photo mode is taken with or
+    /// without a photo, kept across photos, its view given to the live frame's plans; it
+    /// takes no `area`, `settings` or `channel`.
     On {
         mode: PhotoModeRef,
         area: bool,
@@ -169,8 +188,8 @@ pub enum PhotoModeCommand {
         #[serde(default, deserialize_with = "apertrust_base::wire::id::option")]
         channel: Option<Id>,
     },
-    /// The active picker off, its point and area kept for its next `On`; with none on,
-    /// nothing.
+    /// The photo mode on off, a picker's point and area kept for its next `On`; with none
+    /// on, nothing.
     Off,
     /// A one-shot pick, as a picker cursor's click or drag sends it (decision 104): a
     /// tool's picker on for one reading of `region`, its pick applied, then off again. An

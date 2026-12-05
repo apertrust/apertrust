@@ -61,6 +61,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     // On every photo, from darktable's defaults for it (decision 27).
     default_enabled: true,
+    photo_mode_views: &[],
     provenance: Some(Provenance {
         darktable_module: "channelmixerrgb",
         release: "5.6.2",

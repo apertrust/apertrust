@@ -327,6 +327,7 @@ fn fake(id: &'static str, stage: Stage, order: f32) -> Fake {
             differentiable: true,
             radius: 0,
             default_enabled: true,
+            photo_mode_views: &[],
             provenance: None,
         })),
         output: None,
@@ -1626,6 +1627,7 @@ static WIDEN: Manifest = Manifest {
     differentiable: false,
     radius: 0,
     default_enabled: false,
+    photo_mode_views: &[],
     provenance: None,
 };
 

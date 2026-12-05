@@ -48,8 +48,9 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Curve, End, Face, Followed, Group,
-    GroupKind, LineStart, ModeEnd, ProcessingDefinition, Row, Slider, Tab, ToolDefinition, Unit,
+    AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Curve, End, Face,
+    Followed, Group, GroupKind, LineStart, ModeEnd, ProcessingDefinition, Row, Slider, Tab,
+    ToolDefinition, Unit,
 };
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
@@ -237,6 +238,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
+    // Straighten (decision 124): the operation's margins full in the viewport while it is
+    // on, the photo uncropped with its crop area; its gestures come with #524.
+    adjust: &[AdjustDef {
+        id: "straighten",
+        operation: ASHIFT,
+        view: Some("uncropped"),
+    }],
     // The margins, in no row, and the crop mode, set off by a failed fit (decision 126).
     followed: &[
         Followed {

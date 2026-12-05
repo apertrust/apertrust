@@ -775,6 +775,9 @@ impl Mirror {
             Event::ExportPreview { through, preview } => {
                 reactions.extend(self.export_preview(through, preview));
             }
+            // The photo mode on: the well follows `Picker` for pickers until it follows this
+            // for every kind, with Straighten's cursor (decision 124, #524).
+            Event::PhotoMode { .. } => {}
             // The jobs' events are the spinner's and the jobs window's (decisions 57 and 72).
             event @ Event::Job { .. } => {
                 let show = self.jobs.apply(&event);

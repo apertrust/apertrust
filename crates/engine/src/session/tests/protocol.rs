@@ -853,6 +853,27 @@ fn every_event() -> Vec<Event> {
             through: 11,
             reading: None,
         },
+        Event::PhotoMode {
+            through: 11,
+            on: Some(PhotoModeOn {
+                mode: PhotoModeRef::Tool {
+                    tool: "ashift",
+                    mode: "straighten",
+                },
+                kind: PhotoModeKind::Adjust,
+            }),
+        },
+        Event::PhotoMode {
+            through: 12,
+            on: Some(PhotoModeOn {
+                mode: PhotoModeRef::ColourPicker,
+                kind: PhotoModeKind::Pick,
+            }),
+        },
+        Event::PhotoMode {
+            through: 13,
+            on: None,
+        },
         Event::Saved {
             path: PathBuf::from("/photos/a.cr3.apxmp"),
             through: 9,
@@ -1486,6 +1507,7 @@ fn every_event() -> Vec<Event> {
             },
             SessionError::Hidden,
             SessionError::NotReady,
+            SessionError::NotPick,
             SessionError::Pickers("mapping failed".to_owned()),
             SessionError::NotInCollection { photo: other() },
             SessionError::NoPreviousSelection,
@@ -1524,7 +1546,7 @@ fn every_event() -> Vec<Event> {
 }
 
 /// How many variants [`event_variant`] counts.
-const EVENT_VARIANTS: usize = 20;
+const EVENT_VARIANTS: usize = 21;
 
 /// Each event's variant, `None` for a frame. A new variant takes the next index and raises
 /// the count.
@@ -1551,6 +1573,7 @@ fn event_variant(event: &Event) -> Option<usize> {
         Event::Rated { .. } => 17,
         Event::Failed(_) => 18,
         Event::Metadata(_) => 19,
+        Event::PhotoMode { .. } => 20,
     })
 }
 
@@ -1760,7 +1783,7 @@ fn batch_event_variant(event: &BatchEvent) -> usize {
 }
 
 /// How many variants [`session_error_variant`] counts.
-const SESSION_ERROR_VARIANTS: usize = 45;
+const SESSION_ERROR_VARIANTS: usize = 46;
 
 /// Each session error's variant; a new one takes the next index and raises the count.
 fn session_error_variant(error: &SessionError) -> usize {
@@ -1810,6 +1833,7 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::NoPhoto => 42,
         SessionError::UnknownField { .. } => 43,
         SessionError::FieldValue { .. } => 44,
+        SessionError::NotPick => 45,
     }
 }
 

@@ -16,12 +16,12 @@
 
 //! Cursors (decision 104, `docs/cursors.md`, The API): what a press on the photo does,
 //! one chosen at a time in the Toolbar's well. Each is data, as a tool's context menu
-//! items are, so a tool declares its picker cursor beside its pickers and runs no code of
-//! its own for it; the app's owners, the well and the gestures are the app's.
+//! items are, so a tool declares its photo mode's cursor beside its photo modes and runs
+//! no code of its own for it; the app's owners, the well and the gestures are the app's.
 
 use std::collections::BTreeSet;
 
-use super::{DefinitionError, ProcessingDefinition, Row, is_id};
+use super::{DefinitionError, PhotoModeDef, ProcessingDefinition, Row, is_id};
 
 /// One cursor of the well.
 #[derive(Debug, Clone, Copy)]
@@ -84,41 +84,42 @@ pub enum Surface {
     Browser,
 }
 
-/// A tool's picker cursor: chosen exactly while `mode` is on; choosing it turns `mode`
-/// on, as the picker's button does, and a press on the photo is the picker's.
+/// A tool's photo mode's cursor (decision 124): chosen exactly while `mode` is on;
+/// choosing it turns `mode` on, as the photo mode's button does, and a press on the photo
+/// is the photo mode's.
 #[derive(Debug, Clone, Copy)]
 pub struct ToolCursor {
-    /// Its declaration, with no gestures: its picker's kinds decide what a press does.
+    /// Its declaration, with no gestures: its photo mode decides what a press does, a
+    /// picker's kinds.
     pub cursor: CursorDef,
-    /// One of the tool's pickers ([`ProcessingDefinition::pickers`]).
+    /// One of the tool's photo modes ([`ProcessingDefinition::photo_modes`]): a picker,
+    /// or an Adjust photo mode, whose group comes with Straighten's cursor (#524).
     pub mode: &'static str,
 }
 
 impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
-    /// id of its own, turns on one of the tool's pickers, each picker with one cursor at
-    /// most, is in Pick, declares no gestures, acts on the Viewer alone and has no amounts.
+    /// id of its own, turns on one of the tool's photo modes, each with one cursor at most,
+    /// a picker's in Pick and an Adjust photo mode's elsewhere, declares no gestures, acts
+    /// on the Viewer alone and has no amounts.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
-        let mut pickers = BTreeSet::new();
-        for ToolCursor {
-            cursor,
-            mode: picker,
-        } in self.tool.cursors
-        {
+        let mut modes = BTreeSet::new();
+        for ToolCursor { cursor, mode } in self.tool.cursors {
             if !is_id(cursor.id) {
                 return Err(DefinitionError::Id(cursor.id));
             }
             if !ids.insert(cursor.id) {
                 return Err(DefinitionError::DuplicateCursor(cursor.id));
             }
-            if self.picker(picker).is_none() {
+            let Some(declared) = self.photo_mode(mode) else {
                 return Err(DefinitionError::CursorPicker(cursor.id));
+            };
+            if !modes.insert(*mode) {
+                return Err(DefinitionError::CursorsOfPicker(mode));
             }
-            if !pickers.insert(*picker) {
-                return Err(DefinitionError::CursorsOfPicker(picker));
-            }
-            if cursor.group != CursorGroup::Pick {
+            let picks = matches!(declared, PhotoModeDef::Pick(_));
+            if (cursor.group == CursorGroup::Pick) != picks {
                 return Err(DefinitionError::CursorGroup(cursor.id));
             }
             if !cursor.gestures.is_empty() {

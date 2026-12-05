@@ -44,6 +44,8 @@ mod rgbcurve;
 mod rgblevels;
 mod sigmoid;
 mod soften;
+#[cfg(test)]
+mod tests;
 mod toneequal;
 mod vignette;
 
@@ -219,7 +221,9 @@ pub fn pipeline_values(case: &Case) -> Result<ParamValues> {
 /// the raw's readout, as darktable's `piece->iwidth` is the pipe's input, the raw before
 /// its crop, and for colorin, which reads its matrix and colour filters; haze removal reads
 /// only the pipe's scale, 1 here, and rotate and perspective the warp interpolator its
-/// darktable settings name, besides the size, darktable's input to it.
+/// darktable settings name, besides the size, darktable's input to it. No photo mode is on
+/// (`ImageContext::photo_mode`, decision 124): darktable-cli renders with no module
+/// focused.
 pub fn plan_context(case: &Case, width: u32, height: u32) -> Result<ImageContext> {
     let full = ImageContext {
         warp_interpolator: warp_interpolator(case),
