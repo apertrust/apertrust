@@ -13,7 +13,7 @@ How a dependency is chosen and tracked, the main libraries Apertrust builds on a
 
 ## Tracking them
 
-- Dependabot proposes updates to the crates and to the GitHub Actions each week (`.github/dependabot.yml`).
+- Dependabot proposes updates to the crates and to the GitHub Actions each week (`.github/dependabot.yml`), egui's crates (`egui*` and `eframe`) in one pull request, since they only build at one version.
 - `CREDITS.md` lists every component from `Cargo.lock`. Run `tools/credits.sh` after a dependency changes; CI runs `tools/credits.sh --check`.
 
 ## Build tools
