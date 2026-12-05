@@ -1860,6 +1860,7 @@ fn quad_and_preset_row() -> &'static ProcessingDefinition {
         options: &["untouched", "grainy", "camera"],
         controls: &["brightness", "grain", "size"],
         pickers: &[("camera", "spread")],
+        follows: false,
     }]));
     let pickers = (sample.pickers.iter())
         .filter(|picker| ["brightness", "spread"].contains(&picker.id))

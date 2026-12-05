@@ -629,6 +629,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
         options: &["photo"],
         controls: &["level"],
         pickers: &[],
+        follows: false,
     }],
     views: &[],
     pickers: &[],

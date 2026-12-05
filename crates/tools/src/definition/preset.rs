@@ -70,6 +70,12 @@ pub struct PresetRow {
     /// row is drawn, and its pick writes the values; [`crate::ProcessingTool::preset`] gives `None`
     /// for it, so it is never applied.
     pub pickers: &'static [(&'static str, &'static str)],
+    /// Whether an option takes the tool's follow writes for the controls it wrote, after
+    /// it, in the same change, as a control's change does ([`crate::ProcessingTool::follow`],
+    /// rule 13): Crop's Aspect, whose darktable callback sets the frame at the aspect
+    /// (`crop.c:1035`, `:1071`). False for a row whose options write every control
+    /// themselves, as darktable's presets do, White balance's Settings among them.
+    pub follows: bool,
 }
 
 /// A lossless view of some of the tool's controls, every one a number (decision 2):

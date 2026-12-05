@@ -204,6 +204,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         options: &["untouched", "grainy", "camera"],
         controls: &["brightness", "grain", "size"],
         pickers: &[],
+        follows: false,
     }],
     views: &[View {
         id: "pair",
@@ -531,6 +532,19 @@ static FALLBACK: ProcessingDefinition = ProcessingDefinition {
     ..DEFINITION
 };
 
+/// Sample's definition with a look whose option writes grain alone and takes the follow
+/// writes (`PresetRow::follows`), as Crop's Aspect does.
+static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
+    preset_rows: &[PresetRow {
+        id: "look",
+        options: &["untouched", "coarse"],
+        controls: &["grain"],
+        pickers: &[],
+        follows: true,
+    }],
+    ..DEFINITION
+};
+
 /// What [`Following`]'s grain writes when it moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Follow {
@@ -548,12 +562,16 @@ pub enum Follow {
     /// Nothing for grain; for `size` but fine, fine, its declared fallback, as darktable's
     /// failed automatic crop sets its own crop mode off.
     Fallback,
+    /// As [`Follow::Size`], its look's coarse writing grain alone at 60 %, its row taking
+    /// the follow writes (`PresetRow::follows`), so size follows it.
+    Look,
 }
 
 impl ProcessingTool for Following {
     fn definition(&self) -> &'static ProcessingDefinition {
         match self.0 {
             Follow::Fallback => &FALLBACK,
+            Follow::Look => &LOOK_FOLLOWS,
             _ => &DEFINITION,
         }
     }
@@ -574,6 +592,22 @@ impl ProcessingTool for Following {
         Sample.unview(view, coordinates, image)
     }
 
+    /// Sample's look, but with [`Follow::Look`] its own: untouched and coarse, grain at its
+    /// default and at 60 %.
+    fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
+        if self.0 != Follow::Look {
+            return Sample.preset(preset, option, image);
+        }
+        let grain = match (preset, option) {
+            ("look", "untouched") => self.defaults(image).number("grain"),
+            ("look", "coarse") => 60.0,
+            _ => return None,
+        };
+        let mut values = Controls::new();
+        values.set("grain", ControlValue::Number(grain));
+        Some(values)
+    }
+
     fn follow(&self, control: &str, values: &Controls, _: &ImageContext) -> Controls {
         let mut writes = Controls::new();
         if self.0 == Follow::Fallback {
@@ -586,7 +620,7 @@ impl ProcessingTool for Following {
             return writes;
         }
         match self.0 {
-            Follow::Size => {
+            Follow::Size | Follow::Look => {
                 let coarse = values.number("grain") > 50.0;
                 writes.set(
                     "size",
