@@ -528,7 +528,7 @@ pub(super) fn line_rows(ui: &mut Ui, t: &Theme, reverse_all: &mut bool) {
     });
     ui.label(
         RichText::new(
-            "One 24-point line: a label, a control's reset label or a readout, then the end \
+            "One 26-point line: a label, a control's reset label or a readout, then the end \
              items, pickers, 18-point icon buttons, text buttons and menu buttons, 4 points \
              apart; a toggle draws them after its switch.",
         )

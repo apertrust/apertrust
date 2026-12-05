@@ -34,7 +34,7 @@
 //! | Fixed | Filled end to end, at full strength | I |
 //!
 //! Its target is the header's slot, `sizes.section_slot` wide and `sizes.section_header`
-//! high, 24 × 30, 44 square once Touch mode's tokens set `section_slot` and `section_header`
+//! high, 24 × 34, 44 square once Touch mode's tokens set `section_slot` and `section_header`
 //! (decision 94, planned). Like the header's icon buttons it draws no plate in any state: lit
 //! only while the pointer is inside it, high contrast's `button_edge` round the slot under
 //! the pointer and held down, and the shared focus ring round the slot after a key. A click

@@ -34,7 +34,7 @@ The question: which tools can be turned off, how a processing tool's header show
 ### The slot
 
 - **Its place:** the first thing in the header, before the title, where the chevron was. Every title starts at the same edge, whatever fills the slot.
-- **Its size:** 24 × 30 points, the whole slot the rocker's target, so a click aimed at the header never toggles the tool. In Touch mode the slot is 44 × 48 points, in a header 48 high ([0094](0094-one-interface-standard-and-touch-modes.md)).
+- **Its size:** 24 × 34 points, the whole slot the rocker's target, so a click aimed at the header never toggles the tool. In Touch mode the slot is 44 × 48 points, in a header 48 high ([0094](0094-one-interface-standard-and-touch-modes.md)).
 - **The rest of the header,** but for its buttons, still opens and closes the tool on a click, as now, with no tint under the pointer, as before. A click on the rocker never opens or closes the tool.
 
 ### A processing tool's rocker

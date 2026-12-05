@@ -283,8 +283,8 @@ fn a_long_pattern_scrolls_inside_the_field_and_the_row_keeps_its_two_lines() {
     assert_eq!(rect.height(), 18.0);
     // The field, its warning button, ⌄ and folder button, 4 points apart, fill the width.
     assert_eq!(rect.width(), 296.0 - 3.0 * (18.0 + 4.0));
-    // The label's line and the field's: never wrapped.
-    assert_eq!(harness.state().row_height, 48.0);
+    // The label's line and the field's, 26 points each: never wrapped.
+    assert_eq!(harness.state().row_height, 52.0);
     field.focus();
     harness.run();
     harness.key_press(Key::End);

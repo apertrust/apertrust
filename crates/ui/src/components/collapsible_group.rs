@@ -30,7 +30,7 @@
 //!   the children of a group named by the title.
 //! - Whether it is open is the caller's, kept in settings, never in the edit: the group
 //!   reports a toggle and keeps nothing.
-//! - The row is a panel line (`sizes.panel_line`, 24 points) with 4 points above it, none
+//! - The row is a panel line (`sizes.panel_line`, 26 points) with 4 points above it, none
 //!   where it is the first row of its container, a tool's body, a tab or a group
 //!   ([`CollapsibleGroup::first`], decision 100), and while the group is open 4 points follow
 //!   its last row.

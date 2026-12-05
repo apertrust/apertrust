@@ -204,7 +204,7 @@ fn ctrl_e_reveals_the_export_tool_from_another_tab() {
             .get_by_role_and_label(Role::Button, "Collections")
             .rect();
         assert!(
-            header.top() < tabs.bottom() + 40.0,
+            header.top() < tabs.bottom() + 44.0,
             "{os:?} {header:?} {tabs:?}"
         );
         assert!(collections.bottom() <= header.top(), "{os:?}");

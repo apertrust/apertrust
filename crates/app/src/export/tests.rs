@@ -3383,13 +3383,14 @@ fn the_size_row_is_one_line_with_no_label_its_fields_sharing_the_width() {
 }
 
 /// The line in pixels is where it was before it was a line of fields, at each width,
-/// its group and its two fields to the tenth of a point (the custom row's measures then).
+/// its group and its two fields to the tenth of a point (the custom row's measures then,
+/// with the rows 26 points high).
 #[test]
 fn the_line_in_pixels_is_where_it_was() {
     let before = [
-        (NARROWEST, [20.0, 295.0, 202.1, 319.0], 92.0, [111.2, 183.2]),
-        (PANEL, [20.0, 295.0, 282.1, 319.0], 132.0, [151.2, 263.2]),
-        (WIDEST, [20.0, 295.0, 562.1, 319.0], 272.0, [291.2, 543.2]),
+        (NARROWEST, [20.0, 315.0, 202.1, 341.0], 92.0, [111.2, 183.2]),
+        (PANEL, [20.0, 315.0, 282.1, 341.0], 132.0, [151.2, 263.2]),
+        (WIDEST, [20.0, 315.0, 562.1, 341.0], 272.0, [291.2, 543.2]),
     ];
     let near = |a: f32, b: f32| (a - b).abs() < 0.05;
     for (width, group, w_right, [h_left, h_right]) in before {
@@ -3410,11 +3411,11 @@ fn the_line_in_pixels_is_where_it_was() {
             "{width}: {g:?}"
         );
         assert!(
-            near(w.left(), 20.0) && near(w.top(), 298.0) && near(w.right(), w_right),
+            near(w.left(), 20.0) && near(w.top(), 319.0) && near(w.right(), w_right),
             "{width}: {w:?}"
         );
         assert!(
-            near(h.left(), h_left) && near(h.right(), h_right) && near(h.bottom(), 316.0),
+            near(h.left(), h_left) && near(h.right(), h_right) && near(h.bottom(), 337.0),
             "{width}: {h:?}"
         );
     }

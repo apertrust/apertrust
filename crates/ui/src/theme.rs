@@ -599,8 +599,7 @@ pub struct Sizes {
     /// Browser's column (decision 94).
     pub tools_panel_least: f32,
     /// The most a list inside a section grows to outside the Tools panel's body, where its
-    /// section stops at two thirds of the body's height instead: ten one-line rows
-    /// (`panel_line`).
+    /// section stops at two thirds of the body's height instead: 240 points.
     pub section_list: f32,
     /// The grip a bottom sheet's handle draws, `grip_width` × `grip_height`, fully rounded,
     /// centred in the handle's strip ([`SheetHandle`](crate::components::SheetHandle)).
