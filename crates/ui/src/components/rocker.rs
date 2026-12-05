@@ -18,13 +18,14 @@
 //! processing tool is applied, at its header's start ([`super::Section::slot`]).
 //!
 //! It is `sizes.rocker_width` × `sizes.rocker_height`, 15 × 12, its corners nearly square,
-//! its paddle two thirds of it and its blank one third: `rocker` for every line and the
-//! filled paddle at rest and focused, `rocker_ground` under the rest, `rocker_mark` for I and
-//! O on the filled paddle. Under the pointer, held down and disabled its lines and paddle
+//! its paddle two thirds of it and its blank one third. At rest and focused its lines and
+//! filled paddle are `text` while the tool is applied, On and Fixed, and the dimmer `rocker`
+//! while it is Off, so the tools applied stand out down the panel; `rocker_ground` is under
+//! the rest, `rocker_mark` for I and O on the filled paddle. Under the pointer, held down and disabled its lines and paddle
 //! take the colours the header's icon buttons' icons take, as ↺, presets and ⋯ do
 //! (`IconButton`, decision 81): `text_strong`, `accent_text` and `text_disabled`. The inner edge between paddle and
 //! blank is straight in every form, and the shape and the mark carry the state, never
-//! colour alone.
+//! colour or brightness alone.
 //!
 //! | Form | Drawn | Mark |
 //! | --- | --- | --- |
@@ -189,12 +190,16 @@ impl<'a> Rocker<'a> {
                 vec2(t.sizes.rocker_width, t.sizes.rocker_height),
             );
             let rocker = rocker.round_to_pixels(painter.pixels_per_point());
-            // `rocker` at rest and focused, and for one that is no button, fixed or off where
-            // the photo does not run it, never lit or drawn disabled; else lit as an icon
-            // button's icon is under the pointer, held down and disabled.
+            // At rest and focused, and for one that is no button, fixed or off where the photo
+            // does not run it, never lit or drawn disabled: `text` while applied, the dimmer
+            // `rocker` while off. Else lit as an icon button's icon is under the pointer, held
+            // down and disabled.
             let lit = touch.hovered || touch.pressed || !touch.enabled;
             let line = if inert || !lit {
-                t.colors.rocker
+                match self.form {
+                    RockerForm::On | RockerForm::Fixed => t.colors.text,
+                    RockerForm::Off => t.colors.rocker,
+                }
             } else {
                 icon_button::colour(&t, touch, false)
             };
