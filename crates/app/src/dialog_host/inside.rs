@@ -24,8 +24,9 @@
 //! platform, the Mac's too, since no window's title bar holds them. One of each at a time,
 //! as the host has them, the modal ones all in one area, so a press on a scrim never brings
 //! a card under it to the top; a close takes effect at once, there being no sheet to slide
-//! away. Only the modal card on top takes the keys, so Escape closes an alert and leaves
-//! the dialog under it.
+//! away, except where a field of the modal card on top has the keyboard: the card is then
+//! drawn once more so the field commits what it holds ([`Inside::gone`]). Only the modal
+//! card on top takes the keys, so Escape closes an alert and leaves the dialog under it.
 //!
 //! Every card but the jobs card is modal, Settings' on the Mac among them, the main window's actions held as
 //! under a task inside it, its Toolbar at rest. Tab and Shift+Tab stay among the top card's
@@ -87,6 +88,9 @@ struct Open {
     /// The jobs card's panel as the last frame drew it, F6's region for it; none for a
     /// modal card.
     panel: Option<egui::Rect>,
+    /// It goes at the end of the next frame that draws it, a field of it having given up
+    /// the keyboard to commit what it holds ([`Inside::gone`]).
+    closing: bool,
 }
 
 /// The dialogs drawn inside the main window, as [`Dialogs`] has the host's.
@@ -118,14 +122,39 @@ impl Inside {
             opener,
             size: None,
             panel: None,
+            closing: false,
         });
         self.main = Some(main.clone());
         main.request_repaint();
     }
 
     /// The card in `slot` goes, its dialog told, the focus given back after a dialog, and
-    /// after the jobs card if the focus was in it.
+    /// after the jobs card if the focus was in it. Where a field of the modal card on top
+    /// had the keyboard as the cards were last drawn ([`super::typing`]), the card stays one
+    /// more frame first, as a window does ([`super::settle`]), which its context, the main
+    /// window's, cannot draw here: the field gives up the keyboard and the card is marked
+    /// closing, so the next [`Inside::draw`] draws it once more, the field committing what
+    /// it holds as leaving it does, a value it refuses dropped with no error, and closes it
+    /// at that frame's end.
     fn gone(&mut self, slot: usize) {
+        let top = self.top() == Some(slot);
+        let Some(open) = self.open[slot].as_mut() else {
+            return;
+        };
+        if let Some(main) = &self.main
+            && top
+            && !open.closing
+            && super::typing(main)
+        {
+            main.memory_mut(|m| {
+                if let Some(field) = m.focused() {
+                    m.surrender_focus(field);
+                }
+            });
+            open.closing = true;
+            main.request_repaint();
+            return;
+        }
         let Some(mut open) = self.open[slot].take() else {
             return;
         };
@@ -245,7 +274,8 @@ impl Inside {
         }
         for (slot, drawn) in drawn {
             self.outputs.extend(drawn.outputs);
-            if drawn.close {
+            let closing = self.open[slot].as_ref().is_some_and(|open| open.closing);
+            if drawn.close || closing {
                 self.gone(slot);
             }
         }

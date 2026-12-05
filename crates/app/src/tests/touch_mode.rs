@@ -632,6 +632,45 @@ fn close_window_closes_the_card_on_top_inside_the_main_window() {
     assert_eq!(dialogs(&harness), ["Settings"]);
 }
 
+/// Settings inside the main window in Touch mode: a Cache limit typed on Storage and left
+/// there, with no Return, is kept as Close Window closes the card, as in its window; with
+/// Escape pressed first the field reverts, the card staying, and the setting keeps its
+/// value as the card closes.
+#[test]
+fn a_value_typed_in_settings_inside_is_kept_as_close_window_closes_it() {
+    use apertrust_engine::settings::registry::CACHE_LIMIT;
+    let field = "Cache limit, in GB";
+    for escape in [false, true] {
+        let host = FakeHost::default();
+        let mut harness = settings_opened(&host, true);
+        let before = harness.state().keeper.value(&CACHE_LIMIT);
+        harness.get_by_role_and_label(Role::Tab, "Storage").click();
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::TextInput, field)
+            .focus();
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::TextInput, field)
+            .type_text("8");
+        harness.run();
+        assert_eq!(harness.state().keeper.value(&CACHE_LIMIT), before);
+        if escape {
+            harness.key_press(Key::Escape);
+            harness.run();
+            assert!(
+                harness.state().dialogs.inside_shown(),
+                "Escape is the field's"
+            );
+        }
+        press_action(&mut harness, ActionId::CLOSE_WINDOW);
+        harness.run();
+        assert!(!harness.state().dialogs.inside_shown(), "{escape}");
+        let kept = if escape { before } else { Some(8.0.into()) };
+        assert_eq!(harness.state().keeper.value(&CACHE_LIMIT), kept, "{escape}");
+    }
+}
+
 /// Decision 114: with Settings inside the main window and Help › Show Log's log card over
 /// it, Tab and Shift+Tab go round the log's stops only, never Settings' under it.
 #[test]
