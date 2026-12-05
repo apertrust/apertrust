@@ -64,6 +64,12 @@ impl Lut {
         lut
     }
 
+    /// Its cells, in `apertrust_color::display`'s order, as a shader reads them
+    /// (`display_colour.wgsl`).
+    pub fn cells(&self) -> &[[f32; 3]] {
+        self.transform.cells()
+    }
+
     /// `colour`, premultiplied sRGB as egui keeps it, in the display's: unpremultiplied,
     /// converted and premultiplied again, its alpha kept. Opaque colours and additive ones,
     /// of no alpha, need no unpremultiplying; transparent stays transparent, whatever the

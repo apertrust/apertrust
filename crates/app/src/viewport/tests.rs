@@ -54,6 +54,8 @@ fn the_view_matches_the_shader_s_layout() {
             ("scale", std::mem::offset_of!(View, scale) as u32),
             ("sampling", std::mem::offset_of!(View, sampling) as u32),
             ("decode", std::mem::offset_of!(View, decode) as u32),
+            ("convert", std::mem::offset_of!(View, convert) as u32),
+            ("padding", std::mem::offset_of!(View, padding) as u32),
         ]
     );
     assert_eq!(*span as usize, size_of::<View>());
@@ -123,6 +125,7 @@ fn render_all(
             shown: drawn.shown,
             size: drawn.size,
             view: drawn.view,
+            conversion: None,
         };
         resources.prepare(device, queue, &photo);
     }
@@ -558,6 +561,7 @@ fn a_buffer_drawn_every_frame_stays_bound() {
             shown: [1, 1],
             size: [1, 1],
             view: exact([0.0, 0.0]),
+            conversion: None,
         };
         resources.prepare(&gpu.device, &gpu.queue, &photo);
     };
