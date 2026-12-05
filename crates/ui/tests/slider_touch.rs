@@ -21,7 +21,7 @@
 //! screen's events, a touch with the pointer's press and moves egui-winit makes of it.
 //! Standard's slider is the other tests'.
 
-use apertrust_ui::components::{Mark, Marker, Quad, SliderAction, SliderRow};
+use apertrust_ui::components::{Mark, Marker, PanelBody, Quad, Section, SliderAction, SliderRow};
 use apertrust_ui::testing::{harness, touch};
 use apertrust_ui::{Icon, Mode, Theme};
 use egui::accesskit::Role;
@@ -387,5 +387,75 @@ fn a_long_label_s_marker_target_stops_before_the_quad() {
     assert!(
         marker.right() <= quad.left(),
         "the marker's target {marker:?} runs over the quad at {quad:?}"
+    );
+}
+
+/// The Tools panel in Touch mode, 300 points high, four open tools of three slider rows
+/// each, so that it scrolls.
+fn panel() -> Harness<'static, ()> {
+    harness()
+        .with_size(vec2(400.0, 300.0))
+        .with_step_dt(1.0 / 60.0)
+        .with_context_setup(|ctx| {
+            apertrust_ui::install(ctx, Theme::default());
+            apertrust_ui::set_mode(ctx, Mode::Touch);
+        })
+        .build_ui_state(
+            |ui, _: &mut ()| {
+                PanelBody::new().show(ui, |ui| {
+                    for tool in ["Exposure", "Contrast", "Colour", "Detail"] {
+                        Section::new(tool, true).show(ui, |ui| {
+                            for row in ["one", "two", "three"] {
+                                SliderRow::new(&format!("{tool} {row}"), 0.0, -4.0..=4.0).show(ui);
+                            }
+                        });
+                    }
+                });
+            },
+            (),
+        )
+}
+
+/// A quick flick up from `at`, 120 points in six frames, then lifted: how far the panel
+/// went with the finger, and how far it goes on in the half second after the lift.
+fn flick(harness: &mut Harness<'_, ()>, at: Pos2) -> (f32, f32) {
+    let top = |harness: &Harness<'_, ()>| {
+        harness
+            .get_by_role_and_label(Role::Slider, "Contrast one")
+            .rect()
+            .top()
+    };
+    let before = top(harness);
+    touch(harness, TouchPhase::Start, at);
+    for i in 1..=6 {
+        touch(harness, TouchPhase::Move, at - vec2(0.0, 20.0 * i as f32));
+    }
+    touch(harness, TouchPhase::End, at - vec2(0.0, 120.0));
+    let lifted = top(harness);
+    for _ in 0..30 {
+        harness.step();
+    }
+    (before - lifted, lifted - top(harness))
+}
+
+/// A quick vertical flick that starts on a slider row moves the Tools panel with the finger
+/// and keeps it moving after the lift, as one that starts on a tool's header does: the row
+/// hands the drag to the panel's scroll area once it is a scroll, with egui's fling.
+#[test]
+fn a_flick_from_a_slider_row_coasts_as_one_from_a_header_does() {
+    let mut harness = panel();
+    harness.run();
+    let header = harness.get_by_label("Exposure").rect().center();
+    let (with_header, after_header) = flick(&mut harness, header);
+    let mut harness = panel();
+    harness.run();
+    let row = (harness.get_by_role_and_label(Role::Slider, "Exposure two"))
+        .rect()
+        .center();
+    let (with_row, after_row) = flick(&mut harness, row);
+    assert!(after_header > 20.0, "{after_header}");
+    assert!(
+        (with_row - with_header).abs() < 0.5 && (after_row - after_header).abs() < 0.5,
+        "from a row {with_row} then {after_row}, from a header {with_header} then {after_header}"
     );
 }

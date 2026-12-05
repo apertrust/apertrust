@@ -61,8 +61,9 @@
 //! instead (decision 94, `docs/gui.md`, Touch mode's gestures): sideways it moves the value
 //! from where it is by the finger's travel along the track, on its curve, never to the
 //! finger; a tap sets nothing, a double-tap on the track resets as a double-click does, and
-//! a drag that starts vertical scrolls the panel. A dragged or typed value is rounded to the
-//! decimals shown, as darktable rounds it to its digits; the step is what a key moves,
+//! a drag that starts vertical scrolls the panel, the Tools panel's scroll area taking it
+//! over with egui's fling (`taking_finger_scroll`). A dragged or typed value is rounded to
+//! the decimals shown, as darktable rounds it to its digits; the step is what a key moves,
 //! growing with the track's span as darktable's does, and never less than the last decimal
 //! shown. Arrow keys step (Shift ten steps, Ctrl a tenth, Option on the Mac), Home and End
 //! go to the track's ends, Delete or a double-click on the label or the track resets, and
@@ -1163,7 +1164,8 @@ fn finger_drag(
         };
     }
     // Up and down alone: the panel scrolls no other way, and what it leaves would scroll the
-    // next area drawn that does, the Browser's row. At once, as the finger moves.
+    // next area drawn that does, the Browser's row. At once, as the finger moves, until an
+    // area that takes the scroll does ([`taking_finger_scroll`]).
     let scroll =
         |by: Vec2| ui.scroll_with_delta_animation(vec2(0.0, by.y), ScrollAnimation::none());
     let held = match held {
@@ -1188,6 +1190,7 @@ fn finger_drag(
                 }
             } else {
                 scroll(total);
+                hand_scroll(ui, total.y);
                 Finger::Scrolling
             };
             ui.data_mut(|d| d.insert_temp(id, held));
@@ -1201,6 +1204,74 @@ fn finger_drag(
         }
         Finger::Scrolling => None,
     }
+}
+
+/// A finger's scroll a slider row hands to the scroll area round it, in Touch mode: the
+/// area listens while its content is drawn ([`taking_finger_scroll`]), and a row that
+/// decides on a scroll hands it over, with how far the finger had gone up or down by then.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Handing {
+    #[default]
+    Listening,
+    Handed(f32),
+}
+
+/// Where [`Handing`] is kept while an area listens.
+fn handing_id() -> egui::Id {
+    egui::Id::unique("apertrust-ui handed finger scroll")
+}
+
+/// Hands the scroll a row's finger has become, `by` its travel down so far, to the scroll
+/// area round `ui` where that area takes it.
+fn hand_scroll(ui: &Ui, by: f32) {
+    ui.data_mut(|d| {
+        if d.get_temp(handing_id()) == Some(Handing::Listening) {
+            d.insert_temp(handing_id(), Handing::Handed(by));
+        }
+    });
+}
+
+/// Shows `area`, named `name`, so that a finger's scroll that a slider row in it decides on
+/// in Touch mode becomes the area's own drag, as one that starts between its rows is: egui's
+/// fling as the finger lifts and its rubber band at the ends. The row scrolls by the
+/// finger's travel so far and hands the scroll over ([`hand_scroll`]); once the content is
+/// drawn, the area takes egui's drag on its background, `id.with("area")` in egui 0.37's
+/// `ScrollArea`, and starts the next pass moved by that travel, held at its ends, egui's
+/// rubber band being private; the drag drops the row's own scroll, an animated area's
+/// target. Where the area has no such drag, its content fitting or egui seeing no touch
+/// screen, the row goes on scrolling by the finger's moves.
+pub(super) fn taking_finger_scroll<R>(
+    ui: &mut Ui,
+    name: &str,
+    area: egui::ScrollArea,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> egui::scroll_area::ScrollAreaOutput<R> {
+    let ctx = ui.ctx().clone();
+    let at = ui.make_persistent_id(("handed finger scroll", name));
+    let area = match ctx.data_mut(|d| d.remove_temp::<f32>(at)) {
+        Some(y) => area.vertical_scroll_offset(y),
+        None => area,
+    };
+    let outer = ctx.data_mut(|d| d.remove_temp::<Handing>(handing_id()));
+    ctx.data_mut(|d| d.insert_temp(handing_id(), Handing::Listening));
+    let out = area.id_salt(name).show(ui, add);
+    let handed = ctx.data_mut(|d| {
+        let handed = d.remove_temp::<Handing>(handing_id());
+        if let Some(outer) = outer {
+            d.insert_temp(handing_id(), outer);
+        }
+        handed
+    });
+    let drag = out.id.with("area");
+    if let Some(Handing::Handed(by)) = handed
+        && ctx.read_response(drag).is_some()
+    {
+        let end = (out.content_size.y - out.inner_rect.height()).max(0.0);
+        let y = (out.state.unclamped_offset().y - by).clamp(0.0, end);
+        ctx.data_mut(|d| d.insert_temp(at, y));
+        ctx.set_dragged_id(drag);
+    }
+    out
 }
 
 /// The key that opens the value field on the focused track, as screen readers are told it
