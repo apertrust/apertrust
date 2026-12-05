@@ -891,6 +891,69 @@ fn the_mirror_keeps_the_photo_s_picker() {
     assert_eq!(m.pickers.active(), None);
 }
 
+/// The photo mode on comes from the `PhotoMode` fact, whatever its kind (decision 124): a
+/// picker on is the photo's, gone as another photo is asked for or the photo closes, and
+/// one told on its way then dropped; an Adjust photo mode stays on across photos and with
+/// no photo, as the session keeps it; a refused `On` stops showing.
+#[test]
+fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
+    use apertrust_engine::session::{PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
+
+    let spot = PhotoModeRef::Tool {
+        tool: "temperature",
+        mode: "spot",
+    };
+    let straighten = PhotoModeRef::Tool {
+        tool: "ashift",
+        mode: "straighten",
+    };
+    let told = |through, on: Option<(PhotoModeRef, PhotoModeKind)>| Event::PhotoMode {
+        through,
+        on: on.map(|(mode, kind)| PhotoModeOn {
+            mode,
+            kind,
+            marks: Vec::new(),
+        }),
+    };
+    let picker = Some((spot, PhotoModeKind::Pick));
+    let adjust = Some((straighten, PhotoModeKind::Adjust));
+    let mut m = mirror();
+    m.opening(PathBuf::from("/photos/a.ARW"), 1, Instant::now());
+    m.apply(Event::Opened(photo(1)));
+    m.apply(Event::Values(report(0.0, 1)));
+    m.apply(told(2, picker));
+    assert_eq!(m.photo_modes.active(), Some(spot));
+    // Another photo: the picker goes at once, and what the photo left told is dropped.
+    m.opening(PathBuf::from("/photos/b.ARW"), 3, Instant::now());
+    assert_eq!(m.photo_modes.active(), None);
+    m.apply(told(2, picker));
+    assert_eq!(m.photo_modes.active(), None);
+    m.apply(Event::Opened(photo(3)));
+    m.apply(Event::Values(report(0.0, 3)));
+    // Straighten, kept as another photo is asked for and as the photo closes.
+    m.apply(told(4, adjust));
+    m.opening(PathBuf::from("/photos/c.ARW"), 5, Instant::now());
+    assert_eq!(m.photo_modes.active(), Some(straighten));
+    m.apply(Event::Opened(photo(5)));
+    m.closing();
+    assert_eq!(m.photo_modes.active(), Some(straighten));
+    m.apply(told(6, None));
+    assert_eq!(m.photo_modes.active(), None);
+    // A refused `On` stops showing.
+    let on = PhotoModeCommand::On {
+        mode: straighten,
+        area: false,
+        keys: Default::default(),
+        settings: Vec::new(),
+        channel: None,
+    };
+    let tools = m.tools();
+    m.photo_modes.sent(7, &on, tools);
+    assert_eq!(m.photo_modes.active(), Some(straighten));
+    m.apply(refused(7, "no photo mode"));
+    assert_eq!(m.photo_modes.active(), None);
+}
+
 /// A tool pick's command that completes a change is waited for as any completed
 /// change is: the session answers it with `Saved`, the edit written or, where the pick
 /// wrote nothing, reported held, so a release whose only answer is `Saved`, with no

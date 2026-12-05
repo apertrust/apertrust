@@ -1688,6 +1688,7 @@ picker-turned-on = { $picker }: włączony
 picker-turned-off = { $picker }: wyłączony
 picker-turned-off-why = { $picker }: wyłączony, { $why }
 picker-turned-replaced = { $before }: wyłączony, włączono inny próbnik. { $picker }: włączony
+photo-mode-turned-replaced = { $before }: wyłączony. { $picker }: włączony
 picker-off-photo = inne zdjęcie
 picker-off-closed = zdjęcie zamknięte
 picker-off-control = zmieniono { $control }

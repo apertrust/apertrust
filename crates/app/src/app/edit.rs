@@ -108,7 +108,7 @@ impl App {
                 .is_some_and(|declared| self.shell.section_open(declared))
         };
         if let Some(why) = cursors::ended_by(&change, self.mirror.pickers.active(), open) {
-            self.picker_off(why, ctx);
+            self.photo_mode_off(why, ctx);
         }
         match change {
             change @ (Change::Set { .. }

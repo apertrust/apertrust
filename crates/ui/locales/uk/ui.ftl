@@ -1685,6 +1685,7 @@ picker-turned-on = { $picker }: увімкнено
 picker-turned-off = { $picker }: вимкнено
 picker-turned-off-why = { $picker }: вимкнено, { $why }
 picker-turned-replaced = { $before }: вимкнено, увімкнено іншу піпетку. { $picker }: увімкнено
+photo-mode-turned-replaced = { $before }: вимкнено. { $picker }: увімкнено
 picker-off-photo = інше фото
 picker-off-closed = фото закрито
 picker-off-control = змінено { $control }

@@ -2147,14 +2147,16 @@ picker-photo-down = Move down
 picker-said-control = { $control } { $value }
 picker-said-rgb = mean RGB { $red }, { $green }, { $blue }
 
-# Said politely as a picker turns on, from its button or its cursor, and as it turns off
-# where the person did not ask, with why where the app knows (docs/cursors.md, Keyboard and
-# screen readers). $picker is its name, "White balance picker".
+# Said politely as a photo mode turns on, from its button or its cursor, and as it turns
+# off where the person did not ask, with why where the app knows (docs/cursors.md, Keyboard
+# and screen readers). $picker is its name, "White balance picker" or "Straighten".
 picker-turned-on = { $picker } on
 picker-turned-off = { $picker } off
 picker-turned-off-why = { $picker } off: { $why }
 # Said as another picker replaces the one on, $before the one turning off.
 picker-turned-replaced = { $before } off: another picker turned on. { $picker } on
+# Said as an Adjust photo mode, as Straighten, replaces the picker on.
+photo-mode-turned-replaced = { $before } off. { $picker } on
 # Why a picker turned off: another photo opened; the photo closed; a control of its tool
 # changed, $control its label; a tool changed, $tool its name; its tool turned off; its
 # tool's section closed; Undo, Redo or a move through the history; the edit reset; the

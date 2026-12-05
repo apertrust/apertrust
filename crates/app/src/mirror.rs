@@ -25,7 +25,8 @@
 //!   reported them with the changes sent since shown over them, what the Tools panel's
 //!   editing tabs draw of them ([`Shown`]), the latest frame, the scopes' reading, whether
 //!   the edit is on disk ([`Saving`]), the photo's history, which names what Undo and Redo
-//!   would do ([`History`]), the active colour picker ([`pickers::Mirror`]), the jobs
+//!   would do ([`History`]), the photo mode on ([`photo_modes::Mirror`]), the active
+//!   colour picker's readings ([`pickers::Mirror`]), the jobs
 //!   ([`jobs::Mirror`]), the failure the Viewer shows, the open folder
 //!   ([`folder::FolderState`]), the selection and the active photo as the session last
 //!   told them ([`Selection`], decision 37) and the Export tool's floor for previews.
@@ -61,9 +62,9 @@ use std::time::{Duration, Instant};
 use apertrust_engine::session::library::Thumbnail;
 use apertrust_engine::session::{
     ActionState, BatchEvent, Command, ControlState, ControlValue, CoordinateState, Event,
-    ExportPreview, Frame, History, LibraryEvent, MetadataState, OpenPreview, Photo, PresetState,
-    PreviewSource, Rating, RatingChange, RatingState, ReadoutState, Selection, SessionError,
-    ToolState, Values, ViewState, WarningState,
+    ExportPreview, Frame, History, LibraryEvent, MetadataState, OpenPreview, Photo, PhotoModeKind,
+    PhotoModeOn, PresetState, PreviewSource, Rating, RatingChange, RatingState, ReadoutState,
+    Selection, SessionError, ToolState, Values, ViewState, WarningState,
 };
 use apertrust_engine::{edit, sidecar};
 use apertrust_plugin::ImageContext;
@@ -72,8 +73,8 @@ use apertrust_ui::components::SaveState;
 
 use crate::folder::{self, FolderState};
 use crate::jobs;
-use crate::pickers;
 use crate::scopes::Scopes;
+use crate::{photo_modes, pickers};
 
 pub mod pending;
 use pending::Pending;
@@ -221,6 +222,10 @@ pub struct Mirror {
     /// with no photo, and the photo left's while another opens until that one's metadata
     /// ([`Shown::Held`]), which takes no edit.
     pub history: Option<History>,
+    /// The photo mode on, of any kind, as the session last told it with what the app asked
+    /// since (decision 124): what the well and the photo modes' buttons show. A picker on
+    /// goes with the photo it is on; an Adjust photo mode stays across photos.
+    pub photo_modes: photo_modes::Mirror,
     /// The active colour picker, as the session last reported it with what the app asked
     /// since (decision 79); none with no photo, and while one opens.
     pub pickers: pickers::Mirror,
@@ -309,6 +314,7 @@ impl Mirror {
             scopes: Scopes::default(),
             saving: Saving::default(),
             history: None,
+            photo_modes: photo_modes::Mirror::default(),
             pickers: pickers::Mirror::default(),
             picked: pickers::Picked::default(),
             jobs,
@@ -498,6 +504,7 @@ impl Mirror {
             _ => return self.no_photo(),
         }
         self.pending.clear();
+        self.photo_modes.left_photo();
         self.pickers.forget();
         self.picked.forget();
         self.scopes.forget();
@@ -642,6 +649,7 @@ impl Mirror {
         self.values_changed();
         self.pending.clear();
         self.history = None;
+        self.photo_modes.left_photo();
         self.pickers.forget();
         self.picked.forget();
         self.scopes.forget();
@@ -776,9 +784,8 @@ impl Mirror {
             Event::ExportPreview { through, preview } => {
                 reactions.extend(self.export_preview(through, preview));
             }
-            // The photo mode on: the well follows `Picker` for pickers until it follows this
-            // for every kind, with Straighten's cursor (decision 124, #524).
-            Event::PhotoMode { .. } => {}
+            // The photo mode on, of any kind, which the well and the buttons follow.
+            Event::PhotoMode { through, on } => self.photo_modes.apply(through, on),
             // The jobs' events are the spinner's and the jobs window's (decisions 57 and 72).
             event @ Event::Job { .. } => {
                 let show = self.jobs.apply(&event);
@@ -921,6 +928,7 @@ impl Mirror {
             self.refused.push_back(command);
             self.pending.retain(|(number, _)| *number != command);
             self.rates.retain(|(number, _, _)| *number != command);
+            self.photo_modes.refused(command);
             self.pickers.refused(command);
             self.saving.refused(command);
             self.jobs.refused(command);
@@ -968,6 +976,7 @@ impl Mirror {
         // No job the engine ran will report again: they end as failed.
         if matches!(error, SessionError::Panicked(_) | SessionError::Stopped) {
             self.saving.stopped();
+            self.photo_modes = photo_modes::Mirror::default();
             self.pickers.forget();
             let show = self.jobs.engine_stopped();
             jobs_reaction(show, reactions);
@@ -1115,19 +1124,35 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
 }
 
 /// Whether `event` is a photo's own, which only a photo open or opening sends: its
-/// picture, its opening or its failure, its values, history, frames, scopes readings and
-/// picker readings.
+/// picture, its opening or its failure, its values, history, frames, scopes readings,
+/// picker readings and a picker on ([`picker_on`]).
 fn of_a_photo(event: &Event) -> bool {
+    picker_on(event)
+        || matches!(
+            event,
+            Event::Opened(_)
+                | Event::OpenPreview(_)
+                | Event::Values(_)
+                | Event::History(_)
+                | Event::Frame(_)
+                | Event::Scopes(_)
+                | Event::Picker { .. }
+                | Event::Failed(SessionError::Open { .. })
+        )
+}
+
+/// Whether `event` tells a picker on, which the photo it is on takes with it, as an Adjust
+/// photo mode on, which stays across photos, is not (decision 124).
+fn picker_on(event: &Event) -> bool {
     matches!(
         event,
-        Event::Opened(_)
-            | Event::OpenPreview(_)
-            | Event::Values(_)
-            | Event::History(_)
-            | Event::Frame(_)
-            | Event::Scopes(_)
-            | Event::Picker { .. }
-            | Event::Failed(SessionError::Open { .. })
+        Event::PhotoMode {
+            on: Some(PhotoModeOn {
+                kind: PhotoModeKind::Pick,
+                ..
+            }),
+            ..
+        }
     )
 }
 
@@ -1197,7 +1222,7 @@ impl PhotoState {
 
     /// Whether `event` is left over from before the open under way, and so not the new
     /// photo's: while a photo opens, an earlier open's photo or failure, and every values
-    /// report, history, frame and scopes reading until its own `Opened`.
+    /// report, history, frame, scopes reading and picker on until its own `Opened`.
     fn stale(&self, event: &Event) -> bool {
         // Once open, an earlier open's failure, which may come after this one's `Opened`
         // (decision 77).
@@ -1216,7 +1241,7 @@ impl PhotoState {
             | Event::Frame(_)
             | Event::Scopes(_)
             | Event::Picker { .. } => true,
-            _ => false,
+            event => picker_on(event),
         }
     }
 }

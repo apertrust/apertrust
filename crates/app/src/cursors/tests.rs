@@ -146,13 +146,13 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
         "chosen as its picker turns on"
     );
     assert!(!mode.ends(None));
-    assert_eq!(mode.asked_picker(None), Some(SPOT_PICKER));
-    assert_eq!(mode.asked_picker(None), None, "asked once");
+    assert_eq!(mode.asked_mode(None), Some(SPOT_PICKER));
+    assert_eq!(mode.asked_mode(None), None, "asked once");
     mode.follow(Some(SPOT_PICKER), Some(1), None);
     assert_eq!(mode.chosen(), spot());
     // Chosen again while its picker is on: left on.
     mode.choose(spot());
-    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), None);
+    assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), None);
     assert!(!mode.ends(Some(SPOT_PICKER)));
     // Another picker's cursor, from White balance's: that picker, its own `On` turning
     // White balance's off in the session, so nothing ends it first.
@@ -162,11 +162,11 @@ fn a_picker_cursor_chosen_asks_for_its_picker_on() {
     };
     mode.choose(exposure);
     assert!(!mode.ends(Some(SPOT_PICKER)));
-    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), Some(EXPOSURE_PICKER));
+    assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), Some(EXPOSURE_PICKER));
     // Pan after it in the same frame: Pan, ending the picker, and no picker turned on.
     mode.choose(exposure);
     mode.choose(Cursor::PAN);
-    assert_eq!(mode.asked_picker(Some(SPOT_PICKER)), None);
+    assert_eq!(mode.asked_mode(Some(SPOT_PICKER)), None);
     assert!(mode.ends(Some(SPOT_PICKER)));
 }
 
@@ -307,7 +307,7 @@ fn the_mode_follows_the_picker_on() {
     );
     assert_eq!(mode.chosen(), spot());
     assert_eq!(mode.active(CursorGroup::Pick), Some(spot()));
-    assert!(mode.picking());
+    assert!(mode.in_photo_mode());
     assert_eq!(
         mode.follow(Some(SPOT_PICKER), Some(1), None),
         None,
@@ -321,11 +321,11 @@ fn the_mode_follows_the_picker_on() {
     mode.ending(9, Ended::Asked);
     let turned = mode.follow(None, Some(1), Some(9)).unwrap();
     assert_eq!(
-        turned.off.map(|(f, why)| (f.picker, why)),
+        turned.off.map(|(f, why)| (f.mode, why)),
         Some((SPOT_PICKER, Some(Ended::Asked)))
     );
     assert_eq!(mode.chosen(), Cursor::SELECT);
-    assert!(!mode.picking());
+    assert!(!mode.in_photo_mode());
     // Another picker's cursor, then one with none: Select.
     mode.follow(Some(SPOT_PICKER), Some(1), None);
     mode.follow(Some(EXPOSURE_PICKER), Some(1), None);
@@ -353,7 +353,7 @@ fn the_mode_follows_the_picker_on() {
     mode.follow(Some(PhotoModeRef::ColourPicker), Some(1), None);
     mode.choose(Cursor::SELECT);
     assert!(!mode.ends(Some(PhotoModeRef::ColourPicker)));
-    assert!(!mode.picking());
+    assert!(!mode.in_photo_mode());
 }
 
 /// What screen readers hear as a picker turns on and off: its name and on; off with
@@ -395,7 +395,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
         on: None,
         off: Some((
             Following {
-                picker: SPOT_PICKER,
+                mode: SPOT_PICKER,
                 cursor: Some(spot()),
                 open: Some(1),
             },
@@ -574,7 +574,7 @@ fn clearing_the_reference_ends_a_picker_toward_it() {
         on: None,
         off: Some((
             Following {
-                picker: EXPOSURE_PICKER,
+                mode: EXPOSURE_PICKER,
                 cursor: cursor_of(EXPOSURE_PICKER),
                 open: Some(1),
             },

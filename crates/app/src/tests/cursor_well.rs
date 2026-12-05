@@ -248,6 +248,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
         .mode
         .ending(200, cursors::Ended::Asked);
     harness.state_mut().mirror.pickers.asked(200, None);
+    harness.state_mut().mirror.photo_modes.asked(200, None);
     harness.run();
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     assert!(checked(&harness, "Select, Esc"));
@@ -263,6 +264,7 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
     spot_on(&mut harness);
     (harness.state_mut().shell.cursors.mode).ending(300, cursors::Ended::History);
     harness.state_mut().mirror.pickers.apply(300, None);
+    harness.state_mut().mirror.photo_modes.apply(300, None);
     harness.run();
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     assert_eq!(
@@ -280,6 +282,34 @@ fn the_well_follows_the_picker_whichever_door_turned_it_on() {
     harness.run();
     assert_eq!(chosen(&harness), cursors::Cursor::PAN);
     assert_eq!(harness.state().mirror.pickers.active(), None);
+}
+
+/// The well follows the `PhotoMode` fact for what is on, whatever door turned it on, a
+/// script's `On` among them (decision 124): White balance's picker told on chooses its
+/// cursor, said politely, and told off gives Select back.
+#[test]
+fn the_well_follows_the_photo_mode_fact() {
+    use apertrust_engine::session::{PhotoModeKind, PhotoModeOn};
+    let chosen = |harness: &Harness<'_, Bench>| harness.state().shell.cursors.mode.chosen();
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    let through = harness.state().record.count();
+    let on = PhotoModeOn {
+        mode: SPOT_PICKER,
+        kind: PhotoModeKind::Pick,
+        marks: Vec::new(),
+    };
+    let on = Some(on);
+    harness.state().queue(Event::PhotoMode { through, on });
+    harness.run();
+    assert_eq!(chosen(&harness), SPOT);
+    let turned = harness.state().shell.cursors.mode.turned().to_owned();
+    assert_eq!(turned, "White balance picker on");
+    let on = None;
+    harness.state().queue(Event::PhotoMode { through, on });
+    harness.run();
+    assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
+    assert!(harness.state().commands().is_empty());
 }
 
 /// Colour balance RGB's pickers in the well (decision 104; `docs/cursors.md`, A cursor):
@@ -303,6 +333,9 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
             (on, true)
         });
         harness.state_mut().mirror.pickers.asked(number, picker);
+        let kind = apertrust_engine::session::PhotoModeKind::Pick;
+        let on = picker.map(|(mode, _)| crate::photo_modes::On { mode, kind });
+        harness.state_mut().mirror.photo_modes.asked(number, on);
         harness.run();
     };
     let mut harness = bench(OperatingSystem::Mac);

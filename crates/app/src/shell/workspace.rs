@@ -1192,9 +1192,9 @@ impl Shell {
     /// Escape ([`Shell::find_escape`]); and whether any widget has the focus but the zoomed
     /// photo's stop, a list is open or Find Tool…'s search, whose Escape the next frame's is
     /// then, left in the input for them, never the Select cursor's (decision 104). While a
-    /// tool's picker is on, Esc ends it wherever the focus is: only a field being typed in,
-    /// an open list, Find Tool…'s search and the picker's own place on the photo, whose Esc
-    /// ends it there, keep the first.
+    /// tool's photo mode is on, a picker or an Adjust photo mode (decision 124), Esc ends it
+    /// wherever the focus is: only a field being typed in, an open list, Find Tool…'s search
+    /// and a picker's own place on the photo, whose Esc ends it there, keep the first.
     pub(crate) fn find_keys(&mut self, ctx: &egui::Context, panel: egui::Rect) {
         if let Some(search) = &mut self.workspace.find {
             search.inner = inner_keys(ctx, panel);
@@ -1203,7 +1203,7 @@ impl Shell {
         let focused = focused.filter(|id| *id != zoom::photo_view_id());
         let typing =
             ctx.text_edit_focused() || popup::any_open(ctx) || self.workspace.find.is_some();
-        self.workspace.escape_kept = if self.cursors.mode.picking() {
+        self.workspace.escape_kept = if self.cursors.mode.in_photo_mode() {
             typing || focused == Some(pickers::photo_id())
         } else {
             focused.is_some() || typing

@@ -15,9 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The cursors as the shell chooses them (decision 104; `docs/cursors.md`): a cursor chosen
-//! by its face, its line or its key, a picker cursor's picker followed as it turns on and
-//! off, and the cursors' well as the Toolbar draws it. The cursors themselves are
-//! [`crate::cursors`]'s.
+//! by its face, its line or its key, a photo mode's cursor's photo mode followed as it
+//! turns on and off, and the cursors' well as the Toolbar draws it. The cursors themselves
+//! are [`crate::cursors`]'s.
 
 use std::path::PathBuf;
 
@@ -32,7 +32,7 @@ use crate::{Shell, cursors};
 /// each frame. None of it is kept in settings.
 pub(crate) struct CursorsView {
     /// The cursor chosen, each group's active one and A held (decision 104): Select at
-    /// every start, never saved; a picker cursor chosen exactly while its picker is on.
+    /// every start, never saved; a photo mode's cursor chosen exactly while it is on.
     pub(crate) mode: cursors::Mode,
     /// Why no pick can be made on the photo now, and the photo open, as the cursors'
     /// readiness reads them, kept up to date by the app before each frame
@@ -58,8 +58,8 @@ impl Default for CursorsView {
 
 impl Shell {
     /// Chooses `cursor`, as its face, its line in its group's list or its key asks; a
-    /// picker cursor's picker turns on, unless it cannot turn on now, its cursor then never
-    /// chosen, and the cursor is chosen as it does (`docs/cursors.md`, A cursor;
+    /// photo mode's cursor's photo mode turns on, unless it cannot turn on now, its cursor
+    /// then never chosen, and the cursor is chosen as it does (`docs/cursors.md`, A cursor;
     /// [`App::follow_chosen_cursor`](crate::App::follow_chosen_cursor)). Its tool's section is neither opened nor scrolled to.
     pub(crate) fn choose_cursor(&mut self, cursor: cursors::Cursor, ctx: &egui::Context) {
         let words = translator(ctx);
@@ -79,14 +79,15 @@ impl Shell {
         self.cursors.mode.choose(cursor);
     }
 
-    /// Follows the picker on as `mirror` shows it (decision 104; `docs/cursors.md`, A
-    /// cursor): its cursor chosen while it is on, whichever door turned it on, and Select,
-    /// or the cursor the person chose, as it turns off; screen readers hear it turn on and
-    /// off, with why where the person did not ask. A reason noted for a command the session
-    /// has answered with the picker still on goes.
-    pub(crate) fn follow_picker(&mut self, mirror: &Mirror, words: &Translator) {
+    /// Follows the photo mode on as `mirror` shows it, of any kind, from the `PhotoMode`
+    /// fact (decisions 104 and 124; `docs/cursors.md`, A cursor): its cursor chosen while
+    /// it is on, whichever door turned it on, and Select, or the cursor the person chose, as
+    /// it turns off; screen readers hear it turn on and off, with why where the person did
+    /// not ask. A reason noted for a command the session has answered with the photo mode
+    /// still on goes.
+    pub(crate) fn follow_photo_mode(&mut self, mirror: &Mirror, words: &Translator) {
         let open = mirror.photo.open();
-        let (on, through) = (mirror.pickers.active(), mirror.pickers.through());
+        let (on, through) = (mirror.photo_modes.active(), mirror.photo_modes.through());
         if let Some(turned) = self.cursors.mode.follow(on, open, through) {
             let text = cursors::turned_words(words, mirror.tools(), &turned, open, &mirror.values);
             self.cursors.mode.say_turned(text);

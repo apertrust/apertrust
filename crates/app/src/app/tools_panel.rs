@@ -393,7 +393,7 @@ pub(crate) fn edit_tab(
     let gone = |path: &str| shell.references.gone(path);
     let pickers = tool_panel::picker_rows::Pickers {
         drawn: tool_panel::picker_rows::PICKING,
-        on: mirror.pickers.active(),
+        on: mirror.photo_modes.active(),
         enabled: shown.editable(),
         why: opening.as_deref().or(view_only.as_deref()),
         settings: &shell.tool_settings,

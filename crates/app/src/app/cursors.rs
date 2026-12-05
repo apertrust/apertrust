@@ -14,10 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The colour pickers' commands (decision 79) and the cursors that choose them (decision
-//! 104; `docs/cursors.md`): a picker's command sent and shown at once, the picker on turned
-//! off, and what the cursors' readiness reads of the photo and the cursor chosen ask of the
-//! pickers each frame. The cursors' own state is the shell's.
+//! The photo modes' commands (decisions 79 and 124) and the cursors that choose them
+//! (decision 104; `docs/cursors.md`): a picker's command sent and shown at once, the photo
+//! mode on turned off, and what the cursors' readiness reads of the photo and the cursor
+//! chosen ask of the photo modes each frame. The cursors' own state is the shell's.
 
 use std::path::Path;
 use std::time::Instant;
@@ -32,7 +32,8 @@ use crate::{App, controls_opening, cursors, pickers, view_only_words};
 
 impl App {
     /// Sends a colour picker's command (decision 79) and shows what it asks at once: a
-    /// picker turned on, with the focus moved to the photo, or off, and a region moved; the
+    /// picker turned on, with the focus moved to the photo, or the photo mode on off, and a
+    /// region moved; the
     /// live region waits for the reading of a command that applies one, and the save
     /// state, for a command that completes a change, for the values its pick reports.
     pub(crate) fn send_picker(&mut self, command: PhotoModeCommand, ctx: &egui::Context) -> u64 {
@@ -44,7 +45,9 @@ impl App {
         // write, or the edit reported held where it wrote nothing; the Colour picker's
         // writes nothing.
         let completes = pickers::completes_edit(&command, self.mirror.pickers.active());
-        let number = self.session.send(Command::PhotoMode(command));
+        let number = self.session.send(Command::PhotoMode(command.clone()));
+        let tools = self.mirror.tools();
+        self.mirror.photo_modes.sent(number, &command, tools);
         if off {
             self.shell
                 .cursors
@@ -77,17 +80,18 @@ impl App {
         self.shell.cursors.pick_hidden = tools.find(|state| state.hidden).map(|state| state.tool);
     }
 
-    /// Does what the person's choice of a cursor this frame asks of the pickers (decision
-    /// 104): a cursor other than the picker on's, Select by Esc among them, turns it off; a
-    /// picker cursor turns its picker on as its button does, the same `On` from the area the
-    /// picker holds, the well choosing the cursor as the picker turns on.
+    /// Does what the person's choice of a cursor this frame asks of the photo modes
+    /// (decisions 104 and 124): a cursor other than the photo mode on's, Select by Esc among
+    /// them, turns it off; a photo mode's cursor turns it on as its button does, a picker's
+    /// the same `On` from the area the picker holds, the well choosing the cursor as the
+    /// photo mode turns on.
     pub(crate) fn follow_chosen_cursor(&mut self, ctx: &egui::Context) {
-        let active = self.mirror.pickers.active();
+        let active = self.mirror.photo_modes.active();
         if self.shell.cursors.mode.ends(active) {
-            self.picker_off(cursors::Ended::Asked, ctx);
+            self.photo_mode_off(cursors::Ended::Asked, ctx);
         }
         if let Some(PhotoModeRef::Tool { tool, mode: picker }) =
-            self.shell.cursors.mode.asked_picker(active)
+            self.shell.cursors.mode.asked_mode(active)
         {
             let action = PickerAction::On { area: true };
             let keys = PickKeys::default();
@@ -101,21 +105,21 @@ impl App {
         }
     }
 
-    /// The chosen cursor's face pressed again: a picker cursor's turns its picker off, as a
-    /// second press on its picker button does (`docs/cursors.md`, The well).
+    /// The chosen cursor's face pressed again: a photo mode's cursor turns its photo mode
+    /// off, as a second press on its button does (`docs/cursors.md`, The well).
     pub(crate) fn cursor_again(&mut self, cursor: cursors::Cursor, ctx: &egui::Context) {
         if self
             .shell
             .cursors
             .mode
-            .again(cursor, self.mirror.pickers.active())
+            .again(cursor, self.mirror.photo_modes.active())
         {
-            self.picker_off(cursors::Ended::Asked, ctx);
+            self.photo_mode_off(cursors::Ended::Asked, ctx);
         }
     }
 
-    /// Turns the picker on off, screen readers hearing `why` as it does.
-    pub(crate) fn picker_off(&mut self, why: cursors::Ended, ctx: &egui::Context) {
+    /// Turns the photo mode on off, of any kind, screen readers hearing `why` as it does.
+    pub(crate) fn photo_mode_off(&mut self, why: cursors::Ended, ctx: &egui::Context) {
         let number = self.send_picker(PhotoModeCommand::Off, ctx);
         self.shell.cursors.mode.ending(number, why);
     }
