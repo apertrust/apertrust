@@ -70,7 +70,7 @@ pub(crate) use registry::declared;
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
     Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, browser_tip, files,
-    options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
+    help_runs, options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -574,9 +574,10 @@ pub enum Intent {
     /// Help for the tool whose header has the focus, or whose ⋯ chose it: the Apertrust
     /// Guide's page of its topic, as [`Intent::Help`] opens it (decision 97).
     SectionHelp,
-    /// Help for where it is chosen (decision 97): in a place's menu, the browser bar's
-    /// options, the Browser's own menu, the Tools panel's ⋮ or the toolbar menu, the
-    /// place's page, run on its place by that menu alone (`Shell::place_help`).
+    /// Help for what has the focus (decision 97): a tool's header, its tool's page; in a
+    /// place's menu, the browser bar's options, the Browser's own menu, the Tools panel's ⋮
+    /// or the toolbar menu, the place's page, run on its place by that menu
+    /// (`Shell::place_help`).
     HelpHere,
     /// One of a History step's menu's items, run on the step whose menu chose it (decision
     /// 91; `Shell::step_menu`).

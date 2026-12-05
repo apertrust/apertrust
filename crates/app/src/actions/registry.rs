@@ -265,6 +265,12 @@ pub fn helps(state: &State) -> bool {
     state.can.contains(ActionId::GUIDE)
 }
 
+/// Whether Help in a menu can run: where Help can ([`helps`]) and no modal dialog is
+/// open, as the menus rest under one. The menu's place, or its tool, is the menu's own.
+pub fn help_runs(state: &State) -> bool {
+    helps(state) && no_modal_dialog(state)
+}
+
 /// The actions that open the Apertrust Guide, which rest where Help cannot run
 /// ([`helps`]).
 const HELP: [ActionId; 3] = [ActionId::GUIDE, ActionId::HELP, ActionId::SECTION_HELP];
@@ -571,19 +577,20 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| helps(s) && no_modal_dialog(s),
+        available: help_runs,
         emits: Emit::Intent(Intent::Help(None)),
     },
-    // Help in a place's menu, the browser bar's options, the Tools panel's ⋮ and the
-    // toolbar menu: run on its place by that menu alone (`Shell::place_help`), with no
-    // default key; resting, as the menus do, under a modal dialog.
+    // Help for what has the focus, with no default key: a tool's header its tool's page.
+    // In a place's menu, the browser bar's options, the Tools panel's ⋮ and the toolbar
+    // menu, the place's, run there by that menu (`Shell::place_help`), its item enabled
+    // wherever Help can run ([`help_runs`]).
     Action {
         id: ActionId::HELP,
         message: "action-help",
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| helps(s) && no_modal_dialog(s),
+        available: |s| helps(s) && section_can(s, |_| true),
         emits: Emit::Intent(Intent::HelpHere),
     },
     // Help › Show Log, logging on or off: off, the window says where to turn it on. Never
@@ -2043,13 +2050,14 @@ impl Registry {
     }
 
     /// Whether `id` acts on one section: the layout's actions, which move it (decisions 83
-    /// and 96), never through the edit, and its Help (decision 97); each run on the section
-    /// whose ⋯ chose it, or whose header has the focus.
+    /// and 96), never through the edit, and its Help, and Help for what has the focus
+    /// (decision 97); each run on the section whose ⋯ chose it, or whose header has the
+    /// focus.
     pub fn acts_on_section(&self, id: ActionId) -> bool {
         (self.action(id)).is_some_and(|a| {
             matches!(
                 a.emits,
-                Emit::Intent(Intent::Section(_) | Intent::SectionHelp)
+                Emit::Intent(Intent::Section(_) | Intent::SectionHelp | Intent::HelpHere)
             )
         })
     }

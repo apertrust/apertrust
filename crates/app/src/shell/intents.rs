@@ -185,14 +185,13 @@ impl Shell {
                     self.move_section(tool, change, ctx);
                 }
             }
-            Intent::SectionHelp => {
+            // In a place's menu, run on the place by the menu ([`Shell::place_help`]); from
+            // here, on the tool whose header has the focus, as a section's Help is.
+            Intent::SectionHelp | Intent::HelpHere => {
                 if let Some(tool) = self.focused_section(ctx) {
                     self.help_on_tool(tool);
                 }
             }
-            // Run on its place by the place's menu alone ([`Shell::place_help`]): with no
-            // place it never runs from here.
-            Intent::HelpHere => {}
             // Run on its step by the step's menu alone ([`Shell::step_menu`]): with no step
             // it never runs from here.
             Intent::HistoryStep(_) => {}

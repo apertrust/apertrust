@@ -286,3 +286,60 @@ fn settings_help_opens_the_page_shown() {
     harness.run();
     assert!(harness.state().stand.urls().is_empty(), "nothing opens");
 }
+
+/// Runs `help` as its keys would, from a key of the test's: it has none by default.
+fn press_help(harness: &mut Harness<'_, Bench>) {
+    let shortcut = actions::Shortcut {
+        modifiers: Modifiers::COMMAND | Modifiers::SHIFT | Modifiers::ALT,
+        key: Key::F13,
+    };
+    let shell = &mut harness.state_mut().shell;
+    if shell.keymap.keys(ActionId::HELP).is_empty() {
+        shell
+            .keymap
+            .set(&shell.registry, ActionId::HELP, vec![shortcut]);
+    }
+    press_in_frame(harness, shortcut.modifiers, shortcut.key);
+    harness.run();
+}
+
+/// `help` opens the page of what has the focus: a tool's header its tool's; with no
+/// header focused, nothing.
+#[test]
+fn help_opens_the_page_of_the_tool_whose_header_has_the_focus() {
+    let mut harness = helped(agreed());
+    harness.run();
+    let keys = harness.state().shell.keymap.keys(ActionId::HELP).len();
+    assert_eq!(keys, 0, "no default key");
+    press_help(&mut harness);
+    assert!(harness.state().stand.urls().is_empty(), "nothing focused");
+    harness
+        .get_by_role_and_label(Role::Button, "White balance")
+        .focus();
+    harness.run();
+    press_help(&mut harness);
+    let urls = [page("tools/processing/temperature")];
+    assert_eq!(harness.state().stand.urls(), urls);
+}
+
+/// Where Help cannot run, on Windows with its address not yet agreed to, `help` on a
+/// tool's header opens nothing; nor in the Import sheet with its footer's Help button
+/// focused, `help` resting under the modal sheet, whose Help is that button.
+#[test]
+fn help_rests_where_help_cannot_run_or_nothing_focused_has_a_topic() {
+    let os = OperatingSystem::Windows;
+    let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "White balance")
+        .focus();
+    harness.run();
+    press_help(&mut harness);
+    assert!(harness.state().stand.urls().is_empty(), "Help cannot run");
+
+    let mut harness = importing(OperatingSystem::Nix, agreed());
+    harness.get_by_role_and_label(Role::Button, "Help").focus();
+    harness.run();
+    press_help(&mut harness);
+    assert!(harness.state().stand.urls().is_empty(), "the sheet's own");
+}
