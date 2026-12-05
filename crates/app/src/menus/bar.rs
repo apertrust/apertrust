@@ -791,9 +791,9 @@ pub(super) fn action_item(
     Some(item)
 }
 
-/// The words of `tip`, a message id an item's or a button's tip says: why its action
-/// cannot run ([`actions::why_unavailable`]), [`actions::SET_BY_CONF`] naming the flag, or
-/// what it does.
+/// The words of `tip`, a message id saying why an action cannot run, for a menu item's tip
+/// or a Toolbar button's `why` ([`actions::why_unavailable`]), [`actions::SET_BY_CONF`]
+/// naming the flag.
 pub fn tip_words(tip: &str, tr: &Translator) -> String {
     match tip {
         actions::SET_BY_CONF => crate::tool_panel::utility::overridden(tr),

@@ -270,6 +270,18 @@ fn a_browser_shown_given_by_conf_draws_its_item_and_button_disabled() {
     assert_eq!(item.accesskit_node().description(), why);
 }
 
+/// The Toolbar's Browser fixed by `--conf` says why once, first in its tooltip, then its
+/// name and keys, then what a press would do.
+#[test]
+fn a_browser_shown_given_by_conf_says_why_once_in_its_tooltip() {
+    let mut harness = bench_given(OperatingSystem::Nix, &["browser.shown=false"]);
+    harness.run();
+    toolbar_browser(&harness).hover();
+    harness.run();
+    let tip = "Set by --conf for this run\nBrowser (Ctrl+Shift+B)\nShow the Browser";
+    assert!(harness.query_by_label(tip).is_some(), "{tip}");
+}
+
 /// While the Browser is hidden, F6 goes from the Tools panel back to the Toolbar, its
 /// region skipped.
 #[test]

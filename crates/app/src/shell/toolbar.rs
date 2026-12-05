@@ -175,7 +175,8 @@ impl Shell {
                         name = menus::words(action, &self.steps, state, &words);
                     }
                     // Why it cannot run, as its menu item says (decision 94).
-                    let why = actions::why_unavailable(action.id, state).map(|id| words.text(id));
+                    let why = actions::why_unavailable(action.id, state)
+                        .map(|id| menus::tip_words(id, &words));
                     let icon = self.toolbar_icon(action.id, placed.icon)?;
                     let mut button = ToolbarButton::new(action.id.0, icon, name)
                         .label(word)
@@ -188,10 +189,10 @@ impl Shell {
                     if let Some(on) = action.checked(state) {
                         button = button.toggled(on);
                     }
-                    // The Browser's says what a press does, or why it cannot (decision 37).
+                    // The Browser's says what a press does (decision 37); why it cannot is
+                    // its `why`.
                     if action.id == ActionId::BROWSER {
-                        let tip = menus::tip_words(actions::browser_tip(state), &words);
-                        button = button.tip(Some(tip));
+                        button = button.tip(Some(words.text(actions::browser_tip(state))));
                     }
                     // Import…'s dot while a card with new photos is in (decision 85).
                     if action.id == ActionId::IMPORT {
