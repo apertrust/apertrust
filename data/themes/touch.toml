@@ -33,6 +33,9 @@ marker_circle = 18.0
 marker_square_width = 16.0
 marker_square_height = 18.0
 marker_square_radius = 4.0
+# A graph's point, grown as the marker's circle grows, 11 to 18; its line and bars stay
+# the theme's, the bars a slider's track's.
+curve_point = 14.0
 panel_line = 48.0
 switch_width = 40.0
 switch_height = 24.0

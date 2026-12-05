@@ -615,6 +615,29 @@ fn touch_mode_has_the_frame_s_sizes_of_its_table() {
     }
 }
 
+/// A graph's point, line and bars in every built-in theme: the point 9 across, the line 1.5
+/// and the bars a slider's track; in Touch mode the point 14, grown as the marker's circle
+/// grows, its line and bars the theme's.
+#[test]
+fn every_theme_has_a_graph_s_point_line_and_bars_and_touch_a_larger_point() {
+    for which in Builtin::ALL {
+        let standard = Theme::builtin(which);
+        let s = &standard.sizes;
+        assert_eq!(
+            (s.curve_point, s.curve_line, s.curve_bar),
+            (9.0, 1.5, standard.shape.track),
+            "{which:?}"
+        );
+        let touch = standard.in_mode(Mode::Touch);
+        let s = &touch.sizes;
+        assert_eq!(
+            (s.curve_point, s.curve_line, s.curve_bar),
+            (14.0, 1.5, touch.shape.track),
+            "{which:?}"
+        );
+    }
+}
+
 /// Touch mode's sizes for the Tools panel (decision 94, `docs/gui.md`, Touch mode's sizes)
 /// over every built-in theme: as its table says, 360 points wide at first and at least
 /// where Standard's are 320 and 240, its targets at least 44 points, and a

@@ -555,6 +555,12 @@ pub struct Sizes {
     pub marker_square_width: f32,
     pub marker_square_height: f32,
     pub marker_square_radius: f32,
+    /// A graph widget's point ([`CurvePoint`](crate::components::CurvePoint)), its
+    /// diameter before its outline; the line a graph draws through its points, its width;
+    /// and the bar from a graph's ground to a point, its width, a slider's track's.
+    pub curve_point: f32,
+    pub curve_line: f32,
+    pub curve_bar: f32,
     /// A switch's track, `switch_width` by `switch_height`, fully rounded, and its round
     /// knob, `switch_knob` across, centred in the end it sits at.
     pub switch_width: f32,

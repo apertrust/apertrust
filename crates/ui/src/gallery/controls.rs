@@ -15,18 +15,18 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The controls: buttons, the rocker and the header slots, sliders with their markers,
-//! warnings and curves, choices and collapsible groups.
+//! warnings and curves, a graph's points, choices and collapsible groups.
 
 use std::ops::RangeInclusive;
 
-use egui::{Color32, RichText, Ui, vec2};
+use egui::{Color32, RichText, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::Icon;
 use crate::components::{
     ActionRow, Button, ButtonState, Checkbox, Choice, ChoiceAction, ChoiceStyle, CollapsibleGroup,
-    IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section, SectionAction,
-    Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch, SwatchFill, Swatches, Switch,
-    ToggleRow, ToolButton, Track,
+    CurvePoint, IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section,
+    SectionAction, Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch, SwatchFill,
+    Swatches, Switch, ToggleRow, ToolButton, Track,
 };
 use crate::popup::{Entry, Item};
 use crate::theme::Theme;
@@ -248,6 +248,70 @@ pub(super) fn slider_markers(ui: &mut Ui, demo: &mut ControlsDemo) {
             if let Some(SliderAction::Set { value: set, .. }) = action {
                 *value = set;
             }
+        }
+    });
+}
+
+/// A graph's point in each of its states, each on a graph's ground with a bar up to it and
+/// the line through it: at rest, under the pointer, dragged (and so chosen), chosen,
+/// chosen in a focused graph, and at rest in a disabled one, dimmed as the graphs dim it.
+pub(super) fn curve_points(ui: &mut Ui, t: &Theme) {
+    const COLUMN: f32 = 84.0;
+    let chosen = CurvePoint {
+        chosen: true,
+        ..CurvePoint::default()
+    };
+    let states = [
+        ("At rest", CurvePoint::default(), true),
+        (
+            "Hovered",
+            CurvePoint {
+                hovered: true,
+                ..CurvePoint::default()
+            },
+            true,
+        ),
+        (
+            "Dragged",
+            CurvePoint {
+                dragged: true,
+                ..chosen
+            },
+            true,
+        ),
+        ("Chosen", chosen, true),
+        (
+            "Focused",
+            CurvePoint {
+                focused: true,
+                ..chosen
+            },
+            true,
+        ),
+        ("Disabled", CurvePoint::default(), false),
+    ];
+    ui.horizontal(|ui| {
+        for (name, point, enabled) in states {
+            ui.vertical(|ui| {
+                ui.set_width(COLUMN);
+                let (ground, _) =
+                    ui.allocate_exact_size(vec2(COLUMN, 2.0 * t.sizes.row), Sense::hover());
+                let fade = |c: Color32| if enabled { c } else { c.gamma_multiply(0.6) };
+                let painter = ui.painter();
+                painter.rect_filled(ground, 0.0, t.colors.sunken);
+                let centre = ground.center();
+                painter.line_segment(
+                    [pos2(centre.x, ground.bottom()), centre],
+                    Stroke::new(t.sizes.curve_bar, fade(t.colors.slider_fill)),
+                );
+                painter.hline(
+                    ground.x_range(),
+                    centre.y,
+                    Stroke::new(t.sizes.curve_line, fade(t.colors.text)),
+                );
+                point.paint(painter, centre, t, fade);
+                ui.label(RichText::new(name).color(t.colors.text_secondary));
+            });
         }
     });
 }

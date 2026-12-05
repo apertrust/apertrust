@@ -37,7 +37,7 @@
 //!   `pixel_correction` does; without a settle each band is kept within ±2 EV itself. The
 //!   pointer leaving the graph ends the drag, as the release does. Under the pointer a ring
 //!   on the curve, of radius σ/√2, shows how far a drag reaches, and the node in reach of
-//!   it is filled. A double-click resets every band, as the tooltip says.
+//!   it is drawn larger. A double-click resets every band, as the tooltip says.
 //! - **Keys:** Tab focuses the graph. Page Up and Page Down choose the previous and the
 //!   next node, Home and End the first and the last; the arrow keys move the chosen one by
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
@@ -64,7 +64,7 @@ use super::curve::pressed_once;
 use super::keep_keys;
 use super::steps::take_presses;
 use super::wheel::key_scale;
-use super::{focus_ring, focus_shows, under_pointer};
+use super::{CurvePoint, focus_ring, under_pointer};
 use crate::Tip as _;
 use crate::i18n::Args;
 use crate::touch;
@@ -75,12 +75,10 @@ const SPAN: f32 = 2.0;
 /// The graph's height over its width: the wireframe's 160 over 256, at the Tools panel's
 /// 320 points.
 const ASPECT: f32 = 0.625;
-/// darktable's nodes (`area_draw`): rings of radius 4, 3 wide; its bars 6 wide, its curve 3
-/// and the ring under the pointer 1.5.
-const NODE_RADIUS: f32 = 4.0;
-const NODE_STROKE: f32 = 3.0;
-const BAR_WIDTH: f32 = 6.0;
-const CURVE_WIDTH: f32 = 3.0;
+/// How far round a node the pointer still reaches it, and past the graph's edges: the
+/// outer edge of darktable's nodes (`area_draw`), rings of radius 4, 3 wide.
+const REACH: f32 = 7.0;
+/// The ring under the pointer: darktable's 1.5.
 const RING_WIDTH: f32 = 1.5;
 /// How close in x to a node the pointer must be to reach it: darktable's 0.45 of the
 /// nodes' spacing.
@@ -286,8 +284,7 @@ impl<'a> Equalizer<'a> {
         } else {
             Sense::hover()
         };
-        let reach = NODE_RADIUS + NODE_STROKE;
-        let response = ui.interact(plot.area.expand(reach), id, sense);
+        let response = ui.interact(plot.area.expand(REACH), id, sense);
         touch::disabled(&response, !self.enabled);
         let down = response.is_pointer_button_down_on();
         let pressed = down && ui.input(|i| i.pointer.primary_pressed());
@@ -473,7 +470,7 @@ impl<'a> Equalizer<'a> {
         let nodes_ui = ui.new_child(UiBuilder::new().max_rect(outer).accessibility_parent(id));
         for (i, &value) in bands.iter().enumerate() {
             let node = nodes_ui.interact(
-                Rect::from_center_size(plot.node(i, value), Vec2::splat(2.0 * reach)),
+                Rect::from_center_size(plot.node(i, value), Vec2::splat(2.0 * REACH)),
                 node_id(id, i),
                 Sense::hover(),
             );
@@ -521,8 +518,6 @@ impl<'a> Equalizer<'a> {
             let dragging = state.drag.is_some();
             let near = pointer.and_then(|p| plot.near(p.x, n));
             let focused = response.has_focus();
-            let filled =
-                |i: usize| near == Some(i) || ((focused || dragging) && state.selected == Some(i));
             self.draw_axes(&painter, &plot, outer, &t, &tr, fade);
             if let Some(histogram) = self.histogram {
                 draw_histogram(&painter, &plot, histogram, fade(t.colors.graph_histogram));
@@ -555,7 +550,7 @@ impl<'a> Equalizer<'a> {
                 })
                 .collect();
             if !matches!(self.curve, Drawn::Nothing) {
-                painter.line(line, Stroke::new(CURVE_WIDTH, fade(colour)));
+                painter.line(line, Stroke::new(t.sizes.curve_line, fade(colour)));
             }
             let ground = plot.y_at(0.0);
             for (i, &value) in bands.iter().enumerate() {
@@ -563,31 +558,20 @@ impl<'a> Equalizer<'a> {
                     let node = plot.node(i, value);
                     painter.line_segment(
                         [pos2(node.x, ground), node],
-                        Stroke::new(BAR_WIDTH, fade(t.colors.slider_fill)),
+                        Stroke::new(t.sizes.curve_bar, fade(t.colors.slider_fill)),
                     );
                 }
             }
+            // A drag moves the bands round the pointer, no node of its own: the node it
+            // reaches is the one near the pointer.
             for (i, &value) in bands.iter().enumerate() {
-                let centre = plot.node(i, value);
-                // Filled with the ground, as darktable's, which stays opaque when dimmed.
-                let fill = if filled(i) {
-                    fade(t.colors.text)
-                } else {
-                    t.colors.sunken
-                };
-                painter.circle(
-                    centre,
-                    NODE_RADIUS,
-                    fill,
-                    Stroke::new(NODE_STROKE, fade(t.colors.text)),
-                );
-                if focused && state.selected == Some(i) && focus_shows(painter.ctx()) {
-                    painter.circle_stroke(
-                        centre,
-                        NODE_RADIUS + NODE_STROKE / 2.0 + 3.0,
-                        Stroke::new(1.5, t.colors.focus_ring),
-                    );
+                CurvePoint {
+                    hovered: near == Some(i),
+                    dragged: false,
+                    chosen: (focused || dragging) && state.selected == Some(i),
+                    focused,
                 }
+                .paint(&painter, plot.node(i, value), &t, fade);
             }
             // With no node chosen yet, the graph itself shows the focus.
             if focused && state.selected.is_none() {

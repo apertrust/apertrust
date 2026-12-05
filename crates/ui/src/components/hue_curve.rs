@@ -28,10 +28,10 @@
 //!
 //! - **Pointer:** as darktable's (`_area_motion_notify_callback`,
 //!   `_area_button_press_callback`), the node nearest the pointer across is the one it is
-//!   on while within 10 points of its height, and filled. A press on it and a drag move it
-//!   to the pointer's height, within the graph. A double-click resets it, or every node
-//!   where the pointer is on none (`_area_reset_nodes`), as the tooltip says. The wheel
-//!   steps the nearest node as its slider's wheel does (`_area_scrolled_callback`).
+//!   on while within 10 points of its height, and drawn larger. A press on it and a drag
+//!   move it to the pointer's height, within the graph. A double-click resets it, or every
+//!   node where the pointer is on none (`_area_reset_nodes`), as the tooltip says. The
+//!   wheel steps the nearest node as its slider's wheel does (`_area_scrolled_callback`).
 //! - **Keys:** Tab focuses the graph. Page Up and Page Down choose the previous and the
 //!   next node, Home and End the first and the last; the arrow keys move the chosen one by
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
@@ -54,7 +54,7 @@ use egui::{
 
 use super::curve::pressed_once;
 use super::wheel::{Wheel, key_scale, notches};
-use super::{focus_ring, focus_shows, keep_keys, under_pointer};
+use super::{CurvePoint, focus_ring, keep_keys, under_pointer};
 use crate::Tip as _;
 use crate::i18n::Args;
 use crate::touch;
@@ -62,12 +62,9 @@ use crate::{theme, translator};
 
 /// The graph's height over its width.
 const ASPECT: f32 = 0.5;
-/// darktable's nodes (`_iop_colorequalizer_draw`): rings of radius 4, 3 wide; its bars 6
-/// wide and its curve 2.
-const NODE_RADIUS: f32 = 4.0;
-const NODE_STROKE: f32 = 3.0;
-const BAR_WIDTH: f32 = 6.0;
-const CURVE_WIDTH: f32 = 2.0;
+/// How far each way of a node its slider reaches for screen readers: the outer edge of
+/// darktable's nodes (`_iop_colorequalizer_draw`), rings of radius 4, 3 wide.
+const REACH: f32 = 7.0;
 /// How near a node's height the pointer is on it: darktable's 10 points.
 const ON_NODE: f32 = 10.0;
 /// darktable's grid, 8 × 8 (`dt_draw_grid`).
@@ -425,12 +422,11 @@ impl<'a> HueCurve<'a> {
                 node.set_active_descendant(active);
             }
         });
-        let reach = NODE_RADIUS + NODE_STROKE;
         let nodes_ui = ui.new_child(UiBuilder::new().max_rect(outer).accessibility_parent(id));
         for (i, &value) in nodes.iter().enumerate() {
             let centre = pos2(plot.x_of(i as i32), plot.y_at(value));
             let node = nodes_ui.interact(
-                Rect::from_center_size(centre, Vec2::splat(2.0 * reach)),
+                Rect::from_center_size(centre, Vec2::splat(2.0 * REACH)),
                 node_id(id, i),
                 Sense::hover(),
             );
@@ -483,8 +479,6 @@ impl<'a> HueCurve<'a> {
             let on = (hover.filter(|&(_, on)| on && self.enabled))
                 .filter(|_| under_pointer(ui, plot.area, Some(id)))
                 .map(|(i, _)| i);
-            let filled =
-                |i: usize| on == Some(i) || ((focused || dragging) && state.selected == Some(i));
 
             match self.background {
                 Some((colours, columns)) => {
@@ -525,43 +519,30 @@ impl<'a> HueCurve<'a> {
                         pos2(x, plot.y_at(within(self.height_at(&nodes, &plot, x))))
                     })
                     .collect();
-                inside.line(line, Stroke::new(CURVE_WIDTH, fade(t.colors.text)));
+                inside.line(line, Stroke::new(t.sizes.curve_line, fade(t.colors.text)));
             }
             // Each node where it lies, and again a circle either side, as darktable draws
-            // the first at both ends.
+            // the first at both ends, where any of it shows.
+            let shows = plot.area.width() / 2.0 + CurvePoint::size(&t.sizes);
             let drawn: Vec<(usize, Pos2)> = (-1..=n as i32)
                 .map(|k| (k.rem_euclid(n as i32) as usize, k))
                 .map(|(i, k)| (i, pos2(plot.x_of(k), plot.y_at(nodes[i]))))
-                .filter(|(_, p)| {
-                    (p.x - plot.area.center().x).abs() <= plot.area.width() / 2.0 + reach
-                })
+                .filter(|(_, p)| (p.x - plot.area.center().x).abs() <= shows)
                 .collect();
             for &(_, p) in &drawn {
                 inside.line_segment(
                     [pos2(p.x, plot.y_at(ground)), p],
-                    Stroke::new(BAR_WIDTH, fade(t.colors.slider_fill)),
+                    Stroke::new(t.sizes.curve_bar, fade(t.colors.slider_fill)),
                 );
             }
             for &(i, p) in &drawn {
-                // Filled with the ground, as darktable's, which stays opaque when dimmed.
-                let fill = if filled(i) {
-                    fade(t.colors.text)
-                } else {
-                    t.colors.sunken
-                };
-                inside.circle(
-                    p,
-                    NODE_RADIUS,
-                    fill,
-                    Stroke::new(NODE_STROKE, fade(t.colors.text)),
-                );
-                if focused && state.selected == Some(i) && focus_shows(painter.ctx()) {
-                    painter.circle_stroke(
-                        p,
-                        NODE_RADIUS + NODE_STROKE / 2.0 + 3.0,
-                        Stroke::new(1.5, t.colors.focus_ring),
-                    );
+                CurvePoint {
+                    hovered: on == Some(i),
+                    dragged: state.drag.as_ref().is_some_and(|drag| drag.node == i),
+                    chosen: (focused || dragging) && state.selected == Some(i),
+                    focused,
                 }
+                .paint(&inside, p, &t, fade);
             }
             // With no node chosen yet, the graph itself shows the focus.
             if focused && state.selected.is_none() {

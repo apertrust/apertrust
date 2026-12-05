@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The curve: points on a square plot, the curve through them, and black and white point
-//! handles under it. The Tone curve tool draws its curves with it; the hue curve and the
-//! tone equalizer's band curve are to follow.
+//! handles under it. The Tone curve tool draws its curves with it; the tone equalizer's and
+//! the colour equalizer's graphs are widgets of their own, `Equalizer` and `HueCurve`.
 //!
 //! It knows nothing of splines or of what the axes measure. It is given the points, x and y
 //! from 0 to 1 in increasing x, and the curve to draw, as samples or as a function to
@@ -55,7 +55,7 @@ use egui::{
 
 use super::steps::take_presses;
 use super::wheel::key_scale;
-use super::{focus_ring, focus_shows, keep_keys, marker, under_pointer};
+use super::{CurvePoint, focus_ring, keep_keys, marker, under_pointer};
 use crate::i18n::Args;
 use crate::touch;
 use crate::{Translator, theme, translator};
@@ -70,10 +70,8 @@ const LEVELS_GAP: f32 = 0.05;
 const STEP: f32 = 0.01;
 /// Page Up and Page Down on a handle: ten steps, as on a slider.
 const PAGE: f32 = 10.0;
-const POINT_RADIUS: f32 = 4.5;
 /// How far from a point, or from the curve, a press still takes it.
 const HIT: f32 = 8.0;
-const CURVE_WIDTH: f32 = 1.5;
 /// The strip under the plot that holds the handles: the marker, the slider row's, at the
 /// theme's size, a point under its top and two over its foot, 14 points for Standard's
 /// 11-point marker.
@@ -676,7 +674,7 @@ impl<'a> Curve<'a> {
                     plot.at((x, self.height_at(x)))
                 })
                 .collect();
-            inside.line(line, Stroke::new(CURVE_WIDTH, fade(t.colors.text)));
+            inside.line(line, Stroke::new(t.sizes.curve_line, fade(t.colors.text)));
 
             // The readout, under the points so it never hides one: the point dragged or
             // under the pointer, else the pointer, else the chosen point while focused. Its
@@ -715,30 +713,13 @@ impl<'a> Curve<'a> {
             }
 
             for (i, &point) in self.points.iter().enumerate() {
-                let centre = plot.at(point);
-                let chosen = (focused || dragged.is_some()) && state.selected == Some(i);
-                let radius = if hovered == Some(i) || dragged == Some(i) {
-                    POINT_RADIUS + 1.0
-                } else {
-                    POINT_RADIUS
-                };
-                painter.circle(
-                    centre,
-                    radius,
-                    fade(if chosen {
-                        t.colors.accent
-                    } else {
-                        t.colors.slider_handle
-                    }),
-                    Stroke::new(1.5, t.colors.slider_handle_outline),
-                );
-                if chosen && focused && focus_shows(painter.ctx()) {
-                    painter.circle_stroke(
-                        centre,
-                        radius + 3.0,
-                        Stroke::new(1.5, t.colors.focus_ring),
-                    );
+                CurvePoint {
+                    hovered: hovered == Some(i),
+                    dragged: dragged == Some(i),
+                    chosen: (focused || dragged.is_some()) && state.selected == Some(i),
+                    focused,
                 }
+                .paint(painter, plot.at(point), &t, fade);
             }
             // With no point to choose, as a curve whose handles are its ends starts, the
             // plot itself shows the focus.
