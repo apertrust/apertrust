@@ -1875,6 +1875,7 @@ pub struct PresetState {
     pub available: Vec<&'static str>,    // the options this photo can have
     pub listed: Vec<&'static str>,       // the row's camera options this photo lists, in its order (decision 27)
     pub tuning: Option<TuningState>,     // while the row shows its tuning (decision 27)
+    pub custom: Option<Vec<(String, f32)>>, // a row that says its own Custom: its words' arguments while no option matches
 }
 
 pub struct TuningState {

@@ -834,7 +834,7 @@ Photo › Next Photo (`next-photo`, Space and →) and Previous Photo (`previous
   - A choice's kept marker is the mirror's and is sent as `Keep`.
   - Its unported options are disabled.
   - Only the options the session reports its photo lists are drawn. One the edit holds that the photo does not list comes last, chosen and disabled: "Not available for this photo" (`Choice::unlisted`, decision 30).
-- **Preset rows** show the option the session reports matched, or Custom, which is no option. The options the photo cannot have are disabled; a choice is sent as `ApplyPreset`, but for an option that turns a picker on (`PresetRow::pickers`, White balance's From image area), sent as its picker's `Change::PhotoMode` with `On` as an area, nothing while that picker is on, and disabled where the pickers cannot be pressed. Where the row takes typed text, the tool parses it and its writes are sent as one change, or its refusal is kept for the row while the row has the focus (`Change::Typed`).
+- **Preset rows** show the option the session reports matched, or Custom, which is no option. The options the photo cannot have are disabled; a choice is sent as `ApplyPreset`, but for an option that turns a picker on (`PresetRow::pickers`, White balance's From image area), sent as its picker's `Change::PhotoMode` with `On` as an area, nothing while that picker is on, and disabled where the pickers cannot be pressed. Where the row takes typed text, the tool parses it and its writes are sent as one change, or its refusal is kept for the row while the row has the focus (`Change::Typed`). A row that says its own Custom shows the tool's words for the values the session reports their arguments for (`PresetState::custom`).
 - **View rows** show a lossless view's coordinate as a slider, set, reset and kept as a control. While a change is pending, `Pending::show` moves the view's controls and coordinates as the session will, through the tool's `view` and `unview`; the coordinates shown stand in for the session's held ones.
 - **Unavailable controls.** A control another's value disables is drawn disabled, keeping its value, as the session reports, and while a change is pending at once through the tool's own `available` (decision 30).
 - **Custom rows:**
@@ -1694,6 +1694,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 - `fixed`: the parameters it owns that no control sets; `--param` and `Command::Set` on them are refused as fixed (`EditError::Fixed`).
 - `preset` and `matching`, for a preset row's options.
 - `typed`: the controls text typed in a preset row that takes it writes, or the row's refusal of it (`PresetRow::typed`).
+- `custom`: the arguments of the words a preset row that says its own Custom shows for the values (`PresetRow::custom`).
 - `view` and `unview`, for a lossless view's coordinates (decision 2).
 - `follow`: the other controls darktable's GUI writes with one, which the session writes in the same change (decision 27).
 - `pick` (decision 79): what a picker makes of a `Reading`, its operation's input and output `Stats`, given the values, the image context, the tool's settings, the channel shown, the tool's last reading and the keys held: the controls it writes and what its panel shows (`Picked`, `Shown`, `Patch`). Pure; none by default; Exposure's is built (`Exposure::pick`, darktable's `_auto_set_exposure`); the session calls it as a reading is applied.
@@ -1701,7 +1702,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 ### Definitions
 
 - Controls are apart from rows.
-- **Preset rows** (`PresetRow`, `Row::Preset`): a list, never segmented, its options taking the follow writes where it declares them (`PresetRow::follows`), and typed text where it declares its parser's refusals (`PresetRow::typed`).
+- **Preset rows** (`PresetRow`, `Row::Preset`): a list, never segmented, its options taking the follow writes where it declares them (`PresetRow::follows`), and typed text where it declares its parser's refusals (`PresetRow::typed`), and Custom in the tool's words where it says its own (`PresetRow::custom`).
 - **Lossless views** (`View`, `Coordinate`): a `Row::Slider` naming a coordinate.
 - **The stage a tool reads** (`ProcessingDefinition::reads_stage`): the size of the stage its first operation reads, on the context the session hands that tool alone (`ImageContext::stage`), as Crop's aspect, its flip and its Size need.
 - **darktable's page** as darktable has it (decision 29): content tabs, groups holding their rows, `Row::Group(Group { id, kind, rows })` of two kinds, `GroupKind::Plain`, darktable's section label, and `GroupKind::Collapsible`, its collapsible section, a plain group inside a collapsible one the only nesting and a plain group never empty, both checked (decision 100), rows that follow a choice or toggle's mode (`Row::When`), a control's row per mode with words of its own (`Slider::label`), and rows before and after every tab's.

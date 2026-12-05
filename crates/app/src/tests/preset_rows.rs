@@ -169,3 +169,30 @@ fn typed_text_is_not_sent_while_the_photo_takes_no_edit() {
     let previous = Command::Selection(SelectionCommand::Previous);
     assert_eq!(harness.state().commands(), [previous]);
 }
+
+/// Where no option matches, a row that says its own Custom (`PresetRow::custom`) shows
+/// the tool's words for the values the session reports their arguments for, in place of
+/// the shared Custom, which it shows where the session reports none.
+#[test]
+fn a_row_that_says_its_own_custom_shows_the_tool_s_words() {
+    let mut harness = look_bench();
+    let shown = |harness: &Harness<'static, Bench>| {
+        let row = harness.get_by_role_and_label(Role::ComboBox, LOOK);
+        row.accesskit_node().value().as_deref().map(str::to_owned)
+    };
+    for (custom, words) in [
+        (None, "Custom"),
+        (
+            Some(vec![("grain".to_owned(), 42.0)]),
+            "tool-sample-preset-look-custom",
+        ),
+    ] {
+        let mut values = look_values(harness.state().record.count());
+        let look = &mut values.tools[0].presets[0];
+        look.matching = None;
+        look.custom = custom;
+        harness.state().queue(Event::Values(values));
+        harness.run();
+        assert_eq!(shown(&harness).as_deref(), Some(words));
+    }
+}

@@ -497,27 +497,40 @@ impl Open {
         }
         let states = catch_unwind(AssertUnwindSafe(|| {
             rows.iter()
-                .map(|row| PresetState {
-                    preset: row.id,
-                    matching: tool.matching(row.id, &values, &image),
-                    available: row
-                        .options
-                        .iter()
-                        .copied()
-                        // An option that turns a picker on, wherever a picker can start.
-                        .filter(|option| {
-                            let picks = row.pickers.iter().any(|(id, _)| id == option);
-                            let memory = self.memories.get(tool.definition().tool.id);
-                            let recalls = || {
-                                let memory = memory.cloned().unwrap_or_default();
-                                (tool.recall(row.id, option, &memory, &image)).is_some()
-                            };
-                            editable
-                                && (picks
-                                    || tool.preset(row.id, option, &image).is_some()
-                                    || recalls())
-                        })
-                        .collect(),
+                .map(|row| {
+                    let matching = tool.matching(row.id, &values, &image);
+                    // A row that says its own Custom, where no option matches.
+                    let custom = (row.custom && matching.is_none())
+                        .then(|| tool.custom(row.id, &values, &image))
+                        .flatten()
+                        .map(|args| {
+                            (args.into_iter())
+                                .map(|(name, value)| (name.to_owned(), value))
+                                .collect()
+                        });
+                    PresetState {
+                        preset: row.id,
+                        matching,
+                        custom,
+                        available: row
+                            .options
+                            .iter()
+                            .copied()
+                            // An option that turns a picker on, wherever a picker can start.
+                            .filter(|option| {
+                                let picks = row.pickers.iter().any(|(id, _)| id == option);
+                                let memory = self.memories.get(tool.definition().tool.id);
+                                let recalls = || {
+                                    let memory = memory.cloned().unwrap_or_default();
+                                    (tool.recall(row.id, option, &memory, &image)).is_some()
+                                };
+                                editable
+                                    && (picks
+                                        || tool.preset(row.id, option, &image).is_some()
+                                        || recalls())
+                            })
+                            .collect(),
+                    }
                 })
                 .collect()
         }));
@@ -535,6 +548,7 @@ impl Open {
                         preset: row.id,
                         matching: None,
                         available: Vec::new(),
+                        custom: None,
                     })
                     .collect()
             }
