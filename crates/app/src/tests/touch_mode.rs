@@ -692,6 +692,69 @@ fn settings_inside_the_main_window_looks_as_its_snapshot_shows() {
     harness.snapshot("settings-inside-touch-dark");
 }
 
+/// Whether `node` is inside the dialog named `name`.
+fn in_dialog(node: &egui_kittest::Node<'_>, name: &str) -> bool {
+    let mut at = node.accesskit_node().parent();
+    while let Some(node) = at {
+        if node.role() == Role::Dialog && node.label().as_deref() == Some(name) {
+            return true;
+        }
+        at = node.parent();
+    }
+    false
+}
+
+/// Decision 94: Settings inside the main window in Touch mode takes Touch mode's sizes: on
+/// General every row's control, and each part of one a finger presses, is a target 44
+/// points each way at least, each page's line in the list 44 high, and nothing in the
+/// dialog runs past its card's sides.
+#[test]
+fn in_touch_mode_settings_controls_are_44_point_targets_inside_its_card() {
+    let settings = Settings {
+        mode: Mode::Touch,
+        ..Settings::default()
+    };
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &settings,
+        egui::vec2(1440.0, 900.0),
+        1.0,
+    );
+    harness.run();
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.run();
+    let card = harness
+        .get_by_role_and_label(Role::Dialog, "Settings")
+        .rect();
+    let general = harness.get_by_role_and_label(Role::Tab, "General").rect();
+    assert_eq!(general.height(), 44.0);
+    let parts: Vec<(String, egui::Rect, bool)> = harness
+        .query_all(egui_kittest::kittest::By::new().predicate(|_| true))
+        .filter(|node| {
+            node.accesskit_node().bounding_box().is_some() && in_dialog(node, "Settings")
+        })
+        .map(|node| {
+            let at = node.accesskit_node();
+            let name = format!("{:?} {}", at.role(), at.label().unwrap_or_default());
+            let control = at.data().supports_action(egui::accesskit::Action::Focus)
+                && at.role() != Role::Label
+                && at.label().as_deref() != Some("Close")
+                && node.rect().left() >= general.right();
+            (name, node.rect(), control)
+        })
+        .collect();
+    let controls: Vec<_> = parts.iter().filter(|(.., control)| *control).collect();
+    assert!(controls.len() > 20, "General's controls: {controls:?}");
+    let small: Vec<_> = (controls.iter())
+        .filter(|(_, rect, _)| rect.width() < 44.0 || rect.height() < 44.0)
+        .collect();
+    assert!(small.is_empty(), "smaller than a target: {small:?}");
+    let over: Vec<_> = (parts.iter())
+        .filter(|(_, rect, _)| rect.left() < card.left() - 0.5 || rect.right() > card.right() + 0.5)
+        .collect();
+    assert!(over.is_empty(), "past the card's sides {card:?}: {over:?}");
+}
+
 /// The bench on Linux in the mode `touch` says, a 6000 × 4000 photo open and an export of
 /// the user's running, which turns the spinner and opens nothing.
 fn exporting(touch: bool) -> Harness<'static, Bench> {

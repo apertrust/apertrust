@@ -37,4 +37,13 @@ panel_line = 48.0
 switch_width = 40.0
 switch_height = 24.0
 switch_knob = 18.0
+# Settings (decision 94): a row 52 high, its controls 44, a target each way, with Standard's
+# 4 points above and below; a column 320 wide, room for a number's − and + at 44 each
+# beside its value and for a slider's track to travel; the switch as the Tools panel's.
+setting_row = 52.0
+setting_control = 44.0
+setting_column = 320.0
+setting_switch_width = 40.0
+setting_switch_height = 24.0
+setting_switch_knob = 18.0
 target = 44.0

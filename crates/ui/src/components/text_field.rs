@@ -56,6 +56,7 @@ pub struct TextField<'a> {
     problem: bool,
     enabled: bool,
     look: Option<FieldLook>,
+    height: Option<f32>,
 }
 
 /// What a frame of the field did.
@@ -81,6 +82,7 @@ impl<'a> TextField<'a> {
             problem: false,
             enabled: true,
             look: None,
+            height: None,
         }
     }
 
@@ -115,6 +117,13 @@ impl<'a> TextField<'a> {
         self
     }
 
+    /// This tall, in place of a field's height (`sizes.field`), its text in its middle: a
+    /// name dialog's field, a target high in Touch mode.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = Some(height);
+        self
+    }
+
     /// Drawn as `look` says in place of a tool's field: a Settings control's, a box high in
     /// the body text or the mono face.
     pub(crate) fn look(mut self, look: FieldLook) -> Self {
@@ -135,7 +144,7 @@ impl<'a> TextField<'a> {
         let put = put.or_else(|| ui.data_mut(|d| d.remove_temp::<usize>(self.id.with("put"))));
         let width = self.width.unwrap_or_else(|| ui.available_width());
         let look = self.look.clone().unwrap_or_else(|| FieldLook {
-            height: t.sizes.field,
+            height: self.height.unwrap_or(t.sizes.field),
             font: FontId::proportional(t.text.small),
             colour: t.colors.text,
             fill: Some(t.colors.sunken),
@@ -176,8 +185,9 @@ impl<'a> TextField<'a> {
             .font(look.font.clone())
             .text_color(colour)
             .desired_width(rect.width());
-        // A settings field is taller than its text: the text sits in its middle.
-        if self.look.is_some() {
+        // A settings field, or one taller than a field, is taller than its text: the text
+        // sits in its middle.
+        if self.look.is_some() || look.height > t.sizes.field {
             edit = edit.align(egui::Align2::LEFT_CENTER).min_size(rect.size());
         }
         if let Some(hint) = self.hint {

@@ -18,11 +18,12 @@
 //! `setting_switch_height` (32 × 18) at the column's end, its knob
 //! `setting_switch_knob` (12) across. Quiet as a tool's switch, a size up, in a tool's
 //! switch's colours ([`crate::components::Switch`]): on is `button` with a `text_strong`
-//! knob, off `sunken` with a `control_outline` knob, the high-contrast theme's edged. The
-//! row around it is its target too ([`super::SettingRow::whole_row`]). To screen readers it
-//! is a switch with its state.
+//! knob, off `sunken` with a `control_outline` knob, the high-contrast theme's edged. Its
+//! own target is a box high and at least a target wide ([`crate::theme::Sizes::target_of`]),
+//! 40 × 24 in a 44 × 44 target in Touch mode; the row around it is its target too
+//! ([`super::SettingRow::whole_row`]). To screen readers it is a switch with its state.
 
-use egui::{Rect, Response, Role, Ui, WidgetInfo, vec2};
+use egui::{Rect, Response, Role, Ui, WidgetInfo, pos2, vec2};
 
 use super::super::ButtonState;
 use super::super::plate::{Touch, allocate, undimmed_painter};
@@ -59,8 +60,10 @@ impl<'a> Switch<'a> {
         let enabled = ui.is_enabled() && self.state != Some(ButtonState::Disabled);
         let width = t.sizes.setting_switch_width;
         let height = t.sizes.setting_control.max(t.sizes.setting_switch_height);
-        let mut end = super::at_end(ui, width, height);
-        let (rect, mut response) = allocate(&mut end, vec2(width, height), enabled);
+        // At least a target wide, the track at its end on the column's.
+        let reach = t.sizes.target_of(width);
+        let mut end = super::at_end(ui, reach, height);
+        let (rect, mut response) = allocate(&mut end, vec2(reach, height), enabled);
         if response.clicked() {
             *self.on = !*self.on;
             response.mark_changed();
@@ -68,8 +71,8 @@ impl<'a> Switch<'a> {
         let on = *self.on;
         if ui.is_rect_visible(rect) {
             let touch = Touch::of(ui.ctx(), &response, enabled, self.state);
-            let track =
-                Rect::from_center_size(rect.center(), vec2(width, t.sizes.setting_switch_height));
+            let end = pos2(rect.right() - width / 2.0, rect.center().y);
+            let track = Rect::from_center_size(end, vec2(width, t.sizes.setting_switch_height));
             let knob = t.sizes.setting_switch_knob;
             paint(&undimmed_painter(ui), track, knob, on, touch, &t);
         }

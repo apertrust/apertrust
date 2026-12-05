@@ -764,8 +764,9 @@ fn frame_title(ui: &egui::Ui, strip: egui::Rect, close: egui::Rect, title: &str)
 /// platform's: on the Mac the default button last, as Cancel, then Export. They are added
 /// in that order, from the row's start, so screen readers and Tab meet them in the order
 /// they are seen, where a row laid out from its end, as egui's right-to-left layout is,
-/// would meet them backwards. Returns which was clicked, if one was. Their width is the last
-/// pass's, and a pass that finds it changed is drawn again.
+/// would meet them backwards. Each is a target high at least, 44 in Touch mode. Returns
+/// which was clicked, if one was. Their width is the last pass's, and a pass that finds it
+/// changed is drawn again.
 pub fn buttons(ui: &mut egui::Ui, words: &[&str]) -> Option<usize> {
     let id = ui.make_persistent_id("dialog buttons");
     let width: Option<f32> = ui.data(|d| d.get_temp(id));
@@ -773,8 +774,11 @@ pub fn buttons(ui: &mut egui::Ui, words: &[&str]) -> Option<usize> {
     let row = ui.horizontal(|ui| {
         ui.add_space((ui.available_width() - width.unwrap_or(0.0)).max(0.0));
         let start = ui.cursor().min.x;
+        // A target high at least, 44 in Touch mode.
+        let t = theme(ui.ctx());
+        let high = t.sizes.target_of(t.sizes.control);
         for (i, words) in words.iter().enumerate() {
-            if Button::new(words).show(ui).clicked() {
+            if Button::new(words).height(high).show(ui).clicked() {
                 clicked = Some(i);
             }
         }

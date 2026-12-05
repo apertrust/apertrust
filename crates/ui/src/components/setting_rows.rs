@@ -19,18 +19,21 @@
 //! what the panel draws already.
 //!
 //! - **The warning button** ([`WarningButton`]): the 12-point warning sign, 18 × 18 with
-//!   no plate, in `warning`, or `error` where the problem stops the job. Its tooltip says
-//!   the problem; a click, or Return or Space while it is focused, opens its menu of the
-//!   fixes the caller gives, the one chosen reported. Screen readers hear a menu button
-//!   named by the problem, and the problem once, assertively, as it appears.
+//!   no plate, a target at least, 44 × 44 in Touch mode with the sign at its own size
+//!   ([`crate::theme::Sizes::target_of`]), in `warning`, or `error` where the problem stops
+//!   the job. Its tooltip says the problem; a click, or Return or Space while it is
+//!   focused, opens its menu of the fixes the caller gives, the one chosen reported. Screen
+//!   readers hear a menu button named by the problem, and the problem once, assertively, as
+//!   it appears.
 //! - **The path row, Import's form** ([`PathRow`]): the label on a line of its own, then
 //!   [`PathField`] taking the content's width less what follows it, 4 points apart: the
 //!   warning button where there is a problem, the ⌄ of choices where the row has them and
-//!   the folder button where it has one. The field is one line: a long pattern scrolls
-//!   inside it. Alt+↓ on the focused field opens the ⌄; Return in it ends the typing, or
-//!   takes the variable highlighted in its list, and presses nothing. The ⌄'s menu holds
-//!   radio items, each its name with its pattern under it, and disabled ones with their
-//!   reasons, or the entries the caller gives, as Folder's headings and items.
+//!   the folder button where it has one, each a target at least. The field is one line: a
+//!   long pattern scrolls inside it. Alt+↓ on the focused field opens the ⌄; Return in it
+//!   ends the typing, or takes the variable highlighted in its list, and presses nothing.
+//!   The ⌄'s menu holds radio items, each its name with its pattern under it, and disabled
+//!   ones with their reasons, or the entries the caller gives, as Folder's headings and
+//!   items.
 //! - **The text field row** ([`TextFieldRow`]): one 24-point line, the label at its start
 //!   and a 180-point [`TextField`] at its end, the label cut first, never the field; the
 //!   warning button before the field where there is a problem. Return in it ends the
@@ -122,9 +125,10 @@ impl<'a> WarningButton<'a> {
         self
     }
 
-    /// Its side, in points: a field high.
+    /// Its side, in points: a field high, and a target at least, 44 in Touch mode, the
+    /// sign drawn at its own size in its middle.
     pub fn side(t: &Theme) -> f32 {
-        t.sizes.field
+        t.sizes.target_of(t.sizes.field)
     }
 
     /// Draws it in the next free space of `ui`; returns the fix chosen this frame, by its
@@ -306,7 +310,7 @@ impl<'a> PathRow<'a> {
         let output = ui
             .scope(|ui| {
                 ui.spacing_mut().item_spacing.x = t.spacing.xs;
-                let side = t.sizes.field;
+                let side = t.sizes.target_of(t.sizes.field);
                 let room = buttons as f32 * (side + t.spacing.xs);
                 let width = (ui.available_width() - room).max(t.sizes.value_column);
                 let mut field = PathField::new(id, self.label, self.text, self.variables);
@@ -356,9 +360,9 @@ enum Menu<'a> {
     Entries(&'a [Entry]),
 }
 
-/// The ⌄ of a path row's choices, named `name`: an icon button a field high with no plate,
-/// opening `menu`, as it does at once where `asked`, by Alt+↓ on the field. Returns the
-/// choice chosen, by its id.
+/// The ⌄ of a path row's choices, named `name`: an icon button a field high, and a target
+/// at least, with no plate, opening `menu`, as it does at once where `asked`, by Alt+↓ on
+/// the field. Returns the choice chosen, by its id.
 fn choices_button(
     ui: &mut Ui,
     t: &Theme,
@@ -368,7 +372,7 @@ fn choices_button(
     asked: bool,
 ) -> Option<String> {
     let response = IconButton::new(Icon::ChevronDown, name)
-        .size(t.sizes.field)
+        .size(t.sizes.target_of(t.sizes.field))
         .enabled(enabled)
         .show(ui);
     let entries = || -> Vec<Entry> {
