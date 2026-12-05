@@ -346,6 +346,8 @@ struct App {
     fade: Option<fade::Fade>,
     /// What the colour picker's live region reads out (decision 79).
     picker_said: pickers::Said,
+    /// What the Adjust photo mode's live region says of its gestures (decision 124).
+    adjust_said: photo_modes::adjust::Said,
     /// The Browser's thumbnails as textures, made of what the mirror holds.
     thumbnails: thumbnails::Textures,
     /// The thumbnails asked for of the photos in the Browser's sight.
@@ -1146,6 +1148,7 @@ impl App {
             picture: None,
             fade: None,
             picker_said: pickers::Said::default(),
+            adjust_said: photo_modes::adjust::Said::default(),
             thumbnails: thumbnails::Textures::default(),
             thumbnails_asked: thumbnails::Asking::default(),
             kept,
@@ -2390,7 +2393,9 @@ fn hide_from_readers(ui: &egui::Ui, hidden: bool) {
 /// the switch no frame draws that phase, and the rest of the gesture would set its control
 /// on the next photo. Called between frames, from [`eframe::App::raw_input_hook`]: egui
 /// reports a drag stopped during a frame as `drag_stopped` in it, on which a slider sets
-/// the value under the pointer, as for a drag let go. While the Toolbar is customised,
+/// the value under the pointer, as for a drag let go. A press on the photo an Adjust photo
+/// mode keeps is let go too (`adjust::let_go`), as Straighten stays on across photos and
+/// its drag would edit the next. While the Toolbar is customised,
 /// whose drags edit no photo, a drag is left to end as it would (`customising`).
 fn let_go_on_switch(
     ctx: &egui::Context,
@@ -2400,6 +2405,7 @@ fn let_go_on_switch(
 ) {
     if std::mem::replace(seen, open) != open && !customising {
         ctx.stop_dragging();
+        photo_modes::adjust::let_go(ctx);
     }
 }
 

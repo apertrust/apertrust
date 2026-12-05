@@ -1130,16 +1130,19 @@ fn tab_goes_through_the_regions_as_f6_does() {
     }
 }
 
-/// The Viewer's background takes clicks but no focus (#1056): no stop Tab meets in the
-/// Viewer is unnamed, and from the viewer bar's last control, Zoom, Tab goes straight to
-/// the Tools panel's first tab at Fit, and to the photo, the Viewer's one stop past its
-/// bar, while zoomed.
+/// The Viewer's background takes clicks but no focus (#1056), and so does an Adjust photo
+/// mode's press area while Straighten is on: no stop Tab meets in the Viewer is unnamed,
+/// and from the viewer bar's last control, Zoom, Tab goes straight to the Tools panel's
+/// first tab at Fit, and to the photo, the Viewer's one stop past its bar, while zoomed.
 #[test]
 fn tab_meets_no_unnamed_stop_in_the_viewer() {
-    for zoomed in [false, true] {
+    for (zoomed, straighten) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut harness = bench(OperatingSystem::Windows);
         harness.state().open_sized([6000, 4000]);
         harness.run();
+        if straighten {
+            told_on(&mut harness);
+        }
         if zoomed {
             let hundred = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
             harness.state_mut().shell.zoom.zoomed = hundred;
@@ -1151,17 +1154,21 @@ fn tab_meets_no_unnamed_stop_in_the_viewer() {
         let names: Vec<&str> = round.iter().map(|(.., name)| name.as_str()).collect();
         let unnamed = (round.iter())
             .any(|(_, rect, name)| name.is_empty() && region_in(&harness, *rect) == 1);
-        assert!(!unnamed, "{zoomed}: {names:?}");
+        assert!(!unnamed, "{zoomed} {straighten}: {names:?}");
         let zoom_button = names.iter().position(|name| *name == "Zoom");
         let photos = names.iter().position(|name| *name == "Photos");
         let (Some(zoom_button), Some(photos)) = (zoom_button, photos) else {
-            panic!("{zoomed}: {names:?}");
+            panic!("{zoomed} {straighten}: {names:?}");
         };
         let between: Vec<egui::Id> = (round[zoom_button + 1..photos].iter())
             .map(|(id, ..)| *id)
             .collect();
         let photo = zoomed.then(zoom::photo_view_id);
-        assert_eq!(between, Vec::from_iter(photo), "{zoomed}: {names:?}");
+        assert_eq!(
+            between,
+            Vec::from_iter(photo),
+            "{zoomed} {straighten}: {names:?}"
+        );
     }
 }
 

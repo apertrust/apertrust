@@ -53,7 +53,7 @@ use apertrust_display::DoubleClick;
 use apertrust_engine::session::library::Source;
 use apertrust_engine::session::{
     CacheCommand, ControlValue, Event, Graphs, LibraryEvent, Mark, Photo, PhotoModeCommand,
-    PhotoModeRef, PickKeys, SessionError, StepSource, Values,
+    PhotoModeKind, PhotoModeOn, PhotoModeRef, PickKeys, SessionError, StepSource, Values,
 };
 use apertrust_engine::view::FramePlace;
 use apertrust_plugin::ImageContext;
@@ -66,7 +66,7 @@ use apertrust_ui::components::{
 use apertrust_ui::popup;
 use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, HISTORY, OPEN_PHOTO, PHOTOS, SPOT,
-    SPOT_PICKER, Thumbnail, ToolsPanel, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
+    SPOT_PICKER, STRAIGHTEN, Thumbnail, ToolsPanel, ZOOM_ROOM, alt, alt_with, answer_alert, apart,
     asked_alerts, bench, bench_drawing_the_photo, bench_given, bench_in, bench_on, bench_with,
     closing, commanded, covered, default_enabled, default_tools, dialogged, draws_no_photo,
     editing, editing_state, effects_tab, empty_point, end_export, essentials, export_command,
@@ -75,9 +75,9 @@ use benches::{
     one_tool_at_a_time, opened_on, oriented, photo_at, photo_values, picker_commands, pointer,
     press, press_action, press_in_frame, processing, quick_bench, right_click_at, run_frame,
     scopes_sent, set_in_settings, show_toolbar, shown_id, spot_on, start_export, stopped,
-    tell_empty_metadata, thumbnail, title_typed, titles, toolbar, tools_opened, tools_panel,
-    tools_panel_in, turned, type_title, viewed_only, well, with_alerts, with_drawn_alerts,
-    zoomed_shell, zoomed_to,
+    tell_empty_metadata, thumbnail, title_typed, titles, told, told_marks, told_on, toolbar,
+    tools_opened, tools_panel, tools_panel_in, turned, type_title, viewed_only, well, with_alerts,
+    with_drawn_alerts, zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
@@ -120,6 +120,7 @@ mod select_mode;
 mod settings_kept;
 mod start_window;
 mod straighten;
+mod straighten_gestures;
 mod switching;
 mod tool_layout;
 mod toolbar_list;

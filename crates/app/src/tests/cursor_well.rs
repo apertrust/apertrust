@@ -407,13 +407,21 @@ fn a_held_pans_over_a_picker_and_gives_it_back() {
     harness.key_down(Key::A);
     harness.run();
     let mode = &harness.state().shell.cursors.mode;
-    assert!(matches!(mode.press(true), cursors::Press::Pan));
+    assert!(matches!(
+        mode.press(Some(PhotoModeKind::Pick)),
+        cursors::Press::Pan
+    ));
     assert_eq!((mode.acting(), mode.chosen()), (cursors::Cursor::PAN, SPOT));
     assert_eq!(offs(&mut harness), 0);
     harness.key_up(Key::A);
     harness.run();
     assert!(matches!(
-        harness.state().shell.cursors.mode.press(true),
+        harness
+            .state()
+            .shell
+            .cursors
+            .mode
+            .press(Some(PhotoModeKind::Pick)),
         cursors::Press::Picker
     ));
 }

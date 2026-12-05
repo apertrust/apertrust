@@ -1,0 +1,406 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! An Adjust photo mode on the photo (decision 124; `docs/cursors.md`, Photo modes): a
+//! press on the photo, or the Viewer round it, sent as the gestures its declaration takes,
+//! `PhotoModeCommand::Gesture`, which the session applies through its tool. The app runs
+//! no code of the tool's: what a press does is the declaration's
+//! ([`AdjustDef::takes`]).
+//!
+//! - **A drag,** past the picker's 6 points ([`pickers::dragging`]), is sent at each move,
+//!   `done: false`, from the press to the pointer, and once more at its release, `done:
+//!   true`; a press let go within them sends nothing.
+//! - **The secondary press** is the right press, Control and the press on the Mac, and in
+//!   Touch mode a finger's long press then a drag (decision 94), sent with `secondary`;
+//!   while the photo mode takes one the photo's menu does not open (decision 91), since
+//!   its press is this area's. A line it draws ([`AdjustDef::draws_line`]) shorter than
+//!   [`LEAST_LINE`] on the screen is let go as a drag of no length, changing nothing.
+//! - **A pinch, or A held,** ends a drag where it was, as it ends a picker's.
+//! - **Its marks,** its tool's controls on the photo as the session's `PhotoMode` fact
+//!   gives them, drawn with the on-photo overlay by their style ([`paint`]), the move
+//!   pointer over one a press grabs and while it is dragged.
+//! - **To screen readers** each mark a node named by its style, "Crop area" or "Line",
+//!   its value where it lies in percent of the photo ([`name_marks`]); and a polite live
+//!   region saying what a gesture changed once its release is reported, "Rotation +3.40°"
+//!   ([`Said`]).
+
+use apertrust_engine::session::on_photo::{LEAST_LINE, Mark, PhotoGesture, Shape, Style};
+use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
+use apertrust_tools::{AdjustDef, ProcessingTool, Row};
+use apertrust_ui::i18n::Args;
+use apertrust_ui::overlay::{self, Overlay, Weight};
+use apertrust_ui::touch::{self, Secondary};
+use apertrust_ui::{Mode, Translator};
+use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Response, Sense, pos2};
+use egui::accesskit::Role;
+
+use crate::pickers;
+
+/// Whether `adjust` takes a drag of the press, the secondary one where `secondary` says.
+pub fn takes(adjust: &AdjustDef, secondary: bool) -> bool {
+    adjust.takes(&PhotoGesture::Drag {
+        from: [0.0; 2],
+        to: [0.0; 2],
+        secondary,
+    })
+}
+
+/// Whether `adjust` takes any press on the photo, which then is its.
+pub fn takes_any(adjust: &AdjustDef) -> bool {
+    takes(adjust, false) || takes(adjust, true)
+}
+
+/// The id of the area that takes the photo mode's presses.
+pub fn id() -> egui::Id {
+    egui::Id::unique("adjust on the photo")
+}
+
+/// Where a press under way is kept between frames.
+fn press_key() -> egui::Id {
+    id().with("press")
+}
+
+/// Forgets a press under way, as the open photo changes, so its drag never reaches the
+/// next photo (`let_go_on_switch`).
+pub fn let_go(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<Press>(press_key()));
+}
+
+/// The area that takes the Adjust photo mode's presses: the Viewer's `slot`, the photo and
+/// round it, registered under what is drawn over the photo after it, the caption among it.
+/// While A held pans (`panning`) it takes none, the pan having the drag. Clicks and drags
+/// alone, no focus, as the Viewer's background: it is no stop of its own (#1056).
+pub fn press_area(ui: &mut egui::Ui, slot: Rect, panning: bool) -> Response {
+    let sense = if panning {
+        Sense::hover()
+    } else {
+        Sense::CLICK | Sense::DRAG
+    };
+    ui.interact(slot, id(), sense)
+}
+
+/// The radius of the circle at each end of a line, in points: darktable's 3 at the ends of
+/// rotate and perspective's line (`ashift.c:4277-4282`).
+const LINE_END: f32 = 3.0;
+
+/// How near a line, in points, a press grabs it: half a square handle's 10.
+const NEAR_LINE: f32 = 5.0;
+
+/// The Adjust photo mode on, as its presses read it.
+pub struct Adjusting<'a> {
+    pub adjust: &'static AdjustDef,
+    /// The whole photo's rectangle on the screen, at the zoom: a gesture's points are 0 to
+    /// 1 across it, past them over the Viewer round it, and so are its marks'.
+    pub photo: Rect,
+    /// Its marks, as the session's latest fact gives them.
+    pub marks: &'a [Mark],
+    /// A held: the pan takes the pointer.
+    pub panning: bool,
+}
+
+/// A press on the area, between its press and its release.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Press {
+    /// Where it went down, on the screen.
+    origin: Pos2,
+    /// Where it went down on the photo, mapped once: a drag's steps may change the photo's
+    /// extent and so its rectangle, and the session knows a step's drag by this point.
+    from: [f32; 2],
+    /// The button held: the primary for Control and the press on the Mac, and for a
+    /// finger.
+    button: PointerButton,
+    secondary: bool,
+    /// Whether it went down on a mark a press grabs.
+    grabbed: bool,
+    /// Where the drag was sent to last, once past the click's 6 points.
+    last: Option<Pos2>,
+}
+
+/// The gestures the presses on `response`, the area [`press_area`] registered, made this
+/// frame, each with whether it is done, in order.
+pub fn gestures(
+    ui: &egui::Ui,
+    response: &Response,
+    on: &Adjusting<'_>,
+) -> Vec<(PhotoGesture, bool)> {
+    let ctx = ui.ctx();
+    let key = press_key();
+    let mut press: Option<Press> = ctx.data(|d| d.get_temp(key));
+    let (pos, origin, modifiers, primary, secondary) = ui.input(|i| {
+        (
+            i.pointer.latest_pos(),
+            i.pointer.press_origin(),
+            i.modifiers,
+            i.pointer.button_pressed(PointerButton::Primary),
+            i.pointer.button_pressed(PointerButton::Secondary),
+        )
+    });
+    let touch = apertrust_ui::mode(ctx) == Mode::Touch;
+    // A pinch zooms and A held pans: a drag under way ends where it was.
+    let pinching = on.panning || ui.input(|i| i.multi_touch().is_some());
+    let held = |button| ui.input(|i| i.pointer.button_down(button));
+    let let_go = |button| ui.input(|i| i.pointer.button_released(button));
+    // A press whose release this never saw, as the photo mode turned off under it, is over.
+    press = press.filter(|p| held(p.button) || let_go(p.button));
+    let released = press.is_some_and(|p| let_go(p.button) || pinching);
+    // A press on the area, not on what is drawn over it: a secondary one where the photo
+    // mode takes it, a primary one where it takes that, or in Touch mode where a long press
+    // may yet make it secondary.
+    if press.is_none()
+        && !pinching
+        && (primary || secondary)
+        && response.hovered()
+        && let Some(origin) = origin.or(pos)
+    {
+        let mac = ctx.os() == egui::os::OperatingSystem::Mac;
+        let button = if secondary {
+            PointerButton::Secondary
+        } else {
+            PointerButton::Primary
+        };
+        let secondary = secondary || pickers::mac_right_click(modifiers, mac);
+        let taken = takes(on.adjust, secondary) || (touch && takes(on.adjust, true));
+        press = taken.then_some(Press {
+            origin,
+            from: crate::viewer::photo_point(on.photo, origin),
+            button,
+            secondary,
+            grabbed: grabs(on.marks, on.photo, origin),
+            last: None,
+        });
+    }
+    // In Touch mode a finger held still is the secondary press, the right-click's.
+    if touch
+        && response.long_touched()
+        && let Some(p) = press.as_mut()
+        && p.last.is_none()
+        && takes(on.adjust, true)
+    {
+        p.secondary = true;
+        touch::take(ctx, Secondary::Own);
+    }
+    let at = |pos: Pos2| crate::viewer::photo_point(on.photo, pos);
+    let drag = |p: &Press, to: [f32; 2]| PhotoGesture::Drag {
+        from: p.from,
+        to,
+        secondary: p.secondary,
+    };
+    let mut sent = Vec::new();
+    if let Some(p) = press
+        && released
+    {
+        press = None;
+        let to = pos.filter(|_| !pinching).or(p.last).unwrap_or(p.origin);
+        let dragged = p.last.is_some() || pickers::dragging(p.origin, to);
+        // A line too short to straighten changes nothing.
+        let short = on.adjust.draws_line(p.secondary) && p.origin.distance(to) < LEAST_LINE;
+        let to = if short { p.from } else { at(to) };
+        if dragged && takes(on.adjust, p.secondary) {
+            sent.push((drag(&p, to), true));
+        }
+    } else if let (Some(p), Some(pos)) = (press.as_mut(), pos)
+        && (p.last.is_some() || pickers::dragging(p.origin, pos))
+        && p.last != Some(pos)
+    {
+        if takes(on.adjust, p.secondary) {
+            sent.push((drag(p, at(pos)), false));
+            p.last = Some(pos);
+        } else {
+            // A finger's primary drag the photo mode does not take.
+            press = None;
+        }
+    }
+    // The crosshair while a line is drawn, as darktable's; the move pointer over a mark a
+    // press grabs and while it is dragged.
+    let over = pos.is_some_and(|pos| response.hovered() && grabs(on.marks, on.photo, pos));
+    match press {
+        Some(p) if p.last.is_some() && on.adjust.draws_line(p.secondary) => {
+            ctx.set_cursor_icon(CursorIcon::Crosshair);
+        }
+        Some(p) if p.grabbed && !p.secondary => ctx.set_cursor_icon(CursorIcon::Move),
+        None if over && !on.panning => ctx.set_cursor_icon(CursorIcon::Move),
+        Some(_) | None => {}
+    }
+    ctx.data_mut(|d| match press {
+        Some(p) => {
+            d.insert_temp(key, p);
+        }
+        None => d.remove::<Press>(key),
+    });
+    sent
+}
+
+/// Whether `at`, on the screen, is on a mark of `marks` a press grabs, placed over `photo`:
+/// inside an outline, or within [`NEAR_LINE`] of a line.
+fn grabs(marks: &[Mark], photo: Rect, at: Pos2) -> bool {
+    let screen = |[x, y]: [f32; 2]| overlay::to_screen(photo, pos2(x, y));
+    let place = |points: &[[f32; 2]]| -> Vec<Pos2> { points.iter().map(|&p| screen(p)).collect() };
+    (marks.iter())
+        .filter(|mark| mark.grabs)
+        .any(|mark| match &mark.shape {
+            Shape::Outline(corners) => inside(&place(corners), at),
+            Shape::Line(ends) => {
+                let [a, b] = ends.map(screen);
+                let along = b - a;
+                let t = ((at - a).dot(along) / along.length_sq().max(f32::EPSILON)).clamp(0.0, 1.0);
+                (a + along * t).distance(at) <= NEAR_LINE
+            }
+        })
+}
+
+/// Whether `at` is inside the outline through `corners`: an odd number of its sides cross
+/// the line from `at` to the right.
+fn inside(corners: &[Pos2], at: Pos2) -> bool {
+    let n = corners.len();
+    (0..n)
+        .filter(|&i| {
+            let (a, b) = (corners[i], corners[(i + 1) % n]);
+            (a.y > at.y) != (b.y > at.y) && at.x < a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x)
+        })
+        .count()
+        % 2
+        == 1
+}
+
+/// Draws `marks` with the on-photo overlay, `overlay` placing them over the whole photo
+/// (`docs/gui.md`, On-photo overlays): a crop area's outside dimmed first, then every mark
+/// in the overlay's line, a crop area and an outline as a closed outline, a line with a
+/// circle at each end, as darktable draws rotate and perspective's
+/// (`ashift.c:4178-4198`, `4269-4285`).
+pub fn paint(overlay: &Overlay<'_>, marks: &[Mark]) {
+    let at = |[x, y]: [f32; 2]| pos2(x, y);
+    for mark in marks {
+        if let (Shape::Outline(corners), Style::Crop) = (&mark.shape, mark.style) {
+            overlay.dim_outside(&corners.iter().map(|&p| at(p)).collect::<Vec<_>>());
+        }
+    }
+    for mark in marks {
+        let drawn = overlay::Mark::new(Weight::Normal);
+        let drawn = match &mark.shape {
+            Shape::Outline(corners) => drawn.outline(corners.iter().map(|&p| at(p))),
+            Shape::Line([from, to]) => drawn
+                .line([at(*from), at(*to)])
+                .circle(at(*from), LINE_END)
+                .circle(at(*to), LINE_END),
+        };
+        overlay.stroke(&drawn);
+    }
+}
+
+/// Names `marks` to screen readers, each a node over where it is drawn inside `area`, the
+/// photo area shown, placed over `photo`, the whole photo: by its style, a crop area, a
+/// line or an outline, its value where it lies in percent of the photo, a line's from its
+/// start to its end, an outline's from its box's top left to its bottom right. A mark
+/// wholly out of the part shown has none.
+pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
+    let words = apertrust_ui::translator(ui.ctx());
+    let percent = |share: f32| words.format_number(f64::from((share * 100.0).round()), 0, false);
+    for (i, mark) in marks.iter().enumerate() {
+        let name = match (&mark.shape, mark.style) {
+            (_, Style::Crop) => "photo-mark-crop",
+            (Shape::Line(_), Style::Normal) => "photo-mark-line",
+            (Shape::Outline(_), Style::Normal) => "photo-mark-outline",
+        };
+        let [start, end] = match &mark.shape {
+            Shape::Line(ends) => *ends,
+            Shape::Outline(corners) if corners.is_empty() => continue,
+            Shape::Outline(corners) => {
+                let along = |axis: usize| corners.iter().map(move |p| p[axis]);
+                let min = [0, 1].map(|axis| along(axis).fold(f32::INFINITY, f32::min));
+                let max = [0, 1].map(|axis| along(axis).fold(f32::NEG_INFINITY, f32::max));
+                [min, max]
+            }
+        };
+        let [start_at, end_at] = [start, end].map(|[x, y]| overlay::to_screen(photo, pos2(x, y)));
+        let drawn = Rect::from_two_pos(start_at, end_at);
+        let rect = drawn.expand(NEAR_LINE).intersect(area);
+        if !rect.is_positive() {
+            continue;
+        }
+        let response = ui.interact(rect, id().with(("mark", i)), Sense::hover());
+        let mut args = Args::new();
+        args.set("left", percent(start[0]));
+        args.set("top", percent(start[1]));
+        args.set("right", percent(end[0]));
+        args.set("bottom", percent(end[1]));
+        let label = words.text(name);
+        let value = words.text_with("photo-mark-at", Some(&args));
+        response.widget_info(|| egui::WidgetInfo::labeled(Role::Group, true, &label));
+        (ui.ctx()).accesskit_node_builder(response.id, |node| node.set_value(value));
+    }
+}
+
+/// What the polite live region says of the Adjust photo mode's gestures: once a gesture's
+/// release is reported, each of its tool's sliders it changed, with its value, "Rotation
+/// +3.40°", as a pick is said ([`pickers::changed_words`]).
+#[derive(Debug, Default)]
+pub struct Said {
+    /// The photo mode and its tool's values as the gesture began, until its release is
+    /// reported.
+    before: Option<(PhotoModeRef, Vec<(&'static str, ControlValue)>)>,
+    /// The release's command, once sent.
+    done: Option<u64>,
+    text: String,
+}
+
+impl Said {
+    /// The command numbered `number`, a gesture of `mode`, sent, `done` its release, with
+    /// `values` shown: the first of a gesture keeps the values it begins from.
+    pub fn sent(&mut self, number: u64, done: bool, mode: PhotoModeRef, values: &Values) {
+        if self.before.is_none() || self.done.is_some() {
+            self.before = Some((mode, pickers::tool_values(mode, values)));
+            self.done = None;
+        }
+        if done {
+            self.done = Some(number);
+        }
+    }
+
+    /// Says what the gesture let go changed, once `values` include its release, of its
+    /// tool among `tools`.
+    pub fn update(&mut self, values: &Values, tools: &[&dyn ProcessingTool], words: &Translator) {
+        if self.done.is_none_or(|done| values.through < done) {
+            return;
+        }
+        self.done = None;
+        let Some((mode, before)) = self.before.take() else {
+            return;
+        };
+        let PhotoModeRef::Tool { tool, .. } = mode else {
+            return;
+        };
+        let Some(found) = tools.iter().find(|t| t.definition().tool.id == tool) else {
+            return;
+        };
+        let definition = found.definition();
+        let sliders = definition.rows().filter_map(|row| match row {
+            Row::Slider(slider) => Some(slider.control),
+            _ => None,
+        });
+        let now = pickers::tool_values(mode, values);
+        self.text = pickers::changed_words(words, definition, sliders, &before, &now).join(", ");
+    }
+
+    /// What it says now.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
+/// The polite live region at `at`, saying `text`: a status that takes no room.
+pub fn live_region(ui: &mut egui::Ui, at: Pos2, text: &str) {
+    apertrust_ui::components::announce(ui, id().with("said"), at, text);
+}
