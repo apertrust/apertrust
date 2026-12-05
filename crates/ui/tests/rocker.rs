@@ -250,7 +250,7 @@ fn a_rocker_s_target_is_the_slot_and_touch_size_in_touch_s_tokens() {
     let target = harness
         .get_by_role_and_label(Role::Button, "Apply Vignetting")
         .rect();
-    assert_eq!((target.width(), target.height()), (24.0, 30.0));
+    assert_eq!((target.width(), target.height()), (24.0, 34.0));
     // Touch mode is a second set of token values (decision 94): its slot and header 44
     // points, its rocker drawn larger.
     let mut touch = Theme::default();
@@ -442,7 +442,7 @@ fn the_rocker_and_the_header_slots_in_every_theme() {
         (Builtin::Light, "rocker-light"),
         (Builtin::HighContrast, "rocker-high-contrast"),
     ] {
-        let size = egui::vec2(560.0, 250.0);
+        let size = egui::vec2(560.0, 330.0);
         results.extend(common::photograph_section(
             which,
             size,

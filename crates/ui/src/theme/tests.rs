@@ -457,7 +457,7 @@ fn a_slider_row_too_short_for_its_parts_is_named_with_them() {
          sizes.track_strip + spacing.xxs (36 points), which it holds"
     );
     // Exactly the parts' height is enough, with no padding above; the built-in themes
-    // leave a point there.
+    // leave 3 points there.
     let mut exact = theme;
     exact.sizes.slider_row = 36.0;
     assert_eq!(exact.check(), vec![]);
@@ -465,7 +465,7 @@ fn a_slider_row_too_short_for_its_parts_is_named_with_them() {
     let s = &dark.sizes;
     assert_eq!(
         s.slider_row - (s.field + s.track_strip + dark.spacing.xxs),
-        1.0
+        3.0
     );
 }
 

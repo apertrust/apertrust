@@ -34,7 +34,7 @@
 //!   The ⌄'s menu holds radio items, each its name with its pattern under it, and disabled
 //!   ones with their reasons, or the entries the caller gives, as Folder's headings and
 //!   items.
-//! - **The text field row** ([`TextFieldRow`]): one 24-point line, the label at its start
+//! - **The text field row** ([`TextFieldRow`]): one 26-point line, the label at its start
 //!   and a 180-point [`TextField`] at its end, the label cut first, never the field; the
 //!   warning button before the field where there is a problem. Return in it ends the
 //!   typing and is reported, so a sheet can press its primary button.

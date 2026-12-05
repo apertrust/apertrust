@@ -16,7 +16,7 @@
 
 //! The line row, one line (`docs/gui.md`, Line rows and end items; decision 107):
 //! darktable's widgets packed in a box, a start and end items, as AgX's Auto tune levels
-//! with its picker and its camera button. One 24-point line (`sizes.panel_line`).
+//! with its picker and its camera button. One 26-point line (`sizes.panel_line`).
 //!
 //! - **The start** is nothing; a label, a plain group's words; a control's label,
 //!   darktable's reset label, a double-click, or Delete while it has the focus, resetting

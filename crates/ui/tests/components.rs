@@ -1658,13 +1658,13 @@ fn a_slider_row_s_parts_sit_where_the_design_puts_them() {
     let strip = harness
         .get_by_role_and_label(Role::Slider, "Temperature")
         .rect();
-    // 37 points a row: a point over the top line, the line a field high, the strip and 2
+    // 39 points a row: 3 points over the top line, the line a field high, the strip and 2
     // points under it.
-    assert_eq!(t.sizes.slider_row, 37.0);
+    assert_eq!(t.sizes.slider_row, 39.0);
     let next = harness
         .get_by_role_and_label(Role::Slider, "Exposure")
         .rect();
-    assert_eq!(next.top() - strip.top(), 37.0);
+    assert_eq!(next.top() - strip.top(), 39.0);
     // The pointer drags anywhere on the strip, the row's full width.
     assert_eq!((strip.width(), strip.height()), (216.0, 16.0));
     // The value at rest in the small text, its end 5 points from the row's, on the top

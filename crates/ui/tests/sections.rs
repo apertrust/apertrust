@@ -1774,12 +1774,12 @@ fn rhythm(tabs: &'static [&'static str]) -> Harness<'static> {
         })
 }
 
-/// The tool header is 30 points (`sizes.section_header`) and all of it is the click
+/// The tool header is 34 points (`sizes.section_header`) and all of it is the click
 /// target; the buttons are centred in it.
 #[test]
-fn the_header_is_thirty_points_and_clickable_all_over() {
+fn the_header_is_thirty_four_points_and_clickable_all_over() {
     let t = Theme::default();
-    assert_eq!(t.sizes.section_header, 30.0);
+    assert_eq!(t.sizes.section_header, 34.0);
     let mut harness = tool(false);
     harness.run();
     let toggle = harness
@@ -1815,7 +1815,7 @@ fn a_tool_without_tabs_starts_four_points_under_its_header() {
     let row = harness
         .get_by_role_and_label(Role::Switch, "Use camera bias")
         .rect();
-    // The switch's row is 24 points.
+    // The switch's row is 26 points.
     let first = row.center().y - t.sizes.panel_line / 2.0;
     assert!(
         (first - (header.bottom() + t.spacing.xs)).abs() < 0.01,

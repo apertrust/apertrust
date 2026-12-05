@@ -150,7 +150,7 @@ mod tests {
         // At 200%: the body 25 points, a line 32.5; a section's title 27, a line 35.1.
         let standard = grown(Mode::Standard);
         assert_eq!(standard.field, 32.5);
-        assert_eq!(standard.slider_row, 37.0 + 32.5 - 18.0);
+        assert_eq!(standard.slider_row, 39.0 + 32.5 - 18.0);
         assert_eq!(standard.row, 32.5 + 8.0);
         assert_eq!(standard.panel_line, 32.5 + 6.0);
         assert!((standard.section_header - (35.1 + 8.0)).abs() < 1e-4);

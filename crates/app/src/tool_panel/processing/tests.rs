@@ -1123,9 +1123,10 @@ fn paired(coordinates: [f32; 2]) -> ToolState {
 }
 
 /// Sample's section on its Shape tab with the Midtones group open: the pair's rows,
-/// and bias's while the method is biased.
+/// and bias's while the method is biased, in a window tall enough to show them all.
 fn midtones(state: ToolState) -> Harness<'static, Panel> {
     let mut harness = shape(state);
+    harness.set_size(egui::vec2(400.0, 400.0));
     harness.state_mut().groups.insert("midtones", true);
     harness.run();
     harness
