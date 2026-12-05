@@ -862,6 +862,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],

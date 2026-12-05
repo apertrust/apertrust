@@ -52,7 +52,7 @@ pub(crate) fn apply_on(
     image: &ImageContext,
 ) -> Result<()> {
     let sets = read_sets(&flags.sets, tools)?;
-    set_controls(edit, &sets, image)?;
+    set_controls(edit, &sets, operations, tools, image)?;
     set_params(edit, &flags.params, operations, tools)
 }
 

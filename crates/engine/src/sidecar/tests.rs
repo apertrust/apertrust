@@ -201,6 +201,7 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
     auto: true,
     switched: false,
     always_on: true,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],

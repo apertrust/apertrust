@@ -194,6 +194,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     controls: &CONTROLS,
     preset_rows: &[PresetRow {
         id: SETTINGS_ROW,

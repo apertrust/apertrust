@@ -489,7 +489,7 @@ fn export(
     if !newer {
         clamp_read(&mut edit, TOOLS, &image);
     }
-    set_controls(&mut edit, &sets, &image)?;
+    set_controls(&mut edit, &sets, OPERATIONS, TOOLS, &image)?;
     // The budget measured once a command, before any upload, which the plan counts as
     // its input (decision 117).
     if gpu.is_none() {

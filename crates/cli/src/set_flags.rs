@@ -20,6 +20,7 @@
 
 use anyhow::{Context, Result};
 use apertrust_engine::edit::{self, Edit};
+use apertrust_engine::session;
 use apertrust_plugin::{ImageContext, Operation};
 use apertrust_tools::{Control, ControlKind, ControlValue, ProcessingTool};
 
@@ -91,17 +92,21 @@ fn read_set<'m>(tools: &[&'m dyn ProcessingTool], set: &'m str) -> Result<Contro
 
 /// Sets each control read on the photo `image`, with its tool's follow writes, then brings
 /// back inside its range a number the change's move of a range leaves outside (decision
-/// 30), as the session's `SetControl` does.
+/// 30), as the session's `SetControl` does, its tool handed the stage it reads as the
+/// session hands it (`session::for_tool`).
 pub(crate) fn set_controls(
     edit: &mut Edit,
     sets: &[ControlSet],
+    operations: &[&dyn Operation],
+    tools: &[&dyn ProcessingTool],
     image: &ImageContext,
 ) -> Result<()> {
     for set in sets {
         let before = edit.clone();
         let written = edit::written(set.tool, set.control.id);
-        edit.set_control(set.tool, set.control.id, set.value.clone(), image)
-            .and_then(|()| edit.follow(&before, set.tool, written, image))
+        let staged = &session::for_tool(set.tool, edit, tools, operations, image);
+        edit.set_control(set.tool, set.control.id, set.value.clone(), staged)
+            .and_then(|()| edit.follow(&before, set.tool, written, staged))
             .and_then(|()| edit.clamp(&before, &[set.tool], image))
             .with_context(|| format!("--set {}", set.flag))?;
         // A change of its tool, which applies it where a saved end leaves it not applied,

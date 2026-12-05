@@ -1867,6 +1867,7 @@ pub views: Vec<CoordinateState>, // every coordinate of every view, in the defin
 pub actions: Vec<ActionState>,   // each action at its rows' ends, a menu's items among them, and whether it can run (decision 107)
 pub warnings: Vec<WarningState>, // each warning at its sliders' ends and whether it shows (decision 107)
 pub turned: bool,               // the photo turned a quarter after the tool's operation, darktable's `isflipped`
+pub stage: Option<[u32; 2]>,    // for a tool that reads it, the size of the stage its first operation reads (`ProcessingDefinition::reads_stage`)
 
 pub struct PresetState {
     pub preset: &'static str,
@@ -1966,7 +1967,7 @@ fn follow(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> C
   - A write to a control the tool lacks or that `set` holds, but a listed fallback (decision 126), a value its control refuses, or a `follow` that panics is `EditError::FollowFailed`, naming the control followed, and the edit is `before` again, so the command changes nothing.
   - A control set to the value it holds moves nothing, so follows nothing, as darktable's widgets call `gui_changed` only for a change.
 - **In the session** it runs after `SetControl` and `ResetControl`, inside the one change each makes, so a change and its follow writes render once and save once. Its `change_holding` prunes the held coordinates whether the change was refused or not.
-- **In the CLI** it runs after each `--set` and `--reset` of `edit`, and each `--set` of `export`, on the photo's image context as the session reads it, so the CLI's edit is the app's.
+- **In the CLI** it runs after each `--set` and `--reset` of `edit`, and each `--set` of `export`, on the photo's image context as the session reads it, a tool that reads its stage handed it by the session's own `session::for_tool`, so the CLI's edit is the app's.
 - **`ApplyPreset` runs none:** an option's values are the tool's own for every control the row writes, as darktable's `_preset_tune_callback` writes its parameters without `gui_changed`, and White balance's Settings writes `preset` itself, which a follow write may not rewrite.
 - **`check::sweep`** calls `follow` for each control at each value of its sweep, refusing a write to the control itself, but its listed fallback (decision 126), to one the tool lacks or outside its range.
 - **Tested.** `testing::Following`, Sample with a grain that writes its size, or a write out of range, to a control Sample lacks, to the grain itself, or a panic, drives the engine's tests; Sample itself has none, so the tests that drive it keep their meaning. The session's tests of real follow writes are Colour calibration's, choosing daylight, and White balance's, a coefficient writing user modified while a Settings option writes none (`a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none`).
