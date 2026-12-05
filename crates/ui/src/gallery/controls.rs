@@ -259,6 +259,7 @@ pub(super) fn curve_points(ui: &mut Ui, t: &Theme) {
     const COLUMN: f32 = 84.0;
     let chosen = CurvePoint {
         chosen: true,
+        lit: true,
         ..CurvePoint::default()
     };
     let states = [

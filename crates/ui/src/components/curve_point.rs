@@ -21,8 +21,9 @@
 //! Everything about a point's look is answered here, so a widget tells it the point's
 //! state and never decides the look itself ([`CurvePoint::paint`]): a dot in the slider
 //! handle's colour with its outline at rest, a point larger under the pointer and while
-//! dragged, in the accent while chosen, and the focus ring round a chosen point while the
-//! widget has the focus and focus rings show. Its size is the theme's
+//! dragged, in the accent while lit, and the focus ring round a chosen point while the
+//! widget has the focus and focus rings show. The tone curve lights its chosen point; an
+//! equalizer lights a node only while a drag moves it. Its size is the theme's
 //! (`sizes.curve_point`), larger in Touch mode ([`CurvePoint::size`]). It holds no hit
 //! area: each widget keeps its own.
 
@@ -39,8 +40,12 @@ pub struct CurvePoint {
     pub hovered: bool,
     /// The point a drag is moving.
     pub dragged: bool,
-    /// The widget's selected point, while it has the focus or is dragged.
+    /// The widget's selected point, while it has the focus or is dragged: the focus ring
+    /// round it while the widget has the focus.
     pub chosen: bool,
+    /// Drawn in the accent: the tone curve's chosen point, an equalizer's node only while
+    /// a drag moves it.
+    pub lit: bool,
     /// The widget has the focus, so a chosen point shows the focus ring.
     pub focused: bool,
 }
@@ -60,7 +65,7 @@ impl CurvePoint {
         sizes.curve_point
     }
 
-    /// Paints it centred on `centre`: its fill the slider handle's, the accent while chosen,
+    /// Paints it centred on `centre`: its fill the slider handle's, the accent while lit,
     /// with the handle's outline, its radius a point larger while hovered or dragged, and
     /// the focus ring round it while chosen with the widget focused. `fade` dims the whole
     /// point, its fill and its outline, on a disabled widget.
@@ -76,7 +81,7 @@ impl CurvePoint {
         } else {
             Self::size(&t.sizes) / 2.0
         };
-        let fill = if self.chosen {
+        let fill = if self.lit {
             t.colors.accent
         } else {
             t.colors.slider_handle
@@ -165,31 +170,60 @@ mod tests {
         }
     }
 
-    /// Chosen, it is the accent; with the widget focused, the focus ring round it, its
-    /// middle 3 points out from the point's edge.
+    /// Lit, it is the accent, and no ring.
     #[test]
-    fn chosen_it_is_the_accent_with_the_focus_ring_while_focused() {
+    fn lit_it_is_the_accent() {
+        let t = Theme::default();
+        let lit = CurvePoint {
+            lit: true,
+            ..CurvePoint::default()
+        };
+        let circles = painted(lit, &t, |c| c);
+        assert_eq!(circles.len(), 1);
+        assert_eq!(circles[0].fill, t.colors.accent);
+    }
+
+    /// Chosen with the widget focused, the focus ring round it, its middle 3 points out from
+    /// the point's edge, its fill the accent only where it is lit too, as an equalizer's
+    /// chosen node at rest is not.
+    #[test]
+    fn chosen_it_takes_the_focus_ring_while_focused() {
         let t = Theme::default();
         let chosen = CurvePoint {
             chosen: true,
+            focused: true,
             ..CurvePoint::default()
         };
         let circles = painted(chosen, &t, |c| c);
-        assert_eq!(circles.len(), 1);
-        assert_eq!(circles[0].fill, t.colors.accent);
-
-        let focused = CurvePoint {
-            focused: true,
-            ..chosen
-        };
-        let circles = painted(focused, &t, |c| c);
         assert_eq!(circles.len(), 2);
-        assert_eq!(circles[0].fill, t.colors.accent);
+        assert_eq!(circles[0].fill, t.colors.slider_handle);
         let ring = circles[1];
         assert_eq!(ring.radius, 4.5 + 3.0);
         assert_eq!(ring.fill, Color32::TRANSPARENT);
         assert_eq!(ring.stroke.color, t.colors.focus_ring);
         assert_eq!(ring.stroke.width, t.shape.focus_width);
+
+        let circles = painted(
+            CurvePoint {
+                lit: true,
+                ..chosen
+            },
+            &t,
+            |c| c,
+        );
+        assert_eq!(circles.len(), 2);
+        assert_eq!(circles[0].fill, t.colors.accent);
+
+        // Chosen, the widget not focused, no ring.
+        let circles = painted(
+            CurvePoint {
+                focused: false,
+                ..chosen
+            },
+            &t,
+            |c| c,
+        );
+        assert_eq!(circles.len(), 1);
 
         // A point not chosen shows no ring, whatever the focus.
         let circles = painted(

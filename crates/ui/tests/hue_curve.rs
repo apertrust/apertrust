@@ -23,7 +23,7 @@ use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Action, ActionRequest, Role};
 use egui::{
-    Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, TouchPhase, pos2, vec2,
+    Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, Shape, TouchPhase, pos2, vec2,
 };
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -265,4 +265,34 @@ fn a_disabled_graph_ignores_the_pointer_and_the_wheel() {
     harness.step();
     notch(&mut harness, 1.0);
     assert!(harness.state().actions.is_empty());
+}
+
+/// A node is drawn in the accent only while a drag moves it, not once the drag ends and it
+/// stays the chosen node with the graph focused, where the tone curve keeps its chosen
+/// point lit (`docs/gui.md`, A graph's point).
+#[test]
+fn a_node_is_the_accent_only_while_dragged() {
+    let accent = Theme::builtin(Builtin::Dark).colors.accent;
+    let lit =
+        |harness: &Harness<'_, Graph>| {
+            harness.output().shapes.iter().any(
+                |clipped| matches!(&clipped.shape, Shape::Circle(circle) if circle.fill == accent),
+            )
+        };
+    let mut harness = graph([0.0; 8]);
+    harness.get_by_role_and_label(Role::Group, NAME).focus();
+    harness.run();
+    let plot = plot(&harness);
+    let (from, to) = (at(plot, 2, 0.0, 0.0), at(plot, 2, 0.0, -90.0));
+    harness.hover_at(from);
+    harness.step();
+    harness.drag_at(from);
+    harness.step();
+    harness.hover_at(to);
+    harness.step();
+    assert!(lit(&harness), "while dragged");
+    harness.drop_at(to);
+    harness.step();
+    harness.run();
+    assert!(!lit(&harness), "once the drag ends");
 }
