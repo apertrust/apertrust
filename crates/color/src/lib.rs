@@ -35,6 +35,9 @@
 //! setup uses and its tool's pickers are to, rotate and perspective's homography
 //! (`perspective`), which its operation and its tool share (decision 125), and crop's
 //! window (`crop`), which its operation and its tool share.
+//!
+//! It also holds the display's transform (`display`, decision 26), which the app applies
+//! on the way to the screen, through moxcms.
 
 #![allow(
     clippy::excessive_precision,
@@ -50,6 +53,7 @@ pub mod box_filter;
 pub mod colour_equalizer;
 pub mod crop;
 pub mod curve;
+pub mod display;
 mod dng;
 pub mod gaussian;
 pub mod illuminants;

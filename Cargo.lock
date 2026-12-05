@@ -342,7 +342,9 @@ dependencies = [
  "apertrust-engine",
  "apertrust-plugin",
  "libm",
+ "moxcms",
  "pollster",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
