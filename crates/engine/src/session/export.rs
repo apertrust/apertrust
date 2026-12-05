@@ -60,6 +60,7 @@ impl Engine {
             tools: self.tools.clone(),
             retired: self.retired,
             limits: self.limits,
+            warp_interpolator: self.warp_interpolator,
             load: Arc::clone(&self.load),
             photos,
             numbering,

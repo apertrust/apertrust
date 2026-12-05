@@ -8,7 +8,7 @@ A preference of the computer changes how an edit renders, against the principles
 
 ## Decision
 
-**A setting, `processing.warp_interpolator`** (planned), in the settings schema's `[processing]` table:
+**A setting, `processing.warp_interpolator`**, in the settings schema's `[processing]` table:
 
 - **Its options:** `bilinear`, `bicubic`, `lanczos2` and `lanczos3`, all four, under darktable's words ("Pixel interpolator (warp)"; Bilinear, Bicubic, Lanczos2, Lanczos3). darktable's preference lists the first three; its configuration accepts lanczos3 by name.
 - **Its default:** `bicubic`, darktable's.

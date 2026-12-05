@@ -10,7 +10,7 @@ The graphics card was a text setting, `engine.adapter`, matched against adapter 
 
 **The default backends are wgpu's primary set, never GL:** Direct3D 12 and Vulkan on Windows, Vulkan on Linux, Metal on macOS. `WGPU_BACKEND` still chooses others, GL among them, for experiments.
 
-**Settings › Processing has one group, Hardware acceleration,** with every change applying after a restart, since the window's device is the engine's:
+**Settings › Processing's first group, Hardware acceleration,** applies every change after a restart, since the window's device is the engine's (its second, Warps, applies at once: [0123](0123-the-warp-interpolator-a-setting.md)):
 
 | Row | Setting | What it holds |
 | --- | --- | --- |

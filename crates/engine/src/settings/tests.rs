@@ -73,6 +73,7 @@ fn the_engine_s_settings_are_generated_from_the_schema() {
             "engine.adapter",
             "engine.backend",
             "engine.memory_budget",
+            "processing.warp_interpolator",
             "cache.limited",
             "cache.limit",
             "cache.unused_after"
@@ -243,6 +244,49 @@ fn the_anticipate_setting_is_read_into_the_view_options() {
     assert_eq!(clamped.anticipate_move, 2.0);
     let rounded = read_with("", &["viewer.anticipate_move=1.34"], Flags::default());
     assert_eq!(rounded.anticipate_move, 1.3);
+}
+
+/// `processing.warp_interpolator` (decision 123): darktable's four by its names, `--conf`
+/// over the file over bicubic, into the session's view options; one the file names that
+/// is none of them is the default, as for any setting, and one `--conf` names is refused.
+#[test]
+fn the_warp_interpolator_is_read_into_the_view_options() {
+    use WarpInterpolator::{Bicubic, Bilinear, Lanczos2, Lanczos3};
+    let ids: Vec<&str> = PROCESSING_WARP_INTERPOLATOR.options();
+    assert_eq!(ids, ["bilinear", "bicubic", "lanczos2", "lanczos3"]);
+    assert_eq!(PROCESSING_WARP_INTERPOLATOR.default(), Bicubic);
+    assert_eq!(PROCESSING_WARP_INTERPOLATOR.applies, Applies::AtOnce);
+    assert_eq!(read("", Flags::default()).warp_interpolator, Bicubic);
+    for (id, choice) in [
+        ("bilinear", Bilinear),
+        ("bicubic", Bicubic),
+        ("lanczos2", Lanczos2),
+        ("lanczos3", Lanczos3),
+    ] {
+        let file = format!("version = 1\n[processing]\nwarp_interpolator = \"{id}\"\n");
+        let file: &'static str = file.leak();
+        assert_eq!(read(file, Flags::default()).warp_interpolator, choice);
+        let conf = format!("processing.warp_interpolator={id}");
+        let over = read_with(
+            "version = 1\n[processing]\nwarp_interpolator = \"bilinear\"\n",
+            &[&conf],
+            Flags::default(),
+        );
+        assert_eq!(over.warp_interpolator, choice);
+        assert_eq!(choice.id(), id);
+    }
+    let unknown = "version = 1\n[processing]\nwarp_interpolator = \"nearest\"\n";
+    assert_eq!(read(unknown, Flags::default()).warp_interpolator, Bicubic);
+    let refused = Overrides::read(["processing.warp_interpolator=nearest"], registry::ALL);
+    assert!(refused.is_err());
+
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
+    let options = read_with(
+        "",
+        &["processing.warp_interpolator=lanczos2"],
+        Flags::default(),
+    );
+    assert_eq!(options.view(&gpu).warp_interpolator, Lanczos2);
 }
 
 /// `engine.backend`: `WGPU_BACKEND`, then `--backend`, then `--conf`, then the file,

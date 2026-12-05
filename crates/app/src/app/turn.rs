@@ -16,8 +16,8 @@
 
 //! The session's turn as the app takes it: what the engine reported since the last frame,
 //! drained through the mirror, the one place events enter, and what it asks in reply; the
-//! zoom's view flushed before a command; and the disk cache's and the thumbnails' settings
-//! handed to the session as Settings changes them.
+//! zoom's view flushed before a command; and the disk cache's, the thumbnails' and the
+//! warp interpolator's settings handed to the session as Settings changes them.
 
 use std::time::Instant;
 
@@ -46,6 +46,15 @@ impl App {
         if let Some(raw) = changed(&mut self.raw_thumbnails, self.keeper.raw_thumbnails()) {
             let command = LibraryCommand::RawThumbnails(raw);
             self.session.send(Command::Library(command));
+        }
+    }
+
+    /// Gives the session the warp interpolator where Settings changed it, applied at once:
+    /// the session re-plans the open photo with it (decision 123).
+    pub(crate) fn follow_warp_interpolator(&mut self) {
+        let now = self.keeper.warp_interpolator();
+        if let Some(choice) = changed(&mut self.warp_interpolator, now) {
+            self.session.send(Command::WarpInterpolator(choice));
         }
     }
 

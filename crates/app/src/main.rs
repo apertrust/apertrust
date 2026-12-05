@@ -136,6 +136,7 @@ use apertrust_engine::session::{
 };
 use apertrust_engine::sidecar::Reason;
 use apertrust_engine::view::Placement;
+use apertrust_plugin::WarpInterpolator;
 use apertrust_tools::ToolDefinition;
 use apertrust_ui::components::{
     BrowserPosition, ButtonOrder, CaptionStyle, Marker, MenuButtonStyle, RatingNotes, ScopeView,
@@ -354,6 +355,9 @@ struct App {
     /// From which size a photo with no edit shows a render of its raw, as the session was
     /// last given it.
     raw_thumbnails: RawThumbnails,
+    /// The interpolator every warp samples with, as the session was last given it
+    /// (decision 123).
+    warp_interpolator: WarpInterpolator,
     /// The folders the trees the session last watched the cards against resolve to, sent
     /// again as they change (decision 85).
     cards_watched: Option<Vec<PathBuf>>,
@@ -1070,6 +1074,8 @@ impl App {
         let cache_limit = keeper.cache_limit();
         // The setting of the thumbnails of photos with no edit, before any is asked for.
         let raw_thumbnails = keeper.raw_thumbnails();
+        // The session started with it, from the same settings.
+        let warp_interpolator = keeper.warp_interpolator();
         session.send(Command::Library(LibraryCommand::RawThumbnails(
             raw_thumbnails,
         )));
@@ -1126,6 +1132,7 @@ impl App {
             downloads: paths::downloads(),
             cache_limit,
             raw_thumbnails,
+            warp_interpolator,
             cards_watched: None,
             focused: true,
             open_seen: None,
@@ -2149,6 +2156,7 @@ impl App {
             keep_log(&self.kept, &self.shell.log);
             self.follow_cache_limit();
             self.follow_raw_thumbnails();
+            self.follow_warp_interpolator();
         }
         for asked in std::mem::take(&mut taken.storage) {
             self.storage_asked(asked);

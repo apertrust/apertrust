@@ -885,6 +885,44 @@ fn the_settings_window_s_other_rows_reach_the_grid_and_the_tools_panel_at_once()
     assert!(!harness.state().shell.browser.square_thumbnails);
 }
 
+/// The warp interpolator set in Settings reaches the session at once, once, as
+/// `Command::WarpInterpolator`; the same choice again sends nothing, and its reset sends
+/// bicubic (decision 123).
+#[test]
+fn the_warp_interpolator_set_in_settings_reaches_the_session_once() {
+    use apertrust_plugin::WarpInterpolator;
+    use settings_dialog::Change;
+    const ID: &str = "processing.warp_interpolator";
+    let host = FakeHost::default();
+    let mut harness = dialogged(host.clone());
+    harness.run();
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.state_mut().forget_sent();
+    let warps = |harness: &mut Harness<'_, Dialogged>| {
+        let sent = harness.state_mut().take_commands().into_iter();
+        let warps = sent.filter(|command| matches!(command, Command::WarpInterpolator(_)));
+        warps.collect::<Vec<_>>()
+    };
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Set(
+        ID,
+        "lanczos3".into(),
+    ))];
+    harness.step();
+    let lanczos3 = Command::WarpInterpolator(WarpInterpolator::Lanczos3);
+    assert_eq!(warps(&mut harness), [lanczos3]);
+    harness.step();
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Set(
+        ID,
+        "lanczos3".into(),
+    ))];
+    harness.step();
+    assert_eq!(warps(&mut harness), []);
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Reset(ID))];
+    harness.step();
+    let bicubic = Command::WarpInterpolator(WarpInterpolator::Bicubic);
+    assert_eq!(warps(&mut harness), [bicubic]);
+}
+
 #[test]
 fn close_window_closes_the_focused_dialog_s_window_or_else_the_main_window() {
     let host = FakeHost::default();

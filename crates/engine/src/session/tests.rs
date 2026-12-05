@@ -46,6 +46,7 @@ mod support;
 mod tasks;
 mod values;
 mod view;
+mod warp;
 
 use std::sync::mpsc::Receiver;
 

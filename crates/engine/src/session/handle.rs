@@ -25,7 +25,7 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use apertrust_library::ops::LibraryEvent;
-use apertrust_plugin::Operation;
+use apertrust_plugin::{Operation, WarpInterpolator};
 use apertrust_tools::ProcessingTool;
 
 use super::cache::{self, CacheOptions, Upkeep};
@@ -103,7 +103,8 @@ pub(crate) type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// How the session renders its photo, from the engine's settings
 /// ([`crate::settings::Options::view`]), kept while it runs, so a change applies at the
-/// next start.
+/// next start; but for the warp interpolator, which [`Command::WarpInterpolator`] changes
+/// at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewOptions {
     /// The GPU memory a photo is planned within, in bytes (decision 12):
@@ -117,15 +118,20 @@ pub struct ViewOptions {
     /// renders, 1.0 to 2.0 (decision 99; [`crate::view::rendered`]):
     /// `viewer.anticipate_move`.
     pub anticipate_move: f64,
+    /// The interpolator every warp of every plan samples with (decision 123):
+    /// `processing.warp_interpolator`.
+    pub warp_interpolator: WarpInterpolator,
 }
 
 impl Default for ViewOptions {
-    /// The settings' defaults: [`pipeline::BUDGET`] and [`crate::view::ANTICIPATE_MOVE`].
+    /// The settings' defaults: [`pipeline::BUDGET`], [`crate::view::ANTICIPATE_MOVE`] and
+    /// bicubic.
     fn default() -> ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
             ceiling: None,
             anticipate_move: crate::view::ANTICIPATE_MOVE,
+            warp_interpolator: WarpInterpolator::default(),
         }
     }
 }
@@ -152,7 +158,8 @@ impl Session {
     /// (decision 12), and the zoomed view's detail rendered with `view.anticipate_move`'s
     /// margin (decision 99), both of which the client reads from its settings
     /// ([`crate::settings::Options::view`]); the session keeps them while it runs, so a
-    /// change applies at the next start. `cache` is the disk cache the client opened, with
+    /// change applies at the next start. Every warp samples with `view.warp_interpolator`
+    /// until a [`Command::WarpInterpolator`] changes it (decision 123). `cache` is the disk cache the client opened, with
     /// its limit, which the session tidies, walks and keeps within the limit as background
     /// jobs (decision 76), or none. `wake` is called, from the session's threads, when events have arrived and the client has
     /// not looked since the last call, once for a burst: the client looks at them with

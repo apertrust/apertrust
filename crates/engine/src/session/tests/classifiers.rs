@@ -34,6 +34,7 @@ const OFF_EDIT: &[&str] = &[
     "View",
     "FreeMemory",
     "Scopes",
+    "WarpInterpolator",
     "Hide",
     "Picker",
     "CancelJob",

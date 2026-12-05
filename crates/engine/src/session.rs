@@ -134,6 +134,7 @@ mod summary;
 mod thumbnail;
 mod values;
 mod view;
+mod warp;
 mod writer;
 
 use std::borrow::Cow;
@@ -156,7 +157,7 @@ pub use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 /// [`Event::Summary`] carries it.
 pub use apertrust_library::summary as facts;
 pub use apertrust_plugin::Value;
-use apertrust_plugin::{ImageContext, Operation};
+use apertrust_plugin::{ImageContext, Operation, WarpInterpolator};
 use apertrust_tools::check;
 pub use apertrust_tools::{
     ControlValue, LabelValue, Mark, Range, Setting, ToolValues, ValueFormat,
@@ -255,6 +256,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::WarpInterpolator(_)
         | Command::Picker(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -308,6 +310,7 @@ fn history_move(command: &Command) -> bool {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::WarpInterpolator(_)
         | Command::Picker(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -347,6 +350,10 @@ struct Engine {
     size: Option<(u32, u32)>,
     /// The view and its zoom (decision 99): one per session, kept across photos.
     view: view::State,
+    /// The interpolator every warp samples with, `processing.warp_interpolator` (decision
+    /// 123), which each photo's image context takes as it arrives, and an export's
+    /// ([`Command::WarpInterpolator`]).
+    warp_interpolator: WarpInterpolator,
     /// The open under way, from its `Open` until its photo is live or it fails (decision
     /// 77), while every command on the edit is refused.
     opening: Option<Opening>,
@@ -914,6 +921,7 @@ impl Engine {
             load: open::files(),
             size: None,
             view: view::State::new(view.anticipate_move, view.ceiling),
+            warp_interpolator: view.warp_interpolator,
             opening: None,
             decodes: Arc::default(),
             kernels: Kernels::default(),
@@ -1289,6 +1297,11 @@ impl Engine {
                         (asked, _) => asked.is_some(),
                     };
                     self.scopes.graphs = graphs;
+                    Ok(())
+                }
+                // A setting: the frame renders again where it changed.
+                Command::WarpInterpolator(choice) => {
+                    turn.render |= self.set_warp_interpolator(choice);
                     Ok(())
                 }
                 // View state: its values say so, and the frame shows it.
@@ -1766,6 +1779,7 @@ impl Engine {
                 | Command::Hide { .. }
                 | Command::RetrySave
                 | Command::Scopes(_)
+                | Command::WarpInterpolator(_)
                 | Command::Picker(_)
                 | Command::CancelJob { .. }
                 | Command::RetryJob { .. }
@@ -1995,6 +2009,7 @@ impl Engine {
             | Command::View(_)
             | Command::FreeMemory
             | Command::Scopes(_)
+            | Command::WarpInterpolator(_)
             | Command::Hide { .. }
             | Command::Picker(_)
             | Command::CancelJob { .. }

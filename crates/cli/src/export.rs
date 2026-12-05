@@ -484,7 +484,8 @@ fn export(
     set_params(&mut edit, &flags.params, OPERATIONS, TOOLS)?;
     let start = Instant::now();
     let raw = apertrust_raw::decode_file(path)?;
-    let image = raw::image_context(&raw);
+    let mut image = raw::image_context(&raw);
+    image.warp_interpolator = engine.warp_interpolator;
     if !newer {
         clamp_read(&mut edit, TOOLS, &image);
     }
@@ -556,7 +557,6 @@ fn export(
         return Ok(());
     }
     // The raw's histogram where an instance reads it, as an export counts it (decision 87).
-    let mut image = image;
     pollster::block_on(raw_histogram::fill(gpu, &instances, &mut image, &input))?;
     let pipe = resample.map_or(Pipe::Export, Pipe::Resampled);
     let plan = pipeline::plan(&instances, &image, input.desc(), pipe, &limits)?;

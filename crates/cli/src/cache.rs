@@ -81,10 +81,7 @@ fn info(folders: &Folders, store: &Store) -> Result<()> {
     let sizes = walked.ok_or_else(|| anyhow!("the cache changed as it was walked"))?;
     // `cache.unused_after` by its id, as `settings.toml` holds it.
     let unused = store.get(&CACHE_UNUSED_AFTER);
-    let mut options = cache::UnusedAfter::OPTIONS.iter();
-    let unused = options
-        .find(|(option, _)| *option == unused)
-        .map_or("", |(_, id)| id);
+    let unused = unused.id();
     let chosen = folders.cache_chosen().to_string();
     // `cache.limit` as the setting holds it, never bytes turned back into gigabytes.
     let limit = store.get(&CACHE_LIMITED).then(|| store.get(&CACHE_LIMIT));
