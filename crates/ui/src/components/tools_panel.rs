@@ -55,6 +55,7 @@ use super::{
 use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{Entry, Item};
+use crate::theme::holding;
 use crate::touch;
 use crate::{Icon, theme, tr, translator};
 
@@ -118,6 +119,14 @@ const CUSTOMISE: &str = "apertrust-ui tab bar customise";
 const GAP: f32 = 2.0;
 const MORE: f32 = 28.0;
 const OPTIONS: f32 = 24.0;
+/// A tab's icon, this square, its top [`ICON_TOP`] under its tile's with names, and its
+/// name's line [`NAME_GAP`] under it.
+const ICON: f32 = 22.0;
+const ICON_TOP: f32 = 6.0;
+const NAME_GAP: f32 = 5.0;
+/// A tile with its name: 58 points wide, or where the caption is larger, this many of its
+/// ems, room for the longest name of the shipped languages, Polish's Geometria, 4.7 ems.
+const NAME_EMS: f32 = 5.0;
 /// How far, in points, the tab names may shrink to fit their tiles.
 const NAME_SHRINK: f32 = 2.0;
 
@@ -166,7 +175,8 @@ impl<'a> TabBar<'a> {
     /// The bar's height, its tabs' names shown where `names` holds, as Find Tool…'s
     /// [`FindBar`] takes it too: a tile and the strip's padding.
     pub fn height(ctx: &Context, names: bool) -> f32 {
-        tile(names).1 + theme(ctx).spacing.xs
+        let t = theme(ctx);
+        tile(&t, names).1 + t.spacing.xs
     }
 
     #[expect(
@@ -175,7 +185,7 @@ impl<'a> TabBar<'a> {
     )]
     pub fn show(self, ui: &mut Ui) -> Option<TabBarAction> {
         let t = theme(ui.ctx());
-        let (tile_w, tile_h) = tile(self.names);
+        let (tile_w, tile_h) = tile(&t, self.names);
         let pad = t.spacing.xs;
         let height = TabBar::height(ui.ctx(), self.names);
         let (bar, list) =
@@ -262,14 +272,14 @@ impl<'a> TabBar<'a> {
                 );
             }
             let icon_centre = if self.names {
-                pos2(rect.center().x, rect.top() + 6.0 + 11.0)
+                pos2(rect.center().x, rect.top() + ICON_TOP + ICON / 2.0)
             } else {
                 rect.center()
             };
             let icon = if on { tab.icon.filled() } else { tab.icon };
             icon.paint(
                 ui.painter(),
-                Rect::from_center_size(icon_centre, vec2(22.0, 22.0)),
+                Rect::from_center_size(icon_centre, vec2(ICON, ICON)),
                 colour,
             );
             if let Some(style) = names {
@@ -281,7 +291,7 @@ impl<'a> TabBar<'a> {
                 ui.painter().galley(
                     pos2(
                         rect.center().x - galley.size().x / 2.0,
-                        icon_centre.y + 11.0 + 5.0,
+                        icon_centre.y + ICON / 2.0 + NAME_GAP,
                     ),
                     galley,
                     colour,
@@ -420,10 +430,21 @@ impl<'a> TabBar<'a> {
     }
 }
 
-/// A tab's tile, wide and high, with its name or without: 32 high without, so the tab bar
-/// is as deep as the viewer bar beside it.
-fn tile(names: bool) -> (f32, f32) {
-    if names { (58.0, 52.0) } else { (36.0, 32.0) }
+/// A tab's tile in theme `t`, wide and high, with its name or without: 32 high without, so
+/// the tab bar is as deep as the viewer bar beside it; with it 58 × 52, wider for a larger
+/// caption ([`NAME_EMS`]) and higher where its line needs it, the icon over it and 4
+/// points under it (`spacing.xs`, [`holding`]).
+fn tile(t: &crate::Theme, names: bool) -> (f32, f32) {
+    if names {
+        let over_name = ICON_TOP + ICON + NAME_GAP;
+        let width = (NAME_EMS * t.text.caption).max(58.0);
+        (
+            width,
+            holding(52.0, t.text.caption, over_name + t.spacing.xs),
+        )
+    } else {
+        (36.0, 32.0)
+    }
 }
 
 /// The tab bar's recessed strip above the sections, `bar`, with its hairline at its foot.

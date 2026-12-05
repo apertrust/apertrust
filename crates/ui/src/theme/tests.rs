@@ -670,13 +670,18 @@ fn the_theme_in_use_follows_the_mode() {
     assert_eq!(theme(&copy).sizes.menu_line, 26.0);
 }
 
-/// Touch mode's sizes and Android's Font size apply together, whichever is set first, and
-/// neither reaches the theme chosen, which a context copies as given.
+/// Touch mode's sizes and Android's Font size apply together, whichever is set first, the
+/// heights then holding the type, and neither reaches the theme chosen, which a context
+/// copies as given.
 #[test]
 fn the_mode_and_the_font_size_apply_together() {
     let doubled = || FontSizes::new(FontSizes::asked().into_iter().map(|sp| (sp, sp * 2.0)));
     let grey = Theme::builtin(Builtin::Grey);
-    let both = || grey.in_mode(Mode::Touch).following(&doubled());
+    let both = || {
+        (grey.in_mode(Mode::Touch))
+            .following(&doubled())
+            .holding_its_type()
+    };
     let ctx = egui::Context::default();
     set_theme(&ctx, grey.clone());
     crate::set_mode(&ctx, Mode::Touch);
@@ -691,7 +696,10 @@ fn the_mode_and_the_font_size_apply_together() {
     assert_eq!(*theme(&other), both());
     assert_eq!(*chosen_theme(&ctx), grey);
     crate::set_mode(&ctx, Mode::Standard);
-    assert_eq!(*theme(&ctx), grey.clone().following(&doubled()));
+    assert_eq!(
+        *theme(&ctx),
+        grey.clone().following(&doubled()).holding_its_type()
+    );
     set_font_sizes(&ctx, None);
     assert_eq!(*theme(&ctx), grey);
 }
