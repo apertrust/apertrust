@@ -303,6 +303,20 @@ pub trait ProcessingTool: Send + Sync {
         Err(Typed(""))
     }
 
+    /// The arguments of the words the preset row `preset` shows as Custom while no option
+    /// matches `values`, every control, for a row that says its own
+    /// ([`PresetRow::custom`]): each a name in its words and a number, as Crop's Aspect's
+    /// `d`, `n` and `ratio` for "7:5  1.40", darktable's `%d:%d %2.2f`. `None`, as
+    /// provided, shows the shared "Custom". Pure, as [`Self::matching`] is.
+    fn custom(
+        &self,
+        _preset: &str,
+        _values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<Vec<(&'static str, f32)>> {
+        None
+    }
+
     /// The option of the preset row `preset` whose values `values` hold, `values` being
     /// every control, the edit's over the defaults; `None` for Custom. As provided, the
     /// first option whose [`Self::preset`] values equal the row's controls exactly, so an

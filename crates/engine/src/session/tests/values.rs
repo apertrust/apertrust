@@ -1203,3 +1203,42 @@ fn a_tool_that_reads_its_stage_is_told_it_as_orientation_turns_it() {
         remove(&path);
     }
 }
+
+/// Sample with Following's look (`Follow::Look`), whose Custom says the grain.
+static LOOK: [&dyn ProcessingTool; 1] = [&apertrust_tools::testing::Following(
+    apertrust_tools::testing::Follow::Look,
+)];
+
+/// A preset row that says its own Custom reports the words' arguments while no option
+/// matches the values, and none while one does.
+#[test]
+fn a_preset_row_reports_its_own_custom_where_no_option_matches() {
+    let path = scratch("custom");
+    let mut driven = Driven::new(&LOOK);
+    driven.open(&path);
+    let look = |events: &[Event]| {
+        let tools = &values(events).tools;
+        let sample = tools.iter().find(|state| state.tool == "sample").unwrap();
+        let look = sample.presets.iter().find(|row| row.preset == "look");
+        look.unwrap().clone()
+    };
+    // Grain at 37 %: neither untouched nor coarse.
+    let events = driven.run([Command::SetControl {
+        tool: "sample".to_owned(),
+        control: "grain".to_owned(),
+        value: ControlValue::Number(37.0),
+        done: true,
+    }]);
+    let row = look(&events);
+    assert_eq!(row.matching, None);
+    assert_eq!(row.custom, Some(vec![("grain".to_owned(), 37.0)]));
+    let events = driven.run([Command::ApplyPreset {
+        tool: "sample".to_owned(),
+        preset: "look".to_owned(),
+        option: "coarse".to_owned(),
+    }]);
+    let row = look(&events);
+    assert_eq!(row.matching, Some("coarse"));
+    assert_eq!(row.custom, None);
+    remove(&path);
+}

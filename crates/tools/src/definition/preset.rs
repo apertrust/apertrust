@@ -82,6 +82,10 @@ pub struct PresetRow {
     /// every row but Crop's Aspect. Where it takes some, text no single option matches is
     /// the tool's to parse ([`crate::ProcessingTool::typed`]), refused with one of these.
     pub typed: &'static [&'static str],
+    /// Whether the row's Custom, shown where no option matches, says the tool's words for
+    /// the values ([`crate::ProcessingTool::custom`], `tool-<tool>-preset-<preset>-custom`)
+    /// in place of the shared "Custom", as Crop's Aspect shows a typed ratio, "7:5  1.40".
+    pub custom: bool,
 }
 
 /// Why a tool refused the text typed in a preset row ([`crate::ProcessingTool::typed`]):

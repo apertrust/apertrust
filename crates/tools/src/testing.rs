@@ -206,6 +206,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         pickers: &[],
         follows: false,
         typed: &[],
+        custom: false,
     }],
     views: &[View {
         id: "pair",
@@ -534,8 +535,9 @@ static FALLBACK: ProcessingDefinition = ProcessingDefinition {
 };
 
 /// Sample's definition with a look whose option writes grain alone and takes the follow
-/// writes (`PresetRow::follows`), and which takes a grain typed as a number, refused as
-/// `number` (`PresetRow::typed`), as Crop's Aspect does both.
+/// writes (`PresetRow::follows`), which takes a grain typed as a number, refused as
+/// `number` (`PresetRow::typed`), and whose Custom says the grain (`PresetRow::custom`), as
+/// Crop's Aspect does all three.
 static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
     preset_rows: &[PresetRow {
         id: "look",
@@ -544,6 +546,7 @@ static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
         pickers: &[],
         follows: true,
         typed: &["number"],
+        custom: true,
     }],
     ..DEFINITION
 };
@@ -609,6 +612,17 @@ impl ProcessingTool for Following {
         let mut values = Controls::new();
         values.set("grain", ControlValue::Number(grain));
         Some(values)
+    }
+
+    /// With [`Follow::Look`], its look's Custom says the grain.
+    fn custom(
+        &self,
+        preset: &str,
+        values: &Controls,
+        _: &ImageContext,
+    ) -> Option<Vec<(&'static str, f32)>> {
+        (self.0 == Follow::Look && preset == "look")
+            .then(|| vec![("grain", values.number("grain"))])
     }
 
     /// With [`Follow::Look`], a grain typed in its look as a number, from 0 to 100;
