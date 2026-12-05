@@ -96,9 +96,10 @@ impl Ask {
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
     /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
-    /// action, a tool's enable, Open Recent, Close, Show Log and Help. At the end of the
-    /// frame: Open…, else Open Folder…, the Import tool's Folder, then Locate… where no
-    /// other dialog opens.
+    /// action, a tool's enable, Open Recent, Close, Show Log and Help, Help asked outside
+    /// an action, by a tool's ⋯ say, at the frame's end. At the end of the frame: Open…,
+    /// else Open Folder…, the Import tool's Folder, then Locate… where no other dialog
+    /// opens.
     #[deny(
         clippy::wildcard_enum_match_arm,
         reason = "each ask placed here by name (decision 119)"

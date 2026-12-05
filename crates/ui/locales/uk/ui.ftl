@@ -1282,6 +1282,7 @@ action-section-show = Показати інструмент на вкладці
 action-section-reset = Скинути
 action-section-copy-settings = Копіювати налаштування
 action-section-paste-settings = Вставити налаштування
+action-section-help = Довідка
 action-scale-up = Збільшити інтерфейс
 action-scale-down = Зменшити інтерфейс
 action-scale-reset = Звичайний розмір інтерфейсу

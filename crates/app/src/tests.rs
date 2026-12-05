@@ -101,6 +101,7 @@ mod export_alerts;
 mod find_tool;
 mod frame_steps;
 mod help_guide;
+mod help_places;
 mod history_tab;
 mod import_window;
 mod keys;

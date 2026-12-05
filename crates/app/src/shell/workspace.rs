@@ -333,8 +333,8 @@ impl Shell {
         header.map(|(tool, _)| *tool)
     }
 
-    /// Runs the layout action `id` on `tool`'s section, as its ⋯ or a screen reader's
-    /// action on its header asks, if it can run there in `state`.
+    /// Runs the action on a section `id` on `tool`'s section, a layout action or Help, as its
+    /// ⋯ or a screen reader's action on its header asks, if it can run there in `state`.
     pub(crate) fn run_on_section(
         &mut self,
         tool: &'static str,
@@ -350,8 +350,11 @@ impl Shell {
             .registry
             .action(id)
             .filter(|action| action.enabled(&state));
-        if let Some(&Emit::Intent(Intent::Section(change))) = action.map(|a| &a.emits) {
+        let emits = action.map(|a| &a.emits);
+        if let Some(&Emit::Intent(Intent::Section(change))) = emits {
             self.move_section(tool, change, ctx);
+        } else if let Some(Emit::Intent(Intent::SectionHelp)) = emits {
+            self.help_on_tool(tool);
         }
     }
 
@@ -835,8 +838,9 @@ impl Shell {
 
     /// What the workspace's layout gives `tool`'s header (decisions 83 and 96): where it is,
     /// and ⋯'s layout items, enabled as `state` says, for ⋯ to end with
-    /// ([`menus::layout_items`]); nothing while a modal dialog is open, so screen readers
-    /// are offered no move either.
+    /// ([`menus::layout_items`]), then, a line before it, its Help (`section-help`; decision
+    /// 97); nothing while a modal dialog is open, so screen readers are offered no move
+    /// either, and none of these where the tool has no place in the workspace.
     pub(crate) fn layout_head(
         &self,
         ctx: &egui::Context,
@@ -854,8 +858,13 @@ impl Shell {
                 enabled: receives,
             })
             .collect();
+        let mut options = menus::layout_items(ctx, tool, self.bound(), &state, &tabs);
+        if state.section.is_some() {
+            let help = ActionId::SECTION_HELP;
+            menus::add_help(&mut options, help, self.bound(), &state, &translator(ctx));
+        }
         tool_panel::header::Head {
-            options: menus::layout_items(ctx, tool, self.bound(), &state, &tabs),
+            options,
             layout: state.section,
             ..tool_panel::header::Head::default()
         }

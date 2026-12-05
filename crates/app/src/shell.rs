@@ -26,6 +26,7 @@
 mod asks;
 mod collections;
 mod cursors;
+mod help;
 mod history;
 mod intents;
 mod menus;

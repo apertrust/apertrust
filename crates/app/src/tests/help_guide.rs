@@ -24,18 +24,22 @@ use super::*;
 
 /// The Guide's start page for this build, in British English, at `base`: its version as
 /// the build's own gives it, a release's `X.Y` or `development`.
-fn start_page(base: &str) -> String {
+pub(super) fn start_page(base: &str) -> String {
     let version = help::version_of(apertrust_base::program!().version);
     format!("{base}/{version}/en/")
 }
 
 /// The app on Linux, whose host draws its alerts, with Help's settings `help`.
-fn helped(help: settings::Help) -> Harness<'static, Bench> {
+pub(super) fn helped(help: settings::Help) -> Harness<'static, Bench> {
     helped_on(OperatingSystem::Nix, with_drawn_alerts(), help)
 }
 
 /// The app on `os` with the dialog host `host` and Help's settings `help`.
-fn helped_on(os: OperatingSystem, host: FakeHost, help: settings::Help) -> Harness<'static, Bench> {
+pub(super) fn helped_on(
+    os: OperatingSystem,
+    host: FakeHost,
+    help: settings::Help,
+) -> Harness<'static, Bench> {
     let settings = Settings {
         help,
         ..Settings::default()

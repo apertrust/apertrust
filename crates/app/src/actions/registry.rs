@@ -141,6 +141,7 @@ impl Action {
             | Intent::ToolAction { .. }
             | Intent::Enable(_)
             | Intent::Section(_)
+            | Intent::SectionHelp
             | Intent::HistoryStep(_)
             | Intent::Job(_) => None,
         }
@@ -247,13 +248,25 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     if id == ActionId::TOOLBAR_LABELS && state.mode.names_always_shown() {
         return Some("setting-toolbar-labels-touch");
     }
-    if id == ActionId::GUIDE && !state.can.contains(ActionId::GUIDE) {
+    if HELP.contains(&id) && !helps(state) {
         return Some(crate::help::NO_ALERT);
     }
     state
         .discard_why
         .filter(|_| id == ActionId::DISCARD_HISTORY)
 }
+
+/// Whether Help can run where it is (decision 97): where the platform asks before it
+/// opens the Apertrust Guide, or where it would not ask, as the shell's fact for
+/// [`ActionId::GUIDE`] says (`help::runs`). Every place offering Help, an action or
+/// an item, is enabled by it, else drawn disabled saying why ([`crate::help::NO_ALERT`]).
+pub fn helps(state: &State) -> bool {
+    state.can.contains(ActionId::GUIDE)
+}
+
+/// The actions that open the Apertrust Guide, which rest where Help cannot run
+/// ([`helps`]).
+const HELP: [ActionId; 2] = [ActionId::GUIDE, ActionId::SECTION_HELP];
 
 /// Whether Open… and Open Folder… can run: where the person's files can be read
 /// ([`files`]) and no modal dialog is open.
@@ -557,7 +570,7 @@ pub static ACTIONS: &[Action] = &[
         keys: Cow::Borrowed(&[]),
         scope: Scope::App,
         trigger: Trigger::Press,
-        available: |s| s.can.contains(ActionId::GUIDE) && no_modal_dialog(s),
+        available: |s| helps(s) && no_modal_dialog(s),
         emits: Emit::Intent(Intent::Help(None)),
     },
     // Help › Show Log, logging on or off: off, the window says where to turn it on. Never
@@ -1181,6 +1194,17 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: never,
         emits: Emit::Later,
+    },
+    // A tool's ⋯'s Help, last (decision 97), on the section whose header has the focus,
+    // or in ⋯ its own, as the layout's are, with no default key.
+    Action {
+        id: ActionId::SECTION_HELP,
+        message: "action-section-help",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: |s| helps(s) && section_can(s, |_| true),
+        emits: Emit::Intent(Intent::SectionHelp),
     },
     // No keys: the photo's zoom has them (`docs/gui.md`, The default keyboard map), and the
     // interface's size, set once, keeps View › Interface Size and Settings.
@@ -2005,10 +2029,16 @@ impl Registry {
         id
     }
 
-    /// Whether `id` is one of the layout's actions, which move a section (decisions 83 and
-    /// 96): run on the section whose ⋯ chose it, never through the edit.
-    pub fn moves_section(&self, id: ActionId) -> bool {
-        (self.action(id)).is_some_and(|a| matches!(a.emits, Emit::Intent(Intent::Section(_))))
+    /// Whether `id` acts on one section: the layout's actions, which move it (decisions 83
+    /// and 96), never through the edit, and its Help (decision 97); each run on the section
+    /// whose ⋯ chose it, or whose header has the focus.
+    pub fn acts_on_section(&self, id: ActionId) -> bool {
+        (self.action(id)).is_some_and(|a| {
+            matches!(
+                a.emits,
+                Emit::Intent(Intent::Section(_) | Intent::SectionHelp)
+            )
+        })
     }
 
     /// The words of the layout's action `id` for a section where `placing` says it is: Pin

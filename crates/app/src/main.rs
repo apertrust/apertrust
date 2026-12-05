@@ -1446,7 +1446,7 @@ impl App {
     }
 
     /// The end of each frame, the main window's or the start window's: the menu button's
-    /// menu, the Import window's Folder lookup, the open dialog and what it chose, drops and
+    /// menu, Help asked outside an action, the Import window's Folder lookup, the open dialog and what it chose, drops and
     /// what the system opened, over `target`, the title bar's `gesture`, the bands that
     /// resize the window, the menus, the Mac's popup menus and the settings kept. Where what
     /// ran changed whether the start window shows, the frame is drawn again before it is
@@ -1477,6 +1477,10 @@ impl App {
         let destination = (open.is_none() && !state.modal)
             .then(|| self.export.folder.looked())
             .flatten();
+        // Help asked outside an action, as a tool's ⋯ asks it (decision 97).
+        if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::Help(_))) {
+            self.answer(ask, ctx);
+        }
         // The Import window's Folder button.
         if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::ImportFolder(_))) {
             self.answer(ask, ctx);

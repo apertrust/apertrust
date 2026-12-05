@@ -1632,6 +1632,8 @@ action-section-show = Show Tool in Tab
 action-section-reset = Reset
 action-section-copy-settings = Copy Settings
 action-section-paste-settings = Paste Settings
+# A tool's options menu's last item: the Apertrust Guide's page of the tool (decision 97).
+action-section-help = Help
 action-scale-up = Larger interface
 action-scale-down = Smaller interface
 action-scale-reset = Normal interface size

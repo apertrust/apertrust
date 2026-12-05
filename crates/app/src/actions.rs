@@ -70,7 +70,7 @@ pub(crate) use registry::declared;
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
     Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, browser_tip, files,
-    options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
+    helps, options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -229,6 +229,9 @@ impl ActionId {
     /// disabled until they are built.
     pub const SECTION_COPY_SETTINGS: ActionId = ActionId("section-copy-settings");
     pub const SECTION_PASTE_SETTINGS: ActionId = ActionId("section-paste-settings");
+    /// A tool's ⋯'s Help, last (decision 97): the Apertrust Guide's page of the tool whose
+    /// header has the focus, or in ⋯ its own.
+    pub const SECTION_HELP: ActionId = ActionId("section-help");
     pub const SCALE_UP: ActionId = ActionId("scale-up");
     pub const SCALE_DOWN: ActionId = ActionId("scale-down");
     pub const SCALE_RESET: ActionId = ActionId("scale-reset");
@@ -565,6 +568,9 @@ pub enum Intent {
     /// A move of the section whose header has the focus, or whose ⋯ chose it (decisions
     /// 83 and 96): display order only, never the edit.
     Section(SectionMove),
+    /// Help for the tool whose header has the focus, or whose ⋯ chose it: the Apertrust
+    /// Guide's page of its topic, as [`Intent::Help`] opens it (decision 97).
+    SectionHelp,
     /// One of a History step's menu's items, run on the step whose menu chose it (decision
     /// 91; `Shell::step_menu`).
     HistoryStep(StepItem),
