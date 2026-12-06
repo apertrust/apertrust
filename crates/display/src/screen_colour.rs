@@ -24,8 +24,9 @@
 //! screen changes, the window moved to another or its profile changed, and the app, woken,
 //! takes it with [`ScreenWatch::take`]: nothing is polled.
 //!
-//! Wayland's part is `wayland_colour`, through the colour-management protocol. A platform
-//! with no part of its own reports its screen unknown.
+//! Wayland's part is `wayland_colour`, through the colour-management protocol; X11's is
+//! `x11_colour`, through the root window's `_ICC_PROFILE` atoms and colord. A platform with
+//! no part of its own reports its screen unknown.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -66,6 +67,14 @@ enum Platform {
             reason = "kept until the watch is dropped, which stops its thread"
         )]
         crate::wayland_colour::Watch,
+    ),
+    #[cfg(target_os = "linux")]
+    X11(
+        #[expect(
+            dead_code,
+            reason = "kept until the watch is dropped, which stops its thread"
+        )]
+        crate::x11_colour::Watch,
     ),
 }
 
@@ -111,6 +120,14 @@ fn platform(window: &(impl HasWindowHandle + HasDisplayHandle), report: &Report)
         Ok(None) => {}
         Err(e) => report.send(ScreenColour::Unknown {
             why: format!("Wayland's colour management failed: {e}"),
+        }),
+    }
+    #[cfg(target_os = "linux")]
+    match crate::x11_colour::watch(window, report) {
+        Ok(Some(watch)) => return Platform::X11(watch),
+        Ok(None) => {}
+        Err(e) => report.send(ScreenColour::Unknown {
+            why: format!("X11's screen profile failed: {e}"),
         }),
     }
     let _ = (window, report);

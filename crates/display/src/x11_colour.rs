@@ -14,21 +14,27 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The ICC profile of the screen an X11 window is on, for `display.profile = system`
-//! (decision 26; `docs/gui.md`, Display colour).
+//! The colour of the screen an X11 window is on, for `display.profile = system` (decision 26;
+//! `docs/gui.md`, Display colour): X11's part of [`crate::ScreenWatch`].
 //!
-//! [`display_profile`] reads it as the ICC Profiles in X specification sets it: the
-//! `_ICC_PROFILE` property of the root window for screen 0, `_ICC_PROFILE_n` for screen
-//! *n*, CARDINAL of format 8, which colord, GNOME, KDE, `dispwin -I` and DisplayCAL set.
-//! The screen is the RandR monitor the window's centre lies on, numbered in `GetMonitors`'s
-//! order ([`monitor_of`]). Where the atom is not set, colord's default profile for the
-//! output, over D-Bus, takes its place. Under XWayland there is none: its root carries no
-//! profile of the screen's, and the app runs natively on Wayland there.
+//! [`watch`] reads the ICC profile of the screen the window's centre lies on, a RandR
+//! monitor: colord's default profile for its output first, over D-Bus, since the output's
+//! name is unambiguous where the atoms' numbers are not, colord-kde numbering them in CRTC
+//! order where the specification's are Xinerama's. Where colord gives none, the root
+//! window's atom by the ICC Profiles in X specification: `_ICC_PROFILE` for screen 0,
+//! `_ICC_PROFILE_n` for screen *n*, CARDINAL of format 8, as `dispwin -I` and DisplayCAL set
+//! it, the screen numbered in `GetMonitors`'s order. With neither the screen is unknown. An
+//! X server converts nothing itself, so the window is never described or tagged.
 //!
-//! [`Watcher`] follows a changed profile: `PropertyNotify` on the root window for the
-//! `_ICC_PROFILE*` atoms, read on a thread of its own, which only calls back.
+//! It reads on a thread of its own, since each read waits for the X server and D-Bus, and
+//! reads again as the window moves to another screen (`ConfigureNotify` on the window) and
+//! as a screen's profile changes (`PropertyNotify` of an `_ICC_PROFILE*` atom on the root
+//! window). Nothing is polled.
 //!
-//! Each reaches the X server over a connection of its own, x11rb's, to the display winit
+//! Under XWayland the screen is unknown: its root carries no profile of the screen's, and
+//! the app runs natively on Wayland there.
+//!
+//! It reaches the X server over a connection of its own, x11rb's, to the display winit
 //! opened, never winit's own.
 
 use std::collections::HashMap;
@@ -50,6 +56,8 @@ use x11rb::protocol::xproto::{
 use x11rb::rust_connection::RustConnection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
+use crate::screen_colour::{Report, ScreenColour};
+
 /// The atom of screen 0's profile; screen *n*'s adds `_n`.
 const PROFILE_ATOM: &str = "_ICC_PROFILE";
 
@@ -57,50 +65,28 @@ const PROFILE_ATOM: &str = "_ICC_PROFILE";
 const COLORD: &str = "org.freedesktop.ColorManager";
 
 /// How long each of colord's calls is waited for: a colord that hangs leaves the screen
-/// unknown, rather than holding whoever waits for the read.
+/// unknown, and never holds the thread that drops the watch, which waits for its read.
 const COLORD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-
-/// A screen's ICC profile, read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Profile {
-    /// The profile's bytes, as the ICC file holds them.
-    pub(crate) icc: Vec<u8>,
-    /// The RandR output the window is on, as `xrandr` names it.
-    pub(crate) output: String,
-    /// Where the profile was read.
-    pub(crate) source: Source,
-}
-
-/// Where a screen's profile was read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Source {
-    /// The root window's `_ICC_PROFILE` or `_ICC_PROFILE_n`.
-    Atom,
-    /// colord's default profile for the output.
-    Colord,
-}
 
 /// The RandR monitor a window is on.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Monitor {
+struct Monitor {
     /// Its place in `GetMonitors`'s order, the screen number of its profile's atom.
-    pub(crate) index: usize,
+    index: usize,
     /// Its first output's name, as `xrandr` and colord's `XRANDR_name` give it, which a
     /// monitor made with `xrandr --setmonitor` or a tiled one need not share; the
     /// monitor's own name where it lists no output.
-    pub(crate) output: String,
+    output: String,
 }
 
 /// Why a window's screen has no profile read, sRGB then.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum NoProfile {
-    #[error("not an X11 window")]
-    NotX11,
     #[error("XWayland, whose root carries no profile of the screen's")]
     XWayland,
     #[error("no RandR monitor")]
     NoMonitor,
-    #[error("none for {output}: no {atom}, colord: {colord}")]
+    #[error("none for {output}: colord: {colord}, and no {atom}")]
     Unset {
         output: String,
         atom: String,
@@ -114,7 +100,7 @@ pub(crate) enum NoProfile {
     Reply(#[from] ReplyError),
     #[error("X11: {0}")]
     ReplyOrId(#[from] ReplyOrIdError),
-    #[error("the watcher's thread: {0}")]
+    #[error("the watch's thread: {0}")]
     Thread(#[from] std::io::Error),
 }
 
@@ -136,72 +122,43 @@ pub(crate) enum Colord {
     },
 }
 
-/// The ICC profile of the screen `window`'s centre lies on: the root window's atom for it,
-/// else colord's for its output. It waits for the X server and D-Bus, so call it off the
-/// UI thread.
-pub(crate) fn display_profile(
+/// [`crate::ScreenWatch::start`] on X11: a thread of its own, over a connection of its own,
+/// reports to `report` the colour of the screen `window` is on, and again at each change,
+/// until the [`Watch`] is dropped. None where `window` is not X11's, and under XWayland,
+/// which it reports unknown.
+pub(crate) fn watch(
     window: &(impl HasWindowHandle + HasDisplayHandle),
-) -> Result<Profile, NoProfile> {
-    let id = window_id(window)?;
-    let (connection, root) = connect(window)?;
-    if is_xwayland(&connection)? {
-        return Err(NoProfile::XWayland);
-    }
-    let monitor = monitor_on(&connection, root, id)?;
-    if let Some(icc) = atom_profile(&connection, root, monitor.index)? {
-        return Ok(Profile {
-            icc,
-            output: monitor.output,
-            source: Source::Atom,
-        });
-    }
-    match colord_profile(&monitor.output) {
-        Ok(icc) => Ok(Profile {
-            icc,
-            output: monitor.output,
-            source: Source::Colord,
-        }),
-        Err(colord) => Err(NoProfile::Unset {
-            atom: profile_atom(monitor.index),
-            output: monitor.output,
-            colord: Box::new(colord),
-        }),
-    }
-}
-
-/// The RandR monitor `window`'s centre lies on, for the app to compare as the window moves.
-/// It waits for the X server.
-pub(crate) fn monitor_of(
-    window: &(impl HasWindowHandle + HasDisplayHandle),
-) -> Result<Monitor, NoProfile> {
-    let id = window_id(window)?;
-    let (connection, root) = connect(window)?;
-    monitor_on(&connection, root, id)
-}
-
-/// The X11 window `window` is.
-fn window_id(window: &impl HasWindowHandle) -> Result<Window, NoProfile> {
-    let handle = window.window_handle().map_err(|_| NoProfile::NotX11)?;
-    match handle.as_raw() {
-        RawWindowHandle::Xlib(xlib) => Window::try_from(xlib.window).map_err(|_| NoProfile::NotX11),
-        RawWindowHandle::Xcb(xcb) => Ok(xcb.window.get()),
-        _ => Err(NoProfile::NotX11),
-    }
-}
-
-/// A connection of its own to the X display `window` is on, the one `DISPLAY` names as
-/// winit's, and its screen's root window.
-fn connect(window: &impl HasDisplayHandle) -> Result<(RustConnection, Window), NoProfile> {
-    let handle = window.display_handle().map_err(|_| NoProfile::NotX11)?;
-    if !matches!(
-        handle.as_raw(),
-        RawDisplayHandle::Xlib(_) | RawDisplayHandle::Xcb(_)
-    ) {
-        return Err(NoProfile::NotX11);
-    }
+    report: &Report,
+) -> Result<Option<Watch>, NoProfile> {
+    let Some(id) = window_id(window) else {
+        return Ok(None);
+    };
     let (connection, screen) = x11rb::connect(None)?;
     let root = connection.setup().roots[screen].root;
-    Ok((connection, root))
+    if is_xwayland(&connection)? {
+        report.send(ScreenColour::Unknown {
+            why: NoProfile::XWayland.to_string(),
+        });
+        return Ok(None);
+    }
+    let report = report.clone();
+    Watch::start(connection, root, id, move |colour| report.send(colour)).map(Some)
+}
+
+/// The X11 window `window` is, none for another platform's.
+fn window_id(window: &(impl HasWindowHandle + HasDisplayHandle)) -> Option<Window> {
+    let display = window.display_handle().ok()?;
+    if !matches!(
+        display.as_raw(),
+        RawDisplayHandle::Xlib(_) | RawDisplayHandle::Xcb(_)
+    ) {
+        return None;
+    }
+    match window.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Xlib(xlib) => Window::try_from(xlib.window).ok(),
+        RawWindowHandle::Xcb(xcb) => Some(xcb.window.get()),
+        _ => None,
+    }
 }
 
 /// Whether the X server is XWayland, which says so with an extension of its own.
@@ -315,6 +272,40 @@ fn profile_of(type_: u32, format: u8, value: Vec<u8>) -> Option<Vec<u8>> {
     (type_ == u32::from(AtomEnum::CARDINAL) && format == 8 && !value.is_empty()).then_some(value)
 }
 
+/// The colour of the screen on `monitor`: its profile, else why there is none.
+fn colour_on(connection: &RustConnection, root: Window, monitor: &Monitor) -> ScreenColour {
+    match profile_on(connection, root, monitor) {
+        Ok((icc, source)) => ScreenColour::Profile {
+            icc,
+            output: Some(monitor.output.clone()),
+            source: source.to_owned(),
+        },
+        Err(why) => ScreenColour::Unknown {
+            why: why.to_string(),
+        },
+    }
+}
+
+/// The ICC profile of the screen on `monitor`, and where it was read: colord's for its
+/// output, else the root window's atom for it.
+fn profile_on(
+    connection: &RustConnection,
+    root: Window,
+    monitor: &Monitor,
+) -> Result<(Vec<u8>, &'static str), NoProfile> {
+    let colord = match colord_profile(&monitor.output) {
+        Ok(icc) => return Ok((icc, "colord")),
+        Err(colord) => colord,
+    };
+    atom_profile(connection, root, monitor.index)?
+        .map(|icc| (icc, "atom"))
+        .ok_or_else(|| NoProfile::Unset {
+            output: monitor.output.clone(),
+            atom: profile_atom(monitor.index),
+            colord: Box::new(colord),
+        })
+}
+
 /// colord's default profile for the RandR output named `output`, the first of its device's
 /// profiles, read from its file; none where the device's colour management is off.
 fn colord_profile(output: &str) -> Result<Vec<u8>, Colord> {
@@ -389,40 +380,31 @@ async fn property(
         .deserialize()?)
 }
 
-/// Follows the screens' profiles: a thread of its own calls back each time one of the
-/// root window's `_ICC_PROFILE*` atoms changes, until it is dropped.
-pub(crate) struct Watcher {
+/// The thread that follows the screen's colour, with what is needed to stop it.
+pub(crate) struct Watch {
     connection: Arc<RustConnection>,
-    /// A window of the watcher's own, which an event sent to wakes the thread to stop.
+    /// A window of the watch's own, which an event sent to wakes the thread to stop.
     wake: Window,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
-impl Watcher {
-    /// Starts watching the root window of the X display `window` is on, `changed` called
-    /// from the watcher's thread at each change of a screen's profile, whichever screen's:
-    /// the app reads its window's again. None on XWayland, as [`display_profile`].
-    pub(crate) fn start(
-        window: &impl HasDisplayHandle,
-        changed: impl Fn() + Send + 'static,
-    ) -> Result<Watcher, NoProfile> {
-        let (connection, root) = connect(window)?;
-        if is_xwayland(&connection)? {
-            return Err(NoProfile::XWayland);
-        }
-        Watcher::on(connection, root, changed)
-    }
-
-    /// Starts watching `root` over `connection`.
-    fn on(
+impl Watch {
+    /// Starts following the screen of `window` on `root` over `connection`, `send` called
+    /// from the watch's thread with its colour, then again at each read.
+    fn start(
         connection: RustConnection,
         root: Window,
-        changed: impl Fn() + Send + 'static,
-    ) -> Result<Watcher, NoProfile> {
+        window: Window,
+        send: impl Fn(ScreenColour) + Send + 'static,
+    ) -> Result<Watch, NoProfile> {
         connection.change_window_attributes(
             root,
             &ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE),
+        )?;
+        connection.change_window_attributes(
+            window,
+            &ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY),
         )?;
         let wake = connection.generate_id()?;
         connection.create_window(
@@ -442,13 +424,13 @@ impl Watcher {
         let connection = Arc::new(connection);
         let stop = Arc::new(AtomicBool::new(false));
         let thread = std::thread::Builder::new()
-            .name("screen profiles".to_owned())
+            .name("screen colour".to_owned())
             .spawn({
                 let connection = Arc::clone(&connection);
                 let stop = Arc::clone(&stop);
-                move || watch(&connection, root, &stop, &changed)
+                move || follow(&connection, root, window, &stop, &send)
             })?;
-        Ok(Watcher {
+        Ok(Watch {
             connection,
             wake,
             stop,
@@ -457,9 +439,29 @@ impl Watcher {
     }
 }
 
-/// The watcher's thread: waits for the root window's property changes and calls back for
-/// each of a profile's, until it is told to stop or the connection ends.
-fn watch(connection: &RustConnection, root: Window, stop: &AtomicBool, changed: &dyn Fn()) {
+/// The watch's thread: sends the screen's colour, then reads it again as the window moves
+/// to another monitor or a screen's profile atom changes, until it is told to stop or the
+/// connection ends.
+fn follow(
+    connection: &RustConnection,
+    root: Window,
+    window: Window,
+    stop: &AtomicBool,
+    send: &dyn Fn(ScreenColour),
+) {
+    let read = || match monitor_on(connection, root, window) {
+        Ok(monitor) => {
+            send(colour_on(connection, root, &monitor));
+            Some(monitor)
+        }
+        Err(why) => {
+            send(ScreenColour::Unknown {
+                why: why.to_string(),
+            });
+            None
+        }
+    };
+    let mut monitor = read();
     // Whether each atom seen names a profile: atoms live as long as the server, and the
     // root's other properties, the active window's among them, change often.
     let mut profiles = HashMap::new();
@@ -467,34 +469,53 @@ fn watch(connection: &RustConnection, root: Window, stop: &AtomicBool, changed: 
         if stop.load(Ordering::Acquire) {
             break;
         }
-        let Event::PropertyNotify(notify) = event else {
-            continue;
-        };
-        if notify.window != root {
-            continue;
-        }
-        let profile = match profiles.entry(notify.atom) {
-            Entry::Occupied(known) => *known.get(),
-            Entry::Vacant(new) => {
-                let Ok(name) = connection
-                    .get_atom_name(notify.atom)
-                    .map_err(ReplyError::from)
-                    .and_then(|cookie| cookie.reply())
-                else {
-                    break;
+        match event {
+            Event::PropertyNotify(notify) if notify.window == root => {
+                let profile = match profiles.entry(notify.atom) {
+                    Entry::Occupied(known) => *known.get(),
+                    Entry::Vacant(new) => {
+                        let Ok(name) = connection
+                            .get_atom_name(notify.atom)
+                            .map_err(ReplyError::from)
+                            .and_then(|cookie| cookie.reply())
+                        else {
+                            break;
+                        };
+                        *new.insert(profile_atom_screen(&name.name).is_some())
+                    }
                 };
-                *new.insert(profile_atom_screen(&name.name).is_some())
+                if profile {
+                    monitor = read();
+                }
             }
-        };
-        if profile {
-            changed();
+            // Each step of a move or a resize: the screen is read again only on another
+            // monitor.
+            Event::ConfigureNotify(notify)
+                if notify.window == window
+                    && on_another_monitor(
+                        monitor.as_ref(),
+                        monitor_on(connection, root, window).ok().as_ref(),
+                    ) =>
+            {
+                monitor = read();
+            }
+            _ => {}
         }
     }
 }
 
-impl Drop for Watcher {
-    /// Stops the thread and waits for it: an event sent to the watcher's own window, with
-    /// no mask, so the server hands it to the window's maker, wakes it to see the stop.
+/// Whether a window last read on `last` is now on another monitor, `now`: another place in
+/// `GetMonitors`'s order or another output there, or one read where none was or none where
+/// one was. Its screen is then read again.
+fn on_another_monitor(last: Option<&Monitor>, now: Option<&Monitor>) -> bool {
+    last != now
+}
+
+impl Drop for Watch {
+    /// Stops the thread and waits for it: an event sent to the watch's own window, with no
+    /// mask, so the server hands it to the window's maker, wakes it to see the stop. A read
+    /// under way, colord's included, ends first. It needs nothing of winit's, so it may be
+    /// dropped anywhere.
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
         let wake = ClientMessageEvent::new(32, self.wake, AtomEnum::NONE, [0_u32; 5]);
@@ -510,7 +531,7 @@ impl Drop for Watcher {
 
 #[cfg(test)]
 mod tests {
-    use x11rb::protocol::xproto::PropMode;
+    use x11rb::protocol::xproto::{ConfigureWindowAux, PropMode};
     use x11rb::wrapper::ConnectionExt as _;
 
     use super::*;
@@ -580,6 +601,23 @@ mod tests {
         assert_eq!(monitor_index(&[], 0, 0), None);
     }
 
+    /// Another monitor is one that differs, by its place or its output, or one that comes or
+    /// goes; the same monitor is not another.
+    #[test]
+    fn another_monitor_is_one_that_differs() {
+        let monitor = |index, output: &str| Monitor {
+            index,
+            output: output.to_owned(),
+        };
+        let (left, right) = (monitor(0, "DP-1"), monitor(1, "HDMI-1"));
+        assert!(!on_another_monitor(Some(&left), Some(&left.clone())));
+        assert!(on_another_monitor(Some(&left), Some(&right)));
+        assert!(on_another_monitor(Some(&left), Some(&monitor(0, "DP-2"))));
+        assert!(on_another_monitor(Some(&left), None));
+        assert!(on_another_monitor(None, Some(&left)));
+        assert!(!on_another_monitor(None, None));
+    }
+
     /// The X display `DISPLAY` names, its root, and its RandR monitors' names in order.
     fn this_display() -> (RustConnection, Window, Vec<String>) {
         let (connection, root) = x11rb::connect(None)
@@ -639,20 +677,51 @@ mod tests {
         }
     }
 
-    /// The watcher calls back when a screen's atom is set and again when it is deleted,
-    /// not for another property, and stops as it is dropped. It sets and deletes
-    /// `_ICC_PROFILE_99`, a screen no machine has, on the display's root.
+    /// The watch sends the colour of its window's screen as it starts, reads it again when
+    /// a screen's atom is set and again when it is deleted, not for another property or a
+    /// move that stays on the monitor, and stops as it is dropped. It sets and deletes
+    /// `_ICC_PROFILE_99`, a screen no machine has, on the display's root, and moves a window
+    /// of its own, never shown. A move to another monitor needs a second screen, so it is not
+    /// checked here; `another_monitor_is_one_that_differs` checks which monitor counts as
+    /// another.
     #[test]
     #[ignore = "needs an X display, whose root it changes for a moment"]
-    fn the_watcher_follows_a_screen_s_atom() {
+    fn the_watch_follows_a_screen_s_atom() {
         let (connection, root, _) = this_display();
-        let (sender, changes) = std::sync::mpsc::channel();
+        let window = connection.generate_id().unwrap();
+        connection
+            .create_window(
+                0,
+                window,
+                root,
+                0,
+                0,
+                100,
+                100,
+                0,
+                WindowClass::INPUT_OUTPUT,
+                0,
+                &CreateWindowAux::new(),
+            )
+            .unwrap();
+        connection.flush().unwrap();
+        let (sender, colours) = std::sync::mpsc::channel();
         let (watching, screen) = x11rb::connect(None).unwrap();
         let watching_root = watching.setup().roots[screen].root;
-        let watcher = Watcher::on(watching, watching_root, move || {
-            let _ = sender.send(());
+        let watch = Watch::start(watching, watching_root, window, move |colour| {
+            let _ = sender.send(colour);
         })
         .unwrap();
+        // Each read asks colord first, which may take up to its timeout.
+        let wait = COLORD_TIMEOUT + std::time::Duration::from_secs(2);
+        match colours.recv_timeout(wait).expect("the screen's colour") {
+            ScreenColour::Profile {
+                icc,
+                output,
+                source,
+            } => println!("{output:?}: {source}, {} bytes", icc.len()),
+            other => println!("{other:?}"),
+        }
         let atom = |name: &str| {
             connection
                 .intern_atom(false, name.as_bytes())
@@ -668,19 +737,22 @@ mod tests {
                 .unwrap();
             connection.flush().unwrap();
         };
-        let wait = std::time::Duration::from_secs(2);
         set(other);
+        connection
+            .configure_window(window, &ConfigureWindowAux::new().x(10))
+            .unwrap();
         set(profile);
-        changes
-            .recv_timeout(wait)
-            .expect("a change for the atom set");
+        colours.recv_timeout(wait).expect("a read for the atom set");
         connection.delete_property(root, other).unwrap();
         connection.delete_property(root, profile).unwrap();
         connection.flush().unwrap();
-        changes
+        colours
             .recv_timeout(wait)
-            .expect("a change for the atom deleted");
-        assert!(changes.recv_timeout(wait / 4).is_err(), "a change too many");
-        drop(watcher);
+            .expect("a read for the atom deleted");
+        let quiet = std::time::Duration::from_millis(500);
+        assert!(colours.recv_timeout(quiet).is_err(), "a read too many");
+        drop(watch);
+        connection.destroy_window(window).unwrap();
+        connection.flush().unwrap();
     }
 }

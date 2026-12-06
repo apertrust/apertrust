@@ -29,7 +29,9 @@
 //! ICC profile, or not known ([`ScreenColour`]), waking the app when it changes. On
 //! Wayland it reads the colour-management protocol, `wp_color_management_v1`, never
 //! describing a window's surface, whose colour-management object the Vulkan driver takes
-//! for its swapchain.
+//! for its swapchain. On X11 it reads colord's profile for the window's RandR output, else
+//! the root window's `_ICC_PROFILE` atoms, over a connection of its own; under XWayland it
+//! answers not known.
 //!
 //! On macOS the app's Toolbar is the window's title bar: [`place_window_buttons`] centres
 //! the traffic lights in it, [`content_never_moves_window`] and [`start_window_drag`]
@@ -112,10 +114,6 @@ mod title_bar;
 #[cfg(target_os = "linux")]
 mod wayland_colour;
 #[cfg(target_os = "linux")]
-#[expect(
-    dead_code,
-    reason = "wired into the screen's colour in #711's next commit"
-)]
 mod x11_colour;
 
 pub use alert::{AlertButton, ButtonRole, begin_alert};

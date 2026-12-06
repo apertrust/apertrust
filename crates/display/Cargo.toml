@@ -1,6 +1,6 @@
 [package]
 name = "apertrust-display"
-description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, reads the colour of the window's screen through Wayland's colour-management protocol, places the window's buttons in the app's top bar, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, Font size's type sizes, the memory, the no-backup folder and ANDROID_ID"
+description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, reads the colour of the window's screen through Wayland's colour-management protocol and X11's _ICC_PROFILE atoms and colord, places the window's buttons in the app's top bar, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, Font size's type sizes, the memory, the no-backup folder and ANDROID_ID"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
