@@ -52,7 +52,7 @@
 # --android builds the experimental Android app's APK from any desktop platform
 # (decision 122; docs/packaging.md, Android), outside cargo-packager, which has no Android
 # target: cargo-ndk builds libapertrust.so for arm64-v8a at API level 30, and the Gradle
-# project in packaging/android packages it with GameActivity, into
+# project in packaging/android packages it with GameActivity and the licences, into
 # target/package/aarch64-linux-android/out. With a key given, the release APK,
 # apertrust-<version>-android-arm64.apk, aligned by zipalign and signed by apksigner;
 # without one, the debug APK, apertrust-<version>-android-arm64-debug.apk, signed with the
@@ -124,6 +124,14 @@ CARGO_NDK=4.1.2
 # The Gradle that builds the Android package, and its distribution's SHA-256.
 GRADLE=9.9.3
 GRADLE_SHA=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
+
+# The licences, laid out in the folder $1 as Packager.toml's resources are: for the
+# packages this script lays out itself, and the APK's assets.
+licences() {
+    mkdir -p "$1/licences"
+    cp LICENSE CREDITS.md "$1/"
+    cp crates/ui/assets/fonts/OFL.txt crates/ui/assets/icons/LICENSE-Lucide "$1/licences/"
+}
 
 # The Android app's APK (--android), then nothing else: the release APK signed with the
 # key the variables name, or without one the debug APK.
@@ -203,9 +211,11 @@ package_android() {
     # The app's binary is a shared object (crates/app/build.rs), stripped here, with the
     # NDK's tools, for the APK.
     local stage=$target_dir/package/$triple
-    local libs=$stage/jniLibs
-    rm -rf "$libs" "$stage/out"
+    local libs=$stage/jniLibs assets=$stage/assets
+    rm -rf "$libs" "$assets" "$stage/out"
     mkdir -p "$libs/arm64-v8a" "$stage/out"
+    # The licences, handed over as the APK's assets.
+    licences "$assets"
     local strip
     strip=$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin/llvm-strip)
     "$strip" --strip-unneeded -o "$libs/arm64-v8a/libapertrust.so" \
@@ -253,7 +263,7 @@ package_android() {
     fi
     rm -f "$built"
     "$gradle/bin/gradle" --no-daemon -q -p packaging/android -PjniLibs="$libs" \
-        -Pnightly="$nightly" -PversionName="$full" -PversionCode="$code" \
+        -Passets="$assets" -Pnightly="$nightly" -PversionName="$full" -PversionCode="$code" \
         "$task"
 
     local apk=$stage/out/$package-${full%%[~-]*}-android-arm64
@@ -539,13 +549,6 @@ package() {
         cp "$bin_dir/apertrust-cli$exe" "$stage/bin/$package-cli$exe"
         bin_dir=$stage/bin
     fi
-    # The licences, laid out as Packager.toml's resources are.
-    licences() {
-        mkdir -p "$1/licences"
-        cp LICENSE CREDITS.md "$1/"
-        cp crates/ui/assets/fonts/OFL.txt crates/ui/assets/icons/LICENSE-Lucide "$1/licences/"
-    }
-
     # The Linux desktop entry and metadata, named after the id, which the AppImage of
     # Apertrust Nightly takes from here.
     with_identity packaging/linux/org.apertrust.Apertrust.desktop >"$stage/$id.desktop"

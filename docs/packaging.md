@@ -179,7 +179,7 @@ Planned with MCP (Phase 6; decision 108): `apertrust-mcp`, the MCP server an age
 
 ## Android, experimental
 
-The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, and step 6's signed packages and opening from another app): an APK for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later, its description saying it is experimental.
+The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, and step 6's signed packages with their licences and opening from another app): an APK for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later, its description saying it is experimental.
 
 | APK | App id and name | Signed with |
 | --- | --- | --- |
@@ -187,7 +187,7 @@ The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, and
 | `apertrust-nightly-<version>-android-arm64.apk` | `org.apertrust.Apertrust.Nightly`, Apertrust Nightly | Apertrust Nightly's own key |
 | `apertrust-<version>-android-arm64-debug.apk`, `apertrust-nightly-<version>-android-arm64-debug.apk` | as above | the SDK's debug key, when no key is given, as contributors build it |
 
-Apertrust Nightly is an app of its own, installing beside Apertrust, its library built with `APERTRUST_NIGHTLY=1` as the desktop's is (above, Apertrust Nightly). Each APK's `versionName` is the build's version (decision 44), and its `versionCode` the count of commits in the build's history, which rises with every build of main; the script refuses a shallow clone, which has no such count (`git fetch --unshallow --tags`). The licences in the package are step 6's rest (Android, planned).
+Apertrust Nightly is an app of its own, installing beside Apertrust, its library built with `APERTRUST_NIGHTLY=1` as the desktop's is (above, Apertrust Nightly). Each APK's `versionName` is the build's version (decision 44), and its `versionCode` the count of commits in the build's history, which rises with every build of main; the script refuses a shallow clone, which has no such count (`git fetch --unshallow --tags`). Each APK holds the licences every package ships in its assets, `assets/LICENSE`, `assets/CREDITS.md` and `assets/licences/` (above, The packages), and About shows `LICENSE` and `CREDITS.md`, compiled into the app, as on the desktop.
 
 **Building it:** `tools/package.sh --android`, or `--android --nightly` for Apertrust Nightly, from any desktop platform, into `target/package/aarch64-linux-android/out/`. It needs:
 
@@ -198,7 +198,7 @@ Apertrust Nightly is an app of its own, installing beside Apertrust, its library
 **What it does:**
 
 1. cargo-ndk builds the app for `aarch64-linux-android` at API level 30, release. On Android the app's binary is linked as a shared object, `libapertrust.so`, for 16 KB pages, exporting only what GameActivity looks up by name (`crates/app/build.rs`), since cargo makes no `cdylib` of a binary's crate; decision 122 has this go once the app is a library. The script strips it with the NDK's `llvm-strip`: about 36 MB.
-2. Gradle builds the project in `packaging/android/` with the Android Gradle Plugin, the library handed over as the `jniLibs` folder, and the app id, the name and the version as properties, into the APK, about 45 MB: with a key, its release build, unsigned; without, its debug build, signed with the debug key.
+2. Gradle builds the project in `packaging/android/` with the Android Gradle Plugin, the library handed over as the `jniLibs` folder, the licences as the `assets` folder, laid out as `Packager.toml`'s resources are, and the app id, the name and the version as properties, into the APK, about 45 MB: with a key, its release build, unsigned; without, its debug build, signed with the debug key.
 3. With a key, the build-tools' `zipalign -P 16` aligns the release build, the library, stored uncompressed, on a 16 KB page, and `apksigner` signs it, after aligning, as the signature covers the alignment.
 4. `apksigner verify` checks the signature, and `zipalign -c -P 16` that the library is on a 16 KB page, which Android 15's devices with 16 KB pages need, failing the build otherwise.
 
@@ -358,8 +358,7 @@ What the later steps of decision 122 make of the APKs above (Android, experiment
 - **The project:** a Gradle project in `packaging/android/`, packaged by the Android Gradle Plugin. cargo-ndk builds the app as `libapertrust.so` for `arm64-v8a` into its `jniLibs`, linked for 16 KB pages. `tools/package.sh --android` runs both, from any desktop platform with the Android SDK and NDK. Gradle runs on the machine that packages and ships nothing of its own.
 - **What it holds:**
   - the app's library, and no CLI;
-  - GameActivity's AndroidX library, `games-activity`, and the one Java class of Apertrust's own, `ApertrustActivity`, which starts an intent Rust built and forwards a picker's result and a new intent to Rust (the maintainer's exception to decision 5);
-  - the licences in its assets, as every package ships them.
+  - GameActivity's AndroidX library, `games-activity`, and the one Java class of Apertrust's own, `ApertrustActivity`, which starts an intent Rust built and forwards a picker's result and a new intent to Rust (the maintainer's exception to decision 5).
 - **The manifest:**
   - the app id `org.apertrust.Apertrust`, or `org.apertrust.Apertrust.Nightly` for Apertrust Nightly, which installs beside it;
   - API level 30 at least, Vulkan 1.1 required;
@@ -377,7 +376,7 @@ What the later steps of decision 122 make of the APKs above (Android, experiment
 
 ## Known gaps
 
-- **Android** (above): Touch mode (step 5), and the licences in the package (step 6), are still to build. Apertrust Nightly's signed APK installed beside the debug APK on the reference tablet and started; the release APK is untried there. The lifecycle (step 4) ran on the reference tablet, the TB710FU: leaving the app and coming back kept the photo and its edit with no render; a slider dragged as the app was left saved its change as one history step; leaving the screen freed 641 MiB of GPU memory, editing on return building it again; an export started just before Home finished in the background. A touch Android cancels while the app is on screen, a back swipe starting on a button among them, and freeing memory while zoomed past Fit are tested off the device and untried on the tablet. Import's sources are Android's volumes, untested on a card or a USB drive ([#1050](https://github.com/apertrust/apertrust/issues/1050)), but the card watch still reads the Linux mounts the process sees, unreadable ones logged as warnings every few seconds. The log window's Save to file… answers as a cancel. The soft keyboard covers the bottom of the window rather than the window giving way to it.
+- **Android** (above): Touch mode (step 5) is still to build. Apertrust Nightly's signed APK installed beside the debug APK on the reference tablet and started; the release APK is untried there. The lifecycle (step 4) ran on the reference tablet, the TB710FU: leaving the app and coming back kept the photo and its edit with no render; a slider dragged as the app was left saved its change as one history step; leaving the screen freed 641 MiB of GPU memory, editing on return building it again; an export started just before Home finished in the background. A touch Android cancels while the app is on screen, a back swipe starting on a button among them, and freeing memory while zoomed past Fit are tested off the device and untried on the tablet. Import's sources are Android's volumes, untested on a card or a USB drive ([#1050](https://github.com/apertrust/apertrust/issues/1050)), but the card watch still reads the Linux mounts the process sees, unreadable ones logged as warnings every few seconds. The log window's Save to file… answers as a cancel. The soft keyboard covers the bottom of the window rather than the window giving way to it.
 
 - **Windows is untested**: the installer, the Open With entries, the edit's type and icon, the uninstaller and the terminal attach wait for the first build on Windows.
 - **The dark icon**: an `.icns` holds one appearance; macOS's dark and tinted icons need an asset catalog.

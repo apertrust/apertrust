@@ -1,7 +1,8 @@
 // The app's package: GameActivity's library, ApertrustActivity, and libapertrust.so, which
 // tools/package.sh --android builds with cargo-ndk and hands over as the `jniLibs` property,
 // a folder holding arm64-v8a/libapertrust.so (decision 122; docs/packaging.md, Android).
-// The script also gives the version, and `nightly` for Apertrust Nightly.
+// The script also gives the licences as the `assets` folder, the version, and `nightly` for
+// Apertrust Nightly.
 
 plugins {
     id("com.android.application")
@@ -40,6 +41,12 @@ android {
             jniLibs.directories.add(
                 providers.gradleProperty("jniLibs").orNull
                     ?: error("tools/package.sh --android gives the jniLibs folder"),
+            )
+            // The licences every package ships, laid out by tools/package.sh as
+            // Packager.toml's resources are: LICENSE, CREDITS.md and licences/.
+            assets.directories.add(
+                providers.gradleProperty("assets").orNull
+                    ?: error("tools/package.sh --android gives the assets folder"),
             )
         }
     }
