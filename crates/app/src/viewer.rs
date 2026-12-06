@@ -184,8 +184,9 @@ impl App {
             })
             .collect();
         // While a picker is on, which it is and how to use it; what the live region said
-        // goes with the picker it was about.
+        // goes with the picker it was about, and the Adjust photo mode's with the mode on.
         self.picker_said.follow(self.mirror.pickers.active());
+        self.adjust_said.follow(self.adjusting().is_some());
         let mac = ui.ctx().os() == OperatingSystem::Mac;
         let picker_words = (self.mirror.pickers.active())
             .zip(self.mirror.pickers.area())
