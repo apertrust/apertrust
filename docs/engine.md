@@ -2833,5 +2833,5 @@ What is still undecided in the engine, by part. Each says what the engine does m
 
 ### Several photos
 
-- **Smaller items of the one view** (decision 37), settled when each is built: the stills' display colour when the window moves to another screen. On Wayland the compositor's conversion follows the window's screen ([gui.md](gui.md#the-systems-profile)).
+- **Smaller items of the one view** (decision 37), settled when each is built: the stills' display colour when the window moves to another screen. On Wayland the compositor's conversion follows the window's screen, and on X11 the app's ([gui.md](gui.md#the-systems-profile)).
 - [x] **What Undo takes back after a batch once another photo is active:** settled by decision 78, the batch on every photo where its step is still the end ([history.md](history.md#behaviour)).
