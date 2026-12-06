@@ -22,11 +22,13 @@
 //! window from sRGB itself, so the app converts nothing; the screen's ICC profile, which the
 //! app converts to; or not known, sRGB, and why. A platform's part reports again when the
 //! screen changes, the window moved to another or its profile changed, and the app, woken,
-//! takes it with [`ScreenWatch::take`]: nothing is polled.
+//! takes it with [`ScreenWatch::take`]. Nothing is polled but Windows' monitor, read once a
+//! second, since a profile assigned there sends no message.
 //!
 //! Wayland's part is `wayland_colour`, through the colour-management protocol; X11's is
-//! `x11_colour`, through the root window's `_ICC_PROFILE` atoms and colord. A platform with
-//! no part of its own reports its screen unknown.
+//! `x11_colour`, through the root window's `_ICC_PROFILE` atoms and colord; Windows' is
+//! `windows_colour`, through the display configuration's advanced colour and the monitor's
+//! WCS profile. A platform with no part of its own reports its screen unknown.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -75,6 +77,14 @@ enum Platform {
             reason = "kept until the watch is dropped, which stops its thread"
         )]
         crate::x11_colour::Watch,
+    ),
+    #[cfg(windows)]
+    Windows(
+        #[expect(
+            dead_code,
+            reason = "kept until the watch is dropped, which stops its thread"
+        )]
+        crate::windows_colour::Watch,
     ),
 }
 
@@ -128,6 +138,14 @@ fn platform(window: &(impl HasWindowHandle + HasDisplayHandle), report: &Report)
         Ok(None) => {}
         Err(e) => report.send(ScreenColour::Unknown {
             why: format!("X11's screen profile failed: {e}"),
+        }),
+    }
+    #[cfg(windows)]
+    match crate::windows_colour::watch(window, report) {
+        Ok(Some(watch)) => return Platform::Windows(watch),
+        Ok(None) => {}
+        Err(e) => report.send(ScreenColour::Unknown {
+            why: format!("Windows' monitor profile failed: {e}"),
         }),
     }
     let _ = (window, report);
