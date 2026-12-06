@@ -102,9 +102,9 @@ pub fn asks(allowed: Option<&str>, url: &str) -> bool {
 }
 
 /// Whether Help can run: where the platform shows alerts (`alerts`), and where it shows
-/// none, Windows' until its task dialog is built, only where it would not ask, the person
-/// having agreed to open `url`, `help.url`, as `allowed`, `help.allowed`, says. Its items
-/// are drawn disabled otherwise, saying why ([`NO_ALERT`]), as Discard History's are.
+/// none only where it would not ask, the person having agreed to open `url`, `help.url`, as
+/// `allowed`, `help.allowed`, says. Its items are drawn disabled otherwise, saying why
+/// ([`NO_ALERT`]), as Discard History's are.
 pub fn runs(alerts: bool, allowed: Option<&str>, url: &str) -> bool {
     alerts || !asks(allowed, url)
 }

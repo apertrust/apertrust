@@ -145,12 +145,12 @@ fn the_guide_asks_again_at_an_address_not_agreed_to() {
     assert_eq!(allowed(&harness), Some("http://localhost:4321/".to_owned()));
 }
 
-/// Where the platform shows no alert, Windows' until its task dialog is built, Help ›
+/// Where the platform shows no alert, Help ›
 /// Apertrust Guide is drawn disabled, saying why, unless its address was agreed to: then
 /// it opens the start page without asking.
 #[test]
 fn without_alerts_the_guide_runs_only_once_its_address_was_agreed_to() {
-    let os = OperatingSystem::Windows;
+    let os = OperatingSystem::Unknown;
     let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
     harness.run();
     alt(&mut harness, Key::H, Some("h"));

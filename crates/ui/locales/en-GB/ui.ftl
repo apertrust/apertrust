@@ -1569,8 +1569,8 @@ action-help = { help }
 alert-help-title = Open the { app-name } Guide?
 alert-help-message = Help opens the { app-name } Guide, at { $address }, in your web browser.
 alert-help-button = Open
-# Why every Help item and button is disabled where the platform can't show the question
-# yet, Windows' until its alert is built: as history-discard-no-alert.
+# Why every Help item and button is disabled where the platform can't show the question:
+# as history-discard-no-alert.
 help-no-alert = Help asks before it first opens the { app-name } Guide online, and that question can’t be shown here yet.
 
 # Help › Get Sample Photos… (decision 129): the sample photos downloaded into the Pictures
@@ -1955,7 +1955,7 @@ history-discard-tip = Clears the history and puts the photo back as it first ope
 # The same on an edit part of whose history can't be read, which it starts afresh.
 history-discard-tip-unreadable = Starts the history afresh from the photo as it looks now. What can’t be read is lost.
 # Why Discard History… is disabled where it would ask and the system's question can't be
-# shown yet, Windows' until its alert is built: as export-conflict-overwrite-no-alert.
+# shown: as export-conflict-overwrite-no-alert.
 history-discard-no-alert = Discard History asks first, and that question can’t be shown here yet. Turn off Ask before discarding a photo’s history in Settings to discard without asking.
 # The same on an edit part of whose history can't be read, which always asks first.
 history-discard-no-alert-unreadable = Discarding this history asks first, since nothing can bring back what can’t be read, and that question can’t be shown here yet.

@@ -45,8 +45,8 @@
 //!   `--disable-opencl` does for OpenCL, whatever a marker says.
 //!
 //! The notice is drawn in the window, over its top, under the Toolbar or the start
-//! window's strip, on every platform: Windows shows no alert yet (`docs/gui.md`, The
-//! alerts), and the notice asks for nothing, the app running meanwhile.
+//! window's strip, on every platform: the notice asks for nothing, the app running
+//! meanwhile.
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Read as _, Seek as _, SeekFrom, Write as _};

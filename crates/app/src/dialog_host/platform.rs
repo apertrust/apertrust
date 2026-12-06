@@ -26,7 +26,7 @@
 //! | Modeless | A window where it was last left | The same | The same | Placed by the compositor |
 //! | A modal window's parent | Its sheet's window; none for a modal window, made full-screen auxiliary so it opens in the main window's Space ([`made`]) | Its owner | None set yet: no `WM_TRANSIENT_FOR` | `xdg_toplevel.set_parent` ([`made`]) |
 //! | Its parent while it is open | Enabled, its input kept by the app | Disabled ([`owner_enabled`]), as Windows' own modal dialogs' owners are | As macOS | As macOS |
-//! | An alert | AppKit's `NSAlert`, a sheet | None yet: no task dialog | Drawn by the host in a modal window ([`draws_alerts`]) | As X11 |
+//! | An alert | AppKit's `NSAlert`, a sheet | Drawn by the host in a modal window ([`draws_alerts`]) | Drawn by the host in a modal window | As X11 |
 //! | Frame | AppKit's | Drawn by the host ([`draws_frame`]) | Drawn by the host | Drawn by the host |
 //! | Border and shadow | AppKit's | The system's undecorated shadow | None: a transparent margin can show black without a compositing manager | Drawn by the host round a transparent margin ([`shadowed`]) |
 //! | Bringing a window forward | `focus_window` | The same | The same | An xdg-activation request ([`activate`]) |
@@ -67,18 +67,19 @@ pub fn unsheeted(form: Form) -> Form {
 
 /// Whether the host can ask an alert on `os`: the Mac's `NSAlert`, the alert it draws
 /// itself where it does ([`draws_alerts`]), and on Android the card inside the main window
-/// (`inside`). Windows' task dialog is still to build (decision
-/// 41), so there an ask answers [`super::Ask::NoAlerts`], and a dialog leaves out what would
-/// need one.
+/// (`inside`). Elsewhere an ask answers [`super::Ask::NoAlerts`], and a dialog leaves out
+/// what would need one.
 pub fn shows_alerts(os: OperatingSystem) -> bool {
     matches!(os, OperatingSystem::Mac | OperatingSystem::Android) || draws_alerts(os)
 }
 
 /// Whether the host draws an alert itself on `os`, `components::AlertBody` in a modal window
 /// of its own, rather than asking the system's: on Linux, which has no system alert for an
-/// app outside GTK and Qt (decision 41).
+/// app outside GTK and Qt, and on Windows, whose task dialog stays light in the dark themes
+/// whatever Windows' own mode, so the alert is in the theme as the other dialogs are
+/// (decision 41).
 pub fn draws_alerts(os: OperatingSystem) -> bool {
-    os == OperatingSystem::Nix
+    matches!(os, OperatingSystem::Windows | OperatingSystem::Nix)
 }
 
 /// Whether a dialog's window has a border and a drop shadow the host draws round a
@@ -288,13 +289,14 @@ mod tests {
     }
 
     #[test]
-    fn the_mac_and_linux_show_alerts() {
-        assert_eq!(PLATFORMS.map(shows_alerts), [true, false, true]);
+    fn every_desktop_shows_alerts() {
+        assert_eq!(PLATFORMS.map(shows_alerts), [true; 3]);
+        assert!(!shows_alerts(OperatingSystem::Unknown));
     }
 
     #[test]
-    fn the_host_draws_alerts_on_linux_alone() {
-        assert_eq!(PLATFORMS.map(draws_alerts), [false, false, true]);
+    fn the_host_draws_alerts_on_windows_and_linux() {
+        assert_eq!(PLATFORMS.map(draws_alerts), [false, true, true]);
     }
 
     #[test]

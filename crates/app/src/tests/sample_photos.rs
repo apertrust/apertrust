@@ -276,12 +276,12 @@ fn a_failure_says_why_in_an_alert_and_opens_nothing() {
     assert!(harness.state().commands().is_empty(), "nothing opens");
 }
 
-/// Where the platform shows no alert, Windows' until its task dialog is built, Get Sample
-/// Photos… is drawn disabled, saying why, as Help is where it would ask, and does nothing.
+/// Where the platform shows no alert, Get Sample Photos… is drawn disabled, saying why, as
+/// Help is where it would ask, and does nothing.
 #[test]
 fn without_alerts_get_sample_photos_rests_saying_why() {
     let home = Home::new("samples-no-alert");
-    let os = OperatingSystem::Windows;
+    let os = OperatingSystem::Unknown;
     let mut harness = sampled_on(os, FakeHost::on(os), settings::Help::default(), &home);
     alt(&mut harness, Key::H, Some("h"));
     let (enabled, _, _) = menu_line(&harness, Role::MenuItem, "Get Sample Photos…");
