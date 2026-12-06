@@ -540,12 +540,18 @@ pub(super) fn regions(
     // whole pixels, what the untiled resample reads, taken back through any turn, which
     // is that geometry's bounds (decision 25). Where the resample makes its whole stage,
     // `needed` holds the whole stage at full resolution instead, which whole-image passes
-    // cover though the resample's last row or column may go unread.
+    // cover though the resample's last row or column may go unread, and which the untiled
+    // plan makes where only turns and mirrors come before the resample.
     let mut asked = None;
     let mut staged = vec![None; ordered.len()];
     // The resample once the walk has crossed its place: the region it makes at the
     // export's scale in its own stage, and its plans from that stage at full resolution.
     let mut resampled: Option<AtSize> = None;
+    // Whether every geometry before the resample is of whole pixels, a turn or a mirror.
+    let turns_only = geometries[..place]
+        .iter()
+        .flatten()
+        .all(|geometry| geometry.whole_pixels());
     let cross = |wanted: &mut [u32; 4],
                  needed: &mut [u32; 4],
                  asked: &mut Option<[u32; 4]>,
@@ -575,13 +581,23 @@ pub(super) fn regions(
         };
         if !past {
             let whole = *needed == [0, 0, stage_scaled[0], stage_scaled[1]];
+            let whole_plan = *wanted == *needed;
             *asked = Some(at_size.input_region());
             *needed = match whole {
                 true => [0, 0, stage_full[0], stage_full[1]],
                 false => at_size.input_region(),
             };
             at_size.region = *wanted;
-            *wanted = at_size.input_region();
+            // Where only turns and mirrors come before it, the untiled plan makes the
+            // whole stage there, as without geometry, so the whole-image passes before the
+            // resample cover what they are laid out as, and the resample reads its region
+            // of it. A tile makes what its resample reads, and so does the untiled plan
+            // before a geometry that interpolates or crops, which makes its output from
+            // its bounds alone.
+            *wanted = match whole && whole_plan && turns_only {
+                true => *needed,
+                false => at_size.input_region(),
+            };
         } else {
             at_size.region = *wanted;
         }

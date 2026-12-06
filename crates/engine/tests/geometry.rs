@@ -35,6 +35,7 @@ use apertrust_engine::export::{Tiling, export, export_at};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::picker::{Geometries, Place, Region};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe, Pipeline, Plan, PlanError};
+use apertrust_engine::resample::input_length;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::ashift::{self, Ashift};
 use apertrust_operations::bloom::Bloom;
@@ -1391,7 +1392,8 @@ fn an_export_at_a_size_resamples_a_turned_photo() {
 fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
     // Haze removal (camera RGB 14) builds its estimate in a first round of tiles of its
     // own stage, the photo before orientation (16) turns it: a turned raw's tiled export,
-    // at full size and at half without high quality, is its whole export, bit for bit.
+    // at full size, at half and a third without high quality and at a third with it, is
+    // its whole export, bit for bit.
     use apertrust_operations::hazeremoval::{self, HazeRemoval};
     let gpu = gpu();
     let raw = photo();
@@ -1421,16 +1423,19 @@ fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
                 size
             }
         };
-        // With high quality at a third, finalscale reads a row or a column short of the
-        // turned image, which haze removal before the turn still covers whole: it plans,
-        // whole and tiled. Its tiles are not yet the whole export there, a turn or none:
-        // haze removal's first round at full resolution before finalscale differs from
-        // its whole-image estimate when finalscale reads a row short (#1139).
+        // At a third, the resample after haze removal, or with high quality finalscale's,
+        // reads a row or a column short of its stage, which haze removal before the turn
+        // still makes and covers whole, untiled as in its first round of tiles.
         for resample in [
             None,
             Some(pipeline::Resample {
                 output: at(0.5),
                 scale: 0.5,
+                finalscale: false,
+            }),
+            Some(pipeline::Resample {
+                output: at(1.0 / 3.0),
+                scale: (1.0f64 / 3.0) as f32,
                 finalscale: false,
             }),
             Some(pipeline::Resample {
@@ -1454,11 +1459,89 @@ fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
             for tiles in [[24, 20], [37, 29]] {
                 let tiled = exported(Tiling::Tiles(tiles));
                 assert_eq!(tiled.rounds, 2);
-                if resample.is_some_and(|resample| resample.finalscale) {
-                    continue;
-                }
                 let difference = first_difference(&tiled.pixels, &whole.pixels);
                 assert_eq!(difference, None, "{bits}, {resample:?}, tiles of {tiles:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn whole_image_passes_after_a_turn_cover_their_stage_before_finalscale() {
+    // With high quality at a third, finalscale reads a row or a column short of the turned
+    // image, and after a turn those rows and columns lie elsewhere in the stage before it.
+    // The tone equalizer after orientation still makes and covers its whole stage before
+    // finalscale, as without a turn: the export is the full-size export downscaled, and
+    // its tiles, whose first round covers that stage, are the whole export, bit for bit.
+    // The plans end before colorout, so finalscale's resample is the last thing each
+    // export does.
+    let gpu = gpu();
+    let raw = photo();
+    let scale = 1.0f64 / 3.0;
+    for warp in [false, true] {
+        for bits in 1..8u32 {
+            let mut instances = oriented(&raw, bits + 1);
+            if warp {
+                instances = with_ashift(instances);
+            }
+            instances.push(Instance {
+                operation: &ToneEqual,
+                params: tone_equalizer(),
+            });
+            instances.retain(|instance| {
+                let slot = instance.operation.manifest().slot;
+                slot.pipeline_order(&pipeline::FINALSCALE).is_lt()
+            });
+            instances.sort_by(|a, b| {
+                let (a, b) = (a.operation.manifest(), b.operation.manifest());
+                a.slot.pipeline_order(&b.slot)
+            });
+            let at_full_size = raw.export(&gpu, &instances, Tiling::Whole);
+            let full = [at_full_size.desc.width, at_full_size.desc.height];
+            let resample = pipeline::Resample {
+                output: full.map(|side| (scale * f64::from(side)).floor() as u32),
+                scale: scale as f32,
+                finalscale: true,
+            };
+            let exported = |tiling| {
+                pollster::block_on(export_at(
+                    &gpu,
+                    &instances,
+                    &raw.image(),
+                    raw.upload(&gpu),
+                    tiling,
+                    Some(resample),
+                ))
+                .unwrap()
+            };
+            let whole = exported(Tiling::Whole);
+            let upload = GpuImage::upload(&gpu, full[0], full[1], &at_full_size.pixels);
+            let downscaled = pollster::block_on(export_at(
+                &gpu,
+                &[],
+                &ImageContext::full(full[0], full[1]),
+                upload.unwrap(),
+                Tiling::Whole,
+                Some(resample),
+            ))
+            .unwrap();
+            let at = format!("orientation {bits}, rotate and perspective {warp}");
+            let tiled = [[24, 20], [17, 13]].map(|tiles| (tiles, exported(Tiling::Tiles(tiles))));
+            for (tiles, tiled) in &tiled {
+                assert!(tiled.tiles > 1 && tiled.rounds == 2, "{at}, {tiles:?}");
+            }
+            // After rotate and perspective, which makes its output from its bounds, the
+            // untiled plan makes only what finalscale reads, so after a turn the tone
+            // equalizer still covers part of its stage away from its corner: it plans,
+            // whole and tiled, but its tiles are not yet the whole export (#1138).
+            if warp {
+                continue;
+            }
+            let difference = first_difference(&whole.pixels, &downscaled.pixels);
+            assert_eq!(difference, None, "{at}: the full-size export downscaled");
+            for (tiles, tiled) in &tiled {
+                let difference = first_difference(&tiled.pixels, &whole.pixels);
+                assert_eq!(difference, None, "{at}, tiles of {tiles:?}");
             }
         }
     }
@@ -3093,6 +3176,78 @@ fn cropped(frame: [f32; 4], ratio: [i64; 2]) -> Instance<'static> {
     Instance {
         operation: &Crop,
         params: crop_values(frame, ratio),
+    }
+}
+
+#[test]
+fn a_high_quality_export_at_a_size_through_crop_tiles_as_it_runs_whole() {
+    // At finalscale's place after crop, which runs no pass, its output its input region
+    // moved: at a third finalscale reads a row or a column short of the window, and the
+    // untiled plan makes what it reads through crop. Bayer and X-Trans, whole and tiled,
+    // bit for bit.
+    let gpu = gpu();
+    for raw in [
+        photo(),
+        Raw::x_trans((120, 96), [1, 3, 116, 90], [4, 5, 108, 84]),
+    ] {
+        let image = raw.image();
+        for (frame, ratio) in [
+            ([0.213, 0.087, 0.677, 0.541], [0, 0]),
+            ([0.05, 0.04, 0.9503, 0.94142], [3, 2]),
+        ] {
+            let mut instances = raw.instances();
+            instances.push(cropped(frame, ratio));
+            let plan = pipeline::plan(
+                &instances,
+                &image,
+                raw.sensor(),
+                Pipe::Export,
+                &Limits::NONE,
+            );
+            let extent = plan.unwrap().extent();
+            for scale in [0.5, 1.0 / 3.0] {
+                let resample = pipeline::Resample {
+                    output: extent.map(|side| (scale * f64::from(side)).floor() as u32),
+                    scale: scale as f32,
+                    finalscale: true,
+                };
+                let at = format!("{:?}, {frame:?} {ratio:?} at {scale}", raw.declared);
+                // At a third finalscale reads a row or a column short of the window, where
+                // the untiled plan once asked crop for more than its input region.
+                let short = [0, 1].map(|axis| {
+                    let (output, image) = (resample.output[axis], extent[axis]);
+                    input_length(output, resample.scale, image, true) < image
+                });
+                assert!(
+                    scale == 0.5 || short.contains(&true),
+                    "{at}: finalscale reads the whole window"
+                );
+                let exported = |tiling| {
+                    pollster::block_on(export_at(
+                        &gpu,
+                        &instances,
+                        &image,
+                        raw.upload(&gpu),
+                        tiling,
+                        Some(resample),
+                    ))
+                    .unwrap_or_else(|error| panic!("{at}, {tiling:?}: {error}"))
+                };
+                let whole = exported(Tiling::Whole);
+                assert_eq!([whole.desc.width, whole.desc.height], resample.output);
+                // Halves and thirds of the output, off the workgroup's grid.
+                let [w, h] = resample.output;
+                for tiles in [
+                    [w.div_ceil(2), h.div_ceil(2)],
+                    [w.div_ceil(3), h.div_ceil(3)],
+                ] {
+                    let tiled = exported(Tiling::Tiles(tiles));
+                    assert!(tiled.tiles > 1, "{at}, tiles of {tiles:?}");
+                    let difference = first_difference(&tiled.pixels, &whole.pixels);
+                    assert_eq!(difference, None, "{at}, tiles of {tiles:?}");
+                }
+            }
+        }
     }
 }
 
