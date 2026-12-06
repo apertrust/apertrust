@@ -22,6 +22,13 @@ wayland-client = { version = "0.31.15", features = ["system"] }
 # colour-management protocol (`wayland_colour.rs`).
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 winit = { workspace = true, features = ["rwh_06", "wayland", "wayland-dlopen"] }
+# The X11 screen's ICC profile (`x11_colour.rs`): the root window's atoms and RandR's
+# monitors over a connection of its own, and colord's profile for the output over D-Bus;
+# the versions winit and AccessKit bring already.
+# colord's calls run to their end with async-io, the executor zbus's `async-io` brings.
+async-io = "2.6.0"
+x11rb = { version = "0.13.2", features = ["randr"] }
+zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The `control` line `application:openURLs:` writes (`opened.rs`).

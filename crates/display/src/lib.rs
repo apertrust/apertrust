@@ -111,6 +111,12 @@ mod shadow;
 mod title_bar;
 #[cfg(target_os = "linux")]
 mod wayland_colour;
+#[cfg(target_os = "linux")]
+#[expect(
+    dead_code,
+    reason = "wired into the screen's colour in #711's next commit"
+)]
+mod x11_colour;
 
 pub use alert::{AlertButton, ButtonRole, begin_alert};
 pub use console::attach_to_terminal;
