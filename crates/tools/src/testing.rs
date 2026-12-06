@@ -31,7 +31,7 @@ use crate::definition::{
     GroupKind, LineStart, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Row,
     SettingRow, Slider, Space, Tab, ToolDefinition, Unit, View, slider_step,
 };
-use crate::on_photo::{Mark, OperationGesture, Shape, Stage, Style};
+use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};

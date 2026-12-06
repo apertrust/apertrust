@@ -117,7 +117,7 @@ fn leaving_the_photo_ends_a_picker_and_keeps_an_adjust_photo_mode() {
 /// photo mode on.
 #[test]
 fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
-    use apertrust_engine::session::on_photo::{Mark, Shape, Style};
+    use apertrust_engine::session::photo_modes::{Mark, Shape, Style};
     let tools = apertrust_tools::TOOLS;
     let crop = Mark {
         shape: Shape::Outline(vec![[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]),
@@ -152,7 +152,7 @@ fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
 /// `which`, drawn by [`super::adjust::paint`]: the crop area, the photo outside it
 /// dimmed, and a line being drawn across it.
 fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
-    use apertrust_engine::session::on_photo::{Mark, Shape, Style};
+    use apertrust_engine::session::photo_modes::{Mark, Shape, Style};
     use eframe::egui;
     let [left, top, right, bottom] = [0.15, 0.12, 0.85, 0.88];
     let marks = [

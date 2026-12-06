@@ -22,7 +22,7 @@ use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
 
 use super::*;
-use on_photo::{Mark, Shape, Style};
+use photo_modes::{Mark, Shape, Style};
 
 static ROTATING: &[&dyn ProcessingTool] = &[&RotateAndPerspective];
 static BOTH: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &Exposure];

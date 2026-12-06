@@ -20,7 +20,7 @@
 
 use apertrust_engine::picker::DEFAULT_AREA;
 use apertrust_engine::session::PickerReading;
-use apertrust_engine::session::on_photo::{Mark, PhotoGesture, Shape, Style};
+use apertrust_engine::session::photo_modes::{Mark, PhotoGesture, Shape, Style};
 use apertrust_ui::Mode;
 use apertrust_ui::testing::{long_press, touch};
 use egui::{PointerButton, TouchPhase};

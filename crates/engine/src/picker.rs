@@ -46,8 +46,8 @@ use std::time::Instant;
 use apertrust_base::wire::Id;
 use apertrust_plugin::{Format, ImageContext, ImageDesc, Kernel, PassHeader};
 use apertrust_tools::ControlValue;
-use apertrust_tools::on_photo::Mark;
-pub use apertrust_tools::on_photo::PhotoGesture;
+use apertrust_tools::photo_modes::Mark;
+pub use apertrust_tools::photo_modes::PhotoGesture;
 pub use apertrust_tools::pick::{PickKeys, Reading, Region, Shown, Stats};
 use serde::{Deserialize, Serialize};
 
