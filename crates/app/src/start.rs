@@ -20,7 +20,8 @@
 //! the window its size; this draws what it holds and says what the person asked for.
 //!
 //! - A strip at the top, where the Mac's window buttons sit and, on Windows and Linux, the
-//!   close button the app draws; a drag on it moves the window.
+//!   close button the app draws; a drag on it moves the window, and where the app draws
+//!   the frame it keeps its areas for Windows' hit testing ([`HitAreas`]).
 //! - Two columns. The first third, on `sunken`, a `divider` rule at its end, holds
 //!   what a splash screen would: the full logo, the version cut at its `~`, the copyright
 //!   and what the app is; then room for a start-up status, which on Android without All
@@ -41,7 +42,9 @@
 use std::path::{Path, PathBuf};
 
 use apertrust_ui::Tip as _;
-use apertrust_ui::components::{Button, caption_button, focus_ring_centred, keep_keys, middle_cut};
+use apertrust_ui::components::{
+    Button, HitAreas, caption_button, focus_ring_centred, keep_keys, middle_cut,
+};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Icon, fonts, theme, tr, translator};
@@ -422,18 +425,26 @@ pub fn show(
         );
         end.add_space(crate::window::CAPTION_STYLE.end_margin());
         let name = tr(&ctx, "window-close");
-        if caption_button(
+        let button = caption_button(
             &mut end,
             Icon::Close,
             &name,
             true,
             crate::window::CAPTION_STYLE,
             &t,
-        )
-        .clicked()
-        {
+        );
+        if button.clicked() {
             asked.push(Asked::Close);
         }
+        // The strip is the title bar, the close button with egui's margin round it apart,
+        // for Windows' hit testing; no maximise button.
+        let margin = ui.style().interaction.interact_radius;
+        HitAreas {
+            bar: strip,
+            controls: vec![button.rect.expand(margin)],
+            maximise: None,
+        }
+        .keep(&ctx);
     }
     asked
 }

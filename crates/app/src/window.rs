@@ -26,7 +26,9 @@
 //!   inside its edges ([`CAPTION_BUTTONS`], [`RESIZE_BAND`], [`resize_press`]), unless the
 //!   system's title bar is chosen. What the Toolbar's empty areas ask of the window
 //!   ([`TitleBar`]) runs after the frame through the platform ([`WindowControl`],
-//!   [`System`], [`run_title_bar`]).
+//!   [`System`], [`run_title_bar`]). On Windows the system answers for the title bar
+//!   itself from the map each frame publishes ([`hit_map`]), egui's bands then giving way,
+//!   and the maximise button's pointer comes back to egui ([`CaptionPointer`]).
 //! - **Its input under a modal dialog** ([`under_modal`], [`reaches_under_modal`]) and after
 //!   a move handed to the system ([`release_after_drag`]).
 //! - **The photo area's size** held while the window resizes ([`Bounds`]).
@@ -34,9 +36,9 @@
 use std::path::Path;
 use std::time::Instant;
 
-use apertrust_display::{DoubleClick, WindowButtons};
+use apertrust_display::{CaptionEvent, DoubleClick, HitMap, PixelRect, WindowButtons};
 use apertrust_ui::Theme;
-use apertrust_ui::components::CaptionStyle;
+use apertrust_ui::components::{CaptionStyle, HitAreas};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu;
 
@@ -791,6 +793,108 @@ pub(crate) fn run_title_bar(
         }
         TitleBar::Minimise => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
         TitleBar::MaximiseOrRestore => maximise_or_restore(),
+    }
+}
+
+/// The map Windows' hit testing answers from (`apertrust_display::hit_test`): the title
+/// bar's `areas` drawn this frame, in points, at `ppp` pixels a point, the bar rounded
+/// inwards and its controls and the maximise button outwards, so a pixel partly on a control
+/// is the control's; and the bands `band` points wide inside the window's edges, where it
+/// resizes. Empty with neither, the whole window then the app's.
+pub(crate) fn hit_map(areas: Option<&HitAreas>, band: Option<f32>, ppp: f32) -> HitMap {
+    let inwards = |rect: egui::Rect| PixelRect {
+        left: (rect.left() * ppp).ceil() as i32,
+        top: (rect.top() * ppp).ceil() as i32,
+        right: (rect.right() * ppp).floor() as i32,
+        bottom: (rect.bottom() * ppp).floor() as i32,
+    };
+    let outwards = |rect: &egui::Rect| PixelRect {
+        left: (rect.left() * ppp).floor() as i32,
+        top: (rect.top() * ppp).floor() as i32,
+        right: (rect.right() * ppp).ceil() as i32,
+        bottom: (rect.bottom() * ppp).ceil() as i32,
+    };
+    HitMap {
+        caption: areas.map(|areas| inwards(areas.bar)),
+        holes: areas.map_or_else(Vec::new, |areas| {
+            areas.controls.iter().map(outwards).collect()
+        }),
+        maximise: areas.and_then(|areas| areas.maximise.as_ref().map(outwards)),
+        band: band.map(|band| (band * ppp).round().max(1.0) as i32),
+    }
+}
+
+/// Where a press of the maximise button is let go of when the pointer leaves it first, in
+/// points: outside the window, and further from the button than egui's click distance, so
+/// the press clicks nothing.
+const AWAY: egui::Pos2 = egui::pos2(-1000.0, -1000.0);
+
+/// The maximise button's pointer as Windows' hit testing hands it to the app
+/// (`apertrust_display::CaptionEvent`): Windows sends the pointer over the button as
+/// non-client messages, which egui never sees, so they are fed to egui as the pointer at
+/// the button's centre, and the button draws its hover and pressed looks and reports its
+/// click as the other caption buttons do.
+#[derive(Debug, Default)]
+pub(crate) struct CaptionPointer {
+    /// The maximise button's centre, in points, as the map last published placed it.
+    pub(crate) at: Option<egui::Pos2>,
+    /// Whether a press of it fed to egui is not yet let go of.
+    pressed: bool,
+}
+
+impl CaptionPointer {
+    /// egui's events for `events`, in order, at `ppp` pixels a point, the buttons with
+    /// `modifiers`: the pointer at the maximise button's centre as it comes onto it, gone as
+    /// it leaves, a press there let go of away from it ([`AWAY`]); a press and its release
+    /// at its centre; and the caption's right-click a secondary click where it was, as the
+    /// Toolbar's own empty areas take one, for the toolbar menu (decision 92). Nothing of
+    /// the button's where no map placed it.
+    pub(crate) fn input(
+        &mut self,
+        events: Vec<CaptionEvent>,
+        ppp: f32,
+        modifiers: egui::Modifiers,
+    ) -> Vec<egui::Event> {
+        use egui::{Event, PointerButton};
+        let button = |pos, button, pressed| Event::PointerButton {
+            pos,
+            button,
+            pressed,
+            modifiers,
+        };
+        let mut input = Vec::new();
+        for event in events {
+            match (event, self.at) {
+                (CaptionEvent::Hover(true), Some(at)) => input.push(Event::PointerMoved(at)),
+                (CaptionEvent::Hover(false), _) => {
+                    if std::mem::take(&mut self.pressed) {
+                        input.push(Event::PointerMoved(AWAY));
+                        input.push(button(AWAY, PointerButton::Primary, false));
+                    }
+                    input.push(Event::PointerGone);
+                }
+                (CaptionEvent::Press, Some(at)) => {
+                    self.pressed = true;
+                    input.push(Event::PointerMoved(at));
+                    input.push(button(at, PointerButton::Primary, true));
+                }
+                (CaptionEvent::Release, at) => {
+                    if std::mem::take(&mut self.pressed) {
+                        let at = at.unwrap_or(AWAY);
+                        input.push(Event::PointerMoved(at));
+                        input.push(button(at, PointerButton::Primary, false));
+                    }
+                }
+                (CaptionEvent::Menu((x, y)), _) => {
+                    let at = egui::pos2(x as f32, y as f32) / ppp;
+                    input.push(Event::PointerMoved(at));
+                    input.push(button(at, PointerButton::Secondary, true));
+                    input.push(button(at, PointerButton::Secondary, false));
+                }
+                (CaptionEvent::Hover(true) | CaptionEvent::Press, None) => {}
+            }
+        }
+        input
     }
 }
 

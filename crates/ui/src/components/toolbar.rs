@@ -55,7 +55,8 @@
 //! the window's own buttons where the system draws them there, as macOS does
 //! ([`Toolbar::start_inset`]), and reports a drag starting or a double-click on its empty
 //! areas, the same on every platform, for the app to move the window or do what the
-//! system does on a double-click. It
+//! system does on a double-click, and keeps where those areas, its controls and its
+//! maximise button are, for Windows' hit testing ([`HitAreas`]). It
 //! draws the caption buttons Windows and Linux need, minimise, maximise or restore and
 //! close, at its very end when asked, in either system's style ([`Toolbar::caption_buttons`],
 //! [`CaptionStyle`]). It knows nothing of platforms: the app says whether it is the title
@@ -715,7 +716,8 @@ impl<'a> Toolbar<'a> {
     /// reports [`ToolbarAction::MoveWindow`] once it has moved, never on the press, so a
     /// double-click stays one and reports [`ToolbarAction::TitleBarDoubleClick`]. Its
     /// buttons take their presses as before; the spaces and the status slots count as
-    /// empty but for the save warning and the spinner.
+    /// empty but for the save warning and the spinner. It keeps where it was drawn, its
+    /// controls and its maximise button for the system's hit testing ([`HitAreas`]).
     pub fn title_bar(mut self, on: bool) -> Self {
         self.title_bar = on;
         self
@@ -1489,6 +1491,16 @@ impl<'a> Toolbar<'a> {
         }
         // The well is no empty area, between its buttons too.
         controls.extend(well_rect);
+        // Where the panel is the title bar, what the system's hit testing needs of it.
+        if self.title_bar {
+            let margin = ui.style().interaction.interact_radius;
+            HitAreas {
+                bar,
+                controls: controls.iter().map(|rect| rect.expand(margin)).collect(),
+                maximise: captions.get(1).copied(),
+            }
+            .keep(&ctx);
+        }
         // The focus asked for, on the first of those entries that can take it.
         let wanted = (self.focus.iter()).find_map(|at| {
             let found = focusable.iter().find(|(entry, _)| *entry == Some(*at));
@@ -1767,6 +1779,38 @@ fn menu_click(ui: &Ui, bar: Rect) -> Option<(Pos2, bool)> {
     // caller takes where it opens a menu.
     let at = touch::long_press(ui.ctx()).filter(|at| on_bar(*at))?;
     Some((at, false))
+}
+
+/// Where the window's title bar was drawn this pass, in points, for the system's hit
+/// testing (`docs/gui.md`, Windows' and Linux's frames; decision 39): the bar, every control
+/// in it with egui's margin round it ([`egui::style::Interaction::interact_radius`]),
+/// disabled ones included, which are no empty area, and the maximise button where the
+/// caption buttons are drawn. The Toolbar keeps its own as it draws while it is the title
+/// bar ([`Toolbar::title_bar`]), not while it is customised; another strip drawn as the
+/// title bar, as the start window's, keeps its own ([`HitAreas::keep`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HitAreas {
+    pub bar: Rect,
+    pub controls: Vec<Rect>,
+    pub maximise: Option<Rect>,
+}
+
+impl HitAreas {
+    /// Keeps these as the title bar drawn in this pass.
+    pub fn keep(self, ctx: &egui::Context) {
+        let pass = ctx.cumulative_pass_nr();
+        ctx.data_mut(|d| d.insert_temp(hit_areas_id(), (pass, self)));
+    }
+
+    /// The title bar drawn in this pass; None where none was.
+    pub fn drawn(ctx: &egui::Context) -> Option<HitAreas> {
+        let kept = ctx.data(|d| d.get_temp::<(u64, HitAreas)>(hit_areas_id()));
+        kept.and_then(|(pass, areas)| (pass == ctx.cumulative_pass_nr()).then_some(areas))
+    }
+}
+
+fn hit_areas_id() -> Id {
+    Id::unique("apertrust-ui title bar hit areas")
 }
 
 /// What a press of the menu button asks for.

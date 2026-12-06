@@ -37,7 +37,12 @@
 //! the traffic lights in it, [`content_never_moves_window`] and [`start_window_drag`]
 //! leave moving the window to the app, [`title_bar_double_click`] reads what a
 //! double-click on it should do, and [`zoom_window`] zooms.
-//! Windows' and Linux's frames are still the system's.
+//! On Windows, where the app draws the frame, [`hit_test()`] subclasses the window's
+//! procedure to answer `WM_NCHITTEST` from the [`HitMap`] the app publishes each frame, so
+//! the Toolbar's empty areas are the system's caption, its maximise button the system's,
+//! with Windows 11's snap layouts flyout, and the bands inside the edges its sizing border;
+//! the maximise button's non-client hover, press and release, and a right-click on the
+//! caption, come back to the app as [`CaptionEvent`]s. Linux's frame is the app's alone.
 //!
 //! On macOS the menu bar is muda's, and for what muda cannot do
 //! [`no_system_full_screen_item`] keeps AppKit's own full-screen item out of it and
@@ -94,7 +99,7 @@
 
 #![allow(
     unsafe_code,
-    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal and the reading of its animation setting, the instance's named pipe, its server's user and the foreground right, and the monitor's colour: its display configuration, profile and a hidden window and event hook to follow it; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface and read its screen's colour; on Android, the activity's reference borrowed for JNI and its native method registered"
+    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal and the reading of its animation setting, the subclass that answers the window's hit tests and hands the maximise button's pointer to the app, the instance's named pipe, its server's user and the foreground right, and the monitor's colour: its display configuration, profile and a hidden window and event hook to follow it; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface and read its screen's colour; on Android, the activity's reference borrowed for JNI and its native method registered"
 )]
 
 mod alert;
@@ -102,6 +107,7 @@ mod alert;
 pub mod android;
 mod console;
 mod dialog;
+mod hit_test;
 pub mod instance;
 #[cfg(any(target_os = "android", test))]
 mod meminfo;
@@ -127,6 +133,7 @@ pub use dialog::set_parent;
 pub use dialog::{
     begin_sheet, end_sheet, full_screen_auxiliary, keep_out_of_tabs, show_without_focus,
 };
+pub use hit_test::{CaptionEvent, Edge, Hit, HitMap, HitTesting, PixelRect, hit, hit_test};
 pub use menu_bar::{handling_key_repeat, no_system_full_screen_item};
 pub use motion::reduce_motion;
 #[cfg(target_os = "android")]
@@ -193,6 +200,9 @@ pub enum Error {
     NoDelegate,
     #[error("the application's delegate is not winit's")]
     UnknownDelegate,
+    #[cfg(windows)]
+    #[error("the window's procedure could not be subclassed")]
+    Subclass,
 }
 
 /// Tags the window's surface as holding `space`, so the system colour-manages it to the

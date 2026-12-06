@@ -15,9 +15,11 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The app's window frame as the shell draws it: the Toolbar as title bar, caption buttons,
-//! bands and the shadow.
+//! bands, Windows' hit map and the shadow.
 
 use super::*;
+use crate::window::RESIZE_BAND;
+use apertrust_display::{CaptionEvent, HitMap, PixelRect};
 
 /// Whether the last frame asked the window for `command`.
 fn asked(harness: &Harness<'_, Bench>, command: &egui::ViewportCommand) -> bool {
@@ -291,4 +293,204 @@ fn the_window_is_shadowed_only_with_the_app_s_frame_unmaximised() {
     assert_eq!(look.offset, [0.0, 3.0]);
     assert_eq!((look.blur, look.spread), (18.0, 1.5));
     assert_eq!(look.color, shadow.color.to_array());
+}
+
+/// The bench on Windows, the Toolbar the title bar with its caption buttons, at `scale`
+/// pixels a point, the system asking the app's hit map.
+fn hit_tested(scale: f32) -> Harness<'static, Bench> {
+    let size = egui::vec2(1200.0, 600.0);
+    let mut harness = bench_in(OperatingSystem::Windows, &Settings::default(), size, scale);
+    harness.state_mut().shell.caption_buttons = true;
+    harness.state_mut().shell.caption_style = CaptionStyle::Windows;
+    harness.state().stand.set_hit_testing(true);
+    harness.run();
+    harness
+}
+
+/// The system sends `events` to the maximise button or the caption, then one frame runs
+/// with its input through the app's own `raw_input_hook`, as eframe runs it before each
+/// frame, which kittest does not.
+fn caption_frame(harness: &mut Harness<'_, Bench>, events: impl IntoIterator<Item = CaptionEvent>) {
+    harness.state().stand.caption(events);
+    let ctx = harness.ctx.clone();
+    let mut input = std::mem::take(harness.input_mut());
+    eframe::App::raw_input_hook(&mut harness.state_mut().app, &ctx, &mut input);
+    *harness.input_mut() = input;
+    harness.step();
+}
+
+#[test]
+fn the_maximise_button_s_non_client_events_click_it() {
+    let mut harness = hit_tested(1.0);
+    let maximise = harness
+        .get_by_role_and_label(Role::Button, "Maximise")
+        .rect();
+    assert_eq!(harness.state().caption.at, Some(maximise.center()));
+    let zoom = egui::ViewportCommand::Maximized(true);
+    // The pointer comes onto it, so it draws its hover, then presses and lets go: one click.
+    caption_frame(&mut harness, [CaptionEvent::Hover(true)]);
+    let at = harness.ctx.input(|i| i.pointer.latest_pos());
+    assert_eq!(at, Some(maximise.center()));
+    caption_frame(&mut harness, [CaptionEvent::Press]);
+    assert!(!asked(&harness, &zoom));
+    caption_frame(&mut harness, [CaptionEvent::Release]);
+    assert!(asked(&harness, &zoom));
+    harness.step();
+    assert!(!asked(&harness, &zoom));
+    // A press that leaves the button before its release clicks nothing.
+    harness.run_steps(30);
+    for events in [
+        vec![CaptionEvent::Hover(true)],
+        vec![CaptionEvent::Press],
+        vec![CaptionEvent::Hover(false)],
+        vec![CaptionEvent::Release],
+    ] {
+        caption_frame(&mut harness, events.clone());
+        assert!(!asked(&harness, &zoom), "{events:?}");
+    }
+    assert_eq!(harness.ctx.input(|i| i.pointer.latest_pos()), None);
+}
+
+#[test]
+fn the_hit_map_follows_the_scale() {
+    let mut harness = hit_tested(1.5);
+    harness.run();
+    let map = harness.state().stand.hit_map().expect("published");
+    // The bar rounded inwards, the controls outwards.
+    let pixels = |rect: egui::Rect, inwards: bool| {
+        let rect = rect * 1.5;
+        let (min, max) = if inwards {
+            (rect.min.ceil(), rect.max.floor())
+        } else {
+            (rect.min.floor(), rect.max.ceil())
+        };
+        PixelRect {
+            left: min.x as i32,
+            top: min.y as i32,
+            right: max.x as i32,
+            bottom: max.y as i32,
+        }
+    };
+    assert_eq!(map.caption, Some(pixels(toolbar(&harness), true)));
+    let maximise = harness.get_by_role_and_label(Role::Button, "Maximise");
+    assert_eq!(map.maximise, Some(pixels(maximise.rect(), false)));
+    // Undo, disabled, with egui's 5-point margin, at the same scale.
+    let undo = harness.get_by_role_and_label(Role::Button, "Undo").rect();
+    assert!(
+        map.holes.contains(&pixels(undo.expand(5.0), false)),
+        "{undo:?}"
+    );
+    assert_eq!(map.band, Some(9));
+    // Where the system answers for the edges, egui's bands give way.
+    assert_eq!(harness.state().egui_resize_band(), None);
+    harness.state().stand.set_hit_testing(false);
+    assert_eq!(harness.state().egui_resize_band(), Some(RESIZE_BAND));
+}
+
+#[test]
+fn no_hit_map_while_a_popup_or_a_modal_window_is_open_or_in_full_screen() {
+    let mut harness = hit_tested(1.0);
+    let published = |harness: &Harness<'_, Bench>| harness.state().stand.hit_map();
+    assert!(published(&harness).is_some_and(|map| map.caption.is_some()));
+    // The menu button's menu, hanging over the bar.
+    harness.get_by_role_and_label(Role::Button, "Menu").click();
+    harness.run();
+    assert!(menu_open(&harness, "Menu"));
+    assert_eq!(published(&harness), Some(HitMap::default()));
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(!menu_open(&harness, "Menu"));
+    assert!(published(&harness).is_some_and(|map| map.caption.is_some()));
+    // Settings, a modal window, which keeps the main window's input: no caption to move it.
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
+    harness.run();
+    assert!(harness.state().settings_open());
+    assert_eq!(published(&harness), Some(HitMap::default()));
+    harness.state().host.gone(None);
+    harness.run();
+    assert!(!harness.state().settings_open());
+    assert!(published(&harness).is_some_and(|map| map.caption.is_some()));
+    // About, drawn over the window by egui, and a file chooser asking: none either.
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.about.open(&ctx);
+    harness.run();
+    assert_eq!(published(&harness), Some(HitMap::default()));
+    harness.state_mut().shell.about = Default::default();
+    harness.run();
+    assert!(published(&harness).is_some_and(|map| map.caption.is_some()));
+    harness.state().stand.person().asking = true;
+    harness.run();
+    assert_eq!(published(&harness), Some(HitMap::default()));
+    harness.state().stand.person().asking = false;
+    harness.run();
+    assert!(published(&harness).is_some_and(|map| map.caption.is_some()));
+    // Maximised, the title bar without the bands.
+    let root = harness.input_mut().viewports.entry(egui::ViewportId::ROOT);
+    root.or_default().maximized = Some(true);
+    harness.run();
+    let map = published(&harness).expect("published");
+    assert!(map.caption.is_some() && map.maximise.is_some());
+    assert_eq!(map.band, None);
+    // In full screen, nothing.
+    let root = harness.input_mut().viewports.entry(egui::ViewportId::ROOT);
+    let root = root.or_default();
+    (root.maximized, root.fullscreen) = (Some(false), Some(true));
+    harness.run();
+    assert_eq!(published(&harness), Some(HitMap::default()));
+}
+
+/// The pointer leaving the maximise button straight for Close within one frame: the app's
+/// own move keeps it there, so Close shows its hover, never lost to the leave.
+#[test]
+fn the_pointer_handed_from_maximise_to_close_in_one_frame_stays_on_close() {
+    let mut harness = hit_tested(1.0);
+    let close = harness.get_by_role_and_label(Role::Button, "Close").rect();
+    caption_frame(&mut harness, [CaptionEvent::Hover(true)]);
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(close.center()));
+    caption_frame(&mut harness, [CaptionEvent::Hover(false)]);
+    let at = harness.ctx.input(|i| i.pointer.latest_pos());
+    assert_eq!(at, Some(close.center()));
+    // Pressed on maximise and moved onto Close with the button held: the press is let go
+    // of away from it, clicking nothing, and the pointer stays on Close.
+    let zoom = egui::ViewportCommand::Maximized(true);
+    harness.run_steps(30);
+    caption_frame(&mut harness, [CaptionEvent::Hover(true)]);
+    caption_frame(&mut harness, [CaptionEvent::Press]);
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(close.center()));
+    caption_frame(&mut harness, [CaptionEvent::Hover(false)]);
+    let at = harness.ctx.input(|i| i.pointer.latest_pos());
+    assert_eq!(at, Some(close.center()));
+    assert!(!asked(&harness, &zoom));
+    // And back, from Close onto maximise within one frame: the pointer is on maximise.
+    let maximise = harness.state().caption.at.expect("the maximise button");
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::PointerMoved(close.center()));
+    caption_frame(&mut harness, [CaptionEvent::Hover(true)]);
+    let at = harness.ctx.input(|i| i.pointer.latest_pos());
+    assert_eq!(at, Some(maximise));
+}
+
+/// Decision 92: a right-click on the caption, which Windows hands the app in physical
+/// pixels in place of opening its window menu, opens the toolbar menu where it was let go.
+#[test]
+fn a_right_click_on_the_caption_opens_the_toolbar_menu() {
+    let mut harness = hit_tested(1.5);
+    let empty = empty_point(&harness);
+    let at = empty * 1.5;
+    harness.run_steps(30);
+    caption_frame(
+        &mut harness,
+        [CaptionEvent::Menu((at.x as i32, at.y as i32))],
+    );
+    harness.run();
+    assert!(harness.state().stand.window().menus.is_empty());
+    harness.get_by_label("Customise toolbar…");
 }

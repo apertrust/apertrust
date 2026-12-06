@@ -17,7 +17,8 @@
 //! The platform as the app's frame reaches it (decision 120): the open dialog, the
 //! window's gestures on its title bar, the files the system asks the app to open with
 //! the Dock icon's click, the system's preference for less motion, and the system's
-//! browser, which Help opens the Apertrust Guide in (decision 97). [`Desktop`] is
+//! browser, which Help opens the Apertrust Guide in (decision 97), and on Windows the
+//! system's hit testing of the title bar the app draws (decision 39). [`Desktop`] is
 //! the platform's own, made by `App::new`; the tests' stand-in is
 //! `testing::platform::Standing`. Everything else that takes eframe's frame (the colour
 //! tag, the window's buttons and shadow, the surface, the start window's reshape) does
@@ -25,6 +26,7 @@
 
 use std::path::PathBuf;
 
+use apertrust_display::{CaptionEvent, HitMap, HitTesting};
 use eframe::egui;
 
 use crate::dialog_host::Parent;
@@ -69,15 +71,39 @@ pub(crate) trait Platform {
 
     /// Opens `url` in the system's browser, as Help opens the Apertrust Guide.
     fn open_url(&mut self, url: &str, ctx: &egui::Context);
+
+    /// Answers the system's hit tests from `map` from now on, where it asks the app
+    /// (Windows): where the title bar, its maximise button and the resize bands are.
+    fn hit_map(&mut self, map: HitMap);
+
+    /// Whether the system asks the app's hit map ([`Platform::hit_map`]), whose resize
+    /// bands then take the place of egui's.
+    fn hit_testing(&self) -> bool;
+
+    /// What the pointer did to the maximise button and the caption since the last look,
+    /// which the system sent as non-client messages.
+    fn caption_events(&mut self) -> Vec<CaptionEvent>;
 }
 
 /// The platform the app runs on: rfd's open dialog ([`dialogs::Native`]), the window's
-/// own moves and zoom ([`System`]), and `apertrust-display`'s opens and preference for
-/// less motion.
-#[derive(Default)]
+/// own moves and zoom ([`System`]), and `apertrust-display`'s opens, preference for less
+/// motion and hit testing.
 pub(crate) struct Desktop {
     /// The open dialog's answer on its way, while it asks.
     asking: Option<dialogs::Asking>,
+    /// The window's hit testing, where it was installed ([`Desktop::new`]).
+    hit_testing: Option<HitTesting>,
+}
+
+impl Desktop {
+    /// The platform of the window `hit_testing` answers for, None where it could not be
+    /// installed.
+    pub(crate) fn new(hit_testing: Option<HitTesting>) -> Desktop {
+        Desktop {
+            asking: None,
+            hit_testing,
+        }
+    }
 }
 
 impl Platform for Desktop {
@@ -125,5 +151,19 @@ impl Platform for Desktop {
     /// the frame.
     fn open_url(&mut self, url: &str, ctx: &egui::Context) {
         ctx.open_url(egui::OpenUrl::new_tab(url));
+    }
+
+    fn hit_map(&mut self, map: HitMap) {
+        if let Some(hit_testing) = &self.hit_testing {
+            hit_testing.publish(map);
+        }
+    }
+
+    fn hit_testing(&self) -> bool {
+        self.hit_testing.as_ref().is_some_and(HitTesting::installed)
+    }
+
+    fn caption_events(&mut self) -> Vec<CaptionEvent> {
+        (self.hit_testing.as_ref()).map_or_else(Vec::new, HitTesting::take_events)
     }
 }
