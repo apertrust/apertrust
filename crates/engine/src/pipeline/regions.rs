@@ -59,7 +59,10 @@ pub(super) fn detail_tiles(at: &Planning, whole: &Plan) -> Result<Option<Plan>, 
     };
     let (start, output) = match regions {
         Some(regions) => (regions.region, regions.start.scaled),
-        None => (region, at_scale(made.extent, scale)),
+        None => {
+            let fitted = detail_fitted(made.extent, scale, at.as_region);
+            (region, at_scale(made.extent, fitted))
+        }
     };
     let source = [full.width, full.height];
     let mut edge = 8192;
@@ -483,11 +486,11 @@ pub(super) fn regions(
             [0, 0, resample.output[0], resample.output[1]],
         ),
         Pipe::Tile { region, resample } => (1.0, resample.map_or(1.0, |r| r.scale), region),
-        // Every stage at the detail's scale, as the fitted viewport at that scale has them
-        // (decision 99).
+        // Every stage at the scale the fitted viewport of the detail's size has them,
+        // where one has it (`detail_fitted`; decision 99).
         Pipe::Detail { region, scale } => {
             let operations = detail_scale(extent, scale, as_region);
-            (scale, operations, region)
+            (detail_fitted(extent, scale, as_region), operations, region)
         }
         Pipe::Viewport { width, height } => {
             let fitted = fit_scale((extent[0], extent[1]), (width, height));
@@ -730,6 +733,28 @@ pub(crate) fn fit_scale(image: (u32, u32), bounds: (u32, u32)) -> f64 {
 /// [`fit`] makes, and with geometry every stage at the viewport's scale (decision 16).
 pub(crate) fn at_scale(extent: [u32; 2], scale: f64) -> [u32; 2] {
     extent.map(|side| ((side as f64 * scale).round() as u32).max(1))
+}
+
+/// The scale a detail at `scale` of an output image `extent` at full resolution sizes its
+/// stages at (decision 99): the fitted viewport's of the output's size at `scale`, the
+/// smaller of its sides' ratios after rounding, as [`Pipe::Viewport`] fits it, which at
+/// 50% of an odd side is not quite `scale`, so a geometry reads a stage of the viewport's
+/// size; `scale` itself where the viewport fitted to that size by its smaller ratio has
+/// another, its other side a pixel short. Either way the output is `at_scale(extent, scale)`, where the view places the
+/// detail's region. A detail's whole-image plan and its rounds, planned without the
+/// geometries after the operation whose results they are, take their region's
+/// (`as_region`).
+pub(super) fn detail_fitted(extent: [u32; 2], scale: f64, as_region: Option<AsRegion>) -> f64 {
+    if let Some(region) = as_region {
+        return region.fitted;
+    }
+    let size = at_scale(extent, scale);
+    let fitted = fit_scale((extent[0], extent[1]), (size[0], size[1]));
+    if at_scale(extent, fitted) == size {
+        fitted
+    } else {
+        scale
+    }
 }
 
 /// The scale a detail at `scale` of an output image `extent` at full resolution runs its

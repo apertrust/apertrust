@@ -56,8 +56,8 @@ pub use plan::{
 #[cfg(test)]
 use regions::ViewportTile;
 use regions::{
-    Regions, Staged, Tiling, detail_scale, detail_tiles, footprints, region_tiles, regions,
-    viewport_split, viewport_tiles, within,
+    Regions, Staged, Tiling, detail_fitted, detail_scale, detail_tiles, footprints, region_tiles,
+    regions, viewport_split, viewport_tiles, within,
 };
 pub(crate) use regions::{
     SMALLEST_TILE, at_scale, detail_bytes, fit, fit_scale, fitted_beside, reads_the_whole_image,
