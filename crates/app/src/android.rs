@@ -53,6 +53,10 @@
 //! ([`documents`]); the log window's save dialog answers as a cancel. **Import's sources**
 //! are the volumes Android reports ([`volumes`]).
 //!
+//! **Another app's open,** `ACTION_VIEW` as the app starts or while it runs, opens as a drop
+//! of the file would where its URI maps to a path, and is refused otherwise ([`opened`];
+//! decision 122, step 6).
+//!
 //! What a step after this one builds is left out: Touch mode (step 5).
 
 pub(crate) mod documents;
@@ -66,6 +70,7 @@ pub(crate) mod font_size;
 mod insets;
 #[cfg(target_os = "android")]
 mod machine;
+mod opened;
 #[cfg(target_os = "android")]
 mod pause;
 #[cfg(target_os = "android")]

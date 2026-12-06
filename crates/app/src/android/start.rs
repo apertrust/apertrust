@@ -61,9 +61,9 @@ fn android_main(app: AndroidApp) {
         eprintln!("apertrust: {flag}: Android's folders are the app's own");
         std::process::exit(2);
     }
-    // A picker's result comes back through the activity's native method.
-    if let Err(e) = apertrust_display::android::receive_picked(&app) {
-        eprintln!("apertrust: the pickers' results cannot come back: {e}");
+    // A picker's result and a new intent come back through the activity's native methods.
+    if let Err(e) = apertrust_display::android::receive_from_activity(&app) {
+        eprintln!("apertrust: the pickers' results and new intents cannot come back: {e}");
     }
     let device = Device {
         smallest_width_dp: app.config().smallest_screen_width_dp(),
@@ -111,13 +111,14 @@ pub(crate) fn with_android_app<T>(builder: &mut EventLoopBuilder<T>) {
 
 /// Gives the main window's context `ctx` the soft keyboard's text, lays it out within the
 /// system bars and has its type follow Font size; reads whether the app has All files
-/// access, before the app opens anything.
+/// access, before the app opens anything, then takes what another app opened with it.
 pub(crate) fn install(ctx: &egui::Context) {
     super::files::check();
     if let Some((app, _)) = STARTED.get() {
         super::text::install(ctx, app.clone());
         super::insets::install(ctx, app.clone());
         super::font_size::install(ctx, app.clone());
+        super::opened::receive(app, ctx);
     }
 }
 

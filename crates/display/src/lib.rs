@@ -78,7 +78,9 @@
 //! On Android, `android` reads through JNI what the app needs of the activity: the
 //! intent's `args` extra, its command line, the device's memory for the check at start, the
 //! no-backup folder the cache is kept in and `ANDROID_ID`, which the machine id is worked out
-//! from (decision 122). The desktop's calls do nothing there, or are left out.
+//! from (decision 122); and the URI another app asks the app to open, whose path the app gives
+//! back as an opened file (`give_opened_files`). The desktop's calls do nothing there, or are
+//! left out.
 //!
 //! On Windows the app is a windowed program, with no console of its own:
 //! [`attach_to_terminal`] attaches it to the terminal it was started from, so what it
@@ -125,6 +127,8 @@ pub use dialog::{
 };
 pub use menu_bar::{handling_key_repeat, no_system_full_screen_item};
 pub use motion::reduce_motion;
+#[cfg(target_os = "android")]
+pub use opened::give_opened_files;
 pub use opened::{
     on_opened_files, on_reopen, receive_opened_files, receive_reopen, take_opened_files,
     take_reopened,

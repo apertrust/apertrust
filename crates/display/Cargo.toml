@@ -49,6 +49,8 @@ objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["
 # GameActivity's Java side in the APK (packaging/android) are one version's.
 android-activity = { version = "=0.6.1", features = ["game-activity"] }
 jni = "0.22.4"
+# The `control` line a new intent that cannot be read writes (`android.rs`).
+tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # The console calls that attach the windowed app to the terminal it was started from

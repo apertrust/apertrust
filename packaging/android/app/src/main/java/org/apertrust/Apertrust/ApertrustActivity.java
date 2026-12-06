@@ -22,8 +22,8 @@ import com.google.androidgamesdk.GameActivity;
 /**
  * The app's activity: GameActivity, which loads libapertrust.so and runs its android_main
  * (decision 122). It only forwards: it starts on its own thread an intent Rust built, and
- * hands Rust what native code cannot receive, a system picker's result; a new intent will
- * follow. It holds no other logic.
+ * hands Rust what native code cannot receive, a system picker's result and a new intent.
+ * It holds no other logic.
  */
 public class ApertrustActivity extends GameActivity {
     /** Starts intent, which Rust built, on the activity's thread; its result comes back
@@ -43,6 +43,21 @@ public class ApertrustActivity extends GameActivity {
         }
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        try {
+            newIntent(intent);
+        } catch (UnsatisfiedLinkError e) {
+            // An intent coming before Rust has given newIntent its code, as the app
+            // starts, is lost, as is one before the main window is made.
+        }
+    }
+
     /** A system picker's result, handed to Rust (apertrust-display's android.rs). */
     private native void picked(int requestCode, int resultCode, Intent data);
+
+    /** A new intent, another app opening a file with the app as it runs, handed to Rust
+     * (apertrust-display's android.rs). */
+    private native void newIntent(Intent intent);
 }

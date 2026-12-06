@@ -35,6 +35,10 @@
 //!
 //! Windows and Linux pass the files as arguments, alone, which the app reads itself; there
 //! nothing arrives here, and no app runs without a window.
+//!
+//! On Android another app opens a file with Apertrust by an intent, `ACTION_VIEW`, as it
+//! starts or while it runs; the app maps its URI to a path and gives it here
+//! (`give_opened_files`), to be taken as Finder's files are (decision 122).
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -59,7 +63,10 @@ fn opened() -> std::sync::MutexGuard<'static, Opened> {
 
 /// Keeps `files`, an event's, after those of earlier ones not yet taken, each path once,
 /// and wakes the app. An event with no file keeps nothing.
-#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "android", test)),
+    allow(dead_code)
+)]
 fn deliver(files: Vec<PathBuf>) {
     if files.is_empty() {
         return;
@@ -82,8 +89,16 @@ pub fn take_opened_files() -> Option<Vec<PathBuf>> {
     opened().files.take()
 }
 
+/// Keeps `files` for the app to take, as an open-documents event's are, and wakes it: on
+/// Android, the path another app's `ACTION_VIEW` names, which the app maps from its URI.
+#[cfg(target_os = "android")]
+pub fn give_opened_files(files: Vec<PathBuf>) {
+    deliver(files);
+}
+
 /// `wake` is called as files arrive, so the app takes them though it is idle; it is
-/// called on the main thread, with nothing of this module's held but its lock.
+/// called on the main thread, with nothing of this module's held but its lock; on Android,
+/// on the thread the open arrives on.
 pub fn on_opened_files(wake: impl Fn() + Send + 'static) {
     opened().wake = Some(Box::new(wake));
 }
