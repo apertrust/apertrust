@@ -752,24 +752,46 @@ pub(crate) fn at_scale(extent: [u32; 2], scale: f64) -> [u32; 2] {
 }
 
 /// The scale a detail at `scale` of an output image `extent` at full resolution sizes its
-/// stages at (decision 99): the fitted viewport's of the output's size at `scale`, the
-/// smaller of its sides' ratios after rounding, as [`Pipe::Viewport`] fits it, which at
-/// 50% of an odd side is not quite `scale`, so a geometry reads a stage of the viewport's
-/// size; `scale` itself where the viewport fitted to that size by its smaller ratio has
-/// another, its other side a pixel short. Either way the output is `at_scale(extent, scale)`, where the view places the
-/// detail's region. A detail's whole-image plan and its rounds, planned without the
-/// geometries after the operation whose results they are, take their region's
-/// (`as_region`).
+/// stages at (decision 99), worked out from its output's size, `at_scale(extent, scale)`,
+/// where the view places the detail's region, so every scale of one size sizes them
+/// alike and keeps their keys:
+///
+/// - **a fitted viewport's of that size where one has it,** as [`Pipe::Viewport`] fits
+///   it: a viewport fits the output by the ratio of one of its sides after rounding, so
+///   the smaller ratio, a viewport's within bounds of that size, then the larger, one's
+///   within bounds limiting only that side (6048 × 4024 at 0.5234 is 3166 × 2106, whose
+///   height ratio gives a pixel less across); at 50% of an odd side neither is quite
+///   `scale`, so a geometry reads a stage of the viewport's size;
+/// - **otherwise the middle of the scales that give that size,** where neither ratio
+///   does (0.94 of 6048 × 4024 is 5685 × 3783, and each ratio puts the other side a pixel
+///   off): no viewport's stages to match there, and the middle is the one scale the size
+///   alone gives that stays clear of either side's rounding edge.
+///
+/// A detail's whole-image plan and its rounds, planned without the geometries after the
+/// operation whose results they are, take their region's (`as_region`).
 pub(super) fn detail_fitted(extent: [u32; 2], scale: f64, as_region: Option<AsRegion>) -> f64 {
     if let Some(region) = as_region {
         return region.fitted;
     }
     let size = at_scale(extent, scale);
-    let fitted = fit_scale((extent[0], extent[1]), (size[0], size[1]));
-    if at_scale(extent, fitted) == size {
-        fitted
-    } else {
-        scale
+    let image = (extent[0], extent[1]);
+    let by_width = fit_scale(image, (size[0], extent[1]));
+    let by_height = fit_scale(image, (extent[0], size[1]));
+    let ratios = [by_width.min(by_height), by_width.max(by_height)];
+    match ratios
+        .into_iter()
+        .find(|&ratio| at_scale(extent, ratio) == size)
+    {
+        Some(fitted) => fitted,
+        None => {
+            // Each side rounds to its size from half a pixel below it up to half a
+            // pixel above it.
+            let edge = |half: f64| {
+                [0, 1].map(|axis| (f64::from(size[axis]) + half) / f64::from(extent[axis]))
+            };
+            let ([low_x, low_y], [high_x, high_y]) = (edge(-0.5), edge(0.5));
+            (low_x.max(low_y) + high_x.min(high_y)) / 2.0
+        }
     }
 }
 
@@ -789,3 +811,6 @@ pub(super) fn detail_scale(extent: [u32; 2], scale: f64, as_region: Option<AsReg
         None => at_scale(extent, scale)[0] as f32 / extent[0] as f32,
     }
 }
+
+#[cfg(test)]
+mod tests;

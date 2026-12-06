@@ -949,9 +949,11 @@ fn a_detail_reads_demosaics_image_in_place() {
 fn a_detail_plans_its_whole_output_where_no_fitted_viewport_has_its_size() {
     // At 70% the Bayer raw's 84 × 62 is 59 × 43 and, cropped, 75 × 49 is 53 × 34; a
     // viewport fitted to either is a pixel narrower, 58 × 43 and 52 × 34. The view places
-    // the region in the first, so the detail's output is it, its stages at 70%.
+    // the region in the first, so the detail's output is it. Another scale of that size,
+    // 70.1% and, cropped, 70.4%, where the stage before the crop would be 59 × 44, plans
+    // the same stages and keys.
     let scene = bayer();
-    for crop in [false, true] {
+    for (crop, scales) in [(false, [0.7, 0.701]), (true, [0.7, 0.704])] {
         let mut instances = scene.with(&[]);
         if crop {
             instances.push(crop_off_the_corner());
@@ -961,21 +963,31 @@ fn a_detail_plans_its_whole_output_where_no_fitted_viewport_has_its_size() {
             let plan = scene.plan(&instances, VIEWPORT).unwrap();
             plan.operations[plan.cached[0]].output_desc
         };
-        let scale = 0.7;
-        let [width, height] = at_scale(extent, scale);
-        let pipe = Pipe::Detail {
-            region: [0, 0, width, height],
-            scale,
-        };
-        let planned = pipeline::plan(&instances, &scene.image(), source, pipe, &Limits::NONE);
-        let plan = planned.unwrap_or_else(|error| panic!("crop {crop}: {error:?}"));
-        let output = plan.operations.last().unwrap().output_desc;
-        assert_eq!(
-            [output.width, output.height],
-            [width, height],
-            "crop {crop}"
-        );
-        assert_eq!(output.scaled_extent, [width, height], "crop {crop}");
+        let [width, height] = at_scale(extent, scales[0]);
+        let keys = scales.map(|scale| {
+            assert_eq!(at_scale(extent, scale), [width, height], "crop {crop}");
+            let pipe = Pipe::Detail {
+                region: [0, 0, width, height],
+                scale,
+            };
+            let planned = pipeline::plan(&instances, &scene.image(), source, pipe, &Limits::NONE);
+            let plan = planned.unwrap_or_else(|error| panic!("crop {crop}: {error:?}"));
+            let output = plan.operations.last().unwrap().output_desc;
+            assert_eq!(
+                [output.width, output.height],
+                [width, height],
+                "crop {crop} at {scale}"
+            );
+            assert_eq!(
+                output.scaled_extent,
+                [width, height],
+                "crop {crop} at {scale}"
+            );
+            (plan.operations.iter())
+                .map(|op| op.key)
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(keys[0], keys[1], "crop {crop}");
     }
 }
 
@@ -1037,15 +1049,23 @@ fn fitted_at(
 ) -> (u32, Vec<[f32; 4]>) {
     let extent = scene.plan(instances, Pipe::Export).unwrap().extent();
     let [width, height] = at_scale(extent, scale);
-    let fitted = scene.fitted_within(
-        gpu,
-        instances,
-        &Limits::NONE,
-        Pipe::Viewport { width, height },
-    );
+    fitted_in(gpu, scene, instances, [width, height], [width, height])
+}
+
+/// The fitted viewport of `instances` planned with `bounds`, rendered, its output `size`:
+/// its width and pixels.
+fn fitted_in(
+    gpu: &GpuContext,
+    scene: &Raw,
+    instances: &[Instance],
+    [width, height]: [u32; 2],
+    size: [u32; 2],
+) -> (u32, Vec<[f32; 4]>) {
+    let viewport = Pipe::Viewport { width, height };
+    let fitted = scene.fitted_within(gpu, instances, &Limits::NONE, viewport);
     let desc = fitted.output().desc();
-    assert_eq!([desc.width, desc.height], [width, height], "at {scale}");
-    (width, fitted.output().download(gpu).unwrap())
+    assert_eq!([desc.width, desc.height], size, "within {width} × {height}");
+    (size[0], fitted.output().download(gpu).unwrap())
 }
 
 /// Regions of the smaller images below 100%: [`regions`]' places, at about a third of the
@@ -1078,12 +1098,27 @@ fn equals_the_fitted_regions_within(
     limits: &Limits,
     rounds: &[&str],
 ) {
+    let expected = fitted_at(gpu, scene, instances, scale);
+    equals_the_regions_within(gpu, scene, instances, scale, &expected, limits, rounds);
+}
+
+/// For each region of `expected`, a fitted viewport's width and pixels, the detail frame
+/// of `instances` at `scale` within `limits` is the same pixels, bit for bit, and each
+/// fresh detail runs the rounds of `rounds`.
+fn equals_the_regions_within(
+    gpu: &GpuContext,
+    scene: &Raw,
+    instances: &[Instance],
+    scale: f64,
+    (width, expected): &(u32, Vec<[f32; 4]>),
+    limits: &Limits,
+    rounds: &[&str],
+) {
     let fitted = scene.fitted(gpu, instances);
-    let (width, expected) = fitted_at(gpu, scene, instances, scale);
-    let height = (expected.len() / width as usize) as u32;
-    for region in regions_below_100(width, height) {
+    let height = (expected.len() / *width as usize) as u32;
+    for region in regions_below_100(*width, height) {
         let detail = scene.render_at(gpu, &fitted, None, instances, region, scale, limits);
-        assert_region(gpu, &detail, &expected, width, region);
+        assert_region(gpu, &detail, expected, *width, region);
         assert_eq!(detail.rounds, rounds, "region {region:?} at {scale}");
     }
 }
@@ -1145,6 +1180,32 @@ fn a_detail_below_100_with_a_crop_equals_the_fitted_viewport_at_its_scale() {
                 let limits = &Limits::NONE;
                 equals_the_fitted_regions_within(&gpu, &scene, &instances, scale, limits, rounds);
             }
+        }
+    }
+}
+
+#[test]
+fn a_detail_below_100_equals_a_viewport_fitted_by_its_larger_ratio() {
+    // Cropped to 75 × 49 and 97 × 67, the raws at 0.515 and 0.48 are 39 × 25 and 47 × 32,
+    // the size only a viewport within bounds limiting its width alone has: fitted by its
+    // height, 25/49 and 32/67, either is a pixel narrower. That viewport's stages before
+    // the crop are at 39/75 and 47/97, on one side a pixel larger than at the zoom's
+    // scale; the detail's are too, and so are those of bloom's round after the crop.
+    let gpu = gpu();
+    for (scene, scale) in [(bayer(), 0.515), (x_trans(), 0.48)] {
+        let bloom = bloom::values(&bloom::Settings::default());
+        for (mut instances, rounds) in [
+            (scene.with(&[]), &[][..]),
+            (scene.adding(&[], &bloom::Bloom, bloom), &["bloom"]),
+        ] {
+            instances.push(crop_off_the_corner());
+            let extent = scene.plan(&instances, Pipe::Export).unwrap().extent();
+            let size @ [width, height] = at_scale(extent, scale);
+            let by_height = f64::from(height) / f64::from(extent[1]);
+            assert_ne!(at_scale(extent, by_height), size, "{extent:?} at {scale}");
+            let expected = fitted_in(&gpu, &scene, &instances, [width, extent[1]], size);
+            let limits = &Limits::NONE;
+            equals_the_regions_within(&gpu, &scene, &instances, scale, &expected, limits, rounds);
         }
     }
 }
