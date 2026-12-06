@@ -214,6 +214,110 @@ fn alt_with_a_menu_s_access_key_opens_the_menu_at_that_menu() {
     assert!(menu_open(&harness, "Pomoc"));
 }
 
+/// The modifiers changed to `modifiers`, as egui-winit reports Alt's press or release, in
+/// a frame of its own.
+fn modifiers_now(harness: &mut Harness<'_, Bench>, modifiers: Modifiers) {
+    let event = egui::Event::ModifiersChanged(modifiers);
+    harness.input_mut().events.push(event);
+    harness.run();
+}
+
+/// Alt pressed and released with nothing between, in one frame, as egui-winit reports it
+/// on Windows: each change of the modifiers, then Alt's own key.
+fn alt_alone(harness: &mut Harness<'_, Bench>) {
+    let alt = |pressed, modifiers| egui::Event::Key {
+        key: Key::AltLeft,
+        physical_key: Some(Key::AltLeft),
+        pressed,
+        repeat: false,
+        modifiers,
+    };
+    let events = &mut harness.input_mut().events;
+    events.push(egui::Event::ModifiersChanged(Modifiers::ALT));
+    events.push(alt(true, Modifiers::ALT));
+    events.push(egui::Event::ModifiersChanged(Modifiers::NONE));
+    events.push(alt(false, Modifiers::NONE));
+    harness.run();
+}
+
+#[test]
+fn alt_alone_opens_the_menu_at_its_top_on_windows() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    alt_alone(&mut harness);
+    assert!(menu_open(&harness, "Menu"));
+    assert_eq!(focused_name(&harness), "File");
+    assert!(!menu_open(&harness, "File"));
+    // Alt alone again, its press and its release in frames of their own, closes it.
+    modifiers_now(&mut harness, Modifiers::ALT);
+    assert!(menu_open(&harness, "Menu"));
+    modifiers_now(&mut harness, Modifiers::NONE);
+    assert!(!menu_open(&harness, "Menu"));
+}
+
+#[test]
+fn alt_alone_opens_nothing_on_linux_or_the_mac() {
+    for os in [OperatingSystem::Nix, OperatingSystem::Mac] {
+        let mut harness = bench(os);
+        harness.run();
+        alt_alone(&mut harness);
+        assert!(!menu_open(&harness, "Menu"), "{os:?}");
+    }
+}
+
+#[test]
+fn alt_alone_opens_nothing_over_a_dialog() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    // Settings, a modal window, which keeps the main window's ModifiersChanged.
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Comma);
+    harness.run();
+    assert!(harness.state().settings_open());
+    alt_alone(&mut harness);
+    assert!(!menu_open(&harness, "Menu"));
+}
+
+#[test]
+fn alt_with_an_access_key_still_opens_its_menu_on_windows() {
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    modifiers_now(&mut harness, Modifiers::ALT);
+    alt(&mut harness, Key::F, Some("f"));
+    assert!(menu_open(&harness, "Menu") && menu_open(&harness, "File"));
+    assert_eq!(focused_name(&harness), "Open…");
+    // Alt's release that follows opens or closes nothing more.
+    modifiers_now(&mut harness, Modifiers::NONE);
+    assert!(menu_open(&harness, "Menu") && menu_open(&harness, "File"));
+    assert_eq!(focused_name(&harness), "Open…");
+}
+
+/// Alt with an arrow is the app's on Windows, never a slider's, as Alt+↓ moves a focused
+/// header down its list; it opens no menu.
+#[test]
+fn alt_with_an_arrow_keeps_its_action_and_opens_nothing() {
+    let order = |harness: &Harness<'_, Bench>| {
+        let workspace = &harness.state().shell.workspace;
+        let tab = workspace.shown.tab(workspace.panel_tab).expect("a tab");
+        tab.order.clone()
+    };
+    let mut harness = bench(OperatingSystem::Windows);
+    harness.run();
+    let before = order(&harness);
+    let first = harness.get_by_role_and_label(Role::Button, "Exposure");
+    first.focus();
+    harness.run();
+    // Alt's press, the arrow's press and release, and Alt's release, as egui-winit sends
+    // them: the arrow between keeps the release from opening the menu.
+    modifiers_now(&mut harness, Modifiers::ALT);
+    harness.key_press_modifiers(Modifiers::ALT, Key::ArrowDown);
+    harness.run();
+    assert_ne!(order(&harness), before);
+    modifiers_now(&mut harness, Modifiers::NONE);
+    assert!(!menu_open(&harness, "Menu"));
+    let header = harness.get_by_role_and_label(Role::Button, "Exposure");
+    assert!(header.is_focused());
+}
+
 #[test]
 fn the_zoom_menu_shows_the_keys_of_its_entries_actions() {
     let tr = Translator::new(Locale::EnGb);
