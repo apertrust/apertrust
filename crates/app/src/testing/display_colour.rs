@@ -23,6 +23,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use apertrust_color::display::{DisplayTransform, GRID, Profile};
+use apertrust_display::ScreenColour;
 
 use crate::display_colour::Display;
 
@@ -53,6 +54,18 @@ pub fn display_p3_transform() -> DisplayTransform {
 pub fn followed(display: &Display, profile: &str) {
     let (built, waited) = mpsc::channel();
     display.follow(profile, move || {
+        let _ = built.send(());
+    });
+    waited
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the transform built");
+}
+
+/// `display` following `screen`, the main window's screen as the system tells it, once its
+/// transform is built and swapped in.
+pub fn followed_screen(display: &Display, screen: ScreenColour) {
+    let (built, waited) = mpsc::channel();
+    display.follow_screen(screen, move || {
         let _ = built.send(());
     });
     waited

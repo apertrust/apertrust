@@ -1,6 +1,6 @@
 [package]
 name = "apertrust-display"
-description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, places the window's buttons in the app's top bar, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, Font size's type sizes, the memory, the no-backup folder and ANDROID_ID"
+description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, reads the colour of the window's screen through Wayland's colour-management protocol, places the window's buttons in the app's top bar, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, Font size's type sizes, the memory, the no-backup folder and ANDROID_ID"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,10 +13,13 @@ raw-window-handle = { version = "0.6.2", features = ["std"] }
 thiserror.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# The colour-management protocol's lines under `-d gpu` (`wayland_colour.rs`).
+tracing.workspace = true
 # The memfd the main window's shadow is drawn into on Wayland (`shadow.rs`).
 rustix.workspace = true
 wayland-client = { version = "0.31.15", features = ["system"] }
-# `staging` for xdg-activation, which winit's toolkit turns on already.
+# `staging` for xdg-activation, which winit's toolkit turns on already, and the
+# colour-management protocol (`wayland_colour.rs`).
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 winit = { workspace = true, features = ["rwh_06", "wayland", "wayland-dlopen"] }
 
