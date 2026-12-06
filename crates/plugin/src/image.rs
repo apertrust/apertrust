@@ -109,7 +109,8 @@ pub struct ImageDesc {
     /// mirrors its taps at, x, y, width and height (decision 25). On the input a geometry's
     /// `prepare` gets, the region the untiled plan of the same pipe and scale gives it as
     /// its input, [`Geometry::input_region`] of the untiled requirement, the same in every
-    /// tile and pipe; untiled, but for an export at a size, it is the image's own region.
+    /// tile and pipe; untiled, at an export's size too, it is the image's own region, but
+    /// for a turn after rotate and perspective before finalscale's resample.
     /// Every other description carries its own region here, as [`ImageDesc::region`] gives
     /// it. It is hashed into no key: a geometry that reads it puts it in its uniforms.
     ///

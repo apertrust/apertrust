@@ -146,9 +146,11 @@ pub trait Operation: Send + Sync {
 /// [`ImageContext::output_region`], and on its input's description the bounds,
 /// [`ImageDesc::bounds`], `input_region` of what the untiled plan of the same pipe and
 /// scale asks of its output, which a warp clamps its positions to and mirrors its taps at
-/// in every tile and pipe alike. Untiled, but for an export at a size, its input is the
-/// bounds; in a tile it is [`Geometry::tile_region`]. No other operation's `prepare` is
-/// told an output region, and every other description's bounds are its own region.
+/// in every tile and pipe alike. Untiled, at an export's size too, its input is the
+/// bounds, but for a turn after rotate and perspective before finalscale's resample,
+/// which reads what that resample asks; in a tile it is [`Geometry::tile_region`]. No
+/// other operation's `prepare` is told an output region, and every other description's
+/// bounds are its own region.
 pub trait Geometry: Send + Sync {
     /// Its output's extent at full resolution, from its input's: darktable's
     /// `modify_roi_out` at scale 1.
