@@ -1,18 +1,23 @@
 // The app's package: GameActivity's library, ApertrustActivity, and libapertrust.so, which
 // tools/package.sh --android builds with cargo-ndk and hands over as the `jniLibs` property,
 // a folder holding arm64-v8a/libapertrust.so (decision 122; docs/packaging.md, Android).
-// The script also gives the version.
+// The script also gives the version, and `nightly` for Apertrust Nightly.
 
 plugins {
     id("com.android.application")
 }
+
+// Apertrust Nightly (tools/package.sh --android --nightly): an app id and a name of its
+// own, so that it installs beside Apertrust.
+val nightly = providers.gradleProperty("nightly").orNull == "true"
 
 android {
     namespace = "org.apertrust.Apertrust"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "org.apertrust.Apertrust"
+        applicationId = if (nightly) "org.apertrust.Apertrust.Nightly" else "org.apertrust.Apertrust"
+        manifestPlaceholders["label"] = if (nightly) "Apertrust Nightly" else "Apertrust"
         // Android 11: Vulkan 1.1 on every 64-bit device, and All files access.
         minSdk = 30
         targetSdk = 36

@@ -23,7 +23,7 @@
 # target/package/<target>/out.
 #
 #   tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]
-#   tools/package.sh --android
+#   tools/package.sh --android [--nightly]
 #
 # --nightly packages Apertrust Nightly, a development build that installs and keeps its
 # settings beside Apertrust, as the nightly builds are (docs/packaging.md): the binaries
@@ -58,7 +58,9 @@
 # without one, the debug APK, apertrust-<version>-android-arm64-debug.apk, signed with the
 # SDK's debug key. The key is in the keystore APERTRUST_ANDROID_KEYSTORE names, under the
 # alias APERTRUST_ANDROID_KEY_ALIAS, its password asked for by apksigner, or read by it from
-# APERTRUST_ANDROID_KEYSTORE_PASS when that is set, so that the script never holds it. The
+# APERTRUST_ANDROID_KEYSTORE_PASS when that is set, so that the script never holds it.
+# --nightly builds Apertrust Nightly's, its own app id installing beside Apertrust's,
+# signed with its own key, from the same variables with NIGHTLY after ANDROID. The
 # versionCode is the count of commits in the build's history, so a shallow clone is refused,
 # and every APK's library is checked for 16 KB pages. It needs cargo-ndk 4.1.2, the NDK
 # (ANDROID_NDK_HOME, or CI's ANDROID_NDK_LATEST_HOME), the SDK (ANDROID_HOME) with
@@ -79,13 +81,16 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 usage() {
     cat <<'EOF'
 usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]
-       tools/package.sh --android
+       tools/package.sh --android [--nightly]
 
 --android builds the release APK, signed with the key these name:
   APERTRUST_ANDROID_KEYSTORE        the keystore
   APERTRUST_ANDROID_KEY_ALIAS       its key's alias
   APERTRUST_ANDROID_KEYSTORE_PASS   its password; unset, apksigner asks for it
-With no keystore given, it builds the debug APK, signed with the SDK's debug key.
+--android --nightly builds Apertrust Nightly's, signed with its own key, from
+APERTRUST_ANDROID_NIGHTLY_KEYSTORE, APERTRUST_ANDROID_NIGHTLY_KEY_ALIAS and
+APERTRUST_ANDROID_NIGHTLY_KEYSTORE_PASS.
+With no keystore given, either builds the debug APK, signed with the SDK's debug key.
 EOF
 }
 
@@ -164,8 +169,15 @@ package_android() {
     local code
     code=$(git rev-list --count HEAD)
 
-    # The variables that name the key.
+    # The package's identity, and the variables that name its key: Apertrust Nightly's
+    # (--nightly) are its own.
     local package=apertrust keys=APERTRUST_ANDROID
+    if [[ "$nightly" = true ]]; then
+        # Read by apertrust-base's build script: the app names itself Apertrust Nightly.
+        export APERTRUST_NIGHTLY=1
+        package=apertrust-nightly
+        keys=APERTRUST_ANDROID_NIGHTLY
+    fi
     local keystore_var=${keys}_KEYSTORE alias_var=${keys}_KEY_ALIAS pass_var=${keys}_KEYSTORE_PASS
     local keystore=${!keystore_var:-}
     if [[ -n "$keystore" ]] && [[ ! -f "$keystore" ]]; then
@@ -241,7 +253,8 @@ package_android() {
     fi
     rm -f "$built"
     "$gradle/bin/gradle" --no-daemon -q -p packaging/android -PjniLibs="$libs" \
-        -PversionName="$full" -PversionCode="$code" "$task"
+        -Pnightly="$nightly" -PversionName="$full" -PversionCode="$code" \
+        "$task"
 
     local apk=$stage/out/$package-${full%%[~-]*}-android-arm64
     if [[ -n "$keystore" ]]; then
