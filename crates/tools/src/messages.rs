@@ -333,6 +333,12 @@ pub fn action(tool: &str, action: &str) -> [String; 3] {
     ["label", "full", "promise"].map(|part| format!("tool-{tool}-action-{action}-{part}"))
 }
 
+/// The words of each button of an action drawn as a pair ([`crate::Face::Pair`]), its
+/// first state's and its second's: `tool-<tool>-action-<action>-first` and `-second`.
+pub fn action_pair(tool: &str, action: &str) -> [String; 2] {
+    ["first", "second"].map(|part| format!("tool-{tool}-action-{action}-{part}"))
+}
+
 /// A warning's message ([`crate::End::Warning`]), its tooltip and its description to
 /// screen readers: `tool-<tool>-warning-<id>`.
 pub fn warning(tool: &str, id: &str) -> String {
@@ -531,6 +537,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         }
         for found in row.end().iter().filter_map(End::action) {
             ids.extend(action(tool, found.id));
+            if let crate::Face::Pair(..) = found.face {
+                ids.extend(action_pair(tool, found.id));
+            }
             for item in found.menu {
                 ids.extend(action(tool, item));
             }

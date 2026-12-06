@@ -1130,6 +1130,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
                 .map(|(id, _)| ActionState {
                     id,
                     available: false,
+                    on: None,
                 })
                 .collect(),
             // Its warnings for the defaults, as the session will report them.

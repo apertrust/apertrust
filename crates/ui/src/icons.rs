@@ -164,6 +164,9 @@ pub enum Icon {
     StructureVertical,
     StructureHorizontal,
     StructureRectangle,
+    /// A rectangle wider than tall, and one taller than wide: Crop's Landscape | Portrait.
+    Landscape,
+    Portrait,
     /// A swatch book: the mark of each style applied to the active photo, in the Styles
     /// tool.
     SwatchBook,
@@ -276,7 +279,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 139] = [
+    pub const ALL: [Icon; 141] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -342,6 +345,8 @@ impl Icon {
         Icon::StructureVertical,
         Icon::StructureHorizontal,
         Icon::StructureRectangle,
+        Icon::Landscape,
+        Icon::Portrait,
         Icon::SwatchBook,
         Icon::Adjust,
         Icon::Detail,
@@ -599,6 +604,8 @@ impl Icon {
             Icon::StructureVertical => own!("structure-vertical", 14.0),
             Icon::StructureHorizontal => own!("structure-horizontal", 14.0),
             Icon::StructureRectangle => own!("structure-rectangle", 14.0),
+            Icon::Landscape => derived!("landscape", "rectangle-horizontal", 14.0),
+            Icon::Portrait => derived!("portrait", "rectangle-vertical", 14.0),
             Icon::SwatchBook => derived!("swatch-book", "swatch-book", 12.0),
             Icon::Adjust => derived!("adjust", "settings-2", 22.0),
             Icon::Detail => own!("detail", 22.0),

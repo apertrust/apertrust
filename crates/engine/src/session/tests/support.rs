@@ -566,6 +566,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: "look",
                     style: ChoiceStyle::List,
+                    end: &[],
                 },
                 Row::Slider(Slider::new("level")),
                 Row::Toggle {

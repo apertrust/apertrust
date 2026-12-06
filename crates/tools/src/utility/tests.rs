@@ -279,6 +279,7 @@ fn a_row_that_edits_is_refused() {
             &[Row::Preset {
                 preset: "look",
                 style: ChoiceStyle::List,
+                end: &[],
             }],
             "look",
         ),
