@@ -21,7 +21,8 @@
 use super::consistent::Placed;
 use super::{
     ActionEnd, Computed, Control, ControlKind, End, Field, Gesture, MenuItem, PickerKind,
-    PresetRow, Range, ReadoutDef, Row, SettingRow, Space, Tab, ToolCursor, ToolbarItem, View,
+    PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab, ToolCursor,
+    ToolbarItem, View,
 };
 #[cfg(doc)]
 use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
@@ -68,6 +69,10 @@ pub struct ToolDefinition {
     /// to one of its pickers, which the app's well offers in Pick; none for a tool with none,
     /// and for every utility until the Colour readout's design.
     pub cursors: &'static [ToolCursor],
+    /// Its default shortcuts (decision 98), each a key on one of its own actions, which the
+    /// app's registry makes that action's default keys; none for a tool with
+    /// none, and for every utility, whose actions are the registry's own.
+    pub shortcuts: &'static [ShortcutDef],
     /// Where it lives (decisions 86 and 90): the Tools panel, every processing tool's and
     /// utility's but Import's, or the Import sheet, whose one tool Import is.
     pub lives: Lives,
@@ -87,9 +92,9 @@ pub enum Lives {
 impl ToolDefinition {
     /// A processing tool's declaration with a processing tool's defaults: its page `tabs`
     /// and no rows before or after them, its own reset, the presets button, no context menu
-    /// items, toolbar items or cursors, and closed at first, as every processing tool is
-    /// unless it sets `open_at_first` (decision 93). A tool that differs writes the fields
-    /// it changes over it,
+    /// items, toolbar items, cursors or default shortcuts, and closed at first, as every
+    /// processing tool is unless it sets `open_at_first` (decision 93). A tool that differs
+    /// writes the fields it changes over it,
     /// `ToolDefinition { menus: MENUS, ..ToolDefinition::processing(id, TABS) }`.
     pub const fn processing(id: &'static str, tabs: &'static [Tab]) -> ToolDefinition {
         ToolDefinition {
@@ -103,6 +108,7 @@ impl ToolDefinition {
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: Lives::ToolsPanel,
         }
     }

@@ -68,9 +68,9 @@ pub use definition::{
     End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture, Group,
     GroupKind, LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry,
     MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow, ProcessingDefinition,
-    Published, Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow, SettingWords, Slider,
-    Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget,
-    Word, check_menus, check_section, check_toolbar, slider_step,
+    Published, Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow, SettingWords,
+    ShortcutDef, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track,
+    Typed, Unit, View, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};

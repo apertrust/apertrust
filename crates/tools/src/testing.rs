@@ -29,8 +29,8 @@ use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 use crate::definition::{
     ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End,
     Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, LineStart, Picker,
-    PickerKind, PresetRow, ProcessingDefinition, Range, Row, Separator, SettingRow, Slider, Space,
-    Tab, ToolDefinition, Typed, Unit, View, slider_step,
+    PickerKind, PresetRow, ProcessingDefinition, Range, Row, Separator, SettingRow, ShortcutDef,
+    Slider, Space, Tab, ToolDefinition, Typed, Unit, View, slider_step,
 };
 use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
@@ -867,6 +867,59 @@ impl ProcessingTool for Faulty {
             ));
         }
         settings
+    }
+}
+
+/// A tool with one button, `boost`, on its default shortcut X (decision 98), for the tests
+/// that the app's registry makes the key its action's and refuses one another action
+/// takes. Its one control, `boosted`, a flag, binds nothing; it owns nothing.
+pub struct Keyed;
+
+static KEYED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        shortcuts: &[ShortcutDef {
+            action: "boost",
+            key: "X",
+        }],
+        ..ToolDefinition::processing(
+            "keyed",
+            &[Tab {
+                id: None,
+                rows: &[
+                    Row::Toggle {
+                        control: "boosted",
+                        end: &[],
+                    },
+                    Row::Line {
+                        start: LineStart::None,
+                        readout: None,
+                        end: &[End::Action(ActionEnd {
+                            id: "boost",
+                            face: Face::Text,
+                            menu: &[],
+                            reads: &[],
+                            unported: false,
+                        })],
+                    },
+                ],
+            }],
+        )
+    },
+    controls: &[Control::flag("boosted", false)],
+    ..FAULTY
+};
+
+impl ProcessingTool for Keyed {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &KEYED
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &[]
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
     }
 }
 

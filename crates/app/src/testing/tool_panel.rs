@@ -565,6 +565,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        shortcuts: &[],
         lives: apertrust_tools::Lives::ToolsPanel,
     },
     version: 1,

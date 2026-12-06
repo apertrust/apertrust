@@ -82,7 +82,8 @@ impl UtilityDefinition {
     /// following a choice setting of its own, shown outside them and wherever they show,
     /// for options it has, with rows of their own; what it titles a group of its page, and
     /// what opens at first a collapsible group with rows; no cursors, until the Colour
-    /// readout's design; its toolbar items each naming an action, once, with an icon, any
+    /// readout's design; no default shortcuts, its actions being the registry's own, which
+    /// hold their keys; its toolbar items each naming an action, once, with an icon, any
     /// number of them ([`check_toolbar`]); and its context menu items held to a tool's limits
     /// ([`check_menus`]).
     pub fn check(&self) -> Result<(), DefinitionError> {
@@ -128,6 +129,9 @@ impl UtilityDefinition {
         // A utility's cursors wait for the Colour readout's design (`docs/cursors.md`).
         if !tool.cursors.is_empty() {
             return Err(DefinitionError::UtilityCursors);
+        }
+        if !tool.shortcuts.is_empty() {
+            return Err(DefinitionError::UtilityShortcuts);
         }
         // Its toolbar items have no limit: History offers the edit's six (decision 92).
         check_toolbar(tool.toolbar, None, &[])?;
@@ -332,6 +336,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "histogram",
@@ -386,6 +391,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
                 item("copy-apply-parts", "copy"),
             ],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "history",
@@ -420,6 +426,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             // View › Collections, its tab chosen (decision 92).
             toolbar: &[item("show-collections", "library")],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "library",
@@ -449,6 +456,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "info",
@@ -478,6 +486,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             menus: &[option(Section::HISTORY, 100, "create-style")],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "swatch-book",

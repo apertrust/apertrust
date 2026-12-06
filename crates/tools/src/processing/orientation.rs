@@ -144,6 +144,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             },
         ],
         cursors: &[],
+        shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
     version: 1,

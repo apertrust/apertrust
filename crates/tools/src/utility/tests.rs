@@ -39,6 +39,7 @@ fn with(rows: &'static [Row]) -> UtilityDefinition {
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "sample",
@@ -186,6 +187,18 @@ fn a_utility_s_header_has_no_tool_reset_and_may_have_presets() {
     let mut presets = with(&[]);
     presets.tool.presets = true;
     assert_eq!(presets.check(), Ok(()));
+}
+
+/// A utility declares no default shortcuts: its actions are the registry's own, which hold
+/// their keys (decision 98).
+#[test]
+fn a_utility_has_no_default_shortcut() {
+    let mut keyed = with(&[]);
+    keyed.tool.shortcuts = &[crate::ShortcutDef {
+        action: "undo",
+        key: "U",
+    }];
+    assert_eq!(keyed.check(), Err(DefinitionError::UtilityShortcuts));
 }
 
 /// A utility's cursors wait for the Colour readout's design (`docs/cursors.md`).

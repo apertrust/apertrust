@@ -20,6 +20,7 @@
 use std::collections::BTreeSet;
 
 use super::control::points_hold;
+use super::shortcut::check_shortcuts;
 use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
     Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
@@ -27,7 +28,7 @@ use super::{
     check_section, check_toolbar,
 };
 #[cfg(doc)]
-use super::{FieldOf, ToolCursor};
+use super::{FieldOf, ShortcutDef, ToolCursor};
 
 /// snake_case ASCII: a lowercase letter, then lowercase letters, digits and single
 /// underscores, not ending in one. Message ids join ids with hyphens, so none can
@@ -77,7 +78,10 @@ impl ProcessingDefinition {
     /// ([`FieldOf::Worked`]). Each context menu
     /// item names one of its actions, once in its place, and no place holds more of
     /// them than it takes ([`check_menus`]). Each toolbar item names one of its actions,
-    /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]). Each cursor has an id of its own and turns
+    /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]).
+    /// Each default shortcut names one of its actions, as a menu item does, on a key
+    /// ([`ShortcutDef`]).
+    /// Each cursor has an id of its own and turns
     /// on a picker of the tool, in Pick, no picker with two, on the Viewer alone, with no
     /// gestures and no amounts ([`ToolCursor`]).
     #[expect(
@@ -181,7 +185,7 @@ impl ProcessingDefinition {
         );
         let mut last_picks = BTreeSet::new();
         let mut readouts = BTreeSet::new();
-        // The actions that run, which a context menu or the toolbar may name.
+        // The actions that run, which a context menu, the toolbar or a shortcut may name.
         let mut runnable = BTreeSet::new();
         let mut warnings = BTreeSet::new();
         let mut modes = BTreeSet::new();
@@ -653,6 +657,7 @@ impl ProcessingDefinition {
             .map(|action| action.id)
             .collect();
         check_toolbar(self.tool.toolbar, Some(MOST_ON_TOOLBAR), &buttons)?;
+        check_shortcuts(self.tool.shortcuts, &runnable)?;
         self.check_cursors()
     }
 

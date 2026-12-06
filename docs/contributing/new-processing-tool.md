@@ -413,7 +413,7 @@ effects = ["vignette", "grain", "soften"]
 
 ### 5.5 Actions and shortcuts
 
-Every control and row of a tool is to be an action, `tool-<tool>-control-<control>`, generated from its definition, so a tool's author writes nothing for shortcuts (planned; [gui.md](../gui.md#actions-after-darktable)). Buttons' actions are already built.
+Every control and row of a tool is to be an action, `tool-<tool>-control-<control>`, generated from its definition, so a tool's author writes nothing for shortcuts (planned; [gui.md](../gui.md#actions-after-darktable)). Buttons' actions are already built, and a button's default key is declared in `ToolDefinition::shortcuts`, `ShortcutDef { action: "flip", key: "X" }`, which the app makes the action's key; a key another action takes is refused.
 
 ## 6. The tool's page
 

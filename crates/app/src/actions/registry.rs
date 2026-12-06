@@ -20,6 +20,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use apertrust_engine::session::{Command, SelectionCommand};
+use apertrust_tools::{ProcessingDefinition, ProcessingTool};
 use apertrust_ui::components::{
     BrowserBarAction, BrowserPosition, SortKey, ThumbnailSize, ToolsPanelPosition,
 };
@@ -2175,31 +2176,72 @@ impl Default for Registry {
 }
 
 /// The built-in tools' own actions as registry actions (decision 91), made once as the
-/// app starts from their definitions: one for each [`apertrust_tools::End::Action`] at a row's end,
-/// `tool-<tool>-<action>`, its words the action's full name
-/// (`tool-<tool>-action-<action>-full`), no default keys, in the view's scope. One that
-/// runs, as a button, runs as pressing it does ([`Intent::ToolAction`]), while the photo
-/// takes edits and no modal dialog is open; an unported one, which the panel draws
-/// disabled until what it runs is built, is listed and never runs.
+/// app starts from their definitions: one for each [`apertrust_tools::End::Action`] at a
+/// row's end, `tool-<tool>-<action>`, its words the action's full name
+/// (`tool-<tool>-action-<action>-full`), its default keys the tool's default shortcuts
+/// on it (decision 98), in the view's scope. One that runs, as a button, runs as pressing
+/// it does ([`Intent::ToolAction`]), while the photo takes edits and no modal dialog is
+/// open; an unported one, which the panel draws disabled until what it runs is built, is
+/// listed and never runs.
 pub fn tool_actions() -> Vec<Action> {
-    (own_actions())
-        .map(|(tool, action, button)| {
-            let [_, full, _] = apertrust_tools::messages::action(tool, action);
-            let emits = match button {
-                true => Emit::Intent(Intent::ToolAction { tool, action }),
-                false => Emit::Later,
-            };
-            Action {
-                id: tool_action(tool, action),
-                message: intern(&full),
-                keys: Cow::Borrowed(&[]),
-                scope: Scope::View(View::Edit),
-                trigger: Trigger::Press,
-                available: tool_action_available,
-                emits,
+    let cursors = cursor_actions();
+    let taken = ACTIONS.iter().chain(&cursors);
+    tool_actions_of(apertrust_tools::TOOLS, taken)
+        .expect("each built-in tool's default key is one the app reads and no other action's")
+}
+
+/// Why the registry refused a tool's default shortcut (decision 98), its key as the tool
+/// wrote it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyError {
+    /// A key the app cannot read ([`Shortcut::parse`]).
+    Unreadable(&'static str),
+    /// A key another action takes already, one of `taken` or another tool's.
+    Taken(&'static str),
+}
+
+/// `tools`' own actions as registry actions, as [`tool_actions`] makes the built-in
+/// tools', each tool's default shortcuts read into its action's keys: refused where the app
+/// cannot read one, or where another action takes its key already, one of `taken` or one
+/// made before it, as the cursors' registry refuses a key on two cursors.
+fn tool_actions_of<'a>(
+    tools: &[&'static dyn ProcessingTool],
+    taken: impl IntoIterator<Item = &'a Action>,
+) -> Result<Vec<Action>, KeyError> {
+    let mut keys: Vec<Shortcut> = (taken.into_iter())
+        .flat_map(|action| action.keys.iter().map(|binding| binding.shortcut))
+        .collect();
+    let mut made = Vec::new();
+    for (definition, action, runs) in own_actions_of(tools) {
+        let tool = definition.tool.id;
+        let mut bindings = Vec::new();
+        for shortcut in (definition.tool.shortcuts.iter()).filter(|s| s.action == action) {
+            let read = Shortcut::parse(shortcut.key).ok_or(KeyError::Unreadable(shortcut.key))?;
+            if keys.contains(&read) {
+                return Err(KeyError::Taken(shortcut.key));
             }
-        })
-        .collect()
+            keys.push(read);
+            bindings.push(Binding {
+                shortcut: read,
+                on: Platforms::All,
+            });
+        }
+        let [_, full, _] = apertrust_tools::messages::action(tool, action);
+        let emits = match runs {
+            true => Emit::Intent(Intent::ToolAction { tool, action }),
+            false => Emit::Later,
+        };
+        made.push(Action {
+            id: tool_action(tool, action),
+            message: intern(&full),
+            keys: Cow::Owned(bindings),
+            scope: Scope::View(View::Edit),
+            trigger: Trigger::Press,
+            available: tool_action_available,
+            emits,
+        });
+    }
+    Ok(made)
 }
 
 /// Every built-in tool's own actions, in the tools' order and each in its panel's, each
@@ -2207,10 +2249,19 @@ pub fn tool_actions() -> Vec<Action> {
 /// place, the button running nothing (decision 107). An action's place here is its bit in
 /// [`State::tool_actions`].
 fn own_actions() -> impl Iterator<Item = (&'static str, &'static str, bool)> {
-    apertrust_tools::TOOLS.iter().flat_map(|tool| {
+    own_actions_of(apertrust_tools::TOOLS)
+        .map(|(definition, action, runs)| (definition.tool.id, action, runs))
+}
+
+/// `tools`' own actions as [`own_actions`] lists the built-in tools', each with its tool's
+/// definition.
+fn own_actions_of<'a>(
+    tools: &'a [&'static dyn apertrust_tools::ProcessingTool],
+) -> impl Iterator<Item = (&'static ProcessingDefinition, &'static str, bool)> + 'a {
+    tools.iter().flat_map(|tool| {
         let definition = tool.definition();
         (definition.own_actions().into_iter())
-            .map(move |(action, unported)| (definition.tool.id, action, !unported))
+            .map(move |(action, unported)| (definition, action, !unported))
     })
 }
 

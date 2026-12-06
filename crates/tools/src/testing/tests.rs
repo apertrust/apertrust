@@ -396,3 +396,19 @@ fn the_worked_fields_follow_the_values_and_write_typed_ones_as_grain() {
         Some(Typed(""))
     );
 }
+
+/// Keyed's definition holds together, its default shortcut on its one button.
+#[test]
+fn the_keyed_tool_s_shortcut_is_on_its_button() {
+    let definition = Keyed.definition();
+    assert_eq!(definition.check(), Ok(()));
+    let shortcuts = definition.tool.shortcuts;
+    assert_eq!(
+        shortcuts
+            .iter()
+            .map(|s| (s.action, s.key))
+            .collect::<Vec<_>>(),
+        [("boost", "X")]
+    );
+    assert_eq!(definition.own_actions(), [("boost", false)]);
+}

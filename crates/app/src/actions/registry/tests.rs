@@ -611,10 +611,30 @@ fn the_scale_steps_in_tenths_within_its_range() {
     );
 }
 
+/// Decision 98: a tool's default shortcut is its action's key on every platform, read
+/// from its text; one another action takes, another tool's or one of the actions made
+/// before, is refused, as the cursors' registry refuses a key on two cursors.
+#[test]
+fn a_tool_s_default_shortcut_is_its_action_s_key_and_no_other_s() {
+    use apertrust_tools::testing::Keyed;
+    let made = tool_actions_of(&[&Keyed], &[]).expect("X is no other action's");
+    let boost = (made.iter())
+        .find(|action| action.id.0 == "tool-keyed-boost")
+        .expect("Keyed's button");
+    let keys: Vec<(Shortcut, Platforms)> = (boost.keys.iter())
+        .map(|binding| (binding.shortcut, binding.on))
+        .collect();
+    assert_eq!(keys, [(Shortcut::parse("X").expect("X"), Platforms::All)]);
+    let refused = Some(KeyError::Taken("X"));
+    assert_eq!(tool_actions_of(&[&Keyed, &Keyed], &[]).err(), refused);
+    assert_eq!(tool_actions_of(&[&Keyed], &made).err(), refused);
+}
+
 /// Decisions 91 and 107: every built tool's own actions are registry actions, one for
 /// each action at a row's end and each item of a menu in its button's place, the menu
-/// button none, `tool-<tool>-<action>`, with no default keys, found by id beside the
-/// static ones; a button's runs as pressing it does, one not ported never.
+/// button none, `tool-<tool>-<action>`, with the tool's default keys, none of the built
+/// tools' yet, found by id beside the static ones; a button's runs as pressing it does, one
+/// not ported never.
 #[test]
 fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     let ids: Vec<&str> = tool_actions().iter().map(|a| a.id.0).collect();

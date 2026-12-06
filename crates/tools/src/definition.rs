@@ -45,6 +45,7 @@ mod menus;
 mod preset;
 mod row;
 mod setting_row;
+mod shortcut;
 mod tool;
 mod widget;
 
@@ -64,6 +65,7 @@ pub use row::{
     GroupKind, LineStart, ModeEnd, ReadoutDef, Row, Tab,
 };
 pub use setting_row::{Field, FieldOf, Fields, Separator, SettingRow, SettingWords, Word};
+pub use shortcut::ShortcutDef;
 pub use tool::{
     AdjustDef, Followed, Lives, PhotoModeDef, Picker, ProcessingDefinition, Published, Reset,
     ToolDefinition,

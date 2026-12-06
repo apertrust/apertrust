@@ -18,7 +18,7 @@ use crate::definition::{
     ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Coordinate,
     Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group, GroupKind,
     LineStart, Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row,
-    Separator, SettingRow, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
+    Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -872,6 +872,49 @@ fn a_menu_is_an_icon_button_s_of_two_to_eight_actions() {
     assert_eq!(
         check(menu(icon, &["soft", "detail"])),
         Err(DefinitionError::ActionIsControl("detail"))
+    );
+}
+
+/// A default shortcut is a key on one of the tool's actions, never a menu's button
+/// (decision 98); the app's registry reads the key and refuses one another action takes.
+#[test]
+fn a_default_shortcut_is_a_key_on_one_of_the_tool_s_actions() {
+    let keyed = |shortcuts: &[ShortcutDef]| {
+        let rows = with_mode(&[
+            Row::Slider(Slider::new("contrast")),
+            line(LineStart::Label("turn"), None, &[button("rotate")]),
+            line(
+                LineStart::Label("look"),
+                None,
+                &[End::Action(ActionEnd {
+                    id: "looks",
+                    face: Face::Icon(ButtonIcon::PrimariesMenu),
+                    menu: &["soft", "plain"],
+                    reads: &[],
+                    unported: false,
+                })],
+            ),
+        ]);
+        let definition = page(rows);
+        let tool = ToolDefinition {
+            shortcuts: Box::leak(shortcuts.into()),
+            ..definition.tool
+        };
+        ProcessingDefinition { tool, ..definition }.check()
+    };
+    let on = |action, key| ShortcutDef { action, key };
+    assert_eq!(keyed(&[]), Ok(()));
+    assert_eq!(keyed(&[on("rotate", "R")]), Ok(()));
+    assert_eq!(keyed(&[on("rotate", "R"), on("rotate", "Ctrl+R")]), Ok(()));
+    assert_eq!(keyed(&[on("soft", "S")]), Ok(()));
+    let unknown = |id| Err(DefinitionError::UnknownShortcutAction(id));
+    // An action the tool lacks, a control, and a menu's button, which runs nothing.
+    assert_eq!(keyed(&[on("spin", "S")]), unknown("spin"));
+    assert_eq!(keyed(&[on("contrast", "C")]), unknown("contrast"));
+    assert_eq!(keyed(&[on("looks", "L")]), unknown("looks"));
+    assert_eq!(
+        keyed(&[on("rotate", " ")]),
+        Err(DefinitionError::ShortcutKey("rotate"))
     );
 }
 
@@ -1819,6 +1862,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: Lives::ToolsPanel,
         },
         version: 1,
@@ -1906,6 +1950,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: Lives::ToolsPanel,
         },
         version: 1,
