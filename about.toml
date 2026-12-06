@@ -179,6 +179,19 @@ path = "COPYRIGHT"
 license = "MIT"
 checksum = "3290ae0fbc9ddb77d2239121d710f0bb9d31b3b4744e6d97fe01e652b4c1870b"
 
+[parking.clarify]
+license = "Apache-2.0 OR MIT"
+
+[[parking.clarify.files]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+
+[[parking.clarify.files]]
+path = "LICENSE-THIRD-PARTY"
+license = "MIT"
+checksum = "9a6d7a3c1b8edcc706c4b6c37f8dae9a77f02c7f9051df603f975db136b55419"
+
 [r-efi.clarify]
 license = "MIT OR Apache-2.0 OR LGPL-2.1-or-later"
 
