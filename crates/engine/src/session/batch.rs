@@ -624,11 +624,11 @@ impl Engine {
     /// as the app quits reaches every photo it names (decisions 109 and 110): each applying
     /// its change, a style, a copied edit, a rating or the Metadata tool's fields, whose job
     /// the client did not cancel, carried out, whether a turn started it or the end did
-    /// (`Engine::apply_edits`, which makes no take-back of one), each photo its job hands
-    /// over routed as a turn routes it, written over its file as read, no photo open by
-    /// now; a batch's move, its take-back or put-back, cancelled first, as the jobs' end
-    /// cancels any job it can. The photos handed over and not routed then are dropped,
-    /// their workers hearing the engine stopped (decision 109).
+    /// (`Engine::apply_edits`, which stops one taken back then, [`Self::stop_batch`]), each
+    /// photo its job hands over routed as a turn routes it, written over its file as read,
+    /// no photo open by now; a batch's move, its take-back or put-back, cancelled first, as
+    /// the jobs' end cancels any job it can. The photos handed over and not routed then are
+    /// dropped, their workers hearing the engine stopped (decision 109).
     pub(super) fn carry_out_batches(&mut self, inbox: &mpsc::Receiver<Inbox>) {
         let carried = |pending: &Pending| {
             pending.action == BatchAction::Applied && !pending.state().cancelled
@@ -1017,13 +1017,31 @@ impl Engine {
         })
     }
 
+    /// The remembered batch `batch`, none for one the session does not remember.
+    fn remembered_batch(&self, batch: BatchId) -> Option<Arc<Pending>> {
+        (self.batches.remembered.iter())
+            .find(|pending| pending.batch.id == batch)
+            .cloned()
+    }
+
+    /// The batch on several photos the open photo's Undo, or Redo where `redo` is
+    /// `Some(true)`, moves over, and whether it is Redo; none for another command, `redo`
+    /// `None`, or where it moves over none. A change not yet a step, a gesture's among
+    /// them, made one first, as the move would, so what it moves over is read as it will
+    /// move (decision 109).
+    pub(super) fn batch_crossing(&mut self, redo: Option<bool>) -> Option<(BatchId, bool)> {
+        let redo = redo?;
+        if !self.batches.remembered.is_empty() {
+            self.step_pending();
+        }
+        let open = self.open.as_ref()?;
+        Some((open.history.batch_moving(redo)?, redo))
+    }
+
     /// After the open photo's Undo, or Redo where `redo`, moved over the batch `batch`: one
     /// the session remembers moved on its other photos too (decision 109).
     pub(super) fn batch_crossed(&mut self, batch: BatchId, redo: bool, events: &mut Vec<Event>) {
-        let Some(pending) = (self.batches.remembered.iter())
-            .find(|pending| pending.batch.id == batch)
-            .cloned()
-        else {
+        let Some(pending) = self.remembered_batch(batch) else {
             return;
         };
         let active = self.open.as_ref().map(|open| open.sidecar.path.clone());
@@ -1031,23 +1049,54 @@ impl Engine {
         self.move_others(&pending, redo, active, events);
     }
 
-    /// [`Command::UndoBatch`]: any other batch still to reach the active photo applied to it
-    /// first, then the remembered batch `batch` taken back on each of its photos still on
-    /// it, the active one, once live, by its own Undo where that would take
-    /// it back and it is not open for viewing only, the others by an `undo-batch` job, an
-    /// active photo still opening among them, routed once live; one the session does not
-    /// remember refused.
+    /// As the session ends, which starts no move of a batch: the remembered batch `batch`,
+    /// which the open photo's Undo or Redo moved over, stopped on its other photos as a
+    /// move in a turn stops it first ([`Self::stop_latest`]), so the end carries it out on
+    /// no photo it has not reached (decision 109).
+    pub(super) fn stop_batch(&mut self, batch: BatchId) {
+        if let Some(pending) = self.remembered_batch(batch) {
+            self.stop_latest(&pending, &mut Vec::new());
+        }
+    }
+
+    /// [`Command::UndoBatch`] in a turn: the remembered batch `batch` taken back on the
+    /// active photo ([`Self::undo_batch_active`]), then on its other photos still on it by
+    /// an `undo-batch` job, an active photo still opening among them, routed once live; one
+    /// the session does not remember refused.
     pub(super) fn undo_batch(
         &mut self,
         batch: BatchId,
         events: &mut Vec<Event>,
     ) -> Result<Effect, SessionError> {
-        let Some(pending) = (self.batches.remembered.iter())
-            .find(|pending| pending.batch.id == batch)
-            .cloned()
-        else {
-            return Err(SessionError::UnknownBatch { batch });
-        };
+        let pending = (self.remembered_batch(batch)).ok_or(SessionError::UnknownBatch { batch })?;
+        let (effect, done) = self.undo_batch_active(&pending, events)?;
+        let done = (done.as_ref()).map(|(active, moved)| (active.as_path(), *moved));
+        self.move_others(&pending, false, done, events);
+        Ok(effect)
+    }
+
+    /// [`Command::UndoBatch`] sent as the session ends, which starts no move of a batch:
+    /// the remembered batch `batch` taken back on the active photo as in a turn, then
+    /// stopped on its other photos ([`Self::stop_latest`]), so the end carries it out on
+    /// no photo it has not reached (decision 109); one the session does not remember
+    /// refused.
+    pub(super) fn undo_batch_ending(&mut self, batch: BatchId) -> Result<Effect, SessionError> {
+        let pending = (self.remembered_batch(batch)).ok_or(SessionError::UnknownBatch { batch })?;
+        let (effect, _) = self.undo_batch_active(&pending, &mut Vec::new())?;
+        self.stop_latest(&pending, &mut Vec::new());
+        Ok(effect)
+    }
+
+    /// The batch `pending` taken back on the active photo: any other batch still to reach
+    /// it applied to it first, then, once live, its own Undo where that would take it back
+    /// and it is not open for viewing only; what that did, and the active photo's sidecar
+    /// where the batch changed it, with whether its Undo moved over the batch.
+    fn undo_batch_active(
+        &mut self,
+        pending: &Arc<Pending>,
+        events: &mut Vec<Event>,
+    ) -> Result<(Effect, Option<(PathBuf, bool)>), SessionError> {
+        let batch = pending.batch.id;
         // Any other batch still to reach the active photo applied to it first, never this one.
         let caught = self.catch_up(Some(batch), events);
         // Still opening, it is the job's: no command on the edit is taken before it is live.
@@ -1070,11 +1119,8 @@ impl Engine {
         };
         effect.render |= caught.render;
         effect.save |= caught.save;
-        let done = (active.as_deref())
-            .filter(|_| on_active)
-            .map(|active| (active, moves));
-        self.move_others(&pending, false, done, events);
-        Ok(effect)
+        let done = active.filter(|_| on_active).map(|active| (active, moves));
+        Ok((effect, done))
     }
 
     /// The remembered batch `pending` taken back, or put back where `redo`, on its photos
@@ -1090,24 +1136,10 @@ impl Engine {
         active: Option<(&Path, bool)>,
         events: &mut Vec<Event>,
     ) {
-        // The batch's latest move, its applying or a take-back or put-back since, whose
-        // changed photos this one moves, and where it moved the batch the same way those
-        // whose write failed or kept changing: a photo an Undo skipped is none Redo puts
-        // back.
-        let source = (pending.state().latest.clone()).unwrap_or_else(|| Arc::clone(pending));
-        let (job, ended) = {
-            let state = source.state();
-            (state.job, state.ended)
-        };
-        match job {
-            Some(job) if !ended => {
-                self.jobs.control.cancel(job);
-                source.cancel();
-            }
-            // Still waiting: it never starts.
-            None if !ended => events.extend(source.end(true)),
-            _ => {}
-        }
+        // The batch's latest move, whose changed photos this one moves, and where it moved
+        // the batch the same way those whose write failed or kept changing: a photo an Undo
+        // skipped is none Redo puts back.
+        let source = self.stop_latest(pending, events);
         let action = match redo {
             true => BatchAction::PutBack,
             false => BatchAction::TakenBack,
@@ -1148,6 +1180,27 @@ impl Engine {
         // them.
         self.batches.pending.push(moving);
         events.extend(self.start_waiting());
+    }
+
+    /// The batch `pending`'s latest move, its applying or a take-back or put-back since,
+    /// stopped where it has not ended, as a move of the batch stops it first: its job
+    /// cancelled where it runs, and one still waiting ended, so it never starts; that move.
+    fn stop_latest(&mut self, pending: &Arc<Pending>, events: &mut Vec<Event>) -> Arc<Pending> {
+        let source = (pending.state().latest.clone()).unwrap_or_else(|| Arc::clone(pending));
+        let (job, ended) = {
+            let state = source.state();
+            (state.job, state.ended)
+        };
+        match job {
+            Some(job) if !ended => {
+                self.jobs.control.cancel(job);
+                source.cancel();
+            }
+            // Still waiting: it never starts.
+            None if !ended => events.extend(source.end(true)),
+            _ => {}
+        }
+        source
     }
 
     /// The `Changed` of the open photo, `photo`, a move of the batch `pending` reached: its

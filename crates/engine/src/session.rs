@@ -271,20 +271,27 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
     }
 }
 
-/// Whether `command` moves through the history or rewrites it: Undo, Redo, `GoTo`,
-/// Compress, Truncate or Discard History.
+/// A move through the open photo's history, or a rewrite of it (decision 78).
+enum HistoryMove {
+    Undo,
+    Redo,
+    /// `GoTo`, Compress, Truncate or Discard History.
+    Rewrite,
+}
+
+/// How `command` moves through the history or rewrites it, `None` for every other command.
 #[deny(
     clippy::wildcard_enum_match_arm,
     reason = "each command decided here by name (decision 119)"
 )]
-fn history_move(command: &Command) -> bool {
+fn history_move(command: &Command) -> Option<HistoryMove> {
     match command {
-        Command::Undo
-        | Command::Redo
-        | Command::GoTo { .. }
+        Command::Undo => Some(HistoryMove::Undo),
+        Command::Redo => Some(HistoryMove::Redo),
+        Command::GoTo { .. }
         | Command::Compress { .. }
         | Command::Truncate { .. }
-        | Command::DiscardHistory => true,
+        | Command::DiscardHistory => Some(HistoryMove::Rewrite),
         Command::Open(_)
         | Command::Close
         | Command::Resize { .. }
@@ -321,7 +328,17 @@ fn history_move(command: &Command) -> bool {
         | Command::Library(_)
         | Command::Selection(_)
         | Command::Cache(_)
-        | Command::Test(_) => false,
+        | Command::Test(_) => None,
+    }
+}
+
+/// Whether `command` is Undo, `Some(false)`, or Redo, `Some(true)`: the moves of the open
+/// photo's history that can cross a batch on several photos (decision 109).
+fn undo_or_redo(command: &Command) -> Option<bool> {
+    match history_move(command)? {
+        HistoryMove::Undo => Some(false),
+        HistoryMove::Redo => Some(true),
+        HistoryMove::Rewrite => None,
     }
 }
 
@@ -1269,7 +1286,7 @@ impl Engine {
                 command,
                 Command::ApplyStyle { .. } | Command::ApplyEdit { .. }
             );
-            let moved_from = (history_move(&command) || applies)
+            let moved_from = (history_move(&command).is_some() || applies)
                 .then(|| self.picker_tool_state())
                 .flatten();
             let result = match command {
@@ -1504,7 +1521,7 @@ impl Engine {
                 | Command::RetrySave) => {
                     // A move through the history, or a rewrite of it, ends a one-shot pick
                     // still waiting.
-                    if history_move(&command) {
+                    if history_move(&command).is_some() {
                         self.once_off(&mut events);
                     }
                     let viewing = self.open.as_ref().is_some_and(|o| o.view_only.is_some());
@@ -1517,23 +1534,7 @@ impl Engine {
                     }
                     // Undo or Redo moving over a remembered batch on several photos moves it
                     // on its other photos too (decision 109).
-                    #[expect(
-                        clippy::wildcard_enum_match_arm,
-                        reason = "Undo and Redo alone of the commands this arm names"
-                    )]
-                    let redo = match command {
-                        Command::Undo => Some(false),
-                        Command::Redo => Some(true),
-                        _ => None,
-                    };
-                    // A change not yet a step, a gesture's among them, made one first, as
-                    // the move would, so what it moves over is read as it will move.
-                    if redo.is_some() && !self.batches.remembered.is_empty() {
-                        self.step_pending();
-                    }
-                    let crossing = (self.open.as_ref())
-                        .zip(redo)
-                        .and_then(|(open, redo)| Some((open.history.batch_moving(redo)?, redo)));
+                    let crossing = self.batch_crossing(undo_or_redo(&command));
                     let applied = self
                         .apply_edit(command, at)
                         .map(|effect| turn.merge(effect));
@@ -1761,8 +1762,9 @@ impl Engine {
                 matches!(engine.route_photos(photos), PhotoRoute::Batch { .. })
             };
             // Earlier batches still to come on the active photo first, as in a turn, so the
-            // end never carries one out over a change made after it (decision 109).
-            if on_edit(&command)
+            // end never carries one out over a change made after it (decision 109); an
+            // `UndoBatch` catches them up itself, its own batch skipped, as in a turn.
+            if (on_edit(&command) && !matches!(command, Command::UndoBatch { .. }))
                 || matches!(
                     command,
                     Command::Rate { .. } | Command::SetMetadata { .. } | Command::RenameCopy { .. }
@@ -1791,6 +1793,10 @@ impl Engine {
                     }
                 }
                 Command::RenameCopy { name } => self.rename_copy(&name, at).map(drop),
+                // A take-back sent as the session ends, which starts no move of a batch: the
+                // batch taken back on the active photo and stopped on the others (decision
+                // 109).
+                Command::UndoBatch { batch } => self.undo_batch_ending(batch).map(drop),
                 Command::ApplyStyle {
                     name,
                     file,
@@ -1810,7 +1816,9 @@ impl Engine {
                     self.style_batch(edit, photos, &mut Vec::new()).map(drop)
                 }
                 // Every other through `apply_edit`: the edit's commands, and the rest, which
-                // have nothing to do here; those taken above never reach here.
+                // have nothing to do here; those taken above never reach here. An Undo or Redo
+                // moving over a batch on several photos stops it on the others, as the end
+                // starts no move of it (decision 109).
                 command @ (Command::Open(_)
                 | Command::Close
                 | Command::Resize { .. }
@@ -1836,7 +1844,6 @@ impl Engine {
                 | Command::ApplyStyle { .. }
                 | Command::ApplyEdit { .. }
                 | Command::ClearStyle { .. }
-                | Command::UndoBatch { .. }
                 | Command::Hide { .. }
                 | Command::RetrySave
                 | Command::Scopes(_)
@@ -1850,7 +1857,14 @@ impl Engine {
                 | Command::Library(_)
                 | Command::Selection(_)
                 | Command::Cache(_)
-                | Command::Test(_)) => self.apply_edit(command, at).map(drop),
+                | Command::Test(_)) => {
+                    let crossing = self.batch_crossing(undo_or_redo(&command));
+                    let applied = self.apply_edit(command, at).map(drop);
+                    if let (Some((batch, _)), Ok(())) = (crossing, &applied) {
+                        self.stop_batch(batch);
+                    }
+                    applied
+                }
             };
         }
         false
