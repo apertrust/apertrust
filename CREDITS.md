@@ -55,13 +55,13 @@ The libraries Apertrust and its command line are built from, on every platform, 
 <!-- components: written by tools/credits.sh, not by hand -->
 
 - accesskit 0.25.2: MIT OR Apache-2.0
-- accesskit_atspi_common 0.21.0: MIT OR Apache-2.0
+- accesskit_atspi_common 0.21.1: MIT OR Apache-2.0
 - accesskit_consumer 0.39.2: MIT OR Apache-2.0
-- accesskit_ios 0.2.1: MIT OR Apache-2.0
-- accesskit_macos 0.27.1: MIT OR Apache-2.0
-- accesskit_unix 0.24.0: MIT OR Apache-2.0
-- accesskit_windows 0.35.1: MIT OR Apache-2.0
-- accesskit_winit 0.34.1: Apache-2.0
+- accesskit_ios 0.2.2: MIT OR Apache-2.0
+- accesskit_macos 0.27.2: MIT OR Apache-2.0
+- accesskit_unix 0.24.1: MIT OR Apache-2.0
+- accesskit_windows 0.35.2: MIT OR Apache-2.0
+- accesskit_winit 0.34.2: Apache-2.0
 - addr2line 0.27.1: Apache-2.0 OR MIT
 - adler2 2.0.1: 0BSD OR MIT OR Apache-2.0
 - adler32 1.2.0: Zlib
@@ -161,23 +161,23 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - document-features 0.2.12: MIT OR Apache-2.0
 - downcast-rs 1.2.1: MIT/Apache-2.0
 - dpi 0.1.2: Apache-2.0 AND MIT
-- ecolor 0.37.0: MIT OR Apache-2.0
-- eframe 0.37.0: MIT OR Apache-2.0
-- egui 0.37.0: MIT OR Apache-2.0
-- egui-wgpu 0.37.0: MIT OR Apache-2.0
-- egui-winit 0.37.0: MIT OR Apache-2.0
-- egui_commonmark 0.26.0: MIT OR Apache-2.0
-- egui_commonmark_backend 0.26.0: MIT OR Apache-2.0
-- egui_extras 0.37.0: MIT OR Apache-2.0
+- ecolor 0.38.0: MIT OR Apache-2.0
+- eframe 0.38.0: MIT OR Apache-2.0
+- egui 0.38.0: MIT OR Apache-2.0
+- egui-wgpu 0.38.0: MIT OR Apache-2.0
+- egui-winit 0.38.0: MIT OR Apache-2.0
+- egui_commonmark 0.27.0: MIT OR Apache-2.0
+- egui_commonmark_backend 0.27.0: MIT OR Apache-2.0
+- egui_extras 0.38.0: MIT OR Apache-2.0
 - either 1.19.0: MIT OR Apache-2.0
-- emath 0.37.0: MIT OR Apache-2.0
+- emath 0.38.0: MIT OR Apache-2.0
 - endi 1.1.1: MIT
 - enum-map 3.1.0: MIT OR Apache-2.0
 - enum-map-derive 1.0.1: MIT OR Apache-2.0
 - enumflags2 0.7.12: MIT OR Apache-2.0
 - enumflags2_derive 0.7.12: MIT OR Apache-2.0
 - enumn 0.1.14: MIT OR Apache-2.0
-- epaint 0.37.0: MIT OR Apache-2.0
+- epaint 0.38.0: MIT OR Apache-2.0
 - equivalent 1.0.3: Apache-2.0 OR MIT
 - errno 0.3.14: MIT OR Apache-2.0
 - error-code 3.4.0: BSL-1.0
@@ -187,7 +187,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - fastrand 2.5.0: Apache-2.0 OR MIT
 - fax 0.2.7: MIT
 - fdeflate 0.3.7: MIT OR Apache-2.0
-- fearless_simd 0.4.1: Apache-2.0 OR MIT
+- fearless_simd 1.3.0: Apache-2.0 OR MIT
+- fearless_simd_macros 0.1.0: Apache-2.0 OR MIT
 - fixed_decimal 0.7.3: Unicode-3.0
 - fixedbitset 0.5.7: MIT OR Apache-2.0
 - flate2 1.1.11: MIT OR Apache-2.0
@@ -218,7 +219,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - gpu-allocator 0.28.0: MIT OR Apache-2.0
 - guillotiere 0.7.0: MIT/Apache-2.0
 - half 2.7.1: MIT OR Apache-2.0
-- harfrust 0.12.0: MIT
+- harfrust 0.15.0: MIT
 - hashbrown 0.15.5: MIT OR Apache-2.0
 - hashbrown 0.16.1: MIT OR Apache-2.0
 - hashbrown 0.17.1: MIT OR Apache-2.0
@@ -297,7 +298,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - litemap 0.8.3: Unicode-3.0
 - litrs 1.0.1: MIT OR Apache-2.0
 - lock_api 0.4.14: MIT OR Apache-2.0
-- log 0.4.34: MIT OR Apache-2.0
+- log 0.4.35: MIT OR Apache-2.0
 - machine-uid 0.6.0: MIT
 - matchers 0.2.0: MIT
 - md5 0.8.1: Apache-2.0 OR MIT
@@ -393,7 +394,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - rawler 0.8.0: LGPL-2.1
 - rayon 1.12.0: MIT OR Apache-2.0
 - rayon-core 1.13.0: MIT OR Apache-2.0
-- read-fonts 0.41.0: MIT OR Apache-2.0
+- read-fonts 0.46.0: MIT OR Apache-2.0
 - redox_syscall 0.4.1: MIT
 - redox_syscall 0.5.18: MIT
 - redox_syscall 0.9.5: MIT
@@ -436,7 +437,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - simdutf8 0.1.5: MIT OR Apache-2.0
 - simplecss 0.2.2: Apache-2.0 OR MIT
 - siphasher 1.0.4: MIT OR Apache-2.0
-- skrifa 0.44.0: MIT OR Apache-2.0
+- skrifa 0.49.0: MIT OR Apache-2.0
 - slab 0.4.12: MIT
 - slotmap 1.1.1: Zlib
 - smallvec 1.16.4: MIT OR Apache-2.0
@@ -493,7 +494,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - unicase 2.10.0: MIT OR Apache-2.0
 - unicode-general-category 1.1.0: Apache-2.0
 - unicode-ident 1.0.27: (MIT OR Apache-2.0) AND Unicode-3.0
-- unicode-properties 0.1.4: MIT/Apache-2.0
+- unicode-properties 0.1.5: (MIT OR Apache-2.0) AND Unicode-3.0
 - unicode-segmentation 1.13.3: MIT OR Apache-2.0
 - unicode-width 0.2.3: MIT OR Apache-2.0
 - untrusted 0.9.0: ISC
@@ -506,8 +507,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - utf8parse 0.2.2: Apache-2.0 OR MIT
 - utf_types 1.0.0: Apache-2.0 OR MIT
 - uuid 1.29.0: Apache-2.0 OR MIT
-- vello_common 0.2.0: Apache-2.0 OR MIT
-- vello_cpu 0.2.0: Apache-2.0 OR MIT
+- vello_common 0.4.0: Apache-2.0 OR MIT
+- vello_cpu 0.4.0: Apache-2.0 OR MIT
 - wasi 0.11.1+wasi-snapshot-preview1: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - wasip2 1.0.4+wasi-0.2.12: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - wasm-bindgen 0.2.129: MIT OR Apache-2.0

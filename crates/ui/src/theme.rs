@@ -1338,7 +1338,14 @@ impl Theme {
         v.faint_bg_color = c.surface;
         v.extreme_bg_color = c.sunken;
         v.text_edit_bg_color = Some(c.sunken);
-        v.code_bg_color = c.sunken;
+        // Code's plain rectangle, without egui's rounded corners and margins.
+        v.code = egui::CodeVisuals {
+            bg_color: c.sunken,
+            stroke: Stroke::NONE,
+            text_color: None,
+            corner_radius: CornerRadius::ZERO,
+            margin: egui::Margin::ZERO,
+        };
         v.hyperlink_color = c.accent_text;
         v.warn_fg_color = c.warning;
         v.error_fg_color = c.error;

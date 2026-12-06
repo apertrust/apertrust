@@ -524,7 +524,7 @@ The interface is in British English, as the docs are (colour, grey, centre, cust
   - A pseudo-locale (accented, 40% longer, bracketed: `[Ëẋƥöšüŕé ~~~]`) runs in the gallery and the snapshot tests, to catch clipped text and strings that escaped translation.
 - **Ukrainian and Polish test the hard cases from the first day.** Both write a decimal comma, and both change a noun's form after 1, after 2 to 4 and after 5 or more ("1 photo", "2 photos" and "5 photos" each differ), so they test the number format and Fluent's plurals. IBM Plex Sans has every letter of both alphabets.
 - **Scripts.**
-  - egui 0.37 shapes text (harfrust) but has no bidirectional layout.
+  - egui 0.38 shapes text (harfrust) but has no bidirectional layout.
   - The bundled IBM Plex Sans covers Latin (Vietnamese included), Cyrillic and Greek, so those languages work now. CJK works with a fallback font.
   - Right-to-left languages wait for bidirectional layout in egui. Until then, layout code speaks of start and end rather than left and right, as the Tools panel's placement already does, so mirroring stays a contained change.
 - **Fonts for other scripts:** the matching IBM Plex family (Plex Sans JP, KR, SC, TC, Arabic, Hebrew, Devanagari and Thai, all OFL), loaded from the app's resources only for a locale that needs it, to keep the binary small. IBM Plex Sans itself stays compiled in (decision 36).
@@ -1360,7 +1360,7 @@ sequenceDiagram
 `apertrust-ui::popup` holds plain data: a request (an anchor rectangle in points, the kind, the items, a name for screen readers) and an answer (the id chosen, or none when the popup is dismissed). A component opens a request through the service it finds in egui's context, keeps the request's id in egui's memory, and reports the answer on the frame it arrives, as a click. It never opens a list itself.
 
 - **The drawn service,** in `apertrust-ui`, is the default, from the theme's tokens, at the interface's scale. The gallery, the tests and the web browser use it.
-  - It does not draw with egui's `Popup` (decision 40): egui 0.37's menus have no type-ahead, open a submenu with no pause and take no keys from the rest of the frame.
+  - It does not draw with egui's `Popup` (decision 40): egui 0.38's menus have no type-ahead, open a submenu with no pause and take no keys from the rest of the frame.
   - Each open level is an egui `Area`. An egui plugin takes the last popup opened's keys out of each frame's input before egui reads it, every press without Ctrl, Cmd or Alt but the F-keys and every typed text, so nothing under it sees them; F-keys and keys with a modifier stay the app's.
 - **The functions,** free functions over state in egui's memory:
   - `popup::open(ctx, id, Request)` opens a request under an id the caller chooses, in place of any open under it, and takes the focus;
@@ -1535,7 +1535,7 @@ Every dialog is a proper system modal window, and every confirmation the system'
 
 #### The host
 
-The app hosts its dialog windows beside eframe's main window, in a dialog host of its own in `crates/app`. eframe 0.37 neither hands the app an egui viewport's window, which a parent or a sheet needs, nor gives one an AccessKit adapter (egui pull request #8810 would add the adapter).
+The app hosts its dialog windows beside eframe's main window, in a dialog host of its own in `crates/app`. eframe 0.38 neither hands the app an egui viewport's window, which a parent or a sheet needs, nor gives one an AccessKit adapter (egui pull request #8810 would add the adapter).
 
 ```mermaid
 flowchart LR
@@ -5911,7 +5911,7 @@ show_selected = false       # from Phase 3
   - egui's own widgets report themselves;
   - every custom component sets its role, its label (the full name, not the short label), its value and its state;
   - the same tree drives the interaction tests;
-  - each dialog window has its own adapter and tree, made by the app's dialog host, since eframe 0.37 gives one only to the main window (decision 41, [Dialogs and alerts](#dialogs-and-alerts)).
+  - each dialog window has its own adapter and tree, made by the app's dialog host, since eframe 0.38 gives one only to the main window (decision 41, [Dialogs and alerts](#dialogs-and-alerts)).
 - **Sliders** (decision 42, [Slider values and choices](#slider-values-and-choices)):
   - at rest a Slider with its numeric value, the value text with its unit, the hard range, its step, Enter as its shortcut, and Increment, Decrement, SetValue and ShowContextMenu;
   - while edited a text input named with its unit ("Exposure, in EV"), invalid when Enter finds no value once the field takes expressions, and never while it takes a number only;

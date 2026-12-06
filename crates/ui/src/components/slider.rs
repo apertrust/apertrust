@@ -1235,7 +1235,7 @@ fn hand_scroll(ui: &Ui, by: f32) {
 /// in Touch mode becomes the area's own drag, as one that starts between its rows is: egui's
 /// fling as the finger lifts and its rubber band at the ends. The row scrolls by the
 /// finger's travel so far and hands the scroll over ([`hand_scroll`]); once the content is
-/// drawn, the area takes egui's drag on its background, `id.with("area")` in egui 0.37's
+/// drawn, the area takes egui's drag on its background, `id.with("area")` in egui 0.38's
 /// `ScrollArea`, and starts the next pass moved by that travel, held at its ends, egui's
 /// rubber band being private; the drag drops the row's own scroll, an animated area's
 /// target. Where the area has no such drag, its content fitting or egui seeing no touch

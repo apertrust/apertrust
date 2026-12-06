@@ -116,7 +116,7 @@ fn the_hook_s_cost_on_a_4k_frame() {
         .iter()
         .map(|clipped| match &clipped.primitive {
             egui::epaint::Primitive::Mesh(mesh) => mesh.vertices.len(),
-            egui::epaint::Primitive::Callback(_) => 0,
+            egui::epaint::Primitive::Callback(_) | egui::epaint::Primitive::Clear(_) => 0,
         })
         .sum();
     let mut times = Vec::new();

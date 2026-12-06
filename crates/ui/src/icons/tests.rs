@@ -82,13 +82,13 @@ fn every_icon_renders_at_any_size() {
         for pixels in [10, 14, 28, 44] {
             let image =
                 render(icon, pixels, pixels as f32).unwrap_or_else(|| panic!("{}", icon.name()));
-            assert_eq!(image.size, [pixels as usize; 2]);
-            let inked = image.pixels.iter().filter(|p| p.a() > 0).count();
+            assert_eq!(image.resolution(), [pixels as usize; 2]);
+            let inked = image.pixels().iter().filter(|p| p.a() > 0).count();
             assert!(inked > 0, "{} draws nothing at {pixels}px", icon.name());
             // White, so a tint gives the theme's colour exactly.
             assert!(
                 image
-                    .pixels
+                    .pixels()
                     .iter()
                     .all(|p| p.r() == p.a() && p.g() == p.a() && p.b() == p.a()),
                 "{} is not white",
@@ -103,7 +103,7 @@ fn every_icon_renders_at_any_size() {
 #[test]
 fn the_app_icon_is_its_square_with_the_a_cut_out() {
     let image = render(Icon::AppIcon, 256, 20.0).unwrap();
-    let alpha = |x: usize, y: usize| image.pixels[y * 256 + x].a();
+    let alpha = |x: usize, y: usize| image.pixels()[y * 256 + x].a();
     // The rounded corner, the A's left leg and its marker are cut; the square beside
     // the A is ink.
     assert_eq!(alpha(2, 2), 0);
@@ -131,18 +131,18 @@ fn a_picture_keeps_its_colours_and_its_proportions() {
     let source = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10" viewBox="5 5 20 10"><rect x="5" y="5" width="10" height="10" fill="#FF0000"/><rect x="15" y="5" width="10" height="10" fill="#0000FF"/></svg>"##;
     let ctx = egui::Context::default();
     let texture = Picture::new("test", source).texture(&ctx, 40).unwrap();
-    assert_eq!(texture.size(), [40, 20]);
+    assert_eq!(texture.resolution(), [40, 20]);
     let tree = usvg::Tree::from_str(source, &usvg::Options::default()).unwrap();
     let image = rasterise(&tree, 40, 20).unwrap();
-    assert_eq!(image.pixels[40 * 10 + 5], Color32::from_rgb(255, 0, 0));
-    assert_eq!(image.pixels[40 * 10 + 35], Color32::from_rgb(0, 0, 255));
+    assert_eq!(image.pixels()[40 * 10 + 5], Color32::from_rgb(255, 0, 0));
+    assert_eq!(image.pixels()[40 * 10 + 35], Color32::from_rgb(0, 0, 255));
 }
 
 /// The ink down a column of `image`, in pixels of full coverage.
 fn ink_down(image: &ColorImage, x: usize) -> f32 {
-    let [w, h] = image.size;
+    let [w, h] = image.resolution();
     (0..h)
-        .map(|y| image.pixels[y * w + x].a() as f32 / 255.0)
+        .map(|y| image.pixels()[y * w + x].a() as f32 / 255.0)
         .sum()
 }
 
@@ -155,10 +155,10 @@ fn the_options_ink_ends_four_units_inside_its_box() {
     let (points, ppp) = (14.0, 16.0);
     let pixels = (points * ppp) as u32;
     let image = render(Icon::Options, pixels, points).unwrap();
-    let [w, h] = image.size;
+    let [w, h] = image.resolution();
     let last = (0..w)
         .rev()
-        .find(|&x| (0..h).any(|y| image.pixels[y * w + x].a() > 127))
+        .find(|&x| (0..h).any(|y| image.pixels()[y * w + x].a() > 127))
         .unwrap();
     let inside = (w - 1 - last) as f32 / ppp;
     let expected = 4.0 / 24.0 * points - STROKE / 2.0;
@@ -204,7 +204,7 @@ fn the_magnifiers_hold_their_lens_at_the_top_right() {
         let [left, right] = [6, 42].map(|x| ink_down(&image, x));
         // Down the left edge the handle, down the right the lens, which is taller.
         assert!(right > left, "{}: {left} left, {right} right", icon.name());
-        let handle = |x: usize, y: usize| image.pixels[y * 48 + x].a();
+        let handle = |x: usize, y: usize| image.pixels()[y * 48 + x].a();
         assert!(handle(6, 42) > 0 && handle(42, 42) == 0, "{}", icon.name());
     }
 }

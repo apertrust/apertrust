@@ -98,7 +98,7 @@ impl Fade {
             *fade = None;
             return;
         };
-        let [width, height] = shown.texture.size();
+        let [width, height] = shown.texture.resolution();
         let ppp = painter.pixels_per_point();
         let rect = crate::viewer::picture_rect(placed, zoomed, (width as u32, height as u32), ppp);
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));

@@ -240,7 +240,7 @@ fn sample_picture(ctx: &egui::Context, landscape: bool) -> CellPicture {
     });
     CellPicture {
         texture: handle.id(),
-        size: handle.size_vec2(),
+        size: handle.resolution_vec2(),
     }
 }
 
