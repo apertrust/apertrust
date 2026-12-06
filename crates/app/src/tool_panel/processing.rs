@@ -132,6 +132,7 @@ pub fn section(
         editable,
         groups,
         pickers,
+        panels,
         controls: Default::default(),
     };
     let out = section.show(ui, |ui| {
@@ -196,6 +197,8 @@ pub(super) struct Page<'a> {
     pub(super) editable: bool,
     pub(super) groups: &'a dyn Fn(&str) -> bool,
     pub(super) pickers: &'a Pickers<'a>,
+    /// The app's state of the sections, which holds a typed row's refusal.
+    pub(super) panels: &'a Panels,
     /// Where each row of controls on the edit was drawn, which a photo opening says over
     /// (decision 77): not a group's header, a tool's setting nor the guides, which stay
     /// usable and keep their own tips.
@@ -326,7 +329,7 @@ impl Rows for Page<'_> {
             Row::Custom { .. } => {}
             // A list whatever its style: `ProcessingDefinition::check` refuses segments,
             // which cannot draw Custom or an option disabled yet.
-            Row::Preset { preset, .. } => preset_row(ui, self, preset, changes),
+            Row::Preset { preset, end, .. } => preset_row(ui, self, preset, end, changes),
             Row::Patches { picker, target } => patches_row(ui, self, picker, target),
             Row::Computed(computed) => {
                 computed_row(ui, words, definition.tool.id, computed, state);
@@ -471,7 +474,13 @@ fn computed_row(
 /// area, asks for its picker as an area, as a press on its button would, and nothing while
 /// that picker is on, as darktable presses the button only when it is not active
 /// (`temperature.c:1816-1822`); it is disabled where its picker cannot be pressed.
-fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Vec<Change>) {
+fn preset_row(
+    ui: &mut egui::Ui,
+    page: &Page,
+    id: &'static str,
+    end: &[End],
+    changes: &mut Vec<Change>,
+) {
     let (words, definition, state) = (page.words, page.tool.definition(), page.state);
     let tool = definition.tool.id;
     let shown = state.presets.iter().find(|shown| shown.preset == id);
@@ -485,7 +494,17 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
         .map(|option| words.text(&messages::preset_option(tool, id, option)))
         .collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let custom = words.text(messages::PRESET_CUSTOM);
+    // Custom, in the tool's words for the values where the row says its own.
+    let custom = match shown.custom.as_ref().filter(|_| row.custom) {
+        Some(said) => {
+            let mut args = Args::new();
+            for (name, value) in said {
+                args.set(name.as_str(), f64::from(*value));
+            }
+            words.text_with(&messages::preset_custom(tool, id), Some(&args))
+        }
+        None => words.text(messages::PRESET_CUSTOM),
+    };
     let picker_of = |option: &str| {
         (row.pickers.iter())
             .find(|(turning, _)| *turning == option)
@@ -510,7 +529,11 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
     let matching = shown
         .matching
         .and_then(|matching| row.options.iter().position(|&option| option == matching));
-    let chosen = Choice::new(&label, &names, matching)
+    // Why the tool refused the text last typed, for a row that takes typed text.
+    let refused = (page.panels.refused(tool, id))
+        .filter(|why| !why.0.is_empty())
+        .map(|why| words.text(&messages::preset_refusal(tool, id, why.0)));
+    let mut chosen = Choice::new(&label, &names, matching)
         .name(&full)
         .promise(&promise)
         .style(parts::ChoiceStyle::Blended)
@@ -518,8 +541,23 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
         .none_chosen(&custom)
         .disabled_options(&unavailable, &unavailable_tip)
         // A row with no option the photo can have can't run, so it is drawn disabled.
-        .enabled(!shown.available.is_empty())
-        .show(ui);
+        .enabled(!shown.available.is_empty());
+    if !row.typed.is_empty() {
+        chosen = chosen.typed(refused.as_deref());
+    }
+    // Its end items, as a toggle row's (decision 107): Crop's Landscape | Portrait.
+    let ends = page.end_words(ui.ctx(), end);
+    let chosen = chosen.end(end_items(&ends)).show(ui);
+    if let Some(ChoiceAction::End(index, pressed)) = &chosen {
+        changes.extend(page.end_change(ui, &ends, (*index, pressed.clone())));
+    }
+    if let Some(ChoiceAction::Typed(text)) = &chosen {
+        changes.push(Change::Typed {
+            tool,
+            preset: id,
+            text: text.clone(),
+        });
+    }
     if let Some(ChoiceAction::Set(chosen)) = chosen {
         let option = row.options[chosen];
         match picker_of(option) {
@@ -834,7 +872,9 @@ fn choice_row(
                     });
                     None
                 }
-                Some(ChoiceAction::Quad) | None => None,
+                // A control's list takes no typed text, and draws no end items yet.
+                Some(ChoiceAction::Quad | ChoiceAction::Typed(_) | ChoiceAction::End(..))
+                | None => None,
             }
         }
         // Every option, in the definition's order: those the photo does not list drawn

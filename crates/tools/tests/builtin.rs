@@ -847,6 +847,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: "style",
                     style: apertrust_tools::ChoiceStyle::List,
+                    end: &[],
                 },
                 Row::Choice {
                     control: "tone",
@@ -875,6 +876,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -907,6 +909,9 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
         options: &["warm"],
         controls: &["tone", "grid"],
         pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
     }],
     views: &[],
     pickers: &[],

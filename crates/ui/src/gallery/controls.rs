@@ -24,9 +24,9 @@ use egui::{Color32, RichText, Sense, Stroke, Ui, pos2, vec2};
 use crate::Icon;
 use crate::components::{
     ActionRow, Button, ButtonState, Checkbox, Choice, ChoiceAction, ChoiceStyle, CollapsibleGroup,
-    CurvePoint, IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section,
-    SectionAction, Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch, SwatchFill,
-    Swatches, Switch, ToggleRow, ToolButton, Track,
+    CurvePoint, EndItem, IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm,
+    Section, SectionAction, Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch,
+    SwatchFill, Swatches, Switch, ToggleRow, ToolButton, Track,
 };
 use crate::popup::{Entry, Item};
 use crate::theme::Theme;
@@ -757,7 +757,7 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
                 Mark::Kept
             };
         }
-        Some(ChoiceAction::Quad) | None => {}
+        Some(ChoiceAction::Quad | ChoiceAction::Typed(_) | ChoiceAction::End(..)) | None => {}
     }
     match Choice::new("Mode", &WHITE_BALANCE_MODES, demo.mode)
         .name("White balance mode")
@@ -774,7 +774,47 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
     {
         Some(ChoiceAction::Set(i)) => demo.mode = Some(i),
         Some(ChoiceAction::Quad) => demo.picking = !demo.picking,
-        Some(ChoiceAction::ToggleKeep) | None => {}
+        Some(ChoiceAction::ToggleKeep | ChoiceAction::Typed(_) | ChoiceAction::End(..)) | None => {}
+    }
+    // A list that takes typed text, as Crop's Aspect: a ratio typed as x:y, shown as
+    // Custom, or refused, the value in its error state while the row has the focus.
+    let refused = demo
+        .aspect_refused
+        .then_some("Invalid ratio format. It should be \"number:number\"");
+    match Choice::new("Aspect", &ASPECTS, demo.aspect)
+        .name("Crop aspect")
+        .none_chosen(&demo.aspect_typed)
+        .typed(refused)
+        .end(vec![EndItem::Pair {
+            icons: [Icon::Landscape, Icon::Portrait],
+            names: ["Landscape", "Portrait"],
+            name: "Flip crop orientation between horizontal and vertical",
+            promise: None,
+            lit: Some(demo.aspect_portrait),
+            enabled: true,
+        }])
+        .style(style)
+        .show(ui)
+    {
+        Some(ChoiceAction::End(0, _)) => demo.aspect_portrait = !demo.aspect_portrait,
+        Some(ChoiceAction::Set(i)) => {
+            demo.aspect = Some(i);
+            demo.aspect_refused = false;
+        }
+        Some(ChoiceAction::Typed(text)) => {
+            let terms = text
+                .split_once(':')
+                .and_then(|(d, n)| {
+                    Some((d.trim().parse::<u32>().ok()?, n.trim().parse::<u32>().ok()?))
+                })
+                .filter(|&(d, n)| d > 0 && n > 0);
+            demo.aspect_refused = terms.is_none();
+            if let Some((d, n)) = terms {
+                demo.aspect = None;
+                demo.aspect_typed = format!("{d}:{n}");
+            }
+        }
+        Some(ChoiceAction::ToggleKeep | ChoiceAction::Quad | ChoiceAction::End(..)) | None => {}
     }
     let disabled = Choice::new("Adaptation", &["CAT16", "Bradford", "XYZ scaling"], 1)
         .name("Chromatic adaptation, disabled")
@@ -905,6 +945,9 @@ fn groups(ui: &mut Ui, demo: &mut Demo) {
 }
 
 /// The controls' sample values, one of each state the wireframe draws.
+/// Crop's Aspect's first options, for the typed list.
+const ASPECTS: [&str; 4] = ["Freehand", "Square", "3:2, 4x6, 35mm", "16:9, HDTV"];
+
 #[derive(Clone, Debug)]
 pub(super) struct ControlsDemo {
     sliders: Vec<DemoSlider>,
@@ -916,6 +959,13 @@ pub(super) struct ControlsDemo {
     /// White balance's Mode, a preset row: none of its options while the light is the
     /// user's own, the box then showing Custom.
     mode: Option<usize>,
+    /// Crop's Aspect, a list that takes a typed ratio: the option chosen, else the ratio
+    /// typed, and whether the text last typed was refused.
+    aspect: Option<usize>,
+    aspect_typed: String,
+    aspect_refused: bool,
+    /// Its Landscape | Portrait pair: the second lit.
+    aspect_portrait: bool,
     tool: usize,
     /// Exposure's Mode switch, pasted as Automatic onto an image that is not a raw.
     exposure_mode: usize,
@@ -954,6 +1004,10 @@ impl Default for ControlsDemo {
             adaptation: 0,
             adaptation_mark: Mark::Kept,
             mode: None,
+            aspect: Some(0),
+            aspect_typed: String::new(),
+            aspect_refused: false,
+            aspect_portrait: false,
             tool: 0,
             exposure_mode: 1,
             camera_bias: true,

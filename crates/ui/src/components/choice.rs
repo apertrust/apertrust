@@ -67,9 +67,11 @@
 //!   not.
 
 use egui::{
-    Color32, FontId, Key, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Align, Color32, FontId, Key, Layout, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo,
+    pos2, vec2,
 };
 
+use super::line_row::{EndAction, EndItem, end_width, show_end};
 use super::shrink::{Shrinkable, shares, width_of};
 use super::wheel::notches;
 use super::{
@@ -96,7 +98,7 @@ pub enum ChoiceStyle {
 }
 
 /// What the user did to the row this frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChoiceAction {
     /// Another option, by its index.
     Set(usize),
@@ -104,6 +106,11 @@ pub enum ChoiceAction {
     ToggleKeep,
     /// The quad was pressed.
     Quad,
+    /// One of its end items ([`Choice::end`]), by its index, as it reports it.
+    End(usize, EndAction),
+    /// Text no single enabled option matches was typed in a list that takes it ([`Choice::typed`])
+    /// and Enter pressed, for the caller to read.
+    Typed(String),
 }
 
 pub struct Choice<'a> {
@@ -134,6 +141,12 @@ pub struct Choice<'a> {
     /// The Boxed box's least width, so boxes in a column share one.
     min_box: f32,
     wheel: Wheel,
+    /// Whether its list takes typed text ([`Choice::typed`]).
+    typed: bool,
+    /// Why the caller refused the text last typed, shown while the row has the focus.
+    refused: Option<&'a str>,
+    /// Its end items, in the quad's place ([`Choice::end`]).
+    end: Vec<EndItem<'a>>,
 }
 
 impl<'a> Choice<'a> {
@@ -160,6 +173,9 @@ impl<'a> Choice<'a> {
             description: None,
             min_box: 0.0,
             wheel: Wheel::Off,
+            typed: false,
+            refused: None,
+            end: Vec::new(),
         }
     }
 
@@ -267,6 +283,26 @@ impl<'a> Choice<'a> {
         self
     }
 
+    /// End items in the quad's place, before the option, as a line row's (decision 107):
+    /// Crop's Aspect's Landscape | Portrait pair. A press on one is reported as
+    /// [`ChoiceAction::End`]. Not with a quad.
+    pub fn end(mut self, items: Vec<EndItem<'a>>) -> Self {
+        self.end = items;
+        self
+    }
+
+    /// Its list takes typed text, as darktable's editable combobox: every character typed
+    /// but a space before any is kept and filters the options, and Enter with text no
+    /// single enabled option matches answers it ([`ChoiceAction::Typed`]). `refused`, why
+    /// the caller refused the text last typed, draws the row's value in its error state
+    /// with the words as its tooltip while the row has the focus, which comes back to it
+    /// as the list closes.
+    pub fn typed(mut self, refused: Option<&'a str>) -> Self {
+        self.typed = true;
+        self.refused = refused;
+        self
+    }
+
     /// Where the row takes the scroll wheel, a notch an option ([`Wheel`]): nowhere unless
     /// given, as in the Settings dialog.
     pub fn wheel(mut self, wheel: Wheel) -> Self {
@@ -343,6 +379,9 @@ impl<'a> Choice<'a> {
             })
             .collect();
         let mut request = Request::dropdown(anchor, self.name, items);
+        if self.typed {
+            request = request.typed();
+        }
         if let Some(at) = self.separator.filter(|at| *at < request.entries.len()) {
             request.entries.insert(at, crate::popup::Entry::Separator);
         }
@@ -368,7 +407,8 @@ impl<'a> Choice<'a> {
         clippy::too_many_lines,
         reason = "one widget's drawing and its input, in the order egui needs them"
     )]
-    pub fn show(self, ui: &mut Ui) -> Option<ChoiceAction> {
+    pub fn show(mut self, ui: &mut Ui) -> Option<ChoiceAction> {
+        let end = std::mem::take(&mut self.end);
         let t = theme(ui.ctx());
         let id = ui.make_persistent_id(("choice", self.name));
         let (text, secondary) = if self.enabled {
@@ -415,14 +455,15 @@ impl<'a> Choice<'a> {
             t.sizes.field + t.spacing.xxs
         };
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-        let places = Places::across(
-            row,
-            &t,
-            label_fit,
-            option,
-            self.mark.is_some(),
-            self.quad.is_some(),
-        );
+        // The quad's place, or its end items'.
+        let buttons = if !end.is_empty() {
+            end_width(ui, &end)
+        } else if self.quad.is_some() {
+            t.sizes.target_of(t.sizes.field)
+        } else {
+            0.0
+        };
+        let places = Places::across(row, &t, label_fit, option, self.mark.is_some(), buttons);
 
         // The row opens the list; the marker and the quad, on top of it, do not.
         let sense = if self.enabled {
@@ -431,6 +472,14 @@ impl<'a> Choice<'a> {
             Sense::hover()
         };
         let response = ui.interact(row, id, sense);
+        // Text the caller refused draws the value in its error state while the row has the
+        // focus ([`Choice::typed`]).
+        let refused = self.refused.filter(|_| response.has_focus());
+        let value_colour = if refused.is_some() {
+            t.colors.error
+        } else {
+            text
+        };
         touch::disabled(&response, !self.enabled);
         let current = match self.selected {
             Some(i) => self.options.get(i).copied(),
@@ -468,7 +517,7 @@ impl<'a> Choice<'a> {
             );
 
             let option = places.option;
-            let chosen = painter.layout_job(truncated(current, small, room, text));
+            let chosen = painter.layout_job(truncated(current, small, room, value_colour));
             let chevron = Icon::ChevronDown.size();
             if blended {
                 // The option ends a gap before ⌄, whose stroke ends where slider values do.
@@ -479,7 +528,7 @@ impl<'a> Choice<'a> {
                         option.center().y - chosen.size().y / 2.0,
                     ),
                     chosen,
-                    text,
+                    value_colour,
                 );
                 Icon::ChevronDown.paint(
                     painter,
@@ -494,7 +543,7 @@ impl<'a> Choice<'a> {
                     focus_ring_centred(painter, row.expand2(vec2(t.spacing.xs, 0.0)), &t);
                 }
             } else {
-                let colours = (text, secondary);
+                let colours = (value_colour, secondary);
                 paint_box(
                     painter,
                     &t,
@@ -581,6 +630,16 @@ impl<'a> Choice<'a> {
                 action = Some(ChoiceAction::Quad);
             }
         }
+        if !end.is_empty() {
+            let mut inside = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(places.quad)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            if let Some((index, pressed)) = show_end(&mut inside, end) {
+                action = Some(ChoiceAction::End(index, pressed));
+            }
+        }
         // The list is the popup service's dropdown (decision 42): the row, Space, Enter
         // or ↓ opens it, and the row closes it again. ↓ is consumed, so egui's focus doesn't
         // also move down into the list.
@@ -618,20 +677,28 @@ impl<'a> Choice<'a> {
         }
         // An option disabled since the list opened, or the whole row, is refused: the answer
         // is consumed and nothing is set.
-        if let Some(Answer::Chosen(chosen)) = popup::answer(ui.ctx(), list)
-            && let Ok(i) = chosen.parse::<usize>()
-            && self.selected != Some(i)
-            && self.enabled
-            && ui.is_enabled()
-            && !self.disabled_now(i)
-        {
-            action = Some(ChoiceAction::Set(i));
+        let can = self.enabled && ui.is_enabled();
+        match popup::answer(ui.ctx(), list) {
+            Some(Answer::Chosen(chosen)) => {
+                if let Ok(i) = chosen.parse::<usize>()
+                    && self.selected != Some(i)
+                    && can
+                    && !self.disabled_now(i)
+                {
+                    action = Some(ChoiceAction::Set(i));
+                }
+            }
+            Some(Answer::Typed(text)) if self.typed && can => {
+                action = Some(ChoiceAction::Typed(text));
+            }
+            Some(Answer::Typed(_) | Answer::Dismissed) | None => {}
         }
         // Whatever is cut shows whole in the tooltip, before the promise.
         let tip: Vec<&str> = [
             label_cut.then_some(self.label),
             current_cut.then_some(current),
             unlisted,
+            refused,
             self.promise,
         ]
         .into_iter()
@@ -814,16 +881,16 @@ struct Places {
 
 impl Places {
     /// `label` is the label and `option` the option's place at its widest. When they don't
-    /// both fit beside the gap, the marker and the quad, they share the rest in proportion
-    /// to their widths, as darktable's combo boxes do, neither below its least
-    /// ([`super::shrink`]).
+    /// both fit beside the gap, the marker and the quad or end items, `buttons` wide or
+    /// none at 0, they share the rest in proportion to their widths, as darktable's combo
+    /// boxes do, neither below its least ([`super::shrink`]).
     fn across(
         row: Rect,
         t: &Theme,
         label: Shrinkable,
         option: Shrinkable,
         marker: bool,
-        quad: bool,
+        buttons: f32,
     ) -> Places {
         let s = &t.sizes;
         // The marker's target, at least a target wide.
@@ -832,10 +899,11 @@ impl Places {
         } else {
             0.0
         };
-        // The quad a field high and wide, and at least a target.
+        // The quad or the end items a target high, `buttons` wide, a gap before the option.
         let side = s.target_of(s.field);
-        let buttons = if quad { side + t.spacing.xs } else { 0.0 };
-        let room = (row.width() - t.spacing.l - marker - buttons).max(0.0);
+        let quad = buttons > 0.0;
+        let taken = if quad { buttons + t.spacing.xs } else { 0.0 };
+        let room = (row.width() - t.spacing.l - marker - taken).max(0.0);
         let option = shares(&[label, option], room)[1];
         let centred = |start: f32, end: f32| {
             Rect::from_x_y_ranges(
@@ -846,7 +914,7 @@ impl Places {
         let option = centred(row.right() - option, row.right());
         let quad_end = option.left() - t.spacing.xs;
         let quad_rect = Rect::from_x_y_ranges(
-            quad_end - side..=quad_end,
+            quad_end - buttons..=quad_end,
             row.center().y - side / 2.0..=row.center().y + side / 2.0,
         );
         let label_end = if quad {

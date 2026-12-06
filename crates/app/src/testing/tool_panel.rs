@@ -87,6 +87,7 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         actions: Vec::new(),
         warnings: Vec::new(),
         turned: false,
+        stage: None,
     };
     state.presets = presets(tool, &state);
     report_availability(tool, &mut state);
@@ -123,6 +124,7 @@ pub(crate) fn report_availability(tool: &dyn ProcessingTool, state: &mut ToolSta
         .map(|(id, unported)| ActionState {
             id,
             available: !unported && tool.available(id, &values, &image),
+            on: None,
         })
         .collect();
 }
@@ -205,6 +207,7 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState) -> Vec<PresetState> {
                         || tool.recall(row.id, option, &memory, &image).is_some()
                 })
                 .collect(),
+            custom: None,
         })
         .collect()
 }
@@ -555,6 +558,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],

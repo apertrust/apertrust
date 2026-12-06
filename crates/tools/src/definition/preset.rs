@@ -70,7 +70,30 @@ pub struct PresetRow {
     /// row is drawn, and its pick writes the values; [`crate::ProcessingTool::preset`] gives `None`
     /// for it, so it is never applied.
     pub pickers: &'static [(&'static str, &'static str)],
+    /// Whether an option takes the tool's follow writes for each control whose value it
+    /// changed, after it, in the same change, as a control's change does, a write that
+    /// leaves a value as it was taking none ([`crate::ProcessingTool::follow`], rule 13):
+    /// Crop's Aspect, whose darktable callback sets the frame at the aspect
+    /// (`crop.c:1035`, `:1071`). False for a row whose options write every control
+    /// themselves, as darktable's presets do, White balance's Settings among them.
+    pub follows: bool,
+    /// The refusals of the text the row takes typed, as darktable's editable combobox
+    /// (`dt_bauhaus_combobox_set_editable`), each the id of its words
+    /// ([`crate::messages::preset_refusal`]); empty for a row that takes no typed text, as
+    /// every row but Crop's Aspect. Where it takes some, text no single enabled option matches is
+    /// the tool's to parse ([`crate::ProcessingTool::typed`]), refused with one of these.
+    pub typed: &'static [&'static str],
+    /// Whether the row's Custom, shown where no option matches, says the tool's words for
+    /// the values ([`crate::ProcessingTool::custom`], `tool-<tool>-preset-<preset>-custom`)
+    /// in place of the shared "Custom", as Crop's Aspect shows a typed ratio, "7:5  1.40".
+    pub custom: bool,
 }
+
+/// Why a tool refused the text typed in a preset row ([`crate::ProcessingTool::typed`]):
+/// one of the row's refusals ([`PresetRow::typed`]), which names the words the field's
+/// tooltip shows, as darktable's message for a ratio it cannot read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Typed(pub &'static str);
 
 /// A lossless view of some of the tool's controls, every one a number (decision 2):
 /// coordinates that are an exact, invertible change of coordinates of them, or fewer

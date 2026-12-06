@@ -58,7 +58,7 @@ pub use menus::{
     MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem, Place, Section, ToolbarItem,
     check_menus, check_section, check_toolbar,
 };
-pub use preset::{Coordinate, PickerKind, PresetRow, Space, View};
+pub use preset::{Coordinate, PickerKind, PresetRow, Space, Typed, View};
 pub use row::{
     ActionEnd, ButtonIcon, ComputeEnd, Computed, Cut, End, Face, Fact, FactEnd, FieldRow, Group,
     GroupKind, LineStart, ModeEnd, ReadoutDef, Row, Tab,

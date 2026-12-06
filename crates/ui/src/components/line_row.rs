@@ -92,6 +92,19 @@ pub enum EndItem<'a> {
         enabled: bool,
         entries: Vec<Entry>,
     },
+    /// Two small icon buttons for one action between two states, as Crop's Landscape |
+    /// Portrait: each state's icon and words, `lit` the one the values are in (`false` the
+    /// first, `None` neither). A press on the unlit one acts, one on the lit one does
+    /// nothing. Screen readers hear a radio button of each, its words its name and the
+    /// action's, `name`, with its promise, its description.
+    Pair {
+        icons: [Icon; 2],
+        names: [&'a str; 2],
+        name: &'a str,
+        promise: Option<&'a str>,
+        lit: Option<bool>,
+        enabled: bool,
+    },
 }
 
 /// What the user did to an end item this frame.
@@ -225,6 +238,7 @@ pub(super) fn end_width(ui: &Ui, items: &[EndItem]) -> f32 {
         EndItem::Picker(_) | EndItem::Icon { .. } | EndItem::Menu { .. } => {
             t.sizes.target_of(t.sizes.field)
         }
+        EndItem::Pair { .. } => 2.0 * t.sizes.target_of(t.sizes.field) + t.spacing.xs,
         EndItem::Text { label, .. } => Button::new(label).natural_width(ui),
     });
     let count = items.len() as f32;
@@ -298,6 +312,43 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                     let _ = popup::answer(ui.ctx(), menu);
                     None
                 }
+            }
+            EndItem::Pair {
+                icons,
+                names,
+                name,
+                promise,
+                lit,
+                enabled,
+            } => {
+                let said = match promise {
+                    Some(promise) => format!("{name}\n{promise}"),
+                    None => name.to_owned(),
+                };
+                let mut pressed = None;
+                for (half, (icon, words)) in icons.into_iter().zip(names).enumerate() {
+                    let on = lit == Some(half == 1);
+                    let tip = joined(words, Some(&said));
+                    let response = IconButton::new(icon, words)
+                        .tip(&tip)
+                        .size(t.sizes.target_of(t.sizes.field))
+                        .toggled(on)
+                        .enabled(enabled)
+                        .show(ui);
+                    ui.ctx().accesskit_node_builder(response.id, |node| {
+                        node.set_role(Role::RadioButton);
+                        node.set_toggled(if on {
+                            egui::accesskit::Toggled::True
+                        } else {
+                            egui::accesskit::Toggled::False
+                        });
+                        node.set_description(said.as_str());
+                    });
+                    if enabled && !on && response.clicked() {
+                        pressed = Some(EndAction::Pressed);
+                    }
+                }
+                pressed
             }
         };
         if let Some(pressed) = pressed {

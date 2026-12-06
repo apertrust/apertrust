@@ -149,6 +149,7 @@ fn a_row_with_words_of_its_own_implies_them_once() {
         auto: false,
         switched: false,
         always_on: false,
+        reads_stage: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],
@@ -214,6 +215,7 @@ fn a_tool_s_setting_implies_its_words_and_options() {
         auto: false,
         switched: false,
         always_on: false,
+        reads_stage: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],
@@ -334,6 +336,7 @@ fn an_action_implies_its_words() {
         auto: false,
         switched: false,
         always_on: false,
+        reads_stage: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],
@@ -383,5 +386,26 @@ fn a_cursor_implies_its_words() {
         !exposure
             .iter()
             .any(|id| id.starts_with("tool-exposure-cursor-exposure-"))
+    );
+}
+
+/// A preset row that takes typed text implies the words of each of its refusals, and one
+/// that says its own Custom implies those words.
+#[test]
+fn a_preset_row_implies_its_refusals_and_its_own_custom() {
+    use crate::testing::{Follow, Following};
+    let ids = of(Following(Follow::Look).definition());
+    for id in [
+        "tool-sample-preset-look-refused-number",
+        "tool-sample-preset-look-custom",
+    ] {
+        assert!(ids.iter().any(|found| found == id), "{id} in {ids:?}");
+    }
+    let plain = of(Sample.definition());
+    assert!(
+        !plain
+            .iter()
+            .any(|id| id == "tool-sample-preset-look-custom"),
+        "{plain:?}"
     );
 }
