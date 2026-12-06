@@ -16,9 +16,9 @@
 
 use crate::definition::{
     ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Coordinate,
-    Cut, DefinitionError, End, Face, Fact, Field, Fields, Followed, Group, GroupKind, LineStart,
-    Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row, Separator,
-    SettingRow, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
+    Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group, GroupKind,
+    LineStart, Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row,
+    Separator, SettingRow, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -952,10 +952,12 @@ fn a_choice_and_a_setting_take_no_end_item_yet() {
     }
 }
 
-/// A processing tool's fields wait for Lens correction's port, which brings fields of
-/// controls: a line of fields of settings is a utility's alone.
+/// A processing tool's line of fields holds values it works out, each once among its
+/// lines, whose ids are their own; fields of settings are a utility's alone, and fields of
+/// controls wait for Lens correction's port.
 #[test]
-fn a_processing_tool_takes_no_fields_row_yet() {
+fn a_processing_tool_s_fields_are_values_it_works_out() {
+    const CONTRAST_ROW: Row = Row::Slider(Slider::new("contrast"));
     const WIDTH: SettingRow = SettingRow {
         id: "width",
         kind: ControlKind::Number {
@@ -967,33 +969,82 @@ fn a_processing_tool_takes_no_fields_row_yet() {
         key: Some("sample.width"),
         ..CHART
     };
-    const HEIGHT: SettingRow = SettingRow {
-        id: "height",
-        key: Some("sample.height"),
-        ..WIDTH
+    let worked = |id, before| Field {
+        of: FieldOf::Worked { id, refusals: &[] },
+        before,
+        unit: None,
     };
-    let fields = Row::Fields(Fields {
-        id: "size",
-        words: "sample-size",
-        fields: &[
-            Field {
-                setting: WIDTH,
-                before: None,
-                unit: None,
-            },
-            Field {
-                setting: HEIGHT,
-                before: Some(Separator::Times),
-                unit: None,
-            },
+    let line = |id, fields: &[Field]| {
+        Row::Fields(Fields {
+            id,
+            words: "sample-size",
+            fields: Box::leak(fields.into()),
+        })
+    };
+    let refused = |id| Err(DefinitionError::Fields(id));
+    // `rows` after Contrast's row, on [`PAGE`]'s first tab.
+    let checked = |rows: &[Row]| {
+        let mut all = vec![CONTRAST_ROW];
+        all.extend(rows.iter().cloned());
+        page(with_mode(&all)).check()
+    };
+    let size = || {
+        line(
+            "size",
+            &[
+                worked("width", None),
+                worked("height", Some(Separator::Times)),
+            ],
+        )
+    };
+    assert_eq!(size().setting_rows().count(), 0);
+    assert!(size().controls().is_empty());
+    assert_eq!(checked(&[size()]), Ok(()));
+    let tool = page(with_mode(&[CONTRAST_ROW, size()]));
+    assert_eq!(tool.worked().collect::<Vec<_>>(), ["width", "height"]);
+    // A setting's field.
+    let setting = Field {
+        of: FieldOf::Setting(WIDTH),
+        ..worked("width", None)
+    };
+    let settings = line("size", &[setting, worked("height", Some(Separator::Times))]);
+    assert_eq!(settings.setting_rows().count(), 1);
+    assert_eq!(checked(&[settings]), refused("size"));
+    // A value twice, in one line or in two.
+    let twice = line(
+        "size",
+        &[
+            worked("width", None),
+            worked("width", Some(Separator::Times)),
         ],
-    });
-    assert_eq!(fields.setting_rows().count(), 2);
-    assert!(fields.controls().is_empty());
-    assert_eq!(
-        page(with_mode(&[fields])).check(),
-        Err(DefinitionError::Fields("size"))
     );
+    assert_eq!(checked(&[twice]), refused("size"));
+    let other = line(
+        "other",
+        &[
+            worked("width", None),
+            worked("depth", Some(Separator::Times)),
+        ],
+    );
+    assert_eq!(checked(&[size(), other]), refused("other"));
+    // Two lines of one id.
+    let again = line(
+        "size",
+        &[
+            worked("depth", None),
+            worked("area", Some(Separator::Times)),
+        ],
+    );
+    assert_eq!(checked(&[size(), again]), refused("size"));
+    // A value whose id is no snake_case.
+    let named = line(
+        "size",
+        &[
+            worked("Width", None),
+            worked("height", Some(Separator::Times)),
+        ],
+    );
+    assert_eq!(checked(&[named]), Err(DefinitionError::Id("Width")));
 }
 
 /// A fact is a utility's read-only row (decision 110), never a processing tool's.

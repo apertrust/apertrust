@@ -48,12 +48,13 @@ pub struct SettingRow {
 }
 
 /// A line of fields ([`Row::Fields`], decision 107): two or three of a utility's number
-/// settings, a separator before each but the first and a unit after it.
+/// settings, or values a processing tool works out, a separator before each but the first
+/// and a unit after it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fields {
     /// snake_case, unique among the tool's fields rows.
     pub id: &'static str,
-    /// Its words, the group's name to screen readers, a utility's own message, as Export's
+    /// Its words, the group's name to screen readers, a message id in full, as Export's
     /// `export-size-pixels`.
     pub words: &'static str,
     pub fields: &'static [Field],
@@ -62,14 +63,54 @@ pub struct Fields {
 /// One field of a line of fields ([`Fields`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Field {
-    /// The setting it edits, by its key in full, with its kind, decimals and words, as a
-    /// setting row has them; its label is the field's name and its folded row's label.
-    pub setting: SettingRow,
+    /// What it shows and edits: a utility's setting or a value the tool works out.
+    pub of: FieldOf,
     /// Drawn before it, after the field before; none on the first.
     pub before: Option<Separator>,
     /// Its unit, in its name to screen readers, and drawn after it, once after the last of
     /// fields side by side that share it, as `[w] × [h] px`.
     pub unit: Option<Unit>,
+}
+
+/// What a field of a line of fields shows and edits ([`Field::of`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FieldOf {
+    /// A utility's number setting, by its key in full, with its kind, decimals and words,
+    /// as a setting row has them; its label is the field's name and its folded row's
+    /// label.
+    Setting(SettingRow),
+    /// A value a processing tool works out from its values and the photo, a whole number
+    /// from 0: its value [`crate::ProcessingTool::worked`], reported as the session's
+    /// `ToolState::worked`, and a value typed in it written through
+    /// [`crate::ProcessingTool::field`] as the controls it sets, one change, or refused
+    /// with one of its `refusals`. Its words follow from its id
+    /// ([`crate::messages::worked`]). Crop's Size is planned as the first (#815).
+    Worked {
+        /// snake_case and unique among the tool's worked fields.
+        id: &'static str,
+        /// Why the tool may refuse a value typed in it, as a preset row's refusals
+        /// ([`crate::PresetRow::typed`]), each the id of its words
+        /// ([`crate::messages::worked_refusal`]).
+        refusals: &'static [&'static str],
+    },
+}
+
+impl FieldOf {
+    /// The setting it edits, for a setting's field.
+    pub fn setting(&self) -> Option<&SettingRow> {
+        match self {
+            FieldOf::Setting(setting) => Some(setting),
+            FieldOf::Worked { .. } => None,
+        }
+    }
+
+    /// Its id, for a value the tool works out.
+    pub fn worked(&self) -> Option<&'static str> {
+        match *self {
+            FieldOf::Worked { id, .. } => Some(id),
+            FieldOf::Setting(_) => None,
+        }
+    }
 }
 
 /// What stands between two fields of a line ([`Field::before`]), written alike in every
@@ -95,7 +136,8 @@ impl Separator {
 impl Fields {
     /// Whether it holds together (decision 107): a snake_case id and words, two or three
     /// fields, each a number setting kept under a key, holding together as a setting row
-    /// does, with a separator before each but the first.
+    /// does, or a worked value with a snake_case id, with a separator before each but the
+    /// first. Which kind a tool may hold is its kind's check.
     pub(crate) fn check(&self) -> Result<(), DefinitionError> {
         let fails = DefinitionError::Fields(self.id);
         if !is_id(self.id) {
@@ -105,12 +147,20 @@ impl Fields {
             return Err(fails);
         }
         for (at, field) in self.fields.iter().enumerate() {
-            let setting = &field.setting;
-            let number = matches!(setting.kind, ControlKind::Number { .. });
-            if !number || setting.key.is_none() || field.before.is_some() != (at > 0) {
+            if field.before.is_some() != (at > 0) {
                 return Err(fails);
             }
-            setting.check()?;
+            match &field.of {
+                FieldOf::Setting(setting) => {
+                    let number = matches!(setting.kind, ControlKind::Number { .. });
+                    if !number || setting.key.is_none() {
+                        return Err(fails);
+                    }
+                    setting.check()?;
+                }
+                FieldOf::Worked { id, .. } if !is_id(id) => return Err(DefinitionError::Id(id)),
+                FieldOf::Worked { .. } => {}
+            }
         }
         Ok(())
     }

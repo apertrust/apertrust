@@ -364,3 +364,35 @@ fn the_sample_s_pickers_write_its_controls_from_a_reading() {
     let provided = Faulty.pick("show", &both, &values, &image, &[], None, None, keys);
     assert_eq!(provided, None);
 }
+
+/// [`Follow::Worked`]'s line of fields holds together, works out its total and what is
+/// left from the values, and writes a typed value as grain, refusing one that is no whole
+/// number or puts grain out of its range.
+#[test]
+fn the_worked_fields_follow_the_values_and_write_typed_ones_as_grain() {
+    let image = image();
+    let tool = Following(Follow::Worked);
+    assert_eq!(tool.definition().check(), Ok(()));
+    assert_eq!(
+        tool.definition().worked().collect::<Vec<_>>(),
+        ["total", "left"]
+    );
+    let mut values = tool.defaults(&image);
+    values.set("grain", ControlValue::Number(30.0));
+    values.set("bias", ControlValue::Number(40.0));
+    assert_eq!(tool.worked("total", &values, &image), Some(70.0));
+    assert_eq!(tool.worked("left", &values, &image), Some(70.0));
+    assert_eq!(tool.worked("depth", &values, &image), None);
+    assert_eq!(Sample.worked("total", &values, &image), None);
+    let grain = |writes: Result<Controls, Typed>| writes.map(|w| w.number("grain"));
+    assert_eq!(grain(tool.field("total", 100.0, &values, &image)), Ok(60.0));
+    assert_eq!(grain(tool.field("left", 25.0, &values, &image)), Ok(75.0));
+    let refused = |field, value| tool.field(field, value, &values, &image).err();
+    assert_eq!(refused("total", 70.5), Some(Typed("whole")));
+    assert_eq!(refused("total", 150.0), Some(Typed("range")));
+    assert_eq!(refused("left", -5.0), Some(Typed("range")));
+    assert_eq!(
+        Sample.field("total", 70.0, &values, &image).err(),
+        Some(Typed(""))
+    );
+}

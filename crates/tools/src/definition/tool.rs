@@ -20,11 +20,11 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, Computed, Control, ControlKind, End, Gesture, MenuItem, PickerKind, PresetRow,
-    Range, ReadoutDef, Row, SettingRow, Space, Tab, ToolCursor, ToolbarItem, View,
+    ActionEnd, Computed, Control, ControlKind, End, Field, Gesture, MenuItem, PickerKind,
+    PresetRow, Range, ReadoutDef, Row, SettingRow, Space, Tab, ToolCursor, ToolbarItem, View,
 };
 #[cfg(doc)]
-use super::{MOST_ON_TOOLBAR, Place, Section};
+use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
 use crate::values::{ControlValue, Controls};
 
 /// What every tool declares, a processing tool's and a utility tool's alike (decision 93):
@@ -381,6 +381,22 @@ impl ProcessingDefinition {
 
     pub fn photo_mode(&self, id: &str) -> Option<PhotoModeDef> {
         self.photo_modes().find(|mode| mode.id() == id)
+    }
+
+    /// The fields of its lines of fields ([`Row::Fields`]), in the rows' order.
+    pub fn fields(&self) -> impl Iterator<Item = &'static Field> {
+        self.rows()
+            .filter_map(|row| match row {
+                Row::Fields(fields) => Some(fields.fields),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    /// The values its lines of fields work out ([`FieldOf::Worked`]), by their ids, in the
+    /// rows' order.
+    pub fn worked(&self) -> impl Iterator<Item = &'static str> {
+        self.fields().filter_map(|field| field.of.worked())
     }
 
     /// The readouts of its lines ([`Row::Line`]), in the rows' order.

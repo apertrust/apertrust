@@ -19,8 +19,6 @@
 
 use std::collections::BTreeSet;
 
-#[cfg(doc)]
-use super::ToolCursor;
 use super::control::points_hold;
 use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
@@ -28,6 +26,8 @@ use super::{
     ProcessingDefinition, ReadoutDef, Row, Slider, ToolDefinition, View, Widget, check_menus,
     check_section, check_toolbar,
 };
+#[cfg(doc)]
+use super::{FieldOf, ToolCursor};
 
 /// snake_case ASCII: a lowercase letter, then lowercase letters, digits and single
 /// underscores, not ending in one. Message ids join ids with hyphens, so none can
@@ -72,7 +72,9 @@ impl ProcessingDefinition {
     /// shown wherever they are, for options it has, and hold no control and not it. A
     /// reference row's picker writes no control, and its two settings are the tool's,
     /// each once. A last
-    /// pick row names a picker of the tool that writes controls, once. Each context menu
+    /// pick row names a picker of the tool that writes controls, once. A line of fields
+    /// holds values the tool works out, each once among its lines, whose ids are their own
+    /// ([`FieldOf::Worked`]). Each context menu
     /// item names one of its actions, once in its place, and no place holds more of
     /// them than it takes ([`check_menus`]). Each toolbar item names one of its actions,
     /// once, with an icon unless it is an icon action's, two at most ([`check_toolbar`]). Each cursor has an id of its own and turns
@@ -183,6 +185,8 @@ impl ProcessingDefinition {
         let mut runnable = BTreeSet::new();
         let mut warnings = BTreeSet::new();
         let mut modes = BTreeSet::new();
+        // Its lines of fields' ids, and the values they work out.
+        let (mut lines, mut worked) = (BTreeSet::new(), BTreeSet::new());
         for &Placed { row, ref at } in &placed {
             // A group with no rows has nothing behind it yet; rows following a control
             // must be rows.
@@ -361,8 +365,20 @@ impl ProcessingDefinition {
                     style: ChoiceStyle::Segmented,
                     ..
                 } => return Err(DefinitionError::SegmentedPreset(preset)),
-                // A processing tool's fields come with Lens correction's, of controls.
-                Row::Fields(fields) => return Err(DefinitionError::Fields(fields.id)),
+                // A processing tool's fields are values it works out, each once, in rows of
+                // ids of their own; fields of controls come with Lens correction's.
+                Row::Fields(fields) => {
+                    fields.check()?;
+                    if !lines.insert(fields.id) {
+                        return Err(DefinitionError::Fields(fields.id));
+                    }
+                    for field in fields.fields {
+                        let id = field.of.worked();
+                        if !id.is_some_and(|id| worked.insert(id)) {
+                            return Err(DefinitionError::Fields(fields.id));
+                        }
+                    }
+                }
                 // Facts are a utility's, never the edit's.
                 Row::Fact(fact) => return Err(DefinitionError::Fact(fact.id)),
                 Row::Field(field) => return Err(DefinitionError::FieldRow(field.id)),

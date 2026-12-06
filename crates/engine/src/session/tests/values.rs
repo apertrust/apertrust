@@ -1363,3 +1363,42 @@ fn an_action_s_state_is_reported_with_it() {
     assert_eq!(on(&events), Some(true));
     remove(&path);
 }
+
+/// Sample with Following's line of fields it works out (`Follow::Worked`).
+static WORKED: [&dyn ProcessingTool; 1] = [&apertrust_tools::testing::Following(
+    apertrust_tools::testing::Follow::Worked,
+)];
+
+/// A tool's worked fields are reported with its state, in the page's order, as the tool
+/// works them out from its values, and follow them as they move.
+#[test]
+fn a_tool_reports_the_values_its_fields_work_out_as_its_values_move() {
+    let path = scratch("worked");
+    let mut driven = Driven::new(&WORKED);
+    driven.open(&path);
+    let worked = |events: &[Event]| {
+        let tools = &values(events).tools;
+        let sample = tools.iter().find(|state| state.tool == "sample").unwrap();
+        (sample.worked.iter())
+            .map(|worked| (worked.id, worked.value))
+            .collect::<Vec<_>>()
+    };
+    let set = |value| Command::SetControl {
+        tool: "sample".to_owned(),
+        control: "grain".to_owned(),
+        value: ControlValue::Number(value),
+        done: true,
+    };
+    // Grain at 30 % with the bias at its default, 100 %; then at 60 %.
+    let events = driven.run([set(30.0)]);
+    assert_eq!(
+        worked(&events),
+        [("total", Some(130.0)), ("left", Some(70.0))]
+    );
+    let events = driven.run([set(60.0)]);
+    assert_eq!(
+        worked(&events),
+        [("total", Some(160.0)), ("left", Some(40.0))]
+    );
+    remove(&path);
+}

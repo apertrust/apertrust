@@ -28,9 +28,9 @@ use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
 use crate::definition::{
     ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End,
-    Face, Followed, Gesture, Group, GroupKind, LineStart, Picker, PickerKind, PresetRow,
-    ProcessingDefinition, Range, Row, SettingRow, Slider, Space, Tab, ToolDefinition, Typed, Unit,
-    View, slider_step,
+    Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, LineStart, Picker,
+    PickerKind, PresetRow, ProcessingDefinition, Range, Row, Separator, SettingRow, Slider, Space,
+    Tab, ToolDefinition, Typed, Unit, View, slider_step,
 };
 use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
@@ -574,6 +574,49 @@ static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
     ..DEFINITION
 };
 
+/// Why [`Follow::Worked`] refuses a value typed in either of its worked fields.
+const REFUSALS: &[&str] = &["whole", "range"];
+
+/// Sample's definition with a line of two fields it works out after its look, `amounts`
+/// (`FieldOf::Worked`), as Crop's Size is to be: `total`, grain and bias together, and
+/// `left`, what grain leaves of 100 %, each in percent.
+static WORKED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        before: &[
+            Row::Preset {
+                preset: "look",
+                style: ChoiceStyle::List,
+                end: &[],
+            },
+            Row::Fields(Fields {
+                id: "amounts",
+                words: "tool-sample-amounts",
+                fields: &[
+                    Field {
+                        of: FieldOf::Worked {
+                            id: "total",
+                            refusals: REFUSALS,
+                        },
+                        before: None,
+                        unit: Some(Unit::Percent),
+                    },
+                    Field {
+                        of: FieldOf::Worked {
+                            id: "left",
+                            refusals: REFUSALS,
+                        },
+                        before: Some(Separator::Times),
+                        unit: Some(Unit::Percent),
+                    },
+                ],
+            }),
+            Row::Slider(Slider::new("brightness").end(End::Picker("brightness"))),
+        ],
+        ..DEFINITION.tool
+    },
+    ..DEFINITION
+};
+
 /// What [`Following`]'s grain writes when it moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Follow {
@@ -595,6 +638,11 @@ pub enum Follow {
     /// the follow writes (`PresetRow::follows`), so size follows it, and its look's `swap`
     /// swapping grain and bias, as Crop's frame's way up swaps its ratio's terms.
     Look,
+    /// As [`Follow::Size`], with a line of fields it works out ([`WORKED`]): a total typed
+    /// writes grain the total less the bias, and what is left typed grain 100 % less it,
+    /// so size follows it; a value that is no whole number is refused as `whole`, and one
+    /// that puts grain outside 0 to 100 % as `range`.
+    Worked,
 }
 
 impl ProcessingTool for Following {
@@ -602,6 +650,7 @@ impl ProcessingTool for Following {
         match self.0 {
             Follow::Fallback => &FALLBACK,
             Follow::Look => &LOOK_FOLLOWS,
+            Follow::Worked => &WORKED,
             _ => &DEFINITION,
         }
     }
@@ -689,6 +738,43 @@ impl ProcessingTool for Following {
         })
     }
 
+    /// With [`Follow::Worked`], its total, grain and bias together, and what grain leaves
+    /// of 100 %.
+    fn worked(&self, field: &str, values: &Controls, _: &ImageContext) -> Option<f32> {
+        let grain = values.number("grain");
+        match (self.0, field) {
+            (Follow::Worked, "total") => Some(grain + values.number("bias")),
+            (Follow::Worked, "left") => Some(100.0 - grain),
+            _ => None,
+        }
+    }
+
+    /// With [`Follow::Worked`], the grain a total or what is left typed gives, refused as
+    /// `whole` for a value that is no whole number and as `range` for a grain outside 0 to
+    /// 100 %.
+    fn field(
+        &self,
+        field: &str,
+        value: f32,
+        values: &Controls,
+        _: &ImageContext,
+    ) -> Result<Controls, Typed> {
+        let grain = match (self.0, field) {
+            (Follow::Worked, "total") => value - values.number("bias"),
+            (Follow::Worked, "left") => 100.0 - value,
+            _ => return Err(Typed("")),
+        };
+        if value.fract() != 0.0 {
+            return Err(Typed("whole"));
+        }
+        if !(0.0..=100.0).contains(&grain) {
+            return Err(Typed("range"));
+        }
+        let mut writes = Controls::new();
+        writes.set("grain", ControlValue::Number(grain));
+        Ok(writes)
+    }
+
     fn follow(&self, control: &str, values: &Controls, _: &ImageContext) -> Controls {
         let mut writes = Controls::new();
         if self.0 == Follow::Fallback {
@@ -701,7 +787,7 @@ impl ProcessingTool for Following {
             return writes;
         }
         match self.0 {
-            Follow::Size | Follow::Look => {
+            Follow::Size | Follow::Look | Follow::Worked => {
                 let coarse = values.number("grain") > 50.0;
                 writes.set(
                     "size",

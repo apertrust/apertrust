@@ -65,12 +65,12 @@ use serde::{Deserialize, Serialize};
 pub use definition::{
     ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Control, ControlError,
     ControlKind, Coordinate, CursorDef, CursorGroup, CursorGroupDef, Curve, Cut, DefinitionError,
-    End, Face, Fact, FactEnd, Field, FieldRow, Fields, Followed, Gesture, Group, GroupKind,
-    LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem,
-    ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow, ProcessingDefinition, Published,
-    Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow, SettingWords, Slider, Space,
-    Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget, Word,
-    check_menus, check_section, check_toolbar, slider_step,
+    End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture, Group,
+    GroupKind, LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry,
+    MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow, ProcessingDefinition,
+    Published, Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow, SettingWords, Slider,
+    Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget,
+    Word, check_menus, check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
@@ -302,6 +302,34 @@ pub trait ProcessingTool: Send + Sync {
     /// change, so they take the tool's follow writes. Pure, as [`Self::preset`] is. Only
     /// a row that takes typed text asks; refused, as provided, with no words.
     fn typed(&self, _preset: &str, _text: &str, _image: &ImageContext) -> Result<Controls, Typed> {
+        Err(Typed(""))
+    }
+
+    /// The value of its worked field `field` ([`FieldOf::Worked`]) while its controls hold
+    /// `values`, every control, the edit's over the defaults, on `image`: Crop's window's
+    /// width and height in pixels. Pure, as [`Self::bind`] is; the session reports it with
+    /// the tool's state. `None`, as provided, for a field the tool does not work out, drawn
+    /// disabled.
+    fn worked(&self, _field: &str, _values: &Controls, _image: &ImageContext) -> Option<f32> {
+        None
+    }
+
+    /// The controls `value`, typed in its worked field `field` ([`FieldOf::Worked`]),
+    /// writes on this photo while they hold `values`, every control, the edit's over the
+    /// defaults, each within its range, or why the tool refuses it, one of the field's
+    /// refusals, its words `tool-<tool>-worked-<field>-refused-<why>`
+    /// ([`crate::messages::worked_refusal`]):
+    /// Crop's Size typed, its margins about the frame's centre. The app sends them as
+    /// `SetControl`s, one change, so they take the tool's follow writes; refused, it sends
+    /// nothing and the field shows why, as a preset row's typed text ([`Self::typed`]).
+    /// Pure, as [`Self::bind`] is. Refused, as provided, with no words.
+    fn field(
+        &self,
+        _field: &str,
+        _value: f32,
+        _values: &Controls,
+        _image: &ImageContext,
+    ) -> Result<Controls, Typed> {
         Err(Typed(""))
     }
 

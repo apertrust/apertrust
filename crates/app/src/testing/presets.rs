@@ -69,5 +69,6 @@ pub(crate) fn state_of(tool: &dyn ProcessingTool) -> ToolState {
         warnings: Vec::new(),
         turned: false,
         stage: None,
+        worked: Vec::new(),
     }
 }

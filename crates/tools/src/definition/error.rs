@@ -286,7 +286,7 @@ pub enum DefinitionError {
     #[error("a utility's ↺ is a registry action's, its own or none, never a processing tool's")]
     UtilityHeader,
     #[error(
-        "the fields row {0}: not two or three number settings kept under keys, each once, with a separator before each but the first, in a utility"
+        "the fields row {0}: not two or three fields with a separator before each but the first, each once, a utility's number settings kept under keys or a processing tool's worked values"
     )]
     Fields(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the fact {0} is a utility's read-only row, never a processing tool's")]

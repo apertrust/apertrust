@@ -303,6 +303,24 @@ impl Rows for Page<'_> {
         self.controls.borrow_mut().push(rect);
     }
 
+    /// The value the mirror reports for its worked field `field` (`ToolState::worked`),
+    /// which takes typing while the photo takes edits.
+    fn worked(&self, field: &str) -> Option<(f32, bool)> {
+        let found = self.state.worked.iter().find(|worked| worked.id == field);
+        found
+            .and_then(|worked| worked.value)
+            .map(|value| (value, self.editable))
+    }
+
+    /// The words of the tool's refusal the app keeps for its worked field `field`; none
+    /// for a refusal with no words.
+    fn worked_refused(&self, field: &str) -> Option<String> {
+        let tool = self.tool.definition().tool.id;
+        (self.panels.refused_worked(tool, field))
+            .filter(|why| !why.0.is_empty())
+            .map(|why| (self.words).text(&messages::worked_refusal(tool, field, why.0)))
+    }
+
     fn own(&self, ui: &mut egui::Ui, row: &Row, changes: &mut Vec<Change>) {
         let (words, tool, state) = (self.words, self.tool, self.state);
         let definition = tool.definition();

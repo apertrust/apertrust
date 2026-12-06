@@ -1145,6 +1145,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             // tool whose words follow it, as the session reports.
             turned: definition.follows_turn() && apertrust_engine::session::turned_by_exif(&image),
             stage: None,
+            worked: Vec::new(),
         }
     });
     Values {

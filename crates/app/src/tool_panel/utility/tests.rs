@@ -569,17 +569,17 @@ static SIZER: UtilityDefinition = UtilityDefinition {
                 words: "export-size-pixels",
                 fields: &[
                     apertrust_tools::Field {
-                        setting: SIDE,
+                        of: apertrust_tools::FieldOf::Setting(SIDE),
                         before: None,
                         unit: Some(apertrust_tools::Unit::Pixels),
                     },
                     apertrust_tools::Field {
-                        setting: SettingRow {
+                        of: apertrust_tools::FieldOf::Setting(SettingRow {
                             id: "height",
                             key: Some("sizer.height"),
                             words: Some(&HIGH),
                             ..SIDE
-                        },
+                        }),
                         before: Some(apertrust_tools::Separator::Times),
                         unit: Some(apertrust_tools::Unit::Pixels),
                     },

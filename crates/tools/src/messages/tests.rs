@@ -409,3 +409,24 @@ fn a_preset_row_implies_its_refusals_and_its_own_custom() {
         "{plain:?}"
     );
 }
+
+/// A line of fields implies its words, each worked field's name, promise and refusals and
+/// the unit its fields show.
+#[test]
+fn a_line_of_worked_fields_implies_its_words_and_unit() {
+    use crate::testing::{Follow, Following};
+    let ids = of(Following(Follow::Worked).definition());
+    for id in [
+        "tool-sample-amounts",
+        "tool-sample-worked-total",
+        "tool-sample-worked-total-promise",
+        "tool-sample-worked-left",
+        "tool-sample-worked-left-promise",
+        "tool-sample-worked-total-refused-whole",
+        "tool-sample-worked-total-refused-range",
+        "tool-sample-worked-left-refused-whole",
+        "tool-sample-worked-left-refused-range",
+    ] {
+        assert!(ids.iter().any(|found| found == id), "{id} in {ids:?}");
+    }
+}

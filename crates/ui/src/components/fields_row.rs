@@ -30,7 +30,8 @@
 //!   The fold follows the row's width alone, never the values, so typing never folds it.
 //! - **A field's tooltip** is its own (`RowField::tip`). A disabled field, one whose
 //!   setting `--conf` gives, takes no typing, and its reason is its tooltip and its
-//!   description to screen readers.
+//!   description to screen readers. A field whose value last typed the caller refused
+//!   (`RowField::refused`) draws its number in `error`, the refusal first in its tooltip.
 //! - **To screen readers** the row is a group named by its words, folded or not, each
 //!   field named by its own name with its unit, "Width, in px". Tab goes left to right,
 //!   then top to bottom when folded.
@@ -54,6 +55,7 @@ pub struct RowField<'a> {
     unit: Option<&'a str>,
     disabled: Option<&'a str>,
     tip: Option<&'a str>,
+    refused: Option<&'a str>,
 }
 
 impl<'a> RowField<'a> {
@@ -69,6 +71,7 @@ impl<'a> RowField<'a> {
             unit: None,
             disabled: None,
             tip: None,
+            refused: None,
         }
     }
 
@@ -102,11 +105,21 @@ impl<'a> RowField<'a> {
         self
     }
 
+    /// Drawn in its error state, `why`, the caller's refusal of the value last typed in
+    /// it, first in its tooltip, as a typed choice's refusal is.
+    pub fn refused(mut self, why: &'a str) -> Self {
+        self.refused = Some(why);
+        self
+    }
+
     /// Its value field, the id `id`'s.
     fn field(&self, id: Id) -> ValueField<'a> {
-        let field = ValueField::new(id, self.name, self.value, self.range.clone())
+        let mut field = ValueField::new(id, self.name, self.value, self.range.clone())
             .decimals(self.decimals)
             .number_only();
+        if self.refused.is_some() {
+            field = field.refused();
+        }
         match self.unit {
             Some(unit) => field.unit(unit),
             None => field,
@@ -117,8 +130,9 @@ impl<'a> RowField<'a> {
     fn show(&self, ui: &mut Ui, id: Id) -> Option<f64> {
         let Some(why) = self.disabled else {
             let (response, typed) = self.field(id).show(ui);
-            if let Some(tip) = self.tip {
-                drop(response.tip(tip));
+            let tip: Vec<&str> = [self.refused, self.tip].into_iter().flatten().collect();
+            if !tip.is_empty() {
+                drop(response.tip(tip.join("\n")));
             }
             return typed;
         };

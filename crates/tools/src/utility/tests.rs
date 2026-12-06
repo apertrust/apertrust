@@ -535,7 +535,7 @@ const DEEP: SettingRow = SettingRow {
 /// `setting` as a field, with `before` before it.
 const fn field(setting: SettingRow, before: Option<crate::Separator>) -> crate::Field {
     crate::Field {
-        setting,
+        of: crate::FieldOf::Setting(setting),
         before,
         unit: Some(crate::Unit::Pixels),
     }
@@ -601,6 +601,15 @@ fn a_line_of_fields_holds_two_or_three_number_settings_under_keys() {
     let keyless = SettingRow { key: None, ..HIGH };
     let unkept = [field(WIDE, None), field(keyless, Some(Times))];
     assert_eq!(fields(&unkept).check(), refused);
+    // A value worked out, which only a processing tool does.
+    let worked = crate::Field {
+        of: crate::FieldOf::Worked {
+            id: "high",
+            refusals: &[],
+        },
+        ..field(HIGH, Some(Times))
+    };
+    assert_eq!(fields(&[field(WIDE, None), worked]).check(), refused);
 }
 
 /// A utility holds each fact once among its facts, in its groups or out of them, and

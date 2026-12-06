@@ -160,12 +160,14 @@ impl UtilityDefinition {
                         DefinitionError::DuplicateSetting,
                     )?;
                 }
-                // Its fields' settings are the utility's, each once among them all.
+                // Its fields' settings are the utility's, each once among them all; a
+                // utility works out no value.
                 Row::Fields(fields) => {
                     fields.check()?;
                     once(&mut seen.fields, fields.id, DefinitionError::Fields)?;
                     for field in fields.fields {
-                        if !seen.settings.insert(field.setting.id) {
+                        let id = field.of.setting().map(|setting| setting.id);
+                        if !id.is_some_and(|id| seen.settings.insert(id)) {
                             return Err(DefinitionError::Fields(fields.id));
                         }
                     }
