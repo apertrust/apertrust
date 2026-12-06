@@ -28,9 +28,15 @@
 //! 200% on (decision 99). The shader then converts the photo to the display's profile
 //! where the window converts (decision 26), through the transform's LUT in a buffer of its
 //! own, interpolated in the shader (`display_colour.wgsl`).
+//!
+//! On the live frame the shader marks what clips, where the Scopes' toggles turn each
+//! overlay on ([`Clipping`]; `docs/gui.md`, The scopes): each frame pixel before any
+//! mixing, so the marks scale as the photo does.
 
 use apertrust_engine::view::{FramePlace, Placement};
-use eframe::egui;
+use apertrust_ui::components::ScopeView;
+use apertrust_ui::theme::Colors;
+use eframe::egui::{self, Color32};
 use eframe::egui_wgpu::{self, CallbackResources, CallbackTrait, RenderState, ScreenDescriptor};
 use eframe::wgpu;
 
@@ -105,6 +111,34 @@ pub struct Shown {
     pub filter: Filter,
 }
 
+/// The clipping overlays drawn on a frame, each in its colour while it is on: a frame
+/// pixel with any channel at or above 1 marked as a clipped highlight, one with all three at
+/// or below 0 as a clipped shadow (`docs/gui.md`, The scopes).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Clipping {
+    pub highlights: Option<Color32>,
+    pub shadows: Option<Color32>,
+}
+
+impl Clipping {
+    /// The overlays `view` turns on, in the theme's `colors`, while the frame is `live`;
+    /// none before, over the opening picture or a thumbnail (decision 77).
+    pub fn of(view: ScopeView, colors: &Colors, live: bool) -> Clipping {
+        Clipping {
+            highlights: (live && view.highlight_clipping).then_some(colors.clip_highlights),
+            shadows: (live && view.shadow_clipping).then_some(colors.clip_shadows),
+        }
+    }
+}
+
+/// An overlay's flag and colour as the shader takes them, sRGB-encoded as the frame is.
+fn overlay(colour: Option<Color32>) -> (u32, [f32; 4]) {
+    match colour {
+        Some(c) => (1, [c.r(), c.g(), c.b(), 255].map(|v| f32::from(v) / 255.0)),
+        None => (0, [0.0; 4]),
+    }
+}
+
 /// The shader's `View`.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -117,7 +151,11 @@ struct View {
     sampling: u32,
     decode: u32,
     convert: u32,
+    highlights: u32,
+    shadows: u32,
     padding: u32,
+    highlight_colour: [f32; 4],
+    shadow_colour: [f32; 4],
 }
 
 /// The output image at `scale` of the photo `extent` pixels at full resolution, each side
@@ -326,6 +364,7 @@ impl Resources {
             size,
             view,
             conversion,
+            clipping,
         } = photo;
         if let Some(lut) = conversion
             && !self
@@ -335,6 +374,8 @@ impl Resources {
             queue.write_buffer(&self.lut, 0, bytemuck::cast_slice(lut.cells()));
             self.written = Some(lut);
         }
+        let (highlights, highlight_colour) = overlay(clipping.highlights);
+        let (shadows, shadow_colour) = overlay(clipping.shadows);
         let uniform = View {
             origin: *origin,
             shown: *shown,
@@ -344,7 +385,11 @@ impl Resources {
             sampling: view.filter.code(),
             decode: u32::from(self.decode),
             convert: u32::from(conversion.is_some()),
+            highlights,
+            shadows,
             padding: 0,
+            highlight_colour,
+            shadow_colour,
         };
         let at = match self.bound.iter().position(|bound| bound.buffer == *buffer) {
             // The most recent again, so a buffer drawn every frame is never the one let go.
@@ -405,14 +450,16 @@ impl Resources {
 
 /// Draws the frame in `buffer`, `size` pixels, over the photo area `area`, whose corners
 /// lie on the physical pixel grid, as `shown` maps it there; where the frame does not
-/// reach, what is under it shows. `painter`'s clip rect cuts it. It is converted to the
-/// display's profile as the window's other colours are this frame.
+/// reach, what is under it shows. `painter`'s clip rect cuts it. What clips is marked as
+/// `clipping` has it. It is converted to the display's profile as the window's other
+/// colours are this frame.
 pub fn paint(
     painter: &egui::Painter,
     area: egui::Rect,
     buffer: &wgpu::Buffer,
     size: [u32; 2],
     shown: Shown,
+    clipping: Clipping,
 ) {
     let ppp = painter.pixels_per_point();
     let pixels = |v: f32| (v * ppp).round();
@@ -426,6 +473,7 @@ pub fn paint(
         size,
         view: shown,
         conversion: display_colour::conversion(painter.ctx()),
+        clipping,
     };
     painter.add(egui_wgpu::Callback::new_paint_callback(area, callback));
 }
@@ -441,6 +489,8 @@ struct Photo {
     view: Shown,
     /// The display's transform, the window's this frame.
     conversion: Conversion,
+    /// The clipping overlays on it.
+    clipping: Clipping,
 }
 
 impl CallbackTrait for Photo {

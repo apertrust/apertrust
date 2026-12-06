@@ -22,8 +22,8 @@
 //! - **What it shows:** the app's `ScopeView` (the graph, the scale, the channels, the
 //!   clipping overlays' toggles), which the shell keeps in settings, and the latest
 //!   [`Reading`], kept as the widget takes it ([`Measured`]); a reading of a photo that
-//!   has closed is dropped with it. The clipping toggles are drawn disabled until the app
-//!   draws the overlays on the photo.
+//!   has closed is dropped with it. The clipping toggles turn each overlay on the live
+//!   photo on and off, which the viewport's shader draws (`viewport::Clipping`).
 //! - **What it asks:** the session counts only what [`Command::Scopes`] names, so the app
 //!   asks for the totals while the section is in the Tools panel, open or closed, and for
 //!   the graph shown while it is open ([`wanted`]); a change of graph, or the section
@@ -192,7 +192,7 @@ fn graph(
     measured: Option<&Measured>,
     enabled: bool,
 ) -> Option<HistogramAction> {
-    let mut scopes = Histogram::new(view).overlays(false);
+    let mut scopes = Histogram::new(view).overlays(true);
     if let Some(measured) = measured {
         if let Some([red, green, blue, luminance]) = &measured.histogram {
             scopes = scopes.histogram(HistogramBins {

@@ -20,10 +20,11 @@
 // reads its own frame pixel, nothing resampled; at half, at Small, the mean of a 2×2
 // block; from 200% the frame pixel it falls in, a sharp square; otherwise between the four
 // round where it falls, as for a frame rendered for another size or scale. Where the frame
-// does not reach, nothing is drawn, so what is under it shows. The pixel, sRGB-encoded, is
-// then converted to the display's profile where the window converts (display_colour.wgsl,
-// joined to this file). A render shader of the window's, not a kernel: it has no
-// derivatives and stays WGSL.
+// does not reach, nothing is drawn, so what is under it shows. Where a clipping overlay is
+// on, a frame pixel that clips is its colour instead, before any mixing, so the marks
+// scale as the photo does. The pixel, sRGB-encoded, is then converted to the display's
+// profile where the window converts (display_colour.wgsl, joined to this file). A render
+// shader of the window's, not a kernel: it has no derivatives and stays WGSL.
 
 struct View {
     // The area, in the window's physical pixels: its top-left corner and its size.
@@ -43,8 +44,15 @@ struct View {
     decode: u32,
     // 1 when the frame is converted to the display's profile through `display_lut`.
     convert: u32,
-    // To the struct's alignment, a vec2's.
+    // 1 when the clipping overlay of highlights, or of shadows, is on (viewport.rs,
+    // `Clipping`).
+    highlights: u32,
+    shadows: u32,
+    // To the colours' alignment, a vec4's.
     padding: u32,
+    // The overlays' colours, sRGB-encoded as the frame is, their alpha unused.
+    highlight_colour: vec4<f32>,
+    shadow_colour: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -67,9 +75,20 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     return select(high, low, c <= vec3<f32>(0.04045));
 }
 
+// The frame pixel at `p`, or the nearest in the frame, clamped for display; where an
+// overlay is on and the pixel clips, the overlay's colour instead: highlights where any
+// channel is at or above 1, shadows where all three are at or below 0, so no pixel is
+// both.
 fn texel(p: vec2<i32>) -> vec3<f32> {
     let q = clamp(p, vec2<i32>(0), vec2<i32>(view.size) - vec2<i32>(1));
-    return clamp(pixels[u32(q.y) * view.size.x + u32(q.x)].rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let rgb = pixels[u32(q.y) * view.size.x + u32(q.x)].rgb;
+    if view.highlights != 0u && any(rgb >= vec3<f32>(1.0)) {
+        return view.highlight_colour.rgb;
+    }
+    if view.shadows != 0u && all(rgb <= vec3<f32>(0.0)) {
+        return view.shadow_colour.rgb;
+    }
+    return clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 // Whether the frame pixel `q` lies in the frame.

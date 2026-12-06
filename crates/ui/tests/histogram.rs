@@ -347,10 +347,10 @@ fn the_clipping_toggles_wait_for_the_overlays() {
 #[test]
 fn the_clipping_toggles_report_through_the_output() {
     let mut harness = scopes();
-    assert_eq!(
-        toggled(&harness, "Show highlight clipping"),
-        Some(Toggled::False)
-    );
+    for name in ["Show shadow clipping", "Show highlight clipping"] {
+        assert!(!harness.get_by_label(name).accesskit_node().is_disabled());
+        assert_eq!(toggled(&harness, name), Some(Toggled::False));
+    }
     harness.get_by_label("Show highlight clipping").click();
     harness.run();
     harness.get_by_label("Show shadow clipping").click();
@@ -362,10 +362,9 @@ fn the_clipping_toggles_report_through_the_output() {
             HistogramAction::ShadowClipping(true)
         ]
     );
-    assert_eq!(
-        toggled(&harness, "Show highlight clipping"),
-        Some(Toggled::True)
-    );
+    for name in ["Show shadow clipping", "Show highlight clipping"] {
+        assert_eq!(toggled(&harness, name), Some(Toggled::True));
+    }
     harness.get_by_label("Show highlight clipping").click();
     harness.run();
     assert_eq!(

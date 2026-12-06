@@ -711,7 +711,8 @@ impl App {
 
     /// Draws `frame` in the photo area `area` as the view `placement` shows it, the
     /// overview under it where it has one, with the guides over the whole photo's
-    /// rectangle `whole`, all cut to the area (`docs/gui.md`, While the view renders).
+    /// rectangle `whole`, all cut to the area (`docs/gui.md`, While the view renders);
+    /// what clips marked as the Scopes' toggles ask while the photo is live.
     fn photo_at(
         &self,
         ui: &egui::Ui,
@@ -723,14 +724,17 @@ impl App {
     ) {
         // Cut to the area, and to the slot should a frame still be larger than it.
         let painter = ui.painter_at(area.intersect(slot));
+        let colors = &apertrust_ui::theme(ui.ctx()).colors;
+        let live = self.mirror.live();
+        let clipping = viewport::Clipping::of(self.shell.scopes, colors, live);
         let overview = (frame.overview.as_ref()).map(|o| [o.width, o.height]);
         let (under, shown) = photo_layers(&frame.place, overview, placement);
         if let (Some(overview), Some(under)) = (&frame.overview, under) {
             let size = [overview.width, overview.height];
-            viewport::paint(&painter, area, &overview.buffer, size, under);
+            viewport::paint(&painter, area, &overview.buffer, size, under, clipping);
         }
         let size = [frame.width, frame.height];
-        viewport::paint(&painter, area, &frame.buffer, size, shown);
+        viewport::paint(&painter, area, &frame.buffer, size, shown, clipping);
         if self.shell.guides {
             // darktable's guides over the whole photo, in the overlay's line.
             let guide = self.shell.guide;
