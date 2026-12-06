@@ -24,7 +24,9 @@
 //! loader unload the drivers that found no device, while other threads call into the
 //! loader: naming an object with wgpu's debug labels, which a debug build turns on, crashed
 //! there. One instance and device a binary, opened once without the labels, lists the
-//! adapters once and names nothing.
+//! adapters once and names nothing. A harness whose frames draw a real session's draws on
+//! a device of its own, opened the same way with the engine's limits ([`render_state_with`],
+//! [`harness_on`]): the app's Guide screenshots, run alone.
 
 use std::sync::{Arc, OnceLock};
 
@@ -43,15 +45,26 @@ pub fn harness<State>() -> HarnessBuilder<State> {
 /// [`harness`], `install` given its renderer's state as it is made, before its first
 /// frame: for the paint callbacks' resources, which the app keeps in egui's renderer, as
 /// the viewport's.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the one place a harness is made, with the binary's shared device"
-)]
 pub fn harness_installing<State>(
     install: impl FnOnce(&RenderState) + 'static,
 ) -> HarnessBuilder<State> {
+    harness_on(|| shared().clone(), install)
+}
+
+/// [`harness_installing`], its snapshots drawn on the device of the render state `device`
+/// gives, asked for by the first render, rather than the binary's: one
+/// [`render_state_with`] opened, for a harness whose frames draw buffers of a session
+/// running on that device.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one place a harness is made, on the binary's device or one opened here"
+)]
+pub fn harness_on<State>(
+    device: impl FnOnce() -> RenderState + 'static,
+    install: impl FnOnce(&RenderState) + 'static,
+) -> HarnessBuilder<State> {
     Harness::builder().renderer(LazyRenderer::new(move || {
-        let state = render_state();
+        let state = render_state(&device());
         install(&state);
         WgpuTestRenderer::from_render_state(state)
     }))
@@ -69,27 +82,43 @@ fn shared() -> &'static RenderState {
     DEVICE.get_or_init(open)
 }
 
-/// A renderer's state of its own, as each harness needs, on the binary's device.
-fn render_state() -> RenderState {
-    let shared = shared();
+/// A renderer's state of its own, as each harness needs, on `device`'s device.
+fn render_state(device: &RenderState) -> RenderState {
     let renderer = egui_wgpu::Renderer::new(
-        &shared.device,
-        shared.target_format,
+        &device.device,
+        device.target_format,
         RendererOptions::PREDICTABLE,
     );
     RenderState {
         renderer: Arc::new(RwLock::new(renderer)),
-        ..shared.clone()
+        ..device.clone()
     }
 }
 
-/// The device egui_kittest would open, on the adapter it would choose, with wgpu's debug
-/// labels off, as `WGPU_DEBUG=0` turns them off; validation stays as the build has it.
-/// Opened under `apertrust_base::testing::gpu_lock`, which the engine's test contexts
-/// take too, so that none in the same binary, the app's, makes its instance alongside.
+/// The device egui_kittest would open, on the adapter it would choose.
 fn open() -> RenderState {
-    let _gpu = apertrust_base::testing::gpu_lock();
+    opened(egui_kittest::wgpu::default_wgpu_setup())
+}
+
+/// A device of its own, on the adapter egui_kittest would choose, made by `descriptor` of
+/// it, as the app's window asks for the engine's (`apertrust_engine::gpu::device_descriptor`):
+/// for a real session's frames, which a harness on it ([`harness_on`]) draws.
+pub fn render_state_with(
+    descriptor: impl Fn(&wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> + Send + Sync + 'static,
+) -> RenderState {
     let mut setup = egui_kittest::wgpu::default_wgpu_setup();
+    if let WgpuSetup::CreateNew(new) = &mut setup {
+        new.device_descriptor = Arc::new(descriptor);
+    }
+    opened(setup)
+}
+
+/// The device `setup` opens, with wgpu's debug labels off, as `WGPU_DEBUG=0` turns them
+/// off; validation stays as the build has it. Opened under
+/// `apertrust_base::testing::gpu_lock`, which the engine's test contexts take too, so that
+/// none in the same binary, the app's, makes its instance alongside.
+fn opened(mut setup: WgpuSetup) -> RenderState {
+    let _gpu = apertrust_base::testing::gpu_lock();
     if let WgpuSetup::CreateNew(new) = &mut setup {
         new.instance_descriptor
             .flags
