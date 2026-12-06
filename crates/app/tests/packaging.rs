@@ -19,7 +19,8 @@
 //! fails here until the packages open it too, the Windows installer's template in Open
 //! With alone; Apertrust's own type, the edit (`.apxmp`), is Apertrust's on macOS and
 //! Windows, and never Apertrust Nightly's, and on Linux a MIME type both desktop entries
-//! open; the app's id is the same everywhere,
+//! open; Android's manifest opens every raw from another app; the app's id is the same
+//! everywhere,
 //! Apertrust's and, as `packaging/nightly-identity.txt` makes the files for
 //! `tools/package.sh --nightly`, Apertrust Nightly's; the `.deb` and the `.rpm` need the
 //! same libraries; the app is built with the system clipboard; and the plist the binary
@@ -325,6 +326,52 @@ fn linux_opens_every_decoded_extension() {
         "the edit is an XML file: {}",
         edit[0]
     );
+}
+
+/// The extensions Android names no type for, as MediaStore reports a file of that name on
+/// Android 16: `application/octet-stream`, or DCR's `application/x-director`.
+const ANDROID_UNNAMED: [&str; 17] = [
+    "3fr", "ari", "cr3", "crm", "dcr", "dcs", "fff", "iiq", "kdc", "mef", "mos", "mrw", "ori",
+    "qtk", "raw", "rwl", "x3f",
+];
+
+/// What each of the manifest's `ACTION_VIEW` intent filters declares: its MIME types and
+/// its path patterns, each as the manifest writes it.
+fn view_filters(manifest: &str) -> Vec<(BTreeSet<&str>, BTreeSet<&str>)> {
+    between(manifest, "<intent-filter>", "</intent-filter>")
+        .into_iter()
+        .filter(|filter| filter.contains("android.intent.action.VIEW"))
+        .map(|filter| {
+            let types = between(filter, "android:mimeType=\"", "\"");
+            let patterns = between(filter, "android:pathPattern=\"", "\"");
+            (types.into_iter().collect(), patterns.into_iter().collect())
+        })
+        .collect()
+}
+
+/// Another app opens every raw with the Android app (decision 122): by the desktop entry's
+/// types, Android's among them; and those Android names no type for by their names, in
+/// either case, with one dot or two in the path.
+#[test]
+fn android_opens_every_decoded_extension() {
+    let manifest = read("packaging/android/app/src/main/AndroidManifest.xml");
+    let filters = view_filters(&manifest);
+    assert_eq!(filters.len(), 2, "one filter by type, one by name");
+    let types: BTreeSet<&str> = TYPES.iter().map(|t| t.2).collect();
+    assert_eq!(filters[0].0, types, "every raw's type");
+    assert!(filters[0].1.is_empty(), "by type alone: {:?}", filters[0].1);
+
+    let unnamed: BTreeSet<String> = ANDROID_UNNAMED.iter().map(|e| (*e).to_owned()).collect();
+    assert!(unnamed.is_subset(&decoded()), "{unnamed:?}");
+    let generic = BTreeSet::from(["application/octet-stream", "application/x-director"]);
+    assert_eq!(filters[1].0, generic, "the types Android gives them");
+    let patterns: BTreeSet<String> = ANDROID_UNNAMED
+        .iter()
+        .flat_map(|e| [e.to_string(), e.to_uppercase()])
+        .flat_map(|e| [format!(r".*\\.{e}"), format!(r".*\\..*\\.{e}")])
+        .collect();
+    let listed: BTreeSet<String> = filters[1].1.iter().map(|p| (*p).to_owned()).collect();
+    assert_eq!(listed, patterns, "by name, in either case, one dot or two");
 }
 
 /// Open With and a double-click open the photo alone, as a terminal's `apertrust FILE`

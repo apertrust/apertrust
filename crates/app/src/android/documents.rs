@@ -29,7 +29,7 @@ use std::path::{Component, Path, PathBuf};
 
 /// The authority of Android's external storage provider, whose documents are files on the
 /// tablet's storage, its card or a drive.
-const EXTERNAL_STORAGE: &str = "com.android.externalstorage.documents";
+pub(crate) const EXTERNAL_STORAGE: &str = "com.android.externalstorage.documents";
 
 /// The path the document or tree at `uri`, a picker's choice, is at: an external storage
 /// provider's document id `<volume>:<path>` names it, `primary` the running user's own
@@ -65,7 +65,7 @@ pub(crate) fn path_of(uri: &str, primary_storage: &Path) -> Option<PathBuf> {
 }
 
 /// `text` with its percent-escapes decoded, where it is UTF-8 then.
-fn decoded(text: &str) -> Option<String> {
+pub(crate) fn decoded(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -91,7 +91,7 @@ pub(crate) fn paths_of(uris: &[String], primary_storage: &Path) -> Option<Vec<Pa
 }
 
 #[cfg(target_os = "android")]
-pub(crate) use picking::{asked, say_refused};
+pub(crate) use picking::{asked, primary_storage, refuse, say_refused};
 
 /// Asking the system's pickers, through `apertrust-display`.
 #[cfg(target_os = "android")]
@@ -180,11 +180,18 @@ mod picking {
 
     /// The running user's primary shared storage, which `primary` and `home` ids are in;
     /// the first user's, `/storage/emulated/0`, where it cannot be read, with a warning.
-    fn primary_storage() -> PathBuf {
+    pub(crate) fn primary_storage() -> PathBuf {
         apertrust_display::android::primary_storage().unwrap_or_else(|e| {
             tracing::warn!(target: "control", "the primary storage not read: {e}");
             PathBuf::from("/storage/emulated/0")
         })
+    }
+
+    /// Notes a choice with no path refused, for [`say_refused`] to say: another app's open
+    /// whose URI maps to none, as a picker's choice from another provider
+    /// (`android::opened`).
+    pub(crate) fn refuse() {
+        REFUSED.store(true, Ordering::Relaxed);
     }
 
     /// Says a choice refused since the last call, with its alert.
