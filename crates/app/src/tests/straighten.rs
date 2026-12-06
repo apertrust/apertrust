@@ -17,15 +17,7 @@
 //! Straighten's photo mode turned on and off (decision 124): its button at Rotation's end
 //! and its cursor in the well's Geometry group.
 
-use apertrust_engine::session::{PhotoModeKind, PhotoModeOn};
-
 use super::*;
-
-/// Rotate and perspective's Adjust photo mode.
-const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "ashift",
-    mode: "straighten",
-};
 
 /// Its cursor in the well.
 const STRAIGHTEN_CURSOR: cursors::Cursor = cursors::Cursor {
@@ -57,23 +49,6 @@ fn straighten_on() -> PhotoModeCommand {
         settings: Vec::new(),
         channel: None,
     }
-}
-
-/// The session tells the photo mode on, `on`, through every command sent so far.
-fn told(harness: &mut Harness<'_, Bench>, on: Option<(PhotoModeRef, PhotoModeKind)>) {
-    let through = harness.state().record.count();
-    let on = on.map(|(mode, kind)| PhotoModeOn {
-        mode,
-        kind,
-        marks: Vec::new(),
-    });
-    harness.state().queue(Event::PhotoMode { through, on });
-    harness.run();
-}
-
-/// [`told`] Straighten on.
-fn told_on(harness: &mut Harness<'_, Bench>) {
-    told(harness, Some((STRAIGHTEN, PhotoModeKind::Adjust)));
 }
 
 /// Whether Straighten's button at Rotation's end is lit.

@@ -111,3 +111,93 @@ fn leaving_the_photo_ends_a_picker_and_keeps_an_adjust_photo_mode() {
     mirror.left_photo();
     assert_eq!(mirror.active(), Some(STRAIGHTEN));
 }
+
+/// The marks shown are the latest fact's, while it shows the photo mode the app shows on:
+/// none once the app asks for another, or for none, until a fact answers; none with no
+/// photo mode on.
+#[test]
+fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
+    use apertrust_engine::session::on_photo::{Mark, Shape, Style};
+    let tools = apertrust_tools::TOOLS;
+    let crop = Mark {
+        shape: Shape::Outline(vec![[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]),
+        style: Style::Crop,
+        grabs: true,
+    };
+    let mut mirror = Mirror::default();
+    let with = Some(PhotoModeOn {
+        mode: STRAIGHTEN,
+        kind: PhotoModeKind::Adjust,
+        marks: vec![crop.clone()],
+    });
+    mirror.apply(1, with.clone());
+    assert_eq!(mirror.marks(), std::slice::from_ref(&crop));
+    mirror.sent(2, &on(STRAIGHTEN), tools);
+    assert_eq!(
+        mirror.marks(),
+        std::slice::from_ref(&crop),
+        "the same one asked again"
+    );
+    mirror.sent(3, &on(SPOT), tools);
+    assert_eq!(mirror.marks(), []);
+    mirror.refused(3);
+    assert_eq!(mirror.marks(), [crop]);
+    mirror.sent(4, &PhotoModeCommand::Off, tools);
+    assert_eq!(mirror.marks(), []);
+    mirror.apply(4, None);
+    assert_eq!(mirror.marks(), []);
+}
+
+/// Straighten's marks over a photo dark on the left and light on the right, in the theme
+/// `which`, drawn by [`super::adjust::paint`]: the crop area, the photo outside it
+/// dimmed, and a line being drawn across it.
+fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
+    use apertrust_engine::session::on_photo::{Mark, Shape, Style};
+    use eframe::egui;
+    let [left, top, right, bottom] = [0.15, 0.12, 0.85, 0.88];
+    let marks = [
+        Mark {
+            shape: Shape::Outline(vec![
+                [left, top],
+                [right, top],
+                [right, bottom],
+                [left, bottom],
+            ]),
+            style: Style::Crop,
+            grabs: true,
+        },
+        Mark {
+            shape: Shape::Line([[0.1, 0.7], [0.75, 0.35]]),
+            style: Style::Normal,
+            grabs: false,
+        },
+    ];
+    let theme = apertrust_ui::Theme::builtin(which);
+    let mut harness = apertrust_ui::testing::harness()
+        .with_size(egui::vec2(240.0, 160.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme))
+        .build_ui(move |ui| {
+            let photo = ui.ctx().content_rect().shrink(10.0);
+            let painter = ui.painter();
+            let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
+            painter.rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            let (dark, light) = photo.split_left_right_at_fraction(0.5);
+            painter.rect_filled(dark, 0.0, egui::Color32::from_gray(40));
+            painter.rect_filled(light, 0.0, egui::Color32::from_gray(210));
+            let overlay = apertrust_ui::overlay::Overlay::new(painter, photo, 0.1);
+            super::adjust::paint(&overlay, &marks);
+        });
+    harness.run();
+    harness.snapshot(name);
+}
+
+#[test]
+fn straighten_s_marks_in_the_dark_theme() {
+    photograph_the_marks(apertrust_ui::Builtin::Dark, "straighten-marks-dark");
+}
+
+#[test]
+fn straighten_s_marks_in_the_light_theme() {
+    photograph_the_marks(apertrust_ui::Builtin::Light, "straighten-marks-light");
+}

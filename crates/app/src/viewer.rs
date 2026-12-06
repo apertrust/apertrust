@@ -22,18 +22,20 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use apertrust_engine::session::{Command, Frame, PhotoModeRef};
+use apertrust_engine::session::{Command, Frame, PhotoModeKind, PhotoModeRef};
 use apertrust_engine::view::{FramePlace, Placement};
 use apertrust_tools::PickerKind;
 use apertrust_ui::components::{
     Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
 };
+use apertrust_ui::overlay::Overlay;
 use apertrust_ui::{Mode, Translator, components, popup, theme, tr, translator};
 use eframe::egui::{self, os::OperatingSystem};
 
 use crate::actions::{ActionId, Bound, State};
 use crate::menus::{Opened, context_popup};
 use crate::mirror::{self, PhotoState, Picture};
+use crate::photo_modes::adjust;
 use crate::{
     App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, cursors, exposure, fade, file_name,
     menus, photo_stop, pickers, rating, same_place, selection, view_only_notice, viewport, zoom,
@@ -304,23 +306,29 @@ impl App {
         };
         let stop = photo_stop(ui, stop_area, &name, &value);
         // A scroll or a drag moves a zoomed photo, drawn at once where it moves to; a picker
-        // on takes the drag, never the scroll, and so does a picker cursor, but while A is
-        // held (`docs/gui.md`, Panning; `docs/cursors.md`, On the photo).
+        // on takes the drag, never the scroll, and so do a picker cursor and an Adjust photo
+        // mode on, but while A is held (`docs/gui.md`, Panning; `docs/cursors.md`, On the
+        // photo).
+        let press = self.shell.cursors.mode.press(self.taking());
         if let (Some(room), Some(placed)) = (&room, &placed)
             && open
         {
-            let picker = self.mirror.pickers.active().is_some();
-            let drags = matches!(self.shell.cursors.mode.press(picker), cursors::Press::Pan);
+            let drags = matches!(press, cursors::Press::Pan);
             self.shell.zoom.zoomed =
                 pan_photo(ui, placed.photo, self.shell.zoom.zoomed, room, drags);
         }
-        // A right-click round the photo chooses the background behind it; the photo itself
-        // keeps its right-click for a menu of its own, and what is drawn over the slot later
-        // keeps its own clicks. Over the photo's drag, which senses no click, so the slot
+        // A right-click round the photo chooses the background behind it, but while an
+        // Adjust photo mode's press area lies over it; the photo itself keeps its right-click
+        // for a menu of its own, and what is drawn over the slot later keeps its own clicks. Over the photo's drag, which senses no click, so the slot
         // still takes the clicks there. Clicks alone, no focus: the slot is no stop of its
         // own, only the photo while it overflows (`docs/gui.md`, Keyboard and actions).
         let id = ui.scope_id().with("background");
         let background = ui.interact(slot, id, egui::Sense::CLICK);
+        // The Adjust photo mode on takes a press over the photo and round it, under what is
+        // drawn over them, the caption among it.
+        let panning = matches!(press, cursors::Press::Pan);
+        let adjusting = (open.then(|| self.adjusting()).flatten())
+            .map(|_| adjust::press_area(ui, slot, panning));
         // Ctrl+scroll, a pinch, middle-click and Touch mode's double-tap zoom about the
         // pointer, and the keys zoom there while it is over the photo (`docs/gui.md`,
         // Zooming). A zoom shows on the frame of its input, in the photo area it gives.
@@ -334,12 +342,8 @@ impl App {
             && self.shell.inside.is_none()
         {
             let before = self.shell.zoom.zoomed;
-            // A double-tap is the zoom's in Touch mode, but a picker's taps are its own.
-            let picker = self.mirror.pickers.active().is_some();
-            let taps = matches!(
-                self.shell.cursors.mode.press(picker),
-                cursors::Press::Select | cursors::Press::Pan
-            );
+            // A double-tap is the zoom's in Touch mode, but a photo mode's taps are its own.
+            let taps = matches!(press, cursors::Press::Select | cursors::Press::Pan);
             let double_taps = taps && apertrust_ui::mode(ui.ctx()) == Mode::Touch;
             let gesture = &mut self.shell.zoom.gesture;
             let now = Instant::now();
@@ -410,6 +414,7 @@ impl App {
             placement,
             message: message.or_else(|| failure.cloned()),
             picking,
+            adjusting,
         }
     }
 
@@ -432,6 +437,7 @@ impl App {
             placement,
             message,
             picking,
+            adjusting,
             ..
         } = drawn;
         // Where the view is: the photo stop's ring after a key, and the position marks in
@@ -557,6 +563,37 @@ impl App {
         {
             self.picker_on_photo(ui, area, photo, pixels, fitted);
         }
+        // The Adjust photo mode on takes the photo and the Viewer round it, its marks drawn
+        // over the photo.
+        if let (Some(response), Some((area, photo, pixels, _)), Some(adjust)) =
+            (adjusting, *picking, self.adjusting())
+        {
+            let panning = matches!(
+                self.shell.cursors.mode.press(self.taking()),
+                cursors::Press::Pan
+            );
+            let marks = self.mirror.photo_modes.marks();
+            let on = adjust::Adjusting {
+                adjust,
+                photo,
+                marks,
+                panning,
+            };
+            let gestures = adjust::gestures(ui, response, &on);
+            let painter = ui.painter_at(area);
+            let zoom = photo.width() / pixels[0].max(1) as f32;
+            adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
+            adjust::name_marks(ui, area, photo, marks);
+            for (gesture, done) in gestures {
+                let number = self.send_gesture(gesture, done);
+                if let Some(mode) = self.mirror.photo_modes.active() {
+                    (self.adjust_said).sent(number, done, mode, &self.mirror.values);
+                }
+            }
+            let words = translator(ui.ctx());
+            (self.adjust_said).update(&self.mirror.values, self.mirror.tools(), &words);
+            adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
+        }
         if open {
             zoom_live_region(ui, slot.left_top(), &self.shell.zoom.said);
         }
@@ -613,7 +650,10 @@ impl App {
             label: &label,
             badge,
             // A held pans over the picker, which has the photo again on release.
-            panning: matches!(self.shell.cursors.mode.press(true), cursors::Press::Pan),
+            panning: matches!(
+                self.shell.cursors.mode.press(Some(PhotoModeKind::Pick)),
+                cursors::Press::Pan
+            ),
         };
         let picked = pickers::on_photo(ui, &on);
         for command in picked.commands {
@@ -728,6 +768,9 @@ struct Drawn {
     /// The photo area, the whole photo's rectangle, the frame's pixels and the photo's
     /// size at Fit, for the active picker, while the photo is live.
     picking: Option<(egui::Rect, egui::Rect, [u32; 2], egui::Vec2)>,
+    /// The area that takes the Adjust photo mode's presses, while one that takes them is
+    /// on and the photo is live ([`adjust::press_area`]).
+    adjusting: Option<egui::Response>,
 }
 
 /// What the Viewer draws of a frame at `place`, with an overview of `overview` pixels

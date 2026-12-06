@@ -16,12 +16,14 @@
 
 //! The photo mode on in the app (decision 124; `docs/cursors.md`, Photo modes): what the
 //! mirror keeps of `Event::PhotoMode`, the session's fact of the one on, whatever its kind,
-//! and what the app asked since that no fact shows yet, so a press shows at once. The well
-//! and the photo modes' buttons follow it; a picker's readings, its area among them, are
-//! [`crate::pickers`]'s.
+//! with its marks, and what the app asked since that no fact shows yet, so a press shows at
+//! once. The well and the photo modes' buttons follow it; a picker's readings, its area
+//! among them, are [`crate::pickers`]'s, an Adjust photo mode's presses and marks on the
+//! photo [`mod@adjust`]'s.
 
+use apertrust_engine::session::on_photo::Mark;
 use apertrust_engine::session::{PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
-use apertrust_tools::{PhotoModeDef, ProcessingTool};
+use apertrust_tools::{AdjustDef, PhotoModeDef, ProcessingTool};
 
 /// A photo mode on as the app shows it: which, and of what kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +38,8 @@ pub struct On {
 pub struct Mirror {
     /// The session's latest fact; `None` while no photo mode is on.
     told: Option<On>,
+    /// Its marks, an Adjust photo mode's controls on the photo.
+    marks: Vec<Mark>,
     /// The commands the latest fact is through.
     through: Option<u64>,
     /// The photo mode the app turned on, or off (`None`), by its command's number, until a
@@ -50,6 +54,15 @@ impl Mirror {
         match self.asked {
             Some((_, asked)) => asked,
             None => self.told,
+        }
+    }
+
+    /// The marks of the photo mode on, as the session's latest fact gives them: none while
+    /// the app asked for another one, or none, that no fact shows yet.
+    pub fn marks(&self) -> &[Mark] {
+        match self.asked {
+            Some((_, asked)) if asked != self.told => &[],
+            _ => &self.marks,
         }
     }
 
@@ -99,10 +112,11 @@ impl Mirror {
         if self.asked.is_some_and(|(number, _)| number <= through) {
             self.asked = None;
         }
-        self.told = on.map(|on| On {
+        self.told = on.as_ref().map(|on| On {
             mode: on.mode,
             kind: on.kind,
         });
+        self.marks = on.map(|on| on.marks).unwrap_or_default();
         self.through = Some(through);
     }
 
@@ -122,6 +136,7 @@ impl Mirror {
         }
         if picks(self.told) {
             self.told = None;
+            self.marks.clear();
         }
     }
 }
@@ -140,6 +155,14 @@ pub fn adjusts(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> bool {
     kind(tools, mode) == PhotoModeKind::Adjust
 }
 
+/// `mode`'s declaration, where it is an Adjust photo mode of its tool among `tools`.
+pub fn adjust(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<&'static AdjustDef> {
+    match declared(tools, mode)? {
+        PhotoModeDef::Adjust(adjust) => Some(adjust),
+        PhotoModeDef::Pick(_) => None,
+    }
+}
+
 /// `mode`'s declaration, a tool's photo mode among `tools`.
 fn declared(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<PhotoModeDef> {
     let PhotoModeRef::Tool { tool, mode } = mode else {
@@ -148,6 +171,8 @@ fn declared(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<PhotoMo
     let found = tools.iter().find(|t| t.definition().tool.id == tool)?;
     found.definition().photo_mode(mode)
 }
+
+pub mod adjust;
 
 #[cfg(test)]
 mod tests;

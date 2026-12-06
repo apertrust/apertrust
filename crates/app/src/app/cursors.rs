@@ -22,11 +22,14 @@
 use std::path::Path;
 use std::time::Instant;
 
-use apertrust_engine::session::{Command, PhotoModeCommand, PhotoModeRef, PickKeys};
+use apertrust_engine::session::on_photo::PhotoGesture;
+use apertrust_engine::session::{Command, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys};
+use apertrust_tools::AdjustDef;
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::translator;
 use eframe::egui;
 
+use crate::photo_modes::{self, adjust};
 use crate::tool_panel::Change;
 use crate::{App, controls_opening, cursors, pickers, view_only_words};
 
@@ -85,6 +88,36 @@ impl App {
         if self.mirror.pickers.active().is_some() {
             self.mirror.pickers.asked(number, None);
         }
+        number
+    }
+
+    /// The Adjust photo mode on, as the app shows it, where it takes a press on the photo
+    /// (decision 124): the photo mode a press on the photo, or the Viewer round it, goes to.
+    pub(crate) fn adjusting(&self) -> Option<&'static AdjustDef> {
+        let on = self.mirror.photo_modes.on()?;
+        (on.kind == PhotoModeKind::Adjust)
+            .then(|| photo_modes::adjust(self.mirror.tools(), on.mode))
+            .flatten()
+            .filter(|adjust| adjust::takes_any(adjust))
+    }
+
+    /// The kind of the photo mode on that takes a press on the photo, which the cursor
+    /// chosen leaves it ([`cursors::Mode::press`]): a picker, from either door, or an Adjust
+    /// photo mode that takes a gesture.
+    pub(crate) fn taking(&self) -> Option<PhotoModeKind> {
+        if self.mirror.pickers.active().is_some() {
+            Some(PhotoModeKind::Pick)
+        } else {
+            self.adjusting().map(|_| PhotoModeKind::Adjust)
+        }
+    }
+
+    /// Sends a gesture on the photo for the Adjust photo mode on (decision 124), `done` at
+    /// its release, which completes a change the session saves.
+    pub(crate) fn send_gesture(&mut self, gesture: PhotoGesture, done: bool) -> u64 {
+        let command = PhotoModeCommand::Gesture { gesture, done };
+        let number = self.session.send(Command::PhotoMode(command));
+        self.mirror.saving.sent(number, done, Instant::now());
         number
     }
 

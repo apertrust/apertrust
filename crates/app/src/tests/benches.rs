@@ -1368,6 +1368,34 @@ pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
     harness.run();
 }
 
+/// Rotate and perspective's Adjust photo mode (decision 124).
+pub(super) const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {
+    tool: "ashift",
+    mode: "straighten",
+};
+
+/// The session tells the photo mode on, `on`, through every command sent so far.
+pub(super) fn told(harness: &mut Harness<'_, Bench>, on: Option<(PhotoModeRef, PhotoModeKind)>) {
+    told_marks(harness, on, Vec::new());
+}
+
+/// [`told`], the photo mode on with `marks`.
+pub(super) fn told_marks(
+    harness: &mut Harness<'_, Bench>,
+    on: Option<(PhotoModeRef, PhotoModeKind)>,
+    marks: Vec<apertrust_engine::session::on_photo::Mark>,
+) {
+    let through = harness.state().record.count();
+    let on = on.map(|(mode, kind)| PhotoModeOn { mode, kind, marks });
+    harness.state().queue(Event::PhotoMode { through, on });
+    harness.run();
+}
+
+/// [`told`] Straighten on.
+pub(super) fn told_on(harness: &mut Harness<'_, Bench>) {
+    told(harness, Some((STRAIGHTEN, PhotoModeKind::Adjust)));
+}
+
 /// The photo mode commands sent since the last look.
 pub(super) fn picker_commands(harness: &mut Harness<'_, Bench>) -> Vec<PhotoModeCommand> {
     let commands = harness.state_mut().take_commands();

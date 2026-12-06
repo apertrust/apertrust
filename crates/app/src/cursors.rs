@@ -39,7 +39,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use apertrust_engine::session::{Command, ControlValue, PhotoModeRef, Values};
+use apertrust_engine::session::{Command, ControlValue, PhotoModeKind, PhotoModeRef, Values};
 use apertrust_tools::{
     CursorDef, CursorGroup, CursorGroupDef, Gesture, ProcessingTool, Row, Surface,
 };
@@ -615,18 +615,20 @@ impl Mode {
     }
 
     /// What takes a press on the photo this frame (`docs/cursors.md`, A cursor): Pan while
-    /// A is held, over a picker too; a tool's picker while one is on, `picker`, from either
-    /// door, as darktable's button has it; else the cursor chosen: Pan's drag panning as
-    /// the built drag does, and Select's marks, which come with stored samples and masks,
-    /// never a pan.
-    pub fn press(&self, picker: bool) -> Press {
+    /// A is held, over a photo mode too; the photo mode on that takes a press, `on`, of its
+    /// kind, from either door, as darktable's button has it: a tool's picker, or an Adjust
+    /// photo mode that takes a gesture; else the cursor chosen: Pan's drag panning as the
+    /// built drag does, and Select's marks, which come with stored samples and masks, never
+    /// a pan.
+    pub fn press(&self, on: Option<PhotoModeKind>) -> Press {
         let Some(entry) = registry().entry(self.acting()) else {
             return Press::Pan;
         };
         match entry.def.group {
-            // A held pans over a picker too, darktable's force-pan.
+            // A held pans over a photo mode too, darktable's force-pan.
             _ if self.pan_held => Press::Pan,
-            _ if picker => Press::Picker,
+            _ if on == Some(PhotoModeKind::Pick) => Press::Picker,
+            _ if on == Some(PhotoModeKind::Adjust) => Press::Adjust,
             CursorGroup::Pan => Press::Pan,
             // A picker cursor is chosen only while its picker is on, which takes the press.
             _ => Press::Select,
@@ -645,6 +647,8 @@ impl Default for Mode {
 pub enum Press {
     /// The tool's picker on takes it, from either door.
     Picker,
+    /// The Adjust photo mode on takes it, as the gestures it declares, from either door.
+    Adjust,
     /// Select's: a click or a drag on a mark, once marks come; a drag on empty photo does
     /// nothing, never a pan.
     Select,
