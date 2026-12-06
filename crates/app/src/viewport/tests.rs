@@ -235,9 +235,10 @@ fn exact(source: [f32; 2]) -> Shown {
     }
 }
 
-/// A 5×4 ramp, x across in red and y down in green.
+/// A 5×4 ramp, x across in red and y down in green. No channel falls on a half 8-bit
+/// step, which a GPU may round either way.
 fn ramp(x: u32, y: u32) -> [f32; 4] {
-    [x as f32 / 8.0, y as f32 / 8.0, 0.5, 1.0]
+    [x as f32 / 9.0, y as f32 / 9.0, 0.25, 1.0]
 }
 
 fn unorm(v: f32) -> u8 {
@@ -265,7 +266,7 @@ fn assert_target(
 
 #[test]
 fn a_frame_rendered_for_another_size_fills_the_size_it_is_shown_at() {
-    let red = [0.75, 0.25, 0.5, 1.0];
+    let red = [0.75, 0.25, 0.4, 1.0];
     let view = stretched([5, 4], [8, 7]);
     let target = render_frame(
         wgpu::TextureFormat::Rgba8Unorm,
@@ -307,7 +308,7 @@ fn exact_still_reads_one_pixel_per_pixel() {
 fn at_one_to_one_each_physical_pixel_reads_its_own_frame_pixel() {
     // An 8×6 frame whose pixel (2, 1) is under the area's corner: the area shows 5×4
     // of it, each pixel its own.
-    let value = |x: u32, y: u32| [x as f32 / 8.0, y as f32 / 8.0, 0.25, 1.0];
+    let value = |x: u32, y: u32| [x as f32 / 9.0, y as f32 / 9.0, 0.25, 1.0];
     let view = exact([2.0, 1.0]);
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [8, 6], [5, 4], view, value);
     assert_target(&target, (3..8, 2..6), |x, y| {
@@ -319,7 +320,7 @@ fn at_one_to_one_each_physical_pixel_reads_its_own_frame_pixel() {
 #[test]
 fn from_200_percent_each_frame_pixel_is_a_square() {
     // At 3×, from frame pixel (1, 1): every 3×3 block of the 9×6 area is one texel.
-    let value = |x: u32, y: u32| [(x + 4 * y) as f32 * 8.0 / 255.0, 0.0, 0.5, 1.0];
+    let value = |x: u32, y: u32| [(x + 4 * y) as f32 * 8.0 / 255.0, 0.0, 0.4, 1.0];
     let view = Shown {
         source: [1.0, 1.0],
         scale: [3.0, 3.0],
@@ -328,7 +329,7 @@ fn from_200_percent_each_frame_pixel_is_a_square() {
     let target = render_frame(wgpu::TextureFormat::Rgba8Unorm, [4, 4], [9, 6], view, value);
     assert_target(&target, (3..12, 2..8), |x, y| {
         let (fx, fy) = (1 + (x as u32 - 3) / 3, 1 + (y as u32 - 2) / 3);
-        [unorm(value(fx, fy)[0]), 0, unorm(0.5), 255]
+        [unorm(value(fx, fy)[0]), 0, unorm(0.4), 255]
     });
 }
 
@@ -355,7 +356,7 @@ fn between_100_and_200_percent_it_is_smooth() {
 fn box2_averages_each_two_by_two_block() {
     // A 4×4 frame of distinct values, whose blocks' means fall on 8-bit steps.
     let value = |x: u32, y: u32| (x + 4 * y) as f32 * 4.0 / 255.0;
-    let pixel = |x, y| [value(x, y), 1.0 - value(x, y), 0.5, 1.0];
+    let pixel = |x, y| [value(x, y), 1.0 - value(x, y), 0.4, 1.0];
     let view = Shown {
         source: [0.0, 0.0],
         scale: [0.5, 0.5],
@@ -366,7 +367,7 @@ fn box2_averages_each_two_by_two_block() {
         let (bx, by) = (2 * (x - 3) as u32, 2 * (y - 2) as u32);
         let block = [(bx, by), (bx + 1, by), (bx, by + 1), (bx + 1, by + 1)];
         let mean = block.iter().map(|&(x, y)| value(x, y)).sum::<f32>() / 4.0;
-        [unorm(mean), unorm(1.0 - mean), unorm(0.5), 255]
+        [unorm(mean), unorm(1.0 - mean), unorm(0.4), 255]
     });
 }
 
@@ -375,7 +376,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
     // A grey overview under the whole 8×6 area, enlarged twice, and a red frame
     // reaching only its left 5 columns and top 3 rows from (3, 2).
     let gpu = gpu();
-    let grey = [0.5, 0.5, 0.5, 1.0];
+    let grey = [0.4, 0.4, 0.4, 1.0];
     let red = [1.0, 0.0, 0.0, 1.0];
     let overview = Drawn {
         buffer: frame(&gpu, [4, 3], |_, _| grey),
@@ -398,7 +399,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
         if x < 8 && y < 5 {
             [255, 0, 0, 255]
         } else {
-            [128, 128, 128, 255]
+            [102, 102, 102, 255]
         }
     });
     // With no overview, the frame alone, and the surround where it does not reach.
