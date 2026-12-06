@@ -48,6 +48,10 @@ Most icons are derived from [Lucide](https://lucide.dev), © Lucide Icons and Co
 
 - The GPU kernels are written in [Slang](https://shader-slang.org) and compiled ahead of time with its compiler, under the Apache License 2.0 with the LLVM exception. The compiler is not part of Apertrust.
 
+## Android
+
+- The Android app holds [GameActivity](https://developer.android.com/games/agdk/game-activity) (`androidx.games:games-activity`), [AppCompat](https://developer.android.com/jetpack/androidx/releases/appcompat) (`androidx.appcompat:appcompat`) and the AndroidX and Kotlin libraries they depend on, under the Apache License 2.0.
+
 ## Components
 
 The libraries Apertrust and its command line are built from, on every platform, each under its own licence.
