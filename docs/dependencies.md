@@ -129,6 +129,14 @@ Decision 39; [gui.md](gui.md#the-main-windows-shadow-on-wayland). `apertrust-dis
 
 - **Not used:** smithay-client-toolkit's shared-memory pool, which would make it a direct dependency pinned to winit's exact version; a patched winit from a fork, a git dependency `deny.toml`'s `unknown-git` refuses and off crates.io.
 
+### The X11 screen's profile: x11rb and zbus
+
+Decision 26; [gui.md](gui.md#display-colour). On X11 `apertrust-display` reads the ICC profile of the screen a window is on, on Linux alone, through crates already in the tree, so nothing more is built or shipped:
+
+- **x11rb 0.13.2** (MIT OR Apache-2.0), winit's, all Rust, with its `randr` feature, which winit turns on already: the root window's `_ICC_PROFILE` atoms, RandR's monitors and the atoms' `PropertyNotify`, over a connection of its own, x11rb's `RustConnection`, which talks to the X server over its socket and loads no libxcb.
+- **zbus 5.19.0** (MIT), AccessKit's, all Rust, its default features off and only `async-io` on, AccessKit's own: colord's profile for an output over the system bus, each call given 5 s, its async calls run to their end with async-io 2.6.0's `block_on` (Apache-2.0 OR MIT), the executor zbus's `async-io` brings, so its `blocking-api` stays off; never zbus's own `block_on`, hidden from its documentation and switched to tokio where that feature is on.
+- **Not used:** libxcb's or Xlib's calls over winit's own connection, `unsafe` FFI for what x11rb gives in Rust; libcolord, C over GLib; zbus 6, which AccessKit's Linux bridge is not on yet.
+
 ### The GPU's memory budget: ash
 
 Decision 117. `apertrust-gpu-memory` reads each Vulkan heap's size, budget and usage (`VK_EXT_memory_budget`) through wgpu's hal layer, with ash 0.38 (MIT OR Apache-2.0) for Vulkan's types and calls: the version wgpu-hal brings already, so nothing more is built or shipped, on Linux and Windows alone.
