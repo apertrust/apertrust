@@ -134,11 +134,11 @@ fn help_drawn_disabled(harness: &mut Harness<'_, Bench>, opener: &str) {
     );
 }
 
-/// On Windows, until its task dialog is built, a tool's Help is drawn disabled with Help ›
+/// Where the platform shows no alert, a tool's Help is drawn disabled with Help ›
 /// Apertrust Guide's reason, its address not yet agreed to.
 #[test]
 fn without_alerts_a_tool_s_help_is_disabled_saying_why() {
-    let os = OperatingSystem::Windows;
+    let os = OperatingSystem::Unknown;
     let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
     harness.run();
     help_drawn_disabled(&mut harness, "White balance options");
@@ -183,11 +183,11 @@ fn each_place_s_menu_ends_with_help_opening_its_page() {
     }
 }
 
-/// On Windows, until its task dialog is built, each place's Help is drawn disabled with
-/// Help › Apertrust Guide's reason, its address not yet agreed to, and opens nothing.
+/// Where the platform shows no alert, each place's Help is drawn disabled with Help ›
+/// Apertrust Guide's reason, its address not yet agreed to, and opens nothing.
 #[test]
 fn without_alerts_each_place_s_help_is_disabled_saying_why() {
-    let os = OperatingSystem::Windows;
+    let os = OperatingSystem::Unknown;
     for (place, _) in PLACES {
         let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
         harness.run();
@@ -231,7 +231,7 @@ fn the_import_sheet_s_help_opens_its_page() {
     harness.run();
     assert_eq!(harness.state().stand.urls(), [page("import")]);
 
-    let os = OperatingSystem::Windows;
+    let os = OperatingSystem::Unknown;
     let mut harness = importing(os, settings::Help::default());
     let help = harness.get_by_role_and_label(Role::Button, "Help");
     assert!(help.accesskit_node().is_disabled());
@@ -277,7 +277,7 @@ fn settings_help_opens_the_page_shown() {
     assert_eq!(harness.state().stand.urls(), urls);
 
     let (mut harness, mut window) =
-        in_settings(OperatingSystem::Windows, settings::Help::default());
+        in_settings(OperatingSystem::Unknown, settings::Help::default());
     let help = window.get_by_role_and_label(Role::Button, "Help");
     assert!(help.accesskit_node().is_disabled());
     let why = help.accesskit_node().description().unwrap_or_default();
@@ -323,12 +323,12 @@ fn help_opens_the_page_of_the_tool_whose_header_has_the_focus() {
     assert_eq!(harness.state().stand.urls(), urls);
 }
 
-/// Where Help cannot run, on Windows with its address not yet agreed to, `help` on a
-/// tool's header opens nothing; nor in the Import sheet with its footer's Help button
-/// focused, `help` resting under the modal sheet, whose Help is that button.
+/// Where Help cannot run, on a platform without alerts with its address not yet agreed
+/// to, `help` on a tool's header opens nothing; nor in the Import sheet with its footer's
+/// Help button focused, `help` resting under the modal sheet, whose Help is that button.
 #[test]
 fn help_rests_where_help_cannot_run_or_nothing_focused_has_a_topic() {
-    let os = OperatingSystem::Windows;
+    let os = OperatingSystem::Unknown;
     let mut harness = helped_on(os, FakeHost::on(os), settings::Help::default());
     harness.run();
     harness

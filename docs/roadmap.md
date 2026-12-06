@@ -122,7 +122,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [x] File › Open… for one or more raws, opened alone together, the first active (decision 46); a folder or raws dropped onto the window; View › Collections (L) revealing Collections, as any tool is revealed (decisions 37 and 73).
 - [x] Dialogs as native windows on the Mac, and its system alerts.
 - [x] Wayland modal dialogs and drawn alerts on Linux; X11's native hints come later.
-- [ ] Native dialogs and alerts on Windows: their frame and the owner disabled while one is open are built; the task dialog is left.
+- [x] Native dialogs and alerts on Windows: their frame, the owner disabled while one is open, and the alerts drawn by the host as on Linux (decision 41).
 - [x] An edit written by a newer Apertrust opens for viewing only and is never overwritten.
 
 **The single-instance hand-off** (decision 89; [gui.md](gui.md#instances-and-windows)), one step, one pull request:
@@ -354,7 +354,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [ ] Presets and styles, as `.appreset` and `.apstyle` files (decision 106):
   - [ ] phase 1, for 0.1 (#363):
     - [x] the files read and written, `apertrust_library::presets`, and `Folders::presets` and `styles`;
-    - [x] tool presets in every processing tool's header: choose, save, update, rename and delete, Update and Delete disabled on Windows until its alerts are built ([gui.md](gui.md#a-tools-presets));
+    - [x] tool presets in every processing tool's header: choose, save, update, rename and delete ([gui.md](gui.md#a-tools-presets));
     - [x] Export's presets, For sharing and Full size JPEG built in, and `apertrust-cli export --preset NAME` ([gui.md](gui.md#its-header-and-presets));
     - [x] creating a style, from History's ⋯ and Edit › Save Edit as Style… ([gui.md](gui.md#creating-a-style));
     - [x] the Styles tool applying one to the active photo, with the styles applied to it kept in its history and Clear ([gui.md](gui.md#the-styles-tool));
@@ -372,7 +372,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 - [x] On the command line: JPEG and PNG with darktable's sRGB profile, at darktable's sizes and resampling, file names from darktable's variables, several files at once.
 - [x] Exports run as background jobs beside live editing, with a jobs window for progress and cancel.
-- [x] The Export tool's first section, last in the Photos tab, in place of the dialog, on the Mac, Windows and Linux: File on disk, JPEG and PNG, darktable's four size modes, high-quality resampling, ↺ for Default settings, and Export… and Ctrl+E revealing it (decisions 56 and 90; [gui.md](gui.md#as-built)). The overwrite question is asked on the Mac and Linux; on Windows Overwrite is listed disabled until its alert is built. Export Again is built, on Ctrl+Shift+E.
+- [x] The Export tool's first section, last in the Photos tab, in place of the dialog, on the Mac, Windows and Linux: File on disk, JPEG and PNG, darktable's four size modes, high-quality resampling, ↺ for Default settings, and Export… and Ctrl+E revealing it (decisions 56 and 90; [gui.md](gui.md#as-built)). The overwrite question is asked on the Mac, Windows and Linux. Export Again is built, on Ctrl+Shift+E.
 - [ ] The setting rows Import's sheet and the Export tool share (decisions 86 and 90), the warning button, Import's path row, the text field row and a problem drawn in its field's text built: a slider with no kept marker, the path row label-less for Export, note rows, the field row's number form, size rows, an indented toggle.
 - [ ] The rest of the Export tool, a utility last in the Photos tab (decision 90; [gui.md](gui.md#the-export-tool)), its page declared as setting rows in decision 93's step 93.6 ([The window and the shell](#the-window-and-the-shell)):
   - [ ] a spike measuring every export row at the Tools panel's 320 points in British English, Ukrainian, Polish and the pseudo-locale;
@@ -395,7 +395,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [x] Import inside the main window or in a window of its own, for 0.1 (#802; decision 114; [gui.md](gui.md#import-inside-the-main-window)), after Import's window, one pull request each:
   - [x] Import drawn inside the main window, chosen by `import.window`: `task::presentation`, `task::Inside`, `task::inset` with its margin of 24 points giving way first, `App::open_task` taking the form, the shell's state with the Toolbar at rest and the jobs live, its closing, the library's events, the folder chooser and its job's start; both forms tested, with snapshots inside the main window; its hand checks still to make on the Mac, Windows and Linux, screen readers among them;
   - [x] Open Import on Settings › Import, group Window, after Cards, in each language.
-- [ ] Alerts on Windows, for Overwrite and the quit question; Linux's are built.
+- [x] Alerts on Windows, for Overwrite and the quit question, drawn by the host as Linux's are (decision 41).
 - [ ] Several presets in one go, Multi-preset export ([gui.md](gui.md#the-export-tool), step 17).
 - [ ] Metadata in exported files, and styles applied on export.
 

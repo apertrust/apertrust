@@ -706,7 +706,7 @@ pub struct State {
     /// be read, which Discard History's tip says it starts afresh.
     pub unreadable: bool,
     /// Why Discard History… cannot run where only the platform's missing alert stops it,
-    /// Windows' until its task dialog, as its items say ([`why_unavailable`]): a message's
+    /// as its items say ([`why_unavailable`]): a message's
     /// id, `history::discard_why`'s.
     pub discard_why: Option<&'static str>,
     /// Why Get Sample Photos… cannot run, as its item says ([`why_unavailable`]): a

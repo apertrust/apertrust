@@ -376,8 +376,10 @@ fn under_an_alert_a_press_on_the_main_window_raises_it_where_the_host_draws_it()
         assert!(raises_under_modal(true, false, os), "{os:?}");
         assert!(!raises_under_modal(false, false, os), "{os:?}");
     }
-    // The Mac's `NSAlert` keeps the front itself; Linux's drawn alert is raised.
+    // The Mac's `NSAlert` keeps the front itself; the drawn alert is raised, on Windows
+    // and Linux.
     assert!(!raises_under_modal(true, true, Mac));
+    assert!(raises_under_modal(true, true, Windows));
     assert!(raises_under_modal(true, true, Nix));
 }
 
