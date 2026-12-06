@@ -51,12 +51,12 @@ fn scopes_are_pinned_over_the_adjust_tab_s_tools_and_count_the_histogram() {
         "Scopes {scopes:?}, its graph {graph:?}, Exposure {exposure:?}"
     );
     assert_eq!(graph_says(&harness, "Histogram"), "Nothing measured yet");
-    // Every graph can be chosen; the overlays wait for the app to draw them.
+    // Every graph can be chosen, and each clipping overlay turned on.
     let vectorscope = harness.get_by_role_and_label(Role::RadioButton, "Vectorscope");
     assert!(!vectorscope.accesskit_node().is_disabled());
     for name in ["Show shadow clipping", "Show highlight clipping"] {
         let control = harness.get_by_label(name).accesskit_node();
-        assert!(control.is_disabled(), "{name}");
+        assert!(!control.is_disabled(), "{name}");
     }
     assert_eq!(scopes_sent(&harness), [counted(true, false, false)]);
     // Every editing tab pins it.
@@ -205,4 +205,66 @@ fn a_reading_with_the_vectorscope_reaches_its_graph() {
         "Shadows clipped: 0.01%, highlights clipped: 5%"
     );
     assert!(drawn(&harness));
+}
+
+/// The pixels of `harness`'s frame, drawn, within an 8-bit step of `colour`.
+fn painted(harness: &mut Harness<'_, Bench>, colour: egui::Color32) -> usize {
+    let drawn = harness.render().expect("drawn");
+    let (pixels, _) = drawn.as_raw().as_chunks::<4>();
+    let near = |pixel: &[u8; 4]| {
+        let wanted = [colour.r(), colour.g(), colour.b()];
+        pixel[..3]
+            .iter()
+            .zip(wanted)
+            .all(|(a, b)| a.abs_diff(b) <= 1)
+    };
+    pixels.iter().filter(|pixel| near(pixel)).count()
+}
+
+/// The Scopes' corner toggles turn each clipping overlay on the live photo on and off,
+/// marking what clips in the theme's colours: highlights on the photo's left half, shadows
+/// on its right.
+#[test]
+fn the_clipping_toggles_mark_what_clips_on_the_photo() {
+    let mut harness = bench_drawing_the_photo(egui::vec2(1000.0, 600.0), 1.0);
+    harness.state().open_sized([3000, 2000]);
+    let pixel = |x: u32, _| {
+        let v = if x < 150 { 1.2 } else { -0.1 };
+        [v, v, v, 1.0]
+    };
+    harness.state().frame_drawn([3000, 2000], pixel);
+    harness.run();
+    let colors = &apertrust_ui::theme(&harness.ctx).colors;
+    let (highlights, shadows) = (colors.clip_highlights, colors.clip_shadows);
+    // Fewer than the photo's half, the rest of the window in those colours.
+    let marks = |harness: &mut Harness<'_, Bench>| {
+        (painted(harness, highlights), painted(harness, shadows))
+    };
+    let unmarked = marks(&mut harness);
+    // A half of the photo is well over a few thousand pixels.
+    let half = 5_000;
+    let toggle = |harness: &mut Harness<'_, Bench>, name: &str| {
+        harness.get_by_label(name).click();
+        harness.run();
+    };
+    toggle(&mut harness, "Show highlight clipping");
+    let (h, s) = marks(&mut harness);
+    assert!(
+        h > unmarked.0 + half && s == unmarked.1,
+        "{unmarked:?} then {h}, {s}"
+    );
+    toggle(&mut harness, "Show shadow clipping");
+    let (h, s) = marks(&mut harness);
+    assert!(
+        h > unmarked.0 + half && s > unmarked.1 + half,
+        "{unmarked:?} then {h}, {s}"
+    );
+    toggle(&mut harness, "Show highlight clipping");
+    let (h, s) = marks(&mut harness);
+    assert!(
+        h == unmarked.0 && s > unmarked.1 + half,
+        "{unmarked:?} then {h}, {s}"
+    );
+    toggle(&mut harness, "Show shadow clipping");
+    assert_eq!(marks(&mut harness), unmarked);
 }

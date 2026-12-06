@@ -56,7 +56,17 @@ fn the_view_matches_the_shader_s_layout() {
             ("sampling", std::mem::offset_of!(View, sampling) as u32),
             ("decode", std::mem::offset_of!(View, decode) as u32),
             ("convert", std::mem::offset_of!(View, convert) as u32),
+            ("highlights", std::mem::offset_of!(View, highlights) as u32),
+            ("shadows", std::mem::offset_of!(View, shadows) as u32),
             ("padding", std::mem::offset_of!(View, padding) as u32),
+            (
+                "highlight_colour",
+                std::mem::offset_of!(View, highlight_colour) as u32
+            ),
+            (
+                "shadow_colour",
+                std::mem::offset_of!(View, shadow_colour) as u32
+            ),
         ]
     );
     assert_eq!(*span as usize, size_of::<View>());
@@ -77,6 +87,7 @@ struct Drawn {
     shown: [u32; 2],
     view: Shown,
     conversion: Conversion,
+    clipping: Clipping,
 }
 
 /// A frame of `size` whose pixels `pixel` gives, uploaded.
@@ -128,6 +139,7 @@ fn render_all(
             size: drawn.size,
             view: drawn.view,
             conversion: drawn.conversion,
+            clipping: drawn.clipping,
         };
         resources.prepare(device, queue, &photo);
     }
@@ -204,6 +216,18 @@ fn render_frame(
     view: Shown,
     pixel: impl Fn(u32, u32) -> [f32; 4],
 ) -> Vec<[u8; 4]> {
+    render_shown(format, size, shown, view, Clipping::default(), pixel)
+}
+
+/// [`render_frame`], what clips marked as `clipping` has it.
+fn render_shown(
+    format: wgpu::TextureFormat,
+    size: [u32; 2],
+    shown: [u32; 2],
+    view: Shown,
+    clipping: Clipping,
+    pixel: impl Fn(u32, u32) -> [f32; 4],
+) -> Vec<[u8; 4]> {
     let gpu = gpu();
     let buffer = frame(&gpu, size, pixel);
     let drawn = Drawn {
@@ -213,6 +237,7 @@ fn render_frame(
         shown,
         view,
         conversion: None,
+        clipping,
     };
     render_unorm(format, &[drawn], &gpu)
 }
@@ -385,6 +410,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
         shown: [8, 6],
         view: stretched([4, 3], [8, 6]),
         conversion: None,
+        clipping: Clipping::default(),
     };
     let detail = Drawn {
         buffer: frame(&gpu, [5, 3], |_, _| red),
@@ -393,6 +419,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
         shown: [8, 6],
         view: exact([0.0, 0.0]),
         conversion: None,
+        clipping: Clipping::default(),
     };
     let target = render_unorm(wgpu::TextureFormat::Rgba8Unorm, &[overview, detail], &gpu);
     assert_target(&target, (3..11, 2..8), |x, y| {
@@ -410,6 +437,7 @@ fn the_overview_fills_what_the_frame_does_not_reach() {
         shown: [8, 6],
         view: exact([0.0, 0.0]),
         conversion: None,
+        clipping: Clipping::default(),
     };
     let target = render_unorm(wgpu::TextureFormat::Rgba8Unorm, &[detail], &gpu);
     assert_target(&target, (3..8, 2..5), |_, _| [255, 0, 0, 255]);
@@ -435,6 +463,184 @@ fn an_srgb_window_shows_the_same_values_within_a_step() {
             "pixel {i}: {a:?} against {b:?}"
         );
     }
+}
+
+/// The overlays `view` turns on over a live photo, in the dark theme's colours.
+fn clipping(view: ScopeView) -> Clipping {
+    let theme = apertrust_ui::Theme::builtin(apertrust_ui::Builtin::Dark);
+    Clipping::of(view, &theme.colors, true)
+}
+
+/// A view with both overlays on.
+fn both_on() -> ScopeView {
+    ScopeView {
+        shadow_clipping: true,
+        highlight_clipping: true,
+        ..ScopeView::default()
+    }
+}
+
+fn rgb(colour: Color32) -> [u8; 4] {
+    [colour.r(), colour.g(), colour.b(), 255]
+}
+
+/// Whether each pixel of `target` is within `step` of `expected` in every channel.
+fn assert_near(target: &[[u8; 4]], expected: &[[u8; 4]], step: u8, what: &str) {
+    for (i, (a, b)) in target.iter().zip(expected).enumerate() {
+        assert!(
+            a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= step),
+            "{what}, pixel {i}: {a:?} against {b:?}"
+        );
+    }
+}
+
+/// One row of frame values, the first five the same in all three channels: highlights
+/// where any channel is at or above 1, shadows where all three are at or below 0, a
+/// saturated colour with one channel below 0 neither. No channel falls on a half 8-bit
+/// step, which a GPU may round either way.
+const VALUES: [[f32; 3]; 7] = [
+    [1.0; 3],
+    [1.2; 3],
+    [0.0; 3],
+    [-0.1; 3],
+    [0.6; 3],
+    [1.0, 0.6, -0.1],
+    [0.6, 0.2, -0.1],
+];
+
+/// The row of [`VALUES`] at (3, 2) of the target, one frame pixel each, as `clipping`
+/// marks it, in `format`.
+fn marked_row(format: wgpu::TextureFormat, clipping: Clipping) -> Vec<[u8; 4]> {
+    let view = exact([0.0, 0.0]);
+    let pixel = |x: u32, _| {
+        let [r, g, b] = VALUES[x as usize];
+        [r, g, b, 1.0]
+    };
+    let target = render_shown(format, [7, 1], [7, 1], view, clipping, pixel);
+    target[2 * 12 + 3..2 * 12 + 10].to_vec()
+}
+
+/// Both window formats: the one that encodes to sRGB decodes and encodes again, within
+/// an 8-bit step.
+const FORMATS: [(wgpu::TextureFormat, u8); 2] = [
+    (wgpu::TextureFormat::Rgba8Unorm, 0),
+    (wgpu::TextureFormat::Rgba8UnormSrgb, 1),
+];
+
+#[test]
+fn each_overlay_marks_only_what_clips_its_way() {
+    let both = clipping(both_on());
+    let (h, s) = (
+        rgb(both.highlights.expect("on")),
+        rgb(both.shadows.expect("on")),
+    );
+    // What the frame shows unmarked: each value clamped for display.
+    let [white, black, grey] = [[255, 255, 255, 255], [0, 0, 0, 255], [153, 153, 153, 255]];
+    let (orange, brown) = ([255, 153, 0, 255], [153, 51, 0, 255]);
+    let highlights_alone = ScopeView {
+        shadow_clipping: false,
+        ..both_on()
+    };
+    let shadows_alone = ScopeView {
+        highlight_clipping: false,
+        ..both_on()
+    };
+    for (format, step) in FORMATS {
+        let cases = [
+            (both, [h, h, s, s, grey, h, brown], "both"),
+            (
+                clipping(highlights_alone),
+                [h, h, black, black, grey, h, brown],
+                "highlights alone",
+            ),
+            (
+                clipping(shadows_alone),
+                [white, white, s, s, grey, orange, brown],
+                "shadows alone",
+            ),
+            (
+                Clipping::default(),
+                [white, white, black, black, grey, orange, brown],
+                "neither",
+            ),
+        ];
+        for (clipping, expected, what) in cases {
+            let row = marked_row(format, clipping);
+            assert_near(&row, &expected, step, &format!("{what} in {format:?}"));
+        }
+    }
+}
+
+/// Shown at another size, each frame pixel is marked before the ones round a physical
+/// pixel are mixed, so a 2×2 block half clipped is half the overlay's colour, and the
+/// marks stretch with the photo.
+#[test]
+fn the_scaled_paths_mark_each_frame_pixel_before_mixing() {
+    let both = clipping(both_on());
+    let h = both.highlights.expect("on");
+    let s = both.shadows.expect("on");
+    // At Small: the left block all highlights, the right's left column too, its right
+    // column grey.
+    let pixel = |x: u32, _| {
+        let v = if x < 3 { 1.2 } else { 0.5 };
+        [v, v, v, 1.0]
+    };
+    let view = Shown {
+        source: [0.0, 0.0],
+        scale: [0.5, 0.5],
+        filter: Filter::Box2,
+    };
+    for (format, step) in FORMATS {
+        let target = render_shown(format, [4, 2], [2, 1], view, both, pixel);
+        let half = |c: u8| ((f32::from(c) / 255.0 + 0.5) / 2.0 * 255.0).round() as u8;
+        let mixed = [half(h.r()), half(h.g()), half(h.b()), 255];
+        let row = &target[2 * 12 + 3..2 * 12 + 5];
+        assert_near(row, &[rgb(h), mixed], step.max(1), &format!("{format:?}"));
+    }
+    // Stretched: highlights on the left, shadows on the right, the edges the overlays'
+    // own colours and the pixels between a mix of them.
+    let pixel = |x: u32, _| {
+        let v = if x == 0 { 1.2 } else { -0.1 };
+        [v, v, v, 1.0]
+    };
+    let view = stretched([2, 1], [8, 1]);
+    let target = render_shown(
+        wgpu::TextureFormat::Rgba8Unorm,
+        [2, 1],
+        [8, 1],
+        view,
+        both,
+        pixel,
+    );
+    let row = &target[2 * 12 + 3..2 * 12 + 11];
+    assert_eq!(row[0], rgb(h));
+    assert_eq!(row[7], rgb(s));
+    for pixel in &row[1..7] {
+        let between = |c: usize, a: u8, b: u8| (a.min(b)..=a.max(b)).contains(&pixel[c]);
+        assert!(
+            between(0, h.r(), s.r()) && between(1, h.g(), s.g()) && between(2, h.b(), s.b()),
+            "{row:?}"
+        );
+    }
+}
+
+/// `Clipping::of` gives no overlay before the photo is live (decision 77), then each one
+/// the view turns on, in the theme's colour.
+#[test]
+fn clipping_of_gives_nothing_before_live() {
+    let colors = apertrust_ui::Theme::builtin(apertrust_ui::Builtin::Dark).colors;
+    assert_eq!(Clipping::of(both_on(), &colors, false), Clipping::default());
+    let highlights = ScopeView {
+        shadow_clipping: false,
+        ..both_on()
+    };
+    assert_eq!(
+        Clipping::of(highlights, &colors, true),
+        Clipping {
+            highlights: Some(colors.clip_highlights),
+            shadows: None,
+        }
+    );
 }
 
 /// A 6000 × 4000 photo in a room of 2400 × 1600, fitted at 0.4.
@@ -569,6 +775,7 @@ fn a_buffer_drawn_every_frame_stays_bound() {
             size: [1, 1],
             view: exact([0.0, 0.0]),
             conversion: None,
+            clipping: Clipping::default(),
         };
         resources.prepare(&gpu.device, &gpu.queue, &photo);
     };
@@ -653,6 +860,7 @@ fn the_100_percent_view_shows_the_export_s_pixels() {
         shown: area,
         view: shown,
         conversion: None,
+        clipping: Clipping::default(),
     };
     let target = [area[0] + 10, area[1] + 6];
     let format = wgpu::TextureFormat::Rgba32Float;
@@ -744,6 +952,7 @@ fn the_shader_converts_as_the_cpu_does() {
         shown: size,
         view: exact([0.0, 0.0]),
         conversion: Some(Lut::of(transform.clone())),
+        clipping: Clipping::default(),
     };
     let bytes = render_all(&gpu, wgpu::TextureFormat::Rgba32Float, size, &[drawn]);
     let drawn: Vec<[f32; 4]> = bytemuck::pod_collect_to_vec(&bytes);
@@ -819,6 +1028,7 @@ fn the_shader_s_cost_at_4k() {
             size,
             view: exact([0.0, 0.0]),
             conversion,
+            clipping: Clipping::default(),
         };
         let mut times = Vec::new();
         for run in 0..35 {
