@@ -2836,3 +2836,64 @@ fn undo_over_a_style_as_the_session_ends_leaves_it_on_no_photo() {
     }
     remove(&active);
 }
+
+/// `batch`, a batch of fields on the open photo and one other, ended in a turn, then Soften
+/// set on the open photo, so its own Undo no longer moves over the batch, and `UndoBatch`
+/// naming the batch sent as the client drops its handle; the open photo and the other once
+/// the session has ended, Soften kept on the open one.
+fn fields_taken_back_under_an_edit_as_the_session_ends(
+    name: &str,
+    batch: impl FnOnce(&[PathBuf]) -> Command,
+) -> (PathBuf, PathBuf) {
+    let active = scratch(name);
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 1);
+    let named = [vec![active.clone()], others.clone()].concat();
+    driven.run([batch(&named)]);
+    let heard = until_ended(&mut driven);
+    let Some(BatchEvent::Ended { batch, .. }) = ended(&heard) else {
+        unreachable!()
+    };
+    let batch = *batch;
+    driven.run([Command::SetTool {
+        tool: "soften".to_owned(),
+        values: on("amount", 10.0),
+    }]);
+    driven
+        .engine
+        .apply_edits(vec![(Instant::now(), Command::UndoBatch { batch })]);
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    assert!(saved_log(&active).fold().tool("soften").is_some());
+    (active, others[0].clone())
+}
+
+/// Three stars on two photos, then Soften on the open one and `UndoBatch` sent as the
+/// client drops its handle: the open photo's rating taken back from the record the batch
+/// kept, as the job's route takes it live in a turn, Soften kept, and the batch stopped on
+/// the other, which keeps its three stars (decision 109).
+#[test]
+fn a_rating_taken_back_under_a_later_edit_as_the_session_ends() {
+    let (active, other) =
+        fields_taken_back_under_an_edit_as_the_session_ends("batch-rate-edited-ending", |named| {
+            three_stars(named)
+        });
+    assert_eq!(saved_rating(&active), rated(0, false, 0));
+    assert_eq!(saved_rating(&other).stars, 3);
+    remove(&active);
+}
+
+/// A title on two photos, then Soften on the open one and `UndoBatch` sent as the client
+/// drops its handle: the open photo's title taken back from the record the batch kept,
+/// Soften kept, and the batch stopped on the other, which keeps the title (decision 110).
+#[test]
+fn a_title_taken_back_under_a_later_edit_as_the_session_ends() {
+    let (active, other) =
+        fields_taken_back_under_an_edit_as_the_session_ends("batch-title-edited-ending", |named| {
+            titled(named, Some("Tram 28"))
+        });
+    assert_eq!(saved_title(&active), None);
+    assert_eq!(saved_title(&other).as_deref(), Some("Tram 28"));
+    remove(&active);
+}
