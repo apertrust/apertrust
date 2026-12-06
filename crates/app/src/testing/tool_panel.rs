@@ -124,6 +124,7 @@ pub(crate) fn report_availability(tool: &dyn ProcessingTool, state: &mut ToolSta
         .map(|(id, unported)| ActionState {
             id,
             available: !unported && tool.available(id, &values, &image),
+            on: None,
         })
         .collect();
 }

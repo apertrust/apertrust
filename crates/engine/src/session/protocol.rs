@@ -1211,6 +1211,11 @@ pub struct ActionState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub id: Id,
     pub available: bool,
+    /// For an action drawn with an icon of each of two states (`Face::Either`), the state
+    /// the values are in, the tool's `action_on`: `Some(false)` its first, `Some(true)` its
+    /// second, `None` neither, as for every other action.
+    #[serde(default)]
+    pub on: Option<bool>,
 }
 
 /// A readout at a line of pickers' start ([`apertrust_tools::ReadoutDef`]): what the tool

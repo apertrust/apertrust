@@ -92,6 +92,20 @@ pub enum EndItem<'a> {
         enabled: bool,
         entries: Vec<Entry>,
     },
+    /// One icon button for one action between two states, as Crop's frame's way up: each
+    /// state's icon and words, drawn with those of the state the values are in, `on`
+    /// (`false` the first, `true` the second, `None` neither, drawn as the first). A press
+    /// runs the action whatever the state. Screen readers hear a button named by the
+    /// state's words, the action's, `name`, with its promise, its description; its tooltip
+    /// says both.
+    Either {
+        icons: [Icon; 2],
+        states: [&'a str; 2],
+        name: &'a str,
+        promise: Option<&'a str>,
+        on: Option<bool>,
+        enabled: bool,
+    },
 }
 
 /// What the user did to an end item this frame.
@@ -222,9 +236,10 @@ impl<'a> LineRow<'a> {
 pub(super) fn end_width(ui: &Ui, items: &[EndItem]) -> f32 {
     let t = theme(ui.ctx());
     let widths = items.iter().map(|item| match item {
-        EndItem::Picker(_) | EndItem::Icon { .. } | EndItem::Menu { .. } => {
-            t.sizes.target_of(t.sizes.field)
-        }
+        EndItem::Picker(_)
+        | EndItem::Icon { .. }
+        | EndItem::Menu { .. }
+        | EndItem::Either { .. } => t.sizes.target_of(t.sizes.field),
         EndItem::Text { label, .. } => Button::new(label).natural_width(ui),
     });
     let count = items.len() as f32;
@@ -298,6 +313,25 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                     let _ = popup::answer(ui.ctx(), menu);
                     None
                 }
+            }
+            EndItem::Either {
+                icons,
+                states,
+                name,
+                promise,
+                on,
+                enabled,
+            } => {
+                let state = usize::from(on == Some(true));
+                let said = joined(name, promise);
+                let tip = joined(states[state], Some(&said));
+                let response = IconButton::new(icons[state], states[state])
+                    .tip(&tip)
+                    .size(t.sizes.target_of(t.sizes.field))
+                    .enabled(enabled)
+                    .show(ui);
+                describe(ui, response.id, Some(&said));
+                (enabled && response.clicked()).then_some(EndAction::Pressed)
             }
         };
         if let Some(pressed) = pressed {

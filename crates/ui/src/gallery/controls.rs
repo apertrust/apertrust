@@ -24,9 +24,9 @@ use egui::{Color32, RichText, Sense, Stroke, Ui, pos2, vec2};
 use crate::Icon;
 use crate::components::{
     ActionRow, Button, ButtonState, Checkbox, Choice, ChoiceAction, ChoiceStyle, CollapsibleGroup,
-    CurvePoint, IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm, Section,
-    SectionAction, Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch, SwatchFill,
-    Swatches, Switch, ToggleRow, ToolButton, Track,
+    CurvePoint, EndItem, IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm,
+    Section, SectionAction, Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch,
+    SwatchFill, Swatches, Switch, ToggleRow, ToolButton, Track,
 };
 use crate::popup::{Entry, Item};
 use crate::theme::Theme;
@@ -757,7 +757,7 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
                 Mark::Kept
             };
         }
-        Some(ChoiceAction::Quad | ChoiceAction::Typed(_)) | None => {}
+        Some(ChoiceAction::Quad | ChoiceAction::Typed(_) | ChoiceAction::End(..)) | None => {}
     }
     match Choice::new("Mode", &WHITE_BALANCE_MODES, demo.mode)
         .name("White balance mode")
@@ -774,7 +774,7 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
     {
         Some(ChoiceAction::Set(i)) => demo.mode = Some(i),
         Some(ChoiceAction::Quad) => demo.picking = !demo.picking,
-        Some(ChoiceAction::ToggleKeep | ChoiceAction::Typed(_)) | None => {}
+        Some(ChoiceAction::ToggleKeep | ChoiceAction::Typed(_) | ChoiceAction::End(..)) | None => {}
     }
     // A list that takes typed text, as Crop's Aspect: a ratio typed as x:y, shown as
     // Custom, or refused, the value in its error state while the row has the focus.
@@ -785,9 +785,18 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
         .name("Crop aspect")
         .none_chosen(&demo.aspect_typed)
         .typed(refused)
+        .end(vec![EndItem::Either {
+            icons: [Icon::Landscape, Icon::Portrait],
+            states: ["Landscape", "Portrait"],
+            name: "Flip crop orientation between horizontal and vertical",
+            promise: None,
+            on: Some(demo.aspect_portrait),
+            enabled: true,
+        }])
         .style(style)
         .show(ui)
     {
+        Some(ChoiceAction::End(0, _)) => demo.aspect_portrait = !demo.aspect_portrait,
         Some(ChoiceAction::Set(i)) => {
             demo.aspect = Some(i);
             demo.aspect_refused = false;
@@ -805,7 +814,7 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
                 demo.aspect_typed = format!("{d}:{n}");
             }
         }
-        Some(ChoiceAction::ToggleKeep | ChoiceAction::Quad) | None => {}
+        Some(ChoiceAction::ToggleKeep | ChoiceAction::Quad | ChoiceAction::End(..)) | None => {}
     }
     let disabled = Choice::new("Adaptation", &["CAT16", "Bradford", "XYZ scaling"], 1)
         .name("Chromatic adaptation, disabled")
@@ -955,6 +964,8 @@ pub(super) struct ControlsDemo {
     aspect: Option<usize>,
     aspect_typed: String,
     aspect_refused: bool,
+    /// Its frame's way up: portrait, its second state.
+    aspect_portrait: bool,
     tool: usize,
     /// Exposure's Mode switch, pasted as Automatic onto an image that is not a raw.
     exposure_mode: usize,
@@ -996,6 +1007,7 @@ impl Default for ControlsDemo {
             aspect: Some(0),
             aspect_typed: String::new(),
             aspect_refused: false,
+            aspect_portrait: false,
             tool: 0,
             exposure_mode: 1,
             camera_bias: true,

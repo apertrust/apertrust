@@ -317,4 +317,6 @@ pub enum DefinitionError {
         "the end item {0} turns on no Adjust photo mode of the tool, or computes a result nothing runs yet: it must be unported"
     )]
     EndNotBuilt(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the compute {0} is drawn with an icon of each of two states, an action's face alone")]
+    EitherCompute(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
 }

@@ -612,6 +612,7 @@ impl Open {
                 .map(|(id, can)| ActionState {
                     id,
                     available: can && tool.available(id, values, &image),
+                    on: tool.action_on(id, values, &image),
                 })
                 .collect()
         }));
@@ -623,7 +624,11 @@ impl Open {
                 tracing::warn!(target: "pipe", "tool {id}'s actions all available: {message}");
             }
             ends()
-                .map(|(id, available)| ActionState { id, available })
+                .map(|(id, available)| ActionState {
+                    id,
+                    available,
+                    on: None,
+                })
                 .collect()
         })
     }

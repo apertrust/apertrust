@@ -158,6 +158,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: SETTINGS_ROW,
                     style: ChoiceStyle::List,
+                    end: &[],
                 },
                 Row::Group(Group {
                     id: "scene_illuminant_temp",

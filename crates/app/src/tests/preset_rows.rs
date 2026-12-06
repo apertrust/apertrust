@@ -14,13 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! A preset row that takes typed text, through the app's frame (decision 120):
-//! `testing::Following`'s look, which takes a grain typed as a number and refuses the rest
-//! as `number`, as Crop's Aspect is to take a ratio (#815).
+//! A preset row that takes typed text and ends with a button between two states, through
+//! the app's frame (decision 120): `testing::Following`'s look, which takes a grain typed as
+//! a number and refuses the rest as `number`, as Crop's Aspect is to take a ratio (#815),
+//! and ends with `swap`, which swaps grain and bias, as Crop's frame's way up.
 
 use apertrust_engine::session::{Selection, SelectionCommand};
 use apertrust_tools::Typed;
 use apertrust_tools::testing::{Follow, Following};
+use apertrust_ui::Icon;
 
 use super::*;
 
@@ -194,5 +196,78 @@ fn a_row_that_says_its_own_custom_shows_the_tool_s_words() {
         harness.state().queue(Event::Values(values));
         harness.run();
         assert_eq!(shown(&harness).as_deref(), Some(words));
+    }
+}
+
+/// The look's `swap` reported in the state `on` (`ActionState::on`), with the values
+/// untouched.
+fn swap_in(harness: &mut Harness<'static, Bench>, on: Option<bool>) {
+    let mut values = look_values(harness.state().record.count());
+    let swap = (values.tools[0].actions.iter_mut()).find(|action| action.id == "swap");
+    swap.expect("the look's swap reported").on = on;
+    harness.state().queue(Event::Values(values));
+    harness.run();
+}
+
+/// The icons the last frame painted inside `rect`, by their textures' names, as
+/// `apertrust-ui` names an icon's texture: "icon <file> <pixels>px".
+fn icons_in(harness: &Harness<'_, Bench>, rect: egui::Rect) -> Vec<String> {
+    let textures = harness.ctx.tex_manager();
+    let textures = textures.read();
+    (harness.output().shapes.iter())
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Mesh(mesh) if rect.contains_rect(mesh.calc_bounds()) => {
+                textures.meta(mesh.texture_id).map(|meta| meta.name.clone())
+            }
+            _ => None,
+        })
+        .filter_map(|name| Some(name.strip_prefix("icon ")?.split(' ').next()?.to_owned()))
+        .collect()
+}
+
+/// The look's `swap`, drawn with an icon of each of two states, shows the state the
+/// session reports: the first's icon and words in its first state and in neither, the
+/// second's in its second; screen readers hear it named by the state's words.
+#[test]
+fn the_look_s_button_shows_the_state_the_session_reports() {
+    let first = "tool-sample-action-swap-first";
+    let second = "tool-sample-action-swap-second";
+    let mut harness = look_bench();
+    for (on, icon, name, other) in [
+        (Some(false), Icon::Landscape, first, second),
+        (Some(true), Icon::Portrait, second, first),
+        (None, Icon::Landscape, first, second),
+    ] {
+        swap_in(&mut harness, on);
+        let button = harness.get_by_role_and_label(Role::Button, name);
+        let drawn = icons_in(&harness, button.rect());
+        assert_eq!(drawn, [icon.name()], "{on:?}");
+        assert!(harness.query_by_label(other).is_none(), "{on:?}");
+    }
+}
+
+/// A press on the look's `swap` sends its writes on the values shown as one change, in
+/// either state: grain the bias, 100, and bias the grain, 0, only the last done.
+#[test]
+fn a_press_on_the_look_s_button_sends_its_writes_as_one_change() {
+    let set = |control: &str, value, done| Command::SetControl {
+        tool: "sample".to_owned(),
+        control: control.to_owned(),
+        value: ControlValue::Number(value),
+        done,
+    };
+    for (on, name) in [
+        (Some(false), "tool-sample-action-swap-first"),
+        (Some(true), "tool-sample-action-swap-second"),
+    ] {
+        let mut harness = look_bench();
+        swap_in(&mut harness, on);
+        harness.get_by_role_and_label(Role::Button, name).click();
+        harness.run();
+        assert_eq!(
+            harness.state().commands(),
+            [set("bias", 0.0, false), set("grain", 100.0, true)],
+            "{on:?}"
+        );
     }
 }

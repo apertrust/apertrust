@@ -67,9 +67,11 @@
 //!   not.
 
 use egui::{
-    Color32, FontId, Key, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Align, Color32, FontId, Key, Layout, Modifiers, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo,
+    pos2, vec2,
 };
 
+use super::line_row::{EndAction, EndItem, end_width, show_end};
 use super::shrink::{Shrinkable, shares, width_of};
 use super::wheel::notches;
 use super::{
@@ -104,6 +106,8 @@ pub enum ChoiceAction {
     ToggleKeep,
     /// The quad was pressed.
     Quad,
+    /// One of its end items ([`Choice::end`]), by its index, as it reports it.
+    End(usize, EndAction),
     /// Text that is no enabled option's words was typed in a list that takes it
     /// ([`Choice::typed`]) and Enter pressed, for the caller to read.
     Typed(String),
@@ -141,6 +145,8 @@ pub struct Choice<'a> {
     typed: bool,
     /// Why the caller refused the text last typed, shown while the row has the focus.
     refused: Option<&'a str>,
+    /// Its end items, in the quad's place ([`Choice::end`]).
+    end: Vec<EndItem<'a>>,
 }
 
 impl<'a> Choice<'a> {
@@ -169,6 +175,7 @@ impl<'a> Choice<'a> {
             wheel: Wheel::Off,
             typed: false,
             refused: None,
+            end: Vec::new(),
         }
     }
 
@@ -273,6 +280,14 @@ impl<'a> Choice<'a> {
     /// unlisted option's.
     pub fn description(mut self, text: &'a str) -> Self {
         self.description = Some(text);
+        self
+    }
+
+    /// End items in the quad's place, before the option, as a line row's (decision 107):
+    /// Crop's Aspect's frame's way up. A press on one is reported as
+    /// [`ChoiceAction::End`]. Not with a quad.
+    pub fn end(mut self, items: Vec<EndItem<'a>>) -> Self {
+        self.end = items;
         self
     }
 
@@ -393,7 +408,8 @@ impl<'a> Choice<'a> {
         clippy::too_many_lines,
         reason = "one widget's drawing and its input, in the order egui needs them"
     )]
-    pub fn show(self, ui: &mut Ui) -> Option<ChoiceAction> {
+    pub fn show(mut self, ui: &mut Ui) -> Option<ChoiceAction> {
+        let end = std::mem::take(&mut self.end);
         let t = theme(ui.ctx());
         let id = ui.make_persistent_id(("choice", self.name));
         let (text, secondary) = if self.enabled {
@@ -440,14 +456,15 @@ impl<'a> Choice<'a> {
             t.sizes.field + t.spacing.xxs
         };
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-        let places = Places::across(
-            row,
-            &t,
-            label_fit,
-            option,
-            self.mark.is_some(),
-            self.quad.is_some(),
-        );
+        // The quad's place, or its end items'.
+        let buttons = if !end.is_empty() {
+            end_width(ui, &end)
+        } else if self.quad.is_some() {
+            t.sizes.target_of(t.sizes.field)
+        } else {
+            0.0
+        };
+        let places = Places::across(row, &t, label_fit, option, self.mark.is_some(), buttons);
 
         // The row opens the list; the marker and the quad, on top of it, do not.
         let sense = if self.enabled {
@@ -612,6 +629,16 @@ impl<'a> Choice<'a> {
                 .clicked();
             if pressed {
                 action = Some(ChoiceAction::Quad);
+            }
+        }
+        if !end.is_empty() {
+            let mut inside = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(places.quad)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            if let Some((index, pressed)) = show_end(&mut inside, end) {
+                action = Some(ChoiceAction::End(index, pressed));
             }
         }
         // The list is the popup service's dropdown (decision 42): the row, Space, Enter
@@ -855,16 +882,16 @@ struct Places {
 
 impl Places {
     /// `label` is the label and `option` the option's place at its widest. When they don't
-    /// both fit beside the gap, the marker and the quad, they share the rest in proportion
-    /// to their widths, as darktable's combo boxes do, neither below its least
-    /// ([`super::shrink`]).
+    /// both fit beside the gap, the marker and the quad or end items, `buttons` wide or
+    /// none at 0, they share the rest in proportion to their widths, as darktable's combo
+    /// boxes do, neither below its least ([`super::shrink`]).
     fn across(
         row: Rect,
         t: &Theme,
         label: Shrinkable,
         option: Shrinkable,
         marker: bool,
-        quad: bool,
+        buttons: f32,
     ) -> Places {
         let s = &t.sizes;
         // The marker's target, at least a target wide.
@@ -873,10 +900,11 @@ impl Places {
         } else {
             0.0
         };
-        // The quad a field high and wide, and at least a target.
+        // The quad or the end items a target high, `buttons` wide, a gap before the option.
         let side = s.target_of(s.field);
-        let buttons = if quad { side + t.spacing.xs } else { 0.0 };
-        let room = (row.width() - t.spacing.l - marker - buttons).max(0.0);
+        let quad = buttons > 0.0;
+        let taken = if quad { buttons + t.spacing.xs } else { 0.0 };
+        let room = (row.width() - t.spacing.l - marker - taken).max(0.0);
         let option = shares(&[label, option], room)[1];
         let centred = |start: f32, end: f32| {
             Rect::from_x_y_ranges(
@@ -887,7 +915,7 @@ impl Places {
         let option = centred(row.right() - option, row.right());
         let quad_end = option.left() - t.spacing.xs;
         let quad_rect = Rect::from_x_y_ranges(
-            quad_end - side..=quad_end,
+            quad_end - buttons..=quad_end,
             row.center().y - side / 2.0..=row.center().y + side / 2.0,
         );
         let label_end = if quad {

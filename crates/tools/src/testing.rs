@@ -27,14 +27,17 @@ pub(crate) mod definition;
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
 use crate::definition::{
-    AdjustDef, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Followed, Gesture, Group,
-    GroupKind, LineStart, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Row,
-    SettingRow, Slider, Space, Tab, ToolDefinition, Typed, Unit, View, slider_step,
+    ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End,
+    Face, Followed, Gesture, Group, GroupKind, LineStart, Picker, PickerKind, PresetRow,
+    ProcessingDefinition, Range, Row, SettingRow, Slider, Space, Tab, ToolDefinition, Typed, Unit,
+    View, slider_step,
 };
 use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
-use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
+use crate::{
+    Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Setting, ToolValues,
+};
 
 /// A tool over one operation an unedited photo runs and one it does not, its page laid
 /// out as darktable lays one out (decision 29):
@@ -105,6 +108,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             Row::Preset {
                 preset: "look",
                 style: ChoiceStyle::List,
+                end: &[],
             },
             Row::Slider(Slider::new("brightness").end(End::Picker("brightness"))),
         ],
@@ -537,9 +541,27 @@ static FALLBACK: ProcessingDefinition = ProcessingDefinition {
 
 /// Sample's definition with a look whose option writes grain alone and takes the follow
 /// writes (`PresetRow::follows`), which takes a grain typed as a number, refused as
-/// `number` (`PresetRow::typed`), and whose Custom says the grain (`PresetRow::custom`), as
-/// Crop's Aspect does all three.
+/// `number` (`PresetRow::typed`), whose Custom says the grain (`PresetRow::custom`), and
+/// which ends with `swap`, an action drawn with an icon of each of two states
+/// (`Face::Either`), as Crop's Aspect does all four.
 static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        before: &[
+            Row::Preset {
+                preset: "look",
+                style: ChoiceStyle::List,
+                end: &[End::Action(ActionEnd {
+                    id: "swap",
+                    face: Face::Either(ButtonIcon::Landscape, ButtonIcon::Portrait),
+                    menu: &[],
+                    reads: &[],
+                    unported: false,
+                })],
+            },
+            Row::Slider(Slider::new("brightness").end(End::Picker("brightness"))),
+        ],
+        ..DEFINITION.tool
+    },
     preset_rows: &[PresetRow {
         id: "look",
         options: &["untouched", "coarse"],
@@ -570,7 +592,8 @@ pub enum Follow {
     /// failed automatic crop sets its own crop mode off.
     Fallback,
     /// As [`Follow::Size`], its look's coarse writing grain alone at 60 %, its row taking
-    /// the follow writes (`PresetRow::follows`), so size follows it.
+    /// the follow writes (`PresetRow::follows`), so size follows it, and its look's `swap`
+    /// swapping grain and bias, as Crop's frame's way up swaps its ratio's terms.
     Look,
 }
 
@@ -648,6 +671,22 @@ impl ProcessingTool for Following {
             values.set("bias", ControlValue::Number(number(bias)?));
         }
         Ok(values)
+    }
+
+    /// With [`Follow::Look`], its look's `swap` writes grain the bias and bias the grain.
+    fn action(
+        &self,
+        action: &str,
+        values: &Controls,
+        _: &PublishedValues,
+        _: &ImageContext,
+    ) -> Option<Controls> {
+        (self.0 == Follow::Look && action == "swap").then(|| {
+            let mut writes = Controls::new();
+            writes.set("grain", ControlValue::Number(values.number("bias")));
+            writes.set("bias", ControlValue::Number(values.number("grain")));
+            writes
+        })
     }
 
     fn follow(&self, control: &str, values: &Controls, _: &ImageContext) -> Controls {

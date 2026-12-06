@@ -1281,3 +1281,85 @@ fn a_preset_row_reports_its_own_custom_where_no_option_matches() {
     assert_eq!(row.custom, None);
     remove(&path);
 }
+
+/// Rival's definition with its amount on a line ending with `flip`, drawn with an icon of
+/// each of two states (`Face::Either`), in its second past one half
+/// (`ProcessingTool::action_on`).
+struct Flipping;
+
+static FLIPPING: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "flipping",
+        tabs: &[Tab {
+            id: None,
+            rows: &[Row::Line {
+                start: apertrust_tools::LineStart::Control("amount"),
+                readout: None,
+                end: &[apertrust_tools::End::Action(apertrust_tools::ActionEnd {
+                    id: "flip",
+                    face: apertrust_tools::Face::Either(
+                        apertrust_tools::ButtonIcon::Landscape,
+                        apertrust_tools::ButtonIcon::Portrait,
+                    ),
+                    menu: &[],
+                    reads: &[],
+                    unported: false,
+                })],
+            }],
+        }],
+        ..RIVAL.tool
+    },
+    ..RIVAL
+};
+
+static FLIPPING_OWNS: [Owned; 1] = [Owned::new("vignette", "scale")];
+
+impl ProcessingTool for Flipping {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &FLIPPING
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &FLIPPING_OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+
+    fn action_on(&self, action: &str, values: &Controls, _: &ImageContext) -> Option<bool> {
+        (action == "flip").then(|| values.number("amount") > 0.5)
+    }
+}
+
+static WITH_FLIPPING: [&dyn ProcessingTool; 2] = [&Sample, &Flipping];
+
+/// The session reports the state of an action drawn with an icon of each, as the tool's
+/// `action_on` gives it on the values (`ActionState::on`), and none for any other action.
+#[test]
+fn an_action_s_state_is_reported_with_it() {
+    let path = scratch("flipping");
+    let mut driven = Driven::new(&WITH_FLIPPING);
+    driven.open(&path);
+    let on = |events: &[Event]| {
+        let tools = &values(events).tools;
+        let flipping = tools.iter().find(|state| state.tool == "flipping").unwrap();
+        let flip = flipping.actions.iter().find(|action| action.id == "flip");
+        flip.unwrap().on
+    };
+    let events = driven.run([Command::SetControl {
+        tool: "flipping".to_owned(),
+        control: "amount".to_owned(),
+        value: ControlValue::Number(0.2),
+        done: true,
+    }]);
+    assert_eq!(on(&events), Some(false));
+    let events = driven.run([Command::SetControl {
+        tool: "flipping".to_owned(),
+        control: "amount".to_owned(),
+        value: ControlValue::Number(0.8),
+        done: true,
+    }]);
+    assert_eq!(on(&events), Some(true));
+    remove(&path);
+}

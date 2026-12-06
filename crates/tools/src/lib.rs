@@ -305,6 +305,14 @@ pub trait ProcessingTool: Send + Sync {
         Err(Typed(""))
     }
 
+    /// Which of its two states the values are in, for an action drawn with an icon of each
+    /// ([`Face::Either`]): `Some(false)` its first icon, `Some(true)` its second, and `None`
+    /// neither, drawn with the first, as Crop's frame's way up follows the frame's shape.
+    /// Pure, as [`Self::action`] is. `None`, as provided.
+    fn action_on(&self, _action: &str, _values: &Controls, _image: &ImageContext) -> Option<bool> {
+        None
+    }
+
     /// The arguments of the words the preset row `preset` shows as Custom while no option
     /// matches `values`, every control, for a row that says its own
     /// ([`PresetRow::custom`]): each a name in its words and a number, as Crop's Aspect's
