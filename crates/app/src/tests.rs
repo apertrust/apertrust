@@ -73,11 +73,11 @@ use benches::{
     exported, exposure_slider, focus_in_dialog, focused, focused_name, frame, graph_says_in,
     helped_on, kept, kept_bench, kept_tab, menu_line, menu_open, metadata_bench, offs, on_toolbar,
     one_tool_at_a_time, opened_on, oriented, photo_at, photo_values, picker_commands, pointer,
-    press, press_action, press_in_frame, processing, quick_bench, right_click_at, run_frame,
-    scopes_sent, set_in_settings, show_toolbar, shown_id, spot_on, start_export, stopped,
-    tell_empty_metadata, thumbnail, title_typed, titles, told, told_marks, told_on, toolbar,
-    tools_opened, tools_panel, tools_panel_in, turned, type_title, viewed_only, well, with_alerts,
-    with_drawn_alerts, zoomed_shell, zoomed_to,
+    press, press_action, press_close_button, press_in_frame, processing, quick_bench,
+    right_click_at, run_frame, scopes_sent, set_in_settings, show_toolbar, shown_id, spot_on,
+    start_export, stopped, tell_empty_metadata, thumbnail, title_typed, titles, told, told_marks,
+    told_on, toolbar, tools_opened, tools_panel, tools_panel_in, turned, type_title, viewed_only,
+    well, with_alerts, with_drawn_alerts, zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};

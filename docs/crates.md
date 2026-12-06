@@ -1066,7 +1066,7 @@ The actions registry and the default keyboard map:
   - Its default is Cancel, which Return and Escape press; Overwrite is destructive, with no key.
   - Don't ask again is a suppression box (`Request::suppression`). A ticked yes turns `export.ask_before_overwrite` off (`Question`), unless `--conf` holds it; Export and Export Again then ask nothing. Settings › General › Confirmations shows it.
 - **Discard History.** Asked by Edit › Discard History… and the History section's ⋯ (`discard_request`): Discard History, destructive, and Cancel, the default; a ticked yes turns `history.ask_before_discard` off (`Question`), unless `--conf` holds it. On an edit view-only because of a `sidecar::Problem` it always asks, with no box, naming the edit's file to copy first. What it does is `discard`'s, a pure function of the photo (`Discarding`), the setting and whether the platform shows alerts, and a yes reaches only the photo asked for, opened the same way (`discard_confirmed`). Where no alert can be shown, Windows' for now, it is disabled wherever it would ask, saying why (`discard_runs`).
-- **Quit.** Before Quit, Close Window or the window's close button while a job the user started runs. Its yes cancels the stoppable jobs and leaves once none runs (`Guard`).
+- **Quit.** Before Quit, Close Window or the window's close button while a job the user started runs, but for the batch of a Metadata draft on several photos sent as they began, which is waited for with no question. Its yes cancels the stoppable jobs, never that batch, and leaves once none runs (`Guard`).
 
 ### Export Again
 

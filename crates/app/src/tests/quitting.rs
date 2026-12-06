@@ -587,3 +587,141 @@ fn the_open_dialog_a_sheet_and_a_focused_window_each_rest_their_actions() {
     assert!(state.dialog_window);
     assert!(!rests(state, ActionId::CLOSE_WINDOW));
 }
+
+/// Three photos selected, the open one among them.
+const THREE: [&str; 3] = [OPEN_PHOTO, "/photos/b.ARW", "/photos/c.ARW"];
+
+/// A bench whose platform shows alerts, [`THREE`] selected and the Metadata tool's Title
+/// typed in with no press to end it: a draft on several photos, nothing sent yet.
+fn title_typed_on_three(host: FakeHost) -> Harness<'static, Bench> {
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let size = egui::vec2(1200.0, 1200.0);
+    let os = OperatingSystem::Nix;
+    let mut harness = bench_on(os, &Settings::default(), size, 1.0, host, restart);
+    tell_empty_metadata(&harness);
+    let through = harness.state().record.count();
+    harness
+        .state()
+        .queue(Event::Selection(apertrust_engine::session::Selection {
+            photos: THREE.iter().map(PathBuf::from).collect(),
+            active: Some(PathBuf::from(OPEN_PHOTO)),
+            previous: false,
+            through,
+        }));
+    harness.state_mut().shell.reveal(metadata::ID);
+    harness.run();
+    type_title(&mut harness, "Morning market");
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The number of the draft's `SetMetadata` on [`THREE`], sent as Quit began.
+fn draft_number(harness: &Harness<'_, Bench>) -> u64 {
+    let sent = harness.state().record.sent();
+    let at = sent.iter().position(|command| {
+        matches!(command, Command::SetMetadata { photos, .. } if photos.len() == THREE.len())
+    });
+    let at = at.expect("the draft is sent as Quit begins");
+    at as u64 + 1
+}
+
+/// The session adds the draft's batch, numbered `number`, as `job`, and reports the open
+/// photo's write through it.
+fn draft_added(harness: &Harness<'_, Bench>, job: apertrust_engine::jobs::JobId, number: u64) {
+    use apertrust_engine::jobs::{JobEvent, Message, Progress, Queue};
+    harness.state().queue(Event::Job {
+        event: JobEvent::Added {
+            job,
+            kind: "set-metadata",
+            queue: Some(Queue::UserForeground),
+            title: Message::new("job-set-metadata"),
+            cancellable: true,
+            destination: None,
+            detail: None,
+            progress: Progress::default(),
+            retries: None,
+            quiet: true,
+        },
+        command: Some(number),
+    });
+    harness.state().saved(number);
+}
+
+/// A job's end, finished.
+fn finished(job: apertrust_engine::jobs::JobId) -> Event {
+    crate::testing::jobs::ended(job, apertrust_engine::jobs::State::Finished, None)
+}
+
+/// A Metadata draft on several photos, sent as Quit begins: Quit waits for the open
+/// photo's write and then for the draft's batch, asking nothing and stopping nothing, and
+/// leaves once it has ended.
+#[test]
+fn quit_waits_for_a_draft_s_batch_on_several_photos_without_asking_or_stopping_it() {
+    let host = with_alerts();
+    let mut harness = title_typed_on_three(host.clone());
+    press_action(&mut harness, ActionId::QUIT);
+    assert!(!closing(&harness));
+    let job = crate::testing::jobs::ids(1)[0];
+    draft_added(&harness, job, draft_number(&harness));
+    harness.step();
+    harness.step();
+    assert_eq!(asked_alerts(&host), 0);
+    assert!(stopped(harness.state()).is_empty());
+    assert!(!closing(&harness), "the draft's batch still runs");
+    harness.state().queue(finished(job));
+    harness.step();
+    assert!(closing(&harness));
+    assert_eq!(asked_alerts(&host), 0);
+}
+
+/// A Metadata draft on several photos sent as Quit begins, an export running beside it:
+/// the alert asks about the export alone, and its Quit stops the export but never the
+/// draft's batch, which the app waits for before it leaves.
+#[test]
+fn the_quit_alert_asks_about_other_jobs_and_its_quit_stops_them_but_not_a_draft_s_batch() {
+    let host = with_alerts();
+    let mut harness = title_typed_on_three(host.clone());
+    let numbers = crate::testing::jobs::ids(2);
+    let (export, draft) = (numbers[0], numbers[1]);
+    let added =
+        crate::testing::jobs::added(export, apertrust_engine::jobs::Queue::UserExport, None);
+    harness.state().queue(added);
+    press_action(&mut harness, ActionId::QUIT);
+    draft_added(&harness, draft, draft_number(&harness));
+    harness.step();
+    assert_eq!(asked_alerts(&host), 1);
+    let message = host.0.borrow().alerts[0].message.clone();
+    assert!(message.starts_with("The running jobs stop"), "{message}");
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.step();
+    assert_eq!(stopped(harness.state()), [export]);
+    end_export(&mut harness, export);
+    harness.step();
+    assert!(!closing(&harness), "the draft's batch still runs");
+    harness.state().queue(finished(draft));
+    harness.step();
+    assert!(closing(&harness));
+    assert_eq!(asked_alerts(&host), 1);
+}
+
+/// A Metadata draft on several photos, sent as the window's close button is pressed: the
+/// close is held while its batch runs, asking nothing and stopping nothing, and the window
+/// closes once it has ended.
+#[test]
+fn the_close_button_holds_for_a_draft_s_batch_on_several_photos_without_asking() {
+    let host = with_alerts();
+    let mut harness = title_typed_on_three(host.clone());
+    press_close_button(&mut harness);
+    harness.step();
+    let job = crate::testing::jobs::ids(1)[0];
+    draft_added(&harness, job, draft_number(&harness));
+    harness.step();
+    harness.step();
+    assert_eq!(asked_alerts(&host), 0);
+    assert!(stopped(harness.state()).is_empty());
+    assert!(!closing(&harness), "the draft's batch still runs");
+    harness.state().queue(finished(job));
+    harness.step();
+    assert!(closing(&harness));
+    assert_eq!(asked_alerts(&host), 0);
+}

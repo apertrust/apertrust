@@ -21,13 +21,6 @@
 use super::*;
 use apertrust_engine::session::{Move, StepId};
 
-/// The window's close button pressed, as egui-winit hands it to the next frame.
-fn press_close_button(harness: &mut Harness<'_, Bench>) {
-    let input = harness.input_mut();
-    let root = input.viewports.entry(egui::ViewportId::ROOT).or_default();
-    root.events.push(egui::ViewportEvent::Close);
-}
-
 /// Whether the last frame cancelled the window's close.
 fn close_held(harness: &Harness<'_, Bench>) -> bool {
     commanded(harness, &egui::ViewportCommand::CancelClose)
