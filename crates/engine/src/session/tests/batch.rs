@@ -2712,3 +2712,79 @@ fn an_applied_edit_skips_and_names_a_view_only_photo() {
     assert_eq!(std::fs::read_to_string(&view_only).unwrap(), newer);
     remove(&active);
 }
+
+/// A style on three photos, the open one among them, sent as the client drops its handle,
+/// as the session's end applies what is still queued: a batch, as in a turn, which the end
+/// carries out, every photo's sidecar holding it in one batch (decision 109).
+#[test]
+fn a_style_on_several_photos_sent_as_the_session_ends_reaches_every_photo() {
+    let active = scratch("batch-style-ending");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    let sent = [warm(40.0, &named)];
+    driven
+        .engine
+        .apply_edits(sent.map(|command| (Instant::now(), command)).to_vec());
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    let ours = batches(&saved_log(&active));
+    assert_eq!(ours.len(), 1);
+    for photo in &named {
+        assert_eq!(batches(&saved_log(photo)), ours, "{}", photo.display());
+    }
+    remove(&active);
+}
+
+/// A copied edit on two photos, the open one not among them, sent as the client drops its
+/// handle: a batch, as in a turn, which the end carries out on both, the open photo left
+/// as it was (decision 109).
+#[test]
+fn a_copied_edit_on_other_photos_sent_as_the_session_ends_reaches_every_photo() {
+    let active = scratch("batch-edit-ending");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let sent = [copied(40.0, &others)];
+    driven
+        .engine
+        .apply_edits(sent.map(|command| (Instant::now(), command)).to_vec());
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    for photo in &others {
+        assert!(grained(photo), "{}", photo.display());
+    }
+    assert!(!grained(&active));
+    remove(&active);
+}
+
+/// A style on two other photos, the second opened before the job reaches it, then Grain
+/// set there as the client drops its handle: the end carries the style out, but the photo
+/// keeps the Grain set on it after the style (decision 109).
+#[test]
+fn an_edit_made_as_the_session_ends_lands_after_a_style_still_to_come_on_the_photo() {
+    let active = scratch("batch-style-after");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    driven.run([warm(40.0, &others)]);
+    // The job holds its first photo's route; the second, not reached, opens.
+    let first = next_route(&mut driven);
+    driven.open(&others[1]);
+    let mine = Command::SetTool {
+        tool: "grain".to_owned(),
+        values: on("strength", 10.0),
+    };
+    driven.engine.apply_edits(vec![(Instant::now(), mine)]);
+    driven.engine.batches.routes.push(first);
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    let strength = |photo: &Path| {
+        let log = saved_log(photo);
+        (log.fold().tool("grain")).and_then(|grain| grain.number("strength"))
+    };
+    assert_eq!(strength(&others[0]), Some(40.0));
+    assert_eq!(strength(&others[1]), Some(10.0));
+    remove(&active);
+}

@@ -220,8 +220,7 @@ impl Change {
 /// list against the open photo (decision 109). What each command does on each route is
 /// its own: `Rate` and `SetMetadata` set the active photo directly on [`Self::Unnamed`]
 /// and [`Self::Active`], `ApplyStyle` and `ApplyEdit` make even the active photo alone
-/// named a batch; as the session ends, `Rate` and `SetMetadata` take each route as in a
-/// turn, and `ApplyStyle` and `ApplyEdit` set the open photo alone.
+/// named a batch; as the session ends, each takes its route as in a turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PhotoRoute {
     /// None named: the active photo's own command.
@@ -621,19 +620,18 @@ impl Engine {
         Ok(effect)
     }
 
-    /// The batches still to end as the session ends, so a Metadata draft sent as the app
-    /// quits reaches every photo it began on (decision 110): each setting fields, a
-    /// rating's or the Metadata tool's, that the client did not cancel, carried out, whether
-    /// a turn started it or the end did (`Engine::apply_edits`), each photo its job hands
+    /// The batches still to end as the session ends, so a Metadata draft or a style sent
+    /// as the app quits reaches every photo it names (decisions 109 and 110): each applying
+    /// its change, a style, a copied edit, a rating or the Metadata tool's fields, whose job
+    /// the client did not cancel, carried out, whether a turn started it or the end did
+    /// (`Engine::apply_edits`, which makes no take-back of one), each photo its job hands
     /// over routed as a turn routes it, written over its file as read, no photo open by
-    /// now; the rest, a style, a copied edit or a batch's move, cancelled first, as the
-    /// jobs' end cancels any job it can. The photos handed over and not routed then are
-    /// dropped, their workers hearing the engine stopped (decision 109).
+    /// now; a batch's move, its take-back or put-back, cancelled first, as the jobs' end
+    /// cancels any job it can. The photos handed over and not routed then are dropped,
+    /// their workers hearing the engine stopped (decision 109).
     pub(super) fn carry_out_batches(&mut self, inbox: &mpsc::Receiver<Inbox>) {
         let carried = |pending: &Pending| {
-            pending.change.sets_fields()
-                && pending.action == BatchAction::Applied
-                && !pending.state().cancelled
+            pending.action == BatchAction::Applied && !pending.state().cancelled
         };
         for pending in self.batches.pending.clone() {
             if carried(&pending) {
@@ -664,16 +662,18 @@ impl Engine {
         self.batches.routes.clear();
     }
 
-    /// [`Command::ApplyStyle`] or [`Command::ApplyEdit`] naming `photos`, `style` what it
-    /// applies: an earlier batch still to reach the active photo applied to it first
-    /// ([`Self::catch_up`]), then the batch ([`Self::batch_to`]), what both did to it.
+    /// [`Command::ApplyStyle`] or [`Command::ApplyEdit`] naming `photos`, in a turn or as
+    /// the session ends, `applied` and `tools` what it applies: an earlier batch still to
+    /// reach the active photo applied to it first ([`Self::catch_up`]), then the batch
+    /// ([`Self::batch_to`]), what both did to it.
     pub(super) fn style_batch(
         &mut self,
-        style: Owned,
+        (applied, tools): (Applied, Vec<(String, ToolValues)>),
         photos: Vec<PathBuf>,
         events: &mut Vec<Event>,
     ) -> Result<Effect, SessionError> {
         let caught = self.catch_up(None, events);
+        let style = Owned { applied, tools };
         let mut effect = self.batch_to(Change::Style(style), photos, events)?;
         effect.render |= caught.render;
         effect.save |= caught.save;
