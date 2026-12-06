@@ -357,11 +357,12 @@ fn sample_jobs() -> Vec<Job> {
 /// button named in `ctx`'s language with its `.toolbar` word as its label, those
 /// `disabled` names drawn disabled: Browser, on, as the Browser at the left shows it
 /// (decision 37), Import…, Export…, Reset, Undo and Redo, which fold last, the cursors'
-/// well, the jobs and the save state between two flexible spaces, then Guides, a space,
-/// Copy edit and Apply edit: the list `data/workspaces/default.toml` holds, as a test of
-/// the app's checks. Every button but Browser, Import… and Guides, the app's own, is a
-/// tool's item, Export's or History's, which folds first. The gallery and the design
-/// system's tests draw it.
+/// well, the jobs and the save state between two flexible spaces, then Guides, Clipping
+/// warnings with its list, both overlays off, a space, Copy edit and Apply edit: the list
+/// `data/workspaces/default.toml` holds, as a test of the app's checks. Every button but
+/// Browser, Import…, Guides and Clipping warnings, the app's own, is a tool's item,
+/// Export's or History's, which folds first. The gallery and the design system's tests
+/// draw it.
 pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEntry> {
     let words = crate::translator(ctx);
     let made = |id: &'static str, icon: Icon| {
@@ -372,7 +373,8 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
             .unwrap_or_else(|| name.clone());
         let button = ToolbarButton::new(id, icon, name).label(label);
         let button = button.enabled(!disabled.contains(&id));
-        let button = button.folds_first(!["browser", "import", "guides"].contains(&id));
+        let own = ["browser", "import", "guides", "clipping"];
+        let button = button.folds_first(!own.contains(&id));
         button.folds_last(["undo", "redo"].contains(&id))
     };
     let button = |id: &'static str, icon: Icon| ToolbarEntry::Button(made(id, icon));
@@ -389,10 +391,29 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         ToolbarEntry::SaveState,
         ToolbarEntry::FlexibleSpace,
         button("guides", Icon::Guides),
+        ToolbarEntry::Button(clipping(
+            made("clipping", Icon::ClipWarnings),
+            &words,
+            [false; 2],
+        )),
         ToolbarEntry::Space,
         button("copy-edit", Icon::Copy),
         button("apply-edit", Icon::Apply),
     ]
+}
+
+/// `button`, Clipping warnings, as the app draws it with the highlight and the shadow
+/// overlays `on`: pressed while both are, its chevron's list checking each, in the language
+/// of `words`.
+pub fn clipping(button: ToolbarButton, words: &crate::Translator, on: [bool; 2]) -> ToolbarButton {
+    let ids = ["clipping-highlights", "clipping-shadows"];
+    let entries = (ids.iter().zip(on))
+        .map(|(id, on)| Item::new(*id, words.text(&format!("action-{id}"))).checked(on))
+        .map(Entry::from)
+        .collect();
+    let name = words.text("toolbar-clipping-options");
+    let button = button.toggled(on == [true; 2]);
+    button.list(name, entries, ids.to_vec())
 }
 
 /// What the app hands the Toolbar's edit state for `entries` (decision 92), in `ctx`'s

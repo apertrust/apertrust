@@ -15,10 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Clipping Warnings, J, and each clipping overlay alone (`docs/gui.md`, View): the
-//! actions turning the photo's clipping overlays on and off, kept with the scopes' view.
+//! actions turning the photo's clipping overlays on and off, kept with the scopes' view;
+//! and its Toolbar button, a toggle with a chevron opening the list of each overlay alone
+//! (`docs/gui.md`, The Toolbar).
 
 use super::*;
 use crate::testing::actions::registry;
+use egui::accesskit::HasPopup;
 
 /// Whether the photo's highlight and shadow clipping overlays are on.
 fn overlays(harness: &Harness<'_, Bench>) -> (bool, bool) {
@@ -173,4 +176,160 @@ fn the_overlays_j_turns_on_are_kept_under_scopes() {
     drop(harness);
     let harness = kept_bench(&folder);
     assert_eq!(overlays(&harness), (true, true));
+}
+
+/// The Toolbar button's face and its chevron, as screen readers name them.
+const FACE: &str = "Clipping warnings";
+const CHEVRON: &str = "Clipping warnings options";
+
+/// Whether the face is drawn disabled and whether it is pressed.
+fn face(harness: &Harness<'_, Bench>) -> (bool, Option<Toggled>) {
+    let node = harness.get_by_role_and_label(Role::Button, FACE);
+    let node = node.accesskit_node();
+    (node.is_disabled(), node.toggled())
+}
+
+fn list_open(harness: &Harness<'_, Bench>) -> bool {
+    (harness.query_by_role_and_label(Role::Menu, CHEVRON)).is_some()
+}
+
+/// The chevron's list's items and whether each is checked, as screen readers meet them.
+fn items(harness: &Harness<'_, Bench>) -> Vec<(String, Option<Toggled>)> {
+    (harness.query_all_by_role(Role::MenuItemCheckBox))
+        .map(|node| {
+            let node = node.accesskit_node();
+            (node.label().unwrap_or_default(), node.toggled())
+        })
+        .collect()
+}
+
+/// The default Toolbar holds Clipping warnings after Guides, with labels its chevron at its
+/// icon's right inside its face, and Copy edit after it.
+#[test]
+fn the_default_toolbar_holds_clipping_warnings_after_guides() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    let toolbar = harness.state().shell.workspace.shown.toolbar();
+    let at = |id: &str| toolbar.iter().position(|item| item == id);
+    assert_eq!(at("clipping"), at("guides").map(|guides| guides + 1));
+    let rect = |name: &str| on_toolbar(&harness, name).expect(name).rect();
+    let (guides, face, chevron) = (rect("Guides"), rect(FACE), rect(CHEVRON));
+    assert!(guides.right() < face.left(), "{guides:?}, {face:?}");
+    assert_eq!(
+        chevron.left(),
+        face.center().x + 11.0,
+        "{chevron:?}, {face:?}"
+    );
+    assert!(face.contains_rect(chevron), "{chevron:?}, {face:?}");
+    assert!(face.right() < rect("Copy edit").left());
+}
+
+/// The face is a toggle pressed only while both overlays are on, one alone leaving it
+/// unpressed; its press turns both on, and off again.
+#[test]
+fn the_toolbar_s_clipping_warnings_is_pressed_only_with_both_overlays_on() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    assert_eq!(face(&harness), (false, Some(Toggled::False)));
+    harness.get_by_label("Show shadow clipping").click();
+    harness.run();
+    assert_eq!(overlays(&harness), (false, true));
+    assert_eq!(face(&harness), (false, Some(Toggled::False)));
+    harness.get_by_role_and_label(Role::Button, FACE).click();
+    harness.run();
+    assert_eq!(overlays(&harness), (true, true));
+    harness.run();
+    assert_eq!(face(&harness), (false, Some(Toggled::True)));
+    harness.get_by_role_and_label(Role::Button, FACE).click();
+    harness.run();
+    assert_eq!(overlays(&harness), (false, false));
+    assert!(!list_open(&harness), "the face opens no list");
+}
+
+/// The chevron's list holds Highlights and Shadows, each checked while its overlay is on,
+/// and a choice flips that overlay alone.
+#[test]
+fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    let check = |on: bool| Some(if on { Toggled::True } else { Toggled::False });
+    for (chosen, after) in [("Highlights", (true, false)), ("Shadows", (true, true))] {
+        let before = overlays(&harness);
+        let chevron = harness.get_by_role_and_label(Role::Button, CHEVRON);
+        assert_eq!(chevron.accesskit_node().has_popup(), Some(HasPopup::Menu));
+        chevron.click();
+        harness.run();
+        assert!(list_open(&harness), "{chosen}");
+        let expected = [
+            ("Highlights".to_owned(), check(before.0)),
+            ("Shadows".to_owned(), check(before.1)),
+        ];
+        assert_eq!(items(&harness), expected, "{chosen}");
+        harness
+            .get_by_role_and_label(Role::MenuItemCheckBox, chosen)
+            .click();
+        harness.run();
+        assert_eq!(overlays(&harness), after, "{chosen}");
+        assert!(!list_open(&harness), "{chosen}: closed as it chose");
+    }
+    harness.run();
+    assert_eq!(face(&harness), (false, Some(Toggled::True)));
+}
+
+/// With no photo live the face and the chevron are drawn disabled, and the chevron opens
+/// nothing.
+#[test]
+fn the_toolbar_s_clipping_warnings_is_disabled_with_no_photo() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.state_mut().no_photo();
+    harness.run();
+    for name in [FACE, CHEVRON] {
+        let node = on_toolbar(&harness, name).expect(name);
+        assert!(node.accesskit_node().is_disabled(), "{name}");
+    }
+    harness.get_by_role_and_label(Role::Button, CHEVRON).click();
+    harness.run();
+    assert!(!list_open(&harness));
+}
+
+/// The face and the chevron are two focus stops: Tab goes from one to the next, and Enter
+/// on the chevron opens the list, whose Shadows the keys choose.
+#[test]
+fn the_keys_open_the_chevron_s_list() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, FACE).focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    let chevron = harness.get_by_role_and_label(Role::Button, CHEVRON);
+    assert!(chevron.accesskit_node().is_focused());
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(list_open(&harness));
+    assert_eq!(overlays(&harness), (false, false), "nothing chosen yet");
+}
+
+/// In Touch mode a tap on the chevron opens the list, and a tap on Highlights turns that
+/// overlay on.
+#[test]
+fn a_tap_opens_the_chevron_s_list_in_touch_mode() {
+    use apertrust_ui::testing::tap;
+    let settings = Settings {
+        mode: apertrust_ui::Mode::Touch,
+        ..Settings::default()
+    };
+    let mut harness = bench_with(OperatingSystem::Nix, &settings);
+    harness.run();
+    let at = on_toolbar(&harness, CHEVRON)
+        .expect("drawn")
+        .rect()
+        .center();
+    tap(&mut harness, at);
+    assert!(list_open(&harness));
+    let at = (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Highlights"))
+        .rect()
+        .center();
+    tap(&mut harness, at);
+    assert_eq!(overlays(&harness), (true, false));
 }

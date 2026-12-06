@@ -2027,11 +2027,12 @@ pub static ACTIONS: &[Action] = &[
 /// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
 /// tool offers it. The rating's and the colour labels' actions are not: the caption, the
 /// Browser's cells, the keys and the menus reach them (decision 110).
-pub const ICONS: [(ActionId, Icon); 12] = [
+pub const ICONS: [(ActionId, Icon); 13] = [
     (ActionId::IMPORT, Icon::Import),
     // At the left, Browser Position's default; drawn where the Browser is ([`browser_icon`]).
     (ActionId::BROWSER, Icon::BrowserLeft),
     (ActionId::GUIDES, Icon::Guides),
+    (ActionId::CLIPPING, Icon::ClipWarnings),
     (ActionId::OPEN, Icon::Photo),
     (ActionId::OPEN_FOLDER, Icon::ChooseFolder),
     (ActionId::SETTINGS, Icon::Settings),

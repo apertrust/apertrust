@@ -82,7 +82,7 @@ fn toolbar(
 }
 
 /// The common actions' names, in the panel's order.
-const ACTIONS: [&str; 9] = [
+const ACTIONS: [&str; 10] = [
     "Browser",
     "Import…",
     "Export…",
@@ -90,6 +90,7 @@ const ACTIONS: [&str; 9] = [
     "Undo",
     "Redo",
     "Guides",
+    "Clipping warnings",
     "Copy edit",
     "Apply edit",
 ];
@@ -119,6 +120,7 @@ fn the_toolbar_reports_its_actions_with(labels: bool) {
             ToolbarAction::Button("undo"),
             ToolbarAction::Button("redo"),
             ToolbarAction::Button("guides"),
+            ToolbarAction::Button("clipping"),
             ToolbarAction::Button("copy-edit"),
             ToolbarAction::Button("apply-edit"),
         ]
@@ -220,11 +222,18 @@ fn the_actions_come_first_in_order_and_saved_last() {
     assert_eq!(rect("Export…").left() - rect("Import…").right(), 2.0);
     assert_eq!(rect("Reset").left() - rect("Export…").right(), 2.0);
     // The empty strip that moves the window, the save state in its middle, which shows
-    // nothing while saving works: no word, no tick; then Guides and, a group of their own
-    // 16 points on with no line, Copy edit and Apply edit at the end.
+    // nothing while saving works: no word, no tick; then Guides, Clipping warnings with its
+    // chevron right against it and, a group of their own 16 points on with no line, Copy
+    // edit and Apply edit at the end.
     assert!(rect("Redo").right() < bar.center().x);
     assert!(rect("Guides").left() > bar.center().x);
-    assert_eq!(rect("Copy edit").left() - rect("Guides").right(), 16.0);
+    assert_eq!(
+        rect("Clipping warnings").left() - rect("Guides").right(),
+        2.0
+    );
+    let chevron = rect("Clipping warnings options");
+    assert_eq!(chevron.left(), rect("Clipping warnings").right());
+    assert_eq!(rect("Copy edit").left() - chevron.right(), 16.0);
     assert_eq!(rect("Apply edit").left() - rect("Copy edit").right(), 2.0);
     for word in ["Saved", "Saving…", "Not saved"] {
         assert!(harness.query_by_label(word).is_none(), "{word}");
@@ -305,6 +314,7 @@ fn labels_stand_under_their_icons_in_a_taller_toolbar() {
         "action-undo",
         "action-redo",
         "action-guides",
+        "action-clipping",
         "action-copy-edit",
         "action-apply-edit",
     ]) {
@@ -459,7 +469,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
     wide.run();
     // Every action, with its word where labels are on; no ».
     let full = shown(&wide);
-    assert_eq!(full.len(), 9);
+    assert_eq!(full.len(), 10);
     let labelled = |width: f32| if labels { width > 32.0 } else { width == 32.0 };
     assert!(full.iter().all(|(_, w)| labelled(*w)), "{labels}: {full:?}");
     assert!(wide.query_by_label("More actions").is_none());
@@ -501,6 +511,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
         [
             vec!["Apply edit"],
             vec!["Copy edit"],
+            vec!["Clipping warnings"],
             vec!["Guides"],
             vec!["Reset"],
             vec!["Export…"],
@@ -823,7 +834,7 @@ fn a_narrowing_toolbar_always_leaves_room_to_move_the_window() {
                     };
                     let last_item = more.or(apply).expect("» or Apply edit");
                     assert_eq!(last_item.right(), edge, "{locale:?}, {width}, {saved:?}");
-                    // Guides, Copy edit and Apply edit, or », after the middle group.
+                    // Guides, Clipping warnings, Copy edit and Apply edit, or », after the middle group.
                     let end = (shown.iter())
                         .filter(|rect| rect.left() >= middle.right())
                         .map(|rect| rect.left())
@@ -871,19 +882,24 @@ fn fold_widths(locale: Locale, menu: Option<MenuButtonStyle>, labels: bool) -> [
             with_well(0, |well| bar.cursors(well).show(ui));
         });
     let words = Translator::new(locale);
-    let [browser, guides, copy, more, undo, failed] = [
+    let [browser, clipping, options, copy, more, undo, failed] = [
         "action-browser",
-        "action-guides",
+        "action-clipping",
+        "toolbar-clipping-options",
         "action-copy-edit",
         "toolbar-more",
         "action-undo",
         "status-not-saved",
     ]
     .map(|id| words.text(id));
-    // The room between Guides and Copy edit, the fixed space's, while both show.
+    // The room between Clipping warnings' end, its chevron's or, labelled, its face's, and
+    // Copy edit, the fixed space's, while both show.
     let space = |harness: &Harness<'_>| {
-        let guides = harness.query_by_label(&guides)?.rect();
-        Some(harness.query_by_label(&copy)?.rect().left() - guides.right())
+        let face = harness.query_by_label(&clipping)?.rect();
+        let end = face
+            .right()
+            .max(harness.query_by_label(&options)?.rect().right());
+        Some(harness.query_by_label(&copy)?.rect().left() - end)
     };
     let sign = 2.0 * Theme::default().spacing.s + Icon::Warning.size();
     let mut starts = [0; 6];
@@ -1051,32 +1067,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [856, 848, 842, 540, 481, 423],
-            [681, 673, 667, 495, 461, 403],
+            [914, 906, 900, 540, 481, 423],
+            [726, 718, 712, 495, 461, 403],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [981, 973, 967, 665, 606, 548],
-            [806, 798, 792, 620, 586, 528],
+            [1039, 1031, 1025, 665, 606, 548],
+            [851, 843, 837, 620, 586, 528],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [970, 962, 956, 654, 595, 537],
-            [795, 787, 781, 609, 575, 517],
+            [1028, 1020, 1014, 654, 595, 537],
+            [840, 832, 826, 609, 575, 517],
         ),
         (
             Locale::Uk,
             None,
-            [1002, 994, 988, 625, 564, 480],
-            [708, 700, 694, 522, 488, 403],
+            [1074, 1066, 1060, 625, 564, 480],
+            [753, 745, 739, 522, 488, 403],
         ),
         (
             Locale::Pl,
             None,
-            [1006, 998, 992, 588, 506, 433],
-            [696, 688, 682, 510, 476, 403],
+            [1073, 1065, 1059, 588, 506, 433],
+            [741, 733, 727, 510, 476, 403],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -1978,13 +1994,15 @@ fn a_right_click_anywhere_asks_for_the_toolbar_menu_with_what_is_under_it() {
         right_click(&mut harness, empty);
         assert_eq!(menus_asked(&harness), vec![(None, empty, None)], "{on}");
         harness.state_mut().clear();
-        // The list's places.
+        // The list's places: Clipping warnings' on its face and on its chevron alike.
         let buttons = [
             ("Browser", 0),
             ("Import…", 1),
             ("Reset", 3),
             ("Undo", 4),
-            ("Apply edit", 14),
+            ("Clipping warnings", 12),
+            ("Clipping warnings options", 12),
+            ("Apply edit", 15),
         ];
         for (name, _) in buttons {
             let control = harness.get_by_label(name).rect().center();

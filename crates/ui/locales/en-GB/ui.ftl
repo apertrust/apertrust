@@ -1786,6 +1786,7 @@ action-background-white = White
 # View › Clipping Warnings, J: both of the photo's clipping overlays on or off; then each
 # alone, the Toolbar list's items.
 action-clipping = Clipping warnings
+    .toolbar = Clipping
 action-clipping-highlights = Highlights
 action-clipping-shadows = Shadows
 # View › Guides (decision 92): Guides on or off, darktable's guide types, its flips.
@@ -1810,6 +1811,9 @@ guides-flip-unavailable = Only harmonious triangles and the golden guides flip
 # The Toolbar's Guides' tooltip, a line after its words and keys: what its right-click
 # opens (decision 92).
 toolbar-guides-menu = Right-click for the guide type
+# The chevron beside Clipping warnings on the Toolbar, opening its list: Highlights and
+# Shadows.
+toolbar-clipping-options = Clipping warnings options
 # The space bar, as a shortcut names it: "Space", "Ctrl+Space".
 key-space = Space
 

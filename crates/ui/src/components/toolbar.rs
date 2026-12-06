@@ -19,7 +19,8 @@
 //! icon with a caret or as ☰ ([`MenuButtonStyle`]), no entry of the list; then a list of
 //! entries drawn in order (decision 92; [`ToolbarEntry`], [`Toolbar::entries`]), which the
 //! app works out from the workspace's list, so it knows parts and buttons only as plain
-//! data: buttons that run actions ([`ToolbarButton`]); fixed and flexible spaces; the
+//! data: buttons that run actions ([`ToolbarButton`]), a list beside one where it has one,
+//! opened by its chevron ([`ToolbarButton::list`]); fixed and flexible spaces; the
 //! cursors' well ([`Toolbar::cursors`]); the jobs spinner ([`Toolbar::jobs`]); and the
 //! edit's save state ([`SaveState`]), which shows only when a save goes wrong. Its buttons show their words
 //! under their icons while labels are on ([`Toolbar::labels`]), in a taller panel
@@ -42,8 +43,8 @@
 //! **The toolbar menu** (decision 92): a right-click anywhere on the panel, on an entry or
 //! its empty areas, title bar or not, but the caption buttons and, on the title bar, the
 //! menu button, asks for it with the entry under the pointer, as do the menu key, Shift+F10 and a screen reader's
-//! ShowContextMenu on a focused button, the menu button, the spinner or a face or chevron
-//! of the well ([`ToolbarAction::ContextMenu`]); the app builds it, a button's own menu's
+//! ShowContextMenu on a focused button, a button's chevron, the menu button, the spinner
+//! or a face or chevron of the well ([`ToolbarAction::ContextMenu`]); the app builds it, a button's own menu's
 //! items first where its action has one, which » shows as a submenu
 //! ([`ToolbarButton::menu`]). Where the panel is the
 //! title bar, a right-click on the menu button asks for the window's menu instead, as on a
@@ -70,6 +71,7 @@ use egui::{
     StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use super::cursor_well::paint_chevron;
 use super::icon_button::{colour, paint_dot};
 use super::plate::{ButtonState, Touch, paint_focus, undimmed_painter};
 use super::{
@@ -167,7 +169,8 @@ pub enum ToolbarEntry {
 /// A button of the Toolbar that runs an action: its icon, drawn at 22 points with labels
 /// on or off, its translated name, its word under its icon while labels are on, whether it
 /// can run now, drawn disabled where it cannot, for a toggle whether it is on, a menu of
-/// its own where its action has one, and whether it rests under a sheet.
+/// its own where its action has one, a list beside it where its action has one, and
+/// whether it rests under a sheet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolbarButton {
     id: &'static str,
@@ -177,12 +180,23 @@ pub struct ToolbarButton {
     enabled: bool,
     toggled: Option<bool>,
     menu: Option<OwnMenu>,
+    list: Option<OwnList>,
     first: bool,
     last: bool,
     at_rest: bool,
     dot: Option<String>,
     tip: Option<String>,
     why: Option<String>,
+}
+
+/// A button's list, which its chevron opens ([`ToolbarButton::list`]).
+#[derive(Clone, Debug, PartialEq)]
+struct OwnList {
+    /// Its chevron's name, translated.
+    name: String,
+    entries: Vec<popup::Entry>,
+    /// The ids its items may answer with, each reported as a button's.
+    ids: Vec<&'static str>,
 }
 
 /// A button's own menu (decision 92; [`ToolbarButton::menu`]).
@@ -208,6 +222,7 @@ impl ToolbarButton {
             enabled: true,
             toggled: None,
             menu: None,
+            list: None,
             first: false,
             last: false,
             at_rest: false,
@@ -266,6 +281,39 @@ impl ToolbarButton {
             tip: tip.into(),
         });
         self
+    }
+
+    /// A chevron right against it (`docs/gui.md`, An action's own list), opening
+    /// `entries`, a pull-down of the popup service hung under it, as a cursor group's chevron
+    /// opens its list: an item chosen there reported as [`ToolbarAction::Button`] with its
+    /// id, one of `ids`. The face and the chevron are two focus stops, the chevron named
+    /// `name`, translated, and opened by a press, a tap, Space, Enter or ↓; drawn disabled
+    /// and at rest as the face is. Its right-click and menu keys ask for the toolbar menu,
+    /// as the face's do, and a Control-click on the Mac is its own click, as »'s. Under »
+    /// the button is its item alone, its list's items being actions of their own.
+    pub fn list(
+        mut self,
+        name: impl Into<String>,
+        entries: Vec<popup::Entry>,
+        ids: Vec<&'static str>,
+    ) -> Self {
+        self.list = Some(OwnList {
+            name: name.into(),
+            entries,
+            ids,
+        });
+        self
+    }
+
+    /// The width its chevron adds to it, `labelled` or not: none without a list, nor
+    /// labelled in Standard mode, where the chevron stands inside its column
+    /// ([`chevron_inside`]).
+    fn chevron_width(&self, ctx: &egui::Context, labelled: bool) -> f32 {
+        if self.list.is_none() || labelled && chevron_inside(ctx) {
+            0.0
+        } else {
+            theme(ctx).sizes.cursor_chevron
+        }
     }
 
     /// The line naming its own menu in its tooltip, if it has one.
@@ -1074,8 +1122,10 @@ impl<'a> Toolbar<'a> {
         let labelled = self.labels;
         let width = |drawn: Drawn, fold: Fold| match drawn {
             Drawn::Menu => self.menu_style.width(&t),
-            Drawn::Button(button) if labelled => Labelled::of(ui, button).width,
-            Drawn::Button(_) => ACTION,
+            Drawn::Button(button) if labelled => {
+                Labelled::of(ui, button).width + button.chevron_width(ui.ctx(), true)
+            }
+            Drawn::Button(button) => ACTION + button.chevron_width(ui.ctx(), false),
             Drawn::Jobs | Drawn::More => t.sizes.toolbar_button,
             Drawn::Space if fold.narrow => t.spacing.m,
             Drawn::Space => t.spacing.xl,
@@ -1212,6 +1262,8 @@ impl<'a> Toolbar<'a> {
         // The entries drawn that can take the focus, by their places in the list.
         let mut focusable: Vec<(Option<usize>, Id)> = Vec::new();
         let mut menu_rect = None;
+        // The buttons' chevrons, which take a Control-click on the Mac as their own.
+        let mut chevrons = Vec::new();
         let mut well_rect = None;
         let mut jobs_rect = None;
         let mut more_rect = None;
@@ -1244,9 +1296,9 @@ impl<'a> Toolbar<'a> {
                 }
                 Drawn::Button(button) => {
                     let done = ToolbarAction::Button(button.id);
-                    let response = ui
+                    let (response, list) = ui
                         .scope_builder(left(button.id), |ui| {
-                            if labelled {
+                            let face = if labelled {
                                 Labelled::of(ui, button).show(ui, bar, keys(done))
                             } else {
                                 let icon = icon_button(button.icon, &button.name, keys(done))
@@ -1275,7 +1327,13 @@ impl<'a> Toolbar<'a> {
                                     None => icon,
                                 }
                                 .show(ui)
-                            }
+                            };
+                            // Its list's chevron, against its icon.
+                            let list = button.list.as_ref().map(|list| {
+                                let (rect, middle) = chevron_place(ui, bar, face.rect, labelled);
+                                list_chevron(ui, button, list, &face, rect, middle)
+                            });
+                            (face, list)
                         })
                         .inner;
                     if let Some(description) = button.description() {
@@ -1291,6 +1349,17 @@ impl<'a> Toolbar<'a> {
                     }
                     if pressed(response) {
                         action = Some(done);
+                    }
+                    if let Some((chevron, chosen)) = list {
+                        if menu_asked(&ctx, &chevron) {
+                            keyed = Some(keyed_menu(entry_of(d), &chevron));
+                        }
+                        chevrons.push(chevron.rect);
+                        // Its press opens its list; it is no empty area either.
+                        let _ = pressed(chevron);
+                        if let Some(id) = chosen {
+                            action = Some(ToolbarAction::Button(id));
+                        }
                     }
                 }
                 // » is drawn after the guards, last as it stands.
@@ -1511,8 +1580,8 @@ impl<'a> Toolbar<'a> {
         }
         // The toolbar menu, asked for on whatever is under the pointer or from the keys,
         // in place of a press its Control-click on the Mac made; never on the caption
-        // buttons, which are the platform's, nor a Control-click on » or the well, whose
-        // own menus that click opens.
+        // buttons, which are the platform's, nor a Control-click on », the well or a
+        // button's chevron, whose own menus that click opens.
         // Where the panel is the title bar, a right-click on the menu button is the window's
         // menu, as on a title bar's icon; its keys still ask for the toolbar menu.
         let mut window_menu = false;
@@ -1520,7 +1589,8 @@ impl<'a> Toolbar<'a> {
             let (at, control) = menu_click(ui, bar)?;
             let owns = |rect: Option<Rect>| rect.is_some_and(|r| r.contains(at));
             let caption = captions.iter().any(|r| r.contains(at));
-            if caption || (control && (owns(more_rect) || owns(well_rect))) {
+            let chevron = chevrons.iter().any(|r: &Rect| r.contains(at));
+            if caption || (control && (owns(more_rect) || owns(well_rect) || chevron)) {
                 return None;
             }
             if self.title_bar && !control && owns(menu_rect) {
@@ -2041,6 +2111,13 @@ impl<'b> Labelled<'b> {
         let word = (ui.painter()).layout_no_wrap(text, font, egui::Color32::PLACEHOLDER);
         let width =
             (word.size().x.max(ACTION_ICON) + 2.0 * t.spacing.m).max(t.sizes.toolbar_button);
+        // A list's chevron inside its column, at its icon's right, the icon still centred
+        // over its word ([`chevron_place`]).
+        let width = if button.list.is_some() && chevron_inside(ui.ctx()) {
+            width.max(ACTION_ICON + 2.0 * (t.sizes.cursor_chevron + t.spacing.s))
+        } else {
+            width
+        };
         Labelled {
             button,
             word,
@@ -2118,6 +2195,94 @@ impl<'b> Labelled<'b> {
         }
         response.tip(tip)
     }
+}
+
+/// Whether a labelled button's list's chevron stands inside its column, at its icon's
+/// right: in Standard mode. Touch mode's, 44 points wide, stands after the column.
+fn chevron_inside(ctx: &egui::Context) -> bool {
+    crate::mode(ctx) == crate::Mode::Standard
+}
+
+/// Where a button's list's chevron stands beside its face, `face`, in the panel `bar`,
+/// `labelled` or not, and its icon's middle: `cursor_chevron` wide, right against the face
+/// and as high; labelled in Standard mode, inside the face's column at its icon's right and
+/// as high as the icon's row, the face keeping the rest of its column ([`chevron_inside`]).
+fn chevron_place(ui: &Ui, bar: Rect, face: Rect, labelled: bool) -> (Rect, f32) {
+    let t = theme(ui.ctx());
+    let after = Rect::from_min_size(
+        face.right_top(),
+        vec2(t.sizes.cursor_chevron, face.height()),
+    );
+    if !labelled {
+        return (after, face.center().y);
+    }
+    let square = label_square(&t, bar, face.center().x);
+    let rect = if chevron_inside(ui.ctx()) {
+        Rect::from_min_size(
+            square.right_top(),
+            vec2(t.sizes.cursor_chevron, square.height()),
+        )
+    } else {
+        after
+    };
+    (rect, square.center().y)
+}
+
+/// `button`'s list's chevron (decision 92; [`ToolbarButton::list`]) in `rect`, beside its
+/// face, `face` ([`chevron_place`]), its icon's middle at `middle` high, drawn as a cursor
+/// group's: no plate, `text_strong` under the pointer and while its list is open, disabled
+/// and at rest as the face. Registered after the face, so it takes the pointer where it
+/// stands inside the face. Opens `list` as its pull-down, hung under the face's bottom so
+/// it covers no word, a list left open as it is disabled or at rest closing; returns its
+/// response and the id of the item chosen this frame, one of the list's.
+fn list_chevron(
+    ui: &Ui,
+    button: &ToolbarButton,
+    list: &OwnList,
+    face: &egui::Response,
+    rect: Rect,
+    middle: f32,
+) -> (egui::Response, Option<&'static str>) {
+    let ctx = ui.ctx();
+    let t = theme(ctx);
+    let enabled = button.enabled && ui.is_enabled();
+    let sense = if enabled && !button.at_rest {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let response = ui.interact(rect, face.id.with("list"), sense);
+    if !enabled || button.at_rest {
+        popup::close(ctx, popup::button_menu(response.id));
+    }
+    // The face's word under the chevron is inside the list's anchor, where the popup keeps
+    // itself open: any press on the face beside the chevron closes it, as a press
+    // elsewhere on the face does, leaving the focus where it is.
+    let press = ui.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
+    if let Some(Some(at)) = press
+        && face.rect.contains(at)
+        && !rect.contains(at)
+    {
+        popup::dismiss(ctx, popup::button_menu(response.id));
+    }
+    // Hung from the chevron's column down to the face's bottom.
+    let mut anchor = response.clone();
+    anchor.rect = rect.with_max_y(rect.bottom().max(face.rect.bottom()));
+    let chosen = pull_down(ui, &anchor, &list.name, || list.entries.clone());
+    let open = popup::is_open(ctx, popup::button_menu(response.id));
+    let rest = button.at_rest.then_some(ButtonState::Rest);
+    let touch = Touch::of(ctx, &response, enabled, rest);
+    if ui.is_rect_visible(rect) {
+        paint_chevron(&undimmed_painter(ui), rect, middle, touch, open, &t);
+    }
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &list.name));
+    let tip = match button.reason() {
+        Some(why) => format!("{why}\n{}", list.name),
+        None => list.name.clone(),
+    };
+    let response = response.tip(&tip).disabled_tip(&tip);
+    let chosen = chosen.and_then(|chosen| list.ids.iter().copied().find(|id| *id == chosen));
+    (response, chosen)
 }
 
 /// The menu button drawn as the app's icon, then the caret, named `name`, with `keys` in

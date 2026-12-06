@@ -79,8 +79,8 @@ fn the_frame_in_touch_mode_is_photographed() {
 /// The parts measured as Touch mode's table gives them: the Toolbar's labelled buttons 56
 /// high, the bars' buttons 44, the well's faces 44 × 44, Linux's caption buttons 44 × 44 and
 /// the menu's lines 44 high; and every target named here 44 points at least each way: the
-/// labelled buttons however short their word, the jobs spinner, the app's icon's menu
-/// button, the well's faces and chevrons, and customise mode's Done.
+/// labelled buttons however short their word, Clipping warnings' chevron, the jobs spinner,
+/// the app's icon's menu button, the well's faces and chevrons, and customise mode's Done.
 #[test]
 fn the_frame_s_targets_in_touch_mode_are_44_points_at_least() {
     let harness = touch(egui::vec2(1200.0, 1000.0), 1.0, Gallery::show_shell);
@@ -116,6 +116,8 @@ fn the_frame_s_targets_in_touch_mode_are_44_points_at_least() {
         "Undo",
         "Redo",
         "Guides",
+        "Clipping warnings",
+        "Clipping warnings options",
         "Copy edit",
         "Apply edit",
         "Jobs",

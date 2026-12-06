@@ -52,7 +52,7 @@ use shell::{ShellDemo, cursor_wells, jobs_section, shell, toolbar_customising};
 use tokens::{checks, colours, icons, spacing, translation, typography};
 use tools_panel::{PanelDemo, tool_section, tools_panel};
 
-pub use shell::{customising, toolbar_entries};
+pub use shell::{clipping, customising, toolbar_entries};
 
 /// What the gallery shows: the theme and the language the developer picked.
 pub struct Gallery {

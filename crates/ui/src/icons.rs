@@ -203,6 +203,8 @@ pub enum Icon {
     /// The scopes' clipping overlays: shadows at black, highlights at white.
     ClipShadows,
     ClipHighlights,
+    /// Clipping warnings, both overlays on the photo: the Toolbar's button (decision 92).
+    ClipWarnings,
     /// The window's caption buttons, where the app draws them: minimise, maximise,
     /// restore a maximised window, close, as Windows draws its own.
     Minimise,
@@ -276,7 +278,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 139] = [
+    pub const ALL: [Icon; 140] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -366,6 +368,7 @@ impl Icon {
         Icon::LogScale,
         Icon::ClipShadows,
         Icon::ClipHighlights,
+        Icon::ClipWarnings,
         Icon::Minimise,
         Icon::Maximise,
         Icon::Restore,
@@ -623,6 +626,7 @@ impl Icon {
             Icon::LogScale => own!("log-scale", 14.0),
             Icon::ClipShadows => own!("clip-shadows", 12.0),
             Icon::ClipHighlights => own!("clip-highlights", 12.0),
+            Icon::ClipWarnings => own!("clip-warnings", 16.0),
             Icon::Minimise => own!("minimise", 10.0),
             Icon::Maximise => own!("maximise", 10.0),
             Icon::Restore => own!("restore", 10.0),

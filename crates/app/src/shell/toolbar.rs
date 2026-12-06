@@ -211,6 +211,13 @@ impl Shell {
                         let ids = menus::held(menu.folded).into_iter().map(|id| id.0);
                         button = button.menu(entries, ids.collect(), words.text(menu.tip));
                     }
+                    // A list beside it, its chevron's: Clipping warnings' overlays each alone.
+                    if let Some(list) = menus::action_list(action.id.0) {
+                        let entries =
+                            menus::list_entries(list, ctx.os(), self.bound(), state, &words);
+                        let ids = list.items.iter().map(|id| id.0).collect();
+                        button = button.list(words.text(list.name), entries, ids);
+                    }
                     if let Some(tip) = self.keymap.tip(action.id, ctx.os(), &words) {
                         tips.push((ToolbarAction::Button(action.id.0), tip));
                     }
