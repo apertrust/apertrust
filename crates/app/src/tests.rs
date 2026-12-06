@@ -70,8 +70,8 @@ use benches::{
     asked_alerts, bench, bench_drawing_the_photo, bench_given, bench_in, bench_on, bench_with,
     closing, commanded, covered, default_enabled, default_tools, dialogged, draws_no_photo,
     editing, editing_state, effects_tab, empty_point, end_export, essentials, export_command,
-    exported, exposure_slider, focus_in_dialog, focused, focused_name, frame, graph_says_in, kept,
-    kept_bench, kept_tab, menu_line, menu_open, metadata_bench, offs, on_toolbar,
+    exported, exposure_slider, focus_in_dialog, focused, focused_name, frame, graph_says_in,
+    helped_on, kept, kept_bench, kept_tab, menu_line, menu_open, metadata_bench, offs, on_toolbar,
     one_tool_at_a_time, opened_on, oriented, photo_at, photo_values, picker_commands, pointer,
     press, press_action, press_in_frame, processing, quick_bench, right_click_at, run_frame,
     scopes_sent, set_in_settings, show_toolbar, shown_id, spot_on, start_export, stopped,
@@ -114,6 +114,7 @@ mod panning;
 mod photo_opening;
 mod quitting;
 mod reveals;
+mod sample_photos;
 mod scopes_section;
 mod second_start;
 mod select_mode;

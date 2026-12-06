@@ -38,6 +38,7 @@ mod photo_mode;
 mod pickers;
 mod protocol;
 mod rendered_thumbnails;
+mod samples;
 mod saving;
 mod scopes;
 mod selection;

@@ -182,7 +182,9 @@ fn kind(event: &Event) -> Topic {
             | LibraryEvent::CardIn { .. }
             | LibraryEvent::CardOut { .. }
             | LibraryEvent::ImportPreview { .. }
-            | LibraryEvent::Imported { .. } => Topic::Notice,
+            | LibraryEvent::Imported { .. }
+            | LibraryEvent::SamplesGot { .. }
+            | LibraryEvent::SamplesFailed { .. } => Topic::Notice,
         },
         Event::Cache(event) => match event {
             CacheEvent::Sizes { .. } | CacheEvent::NoCache => Topic::Fact(Fact::Cache),

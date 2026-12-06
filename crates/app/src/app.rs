@@ -31,6 +31,7 @@ mod help;
 mod kept;
 mod opening;
 mod presets;
+mod samples;
 mod select_mode;
 pub(crate) mod start;
 mod styles;

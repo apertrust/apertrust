@@ -28,7 +28,7 @@
 //! ([`thumbnail`]), the camera's embedded pictures until Apertrust renders its own; and
 //! for Import, its source listed, a card's `DCIM` or a folder ([`list_source`]), and
 //! checked against the destination ([`check_source`]), and a card come in counted for its
-//! new photos ([`count_card`]). The
+//! new photos ([`count_card`]); and the sample photos got ([`get_samples`]). The
 //! session runs [`open`] and [`thumbnail`] as jobs' bodies and hands each an observer,
 //! which turns each [`LibraryEvent`] into its own event, and a cancel closure, the job's;
 //! the library knows nothing of the engine or its events (`docs/events.md`, Lower crates
@@ -44,6 +44,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use apertrust_base::download::Downloader;
 pub use apertrust_base::variables::Places;
 pub use apertrust_raw::DateTime;
 use apertrust_raw::{Exif, RawFile, RawImage};
@@ -62,6 +63,7 @@ pub use crate::import::{
 use crate::index::{Index, READERS, Sidecar};
 use crate::listing::Options;
 pub use crate::listing::browser_order;
+use crate::samples;
 use crate::sidecar::Newer;
 pub use crate::thumbnails::{
     EMBEDDED, Fingerprints, Identity, LEVELS, Origin, RENDERED, RawFacts, RawStamp, RawState,
@@ -207,6 +209,19 @@ pub enum LibraryCommand {
     Import {
         photos: ImportPhotos,
         settings: ImportSettings,
+    },
+    /// Gets the sample photos (decision 129) into Apertrust Sample Photos in `parent`, the
+    /// client's Pictures folder, the session reading no platform folder: the release
+    /// `release`, `samples.release`, names, the build's where it is none
+    /// ([`samples::release`]), downloaded and unpacked by
+    /// a cancellable job of kind `samples`, its progress the zip's bytes; the folder there
+    /// already is answered at once, nothing downloaded. Answered in this command's number by
+    /// [`LibraryEvent::SamplesGot`] or [`LibraryEvent::SamplesFailed`]; a cancel by nothing.
+    ///
+    /// [`samples::release`]: crate::samples::release
+    GetSamples {
+        release: Option<u32>,
+        parent: PathBuf,
     },
 }
 
@@ -369,6 +384,60 @@ pub enum LibraryEvent {
         open: u64,
         photos: Vec<ImportedPhoto>,
     },
+    /// The sample photos are in `folder`, as the [`LibraryCommand::GetSamples`] numbered
+    /// `open` asked: got, or there already.
+    SamplesGot { open: u64, folder: PathBuf },
+    /// The sample photos could not be got, as the [`LibraryCommand::GetSamples`] numbered
+    /// `open` asked, and why.
+    SamplesFailed { open: u64, failure: SamplesFailure },
+}
+
+/// Why the sample photos could not be got (decision 129), as a client words it: the
+/// library's error in plain data.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "data")]
+pub enum SamplesFailure {
+    /// No connection to the server, after the tries again.
+    Connection,
+    /// The server answered `status` in place of the file.
+    Status { status: u16 },
+    /// What arrived is not what was pinned, or a zip that cannot be unpacked: its size or
+    /// SHA-256 another, unreadable, an entry that would leave its folder, or not one folder.
+    Damaged,
+    /// Release `number`, as `samples.release` names it, gives no zip with its size and
+    /// SHA-256 that can be read.
+    Release { number: u32 },
+    /// The file or folder at `path` could not be read, written, renamed or removed:
+    /// `reason`, the system's words, a full disk say.
+    File { path: PathBuf, reason: String },
+}
+
+impl SamplesFailure {
+    /// Why getting release `number` failed with `error`; none for a cancel, which a client
+    /// is not told of.
+    pub fn of(error: &samples::Error, number: u32) -> Option<SamplesFailure> {
+        use apertrust_base::download::Error as Download;
+        let file = |path: &Path, source: &std::io::Error| SamplesFailure::File {
+            path: path.to_owned(),
+            reason: source.to_string(),
+        };
+        Some(match error {
+            samples::Error::Download(Download::Cancelled) => return None,
+            samples::Error::Download(Download::Connection { .. }) => SamplesFailure::Connection,
+            samples::Error::Download(Download::Status { status, .. }) => {
+                SamplesFailure::Status { status: *status }
+            }
+            samples::Error::Download(Download::Size { .. } | Download::Checksum { .. })
+            | samples::Error::Zip(_)
+            | samples::Error::Unsafe { .. }
+            | samples::Error::Layout => SamplesFailure::Damaged,
+            // A pin that is no SHA-256, or an answer of the API's too long: the release's.
+            samples::Error::Download(Download::Pin { .. } | Download::TooLong { .. })
+            | samples::Error::Release { .. } => SamplesFailure::Release { number },
+            samples::Error::Download(Download::File { path, source })
+            | samples::Error::File { path, source } => file(path, source),
+        })
+    }
 }
 
 impl LibraryEvent {
@@ -392,7 +461,9 @@ impl LibraryEvent {
             | LibraryEvent::SourceFailed { open, .. }
             | LibraryEvent::SourceChecked { open, .. }
             | LibraryEvent::ImportPreview { open, .. }
-            | LibraryEvent::Imported { open, .. } => open,
+            | LibraryEvent::Imported { open, .. }
+            | LibraryEvent::SamplesGot { open, .. }
+            | LibraryEvent::SamplesFailed { open, .. } => open,
             LibraryEvent::Volumes { .. }
             | LibraryEvent::CardIn { .. }
             | LibraryEvent::CardOut { .. } => 0,
@@ -606,6 +677,37 @@ pub fn walk(
         Ended::Listed
     } else {
         Ended::Cancelled
+    }
+}
+
+/// Gets the sample photos for the [`LibraryCommand::GetSamples`] numbered `open`: the
+/// release `setting`, `samples.release`, names ([`samples::release`]) into `parent` through `downloader`
+/// ([`samples::get`]), `progress` given the zip's bytes done and its size and `cancel`
+/// asked as it downloads, then tells `observer` [`LibraryEvent::SamplesGot`], or
+/// [`LibraryEvent::SamplesFailed`] with a warning, nothing for a cancel. A blocking call,
+/// made by a job's body.
+pub fn get_samples(
+    open: u64,
+    downloader: &Downloader,
+    setting: Option<u32>,
+    parent: &Path,
+    observer: &dyn Fn(LibraryEvent),
+    progress: &mut dyn FnMut(u64, u64),
+    cancel: &dyn Fn() -> bool,
+) {
+    // The release a failure names: the build's, or the other the setting names.
+    let mut number = samples::other_release(setting).unwrap_or(samples::Release::pinned().number);
+    let got = samples::release(downloader, setting).and_then(|release| {
+        number = release.number;
+        samples::get(downloader, &release, parent, progress, cancel)
+    });
+    let error = match got {
+        Ok(folder) => return observer(LibraryEvent::SamplesGot { open, folder }),
+        Err(error) => error,
+    };
+    if let Some(failure) = SamplesFailure::of(&error, number) {
+        tracing::warn!("samples: release {number} not got: {error}");
+        observer(LibraryEvent::SamplesFailed { open, failure });
     }
 }
 

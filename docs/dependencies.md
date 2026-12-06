@@ -4,7 +4,7 @@ How a dependency is chosen and tracked, the main libraries Apertrust builds on a
 
 ## Choosing one
 
-- **Rust first.** No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists (architecture decision 5). Libraries the platform provides, loaded at run time, are outside the rule; AGENTS.md lists them. The maintainer's exceptions: ONNX Runtime, loaded at run time (decision 60), and, planned, GameActivity's glue on Android, compiled in, with AndroidX's `games-activity` and one Java class of Apertrust's own (decision 122).
+- **Rust first.** No C or C++ library is compiled into Apertrust or shipped with it unless no Rust option exists (architecture decision 5). Libraries the platform provides, loaded at run time, are outside the rule; AGENTS.md lists them. The maintainer's exceptions: ONNX Runtime, loaded at run time (decision 60); ring, rustls's cryptography provider for downloads, compiled in (decision 129, [Downloads](#downloads-ureq-rustls-with-ring-and-webpki-roots)); and, planned, GameActivity's glue on Android, compiled in, with AndroidX's `games-activity` and one Java class of Apertrust's own (decision 122).
 - **A compatible licence.** Every licence must be compatible with GPLv3. `cargo deny check` checks it against `deny.toml`; run it before you add a dependency.
 - **Maintained.** Prefer a crate with a history of releases and an active maintainer.
 - **Real.** Check that the crate exists on [crates.io](https://crates.io) under that exact name before you add it. AI tools sometimes suggest crates that do not exist, or names close to real ones.
@@ -28,7 +28,7 @@ Used to build Apertrust, never compiled into it or shipped with it, so decision 
 
 ## The main libraries
 
-The choices behind the libraries that shape the image, the system clipboard's and the session protocol's serialization, each under decision 5's rule.
+The choices behind the libraries that shape the image, the system clipboard's and the session protocol's serialization, and downloads, each under decision 5's rule.
 
 ### Raw decoding: rawler
 
@@ -141,6 +141,23 @@ Decision 122; [crates.md](crates.md#android-experimental). On Android, `apertrus
 
 - **Not used:** JNI's calls written by hand over jni-sys, more `unsafe` for the same calls; a Java class of Apertrust's own for each read, which decision 122 keeps to forwarding what native code cannot receive.
 
+### Downloads: ureq, rustls with ring, and webpki-roots
+
+Decision 129. Every download, the sample photos first and later the models and acceleration packs, is a pinned file (its URL fixed to a release or a commit, its size and SHA-256) fetched by `apertrust-base`'s `download` module, built, behind its `download` feature, so only the crates that download build these: `apertrust-library`, for the sample photos, and through it the app and the command line:
+
+| Crate | Licence | Why |
+| --- | --- | --- |
+| ureq 3 | MIT OR Apache-2.0 | Blocking HTTP with no async runtime, run on a job's thread; default features off, `rustls-no-provider` and `rustls-webpki-roots` on, the latter bringing webpki-roots, since its default `rustls` brings aws-lc-rs |
+| rustls 0.23 | Apache-2.0 OR ISC OR MIT | TLS in Rust; default features off, `ring` on, its provider set in one place |
+| ring 0.17 | Apache-2.0 AND ISC | rustls's cryptography provider: C and assembly from BoringSSL, compiled with the target's C compiler and headers, Windows on Arm's with clang; the maintainer's exception to decision 5 |
+| webpki-roots 1 | CDLA-Permissive-2.0 | Mozilla's trusted certificates (MPL-2.0) built into the binary, the same on every platform and nothing more on Android; updated with each release |
+| sha2 | MIT OR Apache-2.0 | The SHA-256 a file is checked against |
+| zip 9 | MIT | The sample photos' zip, default features off and `deflate-flate2` alone, over the `flate2` already in the tree on its default backend in Rust, miniz_oxide, which the library names since `deflate-flate2` leaves the backend to its user; its defaults bring bzip2 and zstd, C libraries |
+
+- **ring's provider is deprecated by rustls** since 0.23.48, for its lack of post-quantum key exchange, so TLS agrees on a classical one; the downloader allows the deprecation in its one place that sets the provider.
+- **ring is reversible:** rustls takes its provider as a setting, so graviola, a provider in pure Rust (x86-64 and arm64 only), could replace it in one place and end the exception.
+- **Not used:** aws-lc-rs, rustls's default provider, a large C library built with CMake; native-tls, the system's OpenSSL on Linux and a vendored one on Android; the platform's HTTP through FFI, with none on Linux; `rustls-platform-verifier`, whose Android part is Java and Kotlin beyond decision 122's one forwarding class; reqwest, an async runtime for a few downloads.
+
 ### The session protocol on the wire: serde and serde_json
 
 The session protocol's types derive serde's `Serialize` and `Deserialize` (decision 108; [session-protocol.md](session-protocol.md#where-it-lives)), so serde, with its `derive` and `rc` features, is a plain dependency, behind no feature, of the seven crates whose types the protocol carries: the engine, base, plugin, raw, tools, library and export; the design system had it already. `rc` serializes the `Arc` fields, a thumbnail's pixels, the vectorscope's colours and the history's steps, each read back as an `Arc` of its own. serde_json (MIT OR Apache-2.0) is a dev-dependency of the engine and base alone, for the round-trip tests, shipped in no build; the MCP adapter is to make it a dependency of its own (decision 108).
@@ -150,5 +167,6 @@ The session protocol's types derive serde's `Serialize` and `Deserialize` (decis
 Decision 64. Porting darktable code makes the project GPLv3, chosen deliberately. The ported files keep darktable's copyright lines and provenance after the migration too: the code was written from darktable's source, whatever it later becomes. darktable's data files ship verbatim in `data/` under the same licence, each one's provenance in `data/README.md` (decision 45).
 
 - **Dependencies** must pass `cargo deny check`, every licence compatible with GPLv3 ([Choosing one](#choosing-one)).
+- **webpki-roots' CDLA-Permissive-2.0** is allowed in `deny.toml` with the downloader's code (decision 129): a permissive data licence on Mozilla's certificate list, which is itself MPL-2.0.
 - **Bundled fonts** are the one other licence: OFL-1.1, the files unmodified and shipped with their licence text; the icons, derived from Lucide, keep its ISC and MIT notices.
 - **Every source file** starts with the GPLv3 header, and a file that ports darktable code keeps darktable's copyright line (AGENTS.md, Licence headers).

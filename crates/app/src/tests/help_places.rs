@@ -17,7 +17,7 @@
 //! Help in every place that offers it (decision 97): each opens the Apertrust Guide's page
 //! of its topic, and where the platform cannot ask first, is drawn disabled saying why.
 
-use super::help_guide::{helped, helped_on, start_page};
+use super::help_guide::{helped, start_page};
 use super::*;
 
 /// Help's settings with the Guide's own address agreed to, so Help opens at once.
@@ -26,6 +26,7 @@ fn agreed() -> settings::Help {
     settings::Help {
         url: url.clone(),
         allowed: Some(url),
+        samples: None,
     }
 }
 

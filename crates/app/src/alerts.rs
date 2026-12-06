@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The app's confirmations (`docs/gui.md`, Dialogs and alerts; decision 41): the system's
-//! alerts, asked through the dialog host and answered on a later frame. Ten so far:
+//! alerts, asked through the dialog host and answered on a later frame. Twelve so far:
 //!
 //! - **Export's overwrite question** ([`Purpose::Overwrite`]): Export asks before it
 //!   replaces files, as darktable does, from the Export tool or Export Again.
@@ -41,6 +41,9 @@
 //!   before it clears the fields of the photos described, with their count (decision 110).
 //! - **Open the Apertrust Guide?** ([`Purpose::Help`]): Help asks before it first opens
 //!   the Guide at its address, and again once the address changes (decision 97; `help`).
+//! - **Get the sample photos?** ([`Purpose::Samples`]): Help › Get Sample Photos… asks
+//!   before it downloads them, naming their size and folder, and **why they were not got**
+//!   ([`Purpose::SamplesFailed`]) once their job fails (decision 129; `samples`).
 //!
 //! One alert is up at a time ([`Alerts`]); the words are Fluent messages handed over as
 //! text.
@@ -84,6 +87,10 @@ pub enum Purpose {
     /// Help is to open the Apertrust Guide at an address not agreed to yet: yes opens it
     /// and keeps the address.
     Help,
+    /// The sample photos are to be downloaded: yes gets them.
+    Samples,
+    /// The sample photos could not be got: the alert only says why.
+    SamplesFailed,
 }
 
 /// The open photo's edit as Quit finds it.
@@ -501,6 +508,8 @@ pub enum Then {
     ClearMetadata,
     /// Open the Apertrust Guide's page asked about, and keep its address.
     Help,
+    /// Get the sample photos.
+    Samples,
     /// Nothing: the alert only said something, so no question waits on its answer.
     Told,
 }
@@ -533,12 +542,14 @@ pub fn then(purpose: Purpose, answer: Answer, guard: &mut Guard, jobs: &Mirror) 
         Purpose::DeletePreset if confirmed => Then::DeletePreset,
         Purpose::ClearMetadata if confirmed => Then::ClearMetadata,
         Purpose::Help if confirmed => Then::Help,
+        Purpose::Samples if confirmed => Then::Samples,
         Purpose::Discard
         | Purpose::UpdatePreset
         | Purpose::DeletePreset
         | Purpose::ClearMetadata
-        | Purpose::Help => Then::Nothing,
-        Purpose::Refused | Purpose::Running => Then::Told,
+        | Purpose::Help
+        | Purpose::Samples => Then::Nothing,
+        Purpose::Refused | Purpose::Running | Purpose::SamplesFailed => Then::Told,
     }
 }
 

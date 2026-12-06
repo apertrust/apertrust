@@ -126,6 +126,7 @@ mod photo_mode;
 mod pickers;
 mod protocol;
 mod render;
+mod samples;
 mod save;
 mod scopes;
 mod seams;

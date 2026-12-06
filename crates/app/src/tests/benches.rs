@@ -941,6 +941,21 @@ pub(super) fn bench_on(
     )
 }
 
+/// The app on `os` with the dialog host `host` and Help's settings `help`.
+pub(super) fn helped_on(
+    os: OperatingSystem,
+    host: FakeHost,
+    help: settings::Help,
+) -> Harness<'static, Bench> {
+    let settings = Settings {
+        help,
+        ..Settings::default()
+    };
+    let restart = |slot| restart::Restart::new(Vec::new(), false, slot);
+    let size = egui::vec2(1200.0, 600.0);
+    bench_on(os, &settings, size, 1.0, host, restart)
+}
+
 /// The bench `size` points large, at `scale` pixels a point, its renderer drawing the
 /// photo as the window's does (`viewport::install`): for a snapshot of the photo.
 pub(super) fn bench_drawing_the_photo(size: egui::Vec2, scale: f32) -> Harness<'static, Bench> {

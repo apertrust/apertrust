@@ -1060,6 +1060,7 @@ macOS only: the menu AppKit fills once it is the app's Windows menu.
 | --- | --- | --- | --- |
 | Search, macOS only, at the top | macOS's | Shift+Cmd+/ | macOS |
 | Apertrust Guide | `guide`: the Guide's start page ([Help and the Apertrust Guide](#help-and-the-apertrust-guide)) | — | Built; where the platform shows no alert, Windows' until its task dialog is built, drawn disabled, saying why, unless `help.allowed` is `help.url`, when it opens without asking |
+| Get Sample Photos… | `get-sample-photos`: asks first, with the size and the destination, Get Photos and Cancel; downloads the pinned set as a job with its progress and Cancel, unpacks it into Apertrust Sample Photos in the Pictures folder and opens it in folder mode; where that folder is there already, opens it and downloads nothing; a cancel saying nothing, a failure an alert with its reason; while they download, brings the jobs window to the front, asking nothing (decision 129; [library.md](library.md#the-sample-photos)) | — | Built; where the platform shows no alert, Windows' until its task dialog is built, or the system names no Pictures folder, drawn disabled, saying why |
 | Show Log | `show-log`: the log window, logging on or off ([The log window](#the-log-window)) | — | Built, every platform |
 | — | | | |
 | Keyboard Shortcuts | `keyboard-shortcuts`: Settings, at Shortcuts | Ctrl+? on Windows and Linux; none on macOS, where Cmd+? is the search | Phase 2, decision 98's step 3 |
@@ -1620,7 +1621,7 @@ The host draws any dialog the same way (`dialog_host::draw`, which the tests run
 
 #### Built on the Mac and Linux
 
-The confirmations: Export's overwrite question, the quit alert, the failed-save retry, Discard History… ([Edit](#edit); [history.md](history.md#in-the-app)) and Help's question before it opens the Apertrust Guide at an address not agreed to ([Help and the Apertrust Guide](#help-and-the-apertrust-guide)); and one that only tells, a drop that opens nothing ([File](#file), Drag and drop).
+The confirmations: Export's overwrite question, the quit alert, the failed-save retry, Discard History… ([Edit](#edit); [history.md](history.md#in-the-app)) and Help's question before it opens the Apertrust Guide at an address not agreed to ([Help and the Apertrust Guide](#help-and-the-apertrust-guide)), and Get Sample Photos…'s before it downloads them ([Help](#help)); and those that only tell, a failed download of the sample photos and a drop that opens nothing ([File](#file), Drag and drop).
 
 - **The request** is plain data in `apertrust-ui` (`alert::Request`: a title, a message and buttons, each with its words and a `Role`, Default, Cancel or Destructive), egui-free.
   - The buttons are listed in the order of their answers, the one that goes ahead first. The default, which Return presses, is the first unless the request names another (`Request::default_button`), and it may be the cancel, which Escape presses too. Destructive only marks a button; at most one button is the cancel.

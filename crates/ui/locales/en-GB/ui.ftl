@@ -587,6 +587,8 @@ job-delete = Deleting { $done } / { $total }
 job-thumbnails = Creating thumbnails
 # A folder being read as it opens; $folder is its path.
 job-folder = Reading { $folder }
+# The sample photos being downloaded and unpacked (decision 129).
+job-samples = Getting the sample photos
 
 ## The cache's Clear: $kind is what it clears, thumbnails or pipelines; $done the entries
 ## done of $total; $entries those it removed, $size and $unit how much they held, the unit
@@ -803,6 +805,10 @@ job-cause-cache-read = the cache's folder cannot be read
 job-cause-exists = a file of that name appeared at the destination
 job-cause-folder-pattern = a folder pattern is not valid
 job-cause-on-source = the destination is on the source
+job-cause-connection = the server cannot be reached
+job-cause-server = the server did not send the file
+job-cause-damaged = the download is not the file expected
+job-cause-release = the release asked for has no download
 
 ## A job's row in the jobs window: its lines and buttons. $folder is where its results go,
 ## $time when it ended on the local clock ("14:02"), $photo the item it failed on, $file the
@@ -1566,6 +1572,32 @@ alert-help-button = Open
 # Why every Help item and button is disabled where the platform can't show the question
 # yet, Windows' until its alert is built: as history-discard-no-alert.
 help-no-alert = Help asks before it first opens the { app-name } Guide online, and that question can’t be shown here yet.
+
+# Help › Get Sample Photos… (decision 129): the sample photos downloaded into the Pictures
+# folder and opened in folder mode, or opened where they are there already.
+action-get-sample-photos = Get Sample Photos…
+# Asked before the sample photos are downloaded; Cancel downloads nothing. $size is the
+# download's size, "326 MB"; $folder is where they go, "~/Pictures/Apertrust Sample Photos".
+alert-samples-title = Get the sample photos?
+alert-samples-message = { app-name } downloads its sample photos, { $size }, into { $folder } and opens them.
+# The same for another release than this version's, as settings.toml's samples.release
+# names it, whose size isn't known before; $release is its number.
+alert-samples-message-release = { app-name } downloads release { $release } of its sample photos into { $folder } and opens them.
+alert-samples-button = Get Photos
+# Why the sample photos were not got. $status is the server's answer, a number such as
+# 404; $path a file or folder and $reason the system's words, "No space left on device".
+alert-samples-failed-title = Can’t get the sample photos
+alert-samples-failed-connection = { app-name } can’t reach the server they come from. Check your internet connection and try again.
+alert-samples-failed-server = The server answered { $status } in place of the sample photos. Try again later.
+alert-samples-failed-damaged = The download isn’t the file expected, and was deleted. Try again.
+alert-samples-failed-release = Release { $release } of the sample photos, which samples.release names in settings.toml, can’t be found.
+alert-samples-failed-file = { $path } can’t be written: { $reason }
+alert-samples-failed-button = OK
+# Why Get Sample Photos… is disabled where the platform can't show its question yet, as
+# help-no-alert.
+samples-no-alert = Get Sample Photos asks before it downloads them, and that question can’t be shown here yet.
+# Why Get Sample Photos… is disabled where the system names no Pictures folder.
+samples-no-pictures = There’s no Pictures folder on this computer to put the sample photos in.
 
 ## About Apertrust
 
