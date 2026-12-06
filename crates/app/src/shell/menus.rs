@@ -30,6 +30,24 @@ use crate::opening::recent_states;
 use crate::{Shell, menus};
 
 impl Shell {
+    /// Alt pressed and released alone, on Windows, read from the frame's events before the
+    /// access keys take theirs: asks for the menu button's menu, opened at its top after the
+    /// frame or closed where it is open, as F10 does (decision 39), where the menus are
+    /// drawn. Not while a dialog is open, whose keys the main window may never see, nor
+    /// with a pointer button down or a close asked of the window, as Alt+F4 asks it.
+    pub(crate) fn alt_alone(&mut self, ctx: &egui::Context, state: &State) {
+        if ctx.os() != egui::os::OperatingSystem::Windows {
+            return;
+        }
+        let alone = ctx.input(|i| {
+            let blocked = state.dialog || i.pointer.any_down() || i.viewport().close_requested();
+            self.alt_alone.read(&i.events, blocked)
+        });
+        if alone && self.drawn_menus {
+            self.menu = true;
+        }
+    }
+
     /// Alt with a top-level menu's access key, pressed this frame where the menus are
     /// drawn: opens the menu button's menu with that menu expanded, before any widget sees
     /// the press (decision 39), unless a dialog is open.

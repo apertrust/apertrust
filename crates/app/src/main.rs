@@ -587,12 +587,14 @@ struct Shell {
     /// ([`CAPTION_BUTTONS`]), which a test of another platform's frame sets to its own;
     /// [`Shell::draws_frame`] says whether it is drawn now.
     caption_buttons: bool,
-    /// Whether the menu button or F10 asked for its menu, opened after the frame, or closed
-    /// there where it is open ([`Shell::open_menu`]).
+    /// Whether the menu button, F10 or, on Windows, Alt alone asked for its menu, opened
+    /// after the frame, or closed there where it is open ([`Shell::open_menu`]).
     menu: bool,
     /// Whether a key ran an action while the menu was open, so it closes after the frame
     /// ([`Shell::close_menu`]).
     close_menu: bool,
+    /// Alt pressed and released alone, read on Windows across frames ([`Shell::alt_alone`]).
+    alt_alone: actions::AltAlone,
     /// What Undo and Redo would do, as the menus name it, from the session's history
     /// (`history::steps`), kept up to date by the app before each frame.
     steps: menus::Steps,
@@ -739,6 +741,7 @@ impl Shell {
             caption_buttons: CAPTION_BUTTONS,
             menu: false,
             close_menu: false,
+            alt_alone: actions::AltAlone::default(),
             steps: menus::Steps::default(),
             field_keys: Vec::new(),
             theme: settings.theme,
@@ -1739,6 +1742,8 @@ impl eframe::App for App {
         // The keys first, before any widget sees them. What they and the clicks ask for runs
         // after the frame, so the frame never draws half-updated state.
         let state = self.state(&ctx);
+        // Alt alone before the access keys take their presses out of the frame.
+        self.shell.alt_alone(&ctx, &state);
         self.shell.access_key(&ctx, &state);
         let keys = actions::read(&ctx, self.shell.bound(), &state);
         let tab = actions::tab(&ctx, &state);

@@ -54,6 +54,7 @@
 //! [`ACTIONS`]: registry::ACTIONS
 //! [`Modifiers::COMMAND`]: eframe::egui::Modifiers::COMMAND
 
+mod alt_alone;
 mod dispatch;
 mod focus;
 mod intern;
@@ -61,6 +62,7 @@ mod keymap;
 mod registry;
 mod shortcut;
 
+pub use alt_alone::AltAlone;
 pub use dispatch::{Focus, field_keys, read, read_from_dialog};
 pub use focus::{focusable, next_region, next_widget, set_viewer_bar, tab};
 pub use intern::intern;
