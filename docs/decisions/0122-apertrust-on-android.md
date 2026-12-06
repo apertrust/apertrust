@@ -140,14 +140,14 @@ The refusals left are accepted on a tablet as on a software GPU:
 
 - **A Gradle project in `packaging/android/`.** The Android Gradle Plugin packages it, and cargo-ndk builds `libapertrust.so` into its `jniLibs`. `tools/package.sh --android` runs it from any desktop platform with the Android SDK and NDK. cargo-packager has no Android target, so Android is decision 68's one platform outside its one tool. Gradle runs on the machine that packages and ships nothing of its own.
 - **The packages:**
-  - `apertrust-<version>-android-arm64.apk`, named experimental where it is published;
-  - Apertrust Nightly's own, `org.apertrust.Apertrust.Nightly`, installing beside Apertrust's `org.apertrust.Apertrust`;
+  - `apertrust-<version>-android-arm64.apk`, named experimental where it is published and in its description;
+  - Apertrust Nightly's own, `apertrust-nightly-<version>-android-arm64.apk`, the app `org.apertrust.Apertrust.Nightly`, installing beside Apertrust's `org.apertrust.Apertrust`;
   - the native library linked for 16 KB pages, which Android 15's devices may use.
 - **The version:**
   - `versionName` is the build's version ([0044](0044-logging-the-banner-and-versions.md));
   - `versionCode` is the number of commits in the build's history, which rises with every build of main.
 - **The licences** go in the package's assets, as every package ships them, and About shows them.
-- **Where they are published:** the APKs go on GitHub's releases and in the nightly pre-release alone, signed with a release key the maintainer holds; Apertrust Nightly has a key of its own. An installed app's updates can never change their key. F-Droid is not planned. Google Play is decided once the app is in use, since it would need the Storage Access Framework backend (Opening photos).
+- **Where they are published:** the APKs go on GitHub's releases and in the nightly pre-release alone, signed with a release key the maintainer holds; Apertrust Nightly has a key of its own. An installed app's updates can never change their key. The keys never enter the repository: `tools/package.sh --android` signs with the keystore its variables name, and with none builds the debug APK, signed with the SDK's debug key, as contributors do. F-Droid is not planned. Google Play is decided once the app is in use, since it would need the Storage Access Framework backend (Opening photos).
 
 ### The build steps
 

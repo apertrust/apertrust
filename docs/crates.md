@@ -679,7 +679,7 @@ The app starts on an Android tablet (decision 122, steps 1 to 4; [packaging.md](
   - **the session frees memory,** `Command::FreeMemory` ([engine.md](engine.md#freeing-memory)), sent again on winit's memory warning, android-activity's `LowMemory`, which GameActivity gives for each `onTrimMemory` (`Gated::memory_warning`, `Pausing::low_memory`), best effort: Android 14 and later call it only once the app has left the screen;
   - **the edit's save is waited for** (`Pausing::wait_saved`), with the submit gate let go so the engine can render the change the gesture completed: the app takes the session's events until the mirror's `Saving::writing`, the signal Quit waits for, says every change it sent is saved, at most `SAVE_WAIT`, 2 s, logged under `-d control`: saved, failed, as the mirror's failure says, Quit's too, a warning with its reason, or a warning where the wait runs out (`android::wait_for_save`).
 - **The surface comes and goes:** eframe drops it on `Suspended` and makes a new one on `Resumed`, keeping its `RenderState`, so the device, the session, its pipelines and the photo's buffers live on, and the first frame back draws the frame shown from the session's display buffer, with no render. A job, an export among them, freezes with the process and goes on as it comes back; no foreground service. One activity, `launchMode="singleTask"`: a second launch brings it back, an open from outside arriving as a new intent (step 6).
-- **Still to build:** Touch mode (5), the release APK (6).
+- **Still to build:** Touch mode (5); of step 6, the licences in the package and opening a photo from another app.
 
 ### The shell
 
