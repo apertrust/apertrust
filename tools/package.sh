@@ -130,7 +130,8 @@ GRADLE_SHA=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
 licences() {
     mkdir -p "$1/licences"
     cp LICENSE CREDITS.md "$1/"
-    cp crates/ui/assets/fonts/OFL.txt crates/ui/assets/icons/LICENSE-Lucide "$1/licences/"
+    cp crates/ui/assets/fonts/OFL.txt crates/ui/assets/icons/LICENSE-Lucide \
+        licences/components.md "$1/licences/"
 }
 
 # The Android app's APK (--android), then nothing else: the release APK signed with the

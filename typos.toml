@@ -11,9 +11,10 @@ extend-exclude = [
   # rawler's output for the raw corpus: makes, models and hashes.
   "crates/raw/tests/corpus/",
   # Written by tools: tools/build-kernels.sh from the Slang, tools/credits.sh from
-  # Cargo.lock.
+  # Cargo.lock, with the components' licences as their authors wrote them.
   "crates/**/generated/",
   "CREDITS.md",
+  "licences/components.md",
 ]
 
 [default]

@@ -7,3 +7,5 @@ crates/ui/assets/fonts/OFL.txt -text
 
 # Slang compiler output: collapsed in GitHub diffs and excluded from language stats.
 crates/**/generated/*.wgsl linguist-generated=true
+# The components' licences, tools/credits.sh's from Cargo.lock.
+licences/components.md linguist-generated=true
