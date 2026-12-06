@@ -430,12 +430,13 @@ impl Drop for Session {
     /// apply, up to one that opens another photo or closes this one, a selection's that
     /// leaves it out among them, nothing more renders, and the edit is saved; every batch
     /// on several photos still to end, a style's, a copied edit's, a rating's or the
-    /// Metadata fields', is carried out on every photo it names unless the client
-    /// cancelled its job, the end waiting for it. Then the jobs end, as
-    /// [`Control::shutdown`] ends them, cancellable ones cancelled and the rest finished,
-    /// the thread stepping their GPU tasks until they have. The batch and the tasks may
-    /// submit, so the thread is joined with the submit gate free, should the dropping
-    /// thread hold it, as a window's toolkit does.
+    /// Metadata fields', is carried out on every photo it names, the end waiting for it,
+    /// unless the client cancelled its job or took it back in the commands still queued,
+    /// which move it on the open photo as in a turn and stop it on the others. Then the
+    /// jobs end, as [`Control::shutdown`] ends them, cancellable ones cancelled and the
+    /// rest finished, the thread stepping their GPU tasks until they have. The batch and
+    /// the tasks may submit, so the thread is joined with the submit gate free, should the
+    /// dropping thread hold it, as a window's toolkit does.
     fn drop(&mut self) {
         // No one will look: the session's threads send nothing more, nor wake.
         self.events.close();

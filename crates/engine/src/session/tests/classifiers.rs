@@ -226,7 +226,7 @@ fn each_classifier_answers_each_command_as_its_list_says() {
 
         assert_eq!(on_edit(&command), !is(OFF_EDIT), "on_edit: {why}");
         assert_eq!(
-            history_move(&command),
+            history_move(&command).is_some(),
             is(HISTORY_MOVES),
             "history_move: {why}"
         );

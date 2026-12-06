@@ -2788,3 +2788,51 @@ fn an_edit_made_as_the_session_ends_lands_after_a_style_still_to_come_on_the_pho
     assert_eq!(strength(&others[1]), Some(10.0));
     remove(&active);
 }
+
+/// A style on three photos, the open one among them, then `UndoBatch` naming it, sent as
+/// the client drops its handle: taken back on the open photo as in a turn and stopped on
+/// the others, so the end carries it out on none (decision 109).
+#[test]
+fn a_style_taken_back_as_the_session_ends_is_left_on_no_photo() {
+    let active = scratch("batch-undo-ending");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    // Applied as the end applies the two in a row, the batch's id read between them.
+    driven
+        .engine
+        .apply_edits(vec![(Instant::now(), warm(40.0, &named))]);
+    let batch = driven.engine.batches.remembered.back().unwrap().batch.id;
+    driven
+        .engine
+        .apply_edits(vec![(Instant::now(), Command::UndoBatch { batch })]);
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    for photo in &named {
+        assert!(!grained(photo), "{}", photo.display());
+    }
+    remove(&active);
+}
+
+/// A style on three photos, the open one among them, then Undo there, sent as the client
+/// drops its handle: Undo takes it back on the open photo and stops it on the others, as
+/// a turn's take-back would leave them, no photo with it (decision 109).
+#[test]
+fn undo_over_a_style_as_the_session_ends_leaves_it_on_no_photo() {
+    let active = scratch("batch-undo-step-ending");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    let sent = [warm(40.0, &named), Command::Undo];
+    driven
+        .engine
+        .apply_edits(sent.map(|command| (Instant::now(), command)).to_vec());
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    for photo in &named {
+        assert!(!grained(photo), "{}", photo.display());
+    }
+    remove(&active);
+}
