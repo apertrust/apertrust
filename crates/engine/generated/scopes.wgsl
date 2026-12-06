@@ -303,7 +303,7 @@ fn main(@builtin(workgroup_id) group_0 : vec3<u32>, @builtin(local_invocation_id
                 var y_1 : f32 = luminance_0(rgb_1);
                 var pixels_2 : u32 = pixels_1 + u32(1);
                 var _S34 : i32;
-                if((any(((rgb_1 <= vec3<f32>(0.0f))))))
+                if((all(((rgb_1 <= vec3<f32>(0.0f))))))
                 {
                     _S34 = i32(1);
                 }

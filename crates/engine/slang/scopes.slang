@@ -16,13 +16,15 @@
 
 // The scopes (docs/gui.md, The scopes): the viewport's frame counted, as the window shows
 // it, after colorout and before any rounding to 8 bits. Always three totals: the pixels
-// counted, those with any of red, green and blue at or below 0, and those with any at or
-// above 1. While asked for, the histogram, 256 bins evenly spaced from 0 to 1 for red,
-// green, blue and luminance, and the waveform, 128 levels in each of 256 columns of the
-// frame for the same four. A value below 0 counts in the first bin or level, one at or
-// above 1 in the last. Luminance is the encoded relative luminance: the frame read as
-// sRGB, as the window shows it, Rec. 709's luminance of its linear light, encoded again,
-// so a grey pixel falls in the same bin in all four channels.
+// counted, the shadows, those with all of red, green and blue at or below 0, crushed, and
+// the highlights, those with any at or above 1. A saturated colour with a channel at 0 is
+// out of the display's gamut, not crushed, and is not a shadow. While asked for, the
+// histogram, 256 bins evenly spaced from 0 to 1 for red, green, blue and luminance, and
+// the waveform, 128 levels in each of 256 columns of the frame for the same four. A value
+// below 0 counts in the first bin or level, one at or above 1 in the last. Luminance is
+// the encoded relative luminance: the frame read as sRGB, as the window shows it, Rec.
+// 709's luminance of its linear light, encoded again, so a grey pixel falls in the same
+// bin in all four channels.
 //
 // And while asked for, the vectorscope, 128 × 128 cells over darktable's default
 // plane (src/libs/scopes/vectorscope.c, _vec_process), computed as darktable computes it:
@@ -38,9 +40,9 @@
 // no golden case and no derivatives.
 //
 // The frame holds no NaN or infinity, since every operation sanitises its input
-// (AGENTS.md). Were one there, an infinity would count in an end bin and its clipped
-// total, a NaN in a bin the GPU chooses and in neither total; no value can index outside
-// the counts.
+// (AGENTS.md). Were one there, an infinity would count in an end bin and in a total as a
+// finite value there does, a NaN in a bin the GPU chooses and in neither total; no value
+// can index outside the counts.
 
 import color;
 import pass;
@@ -218,7 +220,7 @@ void main(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV
                 float3 rgb = frame[at.y * width + at.x].rgb;
                 float y = luminance(rgb);
                 pixels += 1;
-                shadows += any(rgb <= 0.0) ? 1 : 0;
+                shadows += all(rgb <= 0.0) ? 1 : 0;
                 highlights += any(rgb >= 1.0) ? 1 : 0;
                 if (histogram)
                 {
