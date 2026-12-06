@@ -585,10 +585,10 @@ impl App {
             let zoom = photo.width() / pixels[0].max(1) as f32;
             adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
             adjust::name_marks(ui, area, photo, marks);
-            for (gesture, done) in gestures {
-                let number = self.send_gesture(gesture, done);
+            for step in gestures {
+                let number = self.send_gesture(step.gesture, step.done);
                 if let Some(mode) = self.mirror.photo_modes.active() {
-                    (self.adjust_said).sent(number, done, mode, &self.mirror.values);
+                    (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
                 }
             }
             let words = translator(ui.ctx());
