@@ -3,8 +3,9 @@ name: Nightly builds
 # Apertrust Nightly's packages, built each night from main, each on its own platform, and
 # published as the `nightly` pre-release, made again on the commit built
 # (docs/packaging.md, Nightly builds). Nothing is built when main has not changed since
-# the last nightly, unless a run by hand forces it; nothing is published when any build
-# fails, or from a branch other than main.
+# the last nightly, unless a run by hand forces it; nothing is published when a desktop
+# build fails, or from a branch other than main. A failing Android build publishes the
+# rest without its APK (decision 122: an Android bug holds back no release).
 on:
   schedule:
     - cron: "0 0 * * *"   # midnight UTC
@@ -27,6 +28,8 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_PACKAGER: 0.11.8
   CARGO_GENERATE_RPM: 0.21.1
+  # The cargo-ndk tools/package.sh --android checks for.
+  CARGO_NDK: 4.1.2
   # Downloaded, each checked against the SHA-256 its job gives: rustup where the Windows
   # Arm runner has none and in the Linux jobs' container, and appimagetool with its
   # runtime, which give the AppImages their update information.
@@ -309,9 +312,81 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Only after every build succeeded, and only from main.
+  # Apertrust Nightly's APK for Android tablets, experimental (decision 122), signed with
+  # its own key from the `nightly` environment, which deploys from main alone; a run from
+  # another branch takes no environment. Without the key, as in a fork or from a branch,
+  # nothing is built and the job succeeds with a notice: an APK signed with the runner's
+  # debug key, a new one each run, could never update an install. Its failure fails the
+  # job alone, shown in the run, and publish goes on without the APK.
+  android:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    environment: ${{ github.ref == 'refs/heads/main' && 'nightly' || '' }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Look for the key
+        id: key
+        env:
+          PRESENT: ${{ secrets.ANDROID_NIGHTLY_KEYSTORE_BASE64 != '' && secrets.ANDROID_NIGHTLY_KEYSTORE_PASSWORD != '' }}
+        run: |
+          echo "present=$PRESENT" >>"$GITHUB_OUTPUT"
+          if [ "$PRESENT" != true ]; then
+            echo "::notice title=No Android APK::The nightly environment's ANDROID_NIGHTLY_KEYSTORE_BASE64 and ANDROID_NIGHTLY_KEYSTORE_PASSWORD were not given to this run, so Apertrust Nightly's APK is not built."
+          fi
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          # The versionCode counts every commit (tools/package.sh).
+          fetch-depth: 0
+          persist-credentials: false
+      # The runner's NDK (ANDROID_NDK_HOME, else ANDROID_NDK_LATEST_HOME), SDK (ANDROID_HOME)
+      # and JDK (JAVA_HOME) serve; Gradle installs a missing SDK platform itself.
+      - if: steps.key.outputs.present == 'true'
+        run: cargo --version
+      - if: steps.key.outputs.present == 'true'
+        run: cargo install --locked cargo-ndk --version "$CARGO_NDK"
+      # Readable by this user alone, in the runner's temporary folder, deleted below.
+      - name: Decode the key
+        if: steps.key.outputs.present == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_NIGHTLY_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/nightly.p12"
+      # tools/package.sh passes the password to none of the build's tools in their
+      # environment, exporting it for apksigner; stdin is empty, so a wrong setup fails
+      # rather than waits for a prompt.
+      - name: Build and sign the APK
+        if: steps.key.outputs.present == 'true'
+        env:
+          APERTRUST_ANDROID_NIGHTLY_KEYSTORE: ${{ runner.temp }}/nightly.p12
+          APERTRUST_ANDROID_NIGHTLY_KEY_ALIAS: apertrust-nightly
+          APERTRUST_ANDROID_NIGHTLY_KEYSTORE_PASS: ${{ secrets.ANDROID_NIGHTLY_KEYSTORE_PASSWORD }}
+        run: tools/package.sh --android --nightly </dev/null
+      - name: Delete the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nightly.p12"
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-android
+          # The signed APK alone, never a debug one.
+          path: target/package/*/out/apertrust-nightly-*-android-arm64.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Disk space
+        if: always()
+        run: df -h /
+
+  # Only after every desktop build succeeded, with Android's APK when it built, and only
+  # from main.
   publish:
-    needs: [check, macos, windows, windows-arm, linux, linux-arm]
+    needs: [check, macos, windows, windows-arm, linux, linux-arm, android]
     if: needs.check.outputs.build == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -363,6 +438,13 @@ jobs:
 
           How to install each package, and open it unsigned: [Installation](https://github.com/$GH_REPO#installation).
           EOF
+          # Android's APK, when the night has one (the android job).
+          if compgen -G 'dist/*-android-arm64.apk' >/dev/null; then
+            cat >>notes.md <<EOF
+
+          The Android APK is experimental: Apertrust Nightly for tablets with Android 11 or later, installed by opening the downloaded APK on the tablet (sideloading), which Android asks you to allow for your browser or file manager. A phone, or a tablet with under 8 GB of memory, is refused as the app starts.
+          EOF
+          fi
           gh release delete nightly --yes --cleanup-tag || true
           gh release create nightly dist/* --target "$SHA" --title "Nightly build $date" \
             --notes-file notes.md --prerelease --latest=false
