@@ -26,7 +26,10 @@
 //!
 //! For `display.profile = system`, [`ScreenWatch`] follows the colour of the screen a window
 //! shows on, as the system tells it: the system converting the window itself, the screen's
-//! ICC profile, or not known ([`ScreenColour`]), waking the app when it changes.
+//! ICC profile, or not known ([`ScreenColour`]), waking the app when it changes. On
+//! Wayland it reads the colour-management protocol, `wp_color_management_v1`, never
+//! describing a window's surface, whose colour-management object the Vulkan driver takes
+//! for its swapchain.
 //!
 //! On macOS the app's Toolbar is the window's title bar: [`place_window_buttons`] centres
 //! the traffic lights in it, [`content_never_moves_window`] and [`start_window_drag`]
@@ -87,7 +90,7 @@
 
 #![allow(
     unsafe_code,
-    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal and the reading of its animation setting, the instance's named pipe, its server's user and the foreground right; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface; on Android, the activity's reference borrowed for JNI and its native method registered"
+    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal and the reading of its animation setting, the instance's named pipe, its server's user and the foreground right; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface and read its screen's colour; on Android, the activity's reference borrowed for JNI and its native method registered"
 )]
 
 mod alert;
@@ -106,6 +109,8 @@ mod popup_menu;
 mod screen_colour;
 mod shadow;
 mod title_bar;
+#[cfg(target_os = "linux")]
+mod wayland_colour;
 
 pub use alert::{AlertButton, ButtonRole, begin_alert};
 pub use console::attach_to_terminal;
@@ -154,6 +159,9 @@ pub enum Error {
     #[cfg(target_os = "linux")]
     #[error("Wayland events: {0}")]
     WaylandDispatch(#[from] wayland_client::DispatchError),
+    #[cfg(target_os = "linux")]
+    #[error("no thread: {0}")]
+    Thread(std::io::Error),
     #[cfg(target_os = "linux")]
     #[error("the window's shadow's memory: {0}")]
     ShadowMemory(#[from] std::io::Error),

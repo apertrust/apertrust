@@ -24,7 +24,8 @@
 //! screen changes, the window moved to another or its profile changed, and the app, woken,
 //! takes it with [`ScreenWatch::take`]: nothing is polled.
 //!
-//! A platform with no part of its own reports its screen unknown.
+//! Wayland's part is `wayland_colour`, through the colour-management protocol. A platform
+//! with no part of its own reports its screen unknown.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -58,6 +59,14 @@ pub struct ScreenWatch {
 enum Platform {
     /// Nothing: its answer is given once.
     Nothing,
+    #[cfg(target_os = "linux")]
+    Wayland(
+        #[expect(
+            dead_code,
+            reason = "kept until the watch is dropped, which stops its thread"
+        )]
+        crate::wayland_colour::Watch,
+    ),
 }
 
 impl ScreenWatch {
@@ -72,7 +81,7 @@ impl ScreenWatch {
     ) -> ScreenWatch {
         let report = Report::new(wake);
         let platform = platform(window, &report);
-        if report.never_sent() {
+        if matches!(platform, Platform::Nothing) && report.never_sent() {
             report.send(ScreenColour::Unknown {
                 why: format!(
                     "the screen's colour is not read on {}",
@@ -96,6 +105,14 @@ impl ScreenWatch {
 /// The platform's part that follows `window`'s screen, reporting to `report`: nothing where
 /// none reads it, which leaves the screen unknown.
 fn platform(window: &(impl HasWindowHandle + HasDisplayHandle), report: &Report) -> Platform {
+    #[cfg(target_os = "linux")]
+    match crate::wayland_colour::watch(window, report) {
+        Ok(Some(watch)) => return Platform::Wayland(watch),
+        Ok(None) => {}
+        Err(e) => report.send(ScreenColour::Unknown {
+            why: format!("Wayland's colour management failed: {e}"),
+        }),
+    }
     let _ = (window, report);
     Platform::Nothing
 }
