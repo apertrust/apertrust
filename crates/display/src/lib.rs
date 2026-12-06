@@ -24,6 +24,10 @@
 //! included, comes out oversaturated (the viewport spike). [`tag_window`] gives
 //! the layer its colour space back. Other platforms need nothing yet.
 //!
+//! For `display.profile = system`, [`ScreenWatch`] follows the colour of the screen a window
+//! shows on, as the system tells it: the system converting the window itself, the screen's
+//! ICC profile, or not known ([`ScreenColour`]), waking the app when it changes.
+//!
 //! On macOS the app's Toolbar is the window's title bar: [`place_window_buttons`] centres
 //! the traffic lights in it, [`content_never_moves_window`] and [`start_window_drag`]
 //! leave moving the window to the app, [`title_bar_double_click`] reads what a
@@ -99,6 +103,7 @@ mod motion;
 mod opened;
 mod pinch;
 mod popup_menu;
+mod screen_colour;
 mod shadow;
 mod title_bar;
 
@@ -117,6 +122,7 @@ pub use opened::{
 };
 pub use pinch::Pinch;
 pub use popup_menu::{Appearance, KeyEquivalent, MenuEntry, MenuItem, PopUpMenu, pop_up_menu};
+pub use screen_colour::{ScreenColour, ScreenWatch};
 pub use shadow::{Shadow, end_window_shadow, window_shadow};
 pub use title_bar::{
     DoubleClick, DragEvent, DragStart, WindowButtons, content_never_moves_window,
