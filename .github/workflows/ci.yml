@@ -27,6 +27,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # The cargo-about tools/credits.sh pins, for the credits' check.
+  CARGO_ABOUT: 0.9.3
 
 jobs:
   # Every check of .pre-commit-config.yaml, on every file: the quick ones always, the long
@@ -53,6 +55,9 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: pipx install pre-commit==4.7.0
+      # The credits' check runs cargo-about, which pre-commit cannot install: its binary
+      # needs the `cli` feature. rust-cache keeps it with ~/.cargo/bin.
+      - run: cargo install --locked cargo-about --version "$CARGO_ABOUT" --features cli
       # Every check, the manual stage's too, as CONTRIBUTING.md's command runs them; a
       # change to documentation alone skips the long ones. rustup installs the toolchain
       # pinned in rust-toolchain.toml on first use.

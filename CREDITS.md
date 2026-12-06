@@ -54,7 +54,7 @@ Most icons are derived from [Lucide](https://lucide.dev), © Lucide Icons and Co
 
 ## Components
 
-The libraries Apertrust and its command line are built from, on every platform, each under its own licence.
+The libraries Apertrust and its command line are built from, on every platform, each under its own licence. The full texts of these licences and the Android app's, with each component's own notice where it publishes one, are in `licences/components.md` in every package.
 
 <!-- components: written by tools/credits.sh, not by hand -->
 

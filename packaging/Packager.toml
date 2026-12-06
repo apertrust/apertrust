@@ -43,8 +43,9 @@ icons = [
 ]
 
 # The licences every package ships: the GPL, the components and their notices (also in
-# About), the fonts' OFL, which the binary compiles in, and Lucide's, whose icons it
-# draws. In the bundle's Contents/Resources, beside the executable on Windows, in
+# About), the fonts' OFL, which the binary compiles in, Lucide's, whose icons it draws,
+# and the components' licences in full, each with its own notice (tools/credits.sh).
+# In the bundle's Contents/Resources, beside the executable on Windows, in
 # usr/lib/apertrust in the AppImage and the .deb, which also has them in
 # usr/share/doc/apertrust, the prefix's.
 resources = [
@@ -52,6 +53,7 @@ resources = [
     { src = '@ROOT@/CREDITS.md', target = "CREDITS.md" },
     { src = '@ROOT@/crates/ui/assets/fonts/OFL.txt', target = "licences/OFL.txt" },
     { src = '@ROOT@/crates/ui/assets/icons/LICENSE-Lucide', target = "licences/LICENSE-Lucide" },
+    { src = '@ROOT@/licences/components.md', target = "licences/components.md" },
 ]
 
 # Every extension rawler decodes (apertrust_raw::extensions(), held to it by
