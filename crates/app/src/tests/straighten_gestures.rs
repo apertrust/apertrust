@@ -122,6 +122,26 @@ fn near(a: [f32; 2], b: [f32; 2]) -> bool {
     (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3
 }
 
+/// A frame as the app runs it: the open photo's number checked before it, `seen` the one
+/// the last frame saw (`App::raw_input_hook`, which the bench does not run).
+fn run_seeing_switch(harness: &mut Harness<'_, Bench>, seen: &mut Option<u64>) {
+    let open = harness.state().app.mirror.photo.open();
+    let_go_on_switch(&harness.ctx, open, seen, false);
+    harness.run();
+}
+
+/// The values the session reports through command `through`, every tool untouched but
+/// Rotate and perspective's rotation, `degrees`.
+fn rotated(degrees: f32, through: u64) -> Values {
+    let mut values = photo_values(0.0, through);
+    let ashift = values.tools.iter_mut().find(|t| t.tool == "ashift");
+    let rotation = (ashift.expect("Rotate and perspective").controls.iter_mut())
+        .find(|c| c.control == "rotation")
+        .expect("its rotation");
+    rotation.value = ControlValue::Number(degrees);
+    values
+}
+
 /// A drag on the photo is sent as Straighten's: a step at each move past the click's 6
 /// points, `done: false`, each from the press to the pointer in the photo's coordinates,
 /// then its release once, `done: true`; a press let go within them sends nothing.
@@ -218,14 +238,8 @@ fn a_drag_held_through_a_switch_never_reaches_the_next_photo() {
     use crate::testing::mirror::photo;
     let photo_area = photo_rect();
     let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
-    // Each frame as the app runs it: the open photo's number checked before it
-    // (`App::raw_input_hook`), which the bench does not run.
     let mut seen = harness.state().app.mirror.photo.open();
-    let mut run = |harness: &mut Harness<'_, Bench>| {
-        let open = harness.state().app.mirror.photo.open();
-        let_go_on_switch(&harness.ctx, open, &mut seen, false);
-        harness.run();
-    };
+    let mut run = |harness: &mut Harness<'_, Bench>| run_seeing_switch(harness, &mut seen);
     let from = photo_area.center();
     let press = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -545,15 +559,7 @@ fn the_live_region_says_the_rotation_once_the_release_is_reported() {
 fn a_drag_after_one_the_photo_mode_ended_says_its_own_change() {
     let photo = photo_rect();
     let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
-    let rotated = |degrees: f32, through: u64| {
-        let mut values = photo_values(0.0, through);
-        let ashift = values.tools.iter_mut().find(|t| t.tool == "ashift");
-        let rotation = (ashift.expect("Rotate and perspective").controls.iter_mut())
-            .find(|c| c.control == "rotation")
-            .expect("its rotation");
-        rotation.value = ControlValue::Number(degrees);
-        Event::Values(values)
-    };
+    let rotated = |degrees, through| Event::Values(rotated(degrees, through));
     let at = photo.center();
     let to = at + egui::vec2(40.0, 0.0);
     let press = |pos, pressed| egui::Event::PointerButton {
@@ -590,6 +596,71 @@ fn a_drag_after_one_the_photo_mode_ended_says_its_own_change() {
     assert_eq!(sent.last().map(|(_, done)| *done), Some(true), "{sent:?}");
     let release = harness.state().record.count();
     harness.state().queue(rotated(0.0, release));
+    harness.run();
+    harness.get_by_role_and_label(Role::Status, "Rotation +0.00°");
+}
+
+/// A drag's announcement compares against its own start, though a drag before it was let
+/// go with no release as the open photo changed, Straighten staying on: a drag on one photo
+/// held through a switch to one rotated 10°, then a drag there back to 0° says "Rotation
+/// +0.00°".
+#[test]
+fn a_drag_after_one_a_switch_let_go_says_its_own_change() {
+    use crate::testing::mirror::photo;
+    let photo_area = photo_rect();
+    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let mut seen = harness.state().app.mirror.photo.open();
+    let mut run = |harness: &mut Harness<'_, Bench>| run_seeing_switch(harness, &mut seen);
+    let at = photo_area.center();
+    let press = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    // A drag on the first photo, at 0°, held through the switch.
+    harness.hover_at(at);
+    run(&mut harness);
+    harness.event(press(at, true));
+    run(&mut harness);
+    harness.event(egui::Event::PointerMoved(at + egui::vec2(40.0, 0.0)));
+    run(&mut harness);
+    assert_eq!(gestures(&mut harness).len(), 1);
+    // The next photo, open and live at 10°, the button let go there.
+    harness.state().queue(Event::Opened(Photo {
+        path: "/photos/b.ARW".into(),
+        width: EXTENT[0],
+        height: EXTENT[1],
+        ..photo(2)
+    }));
+    let through = harness.state().record.count();
+    let values = Values {
+        extent: EXTENT,
+        ..rotated(10.0, through)
+    };
+    harness.state().queue(Event::Values(values));
+    harness.state().frame_shown(EXTENT);
+    run(&mut harness);
+    harness.event(press(at, false));
+    run(&mut harness);
+    assert_eq!(gestures(&mut harness), []);
+    // A drag on it back to 0°.
+    let steps = [at, at + egui::vec2(-40.0, 0.0)];
+    drag(
+        &mut harness,
+        PointerButton::Primary,
+        Modifiers::NONE,
+        steps,
+        2,
+    );
+    let sent = gestures(&mut harness);
+    assert_eq!(sent.last().map(|(_, done)| *done), Some(true), "{sent:?}");
+    let release = harness.state().record.count();
+    let values = Values {
+        extent: EXTENT,
+        ..rotated(0.0, release)
+    };
+    harness.state().queue(Event::Values(values));
     harness.run();
     harness.get_by_role_and_label(Role::Status, "Rotation +0.00°");
 }

@@ -129,13 +129,21 @@ struct Press {
     last: Option<Pos2>,
 }
 
+/// A gesture of a press, to be sent.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Step {
+    pub gesture: PhotoGesture,
+    /// Whether it is its press's first, which begins a new gesture whatever became of the
+    /// one before: a press dropped with no release, as the open photo changes
+    /// ([`let_go`]) or the photo mode ends under it, sends none.
+    pub first: bool,
+    /// Whether it is the release.
+    pub done: bool,
+}
+
 /// The gestures the presses on `response`, the area [`press_area`] registered, made this
-/// frame, each with whether it is done, in order.
-pub fn gestures(
-    ui: &egui::Ui,
-    response: &Response,
-    on: &Adjusting<'_>,
-) -> Vec<(PhotoGesture, bool)> {
+/// frame, in order.
+pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<Step> {
     let ctx = ui.ctx();
     let key = press_key();
     let mut press: Option<Press> = ctx.data(|d| d.get_temp(key));
@@ -209,14 +217,22 @@ pub fn gestures(
         let short = on.adjust.draws_line(p.secondary) && p.origin.distance(to) < LEAST_LINE;
         let to = if short { p.from } else { at(to) };
         if dragged && takes(on.adjust, p.secondary) {
-            sent.push((drag(&p, to), true));
+            sent.push(Step {
+                gesture: drag(&p, to),
+                first: p.last.is_none(),
+                done: true,
+            });
         }
     } else if let (Some(p), Some(pos)) = (press.as_mut(), pos)
         && (p.last.is_some() || pickers::dragging(p.origin, pos))
         && p.last != Some(pos)
     {
         if takes(on.adjust, p.secondary) {
-            sent.push((drag(p, at(pos)), false));
+            sent.push(Step {
+                gesture: drag(p, at(pos)),
+                first: p.last.is_none(),
+                done: false,
+            });
             p.last = Some(pos);
         } else {
             // A finger's primary drag the photo mode does not take.
@@ -349,7 +365,7 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
 #[derive(Debug, Default)]
 pub struct Said {
     /// The photo mode and its tool's values as the gesture began, until its release is
-    /// reported or the photo mode ends.
+    /// reported, the next gesture begins or the photo mode ends.
     before: Option<(PhotoModeRef, Vec<(&'static str, ControlValue)>)>,
     /// The release's command, once sent.
     done: Option<u64>,
@@ -358,22 +374,22 @@ pub struct Said {
 
 impl Said {
     /// Whether an Adjust photo mode is on, `on`: none forgets the gesture waiting and what
-    /// was said, as one the photo mode ended under never sends its release, so the next
-    /// compares against its own start.
+    /// was said, as one the photo mode ended under never sends its release.
     pub fn follow(&mut self, on: bool) {
         if !on {
             *self = Self::default();
         }
     }
 
-    /// The command numbered `number`, a gesture of `mode`, sent, `done` its release, with
-    /// `values` shown: the first of a gesture keeps the values it begins from.
-    pub fn sent(&mut self, number: u64, done: bool, mode: PhotoModeRef, values: &Values) {
-        if self.before.is_none() || self.done.is_some() {
+    /// The command numbered `number`, `step` of a gesture of `mode`, sent, with `values`
+    /// shown: the first of a gesture keeps the values it begins from, so each compares
+    /// against its own start, though the one before was dropped with no release.
+    pub fn sent(&mut self, number: u64, step: &Step, mode: PhotoModeRef, values: &Values) {
+        if step.first || self.before.is_none() {
             self.before = Some((mode, pickers::tool_values(mode, values)));
             self.done = None;
         }
-        if done {
+        if step.done {
             self.done = Some(number);
         }
     }
