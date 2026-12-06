@@ -1077,13 +1077,27 @@ impl Engine {
 
     /// [`Command::UndoBatch`] sent as the session ends, which starts no move of a batch:
     /// the remembered batch `batch` taken back on the active photo as in a turn, then
-    /// stopped on its other photos ([`Self::stop_latest`]), so the end carries it out on
-    /// no photo it has not reached (decision 109); one the session does not remember
-    /// refused.
+    /// stopped on its other photos ([`Self::stop_latest`]), so the end carries it out on no
+    /// photo it has not reached (decision 109); a batch of fields its own Undo no longer
+    /// moves on the active photo taken back there from the record the batch kept, as the
+    /// job's route takes it live ([`Self::move_live`]), and the take-back ended; one the
+    /// session does not remember refused.
     pub(super) fn undo_batch_ending(&mut self, batch: BatchId) -> Result<Effect, SessionError> {
         let pending = (self.remembered_batch(batch)).ok_or(SessionError::UnknownBatch { batch })?;
-        let (effect, _) = self.undo_batch_active(&pending, &mut Vec::new())?;
-        self.stop_latest(&pending, &mut Vec::new());
+        let events = &mut Vec::new();
+        let (mut effect, done) = self.undo_batch_active(&pending, events)?;
+        let moving = self.next_move(&pending, false, events);
+        // A photo of fields its own Undo did not move, changed since in its edit: taken back
+        // here, as no job will.
+        if let Some((active, false)) = &done
+            && pending.change.sets_fields()
+            && let Some(photo) = moving.to_come(active)
+        {
+            let moved = self.move_live(&moving, &photo, false, events);
+            effect.render |= moved.render;
+            effect.save |= moved.save;
+        }
+        events.extend(moving.end(true));
         Ok(effect)
     }
 
@@ -1136,23 +1150,7 @@ impl Engine {
         active: Option<(&Path, bool)>,
         events: &mut Vec<Event>,
     ) {
-        // The batch's latest move, whose changed photos this one moves, and where it moved
-        // the batch the same way those whose write failed or kept changing: a photo an Undo
-        // skipped is none Redo puts back.
-        let source = self.stop_latest(pending, events);
-        let action = match redo {
-            true => BatchAction::PutBack,
-            false => BatchAction::TakenBack,
-        };
-        // The photos it reached so far, with a rating's records, which it moves; a running
-        // job's are read again as this one's job starts, after it.
-        let what = (pending.batch, pending.change.clone(), action);
-        let mut moving = Pending::new(what, self.applied, Vec::new());
-        moving.count = pending.count;
-        moving.join(&source, None);
-        moving.state().from = Some(source);
-        let moving = Arc::new(moving);
-        pending.state().latest = Some(Arc::clone(&moving));
+        let moving = self.next_move(pending, redo, events);
         // A photo of fields its own move did not move, opened since in a session of its own
         // or changed since in its edit: left to the job, whose route reaches it live from the
         // record the batch kept.
@@ -1180,6 +1178,36 @@ impl Engine {
         // them.
         self.batches.pending.push(moving);
         events.extend(self.start_waiting());
+    }
+
+    /// The batch `pending`'s next move, a take-back, or a put-back where `redo`, its latest
+    /// stopped first ([`Self::stop_latest`]): to come on the photos that one changed, with a
+    /// rating's records of them, as [`Pending::join`] takes them, and the batch's latest
+    /// from now; not yet started.
+    fn next_move(
+        &mut self,
+        pending: &Arc<Pending>,
+        redo: bool,
+        events: &mut Vec<Event>,
+    ) -> Arc<Pending> {
+        // The batch's latest move, whose changed photos this one moves, and where it moved
+        // the batch the same way those whose write failed or kept changing: a photo an Undo
+        // skipped is none Redo puts back.
+        let source = self.stop_latest(pending, events);
+        let action = match redo {
+            true => BatchAction::PutBack,
+            false => BatchAction::TakenBack,
+        };
+        // The photos it reached so far, with a rating's records, which it moves; a running
+        // job's are read again as this one's job starts, after it.
+        let what = (pending.batch, pending.change.clone(), action);
+        let mut moving = Pending::new(what, self.applied, Vec::new());
+        moving.count = pending.count;
+        moving.join(&source, None);
+        moving.state().from = Some(source);
+        let moving = Arc::new(moving);
+        pending.state().latest = Some(Arc::clone(&moving));
+        moving
     }
 
     /// The batch `pending`'s latest move, its applying or a take-back or put-back since,
