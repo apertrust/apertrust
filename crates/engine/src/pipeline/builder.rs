@@ -97,11 +97,11 @@ pub(super) fn build(
     let detail = match (pipe, region) {
         (Pipe::Detail { scale, .. }, Some(scaled)) if scale < 1.0 => {
             // With geometry, the scale `regions` worked out; without, the output is the
-            // developed image's stage. Both from `detail_scale`.
+            // developed image's stage. Both from `detail_fitted` and `detail_scale`.
             let (whole, context_scale) = match regions {
                 Some(regions) => (regions.start.scaled, regions.start.scale),
                 None => (
-                    at_scale(stage, scale),
+                    at_scale(stage, detail_fitted(stage, scale, at.as_region)),
                     detail_scale(stage, scale, at.as_region),
                 ),
             };

@@ -488,9 +488,8 @@ fn a_detail_with_haze_removal_before_a_crop_equals_the_exports_region() {
     // Before crop's window haze removal estimates over the window alone, as the region's
     // plan has it: the detail's whole-image plan and its round's tiles are told that
     // window too, as an export's first round is, so they size its scratch alike (#1116).
-    // At 100% the export's pixels, its round whole and in tiles; at 37% the fitted
-    // viewport's at the scale, which estimates over the window at its own scale; not at
-    // 50%, where a crop alone already differs from the fitted viewport (#1232).
+    // At 100% the export's pixels, its round whole and in tiles; below it the fitted
+    // viewport's at the scale, which estimates over the window at its own scale.
     let gpu = gpu();
     let scene = bayer();
     let mut instances = scene.adding(&[], &hazeremoval::HazeRemoval, haze_removal());
@@ -499,8 +498,9 @@ fn a_detail_with_haze_removal_before_a_crop_equals_the_exports_region() {
     equals_the_exports_regions(&gpu, &scene, &instances, &haze);
     let limits = tiling_budget(&gpu, &scene, &instances, 1.0);
     equals_the_exports_regions_within(&gpu, &scene, &instances, &limits, &haze);
-    let scale = BELOW_100[1];
-    equals_the_fitted_regions_within(&gpu, &scene, &instances, scale, &Limits::NONE, &haze);
+    for scale in BELOW_100 {
+        equals_the_fitted_regions_within(&gpu, &scene, &instances, scale, &Limits::NONE, &haze);
+    }
 }
 
 #[test]
@@ -946,6 +946,40 @@ fn a_detail_reads_demosaics_image_in_place() {
 }
 
 #[test]
+fn a_detail_plans_its_whole_output_where_no_fitted_viewport_has_its_size() {
+    // At 70% the Bayer raw's 84 × 62 is 59 × 43 and, cropped, 75 × 49 is 53 × 34; a
+    // viewport fitted to either is a pixel narrower, 58 × 43 and 52 × 34. The view places
+    // the region in the first, so the detail's output is it, its stages at 70%.
+    let scene = bayer();
+    for crop in [false, true] {
+        let mut instances = scene.with(&[]);
+        if crop {
+            instances.push(crop_off_the_corner());
+        }
+        let extent = scene.plan(&instances, Pipe::Export).unwrap().extent();
+        let source = {
+            let plan = scene.plan(&instances, VIEWPORT).unwrap();
+            plan.operations[plan.cached[0]].output_desc
+        };
+        let scale = 0.7;
+        let [width, height] = at_scale(extent, scale);
+        let pipe = Pipe::Detail {
+            region: [0, 0, width, height],
+            scale,
+        };
+        let planned = pipeline::plan(&instances, &scene.image(), source, pipe, &Limits::NONE);
+        let plan = planned.unwrap_or_else(|error| panic!("crop {crop}: {error:?}"));
+        let output = plan.operations.last().unwrap().output_desc;
+        assert_eq!(
+            [output.width, output.height],
+            [width, height],
+            "crop {crop}"
+        );
+        assert_eq!(output.scaled_extent, [width, height], "crop {crop}");
+    }
+}
+
+#[test]
 fn a_detail_refuses_a_region_or_a_scale_it_cannot_render() {
     let scene = bayer();
     let instances = scene.with(&[]);
@@ -1091,6 +1125,28 @@ fn a_detail_below_100_equals_the_fitted_viewport_at_its_scale() {
         (plan.operations[0].id, &plan.cached[..]),
         ("downscale", &[0][..])
     );
+}
+
+#[test]
+fn a_detail_below_100_with_a_crop_equals_the_fitted_viewport_at_its_scale() {
+    // The crop leaves the Bayer raw 75 × 49, whose fitted viewport of 38 × 25 at 50% fits
+    // it at 38/75, its demosaic stage 43 × 31 rather than 42 × 31: the detail's stages are
+    // at that scale too, and so are those of bloom's round after the crop, which its plans
+    // keep.
+    let gpu = gpu();
+    for scene in [bayer(), x_trans()] {
+        let bloom = bloom::values(&bloom::Settings::default());
+        for (mut instances, rounds) in [
+            (scene.with(&[]), &[][..]),
+            (scene.adding(&[], &bloom::Bloom, bloom), &["bloom"]),
+        ] {
+            instances.push(crop_off_the_corner());
+            for scale in BELOW_100 {
+                let limits = &Limits::NONE;
+                equals_the_fitted_regions_within(&gpu, &scene, &instances, scale, limits, rounds);
+            }
+        }
+    }
 }
 
 #[test]

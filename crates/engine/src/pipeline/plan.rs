@@ -810,23 +810,33 @@ pub fn plan(
 /// How a detail's region plans its operations below 1 (decision 99), which its
 /// whole-image plan and its rounds, planned with the operations up to the one whose
 /// results they are, follow ([`plan_as`]): whether it offers an operation that computes
-/// its whole-image results at full resolution demosaic's image, and the scale its
-/// operations run at, [`ImageContext::scale`]. A geometry after that operation, which
-/// those plans leave out, leaves the region's at the detail's scale, and its scale
-/// taken from the output's width after the geometry, as it leaves the fitted
-/// viewport's.
+/// its whole-image results at full resolution demosaic's image, the scale its
+/// operations run at, [`ImageContext::scale`], and the one its stages are sized at. A
+/// geometry after that operation, which those plans leave out, leaves the region's at
+/// the detail's scale, and its scale taken from the output's width after the geometry,
+/// as it leaves the fitted viewport's.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct AsRegion {
     pub(crate) full_resolution: bool,
     pub(crate) scale: f32,
+    /// The scale its stages are sized at ([`detail_fitted`]).
+    pub(crate) fitted: f64,
 }
 
 impl AsRegion {
     /// How `region`, a detail's plan, plans its operations.
     pub(crate) fn of(region: &Plan) -> Self {
+        let scale = match region.pipe {
+            Pipe::Detail { scale, .. } => scale,
+            _ => 1.0,
+        };
+        let last = region.operations.last();
         Self {
             full_resolution: (region.operations.iter()).any(|op| op.full_resolution.is_some()),
-            scale: region.operations.last().map_or(1.0, |op| op.scale),
+            scale: last.map_or(1.0, |op| op.scale),
+            fitted: last.map_or(scale, |op| {
+                detail_fitted(op.output_desc.extent, scale, None)
+            }),
         }
     }
 }
