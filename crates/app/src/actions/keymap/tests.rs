@@ -177,7 +177,6 @@ fn conflicts_follow_the_matching_rules() {
 fn the_keys_kept_for_later_features_are_free() {
     let kept = [
         Key::Backslash,
-        Key::J,
         Key::O,
         Key::W,
         Key::B,

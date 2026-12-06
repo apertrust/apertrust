@@ -524,7 +524,7 @@ pub static MENUS: [Menu; 8] = [
                 item(ActionId::ZOOM_100),
             ],
             // What is drawn over the photo.
-            &[Entry::Submenu(&GUIDES)],
+            &[item(ActionId::CLIPPING), Entry::Submenu(&GUIDES)],
             // The browser bar's menus (`docs/gui.md`, The browser bar).
             &[
                 Entry::Submenu(&SORT_BY),

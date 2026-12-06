@@ -291,7 +291,7 @@ The foundation of Phase 6's MCP, laid now so every command added from here on is
 ### Scopes
 
 - [x] Histogram, waveform, RGB parade and vectorscope, counted on the GPU after each frame, with clipping totals (decision 19).
-- [ ] Clipping overlays on the photo: the overlays and the Scopes' toggles built; Clipping warnings (J) and its Toolbar button to come.
+- [ ] Clipping overlays on the photo: the overlays, the Scopes' toggles and Clipping warnings (J) built; its Toolbar button to come.
 
 ### Folder mode
 

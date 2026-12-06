@@ -1783,6 +1783,11 @@ action-background-dark = Dark
 action-background-medium = Medium
 action-background-light = Light
 action-background-white = White
+# View › Clipping Warnings, J: both of the photo's clipping overlays on or off; then each
+# alone, the Toolbar list's items.
+action-clipping = Clipping warnings
+action-clipping-highlights = Highlights
+action-clipping-shadows = Shadows
 # View › Guides (decision 92): Guides on or off, darktable's guide types, its flips.
 action-guides = Guides
     .toolbar = Guides

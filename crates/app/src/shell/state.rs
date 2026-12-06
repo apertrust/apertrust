@@ -72,6 +72,15 @@ impl Shell {
                 (ActionId::TOOLBAR_LABELS, self.labels_shown()),
                 (ActionId::SHOW_HIDDEN_TOOLS, self.workspace.show_hidden),
                 (ActionId::GUIDES, self.guides),
+                (
+                    ActionId::CLIPPING,
+                    self.scopes.highlight_clipping && self.scopes.shadow_clipping,
+                ),
+                (
+                    ActionId::CLIPPING_HIGHLIGHTS,
+                    self.scopes.highlight_clipping,
+                ),
+                (ActionId::CLIPPING_SHADOWS, self.scopes.shadow_clipping),
                 (ActionId::TOUCH_MODE, self.mode == Mode::Touch),
             ]),
             view_only: false,
