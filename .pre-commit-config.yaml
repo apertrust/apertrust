@@ -141,12 +141,14 @@ repos:
         language: system
         files: (\.(md|rs)$|^(docs|tools|\.github/ISSUE_TEMPLATE)/|^\.github/(docs-only-paths\.txt|pull_request_template\.md)$)
         pass_filenames: false
-      # CREDITS.md's list of components, as Cargo.lock has them.
+      # CREDITS.md's list of components, as Cargo.lock has them, and their licences' texts,
+      # licences/components.md, with the pinned cargo-about, installed by hand
+      # (tools/credits.sh says how).
       - id: credits
-        name: CREDITS.md's components
+        name: CREDITS.md's components and their licences
         entry: tools/credits.sh --check
         language: system
-        files: ((^|/)Cargo\.(toml|lock)|^CREDITS\.md|^tools/credits\.sh)$
+        files: ((^|/)Cargo\.(toml|lock)|^(CREDITS\.md|about\.toml|licences/components\.md|tools/(credits\.sh|licences\.hbs)))$
         pass_filenames: false
       # Each crate's dependencies, as its manifest declares them, against its place in the
       # layers.

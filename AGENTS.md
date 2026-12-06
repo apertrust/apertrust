@@ -94,7 +94,9 @@ tools/check-windows-paths.sh --changed REVS   # the files a diff changes that th
 pre-commit run build-script-cfgs --all-files   # a build script's platform #[cfg], unmarked, that clippy elsewhere never sees
 pre-commit run crate-deps --all-files      # a crate depending on one its layer does not allow, tools/check-crate-deps.py (CI)
 pre-commit run code-size --all-files       # a file, struct or inline test module past its prompt with no reason, tools/check-code-size.py (CI)
-tools/credits.sh [--check]                 # CREDITS.md from Cargo.lock; --check fails when stale (CI)
+tools/credits.sh [--check]                 # CREDITS.md and licences/components.md, the licences' texts, from Cargo.lock;
+                                           # --check fails when either is stale (CI)
+                                           # (install: cargo install --locked cargo-about --version 0.9.3 --features cli)
 tools/package.sh [--finder-layout] [--nightly] # this platform's packages into target/package/<target>/out;
                                            # --nightly: Apertrust Nightly's, as the nightly builds are
                                            # (install: cargo install --locked cargo-packager --version 0.11.8;
