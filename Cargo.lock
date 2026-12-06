@@ -357,6 +357,7 @@ name = "apertrust-display"
 version = "0.0.0"
 dependencies = [
  "android-activity",
+ "async-io",
  "block2 0.6.2",
  "jni",
  "objc2 0.6.5",
@@ -373,6 +374,8 @@ dependencies = [
  "wayland-protocols",
  "windows-sys 0.101.0",
  "winit",
+ "x11rb",
+ "zbus",
 ]
 
 [[package]]
