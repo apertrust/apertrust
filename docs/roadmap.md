@@ -174,7 +174,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 
 - [x] The viewport in sRGB, the Mac's window tagged sRGB for ColorSync.
 - [x] Display colour (decision 26): the photo and the interface converted to the display's profile on the way to the screen, at egui's output and in the viewport's shader, from `display.profile`.
-- [ ] Display colour from the system: each platform's monitor profile, a window moving to another screen, and no second conversion where the system converts (decision 26).
+- [ ] Display colour from the system: each platform's monitor profile, a window moving to another screen, and no second conversion where the system converts (decision 26). Wayland built.
 - [ ] A zoom never refused (decision 116): where the detail cannot render, the fitted frame enlarged to the zoom, or the last frame where that fails too, the zoom value marked ⚠ with the reason, `SessionError::Zoom` gone; then each known cause fixed in its own issue (#771, #832, #833, #840).
 - [x] The tool layer with bindings (`apertrust-tools`, decision 28) and `.apxmp` version 1.
 - [x] A tool panel drawn from each tool's definition (decisions 29 and 42): darktable's page, its tabs and collapsible groups, sliders that show values as darktable writes them, choices that list only what the photo allows.
