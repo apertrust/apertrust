@@ -537,3 +537,59 @@ fn the_live_region_says_the_rotation_once_the_release_is_reported() {
     harness.run();
     harness.get_by_role_and_label(Role::Status, "Rotation +3.40°");
 }
+
+/// A drag's announcement compares against its own start, though a drag before it ended
+/// with the photo mode, its release never sent: Straighten turned off while the button is
+/// held, then on again, the next drag back to 0° says "Rotation +0.00°".
+#[test]
+fn a_drag_after_one_the_photo_mode_ended_says_its_own_change() {
+    let photo = photo_rect();
+    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let rotated = |degrees: f32, through: u64| {
+        let mut values = photo_values(0.0, through);
+        let ashift = values.tools.iter_mut().find(|t| t.tool == "ashift");
+        let rotation = (ashift.expect("Rotate and perspective").controls.iter_mut())
+            .find(|c| c.control == "rotation")
+            .expect("its rotation");
+        rotation.value = ControlValue::Number(degrees);
+        Event::Values(values)
+    };
+    let at = photo.center();
+    let to = at + egui::vec2(40.0, 0.0);
+    let press = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    // A drag from 0° to 10°, the photo mode ended under it.
+    harness.hover_at(at);
+    harness.run();
+    harness.event(press(at, true));
+    harness.run();
+    harness.event(egui::Event::PointerMoved(to));
+    harness.run();
+    assert_eq!(gestures(&mut harness).len(), 1);
+    let step = harness.state().record.count();
+    harness.state().queue(rotated(10.0, step));
+    harness.run();
+    told(&mut harness, None);
+    harness.event(press(to, false));
+    harness.run();
+    told_on(&mut harness);
+    // The next drag, from 10° back to 0°.
+    let steps = [at, at + egui::vec2(-40.0, 0.0)];
+    drag(
+        &mut harness,
+        PointerButton::Primary,
+        Modifiers::NONE,
+        steps,
+        2,
+    );
+    let sent = gestures(&mut harness);
+    assert_eq!(sent.last().map(|(_, done)| *done), Some(true), "{sent:?}");
+    let release = harness.state().record.count();
+    harness.state().queue(rotated(0.0, release));
+    harness.run();
+    harness.get_by_role_and_label(Role::Status, "Rotation +0.00°");
+}

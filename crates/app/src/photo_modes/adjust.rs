@@ -349,7 +349,7 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
 #[derive(Debug, Default)]
 pub struct Said {
     /// The photo mode and its tool's values as the gesture began, until its release is
-    /// reported.
+    /// reported or the photo mode ends.
     before: Option<(PhotoModeRef, Vec<(&'static str, ControlValue)>)>,
     /// The release's command, once sent.
     done: Option<u64>,
@@ -357,6 +357,15 @@ pub struct Said {
 }
 
 impl Said {
+    /// Whether an Adjust photo mode is on, `on`: none forgets the gesture waiting and what
+    /// was said, as one the photo mode ended under never sends its release, so the next
+    /// compares against its own start.
+    pub fn follow(&mut self, on: bool) {
+        if !on {
+            *self = Self::default();
+        }
+    }
+
     /// The command numbered `number`, a gesture of `mode`, sent, `done` its release, with
     /// `values` shown: the first of a gesture keeps the values it begins from.
     pub fn sent(&mut self, number: u64, done: bool, mode: PhotoModeRef, values: &Values) {
