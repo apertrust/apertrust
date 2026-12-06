@@ -147,7 +147,7 @@ The refusals left are accepted on a tablet as on a software GPU:
   - `versionName` is the build's version ([0044](0044-logging-the-banner-and-versions.md));
   - `versionCode` is the number of commits in the build's history, which rises with every build of main.
 - **The licences** go in the package's assets, as every package ships them, and About shows them.
-- **Where they are published:** the APKs go on GitHub's releases and in the nightly pre-release alone, signed with a release key the maintainer holds; Apertrust Nightly has a key of its own. An installed app's updates can never change their key. The keys never enter the repository: `tools/package.sh --android` signs with the keystore its variables name, and with none builds the debug APK, signed with the SDK's debug key, as contributors do. F-Droid is not planned. Google Play is decided once the app is in use, since it would need the Storage Access Framework backend (Opening photos).
+- **Where they are published:** the APKs go on GitHub's releases and in the nightly pre-release alone, signed with a release key the maintainer holds; Apertrust Nightly has a key of its own. An installed app's updates can never change their key. The keys never enter the repository: `tools/package.sh --android` signs with the keystore its variables name, and with none builds the debug APK, signed with the SDK's debug key, as contributors do; the nightly builds sign Apertrust Nightly's with its key from a GitHub environment that deploys from main alone, and publish none without it. F-Droid is not planned. Google Play is decided once the app is in use, since it would need the Storage Access Framework backend (Opening photos).
 
 ### The build steps
 
