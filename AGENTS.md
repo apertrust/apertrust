@@ -99,7 +99,8 @@ tools/package.sh [--finder-layout] [--nightly] # this platform's packages into t
                                            # --nightly: Apertrust Nightly's, as the nightly builds are
                                            # (install: cargo install --locked cargo-packager --version 0.11.8;
                                            # on Linux, cargo-generate-rpm --version 0.21.1 too)
-tools/package.sh --android                 # the experimental Android app's debug APK, from any desktop (docs/packaging.md, Android)
+tools/package.sh --android                 # the experimental Android app's APK, from any desktop, signed with the key
+                                           # APERTRUST_ANDROID_KEYSTORE names, else the debug APK (docs/packaging.md, Android)
                                            # (install: cargo install --locked cargo-ndk --version 4.1.2; the NDK and SDK)
 tools/build-icons.sh                       # the app icon's PNGs, .icns and .ico from its SVGs; commit them
 tools/build-dmg-background.sh              # the disk image's background.tiff from its SVG, on a Mac; commit it (docs/packaging.md)

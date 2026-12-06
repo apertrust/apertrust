@@ -49,14 +49,21 @@
 # The version is the build's, as `--version` prints it: from git, or APERTRUST_VERSION
 # when a packager sets it (decision 44).
 #
-# --android builds the experimental Android app's debug APK from any desktop platform
+# --android builds the experimental Android app's APK from any desktop platform
 # (decision 122; docs/packaging.md, Android), outside cargo-packager, which has no Android
 # target: cargo-ndk builds libapertrust.so for arm64-v8a at API level 30, and the Gradle
 # project in packaging/android packages it with GameActivity, into
-# target/package/aarch64-linux-android/out/apertrust-<version>-android-arm64-debug.apk.
-# It needs cargo-ndk 4.1.2, the NDK (ANDROID_NDK_HOME, or CI's ANDROID_NDK_LATEST_HOME), the SDK
-# (ANDROID_HOME) and a JDK 17 or later (JAVA_HOME, or java on the PATH); the pinned Gradle
-# is downloaded into external/, its checksum verified.
+# target/package/aarch64-linux-android/out. With a key given, the release APK,
+# apertrust-<version>-android-arm64.apk, aligned by zipalign and signed by apksigner;
+# without one, the debug APK, apertrust-<version>-android-arm64-debug.apk, signed with the
+# SDK's debug key. The key is in the keystore APERTRUST_ANDROID_KEYSTORE names, under the
+# alias APERTRUST_ANDROID_KEY_ALIAS, its password asked for by apksigner, or read by it from
+# APERTRUST_ANDROID_KEYSTORE_PASS when that is set, so that the script never holds it. The
+# versionCode is the count of commits in the build's history, so a shallow clone is refused,
+# and every APK's library is checked for 16 KB pages. It needs cargo-ndk 4.1.2, the NDK
+# (ANDROID_NDK_HOME, or CI's ANDROID_NDK_LATEST_HOME), the SDK (ANDROID_HOME) with
+# build-tools 35 or later, and a JDK 17 or later (JAVA_HOME, or java on the PATH); the
+# pinned Gradle is downloaded into external/, its checksum verified.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -68,6 +75,19 @@ GENERATE_RPM=0.21.1
 # The oldest macOS the bundle runs on, as packaging/macos/Info.plist says, for both
 # architectures' builds.
 export MACOSX_DEPLOYMENT_TARGET=11.0
+
+usage() {
+    cat <<'EOF'
+usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]
+       tools/package.sh --android
+
+--android builds the release APK, signed with the key these name:
+  APERTRUST_ANDROID_KEYSTORE        the keystore
+  APERTRUST_ANDROID_KEY_ALIAS       its key's alias
+  APERTRUST_ANDROID_KEYSTORE_PASS   its password; unset, apksigner asks for it
+With no keystore given, it builds the debug APK, signed with the SDK's debug key.
+EOF
+}
 
 finder_layout=false
 nightly=false
@@ -82,9 +102,12 @@ while [[ $# -gt 0 ]]; do
         only=${2:?--target needs a target triple}
         shift
         ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
     *)
-        echo "usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]" >&2
-        echo "       tools/package.sh --android" >&2
+        usage >&2
         exit 2
         ;;
     esac
@@ -97,15 +120,56 @@ CARGO_NDK=4.1.2
 GRADLE=9.9.3
 GRADLE_SHA=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
 
-# The Android app's debug APK (--android), then nothing else.
+# The Android app's APK (--android), then nothing else: the release APK signed with the
+# key the variables name, or without one the debug APK.
 package_android() {
+    # A signing password given is not passed to the build's tools in their environment:
+    # unexported before any of them runs, and exported again for apksigner alone.
+    export -n APERTRUST_ANDROID_KEYSTORE_PASS APERTRUST_ANDROID_NIGHTLY_KEYSTORE_PASS
     local ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}
     if [[ -z "$ndk" ]]; then
         echo "error: the NDK is needed: set ANDROID_NDK_HOME" >&2
         exit 1
     fi
-    if [[ -z "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" ]]; then
+    local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+    if [[ -z "$sdk" ]]; then
         echo "error: the Android SDK is needed: set ANDROID_HOME" >&2
+        exit 1
+    fi
+    # The newest build-tools but previews, whose zipalign aligns and checks for 16 KB pages
+    # (-P) since 35.
+    local tools=
+    if [[ -d "$sdk/build-tools" ]]; then
+        tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d ! -name '*-rc*' |
+            sort -V | tail -1)
+    fi
+    local found=${tools##*/}
+    local major=${found%%.*}
+    if [[ ! "$major" =~ ^[0-9]+$ ]] || ((major < 35)); then
+        echo "error: the SDK's build-tools 35 or later are needed (found: ${found:-none})" >&2
+        exit 1
+    fi
+    # apksigner is a shell script, but in Windows' SDK apksigner.bat, which bash finds only by
+    # its full name; Git Bash runs it as Windows runs a batch file, through cmd, the exported
+    # variable --ks-pass names reaching it. zipalign is zipalign.exe there, which bash finds.
+    local apksigner=$tools/apksigner
+    [[ -f "$apksigner" ]] || apksigner=$tools/apksigner.bat
+    # The versionCode, the count of commits in the build's history, which a shallow clone
+    # does not have.
+    if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" != false ]]; then
+        echo "error: the versionCode is the count of commits, which needs a clone with its" >&2
+        echo "  history: fetch it with \`git fetch --unshallow --tags\`" >&2
+        exit 1
+    fi
+    local code
+    code=$(git rev-list --count HEAD)
+
+    # The variables that name the key.
+    local package=apertrust keys=APERTRUST_ANDROID
+    local keystore_var=${keys}_KEYSTORE alias_var=${keys}_KEY_ALIAS pass_var=${keys}_KEYSTORE_PASS
+    local keystore=${!keystore_var:-}
+    if [[ -n "$keystore" ]] && [[ ! -f "$keystore" ]]; then
+        echo "error: $keystore_var names no file: $keystore" >&2
         exit 1
     fi
     local installed
@@ -168,13 +232,43 @@ package_android() {
 
     # Written afresh: Gradle's packager otherwise updates the last APK in place, leaving the
     # room the library's old copy took. Every dependency is checked against
-    # packaging/android/gradle/verification-metadata.xml.
-    rm -f packaging/android/app/build/outputs/apk/debug/app-debug.apk
-    "$gradle/bin/gradle" --no-daemon -q -p packaging/android \
-        -PjniLibs="$libs" -PversionName="$full" assembleDebug
+    # packaging/android/gradle/verification-metadata.xml. With a key, the release build,
+    # which Gradle leaves unsigned, then aligned and signed here.
+    local task=assembleDebug built=packaging/android/app/build/outputs/apk/debug/app-debug.apk
+    if [[ -n "$keystore" ]]; then
+        task=assembleRelease
+        built=packaging/android/app/build/outputs/apk/release/app-release-unsigned.apk
+    fi
+    rm -f "$built"
+    "$gradle/bin/gradle" --no-daemon -q -p packaging/android -PjniLibs="$libs" \
+        -PversionName="$full" -PversionCode="$code" "$task"
 
-    local apk=$stage/out/apertrust-${full%%[~-]*}-android-arm64-debug.apk
-    cp packaging/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+    local apk=$stage/out/$package-${full%%[~-]*}-android-arm64
+    if [[ -n "$keystore" ]]; then
+        apk=$apk.apk
+        # Aligned before it is signed, as the signature covers the alignment: the library,
+        # stored uncompressed, on a 16 KB page, the rest on 4 bytes. The password is exported
+        # for apksigner, given the variable's name, never its value, or else asked for.
+        "$tools/zipalign" -f -P 16 4 "$built" "$stage/aligned.apk"
+        local alias=${!alias_var:-} sign=(--ks "$keystore")
+        [[ -n "$alias" ]] && sign+=(--ks-key-alias "$alias")
+        if [[ -n "${!pass_var:-}" ]]; then
+            export "${pass_var?}"
+            sign+=(--ks-pass "env:$pass_var")
+        fi
+        "$apksigner" sign "${sign[@]}" --out "$apk" "$stage/aligned.apk"
+        export -n "${pass_var?}"
+        rm -f "$stage/aligned.apk"
+    else
+        apk=$apk-debug.apk
+        cp "$built" "$apk"
+    fi
+    "$apksigner" verify "$apk"
+    # The library on a 16 KB page, as Android 15's devices with 16 KB pages need.
+    if ! "$tools/zipalign" -c -P 16 4 "$apk" >/dev/null; then
+        echo "error: $apk is not aligned for 16 KB pages: zipalign -c -v -P 16 4 says why" >&2
+        exit 1
+    fi
     echo "$apk"
 }
 

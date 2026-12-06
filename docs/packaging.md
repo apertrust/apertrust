@@ -1,6 +1,6 @@
 # Packaging
 
-How Apertrust becomes a package a person installs on macOS, Windows and Linux, and, experimental, on Android tablets: what each package holds, how to build one, and what is still missing (decisions 68 and 122). Android's debug APK is built outside cargo-packager, by Gradle (below, Android, experimental).
+How Apertrust becomes a package a person installs on macOS, Windows and Linux, and, experimental, on Android tablets: what each package holds, how to build one, and what is still missing (decisions 68 and 122). Android's APK is built outside cargo-packager, by Gradle (below, Android, experimental).
 
 One tool builds every package, [cargo-packager](https://github.com/crabnebula-dev/cargo-packager), from one file, `packaging/Packager.toml`, but the `.rpm`, which cargo-packager does not make: [cargo-generate-rpm](https://github.com/cat-in-136/cargo-generate-rpm) builds it from `packaging/linux/rpm.toml`. `tools/package.sh` builds the release binaries for the computer it runs on, fills in the version and runs them. Both are build tools, installed on the machine that packages; nothing of them is compiled into Apertrust or shipped with it.
 
@@ -177,18 +177,42 @@ Planned with MCP (Phase 6; decision 108): `apertrust-mcp`, the MCP server an age
 
 ## Android, experimental
 
-The app runs on an Android tablet, experimental (decision 122, steps 1 to 4): a debug APK, `apertrust-<version>-android-arm64-debug.apk`, signed with the SDK's debug key, for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later. Its `versionName` is the build's version; no release APK, no Apertrust Nightly and no version code yet: those are step 6.
+The app runs on an Android tablet, experimental (decision 122, steps 1 to 4, and step 6's release APK): an APK for arm64 (`arm64-v8a`) and Android 11 (API level 30) or later.
+
+| APK | App id and name | Signed with |
+| --- | --- | --- |
+| `apertrust-<version>-android-arm64.apk` | `org.apertrust.Apertrust`, Apertrust | the release key the maintainer holds |
+| `apertrust-<version>-android-arm64-debug.apk` | as above | the SDK's debug key, when no key is given, as contributors build it |
+
+Each APK's `versionName` is the build's version (decision 44), and its `versionCode` the count of commits in the build's history, which rises with every build of main; the script refuses a shallow clone, which has no such count (`git fetch --unshallow --tags`). Apertrust Nightly's APK, the licences in the package and opening a photo from another app are step 6's rest (Android, planned).
 
 **Building it:** `tools/package.sh --android`, from any desktop platform, into `target/package/aarch64-linux-android/out/`. It needs:
 
 - cargo-ndk 4.1.2 (`cargo install --locked cargo-ndk --version 4.1.2`), which the script checks, and the NDK, `ANDROID_NDK_HOME` or else `ANDROID_NDK_LATEST_HOME`, as GitHub's Ubuntu runner sets both; r30 is the one used;
-- the SDK, `ANDROID_HOME`, with the platform `compileSdk` names, and a JDK 17 or later (`JAVA_HOME`, Android Studio's `jbr` will do);
+- the SDK, `ANDROID_HOME`, with the platform `compileSdk` names and build-tools 35 or later, whose `zipalign` aligns for 16 KB pages, the newest installed used, and a JDK 17 or later (`JAVA_HOME`, Android Studio's `jbr` will do);
 - Gradle, which the script downloads once into `external/gradle-<version>`, its SHA-256 checked, as `tools/fetch-slang.sh` does Slang's compiler. Every dependency Gradle fetches is checked against `packaging/android/gradle/verification-metadata.xml`'s SHA-256s, written by Gradle (`--write-verification-metadata sha256`) and holding `aapt2` for Linux, macOS and Windows; after a version changes, write it again and review its diff.
 
 **What it does:**
 
 1. cargo-ndk builds the app for `aarch64-linux-android` at API level 30, release. On Android the app's binary is linked as a shared object, `libapertrust.so`, for 16 KB pages, exporting only what GameActivity looks up by name (`crates/app/build.rs`), since cargo makes no `cdylib` of a binary's crate; decision 122 has this go once the app is a library. The script strips it with the NDK's `llvm-strip`: about 36 MB.
-2. Gradle builds the project in `packaging/android/` with the Android Gradle Plugin, the library handed over as the `jniLibs` folder, into the APK, about 45 MB.
+2. Gradle builds the project in `packaging/android/` with the Android Gradle Plugin, the library handed over as the `jniLibs` folder, and the version as properties, into the APK, about 45 MB: with a key, its release build, unsigned; without, its debug build, signed with the debug key.
+3. With a key, the build-tools' `zipalign -P 16` aligns the release build, the library, stored uncompressed, on a 16 KB page, and `apksigner` signs it, after aligning, as the signature covers the alignment.
+4. `apksigner verify` checks the signature, and `zipalign -c -P 16` that the library is on a 16 KB page, which Android 15's devices with 16 KB pages need, failing the build otherwise.
+
+**Signing it:** the key never enters the repository. The script takes it from the variables below; with no keystore named, it builds the debug APK. The password is not passed to the build's tools in their environment: the script unexports the variable as `--android` starts, before any tool runs, and exports it again only for `apksigner`, handing it the variable's name (`--ks-pass env:…`), never its value; unset, `apksigner` asks for it on the terminal. The script's own process still holds it in the environment it started with, readable by the user's other processes as any variable is; nothing writes it to a file or the log.
+
+| Variable | What it names |
+| --- | --- |
+| `APERTRUST_ANDROID_KEYSTORE` | The keystore, a file outside the repository |
+| `APERTRUST_ANDROID_KEY_ALIAS` | Its key's alias, `apertrust` for the maintainer's; unset, the keystore's one key |
+| `APERTRUST_ANDROID_KEYSTORE_PASS` | Its password, optional: unset, `apksigner` asks for it |
+
+```sh
+APERTRUST_ANDROID_KEYSTORE=~/keys/apertrust.p12 APERTRUST_ANDROID_KEY_ALIAS=apertrust \
+    tools/package.sh --android
+```
+
+An installed app's updates can never change their key: Android refuses an APK signed with another, the debug key's included, over it, so moving a tablet from a debug APK to the release one, or back, needs `adb uninstall org.apertrust.Apertrust` first, which deletes the app's settings, recents and cache, never the edits beside the photos. CI signs nothing yet; whether it will, with the key as a secret, is decided when it does.
 
 **The project** (`packaging/android/`):
 
@@ -207,7 +231,7 @@ The app runs on an Android tablet, experimental (decision 122, steps 1 to 4): a 
 **Trying it** on a tablet over `adb`: push raws to a folder of the tablet's storage, allow All files access from the start window, or with `appops`, and open them with File › Open… or Open Folder…, or name one in the intent's `args` extra, the app's command line (flags naming a folder are refused there):
 
 ```sh
-adb install -r target/package/aarch64-linux-android/out/apertrust-*-android-arm64-debug.apk
+adb install -r target/package/aarch64-linux-android/out/apertrust-*-android-arm64*.apk
 adb shell mkdir -p /sdcard/DCIM/test
 adb push x.NEF /sdcard/DCIM/test/
 adb shell appops set org.apertrust.Apertrust MANAGE_EXTERNAL_STORAGE allow   # default to ask again
@@ -287,7 +311,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 
 ## Android, planned
 
-What the later steps of decision 122 make of the debug APK above (Android, experimental). Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
+What the later steps of decision 122 make of the APKs above (Android, experimental). Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
 
 - **The project:** a Gradle project in `packaging/android/`, packaged by the Android Gradle Plugin. cargo-ndk builds the app as `libapertrust.so` for `arm64-v8a` into its `jniLibs`, linked for 16 KB pages. `tools/package.sh --android` runs both, from any desktop platform with the Android SDK and NDK. Gradle runs on the machine that packages and ships nothing of its own.
 - **What it holds:**
@@ -300,10 +324,9 @@ What the later steps of decision 122 make of the debug APK above (Android, exper
   - large screens alone (`supports-screens`), which filters only a store's listing: a sideloaded APK still installs on a phone, and the app itself refuses a phone or a device with under 8 GB of memory at start;
   - `launchMode="singleTask"` and All files access (`MANAGE_EXTERNAL_STORAGE`);
   - backup and device transfer off, as the debug APK has them (above);
-- **The files:** `apertrust-<version>-android-arm64.apk`, and `apertrust-nightly-<version>-android-arm64.apk` for Apertrust Nightly.
-- **The version:** `versionName` is the build's version. `versionCode` is the number of commits in the build's history, which rises with every build of main.
+- **Apertrust Nightly:** `apertrust-nightly-<version>-android-arm64.apk`, the app `org.apertrust.Apertrust.Nightly`, signed with a key of its own.
 - **Opening a photo from another app** (`ACTION_VIEW`) comes with the packaging step, its intent filters declaring the raw types and the edit's.
-- **Signing and publishing:** the APKs are published on GitHub's releases and in the nightly pre-release alone, named experimental there. Each is signed with a release key the maintainer holds, Apertrust Nightly's with a key of its own; an installed app's updates can never change their key. F-Droid is not planned. Google Play is decided once the app is in use: it allows All files access only for the uses it lists, so it would need the Storage Access Framework backend.
+- **Publishing:** the signed APKs (above) are published on GitHub's releases and in the nightly pre-release alone, named experimental there. F-Droid is not planned. Google Play is decided once the app is in use: it allows All files access only for the uses it lists, so it would need the Storage Access Framework backend.
 
 ## Signing and notarisation, planned
 
@@ -314,7 +337,7 @@ What the later steps of decision 122 make of the debug APK above (Android, exper
 
 ## Known gaps
 
-- **Android** (above): Touch mode (step 5) and a release APK (step 6) are still to build. The lifecycle (step 4) ran on the reference tablet, the TB710FU: leaving the app and coming back kept the photo and its edit with no render; a slider dragged as the app was left saved its change as one history step; leaving the screen freed 641 MiB of GPU memory, editing on return building it again; an export started just before Home finished in the background. A touch Android cancels while the app is on screen, a back swipe starting on a button among them, and freeing memory while zoomed past Fit are tested off the device and untried on the tablet. Import's sources are Android's volumes, untested on a card or a USB drive ([#1050](https://github.com/apertrust/apertrust/issues/1050)), but the card watch still reads the Linux mounts the process sees, unreadable ones logged as warnings every few seconds. The log window's Save to file… answers as a cancel. The soft keyboard covers the bottom of the window rather than the window giving way to it.
+- **Android** (above): Touch mode (step 5), and the licences in the package and opening a photo from another app (step 6), and Apertrust Nightly's APK are still to build; the release APK is untried on the tablet. The lifecycle (step 4) ran on the reference tablet, the TB710FU: leaving the app and coming back kept the photo and its edit with no render; a slider dragged as the app was left saved its change as one history step; leaving the screen freed 641 MiB of GPU memory, editing on return building it again; an export started just before Home finished in the background. A touch Android cancels while the app is on screen, a back swipe starting on a button among them, and freeing memory while zoomed past Fit are tested off the device and untried on the tablet. Import's sources are Android's volumes, untested on a card or a USB drive ([#1050](https://github.com/apertrust/apertrust/issues/1050)), but the card watch still reads the Linux mounts the process sees, unreadable ones logged as warnings every few seconds. The log window's Save to file… answers as a cancel. The soft keyboard covers the bottom of the window rather than the window giving way to it.
 
 - **Windows is untested**: the installer, the Open With entries, the edit's type and icon, the uninstaller and the terminal attach wait for the first build on Windows.
 - **The dark icon**: an `.icns` holds one appearance; macOS's dark and tinted icons need an asset catalog.

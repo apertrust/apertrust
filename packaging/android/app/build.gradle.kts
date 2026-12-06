@@ -1,6 +1,7 @@
 // The app's package: GameActivity's library, ApertrustActivity, and libapertrust.so, which
 // tools/package.sh --android builds with cargo-ndk and hands over as the `jniLibs` property,
 // a folder holding arm64-v8a/libapertrust.so (decision 122; docs/packaging.md, Android).
+// The script also gives the version.
 
 plugins {
     id("com.android.application")
@@ -15,8 +16,9 @@ android {
         // Android 11: Vulkan 1.1 on every 64-bit device, and All files access.
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        // The build's, from tools/package.sh; the release's version code is step 6's.
+        // The build's, from tools/package.sh: the count of commits in its history, which
+        // rises with every build of main, and its version (decision 44).
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("versionName").orNull ?: "0.0.0"
         ndk {
             abiFilters += "arm64-v8a"
