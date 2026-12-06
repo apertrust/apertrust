@@ -329,7 +329,7 @@ impl Rows for Page<'_> {
             Row::Custom { .. } => {}
             // A list whatever its style: `ProcessingDefinition::check` refuses segments,
             // which cannot draw Custom or an option disabled yet.
-            Row::Preset { preset, .. } => preset_row(ui, self, preset, changes),
+            Row::Preset { preset, end, .. } => preset_row(ui, self, preset, end, changes),
             Row::Patches { picker, target } => patches_row(ui, self, picker, target),
             Row::Computed(computed) => {
                 computed_row(ui, words, definition.tool.id, computed, state);
@@ -474,7 +474,13 @@ fn computed_row(
 /// area, asks for its picker as an area, as a press on its button would, and nothing while
 /// that picker is on, as darktable presses the button only when it is not active
 /// (`temperature.c:1816-1822`); it is disabled where its picker cannot be pressed.
-fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Vec<Change>) {
+fn preset_row(
+    ui: &mut egui::Ui,
+    page: &Page,
+    id: &'static str,
+    end: &[End],
+    changes: &mut Vec<Change>,
+) {
     let (words, definition, state) = (page.words, page.tool.definition(), page.state);
     let tool = definition.tool.id;
     let shown = state.presets.iter().find(|shown| shown.preset == id);
@@ -539,7 +545,12 @@ fn preset_row(ui: &mut egui::Ui, page: &Page, id: &'static str, changes: &mut Ve
     if !row.typed.is_empty() {
         chosen = chosen.typed(refused.as_deref());
     }
-    let chosen = chosen.show(ui);
+    // Its end items, as a toggle row's (decision 107): Crop's Landscape | Portrait.
+    let ends = page.end_words(ui.ctx(), end);
+    let chosen = chosen.end(end_items(&ends)).show(ui);
+    if let Some(ChoiceAction::End(index, pressed)) = &chosen {
+        changes.extend(page.end_change(ui, &ends, (*index, pressed.clone())));
+    }
     if let Some(ChoiceAction::Typed(text)) = &chosen {
         changes.push(Change::Typed {
             tool,
@@ -861,8 +872,9 @@ fn choice_row(
                     });
                     None
                 }
-                // A control's list takes no typed text.
-                Some(ChoiceAction::Quad | ChoiceAction::Typed(_)) | None => None,
+                // A control's list takes no typed text, and draws no end items yet.
+                Some(ChoiceAction::Quad | ChoiceAction::Typed(_) | ChoiceAction::End(..))
+                | None => None,
             }
         }
         // Every option, in the definition's order: those the photo does not list drawn

@@ -1020,6 +1020,7 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
     const LOOK: Row = Row::Preset {
         preset: "look",
         style: ChoiceStyle::List,
+        end: &[],
     };
     const CONTRAST: Row = Row::Slider(Slider::new("contrast"));
     const QUAD: Row = Row::Slider(Slider::new("contrast").end(End::Picker("level")));
@@ -1367,6 +1368,7 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
     let look = Row::Preset {
         preset: "look",
         style: ChoiceStyle::List,
+        end: &[],
     };
     let definition = ProcessingDefinition {
         tool: ToolDefinition {
@@ -1399,6 +1401,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
     const LOOK: Row = Row::Preset {
         preset: "look",
         style: ChoiceStyle::List,
+        end: &[],
     };
     let with = |presets: &'static [PresetRow], before: &'static [Row]| {
         ProcessingDefinition {
@@ -1463,6 +1466,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
     let segmented = Row::Preset {
         preset: "look",
         style: ChoiceStyle::Segmented,
+        end: &[],
     };
     assert_eq!(
         with(presets, Box::leak(Box::new([segmented, AMOUNT]))),
@@ -2147,4 +2151,43 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
     };
     assert_eq!(with_mode.fallback("mode"), Some(ControlValue::Choice(1)));
     assert_eq!(DEFINITION.fallback("mode"), None);
+}
+
+/// A pair is an action's face (`Face::Pair`), its two buttons worded each
+/// (`messages::action_pair`), never a compute's; and a preset row's end items count as
+/// any row's (`Row::end`).
+#[test]
+fn a_pair_is_an_action_s_face_worded_by_each_button() {
+    let pair = Face::Pair(ButtonIcon::Landscape, ButtonIcon::Portrait);
+    let flip = line(
+        LineStart::Label("flip"),
+        None,
+        &[action("flip", pair, false)],
+    );
+    let definition = ProcessingDefinition {
+        pickers: &[],
+        ..page(with_mode(&[
+            Row::Setting(CHART),
+            Row::Slider(Slider::new("contrast")),
+            flip,
+        ]))
+    };
+    assert_eq!(definition.check(), Ok(()));
+    let words = crate::messages::of(&definition);
+    for id in [
+        "tool-page-action-flip-first",
+        "tool-page-action-flip-second",
+    ] {
+        assert!(words.iter().any(|word| word == id), "{id} in {words:?}");
+    }
+    let compute = End::Compute(ComputeEnd {
+        id: "auto",
+        face: pair,
+        unported: true,
+    });
+    let computed = line(LineStart::Label("auto"), None, &[compute]);
+    assert_eq!(
+        picking(&[], &[Row::Slider(Slider::new("contrast")), computed]),
+        Err(DefinitionError::PairCompute("auto"))
+    );
 }

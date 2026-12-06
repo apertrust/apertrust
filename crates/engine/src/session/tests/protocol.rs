@@ -772,6 +772,7 @@ fn every_event() -> Vec<Event> {
                 actions: vec![ActionState {
                     id: "auto",
                     available: true,
+                    on: None,
                 }],
                 warnings: vec![WarningState {
                     id: "clipped",

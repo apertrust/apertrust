@@ -1281,3 +1281,84 @@ fn a_preset_row_reports_its_own_custom_where_no_option_matches() {
     assert_eq!(row.custom, None);
     remove(&path);
 }
+
+/// Rival's definition with its amount on a line ending with a pair, `flip`
+/// (`Face::Pair`), its second button lit past one half (`ProcessingTool::action_on`).
+struct Paired;
+
+static PAIRED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "paired",
+        tabs: &[Tab {
+            id: None,
+            rows: &[Row::Line {
+                start: apertrust_tools::LineStart::Control("amount"),
+                readout: None,
+                end: &[apertrust_tools::End::Action(apertrust_tools::ActionEnd {
+                    id: "flip",
+                    face: apertrust_tools::Face::Pair(
+                        apertrust_tools::ButtonIcon::Landscape,
+                        apertrust_tools::ButtonIcon::Portrait,
+                    ),
+                    menu: &[],
+                    reads: &[],
+                    unported: false,
+                })],
+            }],
+        }],
+        ..RIVAL.tool
+    },
+    ..RIVAL
+};
+
+static PAIRED_OWNS: [Owned; 1] = [Owned::new("vignette", "scale")];
+
+impl ProcessingTool for Paired {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &PAIRED
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &PAIRED_OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+
+    fn action_on(&self, action: &str, values: &Controls, _: &ImageContext) -> Option<bool> {
+        (action == "flip").then(|| values.number("amount") > 0.5)
+    }
+}
+
+static WITH_PAIR: [&dyn ProcessingTool; 2] = [&Sample, &Paired];
+
+/// The session reports which button of a pair is lit, as the tool's `action_on` gives
+/// it on the values (`ActionState::on`), and none for any other action.
+#[test]
+fn a_pair_s_lit_button_is_reported_with_its_action() {
+    let path = scratch("paired");
+    let mut driven = Driven::new(&WITH_PAIR);
+    driven.open(&path);
+    let on = |events: &[Event]| {
+        let tools = &values(events).tools;
+        let paired = tools.iter().find(|state| state.tool == "paired").unwrap();
+        let flip = paired.actions.iter().find(|action| action.id == "flip");
+        flip.unwrap().on
+    };
+    let events = driven.run([Command::SetControl {
+        tool: "paired".to_owned(),
+        control: "amount".to_owned(),
+        value: ControlValue::Number(0.2),
+        done: true,
+    }]);
+    assert_eq!(on(&events), Some(false));
+    let events = driven.run([Command::SetControl {
+        tool: "paired".to_owned(),
+        control: "amount".to_owned(),
+        value: ControlValue::Number(0.8),
+        done: true,
+    }]);
+    assert_eq!(on(&events), Some(true));
+    remove(&path);
+}

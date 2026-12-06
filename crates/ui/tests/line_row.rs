@@ -334,3 +334,69 @@ fn the_line_row_s_menu_open() {
     );
     harness.snapshot("line-row-menu-dark");
 }
+
+/// A pair of buttons for one action between two states (`EndItem::Pair`), as Crop's
+/// Landscape | Portrait, at the end of a choice row (`Choice::end`): the lit one says so to
+/// screen readers as a radio button checked, a press on it does nothing, and one on the
+/// unlit one reports the item pressed.
+#[test]
+fn a_pair_lights_its_state_and_acts_only_from_the_other() {
+    use apertrust_ui::components::{Choice, ChoiceAction};
+    use egui::accesskit::Toggled;
+    #[derive(Default)]
+    struct Pair {
+        portrait: bool,
+        pressed: Vec<ChoiceAction>,
+    }
+    let mut harness = harness()
+        .with_size(egui::vec2(360.0, 60.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .build_ui_state(
+            |ui, pair: &mut Pair| {
+                let action = Choice::new("Aspect", &["Freehand", "3:2"], 1)
+                    .name("Aspect")
+                    .end(vec![EndItem::Pair {
+                        icons: [Icon::Landscape, Icon::Portrait],
+                        names: ["Landscape", "Portrait"],
+                        name: "Flip crop orientation",
+                        promise: None,
+                        lit: Some(pair.portrait),
+                        enabled: true,
+                    }])
+                    .show(ui);
+                if let Some(action) = action {
+                    if matches!(action, ChoiceAction::End(0, EndAction::Pressed)) {
+                        pair.portrait = !pair.portrait;
+                    }
+                    pair.pressed.push(action);
+                }
+            },
+            Pair::default(),
+        );
+    harness.run();
+    let toggled = |harness: &Harness<'_, Pair>, name: &str| {
+        harness
+            .get_by_role_and_label(Role::RadioButton, name)
+            .accesskit_node()
+            .toggled()
+    };
+    assert_eq!(toggled(&harness, "Landscape"), Some(Toggled::True));
+    assert_eq!(toggled(&harness, "Portrait"), Some(Toggled::False));
+    // The lit one does nothing.
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Landscape")
+        .click();
+    harness.run();
+    assert!(harness.state().pressed.is_empty());
+    // The other acts, and is lit once the values say so.
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Portrait")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().pressed,
+        [ChoiceAction::End(0, EndAction::Pressed)]
+    );
+    harness.run();
+    assert_eq!(toggled(&harness, "Portrait"), Some(Toggled::True));
+}

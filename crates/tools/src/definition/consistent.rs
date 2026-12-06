@@ -222,6 +222,12 @@ impl ProcessingDefinition {
             for end in row.end() {
                 let (id, unported, set) = match end {
                     End::Mode(ModeEnd { id, unported, .. }) => (id, unported, &mut modes),
+                    // A pair is an action's face, one action between two states.
+                    End::Compute(ComputeEnd {
+                        id,
+                        face: Face::Pair(..),
+                        ..
+                    }) => return Err(DefinitionError::PairCompute(id)),
                     End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
                     End::Picker(_) | End::Action(_) | End::Warning(_) => continue,
                 };
@@ -353,6 +359,7 @@ impl ProcessingDefinition {
                 Row::Preset {
                     preset,
                     style: ChoiceStyle::Segmented,
+                    ..
                 } => return Err(DefinitionError::SegmentedPreset(preset)),
                 // A processing tool's fields come with Lens correction's, of controls.
                 Row::Fields(fields) => return Err(DefinitionError::Fields(fields.id)),

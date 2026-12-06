@@ -847,6 +847,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: "style",
                     style: apertrust_tools::ChoiceStyle::List,
+                    end: &[],
                 },
                 Row::Choice {
                     control: "tone",

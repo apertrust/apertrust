@@ -189,6 +189,8 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::StructureVertical => apertrust_ui::Icon::StructureVertical,
         ButtonIcon::StructureHorizontal => apertrust_ui::Icon::StructureHorizontal,
         ButtonIcon::StructureRectangle => apertrust_ui::Icon::StructureRectangle,
+        ButtonIcon::Landscape => apertrust_ui::Icon::Landscape,
+        ButtonIcon::Portrait => apertrust_ui::Icon::Portrait,
     }
 }
 
@@ -246,6 +248,10 @@ pub(super) enum EndWords<'a> {
         promise: String,
         enabled: bool,
         items: Vec<(&'static str, String, bool)>,
+        /// For an action drawn as a pair, each button's words and the one lit, as the
+        /// session reports it (`ActionState::on`); empty words and none otherwise.
+        halves: [String; 2],
+        lit: Option<bool>,
     },
 }
 
@@ -322,6 +328,15 @@ impl<'a> Page<'a> {
                             (item, self.words.text(&label), runs)
                         })
                         .collect();
+                    let halves = match action.face {
+                        Face::Pair(..) => {
+                            messages::action_pair(tool, action.id).map(|id| self.words.text(&id))
+                        }
+                        Face::Icon(_) | Face::Text => [String::new(), String::new()],
+                    };
+                    let lit = (self.state.actions.iter())
+                        .find(|state| state.id == action.id)
+                        .and_then(|state| state.on);
                     Some(EndWords::Action {
                         action,
                         label,
@@ -329,6 +344,8 @@ impl<'a> Page<'a> {
                         promise,
                         enabled: self.runs(&action),
                         items,
+                        halves,
+                        lit,
                     })
                 }
             })
@@ -363,8 +380,10 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
         .iter()
         .map(|words| match words {
             EndWords::Picker(_, button) => EndItem::Picker(button.button()),
+            // A pair comes only with an action (`ProcessingDefinition::check`): its first
+            // icon, should another declare one.
             EndWords::Later {
-                face: Face::Icon(face),
+                face: Face::Icon(face) | Face::Pair(face, _),
                 full,
                 promise,
                 ..
@@ -396,7 +415,7 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 icon: icon(match action.face {
                     Face::Icon(face) => face,
                     // A menu button is an icon's (`ProcessingDefinition::check`).
-                    Face::Text => ButtonIcon::PrimariesMenu,
+                    Face::Text | Face::Pair(..) => ButtonIcon::PrimariesMenu,
                 }),
                 name: full,
                 promise: Some(promise),
@@ -413,8 +432,18 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 full,
                 promise,
                 enabled,
+                halves,
+                lit,
                 ..
             } => match action.face {
+                Face::Pair(first, second) => EndItem::Pair {
+                    icons: [icon(first), icon(second)],
+                    names: [&halves[0], &halves[1]],
+                    name: full,
+                    promise: Some(promise),
+                    lit: *lit,
+                    enabled: *enabled,
+                },
                 Face::Icon(face) => EndItem::Icon {
                     icon: icon(face),
                     name: full,
