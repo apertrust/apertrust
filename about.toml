@@ -1,0 +1,230 @@
+# cargo-about's configuration (https://github.com/EmbarkStudios/cargo-about), which
+# tools/credits.sh runs to write licences/components.md: the full texts of the licences
+# of the crates the app and the command line are built from, with each crate's own
+# notice, through the template tools/licences.hbs (docs/dependencies.md).
+
+# deny.toml's list, in the order a crate's choice between licences is made: MIT first,
+# then Apache-2.0, for a crate under either. A licence not here fails the file, as it
+# fails cargo-deny.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "BSD-2-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+    "IJG",
+    "Unlicense",
+    "CC0-1.0",
+    "LGPL-2.1-only",
+    "LGPL-2.1-or-later",
+    "LGPL-3.0-or-later",
+    "GPL-3.0-only",
+    "GPL-3.0-or-later",
+]
+
+# What is shipped: no target named, so every platform's crates, as `cargo tree --target
+# all` lists them for CREDITS.md; the normal dependencies alone; and not the workspace's
+# own crates, none of them published.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }
+
+# rawler's manifest says "LGPL-2.1", deprecated in SPDX; its LICENSE is LGPL 2.1's text,
+# as deny.toml clarifies it.
+[rawler.clarify]
+license = "LGPL-2.1-only"
+
+[[rawler.clarify.files]]
+path = "LICENSE"
+checksum = "4bb33cc4cd956b56b779b501f18cae46a9e26f8c8500cca86ed758b8bc5e1788"
+
+# ring's manifest says "Apache-2.0 AND ISC"; left to itself, cargo-about takes its source
+# files whose ISC header is most of them for licence texts. Its own files instead:
+# BoringSSL's Apache 2.0, the ISC its LICENSE names for the rest, and fiat-crypto's notice.
+[ring.clarify]
+license = "Apache-2.0 AND ISC"
+
+[[ring.clarify.files]]
+path = "LICENSE-BoringSSL"
+license = "Apache-2.0"
+checksum = "005fc765ddc5115da796cca915baa9557abae13ff35e0a47c47affc56f6c414d"
+
+[[ring.clarify.files]]
+path = "LICENSE-other-bits"
+license = "ISC"
+checksum = "f025ccfb7dfb6bdfedc75ca0f67acc69e6fb4998143d834f7c2f38a29989680f"
+
+[[ring.clarify.files]]
+path = "third_party/fiat/LICENSE"
+license = "Apache-2.0"
+checksum = "9eacbcb81be660840c714a560a9d65ba07913db98dd4baf969f78dd499fdd60f"
+
+# Crates whose licence file cargo-about does not recognise, which would otherwise get
+# the licence's standard text without their notice: their own files instead, each
+# pinned by its SHA-256, so an update that changes one stops tools/credits.sh until
+# it is checked again. brotli-decompressor's manifest says "BSD-3-Clause/MIT", but
+# its one file is Dropbox's BSD-3-Clause.
+
+[adler32.clarify]
+license = "Zlib"
+
+[[adler32.clarify.files]]
+path = "LICENSE"
+license = "Zlib"
+checksum = "f5af8beef8f5f88f1b78494703bbfa019c4f3630ac111344390d6f9975ab22ed"
+
+[blake3.clarify]
+license = "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception"
+
+[[blake3.clarify.files]]
+path = "LICENSE_A2"
+license = "Apache-2.0"
+checksum = "00fcc7a934ddbc9ece2a7cc063ac788e284b703b1d705ccbba72d462aa97921e"
+
+[brotli-decompressor.clarify]
+license = "BSD-3-Clause"
+
+[[brotli-decompressor.clarify.files]]
+path = "LICENSE"
+license = "BSD-3-Clause"
+checksum = "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+
+[chrono.clarify]
+license = "MIT OR Apache-2.0"
+
+[[chrono.clarify.files]]
+path = "LICENSE.txt"
+license = "MIT"
+checksum = "946c9835d8034d24404f8cfec5f4654cee5dad17e944afc3d06d742cf2882831"
+
+[constant_time_eq.clarify]
+license = "CC0-1.0 OR MIT-0 OR Apache-2.0"
+
+[[constant_time_eq.clarify.files]]
+path = "LICENSE-APACHE"
+license = "Apache-2.0"
+checksum = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+
+[dpi.clarify]
+license = "Apache-2.0 AND MIT"
+
+[[dpi.clarify.files]]
+path = "LICENSE"
+license = "Apache-2.0"
+checksum = "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
+
+[[dpi.clarify.files]]
+path = "LICENSE-LIBM-MIT"
+license = "MIT"
+checksum = "9eff396a99bafd208e7126602420d6864f6066c08b84485a5b032320a9c01997"
+
+[jpeg-encoder.clarify]
+license = "(MIT OR Apache-2.0) AND IJG"
+
+[[jpeg-encoder.clarify.files]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "4d022727ea392ebba2fe5e9a5f78c610a0eae506b491f3db29c78b6d430d6503"
+
+[[jpeg-encoder.clarify.files]]
+path = "LICENSE-IJG"
+license = "IJG"
+checksum = "a21e92ec88aefc6823f0c51994783571a849e8d9b43d9ade61ec9d886776721e"
+
+[libm.clarify]
+license = "MIT"
+
+[[libm.clarify.files]]
+path = "LICENSE.txt"
+license = "MIT"
+checksum = "3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7"
+
+[md5.clarify]
+license = "Apache-2.0 OR MIT"
+
+[[md5.clarify.files]]
+path = "LICENSE.md"
+license = "MIT"
+checksum = "2096783a9b939ae2a3a4789d9696740cec1a72ac04ccf8a7972d436fd0e7b240"
+
+[type-map.clarify]
+license = "MIT OR Apache-2.0"
+
+[[type-map.clarify.files]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "b47fb719a40d9ef9c8e3be525c41ce129c46d613cfc96a91bddd7c19dcebf7a1"
+
+# windows-rs's crates, each with the same license-mit, Microsoft's MIT notice.
+
+[windows]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-collections]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-core]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-future]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-implement]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-interface]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-link]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-numerics]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-registry]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-result]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-strings]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-sys]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-targets]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows-threading]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_aarch64_gnullvm]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_aarch64_msvc]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_i686_gnu]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_i686_gnullvm]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_i686_msvc]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_x86_64_gnu]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_x86_64_gnullvm]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
+
+[windows_x86_64_msvc]
+clarify = { license = "MIT OR Apache-2.0", files = [{ path = "license-mit", license = "MIT", checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383" }] }
