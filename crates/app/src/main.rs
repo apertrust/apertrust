@@ -170,8 +170,8 @@ use tool_panel::Panels;
 use tool_panel::utility::UtilityTool;
 use view_sync::ViewSync;
 use window::{
-    CAPTION_BUTTONS, CAPTION_STYLE, MAXIMISES, OWN_TITLE_BAR, TitleBar, WindowMin, frame_shadow,
-    linux_desktop, place, present_mode, raises_under_modal, reaches_under_modal,
+    CAPTION_BUTTONS, CAPTION_STYLE, CaptionPointer, MAXIMISES, OWN_TITLE_BAR, TitleBar, WindowMin,
+    frame_shadow, linux_desktop, place, present_mode, raises_under_modal, reaches_under_modal,
     release_after_drag, reshape, resize_hover, resize_press, start_placement, under_modal,
 };
 
@@ -277,6 +277,9 @@ struct App {
     /// Which way a press in the bands inside the window's edges resizes it, taken from
     /// egui's input before the frame ([`resize_press`]) and sent in it.
     resize: Option<egui::ResizeDirection>,
+    /// The maximise button's pointer as Windows' hit testing hands it over, fed to egui
+    /// ([`CaptionPointer`]).
+    caption: CaptionPointer,
     /// Writes the shell's settings once they stand still, and on exit.
     keeper: Keeper,
     /// The Mac's menu bar (decision 39); none elsewhere, nor where muda failed.
@@ -864,6 +867,19 @@ impl App {
         if OWN_TITLE_BAR && let Err(e) = apertrust_display::content_never_moves_window(cc) {
             tracing::warn!(target: "gpu", "window moves not kept to the Toolbar: {e}");
         }
+        // On Windows the system answers for the title bar the app draws, from the map each
+        // frame publishes, and wakes the app for the maximise button's pointer; elsewhere
+        // nothing is installed.
+        let ctx = cc.egui_ctx.clone();
+        let wake = Box::new(move || ctx.request_repaint());
+        let hit_testing = match CAPTION_BUTTONS.then(|| apertrust_display::hit_test(cc, wake)) {
+            Some(Ok(hit_testing)) => Some(hit_testing),
+            Some(Err(e)) => {
+                tracing::warn!(target: "gpu", "the title bar's hit testing left to egui: {e}");
+                None
+            }
+            None => None,
+        };
         let state = cc
             .wgpu_render_state
             .as_ref()
@@ -950,7 +966,7 @@ impl App {
                 kept,
                 launch,
                 session: Box::new(session),
-                platform: Box::<platform::Desktop>::default(),
+                platform: Box::new(platform::Desktop::new(hit_testing)),
                 dialogs,
                 hardware,
                 notice,
@@ -1129,6 +1145,7 @@ impl App {
             screen: None,
             handed_off: false,
             resize: None,
+            caption: CaptionPointer::default(),
             keeper,
             menus: None,
             platform,
@@ -1482,9 +1499,9 @@ impl App {
     /// The end of each frame, the main window's or the start window's: the menu button's
     /// menu, Help asked outside an action, the Import window's Folder lookup, the open dialog and what it chose, drops and
     /// what the system opened, over `target`, the title bar's `gesture`, the bands that
-    /// resize the window, the menus, the Mac's popup menus and the settings kept. Where what
-    /// ran changed whether the start window shows, the frame is drawn again before it is
-    /// shown.
+    /// resize the window, the hit map Windows answers from, the menus, the Mac's popup menus
+    /// and the settings kept. Where what ran changed whether the start window shows, the
+    /// frame is drawn again before it is shown.
     fn finish_frame(
         &mut self,
         ctx: &egui::Context,
@@ -1615,10 +1632,10 @@ impl App {
             let moved = self.shell.draws_frame() && gesture == TitleBar::Move;
             self.handed_off |= handed_off || moved;
         }
-        // The start window is never resized.
-        if let Some(band) = self.shell.resize_band().filter(|_| !self.start.shown) {
+        if let Some(band) = self.egui_resize_band() {
             resize_hover(ctx, band);
         }
+        self.publish_hit_map(ctx);
         self.follow_shadow(ctx, frame);
         // The menus follow what ran: the keys, what can run now, the focus, the language;
         // Open Recent the recents as they are, kept for its choices, which `logic` runs
@@ -2041,6 +2058,9 @@ impl eframe::App for App {
         let modal = self.dialogs.shown().is_some_and(|shown| shown.modal());
         // One inside the main window is drawn from its input.
         let window = self.dialogs.window_modal();
+        // The maximise button's pointer and the caption's right-click, which the system
+        // sent the window as non-client messages, as egui's own, before the modal filter.
+        self.caption_input(ctx, raw_input);
         // A click on the main window, or its taking the focus, under a modal window brings
         // the dialog forward, as a system's modal window does; where the platform keeps it
         // in front already, a sheet or a window Windows' owner holds, nothing moves.
@@ -2064,8 +2084,7 @@ impl eframe::App for App {
         );
         // What Undo or Redo, chosen from a menu, hand the focused text field.
         raw_input.events.append(&mut self.shell.field_keys);
-        // The start window is never resized.
-        if let Some(band) = self.shell.resize_band().filter(|_| !self.start.shown) {
+        if let Some(band) = self.egui_resize_band() {
             self.resize = resize_press(ctx, raw_input, band);
         }
         // Closing the window with a task inside it closes the task first, unless a modal

@@ -50,6 +50,9 @@ flate2 = "flate2"
 # Indices and matrix entries: the column of y, the entry at (i, k).
 iy = "iy"
 lik = "lik"
+# TrackMouseEvent's flags, Win32's names.
+TME_LEAVE = "TME_LEAVE"
+TME_NONCLIENT = "TME_NONCLIENT"
 
 [default.extend-words]
 # JzAzBz's Iz, beside Jz and Cz.

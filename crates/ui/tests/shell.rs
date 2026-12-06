@@ -19,10 +19,10 @@
 //! is compact (`docs/gui.md`, Testing).
 
 use apertrust_ui::components::{
-    Browser, BrowserAction, CaptionStyle, CursorWell, CursorWellAction, Job, JobMessage, JobPhase,
-    Jobs, Margin, MenuButtonStyle, PanelEdge, PanelEdgeAction, PhotoCaption, PhotoFrame, SaveState,
-    Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, ToolbarMenu, ViewerBar,
-    ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
+    Browser, BrowserAction, CaptionStyle, CursorWell, CursorWellAction, HitAreas, Job, JobMessage,
+    JobPhase, Jobs, Margin, MenuButtonStyle, PanelEdge, PanelEdgeAction, PhotoCaption, PhotoFrame,
+    SaveState, Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, ToolbarMenu,
+    ViewerBar, ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
 };
 use apertrust_ui::gallery::toolbar_entries;
 use apertrust_ui::testing::harness;
@@ -1728,6 +1728,79 @@ fn a_disabled_button_and_the_margin_round_a_button_are_no_empty_areas() {
     harness.state_mut().clear();
     drag(&mut harness, near);
     assert!(harness.state().is_empty());
+}
+
+/// The Toolbar, the title bar where `title_bar`, with the window's caption buttons where
+/// `caption` and Undo disabled, its state what it kept for the system's hit testing as it
+/// drew.
+fn hit_areas(title_bar: bool, caption: bool) -> Harness<'static, Option<HitAreas>> {
+    harness()
+        .with_size(egui::vec2(1200.0, 120.0))
+        .with_context_setup(install)
+        .build_ui_state(
+            move |ui, kept: &mut Option<HitAreas>| {
+                Toolbar::new()
+                    .entries(toolbar_entries(ui.ctx(), &["undo"]))
+                    .saved(SaveState::Saved)
+                    .title_bar(title_bar)
+                    .caption_buttons(caption.then_some(CaptionStyle::Windows))
+                    .show(ui);
+                *kept = HitAreas::drawn(ui.ctx());
+            },
+            None,
+        )
+}
+
+#[test]
+fn the_toolbar_reports_its_hit_areas() {
+    for caption in [false, true] {
+        let mut harness = hit_areas(true, caption);
+        harness.run();
+        let areas = harness.state().clone().expect("kept as the title bar drew");
+        assert_eq!(areas.bar, harness.get_by_role(Role::Toolbar).rect());
+        // Every control with egui's 5-point margin, the disabled Undo among them.
+        for name in ACTIONS {
+            let rect = harness.get_by_label(name).rect().expand(5.0);
+            assert!(areas.controls.contains(&rect), "{name}, {caption}");
+        }
+        // The maximise button, only where the caption buttons are drawn.
+        let maximise = harness.query_by_label("Maximise").map(|node| node.rect());
+        assert_eq!(maximise.is_some(), caption);
+        assert_eq!(areas.maximise, maximise);
+        // No control's rectangle reaches into the empty title.
+        let empty = empty_point(&harness);
+        assert!(areas.controls.iter().all(|rect| !rect.contains(empty)));
+    }
+    // Not the title bar, it keeps none.
+    let mut plain = hit_areas(false, false);
+    plain.run();
+    assert_eq!(*plain.state(), None);
+}
+
+/// What the title bar kept counts in its own pass alone: a frame that draws it no more, as
+/// while the Toolbar is customised, which keeps none, finds nothing, never the last
+/// frame's, which would let that frame's caption move the window.
+#[test]
+fn the_hit_areas_are_the_pass_s_own() {
+    let mut harness = harness()
+        .with_size(egui::vec2(1200.0, 120.0))
+        .with_context_setup(install)
+        .build_ui_state(
+            |ui, (title_bar, kept): &mut (bool, Option<HitAreas>)| {
+                Toolbar::new()
+                    .entries(toolbar_entries(ui.ctx(), &["undo"]))
+                    .saved(SaveState::Saved)
+                    .title_bar(*title_bar)
+                    .show(ui);
+                *kept = HitAreas::drawn(ui.ctx());
+            },
+            (true, None),
+        );
+    harness.run();
+    assert!(harness.state().1.is_some());
+    harness.state_mut().0 = false;
+    harness.run();
+    assert_eq!(harness.state().1, None);
 }
 
 #[test]

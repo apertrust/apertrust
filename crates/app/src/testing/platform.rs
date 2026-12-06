@@ -15,16 +15,16 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Stand-ins for the platform (decision 120): the open dialog with the person answering
-//! it, the window's gestures, and the files the system asks the app to open, for the
-//! tests of every module that opens a dialog or moves the window, and the app's own
-//! ([`Standing`]).
+//! it, the window's gestures and hit testing, and the files the system asks the app to
+//! open, for the tests of every module that opens a dialog or moves the window, and the
+//! app's own ([`Standing`]).
 
 use std::cell::{RefCell, RefMut};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use apertrust_display::DoubleClick;
+use apertrust_display::{CaptionEvent, DoubleClick, HitMap};
 use eframe::egui;
 
 use crate::dialog_host::Parent;
@@ -116,9 +116,11 @@ impl Default for Stub {
 
 /// The app's platform in a test: the person answering the open dialog, the window's
 /// stand-in, the files the system asks the app to open, in turn, and the URLs opened in
-/// the system's browser, recorded and never opened; the Dock icon is never clicked, and
-/// the system never asks for less motion, whatever the machine running the test does. A
-/// clone is a handle on the same, the test's beside the app's.
+/// the system's browser, recorded and never opened; the last hit map published, recorded, and
+/// the maximise button's events the test queues, the system asking the map only where the
+/// test says (`hit_testing`); the Dock icon is never clicked, and the system never asks for
+/// less motion, whatever the machine running the test does. A clone is a handle on the
+/// same, the test's beside the app's.
 #[derive(Clone, Default)]
 pub(crate) struct Standing(Rc<RefCell<Stand>>);
 
@@ -128,6 +130,9 @@ struct Stand {
     window: Stub,
     opened: VecDeque<Vec<PathBuf>>,
     urls: Vec<String>,
+    hit_map: Option<HitMap>,
+    hit_testing: bool,
+    caption_events: Vec<CaptionEvent>,
 }
 
 impl Standing {
@@ -149,6 +154,22 @@ impl Standing {
     /// The URLs the app opened in the system's browser, in turn.
     pub(crate) fn urls(&self) -> Vec<String> {
         self.0.borrow().urls.clone()
+    }
+
+    /// The hit map the app published last, if any.
+    pub(crate) fn hit_map(&self) -> Option<HitMap> {
+        self.0.borrow().hit_map.clone()
+    }
+
+    /// Makes the system ask the app's hit map, or not, as Windows does once the app's hit
+    /// testing is installed.
+    pub(crate) fn set_hit_testing(&self, on: bool) {
+        self.0.borrow_mut().hit_testing = on;
+    }
+
+    /// The system sends `events` to the maximise button and the caption.
+    pub(crate) fn caption(&self, events: impl IntoIterator<Item = CaptionEvent>) {
+        self.0.borrow_mut().caption_events.extend(events);
     }
 }
 
@@ -186,5 +207,17 @@ impl Platform for Standing {
 
     fn open_url(&mut self, url: &str, _: &egui::Context) {
         self.0.borrow_mut().urls.push(url.to_owned());
+    }
+
+    fn hit_map(&mut self, map: HitMap) {
+        self.0.borrow_mut().hit_map = Some(map);
+    }
+
+    fn hit_testing(&self) -> bool {
+        self.0.borrow().hit_testing
+    }
+
+    fn caption_events(&mut self) -> Vec<CaptionEvent> {
+        std::mem::take(&mut self.0.borrow_mut().caption_events)
     }
 }

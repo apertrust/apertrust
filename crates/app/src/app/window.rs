@@ -15,18 +15,20 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The main window's own parts the frame keeps up (decision 39): its buttons placed in the
-//! Toolbar where it is the title bar, its least width, and its shadow on Wayland; a
-//! touchpad's pinch on Wayland, which winit does not read, for the Viewer; and the colour of
-//! its screen, as the system tells it, for `display.profile = system`.
+//! Toolbar where it is the title bar, its least width, its shadow on Wayland, and on Windows
+//! the hit map the system answers for its title bar from, with the maximise button's
+//! pointer it hands back; a touchpad's pinch on Wayland, which winit does not read, for the
+//! Viewer; and the colour of its screen, as the system tells it, for
+//! `display.profile = system`.
 
-use apertrust_display::WindowButtons;
-use apertrust_ui::components::Toolbar;
-use apertrust_ui::theme;
+use apertrust_display::{CaptionEvent, WindowButtons};
+use apertrust_ui::components::{HitAreas, Toolbar};
+use apertrust_ui::{popup, theme};
 use eframe::egui::{self, os::OperatingSystem};
 
 use crate::App;
 use crate::display_colour;
-use crate::window::{button_room, window_min, window_shadow};
+use crate::window::{button_room, hit_map, resizable, window_min, window_shadow};
 
 impl App {
     /// Places the window's buttons in the Toolbar, `height` points tall, where it is the
@@ -104,6 +106,73 @@ impl App {
             let points = egui::Vec2::from(size) / zoom;
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(points));
         }
+    }
+
+    /// The width of the bands inside the window's edges that egui's input resizes it from
+    /// ([`Shell::resize_band`]): none for the start window, which is never resized, nor
+    /// where the system's hit testing answers for the edges ([`App::publish_hit_map`]).
+    ///
+    /// [`Shell::resize_band`]: crate::Shell::resize_band
+    pub(crate) fn egui_resize_band(&self) -> Option<f32> {
+        let system = self.platform.hit_testing();
+        (self.shell.resize_band()).filter(|_| !self.start.shown && !system)
+    }
+
+    /// Tells Windows where the title bar drawn this frame is, for its hit testing
+    /// (`apertrust-display`, decision 39): the Toolbar's or the start window's strip, as
+    /// they keep it ([`HitAreas`]), and the bands inside the window's edges that resize it,
+    /// at the scale the frame was drawn at, and keeps where the maximise button stands, for
+    /// its pointer ([`App::caption_input`]). Nothing while a popup is open, so a press on
+    /// the bar under it is the popup's, nor under a modal window, an alert, About or a file
+    /// chooser, which keep the main window's input as `raw_input_hook` does, nor in full screen or where the
+    /// system draws the frame; no band for the start window, nor while the window is
+    /// maximised.
+    pub(crate) fn publish_hit_map(&mut self, ctx: &egui::Context) {
+        let viewport = ctx.input(|i| i.viewport().clone());
+        let full_screen = viewport.fullscreen.unwrap_or(false);
+        let modal = self.dialogs.shown().is_some_and(|shown| shown.modal())
+            || self.dialogs.window_modal()
+            || self.alerts.pending().is_some()
+            || self.shell.about.is_open()
+            || self.platform.asking();
+        let drawn = self.shell.draws_frame() && !full_screen && !popup::any_open(ctx) && !modal;
+        let areas = drawn.then(|| HitAreas::drawn(ctx)).flatten();
+        let band = (self.shell.resize_band())
+            .filter(|_| drawn && !self.start.shown && resizable(&viewport));
+        self.caption.at = (areas.as_ref())
+            .and_then(|areas| areas.maximise)
+            .map(|button| button.center());
+        let map = hit_map(areas.as_ref(), band, ctx.pixels_per_point());
+        self.platform.hit_map(map);
+    }
+
+    /// Adds to `input` what the system sent the window's maximise button and caption since
+    /// the last frame, as egui's own pointer ([`CaptionPointer::input`]), at the scale of
+    /// the last frame, whose map Windows answered from.
+    ///
+    /// [`CaptionPointer::input`]: crate::window::CaptionPointer::input
+    pub(crate) fn caption_input(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        let events = self.platform.caption_events();
+        if events.is_empty() {
+            return;
+        }
+        // Whether the frame's last word of the button is the pointer leaving it.
+        let left = (events.iter().rev()).find_map(|event| match event {
+            CaptionEvent::Hover(over) => Some(!over),
+            _ => None,
+        }) == Some(true);
+        let ppp = ctx.pixels_per_point();
+        let caption = self.caption.input(events, ppp, ctx.input(|i| i.modifiers));
+        // The pointer leaving the maximise button for the app's own area in the same frame:
+        // the app's last move says where it is, so it comes last again, after the leave's
+        // `PointerGone` and a press there let go of away from it. Come onto the button
+        // last, the button's move stays last.
+        let moved = (input.events.iter().rev())
+            .find(|event| matches!(event, egui::Event::PointerMoved(_)))
+            .cloned()
+            .filter(|_| left);
+        input.events.extend(caption);
+        input.events.extend(moved);
     }
 
     /// Draws or hides the window's shadow on Wayland ([`Shell::shadowed`]), before the frame
