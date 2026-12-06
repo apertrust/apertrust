@@ -25,16 +25,28 @@
 //! output, over D-Bus, takes its place. Under XWayland there is none: its root carries no
 //! profile of the screen's, and the app runs natively on Wayland there.
 //!
-//! It reaches the X server over a connection of its own, x11rb's, to the display winit
+//! [`Watcher`] follows a changed profile: `PropertyNotify` on the root window for the
+//! `_ICC_PROFILE*` atoms, read on a thread of its own, which only calls back.
+//!
+//! Each reaches the X server over a connection of its own, x11rb's, to the display winit
 //! opened, never winit's own.
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 use x11rb::connection::Connection;
-use x11rb::errors::{ConnectError, ConnectionError, ReplyError};
+use x11rb::errors::{ConnectError, ConnectionError, ReplyError, ReplyOrIdError};
+use x11rb::protocol::Event;
 use x11rb::protocol::randr::ConnectionExt as _;
-use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, Window};
+use x11rb::protocol::xproto::{
+    AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _, CreateWindowAux,
+    EventMask, Window, WindowClass,
+};
 use x11rb::rust_connection::RustConnection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
@@ -100,6 +112,10 @@ pub(crate) enum NoProfile {
     Connection(#[from] ConnectionError),
     #[error("X11: {0}")]
     Reply(#[from] ReplyError),
+    #[error("X11: {0}")]
+    ReplyOrId(#[from] ReplyOrIdError),
+    #[error("the watcher's thread: {0}")]
+    Thread(#[from] std::io::Error),
 }
 
 /// Why colord gave no profile for an output.
@@ -261,6 +277,19 @@ fn profile_atom(index: usize) -> String {
     }
 }
 
+/// The screen a profile atom's name is for, none for another atom's.
+fn profile_atom_screen(name: &[u8]) -> Option<usize> {
+    let rest = name.strip_prefix(PROFILE_ATOM.as_bytes())?;
+    if rest.is_empty() {
+        return Some(0);
+    }
+    let digits = rest.strip_prefix(b"_")?;
+    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(digits).ok()?.parse().ok()
+}
+
 /// Screen `index`'s profile from the root window's atom, none where it is not set.
 fn atom_profile(
     connection: &RustConnection,
@@ -360,16 +389,160 @@ async fn property(
         .deserialize()?)
 }
 
+/// Follows the screens' profiles: a thread of its own calls back each time one of the
+/// root window's `_ICC_PROFILE*` atoms changes, until it is dropped.
+pub(crate) struct Watcher {
+    connection: Arc<RustConnection>,
+    /// A window of the watcher's own, which an event sent to wakes the thread to stop.
+    wake: Window,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Watcher {
+    /// Starts watching the root window of the X display `window` is on, `changed` called
+    /// from the watcher's thread at each change of a screen's profile, whichever screen's:
+    /// the app reads its window's again. None on XWayland, as [`display_profile`].
+    pub(crate) fn start(
+        window: &impl HasDisplayHandle,
+        changed: impl Fn() + Send + 'static,
+    ) -> Result<Watcher, NoProfile> {
+        let (connection, root) = connect(window)?;
+        if is_xwayland(&connection)? {
+            return Err(NoProfile::XWayland);
+        }
+        Watcher::on(connection, root, changed)
+    }
+
+    /// Starts watching `root` over `connection`.
+    fn on(
+        connection: RustConnection,
+        root: Window,
+        changed: impl Fn() + Send + 'static,
+    ) -> Result<Watcher, NoProfile> {
+        connection.change_window_attributes(
+            root,
+            &ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE),
+        )?;
+        let wake = connection.generate_id()?;
+        connection.create_window(
+            0,
+            wake,
+            root,
+            -1,
+            -1,
+            1,
+            1,
+            0,
+            WindowClass::INPUT_ONLY,
+            0,
+            &CreateWindowAux::new(),
+        )?;
+        connection.flush()?;
+        let connection = Arc::new(connection);
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread = std::thread::Builder::new()
+            .name("screen profiles".to_owned())
+            .spawn({
+                let connection = Arc::clone(&connection);
+                let stop = Arc::clone(&stop);
+                move || watch(&connection, root, &stop, &changed)
+            })?;
+        Ok(Watcher {
+            connection,
+            wake,
+            stop,
+            thread: Some(thread),
+        })
+    }
+}
+
+/// The watcher's thread: waits for the root window's property changes and calls back for
+/// each of a profile's, until it is told to stop or the connection ends.
+fn watch(connection: &RustConnection, root: Window, stop: &AtomicBool, changed: &dyn Fn()) {
+    // Whether each atom seen names a profile: atoms live as long as the server, and the
+    // root's other properties, the active window's among them, change often.
+    let mut profiles = HashMap::new();
+    while let Ok(event) = connection.wait_for_event() {
+        if stop.load(Ordering::Acquire) {
+            break;
+        }
+        let Event::PropertyNotify(notify) = event else {
+            continue;
+        };
+        if notify.window != root {
+            continue;
+        }
+        let profile = match profiles.entry(notify.atom) {
+            Entry::Occupied(known) => *known.get(),
+            Entry::Vacant(new) => {
+                let Ok(name) = connection
+                    .get_atom_name(notify.atom)
+                    .map_err(ReplyError::from)
+                    .and_then(|cookie| cookie.reply())
+                else {
+                    break;
+                };
+                *new.insert(profile_atom_screen(&name.name).is_some())
+            }
+        };
+        if profile {
+            changed();
+        }
+    }
+}
+
+impl Drop for Watcher {
+    /// Stops the thread and waits for it: an event sent to the watcher's own window, with
+    /// no mask, so the server hands it to the window's maker, wakes it to see the stop.
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        let wake = ClientMessageEvent::new(32, self.wake, AtomEnum::NONE, [0_u32; 5]);
+        let _ = self
+            .connection
+            .send_event(false, self.wake, EventMask::NO_EVENT, wake);
+        let _ = self.connection.flush();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use x11rb::protocol::xproto::PropMode;
+    use x11rb::wrapper::ConnectionExt as _;
+
     use super::*;
 
-    /// Screen 0's atom has no number, the others theirs.
+    /// Screen 0's atom has no number, the others theirs, and a name reads back as its screen.
     #[test]
     fn a_screen_s_atom_is_named_by_its_number() {
         assert_eq!(profile_atom(0), "_ICC_PROFILE");
         assert_eq!(profile_atom(1), "_ICC_PROFILE_1");
         assert_eq!(profile_atom(12), "_ICC_PROFILE_12");
+        for index in [0, 1, 12] {
+            assert_eq!(
+                profile_atom_screen(profile_atom(index).as_bytes()),
+                Some(index)
+            );
+        }
+    }
+
+    /// The root's other properties, and names that only start like a profile's, are no
+    /// profile's atom.
+    #[test]
+    fn other_atoms_are_no_screen_s() {
+        for name in [
+            &b"_NET_ACTIVE_WINDOW"[..],
+            b"_ICC_PROFILE_",
+            b"_ICC_PROFILE_IN_X_VERSION",
+            b"_ICC_PROFILE1",
+            b"_ICC_PROFILE_1a",
+            b"_ICC",
+        ] {
+            assert_eq!(profile_atom_screen(name), None, "{name:?}");
+        }
     }
 
     /// CARDINAL bytes of format 8 are the profile, as they are; anything else is none.
@@ -464,5 +637,50 @@ mod tests {
                 None => println!("{output}: no {}", profile_atom(index)),
             }
         }
+    }
+
+    /// The watcher calls back when a screen's atom is set and again when it is deleted,
+    /// not for another property, and stops as it is dropped. It sets and deletes
+    /// `_ICC_PROFILE_99`, a screen no machine has, on the display's root.
+    #[test]
+    #[ignore = "needs an X display, whose root it changes for a moment"]
+    fn the_watcher_follows_a_screen_s_atom() {
+        let (connection, root, _) = this_display();
+        let (sender, changes) = std::sync::mpsc::channel();
+        let (watching, screen) = x11rb::connect(None).unwrap();
+        let watching_root = watching.setup().roots[screen].root;
+        let watcher = Watcher::on(watching, watching_root, move || {
+            let _ = sender.send(());
+        })
+        .unwrap();
+        let atom = |name: &str| {
+            connection
+                .intern_atom(false, name.as_bytes())
+                .unwrap()
+                .reply()
+                .unwrap()
+                .atom
+        };
+        let (profile, other) = (atom("_ICC_PROFILE_99"), atom("_APERTRUST_TEST"));
+        let set = |atom| {
+            connection
+                .change_property8(PropMode::REPLACE, root, atom, AtomEnum::CARDINAL, b"icc")
+                .unwrap();
+            connection.flush().unwrap();
+        };
+        let wait = std::time::Duration::from_secs(2);
+        set(other);
+        set(profile);
+        changes
+            .recv_timeout(wait)
+            .expect("a change for the atom set");
+        connection.delete_property(root, other).unwrap();
+        connection.delete_property(root, profile).unwrap();
+        connection.flush().unwrap();
+        changes
+            .recv_timeout(wait)
+            .expect("a change for the atom deleted");
+        assert!(changes.recv_timeout(wait / 4).is_err(), "a change too many");
+        drop(watcher);
     }
 }
