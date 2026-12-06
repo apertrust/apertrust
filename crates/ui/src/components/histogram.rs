@@ -1208,7 +1208,7 @@ fn textures(
                 .handles
                 .iter()
                 .zip(&images)
-                .all(|(handle, image)| handle.size() == image.size)
+                .all(|(handle, image)| handle.resolution() == image.resolution())
     });
     let handles: Vec<TextureHandle> = match reusable {
         Some(cached) => {
@@ -1299,8 +1299,8 @@ mod tests {
         };
         let image = waveform_image(&w, &[(RED, w.red)], Color32::from_gray(0x1C));
         // The brightest level at the top: the NaN level stays empty.
-        assert_ne!(image.pixels[0], Color32::TRANSPARENT);
-        assert_eq!(image.pixels[1], Color32::TRANSPARENT);
+        assert_ne!(image.pixels()[0], Color32::TRANSPARENT);
+        assert_eq!(image.pixels()[1], Color32::TRANSPARENT);
         assert_eq!(percent(f32::NAN), 0.0);
     }
 

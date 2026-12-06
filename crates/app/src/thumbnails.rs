@@ -178,7 +178,7 @@ impl Textures {
             .map(|(_, texture)| texture)?;
         Some(CellPicture {
             texture: texture.id(),
-            size: texture.size_vec2(),
+            size: texture.resolution_vec2(),
         })
     }
 

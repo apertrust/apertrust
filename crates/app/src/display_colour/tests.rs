@@ -147,7 +147,7 @@ fn the_output_is_converted_but_the_font_atlas() {
     assert_eq!(stroke.color, Color32::PLACEHOLDER);
     let pixels = |id| {
         let ImageData::Color(image) = &output.textures_delta.set[&id][0].image;
-        image.pixels.clone()
+        image.pixels().to_vec()
     };
     assert_eq!(pixels(atlas), vec![Color32::WHITE; 4]);
     assert_eq!(pixels(picture), vec![Color32::BLACK; 4]);

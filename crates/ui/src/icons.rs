@@ -849,7 +849,9 @@ impl Picture {
         let ppp = ui.ctx().pixels_per_point();
         let pixels = (width * ppp).round().max(1.0) as u32;
         let texture = self.texture(ui.ctx(), pixels);
-        let [w, h] = texture.as_ref().map_or([pixels as usize, 0], |t| t.size());
+        let [w, h] = texture
+            .as_ref()
+            .map_or([pixels as usize, 0], |t| t.resolution());
         let (rect, response) =
             ui.allocate_exact_size(vec2(w as f32, h as f32) / ppp, Sense::hover());
         if let Some(texture) = texture

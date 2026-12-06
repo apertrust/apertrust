@@ -2,7 +2,7 @@
 
 ## Context
 
-How are dialogs (Settings, Customise tabs, prompts) and confirmations shown? A dialog should behave as the platform's own: a window modal to the one it rises from, a sheet on the Mac, reachable by screen readers. egui's viewports in eframe 0.37 hand the app no window to make owned, transient or a sheet, and only the root window gets an AccessKit adapter.
+How are dialogs (Settings, Customise tabs, prompts) and confirmations shown? A dialog should behave as the platform's own: a window modal to the one it rises from, a sheet on the Mac, reachable by screen readers. egui's viewports in eframe 0.38 hand the app no window to make owned, transient or a sheet, and only the root window gets an AccessKit adapter.
 
 ## Decision
 

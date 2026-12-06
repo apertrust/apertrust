@@ -27,7 +27,7 @@
 //! gets ([`platform::form`]: a sheet is AppKit's on the Mac and a modal window centred on
 //! the main window elsewhere) and what its window is made with.
 //!
-//! eframe 0.37 hands the app no egui viewport's window and gives a viewport no AccessKit
+//! eframe 0.38 hands the app no egui viewport's window and gives a viewport no AccessKit
 //! adapter (egui pull request #8810 would add it), so the host makes each window itself, from `Gated`,
 //! which runs eframe on the app's own event loop: a winit window, made hidden and kept out
 //! of other windows' tabs, with an egui-winit `State` and its AccessKit adapter made before

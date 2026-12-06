@@ -1320,7 +1320,7 @@ fn pictured_on(count: usize, os: egui::os::OperatingSystem) -> Harness<'static, 
                     selected: i < 2,
                     picture: Some(CellPicture {
                         texture: portrait.id(),
-                        size: portrait.size_vec2(),
+                        size: portrait.resolution_vec2(),
                     }),
                     no_preview: false,
                     rating: Some(CellRating::default()),

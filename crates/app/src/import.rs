@@ -1229,7 +1229,7 @@ impl task::Content for ImportSheet {
                 name: &photo.name,
                 picture: textures.get(&at).map(|texture| CellPicture {
                     texture: texture.id(),
-                    size: texture.size_vec2(),
+                    size: texture.resolution_vec2(),
                 }),
                 no_preview: false,
                 checked,

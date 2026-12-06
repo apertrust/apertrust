@@ -22,7 +22,7 @@
 //! from the window manager (`apertrust_display::android::insets`) as the app starts, each
 //! time the window changes size, as it does when the tablet turns, and otherwise once a
 //! second at most while frames are drawn, as bars come and go with no size change: winit
-//! 0.30 drops android-activity's own `InsetsChanged`. egui 0.37 gives the root `Ui` the whole window,
+//! 0.30 drops android-activity's own `InsetsChanged`. egui 0.38 gives the root `Ui` the whole window,
 //! the safe area left to the app.
 
 use eframe::egui;

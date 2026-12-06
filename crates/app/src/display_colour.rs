@@ -96,7 +96,7 @@ impl Lut {
 
     /// Converts every pixel of `image`.
     fn image(&self, image: &mut ColorImage) {
-        for pixel in &mut image.pixels {
+        for pixel in image.pixels_mut() {
             *pixel = self.colour(*pixel);
         }
     }

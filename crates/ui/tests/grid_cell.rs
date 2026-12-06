@@ -247,7 +247,7 @@ fn pictured(
             });
             let picture = size.map(|_| CellPicture {
                 texture: handle.id(),
-                size: handle.size_vec2(),
+                size: handle.resolution_vec2(),
             });
             ui.add_space(10.0);
             GridCell::new("IMG_2041.ARW")
@@ -1133,7 +1133,7 @@ fn pictured_panel() -> Harness<'static, Vec<BrowserAction>> {
                     selected: i == 0,
                     picture: [landscape, portrait].get(i).map(|handle| CellPicture {
                         texture: handle.id(),
-                        size: handle.size_vec2(),
+                        size: handle.resolution_vec2(),
                     }),
                     no_preview: false,
                     rating: rated(),
