@@ -351,6 +351,24 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 - **On failure**: when a desktop build fails, nothing is published and the last nightly stays. When Android's fails, the rest is published without the APK (decision 122: an Android bug holds back no release): the `android` job, `continue-on-error`, shows as failed in the run, with its error in the run's summary, while the run itself passes. A run from another branch builds but never publishes.
 - **What is not there**: tests, which CI runs on every push to main, signing of the desktop packages (above), and an APT or RPM repository: the `.deb` and the `.rpm` update when a newer one is installed by hand.
 
+## Release notes
+
+`RELEASE_NOTES.md`, at the repository's root, holds the notes of the release in development, filled as its pull requests merge, as darktable's are. At the release it becomes the release's description on GitHub and, planned, its page on apertrust.org.
+
+- **A line per pull request** a person notices: one line, or two short sentences, for photographers, in the interface's words, ending with its pull request, `(#1234)`. CI, refactors and fixes of something no release had get none, so the first release has no Fixed.
+- **Added after the merges, in batches:** a pull request of its own adds the lines of those merged since the last, "Add the latest merges to the release notes", so open pull requests never conflict over the file.
+- **Sections by area**, each taking the pull requests its label gives: Highlights, Before you update, New tools (`port`), Editing (`scope: tools`), Viewer and interface (`scope: ui`), Library and import (`scope: library`), Export (`scope: export`), Speed and memory (`performance`, `scope: engine`), Cameras (`scope: raw`), Command line (`scope: cli`), Fixed (`bugfix`, `bug`), Known issues, Translations (`translation`), For packagers (`scope: packaging`), Installing, Thanks and Every change. A comment in each says what goes in it.
+- **Before you update** is always filled, straight after the highlights: whether edits open and render as before, both ways, the first release saying instead whether Apertrust Nightly's edits open in it; each change to how a photo renders, from the pull requests labelled `baseline change`; what is removed or will be; and systems dropped or to be dropped. Known issues is always filled too, "None known." where there are none.
+- **Every change** is one link, never a list: the milestone's merged pull requests for the first release, the comparison with the release before for each later one.
+- **No changelog file:** each release's notes stay on its GitHub release and, planned, on apertrust.org, and git's history keeps the file's earlier versions.
+
+### At the release
+
+1. **Check every pull request has its line:** list the milestone's merged pull requests with their labels, `gh pr list --state merged --search "milestone:0.1" --limit 1000 --json number,title,labels`, and look at each whose number is not in the file, a label or none: its line is added, or it is left out where a person sees nothing of it.
+2. **Fill** the opening, Highlights, Before you update, Cameras' rawler version, Known issues, Installing and Thanks; delete the other sections left empty and every comment.
+3. **Publish** the file's text as the release's description, with a screenshot for each highlight; planned, the same on apertrust.org.
+4. **Blank it** for the next release, in the first commit of its cycle: the sections and their comments again, under the next version's heading.
+
 ## Android, planned
 
 What the later steps of decision 122 make of the APKs above (Android, experimental). Android is experimental, and its packages say so. cargo-packager has no Android target, so Android is the one platform it does not package.
