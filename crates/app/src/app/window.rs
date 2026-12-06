@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The main window's own parts the frame keeps up (decision 39): its buttons placed in the
-//! Toolbar where it is the title bar, its least width, and its shadow on Wayland; and a
-//! touchpad's pinch on Wayland, which winit does not read, for the Viewer.
+//! Toolbar where it is the title bar, its least width, and its shadow on Wayland; a
+//! touchpad's pinch on Wayland, which winit does not read, for the Viewer; and the colour of
+//! its screen, as the system tells it, for `display.profile = system`.
 
 use apertrust_display::WindowButtons;
 use apertrust_ui::components::Toolbar;
@@ -24,6 +25,7 @@ use apertrust_ui::theme;
 use eframe::egui::{self, os::OperatingSystem};
 
 use crate::App;
+use crate::display_colour;
 use crate::window::{button_room, window_min, window_shadow};
 
 impl App {
@@ -164,6 +166,35 @@ impl App {
                 self.pinch = pinch;
             }
             Err(e) => tracing::warn!(target: "control", "a touchpad's pinch is not read: {e}"),
+        }
+    }
+
+    /// The colour of the window's screen as the system tells it, followed while
+    /// `display.profile` is `system` (decision 26): `apertrust-display` starts following it
+    /// at the first frame that asks, its thread waking the app when it changes, and the
+    /// display's transform follows each change ([`display_colour::follow_screen`]). Another
+    /// profile asked for lets go of it.
+    pub(crate) fn follow_screen(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        if self.shell.display_profile != display_colour::SYSTEM {
+            self.screen = None;
+            return;
+        }
+        if self.screen.is_none() {
+            let Some(window) = frame.winit_window() else {
+                return;
+            };
+            let wake = ctx.clone();
+            let watch = apertrust_display::ScreenWatch::start(&**window, move || {
+                wake.request_repaint();
+            });
+            self.screen = Some(watch);
+        }
+        if let Some(colour) = self
+            .screen
+            .as_ref()
+            .and_then(apertrust_display::ScreenWatch::take)
+        {
+            display_colour::follow_screen(ctx, colour);
         }
     }
 

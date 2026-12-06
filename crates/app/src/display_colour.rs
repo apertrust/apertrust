@@ -16,10 +16,13 @@
 
 //! Display colour (decision 26; `docs/gui.md`, Display colour): the transform from sRGB
 //! to the display's profile, which the app applies on the way to the screen, never the
-//! engine or the pipe. The display's profile comes from `display.profile`, `system` (sRGB
-//! until a platform reads one) or an ICC file's path; its transform is built on a thread of
-//! its own and swapped into each window's plugin before that window's next frame, so no
-//! frame is drawn half with the old and half with the new.
+//! engine or the pipe. The display's profile comes from `display.profile`, `system` or an
+//! ICC file's path. `system` is what the system tells of the main window's screen
+//! (`apertrust_display::ScreenWatch`, [`follow_screen`]): no transform where the system
+//! converts the window itself, its ICC profile where it gives one, sRGB where it gives
+//! neither. The transform is built on a thread of its own and swapped into each window's
+//! plugin before that window's next frame, so no frame is drawn half with the old and half
+//! with the new.
 //!
 //! Each window's plugin converts every colour egui hands its painter as the frame ends
 //! ([`Colours`]'s `output_hook`): every shape's, each unpremultiplied, converted and
@@ -33,11 +36,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use apertrust_color::display::{DisplayTransform, Profile};
+use apertrust_display::ScreenColour;
 use eframe::egui;
 use egui::epaint::{Color32, ColorImage, ImageData, TextureId, shape_transform};
 
-/// `display.profile`'s value for the display's own profile: sRGB until a platform reads
-/// one.
+/// `display.profile`'s value for the display's own profile, as the system tells it: none
+/// where the system converts the window, sRGB where it says nothing.
 pub const SYSTEM: &str = "system";
 
 /// A transform as the windows apply it, made once for each distinct transform and kept for
@@ -136,26 +140,35 @@ struct Applied {
 }
 
 /// The display's profile shared by every window's plugin: the setting's value last asked
-/// for, and the transform built for it.
+/// for, the main window's screen as the system last told it, and the transform built for
+/// them.
 #[derive(Clone, Debug)]
 pub struct Display(Arc<Mutex<State>>);
 
 #[derive(Debug)]
 struct State {
     asked: String,
+    screen: ScreenColour,
+    /// How many builds were asked for: a build asked for before the last is dropped.
+    builds: u64,
     applied: Applied,
 }
 
 impl Default for Display {
-    /// The display's own profile, sRGB: no conversion.
+    /// The display's own profile, its screen not read yet, so sRGB: no conversion.
     fn default() -> Self {
+        let screen = ScreenColour::Unknown {
+            why: "not read yet".to_owned(),
+        };
         let applied = Applied {
             generation: 0,
             conversion: None,
-            about: about_system().into(),
+            about: from_screen(&screen).1.into(),
         };
         Display(Arc::new(Mutex::new(State {
             asked: SYSTEM.to_owned(),
+            screen,
+            builds: 0,
             applied,
         })))
     }
@@ -167,20 +180,41 @@ impl Display {
     /// called so a window draws its next frame with it. A transform built for a value
     /// asked for since is dropped.
     pub fn follow(&self, profile: &str, wake: impl Fn() + Send + 'static) {
-        {
-            let mut state = self.lock();
-            if state.asked == profile {
-                return;
-            }
-            profile.clone_into(&mut state.asked);
+        let mut state = self.lock();
+        if state.asked == profile {
+            return;
         }
-        let (display, profile) = (self.clone(), profile.to_owned());
+        profile.clone_into(&mut state.asked);
+        self.build(state, wake);
+    }
+
+    /// Follows `screen`, the main window's screen as the system tells it: where it differs
+    /// from the one last told and `display.profile` is `system`, its transform is built and
+    /// swapped in as [`Display::follow`]'s is. An ICC file's path still wins.
+    pub fn follow_screen(&self, screen: ScreenColour, wake: impl Fn() + Send + 'static) {
+        let mut state = self.lock();
+        if state.screen == screen {
+            return;
+        }
+        state.screen = screen;
+        if state.asked == SYSTEM {
+            self.build(state, wake);
+        }
+    }
+
+    /// Builds the transform of what `state` asks for on a thread of its own and swaps it
+    /// in, unless another is asked for meanwhile.
+    fn build(&self, mut state: std::sync::MutexGuard<'_, State>, wake: impl Fn() + Send + 'static) {
+        state.builds += 1;
+        let (display, build) = (self.clone(), state.builds);
+        let (profile, screen) = (state.asked.clone(), state.screen.clone());
+        drop(state);
         let built = std::thread::Builder::new()
             .name("display profile".into())
             .spawn(move || {
-                let (transform, about) = build(&profile);
+                let (transform, about) = transform(&profile, &screen);
                 let mut state = display.lock();
-                if state.asked == profile {
+                if state.builds == build {
                     state.applied = Applied {
                         generation: state.applied.generation + 1,
                         conversion: transform.map(Lut::of),
@@ -216,47 +250,74 @@ impl Display {
     }
 }
 
-/// What the log says of the display's own profile.
-fn about_system() -> String {
-    format!("{SYSTEM}, sRGB, no transform")
-}
-
-/// The transform from sRGB to the display's profile `profile` names, `display.profile`'s
-/// value, and what the log says of it: none for the system's, sRGB, and for a file that
-/// cannot be read as a profile, which is warned of.
-fn build(profile: &str) -> (Option<DisplayTransform>, String) {
+/// The transform from sRGB to the display's profile, and what the log says of it: for
+/// `profile`, `display.profile`'s value, the system's, `screen`, or the ICC file it names;
+/// none for a file that cannot be read as a profile, which is warned of.
+fn transform(profile: &str, screen: &ScreenColour) -> (Option<DisplayTransform>, String) {
     if profile == SYSTEM {
-        return (None, about_system());
+        return from_screen(screen);
     }
     let path = Path::new(profile);
-    let name = apertrust_base::fs::file_name(path);
+    let name = apertrust_base::fs::file_name(path).to_string();
     let read = std::fs::read(path).map_err(|e| e.to_string());
-    let display = read.and_then(|bytes| Profile::from_icc(&bytes).map_err(|e| e.to_string()));
-    let made = display.and_then(|display| {
-        let transform = DisplayTransform::new(&Profile::srgb(), &display);
-        transform.map(|t| (display, t)).map_err(|e| e.to_string())
-    });
-    match made {
-        Ok((display, transform)) => {
-            let description = display.description().unwrap_or_else(|| name.to_string());
-            let kind = if display.is_matrix_shaper() {
-                "matrix"
-            } else {
-                "LUT"
-            };
-            let converts = if transform.is_some() {
-                "converted"
-            } else {
-                "no transform"
-            };
-            let about = format!("{description} ({name}), {kind}, {converts}");
-            (transform, about)
-        }
+    match read.and_then(|icc| from_icc(&icc, &name)) {
+        Ok(made) => made,
         Err(e) => {
             tracing::warn!(target: "gpu", "display profile {profile} not read: {e}; sRGB taken");
             (None, format!("{name} unread, sRGB, no transform"))
         }
     }
+}
+
+/// The transform from sRGB to the screen's colour as the system tells it, and what the log
+/// says of it: none where the system converts or says nothing, and for a profile that cannot
+/// be read, which is warned of.
+fn from_screen(screen: &ScreenColour) -> (Option<DisplayTransform>, String) {
+    match screen {
+        ScreenColour::SystemConverts { by } => {
+            (None, format!("{SYSTEM}, converted by {by}, no transform"))
+        }
+        ScreenColour::Unknown { why } => (None, format!("{SYSTEM}, sRGB ({why}), no transform")),
+        ScreenColour::Profile {
+            icc,
+            output,
+            source,
+        } => {
+            let output = output.as_deref().unwrap_or("its screen");
+            match from_icc(icc, output) {
+                Ok((transform, about)) => (transform, format!("{SYSTEM}, {about}, from {source}")),
+                Err(e) => {
+                    tracing::warn!(target: "gpu", "screen profile from {source} not read: {e}; sRGB taken");
+                    (
+                        None,
+                        format!("{SYSTEM}, {output}'s profile unread, sRGB, no transform"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// The transform from sRGB to the ICC profile `icc`, and what the log says of it, `name`
+/// naming it after its description.
+fn from_icc(icc: &[u8], name: &str) -> Result<(Option<DisplayTransform>, String), String> {
+    let display = Profile::from_icc(icc).map_err(|e| e.to_string())?;
+    let transform = DisplayTransform::new(&Profile::srgb(), &display).map_err(|e| e.to_string())?;
+    let description = display.description().unwrap_or_else(|| name.to_owned());
+    let kind = if display.is_matrix_shaper() {
+        "matrix"
+    } else {
+        "LUT"
+    };
+    let converts = if transform.is_some() {
+        "converted"
+    } else {
+        "no transform"
+    };
+    Ok((
+        transform,
+        format!("{description} ({name}), {kind}, {converts}"),
+    ))
 }
 
 /// A window's display colour, an egui plugin on its context: it takes the display's
@@ -368,6 +429,16 @@ pub fn follow(ctx: &egui::Context, profile: &str) {
     let wake = ctx.clone();
     if let Some(display) = display(ctx) {
         display.follow(profile, move || wake.request_repaint());
+    }
+}
+
+/// Follows `screen`, the main window's screen as the system tells it, in `ctx`'s window and
+/// the dialogs' that convert as it does ([`Display::follow_screen`]), its next frame asked
+/// for once its transform is built.
+pub fn follow_screen(ctx: &egui::Context, screen: ScreenColour) {
+    let wake = ctx.clone();
+    if let Some(display) = display(ctx) {
+        display.follow_screen(screen, move || wake.request_repaint());
     }
 }
 

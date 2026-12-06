@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::*;
-use crate::testing::display_colour::{display_p3, followed, probe};
+use crate::testing::display_colour::{display_p3, followed, followed_screen, probe};
 use crate::testing::settings::Folder;
 
 fn pass(ctx: &egui::Context) {
@@ -50,6 +50,91 @@ fn a_profile_file_is_built_and_swapped_in() {
     followed(&display, &p3.to_string_lossy());
     let again = display.applied().conversion.expect("a LUT");
     assert!(std::ptr::eq(again, applied.conversion.expect("a LUT")));
+}
+
+/// `system` is the screen's ICC profile where the system gives one, converted to.
+#[test]
+fn the_screen_s_profile_is_converted_to_for_system() {
+    let folder = Folder::new("display-colour-screen");
+    let icc = std::fs::read(display_p3(&folder.0)).expect("the profile");
+    let display = Display::default();
+    let screen = ScreenColour::Profile {
+        icc,
+        output: Some("DP-6".to_owned()),
+        source: "the compositor".to_owned(),
+    };
+    followed_screen(&display, screen);
+    let applied = display.applied();
+    assert_eq!(applied.generation, 1);
+    assert!(applied.conversion.is_some());
+    assert_eq!(
+        &*applied.about,
+        "system, Display P3 (DP-6), matrix, converted, from the compositor"
+    );
+}
+
+/// Where the system converts the window, or says nothing of its screen, `system` converts
+/// nothing.
+#[test]
+fn the_system_converting_leaves_no_transform() {
+    let display = Display::default();
+    let by = "the compositor".to_owned();
+    followed_screen(&display, ScreenColour::SystemConverts { by });
+    let applied = display.applied();
+    assert!(applied.conversion.is_none());
+    assert_eq!(
+        &*applied.about,
+        "system, converted by the compositor, no transform"
+    );
+    let why = "no protocol".to_owned();
+    followed_screen(&display, ScreenColour::Unknown { why });
+    let applied = display.applied();
+    assert_eq!(applied.generation, 2);
+    assert!(applied.conversion.is_none());
+    assert_eq!(&*applied.about, "system, sRGB (no protocol), no transform");
+}
+
+/// An ICC file's path wins over the screen: a new screen builds nothing, and `system`
+/// asked again takes the screen last told.
+#[test]
+fn a_profile_file_wins_over_the_screen() {
+    let folder = Folder::new("display-colour-file-wins");
+    let p3 = display_p3(&folder.0);
+    let display = Display::default();
+    followed(&display, &p3.to_string_lossy());
+    let builds = display.lock().builds;
+    let by = "the compositor".to_owned();
+    display.follow_screen(ScreenColour::SystemConverts { by }, || {});
+    assert_eq!(display.lock().builds, builds);
+    let applied = display.applied();
+    assert_eq!(applied.generation, 1);
+    assert!(applied.conversion.is_some());
+    followed(&display, SYSTEM);
+    let applied = display.applied();
+    assert!(applied.conversion.is_none());
+    assert_eq!(
+        &*applied.about,
+        "system, converted by the compositor, no transform"
+    );
+}
+
+/// A file asked for after the screen is told is the file's transform, not the screen's.
+#[test]
+fn a_profile_file_asked_after_the_screen_is_the_file_s() {
+    let folder = Folder::new("display-colour-file-after");
+    let p3 = display_p3(&folder.0);
+    let display = Display::default();
+    let by = "the compositor".to_owned();
+    followed_screen(&display, ScreenColour::SystemConverts { by });
+    assert!(display.applied().conversion.is_none());
+    followed(&display, &p3.to_string_lossy());
+    let applied = display.applied();
+    assert_eq!(applied.generation, 2);
+    assert_eq!(applied.conversion, Some(p3_lut()));
+    assert_eq!(
+        &*applied.about,
+        "Display P3 (Display P3.icc), matrix, converted"
+    );
 }
 
 #[test]

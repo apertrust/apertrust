@@ -268,6 +268,9 @@ struct App {
     /// and whether reading it was tried, once.
     pinch: Option<apertrust_display::Pinch>,
     pinch_tried: bool,
+    /// The colour of the window's screen as the system tells it, followed while
+    /// `display.profile` is `system` ([`App::follow_screen`]).
+    screen: Option<apertrust_display::ScreenWatch>,
     /// Whether the last frame handed a window move to the system, whose release egui
     /// may then never see ([`release_after_drag`]).
     handed_off: bool,
@@ -1120,6 +1123,7 @@ impl App {
             shadow_failed: false,
             pinch: None,
             pinch_tried: false,
+            screen: None,
             handed_off: false,
             resize: None,
             keeper,
@@ -2000,8 +2004,10 @@ impl eframe::App for App {
         self.run_menu_choices(ctx);
         self.import_from_card(ctx);
         self.other_outputs(&mut taken, ctx);
-        // The display's profile, Settings' change included, built off this thread and
-        // swapped in before a later frame.
+        // The display's profile, Settings' change included, and the screen's colour the
+        // system tells for `system`, built off this thread and swapped in before a later
+        // frame.
+        self.follow_screen(ctx, frame);
         display_colour::follow(ctx, &self.shell.display_profile);
         self.close_windows(ctx);
         // Rule 7: Quit again only after every other action of the frame.
@@ -2096,9 +2102,10 @@ impl eframe::App for App {
                 }
             }
         }
-        // What Wayland's activation, the window's shadow and the touchpad's pinch keep over
-        // winit's display, while it is connected.
+        // What Wayland's activation, the window's shadow, the touchpad's pinch and the
+        // screen's colour keep over winit's display, while it is connected.
         self.pinch = None;
+        self.screen = None;
         apertrust_display::instance::end_activation();
         apertrust_display::end_window_shadow();
         self.write_kept(true);
