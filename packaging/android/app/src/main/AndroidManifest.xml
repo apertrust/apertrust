@@ -11,7 +11,8 @@
          photo; the app explains it and opens the system's screen for it (decision 122). -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
-    <!-- Large screens alone, for a store's filter; the app checks the device as it starts. -->
+    <!-- Large screens alone, for a store's listing: it stops no sideloaded install, and the
+         app itself refuses a phone as it starts. -->
     <supports-screens
         android:smallScreens="false"
         android:normalScreens="false"
@@ -28,6 +29,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:label="${label}"
+        android:description="@string/description"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.AppCompat.NoActionBar">

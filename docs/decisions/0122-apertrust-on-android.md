@@ -140,7 +140,7 @@ The refusals left are accepted on a tablet as on a software GPU:
 
 - **A Gradle project in `packaging/android/`.** The Android Gradle Plugin packages it, and cargo-ndk builds `libapertrust.so` into its `jniLibs`. `tools/package.sh --android` runs it from any desktop platform with the Android SDK and NDK. cargo-packager has no Android target, so Android is decision 68's one platform outside its one tool. Gradle runs on the machine that packages and ships nothing of its own.
 - **The packages:**
-  - `apertrust-<version>-android-arm64.apk`, named experimental where it is published;
+  - `apertrust-<version>-android-arm64.apk`, named experimental where it is published and in its description;
   - Apertrust Nightly's own, `apertrust-nightly-<version>-android-arm64.apk`, the app `org.apertrust.Apertrust.Nightly`, installing beside Apertrust's `org.apertrust.Apertrust`;
   - the native library linked for 16 KB pages, which Android 15's devices may use.
 - **The version:**
