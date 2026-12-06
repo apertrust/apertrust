@@ -182,7 +182,7 @@ fn under_a_drawn_alert_a_press_on_the_main_window_raises_the_alert() {
     let request = alerts::save_request(&ctx, "photo.raw", "disk full");
     assert_eq!(dialogs.ask(&request, &ctx), dialog_host::Ask::Shown);
     host.0.borrow_mut().alert.as_mut().expect("up").focused = false;
-    // As `raw_input_hook` asks it on Linux, where the host draws the alert.
+    // As `raw_input_hook` asks it on Linux, where the host draws the alert, as on Windows.
     assert!(raises_under_modal(
         dialogs.shown().is_some_and(|shown| shown.modal()),
         true,

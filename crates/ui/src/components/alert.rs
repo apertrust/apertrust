@@ -16,8 +16,7 @@
 
 //! The body of an alert, drawn in the theme (`docs/gui.md`, Dialogs and alerts; decision
 //! 41): the content of a dialog window on a platform with no alert of its own to use. The
-//! Mac shows `NSAlert` instead, Linux draws this in the dialog host, and Windows' task
-//! dialog is planned.
+//! Mac shows `NSAlert` instead; Windows and Linux draw this in the dialog host.
 //!
 //! It is a function of a `Ui`, as every dialog's content is, so the dialog host draws it
 //! in a window and the tests in a harness. Return presses the default button and Escape the

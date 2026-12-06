@@ -251,9 +251,9 @@ pub fn discard_asks(question: Question, unreadable: bool) -> bool {
 }
 
 /// Whether Discard History… can run where the history gives it something to do: where the
-/// platform shows alerts (`alerts`), and where it shows none, Windows' until its task
-/// dialog is built, only where nothing would be asked. Its items are drawn disabled
-/// otherwise, saying why, as Export's On conflict › Overwrite is.
+/// platform shows alerts (`alerts`), and where it shows none only where nothing would be
+/// asked. Its items are drawn disabled otherwise, saying why, as Export's On conflict ›
+/// Overwrite is.
 pub fn discard_runs(question: Question, unreadable: bool, alerts: bool) -> bool {
     alerts || !discard_asks(question, unreadable)
 }

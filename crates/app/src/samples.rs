@@ -28,8 +28,8 @@
 //!   of it would, or says why not in an alert ([`failed_request`]); a cancel says nothing.
 //! - **While they download,** the item brings the jobs window to the front, asking nothing
 //!   and sending nothing, so one download runs at a time ([`JOB`]).
-//! - **Where the platform shows no alert,** Windows' until its task dialog is built, or the
-//!   system names no Pictures folder, the item is drawn disabled, saying why ([`why_not`]).
+//! - **Where the platform shows no alert,** or the system names no Pictures folder, the item
+//!   is drawn disabled, saying why ([`why_not`]).
 //!
 //! The app's side is `App::get_samples` and the steps after it (`app/samples.rs`).
 
