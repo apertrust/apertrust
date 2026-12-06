@@ -1401,6 +1401,10 @@ action-background-dark = Ciemne
 action-background-medium = Średnie
 action-background-light = Jasne
 action-background-white = Białe
+action-clipping = Ostrzeżenia o przycięciu
+    .toolbar = Przycięcie
+action-clipping-highlights = Światła
+action-clipping-shadows = Cienie
 action-guides = Prowadnice
     .toolbar = Prowadnice
 action-guides-grid = Siatka
@@ -1419,6 +1423,7 @@ action-guides-flip-vertically = W pionie
 action-guides-flip-both = W poziomie i pionie
 guides-flip-unavailable = Odwracać można tylko trójkąty harmoniczne i złote prowadnice
 toolbar-guides-menu = Kliknij prawym przyciskiem, aby wybrać typ prowadnic
+toolbar-clipping-options = Opcje ostrzeżeń o przycięciu
 key-space = Spacja
 
 ## Tytuły menu; menu aplikacji nazywa się app-name

@@ -1397,6 +1397,10 @@ action-background-dark = Темне
 action-background-medium = Середнє
 action-background-light = Світле
 action-background-white = Біле
+action-clipping = Попередження про обрізання
+    .toolbar = Обрізання
+action-clipping-highlights = Світла
+action-clipping-shadows = Тіні
 action-guides = Напрямні
     .toolbar = Напрямні
 action-guides-grid = Сітка
@@ -1415,6 +1419,7 @@ action-guides-flip-vertically = Вертикально
 action-guides-flip-both = Обидва
 guides-flip-unavailable = Віддзеркалюються лише гармонійні трикутники та золоті напрямні
 toolbar-guides-menu = Клацніть правою кнопкою, щоб вибрати тип напрямних
+toolbar-clipping-options = Параметри попереджень про обрізання
 key-space = Пробіл
 
 ## Назви меню; меню застосунку називається app-name

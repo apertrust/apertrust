@@ -32,8 +32,8 @@ use crate::zoom::{Direction, Scale, ZoomStep};
 
 use super::shortcut::{bind, command, command_shift, plain};
 use super::{
-    ActionId, Binding, Emit, Intent, JobItem, Placing, Platforms, Scope, SectionMove, Shortcut,
-    State, StepItem, Trigger, View, intern, scopes,
+    ActionId, Binding, ClipWarning, Emit, Intent, JobItem, Placing, Platforms, Scope, SectionMove,
+    Shortcut, State, StepItem, Trigger, View, intern, scopes,
 };
 
 /// An action, as the registry declares it.
@@ -83,7 +83,8 @@ impl Action {
             | Intent::ToolbarLabels
             | Intent::TouchMode
             | Intent::ShowHiddenTools
-            | Intent::Guides => Some(state.checked.contains(self.id)),
+            | Intent::Guides
+            | Intent::Clipping(_) => Some(state.checked.contains(self.id)),
             Intent::Browser => Some(state.browser.shown),
             // Zoom to Fit and Zoom to 100% alone, not their Shift forms.
             Intent::Zoom(_) if matches!(self.id, ActionId::ZOOM_FIT | ActionId::ZOOM_100) => {
@@ -471,6 +472,26 @@ const fn background(id: ActionId, message: &'static str, chosen: Background) -> 
 /// the photo's zoom (decision 77).
 fn guided(state: &State) -> bool {
     zooms(state)
+}
+
+/// One of the photo's clipping overlays' actions, `which` of them turned on or off, in the
+/// view: available while a photo is live, as the overlays are drawn only over the live
+/// frame (decision 77), whether the Scopes section is shown or not.
+const fn clipping(
+    id: ActionId,
+    message: &'static str,
+    keys: &'static [Binding],
+    which: ClipWarning,
+) -> Action {
+    Action {
+        id,
+        message,
+        keys: Cow::Borrowed(keys),
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Press,
+        available: zooms,
+        emits: Emit::Intent(Intent::Clipping(which)),
+    }
 }
 
 /// Whether the guides' flip can change: as [`guided`], and the type in use takes a flip.
@@ -1902,6 +1923,26 @@ pub static ACTIONS: &[Action] = &[
         "action-background-white",
         Background::White,
     ),
+    // View › Clipping Warnings on J, then each overlay alone, with no keys: the Toolbar
+    // list's items, placeable for a key in Settings.
+    clipping(
+        ActionId::CLIPPING,
+        "action-clipping",
+        &[plain(Key::J)],
+        ClipWarning::Both,
+    ),
+    clipping(
+        ActionId::CLIPPING_HIGHLIGHTS,
+        "action-clipping-highlights",
+        &[],
+        ClipWarning::Highlights,
+    ),
+    clipping(
+        ActionId::CLIPPING_SHADOWS,
+        "action-clipping-shadows",
+        &[],
+        ClipWarning::Shadows,
+    ),
     // View › Guides: Guides on G, darktable's key, then the types and the flips.
     Action {
         id: ActionId::GUIDES,
@@ -1986,11 +2027,12 @@ pub static ACTIONS: &[Action] = &[
 /// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
 /// tool offers it. The rating's and the colour labels' actions are not: the caption, the
 /// Browser's cells, the keys and the menus reach them (decision 110).
-pub const ICONS: [(ActionId, Icon); 12] = [
+pub const ICONS: [(ActionId, Icon); 13] = [
     (ActionId::IMPORT, Icon::Import),
     // At the left, Browser Position's default; drawn where the Browser is ([`browser_icon`]).
     (ActionId::BROWSER, Icon::BrowserLeft),
     (ActionId::GUIDES, Icon::Guides),
+    (ActionId::CLIPPING, Icon::ClipWarnings),
     (ActionId::OPEN, Icon::Photo),
     (ActionId::OPEN_FOLDER, Icon::ChooseFolder),
     (ActionId::SETTINGS, Icon::Settings),

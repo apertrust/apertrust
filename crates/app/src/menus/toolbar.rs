@@ -15,8 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The Toolbar's menus (decision 92): an action's own menu, Guides' alone, and what » holds
-//! for it ([`ACTION_MENUS`]); the toolbar menu a right-click on the Toolbar opens
-//! ([`toolbar_items`]); and the customise mode's menu with its Add ▸ ([`customise`]).
+//! for it ([`ACTION_MENUS`]); an action's list, which a chevron beside its button opens,
+//! Clipping warnings' alone ([`ACTION_LISTS`]); the toolbar menu a right-click on the
+//! Toolbar opens ([`toolbar_items`]); and the customise mode's menu with its Add ▸
+//! ([`customise`]).
 
 use apertrust_ui::{Translator, popup};
 use eframe::egui::{Rect, os::OperatingSystem};
@@ -73,6 +75,44 @@ pub fn held(menu: &'static Menu) -> Vec<ActionId> {
             Entry::Submenu(inner) => held(inner),
             Entry::System(_) | Entry::Recents | Entry::Workspaces => Vec::new(),
         })
+        .collect()
+}
+
+/// A Toolbar action's list (`docs/gui.md`, An action's own list), declared as data: the
+/// registry actions a chevron beside its button lists, each an item with a check, and its
+/// chevron's name, a message id.
+pub struct ActionList {
+    pub action: ActionId,
+    pub items: &'static [ActionId],
+    pub name: &'static str,
+}
+
+/// The Toolbar's actions with a list beside their button: Clipping warnings' alone, each
+/// overlay on or off alone.
+pub static ACTION_LISTS: [ActionList; 1] = [ActionList {
+    action: ActionId::CLIPPING,
+    items: &[ActionId::CLIPPING_HIGHLIGHTS, ActionId::CLIPPING_SHADOWS],
+    name: "toolbar-clipping-options",
+}];
+
+/// The list beside the Toolbar's item `id`, if it has one.
+pub fn action_list(id: &str) -> Option<&'static ActionList> {
+    ACTION_LISTS.iter().find(|list| list.action.0 == id)
+}
+
+/// `list`'s entries, each its registry action's item with its check and its keys, as the
+/// menus draw them ([`action_item`]).
+pub fn list_entries(
+    list: &ActionList,
+    os: OperatingSystem,
+    bound: Bound<'_>,
+    state: &State,
+    tr: &Translator,
+) -> Vec<popup::Entry> {
+    let steps = Steps::default();
+    (list.items.iter())
+        .filter_map(|id| action_item(*id, bound, state, &steps, os, tr))
+        .map(Into::into)
         .collect()
 }
 

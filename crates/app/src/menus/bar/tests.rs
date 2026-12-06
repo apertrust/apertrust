@@ -42,7 +42,7 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// on its job alone (decision 91); and the cursors', the well's and their keys' alone
 /// (decision 104); and the toolbar menu's Hide, which acts on its item alone (decision
 /// 92).
-const LEFT_OUT: [ActionId; 71] = [
+const LEFT_OUT: [ActionId; 73] = [
     ActionId::EDIT_VIEW,
     ActionId::NEXT_REGION,
     ActionId::PREVIOUS_REGION,
@@ -117,6 +117,10 @@ const LEFT_OUT: [ActionId; 71] = [
     ActionId::PAN_PAGE_RIGHT,
     ActionId::PAN_PAGE_UP,
     ActionId::PAN_PAGE_DOWN,
+    // Each clipping overlay alone, as the Scopes' corner toggles set it: the Toolbar
+    // button's list's items, placeable for a key; View holds Clipping Warnings, both.
+    ActionId::CLIPPING_HIGHLIGHTS,
+    ActionId::CLIPPING_SHADOWS,
     // The cursors, chosen from the well and their keys (decision 104), Pan held.
     ActionId::CURSOR_SELECT,
     ActionId::CURSOR_PAN,
@@ -1508,9 +1512,10 @@ fn the_rating_s_and_the_labels_items_end_in_the_person_s_notes() {
     assert_eq!(item(ActionId::LABEL[0]), Some("Red label"));
 }
 
-/// Decision 92: View › Guides ▸, right after the zoom, holds Guides, checked while on
-/// with its key G, a line, darktable's ten types, the one in use checked, a line, then
-/// Flip ▸ with darktable's four, drawn disabled with why while the type takes none.
+/// Decision 92: View › Guides ▸, right after the zoom and Clipping Warnings, holds Guides,
+/// checked while on with its key G, a line, darktable's ten types, the one in use checked,
+/// a line, then Flip ▸ with darktable's four, drawn disabled with why while the type takes
+/// none.
 #[test]
 fn view_guides_holds_guides_darktable_s_types_and_flip() {
     use apertrust_ui::guides::{Guide, GuideFlip};
@@ -1518,7 +1523,11 @@ fn view_guides_holds_guides_darktable_s_types_and_flip() {
     for os in PLATFORMS {
         let view = menus(os).find(|m| m.title == "menu-view").expect("View");
         let groups = groups(view, os);
-        assert!(matches!(groups[1][..], [Entry::Submenu(menu)] if menu.title == "menu-guides"));
+        assert!(matches!(
+            groups[1][..],
+            [Entry::Action(ActionId::CLIPPING, _), Entry::Submenu(menu)]
+                if menu.title == "menu-guides"
+        ));
         let keymap = Keymap::defaults(registry(), os);
         let mut state = everything();
         state.checked.set(ActionId::GUIDES, false);

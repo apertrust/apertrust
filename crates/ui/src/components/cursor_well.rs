@@ -638,21 +638,7 @@ impl<'a> CursorWell<'a> {
         let open = popup::is_open(ctx, popup::button_menu(response.id));
         let rest = self.at_rest.then_some(ButtonState::Rest);
         let touch = Touch::of(ctx, response, target.enabled, rest);
-        let rect = target.rect;
-        outline(painter, rect, touch, t);
-        let side = Icon::ChevronDown.size();
-        // At the start of a chevron narrower than it is high, against its face; centred in
-        // one as wide, as Touch mode's.
-        let icon = if rect.width() < rect.height() {
-            Rect::from_min_size(
-                pos2(rect.left(), rect.center().y - side / 2.0),
-                vec2(side, side),
-            )
-        } else {
-            Rect::from_center_size(rect.center(), vec2(side, side))
-        };
-        Icon::ChevronDown.paint(painter, icon, chevron_colour(t, touch, open));
-        paint_focus(painter, rect, t.shape.radius, touch, t);
+        paint_chevron(painter, target.rect, target.rect.center().y, touch, open, t);
         let enabled = target.enabled;
         response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
         let tip = self.disabled.unwrap_or(&name);
@@ -682,6 +668,30 @@ fn list_name(ctx: &egui::Context, group: &WellGroup<'_>) -> String {
     args.set("group", group.name);
     args.set("has", has);
     translator(ctx).text_with("cursor-list", Some(&args))
+}
+
+/// A chevron that opens a list beside its face, in `rect`, its icon's middle at `middle`
+/// high: a cursor group's, and a Toolbar button's list's (`ToolbarButton::list`). Its icon
+/// at the start of a chevron narrower than it is high, against its face; centred in one
+/// as wide, as Touch mode's. In `text_strong` while its list is `open`
+/// ([`chevron_colour`]), high contrast's outline and the focus ring round it.
+pub(super) fn paint_chevron(
+    painter: &egui::Painter,
+    rect: Rect,
+    middle: f32,
+    touch: Touch,
+    open: bool,
+    t: &Theme,
+) {
+    outline(painter, rect, touch, t);
+    let side = Icon::ChevronDown.size();
+    let icon = if rect.width() < rect.height() {
+        Rect::from_min_size(pos2(rect.left(), middle - side / 2.0), vec2(side, side))
+    } else {
+        Rect::from_center_size(pos2(rect.center().x, middle), vec2(side, side))
+    };
+    Icon::ChevronDown.paint(painter, icon, chevron_colour(t, touch, open));
+    paint_focus(painter, rect, t.shape.radius, touch, t);
 }
 
 /// High contrast's outline round a target under the pointer or held down, as an icon

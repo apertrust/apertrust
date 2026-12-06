@@ -371,6 +371,12 @@ impl ActionId {
         ActionId("background-light"),
         ActionId("background-white"),
     ];
+    /// Clipping Warnings, J: both of the photo's clipping overlays on, or both off where
+    /// both are on (`docs/gui.md`, View).
+    pub const CLIPPING: ActionId = ActionId("clipping");
+    /// Each clipping overlay alone on or off, as the Scopes' corner toggles turn it.
+    pub const CLIPPING_HIGHLIGHTS: ActionId = ActionId("clipping-highlights");
+    pub const CLIPPING_SHADOWS: ActionId = ActionId("clipping-shadows");
     /// Guides, on or off: darktable's guide lines over the photo, the type and flip
     /// `guides.type` and `guides.flip` say (decision 92).
     pub const GUIDES: ActionId = ActionId("guides");
@@ -549,6 +555,9 @@ pub enum Intent {
     ToolsPanelPosition(ToolsPanelPosition),
     /// The background behind the photo (`docs/gui.md`, The background).
     Background(Background),
+    /// The photo's clipping overlays turned on or off, kept with the scopes' view
+    /// (`ScopeView`).
+    Clipping(ClipWarning),
     /// The guides over the photo turned on or off (decision 92).
     Guides,
     /// The guide type chosen, `guides.type`, and the guides turned on.
@@ -593,6 +602,15 @@ pub enum Intent {
     /// One of a job's row's menu's items, run on the job whose menu chose it by the jobs
     /// window (decision 91; `jobs::Window`).
     Job(JobItem),
+}
+
+/// Which of the photo's clipping overlays an action turns on or off ([`Intent::Clipping`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipWarning {
+    /// Both on, or both off where both are on: Clipping Warnings.
+    Both,
+    Highlights,
+    Shadows,
 }
 
 /// What an item of a History step's menu does to its step ([`Intent::HistoryStep`]).
@@ -815,7 +833,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 28] = [
+const FACTS: [ActionId; 31] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -841,6 +859,9 @@ const FACTS: [ActionId; 28] = [
     ActionId::FULL_SCREEN,
     ActionId::TOOLBAR_LABELS,
     ActionId::GUIDES,
+    ActionId::CLIPPING,
+    ActionId::CLIPPING_HIGHLIGHTS,
+    ActionId::CLIPPING_SHADOWS,
     ActionId::TOUCH_MODE,
     ActionId::GUIDE,
     ActionId::SAMPLE_PHOTOS,

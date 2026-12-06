@@ -389,9 +389,14 @@ fn the_menu_shows_each_item_as_the_registry_has_it() {
         menu_line(&harness, check, "Zoom to 100%"),
         (true, keys("Z"), Some(Toggled::False))
     );
+    // Then Clipping Warnings, with its key J, unchecked while the overlays are off.
+    assert_eq!(
+        menu_line(&harness, check, "Clipping warnings"),
+        (true, keys("J"), Some(Toggled::False))
+    );
     // Then, past Guides, Sort By, its checks the Browser's sort, resting with no photos
     // shown.
-    for _ in 0..5 {
+    for _ in 0..6 {
         harness.key_press(Key::ArrowDown);
     }
     harness.key_press(Key::ArrowRight);

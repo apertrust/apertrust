@@ -91,6 +91,7 @@ mod benches;
 mod bottom_sheet;
 mod browser_selection;
 mod browser_shown;
+mod clipping_warnings;
 mod context_menus;
 mod cursor_well;
 mod customising;

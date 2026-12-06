@@ -247,6 +247,7 @@ impl Shell {
                 apertrust_ui::set_theme(ctx, self.look());
             }
             Intent::Guides => self.guides = !self.guides,
+            Intent::Clipping(which) => self.warn_clipping(which),
             // A type chosen is a type to see: the guides turn on with it.
             Intent::GuideType(kind) => {
                 self.guide.kind = kind;

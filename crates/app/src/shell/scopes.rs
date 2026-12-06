@@ -16,11 +16,14 @@
 
 //! The Scopes section as the shell keeps it (decision 19; `docs/gui.md`, The scopes):
 //! whether the Tools panel shows it, what it asked for kept for this run and the next, and
-//! what the session is to count of each frame for it. The section itself is
-//! [`crate::scopes`]'s.
+//! what the session is to count of each frame for it, and the photo's clipping overlays
+//! its view holds, which Clipping Warnings' actions turn on and off too. The section itself
+//! is [`crate::scopes`]'s.
 
 use apertrust_engine::session::Graphs;
+use apertrust_ui::components::HistogramAction;
 
+use crate::actions::ClipWarning;
 use crate::{Shell, scopes};
 
 impl Shell {
@@ -35,6 +38,28 @@ impl Shell {
         match change {
             scopes::Change::Toggle => self.toggle_section(&scopes::declared().tool, false),
             scopes::Change::View(action) => self.scopes.apply(action),
+        }
+    }
+
+    /// Turns the photo's clipping overlays on or off as Clipping Warnings or one of its two
+    /// alone asks: both on, or both off where both are on; or one flipped. Applied as the
+    /// Scopes' corner toggles' changes are, so they are kept alike, whether the section is
+    /// shown or not.
+    pub(crate) fn warn_clipping(&mut self, which: ClipWarning) {
+        let (highlights, shadows) = (self.scopes.highlight_clipping, self.scopes.shadow_clipping);
+        let (highlights, shadows) = match which {
+            ClipWarning::Both => {
+                let on = !(highlights && shadows);
+                (on, on)
+            }
+            ClipWarning::Highlights => (!highlights, shadows),
+            ClipWarning::Shadows => (highlights, !shadows),
+        };
+        for action in [
+            HistogramAction::HighlightClipping(highlights),
+            HistogramAction::ShadowClipping(shadows),
+        ] {
+            self.scopes_change(scopes::Change::View(action));
         }
     }
 
