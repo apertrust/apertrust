@@ -364,7 +364,7 @@ curl -q --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercont
 
 ### At the release
 
-1. **Check every pull request has its line:** list the milestone's merged pull requests with their labels, `gh pr list --state merged --search "milestone:0.1" --limit 1000 --json number,title,labels`, and look at each whose number is not in the file, a label or none: its line is added, or it is left out where a person sees nothing of it.
+1. **Check every pull request has its line:** first give the milestone to any merged pull request without one, `gh pr list --state merged --search "no:milestone" --limit 1000`, so neither the check nor Every change misses it; then list the milestone's merged pull requests with their labels, `gh pr list --state merged --search "milestone:0.1" --limit 1000 --json number,title,labels`, and look at each whose number is not in the file, a label or none: its line is added, or it is left out where a person sees nothing of it.
 2. **Fill** the opening, Highlights, Before you update, Cameras' rawler version, Known issues, Installing and Thanks; delete the other sections left empty and every comment.
 3. **Publish** the file's text as the release's description, with a screenshot for each highlight; planned, the same on apertrust.org.
 4. **Blank it** for the next release, in the first commit of its cycle: the sections and their comments again, under the next version's heading.
