@@ -37,7 +37,7 @@ fn counts(reading: &Reading, pixels: &[[f32; 4]]) -> bool {
     let mut bins = [[0u32; 256]; 3];
     for pixel in pixels {
         totals.pixels += 1;
-        totals.shadows += u32::from(pixel[..3].iter().any(|&v| v <= 0.0));
+        totals.shadows += u32::from(pixel[..3].iter().all(|&v| v <= 0.0));
         totals.highlights += u32::from(pixel[..3].iter().any(|&v| v >= 1.0));
         for c in 0..3 {
             bins[c][bin(pixel[c])] += 1;

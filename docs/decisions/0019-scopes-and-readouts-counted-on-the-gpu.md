@@ -8,7 +8,7 @@ The Scopes section shows what the viewport's frame holds (a histogram, a wavefor
 
 **Scopes: each viewport frame counted after it, outside the plan, once a client asks.**
 
-- `Command::Scopes(Option<Graphs>)`: `None` until a client first asks, so a client without scopes pays nothing; `Some(Graphs { histogram, waveform, vectorscope })` the three totals (pixels counted, those with any channel at or below 0, those with any at or above 1) and the graphs named. Asking for what the frame shown was not counted for counts it again at once, without rendering.
+- `Command::Scopes(Option<Graphs>)`: `None` until a client first asks, so a client without scopes pays nothing; `Some(Graphs { histogram, waveform, vectorscope })` the three totals (pixels counted, those with every channel at or below 0, crushed, those with any at or above 1) and the graphs named. Asking for what the frame shown was not counted for counts it again at once, without rendering.
 - One pass of the engine's own kernel, `crates/engine/slang/scopes.slang`, over the frame in its display buffer (planned: while zoomed, the fitted pipeline's, `Frame::overview`), after colorout and before any rounding, a uniform flag per graph, so the frame is read once. Integer atomics in workgroup memory, then added to the counts buffer; the larger waveform and vectorscope straight into it.
 - Bins `⌊v × 256⌋` limited to the ends, exact on every GPU. Luminance is Rec. 709's of the frame's linear light read as sRGB, encoded again with sRGB's curve, a grey its own value.
 - The vectorscope is darktable's default: CIE 1976 u\*v\* against D50 through sRGB, its logarithmic scale, 128 × 128 cells, each with darktable's colour, turned as darktable shows it.

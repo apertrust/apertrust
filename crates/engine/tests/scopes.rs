@@ -96,7 +96,7 @@ fn expected(frame: &Frame, graphs: Graphs) -> Reading {
         let rgb = [pixel[0], pixel[1], pixel[2]];
         let values = [rgb[0], rgb[1], rgb[2], luminance(rgb)];
         totals.pixels += 1;
-        totals.shadows += u32::from(rgb.iter().any(|&v| v <= 0.0));
+        totals.shadows += u32::from(rgb.iter().all(|&v| v <= 0.0));
         totals.highlights += u32::from(rgb.iter().any(|&v| v >= 1.0));
         let column = x * COLUMNS / frame.width as usize;
         for (c, &v) in values.iter().enumerate() {
@@ -179,7 +179,8 @@ fn ramp() -> Frame {
 /// Colours clipped every way: channels at exactly 0 and 1, below and above, and between,
 /// from a fixed sequence. Each pixel's luminance is kept a hundredth of a bin or level
 /// clear of their edges, where the two chained power functions of a GPU and the CPU's
-/// could round to either side.
+/// could round to either side, or is 0, as a crushed pixel's is, which falls in the first
+/// bin and level either side.
 fn clipped(seed: u32) -> Frame {
     let (width, height) = (517u32, 389u32);
     let mut state = seed;
@@ -206,7 +207,7 @@ fn clipped(seed: u32) -> Frame {
                     let at = y * count;
                     (at - at.round()).abs() > 1e-2
                 };
-                if clear(BINS as f32) && clear(LEVELS as f32) {
+                if y == 0.0 || clear(BINS as f32) && clear(LEVELS as f32) {
                     break [rgb[0], rgb[1], rgb[2], 1.0];
                 }
             }
@@ -250,10 +251,39 @@ fn the_count_on_the_gpu_equals_the_count_on_the_cpu() {
     assert!(histogram.red == histogram.luminance && histogram.green == histogram.blue);
     assert!(histogram.red.iter().all(|&count| count > 0));
     assert!(ramp.totals.shadows > 0 && ramp.totals.highlights > 0);
-    // The colours: clipping both ways, and not everywhere.
+    // The colours: clipping both ways, and not everywhere; a pixel is crushed only where
+    // all three channels are, about one in 64.
     let colours = expected(&frames[1], BOTH).totals;
-    assert!(colours.shadows > colours.pixels / 4 && colours.shadows < colours.pixels);
+    assert!(colours.shadows > colours.pixels / 100 && colours.shadows < colours.pixels / 25);
     assert!(colours.highlights > colours.pixels / 4 && colours.highlights < colours.pixels);
+}
+
+#[test]
+fn a_shadow_has_every_channel_at_or_below_0_and_a_highlight_any_at_or_above_1() {
+    let gpu = gpu();
+    let mut meter = pollster::block_on(Meter::new(&gpu)).expect("the kernel compiles");
+    // Crushed below 0 and at 0; a saturated colour with blue below 0, out of the display's
+    // gamut but not crushed; and one with red at 1.
+    let frame = Frame {
+        width: 4,
+        height: 1,
+        pixels: vec![
+            [-0.1, -0.1, -0.1, 1.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [0.5, 0.2, -0.1, 1.0],
+            [1.0, 0.5, 0.5, 1.0],
+        ],
+    };
+    let totals = Totals {
+        pixels: 4,
+        shadows: 2,
+        highlights: 1,
+    };
+    let [reading] = &count(&gpu, &mut meter, &[&frame], Graphs::default())[..] else {
+        panic!("one reading");
+    };
+    assert_eq!(reading.totals, totals);
+    assert_eq!(expected(&frame, Graphs::default()).totals, totals);
 }
 
 #[test]

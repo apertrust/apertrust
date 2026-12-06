@@ -505,7 +505,7 @@ async fn time_scopes(
         .context("the last frame's reading arrives")?;
     let share = |count: u32| 100.0 * f64::from(count) / f64::from(last.totals.pixels.max(1));
     println!(
-        "The last frame, {}×{}: {} pixels counted, {:.2}% with a channel at or below 0, {:.2}% with one at or above 1",
+        "The last frame, {}×{}: {} pixels counted, {:.2}% with every channel at or below 0, {:.2}% with one at or above 1",
         last.width,
         last.height,
         last.totals.pixels,

@@ -322,8 +322,8 @@ pub struct VectorscopeBins<'a> {
     pub colours: &'a [Color32],
 }
 
-/// How much of the photo clips, each a share of its pixels from 0 to 1: at black, and at
-/// white.
+/// How much of the photo clips, each a share of its pixels from 0 to 1: at black in every
+/// channel, and at white in any.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Clipped {
     pub shadows: f32,

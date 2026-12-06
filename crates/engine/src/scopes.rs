@@ -17,9 +17,10 @@
 //! The scopes (`docs/gui.md`, The scopes; `docs/engine.md`, Scopes; decision 19): the
 //! viewport's frame counted on the GPU, as the window shows it, and read back without the
 //! engine thread ever waiting for it. Each count gives the three totals (the pixels
-//! counted, and those with a channel at or below black or at or above white) and the
-//! graphs asked for, the histogram, the waveform and the vectorscope (`slang/scopes.slang`
-//! says what each count holds). The vectorscope is darktable's default (`Plane`).
+//! counted, those with every channel at or below black and those with a channel at or
+//! above white) and the graphs asked for, the histogram, the waveform and the vectorscope
+//! (`slang/scopes.slang` says what each count holds). The vectorscope is darktable's
+//! default (`Plane`).
 //!
 //! A [`Meter`] submits the count of a frame and reads the counts back through the staging
 //! pair it shares with the colour pickers (`readback.rs`): two staging buffers in
@@ -106,8 +107,10 @@ impl Graphs {
     }
 }
 
-/// How many pixels were counted, and how many clip: with any of red, green and blue at or
-/// below 0, and with any at or above 1. A pixel may count in both.
+/// How many pixels were counted, and how many clip: the shadows, with all of red, green and
+/// blue at or below 0, crushed, and the highlights, with any at or above 1. A saturated
+/// colour with a channel at 0 is out of the display's gamut, not crushed, and is not a
+/// shadow; no pixel counts in both.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Totals {
     pub pixels: u32,
