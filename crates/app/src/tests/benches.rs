@@ -975,6 +975,50 @@ pub(super) fn bench_drawing_the_photo(size: egui::Vec2, scale: f32) -> Harness<'
     )
 }
 
+/// The bench on Linux's frame, its caption buttons drawn, `size` points large at `scale`
+/// pixels a point, its session `session`, a real one, in place of the record, and its
+/// renderer drawing the photo on `device`, the session's device, as the window's does
+/// (`viewport::install`): for the Guide's screenshots. It opens `paths` as the command line
+/// gives them and the settings' defaults, and its record holds nothing.
+pub(super) fn live_bench(
+    device: egui_wgpu::RenderState,
+    session: Box<dyn SessionLink>,
+    paths: Vec<PathBuf>,
+    size: egui::Vec2,
+    scale: f32,
+) -> Harness<'static, Bench> {
+    let os = OperatingSystem::Nix;
+    let builder = apertrust_ui::testing::harness_on(move || device, crate::viewport::install);
+    builder
+        .with_size(size)
+        .with_pixels_per_point(scale)
+        .with_os(os)
+        // Before the app is made, whose shell draws its menus where the platform has none.
+        .with_context_setup(move |ctx| ctx.set_os(os))
+        .build_eframe(move |cc| {
+            let (record, stand, host) =
+                (Recorded::default(), Standing::default(), FakeHost::on(os));
+            let relaunch = restart::Slot::default();
+            let restart = restart::Restart::new(Vec::new(), false, relaunch.clone());
+            let settings = Settings::default();
+            let parts = Parts {
+                paths,
+                session,
+                ..parts(&settings, &record, &stand, &host, restart)
+            };
+            let mut app = App::with(&cc.egui_ctx, parts);
+            app.shell.caption_buttons = true;
+            Bench {
+                app,
+                record,
+                stand,
+                host,
+                relaunch,
+                seen: 0,
+            }
+        })
+}
+
 /// The bench with `--conf`'s `given`, `KEY=VALUE` each, set for the run over the defaults,
 /// as the app reads them as it starts (decision 43).
 pub(super) fn bench_given(os: OperatingSystem, given: &[&str]) -> Harness<'static, Bench> {
