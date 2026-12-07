@@ -153,6 +153,22 @@ fn a_number_with_its_decimals_keeps_them() {
     assert_eq!(size(Locale::Pl, 1.5), "1,5 MB");
 }
 
+/// Crop's Custom names its terms ungrouped, as a ratio is typed, in each language, its
+/// ratio in the language's decimals.
+#[test]
+fn crop_s_custom_terms_are_never_grouped() {
+    let custom = |locale| {
+        let mut args = Args::new();
+        args.set("d", 7071.0);
+        args.set("n", 5000.0);
+        args.set("ratio", 1.41);
+        Translator::new(locale).text_with("tool-crop-preset-aspect-custom", Some(&args))
+    };
+    assert_eq!(custom(Locale::EnGb), "7071:5000  1.41");
+    assert_eq!(custom(Locale::Uk), "7071:5000  1,41");
+    assert_eq!(custom(Locale::Pl), "7071:5000  1,41");
+}
+
 #[test]
 fn numbers_in_messages_are_grouped_in_each_language_s_way() {
     assert_eq!(
@@ -707,6 +723,10 @@ fn every_message_formats_without_errors() {
             // The sample photos' release and the server's answer (decision 129).
             args.set("release", 2);
             args.set("status", 503);
+            // Crop's Custom aspect: its terms and their ratio.
+            args.set("d", 7071);
+            args.set("n", 5000);
+            args.set("ratio", 1.41);
             let mut errors = Vec::new();
             bundle.format_pattern(pattern, Some(&args), &mut errors);
             assert!(errors.is_empty(), "{} {id}: {errors:?}", locale.id());

@@ -25,9 +25,6 @@ const STRAIGHTEN_CURSOR: cursors::Cursor = cursors::Cursor {
     id: "straighten",
 };
 
-/// The Default workspace's Geometry tab, which lists Rotate and perspective.
-const GEOMETRY: usize = 3;
-
 /// The bench with Rotate and perspective's section open in the Geometry tab, what the
 /// app sent so far looked at.
 fn geometry() -> Harness<'static, Bench> {

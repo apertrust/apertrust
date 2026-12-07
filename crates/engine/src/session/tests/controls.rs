@@ -1196,3 +1196,62 @@ fn several_controls_set_together_take_the_ranges_they_give_together() {
     }
     remove(&path);
 }
+
+/// Crop's Aspect option, a typed ratio and its flip are each one change and one step, on
+/// the photo's own stage: the option's terms and the frame its follow writes hold at
+/// them, the typed terms the same, and the flip's term with every margin, which the
+/// follow writes after it leave as they are.
+#[test]
+fn crop_s_option_typed_ratio_and_flip_are_each_one_step() {
+    use apertrust_tools::processing::crop::{ASPECT, Crop, FLIP};
+    use apertrust_tools::{Controls, PublishedValues};
+    let path = scratch("crop-steps");
+    let mut driven = Driven::new(&[&Crop]);
+    let opened = driven.open(&path);
+    let mut steps = history(&opened).steps.len();
+    let mut one_step = |events: &[Event], what: &str| {
+        assert!(failures(events).is_empty(), "{what}: {events:?}");
+        assert_eq!(history(events).steps.len(), steps + 1, "{what}");
+        steps += 1;
+    };
+    let option = Command::ApplyPreset {
+        tool: "crop".to_owned(),
+        preset: ASPECT.to_owned(),
+        option: "ratio_16_9".to_owned(),
+    };
+    let events = driven.run([option]);
+    one_step(&events, "16:9");
+    let typed = Crop
+        .typed(ASPECT, "7:5", &ImageContext::full(1, 1))
+        .unwrap();
+    let typed = Command::SetControls {
+        tool: "crop".to_owned(),
+        values: (typed.iter())
+            .map(|(control, value)| (control.to_owned(), value.clone()))
+            .collect(),
+    };
+    let events = driven.run([typed]);
+    one_step(&events, "7:5");
+    let crop = values(&events).tools[0].clone();
+    let mut shown = Controls::new();
+    for control in &crop.controls {
+        shown.set(control.control, control.value.clone());
+    }
+    let [width, height] = crop.stage.expect("crop reads its stage");
+    let image = ImageContext {
+        stage: crop.stage,
+        ..ImageContext::full(width, height)
+    };
+    let flip = Crop.action(FLIP, &shown, &PublishedValues::new(), &image);
+    let flip = Command::SetControls {
+        tool: "crop".to_owned(),
+        values: (flip.expect("available at 7:5").iter())
+            .map(|(control, value)| (control.to_owned(), value.clone()))
+            .collect(),
+    };
+    let events = driven.run([flip]);
+    one_step(&events, "the flip");
+    let ratio_d = control(values(&events), "crop", "ratio_d").value.clone();
+    assert_eq!(ratio_d, ControlValue::Number(-7.0));
+    remove(&path);
+}

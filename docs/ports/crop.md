@@ -2,7 +2,7 @@
 
 Source: darktable (the reference release, commit 20891f6c6f), `src/iop/crop.c` (`modify_roi_out()`, `modify_roi_in()`, `distort_transform()`, `distort_backtransform()`, `_get_crop_offset()`, `_reduce_aligners()`, `commit_params()`, `process()`, `legacy_params()`, `reload_defaults()`), with `dt_iop_copy_image_roi` from `src/common/imagebuf.c`, `dt_pipe_is_export` and `dt_pipe_is_thumb` from `src/develop/pixelpipe_hb.h`, and `_check_usercrop` from `src/common/exif.cc`. The OpenCL path is `dt_opencl_enqueue_copy_image` in `process_cl()`. The reference is darktable's CPU path.
 
-Status: ported in Slang (`crates/op/crop`), as an operation with its manifest, schema, `prepare` and `geometry` (`Crop`, `CropGeometry`), its sizes in `apertrust_color::crop`, shared with its tool. It is in `OPERATIONS`, off on a new photo, as darktable's is (decision 32). An edit takes no parameter of an operation an unedited photo does not run (decision 28), so until its tool, Crop (#815), owns its parameters, only the golden harness and the tests plan it. Every window is a translation of its input region, so `prepare` returns no pass and the kernel runs only in its own test. Its default margins are 0, 0, 1, 1 on every photo; a DNG's DefaultUserCrop is #821.
+Status: ported in Slang (`crates/op/crop`), as an operation with its manifest, schema, `prepare` and `geometry` (`Crop`, `CropGeometry`), its sizes in `apertrust_color::crop`, shared with its tool. It is in `OPERATIONS`, off on a new photo, as darktable's is (decision 32). Its tool, Crop ([../tools/crop.md](../tools/crop.md)), owns its six parameters. Every window is a translation of its input region, so `prepare` returns no pass and the kernel runs only in its own test. Its default margins are 0, 0, 1, 1 on every photo; a DNG's DefaultUserCrop is #821.
 
 ## Purpose
 
@@ -39,7 +39,7 @@ darktable params version 3 (`DT_MODULE_INTROSPECTION(3, dt_iop_crop_params_t)`, 
 
 | Name | darktable field | Type | Range | Default | darktable's `$DESCRIPTION` | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| `cx` | `cx` | float | 0 to 1 | 0 | left | Crop (#815) |
+| `cx` | `cx` | float | 0 to 1 | 0 | left | Crop |
 | `cy` | `cy` | float | 0 to 1 | 0 | top | Crop |
 | `cw` | `cw` | float | 0 to 1 | 1 | right | Crop |
 | `ch` | `ch` | float | 0 to 1 | 1 | bottom | Crop |
@@ -108,7 +108,7 @@ The kernel, `main` in `crop.slang`, is kept as decision 20 gives every operation
 - **Tile overlap needed:** none. A tile's input region comes back through `input_region`.
 - **What earlier operations see:** the window. Whole-image passes before crop, the tone equalizer's and haze removal's, cover it, as darktable's export computes them on the `roi_in` crop's `modify_roi_in` passes upstream (`docs/engine.md`, Whole-image passes before a crop).
 - **What later operations see:** the cropped image, its extent their stage, as darktable's `buf_in`: vignetting centres itself on the crop.
-- **The session's frame** (`Values::extent`) is planned with the tool (#815): the viewport's window, unaligned, the frame the viewport fits, where the session's image context is an export's and would give the aligned window. An export's size is the export's own (`export.rs`, `output_extent`). A picked area lies in the photo as the export renders it (`picker::Geometries`), up to 7 pixels at full resolution from the viewport's window where an exact aspect trims it.
+- **The session's frame** (`Values::extent`) is the viewport's window, unaligned, the frame the viewport fits, the plan's extent on the live context, where an export's context would give the aligned window. An export's size is the export's own (`export.rs`, `output_extent`). A picked area lies in the photo as the export renders it (`picker::Geometries`), up to 7 pixels at full resolution from the viewport's window where an exact aspect trims it.
 
 ## Precision and special values
 
@@ -130,11 +130,27 @@ None: both copy the input region whole.
 
 ## Tool binding notes
 
-Placeholder until the tool, #815: Crop owns all six parameters, its Aspect, Size and Margins rows (#811). **What is an identity:** 0, 0, 1, 1 at freehand, or at an aspect that is not exact; at an exact aspect an export still aligns. **darktable's defaults for a new instance:** the margins from DefaultUserCrop or 0, 0, 1, 1, and −1:−1, which darktable's GUI turns into the last aspect chosen. darktable leaves it off on a new photo.
+The Crop tool owns all six parameters ([../tools/crop.md](../tools/crop.md)), switched, as darktable leaves the module off on a new photo (decision 32).
+
+- **The units:** each margin shown in percent from its own edge, Left and Top as `cx` and `cy` by 100, Right and Bottom as `cw` and `ch` by darktable's factor −100 and offset 100; the terms as they are, whole numbers.
+- **The follow writes** (rule 13): a margin moved holds the frame at the aspect from that edge, `_aspect_apply` with the edge's grab (`crop.c:772`) then `_commit_box` (`crop.c:324`); either term, written by an Aspect option or a typed ratio, the four margins from `GRAB_HORIZONTAL`; nothing in Freehand, at −1:−1 or where `_aspect_ratio_get` gives no aspect. In crop's input's pixels, `ImageContext::stage`, as darktable's `dt_dev_get_processed_size`.
+- **The flip:** `ratio_d` negated and the frame held at the turned aspect by `_event_key_swap`'s grab, then `_commit_box` (`crop.c:1181-1199`), every margin written.
+- **The typed ratio:** `_event_aspect_presets_changed`'s parser for text no option matches (`crop.c:939-1007`), its terms' larger first, a decimal through `_float_to_fract` and the binary GCD; refused text keeps the aspect, where darktable sets Freehand.
+- **−1:−1:** the tool's default, which the app shows at the last aspect chosen and writes as a crop's first change, as `gui_update` does (`crop.c:1135-1139`); the CLI writes none, as darktable-cli has no GUI to write it.
+- **What is an identity:** 0, 0, 1, 1 at freehand, or at an aspect that is not exact; at an exact aspect an export still aligns. **darktable's defaults for a new instance:** the margins from DefaultUserCrop or 0, 0, 1, 1, and −1:−1.
 
 ## Actions
 
-With the tool, #815.
+darktable's actions for the module (decision 98), with their Apertrust ids:
+
+| darktable | Its default | Apertrust |
+| --- | --- | --- |
+| the module, shown and focused | C (`crop.c:1450`) | the Crop cursor, `tool-crop-cursor-crop`, on C (#816) |
+| `aspect` | none | `tool-crop-preset_row-aspect` |
+| the aspect's quad, `flip` | none | `tool-crop-flip`, on X, Apertrust's own default |
+| `margins`, the collapsible section | none | its group's action, with decision 98's widget actions |
+| `left`, `right`, `top`, `bottom` | none | `tool-crop-control-cx`, `-cw`, `-cy`, `-ch` |
+| `mouse_actions`: drag on the borders, Shift+drag keeping the ratio | | the Crop cursor's gestures (#816) |
 
 ## Gradients
 
@@ -142,10 +158,11 @@ None, an understood gap as the raw stage's are: a window has no continuous param
 
 ## Test plan
 
-- **Golden cases.** darktable's integration tests have no case for crop alone, so two cases' sidecars are Apertrust's, test 0000-nop's history with a crop entry at version 3, on `mire1.cr2` (3908×2602), and the third is darktable's own:
+- **Golden cases.** darktable's integration tests have no case for crop alone, so three cases' sidecars are Apertrust's, test 0000-nop's history with a crop entry at version 3, on `mire1.cr2` (3908×2602), and one is darktable's own:
   - `crop-3-2`: a 3:2 window whose export alignment trims both sides;
   - `crop-freehand`: a window off centre at 0:0, which the alignment leaves;
   - `crop-square-0094`: test 0094-highlight-segmentation's sidecar on its image, its crop entry darktable's own at version 1, a 1:1 window, which is not exact.
+  - `crop-3-2-whole`: the whole frame at 3:2, which only the export's alignment trims, 3908 by 2602 to 3906 by 2602 from x 1, the tool's X6 (mean 0, max 0 on the Apple M4).
 
   Each runs as a one-instance plan, its output's size taken from the plan. **Expected output:** the case's input, darktable's render without crop, cut to the window (decision 128), once darktable's render with crop is found there: its size the window's, and its interior, 4 pixels in, nearer the input at the window's corner than one pixel off in any direction (`ports::crop`, with its tests). **Tolerance:** none, mean and max ΔE2000 0 (`cases::CROP`).
 - **The exit test** (`apertrust-golden pipeline --add crop-3-2`, `--add crop-freehand`): both sides crop the raw to its declared image, as with a warp added, so the fractions apply to the same image; darktable's history leaves crop out and the harness cuts its render to the window, compared whole within the exit bar (decision 128).
@@ -169,4 +186,4 @@ Against darktable's render with crop on, before decision 128, the interior match
 
 ## Open questions
 
-1. **The viewport's window and the export's** differ by an exact aspect's alignment, up to 15 pixels of the full-resolution window, as darktable's darkroom and export do. Crop's tool shows the export's size in its Size readout (#815).
+1. **The viewport's window and the export's** differ by an exact aspect's alignment, up to 15 pixels of the full-resolution window, as darktable's darkroom and export do. Crop's tool shows the export's size in its Size fields.

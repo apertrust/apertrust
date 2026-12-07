@@ -1,0 +1,118 @@
+# Crop
+
+Tool `crop`, version 1, switched. It works on the background only and has no Auto.
+
+Its header's tooltip says what it is for (`tool-crop-description`, [gui.md](../gui.md#the-headers-tooltip)): "Changes the framing: keeps the part of the photo you choose, at an aspect or freehand."
+
+It is darktable's crop in the first pass (decision 2), its page in darktable's order: the Aspect list, its end the frame's way up; Size, Apertrust's own; Show guides; and the Margins group, closed at first, as darktable's `plugins/darkroom/crop/expand_margins` is (`gui_init`, `crop.c:1252-1451`). Its tab is the Default workspace's Geometry, first, before Rotate and perspective and Orientation (decision 38); Essentials has it last in Adjust, after Orientation (decision 96).
+
+It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/crop.md)), off on a new photo as darktable's module is (decision 32), and owns its six parameters. Its pure functions read crop's input, the developed image after Orientation's turn (`ProcessingDefinition::reads_stage`, `ImageContext::stage`), as darktable's GUI reads `dt_dev_get_processed_size`.
+
+**Status:** built, in `crates/tools/src/processing/crop.rs`, its frame's maths in `crop/frame.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions); the last aspect is the app's (`crates/app/src/crop.rs`). The Crop cursor, its frame on the photo and its guides are #816.
+
+- Its rows are tests in `crates/tools/tests/crop.rs`, the tool's source and the app's `crates/app/src/tests/crop.rs`; [Results](#results) gives what they measured.
+- Every row is exact but X4 and X8, whose bounds are darktable's own.
+- Measures and test images are in [README.md](README.md).
+
+## Controls
+
+| Control | Parameter | Shown as | Default | Range |
+| --- | --- | --- | --- | --- |
+| Left (`cx`) | `cx = shown / 100` | a slider in Margins, % | 0 | 0 to 99 − Right |
+| Right (`cw`) | `cw = 1 − shown / 100`, darktable's factor −100 and offset 100 | a slider in Margins, % | 0 | 0 to 99 − Left |
+| Top (`cy`) | `cy = shown / 100` | a slider in Margins, % | 0 | 0 to 99 − Bottom |
+| Bottom (`ch`) | `ch = 1 − shown / 100` | a slider in Margins, % | 0 | 0 to 99 − Top |
+| `ratio_d` | `ratio_d` | no row: the Aspect list and the flip write it | −1 | ±16,777,216, whole |
+| `ratio_n` | `ratio_n` | no row: the Aspect list writes it | −1 | ±16,777,216, whole |
+
+- **The margins** are stored as shown, each from its own edge, and the binding converts back in f64, rounded once. A margin's range follows its opposite's, keeping darktable's 1 % (`MIN_CROP_SIZE`, `_update_sliders_and_limit`), so the two never pass each other: a value its opposite's move leaves outside is clamped in the same change, and one a script sends outside is refused.
+- **−1:−1** is darktable's "not set yet", which the operation renders as Freehand and darktable's GUI fills with the last aspect chosen ([The last aspect](#the-last-aspect)).
+
+**The Aspect list** (`Row::Preset`, `aspect`): darktable's 22 aspects in its sorted order, each writing `ratio_d` the first term and `ratio_n` the second, then the follow writes on them (`PresetRow::follows`), the four margins at that aspect, `_aspect_apply(GRAB_HORIZONTAL)` then `_commit_box`. The option shown is the one whose terms are `|ratio_d|` and `ratio_n`, as `gui_update` compares them, else Custom in darktable's `%d:%d %2.2f`. The list takes typed text (`PresetRow::typed`): `x:y` or `x/y`, its terms' larger first, or a decimal through darktable's `_float_to_fract` and binary GCD, so `1.4` gives 7:5, written as both terms in one `SetControls`; text darktable refuses sends nothing, the field drawn in its error state with darktable's words until the text changes, the focus leaves or another photo opens.
+
+**The frame's way up** (`flip`, the Aspect row's end item, `Face::Either`): a landscape frame where the window, in pixels of crop's input, is at least as wide as tall, else a portrait one; a press, or X, negates `ratio_d` and holds the frame at the turned aspect, darktable's `_event_key_swap` then `_commit_box`, as one `SetControls`. Disabled in Freehand, and at −1:−1 only where the last aspect chosen is Freehand: a new crop shows the remembered aspect, and the flip, the button and X alike, turns it.
+
+**Size** (`Row::Fields`, `size`): the window's width and height in pixels as an export writes them before any resize, `apertrust_color::crop::window` on crop's input with the export's alignment; while the tool is off, the photo's whole size. A width or height typed sets that side about the frame's centre, the other at the aspect, or kept in Freehand, held to the photo, then aligned and clamped as `_commit_box` leaves it, one `SetControls`; a value that is no whole number above 0 is refused.
+
+**Show guides** (`tools.crop.show_guides`, a setting of the app, never in the edit): the Toolbar's guides inside the frame while the Crop cursor is chosen, drawn by #816.
+
+### The last aspect
+
+darktable keeps the last aspect chosen in its darktablerc and writes it into a crop at −1:−1 as it shows the module (`gui_update`, `crop.c:1135-1139`). Apertrust keeps it in `tools.crop.ratio_d` and `ratio_n` (`docs/settings.md`, A tool's settings):
+
+- **Written** as an Aspect option or a typed ratio changes the aspect, by the terms' magnitudes, so the flip is never remembered; 0:0, Freehand, by the header's reset, as `gui_reset` does.
+- **Shown:** a crop at −1:−1 shows the remembered terms, its Aspect option and flip worked out for them, and Size too while it is on; off, Size stays the photo's whole size.
+- **Read:** a crop's first write at −1:−1, from any control, the flip, Size or the rocker, but never a control's reset, which writes nothing, starts with `SetControl` of both terms at the remembered values, in the same change and history step; the engine reads no settings (decision 43).
+- **The CLI** reads none: `apertrust-cli edit FILE --set crop.cx=10` leaves −1:−1, rendered as Freehand, as darktable-cli does.
+
+## Sliders against darktable
+
+| Control | Hard range | Soft range | Factor, offset | Digits shown |
+| --- | --- | --- | --- | --- |
+| Left (`cx`) | 0 to 0.99 | follows Right | 100, 0 | 2 |
+| Right (`cw`) | 0.01 to 1 | follows Left | −100, 100, its track reversed | 2 |
+| Top (`cy`) | 0 to 0.99 | follows Bottom | 100, 0 | 2 |
+| Bottom (`ch`) | 0.01 to 1 | follows Top | −100, 100, reversed | 2 |
+
+The hard ranges are `commit_params`' clamps; darktable's widgets declare 0 to 1 (`gui_init`, `crop.c:1417-1443`). `its_sliders_are_darktable_s` holds the definition to this table.
+
+## Invariants
+
+A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the flip, the margins' ranges, Size, the Aspect list, a typed ratio and the flip's button. X5, on a layer, comes with layers.
+
+| Row | What | Must | Tolerance | Images |
+| --- | --- | --- | --- | --- |
+| X0 | The tool off, untouched or with every control kept | Instances, keys and frames as with no edit | Exact | The small raw; every corpus raw, instances and keys (`#[ignore]`) |
+| X1 | The first step: a control written at its default | darktable's new instance; the frame no edit's, its plan without crop | Exact | The small raw |
+| X2 | Each control moved and reset: each margin to 10 %, 3:2, 16:9, a typed 7:5, the flip; reset control by control and by the header | Each changes the frame; one control's reset keeps the tool on; the header's reset turns it off, rendering as no edit | Exact | The small raw; the 90D (`#[ignore]`) |
+| X3 | Two margins in either order, in Freehand | The same frame | Exact | The small raw; the 90D (`#[ignore]`) |
+| X4 | The golden cases' values set through the tool | The operation's parameters as the sidecars give them | One f32 step | CPU |
+| X6 | Identity margins at any aspect | In the viewport a no-op; in an export a no-op but for an exact aspect's alignment: mire1 at 3:2 exports 3906 × 2602 from x 1 | Exact | CPU; `crop-3-2-whole` |
+| X7 | On at its defaults | Binds the operation's own (`check::switched_defaults`) | Exact | CPU |
+| X8 | The flip twice | `ratio_d` back exactly; each press darktable's frame | darktable's alignment | CPU |
+| X9 | A margin against its opposite | Left at 80 with Right at 30 clamped to 69 as Right moves; a value a script sends outside refused; a sidecar's clamped on reading | Exact | CPU |
+| X10 | Size | The export's size before any resize at 3:2, 16:9, 7:5 and Freehand, upright and turned; 1920 typed at 16:9 gives 1920 × 1080 within the alignment, about the frame's centre; in Freehand a width keeps the height; 9000 held to the photo; 0, −5 and 1.5 refused | Exact | CPU |
+| X11 | An Aspect option | 3:2 and 16:9 write darktable's margins, restated; the original image on a landscape and a portrait photo | Exact | CPU |
+| X12 | A typed ratio | `7:5`, `5/7`, `1.4` and `1,4` give 7:5; `0:3` and `3:0` refused as "number:number", `abc` and `3:` as "a positive number"; in the panel nothing sent, the field in its error state | Exact | CPU; the panel in kittest |
+| X13 | The flip's button | Its state the frame's way up, turning with each press; disabled in Freehand, and at −1:−1 with Freehand remembered; X runs it | Exact | CPU; the panel in kittest |
+
+## Results
+
+Measured on the Apple M4 (Metal) by `crates/tools/tests/crop.rs`, the tool's source and the app's tests; the rows on the small raw run on CI's software GPUs too.
+
+| Row | Result |
+| --- | --- |
+| X0, X1, X2, X3 | Hold, exactly, on the small raw |
+| X4 | Holds for every crop golden case; `crop-square-0094`'s right edge one f32 step from the sidecar's, which no f32 margin reaches |
+| X6 | Holds; `crop-3-2-whole` against darktable-cli: mean 0, max 0, 3906 × 2602, 3.7 ms a render (min 3.0) |
+| X7 to X13 | Hold |
+
+The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 ms a render, `crop-3-2` 3.0 ms, each mean 0 and max 0, on two runs.
+
+## In the panel
+
+- **No tabs:** Aspect, its end the frame's way up; Size; Show guides; Margins, closed at first.
+- **While closed** the section shows its title; its options hold Reset, Copy Settings and Paste Settings, then the layout's items. darktable has no presets for crop.
+- **Actions** (decision 98): `tool-crop-flip` on X, Apertrust's own default; the margins' `tool-crop-control-cx`, `-cw`, `-cy` and `-ch` come with decision 98's actions of every control (planned).
+
+## Gaps
+
+1. **The Crop cursor,** its frame and handles on the photo, its guides and its C key are #816.
+2. **Orientation's turns** do not move the margins yet, darktable's `_crop_callback` (`flip.c:511-523`): after a turn the window keeps its fractions of the turned photo, until #822.
+3. **A DNG's DefaultUserCrop** as the default is #821.
+
+## Deliberate differences
+
+- **Size,** typed: darktable's crop has no size control.
+- **A refused typed ratio** keeps the aspect, where darktable sets Freehand.
+- **darktable's extra aspects,** which its darktablerc's `plugins/darkroom/clipping/extra_aspect_ratios` entries add to the list (`gui_init`, `crop.c:1303-1348`), are left out: the list is darktable's built-in aspects, and any other is typed.
+- **A typed ratio's terms:** a negative term is refused with the zero's message, where darktable takes it; and terms past 2^24 (16,777,216) once reduced, the operation's range and every whole number an f32 holds exactly, are refused, where darktable takes any `int`.
+- **The flip** is a button at the Aspect row's end, its icon the frame's way up, where darktable's is the quad, with no default key; X is Apertrust's.
+
+## Design choices
+
+- **Control ids:** darktable's params fields, so the binding needs no table; the margins stored as shown.
+- **Follow writes** (rule 13): a margin moved holds the frame at the aspect from that edge, `_aspect_apply` with its grab then `_commit_box`; the terms from the horizontal grab; nothing in Freehand. They run in crop's input's pixels, in f64 where darktable computes in `double`.
+- **The flip and Size write every margin** they work out, in one `SetControls`, so the session's follow writes leave them as written.
+- **Row ids:** X, the next free letter.
+- **In `TOOLS`:** last; the workspaces place it.

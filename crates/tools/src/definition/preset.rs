@@ -73,16 +73,16 @@ pub struct PresetRow {
     /// Whether an option takes the tool's follow writes for each control whose value it
     /// changed, after it, in the same change, as a control's change does, a write that
     /// leaves a value as it was taking none ([`crate::ProcessingTool::follow`], rule 13):
-    /// planned for Crop's Aspect (#815), whose darktable callback sets the frame at the
-    /// aspect (`crop.c:1035`, `:1071`). False for a row whose options write every control
-    /// themselves, as darktable's presets do, White balance's Settings among them.
+    /// Crop's Aspect's, whose darktable callback sets the frame at the aspect (`crop.c:1035`,
+    /// `:1071`). False for a row whose options write every control themselves, as
+    /// darktable's presets do, White balance's Settings among them.
     pub follows: bool,
     /// The refusals of the text the row takes typed, as darktable's editable combobox
     /// (`dt_bauhaus_combobox_set_editable`), each the id of its words
     /// ([`crate::messages::preset_refusal`]); empty for a row that takes no typed text, as
-    /// every built row (planned for Crop's Aspect, #815). Where it takes some, text that
-    /// is no enabled option's words is the tool's to parse
-    /// ([`crate::ProcessingTool::typed`]), refused with one of these.
+    /// every built row but Crop's Aspect. Where it takes some, text that is no enabled
+    /// option's words is the tool's to parse ([`crate::ProcessingTool::typed`]), refused
+    /// with one of these.
     pub typed: &'static [&'static str],
     /// Whether the row's Custom, shown where no option matches, says the tool's words for
     /// the values ([`crate::ProcessingTool::custom`], `tool-<tool>-preset-<preset>-custom`)

@@ -31,8 +31,8 @@ use crate::settings::Settings;
 use crate::tool_panel::utility::UtilityTool;
 use crate::tool_panel::{Change, Panels};
 use crate::{
-    App, Shell, alerts, collections, controls_opening, dialog_host, export, find, history, info,
-    metadata, scopes, selection, styles, tool_panel, view_only_words, workspaces,
+    App, Shell, alerts, collections, controls_opening, crop, dialog_host, export, find, history,
+    info, metadata, scopes, selection, styles, tool_panel, view_only_words, workspaces,
 };
 
 impl App {
@@ -179,7 +179,7 @@ impl App {
             |ui: &mut egui::Ui, id: &'static str, cx: &mut tool_panel::utility::Context<'_>| {
                 utility_section(ui, id, cx, &mut utilities, shell, &state, &mut asked);
             };
-        // A row's refusal of typed text ends as the focus leaves the row (#815).
+        // A row's refusal of typed text ends as the focus leaves the row.
         (self.panels).forget_unfocused_refusal(ui.ctx().memory(|memory| memory.focused()));
         let (mirror, panels) = (&self.mirror, &self.panels);
         let tab = if page {
@@ -599,6 +599,9 @@ fn panel_body(
                 let tool = tools.iter().find(|tool| tool.definition().tool.id == id);
                 let state_of = values.tools.iter().find(|state| state.tool == id);
                 if let (Some(tool), Some(tool_state)) = (tool, state_of) {
+                    // A new crop at the last aspect chosen ([`crop::shown`]).
+                    let image = mirror.tool_image(id);
+                    let tool_state = &*crop::shown(tool_state, &shell.tool_settings, &image);
                     let head = tool_panel::header::Head {
                         enabled: true,
                         photo: mirror.photo.open(),

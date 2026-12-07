@@ -18,15 +18,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use apertrust_base::settings::{Declared, Store};
+use apertrust_base::settings::{Declared, Kind, Store};
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{ControlKind, Row, SettingRow, TOOLS};
 
 /// The tools' settings (decision 29; `docs/pickers.md`, A tool's settings): each kept
 /// setting of [`apertrust_tools::settings::registry`], by its tool and its id there,
-/// as the value its row (`Row::Setting`) shows and the picker's commands carry, and a
+/// as the value its row (`Row::Setting`) shows and the picker's commands carry, a
 /// reference row's two (`Row::Reference`, decision 88), its L and its photo's path, each
-/// optional, none until a pick measures one and none again once cleared. Kept by the app
+/// optional, none until a pick measures one and none again once cleared, and a whole
+/// number no row shows, which the app keeps for the tool, as Crop's last aspect. Kept by the app
 /// as darktable keeps its darktablerc, never in an edit, and sent with
 /// `PhotoModeCommand::On` and `Settings`, a photo's path never. One `--conf` gives keeps
 /// its value for the run, as the store keeps it (decision 43): a set of it is refused, a
@@ -45,8 +46,9 @@ impl Default for ToolSettings {
     fn default() -> ToolSettings {
         ToolSettings {
             values: kept()
-                .filter_map(|(tool, id, kind, _)| match kind {
+                .filter_map(|(tool, id, kind, declared)| match kind {
                     Kept::Row(row) => Some(((tool, id), row.default())),
+                    Kept::Whole => Some(((tool, id), whole(&declared.default_value()?)?)),
                     Kept::Optional | Kept::Text => None,
                 })
                 .collect(),
@@ -78,6 +80,13 @@ impl ToolSettings {
                     let value = value.as_ref().and_then(|value| control_value(row, value));
                     let value = value.unwrap_or_else(|| row.default());
                     settings.values.insert((tool, id), value);
+                }
+                Kept::Whole => {
+                    let value = value.as_ref().and_then(whole);
+                    let value = value.or_else(|| whole(&declared.default_value()?));
+                    if let Some(value) = value {
+                        settings.values.insert((tool, id), value);
+                    }
                 }
                 Kept::Optional => {
                     let number = value.as_ref().and_then(toml::Value::as_float).or_else(|| {
@@ -146,6 +155,16 @@ impl ToolSettings {
                         _ => None,
                     }
                 }
+                Kept::Whole => {
+                    let value = self.get(tool, id);
+                    if value == was.get(tool, id) {
+                        continue;
+                    }
+                    match value {
+                        Some(ControlValue::Number(n)) => Some(toml::Value::Integer(*n as i64)),
+                        _ => continue,
+                    }
+                }
                 Kept::Text => {
                     let text = self.text(tool, id);
                     if text == was.text(tool, id) {
@@ -158,7 +177,7 @@ impl ToolSettings {
                 Some(value) => {
                     store.set_value(declared, &value);
                 }
-                None if !matches!(kind, Kept::Row(_)) => store.reset_value(declared),
+                None if matches!(kind, Kept::Optional | Kept::Text) => store.reset_value(declared),
                 None => {}
             }
         }
@@ -242,8 +261,9 @@ impl ToolSettings {
         if self.overridden(tool, setting) {
             return;
         }
-        let optional = kept()
-            .any(|(m, s, kind, _)| m == tool && s == setting && !matches!(kind, Kept::Row(_)));
+        let optional = kept().any(|(m, s, kind, _)| {
+            m == tool && s == setting && matches!(kind, Kept::Optional | Kept::Text)
+        });
         if optional {
             self.values
                 .retain(|(m, s), _| !(*m == tool && *s == setting));
@@ -268,12 +288,23 @@ impl ToolSettings {
 }
 
 /// How a kept tool setting is kept: as its row's kind, as an optional number, a
-/// reference's L, or as an optional text, a reference's photo's path.
+/// reference's L, as an optional text, a reference's photo's path, or as a whole number
+/// no row shows, at its declared default until set.
 #[derive(Clone, Copy)]
 enum Kept {
     Row(&'static SettingRow),
     Optional,
     Text,
+    Whole,
+}
+
+/// A whole number as `settings.toml` keeps it, or a number written with a fraction.
+fn whole(value: &toml::Value) -> Option<ControlValue> {
+    let number = value
+        .as_integer()
+        .map(|n| n as f64)
+        .or_else(|| value.as_float())?;
+    Some(ControlValue::Number(number.round() as f32))
 }
 
 /// Each tool's reference (`Row::Reference`): its tool's id, its L's setting and its photo's.
@@ -296,7 +327,8 @@ fn kept() -> impl Iterator<Item = (&'static str, &'static str, Kept, &'static dy
         let declared = move |setting: &'static str, kind: Kept| {
             apertrust_tools::settings::setting(id, setting).map(|d| (id, setting, kind, d))
         };
-        tool.definition()
+        let shown: Vec<_> = tool
+            .definition()
             .rows()
             .flat_map(move |row| match row {
                 Row::Setting(setting) => vec![declared(setting.id, Kept::Row(setting))],
@@ -309,7 +341,27 @@ fn kept() -> impl Iterator<Item = (&'static str, &'static str, Kept, &'static dy
                 _ => Vec::new(),
             })
             .flatten()
+            .collect();
+        let unshown = unshown(id, &shown);
+        shown.into_iter().chain(unshown)
     })
+}
+
+/// `tool`'s numbers the settings declare that no row of `shown` shows, each kept as a
+/// whole number: Crop's last aspect, `tools.crop.ratio_d` and `_n`.
+fn unshown(
+    tool: &'static str,
+    shown: &[(&'static str, &'static str, Kept, &'static dyn Declared)],
+) -> Vec<(&'static str, &'static str, Kept, &'static dyn Declared)> {
+    let prefix = apertrust_tools::settings::id(tool, "");
+    (apertrust_tools::settings::registry::ALL.iter().copied())
+        .filter(|declared| matches!(declared.kind(), Kind::Number(_)))
+        .filter_map(|declared| {
+            let setting = declared.id().strip_prefix(prefix.as_str())?;
+            let row = shown.iter().any(|(_, id, ..)| *id == setting);
+            (!row).then_some((tool, setting, Kept::Whole, declared))
+        })
+        .collect()
 }
 
 /// A tool setting's value as `settings.toml` keeps it, read as its row's kind.

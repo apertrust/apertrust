@@ -1327,6 +1327,76 @@ tool-vignette-control-dithering-option-off = Вимкнено
 tool-vignette-control-dithering-option-output_8bit = 8-бітний вихід
 tool-vignette-control-dithering-option-output_16bit = 16-бітний вихід
 
+## Кадрування (docs/tools/crop.md): написи, співвідношення та підказки — з uk.po
+## darktable, кожне співвідношення з числом після нього до двох знаків.
+
+tool-crop-title = Кадрування
+    .search = Кадрування|reframe|distortion
+tool-crop-description = Змінює кадрування: залишає обрану частину знімка, у заданому співвідношенні або вільно.
+tool-crop-enable = Увімкнути або вимкнути: { tool-crop-title }
+tool-crop-preset-aspect-label = Співвідношення
+tool-crop-preset-aspect-full = Вибір співвідношення
+tool-crop-preset-aspect-promise = Встановити співвідношення сторін. Список відсортовано: від більш квадратних до менш квадратних. Щоб ввести власне співвідношення сторін, введіть його у списку у форматі x:y або як десятковий дріб.
+tool-crop-preset-aspect-option-freehand = Вільне
+tool-crop-preset-aspect-option-original_image = Як в оригіналі
+tool-crop-preset-aspect-option-square = Квадрат  1,00
+tool-crop-preset-aspect-option-print_10_8 = 10:8, друк  1,20
+tool-crop-preset-aspect-option-ratio_5_4 = 5:4, 4x5, 8x10  1,25
+tool-crop-preset-aspect-option-ratio_14_11 = 11x14  1,27
+tool-crop-preset-aspect-option-ratio_45_35 = 45x35, портрет  1,29
+tool-crop-preset-aspect-option-letter = 8.5x11, Letter  1,29
+tool-crop-preset-aspect-option-ratio_4_3 = 4:3, VGA, TV  1,33
+tool-crop-preset-aspect-option-ratio_7_5 = 5x7  1,40
+tool-crop-preset-aspect-option-iso_216 = ISO 216, DIN 476, A4  1,41
+tool-crop-preset-aspect-option-ratio_3_2 = 3:2, 4x6, 35мм  1,50
+tool-crop-preset-aspect-option-ratio_16_10 = 16:10, 8x5  1,60
+tool-crop-preset-aspect-option-golden_cut = Золотий перетин  1,62
+tool-crop-preset-aspect-option-ratio_16_9 = 16:9, HDTV  1,78
+tool-crop-preset-aspect-option-widescreen = Широкий екран  1,85
+tool-crop-preset-aspect-option-ratio_2_1 = 2:1, Univisium  2,00
+tool-crop-preset-aspect-option-cinemascope = CinemaScope  2,35
+tool-crop-preset-aspect-option-ratio_21_9 = 21:9  2,37
+tool-crop-preset-aspect-option-anamorphic = Анаморф  2,39
+tool-crop-preset-aspect-option-xpan = 65:24, XPan  2,71
+tool-crop-preset-aspect-option-panorama = 3:1, панорама  3,00
+tool-crop-preset-aspect-custom = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }  { NUMBER($ratio, minimumFractionDigits: 2) }
+tool-crop-preset-aspect-refused-pair = Недійсний формат співвідношення. Це має бути "число:число".
+tool-crop-preset-aspect-refused-positive = Недійсний формат співвідношення. Це має бути додатне число.
+tool-crop-action-flip-label = Орієнтація кадру
+tool-crop-action-flip-full = Орієнтація кадру
+tool-crop-action-flip-promise = Зміна орієнтації обрізання між горизонтальною та вертикальною.
+tool-crop-action-flip-first = Горизонтальна: клацніть для вертикальної (X)
+tool-crop-action-flip-second = Вертикальна: клацніть для горизонтальної (X)
+tool-crop-size = Розмір
+tool-crop-worked-width = Ширина
+tool-crop-worked-width-promise = Ширина та висота обрізаного знімка в пікселях, як їх записує експорт до будь-якої зміни розміру. Зі співвідношенням введення однієї задає іншу; у вільному режимі кожна ваша.
+tool-crop-worked-width-refused-whole = Ціле число пікселів, більше за 0.
+tool-crop-worked-height = Висота
+tool-crop-worked-height-promise = { tool-crop-worked-width-promise }
+tool-crop-worked-height-refused-whole = { tool-crop-worked-width-refused-whole }
+tool-crop-setting-show_guides-label = Показати напрямні
+tool-crop-setting-show_guides-full = Показати напрямні
+tool-crop-setting-show_guides-promise = Напрямні панелі інструментів усередині кадру під час кадрування, навіть коли напрямні на панелі інструментів вимкнено. Налаштування застосунку, а не частина редагування.
+tool-crop-collapsible-margins = Поля
+tool-crop-control-cx-label = Зліва
+tool-crop-control-cx-full = Ліве поле
+tool-crop-control-cx-promise = Ліве поле не може накладатися на праве.
+tool-crop-control-cw-label = Справа
+tool-crop-control-cw-full = Праве поле
+tool-crop-control-cw-promise = Праве поле не може перекриватися з лівим.
+tool-crop-control-cy-label = Зверху
+tool-crop-control-cy-full = Верхнє поле
+tool-crop-control-cy-promise = Верхнє поле не може перекриватися з нижнім.
+tool-crop-control-ch-label = Знизу
+tool-crop-control-ch-full = Нижнє поле
+tool-crop-control-ch-promise = Нижнє поле не може накладатися на верхнє.
+tool-crop-control-ratio_d-label = Перший член співвідношення
+tool-crop-control-ratio_d-full = Перший член співвідношення
+tool-crop-control-ratio_d-promise = Більший член співвідношення, від’ємний, коли кадр повернуто відносно орієнтації знімка. Його задає список співвідношень.
+tool-crop-control-ratio_n-label = Другий член співвідношення
+tool-crop-control-ratio_n-full = Другий член співвідношення
+tool-crop-control-ratio_n-promise = Менший член співвідношення. Його задає список співвідношень.
+
 ## Для чого кожна утиліта, і слова підказки заголовка (docs/gui.md, The header's
 ## tooltip). Рядки tool-fact-* — власні переклади darktable (po/uk.po, release-5.6.2).
 

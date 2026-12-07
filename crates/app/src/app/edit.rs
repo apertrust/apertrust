@@ -31,7 +31,7 @@ use eframe::egui;
 use crate::mirror::PhotoState;
 use crate::mirror::pending::Pending;
 use crate::tool_panel::Change;
-use crate::{App, cursors, photo_modes, pickers, tool_panel};
+use crate::{App, crop, cursors, photo_modes, pickers, tool_panel};
 
 impl App {
     /// Sends `writes`, several of `tool`'s controls, as one change whose follow writes run
@@ -128,6 +128,11 @@ impl App {
             self.panels.forget_refusal();
         }
         match change {
+            // Crop's reset sets the last aspect to Freehand, as darktable's `gui_reset`.
+            Change::ResetTool { tool: crop::CROP } => {
+                crop::remember(&mut self.shell.tool_settings, [0, 0]);
+                self.send_change(change);
+            }
             change @ (Change::Set { .. }
             | Change::Reset { .. }
             | Change::Keep { .. }
@@ -145,6 +150,11 @@ impl App {
                 preset,
                 option,
             } => {
+                if (tool, preset) == (crop::CROP, crop::ASPECT)
+                    && let Some(terms) = crop::option(option)
+                {
+                    crop::remember(&mut self.shell.tool_settings, terms);
+                }
                 self.send_edit(Command::ApplyPreset {
                     tool: tool.to_owned(),
                     preset: preset.to_owned(),
@@ -253,6 +263,8 @@ impl App {
             return;
         };
         let image = self.mirror.tool_image(tool);
+        let mut values = values.clone();
+        crop::in_place(tool, &mut values, &self.shell.tool_settings);
         // The facts it reads, from the publishing tools as the mirror shows them, so
         // a button and its registry action, which both come here, read the same.
         let read = tool_panel::line_rows::published(
@@ -266,7 +278,7 @@ impl App {
             self.mirror.tools(),
             tool,
             action,
-            values,
+            &values,
             &read,
             &image,
             self.view_only(),
@@ -287,6 +299,10 @@ impl App {
             Some(Ok(Ok(controls))) => {
                 // Accepted, it ends the refusal the row showed.
                 self.panels.forget_refusal();
+                if (tool, preset) == (crop::CROP, crop::ASPECT) {
+                    let terms = apertrust_tools::processing::crop::ratio(&controls);
+                    crop::remember(&mut self.shell.tool_settings, terms);
+                }
                 self.set_controls(tool, &controls);
             }
             Some(Ok(Err(why))) => {
@@ -306,9 +322,12 @@ impl App {
     fn field(&mut self, tool: &'static str, field: &'static str, value: f32, ctx: &egui::Context) {
         let image = self.mirror.tool_image(tool);
         let state = (self.mirror.values.tools.iter()).find(|state| state.tool == tool);
-        let values = state
-            .map(crate::mirror::pending::values)
-            .unwrap_or_default();
+        let mut values = match state {
+            Some(state) if !state.enabled => crop::off(state),
+            Some(state) => crate::mirror::pending::values(state),
+            None => Controls::default(),
+        };
+        crop::in_place(tool, &mut values, &self.shell.tool_settings);
         let written = (self.tool(tool)).map(|found| {
             catch_unwind(AssertUnwindSafe(|| {
                 found.field(field, value, &values, &image)
@@ -339,6 +358,9 @@ impl App {
     /// Sends a command that changes the edit: the Toolbar's save state waits for the
     /// session to report a write that includes it, one that completes a change at once.
     pub(crate) fn send_edit(&mut self, command: Command) -> u64 {
+        // A new crop's first write starts with the last aspect chosen, shown at once.
+        let settings = &self.shell.tool_settings;
+        let (command, terms) = crop::starting(command, &self.mirror.values, settings);
         // Why a tool's picker on turns off in the session, said as it does.
         let ending = match self.mirror.pickers.active() {
             Some(PhotoModeRef::Tool { tool, .. }) => cursors::ending_of(&command, tool),
@@ -352,6 +374,9 @@ impl App {
         }
         self.mirror.picked.sent(number, clears);
         self.mirror.saving.sent(number, completes, Instant::now());
+        for pending in terms {
+            self.pend(number, pending);
+        }
         number
     }
 

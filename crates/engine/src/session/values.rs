@@ -392,7 +392,9 @@ impl Open {
                 edited |= tool_edited || toggled;
                 let presets = self.presets(*tool, &controls, stage);
                 let readouts = self.readouts(*tool, &values, stage);
-                let worked = self.worked(*tool, &values, stage);
+                // An off tool does nothing (decision 32): its fields work out what its
+                // defaults do, Crop's Size the whole stage.
+                let worked = self.worked(*tool, if enabled { &values } else { &defaults }, stage);
                 let actions = self.actions(*tool, &values, stage);
                 let warnings = self.warnings(*tool, &values, stage);
                 let views = self.views(*tool, &controls, &values, stage);

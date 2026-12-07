@@ -26,6 +26,10 @@ use super::*;
 /// (`the_default_workspace_s_tabs_are_where_the_tests_choose_them`).
 pub(super) const PHOTOS: usize = 0;
 pub(super) const ADJUST: usize = 1;
+
+/// The Default workspace's Geometry tab, which lists Crop, Rotate and perspective and
+/// Orientation.
+pub(super) const GEOMETRY: usize = 3;
 pub(super) const HISTORY: usize = 6;
 pub(super) const COLLECTIONS: usize = PHOTOS;
 

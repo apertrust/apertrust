@@ -297,7 +297,8 @@ impl Panels {
         }
     }
 
-    /// Ends the refusal shown, as any change but typed text or a typed value does.
+    /// Ends the refusal shown, as any change but typed text or a typed value does, and a
+    /// photo opening.
     pub fn forget_refusal(&mut self) {
         self.refused = None;
     }

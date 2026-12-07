@@ -1,0 +1,520 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Crop's page through the app's frame (decision 120): the Aspect list's options and a
+//! ratio typed in it, the frame's way up by its button and X, and Size typed, each one
+//! change; a ratio refused sending nothing and saying why (`docs/tools/crop.md`, X12 and
+//! X13); the last aspect chosen, shown in a new crop and written with its first change,
+//! never the flip's, and Freehand again after the header's reset (The last aspect); a
+//! refusal ended by the next photo.
+
+use apertrust_engine::session::ToolState;
+use apertrust_tools::Typed;
+use apertrust_tools::processing::crop::{CROP, Crop, FLIP, RATIO_D, RATIO_N};
+
+use super::*;
+
+/// Crop's Aspect row, as screen readers name it.
+const ASPECT_ROW: &str = "Aspect";
+
+/// The flip's button in its first state, a landscape frame.
+const LANDSCAPE: &str = "Landscape: click for portrait (X)";
+
+/// Crop at 3:2, 10 % from each edge of a 6000 × 4000 photo.
+const AT_3_2: [(&str, f32); 6] = [
+    ("ratio_d", 3.0),
+    ("ratio_n", 2.0),
+    ("cx", 10.0),
+    ("cw", 10.0),
+    ("cy", 10.0),
+    ("ch", 10.0),
+];
+
+/// The bench with Crop's section open, first in the Geometry tab, the photo open from its
+/// folder and live with Crop holding `set`, what the app sent so far looked at.
+fn crop_bench(set: &[(&str, f32)]) -> Harness<'static, Bench> {
+    let mut harness = bench(OperatingSystem::Nix);
+    let bench = harness.state_mut();
+    bench.shell.choose_tab(GEOMETRY);
+    bench.shell.set_section_open(CROP, true);
+    bench.open_folder_at("/photos", &["a.ARW"]);
+    harness.run();
+    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
+    report(&mut harness, set);
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The session's values with Crop holding `set` on a 6000 × 4000 photo, through the last
+/// command sent.
+fn report(harness: &mut Harness<'static, Bench>, set: &[(&str, f32)]) {
+    let mut values = photo_values(0.0, harness.state().record.count());
+    let at = values.tools.iter().position(|tool| tool.tool == CROP);
+    values.tools[at.expect("Crop among the tools")] = crate::testing::tool_panel::crop(set);
+    harness.state().queue(Event::Values(values));
+    harness.run();
+}
+
+/// The session's values with Crop as on a photo it never cropped: off, at −1:−1.
+fn report_new(harness: &mut Harness<'static, Bench>) {
+    let mut values = photo_values(0.0, harness.state().record.count());
+    let at = values.tools.iter().position(|tool| tool.tool == CROP);
+    let mut new = crate::testing::tool_panel::crop(&[]);
+    (new.enabled, new.off, new.edited) = (false, true, false);
+    values.tools[at.expect("Crop among the tools")] = new;
+    harness.state().queue(Event::Values(values));
+    harness.run();
+}
+
+/// The last aspect the app keeps, `ratio_d` then `ratio_n`.
+fn remembered(harness: &Harness<'static, Bench>) -> [Option<ControlValue>; 2] {
+    let settings = &harness.state().shell.tool_settings;
+    [RATIO_D, RATIO_N].map(|term| settings.get(CROP, term).cloned())
+}
+
+/// `terms` as the app keeps them.
+fn kept(terms: [f32; 2]) -> [Option<ControlValue>; 2] {
+    terms.map(|term| Some(ControlValue::Number(term)))
+}
+
+/// The option the Aspect list shows.
+fn aspect_shown(harness: &Harness<'static, Bench>) -> Option<String> {
+    let row = harness.get_by_role_and_label(Role::ComboBox, ASPECT_ROW);
+    row.accesskit_node().value().as_deref().map(str::to_owned)
+}
+
+/// The terms' gesture changes a new crop's first change starts with.
+fn terms_first(terms: [f32; 2]) -> [Command; 2] {
+    [(RATIO_D, terms[0]), (RATIO_N, terms[1])].map(|(control, value)| Command::SetControl {
+        tool: CROP.to_owned(),
+        control: control.to_owned(),
+        value: ControlValue::Number(value),
+        done: false,
+    })
+}
+
+/// Margins opened, Left focused and `key` pressed on it.
+fn press_on_left(harness: &mut Harness<'static, Bench>, key: Key) {
+    let shell = &mut harness.state_mut().shell;
+    shell.set_group_open(CROP, "margins", true);
+    harness.run();
+    let left = harness.get_by(|node| {
+        node.role() == Role::Slider && node.label().is_some_and(|label| label.contains("Left"))
+    });
+    left.focus();
+    harness.run();
+    press_in_frame(harness, Modifiers::NONE, key);
+}
+
+/// Crop's state as the app shows it.
+fn crop_state(harness: &Harness<'static, Bench>) -> ToolState {
+    let tools = &harness.state().mirror.values.tools;
+    let state = tools.iter().find(|state| state.tool == CROP);
+    state.expect("Crop among the tools").clone()
+}
+
+/// `SetControls` on Crop of `writes`, in their order.
+fn set_together(writes: &apertrust_tools::Controls) -> Command {
+    Command::SetControls {
+        tool: CROP.to_owned(),
+        values: (writes.iter())
+            .map(|(control, value)| (control.to_owned(), value.clone()))
+            .collect(),
+    }
+}
+
+/// The values Crop shows with `set`, every control.
+fn shown(set: &[(&str, f32)]) -> apertrust_tools::Controls {
+    let state = crate::testing::tool_panel::crop(set);
+    crate::mirror::pending::values(&state)
+}
+
+/// `text` typed in the Aspect list, opened by a click, and Enter pressed.
+fn type_in_aspect(harness: &mut Harness<'static, Bench>, text: &str) {
+    harness
+        .get_by_role_and_label(Role::ComboBox, ASPECT_ROW)
+        .click();
+    harness.run();
+    harness.event(egui::Event::Text(text.to_owned()));
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+}
+
+/// The Aspect list opened and `option` chosen in it.
+fn choose_aspect(harness: &mut Harness<'static, Bench>, option: &str) {
+    harness
+        .get_by_role_and_label(Role::ComboBox, ASPECT_ROW)
+        .click();
+    harness.run();
+    harness.get_by_label(option).click();
+    harness.run();
+}
+
+/// The tool is first in the Default workspace's Geometry tab, after Scopes, which every
+/// tab pins, its page drawn there.
+#[test]
+fn crop_is_first_in_the_geometry_tab() {
+    let harness = crop_bench(&AT_3_2);
+    let tools = default_tools(GEOMETRY);
+    let first = tools.iter().find(|id| **id != scopes::ID);
+    assert_eq!(first, Some(&CROP));
+    harness.get_by_role_and_label(Role::ComboBox, ASPECT_ROW);
+}
+
+/// An Aspect option is one change, sent as the option for the session to write with the
+/// frame it holds; the option already shown sends nothing.
+#[test]
+fn an_aspect_option_is_one_change() {
+    let mut harness = crop_bench(&AT_3_2);
+    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    let chosen = Command::ApplyPreset {
+        tool: CROP.to_owned(),
+        preset: "aspect".to_owned(),
+        option: "ratio_16_9".to_owned(),
+    };
+    assert_eq!(harness.state_mut().take_commands(), [chosen]);
+    let mut harness = crop_bench(&AT_3_2);
+    choose_aspect(&mut harness, "3:2, 4x6, 35mm  1.50");
+    assert_eq!(harness.state().commands(), []);
+}
+
+/// A ratio typed in the Aspect list is its two terms, one change, and the last aspect
+/// (X12).
+#[test]
+fn a_typed_ratio_is_one_change() {
+    let mut harness = crop_bench(&AT_3_2);
+    type_in_aspect(&mut harness, "7:5");
+    let typed = Crop
+        .typed("aspect", "7:5", &crate::testing::tool_panel::crop_photo())
+        .unwrap();
+    assert_eq!(harness.state().commands(), [set_together(&typed)]);
+    assert_eq!(remembered(&harness), kept([7.0, 5.0]));
+}
+
+/// A ratio refused sends nothing; the row keeps darktable's words for why, its value in
+/// its error state, its tooltip saying them while it has the focus (X12).
+#[test]
+fn a_refused_ratio_sends_nothing_and_says_darktable_s_words() {
+    for (text, why, words) in [
+        (
+            "0:3",
+            "pair",
+            "Invalid ratio format. It should be \"number:number\".",
+        ),
+        (
+            "abc",
+            "positive",
+            "Invalid ratio format. It should be a positive number.",
+        ),
+    ] {
+        let mut harness = crop_bench(&AT_3_2);
+        type_in_aspect(&mut harness, text);
+        assert_eq!(harness.state().commands(), [], "{text}");
+        assert_eq!(
+            harness.state().panels.refused(CROP, "aspect"),
+            Some(Typed(why)),
+            "{text}"
+        );
+        harness
+            .get_by_role_and_label(Role::ComboBox, ASPECT_ROW)
+            .hover();
+        harness.run();
+        assert!(harness.query_by_label_contains(words).is_some(), "{text}");
+    }
+}
+
+/// The flip's button and X each send its writes on the values shown, one change: the
+/// term negated with every margin (X13).
+#[test]
+fn the_flip_s_button_and_x_each_send_one_change() {
+    let image = crate::testing::tool_panel::crop_photo();
+    let writes = (Crop.action(FLIP, &shown(&AT_3_2), &Default::default(), &image)).unwrap();
+    let flipped = set_together(&writes);
+    let mut harness = crop_bench(&AT_3_2);
+    harness
+        .get_by_role_and_label(Role::Button, LANDSCAPE)
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state_mut().take_commands(),
+        std::slice::from_ref(&flipped)
+    );
+    let mut harness = crop_bench(&AT_3_2);
+    press_in_frame(&mut harness, Modifiers::NONE, Key::X);
+    harness.run();
+    assert_eq!(harness.state_mut().take_commands(), [flipped]);
+}
+
+/// In Freehand the flip's button is drawn disabled and X sends nothing (X13).
+#[test]
+fn in_freehand_the_flip_sends_nothing() {
+    let freehand = [("ratio_d", 0.0), ("ratio_n", 0.0), ("cx", 10.0)];
+    let mut harness = crop_bench(&freehand);
+    let button = harness.get_by_role_and_label(Role::Button, LANDSCAPE);
+    assert!(button.accesskit_node().is_disabled());
+    press_in_frame(&mut harness, Modifiers::NONE, Key::X);
+    harness.run();
+    assert_eq!(harness.state().commands(), []);
+}
+
+/// A width typed in Size is the four margins that give it, one change; a width that is
+/// no whole number above 0 sends nothing (X10).
+#[test]
+fn a_size_typed_is_one_change() {
+    let image = crate::testing::tool_panel::crop_photo();
+    let writes = Crop
+        .field("width", 3000.0, &shown(&AT_3_2), &image)
+        .unwrap();
+    for (typed, sent) in [("3000", vec![set_together(&writes)]), ("0", Vec::new())] {
+        let mut harness = crop_bench(&AT_3_2);
+        let width = harness.get_by(|node| {
+            let label = node.label();
+            node.role() == Role::TextInput && label.is_some_and(|label| label.contains("Width"))
+        });
+        width.focus();
+        harness.run();
+        harness.event(egui::Event::Text(typed.to_owned()));
+        harness.run();
+        harness.key_press(Key::Enter);
+        harness.run();
+        assert_eq!(harness.state_mut().take_commands(), sent, "{typed}");
+    }
+}
+
+/// A width typed in Size while Crop is off works from its defaults, the whole photo Size
+/// shows, never the frame it keeps, at the aspect its Aspect row shows, never the one
+/// remembered: 3:2 kept, 1:1 remembered, the frame kept off centre.
+#[test]
+fn a_size_typed_while_off_starts_from_the_whole_photo() {
+    let kept = [
+        ("ratio_d", 3.0),
+        ("ratio_n", 2.0),
+        ("cx", 30.0),
+        ("cw", 10.0),
+        ("cy", 10.0),
+        ("ch", 10.0),
+    ];
+    let mut harness = crop_bench(&kept);
+    let mut values = photo_values(0.0, harness.state().record.count());
+    let at = values.tools.iter().position(|tool| tool.tool == CROP);
+    let mut off = crate::testing::tool_panel::crop(&kept);
+    off.enabled = false;
+    values.tools[at.expect("Crop among the tools")] = off;
+    harness.state().queue(Event::Values(values));
+    harness.run();
+    crate::crop::remember(&mut harness.state_mut().shell.tool_settings, [1, 1]);
+    let defaults = shown(&[("ratio_d", 3.0), ("ratio_n", 2.0)]);
+    let image = crate::testing::tool_panel::crop_photo();
+    let writes = Crop.field("width", 3000.0, &defaults, &image).unwrap();
+    let width = harness.get_by(|node| {
+        let label = node.label();
+        node.role() == Role::TextInput && label.is_some_and(|label| label.contains("Width"))
+    });
+    width.focus();
+    harness.run();
+    harness.event(egui::Event::Text("3000".to_owned()));
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state_mut().take_commands(), [set_together(&writes)]);
+}
+
+/// An Aspect option chosen is the last aspect, which a new crop on the next photo shows
+/// and its first margin change starts with, in the same change: 3:2 chosen, the next
+/// photo's Left moved at 3:2.
+#[test]
+fn a_new_crop_starts_at_the_last_aspect_chosen() {
+    let mut harness = crop_bench(&[("ratio_d", 16.0), ("ratio_n", 9.0)]);
+    choose_aspect(&mut harness, "3:2, 4x6, 35mm  1.50");
+    assert_eq!(remembered(&harness), kept([3.0, 2.0]));
+    report_new(&mut harness);
+    harness.state_mut().forget_sent();
+    assert_eq!(
+        aspect_shown(&harness).as_deref(),
+        Some("3:2, 4x6, 35mm  1.50")
+    );
+    press_on_left(&mut harness, Key::ArrowRight);
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    let [
+        Command::Step {
+            source,
+            note,
+            commands,
+        },
+    ] = &sent[..]
+    else {
+        panic!("one change: {sent:?}");
+    };
+    assert_eq!((*source, note), (StepSource::You, &None));
+    assert_eq!(commands[..2], terms_first([3.0, 2.0]));
+    assert!(
+        matches!(&commands[2..], [Command::SetControl { control, .. }] if control == "cx"),
+        "{commands:?}"
+    );
+}
+
+/// A control's reset on a new crop writes nothing: it sends the reset alone, no terms,
+/// and leaves Crop off, as darktable's reset at the default changes nothing.
+#[test]
+fn a_reset_on_a_new_crop_sends_no_terms_and_leaves_it_off() {
+    let mut harness = crop_bench(&AT_3_2);
+    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    report_new(&mut harness);
+    harness.state_mut().forget_sent();
+    press_on_left(&mut harness, Key::Delete);
+    harness.run();
+    let reset = Command::ResetControl {
+        tool: CROP.to_owned(),
+        control: "cx".to_owned(),
+    };
+    assert_eq!(harness.state_mut().take_commands(), [reset]);
+    assert!(!crop_state(&harness).enabled);
+}
+
+/// A new crop is shown at the last aspect chosen, Freehand where none was, Custom's words
+/// for terms no option holds, its flip available there, as darktable's `gui_update` writes
+/// them in.
+#[test]
+fn a_new_crop_is_shown_at_the_remembered_aspect() {
+    let mut harness = crop_bench(&AT_3_2);
+    assert_eq!(
+        aspect_shown(&harness).as_deref(),
+        Some("3:2, 4x6, 35mm  1.50")
+    );
+    report_new(&mut harness);
+    assert_eq!(aspect_shown(&harness).as_deref(), Some("Freehand"));
+    let terms = [("ratio_d", 9.0), ("ratio_n", 7.0)];
+    for (term, value) in terms {
+        let value = ControlValue::Number(value);
+        harness
+            .state_mut()
+            .shell
+            .tool_settings
+            .set(CROP, term, value);
+    }
+    harness.run();
+    assert_eq!(aspect_shown(&harness).as_deref(), Some("9:7  1.29"));
+    let button = harness.get_by_role_and_label(Role::Button, LANDSCAPE);
+    assert!(!button.accesskit_node().is_disabled());
+}
+
+/// X on a new crop with 3:2 remembered runs the flip its button shows enabled: the
+/// remembered aspect turned, its term added to the flip's writes, one change.
+#[test]
+fn x_flips_a_new_crop_at_the_remembered_aspect() {
+    let mut harness = crop_bench(&AT_3_2);
+    for (term, value) in [("ratio_d", 3.0), ("ratio_n", 2.0)] {
+        let value = ControlValue::Number(value);
+        harness
+            .state_mut()
+            .shell
+            .tool_settings
+            .set(CROP, term, value);
+    }
+    report_new(&mut harness);
+    harness.state_mut().forget_sent();
+    press_in_frame(&mut harness, Modifiers::NONE, Key::X);
+    harness.run();
+    let image = crate::testing::tool_panel::crop_photo();
+    let at_3_2 = shown(&[("ratio_d", 3.0), ("ratio_n", 2.0)]);
+    let writes = (Crop.action(FLIP, &at_3_2, &Default::default(), &image)).unwrap();
+    let Command::SetControls { tool, mut values } = set_together(&writes) else {
+        unreachable!("set_together sends SetControls");
+    };
+    values.insert(0, ("ratio_n".to_owned(), ControlValue::Number(2.0)));
+    let flipped = Command::SetControls { tool, values };
+    assert_eq!(harness.state_mut().take_commands(), [flipped]);
+}
+
+/// Size on a new crop with 16:9 remembered is the photo's whole size, as the session
+/// reports it while Crop is off, since an off tool crops nothing.
+#[test]
+fn an_off_crop_s_size_is_the_whole_photo() {
+    let mut harness = crop_bench(&AT_3_2);
+    for (term, value) in [("ratio_d", 16.0), ("ratio_n", 9.0)] {
+        let value = ControlValue::Number(value);
+        harness
+            .state_mut()
+            .shell
+            .tool_settings
+            .set(CROP, term, value);
+    }
+    report_new(&mut harness);
+    let size = ["Width", "Height"].map(|field| {
+        let node = harness.get_by(|node| {
+            let label = node.label();
+            node.role() == Role::TextInput && label.is_some_and(|label| label.contains(field))
+        });
+        node.accesskit_node().value().as_deref().map(str::to_owned)
+    });
+    assert_eq!(size, [Some("6000".to_owned()), Some("4000".to_owned())]);
+}
+
+/// The flip changes the frame's way up, never the last aspect: darktable keeps the terms'
+/// magnitudes.
+#[test]
+fn the_flip_is_not_remembered() {
+    let mut harness = crop_bench(&AT_3_2);
+    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    report(&mut harness, &AT_3_2);
+    harness
+        .get_by_role_and_label(Role::Button, LANDSCAPE)
+        .click();
+    harness.run();
+    assert!(matches!(
+        &harness.state_mut().take_commands()[..],
+        [.., Command::SetControls { .. }]
+    ));
+    assert_eq!(remembered(&harness), kept([16.0, 9.0]));
+}
+
+/// The header's reset sets the last aspect to Freehand, as darktable's `gui_reset`, and
+/// sends the reset alone.
+#[test]
+fn the_header_s_reset_sets_freehand() {
+    let mut harness = crop_bench(&AT_3_2);
+    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    harness.state_mut().forget_sent();
+    harness
+        .get_by_role_and_label(Role::Button, "Reset Crop")
+        .click();
+    harness.run();
+    let reset = Command::ResetTool {
+        tool: CROP.to_owned(),
+    };
+    assert_eq!(harness.state_mut().take_commands(), [reset]);
+    assert_eq!(remembered(&harness), kept([0.0, 0.0]));
+}
+
+/// A ratio refused is the photo's it was typed on: the next photo opening ends it, the
+/// row's focus kept.
+#[test]
+fn a_refusal_ends_as_the_next_photo_opens() {
+    let mut harness = crop_bench(&AT_3_2);
+    type_in_aspect(&mut harness, "0:3");
+    assert_eq!(
+        harness.state().panels.refused(CROP, "aspect"),
+        Some(Typed("pair"))
+    );
+    harness
+        .state()
+        .queue(Event::Opened(photo_at("/photos/b.ARW")));
+    harness.run();
+    report(&mut harness, &AT_3_2);
+    assert_eq!(harness.state().panels.refused(CROP, "aspect"), None);
+}

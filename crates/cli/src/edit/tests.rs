@@ -235,6 +235,31 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
     assert_eq!(Change::between(&set, &edit, &wrote).len(), 1);
 }
 
+/// `--set crop.cx=10` writes the left margin, kept, turning Crop on; at −1:−1, freehand,
+/// no follow write moves another; and an export plans the window it keeps, its left edge
+/// a tenth of the way in, the photo 90 % as wide.
+#[test]
+fn set_crop_s_left_margin_writes_it_and_the_export_keeps_the_window() {
+    use apertrust_tools::processing::crop::CROP;
+    let image = apertrust_tools::testing::image();
+    let mut edit = Edit::default();
+    let left = flags(&["crop.cx=10"], &[]);
+    apply_on(&mut edit, &left, OPERATIONS, TOOLS, &image).unwrap();
+    let values = edit.tool(CROP).unwrap();
+    assert_eq!(values.number("cx"), Some(10.0));
+    assert_eq!(values.mark("cx"), Some(Mark::Kept));
+    assert_eq!(values.values().count(), 1, "{values:?}");
+    let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
+        .all()
+        .unwrap();
+    let crop = instances.iter().find(|i| i.operation.manifest().id == CROP);
+    let params = &crop.expect("crop planned").params;
+    assert_eq!(params.get("cx"), Some(Value::Float(0.1)));
+    let extent = apertrust_engine::pipeline::extent(&instances, &image).unwrap();
+    let width = (image.width as f32 * 0.9) as u32;
+    assert_eq!(extent, [width, image.height]);
+}
+
 /// `--set` and `--reset` of a control of each tool with follow writes write the control,
 /// then its follow writes, then bring the numbers inside their ranges, the order the
 /// session's `SetControl` and `ResetControl` take.

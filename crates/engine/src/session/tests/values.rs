@@ -1404,3 +1404,35 @@ fn a_tool_reports_the_values_its_fields_work_out_as_its_values_move() {
     );
     remove(&path);
 }
+
+/// A tool turned off does nothing (decision 32), so its fields work out what its defaults
+/// do, whatever values it keeps: Crop's Size the whole stage.
+#[test]
+fn an_off_tool_s_fields_work_out_its_defaults() {
+    let path = scratch("worked-off");
+    let mut driven = Driven::new(&WORKED);
+    driven.open(&path);
+    let worked = |events: &[Event]| {
+        let tools = &values(events).tools;
+        let sample = tools.iter().find(|state| state.tool == "sample").unwrap();
+        (sample.worked.iter())
+            .map(|worked| (worked.id, worked.value))
+            .collect::<Vec<_>>()
+    };
+    driven.run([Command::SetControl {
+        tool: "sample".to_owned(),
+        control: "grain".to_owned(),
+        value: ControlValue::Number(30.0),
+        done: true,
+    }]);
+    // Grain kept at 30 %, worked out at its default, 0, with the bias's, 100 %.
+    let events = driven.run([Command::Enable {
+        tool: "sample".to_owned(),
+        on: false,
+    }]);
+    assert_eq!(
+        worked(&events),
+        [("total", Some(100.0)), ("left", Some(100.0))]
+    );
+    remove(&path);
+}

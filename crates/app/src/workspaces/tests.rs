@@ -259,6 +259,24 @@ fn the_default_workspace_is_decision_38_s() {
     assert_eq!(tab(&shown, "photos").pinned, [COLLECTIONS]);
 }
 
+/// Default's Geometry tab lists Crop first, then Rotate and perspective and Orientation,
+/// decision 38's order, with Scopes pinned over them.
+#[test]
+fn the_geometry_tab_lists_crop_first() {
+    let shown = names_only_what_exists(&default_layout());
+    let geometry = tab(&shown, "geometry");
+    assert_eq!(geometry.order, ["crop", "ashift", "flip"]);
+    assert_eq!(geometry.pinned, [SCOPES]);
+}
+
+/// Essentials' Adjust tab ends with Orientation, then Crop.
+#[test]
+fn essentials_adjust_lists_crop_after_orientation() {
+    let (workspace, _) = Workspaces::builtin().open(ESSENTIALS);
+    let adjust = tab(&workspace.shown, "adjust");
+    assert_eq!(adjust.order[adjust.order.len() - 2..], ["flip", "crop"]);
+}
+
 /// The bundled Default workspace names only what the build has ([`names_only_what_exists`]).
 /// Detail, with nothing built, is drawn disabled; the others can be chosen.
 #[test]
@@ -292,6 +310,7 @@ fn the_essentials_workspace_shows_the_tools_most_edits_need() {
                 "toneequal",
                 "colorbalancergb",
                 "flip",
+                "crop",
             ],
         ),
         ("history", &["history"]),

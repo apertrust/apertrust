@@ -16,7 +16,7 @@
 
 //! A preset row that takes typed text and ends with a button between two states, through
 //! the app's frame (decision 120): `testing::Following`'s look, which takes a grain typed as
-//! a number and refuses the rest as `number`, as Crop's Aspect is to take a ratio (#815),
+//! a number and refuses the rest as `number`, as Crop's Aspect takes a ratio,
 //! and ends with `swap`, which swaps grain and bias, as Crop's frame's way up.
 
 use apertrust_engine::session::{Selection, SelectionCommand};
@@ -101,7 +101,7 @@ fn press_photo(harness: &mut Harness<'static, Bench>) {
 }
 
 /// Text the tool takes is sent as its writes, one change whose follow writes run once
-/// over both (#815): the bias at 20 and the grain at 60, as darktable's aspect callback
+/// over both: the bias at 20 and the grain at 60, as darktable's aspect callback
 /// sets both terms before it applies the aspect.
 #[test]
 fn typed_text_the_tool_takes_sends_its_writes_as_one_change() {
@@ -129,7 +129,7 @@ fn typed_text_the_tool_refuses_sends_nothing_and_shows_why() {
     assert!(says_refusal(&mut harness));
 }
 
-/// The refusal lasts while the row has the focus (#815): a press on the photo ends it,
+/// The refusal lasts while the row has the focus: a press on the photo ends it,
 /// and the row, focused again as its list closes on Escape, says nothing of it.
 #[test]
 fn a_refusal_ends_as_the_row_loses_the_focus() {

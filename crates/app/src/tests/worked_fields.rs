@@ -16,8 +16,8 @@
 
 //! A line of fields a tool works out, through the app's frame (decision 120):
 //! `testing::Following`'s amounts (`Follow::Worked`), whose total writes grain the total
-//! less the bias and refuses a value that is no whole number as `whole`, as Crop's Size is
-//! to write its margins (#815).
+//! less the bias and refuses a value that is no whole number as `whole`, as Crop's Size
+//! writes its margins.
 
 use apertrust_tools::Typed;
 use apertrust_tools::testing::{Follow, Following};
