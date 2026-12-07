@@ -88,6 +88,17 @@ label_green = "#2A7530"
 label_blue = "#1F5BC6"
 label_purple = "#7A3FB8"
 
+# How the accent's family follows an accent chosen in Settings, in place of the colours
+# above (docs/gui.md, The accent's family).
+[accent_rules]
+accent_hover = { lightness = 0.025 }
+accent_pressed = { lightness = 0.07 }
+accent_text = { contrast = 4.6, on = ["panel"] }
+accent_subtle = { mix = 0.14, from = "sunken" }
+focus_ring = { contrast = 4.6, on = ["panel"] }
+selection = { mix = 0.25, from = "panel" }
+slider_handle_active = { contrast = 3.0, on = ["panel"] }
+
 [text]
 body = 13.0
 small = 12.0
