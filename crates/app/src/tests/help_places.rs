@@ -248,7 +248,15 @@ fn in_settings(
     os: OperatingSystem,
     help: settings::Help,
 ) -> (Harness<'static, Bench>, egui_kittest::Harness<'static>) {
-    let host = FakeHost::on(os);
+    in_settings_on(FakeHost::on(os), os, help)
+}
+
+/// Settings open as [`in_settings`] has it, through `host`.
+fn in_settings_on(
+    host: FakeHost,
+    os: OperatingSystem,
+    help: settings::Help,
+) -> (Harness<'static, Bench>, egui_kittest::Harness<'static>) {
     let mut harness = helped_on(os, host.clone(), help);
     harness.run();
     let ctx = harness.ctx.clone();
@@ -286,6 +294,77 @@ fn settings_help_opens_the_page_shown() {
     window.run();
     harness.run();
     assert!(harness.state().stand.urls().is_empty(), "nothing opens");
+}
+
+/// How many Help buttons Settings' window, `window`, shows.
+fn help_buttons(window: &egui_kittest::Harness<'_>) -> usize {
+    let help = |b: &egui_kittest::Node<'_>| b.accesskit_node().label().as_deref() == Some("Help");
+    window.query_all_by_role(Role::Button).filter(help).count()
+}
+
+/// The Mac's Settings window has no footer: its one Help button sits at the page list's
+/// bottom left, below the last page, with no Close, and opens the page shown's topic,
+/// asking first the first time.
+#[test]
+fn the_mac_s_settings_help_sits_at_the_page_list_s_bottom_left() {
+    // The Mac's host shows its alerts natively.
+    let os = OperatingSystem::Mac;
+    let host = FakeHost::on(os);
+    host.0.borrow_mut().native_alerts = true;
+    let (mut harness, mut window) = in_settings_on(host, os, settings::Help::default());
+    assert_eq!(help_buttons(&window), 1, "one Help");
+    assert!(window.query_by_label("Close").is_none(), "no footer");
+    let help = window.get_by_role_and_label(Role::Button, "Help").rect();
+    let pages = window.query_all_by_role(Role::Tab).map(|tab| tab.rect());
+    let list = pages.reduce(|a, b| a.union(b)).expect("the page lines");
+    assert!(
+        help.top() > list.bottom() + 200.0,
+        "at the bottom, well below the last page: {help:?}, {list:?}"
+    );
+    assert!(
+        help.left() >= list.left() && help.right() < list.center().x,
+        "{help:?}"
+    );
+
+    window.get_by_role_and_label(Role::Button, "Help").click();
+    window.run();
+    harness.run();
+    let host = harness.state().host.clone();
+    assert_eq!(asked_alerts(&host), 1, "asked first");
+    answer_alert(&host, dialog_host::Answer::Pressed(0));
+    harness.run();
+    assert_eq!(harness.state().stand.urls(), [page("settings/general")]);
+    window.get_by_label("Storage").click();
+    window.run();
+    window.get_by_role_and_label(Role::Button, "Help").click();
+    window.run();
+    harness.run();
+    let urls = [page("settings/general"), page("settings/storage")];
+    assert_eq!(harness.state().stand.urls(), urls);
+}
+
+/// On Linux, Settings' one Help button is its footer's, on Close's line, below the page
+/// list.
+#[test]
+fn linux_settings_help_stays_in_the_footer_alone() {
+    let (_harness, window) = in_settings(OperatingSystem::Nix, agreed());
+    assert_eq!(help_buttons(&window), 1, "one Help");
+    let help = window.get_by_role_and_label(Role::Button, "Help").rect();
+    // The footer's Close, below the window frame's own.
+    let closes = window.query_all_by_label("Close").map(|close| close.rect());
+    let close = closes
+        .max_by(|a, b| a.top().total_cmp(&b.top()))
+        .expect("Close");
+    assert!(
+        (help.center().y - close.center().y).abs() < 1.0,
+        "on Close's line"
+    );
+    let pages = window.query_all_by_role(Role::Tab).map(|tab| tab.rect());
+    let list = pages.reduce(|a, b| a.union(b)).expect("the page lines");
+    assert!(
+        help.top() > list.bottom() + 200.0,
+        "in the footer: {help:?}"
+    );
 }
 
 /// Runs `help` as its keys would, from a key of the test's: it has none by default.

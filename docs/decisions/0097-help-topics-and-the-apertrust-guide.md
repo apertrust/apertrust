@@ -22,7 +22,7 @@ Apertrust needs help a person can reach from where they are: every tool, and the
 
 **Asking first.** The first time a person chooses Help, the app asks whether to open the Apertrust Guide online, naming the address. Open opens it and keeps that address in the setting `help.allowed`, which the app keeps by itself, so Help opens it at once from then on; a new `help.url` asks again. Declined, nothing opens and nothing is kept: the next Help asks again, so the question is also where the Guide's address is said (built). Where the platform shows no alert, Help runs only where it would not ask, `help.allowed` being `help.url`, its items drawn disabled otherwise, saying why, as Discard History's are; it never opens without asking (built).
 
-**Where Help is** (built but for a dialog and the `help` action on the Viewer and the Browser, planned; Settings' button in its footer, which the Mac's window does not have):
+**Where Help is** (built but for a dialog and the `help` action on the Viewer and the Browser, planned; Settings' button in its footer, and on the Mac, whose Settings window has no footer, at the bottom left of its page list):
 
 | Place | How | Topic |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Apertrust needs help a person can reach from where they are: every tool, and the
 | The browser bar's options menu | Help, last | `browser` |
 | The Tools panel's ⋮ | Help, last | `tools-panel` |
 | The Toolbar's right-click menu, the toolbar menu | Help, last, after Customise Toolbar…, a line before it | `toolbar` |
-| Settings, and a dialog that needs explaining | A Help button, an icon at the footer's start, "Help" its tooltip and its name for screen readers | `settings/<page>`, `dialogs/<id>` |
+| Settings, and a dialog that needs explaining | A Help button, an icon at the footer's start, on the Mac's Settings at the bottom left of its page list, "Help" its tooltip and its name for screen readers | `settings/<page>`, `dialogs/<id>` |
 | What has the focus | The action `help`, no key by default: F1 to F5 are the colour labels, as darktable has them ([the default keyboard map](../gui.md#the-default-keyboard-map)), so a person binds one | Its own topic, a Tools panel tool's header its tool's, `tools/processing/<id>` or `tools/utility/<id>` or its override, as its ⋯'s Help; an Import sheet tool's header none, as its ⋯ |
 
 The Viewer has no Help item of its own, and the Browser's is the browser bar's options' Help, which its own right-click menu repeats; the `help` action gives `viewer` or `browser` while one has the focus. The photo's and a thumbnail's right-click menus hold no Help: they act on photos, and decision 91 bounds them to 16 items. The Import sheet's Help is a button at its footer's start, as Settings' is, opening the topic `import` ([0086](0086-import-in-a-window-of-the-dialog-host.md)); its Import tool's ⋯ holds no Help.

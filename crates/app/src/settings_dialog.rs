@@ -60,7 +60,9 @@
 //!   the shown page's rows that match have their labels underlined. Ctrl+F (Cmd+F) gives it
 //!   the focus, and Escape clears it while it holds anything: in it, which keeps the
 //!   focus, or from a control that is not a field, a field being typed in keeping its own.
-//! - The footer has Close at its end where the window has one.
+//! - The footer, where the window has Close, on Windows and Linux, has Help at its start
+//!   and Close at its end; the Mac's window, with no footer, has Help at the page list's
+//!   bottom left. Help opens the Apertrust Guide's page of the page shown (decision 97).
 //!
 //! It is a [`Dialog`] (decision 41), which the dialog host draws in a window of its own:
 //! modeless on the Mac and modal on Windows and Linux.
@@ -218,7 +220,7 @@ pub struct Settings {
     hardware: Hardware,
     /// What Find a setting holds.
     query: String,
-    /// Why the footer's Help cannot run, translated, where it cannot (decision 97).
+    /// Why its Help cannot run, translated, where it cannot (decision 97).
     help_why_not: Option<String>,
     /// Which opening of the dialog this is ([`OPENINGS`]): what its controls keep only
     /// while it is open is kept under it, as a hex typed in the accent's field and left.
@@ -261,7 +263,7 @@ pub struct Asked {
     pub restart: bool,
     /// Its Close button was pressed.
     pub close: bool,
-    /// Its footer's Help was pressed: the Apertrust Guide's page of the page shown.
+    /// Its Help was pressed: the Apertrust Guide's page of the page shown.
     pub help: bool,
 }
 
@@ -388,8 +390,8 @@ impl Settings {
         dialog
     }
 
-    /// The dialog with its footer's Help drawn disabled, saying `why` it cannot run,
-    /// translated, where it cannot; it runs by default.
+    /// The dialog with its Help drawn disabled, saying `why` it cannot run, translated,
+    /// where it cannot; it runs by default.
     pub fn with_help_unavailable(mut self, why: Option<String>) -> Settings {
         self.help_why_not = why;
         self
@@ -541,7 +543,8 @@ impl Settings {
         ));
     }
 
-    /// Draws the dialog in `ui`: the page list, the page, and Close where it has one.
+    /// Draws the dialog in `ui`: the page list, the page, and Help, with Close where it has
+    /// one.
     fn frame(&mut self, ui: &mut Ui) -> Asked {
         let ctx = ui.ctx().clone();
         let t = theme(&ctx);
@@ -567,6 +570,8 @@ impl Settings {
         }
         ui.set_width(WIDTH);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        // The page list's column, at the dialog's start, where Help sits with no footer.
+        let list = Rect::from_min_size(ui.cursor().min, vec2(PAGES, BODY));
         ui.horizontal_top(|ui| {
             // A page chosen shows at once, but while a field is typed in: the page shown is
             // drawn once more then, so the field the choice took the focus from commits what
@@ -660,25 +665,44 @@ impl Settings {
         } else if !std::mem::replace(&mut self.sizes_asked, true) || back {
             asked.storage.push(storage::Asked::Sizes);
         }
-        // The footer, where the window has Close: Help at its start, Close at its end.
-        if self.close_button {
-            let (line, _) = ui.allocate_exact_size(vec2(WIDTH, 1.0), Sense::hover());
-            ui.painter().rect_filled(line, 0.0, t.colors.separator);
-            egui::Frame::NONE
-                .inner_margin(egui::Margin::same(t.spacing.l as i8))
-                .show(ui, |ui| {
-                    ui.set_width(WIDTH - 2.0 * t.spacing.l);
-                    let close = tr(&ctx, "settings-close");
-                    ui.horizontal(|ui| {
-                        // Close's row, a row of its own, starts a target high, so Help and
-                        // Close centre on one line.
-                        ui.spacing_mut().interact_size.y = t.sizes.target_of(t.sizes.control);
-                        asked.help = HelpButton::new(self.help_why_not.as_deref()).show(ui);
-                        asked.close = crate::dialog_host::buttons(ui, &[&close]).is_some();
-                    });
-                });
-        }
+        (asked.help, asked.close) = self.help_and_close(ui, &t, list);
         asked
+    }
+
+    /// Help and Close: the footer, where the window has Close, on Windows and Linux, a
+    /// hairline above it, Help at its start and Close at its end; with no footer, on the
+    /// Mac, Help at the bottom left of the page list, `list`, inside the list's padding,
+    /// below its last page. Help is drawn after the page's rows either way, so Tab reaches
+    /// it after them, and Close after it in the footer. Returns whether Help was pressed,
+    /// and whether Close was.
+    fn help_and_close(&self, ui: &mut Ui, t: &Theme, list: Rect) -> (bool, bool) {
+        let help = HelpButton::new(self.help_why_not.as_deref());
+        if !self.close_button {
+            let inside = Rect::from_min_max(
+                pos2(list.left() + t.spacing.m, list.top()),
+                pos2(list.right() - t.spacing.m, list.bottom() - LIST_PADDING),
+            );
+            let layout = Layout::bottom_up(Align::Min);
+            let mut corner = ui.new_child(UiBuilder::new().max_rect(inside).layout(layout));
+            return (help.show(&mut corner), false);
+        }
+        let (line, _) = ui.allocate_exact_size(vec2(WIDTH, 1.0), Sense::hover());
+        ui.painter().rect_filled(line, 0.0, t.colors.separator);
+        let close = tr(ui.ctx(), "settings-close");
+        egui::Frame::NONE
+            .inner_margin(egui::Margin::same(t.spacing.l as i8))
+            .show(ui, |ui| {
+                ui.set_width(WIDTH - 2.0 * t.spacing.l);
+                ui.horizontal(|ui| {
+                    // Close's row, a row of its own, starts a target high, so Help and
+                    // Close centre on one line.
+                    ui.spacing_mut().interact_size.y = t.sizes.target_of(t.sizes.control);
+                    let help = help.show(ui);
+                    (help, crate::dialog_host::buttons(ui, &[&close]).is_some())
+                })
+                .inner
+            })
+            .inner
     }
 
     /// Takes in `change`: its row shows it, and a theme, an accent, a language or the
