@@ -21,9 +21,11 @@
 //!
 //! An icon button draws no plate in any state (decision 81; `docs/gui.md`, Checkboxes,
 //! text buttons and icon buttons): its icon in `text_secondary` at rest, `text_strong`
-//! under the pointer, `accent_text` while held down, and its filled form in `text_strong`
-//! while on, a toggle that is on or a button whose menu is open; the focus ring after a
-//! key; high contrast's 1-point `button_edge` round it under the pointer. A word on a bar,
+//! under the pointer, `accent_text` while held down, and its filled form while on: in
+//! `accent_text` for a toggle that is on, under the pointer too, and in `text_strong` for a
+//! button whose menu is open and for the Toolbar's toggles (`IconButton::neutral`); the
+//! focus ring after a key; high contrast's 1-point `button_edge` round it under the
+//! pointer. A word on a bar,
 //! [`ToolButton`], keeps the quiet plate: none at rest, `button` under the pointer,
 //! `button_pressed` while pressed.
 //!
@@ -55,6 +57,8 @@ pub struct IconButton<'a> {
     tip: Option<&'a str>,
     line: Option<&'a str>,
     state: Option<ButtonState>,
+    open: bool,
+    neutral: bool,
     dot: bool,
 }
 
@@ -67,16 +71,30 @@ pub(super) fn paint_dot(painter: &Painter, at: Pos2, t: &Theme) {
     painter.circle_filled(at, DOT / 2.0, t.colors.accent);
 }
 
+/// Whether an icon-only button is on, and how it shows it (decision 81): both draw its
+/// filled form, in different colours.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum On {
+    Off,
+    /// A toggle that is on, in `accent_text`.
+    Toggle,
+    /// On with no accent, in `text_strong`: a button whose menu is open, which is no toggle,
+    /// the menu hanging from it showing it; and a Toolbar toggle that is on, the Toolbar
+    /// always in view and its Browser on by default (decision 92).
+    Neutral,
+}
+
 /// The colour of an icon-only button's icon (decision 81): `text_secondary` at rest and
-/// focused, `text_strong` under the pointer and while on, `accent_text` while held down,
-/// as feedback and never a state, and `text_disabled` disabled.
-pub(super) fn colour(t: &Theme, touch: Touch, on: bool) -> Color32 {
+/// focused, `text_strong` under the pointer and while on with no accent, `accent_text`
+/// while a toggle is on, under the pointer too, and while held down, as feedback, and
+/// `text_disabled` disabled.
+pub(super) fn colour(t: &Theme, touch: Touch, on: On) -> Color32 {
     let c = &t.colors;
     if !touch.enabled {
         c.text_disabled
-    } else if touch.pressed {
+    } else if touch.pressed || on == On::Toggle {
         c.accent_text
-    } else if on || touch.hovered {
+    } else if on == On::Neutral || touch.hovered {
         c.text_strong
     } else {
         c.text_secondary
@@ -99,6 +117,8 @@ impl<'a> IconButton<'a> {
             tip: None,
             line: None,
             state: None,
+            open: false,
+            neutral: false,
             dot: false,
         }
     }
@@ -132,11 +152,26 @@ impl<'a> IconButton<'a> {
         self
     }
 
-    /// A toggle: while `on`, its filled icon in `text_strong`, with no plate, as a button
-    /// whose menu is open is. An icon with no filled form, one of lines and dots alone,
-    /// shows on by its colour alone.
+    /// A toggle: while `on`, its filled icon in `accent_text`, with no plate. An icon with
+    /// no filled form, one of lines and dots alone, shows on by its colour alone.
     pub fn toggled(mut self, on: bool) -> Self {
         self.toggled = Some(on);
+        self
+    }
+
+    /// A toggle that is on draws its filled icon in `text_strong`, with no accent: the
+    /// Toolbar's toggles (decision 92), the Toolbar always in view and its Browser on by
+    /// default, so the accent stays for what the photo and the tools are doing.
+    pub(super) fn neutral(mut self) -> Self {
+        self.neutral = true;
+        self
+    }
+
+    /// Drawn as a button whose menu is open while `open`, its icon in `text_strong`: for a
+    /// menu it cannot find as its own, egui's popup or the popup service's button menu, as
+    /// the Toolbar's ☰, hung from its anchor.
+    pub(super) fn open(mut self, open: bool) -> Self {
+        self.open = open;
         self
     }
 
@@ -203,11 +238,18 @@ impl<'a> IconButton<'a> {
         if ui.is_rect_visible(rect) {
             let painter = &undimmed_painter(ui);
             let touch = Touch::of(ui.ctx(), &response, enabled, self.state);
-            let open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&response))
+            let open = self.open
+                || Popup::is_id_open(ui.ctx(), Popup::default_response_id(&response))
                 || popup::is_open(ui.ctx(), popup::button_menu(response.id));
             // On, a toggle that is on or a button whose menu is open: its filled icon, where
             // it has one; never a plate.
-            let on = self.toggled == Some(true) || (enabled && open);
+            let on = if self.toggled == Some(true) && !self.neutral {
+                On::Toggle
+            } else if self.toggled == Some(true) || (enabled && open) {
+                On::Neutral
+            } else {
+                On::Off
+            };
             // High contrast outlines the button under the pointer and held down, as its
             // other controls, with `button_edge`; the other themes' is transparent.
             if touch.enabled && (touch.hovered || touch.pressed) && t.colors.button_edge.a() > 0 {
@@ -219,7 +261,11 @@ impl<'a> IconButton<'a> {
                 );
             }
             let size = self.icon_size.unwrap_or(self.icon.size());
-            let icon = if on { self.icon.filled() } else { self.icon };
+            let icon = if on == On::Off {
+                self.icon
+            } else {
+                self.icon.filled()
+            };
             let icon_rect = Rect::from_center_size(rect.center(), vec2(size, size));
             let stroke = self.stroke.unwrap_or(crate::icons::STROKE);
             icon.paint_stroked(painter, icon_rect, colour(&t, touch, on), stroke);
@@ -389,23 +435,36 @@ mod tests {
             pressed,
             focused,
         };
-        for which in Builtin::ALL {
+        // Every built-in theme, with its own accent and with one chosen.
+        let blue = Some(Color32::from_rgb(0x4C, 0x94, 0xEC));
+        let themes = Builtin::ALL.into_iter().flat_map(|which| {
             let t = Theme::builtin(which);
+            [(which, t.clone()), (which, t.with_accent(blue))]
+        });
+        for (which, t) in themes {
             let c = &t.colors;
             let rest = touch(true, false, false, false);
             let hover = touch(true, true, false, false);
             let held = touch(true, true, true, false);
             let focus = touch(true, false, false, true);
             let off = touch(false, true, true, false);
-            assert_eq!(colour(&t, rest, false), c.text_secondary, "{which:?}");
-            assert_eq!(colour(&t, hover, false), c.text_strong, "{which:?}");
-            // Held down is feedback, never a state: a toggle that is on takes it too.
-            assert_eq!(colour(&t, held, false), c.accent_text, "{which:?}");
-            assert_eq!(colour(&t, held, true), c.accent_text, "{which:?}");
-            assert_eq!(colour(&t, rest, true), c.text_strong, "{which:?}");
-            assert_eq!(colour(&t, hover, true), c.text_strong, "{which:?}");
-            assert_eq!(colour(&t, focus, false), c.text_secondary, "{which:?}");
-            assert_eq!(colour(&t, off, true), c.text_disabled, "{which:?}");
+            assert_eq!(colour(&t, rest, On::Off), c.text_secondary, "{which:?}");
+            assert_eq!(colour(&t, hover, On::Off), c.text_strong, "{which:?}");
+            assert_eq!(colour(&t, focus, On::Off), c.text_secondary, "{which:?}");
+            // Held down is feedback: on or not, it is the accent.
+            for on in [On::Off, On::Toggle, On::Neutral] {
+                assert_eq!(colour(&t, held, on), c.accent_text, "{which:?} {on:?}");
+                assert_eq!(colour(&t, off, on), c.text_disabled, "{which:?} {on:?}");
+            }
+            // A toggle that is on is the accent, under the pointer too.
+            assert_eq!(colour(&t, rest, On::Toggle), c.accent_text, "{which:?}");
+            assert_eq!(colour(&t, hover, On::Toggle), c.accent_text, "{which:?}");
+            assert_eq!(colour(&t, focus, On::Toggle), c.accent_text, "{which:?}");
+            // A button whose menu is open is not a toggle: `text_strong`, as under the
+            // pointer.
+            assert_eq!(colour(&t, rest, On::Neutral), c.text_strong, "{which:?}");
+            assert_eq!(colour(&t, hover, On::Neutral), c.text_strong, "{which:?}");
+            assert_ne!(c.accent_text, c.text_strong, "{which:?}");
         }
     }
 }

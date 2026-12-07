@@ -45,7 +45,7 @@ pub enum PickerAction {
 }
 
 /// A picker's button: Lucide's pipette, an [`IconButton`] toggle with no plate (decision
-/// 81): while on, picking, the filled pipette (`pick-filled`) in `text_strong`; its other
+/// 81): while on, picking, the filled pipette (`pick-filled`) in `accent_text`; its other
 /// states an icon button's.
 ///
 /// - **The press** (`color_picker_proxy.c:177-193`, `:237-252`): a click while off turns

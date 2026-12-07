@@ -205,7 +205,7 @@ impl<'a> Rocker<'a> {
                     RockerForm::Off => t.colors.rocker,
                 }
             } else {
-                icon_button::colour(&t, touch, false)
+                icon_button::colour(&t, touch, icon_button::On::Off)
             };
             let track = track(&t, self.form, touch, inert);
             paint(painter, rocker, self.form, paddle, track, &t);

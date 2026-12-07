@@ -111,14 +111,28 @@ pub(super) fn button_states(ui: &mut Ui, t: &Theme) {
             .show(ui);
     });
     // A toggle: off, on with its filled form, and on under the pointer; a picker on, its
-    // filled pipette, as a button whose menu is open is drawn, never on a plate
-    // (decision 81).
+    // filled pipette; on in `accent_text`, never on a plate (decision 81).
     ui.horizontal(|ui| {
         label(ui, "Icon toggle");
         let toggles = [
-            ("Guides, off", Icon::Grid, false, ButtonState::Rest),
-            ("Guides, on", Icon::Grid, true, ButtonState::Rest),
-            ("Guides, on, hover", Icon::Grid, true, ButtonState::Hover),
+            (
+                "Proof margin, off",
+                Icon::ProofMargin,
+                false,
+                ButtonState::Rest,
+            ),
+            (
+                "Proof margin, on",
+                Icon::ProofMargin,
+                true,
+                ButtonState::Rest,
+            ),
+            (
+                "Proof margin, on, hover",
+                Icon::ProofMargin,
+                true,
+                ButtonState::Hover,
+            ),
             ("Picker, on", Icon::Pick, true, ButtonState::Rest),
         ];
         for (name, icon, on, state) in toggles {

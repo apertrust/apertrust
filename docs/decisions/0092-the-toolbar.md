@@ -214,7 +214,7 @@ The toolbar is measured every frame at the current scale and language, and gives
 | Rest, under the pointer, pressed, focused | An `IconButton` ([0081](0081-icon-only-buttons-draw-no-plates-on-is-the-filled-icon.md)), the focus ring after keys |
 | Disabled: no photo, a sheet or dialog open, not live, view-only | `text_disabled`, the tooltip saying why; not an empty area |
 | Not built yet | Disabled, its tip "To come" |
-| On: any placed action whose menu item is checked, as Guides while the guides are on | The filled icon in `text_strong` where the icon has one, its colour alone where it has not, as Guides'; an AccessKit toggle, pressed; under », its item checked |
+| On: any placed action whose menu item is checked, as Guides while the guides are on | The filled icon in `text_strong` where the icon has one, its colour alone where it has not, as Guides', never the accent: the Toolbar is always in view and its Browser is on by default ([0081](0081-icon-only-buttons-draw-no-plates-on-is-the-filled-icon.md)); an AccessKit toggle, pressed; under », its item checked |
 | A tool's item, the tool off | Enabled; pressing it turns the tool on |
 | A tool the workspace leaves out | Enabled; it runs as its button would |
 | A background-only tool while a layer is edited (Phase 4) | Enabled; it acts on the background, and the tooltip says so |
