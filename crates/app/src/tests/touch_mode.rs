@@ -355,10 +355,13 @@ fn in_touch_mode_the_tools_panel_s_own_buttons_are_44_points_at_least() {
         (rect.width(), rect.height())
     };
     assert_eq!(size(&harness, "New or open"), (44.0, 44.0));
-    // The Toolbar's Import… is 56 high; Collections' a text button 44 high.
+    // The Toolbar's Import… is 56 high; Collections' 44 each way, as ＋ is.
     let imports = harness.get_all_by_role_and_label(Role::Button, "Import…");
-    let heights: Vec<f32> = imports.map(|node| node.rect().height()).collect();
-    assert_eq!(heights, [56.0, 44.0]);
+    let sizes: Vec<(f32, f32)> = imports
+        .map(|node| (node.rect().width(), node.rect().height()))
+        .collect();
+    assert_eq!(sizes[0].1, 56.0);
+    assert_eq!(sizes[1], (44.0, 44.0));
     harness.key_press_modifiers(Modifiers::COMMAND, Key::E);
     harness.run_steps(4);
     assert_eq!(size(&harness, "Choose folder"), (44.0, 44.0));

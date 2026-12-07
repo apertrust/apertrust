@@ -50,7 +50,7 @@ Nothing new: `Command::Export { photos, settings, places }` and `PreviewExport {
 
 ### Import
 
-- **Import stays a sheet of its own,** in a window of the dialog host ([0085](0085-import-in-folder-mode.md), [0086](0086-import-in-a-window-of-the-dialog-host.md)), its one tool, Import, in the sheet, with no Import tool in the Tools panel. Collections' top line gains **Import…** after ＋, which opens the sheet; where the Tools panel is too narrow for it, it becomes ＋'s first item.
+- **Import stays a sheet of its own,** in a window of the dialog host ([0085](0085-import-in-folder-mode.md), [0086](0086-import-in-a-window-of-the-dialog-host.md)), its one tool, Import, in the sheet, with no Import tool in the Tools panel. Collections' top line gains **Import…** after ＋, which opens the sheet.
 - **Open:** a small Tools panel tool holding import's defaults (the metadata, rating and labels stamped at import, its presets) may earn its place later.
 - **The sheet frame serves Import alone,** and a tool's place is the Tools panel or Import ([0004](0004-tools-for-people-operations-for-algorithms.md)).
 

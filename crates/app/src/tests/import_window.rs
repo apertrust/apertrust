@@ -310,8 +310,14 @@ fn import_carries_a_dot_while_a_card_with_new_photos_is_in() {
         let collections = buttons.into_iter().find(|b| b.rect().top() > top + 1.0);
         let collections = collections.expect("Collections' Import…");
         assert_eq!(described(&collections).as_deref(), Some(says));
+        // At its icon's top end too.
         let rect = collections.rect();
-        assert!(dots(&harness).contains(&rect.right_top()), "{labels}");
+        let dot = dots(&harness).into_iter().find(|dot| rect.contains(*dot));
+        let dot = dot.expect("Collections' dot");
+        assert!(
+            dot.y < rect.center().y && dot.x > rect.center().x,
+            "{labels}"
+        );
         // Said once, politely, from the live region.
         let live = |harness: &Harness<'static, Bench>| {
             (harness.query_all_by_role_and_label(Role::Status, says)).count()

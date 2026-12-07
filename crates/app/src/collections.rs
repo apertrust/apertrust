@@ -119,7 +119,8 @@ pub enum Missing<'a> {
     Gone,
 }
 
-/// The keys of the two ways to open, as the platform writes them, where the keymap has any.
+/// The keys of the two ways to open and of Import…, as the platform writes them, where the
+/// keymap has any.
 #[derive(Clone, Debug, Default)]
 pub struct Keys {
     pub folder: Option<String>,
@@ -426,7 +427,8 @@ fn open_line(
 
 /// Collections' top line: a box saying what is open, a Boxed choice's look, which lists the
 /// recents, newest first, to open one, a missing one marked with Locate… and Remove from
-/// the List; then ＋, which makes or opens one, after it in the focus order too.
+/// the List; then ＋, which makes or opens one, and Import…, after it in the focus order
+/// too.
 fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<Asked>) {
     let t = theme(ui.ctx());
     let words = translator(ui.ctx());
@@ -438,25 +440,25 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
         // Its icon's side, and at least a target.
         let side = t.sizes.target_of(plus.side(ui));
         let plus = plus.size(side);
-        let plus_side = plus.side(ui);
-        // Import… after ＋, a default text button, unless it would leave the box under
-        // IMPORT_FOLDS_UNDER: then it is ＋'s first item.
+        // Import… after ＋, its icon at ＋'s size, its tooltip the Toolbar's: its reason
+        // first while disabled, its words and keys, then a card's words.
         let import_words = words.text("action-import");
-        let why_not = words.text("action-import-modal");
+        let why_not = format!("{}\n{import_words}", words.text("action-import-modal"));
         // The Toolbar's dot and words while a card with new photos is in (decision 85).
-        let mut import = Button::new(&import_words)
-            .height(t.sizes.target_of(t.sizes.control))
+        let mut import = IconButton::new(Icon::Import, &import_words)
+            .size(side)
             .enabled(collections.import)
             .dot(collections.card.is_some());
+        if let Some(keys) = &collections.keys.import {
+            import = import.shortcut(keys);
+        }
         if !collections.import {
             import = import.tip(&why_not);
         } else if let Some(card) = collections.card {
-            import = import.tip(card);
+            import = import.tip_line(card);
         }
-        let import_width = import.natural_width(ui) + t.spacing.xs;
-        let room = ui.available_width() - plus_side - t.spacing.xs;
-        let import_shown = room - import_width >= IMPORT_FOLDS_UNDER;
-        let width = (room - if import_shown { import_width } else { 0.0 }).max(0.0);
+        // The box takes what ＋ and Import… leave.
+        let width = (ui.available_width() - 2.0 * (side + t.spacing.xs)).max(0.0);
         let ctx = ui.ctx().clone();
         let (_, whole) = open_line(
             &ctx,
@@ -496,77 +498,47 @@ fn top_line(ui: &mut egui::Ui, collections: &Collections<'_>, actions: &mut Vec<
             actions.extend(recent_action(&chosen, &listed));
         }
         let plus = plus.show(ui);
-        let folded = (!import_shown).then_some(collections.import);
-        let chosen = pull_down(ui, &plus, &plus_name, || {
-            plus_menu(&ctx, collections.keys, folded, collections.card)
-        });
+        let chosen = pull_down(ui, &plus, &plus_name, || plus_menu(&ctx, collections.keys));
         match chosen.as_deref() {
             Some("open-folder") => actions.push(Asked::OpenFolder),
             Some("open") => actions.push(Asked::OpenFiles),
-            Some("import") => actions.push(Asked::Import),
             _ => {}
         }
-        if import_shown {
-            let response = import.show(ui);
-            if let Some(card) = collections.card {
-                ctx.accesskit_node_builder(response.id, |node| node.set_description(card));
-            }
-            if response.clicked() && collections.import {
-                actions.push(Asked::Import);
-            }
+        let response = import.show(ui);
+        if let Some(card) = collections.card {
+            ctx.accesskit_node_builder(response.id, |node| node.set_description(card));
+        }
+        if response.clicked() && collections.import {
+            actions.push(Asked::Import);
         }
     });
 }
 
-/// The least the top line's box keeps before Import… goes into ＋'s menu, in points: at the
-/// Tools panel's narrowest, 240, it does.
-pub const IMPORT_FOLDS_UNDER: f32 = 140.0;
-
-/// ＋'s menu, in the wireframe's order: Import… first where it is folded into it, `folded`
-/// saying whether it can run, its tip a card's words, `card`, while one with new photos is
-/// in; New Library…, which comes later, drawn disabled, then the ways to open, with their
-/// keys.
-fn plus_menu(
-    ctx: &egui::Context,
-    keys: &Keys,
-    folded: Option<bool>,
-    card: Option<&str>,
-) -> Vec<Entry> {
+/// ＋'s menu, in the wireframe's order: New Library…, which comes later, drawn disabled,
+/// then the ways to open, with their keys.
+fn plus_menu(ctx: &egui::Context, keys: &Keys) -> Vec<Entry> {
     let words = translator(ctx);
     let later = words.text("section-tab-later");
     let with_keys = |item: Item, keys: &Option<String>| match keys {
         Some(keys) => item.shortcut(keys.clone()),
         None => item,
     };
-    let import = folded.map(|enabled| {
-        let item = Item::new("import", words.text("action-import")).enabled(enabled);
-        let item = match card {
-            _ if !enabled => item.tip(words.text("action-import-modal")),
-            Some(card) => item.tip(card),
-            None => item,
-        };
-        [Entry::Item(with_keys(item, &keys.import)), Entry::Separator]
-    });
-    import
-        .into_iter()
-        .flatten()
-        .chain([
-            Entry::Item(
-                Item::new("new-library", words.text("action-new-library"))
-                    .enabled(false)
-                    .tip(later),
-            ),
-            Entry::Separator,
-            Entry::Item(with_keys(
-                Item::new("open-folder", words.text("action-open-folder")),
-                &keys.folder,
-            )),
-            Entry::Item(with_keys(
-                Item::new("open", words.text("action-open")),
-                &keys.files,
-            )),
-        ])
-        .collect()
+    vec![
+        Entry::Item(
+            Item::new("new-library", words.text("action-new-library"))
+                .enabled(false)
+                .tip(later),
+        ),
+        Entry::Separator,
+        Entry::Item(with_keys(
+            Item::new("open-folder", words.text("action-open-folder")),
+            &keys.folder,
+        )),
+        Entry::Item(with_keys(
+            Item::new("open", words.text("action-open")),
+            &keys.files,
+        )),
+    ]
 }
 
 /// The recents' list under the top line's box, with the paths its items stand for: each
