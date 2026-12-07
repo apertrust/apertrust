@@ -904,3 +904,73 @@ fn a_close_asked_while_a_sheet_slides_in_waits_for_it_to_arrive() {
     // Asked in the same callback that sees it arrive: ended at once too.
     assert_eq!(step(beginning, sheet, true, true), Step::EndSheet);
 }
+
+/// A dialog's window as the host draws it, with no window: its context, its dialog, the
+/// size it is given, the size its last frame measured, and the frames it drew, each the
+/// shapes it painted.
+struct Drawing {
+    ctx: egui::Context,
+    dialog: settings_dialog::Settings,
+    size: egui::Vec2,
+    measured: egui::Vec2,
+    frames: Vec<String>,
+}
+
+impl Drawing {
+    /// One frame at the window's size, a 60th of a second after the last, as
+    /// [`Open::paint`] draws it.
+    fn paint(&mut self) -> Drawn {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
+            time: Some(self.frames.len() as f64 / 60.0),
+            focused: true,
+            ..egui::RawInput::default()
+        };
+        let mut drawn = None;
+        let mut output = self.ctx.run_ui(input, |ui| {
+            drawn = Some(gathered(drawn.take(), draw(ui, &mut self.dialog)));
+        });
+        output.textures_delta.clear();
+        self.frames.push(format!("{:?}", output.shapes));
+        let drawn = drawn.expect("drawn");
+        self.measured = drawn.size;
+        drawn
+    }
+
+    /// The window given the size its last frame measured, as [`Open::fit`] gives it.
+    fn fit(&mut self) -> bool {
+        let size = self.measured.ceil();
+        std::mem::replace(&mut self.size, size) != size
+    }
+}
+
+/// Settings opens on General, whose rows need its page's scroll bar, here on Linux under
+/// Wayland: the frame its window shows first, its last drawn before it shows, is every
+/// frame after it, rather than its rows moving aside as egui slides the scroll bar in over
+/// the first frames; its animations are the theme's again once it shows.
+#[test]
+fn settings_shows_its_first_frame_as_it_settles() {
+    let ctx = hosted(OperatingSystem::Nix, true);
+    apertrust_ui::set_locale(&ctx, apertrust_ui::Locale::EnGb);
+    let (keeper, _) = Keeper::nowhere();
+    let mut window = Drawing {
+        ctx: ctx.clone(),
+        dialog: settings_dialog::Settings::new(&keeper, true),
+        // The host's first guess.
+        size: egui::vec2(400.0, 300.0),
+        measured: egui::Vec2::ZERO,
+        frames: Vec::new(),
+    };
+    first_frames(&mut window, &ctx, Drawing::paint, Drawing::fit);
+    let before = window.frames.len();
+    assert!(before <= FIRST_FRAMES, "{before} frames before it shows");
+    let shown = window.frames.last().cloned().expect("drawn");
+    let animation = Theme::default().motion.open_ms / 1000.0;
+    assert_eq!(ctx.global_style().animation_time, animation);
+    for _ in 0..12 {
+        window.paint();
+    }
+    for (n, frame) in window.frames[before..].iter().enumerate() {
+        assert!(*frame == shown, "frame {n} after it shows differs");
+    }
+}
