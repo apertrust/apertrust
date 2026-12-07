@@ -2130,13 +2130,10 @@ impl Inner {
             theme: None,
             resizable: resize.is_some(),
         };
-        // Drawn before it shows, at its content's size, so it never shows empty or
-        // stretched: AppKit draws no hidden window, so these frames are drawn here rather
-        // than on a redraw.
-        let mut drawn = open.paint(event_loop);
-        if open.fit() {
-            drawn = open.paint(event_loop);
-        }
+        // Drawn before it shows ([`first_frames`]): AppKit draws no hidden window, so these
+        // frames are drawn here rather than on a redraw.
+        let ctx = open.ctx.clone();
+        let drawn = first_frames(&mut open, &ctx, |open| open.paint(event_loop), Open::fit);
         open.show(&parent, place, &self.proxy, focus);
         let ms = at.elapsed().as_secs_f64() * 1000.0;
         let (name, form) = (open.dialog.id(), open.form.name());
@@ -2655,6 +2652,36 @@ fn wake(proxy: &Mutex<EventLoopProxy<eframe::UserEvent>>, viewport: ViewportId) 
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let _ = proxy.send_event(repaint);
+}
+
+/// The most frames a dialog's window draws before it shows ([`first_frames`]).
+const FIRST_FRAMES: usize = 4;
+
+/// Draws a dialog's window's frames before it shows, `ctx` its context: `paint` draws one
+/// at the window's size, `fit` gives the window the size it measured, saying whether that
+/// changed ([`Open::paint`], [`Open::fit`]). Drawn at its content's size, so it never shows
+/// empty or stretched, and with egui's animations finished at once, so it shows as it
+/// settles rather than settling after: a scroll bar its content needs, which egui slides
+/// in over the window's first frames, narrowing what it holds, is there in full. Drawn again
+/// while the window takes a new size, up to [`FIRST_FRAMES`]; returns the last frame's
+/// [`Drawn`].
+fn first_frames<W>(
+    window: &mut W,
+    ctx: &egui::Context,
+    paint: impl Fn(&mut W) -> Drawn,
+    fit: impl Fn(&mut W) -> bool,
+) -> Drawn {
+    let animation = ctx.global_style().animation_time;
+    ctx.all_styles_mut(|style| style.animation_time = 0.0);
+    let mut drawn = paint(window);
+    for _ in 1..FIRST_FRAMES {
+        if !fit(window) {
+            break;
+        }
+        drawn = paint(window);
+    }
+    ctx.all_styles_mut(|style| style.animation_time = animation);
+    drawn
 }
 
 /// A dialog's egui context, as the main window's, `from`: its fonts, theme, mode, language
