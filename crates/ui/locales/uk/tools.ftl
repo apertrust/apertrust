@@ -1368,6 +1368,7 @@ tool-crop-action-flip-promise = Зміна орієнтації обрізанн
 tool-crop-action-flip-first = Горизонтальна: клацніть для вертикальної (X)
 tool-crop-action-flip-second = Вертикальна: клацніть для горизонтальної (X)
 tool-crop-size = Розмір
+tool-crop-summary = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") }
 tool-crop-worked-width = Ширина
 tool-crop-worked-width-promise = Ширина та висота обрізаного знімка в пікселях, як їх записує експорт до будь-якої зміни розміру. Зі співвідношенням введення однієї задає іншу; у вільному режимі кожна ваша.
 tool-crop-worked-width-refused-whole = Ціле число пікселів, більше за 0.

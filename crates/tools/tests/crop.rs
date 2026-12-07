@@ -478,7 +478,8 @@ fn sized_on(edit: &mut Edit, image: &ImageContext, ratio: Option<[i32; 2]>, marg
 }
 
 /// Size is the export's size before any resize, `pipeline::extent` of its plan, at 3:2,
-/// 16:9, a typed 7:5 and in Freehand, on the photo and with Orientation turning it.
+/// 16:9, a typed 7:5 and in Freehand, on the photo and with Orientation turning it; the
+/// History tab's summary of a step says it too.
 #[test]
 fn x10_size_is_the_export_s_size() {
     let photo = photo(6000, 4000);
@@ -513,6 +514,15 @@ fn x10_size_is_the_export_s_size() {
                 size,
                 extent.map(|side| side as f32),
                 "{ratio:?}, turned {turned}"
+            );
+            // The History tab's line says the same size.
+            let [width, height] = size;
+            assert_eq!(
+                TOOL.summary(&values, &image),
+                Some((
+                    "tool-crop-summary",
+                    vec![("width", width), ("height", height)]
+                ))
             );
         }
     }

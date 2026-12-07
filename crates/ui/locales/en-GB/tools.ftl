@@ -1444,6 +1444,8 @@ tool-crop-action-flip-promise = Flip crop orientation between horizontal and ver
 tool-crop-action-flip-first = Landscape: click for portrait (X)
 tool-crop-action-flip-second = Portrait: click for landscape (X)
 tool-crop-size = Size
+# A Crop step in the History tab, after the tool's name: the window's width and height in pixels.
+tool-crop-summary = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") }
 tool-crop-worked-width = Width
 tool-crop-worked-width-promise = The cropped photo's width and height in pixels, as an export writes them before any resize. With an aspect, typing one sets the other; in Freehand each is your own.
 tool-crop-worked-width-refused-whole = A whole number of pixels, more than 0.

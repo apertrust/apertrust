@@ -1367,6 +1367,7 @@ tool-crop-action-flip-promise = Zmień orientację kadru między poziomą a pion
 tool-crop-action-flip-first = Pozioma: kliknij, aby zmienić na pionową (X)
 tool-crop-action-flip-second = Pionowa: kliknij, aby zmienić na poziomą (X)
 tool-crop-size = Rozmiar
+tool-crop-summary = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") }
 tool-crop-worked-width = Szerokość
 tool-crop-worked-width-promise = Szerokość i wysokość przyciętego zdjęcia w pikselach, tak jak eksport zapisuje je przed zmianą rozmiaru. Przy zadanych proporcjach wpisanie jednej ustala drugą; w trybie dowolnym każda jest twoja.
 tool-crop-worked-width-refused-whole = Całkowita liczba pikseli, większa od 0.

@@ -599,6 +599,19 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
+    /// What the History tab says of a step of the tool's after its title, in place of the
+    /// control it changed or how many (`docs/history.md`): a message id and its numbers by
+    /// name, worked from `after`, every control after the step, on `image`, the photo's
+    /// context with the tool's stage, as Crop's "4179 × 2786", `tool-crop-summary`. Pure,
+    /// as [`Self::bind`] is. `None`, as provided, for the History tab's own words.
+    fn summary(
+        &self,
+        _after: &Controls,
+        _image: &ImageContext,
+    ) -> Option<(&'static str, Vec<(&'static str, f32)>)> {
+        None
+    }
+
     /// Whether the collapsible group `group`'s title says its rows act, as darktable's
     /// "area color mapping (active)", for the tool's settings as the client keeps them
     /// ([`messages::GROUP_ACTIVE`]): false, as provided. Pure, from the settings alone, as

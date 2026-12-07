@@ -1220,6 +1220,13 @@ fn every_message_a_definition_implies_is_translated() {
                 wanted.push(messages::picker_unavailable(definition.tool.id, picker.id));
             }
         }
+        // A step's summary in the History tab is the tool's code's, so each tool that
+        // gives one needs its words.
+        for image in &images {
+            if let Some((id, _)) = tool.summary(&tool.defaults(image), image) {
+                wanted.push(id.to_owned());
+            }
+        }
     }
     let missing: Vec<&String> = wanted.iter().filter(|id| !known.contains(*id)).collect();
     assert!(missing.is_empty(), "no message for {missing:?}");

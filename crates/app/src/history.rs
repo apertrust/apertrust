@@ -506,10 +506,12 @@ fn range(first: &str, last: &str) -> String {
 /// photo's default steps, also newest first, then Original; Original alone with no
 /// history. `today` is the
 /// local calendar's day now ([`local_day`]), which the headings count back from. `tools`
-/// are the session's, whose titles, controls and rows word the lines.
+/// are the session's, whose titles, controls and rows word the lines, and `now` what a
+/// tool's own summary of a step reads beyond it ([`Now`]).
 pub fn listed(
     history: Option<&History>,
     tools: &[&dyn ProcessingTool],
+    now: &Now<'_>,
     tr: &Translator,
     today: i32,
 ) -> Listed {
@@ -551,7 +553,7 @@ pub fn listed(
             }
             let lines = (first..=last)
                 .rev()
-                .map(|index| step_line(&steps[index], index + 1, end, tools, tr));
+                .map(|index| step_line(steps, index, end, tools, now, tr));
             match steps[last].batch {
                 Some(batch) if first < last => entries.push(Entry::Group {
                     key: GroupKey::Batch(batch),
@@ -564,7 +566,7 @@ pub fn listed(
             }
         }
         if defaults > 0 {
-            entries.push(defaults_group(&steps[..defaults], end, tools, tr));
+            entries.push(defaults_group(&steps[..defaults], end, tools, now, tr));
         }
     }
     let original = end == 0;
@@ -593,14 +595,17 @@ pub fn listed(
     }
 }
 
-/// A step's line, numbered `number`, with the end at `end`.
+/// The line of the step at `index` of `steps`, numbered from 1, with the end at `end`.
 fn step_line(
-    step: &HistoryStep,
-    number: usize,
+    steps: &[Arc<HistoryStep>],
+    index: usize,
     end: usize,
     tools: &[&dyn ProcessingTool],
+    now: &Now<'_>,
     tr: &Translator,
 ) -> Line {
+    let step = &steps[index];
+    let number = index + 1;
     Line {
         place: Place::Step {
             id: step.id,
@@ -610,7 +615,7 @@ fn step_line(
         },
         key: LineKey::Step(step.id),
         name: line_name(step, tools, tr),
-        change: summary(step, tools, tr),
+        change: summary(steps, index, tools, now, tr),
         heard: heard(step, tools, tr),
         tag: tag(step.source, tr),
         tip: tip(step, tools, tr),
@@ -697,11 +702,12 @@ fn defaults_group(
     steps: &[Arc<HistoryStep>],
     end: usize,
     tools: &[&dyn ProcessingTool],
+    now: &Now<'_>,
     tr: &Translator,
 ) -> Entry {
-    let lines = (1..=steps.len())
+    let lines = (0..steps.len())
         .rev()
-        .map(|number| step_line(&steps[number - 1], number, end, tools, tr))
+        .map(|index| step_line(steps, index, end, tools, now, tr))
         .collect();
     let newest = &steps[steps.len() - 1];
     let last = steps.len();
@@ -955,10 +961,15 @@ impl UtilityTool for HistoryTool {
             .map(|state| (state.tool, Applied::of(state)))
             .collect();
         let history = mirror.history.as_ref();
+        let now = Now {
+            tools: &mirror.values.tools,
+            image: mirror.photo.image(),
+        };
         let asked = list(
             ui,
             history,
             mirror.tools(),
+            &now,
             &toggleable,
             takes,
             today(),
@@ -1010,17 +1021,22 @@ pub fn tab<R: Default>(
 /// scrolled into sight as it moves where it `follows` it ([`HistoryTool::alone`]). The
 /// rocker is drawn on the lines of the `toggleable` tools, those not always on, each as its
 /// header's rocker shows it.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the history, the tools and their states, and what the app shows of each"
+)]
 fn list(
     ui: &mut egui::Ui,
     history: Option<&History>,
     tools: &[&dyn ProcessingTool],
+    now: &Now<'_>,
     toggleable: &[(&'static str, Applied)],
     editable: bool,
     today: i32,
     follows: bool,
 ) -> Vec<Pressed> {
     let words = translator(ui.ctx());
-    let listed = kept(ui.ctx(), history, tools, &words, today);
+    let listed = kept(ui.ctx(), history, tools, now, &words, today);
     let base = ui.make_persistent_id("history lines");
     let open_id = base.with("open");
     let mut open: HashSet<GroupKey> = ui.data(|d| d.get_temp(open_id)).unwrap_or_default();
@@ -1267,6 +1283,7 @@ fn kept(
     ctx: &egui::Context,
     history: Option<&History>,
     tools: &[&dyn ProcessingTool],
+    now: &Now<'_>,
     tr: &Translator,
     today: i32,
 ) -> Arc<Listed> {
@@ -1276,7 +1293,8 @@ fn kept(
     });
     let key = {
         use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
-        BuildHasherDefault::<DefaultHasher>::default().hash_one((tr.locale().id(), today, steps))
+        let hasher = BuildHasherDefault::<DefaultHasher>::default();
+        hasher.hash_one((tr.locale().id(), today, steps, now.key()))
     };
     // One slot, the latest only.
     let slot = egui::Id::unique("history lines");
@@ -1286,7 +1304,7 @@ fn kept(
     {
         return listed;
     }
-    let worded = Arc::new(listed(history, tools, tr, today));
+    let worded = Arc::new(listed(history, tools, now, tr, today));
     ctx.data_mut(|data| data.insert_temp(slot, (key, Arc::clone(&worded))));
     worded
 }
@@ -2142,16 +2160,29 @@ fn tag(source_of: StepSource, tr: &Translator) -> Option<String> {
 /// where the control is the tool's own, as Exposure's slider, and no arrow where it did
 /// not move; any other control, a curve, a choice, a toggle, or one kept, released or set
 /// by Auto, its label alone, none where it is the tool's own; several controls how
-/// many. Nothing for Reset, a step of source Default or a tool this build does not know,
-/// which has no control; an operation's unowned parameter, with no definition, by its
-/// name, as the tooltip and screen readers have it. The before and after are the
-/// tooltip's.
-fn summary(step: &HistoryStep, tools: &[&dyn ProcessingTool], tr: &Translator) -> Option<String> {
+/// many; but where the tool gives a summary of its own, that, worked from its values after
+/// the step, as Crop's size ([`own_summary`]). Nothing for Reset, a step of source Default
+/// or a tool this build does not know, which has no control; an operation's unowned
+/// parameter, with no definition, by its name, as the tooltip and screen readers have it.
+/// The before and after are the tooltip's.
+fn summary(
+    steps: &[Arc<HistoryStep>],
+    index: usize,
+    tools: &[&dyn ProcessingTool],
+    now: &Now<'_>,
+    tr: &Translator,
+) -> Option<String> {
+    let step = &steps[index];
     if step.source == StepSource::Default || is_reset(step) {
         return None;
     }
     let changed = step.changes.first()?;
     let definition = definition(tools, &changed.tool);
+    if !changed.controls.is_empty()
+        && let Some(own) = own_summary(steps, index, &changed.tool, tools, now, tr)
+    {
+        return Some(own);
+    }
     match changed.controls.as_slice() {
         [] => None,
         [one] => {
@@ -2517,6 +2548,11 @@ fn noted(note: &Note, tr: &Translator) -> String {
         }
     }
 }
+
+mod summary;
+
+pub use summary::Now;
+use summary::own_summary;
 
 #[cfg(test)]
 mod tests;

@@ -498,6 +498,19 @@ impl ProcessingTool for Crop {
         Ok(values)
     }
 
+    /// The window's size in the export's pixels, "4179 × 2786", as Size shows it.
+    fn summary(
+        &self,
+        after: &Controls,
+        image: &ImageContext,
+    ) -> Option<(&'static str, Vec<(&'static str, f32)>)> {
+        let [_, _, width, height] = exported(after, image);
+        Some((
+            "tool-crop-summary",
+            vec![("width", width as f32), ("height", height as f32)],
+        ))
+    }
+
     /// The window's width or height in pixels, as an export writes it before any resize.
     fn worked(&self, field: &str, values: &Controls, image: &ImageContext) -> Option<f32> {
         let [_, _, width, height] = exported(values, image);
