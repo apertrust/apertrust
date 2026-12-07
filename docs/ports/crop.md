@@ -136,7 +136,7 @@ The Crop tool owns all six parameters ([../tools/crop.md](../tools/crop.md)), sw
 - **The follow writes** (rule 13): a margin moved holds the frame at the aspect from that edge, `_aspect_apply` with the edge's grab (`crop.c:772`) then `_commit_box` (`crop.c:324`); either term, written by an Aspect option or a typed ratio, the four margins from `GRAB_HORIZONTAL`; nothing in Freehand, at −1:−1 or where `_aspect_ratio_get` gives no aspect. In crop's input's pixels, `ImageContext::stage`, as darktable's `dt_dev_get_processed_size`.
 - **The flip:** `ratio_d` negated and the frame held at the turned aspect by `_event_key_swap`'s grab, then `_commit_box` (`crop.c:1181-1199`), every margin written.
 - **The typed ratio:** `_event_aspect_presets_changed`'s parser for text no option matches (`crop.c:939-1007`), its terms' larger first, a decimal through `_float_to_fract` and the binary GCD; refused text keeps the aspect, where darktable sets Freehand.
-- **−1:−1:** the tool's default, which the app shows at the last aspect chosen and writes as a crop's first change, as `gui_update` does (`crop.c:1135-1139`); the CLI writes none, as darktable-cli has no GUI to write it.
+- **−1:−1:** the tool's default, which the app shows at the last aspect chosen and writes with a crop's first change, as `gui_update` does (`crop.c:1135-1139`), but for an Aspect option or a typed ratio, which write their own terms, and a control's reset, the tool's reset or the tool turned off, which write none; the CLI writes none, as darktable-cli has no GUI to write it.
 - **What is an identity:** 0, 0, 1, 1 at freehand, or at an aspect that is not exact; at an exact aspect an export still aligns. **darktable's defaults for a new instance:** the margins from DefaultUserCrop or 0, 0, 1, 1, and −1:−1.
 
 ## Actions
@@ -162,7 +162,7 @@ None, an understood gap as the raw stage's are: a window has no continuous param
   - `crop-3-2`: a 3:2 window whose export alignment trims both sides;
   - `crop-freehand`: a window off centre at 0:0, which the alignment leaves;
   - `crop-square-0094`: test 0094-highlight-segmentation's sidecar on its image, its crop entry darktable's own at version 1, a 1:1 window, which is not exact.
-  - `crop-3-2-whole`: the whole frame at 3:2, which only the export's alignment trims, 3908 by 2602 to 3906 by 2602 from x 1, the tool's X6 (mean 0, max 0 on the Apple M4).
+  - `crop-3-2-whole`: the whole frame at 3:2, which only the export's alignment trims, 3908 by 2602 to 3906 by 2602, read from x 0, as `modify_roi_in` takes the unaligned frame's corner, the tool's X6 (mean 0, max 0 on the Apple M4).
 
   Each runs as a one-instance plan, its output's size taken from the plan. **Expected output:** the case's input, darktable's render without crop, cut to the window (decision 128), once darktable's render with crop is found there: its size the window's, and its interior, 4 pixels in, nearer the input at the window's corner than one pixel off in any direction (`ports::crop`, with its tests). **Tolerance:** none, mean and max ΔE2000 0 (`cases::CROP`).
 - **The exit test** (`apertrust-golden pipeline --add crop-3-2`, `--add crop-freehand`): both sides crop the raw to its declared image, as with a warp added, so the fractions apply to the same image; darktable's history leaves crop out and the harness cuts its render to the window, compared whole within the exit bar (decision 128).

@@ -192,6 +192,18 @@ fn an_aspect_option_is_one_change() {
     assert_eq!(harness.state().commands(), []);
 }
 
+/// Custom shows the ratio at darktable's two decimals, 17.30 for a typed 17.3, never the
+/// f32's 17.299999 it holds.
+#[test]
+fn custom_shows_the_ratio_at_two_decimals() {
+    let mut set = AT_3_2;
+    (set[0], set[1]) = (("ratio_d", 173.0), ("ratio_n", 10.0));
+    let harness = crop_bench(&set);
+    let row = harness.get_by_role_and_label(Role::ComboBox, ASPECT_ROW);
+    let shown = row.accesskit_node().value();
+    assert_eq!(shown.as_deref(), Some("173:10  17.30"));
+}
+
 /// A ratio typed in the Aspect list is its two terms, one change, and the last aspect
 /// (X12).
 #[test]
@@ -331,6 +343,44 @@ fn a_size_typed_while_off_starts_from_the_whole_photo() {
     harness.key_press(Key::Enter);
     harness.run();
     assert_eq!(harness.state_mut().take_commands(), [set_together(&writes)]);
+}
+
+/// A width typed in Freehand while Crop is off keeps the whole height Size shows: the
+/// top and bottom it keeps go back to their defaults with the typed width, never left to
+/// turn on with it.
+#[test]
+fn a_freehand_width_typed_while_off_keeps_the_whole_height() {
+    let kept = [("cy", 10.0), ("ch", 10.0)];
+    let mut harness = crop_bench(&kept);
+    let mut values = photo_values(0.0, harness.state().record.count());
+    let at = values.tools.iter().position(|tool| tool.tool == CROP);
+    let mut off = crate::testing::tool_panel::crop(&kept);
+    off.enabled = false;
+    values.tools[at.expect("Crop among the tools")] = off;
+    harness.state().queue(Event::Values(values));
+    harness.run();
+    let width = harness.get_by(|node| {
+        let label = node.label();
+        node.role() == Role::TextInput && label.is_some_and(|label| label.contains("Width"))
+    });
+    width.focus();
+    harness.run();
+    harness.event(egui::Event::Text("3000".to_owned()));
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    let [Command::SetControls { values, .. }] = &sent[..] else {
+        panic!("one SetControls: {sent:?}");
+    };
+    for margin in ["cy", "ch"] {
+        let written = values.iter().find(|(control, _)| control == margin);
+        assert_eq!(
+            written.map(|(_, value)| value),
+            Some(&ControlValue::Number(0.0)),
+            "{margin}"
+        );
+    }
 }
 
 /// An Aspect option chosen is the last aspect, which a new crop on the next photo shows
