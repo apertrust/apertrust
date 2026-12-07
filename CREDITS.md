@@ -5,6 +5,7 @@ Apertrust is free software under the GNU General Public License, version 3 or la
 ## Authors
 
 - Andrii Ryzhkov
+- Philipp Lutz
 
 ## darktable
 
