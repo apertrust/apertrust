@@ -16,8 +16,8 @@
 
 //! The dropdown row, always one line (`docs/gui.md`, How the rows are laid out), in one of
 //! two styles (decision 42, `docs/gui.md`, Choice rows: two styles). Either way the label
-//! is at the start and the row's quad just before the option, with a point of the row over
-//! and under them.
+//! is at the start, the row's quad just before the option and its end items after it, at
+//! the row's end, with a point of the row over and under them.
 //!
 //! - **Boxed**, the default, everywhere but tool panels: the box at the end, its end edge
 //!   on the value fields', a field high and styled as a value field, its text followed by
@@ -145,7 +145,7 @@ pub struct Choice<'a> {
     typed: bool,
     /// Why the caller refused the text last typed, shown while the row has the focus.
     refused: Option<&'a str>,
-    /// Its end items, in the quad's place ([`Choice::end`]).
+    /// Its end items, after the option ([`Choice::end`]).
     end: Vec<EndItem<'a>>,
 }
 
@@ -283,7 +283,7 @@ impl<'a> Choice<'a> {
         self
     }
 
-    /// End items in the quad's place, before the option, as a line row's (decision 107):
+    /// End items after the option, at the row's end, as a line row's (decision 107):
     /// Crop's Aspect's frame's way up. A press on one is reported as
     /// [`ChoiceAction::End`]. Not with a quad.
     pub fn end(mut self, items: Vec<EndItem<'a>>) -> Self {
@@ -456,13 +456,13 @@ impl<'a> Choice<'a> {
             t.sizes.field + t.spacing.xxs
         };
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-        // The quad's place, or its end items'.
+        // The end items after the option, or the quad before it.
         let buttons = if !end.is_empty() {
-            end_width(ui, &end)
+            Buttons::End(end_width(ui, &end))
         } else if self.quad.is_some() {
-            t.sizes.target_of(t.sizes.field)
+            Buttons::Quad(t.sizes.target_of(t.sizes.field))
         } else {
-            0.0
+            Buttons::None
         };
         let places = Places::across(row, &t, label_fit, option, self.mark.is_some(), buttons);
 
@@ -625,7 +625,7 @@ impl<'a> Choice<'a> {
                 .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
                 .enabled(self.enabled && quad.enabled)
-                .show(&mut ui.new_child(UiBuilder::new().max_rect(places.quad)))
+                .show(&mut ui.new_child(UiBuilder::new().max_rect(places.buttons)))
                 .clicked();
             if pressed {
                 action = Some(ChoiceAction::Quad);
@@ -634,7 +634,7 @@ impl<'a> Choice<'a> {
         if !end.is_empty() {
             let mut inside = ui.new_child(
                 UiBuilder::new()
-                    .max_rect(places.quad)
+                    .max_rect(places.buttons)
                     .layout(Layout::left_to_right(Align::Center)),
             );
             if let Some((index, pressed)) = show_end(&mut inside, end) {
@@ -870,28 +870,39 @@ fn blended_padding(t: &Theme) -> f32 {
     t.spacing.xs + Icon::ChevronDown.size() + field_inset(t) - CHEVRON_STROKE_INSET
 }
 
+/// The buttons a row has besides its option, each kind as wide as it says.
+#[derive(Clone, Copy)]
+enum Buttons {
+    None,
+    /// The quad, before the option, as darktable's.
+    Quad(f32),
+    /// End items, after the option, at the row's end, as a line row's (decision 107).
+    End(f32),
+}
+
 /// Where the row's parts go, on one line: the label at the start, with room for the
-/// marker's target after it, and the quad and the option at the end, each a field high,
-/// the quad at least a target.
+/// marker's target after it, then the quad and the option, or the option and the end
+/// items, at the end, each a field high, the buttons at least a target.
 struct Places {
     label: Rect,
-    quad: Rect,
+    /// The quad's, or the end items'; empty where the row has neither.
+    buttons: Rect,
     /// The box, or a Blended row's option and ⌄.
     option: Rect,
 }
 
 impl Places {
     /// `label` is the label and `option` the option's place at its widest. When they don't
-    /// both fit beside the gap, the marker and the quad or end items, `buttons` wide or
-    /// none at 0, they share the rest in proportion to their widths, as darktable's combo
-    /// boxes do, neither below its least ([`super::shrink`]).
+    /// both fit beside the gap, the marker and the quad or end items, they share the rest
+    /// in proportion to their widths, as darktable's combo boxes do, neither below its
+    /// least ([`super::shrink`]).
     fn across(
         row: Rect,
         t: &Theme,
         label: Shrinkable,
         option: Shrinkable,
         marker: bool,
-        buttons: f32,
+        buttons: Buttons,
     ) -> Places {
         let s = &t.sizes;
         // The marker's target, at least a target wide.
@@ -900,33 +911,47 @@ impl Places {
         } else {
             0.0
         };
-        // The quad or the end items a target high, `buttons` wide, a gap before the option.
+        // The quad or the end items a target high, a gap between them and the option.
         let side = s.target_of(s.field);
-        let quad = buttons > 0.0;
-        let taken = if quad { buttons + t.spacing.xs } else { 0.0 };
+        let width = match buttons {
+            Buttons::None => 0.0,
+            Buttons::Quad(width) | Buttons::End(width) => width,
+        };
+        let taken = if width > 0.0 {
+            width + t.spacing.xs
+        } else {
+            0.0
+        };
         let room = (row.width() - t.spacing.l - marker - taken).max(0.0);
         let option = shares(&[label, option], room)[1];
-        let centred = |start: f32, end: f32| {
+        let across = |start: f32, end: f32, high: f32| {
             Rect::from_x_y_ranges(
                 start..=end,
-                row.center().y - s.field / 2.0..=row.center().y + s.field / 2.0,
+                row.center().y - high / 2.0..=row.center().y + high / 2.0,
             )
         };
-        let option = centred(row.right() - option, row.right());
-        let quad_end = option.left() - t.spacing.xs;
-        let quad_rect = Rect::from_x_y_ranges(
-            quad_end - buttons..=quad_end,
-            row.center().y - side / 2.0..=row.center().y + side / 2.0,
-        );
-        let label_end = if quad {
-            quad_rect.left()
-        } else {
-            option.left()
-        } - t.spacing.l
-            - marker;
+        let (option, buttons, start) = match buttons {
+            Buttons::None => {
+                let option = across(row.right() - option, row.right(), s.field);
+                (option, Rect::NOTHING, option.left())
+            }
+            Buttons::Quad(width) => {
+                let option = across(row.right() - option, row.right(), s.field);
+                let quad_end = option.left() - t.spacing.xs;
+                let quad = across(quad_end - width, quad_end, side);
+                (option, quad, quad.left())
+            }
+            Buttons::End(width) => {
+                let end = across(row.right() - width, row.right(), side);
+                let option_end = end.left() - t.spacing.xs;
+                let option = across(option_end - option, option_end, s.field);
+                (option, end, option.left())
+            }
+        };
+        let label_end = start - t.spacing.l - marker;
         Places {
             label: Rect::from_x_y_ranges(row.left()..=label_end.max(row.left()), row.y_range()),
-            quad: quad_rect,
+            buttons,
             option,
         }
     }
@@ -946,5 +971,37 @@ impl Places {
             vec2(s.target_of(s.marker_column), high),
         );
         (drawn, target)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::Builtin;
+
+    /// A 360-point row with a 60-point label and an 80-point option, and `buttons`.
+    fn places(buttons: Buttons) -> Places {
+        let t = Theme::builtin(Builtin::Dark);
+        let row = Rect::from_min_size(pos2(0.0, 0.0), vec2(360.0, 24.0));
+        let fit = |width| Shrinkable {
+            width,
+            least: width,
+        };
+        Places::across(row, &t, fit(60.0), fit(80.0), false, buttons)
+    }
+
+    /// End items go after the option, at the row's end, a gap after it; a quad keeps its
+    /// place before the option, which then ends the row.
+    #[test]
+    fn end_items_follow_the_option_and_a_quad_comes_before_it() {
+        let t = Theme::builtin(Builtin::Dark);
+        let end = places(Buttons::End(30.0));
+        assert_eq!(end.buttons.right(), 360.0);
+        assert_eq!(end.buttons.left() - end.option.right(), t.spacing.xs);
+        assert!(end.label.right() < end.option.left());
+        let quad = places(Buttons::Quad(30.0));
+        assert_eq!(quad.option.right(), 360.0);
+        assert_eq!(quad.option.left() - quad.buttons.right(), t.spacing.xs);
+        assert!(quad.label.right() < quad.buttons.left());
     }
 }
