@@ -227,6 +227,7 @@ pub(crate) use writer::{Over, Reads};
 fn changed_tool(command: &Command) -> Option<Option<String>> {
     match command {
         Command::SetControl { tool, .. }
+        | Command::SetControls { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
@@ -299,6 +300,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::View(_)
         | Command::FreeMemory
         | Command::SetControl { .. }
+        | Command::SetControls { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -1500,6 +1502,7 @@ impl Engine {
                 // The edit's own commands, a style or a copied edit on the active photo alone
                 // among them.
                 command @ (Command::SetControl { .. }
+                | Command::SetControls { .. }
                 | Command::ResetControl { .. }
                 | Command::ResetTool { .. }
                 | Command::SetTool { .. }
@@ -1826,6 +1829,7 @@ impl Engine {
                 | Command::View(_)
                 | Command::FreeMemory
                 | Command::SetControl { .. }
+                | Command::SetControls { .. }
                 | Command::ResetControl { .. }
                 | Command::ResetTool { .. }
                 | Command::SetTool { .. }
@@ -1928,6 +1932,22 @@ impl Engine {
                 })?;
                 self.remember_moved(&tool, &control, changed);
                 (changed, done)
+            }
+            Command::SetControls { tool, values } => {
+                // Every control written first, then the follow writes once over them all.
+                let changed = self.change(|edit, tools, operations, image| {
+                    let tool = edit::tool(tools, &tool)?;
+                    let image = &values::for_tool(tool, edit, tools, operations, image);
+                    let before = edit.clone();
+                    edit.set_controls(tool, &values, image)?;
+                    let set: Vec<&str> =
+                        values.iter().map(|(control, _)| control.as_str()).collect();
+                    edit.follow_together(&before, tool, &set, image)
+                })?;
+                for (control, _) in &values {
+                    self.remember_moved(&tool, control, changed);
+                }
+                (changed, true)
             }
             Command::ResetControl { tool, control } => {
                 // A reset is a change to the default, with its follow writes.

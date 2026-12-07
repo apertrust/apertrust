@@ -131,7 +131,7 @@ pub enum Change {
     /// the tone equalizer's release of the bands a drag moved, and its reset of the bands.
     Step(Vec<Change>),
     /// One of darktable's buttons at a row's end, run on the values shown: the app sends
-    /// each control the tool's `action` writes as `SetControl`, one change.
+    /// the controls the tool's `action` writes as one `SetControls`, one change.
     Action {
         tool: &'static str,
         action: &'static str,
@@ -144,8 +144,8 @@ pub enum Change {
         option: &'static str,
     },
     /// Text typed in a preset row that takes it ([`apertrust_tools::PresetRow::typed`]),
-    /// that is no enabled option's words: the app sends what the tool parses it into as
-    /// `SetControl`s, one change, or keeps the tool's refusal for the row.
+    /// that is no enabled option's words: the app sends what the tool parses it into as one
+    /// `SetControls`, or keeps the tool's refusal for the row.
     Typed {
         tool: &'static str,
         preset: &'static str,
@@ -153,8 +153,8 @@ pub enum Change {
     },
     /// A value typed in a worked field of a line of fields
     /// ([`apertrust_tools::FieldOf::Worked`]): the app sends what the tool's `field` writes
-    /// for it on the values shown as `SetControl`s, one change, or keeps the tool's refusal
-    /// for the field.
+    /// for it on the values shown as one `SetControls`, or keeps the tool's refusal for the
+    /// field.
     Field {
         tool: &'static str,
         field: &'static str,

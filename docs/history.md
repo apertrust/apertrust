@@ -108,7 +108,7 @@ One completed change makes a step of each tool it touched: a gesture ending with
 | Command | Step |
 | --- | --- |
 | `SetControl { done: true }`, with the gesture's `done: false` changes before it | One, its tool's |
-| `ResetControl`, `Keep`, `ApplyPreset`, `SetTool` | One, its tool's |
+| `SetControls`, `ResetControl`, `Keep`, `ApplyPreset`, `SetTool` | One, its tool's |
 | `ResetTool` | One, its tool's entry empty |
 | `Enable { tool, on }` ([decision 115](decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)) | One, its tool's, its entry the tool's whole state, its values kept; toggles of one tool in a row merged into one, dropped where it ends where it began ([below](#merging-consecutive-changes)); none where the tool is so already |
 | `Reset` | One, with an empty entry for every tool the edit holds at the end, switched tools going off (decision 32), and the note `history-reset` |
@@ -157,7 +157,7 @@ The merged step keeps its id, its entry takes the new state and its clock become
 
 - **The times.** A change's first write is timed when the client sent its command, as the session receives each command with that time; a frame's publication when the session publishes it. A test hands both in, so it merges and splits without waiting.
 - **What counts as a command between:** any command on the edit that writes no value, Undo, Redo, `GoTo` and `CancelGesture` among them, and any command refused, a `Step` refused as `DefaultSource` or `EmptyStep` too; not `RetrySave`, which changes nothing and leaves a gesture under way. A change that changes nothing, a gesture's or a `Set`'s too, makes no step and counts as none: it sets neither a target nor when the change began.
-- **A `Step` of one command** has that command's target, so Auto's single writes, each a `Step { source: Auto }`, merge as the person's do. A `ResetTool`, `SetTool`, `Keep`, `Set`, `Reset` or one-shot pick (`PhotoMode(Once)`) has no target: it never merges, and a step holding one is merged into by none.
+- **A `Step` of one command** has that command's target, so Auto's single writes, each a `Step { source: Auto }`, merge as the person's do. A `SetControls`, `ResetTool`, `SetTool`, `Keep`, `Set`, `Reset` or one-shot pick (`PhotoMode(Once)`) has no target: it never merges, and a step holding one is merged into by none.
 - **A merged step whose changes come back to where it began** stays, its one entry the state now, as darktable's history item stays after its undo record merged; Undo takes it back as any step. An on/off step is the exception (below).
 - **A tool turned on or off** (`Enable`, [decision 115](decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)) has its on state as its target, and merges into the step before when that is an `Enable`'s step of the same tool and every condition above but the times holds, so an Assistant step merges only by its setting and a rating set between keeps two toggles apart, as darktable's history replaces its top item for the same module whatever the time (`_dev_add_history_item_ext`). A merged on/off step that ends where it began is dropped, with its undo record, so a person flicking a tool off and on to compare leaves no step, and Undo takes back the change before it. An `Enable` never merges into an `Enable`'s step whose change dropped later steps, after a click on an earlier step, so off and on there stay two steps and Undo can still bring the dropped steps back. An `Enable` never merges with a control's change, nor a control's change with it.
 
@@ -264,7 +264,7 @@ All but `Hide` are commands on the edit (`on_edit`): each ends a gesture under w
 
 **`Step`** is how a client names a source and a note:
 
-- it holds only `SetControl`, `ResetControl`, `ResetTool`, `SetTool`, `Keep`, `ApplyPreset`, `Set` and `Reset`, so a client's changes of several tools are one change sharing a batch and its note; `ApplyStyle`, `ApplyEdit` and `ClearStyle` make their own change and are refused inside it, `NotInStep`;
+- it holds only `SetControl`, `SetControls`, `ResetControl`, `ResetTool`, `SetTool`, `Keep`, `ApplyPreset`, `Set` and `Reset`, so a client's changes of several tools are one change sharing a batch and its note; `ApplyStyle`, `ApplyEdit` and `ClearStyle` make their own change and are refused inside it, `NotInStep`;
 - they are applied in order to the edit in place, all or none: the edit, its held coordinates and whether the writer has it are kept aside and put back should one be refused, so one refused refuses the whole and changes nothing: `SessionError::Refused { command, error: InStep { index, error } }`, naming the `Step`'s number, the failing command's index, counting from 0, and its error;
 - any other command inside, a `Step` among them, is refused the same way at its index, `NotInStep`;
 - `source` cannot be `StepSource::Default`, which the session alone writes: refused, `DefaultSource`; a `Step` holding no command is refused, `EmptyStep`; both before the gesture under way is touched, so it goes on;

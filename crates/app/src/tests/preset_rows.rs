@@ -100,22 +100,21 @@ fn press_photo(harness: &mut Harness<'static, Bench>) {
     harness.run();
 }
 
-/// Text the tool takes is sent as its writes, one change: the bias at 20 and the grain
-/// at 60, only the last done.
+/// Text the tool takes is sent as its writes, one change whose follow writes run once
+/// over both (#815): the bias at 20 and the grain at 60, as darktable's aspect callback
+/// sets both terms before it applies the aspect.
 #[test]
 fn typed_text_the_tool_takes_sends_its_writes_as_one_change() {
     let mut harness = look_bench();
     type_in_look(&mut harness, "60:20");
-    let set = |control: &str, value, done| Command::SetControl {
+    let together = Command::SetControls {
         tool: "sample".to_owned(),
-        control: control.to_owned(),
-        value: ControlValue::Number(value),
-        done,
+        values: vec![
+            ("bias".to_owned(), ControlValue::Number(20.0)),
+            ("grain".to_owned(), ControlValue::Number(60.0)),
+        ],
     };
-    assert_eq!(
-        harness.state().commands(),
-        [set("bias", 20.0, false), set("grain", 60.0, true)]
-    );
+    assert_eq!(harness.state().commands(), [together]);
     assert_eq!(refused(&harness), None);
 }
 
@@ -247,14 +246,15 @@ fn the_look_s_button_shows_the_state_the_session_reports() {
 }
 
 /// A press on the look's `swap` sends its writes on the values shown as one change, in
-/// either state: grain the bias, 100, and bias the grain, 0, only the last done.
+/// either state: grain the bias, 100, and bias the grain, 0, in one `SetControls`.
 #[test]
 fn a_press_on_the_look_s_button_sends_its_writes_as_one_change() {
-    let set = |control: &str, value, done| Command::SetControl {
+    let swapped = Command::SetControls {
         tool: "sample".to_owned(),
-        control: control.to_owned(),
-        value: ControlValue::Number(value),
-        done,
+        values: vec![
+            ("bias".to_owned(), ControlValue::Number(0.0)),
+            ("grain".to_owned(), ControlValue::Number(100.0)),
+        ],
     };
     for (on, name) in [
         (Some(false), "tool-sample-action-swap-first"),
@@ -266,7 +266,7 @@ fn a_press_on_the_look_s_button_sends_its_writes_as_one_change() {
         harness.run();
         assert_eq!(
             harness.state().commands(),
-            [set("bias", 0.0, false), set("grain", 100.0, true)],
+            std::slice::from_ref(&swapped),
             "{on:?}"
         );
     }

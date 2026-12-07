@@ -215,8 +215,8 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
         &image,
         false,
     );
-    assert_eq!(writes.len(), 1, "{writes:?}");
-    assert_eq!((writes[0].0, writes[0].2), ("orientation", true));
+    let written: Vec<&str> = writes.iter().map(|(control, _)| control).collect();
+    assert_eq!(written, ["orientation"], "{writes:?}");
 }
 
 /// Decision 115: a tool's `tool-<tool>-enable` runs as its rocker's click does: the

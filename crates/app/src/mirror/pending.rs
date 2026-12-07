@@ -29,7 +29,8 @@ use apertrust_tools::{Controls, ProcessingDefinition, ProcessingTool, View, chec
 /// shows in its mirror until one does, so a slider never jumps back (decision 17).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Pending {
-    /// A control's new value, or a lossless view's coordinate's (`Command::SetControl`).
+    /// A control's new value, or a lossless view's coordinate's (`Command::SetControl`,
+    /// or one of `Command::SetControls`' values).
     Control {
         tool: &'static str,
         control: &'static str,

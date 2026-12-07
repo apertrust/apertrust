@@ -24,7 +24,7 @@
 //! stored orientation, with darktable's four buttons inline, rotate 90° anticlockwise
 //! and clockwise, flip horizontally and vertically, each composing the orientation shown
 //! with its turn or mirror as darktable's `do_rotate`, `_flip_h` and `_flip_v` do
-//! (`ProcessingTool::action`), a `SetControl` of the orientation; then darktable's guides
+//! (`ProcessingTool::action`), a `SetControls` of the orientation; then darktable's guides
 //! widget, show guides with the global guide settings button at its end, no edit's, drawn
 //! disabled until the tool's guides come. darktable's presets wait for the header's presets
 //! menu.

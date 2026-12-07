@@ -322,7 +322,8 @@ pub enum Ended {
     Asked,
     /// One of its tool's controls changed.
     Control { tool: String, control: String },
-    /// A tool changed otherwise: its own reset or a preset, or another tool's control.
+    /// A tool changed otherwise: its own reset, a preset or several of its controls set
+    /// together, or another tool's control.
     Tool(String),
     /// Its tool's section closed in the Tools panel.
     Closed(String),
@@ -349,6 +350,7 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
             control: control.clone(),
         }),
         Command::ResetTool { tool: t }
+        | Command::SetControls { tool: t, .. }
         | Command::ApplyPreset { tool: t, .. }
         | Command::SetTool { tool: t, .. }
             if t == tool =>

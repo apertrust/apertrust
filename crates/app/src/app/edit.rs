@@ -22,9 +22,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use apertrust_engine::session::{
-    Command, ControlValue, PhotoModeCommand, PhotoModeRef, StepSource, Values,
-};
+use apertrust_engine::session::{Command, PhotoModeCommand, PhotoModeRef, StepSource, Values};
 use apertrust_tools::{Controls, ProcessingTool};
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::translator;
@@ -36,21 +34,32 @@ use crate::tool_panel::Change;
 use crate::{App, cursors, photo_modes, pickers, tool_panel};
 
 impl App {
-    /// Sends a tool control's new value and shows it at once, kept, until the engine
-    /// reports it; `done` on the last change of a gesture, which saves the edit.
-    fn set_control(
-        &mut self,
-        tool: &'static str,
-        control: &'static str,
-        value: ControlValue,
-        done: bool,
-    ) {
-        self.send_change(Change::Set {
-            tool,
-            control,
-            value,
-            done,
+    /// Sends `writes`, several of `tool`'s controls, as one change whose follow writes run
+    /// once over them all ([`Command::SetControls`]), as darktable's aspect callback sets
+    /// both terms before it applies the aspect, and shows each at once, kept, until a report
+    /// includes it.
+    fn set_controls(&mut self, tool: &'static str, writes: &Controls) {
+        if writes.is_empty() {
+            return;
+        }
+        let values = (writes.iter())
+            .map(|(control, value)| (control.to_owned(), value.clone()))
+            .collect();
+        let number = self.send_edit(Command::SetControls {
+            tool: tool.to_owned(),
+            values,
         });
+        for (control, value) in writes.iter() {
+            let value = value.clone();
+            self.pend(
+                number,
+                Pending::Control {
+                    tool,
+                    control,
+                    value,
+                },
+            );
+        }
     }
 
     /// Sends a change of the edit's values ([`sent`]) and shows it at once until a report
@@ -150,12 +159,12 @@ impl App {
                 values,
             } => self.run_action(tool, action, &values),
             // Text typed in a preset row that takes it: what the tool parses it into, sent
-            // as a button's writes are, one change; refused, the row shows why until another
-            // change.
+            // as one change, its follow writes once over all; refused, the row shows why
+            // until another change.
             Change::Typed { tool, preset, text } => self.typed(tool, preset, &text, ctx),
-            // A value typed in a worked field: what the tool writes for it, sent as a
-            // button's writes are, one change; refused, the field shows why until another
-            // change.
+            // A value typed in a worked field: what the tool writes for it, sent as one
+            // change, its follow writes once over all; refused, the field shows why until
+            // another change.
             Change::Field { tool, field, value } => self.field(tool, field, value, ctx),
             Change::Toggle { tool, shift } => {
                 let mut tools = self
@@ -236,8 +245,9 @@ impl App {
         }
     }
 
-    /// darktable's button `action` of `tool`, run on `values`, the values shown: each
-    /// control it writes, sent as one change, shown at once as a slider's is.
+    /// darktable's button `action` of `tool`, run on `values`, the values shown: the
+    /// controls it writes, sent as one change whose follow writes run once over them all,
+    /// shown at once as a slider's is.
     fn run_action(&mut self, tool: &'static str, action: &'static str, values: &Controls) {
         let PhotoState::Open(photo) = &self.mirror.photo else {
             return;
@@ -261,14 +271,13 @@ impl App {
             &image,
             self.view_only(),
         );
-        for (control, value, done) in writes {
-            self.set_control(tool, control, value, done);
-        }
+        self.set_controls(tool, &writes);
     }
 
     /// `text`, typed in `tool`'s preset row `preset`: what the tool parses it into, sent as
-    /// a button's writes are, one change; refused, the row shows why until another change,
-    /// or until the focus leaves the row, which has it as the list closes.
+    /// one change whose follow writes run once over every control it writes; refused, the
+    /// row shows why until another change, or until the focus leaves the row, which has it
+    /// as the list closes.
     fn typed(&mut self, tool: &'static str, preset: &'static str, text: &str, ctx: &egui::Context) {
         let image = self.mirror.tool_image(tool);
         let found = (self.mirror.tools().iter()).find(|found| found.definition().tool.id == tool);
@@ -278,9 +287,7 @@ impl App {
             Some(Ok(Ok(controls))) => {
                 // Accepted, it ends the refusal the row showed.
                 self.panels.forget_refusal();
-                for (control, value, done) in tool_panel::line_rows::gesture(Some(&controls)) {
-                    self.set_control(tool, control, value, done);
-                }
+                self.set_controls(tool, &controls);
             }
             Some(Ok(Err(why))) => {
                 let focused = ctx.memory(|memory| memory.focused());
@@ -292,7 +299,8 @@ impl App {
     }
 
     /// `value`, typed in `tool`'s worked field `field`: the controls the tool's `field`
-    /// writes for it on the values shown, sent as a button's writes are, one change;
+    /// writes for it on the values shown, sent as one change whose follow writes run once
+    /// over them all;
     /// refused, the field shows why until another change, or until the focus moves on from
     /// the widget that had it as the value came.
     fn field(&mut self, tool: &'static str, field: &'static str, value: f32, ctx: &egui::Context) {
@@ -310,9 +318,7 @@ impl App {
             Some(Ok(Ok(controls))) => {
                 // Accepted, it ends the refusal the field showed.
                 self.panels.forget_refusal();
-                for (control, value, done) in tool_panel::line_rows::gesture(Some(&controls)) {
-                    self.set_control(tool, control, value, done);
-                }
+                self.set_controls(tool, &controls);
             }
             Some(Ok(Err(why))) => {
                 let focused = ctx.memory(|memory| memory.focused());
@@ -360,7 +366,7 @@ impl App {
     }
 
     /// Runs `tool`'s own action `action` as pressing its button does (decision 91): on the
-    /// tool's values the mirror holds, through the same change, each control it writes one
+    /// tool's values the mirror holds, through the same change, the controls it writes one
     /// change and one history step.
     pub(crate) fn tool_action(
         &mut self,

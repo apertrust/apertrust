@@ -155,6 +155,13 @@ pub(super) fn every_command() -> Vec<Command> {
         value: ControlValue::Number(0.5),
         done: true,
     };
+    let set_controls = Command::SetControls {
+        tool: tool(),
+        values: vec![
+            ("exposure".to_owned(), ControlValue::Number(0.5)),
+            ("black".to_owned(), ControlValue::Number(0.01)),
+        ],
+    };
     let reset_control = Command::ResetControl {
         tool: tool(),
         control: "exposure".to_owned(),
@@ -204,6 +211,7 @@ pub(super) fn every_command() -> Vec<Command> {
             centre: [0.25, 0.75],
         }),
         set.clone(),
+        set_controls.clone(),
         reset_control.clone(),
         reset_tool.clone(),
         set_tool.clone(),
@@ -431,7 +439,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 42;
+pub(super) const COMMAND_VARIANTS: usize = 43;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -479,6 +487,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::Enable { .. } => 39,
         Command::FreeMemory => 40,
         Command::WarpInterpolator(_) => 41,
+        Command::SetControls { .. } => 42,
         Command::Test(_) => return None,
     })
 }
@@ -2036,6 +2045,13 @@ fn every_command_states_its_access() {
             Access::Person,
         ),
         (set.clone(), Access::EditOpenPhoto),
+        (
+            Command::SetControls {
+                tool: tool(),
+                values: vec![("exposure".to_owned(), ControlValue::Number(0.5))],
+            },
+            Access::EditOpenPhoto,
+        ),
         (
             Command::ResetControl {
                 tool: tool(),

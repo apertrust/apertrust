@@ -1079,3 +1079,120 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     driven.writes();
     remove(&path);
 }
+
+/// `SetControls` on `sample`, each of `values` by its id.
+fn set_together(values: &[(&str, ControlValue)]) -> Command {
+    Command::SetControls {
+        tool: "sample".to_owned(),
+        values: (values.iter())
+            .map(|(control, value)| ((*control).to_owned(), value.clone()))
+            .collect(),
+    }
+}
+
+/// `SetControls`: several controls as one change and one step, each kept, with their
+/// follow writes, a control the change set keeping its own value against them.
+#[test]
+fn several_controls_set_together_are_one_step_each_kept() {
+    use apertrust_tools::testing::{Follow, Following};
+    let path = scratch("set-controls");
+    let mut driven = Driven::new(&[&Following(Follow::Size)]);
+    let opened = driven.open(&path);
+    let steps = history(&opened).steps.len();
+    driven.writes();
+    let state = |events: &[Event], id: &str| {
+        let found = control(values(events), "sample", id);
+        (found.value.clone(), found.mark)
+    };
+    // A grain of 60 % writes size coarse, with the bias set beside it.
+    let events = driven.run([set_together(&[
+        ("grain", ControlValue::Number(60.0)),
+        ("bias", ControlValue::Number(40.0)),
+    ])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(
+        state(&events, "grain"),
+        (ControlValue::Number(60.0), Some(Mark::Kept))
+    );
+    assert_eq!(
+        state(&events, "bias"),
+        (ControlValue::Number(40.0), Some(Mark::Kept))
+    );
+    assert_eq!(
+        state(&events, "size"),
+        (ControlValue::Choice(2), Some(Mark::Kept)),
+        "grain's follow write"
+    );
+    assert_eq!(history(&events).steps.len(), steps + 1, "one step");
+    assert_eq!(
+        written(&driven.writes()),
+        [(sidecar::path_for(&path).as_path(), true)],
+        "a completed change, saved"
+    );
+    // A grain of 30 % writes size fine, where the change sets medium: medium stands.
+    let events = driven.run([set_together(&[
+        ("size", ControlValue::Choice(1)),
+        ("grain", ControlValue::Number(30.0)),
+    ])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(state(&events, "grain").0, ControlValue::Number(30.0));
+    assert_eq!(state(&events, "size").0, ControlValue::Choice(1));
+    remove(&path);
+}
+
+/// `SetControls`' follow writes read every value the change sets: a grain of 60 % set with
+/// a bias of 40 % is above the bias, so size is coarse, where a follow pass run after grain
+/// alone would read the bias of 100 % before it and leave size fine.
+#[test]
+fn several_controls_set_together_follow_their_values_together() {
+    use apertrust_tools::testing::{Follow, Following};
+    let path = scratch("set-controls-together");
+    let mut driven = Driven::new(&[&Following(Follow::AboveBias)]);
+    driven.open(&path);
+    let events = driven.run([set_together(&[
+        ("grain", ControlValue::Number(60.0)),
+        ("bias", ControlValue::Number(40.0)),
+    ])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let size = control(values(&events), "sample", "size").value.clone();
+    assert_eq!(size, ControlValue::Choice(2), "coarse");
+    remove(&path);
+}
+
+/// `SetControls` checks each number against the range the values give once all are
+/// written, so a coarseness the bias set with it allows is taken where alone it is
+/// refused; a value out of that range, or a control the tool lacks, refuses the whole.
+#[test]
+fn several_controls_set_together_take_the_ranges_they_give_together() {
+    let path = scratch("set-controls-ranges");
+    let mut driven = Driven::new(&[&Sample]);
+    driven.open(&path);
+    driven.run([set("bias", ControlValue::Number(20.0), true)]);
+    let number = |events: &[Event], id: &str| control(values(events), "sample", id).value.clone();
+    // Alone, coarseness 150 % is past the 120 % a bias of 20 % allows.
+    let events = driven.run([set("coarseness", ControlValue::Number(150.0), true)]);
+    assert_eq!(failures(&events).len(), 1, "{events:?}");
+    let events = driven.run([set_together(&[
+        ("coarseness", ControlValue::Number(150.0)),
+        ("bias", ControlValue::Number(60.0)),
+    ])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(number(&events, "coarseness"), ControlValue::Number(150.0));
+    assert_eq!(number(&events, "bias"), ControlValue::Number(60.0));
+    for refused in [
+        set_together(&[
+            ("bias", ControlValue::Number(10.0)),
+            ("coarseness", ControlValue::Number(190.0)),
+        ]),
+        set_together(&[
+            ("bias", ControlValue::Number(10.0)),
+            ("contrast", ControlValue::Number(1.0)),
+        ]),
+    ] {
+        let events = driven.run([refused]);
+        assert_eq!(failures(&events).len(), 1, "{events:?}");
+        assert_eq!(number(&events, "bias"), ControlValue::Number(60.0));
+        assert_eq!(number(&events, "coarseness"), ControlValue::Number(150.0));
+    }
+    remove(&path);
+}

@@ -20,7 +20,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_engine::session::{ControlValue, ToolState};
+use apertrust_engine::session::ToolState;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
     ActionEnd, ButtonIcon, Controls, End, Face, LineStart, ProcessingDefinition, ProcessingTool,
@@ -127,12 +127,11 @@ pub fn published(
     read
 }
 
-/// What a button's action sends, as `SetControl`s: each control `tool`'s action writes
-/// on `values`, the values shown, and `read`, the facts it reads ([`published`]), every
-/// write but the last `done: false` and the last
-/// `done: true`, so several writes are one gesture, one change and one history step.
-/// None on a photo open for viewing only, nor for a tool or action the tools do not
-/// have.
+/// What a button's action sends, as one `SetControls`: each control `tool`'s action
+/// writes on `values`, the values shown, and `read`, the facts it reads ([`published`]),
+/// so several writes are one change and one history step, the tool's follow writes run
+/// once over them all. Nothing on a photo open for viewing only, nor for a tool or action
+/// the tools do not have.
 pub fn action_writes(
     tools: &[&dyn ProcessingTool],
     tool: &str,
@@ -141,31 +140,15 @@ pub fn action_writes(
     read: &PublishedValues,
     image: &ImageContext,
     view_only: bool,
-) -> Vec<(&'static str, ControlValue, bool)> {
+) -> Controls {
     if view_only {
-        return Vec::new();
+        return Controls::new();
     }
     let found = tools
         .iter()
         .find(|found| found.definition().tool.id == tool);
     let writes = found.and_then(|found| found.action(action, values, read, image));
-    gesture(writes.as_ref())
-}
-
-/// `writes` as one gesture of `SetControl`s: every write but the last `done: false`, and
-/// the last `done: true`, so they are one change and one history step.
-pub fn gesture(writes: Option<&Controls>) -> Vec<(&'static str, ControlValue, bool)> {
-    let writes: Vec<(&'static str, ControlValue)> = writes
-        .into_iter()
-        .flat_map(Controls::iter)
-        .map(|(control, value)| (control, value.clone()))
-        .collect();
-    let last = writes.len().saturating_sub(1);
-    writes
-        .into_iter()
-        .enumerate()
-        .map(|(index, (control, value))| (control, value, index == last))
-        .collect()
+    writes.unwrap_or_default()
 }
 
 /// An end item's promise followed by why it is drawn disabled: what it runs comes in a

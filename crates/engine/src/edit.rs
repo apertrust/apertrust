@@ -263,37 +263,61 @@ impl Edit {
         image: &ImageContext,
     ) -> Result<(), EditError> {
         let (id, control) = find_control(tool, control)?;
-        control
-            .check(&value)
-            .map_err(|source| EditError::Control { tool: id, source })?;
+        checked(tool, control, &value, image)?;
         // A tool's code may panic, as its binding is guarded against: the range is then
         // the definition's, which the check above holds the value to.
-        let range = || {
-            let every = catch_unwind(AssertUnwindSafe(|| self.every(tool, image))).ok()?;
-            range_now(tool, control.id, &every)
-        };
-        if let ControlValue::Number(number) = value
-            && let Some(range) = range()
-            && !range.contains(number)
-        {
-            let source = ControlError::OutOfRange {
-                control: control.id,
-                value: f64::from(number),
-                min: f64::from(range.min),
-                max: f64::from(range.max),
-            };
-            return Err(EditError::Control { tool: id, source });
-        }
-        if let Some(option) = unlisted(tool, control, &value, image) {
-            return Err(EditError::NotListed {
-                tool: id,
-                control: control.id,
-                option,
-            });
-        }
+        let every = matches!(value, ControlValue::Number(_))
+            .then(|| catch_unwind(AssertUnwindSafe(|| self.every(tool, image))).ok())
+            .flatten();
+        in_range(tool, control, &value, every.as_ref())?;
         let values = self.tools.entry(id.to_owned()).or_default();
         values.set(control.id, value);
         values.set_mark(control.id, Some(Mark::Kept));
+        self.switch_on(tool);
+        Ok(())
+    }
+
+    /// Sets several of a tool's controls as one change ([`Command::SetControls`]), each
+    /// checked as [`Self::set_control`] checks it but a number's range, the one the tool's
+    /// values give once every control is written, so the order they come in never matters.
+    /// One refused refuses them all, and the edit is as it was. Each is kept, and a tool
+    /// that is off is turned on.
+    ///
+    /// [`Command::SetControls`]: crate::session::Command::SetControls
+    pub fn set_controls(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        values: &[(String, ControlValue)],
+        image: &ImageContext,
+    ) -> Result<(), EditError> {
+        let before = self.clone();
+        let result = self.write_controls(tool, values, image);
+        if result.is_err() {
+            *self = before;
+        }
+        result
+    }
+
+    /// [`Self::set_controls`]'s writes, then their ranges checked.
+    fn write_controls(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        values: &[(String, ControlValue)],
+        image: &ImageContext,
+    ) -> Result<(), EditError> {
+        let mut written = Vec::with_capacity(values.len());
+        for (control, value) in values {
+            let (id, control) = find_control(tool, control)?;
+            checked(tool, control, value, image)?;
+            let values = self.tools.entry(id.to_owned()).or_default();
+            values.set(control.id, value.clone());
+            values.set_mark(control.id, Some(Mark::Kept));
+            written.push((control, value));
+        }
+        let every = catch_unwind(AssertUnwindSafe(|| self.every(tool, image))).ok();
+        for (control, value) in written {
+            in_range(tool, control, value, every.as_ref())?;
+        }
         self.switch_on(tool);
         Ok(())
     }
@@ -677,6 +701,33 @@ impl Edit {
         set: &[&str],
         image: &ImageContext,
     ) -> Result<(), EditError> {
+        self.follow_as(before, tool, (set, Own::Refused), image)
+    }
+
+    /// [`Self::follow`] for several controls a change set together
+    /// ([`Command::SetControls`]): a follow write to one of `set` is left out, the
+    /// change's own value standing, as the tool worked them out together.
+    ///
+    /// [`Command::SetControls`]: crate::session::Command::SetControls
+    pub fn follow_together(
+        &mut self,
+        before: &Edit,
+        tool: &dyn ProcessingTool,
+        set: &[&str],
+        image: &ImageContext,
+    ) -> Result<(), EditError> {
+        self.follow_as(before, tool, (set, Own::Kept), image)
+    }
+
+    /// [`Self::follow`] or [`Self::follow_together`], by what a follow write to a control
+    /// the change set is: `before` again where one fails.
+    fn follow_as(
+        &mut self,
+        before: &Edit,
+        tool: &dyn ProcessingTool,
+        set: (&[&str], Own),
+        image: &ImageContext,
+    ) -> Result<(), EditError> {
         let result = self.write_follows(before, tool, set, image);
         if result.is_err() {
             *self = before.clone();
@@ -689,7 +740,7 @@ impl Edit {
         &mut self,
         before: &Edit,
         tool: &dyn ProcessingTool,
-        set: &[&str],
+        (set, own): (&[&str], Own),
         image: &ImageContext,
     ) -> Result<(), EditError> {
         let definition = tool.definition();
@@ -725,7 +776,14 @@ impl Edit {
                 let fallback =
                     written == control.id && definition.fallback(written).as_ref() == Some(value);
                 if set.contains(&written) && !fallback {
-                    return Err(failed(format!("rewrites {written}, which the change set")));
+                    match own {
+                        Own::Kept => continue,
+                        Own::Refused => {
+                            return Err(failed(format!(
+                                "rewrites {written}, which the change set"
+                            )));
+                        }
+                    }
                 }
                 let found = definition
                     .control(written)
@@ -1214,6 +1272,55 @@ fn range_now(tool: &dyn ProcessingTool, control: &str, values: &Controls) -> Opt
     range(tool, control, values).map(|(range, _)| range)
 }
 
+/// Refuses `value` for `control` of `tool` where its kind is another, or it is a choice's
+/// option the photo, `image`, does not list (decision 30).
+fn checked(
+    tool: &dyn ProcessingTool,
+    control: &'static Control,
+    value: &ControlValue,
+    image: &ImageContext,
+) -> Result<(), EditError> {
+    let id = tool.definition().tool.id;
+    control
+        .check(value)
+        .map_err(|source| EditError::Control { tool: id, source })?;
+    match unlisted(tool, control, value, image) {
+        Some(option) => Err(EditError::NotListed {
+            tool: id,
+            control: control.id,
+            option,
+        }),
+        None => Ok(()),
+    }
+}
+
+/// Refuses a number outside the range the tool's values, `every`, give `control`
+/// (`ProcessingTool::range`, decision 30); with no values, where the tool's code panicked,
+/// the definition's, which [`checked`] holds it to.
+fn in_range(
+    tool: &dyn ProcessingTool,
+    control: &'static Control,
+    value: &ControlValue,
+    every: Option<&Controls>,
+) -> Result<(), EditError> {
+    if let ControlValue::Number(number) = *value
+        && let Some(range) = every.and_then(|every| range_now(tool, control.id, every))
+        && !range.contains(number)
+    {
+        let source = ControlError::OutOfRange {
+            control: control.id,
+            value: f64::from(number),
+            min: f64::from(range.min),
+            max: f64::from(range.max),
+        };
+        return Err(EditError::Control {
+            tool: tool.definition().tool.id,
+            source,
+        });
+    }
+    Ok(())
+}
+
 /// The option `value` holds, where `control` is a choice that `image` does not list it
 /// for.
 fn unlisted(
@@ -1229,6 +1336,14 @@ fn unlisted(
     let option = options.get(*i as usize).copied()?;
     let (listed, _) = listed(tool, control, image);
     (!listed.contains(&option)).then_some(option)
+}
+
+/// What a follow write to a control the change set is ([`Edit::follow`]): the tool's
+/// failure after one control set, left out after several set together.
+#[derive(Clone, Copy)]
+enum Own {
+    Refused,
+    Kept,
 }
 
 fn find_control(

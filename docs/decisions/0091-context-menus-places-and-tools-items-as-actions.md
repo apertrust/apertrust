@@ -47,7 +47,7 @@ A tool's section already has its own buttons: reset, presets and options (⋯). 
   - its words are the action's full name, `tool-<tool>-action-<action>-full`;
   - its default keys are its tool's default shortcuts on it, none on a built tool yet ([0098](0098-actions-and-shortcuts-after-darktable.md)), and it works in the view's scope;
   - it is available while the photo takes edits, live and not open for viewing only, on the main window, with no modal dialog over it, and while its tool's own availability rule allows it, as the mirror reports it with the changes pending shown, so it and its button never disagree ([0107](0107-packed-lines-one-line-row-with-end-items.md)); planned, its variants too;
-  - one that runs, a button's, runs as pressing the button does: `Intent::ToolAction`, then `Change::Action` on the tool's values the mirror holds, `ProcessingTool::action`, and a `SetControl` for each control it writes, one change and one history step;
+  - one that runs, a button's, runs as pressing the button does: `Intent::ToolAction`, then `Change::Action` on the tool's values the mirror holds, `ProcessingTool::action`, and one `SetControls` of the controls it writes, one change and one history step;
   - an unported one (`ActionEnd::unported`), drawn disabled until what it runs is built, is listed and never runs.
 - A utility's items are the registry actions it already has, as History's Reset is `reset`.
 
