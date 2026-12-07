@@ -67,6 +67,7 @@ fn drag(from: [f32; 2], to: [f32; 2], secondary: bool) -> OperationGesture {
         to: at(to),
         secondary,
         keys: Keys::default(),
+        border: [0.0; 2],
         done: true,
     }
 }
@@ -86,6 +87,7 @@ fn held(gesture: OperationGesture) -> OperationGesture {
         to,
         secondary,
         keys: Keys::default(),
+        border: [0.0; 2],
         done: false,
     }
 }

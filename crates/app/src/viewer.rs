@@ -603,7 +603,8 @@ impl App {
         let gestures = adjust::gestures(ui, response, &on);
         let painter = ui.painter_at(area);
         let zoom = photo.width() / pixels[0].max(1) as f32;
-        adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
+        let held = adjust::held(ui.ctx());
+        adjust::paint(&Overlay::new(&painter, photo, zoom), marks, held);
         adjust::name_marks(ui, area, photo, marks);
         for step in gestures {
             let number = self.send_gesture(step.gesture, step.done);

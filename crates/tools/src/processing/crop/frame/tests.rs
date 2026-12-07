@@ -71,7 +71,7 @@ fn aspect_is_darktables_aspect_ratio_get() {
 
 /// A row of `aspect_apply`'s table: what it is, the frame, the grab, the aspect, the stage
 /// and the frame darktable leaves.
-type ApplyRow = (&'static str, [f32; 4], Grab, f32, [u32; 2], [f32; 4]);
+type ApplyRow = (&'static str, [f32; 4], FrameGrab, f32, [u32; 2], [f32; 4]);
 
 #[test]
 fn aspect_apply_is_darktables() {
@@ -80,7 +80,7 @@ fn aspect_apply_is_darktables() {
         (
             "3:2, whole",
             [0.0, 0.0, 1.0, 1.0],
-            Grab::HORIZONTAL,
+            FrameGrab::HORIZONTAL,
             1.5,
             LANDSCAPE,
             [0.0, 0.0, 1.0, 1.0],
@@ -89,7 +89,7 @@ fn aspect_apply_is_darktables() {
         (
             "16:9, whole",
             [0.0, 0.0, 1.0, 1.0],
-            Grab::HORIZONTAL,
+            FrameGrab::HORIZONTAL,
             16.0 / 9.0,
             LANDSCAPE,
             [0.0, 0.078125, 1.0, 0.84375],
@@ -101,7 +101,7 @@ fn aspect_apply_is_darktables() {
         (
             "16:9, whole, portrait",
             [0.0, 0.0, 1.0, 1.0],
-            Grab::HORIZONTAL,
+            FrameGrab::HORIZONTAL,
             16.0 / 9.0,
             PORTRAIT,
             [0.15625, 0.0, 0.84375, 1.0],
@@ -110,7 +110,7 @@ fn aspect_apply_is_darktables() {
         (
             "left",
             [0.2, 0.25, 0.6, 0.5],
-            Grab::LEFT,
+            FrameGrab::LEFT,
             1.5,
             LANDSCAPE,
             [0.2, 0.2, 0.6, 0.6],
@@ -119,7 +119,7 @@ fn aspect_apply_is_darktables() {
         (
             "top",
             [0.3, 0.2, 0.3, 0.5],
-            Grab::TOP,
+            FrameGrab::TOP,
             1.5,
             LANDSCAPE,
             [0.2, 0.2, 0.5, 0.5],
@@ -128,7 +128,7 @@ fn aspect_apply_is_darktables() {
         (
             "bottom right",
             [0.0, 0.0, 0.5, 0.5],
-            Grab::BOTTOM_RIGHT,
+            FrameGrab::BOTTOM_RIGHT,
             1.0,
             LANDSCAPE,
             [0.0, 0.0, 5.0 / 12.0, 0.625],
@@ -137,7 +137,7 @@ fn aspect_apply_is_darktables() {
         (
             "top left",
             [0.5, 0.5, 0.5, 0.5],
-            Grab::TOP_LEFT,
+            FrameGrab::TOP_LEFT,
             1.0,
             LANDSCAPE,
             [0.5 + 0.5 - 5.0 / 12.0, 0.5 + 0.5 - 0.625, 5.0 / 12.0, 0.625],
@@ -146,7 +146,7 @@ fn aspect_apply_is_darktables() {
         (
             "freehand",
             [0.1, 0.2, 0.3, 0.4],
-            Grab::HORIZONTAL,
+            FrameGrab::HORIZONTAL,
             -1.0,
             LANDSCAPE,
             [0.1, 0.2, 0.3, 0.4],
@@ -252,7 +252,7 @@ fn a_committed_frame_at_its_aspect_commits_the_same() {
     ] {
         let at_aspect = aspect_apply(
             [0.0, 0.0, 1.0, 1.0],
-            Grab::HORIZONTAL,
+            FrameGrab::HORIZONTAL,
             aspect(ratio, stage, stage),
             stage,
         );

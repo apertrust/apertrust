@@ -53,6 +53,7 @@ fn drag(from: f32, to: f32, secondary: bool, done: bool) -> Command {
             to: [to, 0.5],
             secondary,
             keys: photo_modes::Keys::default(),
+            border: [0.0; 2],
         },
         done,
     })
@@ -153,6 +154,7 @@ fn a_drag_keeps_the_keys_held_at_its_press() {
                     from,
                     to,
                     secondary,
+                    border,
                     ..
                 },
             done,
@@ -165,6 +167,7 @@ fn a_drag_keeps_the_keys_held_at_its_press() {
                     shift,
                     command: false,
                 },
+                border,
             },
             done,
         }),
@@ -347,6 +350,7 @@ fn straighten_drag(from: [f32; 2], to: [f32; 2], secondary: bool, done: bool) ->
             to,
             secondary,
             keys: photo_modes::Keys::default(),
+            border: [0.0; 2],
         },
         done,
     })

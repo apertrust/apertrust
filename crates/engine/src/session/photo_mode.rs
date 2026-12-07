@@ -158,6 +158,7 @@ impl Engine {
             to,
             secondary,
             keys,
+            border,
         } = gesture;
         // A step from the same press goes on with the drag, its press where it was mapped as
         // it began, before its steps moved the geometry, with the keys held then; any other
@@ -184,6 +185,7 @@ impl Engine {
             to: around.at(to),
             secondary,
             keys,
+            border: around.border(border),
             done,
         };
         let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &open.image);
@@ -440,6 +442,12 @@ impl Around {
             input: share(at, self.stage.input),
             output,
         }
+    }
+
+    /// A length across and down the photo, in its shares, in shares of the operation's
+    /// input: as many of its pixels as of the photo's at full resolution.
+    fn border(&self, border: [f32; 2]) -> [f32; 2] {
+        share(pixels(border, self.extent), self.stage.input)
     }
 
     /// A point 0 to 1 across the operation's output on the photo: forward through every

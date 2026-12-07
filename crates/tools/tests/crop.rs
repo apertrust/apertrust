@@ -48,8 +48,9 @@ use apertrust_engine::sidecar;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::crop::{Crop as CropOperation, CropGeometry};
 use apertrust_plugin::{Geometry, ImageContext, Operation, ParamValues, PipeKind, Value};
+use apertrust_tools::photo_modes::FrameGrab;
 use apertrust_tools::processing::crop::frame::{
-    Grab, PAIR, POSITIVE, aspect, aspect_apply, commit_box, frame_of,
+    PAIR, POSITIVE, aspect, aspect_apply, commit_box, frame_of,
 };
 use apertrust_tools::processing::crop::{
     ASPECT, ASPECTS, CROP, Crop, FLIP, HEIGHT, RATIO_D, RATIO_N, WHOLE, WIDTH, edges,
@@ -386,9 +387,9 @@ fn x8_the_flip_twice_gives_the_terms_back_and_each_press_darktable_s_frame() {
                 let ratio = [d, terms(option)[1]];
                 let horizontal = (width >= height) == (d < 0);
                 let grab = if horizontal {
-                    Grab::HORIZONTAL
+                    FrameGrab::HORIZONTAL
                 } else {
-                    Grab::VERTICAL
+                    FrameGrab::VERTICAL
                 };
                 let stage = [width, height];
                 let aspect = aspect(ratio, stage, stage);
@@ -582,7 +583,12 @@ fn x11_an_aspect_option_holds_the_frame_at_it() {
             edit.apply_preset(TOOL, ASPECT, option, &image).unwrap();
             let ratio = terms(option);
             let aspect = aspect(ratio, [width, height], [width, height]);
-            let applied = aspect_apply(frame_of(was), Grab::HORIZONTAL, aspect, [width, height]);
+            let applied = aspect_apply(
+                frame_of(was),
+                FrameGrab::HORIZONTAL,
+                aspect,
+                [width, height],
+            );
             let expected = commit_box(applied, ratio, [width, height]);
             close(frame(&edit, &image), expected, option);
             let values = every(&edit, &image);

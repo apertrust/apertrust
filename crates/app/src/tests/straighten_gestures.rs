@@ -144,7 +144,8 @@ fn rotated(degrees: f32, through: u64) -> Values {
 
 /// A drag on the photo is sent as Straighten's: a step at each move past the click's 6
 /// points, `done: false`, each from the press to the pointer in the photo's coordinates,
-/// then its release once, `done: true`; a press let go within them sends nothing.
+/// with a frame's grab zone, 30 points in them, then its release once, `done: true`; a
+/// press let go within them sends nothing.
 #[test]
 fn a_drag_sends_its_steps_then_one_release() {
     let photo = photo_rect();
@@ -168,10 +169,14 @@ fn a_drag_sends_its_steps_then_one_release() {
             to: sent_to,
             secondary,
             keys,
+            border,
         } = *gesture;
         let along = from + (to - from) * ((step + 1).min(4) as f32 / 4.0);
         assert!(!secondary);
         assert_eq!(keys, Keys::default());
+        // darktable's 30 points, in the photo's shares at Fit.
+        let thirty = [30.0 / photo.width(), 30.0 / photo.height()];
+        assert!(near(border, thirty), "{gesture:?}");
         assert!(near(sent_from, share(photo, from)), "{gesture:?}");
         assert!(near(sent_to, share(photo, along)), "{gesture:?}");
     }
@@ -528,6 +533,111 @@ fn the_crop_area_is_where_the_fact_puts_it_at_fit_and_at_100_percent() {
         };
         let pressed_inside = (0.49..0.51).contains(&from[0]) && (0.49..0.51).contains(&from[1]);
         assert_eq!(pressed_inside, inside, "{by}: {from:?}");
+    }
+}
+
+/// Over a frame that grabs the pointer is darktable's for what a press grabs, within 30
+/// points of a corner or an edge: a resize pointer over each, the move pointer inside,
+/// the arrow outside; and a drag from a corner keeps its resize pointer while held.
+#[test]
+fn the_pointer_over_a_frame_is_what_a_press_grabs() {
+    let photo = photo_rect();
+    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+    let [left, top, right, bottom] = [0.2, 0.2, 0.8, 0.8];
+    let frame = Mark {
+        shape: Shape::Outline(vec![
+            [left, top],
+            [right, top],
+            [right, bottom],
+            [left, bottom],
+        ]),
+        style: Style::Frame,
+        grabs: true,
+    };
+    told_marks(&mut harness, adjust, vec![frame]);
+    let at = |x: f32, y: f32| photo.min + egui::vec2(x * photo.width(), y * photo.height());
+    let inward = |x: f32, y: f32, by: egui::Vec2| at(x, y) + by;
+    for (point, pointer) in [
+        (
+            inward(left, top, egui::vec2(10.0, 10.0)),
+            egui::CursorIcon::ResizeNorthWest,
+        ),
+        (
+            inward(right, bottom, egui::vec2(-10.0, -10.0)),
+            egui::CursorIcon::ResizeSouthEast,
+        ),
+        (
+            inward(0.5, top, egui::vec2(0.0, 20.0)),
+            egui::CursorIcon::ResizeNorth,
+        ),
+        (
+            inward(left, 0.5, egui::vec2(25.0, 0.0)),
+            egui::CursorIcon::ResizeWest,
+        ),
+        (
+            inward(left, 0.5, egui::vec2(40.0, 0.0)),
+            egui::CursorIcon::Move,
+        ),
+        (at(0.5, 0.5), egui::CursorIcon::Move),
+        (at(0.1, 0.5), egui::CursorIcon::Default),
+    ] {
+        assert_eq!(pointer_at(&mut harness, point), pointer, "{point:?}");
+    }
+    let from = inward(left, top, egui::vec2(10.0, 10.0));
+    harness.hover_at(from);
+    harness.run();
+    harness.event(egui::Event::PointerButton {
+        pos: from,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+    harness.event(egui::Event::PointerMoved(at(0.5, 0.5)));
+    harness.run();
+    let pointer = harness.output().platform_output.cursor_icon;
+    assert_eq!(pointer, egui::CursorIcon::ResizeNorthWest);
+}
+
+/// A secondary drag from a frame's corner holds no handle, where a primary one holds the
+/// corner: a right-drag draws Straighten's line, it moves no corner.
+#[test]
+fn a_secondary_drag_from_a_corner_holds_no_handle() {
+    let photo = photo_rect();
+    let at = |x: f32, y: f32| photo.min + egui::vec2(x * photo.width(), y * photo.height());
+    let frame = Mark {
+        shape: Shape::Outline(vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]),
+        style: Style::Frame,
+        grabs: true,
+    };
+    for (button, held) in [
+        (
+            PointerButton::Primary,
+            Some(apertrust_ui::overlay::Grip::TopLeft),
+        ),
+        (PointerButton::Secondary, None),
+    ] {
+        let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+        let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+        told_marks(&mut harness, adjust, vec![frame.clone()]);
+        let from = at(0.2, 0.2) + egui::vec2(10.0, 10.0);
+        harness.hover_at(from);
+        harness.run();
+        harness.event(egui::Event::PointerButton {
+            pos: from,
+            button,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run();
+        harness.event(egui::Event::PointerMoved(at(0.5, 0.5)));
+        harness.run();
+        assert_eq!(
+            crate::photo_modes::adjust::held(&harness.ctx),
+            held,
+            "{button:?}"
+        );
     }
 }
 

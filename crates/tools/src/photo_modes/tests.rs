@@ -30,6 +30,7 @@ fn drag(secondary: bool) -> PhotoGesture {
         to: [0.75, 0.5],
         secondary,
         keys: Keys::default(),
+        border: [0.0; 2],
     }
 }
 
@@ -86,5 +87,49 @@ fn a_drag_draws_a_line_where_its_press_lists_a_shape_and_no_area() {
     ] {
         let found = [false, true].map(|secondary| mode.draws_line(secondary));
         assert_eq!(found, draws, "{mode:?}");
+    }
+}
+
+/// `frame_grab` against darktable's `_gui_get_grab` restated (`crop.c:1468-1500`): a corner
+/// and an edge within the border, inside it the centre, outside nothing, its edges in; an
+/// edge only nearer than half the frame; and the whole photo's zones 0.45 each way.
+#[test]
+fn a_frame_s_grab_is_darktable_s() {
+    let frame = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.6], [0.2, 0.6]];
+    let border = [0.05, 0.05];
+    for (at, grab) in [
+        ([0.21, 0.21], FrameGrab::TOP_LEFT),
+        ([0.79, 0.21], FrameGrab::TOP_RIGHT),
+        ([0.79, 0.59], FrameGrab::BOTTOM_RIGHT),
+        ([0.21, 0.59], FrameGrab::BOTTOM_LEFT),
+        ([0.5, 0.21], FrameGrab::TOP),
+        ([0.5, 0.59], FrameGrab::BOTTOM),
+        ([0.21, 0.4], FrameGrab::LEFT),
+        ([0.79, 0.4], FrameGrab::RIGHT),
+        ([0.2, 0.4], FrameGrab::LEFT),
+        ([0.5, 0.4], FrameGrab::CENTRE),
+        ([0.26, 0.4], FrameGrab::CENTRE),
+        ([0.1, 0.4], FrameGrab::NONE),
+        ([0.5, 0.61], FrameGrab::NONE),
+    ] {
+        assert_eq!(frame_grab(&frame, at, border), grab, "{at:?}");
+    }
+    // A frame narrower than two borders: the right edge, the left one not nearer than half.
+    let narrow = [[0.4, 0.2], [0.46, 0.2], [0.46, 0.6], [0.4, 0.6]];
+    assert_eq!(frame_grab(&narrow, [0.44, 0.4], border), FrameGrab::RIGHT);
+    assert_eq!(frame_grab(&narrow, [0.42, 0.4], border), FrameGrab::LEFT);
+    // The whole photo: 0.45 each way, whatever the border.
+    let whole = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    for (at, grab) in [
+        ([0.4, 0.4], FrameGrab::TOP_LEFT),
+        ([0.6, 0.3], FrameGrab::TOP_RIGHT),
+        ([0.5, 0.5], FrameGrab::CENTRE),
+        ([0.5, 0.7], FrameGrab::BOTTOM),
+    ] {
+        assert_eq!(frame_grab(&whole, at, border), grab, "{at:?}");
+    }
+    assert!(FrameGrab::TOP_LEFT.resizes() && FrameGrab::RIGHT.resizes());
+    for grab in [FrameGrab::CENTRE, FrameGrab::ALL, FrameGrab::NONE] {
+        assert!(!grab.resizes(), "{grab:?}");
     }
 }

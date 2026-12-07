@@ -44,11 +44,12 @@ use crate::definition::{
     Group, GroupKind, PresetRow, ProcessingDefinition, Row, Separator, SettingRow, ShortcutDef,
     Slider, Tab, ToolDefinition, Track, Unit,
 };
+use crate::photo_modes::FrameGrab;
 use crate::{
     Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Range, Setting,
     ToolValues, Typed, slider_step,
 };
-use frame::{Grab, UNSET, aspect, aspect_apply, commit_box, frame_of, typed_ratio};
+use frame::{UNSET, aspect, aspect_apply, commit_box, frame_of, typed_ratio};
 
 pub struct Crop;
 
@@ -366,7 +367,7 @@ fn every_margin(edges: [f32; 4]) -> Controls {
 /// The frame `values` hold at their aspect after `grab` moved, aligned and clamped as
 /// darktable's `_commit_box` leaves it, on `image`'s crop input: `None` where no aspect
 /// holds the frame, freehand, −1:−1 or an empty photo.
-fn at_aspect(values: &Controls, grab: Grab, image: &ImageContext) -> Option<[f32; 4]> {
+fn at_aspect(values: &Controls, grab: FrameGrab, image: &ImageContext) -> Option<[f32; 4]> {
     let ratio = ratio(values);
     let stage = input(image);
     let aspect = aspect(ratio, [image.width, image.height], stage);
@@ -603,9 +604,9 @@ impl ProcessingTool for Crop {
         let [iw, ih] = input(image);
         let horizontal = (iw >= ih) == (-d < 0);
         let grab = if horizontal {
-            Grab::HORIZONTAL
+            FrameGrab::HORIZONTAL
         } else {
-            Grab::VERTICAL
+            FrameGrab::VERTICAL
         };
         let mut writes = at_aspect(&turned, grab, image).map_or_else(Controls::new, every_margin);
         writes.set(RATIO_D, ControlValue::Number(-d as f32));
@@ -625,11 +626,11 @@ impl ProcessingTool for Crop {
     /// Nothing where no aspect holds the frame.
     fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
         let grab = match control {
-            "cx" => Grab::LEFT,
-            "cw" => Grab::RIGHT,
-            "cy" => Grab::TOP,
-            "ch" => Grab::BOTTOM,
-            RATIO_D | RATIO_N => Grab::HORIZONTAL,
+            "cx" => FrameGrab::LEFT,
+            "cw" => FrameGrab::RIGHT,
+            "cy" => FrameGrab::TOP,
+            "ch" => FrameGrab::BOTTOM,
+            RATIO_D | RATIO_N => FrameGrab::HORIZONTAL,
             _ => return Controls::new(),
         };
         match at_aspect(values, grab, image) {

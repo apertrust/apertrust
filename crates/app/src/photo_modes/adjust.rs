@@ -32,18 +32,23 @@
 //! - **A pinch, or A held,** ends a drag where it was, as it ends a picker's.
 //! - **Its marks,** its tool's controls on the photo as the session's `PhotoMode` fact
 //!   gives them, drawn with the on-photo overlay by their style ([`paint`]), the move
-//!   pointer over one a press grabs and while it is dragged.
+//!   pointer over one a press grabs and while it is dragged. Over a frame that grabs, what
+//!   a press would grab, [`frame_grab`] within [`BORDER`] points, as its tool's drag reads
+//!   it: a resize pointer over a corner or an edge, the move pointer inside, the arrow
+//!   outside; and while one of its corners or edges is dragged, that handle drawn held.
 //! - **To screen readers** each mark a node named by its style, "Crop area", "Crop frame"
 //!   or "Line",
 //!   its value where it lies in percent of the photo ([`name_marks`]); and a polite live
 //!   region saying what a gesture changed once its release is reported, "Rotation +3.40°"
 //!   ([`Said`]).
 
-use apertrust_engine::session::photo_modes::{Keys, LEAST_LINE, Mark, PhotoGesture, Shape, Style};
+use apertrust_engine::session::photo_modes::{
+    FrameGrab, Keys, LEAST_LINE, Mark, PhotoGesture, Shape, Style, frame_grab,
+};
 use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
 use apertrust_tools::{AdjustDef, ProcessingTool, Row};
 use apertrust_ui::i18n::Args;
-use apertrust_ui::overlay::{self, Overlay, Weight};
+use apertrust_ui::overlay::{self, Grip, Overlay, Weight};
 use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Mode, Translator};
 use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Response, Sense, pos2};
@@ -58,6 +63,7 @@ pub fn takes(adjust: &AdjustDef, secondary: bool) -> bool {
         to: [0.0; 2],
         secondary,
         keys: Keys::default(),
+        border: [0.0; 2],
     })
 }
 
@@ -102,6 +108,10 @@ const LINE_END: f32 = 3.0;
 /// How near a line, in points, a press grabs it: half a square handle's 10.
 const NEAR_LINE: f32 = 5.0;
 
+/// How near a frame's corner or edge, in points, a press grabs it: darktable's 30
+/// (`crop.c:1688`, `1914`).
+pub const BORDER: f32 = 30.0;
+
 /// The Adjust photo mode on, as its presses read it.
 pub struct Adjusting<'a> {
     pub adjust: &'static AdjustDef,
@@ -128,8 +138,12 @@ struct Press {
     secondary: bool,
     /// The keys held as it went down, its drag's for the whole of it.
     keys: Keys,
+    /// [`BORDER`] in the photo's shares at the zoom it went down at.
+    border: [f32; 2],
     /// Whether it went down on a mark a press grabs.
     grabbed: bool,
+    /// What it grabbed of a frame that grabs, where it went down on one.
+    frame: Option<FrameGrab>,
     /// Where the drag was sent to last, once past the click's 6 points.
     last: Option<Pos2>,
 }
@@ -186,16 +200,20 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         };
         let secondary = secondary || pickers::mac_right_click(modifiers, mac);
         let taken = takes(on.adjust, secondary) || (touch && takes(on.adjust, true));
+        let border = border(on.photo);
+        let from = crate::viewer::photo_point(on.photo, origin);
         press = taken.then_some(Press {
             origin,
-            from: crate::viewer::photo_point(on.photo, origin),
+            from,
             button,
             secondary,
             keys: Keys {
                 shift: modifiers.shift,
                 command: modifiers.command,
             },
+            border,
             grabbed: grabs(on.marks, on.photo, origin),
+            frame: framed(on.marks, from, border).filter(|grab| *grab != FrameGrab::NONE),
             last: None,
         });
     }
@@ -215,6 +233,7 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         to,
         secondary: p.secondary,
         keys: p.keys,
+        border: p.border,
     };
     let mut sent = Vec::new();
     if let Some(p) = press
@@ -249,15 +268,33 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
             press = None;
         }
     }
-    // The crosshair while a line is drawn, as darktable's; the move pointer over a mark a
-    // press grabs and while it is dragged.
-    let over = pos.is_some_and(|pos| response.hovered() && grabs(on.marks, on.photo, pos));
+    // The crosshair while a line is drawn, as darktable's; a frame's pointer for what a
+    // press grabs of it, and while it is dragged; the move pointer over a mark a press
+    // grabs and while it is dragged.
+    let hovered = pos.filter(|_| response.hovered());
+    let over = hovered.is_some_and(|pos| grabs(on.marks, on.photo, pos));
+    let over_frame = hovered.and_then(|pos| {
+        framed(
+            on.marks,
+            crate::viewer::photo_point(on.photo, pos),
+            border(on.photo),
+        )
+    });
     match press {
         Some(p) if p.last.is_some() && on.adjust.draws_line(p.secondary) => {
             ctx.set_cursor_icon(CursorIcon::Crosshair);
         }
+        Some(Press {
+            frame: Some(grab),
+            secondary: false,
+            ..
+        }) => ctx.set_cursor_icon(frame_pointer(grab)),
         Some(p) if p.grabbed && !p.secondary => ctx.set_cursor_icon(CursorIcon::Move),
-        None if over && !on.panning => ctx.set_cursor_icon(CursorIcon::Move),
+        None if on.panning => {}
+        None if over_frame.is_some() => {
+            ctx.set_cursor_icon(over_frame.map_or(CursorIcon::Default, frame_pointer));
+        }
+        None if over => ctx.set_cursor_icon(CursorIcon::Move),
         Some(_) | None => {}
     }
     ctx.data_mut(|d| match press {
@@ -267,6 +304,64 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         None => d.remove::<Press>(key),
     });
     sent
+}
+
+/// [`BORDER`] in the shares of the whole photo drawn at `photo`, across and down.
+fn border(photo: Rect) -> [f32; 2] {
+    [photo.width(), photo.height()].map(|side| if side > 0.0 { BORDER / side } else { 0.0 })
+}
+
+/// What a press at `at`, in the photo's shares, grabs of the first frame of `marks` that
+/// grabs, `border` across and down from its corners and edges ([`frame_grab`]); none with
+/// no such frame.
+fn framed(marks: &[Mark], at: [f32; 2], border: [f32; 2]) -> Option<FrameGrab> {
+    marks
+        .iter()
+        .find_map(|mark| match (&mark.shape, mark.style) {
+            (Shape::Outline(corners), Style::Frame) if mark.grabs => {
+                Some(frame_grab(corners, at, border))
+            }
+            _ => None,
+        })
+}
+
+/// The pointer over what a press grabs of a frame, darktable's (`crop.c:1812-1840`): a
+/// resize pointer over a corner or an edge, the move pointer inside, the arrow outside.
+fn frame_pointer(grab: FrameGrab) -> CursorIcon {
+    match grab {
+        FrameGrab::LEFT => CursorIcon::ResizeWest,
+        FrameGrab::TOP => CursorIcon::ResizeNorth,
+        FrameGrab::RIGHT => CursorIcon::ResizeEast,
+        FrameGrab::BOTTOM => CursorIcon::ResizeSouth,
+        FrameGrab::TOP_LEFT => CursorIcon::ResizeNorthWest,
+        FrameGrab::TOP_RIGHT => CursorIcon::ResizeNorthEast,
+        FrameGrab::BOTTOM_RIGHT => CursorIcon::ResizeSouthEast,
+        FrameGrab::BOTTOM_LEFT => CursorIcon::ResizeSouthWest,
+        FrameGrab::NONE => CursorIcon::Default,
+        _ => CursorIcon::Move,
+    }
+}
+
+/// The handle of a frame a drag under way holds: the corner or edge its press grabbed,
+/// once it moves past the click's 6 points; none for a move, a secondary press, a
+/// right-click's or a long press's, or no drag.
+pub fn held(ctx: &egui::Context) -> Option<Grip> {
+    let press: Press = ctx.data(|d| d.get_temp(press_key()))?;
+    if press.secondary {
+        return None;
+    }
+    press.last?;
+    Some(match press.frame? {
+        FrameGrab::TOP_LEFT => Grip::TopLeft,
+        FrameGrab::TOP => Grip::Top,
+        FrameGrab::TOP_RIGHT => Grip::TopRight,
+        FrameGrab::RIGHT => Grip::Right,
+        FrameGrab::BOTTOM_RIGHT => Grip::BottomRight,
+        FrameGrab::BOTTOM => Grip::Bottom,
+        FrameGrab::BOTTOM_LEFT => Grip::BottomLeft,
+        FrameGrab::LEFT => Grip::Left,
+        _ => return None,
+    })
 }
 
 /// Whether `at`, on the screen, is on a mark of `marks` a press grabs, placed over `photo`:
@@ -305,8 +400,9 @@ fn inside(corners: &[Pos2], at: Pos2) -> bool {
 /// (`docs/gui.md`, On-photo overlays): a crop area's and a frame's outside dimmed first,
 /// then every mark in the overlay's line, a crop area, a frame and an outline as a closed
 /// outline, a line with a circle at each end, as darktable draws rotate and perspective's
-/// (`ashift.c:4178-4198`, `4269-4285`); then a frame's handles over it.
-pub fn paint(overlay: &Overlay<'_>, marks: &[Mark]) {
+/// (`ashift.c:4178-4198`, `4269-4285`); then a frame's handles over it, `held` the one a
+/// drag holds ([`held`]).
+pub fn paint(overlay: &Overlay<'_>, marks: &[Mark], held: Option<Grip>) {
     let at = |[x, y]: [f32; 2]| pos2(x, y);
     for mark in marks {
         if let (Shape::Outline(corners), Style::Crop | Style::Frame) = (&mark.shape, mark.style) {
@@ -326,7 +422,7 @@ pub fn paint(overlay: &Overlay<'_>, marks: &[Mark]) {
     }
     for mark in marks {
         if let (Shape::Outline(corners), Style::Frame) = (&mark.shape, mark.style) {
-            overlay.grips(bounds(corners), None);
+            overlay.grips(bounds(corners), held);
         }
     }
 }

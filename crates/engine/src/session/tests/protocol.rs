@@ -331,6 +331,7 @@ pub(super) fn every_command() -> Vec<Command> {
                     shift: true,
                     command: false,
                 },
+                border: [0.05, 0.075],
             },
             done: false,
         }),
@@ -1995,6 +1996,7 @@ fn a_drag_s_keys_are_none_where_a_client_leaves_them_out() {
                 to: [1.0, 1.0],
                 secondary: false,
                 keys: photo_modes::Keys::default(),
+                border: [0.0; 2],
             },
             done: true,
         };
@@ -2250,6 +2252,7 @@ fn every_command_states_its_access() {
                     to: [0.75, 0.5],
                     secondary: false,
                     keys: photo_modes::Keys::default(),
+                    border: [0.0; 2],
                 },
                 done: true,
             }),

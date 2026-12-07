@@ -186,7 +186,7 @@ fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
             painter.rect_filled(dark, 0.0, egui::Color32::from_gray(40));
             painter.rect_filled(light, 0.0, egui::Color32::from_gray(210));
             let overlay = apertrust_ui::overlay::Overlay::new(painter, photo, 0.1);
-            super::adjust::paint(&overlay, &marks);
+            super::adjust::paint(&overlay, &marks, None);
         });
     harness.run();
     harness.snapshot(name);

@@ -44,6 +44,12 @@ pub enum PhotoGesture {
         secondary: bool,
         #[serde(default)]
         keys: Keys,
+        /// How near a frame's corner or edge a press grabs it, across and down, in the
+        /// photo's shares at the zoom it was pressed at: darktable's 30 points
+        /// (`crop.c:1688`, `1914`), the same a client's pointer reads ([`frame_grab`]).
+        /// None where a client leaves it out.
+        #[serde(default, deserialize_with = "apertrust_base::wire::finite")]
+        border: [f32; 2],
     },
 }
 
@@ -56,6 +62,75 @@ pub enum PhotoGesture {
 pub struct Keys {
     pub shift: bool,
     pub command: bool,
+}
+
+/// Which part of a frame a press grabs, darktable's `_grab_region_t` (`crop.c:72-86`): an
+/// edge, a corner of two, both edges of an axis, all four, which moves it, its centre, or
+/// nothing, outside it ([`frame_grab`]). Also which edges a change moved, as crop's frame
+/// maths read it (`processing::crop::frame`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FrameGrab(u8);
+
+impl FrameGrab {
+    /// Inside, off its edges: the move, darktable's `GRAB_CENTER`.
+    pub const CENTRE: FrameGrab = FrameGrab(0);
+    pub const LEFT: FrameGrab = FrameGrab(1);
+    pub const TOP: FrameGrab = FrameGrab(2);
+    pub const RIGHT: FrameGrab = FrameGrab(4);
+    pub const BOTTOM: FrameGrab = FrameGrab(8);
+    pub const TOP_LEFT: FrameGrab = FrameGrab(3);
+    pub const TOP_RIGHT: FrameGrab = FrameGrab(6);
+    pub const BOTTOM_RIGHT: FrameGrab = FrameGrab(12);
+    pub const BOTTOM_LEFT: FrameGrab = FrameGrab(9);
+    /// The left or the right edge: darktable's `GRAB_HORIZONTAL`.
+    pub const HORIZONTAL: FrameGrab = FrameGrab(5);
+    /// The top or the bottom edge: darktable's `GRAB_VERTICAL`.
+    pub const VERTICAL: FrameGrab = FrameGrab(10);
+    /// Every edge, a move under way: darktable's `GRAB_ALL`.
+    pub const ALL: FrameGrab = FrameGrab(15);
+    /// Outside the frame: darktable's `GRAB_NONE`.
+    pub const NONE: FrameGrab = FrameGrab(16);
+
+    /// Whether it holds any of `other`'s edges, darktable's `grab & other`.
+    pub const fn holds(self, other: FrameGrab) -> bool {
+        self.0 & other.0 != 0
+    }
+
+    /// Whether it is a corner or an edge, which a drag resizes from.
+    pub const fn resizes(self) -> bool {
+        self.0 != Self::CENTRE.0 && self.0 != Self::ALL.0 && self.0 != Self::NONE.0
+    }
+}
+
+/// What a press at `point` grabs of the frame through `outline`'s corners, its box, darktable's
+/// `_gui_get_grab` (`crop.c:1468-1500`): nothing outside it; inside, a corner or an edge
+/// within `border` of it, across and down, an edge only nearer than half the frame, and
+/// 0.45 of the frame each way while it is the whole photo, so its corners are easy to
+/// reach; elsewhere inside, its centre. A client's pointer and its tool's drag read it
+/// alike, so the two never disagree.
+pub fn frame_grab(outline: &[[f32; 2]], [x, y]: [f32; 2], border: [f32; 2]) -> FrameGrab {
+    let along = |axis: usize| outline.iter().map(move |corner| corner[axis]);
+    let low = [0, 1].map(|axis| along(axis).fold(f32::INFINITY, f32::min));
+    let high = [0, 1].map(|axis| along(axis).fold(f32::NEG_INFINITY, f32::max));
+    let [clip_x, clip_y] = low;
+    let [clip_w, clip_h] = [high[0] - low[0], high[1] - low[1]];
+    if !(x >= clip_x && x <= clip_x + clip_w && y >= clip_y && y <= clip_y + clip_h) {
+        return FrameGrab::NONE;
+    }
+    let whole = low == [0.0, 0.0] && [clip_w, clip_h] == [1.0, 1.0];
+    let [h_border, v_border] = if whole { [0.45; 2] } else { border };
+    let mut grab = 0;
+    if x < clip_x + h_border && x - clip_x < 0.5 * clip_w {
+        grab |= FrameGrab::LEFT.0;
+    } else if x > clip_x + clip_w - h_border {
+        grab |= FrameGrab::RIGHT.0;
+    }
+    if y < clip_y + v_border && y - clip_y < 0.5 * clip_h {
+        grab |= FrameGrab::TOP.0;
+    } else if y > clip_y + clip_h - v_border {
+        grab |= FrameGrab::BOTTOM.0;
+    }
+    FrameGrab(grab)
 }
 
 /// For a client: a drag that draws a line ([`AdjustDef::draws_line`]), as Straighten's
@@ -111,13 +186,15 @@ pub enum OperationGesture {
     /// at the same distance in pixels from its centre as it was pressed; `pressed` the
     /// press as it was mapped then, which the values as the drag began describe, for what
     /// a tool decides once for the whole drag, as whether it moves a crop area. `keys` are
-    /// those held at the press.
+    /// those held at the press, `border` the press's [`PhotoGesture::Drag`]'s in shares of
+    /// the operation's input, as many of its pixels as of the photo's.
     Drag {
         from: At,
         pressed: At,
         to: At,
         secondary: bool,
         keys: Keys,
+        border: [f32; 2],
         done: bool,
     },
 }
