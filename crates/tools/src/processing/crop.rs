@@ -298,6 +298,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         guides: Some(SHOW_GUIDES),
     }],
     followed: &[],
+    follows_actions: &[],
 };
 
 /// Every parameter of `crop`.

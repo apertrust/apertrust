@@ -21,8 +21,8 @@
 //! options hold their controls' ranges and read back, its choices list options for each
 //! photo that hold together (decision 30), its lossless views are given and their
 //! coordinates' ranges keep their controls in theirs, its pickers are darktable's, its
-//! picker cursors are the ones `docs/cursors.md` names, and every message its definition
-//! implies is in `crates/ui/locales`.
+//! picker cursors are the ones `docs/cursors.md` names, every action it follows is one
+//! its tool runs, and every message its definition implies is in `crates/ui/locales`.
 
 use std::collections::BTreeSet;
 
@@ -141,6 +141,26 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
         read,
         [("agx", "read_exposure", "exposure", "effective_exposure")]
     );
+}
+
+/// Every action a tool follows is one its tool runs (decision 27).
+#[test]
+fn every_followed_action_exists() {
+    for tool in TOOLS {
+        let definition = tool.definition();
+        for found in definition.follows_actions {
+            let acting = TOOLS
+                .iter()
+                .find(|acting| acting.definition().tool.id == found.tool);
+            let acting = acting.unwrap_or_else(|| panic!("{found:?}: no such tool"));
+            let runs = acting.definition().own_actions();
+            assert!(
+                runs.iter()
+                    .any(|(id, unported)| *id == found.action && !unported),
+                "{found:?}: no action its tool runs"
+            );
+        }
+    }
 }
 
 #[test]
@@ -890,6 +910,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
     controls: &[
         Control {
             id: "tone",

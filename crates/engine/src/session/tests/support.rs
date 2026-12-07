@@ -601,6 +601,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
     controls: &[
         Control {
             id: "level",

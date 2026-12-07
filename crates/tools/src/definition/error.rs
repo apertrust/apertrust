@@ -319,6 +319,8 @@ pub enum DefinitionError {
         "the followed control {0}: the tool lacks it, it is listed twice, or its fallback is no option of a choice"
     )]
     Followed(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the tool follows its own action {0}, whose writes are the action's own")]
+    FollowsItself(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
         "the end item {0} turns on no Adjust photo mode of the tool, or computes a result nothing runs yet: it must be unported"
     )]

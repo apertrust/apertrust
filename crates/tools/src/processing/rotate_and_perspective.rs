@@ -303,6 +303,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             fallback: Some("off"),
         },
     ],
+    follows_actions: &[],
 };
 
 /// Every parameter of `ashift`.

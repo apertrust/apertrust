@@ -317,6 +317,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[EFFECTIVE_EXPOSURE],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
 };
 
 /// darktable's picker on Exposure (`DT_COLOR_PICKER_AREA`): the exposure that maps the

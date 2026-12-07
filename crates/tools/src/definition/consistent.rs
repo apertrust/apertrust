@@ -52,7 +52,8 @@ impl ProcessingDefinition {
     /// that can show it, or in one per mode, no two of them shown at once, or in none
     /// and only in the rows of the views covering it or of a preset row writing it, or in
     /// none at all where the tool's follow writes it ([`Self::followed`], each the tool's once,
-    /// a fallback an option of its choice),
+    /// a fallback an option of its choice), each action it follows another tool's
+    /// ([`Self::follows_actions`]),
     /// besides, for a number, in one equalizer's row at most, the one widget allowed
     /// beside a control's own rows, each preset row with options,
     /// writing controls the tool has, in one row at most and a list, each view
@@ -129,6 +130,10 @@ impl ProcessingDefinition {
             if !holds || !followed.insert(found.control) {
                 return Err(DefinitionError::Followed(found.control));
             }
+        }
+        // An action it follows is another tool's: its own action writes what it writes.
+        if let Some(own) = (self.follows_actions.iter()).find(|found| found.tool == self.tool.id) {
+            return Err(DefinitionError::FollowsItself(own.action));
         }
         for preset in self.preset_rows {
             if !is_id(preset.id) {

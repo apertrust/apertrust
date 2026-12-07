@@ -238,6 +238,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
 };
 
 /// Every parameter of `highlights`, the method and the threshold: the tool is

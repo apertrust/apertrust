@@ -63,14 +63,15 @@ use apertrust_plugin::{ImageContext, Operation, ParamValues, Value};
 use serde::{Deserialize, Serialize};
 
 pub use definition::{
-    ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Control, ControlError,
-    ControlKind, Coordinate, CursorDef, CursorGroup, CursorGroupDef, Curve, Cut, DefinitionError,
-    End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture, Group,
-    GroupKind, LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry,
-    MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow, ProcessingDefinition,
-    Published, Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow, SettingWords,
-    ShortcutDef, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track,
-    Typed, Unit, View, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
+    ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Control,
+    ControlError, ControlKind, Coordinate, CursorDef, CursorGroup, CursorGroupDef, Curve, Cut,
+    DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture,
+    Group, GroupKind, LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,
+    MenuEntry, MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow,
+    ProcessingDefinition, Published, Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow,
+    SettingWords, ShortcutDef, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
+    ToolbarItem, Track, Typed, Unit, View, Widget, Word, check_menus, check_section, check_toolbar,
+    slider_step,
 };
 use photo_modes::{OperationGesture, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
@@ -444,6 +445,24 @@ pub trait ProcessingTool: Send + Sync {
     /// every control it keeps in step itself ([`Self::preset`]). None, as provided.
     fn follow(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> Controls {
         Controls::new()
+    }
+
+    /// The writes to the tool's own controls that follow another tool's action `action` of
+    /// `tool`, one of [`ProcessingDefinition::follows_actions`], while its controls hold
+    /// `values`, every control, the edit's over the defaults, on the photo `image`, both as
+    /// they are before the action (decision 27; `docs/tools/README.md`, rule 13): Crop's
+    /// margins moved with Orientation's turn, as darktable's `_crop_handle_flip` moves
+    /// them. Each within its range. Pure, as [`Self::bind`] is: a client sends them in the
+    /// action's change, after the action's own writes, wherever the action runs. `None`,
+    /// as provided, where nothing follows.
+    fn after_action(
+        &self,
+        _tool: &str,
+        _action: &str,
+        _values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<Controls> {
+        None
     }
 
     /// The controls darktable's `gui_update` writes as it redraws the tool, while they hold

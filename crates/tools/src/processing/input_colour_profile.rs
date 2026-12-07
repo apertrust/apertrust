@@ -238,6 +238,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
 };
 
 /// Every parameter of `colorin`, in its schema's order: the tool is darktable's and owns
