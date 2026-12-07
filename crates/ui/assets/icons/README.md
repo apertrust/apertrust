@@ -44,7 +44,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `warning` | Lucide's `triangle-exclamation-point` |
 | `lock` | Lucide's `lock`, from Feather |
 | `edited` | Lucide's `pencil` |
-| `eye-off`, `eye-off-filled` | Lucide's `eye-off`: the Tools panel's Hidden tab (decision 96) |
+| `eye-off` | Lucide's `eye-off`: the Tools panel's Hidden tab (decision 96) |
 | `star`, `star-filled` | Lucide's `star` |
 | `reject` | Lucide's `circle-x` |
 | `imported-before` | Lucide's `circle-check`: the Import sheet's mark on a photo imported before |
@@ -57,11 +57,11 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107), as `raw` is Edit's Raw tab at 22 points |
 | `straighten`, `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's cursors (decision 107), a tilted line over a dotted level one with the angle between them, two converging uprights, two converging levels and a grid's four lines |
 | `swatch-book` | Lucide's `swatch-book`: the mark of each style applied to the active photo, in the Styles tool |
-| `history`, `history-filled` | Lucide's `rotate-ccw-clock`, its arrow removed |
-| `folder`, `folder-filled` | Lucide's `folder` |
+| `history` | Lucide's `rotate-ccw-clock`, its arrow removed |
+| `folder` | Lucide's `folder` |
 | `folder-open` | Lucide's `folder-open` |
 | `external-link` | Lucide's `external-link`, from Feather: Show in Finder, Explorer or Files, the platform's file manager |
-| `metadata`, `metadata-filled`, `kind` | Lucide's `tag` |
+| `metadata`, `kind` | Lucide's `tag` |
 | `works-on` | Lucide's `sun` |
 | `measures` | Lucide's `chart-column` |
 | `input` | Lucide's `arrow-right-to-line` |
@@ -73,8 +73,8 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `info` | Lucide's `info`, from Feather: the Info tool's, in its header's slot (decision 115) |
 | `photo`, `photo-filled` | Lucide's `image` |
 | `photo-off` | Lucide's `image-off` |
-| `adjust`, `raw` and their filled forms | Lucide's `settings-2` and `camera`: Edit's Adjust and Raw tabs (decision 38) |
-| `base`, `color`, `correct`, `detail`, `effect` and their filled forms | Drawn for Apertrust: darktable's module group shapes, `correct` and `effect` also Edit's Geometry and Effects tabs, and Edit's Detail tab in their family, a circle with fine lines across it (decision 38) |
+| `adjust`, `adjust-filled`, `raw` | Lucide's `settings-2`, `settings-2` and `camera`: Edit's Adjust and Raw tabs (decision 38), `adjust-filled` the Settings dialog's Editing page shown |
+| `base`, `color`, `correct`, `detail`, `effect` | Drawn for Apertrust: darktable's module group shapes, `correct` and `effect` also Edit's Geometry and Effects tabs, and Edit's Detail tab in their family, a circle with fine lines across it (decision 38) |
 | `histogram`, `waveform`, `parade`, `vectorscope`, `log-scale`, `clip-shadows`, `clip-highlights` | Drawn for Apertrust: the scopes' graphs and toggles |
 | `clip-warnings` | Drawn for Apertrust: the Toolbar's Clipping warnings (decision 92), the photo's frame with `clip-shadows`' wedge in its bottom-left corner and a highlight wedge in its top-right |
 | `minimise`, `maximise`, `restore`, `close` | Drawn for Apertrust: the window's caption buttons in Windows' style, as Windows draws its own |
@@ -95,7 +95,7 @@ Every icon follows the same rules, so it takes the theme's colour and stays shar
 - **Sizes:** `Icon::size` is the size an icon is drawn at, in points: 14 for header and control icons, 13 and 12 for a section header's tooltip's rows, 16 for the viewer bar's and the start window's ways in, the Settings dialog's pages and Clipping warnings, and the cursors' Select, Pan and the two pickers', which the cursors' well draws, as it draws any face's icon, at 16, the pipette too, and Linux's caption buttons, as Adwaita's symbolic icons; 20 for the app icon on the Toolbar's menu button, 22 for the Tools panel's tabs. The Toolbar draws its actions' icons at 22 whatever their size, from the same files (`IconButton::icon_size`; decision 92); 8 for the menu button's caret; 10 and 12 for chevrons, the check, the Styles tool's swatch book, the caption's lock, the grid's marks, the Import sheet's imported-before mark, the rating's stars and reject, the Info tool's flash, and the scopes' clipping toggles.
 - **Stroke:** every line is drawn 1.25 points wide whatever the icon's size (`icons::STROKE`, Lucide's `absoluteStrokeWidth`). The files keep Lucide's 2-unit stroke, set once on the `<svg>` element and nowhere else, and the renderer sets it to 1.25 × 24 ÷ the size drawn in points: 3 units at 10 points, 2.14 at 14, 1.36 at 22. The cursors' well draws its chosen cursor's icon a quarter heavier, 1.5625 points (`icons::STROKE_HEAVY`), as decision 104's 2 to 1.6. Windows' caption buttons keep their 1-unit strokes on half-unit coordinates, thin and sharp at every whole scale, as Windows' glyphs; Linux's take the others' 1.25 points, as heavy as Adwaita's symbolic glyphs; the caret its 1.3-unit stroke in its 8-unit box, and the app icon, filled, has none.
 - **Shapes:** `<path>`, `<circle>`, `<rect>` and `<line>`; no text, images, gradients, filters or masks, but the exceptions below.
-- **Filled forms**, `<name>-filled.svg`, only to show a state: the Tools panel's chosen tab, an icon button that is on (a toggle, a quad's picker), and a rating's points (`Icon::filled`). Each is its outline's shapes, in its box and stroke, filled. Where a line crosses the filled shape, a mask cuts it out, so the icon stays one colour on any background: one `<mask id="cut">`, a white square with the lines in black, applied with `mask="url(#cut)"`.
+- **Filled forms**, `<name>-filled.svg`, only to show a state: the Settings dialog's page shown, an icon button that is on (a toggle, a quad's picker), and a rating's points (`Icon::filled`); never a Tools panel tab, whose chosen one keeps its outline in the accent. Each is its outline's shapes, in its box and stroke, filled. Where a line crosses the filled shape, a mask cuts it out, so the icon stays one colour on any background: one `<mask id="cut">`, a white square with the lines in black, applied with `mask="url(#cut)"`.
 - **The app icon**, `app-icon.svg`, the Toolbar's menu button's on Windows and Linux: the macOS app icon's rounded square (`crates/app/assets/icons/svg/apertrust-macos-small.svg`: 256 units, its corners 58) filled in one colour, with the app's mark, the Slider A in its simplified drawing, cut out of it, placed as the macOS icon places it (`translate(35.25 35.25) scale(2.875)`), in a 20-unit box; the one icon of a filled shape rather than lines, with no stroke. Its file names its source in its first line. The A is cut by the one mask the rules allow, `<mask id="cut">`, a white square with the A's four paths in black, so the icon stays one colour on any background.
 
 A new icon starts from Lucide's where Lucide has one that reads as the thing: its shapes under Apertrust's name, the `<svg>` element as the others have it, adapted where needed, with the first line naming its source and licence (and the table above). Otherwise draw it in Lucide's style ([its design guide](https://lucide.dev/guide/design/icon-design-guide)). Either way it gets a variant in `Icon`, its line in `Icon::file` and a place in `Icon::ALL`. The tests read every file, check the rules above, render it, hold every line to 1.25 points, and check each derived file's notice against `LICENSE-Lucide`.
