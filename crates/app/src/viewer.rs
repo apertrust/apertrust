@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use apertrust_engine::session::{Command, Frame, PhotoModeKind, PhotoModeRef};
 use apertrust_engine::view::{FramePlace, Placement};
-use apertrust_tools::PickerKind;
+use apertrust_tools::{AdjustDef, PickerKind};
 use apertrust_ui::components::{
     Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
 };
@@ -569,36 +569,51 @@ impl App {
         if let (Some(response), Some((area, photo, pixels, _)), Some(adjust)) =
             (adjusting, *picking, self.adjusting())
         {
-            let panning = matches!(
-                self.shell.cursors.mode.press(self.taking()),
-                cursors::Press::Pan
-            );
-            let marks = self.mirror.photo_modes.marks();
-            let on = adjust::Adjusting {
-                adjust,
-                photo,
-                marks,
-                panning,
-            };
-            let gestures = adjust::gestures(ui, response, &on);
-            let painter = ui.painter_at(area);
-            let zoom = photo.width() / pixels[0].max(1) as f32;
-            adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
-            adjust::name_marks(ui, area, photo, marks);
-            for step in gestures {
-                let number = self.send_gesture(step.gesture, step.done);
-                if let Some(mode) = self.mirror.photo_modes.active() {
-                    (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
-                }
-            }
-            let words = translator(ui.ctx());
-            (self.adjust_said).update(&self.mirror.values, self.mirror.tools(), &words);
-            adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
+            self.adjust_on_photo(ui, response, adjust, area, photo, pixels);
         }
         if open {
             zoom_live_region(ui, slot.left_top(), &self.shell.zoom.said);
         }
         asked
+    }
+
+    /// The Adjust photo mode `adjust` on, over the photo area `area` that `response` reads,
+    /// the whole photo's rectangle on the screen `photo`, `pixels` of the frame's scale
+    /// (decision 124): its marks over the photo, the gestures it sends and its live region.
+    fn adjust_on_photo(
+        &mut self,
+        ui: &mut egui::Ui,
+        response: &egui::Response,
+        adjust: &'static AdjustDef,
+        area: egui::Rect,
+        photo: egui::Rect,
+        pixels: [u32; 2],
+    ) {
+        let panning = matches!(
+            self.shell.cursors.mode.press(self.taking()),
+            cursors::Press::Pan
+        );
+        let marks = self.mirror.photo_modes.marks();
+        let on = adjust::Adjusting {
+            adjust,
+            photo,
+            marks,
+            panning,
+        };
+        let gestures = adjust::gestures(ui, response, &on);
+        let painter = ui.painter_at(area);
+        let zoom = photo.width() / pixels[0].max(1) as f32;
+        adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
+        adjust::name_marks(ui, area, photo, marks);
+        for step in gestures {
+            let number = self.send_gesture(step.gesture, step.done);
+            if let Some(mode) = self.mirror.photo_modes.active() {
+                (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
+            }
+        }
+        let words = translator(ui.ctx());
+        (self.adjust_said).update(&self.mirror.values, self.mirror.tools(), &words);
+        adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
     }
 
     /// The active colour picker over the photo area `area`, the whole photo's rectangle on
