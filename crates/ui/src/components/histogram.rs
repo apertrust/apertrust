@@ -903,6 +903,9 @@ struct Control {
     response: Response,
     look: Look,
     on: bool,
+    /// A toggle, the scale, a channel or a clipping overlay, not one of the graphs to choose
+    /// from.
+    toggle: bool,
     enabled: bool,
     name: String,
     /// What a click reports.
@@ -935,6 +938,7 @@ impl Control {
             response,
             look,
             on,
+            toggle: role == Role::Button,
             enabled,
             name,
             action,
@@ -961,9 +965,15 @@ impl Control {
         );
         match self.look {
             Look::Icon(icon) => {
-                // A scope's or a toggle's icon: secondary text at rest, text while lit or on.
-                let lit = pressed || icon_lit(painter.ctx(), &self.response);
-                let colour = icon_colour(t, self.enabled, lit);
+                // A scope's or a toggle's icon: secondary text at rest, text while lit or a
+                // scope chosen, and a toggle that is on in the accent, as an icon button's
+                // (decision 81).
+                let colour = if pressed && self.toggle && self.enabled {
+                    t.colors.accent_text
+                } else {
+                    let lit = pressed || icon_lit(painter.ctx(), &self.response);
+                    icon_colour(t, self.enabled, lit)
+                };
                 let size = icon.size();
                 icon.paint(
                     painter,

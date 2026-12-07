@@ -931,8 +931,11 @@ impl Theme {
                 CONTROL,
             ),
             ("accent_text", c.accent_text, "panel", c.panel, TEXT),
-            // The cursors' well: the chosen cursor's icon on its track.
-            ("accent_text", c.accent_text, "sunken", c.sunken, CONTROL),
+            // An icon toggle that is on (decision 81) on the Toolbar and the bars.
+            ("accent_text", c.accent_text, "surface", c.surface, TEXT),
+            // The cursors' well: the chosen cursor's icon on its track; and a scope's toggle
+            // that is on, on its plate.
+            ("accent_text", c.accent_text, "sunken", c.sunken, TEXT),
             ("text_on_accent", c.text_on_accent, "accent", c.accent, TEXT),
             (
                 "text_on_accent",

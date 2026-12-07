@@ -72,7 +72,7 @@ use egui::{
 };
 
 use super::cursor_well::paint_chevron;
-use super::icon_button::{colour, paint_dot};
+use super::icon_button::{On, colour, paint_dot};
 use super::plate::{ButtonState, Touch, paint_focus, undimmed_painter};
 use super::{
     CursorWell, CursorWellAction, IconButton, Jobs, focus_ring, focus_ring_round, menu_asked,
@@ -256,7 +256,8 @@ impl ToolbarButton {
     }
 
     /// A toggle (decision 92, States): while `on`, its filled icon in `text_strong`, where
-    /// it has one, an AccessKit toggle, pressed; under », its item checked.
+    /// it has one, never the accent, the Toolbar being always in view and its Browser on by
+    /// default; an AccessKit toggle, pressed; under », its item checked.
     pub fn toggled(mut self, on: bool) -> Self {
         self.toggled = Some(on);
         self
@@ -1323,7 +1324,7 @@ impl<'a> Toolbar<'a> {
                                 }
                                 .dot(button.dot.is_some());
                                 match button.toggled {
-                                    Some(on) => icon.toggled(on),
+                                    Some(on) => icon.toggled(on).neutral(),
                                     None => icon,
                                 }
                                 .show(ui)
@@ -1918,13 +1919,10 @@ fn menu_button(
     let open = popup::anchor(&ctx, Toolbar::menu_popup()).is_some_and(|a| a.contains(centre));
     let name = tr(&ctx, "toolbar-menu");
     let response = match style {
-        MenuButtonStyle::Menu => {
-            let mut button = icon_button(Icon::Menu, &name, keys).size(t.sizes.toolbar_button);
-            if open {
-                button = button.toggled(true);
-            }
-            button.show(ui)
-        }
+        MenuButtonStyle::Menu => icon_button(Icon::Menu, &name, keys)
+            .size(t.sizes.toolbar_button)
+            .open(open)
+            .show(ui),
         MenuButtonStyle::Icon => app_icon_button(ui, &name, keys, open),
     };
     ctx.data_mut(|d| d.insert_temp(menu_anchor_id(), response.rect));
@@ -2091,9 +2089,9 @@ fn linux_caption_button(ui: &mut Ui, glyph: Icon, name: &str, t: &crate::Theme) 
 /// (in Standard's sizes 11 below the panel's), the icon in `text_secondary` in a 22-point
 /// square, as the tabs' icons, so every word stands on one line, 4 points, then the word,
 /// centred, at the caption size, Regular, in `text`. Otherwise an
-/// icon button (decision 81): no plate, the icon `text_strong` under the pointer and
-/// `accent_text` held down, high contrast's `button_edge` round it under the pointer, the
-/// focus ring after a key.
+/// icon button (decision 81): no plate, the icon `text_strong` under the pointer and, a
+/// toggle, while on, as every Toolbar toggle's, `accent_text` held down, high contrast's
+/// `button_edge` round it under the pointer, the focus ring after a key.
 struct Labelled<'b> {
     button: &'b ToolbarButton,
     word: std::sync::Arc<egui::Galley>,
@@ -2153,14 +2151,16 @@ impl<'b> Labelled<'b> {
             let square = label_square(&t, bar, rect.center().x);
             let icon =
                 Rect::from_center_size(square.center(), Vec2::splat(action_icon(button.icon)));
-            // On, a toggle that is on: its filled icon, where it has one, in `text_strong`.
+            // On, a toggle that is on: its filled icon, where it has one, in `text_strong`, as
+            // every Toolbar toggle.
             let on = button.toggled == Some(true);
             let shape = if on {
                 button.icon.filled()
             } else {
                 button.icon
             };
-            shape.paint_stroked(painter, icon, colour(&t, touch, on), ACTION_STROKE);
+            let lit = if on { On::Neutral } else { On::Off };
+            shape.paint_stroked(painter, icon, colour(&t, touch, lit), ACTION_STROKE);
             if button.dot.is_some() {
                 paint_dot(painter, icon.right_top(), &t);
             }
@@ -2306,7 +2306,7 @@ fn app_icon_button(ui: &mut Ui, name: &str, keys: Option<&str>, open: bool) -> e
                 StrokeKind::Inside,
             );
         }
-        let colour = colour(&t, touch, open);
+        let colour = colour(&t, touch, if open { On::Neutral } else { On::Off });
         // Centred in a button wider than they are.
         let mut x = rect.left() + (rect.width() - app_icon_width()) / 2.0 + ICON_PADDING;
         for (icon, gap) in [(Icon::AppIcon, CARET_GAP), (Icon::Caret, 0.0)] {
