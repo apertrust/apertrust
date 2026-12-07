@@ -19,7 +19,7 @@ tools/package.sh --nightly                    # Apertrust Nightly's, as the nigh
 APERTRUST_VERSION=0.2.0 tools/package.sh      # with a version of your own
 ```
 
-The packages land in `target/package/<target>/out`. The version comes from the newest `release-X.Y.Z` tag, as `0.0.0+N~gHASH` before the first. `--nightly` packages Apertrust Nightly, which installs beside Apertrust under its own name, id and files, from `nightly-identity.txt` ([docs/packaging.md](../docs/packaging.md#apertrust-nightly)).
+The packages land in `target/package/<target>/out`. The version comes from the newest `release-X.Y.Z` tag, or an alpha's `release-X.Y.Za` or a beta's `release-X.Y.Zb`, as `0.0.0+N~gHASH` before the first. `--nightly` packages Apertrust Nightly, which installs beside Apertrust under its own name, id and files, from `nightly-identity.txt` ([docs/packaging.md](../docs/packaging.md#apertrust-nightly)).
 
 | Platform | Needs | Packages |
 | --- | --- | --- |

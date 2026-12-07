@@ -32,7 +32,7 @@ Every package ships the GPL, `CREDITS.md`, the components' licences in full (`li
 
 **One application for every user data folder** ([0089](0089-one-instance-and-one-window-per-user-data-folder.md)): the app id, icon, Dock and taskbar grouping and file associations are the same whatever `--user-data-dir` says; a separate application is Apertrust Nightly's model alone, with its own identity. The Windows installer's open verb has `MultiSelectModel=Document`, so Open on several files, where Apertrust is the type's default, starts the app once per file, each start handing its file to the running instance; Explorer offers Open With for one file alone, and a Send To shortcut takes several on one command line.
 
-**The version is the build's** ([0044](0044-logging-the-banner-and-versions.md)): the package's is the release's three numbers with the count of commits, since installers take numbers only, and the full version stays in the binaries' banner and the Windows version resource's text. `0.2.0+615` is a valid version for Debian and for RPM as it is, newer than `0.2.0` to both.
+**The version is the build's** ([0044](0044-logging-the-banner-and-versions.md)): the package's is the release's three numbers with the count of commits, since installers take numbers only, and the full version stays in the binaries' banner and the Windows version resource's text. `0.2.0+615` is a valid version for Debian and for RPM as it is, newer than `0.2.0` to both. Linux's packages write an alpha's or a beta's stage as `~a` or `~b` after the three numbers, `0.1.0~a+615`, which both sort before the release; macOS's and Windows' keep numbers only ([0044](0044-logging-the-banner-and-versions.md), [docs/packaging.md](../packaging.md)).
 
 ## Options considered
 

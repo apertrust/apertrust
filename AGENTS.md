@@ -104,6 +104,7 @@ tools/package.sh [--finder-layout] [--nightly] # this platform's packages into t
 tools/package.sh --android [--nightly]     # the experimental Android app's APK, from any desktop, signed with the key
                                            # APERTRUST_ANDROID_KEYSTORE names, else the debug APK (docs/packaging.md, Android)
                                            # (install: cargo install --locked cargo-ndk --version 4.1.2; the NDK and SDK)
+tools/package.sh --check-versions          # the packages' versions from the build's on its cases, ~a or ~b for a stage (CI)
 tools/build-icons.sh                       # the app icon's PNGs, .icns and .ico from its SVGs; commit them
 tools/build-dmg-background.sh              # the disk image's background.tiff from its SVG, on a Mac; commit it (docs/packaging.md)
 tools/install.sh [--nightly]               # install or update Apertrust, or Apertrust Nightly, on this Mac or Linux computer
@@ -146,7 +147,7 @@ UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test gallery   # accept changed 
 - **`compare-cpu.sh`** times darktable-cli against Apertrust on one machine into `target/compare-cpu/results.md` ([docs/crates.md](docs/crates.md), `apertrust-golden`).
 - **Snapshots** let GPUs differ by 2/255 a channel and 2 pixels more (`kittest.toml`), so one made on any machine passes on the others; `crates/ui/tests/tolerance.rs` keeps it catching a token 3/255 off, a point's move, a lost letter.
 
-**Versions** come from git tags (decision 44), not `Cargo.toml`: `git tag release-X.Y.Z` on a commit of main builds as `X.Y.Z`, later commits as `X.Y.Z+N~gHASH`. The full rules are in [docs/crates.md](docs/crates.md), `apertrust-base`.
+**Versions** come from git tags (decision 44), not `Cargo.toml`: `git tag release-X.Y.Z` on a commit of main builds as `X.Y.Z`, later commits as `X.Y.Z+N~gHASH`; an alpha's `release-X.Y.Za` as `X.Y.Za`, a beta's `release-X.Y.Zb` as `X.Y.Zb`, until a plain release tag ends the stage. The full rules are in [docs/crates.md](docs/crates.md), `apertrust-base`.
 
 **The raw corpus.** `apertrust-raw` decodes with rawler, a decoder in Rust (decision 23). 40 raw.pixls.us samples pin its output, so updating rawler is deliberate. Fixes pending upstream: Sony's lossy ARWs seed their dither from 16 bits where rawspeed uses 24 (the A1 and A6400 fail the exit test until then); the Nikon Z 9's white point is 15520 where the Z 8 and later have 15892; the Samsung NX1's black level is 0 where the data floors near 128.
 
