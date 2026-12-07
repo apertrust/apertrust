@@ -59,7 +59,7 @@ impl Shell {
         now
     }
 
-    /// The keys that open a folder and a raw, as the platform writes them.
+    /// The keys that open a folder and a raw, and Import…'s, as the platform writes them.
     pub(crate) fn open_keys(&self, ctx: &egui::Context) -> collections::Keys {
         let words = translator(ctx);
         let os = ctx.os();

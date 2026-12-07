@@ -160,7 +160,7 @@ const OPEN_ALL: Open = Open {
     folders: true,
 };
 
-/// The keys of the two ways to open, as a Linux keymap writes them.
+/// The keys of the two ways to open and of Import…, as a Linux keymap writes them.
 fn keys() -> Keys {
     Keys {
         folder: Some("Ctrl+Shift+O".to_owned()),
@@ -1007,43 +1007,26 @@ fn plus_opens_a_folder_or_a_photo_and_offers_what_comes_later_disabled() {
     assert_eq!(*harness.state(), [Asked::OpenFolder, Asked::OpenFiles]);
 }
 
-/// Decision 90: Import… after ＋, in the focus order too, at the Tools panel's 320
-/// points; at 240, where the box would drop below 140 points, ＋'s first item instead,
-/// with its key. Either runs the Import action.
+/// Decision 90: Import… after ＋, in the focus order too, an icon at ＋'s size with its
+/// keys, at the Tools panel's 320 points and its narrowest, 240. It runs the Import action.
 #[test]
-fn import_follows_plus_and_goes_into_it_where_the_box_would_be_too_narrow() {
-    let mut harness = wedding_collections();
-    harness.run();
-    let plus = harness
-        .get_by_role_and_label(Role::Button, "New or open")
-        .rect();
-    let import = harness.get_by_role_and_label(Role::Button, "Import…");
-    assert!(import.rect().left() > plus.right());
-    import.click();
-    harness.run();
-    assert_eq!(*harness.state(), [Asked::Import]);
-
-    let mut narrow = collections_drawn(egui::vec2(240.0, 700.0), wedding, recent, OPEN_ALL, true);
-    narrow.run();
-    assert!(
-        narrow
-            .query_by_role_and_label(Role::Button, "Import…")
-            .is_none()
-    );
-    narrow
-        .get_by_role_and_label(Role::Button, "New or open")
-        .click();
-    narrow.run();
-    let item = narrow.get_by_role_and_label(Role::MenuItem, "Import…");
-    let keys = item
-        .accesskit_node()
-        .data()
-        .keyboard_shortcut()
-        .map(str::to_owned);
-    assert_eq!(keys.as_deref(), Some("Ctrl+I"));
-    item.click();
-    narrow.run();
-    assert_eq!(*narrow.state(), [Asked::Import]);
+fn import_follows_plus_at_every_width() {
+    for width in [320.0, 240.0] {
+        let mut harness =
+            collections_drawn(egui::vec2(width, 700.0), wedding, recent, OPEN_ALL, true);
+        harness.run();
+        let plus = harness
+            .get_by_role_and_label(Role::Button, "New or open")
+            .rect();
+        let import = harness.get_by_role_and_label(Role::Button, "Import…");
+        assert!(import.rect().left() > plus.right());
+        assert_eq!(import.rect().size(), plus.size());
+        let keys = import.accesskit_node().data().keyboard_shortcut();
+        assert_eq!(keys, Some("Ctrl+I"));
+        import.click();
+        harness.run();
+        assert_eq!(*harness.state(), [Asked::Import]);
+    }
 }
 
 /// ⋯ shows the open folder in the platform's file manager.
