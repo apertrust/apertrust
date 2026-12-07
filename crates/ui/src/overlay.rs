@@ -187,6 +187,55 @@ pub enum Labelled {
     Point(Pos2),
 }
 
+/// One of a frame's eight handles (`docs/gui.md`, On-photo overlays): an angle at each
+/// corner and a bar on the middle of each edge, where darktable's crop grabs the frame
+/// (`_gui_get_grab`, `crop.c:1468-1500`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Grip {
+    TopLeft,
+    Top,
+    TopRight,
+    Right,
+    BottomRight,
+    Bottom,
+    BottomLeft,
+    Left,
+}
+
+impl Grip {
+    pub const ALL: [Grip; 8] = [
+        Grip::TopLeft,
+        Grip::Top,
+        Grip::TopRight,
+        Grip::Right,
+        Grip::BottomRight,
+        Grip::Bottom,
+        Grip::BottomLeft,
+        Grip::Left,
+    ];
+
+    /// The line it draws on `frame`, a rectangle on screen, reaching `arm` points: a
+    /// corner's angle from `arm` along one edge through the corner to `arm` along the
+    /// other, both inside the frame; an edge's bar `arm` each way from its middle, along
+    /// it. An arm is held to half the frame's side, so a small frame's handles never cross.
+    fn points(self, frame: Rect, arm: f32) -> Vec<Pos2> {
+        let across = vec2(arm.min(frame.width() / 2.0), 0.0);
+        let down = vec2(0.0, arm.min(frame.height() / 2.0));
+        let angle = |corner: Pos2, x: Vec2, y: Vec2| vec![corner + y, corner, corner + x];
+        let bar = |middle: Pos2, along: Vec2| vec![middle - along, middle + along];
+        match self {
+            Grip::TopLeft => angle(frame.left_top(), across, down),
+            Grip::TopRight => angle(frame.right_top(), -across, down),
+            Grip::BottomRight => angle(frame.right_bottom(), -across, -down),
+            Grip::BottomLeft => angle(frame.left_bottom(), across, -down),
+            Grip::Top => bar(frame.center_top(), across),
+            Grip::Bottom => bar(frame.center_bottom(), across),
+            Grip::Left => bar(frame.left_center(), down),
+            Grip::Right => bar(frame.right_center(), down),
+        }
+    }
+}
+
 /// A labelled mark on screen, in points ([`label_place`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Near {
@@ -353,6 +402,30 @@ impl<'a> Overlay<'a> {
         let dash = (mark.weight == Weight::Secondary).then_some(self.t.overlay.dash);
         for path in &paths {
             self.paint(path, Stroke::new(line, self.t.colors.overlay_line), dash);
+        }
+    }
+
+    /// A frame's eight handles on `frame`, in the photo's coordinates ([`Grip`]), each its
+    /// white `overlay.grip` points over its black `overlay.grip_halo`, `held`, the one a
+    /// drag holds, `overlay.grip_held` in `overlay_held` over `overlay.grip_held_halo`;
+    /// their ends square. Drawn over the frame's outline, which [`Mark::outline`] draws.
+    pub fn grips(&self, frame: Rect, held: Option<Grip>) {
+        let o = &self.t.overlay;
+        let c = &self.t.colors;
+        let ppp = self.painter.pixels_per_point();
+        let corner = |at: Pos2| self.snap(self.to_screen(at), o.grip);
+        let on_screen = Rect::from_min_max(corner(frame.min), corner(frame.max));
+        for grip in Grip::ALL {
+            let (line, halo, colour) = if held == Some(grip) {
+                (o.grip_held, o.grip_held_halo, c.overlay_held)
+            } else {
+                (o.grip, o.grip_halo, c.overlay_line)
+            };
+            let points = grip.points(on_screen, o.grip_arm);
+            for (width, colour) in [(halo, c.overlay_halo), (line, colour)] {
+                let stroke = Stroke::new(width, colour);
+                (self.painter).add(Shape::line(square_ends(&points, width, ppp), stroke));
+            }
         }
     }
 

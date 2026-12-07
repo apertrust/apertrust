@@ -163,6 +163,11 @@ pub enum Style {
     /// A crop area: its outline the overlay's line, the photo outside it darkened, as
     /// darktable's `gui_post_expose` draws rotate and perspective's (`ashift.c:4130-4198`).
     Crop,
+    /// A frame a press resizes by its corners and edges and moves from inside, as Crop's:
+    /// its outline drawn as [`Style::Crop`]'s, the photo outside it darkened, with a handle
+    /// at each corner and on each edge, as darktable's crop darkens and outlines its own
+    /// (`crop.c:1528-1548`).
+    Frame,
 }
 
 #[cfg(test)]

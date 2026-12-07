@@ -1726,6 +1726,7 @@ picker-turned-off-why = { $picker }: wyłączony, { $why }
 picker-turned-replaced = { $before }: wyłączony, włączono inny próbnik. { $picker }: włączony
 photo-mode-turned-replaced = { $before }: wyłączony. { $picker }: włączony
 photo-mark-crop = Obszar kadrowania
+photo-mark-frame = Ramka kadrowania
 photo-mark-line = Linia
 photo-mark-outline = Kontur
 photo-mark-at = od { $left }%, { $top }% do { $right }%, { $bottom }%

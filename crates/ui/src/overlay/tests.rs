@@ -14,6 +14,36 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+/// A frame's handles: each corner's angle runs along its two edges inward from the
+/// corner, each edge's bar along its edge about its middle, and on a frame smaller
+/// than two arms they reach its middle and no further.
+#[test]
+fn a_frame_s_handles_lie_on_its_corners_and_edges() {
+    use super::Grip;
+    let frame = Rect::from_min_max(pos2(10.0, 20.0), pos2(110.0, 80.0));
+    assert_eq!(
+        Grip::TopLeft.points(frame, 12.0),
+        [pos2(10.0, 32.0), pos2(10.0, 20.0), pos2(22.0, 20.0)]
+    );
+    assert_eq!(
+        Grip::BottomRight.points(frame, 12.0),
+        [pos2(110.0, 68.0), pos2(110.0, 80.0), pos2(98.0, 80.0)]
+    );
+    assert_eq!(
+        Grip::Top.points(frame, 12.0),
+        [pos2(48.0, 20.0), pos2(72.0, 20.0)]
+    );
+    assert_eq!(
+        Grip::Left.points(frame, 12.0),
+        [pos2(10.0, 38.0), pos2(10.0, 62.0)]
+    );
+    let small = Rect::from_min_max(pos2(0.0, 0.0), pos2(10.0, 16.0));
+    assert_eq!(
+        Grip::TopRight.points(small, 12.0),
+        [pos2(10.0, 8.0), pos2(10.0, 0.0), pos2(5.0, 0.0)]
+    );
+}
+
 use egui::{Color32, Event, Key, Modifiers, PointerButton, Rect, Shape, pos2, vec2};
 
 use super::{

@@ -1723,6 +1723,7 @@ picker-turned-off-why = { $picker }: вимкнено, { $why }
 picker-turned-replaced = { $before }: вимкнено, увімкнено іншу піпетку. { $picker }: увімкнено
 photo-mode-turned-replaced = { $before }: вимкнено. { $picker }: увімкнено
 photo-mark-crop = Область кадрування
+photo-mark-frame = Рамка кадрування
 photo-mark-line = Лінія
 photo-mark-outline = Контур
 photo-mark-at = від { $left }%, { $top }% до { $right }%, { $bottom }%

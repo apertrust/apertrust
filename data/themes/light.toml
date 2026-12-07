@@ -78,6 +78,7 @@ mask_overlay = "#FF3B3080"
 overlay_line = "#FFFFFFCC"
 overlay_halo = "#00000066"
 overlay_dim = "#333333CC"
+overlay_held = "#FFFFFFFF"
 frame_ring = "#57574F"
 thumb_scrim = "#00000099"
 text_on_thumb_scrim = "#FFFFFF"
@@ -191,6 +192,11 @@ halo = 3.0
 dash = 4.0
 handle = 10.0
 half_pixel = 4.0
+grip = 2.0
+grip_halo = 6.0
+grip_held = 3.0
+grip_held_halo = 8.0
+grip_arm = 12.0
 
 [about]
 width = 340.0

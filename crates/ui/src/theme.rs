@@ -427,6 +427,10 @@ pub struct Colors {
     /// (`ashift.c:4178-4179`).
     #[serde(with = "hex")]
     pub overlay_dim: Color32,
+    /// A frame's handle while it is dragged: full white, over its black
+    /// (`docs/gui.md`, On-photo overlays).
+    #[serde(with = "hex")]
+    pub overlay_held: Color32,
     /// The ring round a selected photo's cell in the Browser, and round the active one
     /// in a thicker line: the icons' grey (`text_secondary`), never the accent, so the cell's
     /// own colours are not judged against it; the high-contrast theme's brighter.
@@ -667,6 +671,16 @@ pub struct OverlaySizes {
     /// The least half-pixel, 4 points (`:365`): the point marks' unit, a crosshair reaching
     /// 4 or 5 of them and a centre's radius one. Half a frame pixel, rounded, when larger.
     pub half_pixel: f32,
+    /// A frame's handles, an angle at each corner and a bar on each edge
+    /// ([`crate::overlay::Grip`]): their white 2 points over their black 6.
+    pub grip: f32,
+    pub grip_halo: f32,
+    /// The handle dragged: its white 3 points, `overlay_held`, over its black 8.
+    pub grip_held: f32,
+    pub grip_held_halo: f32,
+    /// How far a corner's angle reaches along each edge from the corner, and an edge's bar
+    /// each way from the edge's middle, 12 points.
+    pub grip_arm: f32,
 }
 
 /// A section header's tooltip's own sizes, in points (`docs/gui.md`, The header's
@@ -1383,6 +1397,7 @@ impl Theme {
             ("overlay_line", c.overlay_line),
             ("overlay_halo", c.overlay_halo),
             ("overlay_dim", c.overlay_dim),
+            ("overlay_held", c.overlay_held),
             ("frame_ring", c.frame_ring),
             ("thumb_scrim", c.thumb_scrim),
             ("text_on_thumb_scrim", c.text_on_thumb_scrim),

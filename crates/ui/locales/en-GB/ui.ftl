@@ -2221,6 +2221,7 @@ picker-turned-replaced = { $before } off: another picker turned on. { $picker } 
 photo-mode-turned-replaced = { $before } off. { $picker } on
 # An Adjust photo mode's marks on the photo, to screen readers, by their style.
 photo-mark-crop = Crop area
+photo-mark-frame = Crop frame
 photo-mark-line = Line
 photo-mark-outline = Outline
 photo-mark-at = from { $left }%, { $top }% to { $right }%, { $bottom }%

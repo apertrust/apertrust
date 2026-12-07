@@ -33,7 +33,8 @@
 //! - **Its marks,** its tool's controls on the photo as the session's `PhotoMode` fact
 //!   gives them, drawn with the on-photo overlay by their style ([`paint`]), the move
 //!   pointer over one a press grabs and while it is dragged.
-//! - **To screen readers** each mark a node named by its style, "Crop area" or "Line",
+//! - **To screen readers** each mark a node named by its style, "Crop area", "Crop frame"
+//!   or "Line",
 //!   its value where it lies in percent of the photo ([`name_marks`]); and a polite live
 //!   region saying what a gesture changed once its release is reported, "Rotation +3.40°"
 //!   ([`Said`]).
@@ -301,14 +302,14 @@ fn inside(corners: &[Pos2], at: Pos2) -> bool {
 }
 
 /// Draws `marks` with the on-photo overlay, `overlay` placing them over the whole photo
-/// (`docs/gui.md`, On-photo overlays): a crop area's outside dimmed first, then every mark
-/// in the overlay's line, a crop area and an outline as a closed outline, a line with a
-/// circle at each end, as darktable draws rotate and perspective's
-/// (`ashift.c:4178-4198`, `4269-4285`).
+/// (`docs/gui.md`, On-photo overlays): a crop area's and a frame's outside dimmed first,
+/// then every mark in the overlay's line, a crop area, a frame and an outline as a closed
+/// outline, a line with a circle at each end, as darktable draws rotate and perspective's
+/// (`ashift.c:4178-4198`, `4269-4285`); then a frame's handles over it.
 pub fn paint(overlay: &Overlay<'_>, marks: &[Mark]) {
     let at = |[x, y]: [f32; 2]| pos2(x, y);
     for mark in marks {
-        if let (Shape::Outline(corners), Style::Crop) = (&mark.shape, mark.style) {
+        if let (Shape::Outline(corners), Style::Crop | Style::Frame) = (&mark.shape, mark.style) {
             overlay.dim_outside(&corners.iter().map(|&p| at(p)).collect::<Vec<_>>());
         }
     }
@@ -323,6 +324,16 @@ pub fn paint(overlay: &Overlay<'_>, marks: &[Mark]) {
         };
         overlay.stroke(&drawn);
     }
+    for mark in marks {
+        if let (Shape::Outline(corners), Style::Frame) = (&mark.shape, mark.style) {
+            overlay.grips(bounds(corners), None);
+        }
+    }
+}
+
+/// The box round `corners`, in the photo's coordinates.
+fn bounds(corners: &[[f32; 2]]) -> Rect {
+    Rect::from_points(&corners.iter().map(|&[x, y]| pos2(x, y)).collect::<Vec<_>>())
 }
 
 /// Names `marks` to screen readers, each a node over where it is drawn inside `area`, the
@@ -336,6 +347,7 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
     for (i, mark) in marks.iter().enumerate() {
         let name = match (&mark.shape, mark.style) {
             (_, Style::Crop) => "photo-mark-crop",
+            (_, Style::Frame) => "photo-mark-frame",
             (Shape::Line(_), Style::Normal) => "photo-mark-line",
             (Shape::Outline(_), Style::Normal) => "photo-mark-outline",
         };
