@@ -43,7 +43,7 @@ accent = "#D66A20"
 accent_hover = "#D97632"
 accent_pressed = "#DF8B51"
 accent_text = "#A15717"
-accent_subtle = "#F9EAE0"
+accent_subtle = "#EADBCE"
 focus_ring = "#A15717"
 selection = "#E7CCB8"
 field_selection = "#C9C9C3"
@@ -94,7 +94,7 @@ label_purple = "#7A3FB8"
 accent_hover = { lightness = 0.025 }
 accent_pressed = { lightness = 0.07 }
 accent_text = { contrast = 4.6, on = ["panel"] }
-accent_subtle = { mix = 0.14, from = "sunken" }
+accent_subtle = { mix = 0.14, from = "panel" }
 focus_ring = { contrast = 4.6, on = ["panel"] }
 selection = { mix = 0.25, from = "panel" }
 slider_handle_active = { contrast = 3.0, on = ["panel"] }

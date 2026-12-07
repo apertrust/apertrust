@@ -838,7 +838,7 @@ impl<'a> Section<'a> {
             ui.painter().rect_filled(
                 header.shrink2(vec2(0.0, 2.0)),
                 t.shape.radius,
-                t.colors.accent_subtle.gamma_multiply(0.6),
+                t.colors.accent_subtle.gamma_multiply(theme::PEEK),
             );
         }
         output.actions.append(&mut pressed);

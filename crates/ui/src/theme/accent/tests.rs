@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use super::super::{hex, write_rgb};
+use super::super::{Issue, TEXT_AAA, hex, write_rgb};
 use super::*;
 
 /// The accents Settings offers besides the theme's own ([`OFFERED_ACCENTS`]), then the colours a person may type at the ends: black and white, nearly
@@ -371,5 +371,124 @@ fn every_surface_is_read_from_its_token() {
             .find(|(name, _)| *name == token.name())
             .unwrap();
         assert_eq!(token.of(&theme.colors), colour, "{}", token.name());
+    }
+}
+
+/// What `token`'s rule mixes in `which` from `accent`, before it is moved apart.
+fn mixed(which: Builtin, token: Token, accent: Color32) -> Color32 {
+    let theme = Theme::builtin(which);
+    let rule = find(&theme.family.rules, token).expect("a rule");
+    assert!(matches!(rule, Rule::Mix { .. }), "{rule:?}");
+    rule.colour(accent, &theme.colors)
+}
+
+/// Text reads on `selection` whatever the accent: a white one mixed over the dark theme's
+/// panel would leave it under 4.5:1, so the band is darkened, towards the panel.
+#[test]
+fn text_reads_on_the_selection() {
+    let mixed = mixed(Builtin::Dark, Token::Selection, Color32::WHITE);
+    let c = Theme::builtin(Builtin::Dark)
+        .with_accent(Some(Color32::WHITE))
+        .colors;
+    assert!(contrast(c.text, mixed) < TEXT, "{}", write_rgb(mixed));
+    assert!(
+        contrast(c.text, c.selection) >= TEXT,
+        "{}",
+        write_rgb(c.selection)
+    );
+    assert!(Oklch::of(c.selection).l < Oklch::of(mixed).l);
+    for ground in [c.panel, c.sunken] {
+        assert!(contrast(c.selection, ground) >= BANDS);
+    }
+}
+
+/// `selection` shows on the panel and `sunken`: a black accent mixed over the high-contrast
+/// theme's black panel is black, so the band is lightened, its text still at 7:1.
+#[test]
+fn the_selection_shows_on_its_grounds() {
+    let black = Color32::BLACK;
+    let mixed = mixed(Builtin::HighContrast, Token::Selection, black);
+    let c = Theme::builtin(Builtin::HighContrast)
+        .with_accent(Some(black))
+        .colors;
+    assert!(contrast(mixed, c.panel) < BANDS, "{}", write_rgb(mixed));
+    for ground in [c.panel, c.sunken] {
+        assert!(
+            contrast(c.selection, ground) >= BANDS,
+            "{}",
+            write_rgb(c.selection)
+        );
+    }
+    assert!(contrast(c.text, c.selection) >= TEXT_AAA);
+}
+
+/// `accent_subtle` shows where it is drawn, on `raised` and, at the peek band's strength, on
+/// the panel: a black accent mixed over the high-contrast theme's black panel is black, so the
+/// band is lightened.
+#[test]
+fn the_subtle_band_shows_on_its_grounds() {
+    let black = Color32::BLACK;
+    let mixed = mixed(Builtin::HighContrast, Token::Subtle, black);
+    let c = Theme::builtin(Builtin::HighContrast)
+        .with_accent(Some(black))
+        .colors;
+    assert!(contrast(mixed, c.panel) < BANDS, "{}", write_rgb(mixed));
+    for (ground, opacity) in [(c.raised, 1.0), (c.panel, PEEK)] {
+        let drawn = ground.blend(c.accent_subtle.gamma_multiply(opacity));
+        assert!(
+            contrast(drawn, ground) >= BANDS,
+            "{}",
+            write_rgb(c.accent_subtle)
+        );
+    }
+}
+
+/// A band whose mix already passes the theme's checks is the mix, whichever accent: every
+/// swatch's, but where it fails.
+#[test]
+fn a_band_that_passes_is_kept_as_mixed() {
+    for which in Builtin::ALL {
+        for accent in accents() {
+            let theme = Theme::builtin(which).with_accent(Some(accent));
+            for token in [Token::Selection, Token::Subtle] {
+                let mixed = mixed(which, token, accent);
+                let mut plain = theme.clone();
+                *token.slot(&mut plain.colors) = mixed;
+                let fails = plain.check().iter().any(|issue| {
+                    matches!(issue, Issue::Contrast { token: t, against, .. }
+                        if *t == token.name() || *against == token.name())
+                });
+                if !fails {
+                    assert_eq!(
+                        token.of(&theme.colors),
+                        mixed,
+                        "{} with {}: {}",
+                        which.id(),
+                        write_rgb(accent),
+                        token.name()
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Text on `selection` is held to the ratio the theme's check holds it to: 7:1 in a theme
+/// extending the high-contrast one, 4.5:1 in one extending the dark theme.
+#[test]
+fn the_selection_s_text_follows_the_theme_s_ratio() {
+    let rule = "[accent_rules]\nselection = { mix = 0.6, from = 'panel' }";
+    for (base, ratio) in [("high-contrast", TEXT_AAA), ("dark", TEXT)] {
+        let theme = Theme::from_toml(&format!("extends = '{base}'\n{rule}"))
+            .unwrap()
+            .with_accent(Some(Color32::WHITE));
+        let c = &theme.colors;
+        let reads = contrast(c.text, c.selection);
+        assert!(reads >= ratio, "{base}: {reads:.2}");
+        assert!(
+            reads < ratio + 0.5,
+            "{base}: moved further than it needs, {reads:.2}"
+        );
+        assert_eq!(theme.check(), vec![], "{base}");
     }
 }
