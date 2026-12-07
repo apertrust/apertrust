@@ -84,7 +84,7 @@ pub enum FieldOf {
     /// `ToolState::worked`, and a value typed in it written through
     /// [`crate::ProcessingTool::field`] as the controls it sets, one change, or refused
     /// with one of its `refusals`. Its words follow from its id
-    /// ([`crate::messages::worked`]). Crop's Size is planned as the first (#815).
+    /// ([`crate::messages::worked`]). Crop's Size is the first.
     Worked {
         /// snake_case and unique among the tool's worked fields.
         id: &'static str,

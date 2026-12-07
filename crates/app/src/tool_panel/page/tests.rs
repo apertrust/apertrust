@@ -66,6 +66,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("channelmixerrgb", "area_colour_mapping"),
             ("channelmixerrgb", "colour_checker"),
             ("colorequal", "options"),
+            ("crop", "margins"),
             ("demosaic", "capture_sharpen_controls"),
             ("export", "global"),
             ("export", "metadata"),

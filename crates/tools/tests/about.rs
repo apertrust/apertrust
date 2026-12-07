@@ -230,6 +230,16 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
             "non-linear, RGB, display-referred",
         ],
     ),
+    (
+        "crop",
+        "crop.c",
+        [
+            "corrective or creative",
+            "linear, RGB, scene-referred",
+            "geometric, RGB",
+            "linear, RGB, scene-referred",
+        ],
+    ),
 ];
 
 /// darktable's own translations of its input, process and output lines, its `msgstr` in

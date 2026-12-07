@@ -660,3 +660,57 @@ pub(crate) fn perspective(specific: bool) -> ToolState {
     (state.enabled, state.off) = (true, false);
     state
 }
+
+/// A 6000 × 4000 photo, Crop's input as the session gives it with no Orientation turn.
+pub(crate) fn crop_photo() -> ImageContext {
+    let mut image = testing::image();
+    (image.width, image.height) = (6000, 4000);
+    image.region = [0, 0, 6000, 4000];
+    image.stage = Some([6000, 4000]);
+    image
+}
+
+/// Crop's state as the session reports it on [`crop_photo`]: on, its controls `set`, each
+/// kept, then its ranges, Aspect's option or Custom, the flip's availability and state and
+/// Size worked out for them on that photo.
+pub(crate) fn crop(set: &[(&str, f32)]) -> ToolState {
+    use apertrust_tools::processing::crop::{ASPECT, Crop, FLIP};
+    let image = crop_photo();
+    let mut state = untouched(&Crop);
+    for (control, value) in set {
+        let value = ControlValue::Number(*value);
+        self::set(&mut state, control, value, Some(Mark::Kept));
+    }
+    (state.enabled, state.off) = (true, false);
+    let values = values(&state);
+    for control in &mut state.controls {
+        control.range = Crop.range(control.control, &values);
+    }
+    state.presets = presets(&Crop, &state);
+    let aspect = (state.presets.iter_mut()).find(|preset| preset.preset == ASPECT);
+    let aspect = aspect.expect("Crop's Aspect row");
+    aspect.matching = Crop.matching(ASPECT, &values, &image);
+    aspect.custom = match aspect.matching {
+        Some(_) => None,
+        None => Crop.custom(ASPECT, &values, &image).map(|args| {
+            let args = args
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value));
+            args.collect()
+        }),
+    };
+    for action in &mut state.actions {
+        action.available = Crop.available(action.id, &values, &image);
+        action.on = (action.id == FLIP)
+            .then(|| Crop.action_on(FLIP, &values, &image))
+            .flatten();
+    }
+    state.stage = image.stage;
+    state.worked = (Crop.definition().worked())
+        .map(|id| apertrust_engine::session::WorkedState {
+            id,
+            value: Crop.worked(id, &values, &image),
+        })
+        .collect();
+    state
+}

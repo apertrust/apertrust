@@ -632,8 +632,8 @@ fn a_tool_s_default_shortcut_is_its_action_s_key_and_no_other_s() {
 
 /// Decisions 91 and 107: every built tool's own actions are registry actions, one for
 /// each action at a row's end and each item of a menu in its button's place, the menu
-/// button none, `tool-<tool>-<action>`, with the tool's default keys, none of the built
-/// tools' yet, found by id beside the static ones; a button's runs as pressing it does, one
+/// button none, `tool-<tool>-<action>`, with the tool's default keys, Crop's flip's X,
+/// found by id beside the static ones; a button's runs as pressing it does, one
 /// not ported never.
 #[test]
 fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
@@ -651,6 +651,7 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-flip-rotate_cw",
             "tool-flip-flip_horizontally",
             "tool-flip-flip_vertically",
+            "tool-crop-flip",
         ]
     );
     let every: Vec<&str> = registry().all().map(|a| a.id.0).collect();

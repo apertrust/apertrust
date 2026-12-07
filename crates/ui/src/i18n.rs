@@ -372,6 +372,11 @@ fn bundle(locale: Locale) -> FluentBundle<FluentResource> {
     // egui lays text out left to right only, and would draw the invisible marks Fluent
     // puts around variables for right-to-left text.
     bundle.set_use_isolating(false);
+    // Fluent's NUMBER, so a message sets a number's least decimals itself, as Crop's
+    // Custom writes its ratio, "7:5  1.40".
+    bundle
+        .add_builtins()
+        .expect("a new bundle has no functions yet");
     bundle.set_formatter(Some(match locale.numbers() {
         1 => number_in::<1, _>,
         2 => number_in::<2, _>,

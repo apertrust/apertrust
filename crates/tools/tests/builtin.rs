@@ -229,6 +229,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "vignette",
             "slider slider slider slider group slider slider slider toggle slider choice",
         ),
+        (
+            "crop",
+            "preset fields setting group slider slider slider slider",
+        ),
     ];
     let kind = |row: &Row| match row {
         Row::Slider(Slider {
@@ -516,7 +520,7 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 /// The switched tools (decision 32): those darktable leaves off on a new photo, no
 /// `default_enabled` and no auto-applied preset, each over operations an unedited photo
 /// does not run; the Tone curve, darktable's rgbcurve, among them.
-const SWITCHED: [&str; 10] = [
+const SWITCHED: [&str; 11] = [
     "ashift",
     "toneequal",
     "colorbalancergb",
@@ -527,6 +531,7 @@ const SWITCHED: [&str; 10] = [
     "grain",
     "soften",
     "vignette",
+    "crop",
 ];
 
 /// The always-on tools (decision 115): the modules darktable sets `hide_enable_button` on

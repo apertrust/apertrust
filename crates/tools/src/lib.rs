@@ -82,8 +82,8 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
 /// balance RGB, Tone curve, which becomes RGB curve, Haze removal, then RGB primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
-/// in earlier builds; the order the Tools panel shows them in is the app's (decision 38).
-/// The first pass's other tools follow (`docs/gui.md`, Build order).
+/// in earlier builds, then Crop; the order the Tools panel shows them in is the app's
+/// (decision 38). The first pass's other tools follow (`docs/gui.md`, Build order).
 pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::raw_black_white_point::RawBlackWhitePoint,
     &processing::highlight_reconstruction::HighlightReconstruction,
@@ -105,6 +105,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::grain::Grain,
     &processing::soften::Soften,
     &processing::vignetting::Vignetting,
+    &processing::crop::Crop,
 ];
 
 /// The ids of the tools Apertrust has retired (decision 43): an older build wrote
@@ -289,7 +290,7 @@ pub trait ProcessingTool: Send + Sync {
     /// darktable's presets write their parameters without `gui_changed`, so it writes
     /// itself every control a follow write would otherwise keep in step, as White
     /// balance's Settings writes `preset` with its coefficients; but on a row that declares
-    /// [`PresetRow::follows`], planned for Crop's Aspect (#815), the controls it changes take
+    /// [`PresetRow::follows`], as Crop's Aspect, the controls it changes take
     /// them.
     fn preset(&self, _preset: &str, _option: &str, _image: &ImageContext) -> Option<Controls> {
         None

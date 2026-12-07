@@ -171,6 +171,9 @@ fn everything() -> Settings {
             settings.set(mapping, "target_lightness", ControlValue::Number(60.5));
             settings.set(mapping, "target_hue", ControlValue::Number(40.0));
             settings.set(mapping, "target_chroma", ControlValue::Number(20.0));
+            settings.set("crop", "ratio_d", ControlValue::Number(3.0));
+            settings.set("crop", "ratio_n", ControlValue::Number(2.0));
+            settings.set("crop", "show_guides", ControlValue::Bool(true));
             settings
         },
         ask_before_overwrite: false,
@@ -337,7 +340,8 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             metadata: crate::metadata::View::default(),
             // Exposure's Picker target at Middle grey, Lightness at darktable's 50 %, and no
             // reference; Colour calibration's area colour mapping at darktable's
-            // correction toward middle grey, taking the mixing into account.
+            // correction toward middle grey, taking the mixing into account; Crop's last
+            // aspect Freehand, as darktable's unset keys, and its guides not shown.
             tool_settings: ToolSettings {
                 values: BTreeMap::from([
                     (("exposure", "target"), ControlValue::Choice(0)),
@@ -356,6 +360,9 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                         ("channelmixerrgb", "target_chroma"),
                         ControlValue::Number(0.0)
                     ),
+                    (("crop", "ratio_d"), ControlValue::Number(0.0)),
+                    (("crop", "ratio_n"), ControlValue::Number(0.0)),
+                    (("crop", "show_guides"), ControlValue::Bool(false)),
                 ]),
                 texts: BTreeMap::new(),
                 overridden: BTreeSet::new(),
@@ -611,6 +618,11 @@ channel_mixing = false
 target_chroma = 20.0
 target_hue = 40.0
 target_lightness = 60.5
+
+[tools.crop]
+ratio_d = 3
+ratio_n = 2
+show_guides = true
 
 [tools.exposure]
 lightness = 42.5

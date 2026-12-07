@@ -1326,6 +1326,76 @@ tool-vignette-control-dithering-option-off = Wyłączony
 tool-vignette-control-dithering-option-output_8bit = Wyjście 8-bitowe
 tool-vignette-control-dithering-option-output_16bit = Wyjście 16-bitowe
 
+## Przycięcie (docs/tools/crop.md): etykiety, proporcje i podpowiedzi z pl.po
+## darktable, po każdej proporcji jej liczba z dwoma miejscami po przecinku.
+
+tool-crop-title = Przycięcie
+    .search = przycięcie|zmiana kadru|zniekształcenie
+tool-crop-description = Zmienia kadrowanie: zachowuje wybraną część zdjęcia, w zadanych proporcjach lub dowolnie.
+tool-crop-enable = Włącz lub wyłącz: { tool-crop-title }
+tool-crop-preset-aspect-label = Proporcje
+tool-crop-preset-aspect-full = Proporcje
+tool-crop-preset-aspect-promise = Ustaw proporcje. Lista jest posortowana od najbardziej zbliżonych do kwadratu do najmniej zbliżonych. Własne proporcje: wpisz je na liście w formacie x:y lub dziesiętnym.
+tool-crop-preset-aspect-option-freehand = Dowolne
+tool-crop-preset-aspect-option-original_image = Obraz oryginalny
+tool-crop-preset-aspect-option-square = Kwadrat  1,00
+tool-crop-preset-aspect-option-print_10_8 = 10:8 w wydruku  1,20
+tool-crop-preset-aspect-option-ratio_5_4 = 5:4, 4x5, 8x10  1,25
+tool-crop-preset-aspect-option-ratio_14_11 = 11x14  1,27
+tool-crop-preset-aspect-option-ratio_45_35 = 45x35, pionowy  1,29
+tool-crop-preset-aspect-option-letter = 8.5x11, letter  1,29
+tool-crop-preset-aspect-option-ratio_4_3 = 4:3, VGA, TV  1,33
+tool-crop-preset-aspect-option-ratio_7_5 = 5x7  1,40
+tool-crop-preset-aspect-option-iso_216 = ISO 216, DIN 476, A4  1,41
+tool-crop-preset-aspect-option-ratio_3_2 = 3:2, 4x6, 35mm  1,50
+tool-crop-preset-aspect-option-ratio_16_10 = 16:10, 8x5  1,60
+tool-crop-preset-aspect-option-golden_cut = Złoty podział  1,62
+tool-crop-preset-aspect-option-ratio_16_9 = 16:9, HDTV  1,78
+tool-crop-preset-aspect-option-widescreen = Ekran panoramiczny  1,85
+tool-crop-preset-aspect-option-ratio_2_1 = 2:1, Univisium  2,00
+tool-crop-preset-aspect-option-cinemascope = CinemaScope  2,35
+tool-crop-preset-aspect-option-ratio_21_9 = 21:9  2,37
+tool-crop-preset-aspect-option-anamorphic = Anamorficzny  2,39
+tool-crop-preset-aspect-option-xpan = 65:24, XPan  2,71
+tool-crop-preset-aspect-option-panorama = 3:1, panorama  3,00
+tool-crop-preset-aspect-custom = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }  { NUMBER($ratio, minimumFractionDigits: 2) }
+tool-crop-preset-aspect-refused-pair = Nieprawidłowy format proporcji. Powinno być „liczba:liczba”.
+tool-crop-preset-aspect-refused-positive = Nieprawidłowy format proporcji. Powinien być liczbą dodatnią.
+tool-crop-action-flip-label = Orientacja kadru
+tool-crop-action-flip-full = Orientacja kadru
+tool-crop-action-flip-promise = Zmień orientację kadru między poziomą a pionową.
+tool-crop-action-flip-first = Pozioma: kliknij, aby zmienić na pionową (X)
+tool-crop-action-flip-second = Pionowa: kliknij, aby zmienić na poziomą (X)
+tool-crop-size = Rozmiar
+tool-crop-worked-width = Szerokość
+tool-crop-worked-width-promise = Szerokość i wysokość przyciętego zdjęcia w pikselach, tak jak eksport zapisuje je przed zmianą rozmiaru. Przy zadanych proporcjach wpisanie jednej ustala drugą; w trybie dowolnym każda jest twoja.
+tool-crop-worked-width-refused-whole = Całkowita liczba pikseli, większa od 0.
+tool-crop-worked-height = Wysokość
+tool-crop-worked-height-promise = { tool-crop-worked-width-promise }
+tool-crop-worked-height-refused-whole = { tool-crop-worked-width-refused-whole }
+tool-crop-setting-show_guides-label = Pokaż prowadnice
+tool-crop-setting-show_guides-full = Pokaż prowadnice
+tool-crop-setting-show_guides-promise = Prowadnice paska narzędzi wewnątrz kadru podczas przycinania, nawet gdy prowadnice paska narzędzi są wyłączone. Ustawienie aplikacji, nie część edycji.
+tool-crop-collapsible-margins = Marginesy
+tool-crop-control-cx-label = Lewy
+tool-crop-control-cx-full = Lewy margines
+tool-crop-control-cx-promise = Lewy margines nie może nachodzić na prawy.
+tool-crop-control-cw-label = Prawy
+tool-crop-control-cw-full = Prawy margines
+tool-crop-control-cw-promise = Prawy margines nie może nachodzić na lewy.
+tool-crop-control-cy-label = Górny
+tool-crop-control-cy-full = Górny margines
+tool-crop-control-cy-promise = Górny margines nie może nachodzić na dolny.
+tool-crop-control-ch-label = Dolny
+tool-crop-control-ch-full = Dolny margines
+tool-crop-control-ch-promise = Dolny margines nie może nachodzić na górny.
+tool-crop-control-ratio_d-label = Pierwszy wyraz proporcji
+tool-crop-control-ratio_d-full = Pierwszy wyraz proporcji
+tool-crop-control-ratio_d-promise = Większy wyraz proporcji, ujemny, gdy kadr jest obrócony względem orientacji zdjęcia. Ustawia go lista proporcji.
+tool-crop-control-ratio_n-label = Drugi wyraz proporcji
+tool-crop-control-ratio_n-full = Drugi wyraz proporcji
+tool-crop-control-ratio_n-promise = Mniejszy wyraz proporcji. Ustawia go lista proporcji.
+
 ## Do czego służy każde narzędzie pomocnicze, i słowa podpowiedzi nagłówka (docs/gui.md,
 ## The header's tooltip). Wiersze tool-fact-* to własne tłumaczenia darktable (po/pl.po,
 ## release-5.6.2).

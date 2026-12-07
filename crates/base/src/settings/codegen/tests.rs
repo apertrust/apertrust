@@ -91,10 +91,16 @@ fn ids(code: &str) -> Vec<&str> {
 fn the_schema_is_read_and_its_ids_are_unique() {
     let schema = parse(SCHEMA, SCHEMA_PATH).unwrap_or_else(|errors| panic!("{errors:?}"));
     let owned = |owner: &str| schema.settings.iter().filter(|s| s.owner == owner).count();
-    // Three tools have settings, generated together as the tools' crate generates them:
+    // Four tools have settings, generated together as the tools' crate generates them:
     // Exposure's Picker target, Lightness and reference, Colour calibration's area colour
-    // mapping, and the Metadata tool's rows shown and groups open.
-    let tools = ["tool:exposure", "tool:channelmixerrgb", "tool:metadata"];
+    // mapping, the Metadata tool's rows shown and groups open, and Crop's last aspect and
+    // Show guides.
+    let tools = [
+        "tool:exposure",
+        "tool:channelmixerrgb",
+        "tool:metadata",
+        "tool:crop",
+    ];
     assert_eq!(
         owned("app")
             + owned("engine")
@@ -121,6 +127,9 @@ fn the_schema_is_read_and_its_ids_are_unique() {
             "tools.channelmixerrgb.target_lightness",
             "tools.channelmixerrgb.target_hue",
             "tools.channelmixerrgb.target_chroma",
+            "tools.crop.ratio_d",
+            "tools.crop.ratio_n",
+            "tools.crop.show_guides",
         ]
     );
     // One owner's alone, and both in the one registry.

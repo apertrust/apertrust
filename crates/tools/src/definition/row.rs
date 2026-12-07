@@ -99,8 +99,8 @@ pub enum Row {
     Preset {
         preset: &'static str,
         style: ChoiceStyle,
-        /// Its end items, drawn as a choice row's (decision 107): planned for Crop's
-        /// Aspect, to end with the frame's way up (#815).
+        /// Its end items, drawn as a choice row's (decision 107), as Crop's Aspect ends
+        /// with the frame's way up.
         end: &'static [End],
     },
     /// One of darktable's own settings for the tool, which darktable keeps in its
@@ -114,9 +114,9 @@ pub enum Row {
     /// own (decision 107), as Export's `[w] × [h] px`: below the width its fields need, it
     /// folds into one labelled row each. A utility's fields are its settings, by their
     /// keys; a processing tool's are values it works out ([`FieldOf::Worked`]), as Crop's
-    /// Size is planned to be (#815), [`ProcessingDefinition::check`] refusing its
-    /// settings' until Lens correction's port brings fields of controls
-    /// ([`DefinitionError::Fields`]). It is no control.
+    /// Size, [`ProcessingDefinition::check`] refusing its settings' until Lens
+    /// correction's port brings fields of controls ([`DefinitionError::Fields`]). It is no
+    /// control.
     Fields(Fields),
     /// One line, darktable's widgets packed in a box (decision 107): a start, a readout in
     /// the label's place, and end items, of any shape:

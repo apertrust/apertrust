@@ -2821,6 +2821,64 @@ fn rotate_and_perspective_in_the_pseudo_locale() {
     );
 }
 
+/// Crop at 3:2, 10 % from each edge of a 6000 × 4000 photo, its page in `which`, at rest
+/// or with Margins `open`: the Aspect list with the frame's way up at its end, Size on one
+/// line, Show guides, then the Margins group, its four sliders when open.
+fn photograph_crop(
+    results: &mut egui_kittest::SnapshotResults,
+    which: Builtin,
+    open: bool,
+    name: &str,
+) {
+    use apertrust_tools::processing::crop::Crop;
+    let state = crate::testing::tool_panel::crop(&[
+        ("ratio_d", 3.0),
+        ("ratio_n", 2.0),
+        ("cx", 10.0),
+        ("cw", 10.0),
+        ("cy", 10.0),
+        ("ch", 10.0),
+    ]);
+    let height = if open { 260.0 } else { 160.0 };
+    let mut harness = harness()
+        .with_size(egui::vec2(320.0, height))
+        .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
+        .build_ui(move |ui| {
+            let panel = theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let groups = |group: &str| open && group == "margins";
+            section(
+                ui,
+                registry(),
+                &Crop,
+                &state,
+                Head {
+                    open: true,
+                    ..Head::default()
+                },
+                &Panels::default(),
+                &groups,
+                true,
+                None,
+                &Pickers::NONE,
+            );
+        });
+    harness.run();
+    harness.snapshot(name);
+    results.extend_harness(&mut harness);
+}
+
+#[test]
+fn crop_in_each_theme_at_rest_and_with_margins_open() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, theme) in [(Builtin::Dark, "dark"), (Builtin::Light, "light")] {
+        photograph_crop(&mut results, which, false, &format!("crop-{theme}"));
+        photograph_crop(&mut results, which, true, &format!("crop-margins-{theme}"));
+    }
+}
+
 /// Rotate and perspective's page in its own order: Rotation, Automatic cropping, the
 /// Structure line, then Manual perspective, closed at first, its lens model's rows only
 /// for the specific model. The Structure line's Vertical, Horizontal, Rectangle and Auto

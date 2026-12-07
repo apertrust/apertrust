@@ -1208,8 +1208,9 @@ pub struct ToolState {
     #[serde(default)]
     pub stage: Option<[u32; 2]>,
     /// Every value its lines of fields work out ([`apertrust_tools::FieldOf::Worked`]),
-    /// in the page's order, as the tool's `worked` gives it for the values reported, on
-    /// the photo's image context with its stage: Crop's Size. A client writes a value typed
+    /// in the page's order, as the tool's `worked` gives it for the values reported, or
+    /// for its defaults while it is off, on the photo's image context with its stage:
+    /// Crop's Size, the whole stage while Crop is off. A client writes a value typed
     /// in one through the tool's `field`, as one [`Command::SetControls`].
     #[serde(default)]
     pub worked: Vec<WorkedState>,

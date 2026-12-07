@@ -31,7 +31,7 @@ It drives one operation, `flip` (camera RGB 16, [../ports/flip.md](../ports/flip
 | Flip horizontally (`flip_horizontally`) | two triangles across a vertical line | `_flip_h` | the columns shown flipped |
 | Flip vertically (`flip_vertically`) | two triangles across a horizontal line | `_flip_v` | the rows shown flipped |
 
-Each tooltip and screen-reader name is the button's full name, darktable's `rotate 90 degrees CCW` and `CW` and its flips in British English. darktable's buttons also tell crop to follow the turn (`_crop_callback`), which comes with crop.
+Each tooltip and screen-reader name is the button's full name, darktable's `rotate 90 degrees CCW` and `CW` and its flips in British English. darktable's buttons also tell crop to follow the turn (`_crop_callback`), which Crop does not yet (Gaps).
 
 **The Viewer's zoom** keeps its centre on the same part of the photo through each turn and flip, their undo and the tool turned off or on, by its rocker or the History tab's rocker, its mode worked out again for the new shape ([gui.md](../gui.md#when-the-room-or-the-photo-changes)); `shown_bits` gives the app the orientation the frame shows, auto the photo's own.
 
@@ -101,7 +101,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the 
 
 1. **Show guides** waits for the tool's guides: an overlay, which darktable shows while the module has focus and Apertrust, with no focused tool, has yet to place, and the global guide settings the button opens.
 2. **The presets** wait for the header's presets menu, and the header's "auto" label for a label in Apertrust's section header.
-3. **Crop following a turn** (`_crop_callback`) comes with crop.
+3. **Crop following a turn** (`_crop_callback`, `flip.c:511-523`): after a turn Crop's window keeps its fractions of the turned photo, until #822 ([crop.md](crop.md#gaps)).
 
 ## Deliberate differences
 

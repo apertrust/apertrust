@@ -56,8 +56,9 @@ mod tests {
     use crate::{ControlKind, Row, TOOLS};
 
     /// Every processing tool's setting the schema declares is a row of its tool's page, with
-    /// the row's kind, range, decimals, options and default, darktable's; a utility's, the
-    /// Metadata tool's view under its own id, is its own (decision 110).
+    /// the row's kind, range, decimals, options and default, darktable's, but Crop's last
+    /// aspect, which no row shows; a utility's, the Metadata tool's view under its own id,
+    /// is its own (decision 110).
     #[test]
     fn each_declared_setting_is_its_tool_s_row() {
         for declared in registry::ALL {
@@ -87,6 +88,23 @@ mod tests {
                 } if *lightness == name || *photo == name => Some(*lightness == name),
                 _ => None,
             });
+            // Crop's last aspect, no row's: each term a whole number from 0, 0:0 freehand
+            // at first, darktable's unset key.
+            if tool == crate::processing::crop::CROP
+                && crate::processing::crop::REMEMBERED.contains(&name)
+            {
+                let Kind::Number(number) = declared.kind() else {
+                    panic!("{name} is declared {:?}", declared.kind());
+                };
+                assert_eq!((number.min, number.max), (Some(0.0), Some(16_777_216.0)));
+                assert_eq!((number.step, number.decimals), (Some(1.0), Some(0)));
+                // A whole number, kept as TOML's integer.
+                assert_eq!(
+                    declared.default_value().and_then(|v| v.as_integer()),
+                    Some(0)
+                );
+                continue;
+            }
             if let Some(is_lightness) = reference {
                 assert_eq!(declared.default_value(), None, "{name}");
                 match declared.kind() {
@@ -169,7 +187,8 @@ mod tests {
     }
 
     /// Every setting a tool's built pick reads is kept: Exposure's, Picker target,
-    /// Lightness and the reference, and Colour calibration's area colour mapping's.
+    /// Lightness and the reference, and Colour calibration's area colour mapping's; and
+    /// Crop's, its last aspect and Show guides.
     #[test]
     fn the_pickers_settings_are_kept() {
         let ids: Vec<&str> = registry::ALL.iter().map(|s| s.id()).collect();
@@ -188,6 +207,9 @@ mod tests {
                 "tools.channelmixerrgb.target_lightness",
                 "tools.channelmixerrgb.target_hue",
                 "tools.channelmixerrgb.target_chroma",
+                "tools.crop.ratio_d",
+                "tools.crop.ratio_n",
+                "tools.crop.show_guides",
             ]
         );
         // Each setting a picker reads, kept: none drawn disabled any more.
