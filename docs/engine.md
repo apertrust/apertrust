@@ -1736,7 +1736,7 @@ pub trait ProcessingTool: Send + Sync {
 
 - Both of darktable's white balances are tools: White balance over `temperature`, and Colour calibration with its CAT tab (decision 27).
 - A tool's id is its operation's (`exposure`, `toneequal`, `rgbcurve`, White balance's `temperature`).
-- **Follow writes** (decision 27): where darktable's GUI writes other parameters with a control to keep one quantity consistent (an illuminant writing `x` and `y`, a coefficient writing White balance's `preset`), the tool gives those writes, `ProcessingTool::follow`, pure, and the session applies them in the same change and history step ([Follow writes](#follow-writes)). darktable's session memory is not mirrored, but for White balance's user-modified coefficients, kept by the session for the open photo (`ProcessingTool::remember` and `recall`, decision 27).
+- **Follow writes** (decision 27): where darktable's GUI writes other parameters with a control to keep one quantity consistent (an illuminant writing `x` and `y`, a coefficient writing White balance's `preset`), the tool gives those writes, `ProcessingTool::follow`, pure, and the session applies them in the same change and history step ([Follow writes](#follow-writes)); where it writes them after another tool's button, as Crop's margins after Orientation's turns, `ProcessingTool::after_action`, which the client sends with the action ([After another tool's action](#after-another-tools-action)). darktable's session memory is not mirrored, but for White balance's user-modified coefficients, kept by the session for the open photo (`ProcessingTool::remember` and `recall`, decision 27).
 
 **One tone mapper per edit** (decision 33, planned with sigmoid's tool). Tone mappers are tools of their own, and at most one tone mapper operation is planned for the background, while its tool is on, on by default on a raw until turned off (decision 115, planned) and once touched on an image that is not a raw (decision 111): the one the edit names, an edit naming none being AgX's, or for a photo with no edit the one a setting chooses. Switching it is one command and one history step; the old tone mapper's values leave the edit, so none waits unseen, and one undo brings them back. Planned with layers: a layer may choose its own tone mapper, any of the three, which replaces the background's within its mask, never stacked on it, and darktable's masked tone-mapper instances import onto such layers.
 
@@ -1975,6 +1975,18 @@ fn follow(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> C
 - **`check::sweep`** calls `follow` for each control at each value of its sweep, refusing a write to the control itself, but its listed fallback (decision 126), to one the tool lacks or outside its range.
 - **Tested.** `testing::Following`, Sample with a grain that writes its size, or a write out of range, to a control Sample lacks, to the grain itself, or a panic, drives the engine's tests; Sample itself has none, so the tests that drive it keep their meaning. The session's tests of real follow writes are Colour calibration's, choosing daylight, and White balance's, a coefficient writing user modified while a Settings option writes none (`a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none`).
 - **Not yet:** the app's pending display applies no follow writes; the app shows them once the session reports them.
+
+#### After another tool's action
+
+Decision 27. Where darktable's GUI writes a module's parameters after another module's button, as orientation's four buttons call crop's `_crop_handle_flip`, the following tool lists the actions in `ProcessingDefinition::follows_actions`, each an `ActionRef { tool, action }` of another tool's, which `check` holds to (never its own; `every_followed_action_exists` holds each to an action its tool runs), and gives its writes, its own controls alone, from its values and the photo before the action:
+
+```rust
+fn after_action(&self, tool: &str, action: &str, values: &Controls, image: &ImageContext)
+    -> Option<Controls> { None }
+```
+
+- **Where it runs:** with the action, never in the session: an action is the client's, run on the values shown (`ProcessingTool::action`), and so are the writes that follow it. The app's `action_writes` adds each following tool's writes after the action's, each in a `SetControls` of its own, the change one `Step`, a step of each tool in one batch; the session runs each tool's `follow` over its own, as for any `SetControls`.
+- **What follows none:** a tool that is off, since a write would turn it on; a reset or a `SetControl` of the acting tool's control, from the panel, the CLI or a script, as darktable hands crop only its buttons.
 
 ### A range that follows other controls
 

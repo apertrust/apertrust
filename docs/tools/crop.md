@@ -10,7 +10,7 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
 
 **Status:** built, in `crates/tools/src/processing/crop.rs`, its frame's maths in `crop/frame.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions); the last aspect is the app's (`crates/app/src/crop.rs`). Its frame on the photo, the Crop photo mode, is `crop/on_photo.rs` ([On the photo](#on-the-photo)).
 
-- Its rows are tests in `crates/tools/tests/crop.rs`, the tool's source and the app's `crates/app/src/tests/crop.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/crop.rs`, the tool's source and the app's `crates/app/src/tests/crop.rs` and `crop_turns.rs`; [Results](#results) gives what they measured.
 - Every row is exact but X4 and X8, whose bounds are darktable's own.
 - Measures and test images are in [README.md](README.md).
 
@@ -45,6 +45,22 @@ darktable keeps the last aspect chosen in its darktablerc and writes it into a c
 - **Shown:** a crop at −1:−1 shows the remembered terms, its Aspect option and flip worked out for them, and Size too while it is on; off, Size stays its defaults' window, a DNG's default user crop or else the whole photo.
 - **Read:** a crop's first write at −1:−1, a control's change, the flip, Size or the rocker turning it on, starts with the remembered terms in the same change and history step: `SetControl` of both before it in one `Step`, or added to its `SetControls` where it lacks them. An Aspect option writes its own terms, as does a typed ratio; a control's reset, the tool's reset and the tool turned off write none, as darktable's reset at the default changes nothing. The engine reads no settings (decision 43).
 - **The CLI** reads none: `apertrust-cli edit FILE --set crop.cx=10` leaves −1:−1, rendered as Freehand, as darktable-cli does.
+
+### Orientation's turns
+
+Orientation's four buttons move the frame with the photo, so it keeps the same part of it, as darktable's `_crop_callback` (`flip.c:511-523`) calls crop's `_crop_handle_flip` (`crop.c:1235-1250`). Crop follows them (`ProcessingDefinition::follows_actions`, decision 27; rule 13): its `after_action` gives the margins after the turn, `turned`, wherever the button runs, its key and the photo's Orientation ▸ too.
+
+| Orientation's action | Left | Right | Top | Bottom |
+| --- | --- | --- | --- | --- |
+| Flip horizontally (`flip_horizontally`) | Right's | Left's | kept | kept |
+| Flip vertically (`flip_vertically`) | kept | kept | Bottom's | Top's |
+| Rotate 90° clockwise (`rotate_cw`) | Bottom's | Top's | Left's | Right's |
+| Rotate 90° anticlockwise (`rotate_ccw`) | Top's | Bottom's | Right's | Left's |
+
+- **darktable's table** maps the operation's fractions (`cx = 1 − cw` and the rest); on the margins as shown it is each margin taking the one of the edge that turns to its own, so a turn and its inverse, and each mirror twice, give them back exactly.
+- **Every margin is written,** in one `SetControls`, so the follow writes leave them as written: darktable's `_commit_box` returns at once inside the `gui_update` that follows (`DT_IN_GUI_UPDATE`), so its crop is stored as mapped, unaligned. The terms are kept: the frame and its input turn together, so a 3:2 frame on a landscape photo lies at 2:3 on the turned one, its way up turned.
+- **One change:** Orientation's `SetControls` and Crop's in one `Step`, a step of each tool in one batch, Orientation's first, which one Undo takes back, as darktable adds the flip's history item and then crop's.
+- **Nothing is written** for a whole frame, which darktable leaves alone (`crop.c:1238-1239`), nor while Crop is off, which a write would turn on; nor by Orientation's reset, nor a script's write of its orientation, which darktable never hands crop.
 
 ## On the photo
 
@@ -83,7 +99,7 @@ The hard ranges are `commit_params`' clamps; darktable's widgets declare 0 to 1 
 
 ## Invariants
 
-A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the flip, the margins' ranges, Size, the Aspect list, a typed ratio, the flip's button and a DNG's user crop. X5, on a layer, comes with layers.
+A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the flip, the margins' ranges, Size, the Aspect list, a typed ratio, the flip's button, a DNG's user crop and Orientation's turns. X5, on a layer, comes with layers.
 
 | Row | What | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- |
@@ -101,6 +117,7 @@ A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the f
 | X12 | A typed ratio | `7:5`, `5/7`, `1.4` and `1,4` give 7:5; `0:3` and `3:0` refused as "number:number", `abc` and `3:` as "a positive number"; in the panel nothing sent, the field in its error state | Exact | CPU; the panel in kittest |
 | X13 | The flip's button | Its state the frame's way up, turning with each press; disabled in Freehand, and at −1:−1 with Freehand remembered; X runs it | Exact | CPU; the panel in kittest |
 | X14 | A DNG's user crop | Off, crop not planned, the photo whole; the defaults made explicit bind the operation's own; turned on by its first write, the margins the user crop's, in Freehand unwritten, at 3:2 fitted as `_commit_box` fits them; the tool's reset brings them back and turns it off | Exact | CPU |
+| X15 | Orientation's turns | After each of the four, at 3:2, 16:9, Freehand and −1:−1 on a landscape and a portrait photo, the export's window on the turned input, mapped back, is the window before; the margins `_crop_handle_flip`'s, which the follow writes leave; a DNG's Crop left at its user crop (X14) turns from it; a turn and its inverse give them back exactly; with Crop off or a whole frame nothing is written and Crop stays off; in the app, a turn with Crop on one `Step` of both tools, the frame shown turned at once, with Crop off Orientation's write alone, and Orientation's reset no margin | The window's truncation to whole pixels and an exact aspect's alignment; else exact | CPU; the app in kittest |
 
 ## Results
 
@@ -112,6 +129,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/crop.rs`, the tool's sou
 | X4 | Holds for `crop-3-2`, `crop-freehand` and `crop-square-0094`; `crop-square-0094`'s right edge one f32 step from the sidecar's, which no f32 margin reaches |
 | X6 | Holds; `crop-3-2-whole` against darktable-cli: mean 0, max 0, 3906 × 2602, 3.7 ms a render (min 3.0) |
 | X7 to X14 | Hold |
+| X15 | Holds; the windows mapped back within the alignment, 2 400 × 3 597 after a quarter turn of 3 600 × 2 400 at 3:2. Not yet compared with darktable-cli's render: the golden harness has no case of Orientation and Crop together, which waits for a sidecar darktable's GUI wrote after the buttons |
 
 The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 ms a render, `crop-3-2` 3.0 ms, each mean 0 and max 0, on two runs.
 
@@ -123,7 +141,7 @@ The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 
 
 ## Gaps
 
-1. **Orientation's turns** do not move the margins yet, darktable's `_crop_callback` (`flip.c:511-523`): after a turn the window keeps its fractions of the turned photo, until #822.
+None.
 
 ## Deliberate differences
 
@@ -132,6 +150,7 @@ The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 
 - **darktable's extra aspects,** which its darktablerc's `plugins/darkroom/clipping/extra_aspect_ratios` entries add to the list (`gui_init`, `crop.c:1303-1348`), are left out: the list is darktable's built-in aspects, and any other is typed.
 - **A typed ratio's terms:** a negative term is refused with the zero's message, where darktable takes it; and terms past 2^24 (16,777,216) once reduced, the operation's range and every whole number an f32 holds exactly, are refused, where darktable takes any `int`.
 - **The flip** is a button at the Aspect row's end, its icon the frame's way up, where darktable's is the quad, with no default key; X is Apertrust's.
+- **Orientation's turns while Crop is off** leave the margins it keeps, a DNG's user crop among them, where darktable moves them and keeps the module off: in Apertrust a write turns a switched tool on (decision 32).
 - **The frame on the photo** is a photo mode chosen by its cursor or button, where darktable shows it while the module has focus; Enter and a double-click inside it leave it, where darktable's double-click does nothing; Esc gives a drag up; the arrows move the focused frame.
 
 ## Design choices
