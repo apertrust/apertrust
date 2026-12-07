@@ -61,14 +61,14 @@ impl App {
         let title = words.text(&apertrust_tools::messages::title(tool));
         match item {
             presets::Item::Default => {
-                let number = self.send_edit(presets::default_settings(tool));
+                let number = self.send_edit(presets::default_settings(tool), ctx);
                 self.pend(number, Pending::ResetTool { tool });
             }
             presets::Item::Apply(name) => match presets::find(&folder, found, &name) {
                 Some(presets::Listed {
                     values: Ok(values), ..
                 }) => {
-                    self.send_edit(presets::apply(tool, &name, values));
+                    self.send_edit(presets::apply(tool, &name, values), ctx);
                     self.shell.presets.choose(tool, &name);
                 }
                 _ => tracing::warn!(target: "settings", "{tool}'s preset {name} cannot be applied"),

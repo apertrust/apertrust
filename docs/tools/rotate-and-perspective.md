@@ -149,7 +149,7 @@ J4 is how the tool matches darktable; the golden cases check the operation again
 
 ## On the photo
 
-From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective). Every action on the photo is a cursor of its own in the well's Geometry group (decisions 104 and 107): Crop (C, with crop's port), Straighten, then Vertical, Horizontal and Rectangle. Their buttons on the tool's rows are second doors to them. None of the four has a default key.
+From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK#page-rotate-perspective). Every action on the photo is a cursor of its own in the well's Geometry group (decisions 104 and 107): Crop (C, built), Straighten, then Vertical, Horizontal and Rectangle. Their buttons on the tool's rows are second doors to them. None of the four has a default key.
 
 **The marks** are the on-photo overlays' one language: white at 80%, 1 point over a 3-point black halo at 40%; hovered or dragged 2 over 6; dashed 4 on 4, the secondary weight, for a structure line beyond its end circles, to the photo's edges; circles for points. No hue tells line kinds apart, where darktable's green, blue and red do: each cursor holds only its own lines, so its name says what they are. The keyboard focus is the one colour, an amber ring.
 
@@ -157,7 +157,7 @@ From the wireframe's [Rotate and perspective board](https://claude.ai/artifact/V
 
 ### Straighten
 
-A `Mode` at the end of the Rotation row and a cursor of the Geometry group, two doors to its Adjust photo mode (decisions 104, 107 and 124): each sends `On`, and `Off` pressed again, the button lit and the cursor chosen exactly while the session says it is on, whoever turned it on. Esc, another cursor or a picker ends it; another photo, another tool's control, its section collapsing, the tool turned off or reset leave it on. Built, with its three gestures and its marks in the tool, through the session's `Gesture`, each reading its points in the operation's output, and in the app its drags, right press and marks (#524). While it is on, the photo is uncropped with its crop area ([The uncropped view](#the-uncropped-view)).
+A `Mode` at the end of the Rotation row and a cursor of the Geometry group, two doors to its Adjust photo mode (decisions 104, 107 and 124): each sends `On`, and `Off` pressed again, the button lit and the cursor chosen exactly while the session says it is on, whoever turned it on. Esc, another cursor, a picker or another tool's control ends it; another photo, its section collapsing, the tool turned off or reset leave it on. Built, with its three gestures and its marks in the tool, through the session's `Gesture`, each reading its points in the operation's output, and in the app its drags, right press and marks (#524). While it is on, the photo is uncropped with its crop area ([The uncropped view](#the-uncropped-view)).
 
 - **A drag inside the crop area** moves it, in Original format alone, as darktable's `crop_adjust` ([the crop area](#on-the-photo)).
 - **A drag elsewhere,** over the photo or the Viewer around it, rotates the photo about its centre: Rotation changes by the angle the pointer sweeps about the photo's centre on screen, taken back to the tool's output as a line is, so a turned or mirrored photo still turns with the pointer, held to −180° to 180°. Live, each move a change; released, one history step, the margins following, merging with the change before it as Rotation's slider does. In Largest area and Off, where the crop area cannot move, a drag anywhere rotates. Apertrust's own gesture: darktable's module rotates only by its slider and its line.
@@ -166,7 +166,7 @@ A `Mode` at the end of the Rotation row and a cursor of the Geometry group, two 
 - **The echo** names either gesture's change, "Rotation adjusted by 1.20° to 3.40°", darktable's toast, while the tool is out of sight (decision 118).
 - **The viewer bar:** "Straighten · drag to rotate · right-drag along a line that should be level or upright · Esc when done"; in Original format "Straighten · drag inside the crop to move it, outside to rotate · right-drag along a line that should be level or upright · Esc when done".
 - **Keys:** Esc leaves the cursor wherever the focus is, a field being typed in or an open list keeping the first Esc, the well showing Select and the photo cropped again; so does a second press of the button. Scroll, pinch and A held zoom and pan, as with every cursor.
-- **Pickers:** turning Straighten on ends a picker on, and a picker turning on ends Straighten; one photo mode on at a time (decision 124). Straighten stays on across photos, and through another tool's change, as darktable's focus does, until Esc, its button or its face again, or another cursor or picker.
+- **Pickers:** turning Straighten on ends a picker on, and a picker turning on ends Straighten; one photo mode on at a time (decision 124). Straighten stays on across photos, as darktable's focus does, until Esc, its button or its face again, another cursor or picker, another tool's change, or the whole edit's reset, a style applied or cleared or a copied edit applied.
 
 ### Vertical, Horizontal and Rectangle
 

@@ -106,6 +106,16 @@ pub enum EndItem<'a> {
         on: Option<bool>,
         enabled: bool,
     },
+    /// An Adjust photo mode's button (decision 124), as a slider row's quad draws one: its
+    /// icon, lit while its photo mode is `on`; its translated name, what screen readers
+    /// say, and its tip, how to use the photo mode, after it in its tooltip.
+    Mode {
+        icon: Icon,
+        name: &'a str,
+        tip: &'a str,
+        on: bool,
+        enabled: bool,
+    },
 }
 
 /// What the user did to an end item this frame.
@@ -239,7 +249,8 @@ pub(super) fn end_width(ui: &Ui, items: &[EndItem]) -> f32 {
         EndItem::Picker(_)
         | EndItem::Icon { .. }
         | EndItem::Menu { .. }
-        | EndItem::Either { .. } => t.sizes.target_of(t.sizes.field),
+        | EndItem::Either { .. }
+        | EndItem::Mode { .. } => t.sizes.target_of(t.sizes.field),
         EndItem::Text { label, .. } => Button::new(label).natural_width(ui),
     });
     let count = items.len() as f32;
@@ -331,6 +342,22 @@ pub(super) fn show_end(ui: &mut Ui, items: Vec<EndItem>) -> Option<(usize, EndAc
                     .enabled(enabled)
                     .show(ui);
                 describe(ui, response.id, Some(&said));
+                (enabled && response.clicked()).then_some(EndAction::Pressed)
+            }
+            EndItem::Mode {
+                icon,
+                name,
+                tip,
+                on,
+                enabled,
+            } => {
+                let response = IconButton::new(icon, name)
+                    .tip_line(tip)
+                    .size(t.sizes.target_of(t.sizes.field))
+                    .toggled(on)
+                    .enabled(enabled)
+                    .show(ui);
+                describe(ui, response.id, Some(tip));
                 (enabled && response.clicked()).then_some(EndAction::Pressed)
             }
         };

@@ -34,17 +34,19 @@
 //! the tool's defaults stay −1:−1, which the operation renders as freehand.
 
 pub mod frame;
+pub mod on_photo;
 
 use apertrust_color::crop::window;
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, ButtonIcon, ChoiceStyle, Control, ControlKind, End, Face, Field, FieldOf, Fields,
-    Group, GroupKind, PresetRow, ProcessingDefinition, Row, Separator, SettingRow, ShortcutDef,
-    Slider, Tab, ToolDefinition, Track, Unit,
+    ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup,
+    End, Face, Field, FieldOf, Fields, Gesture, Group, GroupKind, ModeEnd, PresetRow,
+    ProcessingDefinition, Row, Separator, SettingRow, ShortcutDef, Slider, Surface, Tab,
+    ToolCursor, ToolDefinition, Track, Unit,
 };
-use crate::photo_modes::FrameGrab;
+use crate::photo_modes::{FrameGrab, Mark, OperationGesture, Stage};
 use crate::{
     Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Range, Setting,
     ToolValues, Typed, slider_step,
@@ -52,6 +54,9 @@ use crate::{
 use frame::{UNSET, aspect, aspect_apply, commit_box, frame_of, typed_ratio};
 
 pub struct Crop;
+
+/// Its Adjust photo mode, the frame on the photo, and the mode's cursor.
+pub const MODE: &str = "crop";
 
 /// The operation it drives, and the tool's id.
 pub const CROP: &str = "crop";
@@ -162,13 +167,21 @@ static ROWS: [Row; 4] = [
     Row::Preset {
         preset: ASPECT,
         style: ChoiceStyle::List,
-        end: &[End::Action(ActionEnd {
-            id: FLIP,
-            face: Face::Either(ButtonIcon::Landscape, ButtonIcon::Portrait),
-            menu: &[],
-            reads: &[],
-            unported: false,
-        })],
+        end: &[
+            End::Action(ActionEnd {
+                id: FLIP,
+                face: Face::Either(ButtonIcon::Landscape, ButtonIcon::Portrait),
+                menu: &[],
+                reads: &[],
+                unported: false,
+            }),
+            // The Crop button, its photo mode's door beside its cursor (decision 107).
+            End::Mode(ModeEnd {
+                id: MODE,
+                icon: ButtonIcon::Crop,
+                unported: false,
+            }),
+        ],
     },
     Row::Fields(Fields {
         id: "size",
@@ -209,8 +222,25 @@ static ROWS: [Row; 4] = [
     }),
 ];
 
+/// The Crop cursor (decisions 104 and 124): its photo mode's second door, the first of the
+/// well's Geometry group, on C, darktable's key for the module (`crop.c` 1450).
+const CURSOR: ToolCursor = ToolCursor {
+    cursor: CursorDef {
+        id: MODE,
+        group: CursorGroup::Geometry,
+        icon: "crop",
+        key: Some("C"),
+        order: 100,
+        gestures: &[],
+        surfaces: &[Surface::Viewer],
+        options: &[],
+    },
+    mode: MODE,
+};
+
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
+        cursors: &[CURSOR],
         // The frame's way up on X, Apertrust's own default: darktable gives the quad none.
         shortcuts: &[ShortcutDef {
             action: FLIP,
@@ -255,7 +285,17 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: false,
     publishes: &[],
-    adjust: &[],
+    // Its frame on the photo (decision 124, `on_photo.rs`): the photo uncropped while it is
+    // on, a drag resizing or moving the frame, a right-click resetting it, the Toolbar's
+    // guides inside it where Show guides is on.
+    adjust: &[AdjustDef {
+        id: MODE,
+        operation: CROP,
+        view: Some("uncropped"),
+        gestures: &[Gesture::Area],
+        secondary: &[Gesture::Area],
+        guides: Some(SHOW_GUIDES),
+    }],
     followed: &[],
 };
 
@@ -631,6 +671,44 @@ impl ProcessingTool for Crop {
     fn action_on(&self, action: &str, values: &Controls, image: &ImageContext) -> Option<bool> {
         let [_, _, width, height] = exported(values, image);
         (action == FLIP).then_some(width < height)
+    }
+
+    /// The frame dragged or reset on the photo ([`on_photo::gesture`]).
+    fn gesture(
+        &self,
+        mode: &str,
+        gesture: &OperationGesture,
+        _stage: Stage,
+        values: &Controls,
+        image: &ImageContext,
+    ) -> Option<Controls> {
+        (mode == MODE).then(|| on_photo::gesture(gesture, values, image))?
+    }
+
+    /// Its defaults, a whole frame, but the aspect's terms, which its Aspect row shows
+    /// while it is off.
+    fn off_values(&self, values: &Controls, image: &ImageContext) -> Controls {
+        let mut off = self.defaults(image);
+        for term in REMEMBERED {
+            if let Some(value) = values.get(term) {
+                off.set(term, value.clone());
+            }
+        }
+        off
+    }
+
+    /// The frame, with its size and aspect ([`on_photo::marks`]).
+    fn marks(
+        &self,
+        mode: &str,
+        values: Option<&Controls>,
+        _under_way: Option<&OperationGesture>,
+        image: &ImageContext,
+    ) -> Vec<Mark> {
+        if mode != MODE {
+            return Vec::new();
+        }
+        on_photo::marks(values, image)
     }
 
     /// darktable's `gui_changed` for a margin, `_aspect_apply` from the edge it moved then

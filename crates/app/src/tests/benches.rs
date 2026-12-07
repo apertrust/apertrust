@@ -267,6 +267,14 @@ pub(super) fn titles(tab: usize) -> Vec<String> {
         .collect()
 }
 
+/// Whether a button named `name` is drawn: one at least, as a tool's header and Crop's
+/// button at its Aspect row's end are both "Crop".
+pub(super) fn has_button<T>(harness: &Harness<'_, T>, name: &str) -> bool {
+    (harness.query_all_by_role_and_label(Role::Button, name))
+        .next()
+        .is_some()
+}
+
 /// Whether `tab` draws the no-photo state: each of its tools' sections, their resets
 /// and every control disabled, and Scopes with no graph. Panics saying what differs.
 pub(super) fn draws_no_photo(harness: &Harness<'_, Editing>, tab: usize) {
@@ -278,7 +286,7 @@ pub(super) fn draws_no_photo(harness: &Harness<'_, Editing>, tab: usize) {
         "tab {tab}"
     );
     for title in titles(tab) {
-        harness.get_by_role_and_label(Role::Button, &title);
+        assert!(has_button(harness, &title), "{title}'s header");
         let reset = format!("Reset {title}");
         let reset = harness.get_by_role_and_label(Role::Button, &reset);
         assert!(reset.accesskit_node().is_disabled(), "{title}'s reset");
@@ -798,7 +806,8 @@ impl Bench {
     /// A change of the photo's edit sent, as Reset sends it ([`App::send_edit`]), its
     /// write not yet confirmed: returns its number.
     pub(super) fn change_edit(&mut self) -> u64 {
-        self.app.send_edit(Command::Reset)
+        self.app
+            .send_edit(Command::Reset, &egui::Context::default())
     }
 
     /// The session reports the photo's edit written through the command `through`.

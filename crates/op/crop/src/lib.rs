@@ -56,7 +56,8 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     // darktable leaves it off on a new photo.
     default_enabled: false,
-    photo_mode_views: &[],
+    // Crop's (decision 124): the photo uncropped ([`Crop::geometry`]).
+    photo_mode_views: &[UNCROPPED],
     provenance: Some(Provenance {
         darktable_module: "crop",
         release: "5.6.2",
@@ -235,11 +236,20 @@ impl Operation for Crop {
         })
     }
 
-    /// Its maps, none where the window keeps every input whole.
+    /// Its maps, none where the window keeps every input whole, and none under the
+    /// [`UNCROPPED`] view, the photo uncropped while Crop's frame is edited on it.
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
+        if image.photo_mode_view(MANIFEST.id) == Some(UNCROPPED) {
+            return None;
+        }
         CropGeometry::of(params, image).map(|geometry| Box::new(geometry) as Box<dyn Geometry>)
     }
 }
+
+/// The view of Crop's Adjust photo mode, under which the viewport shows the photo
+/// uncropped, as darktable's focused module takes the whole image (`crop.c` 625–632;
+/// decision 124, [`Manifest::photo_mode_views`]); an export, a thumbnail and a still crop.
+pub const UNCROPPED: &str = "uncropped";
 
 #[cfg(test)]
 mod tests {
@@ -275,6 +285,24 @@ mod tests {
         assert_eq!(frame(&defaults), [0.0, 0.0, 1.0, 1.0]);
         assert_eq!(aspect(&defaults), [-1, -1]);
         assert!(!Crop.manifest().default_enabled);
+    }
+
+    /// Under Crop's `uncropped` view, the viewport's while its frame is edited, the photo
+    /// is uncropped; another operation's view, and an export, crop.
+    #[test]
+    fn the_uncropped_view_keeps_the_photo_whole() {
+        let viewing = |operation: &str| ImageContext {
+            photo_mode: Some(apertrust_plugin::PhotoModeView {
+                operation: operation.to_owned(),
+                view: Some(UNCROPPED.to_owned()),
+            }),
+            ..viewport()
+        };
+        assert!(MANIFEST.photo_mode_views.contains(&UNCROPPED));
+        let cropped = params([0.1, 0.2, 0.8, 0.9], [0, 0]);
+        assert!(Crop.geometry(&cropped, &viewing("crop")).is_none());
+        assert!(Crop.geometry(&cropped, &viewing("ashift")).is_some());
+        assert!(Crop.geometry(&cropped, &export()).is_some());
     }
 
     #[test]

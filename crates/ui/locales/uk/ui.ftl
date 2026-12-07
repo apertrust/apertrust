@@ -1735,6 +1735,9 @@ picker-off-tool-off = { $tool } вимкнено
 picker-off-section = { $tool } згорнуто
 picker-off-history = змінено історію
 picker-off-reset = редагування скинуто
+picker-off-style = застосовано { $style }
+picker-off-edit-applied = застосовано скопійоване редагування
+picker-off-style-cleared = прибрано { $style }
 picker-off-reference = еталон очищено
 
 ## Колодязь курсорів (docs/cursors.md, The well).

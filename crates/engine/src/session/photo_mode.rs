@@ -32,7 +32,7 @@ use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stag
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::pickers::PickerEffect;
-use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource};
+use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource, values};
 use crate::edit;
 use crate::picker::{PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
 use crate::pipeline::{self, Map};
@@ -47,6 +47,19 @@ pub(super) struct PhotoModes {
     drag: Option<Drag>,
     /// The photo mode [`Event::PhotoMode`] last told.
     told: Option<PhotoModeOn>,
+    /// Whether the `Step` applied now is a gesture's writes, which are set together
+    /// ([`PhotoModes::writing`]).
+    writing: bool,
+}
+
+impl PhotoModes {
+    /// Whether the `Step` applied now is an Adjust photo mode's gesture's writes, which
+    /// [`Engine::apply_step`] sets together, each checked against the others' new values, so
+    /// a frame dragged far in one step is never checked against the margins it is leaving;
+    /// a client's `Step` applies in order.
+    pub(super) fn writing(&self) -> bool {
+        self.writing
+    }
 }
 
 /// A drag of the Adjust photo mode on, under way.
@@ -162,7 +175,7 @@ impl Engine {
         } = gesture;
         // A step from the same press goes on with the drag, its press where it was mapped as
         // it began, before its steps moved the geometry, with the keys held then; any other
-        // begins one.
+        // begins one, from the tool's values, or what it shows while it is off.
         let (began, from, stage, keys) = match self.photo_modes.drag.take() {
             Some(Drag {
                 press: pressed,
@@ -173,7 +186,10 @@ impl Engine {
                 under_way: OperationGesture::Drag { secondary: was, .. },
             }) if pressed == press && was == secondary => (began, from, stage, keys),
             _ => (
-                open.edit.every(tool, &open.image),
+                match open.edit.every(tool, &open.image) {
+                    every if open.edit.is_on(tool) => every,
+                    every => tool.off_values(&every, &open.image),
+                },
                 around.at(press),
                 around.stage,
                 keys,
@@ -188,7 +204,9 @@ impl Engine {
             border: around.border(border),
             done,
         };
-        let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &open.image);
+        // The photo's context as the tool's code is handed it, with its stage.
+        let image = values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+        let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &image);
         let gesture_on = (open.gesture.as_ref()).is_some_and(|under_way| under_way.tool == id);
         if !done {
             self.photo_modes.drag = Some(Drag {
@@ -228,7 +246,10 @@ impl Engine {
             note: None,
             commands,
         };
-        self.apply_edit(step, at)
+        self.photo_modes.writing = true;
+        let applied = self.apply_edit(step, at);
+        self.photo_modes.writing = false;
+        applied
     }
 
     /// The live frame's geometries around `operation`, a photo mode's, as the shown edit
@@ -276,7 +297,8 @@ impl Engine {
         };
         let values = (open.edit.is_on(tool)).then(|| open.edit.every(tool, &open.image));
         let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
-        let marks = tool.marks(adjust.id, values.as_ref(), under_way.as_ref(), &open.image);
+        let image = values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+        let marks = tool.marks(adjust.id, values.as_ref(), under_way.as_ref(), &image);
         let finite = |point: &[f32; 2]| point.iter().all(|v| v.is_finite());
         (marks.into_iter())
             .map(|mark| Mark {

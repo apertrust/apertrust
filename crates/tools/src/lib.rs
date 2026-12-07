@@ -530,10 +530,12 @@ pub trait ProcessingTool: Send + Sync {
     /// drag's steps one change its release completes, one history step, and the follow
     /// writes after them. `gesture`'s points are at the photo mode's operation, its input
     /// and output as the live frame plans them, whose sizes `stage` gives; `values` are every
-    /// control, the edit's over the defaults, as the drag began, so each step of a drag is
-    /// worked from the same start and the last one alone counts. Pure, as [`Self::bind`]
-    /// is, so the tool's tests drive it with points and no GPU. `None`, as provided, for a
-    /// gesture that writes nothing, as a step that would leave a crop area too small.
+    /// control, the edit's over the defaults, or [`Self::off_values`] while the tool is off,
+    /// as the drag began, so each step of a drag is worked from the same start and the last
+    /// one alone counts; `image` is the photo's context with the tool's stage, as its other
+    /// code reads it. Pure, as [`Self::bind`] is, so the tool's tests drive it with points
+    /// and no GPU. `None`, as provided, for a gesture that writes nothing, as a step that
+    /// would leave a crop area too small, or a right-click on Crop's frame already reset.
     fn gesture(
         &self,
         _mode: &str,
@@ -545,14 +547,23 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
+    /// The controls a gesture of its Adjust photo mode starts from while the tool is off
+    /// ([`Self::gesture`]), from `values`, every control it keeps, the edit's over the
+    /// defaults: what its page shows then, its defaults (decision 32), as provided. Crop
+    /// keeps its aspect's terms, which its Aspect row shows while it is off.
+    fn off_values(&self, _values: &Controls, image: &ImageContext) -> Controls {
+        self.defaults(image)
+    }
+
     /// The tool's controls on the photo while its Adjust photo mode `mode` is on (decision
     /// 124), in its operation's output, 0 to 1 across it, which the session maps forward
     /// to the photo as the viewport shows it and sends with the photo mode: Rotate and
-    /// perspective's crop area, and the line Straighten draws. `values` are every control,
-    /// the edit's over the defaults, `None` while the tool is off, whose controls are then
-    /// on the photo only as a gesture under way draws them; `under_way` is the drag still
-    /// held, its points as [`Self::gesture`] reads them. Pure, as [`Self::bind`] is. None,
-    /// as provided.
+    /// perspective's crop area, the line Straighten draws, and Crop's frame with its words.
+    /// `values` are every control, the edit's over the defaults, `None` while the tool is
+    /// off, whose controls are then on the photo only as a gesture under way draws them, or
+    /// as the tool's off state, Crop's the whole photo's frame with its words; `under_way`
+    /// is the drag still held, its points as [`Self::gesture`] reads them; `image` as there.
+    /// Pure, as [`Self::bind`] is. None, as provided.
     fn marks(
         &self,
         _mode: &str,

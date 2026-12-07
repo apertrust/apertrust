@@ -46,12 +46,14 @@ use apertrust_engine::session::photo_modes::{
     FrameGrab, Keys, LEAST_LINE, Mark, MarkLabel, PhotoGesture, Shape, Style, frame_grab,
 };
 use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
+use apertrust_plugin::ImageContext;
 use apertrust_tools::{AdjustDef, ProcessingTool, Row};
+use apertrust_ui::components::keep_keys;
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{self, Grip, Overlay, Weight};
 use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Mode, Translator};
-use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Response, Sense, pos2};
+use eframe::egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect, Response, Sense, pos2};
 use egui::accesskit::Role;
 
 use crate::pickers;
@@ -158,6 +160,11 @@ pub struct Step {
     pub first: bool,
     /// Whether it is the release.
     pub done: bool,
+    /// Whether its press went down on what a frame's drag takes, a corner, an edge or
+    /// inside it, as the arrows' nudge always does, or is the secondary press, whose
+    /// reset takes the frame wherever it went down: a new crop's first such gesture
+    /// starts from the last aspect chosen, one elsewhere writes nothing.
+    pub framed: bool,
 }
 
 /// The gestures the presses on `response`, the area [`press_area`] registered, made this
@@ -245,11 +252,16 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         // A line too short to straighten changes nothing.
         let short = on.adjust.draws_line(p.secondary) && p.origin.distance(to) < LEAST_LINE;
         let to = if short { p.from } else { at(to) };
-        if dragged && takes(on.adjust, p.secondary) {
+        // A secondary press that draws no line is a click of its own, as Crop's
+        // right-click resetting its frame: sent at its release as a drag of no length.
+        let clicked = p.secondary && !on.adjust.draws_line(true);
+        let to = if clicked && !dragged { p.from } else { to };
+        if (dragged || clicked) && takes(on.adjust, p.secondary) {
             sent.push(Step {
                 gesture: drag(&p, to),
                 first: p.last.is_none(),
                 done: true,
+                framed: p.frame.is_some() || p.secondary,
             });
         }
     } else if let (Some(p), Some(pos)) = (press.as_mut(), pos)
@@ -261,6 +273,7 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
                 gesture: drag(p, at(pos)),
                 first: p.last.is_none(),
                 done: false,
+                framed: p.frame.is_some() || p.secondary,
             });
             p.last = Some(pos);
         } else {
@@ -304,6 +317,83 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         None => d.remove::<Press>(key),
     });
     sent
+}
+
+/// Whether a drag under way has gone past the click's 6 points, its steps sent.
+pub fn dragging(ctx: &egui::Context) -> bool {
+    let press: Option<Press> = ctx.data(|d| d.get_temp(press_key()));
+    press.is_some_and(|press| press.last.is_some())
+}
+
+/// Whether Esc gives up the drag under way this frame (`docs/cursors.md`, Photo modes):
+/// its press forgotten, so its release sends nothing, for the session to put its tool back
+/// as it stood (`Command::CancelGesture`), the photo mode staying on.
+pub fn gives_up(ui: &egui::Ui) -> bool {
+    let esc = ui.input(|i| i.key_pressed(Key::Escape) && i.modifiers.is_none());
+    let gives_up = esc && dragging(ui.ctx());
+    if gives_up {
+        let_go(ui.ctx());
+    }
+    gives_up
+}
+
+/// Whether the person leaves a photo mode whose marks hold a frame, Crop's, this frame
+/// (`docs/cursors.md`, Photo modes): Enter with nothing focused but the photo or the
+/// frame's own node ([`name_marks`]), now or as the last frame ended, `enter_kept` false
+/// ([`crate::Shell::find_keys`]), since a field typed in lets the focus go at its own
+/// Enter, before the Viewer is drawn; or a double-click inside the frame on `response`,
+/// the area [`press_area`] registered. Each drag was a step at its release: leaving
+/// commits nothing.
+pub fn leaves(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>, enter_kept: bool) -> bool {
+    if frame(on.marks).is_none() {
+        return false;
+    }
+    let focused = ui.ctx().memory(|m| m.focused());
+    let free = !enter_kept
+        && focused.is_none_or(|id| id == frame_id() || id == crate::zoom::photo_view_id());
+    let enter = free && ui.input(|i| i.key_pressed(Key::Enter) && i.modifiers.is_none());
+    let inside = (response.interact_pointer_pos()).is_some_and(|pos| {
+        let at = crate::viewer::photo_point(on.photo, pos);
+        framed(on.marks, at, border(on.photo)).is_some_and(|grab| grab != FrameGrab::NONE)
+    });
+    enter || (response.double_clicked() && inside)
+}
+
+/// The id of the node of a frame on the photo, which takes the focus and the arrows.
+pub fn frame_id() -> egui::Id {
+    id().with("frame")
+}
+
+/// The move the arrows ask of the frame among `marks` while its node has the focus, placed
+/// over `photo`: a drag of its centre by a screen pixel, ten with Shift, sent as one
+/// gesture with no keys of a drag's, so Shift locks no side.
+pub fn nudge(ui: &egui::Ui, photo: Rect, marks: &[Mark]) -> Option<PhotoGesture> {
+    let ctx = ui.ctx();
+    if !ctx.memory(|m| m.has_focus(frame_id())) {
+        return None;
+    }
+    let frame = frame(marks)?;
+    let (step, shift) = ui.input(|i| {
+        let by = |key, step: [f32; 2]| i.key_pressed(key).then_some(step);
+        let step = (by(Key::ArrowLeft, [-1.0, 0.0]))
+            .or_else(|| by(Key::ArrowRight, [1.0, 0.0]))
+            .or_else(|| by(Key::ArrowUp, [0.0, -1.0]))
+            .or_else(|| by(Key::ArrowDown, [0.0, 1.0]));
+        (step, i.modifiers.shift)
+    });
+    let [dx, dy] = step?;
+    // A screen pixel in points, as the photo is drawn.
+    let by = if shift { 10.0 } else { 1.0 } / ctx.pixels_per_point();
+    let size = photo.size().max(egui::vec2(1.0, 1.0));
+    let from = [frame.center().x, frame.center().y];
+    let to = [from[0] + dx * by / size.x, from[1] + dy * by / size.y];
+    Some(PhotoGesture::Drag {
+        from,
+        to,
+        secondary: false,
+        keys: Keys::default(),
+        border: [0.0; 2],
+    })
 }
 
 /// [`BORDER`] in the shares of the whole photo drawn at `photo`, across and down.
@@ -434,20 +524,29 @@ pub fn paint(
     }
     for mark in marks {
         if let (Shape::Outline(corners), Some(label)) = (&mark.shape, &mark.label) {
-            overlay.centred_label(bounds(corners), &label_lines(label, words), shown);
+            let lines = label_lines(label, words, false);
+            overlay.centred_label(bounds(corners), &lines, shown);
         }
     }
 }
 
-/// `label`'s lines in `words`, each message with its numbers.
-fn label_lines(label: &MarkLabel, words: &Translator) -> Vec<String> {
+/// `label`'s lines in `words`, each message with its numbers; `spoken`, for screen
+/// readers, each by its `-spoken` message where the locale has one, "4179 by 2786
+/// pixels" for "4179 × 2786 px".
+fn label_lines(label: &MarkLabel, words: &Translator, spoken: bool) -> Vec<String> {
     (label.lines.iter())
         .map(|line| {
             let mut args = Args::new();
             for (name, value) in &line.args {
                 args.set(name.clone(), f64::from(*value));
             }
-            words.text_with(&line.id, Some(&args))
+            let said = format!("{}-spoken", line.id);
+            let id = if spoken && words.has(&said) {
+                &said
+            } else {
+                &line.id
+            };
+            words.text_with(id, Some(&args))
         })
         .collect()
 }
@@ -470,9 +569,10 @@ fn bounds(corners: &[[f32; 2]]) -> Rect {
 
 /// Names `marks` to screen readers, each a node over where it is drawn inside `area`, the
 /// photo area shown, placed over `photo`, the whole photo: by its style, a crop area, a
-/// line or an outline, its value where it lies in percent of the photo, a line's from its
-/// start to its end, an outline's from its box's top left to its bottom right. A mark
-/// wholly out of the part shown has none.
+/// frame, a line or an outline, its value its label's words where it has them, else where
+/// it lies in percent of the photo, a line's from its start to its end, an outline's from
+/// its box's top left to its bottom right. A frame's node takes the focus, after the
+/// photo's, and the arrows ([`nudge`]). A mark wholly out of the part shown has none.
 pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
     let words = apertrust_ui::translator(ui.ctx());
     let percent = |share: f32| words.format_number(f64::from((share * 100.0).round()), 0, false);
@@ -499,14 +599,30 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
         if !rect.is_positive() {
             continue;
         }
-        let response = ui.interact(rect, id().with(("mark", i)), Sense::hover());
+        // A frame's node takes the focus after the photo's, and the arrows ([`nudge`]).
+        let response = if mark.style == Style::Frame {
+            let keeps = egui::EventFilter {
+                horizontal_arrows: true,
+                vertical_arrows: true,
+                ..Default::default()
+            };
+            keep_keys(ui.ctx(), frame_id(), keeps);
+            ui.interact(rect, frame_id(), Sense::focusable_noninteractive())
+        } else {
+            ui.interact(rect, id().with(("mark", i)), Sense::hover())
+        };
         let mut args = Args::new();
         args.set("left", percent(start[0]));
         args.set("top", percent(start[1]));
         args.set("right", percent(end[0]));
         args.set("bottom", percent(end[1]));
         let label = words.text(name);
-        let value = words.text_with("photo-mark-at", Some(&args));
+        // Its words spoken where it has them, "4179 by 2786 pixels, 3:2", else where it
+        // lies.
+        let value = match &mark.label {
+            Some(said) => label_lines(said, &words, true).join(", "),
+            None => words.text_with("photo-mark-at", Some(&args)),
+        };
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Group, true, &label));
         (ui.ctx()).accesskit_node_builder(response.id, |node| node.set_value(value));
     }
@@ -548,8 +664,16 @@ impl Said {
     }
 
     /// Says what the gesture let go changed, once `values` include its release, of its
-    /// tool among `tools`.
-    pub fn update(&mut self, values: &Values, tools: &[&dyn ProcessingTool], words: &Translator) {
+    /// tool among `tools`: its title and its summary where the tool sums up its values on
+    /// `image`, the photo's, "Crop 4179 × 2786", as its History line does; else its
+    /// sliders changed.
+    pub fn update(
+        &mut self,
+        values: &Values,
+        tools: &[&dyn ProcessingTool],
+        image: &ImageContext,
+        words: &Translator,
+    ) {
         if self.done.is_none_or(|done| values.through < done) {
             return;
         }
@@ -564,6 +688,20 @@ impl Said {
             return;
         };
         let definition = found.definition();
+        let state = values.tools.iter().find(|state| state.tool == tool);
+        let summary = state.and_then(|state| {
+            let image = image.with_stage(state.stage);
+            found.summary(&crate::mirror::pending::values(state), &image)
+        });
+        if let Some((id, numbers)) = summary {
+            let mut args = Args::new();
+            for (name, value) in numbers {
+                args.set(name, f64::from(value));
+            }
+            let title = words.text(&apertrust_tools::messages::title(tool));
+            self.text = format!("{title} {}", words.text_with(id, Some(&args)));
+            return;
+        }
         let sliders = definition.rows().filter_map(|row| match row {
             Row::Slider(slider) => Some(slider.control),
             _ => None,

@@ -55,6 +55,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
 | `primaries-menu` | Lucide's `list-restart`: AgX's Reset primaries menu (decision 107) |
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107), as `raw` is Edit's Raw tab at 22 points |
+| `crop` | Lucide's `crop`: Crop's cursor and its photo mode's button (decision 124) |
 | `straighten`, `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's cursors (decision 107), a tilted line over a dotted level one with the angle between them, two converging uprights, two converging levels and a grid's four lines |
 | `swatch-book` | Lucide's `swatch-book`: the mark of each style applied to the active photo, in the Styles tool |
 | `history` | Lucide's `rotate-ccw-clock`, its arrow removed |

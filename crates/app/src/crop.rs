@@ -26,11 +26,14 @@
 
 use std::borrow::Cow;
 
-use apertrust_engine::session::{Command, ControlValue, StepSource, ToolState, Values};
+use apertrust_engine::session::photo_modes::Mark;
+use apertrust_engine::session::{
+    Command, ControlValue, PhotoModeRef, StepSource, ToolState, Values,
+};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::crop::frame::UNSET;
 pub(crate) use apertrust_tools::processing::crop::{ASPECT, CROP};
-use apertrust_tools::processing::crop::{ASPECTS, Crop, FLIP, REMEMBERED, ratio};
+use apertrust_tools::processing::crop::{ASPECTS, Crop, FLIP, MODE, REMEMBERED, on_photo, ratio};
 use apertrust_tools::{Controls, ProcessingTool};
 
 use crate::actions;
@@ -172,22 +175,8 @@ pub(crate) fn starting(
     let terms = REMEMBERED
         .into_iter()
         .zip(remembered(settings).map(ControlValue::Number));
-    let shown = terms
-        .clone()
-        .map(|(control, value)| Pending::Control {
-            tool: CROP,
-            control,
-            value,
-        })
-        .collect();
-    let first = || {
-        terms.clone().map(|(control, value)| Command::SetControl {
-            tool: CROP.to_owned(),
-            control: control.to_owned(),
-            value,
-            done: false,
-        })
-    };
+    let shown = terms_shown(settings);
+    let first = || terms_written(settings);
     // `writes` has classified it: what is left is how each kind takes the terms.
     let command = match command {
         Command::SetControls { tool, mut values } => {
@@ -213,11 +202,90 @@ pub(crate) fn starting(
         command => Command::Step {
             source: StepSource::You,
             note: None,
-            commands: first().chain([command]).collect(),
+            commands: first().into_iter().chain([command]).collect(),
         },
     };
     (command, shown)
 }
+
+/// The remembered terms written, each a gesture's `SetControl`, so the change goes on.
+fn terms_written(settings: &ToolSettings) -> Vec<Command> {
+    (REMEMBERED.into_iter())
+        .zip(remembered(settings).map(ControlValue::Number))
+        .map(|(control, value)| Command::SetControl {
+            tool: CROP.to_owned(),
+            control: control.to_owned(),
+            value,
+            done: false,
+        })
+        .collect()
+}
+
+/// The remembered terms, as [`starting`] writes them, to show until a report includes them.
+fn terms_shown(settings: &ToolSettings) -> Vec<Pending> {
+    (REMEMBERED.into_iter())
+        .zip(remembered(settings).map(ControlValue::Number))
+        .map(|(control, value)| Pending::Control {
+            tool: CROP,
+            control,
+            value,
+        })
+        .collect()
+}
+
+/// The change a new crop's first gesture on the photo starts with, where `mode` is Crop's
+/// frame and `values` shows Crop at −1:−1: the remembered terms, a gesture's writes, so the
+/// drag after them goes on as one change from the last aspect chosen; with the terms, to
+/// show until a report includes them. None for another photo mode, or a crop with terms.
+pub(crate) fn before_gesture(
+    mode: Option<PhotoModeRef>,
+    values: &Values,
+    settings: &ToolSettings,
+) -> Option<(Command, Vec<Pending>)> {
+    if mode != Some(FRAME) || !unset(values) {
+        return None;
+    }
+    let step = Command::Step {
+        source: StepSource::You,
+        note: None,
+        commands: terms_written(settings),
+    };
+    Some((step, terms_shown(settings)))
+}
+
+/// `marks`, the session's for the photo mode `mode`, as the Viewer shows them: Crop's
+/// frame, where `mode` is it and `values` shows Crop at −1:−1, at the remembered terms as
+/// their writes and follow writes leave it once [`before_gesture`] sends them, term after
+/// term, so the frame a new crop's first drag starts from is the one shown and its press is
+/// read against it; any other marks as they are. Crop is the last operation that moves
+/// pixels, so its frame's shares are the photo's as the viewport shows it.
+pub(crate) fn shown_marks<'m>(
+    marks: &'m [Mark],
+    mode: Option<PhotoModeRef>,
+    values: &Values,
+    settings: &ToolSettings,
+    image: &ImageContext,
+) -> Cow<'m, [Mark]> {
+    let state = values.tools.iter().find(|state| state.tool == CROP);
+    let (Some(state), true, true) = (state, mode == Some(FRAME), unset(values)) else {
+        return Cow::Borrowed(marks);
+    };
+    let image = &*image.with_stage(state.stage);
+    let mut controls = self::values(state);
+    for (term, value) in REMEMBERED.into_iter().zip(remembered(settings)) {
+        controls.set(term, ControlValue::Number(value));
+        for (control, write) in Crop.follow(term, &controls, image).iter() {
+            controls.set(control, write.clone());
+        }
+    }
+    Cow::Owned(on_photo::marks(Some(&controls), image))
+}
+
+/// Crop's Adjust photo mode, its frame on the photo (`docs/tools/crop.md`, On the photo).
+pub(crate) const FRAME: PhotoModeRef = PhotoModeRef::Tool {
+    tool: CROP,
+    mode: MODE,
+};
 
 /// Whether `command` writes one of Crop's controls or turns it on, itself or within a
 /// `Step`: what a crop at −1:−1 starts at the remembered terms with. A control's reset

@@ -333,6 +333,10 @@ pub enum Ended {
     ReferenceCleared,
     /// The whole edit reset.
     Reset,
+    /// A style applied, by its name, or a copied edit (`None`).
+    Applied(Option<String>),
+    /// A style cleared, by its name.
+    Cleared(String),
 }
 
 /// Why `command`, sent while a picker of `tool` is on, turns it off in the session, where
@@ -366,6 +370,66 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
         Command::Reset => Some(Ended::Reset),
         Command::Step { commands, .. } => commands.iter().find_map(|c| ending_of(c, tool)),
         _ => None,
+    }
+}
+
+/// Why `command`, about to be sent while the Adjust photo mode of `own` is on, ends it
+/// first (`docs/cursors.md`, Adjust photo modes): a write of another tool, a control's
+/// value, several at once, a reset, a preset or its rocker, from the Tools panel, a key or
+/// a menu, or of the whole edit, its reset, a style applied or cleared or a copied edit applied, as
+/// darktable's module losing focus says the person started on something else. Its own
+/// tool's controls keep it on, and so do the history's moves; the engine's follow writes
+/// are never sent.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each command classified by name (decision 119)"
+)]
+pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
+    match command {
+        Command::SetControl { tool, .. }
+        | Command::SetControls { tool, .. }
+        | Command::ResetControl { tool, .. }
+        | Command::ResetTool { tool }
+        | Command::SetTool { tool, .. }
+        | Command::Enable { tool, .. }
+        | Command::Keep { tool, .. }
+        | Command::ApplyPreset { tool, .. } => (tool != own).then(|| Ended::Tool(tool.clone())),
+        Command::Step { commands, .. } => commands.iter().find_map(|c| left_by(c, own)),
+        Command::Reset => Some(Ended::Reset),
+        Command::ApplyStyle { name, .. } => Some(Ended::Applied(Some(name.clone()))),
+        Command::ApplyEdit { .. } => Some(Ended::Applied(None)),
+        Command::ClearStyle { name, .. } => Some(Ended::Cleared(name.clone())),
+        Command::CancelGesture { .. }
+        | Command::Undo
+        | Command::Redo
+        | Command::GoTo { .. }
+        | Command::Compress { .. }
+        | Command::Truncate { .. }
+        | Command::DiscardHistory
+        | Command::Open(_)
+        | Command::Close
+        | Command::Resize { .. }
+        | Command::View(_)
+        | Command::FreeMemory
+        | Command::Set { .. }
+        | Command::Rate { .. }
+        | Command::SetMetadata { .. }
+        | Command::RenameCopy { .. }
+        | Command::UndoBatch { .. }
+        | Command::Hide { .. }
+        | Command::RetrySave
+        | Command::Scopes(_)
+        | Command::WarpInterpolator(_)
+        | Command::PhotoMode(_)
+        | Command::CancelJob { .. }
+        | Command::RetryJob { .. }
+        | Command::Export { .. }
+        | Command::PreviewExport { .. }
+        | Command::Summarise { .. }
+        | Command::Library(_)
+        | Command::Selection(_)
+        | Command::Cache(_)
+        | Command::Test(_) => None,
     }
 }
 
@@ -777,6 +841,11 @@ pub fn turned_words(
         Some(Ended::Closed(tool)) => Some(with("picker-off-section", "tool", title(tool))),
         Some(Ended::History) => Some(words.text("picker-off-history")),
         Some(Ended::Reset) => Some(words.text("picker-off-reset")),
+        Some(Ended::Applied(Some(style))) => Some(with("picker-off-style", "style", style.clone())),
+        Some(Ended::Applied(None)) => Some(words.text("picker-off-edit-applied")),
+        Some(Ended::Cleared(style)) => {
+            Some(with("picker-off-style-cleared", "style", style.clone()))
+        }
         Some(Ended::ReferenceCleared) => Some(words.text("picker-off-reference")),
         Some(Ended::Asked) | None => None,
     };
@@ -863,7 +932,7 @@ impl Well {
             let active = mode.active(group.group);
             let cursors: Vec<Shown> = (group.cursors.iter())
                 .map(|entry| {
-                    let (name, how) = words_of(entry, cx);
+                    let (name, how) = words_of(entry, cx, os);
                     Shown {
                         cursor: entry.cursor,
                         icon: icon(entry.def.icon),
@@ -955,8 +1024,13 @@ pub enum Answer {
 
 /// A cursor's name and what a press with it does: the app's `cursor-<id>` and
 /// `cursor-<id>-how`; a tool's `tool-<tool>-cursor-<cursor>` and its `-how`, or, where its
-/// picker's words follow a setting, the picker's promise for it (decision 88).
-fn words_of(entry: &Entry, cx: &Context) -> (String, Option<String>) {
+/// picker's words follow a setting, the picker's promise for it (decision 88). A tool's
+/// `-how` is given `$command`, Cmd on the Mac, `os`, and Ctrl elsewhere.
+fn words_of(
+    entry: &Entry,
+    cx: &Context,
+    os: egui::os::OperatingSystem,
+) -> (String, Option<String>) {
     let words = cx.words;
     let (Owner::Tool(tool), Some(picker)) = (entry.cursor.owner, entry.mode) else {
         let id = format!("cursor-{}", entry.cursor.id);
@@ -976,13 +1050,23 @@ fn words_of(entry: &Entry, cx: &Context) -> (String, Option<String>) {
             "promise",
         )
     });
-    let how = follows.unwrap_or_else(|| {
-        words.text(&apertrust_tools::messages::cursor_how(
-            tool,
-            entry.cursor.id,
-        ))
-    });
+    let how = follows.unwrap_or_else(|| tool_how(words, tool, entry.cursor.id, os));
     (name, Some(how))
+}
+
+/// What a press with the tool's cursor `cursor` does, its `-how`, given `$command`: Cmd on
+/// the Mac, `os`, and Ctrl elsewhere. Its photo mode's button at a row's end says the same.
+pub(crate) fn tool_how(
+    words: &Translator,
+    tool: &str,
+    cursor: &str,
+    os: egui::os::OperatingSystem,
+) -> String {
+    let mut args = Args::new();
+    let mac = os == egui::os::OperatingSystem::Mac;
+    args.set("command", if mac { "Cmd" } else { "Ctrl" });
+    let id = apertrust_tools::messages::cursor_how(tool, cursor);
+    words.text_with(&id, Some(&args))
 }
 
 /// The design system's icon of `name`, a cursor's `CursorDef::icon`.

@@ -54,24 +54,34 @@ fn lit(harness: &Harness<'_, Bench>) -> bool {
     button.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
 }
 
-/// Whether Straighten's cursor is chosen, the well showing its face checked.
+/// Whether Straighten's cursor is chosen, the well showing its face checked; Crop's is
+/// the Geometry group's face while neither is chosen.
 fn chosen(harness: &Harness<'_, Bench>) -> bool {
-    let face = harness.get_by_role_and_label(Role::RadioButton, "Straighten");
-    let checked = face.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True);
+    let face = harness.query_by_role_and_label(Role::RadioButton, "Straighten");
+    let checked = face.is_some_and(|face| {
+        face.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    });
     let mode = harness.state().shell.cursors.mode.chosen() == STRAIGHTEN_CURSOR;
     assert_eq!(checked, mode, "the face checked as the cursor is chosen");
     mode
 }
 
 /// Straighten's button and its cursor are two doors to one state (decision 124): each
-/// sends one `On`, nothing of a picker's in it, lit and chosen at once, and pressed again
-/// one `Off`, Select chosen again.
+/// sends one `On`, nothing of a picker's in it, lit and chosen at once, and pressed again,
+/// the button or the face it now shows, one `Off`, Select chosen again.
 #[test]
 fn straighten_s_button_and_cursor_each_send_one_on_and_off_pressed_again() {
     let mut harness = geometry();
     assert!(!lit(&harness) && !chosen(&harness));
     for (role, door) in [(Role::Button, "button"), (Role::RadioButton, "cursor")] {
-        harness.get_by_role_and_label(role, "Straighten").click();
+        if role == Role::Button {
+            harness.get_by_role_and_label(role, "Straighten").click();
+        } else {
+            // In the Geometry group's list, after Crop, its face.
+            (harness.get_by_role_and_label(Role::Button, "Geometry cursors")).click();
+            harness.run();
+            (harness.get_by_role_and_label(Role::MenuItemCheckBox, "Straighten")).click();
+        }
         harness.run();
         assert_eq!(picker_commands(&mut harness), [straighten_on()], "{door}");
         assert!(lit(&harness) && chosen(&harness), "{door}");
@@ -175,28 +185,16 @@ fn another_cursor_or_a_picker_turns_straighten_off() {
     assert!(!lit(&harness));
 }
 
-/// What turns a picker off never ends Straighten (decision 124): another tool's control
-/// changing, its own section collapsing and another photo opening each leave it on, no
-/// `Off` sent, its button lit and its cursor chosen.
+/// What else turns a picker off never ends Straighten (decision 124): its own section
+/// collapsing and another photo opening each leave it on, no `Off` sent, its button lit
+/// and its cursor chosen.
 #[test]
-fn another_tool_s_control_the_section_collapsing_and_another_photo_leave_straighten_on() {
+fn the_section_collapsing_and_another_photo_leave_straighten_on() {
     let folder = crate::testing::settings::Folder::new("straighten-another-photo");
     let raw = folder.0.join("B.CR3");
     std::fs::write(&raw, b"").expect("a raw");
     let mut harness = geometry();
     told_on(&mut harness);
-    // Another tool's control.
-    let ctx = harness.ctx.clone();
-    let exposure = Change::Set {
-        tool: "exposure",
-        control: "exposure",
-        value: ControlValue::Number(0.5),
-        done: true,
-    };
-    harness.state_mut().change(exposure, &ctx);
-    harness.run();
-    assert_eq!(picker_commands(&mut harness), []);
-    assert!(lit(&harness) && chosen(&harness));
     // Its section collapsing, then opened again to show the button.
     harness
         .get_by_role_and_label(Role::Button, "Rotate and perspective")
@@ -230,7 +228,7 @@ fn photograph_the_well(which: Builtin, name: &str) {
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     shell.cursors.mode.follow(Some(STRAIGHTEN), Some(1), None);
     let mut harness = apertrust_ui::testing::harness()
-        .with_size(egui::vec2(150.0, 48.0))
+        .with_size(egui::vec2(164.0, 48.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui(move |ui| {

@@ -358,6 +358,7 @@ fn the_built_in_tools_declare_their_picker_cursors() {
             ("colorbalancergb", "shadows_hue", "shadows_hue", None),
             ("colorbalancergb", "highlights_hue", "highlights_hue", None),
             ("colorbalancergb", "midtones_hue", "midtones_hue", None),
+            ("crop", "crop", "crop", Some("C")),
         ]
     );
     let balance = TOOLS
@@ -1222,9 +1223,17 @@ fn every_message_a_definition_implies_is_translated() {
         }
         // A step's summary in the History tab is the tool's code's, so each tool that
         // gives one needs its words.
+        // So are a mark's words on the photo.
         for image in &images {
-            if let Some((id, _)) = tool.summary(&tool.defaults(image), image) {
+            let defaults = tool.defaults(image);
+            if let Some((id, _)) = tool.summary(&defaults, image) {
                 wanted.push(id.to_owned());
+            }
+            for adjust in definition.adjust {
+                for mark in tool.marks(adjust.id, Some(&defaults), None, image) {
+                    let lines = mark.label.into_iter().flat_map(|label| label.lines);
+                    wanted.extend(lines.map(|line| line.id));
+                }
             }
         }
     }

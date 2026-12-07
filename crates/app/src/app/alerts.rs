@@ -61,7 +61,7 @@ impl App {
                 self.quit_again = true;
             }
             alerts::Then::RetrySave => {
-                self.send_edit(Command::RetrySave);
+                self.send_edit(Command::RetrySave, ctx);
             }
             alerts::Then::Discard => {
                 let step = alerts::discard_confirmed(self.discarding.take(), self.discarded());
@@ -73,7 +73,7 @@ impl App {
             alerts::Then::ClearMetadata => {
                 if let Some(command) = self.metadata.cleared(true) {
                     let sent = command.clone();
-                    let number = self.send_edit(command);
+                    let number = self.send_edit(command, ctx);
                     self.metadata.command_sent(&sent, number);
                 }
             }
@@ -135,7 +135,7 @@ impl App {
         match step {
             alerts::Discard::Nothing => {}
             alerts::Discard::Send(_) => {
-                self.send_edit(Command::DiscardHistory);
+                self.send_edit(Command::DiscardHistory, ctx);
             }
             alerts::Discard::Ask(asked) => {
                 let PhotoState::Open(photo) = &self.mirror.photo else {

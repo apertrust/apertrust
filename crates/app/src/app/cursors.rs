@@ -22,7 +22,6 @@
 use std::path::Path;
 use std::time::Instant;
 
-use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys,
 };
@@ -33,7 +32,7 @@ use eframe::egui;
 
 use crate::photo_modes::{self, adjust};
 use crate::tool_panel::Change;
-use crate::{App, controls_opening, cursors, pickers, view_only_words};
+use crate::{App, controls_opening, crop, cursors, pickers, view_only_words};
 
 impl App {
     /// Sends a colour picker's command (decision 79) and shows what it asks at once: a
@@ -126,13 +125,35 @@ impl App {
         }
     }
 
-    /// Sends a gesture on the photo for the Adjust photo mode on (decision 124), `done` at
-    /// its release, which completes a change the session saves.
-    pub(crate) fn send_gesture(&mut self, gesture: PhotoGesture, done: bool) -> u64 {
+    /// Sends `step`, a gesture on the photo for the Adjust photo mode on (decision 124),
+    /// done at its release, which completes a change the session saves. A new crop's first
+    /// gesture on its frame starts with the last aspect chosen, in the same change
+    /// ([`crop::before_gesture`]); one elsewhere, which the frame shown takes nothing of,
+    /// sends nothing, `None`, since the session would read it against the whole photo.
+    pub(crate) fn send_gesture(&mut self, step: &adjust::Step) -> Option<u64> {
+        let adjust::Step {
+            gesture,
+            first,
+            done,
+            framed,
+        } = *step;
+        let settings = &self.shell.tool_settings;
+        let active = self.mirror.photo_modes.active();
+        let new_crop = crop::before_gesture(active, &self.mirror.values, settings);
+        if new_crop.is_some() && !framed {
+            return None;
+        }
+        if first && let Some((terms, shown)) = new_crop {
+            let number = self.session.send(terms);
+            self.mirror.saving.sent(number, false, Instant::now());
+            for pending in shown {
+                self.pend(number, pending);
+            }
+        }
         let command = PhotoModeCommand::Gesture { gesture, done };
         let number = self.session.send(Command::PhotoMode(command));
         self.mirror.saving.sent(number, done, Instant::now());
-        number
+        Some(number)
     }
 
     /// Keeps what the cursors' readiness reads of the photo up to date for this frame

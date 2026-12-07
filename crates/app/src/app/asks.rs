@@ -69,7 +69,7 @@ impl App {
             Ask::DiscardHistory => self.discard_history(ctx),
             Ask::CreateStyle => self.style_dialog(ctx),
             Ask::CopyEdit => self.copy_edit(ctx),
-            Ask::ApplyEdit => self.apply_copied(),
+            Ask::ApplyEdit => self.apply_copied(ctx),
             Ask::ToolAction { tool, action } => self.tool_action(tool, action, ctx),
             Ask::Enable(tool) => self.enable(tool, ctx),
             Ask::OpenRecent(path) => self.open_folder(path),

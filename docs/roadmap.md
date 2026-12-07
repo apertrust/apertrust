@@ -679,7 +679,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | chromatic aberrations | [ ] | [ ] | 3 |
 | rotate and perspective | [ ] | [ ] | 2 |
 | orientation | [x] | [x] | 2 |
-| crop | [x] | [ ] | 3 |
+| crop | [x] | [x] | 3 |
 | denoise (profiled) | [ ] | [ ] | 2 |
 | diffuse or sharpen | [ ] | [ ] | 3 |
 | sharpen | [ ] | [ ] | 3 |

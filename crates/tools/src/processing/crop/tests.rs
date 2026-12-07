@@ -58,6 +58,63 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     }
 }
 
+/// While Crop is off its photo mode's drag starts from its defaults, the whole photo,
+/// with the aspect's terms it keeps, as its Aspect row shows them.
+#[test]
+fn off_its_frame_is_whole_at_its_terms() {
+    let image = ImageContext::full(6000, 4000);
+    let mut kept = Crop.defaults(&image);
+    for (control, value) in [("cx", 20.0), ("cw", 20.0), (RATIO_D, 3.0), (RATIO_N, 2.0)] {
+        kept.set(control, ControlValue::Number(value));
+    }
+    let mut off = Crop.defaults(&image);
+    off.set(RATIO_D, ControlValue::Number(3.0));
+    off.set(RATIO_N, ControlValue::Number(2.0));
+    assert_eq!(Crop.off_values(&kept, &image), off);
+}
+
+/// Its frame on the photo (decision 124): the photo mode `crop`, crop's `uncropped` view,
+/// a drag and a right-click, the guides by Show guides; its cursor first in Geometry on C;
+/// its button after the flip at the Aspect row's end. The check accepts them.
+#[test]
+fn its_photo_mode_has_a_cursor_and_a_button() {
+    assert_eq!(
+        DEFINITION.adjust,
+        [AdjustDef {
+            id: "crop",
+            operation: "crop",
+            view: Some("uncropped"),
+            gestures: &[Gesture::Area],
+            secondary: &[Gesture::Area],
+            guides: Some("show_guides"),
+        }]
+    );
+    assert!(Operation.manifest().photo_mode_views.contains(&"uncropped"));
+    let [cursor] = DEFINITION.tool.cursors else {
+        panic!("one cursor: {:?}", DEFINITION.tool.cursors);
+    };
+    assert_eq!(
+        (cursor.cursor.id, cursor.mode, cursor.cursor.group),
+        ("crop", "crop", CursorGroup::Geometry)
+    );
+    assert_eq!((cursor.cursor.key, cursor.cursor.order), (Some("C"), 100));
+    assert_eq!(cursor.cursor.icon, "crop");
+    let Row::Preset { end, .. } = &ROWS[0] else {
+        panic!("the Aspect row first");
+    };
+    assert!(matches!(
+        end,
+        [
+            End::Action(ActionEnd { id: FLIP, .. }),
+            End::Mode(ModeEnd {
+                id: "crop",
+                icon: ButtonIcon::Crop,
+                unported: false
+            })
+        ]
+    ));
+}
+
 /// It owns every parameter of the operation, under its field's name.
 #[test]
 fn it_owns_every_parameter() {

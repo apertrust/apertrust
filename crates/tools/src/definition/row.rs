@@ -498,6 +498,8 @@ pub enum ButtonIcon {
     /// A rectangle wider than tall, and one taller than wide: Crop's frame's way up.
     Landscape,
     Portrait,
+    /// Two crossing corners: Crop's photo mode, which edits its frame on the photo.
+    Crop,
 }
 
 impl Row {

@@ -2009,6 +2009,8 @@ impl Engine {
                 });
             }
             Command::CancelGesture { tool } => {
+                // An Adjust photo mode's drag given up is over: the next press begins one.
+                self.forget_drag();
                 let open = self.open.as_mut();
                 let Some(changed) = open.and_then(|open| open.cancel(&tool)) else {
                     // No gesture under way on it: nothing to put back, nor to save.

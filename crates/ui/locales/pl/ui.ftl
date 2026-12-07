@@ -1738,6 +1738,9 @@ picker-off-tool-off = { $tool } wyłączone
 picker-off-section = { $tool } zwinięte
 picker-off-history = zmieniono historię
 picker-off-reset = edycja zresetowana
+picker-off-style = zastosowano { $style }
+picker-off-edit-applied = zastosowano skopiowaną edycję
+picker-off-style-cleared = usunięto { $style }
 picker-off-reference = wyczyszczono wzorzec
 
 ## Studnia kursorów (docs/cursors.md, The well).

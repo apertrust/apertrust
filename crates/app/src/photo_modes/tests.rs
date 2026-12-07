@@ -150,13 +150,11 @@ fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
 }
 
 /// Straighten's marks over a photo dark on the left and light on the right, in the theme
-/// `which`, drawn by [`super::adjust::paint`]: the crop area, the photo outside it
-/// dimmed, and a line being drawn across it.
+/// `which`: the crop area, the photo outside it dimmed, and a line being drawn across it.
 fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
     use apertrust_engine::session::photo_modes::{Mark, Shape, Style};
-    use eframe::egui;
     let [left, top, right, bottom] = [0.15, 0.12, 0.85, 0.88];
-    let marks = [
+    let marks = vec![
         Mark {
             shape: Shape::Outline(vec![
                 [left, top],
@@ -175,22 +173,61 @@ fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
             label: None,
         },
     ];
+    photograph(which, name, marks, Photographed::default());
+}
+
+/// How [`photograph`] shows the marks: the handle a drag holds, the guides in the frame,
+/// and the photo zoomed, twice the size of the part shown from its top left, so its centre
+/// falls on the part's bottom right corner.
+#[derive(Clone, Copy, Default)]
+struct Photographed {
+    held: Option<apertrust_ui::overlay::Grip>,
+    guides: bool,
+    zoomed: bool,
+}
+
+/// `marks` over a photo dark on the left and light on the right, in the theme `which`,
+/// drawn by [`super::adjust::paint`], with the guides as the Viewer draws them inside the
+/// frame where `how` asks for them.
+fn photograph(
+    which: apertrust_ui::Builtin,
+    name: &str,
+    marks: Vec<apertrust_engine::session::photo_modes::Mark>,
+    how: Photographed,
+) {
+    use eframe::egui;
     let theme = apertrust_ui::Theme::builtin(which);
     let mut harness = apertrust_ui::testing::harness()
         .with_size(egui::vec2(240.0, 160.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, theme))
         .build_ui(move |ui| {
-            let photo = ui.ctx().content_rect().shrink(10.0);
-            let painter = ui.painter();
+            let shown = ui.ctx().content_rect().shrink(10.0);
+            let photo = if how.zoomed {
+                egui::Rect::from_min_size(shown.min, shown.size() * 2.0)
+            } else {
+                shown
+            };
+            let painter = ui.painter().with_clip_rect(shown);
             let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
-            painter.rect_filled(ui.ctx().content_rect(), 0.0, panel);
-            let (dark, light) = photo.split_left_right_at_fraction(0.5);
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            let (dark, light) = shown.split_left_right_at_fraction(0.5);
             painter.rect_filled(dark, 0.0, egui::Color32::from_gray(40));
             painter.rect_filled(light, 0.0, egui::Color32::from_gray(210));
-            let overlay = apertrust_ui::overlay::Overlay::new(painter, photo, 0.1);
+            if how.guides
+                && let Some(frame) = super::adjust::frame(&marks)
+            {
+                let frame = egui::Rect::from_two_pos(
+                    apertrust_ui::overlay::to_screen(photo, frame.min),
+                    apertrust_ui::overlay::to_screen(photo, frame.max),
+                );
+                let guide = apertrust_ui::guides::Guide::RulesOfThirds;
+                apertrust_ui::guides::draw(&painter, frame, guide, Default::default());
+            }
+            let overlay = apertrust_ui::overlay::Overlay::new(&painter, photo, 0.1);
             let words = apertrust_ui::translator(ui.ctx());
-            super::adjust::paint(&overlay, &marks, None, &words, photo);
+            super::adjust::paint(&overlay, &marks, how.held, &words, shown);
         });
     harness.run();
     harness.snapshot(name);
@@ -204,6 +241,78 @@ fn straighten_s_marks_in_the_dark_theme() {
 #[test]
 fn straighten_s_marks_in_the_light_theme() {
     photograph_the_marks(apertrust_ui::Builtin::Light, "straighten-marks-light");
+}
+
+/// Crop's frame at 3:2, 10 % in from each edge, as Crop's `marks` gives it: its handles,
+/// its words on their plate and the photo outside it dimmed.
+fn crop_frame() -> Vec<apertrust_engine::session::photo_modes::Mark> {
+    use crate::testing::tool_panel::{crop, crop_photo};
+    let set = [
+        ("ratio_d", 3.0),
+        ("ratio_n", 2.0),
+        ("cx", 10.0),
+        ("cw", 10.0),
+        ("cy", 10.0),
+        ("ch", 10.0),
+    ];
+    let values = crate::mirror::pending::values(&crop(&set));
+    apertrust_tools::processing::crop::on_photo::marks(Some(&values), &crop_photo())
+}
+
+/// At rest, with its guides.
+const AT_REST: Photographed = Photographed {
+    held: None,
+    guides: true,
+    zoomed: false,
+};
+
+/// Dragged by its bottom right corner, the handle held.
+const DRAGGED: Photographed = Photographed {
+    held: Some(apertrust_ui::overlay::Grip::BottomRight),
+    ..AT_REST
+};
+
+#[test]
+fn crop_s_frame_at_rest_in_the_dark_theme() {
+    photograph(
+        apertrust_ui::Builtin::Dark,
+        "crop-frame-dark",
+        crop_frame(),
+        AT_REST,
+    );
+}
+
+#[test]
+fn crop_s_frame_at_rest_in_the_light_theme() {
+    photograph(
+        apertrust_ui::Builtin::Light,
+        "crop-frame-light",
+        crop_frame(),
+        AT_REST,
+    );
+}
+
+#[test]
+fn crop_s_frame_dragged_in_the_dark_theme() {
+    let name = "crop-frame-held-dark";
+    photograph(apertrust_ui::Builtin::Dark, name, crop_frame(), DRAGGED);
+}
+
+#[test]
+fn crop_s_frame_dragged_in_the_light_theme() {
+    let name = "crop-frame-held-light";
+    photograph(apertrust_ui::Builtin::Light, name, crop_frame(), DRAGGED);
+}
+
+/// Zoomed in, the frame's centre at the part shown's corner: its words move inside it.
+#[test]
+fn crop_s_frame_zoomed_keeps_its_words_in_view() {
+    let how = Photographed {
+        zoomed: true,
+        ..Photographed::default()
+    };
+    let name = "crop-frame-zoomed-dark";
+    photograph(apertrust_ui::Builtin::Dark, name, crop_frame(), how);
 }
 
 /// The guides an Adjust photo mode draws in its frame go in the box round its first `Frame`
