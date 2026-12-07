@@ -143,9 +143,11 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
     );
 }
 
-/// Every action a tool follows is one its tool runs (decision 27).
+/// Every action a tool follows is one its tool runs (decision 27): Crop's, Orientation's
+/// four turns, the only ones.
 #[test]
 fn every_followed_action_exists() {
+    let mut followed = Vec::new();
     for tool in TOOLS {
         let definition = tool.definition();
         for found in definition.follows_actions {
@@ -159,8 +161,18 @@ fn every_followed_action_exists() {
                     .any(|(id, unported)| *id == found.action && !unported),
                 "{found:?}: no action its tool runs"
             );
+            followed.push((definition.tool.id, found.tool, found.action));
         }
     }
+    assert_eq!(
+        followed,
+        [
+            ("crop", "flip", "rotate_ccw"),
+            ("crop", "flip", "rotate_cw"),
+            ("crop", "flip", "flip_horizontally"),
+            ("crop", "flip", "flip_vertically"),
+        ]
+    );
 }
 
 #[test]
