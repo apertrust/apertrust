@@ -1,0 +1,534 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The accent's family (`docs/gui.md`, The accent's family): the colours a theme draws from
+//! its accent, a primary button's under the pointer and pressed, accent text, the band behind
+//! something selected, the focus ring and the rest, each a colour or a rule that derives it
+//! from the accent, and the one label on the button's three fills.
+//!
+//! A rule is one of three, and names only the accent and the theme's surfaces, so there is
+//! one order to follow: `{ lightness = 0.05 }`, the accent lighter or darker in OKLCH;
+//! `{ mix = 0.25, from = "panel" }`, a surface a quarter of the way to the accent; and
+//! `{ contrast = 4.5, on = ["panel"] }`, the accent made lighter or darker as little as
+//! brings it to that contrast on each surface. `[colors]` may give a token a rule, followed
+//! whatever the accent; `[accent_rules]` gives the rules a colour follows once Settings
+//! chooses another accent ([`Theme::with_accent`]).
+
+use std::sync::LazyLock;
+
+use egui::Color32;
+
+use super::oklch::Oklch;
+use super::{Builtin, Colors, TEXT, Theme, ThemeError, contrast};
+
+impl Theme {
+    /// This theme with `accent` as its accent in place of its own, opaque, or as it was
+    /// authored for None. The family follows it: a token `[colors]` derives by its rule, a
+    /// colour by the theme's `[accent_rules]`, else by the built-in dark or light theme's,
+    /// as its panel is dark or light, for the six every theme draws from the accent; the label
+    /// on a primary button is whichever of the theme's own, white and black reads on its three
+    /// fills with the fills moved least, all three together. [`Theme::check`] checks what
+    /// comes out.
+    pub fn with_accent(mut self, accent: Option<Color32>) -> Theme {
+        self.family.resolve(&mut self.colors, accent);
+        self
+    }
+}
+
+/// How a theme's accent's family is made, kept with the theme so that another accent, or
+/// none, makes it again from what the theme file says.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Family {
+    /// `[colors]`'s rules, followed whatever the accent.
+    derived: Vec<(Token, Rule)>,
+    /// `[accent_rules]`: the rules a colour in `[colors]` follows once Settings chooses
+    /// another accent.
+    rules: Vec<(Token, Rule)>,
+    /// The family as `[colors]` writes it, a token with a rule black until it is made.
+    authored: Authored,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Authored {
+    accent: Color32,
+    label: Color32,
+    tokens: [Color32; Token::ALL.len()],
+}
+
+impl Family {
+    /// Takes the family's rules out of a theme's table, merged with the theme it extends:
+    /// `[accent_rules]` whole, and each rule in `[colors]`, a placeholder left in its place
+    /// until [`Family::resolve`] makes it. An error names the token.
+    pub(super) fn take(table: &mut toml::Table) -> Result<Family, ThemeError> {
+        let mut family = Family::default();
+        if let Some(rules) = table.remove("accent_rules") {
+            let toml::Value::Table(rules) = rules else {
+                return Err(wrong(
+                    "accent_rules",
+                    "must be a table of the accent's variants' rules",
+                ));
+            };
+            for (name, value) in rules {
+                let path = format!("accent_rules.{name}");
+                let token = Token::named(&name).ok_or_else(|| wrong(&path, &not_a_variant()))?;
+                family.rules.push((token, Rule::read(&path, &value)?));
+            }
+        }
+        if let Some(toml::Value::Table(colors)) = table.get_mut("colors") {
+            for (name, value) in colors.iter_mut() {
+                if !value.is_table() {
+                    continue;
+                }
+                let path = format!("colors.{name}");
+                let token = Token::named(name).ok_or_else(|| {
+                    wrong(
+                        &path,
+                        "takes a colour, #RRGGBB or #RRGGBBAA: only the accent's variants take a rule",
+                    )
+                })?;
+                family.derived.push((token, Rule::read(&path, value)?));
+                *value = toml::Value::String("#000000".to_owned());
+            }
+        }
+        Ok(family)
+    }
+
+    /// Keeps the family as `colors`, read from the theme file, writes it.
+    pub(super) fn authored(self, colors: &Colors) -> Family {
+        Family {
+            authored: Authored {
+                accent: colors.accent,
+                label: colors.text_on_accent,
+                tokens: Token::ALL.map(|token| token.of(colors)),
+            },
+            ..self
+        }
+    }
+
+    /// Makes the family in `c` from `accent`, or from the theme's own for None: the colours
+    /// as written, then each rule `[colors]` gives, and for another accent the rest by
+    /// `[accent_rules]` or the fallback's. Then the label and the three fills, where any of
+    /// them was made.
+    fn resolve(&self, c: &mut Colors, accent: Option<Color32>) {
+        let authored = &self.authored;
+        c.accent = authored.accent;
+        c.text_on_accent = authored.label;
+        for (token, colour) in Token::ALL.into_iter().zip(authored.tokens) {
+            *token.slot(c) = colour;
+        }
+        let chosen = accent.map(|a| Color32::from_rgb(a.r(), a.g(), a.b()));
+        // A theme's own rule first, then for another accent its `[accent_rules]`' and the
+        // fallback's.
+        let others: [&[(Token, Rule)]; 2] = match chosen {
+            Some(_) => [self.rules.as_slice(), fallback(c)],
+            None => [&[], &[]],
+        };
+        let rule = |token: Token| {
+            [self.derived.as_slice()]
+                .into_iter()
+                .chain(others)
+                .find_map(|rules| find(rules, token))
+        };
+        let base = chosen.unwrap_or(authored.accent);
+        for token in Token::ALL {
+            if let Some(rule) = rule(token)
+                && !token.is_fill()
+            {
+                let colour = rule.colour(base, c);
+                *token.slot(c) = colour;
+            }
+        }
+        let (hover, pressed) = (rule(Token::Hover), rule(Token::Pressed));
+        if chosen.is_none() && hover.is_none() && pressed.is_none() {
+            return;
+        }
+        let fill = |rule: Option<&Rule>, colour: Color32| match rule {
+            Some(rule) => rule.oklch(base, c),
+            None => Oklch::of(colour),
+        };
+        let fills = [
+            Oklch::of(base),
+            fill(hover, c.accent_hover),
+            fill(pressed, c.accent_pressed),
+        ];
+        let (label, [accent, hover, pressed]) = readable(authored.label, fills);
+        c.text_on_accent = label;
+        c.accent = accent;
+        c.accent_hover = hover;
+        c.accent_pressed = pressed;
+    }
+}
+
+/// The fallback's rules for a theme with none of its own: the built-in dark theme's on a dark
+/// panel, the light theme's on a light one, for the six every theme draws from the accent.
+fn fallback(c: &Colors) -> &'static [(Token, Rule)] {
+    static RULES: LazyLock<[Vec<(Token, Rule)>; 2]> = LazyLock::new(|| {
+        [Builtin::Dark, Builtin::Light].map(|which| {
+            let mut table = which
+                .source()
+                .parse()
+                .expect("the built-in themes parse; tested");
+            let family = Family::take(&mut table).expect("their rules read; tested");
+            family
+                .rules
+                .into_iter()
+                .filter(|(token, _)| token.always_follows())
+                .collect()
+        })
+    });
+    let dark = contrast(c.panel, Color32::WHITE) > contrast(c.panel, Color32::BLACK);
+    &RULES[usize::from(!dark)]
+}
+
+fn find(rules: &[(Token, Rule)], token: Token) -> Option<&Rule> {
+    rules
+        .iter()
+        .find(|(t, _)| *t == token)
+        .map(|(_, rule)| rule)
+}
+
+/// The steps the fills and a contrast rule move the lightness in, as fine as a step of an
+/// 8-bit channel, at most from one end of lightness to the other.
+const STEP: f32 = 0.0025;
+const STEPS: u16 = 400;
+
+/// The darkest a primary button's fill goes: under it every lightness shows as black or as
+/// one of the first three 8-bit greys, at 0.07 to 0.1, so fills a step of 0.05 apart there
+/// would run together.
+const DARKEST: f32 = 0.1;
+
+/// One label for a primary button's three fills, at rest, under the pointer and pressed: the
+/// theme's own where it reads 4.5:1 on all three, else whichever of it, white and black reads
+/// on them with the fills moved least, all three by the same lightness, so they keep their
+/// steps apart. The fills first come within [`DARKEST`] and white together, so a step past
+/// white or into black is not lost.
+fn readable(own: Color32, fills: [Oklch; 3]) -> (Color32, [Color32; 3]) {
+    let low = fills.iter().map(|f| f.l).fold(f32::INFINITY, f32::min);
+    let high = fills.iter().map(|f| f.l).fold(f32::NEG_INFINITY, f32::max);
+    let into = if high > 1.0 {
+        1.0 - high
+    } else if low < DARKEST {
+        DARKEST - low
+    } else {
+        0.0
+    };
+    let room = DARKEST - (low + into)..=1.0 - (high + into);
+    let shown = |by: f32| fills.map(|f| f.lighter(into + by).to_srgb());
+    let least_move = |label: Color32| {
+        (0..=STEPS).find_map(|k| {
+            let by = f32::from(k) * STEP;
+            [by, -by].into_iter().find(|by| {
+                room.contains(by)
+                    && shown(*by)
+                        .iter()
+                        .all(|&fill| contrast(fill.blend(label), fill) >= TEXT)
+            })
+        })
+    };
+    let best = [own, Color32::WHITE, Color32::BLACK]
+        .into_iter()
+        .filter_map(|label| Some((label, least_move(label)?)))
+        .min_by(|a, b| a.1.abs().total_cmp(&b.1.abs()));
+    let (label, by) = best.unwrap_or((own, 0.0));
+    (label, shown(by))
+}
+
+/// The accent's variants: the tokens a theme may derive from its accent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Token {
+    Hover,
+    Pressed,
+    Text,
+    Subtle,
+    FocusRing,
+    Selection,
+    HandleActive,
+    KeptMarker,
+}
+
+impl Token {
+    const ALL: [Token; 8] = [
+        Token::Hover,
+        Token::Pressed,
+        Token::Text,
+        Token::Subtle,
+        Token::FocusRing,
+        Token::Selection,
+        Token::HandleActive,
+        Token::KeptMarker,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Token::Hover => "accent_hover",
+            Token::Pressed => "accent_pressed",
+            Token::Text => "accent_text",
+            Token::Subtle => "accent_subtle",
+            Token::FocusRing => "focus_ring",
+            Token::Selection => "selection",
+            Token::HandleActive => "slider_handle_active",
+            Token::KeptMarker => "kept_marker",
+        }
+    }
+
+    fn named(name: &str) -> Option<Token> {
+        Token::ALL.into_iter().find(|t| t.name() == name)
+    }
+
+    /// Whether every theme draws it from the accent, so the fallback's rule takes the place
+    /// of a colour with none of the theme's own: all but the slider's handle while dragged and
+    /// the kept marker, which only some themes draw in the accent.
+    fn always_follows(self) -> bool {
+        !matches!(self, Token::HandleActive | Token::KeptMarker)
+    }
+
+    /// A primary button's fill under the pointer or pressed, made with the label.
+    fn is_fill(self) -> bool {
+        matches!(self, Token::Hover | Token::Pressed)
+    }
+
+    fn of(self, c: &Colors) -> Color32 {
+        match self {
+            Token::Hover => c.accent_hover,
+            Token::Pressed => c.accent_pressed,
+            Token::Text => c.accent_text,
+            Token::Subtle => c.accent_subtle,
+            Token::FocusRing => c.focus_ring,
+            Token::Selection => c.selection,
+            Token::HandleActive => c.slider_handle_active,
+            Token::KeptMarker => c.kept_marker,
+        }
+    }
+
+    fn slot(self, c: &mut Colors) -> &mut Color32 {
+        match self {
+            Token::Hover => &mut c.accent_hover,
+            Token::Pressed => &mut c.accent_pressed,
+            Token::Text => &mut c.accent_text,
+            Token::Subtle => &mut c.accent_subtle,
+            Token::FocusRing => &mut c.focus_ring,
+            Token::Selection => &mut c.selection,
+            Token::HandleActive => &mut c.slider_handle_active,
+            Token::KeptMarker => &mut c.kept_marker,
+        }
+    }
+}
+
+/// The surfaces a rule may name, the grounds and plates the family is drawn on, none of
+/// them derived.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ground {
+    Surface,
+    Panel,
+    Raised,
+    Sunken,
+    SunkenHover,
+    Hover,
+    MenuHover,
+    ListChosen,
+    Button,
+    ButtonHover,
+    ButtonPressed,
+}
+
+impl Ground {
+    const ALL: [Ground; 11] = [
+        Ground::Surface,
+        Ground::Panel,
+        Ground::Raised,
+        Ground::Sunken,
+        Ground::SunkenHover,
+        Ground::Hover,
+        Ground::MenuHover,
+        Ground::ListChosen,
+        Ground::Button,
+        Ground::ButtonHover,
+        Ground::ButtonPressed,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Ground::Surface => "surface",
+            Ground::Panel => "panel",
+            Ground::Raised => "raised",
+            Ground::Sunken => "sunken",
+            Ground::SunkenHover => "sunken_hover",
+            Ground::Hover => "hover",
+            Ground::MenuHover => "menu_hover",
+            Ground::ListChosen => "list_chosen",
+            Ground::Button => "button",
+            Ground::ButtonHover => "button_hover",
+            Ground::ButtonPressed => "button_pressed",
+        }
+    }
+
+    fn of(self, c: &Colors) -> Color32 {
+        match self {
+            Ground::Surface => c.surface,
+            Ground::Panel => c.panel,
+            Ground::Raised => c.raised,
+            Ground::Sunken => c.sunken,
+            Ground::SunkenHover => c.sunken_hover,
+            Ground::Hover => c.hover,
+            Ground::MenuHover => c.menu_hover,
+            Ground::ListChosen => c.list_chosen,
+            Ground::Button => c.button,
+            Ground::ButtonHover => c.button_hover,
+            Ground::ButtonPressed => c.button_pressed,
+        }
+    }
+
+    fn named(name: &str) -> Option<Ground> {
+        Ground::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
+/// How a variant is derived from the accent.
+#[derive(Clone, Debug, PartialEq)]
+enum Rule {
+    /// `{ lightness = 0.05 }`: the accent with its OKLCH lightness moved by so much, -1 to 1.
+    Lightness(f32),
+    /// `{ mix = 0.25, from = "panel" }`: a surface so far towards the accent, 0 to 1, in sRGB.
+    Mix { amount: f32, from: Ground },
+    /// `{ contrast = 4.5, on = ["panel"] }`: the accent made lighter or darker as little as
+    /// brings it to that contrast, 1 to 21, on each surface; as near as it comes where none does.
+    Contrast { ratio: f32, on: Vec<Ground> },
+}
+
+impl Rule {
+    fn read(path: &str, value: &toml::Value) -> Result<Rule, ThemeError> {
+        let toml::Value::Table(table) = value else {
+            return Err(wrong(path, &format!("a rule is a table: {FORMS}")));
+        };
+        let number = |key: &str, range: std::ops::RangeInclusive<f32>, what: &str| {
+            let n = match table.get(key) {
+                Some(toml::Value::Float(n)) => *n as f32,
+                Some(toml::Value::Integer(n)) => *n as f32,
+                _ => f32::NAN,
+            };
+            if range.contains(&n) {
+                Ok(n)
+            } else {
+                Err(wrong(path, &format!("`{key}` must be {what}")))
+            }
+        };
+        let surface = |value: &toml::Value| value.as_str().and_then(Ground::named);
+        let mut keys: Vec<&str> = table.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        match keys.as_slice() {
+            ["lightness"] => Ok(Rule::Lightness(number(
+                "lightness",
+                -1.0..=1.0,
+                "a number from -1 to 1",
+            )?)),
+            ["from", "mix"] => Ok(Rule::Mix {
+                amount: number("mix", 0.0..=1.0, "a number from 0 to 1")?,
+                from: surface(&table["from"])
+                    .ok_or_else(|| wrong(path, &format!("`from` must name a {}", surfaces())))?,
+            }),
+            ["contrast", "on"] => Ok(Rule::Contrast {
+                ratio: number("contrast", 1.0..=21.0, "a ratio from 1 to 21")?,
+                on: table["on"]
+                    .as_array()
+                    .filter(|on| !on.is_empty())
+                    .and_then(|on| on.iter().map(surface).collect::<Option<_>>())
+                    .ok_or_else(|| wrong(path, &format!("`on` must list each {}", surfaces())))?,
+            }),
+            _ => Err(wrong(path, &format!("not a rule: write {FORMS}"))),
+        }
+    }
+
+    /// The colour it makes from `accent`, on the surfaces of `c`.
+    fn colour(&self, accent: Color32, c: &Colors) -> Color32 {
+        match self {
+            Rule::Lightness(by) => Oklch::of(accent).lighter(*by).to_srgb(),
+            Rule::Mix { amount, from } => {
+                let from = from.of(c);
+                let mix = |f: u8, a: u8| {
+                    (f32::from(f) + (f32::from(a) - f32::from(f)) * amount).round() as u8
+                };
+                Color32::from_rgb(
+                    mix(from.r(), accent.r()),
+                    mix(from.g(), accent.g()),
+                    mix(from.b(), accent.b()),
+                )
+            }
+            Rule::Contrast { ratio, on } => {
+                let on: Vec<Color32> = on.iter().map(|s| s.of(c)).collect();
+                reach(Oklch::of(accent), *ratio, &on)
+            }
+        }
+    }
+
+    /// The same as OKLCH, a lightness rule's past white or black kept, so that a primary
+    /// button's fills keep their steps apart ([`readable`]).
+    fn oklch(&self, accent: Color32, c: &Colors) -> Oklch {
+        match self {
+            Rule::Lightness(by) => Oklch::of(accent).lighter(*by),
+            Rule::Mix { .. } | Rule::Contrast { .. } => Oklch::of(self.colour(accent, c)),
+        }
+    }
+}
+
+/// `accent` made lighter or darker as little as brings it to `ratio` on each of `on`, the way
+/// that reads better where both do at once; where none does, white's or black's lightness,
+/// whichever reads better.
+fn reach(accent: Oklch, ratio: f32, on: &[Color32]) -> Color32 {
+    let least = |colour: Color32| {
+        on.iter()
+            .map(|&s| contrast(s.blend(colour), s))
+            .fold(f32::INFINITY, f32::min)
+    };
+    let better = |a: Color32, b: Color32| if least(b) > least(a) { b } else { a };
+    for k in 0..=STEPS {
+        let by = f32::from(k) * STEP;
+        let reaching = [by, -by]
+            .into_iter()
+            .filter(|by| (0.0..=1.0).contains(&(accent.l + by)))
+            .map(|by| accent.lighter(by).to_srgb())
+            .filter(|&colour| least(colour) >= ratio)
+            .reduce(better);
+        if let Some(colour) = reaching {
+            return colour;
+        }
+    }
+    better(
+        accent.lighter(-accent.l).to_srgb(),
+        accent.lighter(1.0 - accent.l).to_srgb(),
+    )
+}
+
+const FORMS: &str = "{ lightness = 0.05 }, { mix = 0.25, from = \"panel\" } or { contrast = 4.5, on = [\"panel\"] }";
+
+fn surfaces() -> String {
+    let names: Vec<&str> = Ground::ALL.into_iter().map(Ground::name).collect();
+    format!("surface: {}", names.join(", "))
+}
+
+fn not_a_variant() -> String {
+    let names: Vec<&str> = Token::ALL.into_iter().map(Token::name).collect();
+    format!("not one of the accent's variants: {}", names.join(", "))
+}
+
+fn wrong(token: &str, reason: &str) -> ThemeError {
+    ThemeError::Accent {
+        token: token.to_owned(),
+        reason: reason.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

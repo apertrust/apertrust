@@ -21,7 +21,8 @@
 //! theme file names one of them in `extends` and overrides any of its tokens. Every theme is
 //! checked when it loads: text against its backgrounds for WCAG AA contrast, and the
 //! photo's surround for neutrality. A theme that fails still loads; the issues name the
-//! tokens.
+//! tokens. The accent's family follows another accent through the theme's rules
+//! ([`Theme::with_accent`]).
 
 use std::fmt;
 use std::sync::Arc;
@@ -35,8 +36,10 @@ use crate::Mode;
 pub use font_sizes::FontSizes;
 pub use holding::{holding, line_height};
 
+mod accent;
 mod font_sizes;
 mod holding;
+mod oklch;
 
 /// The built-in themes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -168,6 +171,9 @@ pub struct Theme {
     /// file that extends none. The high-contrast theme's own rules follow it.
     #[serde(skip)]
     base: Option<Builtin>,
+    /// How the accent's family is made, from the theme's own accent or another.
+    #[serde(skip)]
+    family: accent::Family,
 }
 
 /// Colours by role, authored in sRGB as `#RRGGBB` or `#RRGGBBAA`.
@@ -719,6 +725,10 @@ pub enum ThemeError {
     UnknownBase(String),
     #[error("`extends` must name a built-in theme, as text")]
     BadExtends,
+    /// A rule of the accent's family, or a rule where a colour belongs, that cannot be
+    /// read: `token` is its place, as `colors.accent_hover`.
+    #[error("{token}: {reason}")]
+    Accent { token: String, reason: String },
 }
 
 /// Something a theme's check found.
@@ -814,12 +824,11 @@ fn new_sizes(table: &mut toml::Table) {
 impl Theme {
     /// A built-in theme. They are compiled in and tested, so this cannot fail.
     pub fn builtin(which: Builtin) -> Theme {
-        let theme: Theme =
-            toml::from_str(which.source()).expect("the built-in themes parse; tested");
-        Theme {
-            base: Some(which),
-            ..theme
-        }
+        let table = which
+            .source()
+            .parse()
+            .expect("the built-in themes parse; tested");
+        Theme::from_table(table, Some(which)).expect("the built-in themes read; tested")
     }
 
     /// Reads a theme file: a full theme, or one that `extends` a built-in theme and
@@ -828,18 +837,27 @@ impl Theme {
         let mut table: toml::Table = text.parse()?;
         new_sizes(&mut table);
         let Some(base) = table.remove("extends") else {
-            return Ok(table.try_into()?);
+            return Theme::from_table(table, None);
         };
         let base = base.as_str().ok_or(ThemeError::BadExtends)?;
         let builtin =
             Builtin::from_id(base).ok_or_else(|| ThemeError::UnknownBase(base.to_owned()))?;
         let mut merged: toml::Table = builtin.source().parse()?;
         merge(&mut merged, table);
-        let theme: Theme = merged.try_into()?;
+        Theme::from_table(merged, Some(builtin))
+    }
+
+    /// A theme from its table, merged with the one it extends: the accent's family's rules
+    /// taken out, the tokens read, then the family made from the theme's own accent.
+    fn from_table(mut table: toml::Table, base: Option<Builtin>) -> Result<Theme, ThemeError> {
+        let family = accent::Family::take(&mut table)?;
+        let theme: Theme = table.try_into()?;
         Ok(Theme {
-            base: Some(builtin),
+            base,
+            family: family.authored(&theme.colors),
             ..theme
-        })
+        }
+        .with_accent(None))
     }
 
     /// Checks the theme for readable text and controls, for a menu's chosen line that
@@ -1587,11 +1605,13 @@ fn luminance(c: Color32) -> f32 {
     0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
 
-/// Merges `over` into `base`, table by table, so a theme file can override single tokens.
+/// Merges `over` into `base`, table by table, so a theme file can override single tokens. A
+/// token's value replaces the base's whole: a rule of the accent's family is never merged
+/// key by key with the one it replaces.
 fn merge(base: &mut toml::Table, over: toml::Table) {
     for (key, value) in over {
         match (base.get_mut(&key), value) {
-            (Some(toml::Value::Table(b)), toml::Value::Table(o)) => merge(b, o),
+            (Some(toml::Value::Table(b)), toml::Value::Table(o)) => b.extend(o),
             (_, value) => {
                 base.insert(key, value);
             }
