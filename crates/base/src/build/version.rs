@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Apertrust's version, from git as Gumka has it (decision 44): the newest
-//! `release-X.Y.Z` tag at or before the commit built. `Cargo.toml`'s version is not the
-//! app's. The `build` module reads it with this in a binary's build script.
+//! `release-X.Y.Z` tag at or before the commit built, `release-X.Y.Za` or `release-X.Y.Zb`
+//! for an alpha or a beta. `Cargo.toml`'s version is not the app's. The `build` module
+//! reads it with this in a binary's build script.
 
 use std::path::Path;
 use std::process::Command;
@@ -25,8 +26,9 @@ use std::process::Command;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Version {
     /// `X.Y.Z` on a commit tagged `release-X.Y.Z`, `X.Y.Z+N~gHASH` N commits after it,
-    /// `0.0.0+N~gHASH` before any, N then every commit; `-dirty` after it when tracked
-    /// files have changes. Or a packager's, as given.
+    /// `0.0.0+N~gHASH` before any, N then every commit; `X.Y.Za` and `X.Y.Za+N~gHASH` after
+    /// `release-X.Y.Za`, an alpha's, `b` a beta's; `-dirty` after it when tracked files
+    /// have changes. Or a packager's, as given.
     pub full: String,
     /// How many commits lead to this one: a number that only grows along main, for what
     /// takes numbers only. `None` when a packager gives the version.
@@ -41,10 +43,12 @@ pub struct Version {
 
 impl Version {
     /// Four numbers for what takes numbers only, as Windows' version resource does: the
-    /// release's three, those `full` starts with (0 where it starts with none, as a
-    /// packager's may), and the count of commits, 0 when unknown; each at most 65535.
+    /// release's three, those `full` starts with, its stage apart (0 where it starts with
+    /// none, as a packager's may), and the count of commits, 0 when unknown; each at most
+    /// 65535.
     pub fn numbers(&self) -> [u16; 4] {
         let release = self.full.split(['+', '-', '~']).next().unwrap_or_default();
+        let release = release.strip_suffix(STAGES).unwrap_or(release);
         let mut numbers = [0; 4];
         let mut parts = release.split('.').map(|part| part.parse::<u32>());
         if let (Some(Ok(x)), Some(Ok(y)), Some(Ok(z)), None) =
@@ -57,6 +61,9 @@ impl Version {
     }
 }
 
+/// The stages a release tag may name after its three numbers: `a` an alpha, `b` a beta.
+const STAGES: [char; 2] = ['a', 'b'];
+
 fn clamp(number: u32) -> u16 {
     u16::try_from(number).unwrap_or(u16::MAX)
 }
@@ -64,8 +71,8 @@ fn clamp(number: u32) -> u16 {
 /// The version of the checkout at `root`, the repository's top folder, unless `given`,
 /// a packager's `APERTRUST_VERSION`, is set and not empty: that is used as it is. A
 /// folder without git, as a source archive, a shallow clone, which has neither the tags
-/// nor the history, a git that fails and a release tag that is not `release-X.Y.Z` are
-/// errors saying why: no version is guessed.
+/// nor the history, a git that fails and a release tag that is not `release-X.Y.Z`, or
+/// that with `a` or `b` after it, are errors saying why: no version is guessed.
 pub fn read(root: &Path, given: Option<&str>) -> Result<Version, String> {
     if let Some(given) = given.filter(|given| !given.is_empty()) {
         return Ok(Version {
@@ -133,7 +140,8 @@ fn from_git(git: impl Fn(&[&str]) -> Result<String, String>) -> Result<Version, 
     })
 }
 
-/// The version from `git describe --tags --long`'s `release-X.Y.Z-N-gHASH`.
+/// The version from `git describe --tags --long`'s `release-X.Y.Z-N-gHASH`, the tag's
+/// stage, `a` or `b`, kept after its numbers.
 fn from_describe(described: &str) -> Result<String, String> {
     let mut fields = described.rsplitn(3, '-');
     let (Some(hash), Some(commits), Some(tag)) = (fields.next(), fields.next(), fields.next())
@@ -141,11 +149,13 @@ fn from_describe(described: &str) -> Result<String, String> {
         return Err(format!("cannot read the version from {described:?}"));
     };
     let release = tag.strip_prefix("release-").unwrap_or(tag);
-    let numbers: Vec<&str> = release.split('.').collect();
+    let numbers = release.strip_suffix(STAGES).unwrap_or(release);
+    let numbers: Vec<&str> = numbers.split('.').collect();
     let number = |n: &&str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
     if numbers.len() != 3 || !numbers.iter().all(number) {
         return Err(format!(
-            "the tag {tag} is not release-X.Y.Z; delete it, or tag the commit as one"
+            "the tag {tag} is not release-X.Y.Z, or that with a or b after it; delete it, \
+             or tag the commit as one"
         ));
     }
     Ok(match commits {

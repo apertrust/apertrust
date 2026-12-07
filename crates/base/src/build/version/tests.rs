@@ -33,6 +33,19 @@ fn the_version_comes_from_the_newest_release_tag() {
 }
 
 #[test]
+fn an_alpha_or_a_beta_keeps_its_stage() {
+    let version = |described| from_describe(described).unwrap();
+    assert_eq!(version("release-0.1.0a-0-gabc1234"), "0.1.0a", "on the tag");
+    assert_eq!(
+        version("release-0.1.0a-12-gabc1234"),
+        "0.1.0a+12~gabc1234",
+        "12 commits later"
+    );
+    assert_eq!(version("release-0.4.0b-0-gabc1234"), "0.4.0b");
+    assert_eq!(version("release-0.4.0b-12-gabc1234"), "0.4.0b+12~gabc1234");
+}
+
+#[test]
 fn the_numbers_are_the_release_and_the_count_of_commits() {
     let numbers = |full: &str, build| {
         Version {
@@ -48,6 +61,12 @@ fn the_numbers_are_the_release_and_the_count_of_commits() {
         [0, 2, 0, 615]
     );
     assert_eq!(numbers("0.0.0+615~gabc1234", Some(615)), [0, 0, 0, 615]);
+    assert_eq!(numbers("0.1.0a", Some(615)), [0, 1, 0, 615], "an alpha");
+    assert_eq!(
+        numbers("0.4.0b+12~gabc1234-dirty", Some(615)),
+        [0, 4, 0, 615],
+        "a beta"
+    );
     assert_eq!(numbers("1.4.2-beta.1", None), [1, 4, 2, 0], "a packager's");
     assert_eq!(numbers("2026.11", None), [0, 0, 0, 0], "not three numbers");
     assert_eq!(numbers("1.70000.0", Some(70_000)), [1, 65535, 0, 65535]);
@@ -61,6 +80,11 @@ fn a_malformed_release_tag_is_named_never_guessed() {
         ("release-0.2.0-beta.1-0-gabc1234", "release-0.2.0-beta.1"),
         ("release-v0.2.0-0-gabc1234", "release-v0.2.0"),
         ("release-0..2-0-gabc1234", "release-0..2"),
+        ("release-0.2.0c-0-gabc1234", "release-0.2.0c"),
+        ("release-0.2.0ab-0-gabc1234", "release-0.2.0ab"),
+        ("release-0.2.0A-0-gabc1234", "release-0.2.0A"),
+        ("release-0.2.0a1-3-gabc1234", "release-0.2.0a1"),
+        ("release-a-0-gabc1234", "release-a"),
     ] {
         let refused = from_describe(described).unwrap_err();
         assert!(refused.contains(&format!("the tag {tag} ")), "{refused}");
@@ -190,6 +214,29 @@ fn the_version_follows_the_repository() {
     git_in(&dir, &["tag", "release-0.2"]);
     let refused = read(&dir, None).unwrap_err();
     assert!(refused.contains("the tag release-0.2 "), "{refused}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_newest_release_tag_is_found_with_or_without_a_stage() {
+    let dir = scratch("stage");
+    repository(&dir);
+    git_in(&dir, &["tag", "release-0.1.0a"]);
+    assert_eq!(version(&dir).0, "0.1.0a", "an alpha");
+    assert!(!dev(&dir), "a release");
+    let hash = commit(&dir, "two");
+    assert_eq!(version(&dir).0, format!("0.1.0a+1~g{hash}"));
+    assert!(dev(&dir));
+
+    git_in(&dir, &["tag", "release-0.1.0b"]);
+    assert_eq!(version(&dir).0, "0.1.0b", "a beta after the alpha");
+    commit(&dir, "three");
+    git_in(&dir, &["tag", "release-0.1.0"]);
+    assert_eq!(version(&dir).0, "0.1.0", "the release after the beta");
+    let hash = commit(&dir, "four");
+    assert_eq!(version(&dir).0, format!("0.1.0+1~g{hash}"));
+    git_in(&dir, &["tag", "release-0.2.0a"]);
+    assert_eq!(version(&dir), ("0.2.0a".into(), Some(4)), "the next alpha");
     let _ = fs::remove_dir_all(&dir);
 }
 
