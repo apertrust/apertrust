@@ -8038,7 +8038,7 @@ DEALINGS IN THE SOFTWARE.
 - serde 1.0.229
 - serde_core 1.0.229
 - serde_derive 1.0.229
-- serde_json 1.0.154
+- serde_json 1.0.157
 - serde_repr 0.1.21
 - simd_cesu8 1.2.0
 - smol_str 0.2.2
