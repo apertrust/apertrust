@@ -64,6 +64,7 @@ const HISTORY_MOVES: &[&str] = &[
 /// What a `Step` may hold, `in_step`'s.
 const IN_STEP: &[&str] = &[
     "SetControl",
+    "SetControls",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -77,6 +78,7 @@ const IN_STEP: &[&str] = &[
 /// The commands changing the tool they name, `changed_tool`'s; `Reset` changes every tool.
 const CHANGE_THEIR_TOOL: &[&str] = &[
     "SetControl",
+    "SetControls",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -89,6 +91,7 @@ const CHANGE_THEIR_TOOL: &[&str] = &[
 /// The commands completing a change, `completes`'s: `SetControl` only where `done`, and a
 /// `Step` but of a gesture's changes alone.
 const COMPLETE: &[&str] = &[
+    "SetControls",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -106,6 +109,7 @@ const KEEP_GESTURE: &[&str] = &["CancelGesture", "RetrySave"];
 /// `Reset` writes every tool.
 const WRITE_THEIR_TOOL: &[&str] = &[
     "SetControl",
+    "SetControls",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -117,6 +121,7 @@ const WRITE_THEIR_TOOL: &[&str] = &[
 /// operation, `Reset` everything.
 const WROTE_THEIR_TOOL: &[&str] = &[
     "SetControl",
+    "SetControls",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -140,6 +145,7 @@ fn variant(command: &Command) -> String {
 fn tool_of(command: &Command) -> &str {
     let debug_tool = match command {
         Command::SetControl { tool, .. }
+        | Command::SetControls { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }

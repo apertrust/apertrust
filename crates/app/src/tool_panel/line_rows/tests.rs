@@ -34,11 +34,10 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-/// A button's writes, one gesture: one write ends it at once; several are every one
-/// but the last `done: false`; none on a photo open for viewing only, nor for a tool
-/// or action there is not.
+/// A button's writes, one change: the one control it writes, or each of several; none
+/// on a photo open for viewing only, nor for a tool or action there is not.
 #[test]
-fn a_button_s_writes_are_one_gesture() {
+fn a_button_s_writes_are_one_change() {
     use apertrust_tools::processing::orientation::Orientation;
     use apertrust_tools::{Base, Owned, Setting, ToolValues};
 
@@ -81,8 +80,10 @@ fn a_button_s_writes_are_one_gesture() {
             &read,
             &image,
             false
-        ),
-        [("orientation", ControlValue::Choice(6), true)]
+        )
+        .iter()
+        .collect::<Vec<_>>(),
+        [("orientation", &ControlValue::Choice(6))]
     );
     assert!(
         action_writes(
@@ -110,11 +111,9 @@ fn a_button_s_writes_are_one_gesture() {
         .is_empty()
     );
     let twice: &[&dyn ProcessingTool] = &[&Twice];
-    let dones: Vec<bool> = action_writes(twice, "flip", "rotate_cw", &values, &read, &image, false)
-        .into_iter()
-        .map(|(_, _, done)| done)
-        .collect();
-    assert_eq!(dones, [false, true]);
+    let writes = action_writes(twice, "flip", "rotate_cw", &values, &read, &image, false);
+    let written: Vec<&str> = writes.iter().map(|(control, _)| control).collect();
+    assert_eq!(written, ["first", "second"]);
 }
 
 /// Orientation's page as darktable draws it: the transform label with darktable's
@@ -204,11 +203,10 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
     assert_eq!(harness.state().changes, std::slice::from_ref(&reset));
 }
 
-/// Set from above's writes as the app sends them: one `SetControl` for each control it
-/// writes, every one but the last `done: false`, so they are one gesture and one
-/// history step.
+/// Set from above's writes as the app sends them: every control it writes, in one
+/// `SetControls`, one change and one history step.
 #[test]
-fn set_from_above_is_sent_as_one_gesture() {
+fn set_from_above_is_sent_as_one_change() {
     let mut values = values(&untouched(&Agx));
     values.set("red_inset", ControlValue::Number(20.0));
     let writes = action_writes(
@@ -220,13 +218,8 @@ fn set_from_above_is_sent_as_one_gesture() {
         &testing::image(),
         false,
     );
-    assert_eq!(writes.len(), 8);
-    let done: Vec<bool> = writes.iter().map(|(_, _, done)| *done).collect();
-    assert_eq!(
-        done,
-        [false, false, false, false, false, false, false, true]
-    );
-    assert!(writes.contains(&("red_outset", ControlValue::Number(20.0), false)));
+    assert_eq!(writes.iter().count(), 8);
+    assert_eq!(writes.get("red_outset"), Some(&ControlValue::Number(20.0)));
     // Nothing on a photo open for viewing only.
     let viewing = action_writes(
         &[&Agx],
@@ -284,7 +277,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
 
 /// Reset primaries is a line: its label, then a menu button that opens a menu of
 /// Blender-like, Smooth and Unmodified, reported expanded while open; choosing Smooth
-/// runs its action on the values shown, sent as one gesture, one history step.
+/// runs its action on the values shown, sent as one change, one history step.
 #[test]
 fn reset_primaries_opens_its_menu_and_smooth_sends_its_writes() {
     let mut harness = primaried(Builtin::Dark);
@@ -326,12 +319,7 @@ fn reset_primaries_opens_its_menu_and_smooth_sends_its_writes() {
     let smooth = Agx
         .action("primaries_smooth", &values, &read, &image)
         .unwrap();
-    assert_eq!(writes.len(), smooth.iter().count());
-    assert!(writes[..writes.len() - 1].iter().all(|(_, _, done)| !done));
-    assert!(writes.last().unwrap().2);
-    for (control, value, _) in &writes {
-        assert_eq!(smooth.get(control), Some(value), "{control}");
-    }
+    assert_eq!(writes, smooth);
 }
 
 /// AgX's Primaries tab, Reset primaries' menu button and Set from above at Reverse
@@ -356,7 +344,7 @@ fn agx_s_primaries() {
 /// Read exposure reads Exposure's effective exposure as the panel shows Exposure, and
 /// sets the range from it as darktable does: with Exposure at +1 EV and Compensate
 /// camera exposure on, on a photo whose camera biased it +0.7 EV, from 0.3 EV, one
-/// gesture. A press on its button sends its action.
+/// change. A press on its button sends its action.
 #[test]
 fn read_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     let mut image = testing::image();
@@ -380,17 +368,10 @@ fn read_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     let scaling = 1.0 + values.number("dynamic_range_scaling") / 100.0;
     let black = (-8.0 + 0.5 * e) * scaling;
     let white = ((4.0 + 0.8 * f64::from(e)) * f64::from(scaling)) as f32;
-    assert_eq!(
-        writes,
-        [
-            (
-                "range_black_relative_ev",
-                ControlValue::Number(black),
-                false
-            ),
-            ("range_white_relative_ev", ControlValue::Number(white), true),
-        ]
-    );
+    let mut expected = apertrust_tools::Controls::new();
+    expected.set("range_black_relative_ev", ControlValue::Number(black));
+    expected.set("range_white_relative_ev", ControlValue::Number(white));
+    assert_eq!(writes, expected);
     // Only what an action declares it reads: nothing for Set from above.
     let none = published(tools, &states, "agx", "set_from_above", &image);
     assert_eq!(none, PublishedValues::new());

@@ -1495,7 +1495,8 @@ impl PhotoHistory {
 pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)> {
     match command {
         Command::SetControl { done, .. } => done.then_some((StepSource::You, None)),
-        Command::ResetControl { .. }
+        Command::SetControls { .. }
+        | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
         | Command::Enable { .. }
@@ -1585,6 +1586,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::View(_)
         | Command::FreeMemory
         | Command::SetControl { .. }
+        | Command::SetControls { .. }
         | Command::ResetControl { .. }
         | Command::SetTool { .. }
         | Command::Enable { .. }
@@ -1651,6 +1653,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         }
         // A completed change, or a `Step` holding one.
         Command::SetControl { done: true, .. }
+        | Command::SetControls { .. }
         | Command::Step { .. }
         | Command::Open(_)
         | Command::Close
@@ -1711,6 +1714,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::View(_)
         | Command::FreeMemory
         | Command::SetControl { .. }
+        | Command::SetControls { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -1759,6 +1763,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
 pub(super) fn writes(command: &Command, tool: &str) -> bool {
     match command {
         Command::SetControl { tool: named, .. }
+        | Command::SetControls { tool: named, .. }
         | Command::ResetControl { tool: named, .. }
         | Command::ResetTool { tool: named }
         | Command::SetTool { tool: named, .. }
@@ -1814,6 +1819,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
 pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
     match command {
         Command::SetControl { tool, .. }
+        | Command::SetControls { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
@@ -1862,8 +1868,8 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
 /// The target `command` writes, which a change merges by: a control a `SetControl` or
 /// `ResetControl` names, a preset row an `ApplyPreset` names, the on state an `Enable`
 /// names, or a `Step`'s one command's; `None` for a change of several, as a `Step` of
-/// several commands, or of none, as a tool reset, a tool's values set whole, a keep, a
-/// `Set` or `Reset`.
+/// several commands or a `SetControls`, or of none, as a tool reset, a tool's values set
+/// whole, a keep, a `Set` or `Reset`.
 #[deny(
     clippy::wildcard_enum_match_arm,
     reason = "each command decided here by name (decision 119)"
@@ -1890,6 +1896,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::Resize { .. }
         | Command::View(_)
         | Command::FreeMemory
+        | Command::SetControls { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
         | Command::CancelGesture { .. }
@@ -1934,6 +1941,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
 pub(super) fn in_step(command: &Command) -> bool {
     match command {
         Command::SetControl { .. }
+        | Command::SetControls { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }

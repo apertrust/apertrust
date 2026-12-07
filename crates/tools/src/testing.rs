@@ -623,6 +623,9 @@ pub enum Follow {
     /// Its size: coarse above 50 %, fine at or below, as darktable's GUI keeps one
     /// quantity described alike by two controls.
     Size,
+    /// Its size: coarse where grain is above the bias, fine where not, so what it writes
+    /// depends on both.
+    AboveBias,
     /// A bias of 150 %, outside the bias's range.
     OutOfRange,
     /// A contrast, which the tool lacks.
@@ -789,6 +792,13 @@ impl ProcessingTool for Following {
         match self.0 {
             Follow::Size | Follow::Look | Follow::Worked => {
                 let coarse = values.number("grain") > 50.0;
+                writes.set(
+                    "size",
+                    ControlValue::Choice(if coarse { COARSE } else { 0 }),
+                );
+            }
+            Follow::AboveBias => {
+                let coarse = values.number("grain") > values.number("bias");
                 writes.set(
                     "size",
                     ControlValue::Choice(if coarse { COARSE } else { 0 }),

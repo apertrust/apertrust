@@ -96,17 +96,15 @@ fn a_worked_field_shows_the_value_the_session_reports() {
     assert_eq!(total(&harness).value().as_deref(), Some("100"));
 }
 
-/// A value the tool takes is sent as its writes, one change: a total of 160 with the bias
-/// at 100 sets grain at 60, done.
+/// A value the tool takes is sent as its writes, one change whose follow writes run once
+/// over them all: a total of 160 with the bias at 100 sets grain at 60.
 #[test]
 fn a_value_the_tool_takes_sends_its_writes_as_one_change() {
     let mut harness = worked_bench();
     type_in_total(&mut harness, "160");
-    let set = Command::SetControl {
+    let set = Command::SetControls {
         tool: "sample".to_owned(),
-        control: "grain".to_owned(),
-        value: ControlValue::Number(60.0),
-        done: true,
+        values: vec![("grain".to_owned(), ControlValue::Number(60.0))],
     };
     assert_eq!(harness.state().commands(), [set]);
     assert_eq!(refused(&harness), None);

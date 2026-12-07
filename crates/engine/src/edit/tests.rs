@@ -549,6 +549,26 @@ fn a_follow_write_its_tool_gets_wrong_is_refused_and_changes_nothing() {
     }
 }
 
+/// Several controls set together keep their own values against a follow write
+/// (`Edit::follow_together`), where one control set alone refuses it.
+#[test]
+fn a_follow_write_to_a_control_set_together_is_left_out() {
+    use apertrust_tools::testing::{Follow, Following};
+    let tool = &Following(Follow::Itself);
+    let image = testing::image();
+    let mut edit = Edit::default();
+    let before = edit.clone();
+    let values = [("grain".to_owned(), ControlValue::Number(60.0))];
+    edit.set_controls(tool, &values, &image).unwrap();
+    edit.follow_together(&before, tool, &["grain"], &image)
+        .unwrap();
+    let values = &edit.tools["sample"];
+    assert_eq!(
+        (values.get("grain"), values.mark("grain")),
+        (Some(&ControlValue::Number(60.0)), Some(Mark::Kept))
+    );
+}
+
 /// A follow write may set a followed choice back to its declared fallback while following
 /// that choice itself, one change, kept (decision 126): darktable's failed automatic crop
 /// choosing its own crop mode off. The same tool's write of another value is refused.

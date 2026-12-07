@@ -130,7 +130,7 @@ pub enum Row {
     /// - a line with no start and no readout whose one item is a text action, drawn at the
     ///   line's start as a button of its own.
     ///
-    /// A click on an action is one change, a `SetControl` of each control it writes; one
+    /// A click on an action is one change, one `SetControls` of the controls it writes; one
     /// not ported is drawn disabled, so the page reads as darktable's and shows what is
     /// missing. It is no control, but for a control at its start. An action writes the
     /// tool's controls and is never stored (`docs/tools/README.md`, rule 10).

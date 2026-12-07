@@ -112,6 +112,21 @@ pub enum Command {
         value: ControlValue,
         done: bool,
     },
+    /// Set several of a tool's controls as one change, each kept, as a typed aspect writes
+    /// Crop's two terms, a worked field its controls or a tool's action its writes: every
+    /// value checked as [`Command::SetControl`] checks it, a number's range the one the
+    /// tool's values give once all are written, all or none; then the tool's follow writes
+    /// run once, over every control it moved, after all are written, as darktable's aspect
+    /// callback sets both terms before it applies the aspect (`crop.c`
+    /// `_event_aspect_presets_changed`). A follow write to one of `values`' controls is
+    /// left out, its value as written standing, as the tool worked them out together, but
+    /// for the followed control's declared fallback (decision 126). A view's coordinate is
+    /// refused, as a control the tool lacks. It completes a change, one step of the tool,
+    /// which saves the edit.
+    SetControls {
+        tool: String,
+        values: Vec<(String, ControlValue)>,
+    },
     /// A control back to its default for the photo, no longer kept. A view's coordinate
     /// goes back to its value at the tool's defaults, holding the others; once all are
     /// there, the view's controls are reset exactly.
@@ -291,13 +306,13 @@ pub enum Command {
     /// history step of each tool they write, in the order written, sharing a batch where
     /// there are several, as the app sends its changes of several commands and an assistant
     /// one request. A `Reset` inside is one step noted `history-reset`, not with `note`.
-    /// It holds only `SetControl`, `ResetControl`, `ResetTool`, `SetTool`, `Enable`, `Keep`,
-    /// `ApplyPreset`, `Set` and `Reset`, applied in order, all or none: one refused refuses
-    /// the whole, which changes nothing, naming its index ([`SessionError::InStep`]), and any
-    /// other command inside is refused so ([`SessionError::NotInStep`]). [`StepSource::Default`]
-    /// is the session's alone, refused ([`SessionError::DefaultSource`]), and so is a `Step`
-    /// holding nothing ([`SessionError::EmptyStep`]), both before the gesture under way is
-    /// touched.
+    /// It holds only `SetControl`, `SetControls`, `ResetControl`, `ResetTool`, `SetTool`,
+    /// `Enable`, `Keep`, `ApplyPreset`, `Set` and `Reset`, applied in order, all or none:
+    /// one refused refuses the whole, which changes nothing, naming its index
+    /// ([`SessionError::InStep`]), and any other command inside is refused so
+    /// ([`SessionError::NotInStep`]). [`StepSource::Default`] is the session's alone,
+    /// refused ([`SessionError::DefaultSource`]), and so is a `Step` holding nothing
+    /// ([`SessionError::EmptyStep`]), both before the gesture under way is touched.
     ///
     /// One source per gesture: a `Step` takes in the gesture under way where its commands
     /// write the gesture's tool and its source and note are the gesture's, so a drag's
@@ -628,6 +643,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Cache(_)
         | Command::Test(_) => false,
         Command::SetControl { .. }
+        | Command::SetControls { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -677,6 +693,7 @@ impl Command {
             // The person's client's, as it leaves the screen: an agent never slows its frames.
             Command::Resize { .. } | Command::View(_) | Command::FreeMemory => Access::Person,
             Command::SetControl { .. }
+            | Command::SetControls { .. }
             | Command::ResetControl { .. }
             | Command::ResetTool { .. }
             | Command::SetTool { .. }
@@ -1193,7 +1210,7 @@ pub struct ToolState {
     /// Every value its lines of fields work out ([`apertrust_tools::FieldOf::Worked`]),
     /// in the page's order, as the tool's `worked` gives it for the values reported, on
     /// the photo's image context with its stage: Crop's Size. A client writes a value typed
-    /// in one through the tool's `field`, as `SetControl`s.
+    /// in one through the tool's `field`, as one [`Command::SetControls`].
     #[serde(default)]
     pub worked: Vec<WorkedState>,
 }

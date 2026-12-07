@@ -298,9 +298,10 @@ pub trait ProcessingTool: Send + Sync {
     /// The controls `text`, typed in the preset row `preset` and no enabled option's words,
     /// writes on this photo, each within its range, or why the tool refuses it, one of the
     /// row's refusals ([`PresetRow::typed`]): Crop's ratio typed as `7:5` or `1.4`,
-    /// darktable's `_event_aspect_presets_changed`. The app sends them as `SetControl`s, one
-    /// change, so they take the tool's follow writes. Pure, as [`Self::preset`] is. Only
-    /// a row that takes typed text asks; refused, as provided, with no words.
+    /// darktable's `_event_aspect_presets_changed`. The app sends them as one
+    /// `SetControls`, so they take the tool's follow writes once, after all are written.
+    /// Pure, as [`Self::preset`] is. Only a row that takes typed text asks; refused, as
+    /// provided, with no words.
     fn typed(&self, _preset: &str, _text: &str, _image: &ImageContext) -> Result<Controls, Typed> {
         Err(Typed(""))
     }
@@ -319,8 +320,8 @@ pub trait ProcessingTool: Send + Sync {
     /// defaults, each within its range, or why the tool refuses it, one of the field's
     /// refusals, its words `tool-<tool>-worked-<field>-refused-<why>`
     /// ([`crate::messages::worked_refusal`]):
-    /// Crop's Size typed, its margins about the frame's centre. The app sends them as
-    /// `SetControl`s, one change, so they take the tool's follow writes; refused, it sends
+    /// Crop's Size typed, its margins about the frame's centre. The app sends them as one
+    /// `SetControls`, so they take the tool's follow writes once; refused, it sends
     /// nothing and the field shows why, as a preset row's typed text ([`Self::typed`]).
     /// Pure, as [`Self::bind`] is. Refused, as provided, with no words.
     fn field(
@@ -404,8 +405,9 @@ pub trait ProcessingTool: Send + Sync {
     /// What darktable's button `action`, an [`End::Action`] or a menu's item, writes when
     /// the tool's controls hold `values`, every control, the edit's over the defaults, and
     /// the facts it reads ([`ActionEnd::reads`]) are `read`: each control it sets with its
-    /// new value, which a client sends as `SetControl`, one change, as orientation's rotate
-    /// composes the orientation shown with a quarter turn. Pure, as [`Self::bind`] is, so
+    /// new value, which a client sends as one `SetControls`, one change whose follow writes
+    /// run once over them all, as orientation's rotate composes the orientation shown with
+    /// a quarter turn. Pure, as [`Self::bind`] is, so
     /// the panel computes it from the values it shows and the facts the other tools publish
     /// for theirs. `None`, as provided, for an action the tool does not run.
     fn action(
