@@ -300,6 +300,7 @@ mod tests {
                 .collect(),
             dng_color,
             linear_response_limit: None,
+            user_crop: None,
             orientation: Orientation::Normal,
             exposure_bias: None,
             iso: None,

@@ -602,6 +602,7 @@ Raw decoding with rawler (decision 23), and, planned, the decoders of the images
 - the EXIF exposure bias, and the ISO by darktable's rule as far as rawler's EXIF reaches;
 - the orientation from the EXIF Orientation tag, IFD0's or a Panasonic raw's, as darktable reads it, where rawler's decoders set one only for a DNG;
 - a DNG's colour calibration tags and its LinearResponseLimit;
+- a DNG's DefaultUserCrop (`RawImage::user_crop`), from its raw's IFD, else its first, kept where darktable's `_check_usercrop` keeps it: four values, top, left, bottom and right, at least one off 0, 0, 1, 1, more than 0.05 apart each way (decision 24);
 - black measured from the masked areas as darktable's decoder does, to explain darktable's levels.
 
 **A raw mapped once** (decision 77): `RawFile::open`, its `size` on disk, then its `metadata`, rawler's decode with `dummy`, everything the decode gives but the pixels, which are empty, in milliseconds; its `preview`; and its `decode`. The metadata and the decode each come with the shooting data (`Exif`) from their one parse of the metadata. `tests/corpus.rs`'s `the_metadata_read_equals_the_decode_but_for_the_pixels` holds the two equal, field for field, over the corpus.

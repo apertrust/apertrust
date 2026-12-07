@@ -34,6 +34,7 @@ use rawler::cfa::CFAColor;
 use rawler::decoders::{
     FormatHint, Orientation as RawlerOrientation, RawDecodeParams, RawMetadata, WellKnownIFD,
 };
+use rawler::formats::tiff::Entry;
 use rawler::imgop::xyz::Illuminant as RawlerIlluminant;
 use rawler::rawimage::{RawImageData, RawPhotometricInterpretation};
 use rawler::rawsource::RawSource;
@@ -110,6 +111,10 @@ pub struct RawImage {
     /// A DNG's LinearResponseLimit: the fraction of the white level up to which the
     /// sensor responds linearly; `None` if the file records none or is not a DNG.
     pub linear_response_limit: Option<f32>,
+    /// A DNG's DefaultUserCrop, top, left, bottom and right as fractions of the image,
+    /// where darktable's checks (`_check_usercrop`) keep it; `None` where they do not, or for
+    /// a raw that is not a DNG.
+    pub user_crop: Option<[f32; 4]>,
     /// How the photo is to be shown, from its EXIF Orientation tag as darktable reads
     /// it; `Normal` where it records none.
     pub orientation: Orientation,
@@ -547,15 +552,15 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         .as_ref()
         .and_then(|exif| exif.orientation)
         .map_or(raw.orientation, RawlerOrientation::from_u16);
-    // So are a DNG's colour calibration, linear response limit and ISO tags.
-    let (dng_color, linear_response_limit, second_iso_rating) =
+    // So are a DNG's colour calibration, linear response limit, ISO and user crop tags.
+    let (dng_color, linear_response_limit, second_iso_rating, user_crop) =
         catch_unwind(AssertUnwindSafe(|| dng_tags(source)))
             .unwrap_or_else(|_| {
                 tracing::warn!(target: "raw", "DNG tags: rawler panicked reading them, ignored");
                 None
             })
-            .map_or((None, None, None), |(color, limit, rating)| {
-                (Some(color), limit, rating)
+            .map_or((None, None, None, None), |(color, limit, rating, crop)| {
+                (Some(color), limit, rating, crop)
             });
     // So are the lens's corrections.
     let lens_correction = catch_unwind(AssertUnwindSafe(|| lens::read(source))).unwrap_or_else(|_| {
@@ -646,6 +651,7 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         color_matrices,
         dng_color,
         linear_response_limit,
+        user_crop,
         orientation: orientation_from(orientation),
         exposure_bias,
         iso,
@@ -664,27 +670,21 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
     Ok((raw, shooting))
 }
 
+/// What [`dng_tags`] reads: the colour calibration, the LinearResponseLimit, the second
+/// ISO rating and the user crop.
+type DngTags = (DngColor, Option<f32>, Option<u16>, Option<[f32; 4]>);
+
 /// A DNG's colour calibration tags and its LinearResponseLimit, from its first IFD,
-/// where darktable reads them (as exiv2's `Exif.Image` keys), and ISOSpeedRatings'
-/// second value where its EXIF IFD holds two, which rawler's EXIF leaves out; `None` for
-/// a raw that is not a DNG, the only one whose IFDs rawler shows.
-fn dng_tags(source: &RawSource) -> Option<(DngColor, Option<f32>, Option<u16>)> {
+/// where darktable reads them (as exiv2's `Exif.Image` keys), ISOSpeedRatings' second
+/// value where its EXIF IFD holds two, which rawler's EXIF leaves out, and its
+/// DefaultUserCrop after darktable's checks; `None` for a raw that is not a DNG, the only
+/// one whose IFDs rawler shows.
+fn dng_tags(source: &RawSource) -> Option<DngTags> {
     // Only rawler's DNG decoder exposes its IFDs; it takes every TIFF with a DNGVersion.
     let decoder = rawler::get_decoder(source).ok()?;
     let root = decoder.ifd(WellKnownIFD::Root).ok()??;
     root.get_entry(DngTag::DNGVersion)?;
-    let values = |tag: DngTag| {
-        root.get_entry(tag).map(|entry| {
-            (0..entry.count() as usize)
-                // exiv2 reads a rational with a zero denominator as 0.
-                .map(|i| {
-                    Some(entry.force_f32(i))
-                        .filter(|v| v.is_finite())
-                        .unwrap_or(0.0)
-                })
-                .collect()
-        })
-    };
+    let values = |tag: DngTag| root.get_entry(tag).map(floats);
     let illuminant = |tag: DngTag| {
         root.get_entry(tag)
             .map(|entry| u16::try_from(entry.force_u32(0)).unwrap_or(u16::MAX))
@@ -723,7 +723,38 @@ fn dng_tags(source: &RawSource) -> Option<(DngColor, Option<f32>, Option<u16>)> 
                 .filter(|entry| entry.count() > 1)
                 .map(|entry| entry.force_u16(1))
         });
-    Some((color, linear_response_limit, second_iso_rating))
+    // darktable reads the user crop from `Exif.SubImage1`, the raw's IFD, else from
+    // `Exif.Image`, where a DNG with no preview keeps its raw's tags.
+    let raw_ifd = decoder.ifd(WellKnownIFD::Raw).ok().flatten();
+    let user_crop = [raw_ifd.as_deref(), Some(&*root)]
+        .into_iter()
+        .flatten()
+        .find_map(|ifd| ifd.get_entry(DngTag::DefaultUserCrop))
+        .and_then(|entry| user_crop(&floats(entry)));
+    Some((color, linear_response_limit, second_iso_rating, user_crop))
+}
+
+/// A tag's values as f32, as exiv2 reads them: one that is not finite, as a rational
+/// with a zero denominator, as 0.
+fn floats(entry: &Entry) -> Vec<f32> {
+    (0..entry.count() as usize)
+        .map(|i| {
+            Some(entry.force_f32(i))
+                .filter(|v| v.is_finite())
+                .unwrap_or(0.0)
+        })
+        .collect()
+}
+
+/// darktable's `_check_usercrop` (`src/common/exif.cc`): DefaultUserCrop's values, top,
+/// left, bottom and right as fractions of the image, kept only where there are four, at
+/// least one is off the default 0, 0, 1, 1, and they are more than 0.05 apart each way.
+fn user_crop(values: &[f32]) -> Option<[f32; 4]> {
+    let &[top, left, bottom, right] = values else {
+        return None;
+    };
+    let off = top > 0.0 || left > 0.0 || bottom < 1.0 || right < 1.0;
+    (off && bottom - top > 0.05 && right - left > 0.05).then_some([top, left, bottom, right])
 }
 
 impl CfaColor {
@@ -783,7 +814,87 @@ fn orientation_from(orientation: RawlerOrientation) -> Orientation {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Cursor;
+
+    use rawler::dng::writer::DngWriter;
+    use rawler::dng::{DNG_VERSION_V1_4, DngCompression};
+    use rawler::formats::tiff::Rational;
+
     use super::*;
+
+    /// A small DNG from rawler's writer, its raw in a sub-IFD or in the first IFD, with
+    /// no preview, and DefaultUserCrop's `crop`, top, left, bottom and right in
+    /// thousandths, in the raw's IFD where there is one, and `in_root` in the first IFD.
+    fn written_dng(on_root: bool, crop: Option<[u32; 4]>, in_root: Option<[u32; 4]>) -> Vec<u8> {
+        let mut file = Cursor::new(Vec::new());
+        let mut dng = DngWriter::new(&mut file, DNG_VERSION_V1_4).unwrap();
+        let mut raw = if on_root {
+            dng.subframe_on_root(0)
+        } else {
+            dng.subframe(0)
+        };
+        raw.rgb_image_u16(&[1000; 8 * 6 * 3], 8, 6, DngCompression::Uncompressed, 1)
+            .unwrap();
+        if let Some(crop) = crop {
+            let values = crop.map(|n| Rational::new(n, 1000));
+            raw.ifd_mut().add_tag(DngTag::DefaultUserCrop, values);
+        }
+        raw.finalize().unwrap();
+        if let Some(crop) = in_root {
+            let values = crop.map(|n| Rational::new(n, 1000));
+            dng.root_ifd_mut().add_tag(DngTag::DefaultUserCrop, values);
+        }
+        dng.close().unwrap();
+        file.into_inner()
+    }
+
+    /// darktable's `_check_usercrop`, on the values alone.
+    #[test]
+    fn user_crop_is_darktables_check() {
+        // The default, and a box of 0.05 or less each way.
+        assert_eq!(user_crop(&[0.0, 0.0, 1.0, 1.0]), None);
+        assert_eq!(user_crop(&[0.0, 0.0, 0.05, 1.0]), None);
+        assert_eq!(user_crop(&[0.0, 0.5, 1.0, 0.54]), None);
+        assert_eq!(user_crop(&[0.5, 0.5, 0.52, 0.53]), None);
+        // Three values, or five.
+        assert_eq!(user_crop(&[0.1, 0.05, 0.9]), None);
+        assert_eq!(user_crop(&[0.1, 0.05, 0.9, 0.95, 1.0]), None);
+        // Kept: one edge off the default is enough.
+        assert_eq!(
+            user_crop(&[0.1, 0.05, 0.9, 0.95]),
+            Some([0.1, 0.05, 0.9, 0.95])
+        );
+        assert_eq!(user_crop(&[0.0, 0.0, 1.0, 0.8]), Some([0.0, 0.0, 1.0, 0.8]));
+    }
+
+    /// DefaultUserCrop read from the raw's IFD before the first IFD, as darktable reads
+    /// `Exif.SubImage1` before `Exif.Image`, and from the first IFD where the raw's has
+    /// none, a DNG with no preview keeping its raw's tags there; none where the DNG has no
+    /// such tag.
+    #[test]
+    fn a_dngs_default_user_crop_is_read() {
+        let crop = [100, 50, 900, 950];
+        let expected = Some([0.1, 0.05, 0.9, 0.95]);
+        let other = [200, 100, 800, 900];
+        let read = |on_root, crop, in_root| decode(&written_dng(on_root, crop, in_root)).unwrap();
+        let in_raw = read(false, Some(crop), None);
+        assert_eq!(in_raw.format, "DNG");
+        assert_eq!(in_raw.user_crop, expected);
+        // The raw's IFD first, where both hold one.
+        let in_both = read(false, Some(crop), Some(other));
+        assert_eq!(in_both.user_crop, expected);
+        // The first IFD where the raw, in a sub-IFD, holds none.
+        let in_first = read(false, None, Some(crop));
+        assert_eq!(in_first.user_crop, expected);
+        // The raw in the first IFD, with no preview.
+        let raw_in_root = read(true, Some(crop), None);
+        assert_eq!(raw_in_root.user_crop, expected);
+        let none = read(false, None, None);
+        assert_eq!(none.user_crop, None);
+        // darktable's checks, as read: the default.
+        let default = read(false, Some([0, 0, 1000, 1000]), None);
+        assert_eq!(default.user_crop, None);
+    }
 
     #[test]
     fn rejects_a_file_that_is_not_a_raw() {
