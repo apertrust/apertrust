@@ -29,6 +29,7 @@ fn drag(secondary: bool) -> PhotoGesture {
         from: [0.25, 0.5],
         to: [0.75, 0.5],
         secondary,
+        keys: Keys::default(),
     }
 }
 

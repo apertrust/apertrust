@@ -34,14 +34,28 @@ use crate::definition::{AdjustDef, Gesture};
 pub enum PhotoGesture {
     /// A drag from the press, `from`, to the pointer now, `to`: each step of it while held,
     /// and its release. `secondary` for the secondary press: the right press, Control and
-    /// the press on the Mac, a long press on touch.
+    /// the press on the Mac, a long press on touch. `keys` the keys held at the press,
+    /// sent with each step; the session keeps the press's for the whole drag.
     Drag {
         #[serde(deserialize_with = "apertrust_base::wire::finite")]
         from: [f32; 2],
         #[serde(deserialize_with = "apertrust_base::wire::finite")]
         to: [f32; 2],
         secondary: bool,
+        #[serde(default)]
+        keys: Keys,
     },
+}
+
+/// The keys held as a drag was pressed, which its tool reads for the whole drag whatever
+/// they do after, as darktable's `button_pressed` sets `shift_hold` and `ctrl_hold` and
+/// `button_released` clears them (`crop.c:1909-1910`, `1861-1862`): Shift, and `command`,
+/// Ctrl, or Cmd on the Mac (decision 105), where a Control-press is the secondary one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Keys {
+    pub shift: bool,
+    pub command: bool,
 }
 
 /// For a client: a drag that draws a line ([`AdjustDef::draws_line`]), as Straighten's
@@ -96,12 +110,14 @@ pub enum OperationGesture {
     /// `done` for its release. `from` is the press measured in the operation as it is now,
     /// at the same distance in pixels from its centre as it was pressed; `pressed` the
     /// press as it was mapped then, which the values as the drag began describe, for what
-    /// a tool decides once for the whole drag, as whether it moves a crop area.
+    /// a tool decides once for the whole drag, as whether it moves a crop area. `keys` are
+    /// those held at the press.
     Drag {
         from: At,
         pressed: At,
         to: At,
         secondary: bool,
+        keys: Keys,
         done: bool,
     },
 }

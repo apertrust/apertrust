@@ -20,7 +20,7 @@
 
 use apertrust_engine::picker::DEFAULT_AREA;
 use apertrust_engine::session::PickerReading;
-use apertrust_engine::session::photo_modes::{Mark, PhotoGesture, Shape, Style};
+use apertrust_engine::session::photo_modes::{Keys, Mark, PhotoGesture, Shape, Style};
 use apertrust_ui::Mode;
 use apertrust_ui::testing::{long_press, touch};
 use egui::{PointerButton, TouchPhase};
@@ -167,9 +167,11 @@ fn a_drag_sends_its_steps_then_one_release() {
             from: sent_from,
             to: sent_to,
             secondary,
+            keys,
         } = *gesture;
         let along = from + (to - from) * ((step + 1).min(4) as f32 / 4.0);
         assert!(!secondary);
+        assert_eq!(keys, Keys::default());
         assert!(near(sent_from, share(photo, from)), "{gesture:?}");
         assert!(near(sent_to, share(photo, along)), "{gesture:?}");
     }
@@ -183,6 +185,62 @@ fn a_drag_sends_its_steps_then_one_release() {
         1,
     );
     assert_eq!(gestures(&mut harness), []);
+}
+
+/// Every step of a drag carries the keys held at its press, Shift and Cmd or Ctrl, `command`
+/// egui's: a key let go or pressed during the drag changes nothing it sends, as
+/// darktable keeps `shift_hold` and `ctrl_hold` from the press to the release.
+#[test]
+fn a_drag_carries_the_keys_held_at_its_press() {
+    let photo = photo_rect();
+    for (os, command) in [
+        (OperatingSystem::Nix, Modifiers::CTRL | Modifiers::COMMAND),
+        (
+            OperatingSystem::Mac,
+            Modifiers::MAC_CMD | Modifiers::COMMAND,
+        ),
+    ] {
+        let mut harness = straightening(os, Mode::Standard);
+        let from = photo.center();
+        let press = |pos, pressed, modifiers| egui::Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers,
+        };
+        let held = Modifiers::SHIFT | command;
+        harness.hover_at(from);
+        harness.run();
+        harness.event_modifiers(press(from, true, held), held);
+        harness.run();
+        let to = from + egui::vec2(60.0, 20.0);
+        harness.event_modifiers(egui::Event::PointerMoved(to), Modifiers::NONE);
+        harness.run();
+        harness.event_modifiers(press(to, false, Modifiers::NONE), Modifiers::NONE);
+        harness.run();
+        let sent = gestures(&mut harness);
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        let both = Keys {
+            shift: true,
+            command: true,
+        };
+        for (PhotoGesture::Drag { keys, .. }, _) in &sent {
+            assert_eq!(*keys, both, "{os:?}: {sent:?}");
+        }
+
+        // Pressed with none, then Shift held for the rest: none.
+        harness.event_modifiers(press(from, true, Modifiers::NONE), Modifiers::NONE);
+        harness.run();
+        harness.event_modifiers(egui::Event::PointerMoved(to), Modifiers::SHIFT);
+        harness.run();
+        harness.event_modifiers(press(to, false, Modifiers::SHIFT), Modifiers::SHIFT);
+        harness.run();
+        let sent = gestures(&mut harness);
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        for (PhotoGesture::Drag { keys, .. }, _) in &sent {
+            assert_eq!(*keys, Keys::default(), "{os:?}: {sent:?}");
+        }
+    }
 }
 
 /// A drag's steps keep the press where it was first mapped, though a step's rotation

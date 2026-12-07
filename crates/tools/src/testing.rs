@@ -323,9 +323,9 @@ impl ProcessingTool for Sample {
         settings
     }
 
-    /// Its nudge's drag moves brightness by 4 EV across the operation's output, from where
-    /// it stood as the drag began, back at its press to that value; a step past its range
-    /// writes nothing, as a crop area too small does.
+    /// Its nudge's drag moves brightness by 4 EV across the operation's output, 8 with Shift
+    /// held at its press, from where it stood as the drag began, back at its press to that
+    /// value; a step past its range writes nothing, as a crop area too small does.
     fn gesture(
         &self,
         mode: &str,
@@ -338,12 +338,14 @@ impl ProcessingTool for Sample {
             from,
             to,
             secondary: false,
+            keys,
             ..
         } = gesture
         else {
             return None;
         };
-        let moved = values.number("brightness") + 4.0 * (to.output[0] - from.output[0]);
+        let across = if keys.shift { 8.0 } else { 4.0 };
+        let moved = values.number("brightness") + across * (to.output[0] - from.output[0]);
         if mode != NUDGE || !(-3.0..=4.0).contains(&moved) {
             return None;
         }

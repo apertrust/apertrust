@@ -21,6 +21,7 @@
 use super::super::{RotateAndPerspective, STRAIGHTEN};
 use super::*;
 use crate::ProcessingTool;
+use crate::photo_modes::Keys;
 use apertrust_plugin::ImageContext;
 
 /// A 3:2 photo and its output, uncropped at no rotation.
@@ -65,6 +66,7 @@ fn drag(from: [f32; 2], to: [f32; 2], secondary: bool) -> OperationGesture {
         pressed: at(from),
         to: at(to),
         secondary,
+        keys: Keys::default(),
         done: true,
     }
 }
@@ -83,6 +85,7 @@ fn held(gesture: OperationGesture) -> OperationGesture {
         pressed,
         to,
         secondary,
+        keys: Keys::default(),
         done: false,
     }
 }

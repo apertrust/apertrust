@@ -47,6 +47,7 @@ pub(super) fn gesture(
         to,
         secondary,
         done,
+        ..
     } = *gesture;
     let mut writes = Controls::new();
     if secondary {

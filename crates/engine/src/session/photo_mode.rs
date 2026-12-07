@@ -28,7 +28,7 @@ use std::borrow::Cow;
 use std::time::Instant;
 
 use apertrust_plugin::{Geometry, ImageContext, PhotoModeView};
-use apertrust_tools::photo_modes::{At, Mark, OperationGesture, Shape, Stage};
+use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stage};
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::pickers::PickerEffect;
@@ -59,6 +59,8 @@ struct Drag {
     /// in.
     from: At,
     stage: Stage,
+    /// The keys held at its press, which its every step is read with.
+    keys: Keys,
     /// As its tool last read it.
     under_way: OperationGesture,
 }
@@ -126,7 +128,8 @@ impl Engine {
     /// change the operation's extents, applied as a `Step` of source You of a `SetControl`
     /// for each control written, `done` on the release, so a drag's steps are one change of
     /// a gesture its release completes, one history step, which merges with the change
-    /// before it as any control's change does. A release that writes nothing completes the
+    /// before it as any control's change does. Its keys are those its first step was sent
+    /// with, the press's, whatever its later steps carry. A release that writes nothing completes the
     /// steps before it. Refused with no photo mode on that takes it, before the photo is live, on
     /// a photo open for viewing only and while `Hide` hides a tool, as a picker's `On` is.
     pub(super) fn photo_mode_gesture(
@@ -154,21 +157,25 @@ impl Engine {
             from: press,
             to,
             secondary,
+            keys,
         } = gesture;
         // A step from the same press goes on with the drag, its press where it was mapped as
-        // it began, before its steps moved the geometry; any other begins one.
-        let (began, from, stage) = match self.photo_modes.drag.take() {
+        // it began, before its steps moved the geometry, with the keys held then; any other
+        // begins one.
+        let (began, from, stage, keys) = match self.photo_modes.drag.take() {
             Some(Drag {
                 press: pressed,
                 began,
                 from,
                 stage,
+                keys,
                 under_way: OperationGesture::Drag { secondary: was, .. },
-            }) if pressed == press && was == secondary => (began, from, stage),
+            }) if pressed == press && was == secondary => (began, from, stage, keys),
             _ => (
                 open.edit.every(tool, &open.image),
                 around.at(press),
                 around.stage,
+                keys,
             ),
         };
         let mapped = OperationGesture::Drag {
@@ -176,6 +183,7 @@ impl Engine {
             pressed: from,
             to: around.at(to),
             secondary,
+            keys,
             done,
         };
         let writes = tool.gesture(adjust.id, &mapped, around.stage, &began, &open.image);
@@ -186,6 +194,7 @@ impl Engine {
                 began,
                 from,
                 stage,
+                keys,
                 under_way: mapped,
             });
         }

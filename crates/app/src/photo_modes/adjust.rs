@@ -22,7 +22,8 @@
 //!
 //! - **A drag,** past the picker's 6 points ([`pickers::dragging`]), is sent at each move,
 //!   `done: false`, from the press to the pointer, and once more at its release, `done:
-//!   true`; a press let go within them sends nothing.
+//!   true`, each with the keys held at the press, Shift and Cmd or Ctrl (`Keys`), whatever
+//!   they do after; a press let go within them sends nothing.
 //! - **The secondary press** is the right press, Control and the press on the Mac, and in
 //!   Touch mode a finger's long press then a drag (decision 94), sent with `secondary`;
 //!   while the photo mode takes one the photo's menu does not open (decision 91), since
@@ -37,7 +38,7 @@
 //!   region saying what a gesture changed once its release is reported, "Rotation +3.40°"
 //!   ([`Said`]).
 
-use apertrust_engine::session::photo_modes::{LEAST_LINE, Mark, PhotoGesture, Shape, Style};
+use apertrust_engine::session::photo_modes::{Keys, LEAST_LINE, Mark, PhotoGesture, Shape, Style};
 use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
 use apertrust_tools::{AdjustDef, ProcessingTool, Row};
 use apertrust_ui::i18n::Args;
@@ -55,6 +56,7 @@ pub fn takes(adjust: &AdjustDef, secondary: bool) -> bool {
         from: [0.0; 2],
         to: [0.0; 2],
         secondary,
+        keys: Keys::default(),
     })
 }
 
@@ -123,6 +125,8 @@ struct Press {
     /// finger.
     button: PointerButton,
     secondary: bool,
+    /// The keys held as it went down, its drag's for the whole of it.
+    keys: Keys,
     /// Whether it went down on a mark a press grabs.
     grabbed: bool,
     /// Where the drag was sent to last, once past the click's 6 points.
@@ -186,6 +190,10 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
             from: crate::viewer::photo_point(on.photo, origin),
             button,
             secondary,
+            keys: Keys {
+                shift: modifiers.shift,
+                command: modifiers.command,
+            },
             grabbed: grabs(on.marks, on.photo, origin),
             last: None,
         });
@@ -205,6 +213,7 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
         from: p.from,
         to,
         secondary: p.secondary,
+        keys: p.keys,
     };
     let mut sent = Vec::new();
     if let Some(p) = press
