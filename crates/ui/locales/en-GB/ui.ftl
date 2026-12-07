@@ -440,6 +440,17 @@ theme-grey = Grey
 theme-light = Light
 theme-high-contrast = High contrast
 
+## The accents Settings offers, each a swatch: its tooltip and what screen readers hear;
+## first the theme's own, which stands while none is chosen, then those of
+## theme::OFFERED_ACCENTS
+
+accent-theme-default = Theme default
+accent-blue = Blue
+accent-teal = Teal
+accent-green = Green
+accent-purple = Purple
+accent-rose = Rose
+
 ## Counts
 
 photo-count =
@@ -1240,6 +1251,10 @@ settings-number-range-above-to = more than { $min }, up to { $max }
 # Screen-reader names of a number box's − and + buttons. $control is the row's label.
 settings-number-decrease = Decrease { $control }
 settings-number-increase = Increase { $control }
+# The tooltip and screen-reader name of the warning button beside a colour's hex field, as
+# the accent's, while what is typed there is no colour: what to type. #RRGGBB is never
+# translated.
+settings-colour-invalid = Type a colour as #RRGGBB
 # The pages, listed at the dialog's start, and what a page that holds nothing yet says.
 settings-page-general = General
 settings-page-import = Import
@@ -1271,6 +1286,12 @@ setting-theme-option-dark = Dark
 setting-theme-option-grey = Grey
 setting-theme-option-light = Light
 setting-theme-option-high-contrast = High contrast
+# The accent in place of the theme's own (docs/gui.md, The accent's family), its row under
+# Theme: swatches and a hex field.
+setting-accent-label = Accent colour
+setting-accent-help = The colour of primary buttons, the focus ring and what is chosen, in place of the theme's own. It stays as you change themes.
+# The accent's default, each theme's own: its changed mark says "Reset to" these words.
+setting-accent-default = theme default
 setting-locale-label = Language
 # The language's default, which the app works out from the system's: its changed mark says
 # "Reset to" these words.

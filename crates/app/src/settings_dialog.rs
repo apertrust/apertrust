@@ -27,7 +27,7 @@
 //!   the schema asks one;
 //! - a text a [`Text`] field, or a [`TextArea`] or a [`Folder`] where the schema says so,
 //!   and a path pattern a [`Text`] in the mono face offering darktable's variables after
-//!   `$(` ([`Text::variables`]);
+//!   `$(` ([`Text::variables`]); the accent the design system's swatches ([`accent`]);
 //! - a list of a choice [`Chips`], in its type's order.
 //!
 //! - A row's help, where its words have one (`setting-<id>-help`), is its tooltip.
@@ -48,8 +48,8 @@
 //! - Every change is kept as it is committed, with no OK or Apply, and takes effect as its
 //!   setting's `applies` says: it goes to the app as a
 //!   [`Change`], which keeps it through the settings' keeper and shows it in the main
-//!   window; the theme, with the accent chosen, and the language are shown in this
-//!   dialog's own window at once too.
+//!   window; the theme, the accent and the language are shown in this dialog's own window
+//!   at once too.
 //! - A setting the main window changes while the dialog is open, as View › Touch Mode
 //!   does beside the Mac's modeless window, shows in its row at once, the app handing it
 //!   over ([`Handed::Settings`]); the other rows stay as they are.
@@ -64,6 +64,8 @@
 //!
 //! It is a [`Dialog`] (decision 41), which the dialog host draws in a window of its own:
 //! modeless on the Mac and modal on Windows and Linux.
+
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use apertrust_base::settings::{
     Applies, CONF_FLAG, Choice as _, Control, Declared, Kind, Page, Platform,
@@ -91,7 +93,7 @@ use crate::dialog_host::{Asks, Dialog, Form, Handed, KeptWindow, Keys, Look, Out
 use crate::hardware::{self, Hardware};
 use crate::palette::Palette;
 use crate::settings::registry::{
-    IMPORT_WINDOW, INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES,
+    ACCENT, IMPORT_WINDOW, INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES,
 };
 use crate::settings::{self, Keeper, Position};
 use crate::{help, storage, task};
@@ -116,6 +118,11 @@ const PAGE_INSET: f32 = 10.0;
 const PAGE_ICON_GAP: f32 = 8.0;
 /// Find a setting's id, as Ctrl+F (Cmd+F) gives it the focus.
 const FIND: &str = "settings find";
+
+/// How many times the dialog has been opened in this run: each opening's number keys what
+/// its controls keep only while it is open, so a dialog opened again starts with none of it,
+/// though it is drawn in the main window's context, as inside the main window in Touch mode.
+static OPENINGS: AtomicU64 = AtomicU64::new(0);
 
 /// One setting's row, as the dialog shows it: what the registry declares of it, its value
 /// and its default as `settings.toml` keeps them, and whether `--conf` sets it.
@@ -213,8 +220,11 @@ pub struct Settings {
     query: String,
     /// Why the footer's Help cannot run, translated, where it cannot (decision 97).
     help_why_not: Option<String>,
+    /// Which opening of the dialog this is ([`OPENINGS`]): what its controls keep only
+    /// while it is open is kept under it, as a hex typed in the accent's field and left.
+    opened: u64,
     /// The palette its own window shows, as settings chose it when it opened, made again
-    /// from the theme as written as its Theme row changes, the accent and the background
+    /// from the theme as written as its Theme or Accent colour row changes, the background
     /// kept.
     palette: Palette,
 }
@@ -369,6 +379,7 @@ impl Settings {
             query: String::new(),
             help_why_not: None,
             palette: keeper.palette(),
+            opened: OPENINGS.fetch_add(1, Ordering::Relaxed),
         };
         let kept = keeper.page();
         if dialog.holds(kept, OperatingSystem::from_target_os()) {
@@ -670,8 +681,9 @@ impl Settings {
         asked
     }
 
-    /// Takes in `change`: its row shows it, and a theme, with the accent chosen, a language
-    /// or the interface's mode shows in this dialog's own window at once.
+    /// Takes in `change`: its row shows it, and a theme, an accent, a language or the
+    /// interface's mode shows in this dialog's own window at once, the theme and the accent
+    /// through the palette, made again from the theme as written.
     fn take(&mut self, change: &Change, ctx: &egui::Context) {
         let (id, value) = change.parts();
         let Some(row) = self.rows.iter_mut().find(|row| row.id == id) else {
@@ -683,6 +695,10 @@ impl Settings {
             && let Some(theme) = chosen.and_then(Builtin::from_id)
         {
             self.palette.theme = theme;
+            apertrust_ui::set_theme(ctx, self.palette.theme());
+        }
+        if id == ACCENT.id {
+            self.palette.accent = chosen.and_then(apertrust_ui::theme::read_rgb);
             apertrust_ui::set_theme(ctx, self.palette.theme());
         }
         if id == settings::registry::LOCALE.id
@@ -897,7 +913,7 @@ impl Settings {
             let name = tr(&ctx, &format!("settings-group-{}", group.replace('_', "-")));
             group_title(ui, t, &name, content);
             for row in shown().filter(|row| row.group == group) {
-                let extra = Extra::of(row, gpu);
+                let extra = Extra::of(row, gpu, (self.palette, self.opened));
                 let disabled = self.disabled(row, &words);
                 let matched = self.matches(row, &words);
                 if let Some(changed) = draw_row(ui, row, disabled.as_deref(), matched, extra) {
@@ -1004,18 +1020,32 @@ fn label_of(words: &Translator, row: &Row) -> String {
 const HARDWARE_GROUP: &str = "hardware_acceleration";
 
 /// What a row of the Hardware acceleration group draws in place of its kind's (decision
-/// 82): the graphics card's list for its text, and what is said under it or the API's; and
-/// the mark before a Ratings and labels row's label.
+/// 82): the graphics card's list for its text, and what is said under it or the API's; the
+/// accent's swatches for its text, as the palette chooses it;
+/// and the mark before a Ratings and labels row's label.
 #[derive(Clone, Copy, Debug, Default)]
 struct Extra<'a> {
     card: Option<&'a hardware::Card>,
     note: Option<&'a hardware::Note>,
+    /// The palette the accent's row shows, and the dialog's opening ([`Settings::opened`]).
+    accent: Option<(Palette, u64)>,
     glyph: Option<RowGlyph>,
 }
 
 impl<'a> Extra<'a> {
-    /// `row`'s, as `gpu` has the group this frame.
-    fn of(row: &Row, gpu: Option<&'a hardware::Frame>) -> Extra<'a> {
+    /// `row`'s, as `gpu` has the group this frame and `palette` the window of the dialog
+    /// `opened`.
+    fn of(
+        row: &Row,
+        gpu: Option<&'a hardware::Frame>,
+        (palette, opened): (Palette, u64),
+    ) -> Extra<'a> {
+        if row.id == ACCENT.id {
+            return Extra {
+                accent: Some((palette, opened)),
+                ..Extra::default()
+            };
+        }
         match gpu {
             Some(gpu) if row.id == ENGINE_ADAPTER.id => Extra {
                 card: Some(&gpu.card),
@@ -1115,8 +1145,8 @@ fn draw_row(
 }
 
 /// `row`'s default as its mark's tooltip names it, in the dialog's language: an option's
-/// words, a number with its unit, On or Off, a text, and a list's options; the graphics
-/// card's Automatic.
+/// words, a number with its unit, On or Off, a text, or for none the words the setting gives
+/// it (`setting-<id>-default`), and a list's options; the graphics card's Automatic.
 fn default_words(ctx: &egui::Context, row: &Row, extra: Extra<'_>) -> String {
     let words = translator(ctx);
     if extra.card.is_some() {
@@ -1153,6 +1183,11 @@ fn default_words(ctx: &egui::Context, row: &Row, extra: Extra<'_>) -> String {
         }
         Kind::Text => match default.and_then(Value::as_str) {
             Some(text) if !text.is_empty() => text.to_owned(),
+            // A text with none whose words name what it is then, as the accent's "theme
+            // default".
+            _ if words.has(&format!("setting-{}-default", row.words())) => {
+                words.text(&format!("setting-{}-default", row.words()))
+            }
             _ => words.text("settings-default-empty"),
         },
         Kind::List {
@@ -1210,6 +1245,9 @@ fn control(
     let set = |value| Some(Change::Set(row.id, value));
     if let Some(card) = extra.card {
         return card_control(ui, row, card, (label, said));
+    }
+    if let Some((palette, opened)) = extra.accent {
+        return accent::control(ui, row, label, palette, opened);
     }
     match row.kind {
         Kind::Boolean => {
@@ -1412,5 +1450,6 @@ fn options(ctx: &egui::Context, row: &Row) -> (Vec<&'static str>, Vec<String>) {
     (row.options.clone(), names)
 }
 
+mod accent;
 #[cfg(test)]
 mod tests;

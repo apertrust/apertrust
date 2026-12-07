@@ -34,6 +34,18 @@ use egui::Color32;
 use super::oklch::Oklch;
 use super::{Builtin, Colors, TEXT, Theme, ThemeError, contrast};
 
+/// The accents Settings offers in place of a theme's own, after the theme's own as its
+/// default, each with the id its name's words follow (`accent-<id>`): blue, teal, green,
+/// purple and rose at about the dark theme's amber's lightness in OKLCH. Every built-in
+/// theme passes its checks with each of them (the tests).
+pub const OFFERED_ACCENTS: [(&str, Color32); 5] = [
+    ("blue", Color32::from_rgb(0x4C, 0x94, 0xEC)),
+    ("teal", Color32::from_rgb(0x00, 0xA8, 0xA2)),
+    ("green", Color32::from_rgb(0x4E, 0xA9, 0x54)),
+    ("purple", Color32::from_rgb(0xA1, 0x7A, 0xDF)),
+    ("rose", Color32::from_rgb(0xDB, 0x66, 0x86)),
+];
+
 impl Theme {
     /// This theme with `accent` as its accent in place of its own, opaque, or as it was
     /// authored for None. The family follows it: a token `[colors]` derives by its rule, a

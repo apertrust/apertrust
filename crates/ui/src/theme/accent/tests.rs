@@ -14,24 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use super::super::hex;
+use super::super::{hex, write_rgb};
 use super::*;
 
-/// The swatches Settings offers: amber, the dark theme's own accent, then blue, teal, green,
-/// purple and rose at about its lightness in OKLCH.
-const SWATCHES: [(&str, Color32); 6] = [
-    ("amber", Color32::from_rgb(0xDC, 0x70, 0x28)),
-    ("blue", Color32::from_rgb(0x4C, 0x94, 0xEC)),
-    ("teal", Color32::from_rgb(0x00, 0xA8, 0xA2)),
-    ("green", Color32::from_rgb(0x4E, 0xA9, 0x54)),
-    ("purple", Color32::from_rgb(0xA1, 0x7A, 0xDF)),
-    ("rose", Color32::from_rgb(0xDB, 0x66, 0x86)),
-];
-
-/// The swatches, then the colours a person may type at the ends: black and white, nearly
+/// The accents Settings offers besides the theme's own ([`OFFERED_ACCENTS`]), then the colours a person may type at the ends: black and white, nearly
 /// either, greys, sRGB's primaries and secondaries, and a dark blue.
 fn accents() -> Vec<Color32> {
-    let mut accents: Vec<Color32> = SWATCHES.iter().map(|(_, c)| *c).collect();
+    let mut accents: Vec<Color32> = OFFERED_ACCENTS.iter().map(|(_, c)| *c).collect();
     accents.extend(
         [
             0x000000, 0x0A0A0A, 0x404040, 0x808080, 0xC0C0C0, 0xF5F5F5, 0xFFFFFF, 0xFF0000,
@@ -43,10 +32,6 @@ fn accents() -> Vec<Color32> {
         }),
     );
     accents
-}
-
-fn rgb(colour: Color32) -> String {
-    format!("#{:02X}{:02X}{:02X}", colour.r(), colour.g(), colour.b())
 }
 
 /// With no accent chosen, every colour is the one the theme file writes, byte for byte.
@@ -76,7 +61,13 @@ fn every_built_in_theme_passes_its_checks_with_any_accent() {
     for which in Builtin::ALL {
         for accent in accents() {
             let theme = Theme::builtin(which).with_accent(Some(accent));
-            assert_eq!(theme.check(), vec![], "{} with {}", which.id(), rgb(accent));
+            assert_eq!(
+                theme.check(),
+                vec![],
+                "{} with {}",
+                which.id(),
+                write_rgb(accent)
+            );
         }
     }
 }
@@ -98,7 +89,7 @@ fn the_three_fills_keep_their_steps_apart() {
         for accent in accents() {
             let c = Theme::builtin(which).with_accent(Some(accent)).colors;
             let l = |colour| Oklch::of(colour).l;
-            let at = format!("{} with {}", which.id(), rgb(accent));
+            let at = format!("{} with {}", which.id(), write_rgb(accent));
             for (fill, by) in [(c.accent_hover, hover_by), (c.accent_pressed, pressed_by)] {
                 let apart = l(fill) - l(c.accent);
                 assert!((apart - by).abs() < 0.015, "{at}: {apart:.3} for {by}");

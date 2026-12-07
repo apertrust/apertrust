@@ -338,6 +338,13 @@ theme-grey = Сіра
 theme-light = Світла
 theme-high-contrast = Висока контрастність
 
+accent-theme-default = Типовий для теми
+accent-blue = Синій
+accent-teal = Бірюзовий
+accent-green = Зелений
+accent-purple = Фіолетовий
+accent-rose = Рожевий
+
 ## Кількість
 
 photo-count =
@@ -970,6 +977,7 @@ settings-number-range-above = більше за { $min }
 settings-number-range-above-to = більше за { $min }, до { $max }
 settings-number-decrease = Зменшити: { $control }
 settings-number-increase = Збільшити: { $control }
+settings-colour-invalid = Введіть колір як #RRGGBB
 settings-page-general = Загальні
 settings-page-import = Імпорт
 settings-page-photos = Фото
@@ -997,6 +1005,9 @@ setting-theme-option-dark = Темна
 setting-theme-option-grey = Сіра
 setting-theme-option-light = Світла
 setting-theme-option-high-contrast = Висока контрастність
+setting-accent-label = Колір акценту
+setting-accent-help = Колір основних кнопок, рамки фокуса й вибраного замість власного кольору теми. Він лишається, коли ви змінюєте тему.
+setting-accent-default = типового для теми
 setting-locale-label = Мова
 setting-locale-default = мови системи
 setting-scale-label = Розмір інтерфейсу

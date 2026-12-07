@@ -338,6 +338,13 @@ theme-grey = Szary
 theme-light = Jasny
 theme-high-contrast = Wysoki kontrast
 
+accent-theme-default = Domyślny motywu
+accent-blue = Niebieski
+accent-teal = Morski
+accent-green = Zielony
+accent-purple = Fioletowy
+accent-rose = Różowy
+
 ## Liczności
 
 photo-count =
@@ -974,6 +981,7 @@ settings-number-range-above = więcej niż { $min }
 settings-number-range-above-to = więcej niż { $min }, do { $max }
 settings-number-decrease = Zmniejsz: { $control }
 settings-number-increase = Zwiększ: { $control }
+settings-colour-invalid = Wpisz kolor jako #RRGGBB
 settings-page-general = Ogólne
 settings-page-import = Import
 settings-page-photos = Zdjęcia
@@ -1001,6 +1009,9 @@ setting-theme-option-dark = Ciemny
 setting-theme-option-grey = Szary
 setting-theme-option-light = Jasny
 setting-theme-option-high-contrast = Wysoki kontrast
+setting-accent-label = Kolor akcentu
+setting-accent-help = Kolor głównych przycisków, ramki fokusu i tego, co wybrane, zamiast własnego koloru motywu. Zostaje po zmianie motywu.
+setting-accent-default = domyślny kolor motywu
 setting-locale-label = Język
 setting-locale-default = język systemu
 setting-scale-label = Rozmiar interfejsu

@@ -33,7 +33,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::Mode;
 
+pub use accent::OFFERED_ACCENTS;
 pub use font_sizes::FontSizes;
+pub use hex::{read_rgb, write_rgb};
 pub use holding::{holding, line_height};
 
 mod accent;
@@ -1689,6 +1691,23 @@ mod hex {
             byte(4)?,
             alpha,
         ))
+    }
+
+    /// An opaque colour written `#RRGGBB`, its digits in either case, as the accent a
+    /// person chooses is kept and typed; None for any other text, `#RRGGBBAA` among them.
+    pub fn read_rgb(text: &str) -> Option<Color32> {
+        let digits = text.strip_prefix('#')?;
+        if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        parse(text)
+    }
+
+    /// `colour` as `#RRGGBB`, its digits upper case, as the theme files write theirs; its
+    /// alpha left out.
+    pub fn write_rgb(colour: Color32) -> String {
+        let [r, g, b, _] = colour.to_array();
+        format!("#{r:02X}{g:02X}{b:02X}")
     }
 }
 

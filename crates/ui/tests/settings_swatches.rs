@@ -1,0 +1,378 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The Settings dialog's swatches (`docs/gui.md`, The Settings dialog): an opaque colour as
+//! the accent's row chooses it, the theme's own as the default's swatch first, a swatch's
+//! click or keys, or a hex typed, the warning button while what is typed is no colour, in
+//! Standard and Touch modes, read through AccessKit.
+
+use apertrust_ui::components::settings::{Picked, Swatch, Swatches};
+use apertrust_ui::testing::harness;
+use apertrust_ui::theme::OFFERED_ACCENTS;
+use apertrust_ui::{Builtin, Locale, Mode, Theme, Translator, install};
+use egui::accesskit::{Role, Toggled};
+use egui::{Color32, Key, Modifiers, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+/// The dark theme's own accent, the default's swatch's.
+const AMBER: Color32 = Color32::from_rgb(0xDC, 0x70, 0x28);
+const BLUE: Color32 = OFFERED_ACCENTS[0].1;
+const TEAL: Color32 = OFFERED_ACCENTS[1].1;
+
+/// The default's swatch, the theme's own.
+const DEFAULT: Swatch<'static> = Swatch {
+    colour: AMBER,
+    name: "Theme default",
+};
+
+/// The accents Settings offers besides the theme's own, named in English.
+const SWATCHES: [Swatch<'static>; 5] = [
+    Swatch {
+        colour: OFFERED_ACCENTS[0].1,
+        name: "Blue",
+    },
+    Swatch {
+        colour: OFFERED_ACCENTS[1].1,
+        name: "Teal",
+    },
+    Swatch {
+        colour: OFFERED_ACCENTS[2].1,
+        name: "Green",
+    },
+    Swatch {
+        colour: OFFERED_ACCENTS[3].1,
+        name: "Purple",
+    },
+    Swatch {
+        colour: OFFERED_ACCENTS[4].1,
+        name: "Rose",
+    },
+];
+
+const NAME: &str = "Accent colour";
+
+/// The colour chosen, none for the theme's own, and what the swatches chose, in order.
+struct State {
+    accent: Option<Color32>,
+    picked: Vec<Picked>,
+}
+
+/// The swatches over `state`, the theme's own amber the default, and a button after them.
+fn show(ui: &mut egui::Ui, state: &mut State) {
+    let shown = state.accent.unwrap_or(AMBER);
+    let picked = Swatches::new("accent", NAME, shown, &SWATCHES)
+        .with_default(DEFAULT, state.accent.is_none())
+        .show(ui);
+    if let Some(picked) = picked {
+        state.accent = match picked {
+            Picked::Colour(colour) => Some(colour),
+            Picked::Default => None,
+        };
+        state.picked.push(picked);
+    }
+    let _ = ui.button("After");
+}
+
+/// The swatches in a column `width` points wide in `mode`, over `accent`.
+fn swatches_over(mode: Mode, width: f32, accent: Option<Color32>) -> Harness<'static, State> {
+    let mut harness = harness()
+        .with_size(vec2(width + 20.0, 140.0))
+        .with_context_setup(move |ctx| {
+            install(ctx, Theme::builtin(Builtin::Dark));
+            apertrust_ui::set_mode(ctx, mode);
+        })
+        .build_ui_state(
+            move |ui, state: &mut State| {
+                ui.set_width(width);
+                show(ui, state);
+            },
+            State {
+                accent,
+                picked: Vec::new(),
+            },
+        );
+    harness.run();
+    harness
+}
+
+/// The swatches in a column `width` points wide in `mode`, none chosen.
+fn swatches(mode: Mode, width: f32) -> Harness<'static, State> {
+    swatches_over(mode, width, None)
+}
+
+fn selected(harness: &Harness<'_, State>, name: &str) -> Option<Toggled> {
+    harness
+        .get_by_role_and_label(Role::RadioButton, name)
+        .accesskit_node()
+        .toggled()
+}
+
+/// What the hex field holds.
+fn hex(harness: &Harness<'_, State>) -> String {
+    let field = harness.get_by_role_and_label(Role::TextInput, NAME);
+    field
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Puts `text` in place of what the hex field holds, leaving it focused.
+fn type_hex(harness: &mut Harness<'_, State>, text: &str) {
+    harness.get_by_role_and_label(Role::TextInput, NAME).click();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::TextInput, NAME)
+        .type_text(text);
+    harness.run();
+}
+
+/// Types `text` in the hex field and leaves it.
+fn type_and_leave(harness: &mut Harness<'_, State>, text: &str) {
+    type_hex(harness, text);
+    harness.get_by_label("After").click();
+    harness.run();
+}
+
+/// The warning's words, as the field's warning button is named.
+fn warning() -> String {
+    Translator::new(Locale::EnGb).text("settings-colour-invalid")
+}
+
+/// Whether the warning button shows.
+fn warns(harness: &Harness<'_, State>) -> bool {
+    (harness.query_by_role_and_label(Role::Button, &warning())).is_some()
+}
+
+/// The default's swatch first, checked while none is chosen, then the fixed ones, each
+/// checked only while its colour is chosen; a click or Space chooses one, the default's
+/// asking for the default; each one's hex its description.
+#[test]
+fn each_swatch_is_a_radio_button_a_click_or_space_chooses_it() {
+    let mut harness = swatches(Mode::Standard, 260.0);
+    let group = harness.get_by_role_and_label(Role::RadioGroup, NAME);
+    assert_eq!(
+        group.query_all_by_role(Role::RadioButton).count(),
+        SWATCHES.len() + 1
+    );
+    let default = harness.get_by_role_and_label(Role::RadioButton, "Theme default");
+    assert_eq!(
+        default.accesskit_node().description().as_deref(),
+        Some("#DC7028")
+    );
+    assert_eq!(selected(&harness, "Theme default"), Some(Toggled::True));
+    assert_eq!(selected(&harness, "Blue"), Some(Toggled::False));
+    assert_eq!(hex(&harness), "#DC7028");
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Blue")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().picked, [Picked::Colour(BLUE)]);
+    assert_eq!(selected(&harness, "Blue"), Some(Toggled::True));
+    assert_eq!(selected(&harness, "Theme default"), Some(Toggled::False));
+    assert_eq!(hex(&harness), "#4C94EC");
+    // The keys: Tab from one swatch to the next, Space choosing it.
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Blue")
+        .focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    harness.key_press(Key::Space);
+    harness.run();
+    assert_eq!(harness.state().picked[1], Picked::Colour(TEAL));
+    // The swatch chosen already chooses nothing again.
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert_eq!(harness.state().picked.len(), 2);
+    // The default's swatch asks for the default.
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Theme default")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().picked[2], Picked::Default);
+    assert_eq!(selected(&harness, "Theme default"), Some(Toggled::True));
+    assert_eq!(hex(&harness), "#DC7028");
+}
+
+/// A fixed swatch chosen is checked, the default's not; the theme's own colour chosen as
+/// a colour of its own checks none.
+#[test]
+fn a_colour_chosen_checks_its_swatch_not_the_default_s() {
+    let harness = swatches_over(Mode::Standard, 260.0, Some(BLUE));
+    assert_eq!(selected(&harness, "Blue"), Some(Toggled::True));
+    assert_eq!(selected(&harness, "Theme default"), Some(Toggled::False));
+    let harness = swatches_over(Mode::Standard, 260.0, Some(AMBER));
+    for swatch in std::iter::once(&DEFAULT).chain(&SWATCHES) {
+        assert_eq!(selected(&harness, swatch.name), Some(Toggled::False));
+    }
+}
+
+#[test]
+fn a_hex_typed_is_chosen_once_it_reads_and_written_upper_case_once_left() {
+    let mut harness = swatches(Mode::Standard, 260.0);
+    type_hex(&mut harness, "#00a8a2");
+    assert_eq!(harness.state().picked, [Picked::Colour(TEAL)]);
+    assert_eq!(selected(&harness, "Teal"), Some(Toggled::True));
+    // As typed while it is typed in, as the theme files write it once it is left.
+    assert_eq!(hex(&harness), "#00a8a2");
+    harness.get_by_label("After").click();
+    harness.run();
+    assert_eq!(hex(&harness), "#00A8A2");
+    assert!(!warns(&harness));
+}
+
+/// The theme's own hex typed while the default stands chooses it, pinned as a colour of
+/// its own.
+#[test]
+fn the_theme_s_own_hex_typed_pins_it() {
+    let mut harness = swatches(Mode::Standard, 260.0);
+    type_and_leave(&mut harness, "#dc7028");
+    assert_eq!(harness.state().picked, [Picked::Colour(AMBER)]);
+    assert_eq!(harness.state().accent, Some(AMBER));
+    assert_eq!(selected(&harness, "Theme default"), Some(Toggled::False));
+}
+
+/// A hex only begun says nothing while it is typed, and warns once the field is left; one
+/// no letters make a colour of warns at once. Either way the colour stays as it was, and a
+/// swatch chosen puts its own hex in the field, the warning gone.
+#[test]
+fn a_hex_that_is_no_colour_warns_and_changes_nothing() {
+    let mut harness = swatches(Mode::Standard, 260.0);
+    type_hex(&mut harness, "#12");
+    assert!(!warns(&harness));
+    harness.get_by_label("After").click();
+    harness.run();
+    let warning = warning();
+    let button = harness.get_by_role_and_label(Role::Button, &warning);
+    // Beside the field, which leaves it the room.
+    let field = harness.get_by_role_and_label(Role::TextInput, NAME).rect();
+    assert!(button.rect().left() >= field.right(), "{field:?}");
+    assert_eq!(hex(&harness), "#12");
+    type_hex(&mut harness, "#GG");
+    assert!(warns(&harness));
+    assert!(harness.state().picked.is_empty());
+    assert_eq!(harness.state().accent, None);
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Blue")
+        .click();
+    harness.run();
+    assert_eq!(hex(&harness), "#4C94EC");
+    assert!(!warns(&harness));
+}
+
+/// A press on the swatch checked already drops what was typed, choosing nothing again.
+#[test]
+fn the_checked_swatch_pressed_drops_what_was_typed() {
+    let mut harness = swatches_over(Mode::Standard, 260.0, Some(BLUE));
+    type_and_leave(&mut harness, "#GG");
+    assert!(warns(&harness));
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Blue")
+        .click();
+    harness.run();
+    assert!(harness.state().picked.is_empty());
+    assert_eq!(hex(&harness), "#4C94EC");
+    assert!(!warns(&harness));
+}
+
+/// A reset from outside, as the row's changed mark makes, the default standing again,
+/// drops what was typed though the colour shown is the same: the theme's own chosen, then
+/// reset.
+#[test]
+fn a_reset_drops_what_was_typed_though_the_colour_is_the_same() {
+    let mut harness = swatches_over(Mode::Standard, 260.0, Some(AMBER));
+    type_and_leave(&mut harness, "#12");
+    assert!(warns(&harness));
+    harness.state_mut().accent = None;
+    harness.run();
+    assert_eq!(hex(&harness), "#DC7028");
+    assert!(!warns(&harness));
+}
+
+/// Escape in the field puts the colour's own hex back.
+#[test]
+fn escape_puts_the_colour_s_hex_back() {
+    let mut harness = swatches(Mode::Standard, 260.0);
+    type_hex(&mut harness, "#12");
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert_eq!(hex(&harness), "#DC7028");
+    assert!(!warns(&harness));
+}
+
+/// Each swatch a box high and square, 24 points, 44 in Touch mode, `spacing.xs` apart, all
+/// six in the column, 260 points and 320 in Touch mode; the field the column wide under
+/// them.
+#[test]
+fn the_swatches_fit_the_column_in_standard_and_touch_modes() {
+    for (mode, column, side) in [(Mode::Standard, 260.0, 24.0), (Mode::Touch, 320.0, 44.0)] {
+        let harness = swatches(mode, column);
+        let rects: Vec<egui::Rect> = std::iter::once(&DEFAULT)
+            .chain(&SWATCHES)
+            .map(|swatch| (harness.get_by_role_and_label(Role::RadioButton, swatch.name)).rect())
+            .collect();
+        let field = harness.get_by_role_and_label(Role::TextInput, NAME).rect();
+        assert_eq!(field.width(), column, "{mode:?}");
+        for rect in &rects {
+            assert_eq!(rect.size(), vec2(side, side), "{mode:?}");
+            assert!(rect.right() <= field.right(), "{mode:?}: {rect:?}");
+            assert!(rect.bottom() < field.top(), "{mode:?}: {rect:?}");
+        }
+        for pair in rects.windows(2) {
+            assert_eq!(pair[1].left() - pair[0].right(), 4.0, "{mode:?}");
+        }
+    }
+}
+
+/// The swatches with none chosen, the check on the default's, and a hex typed that is no
+/// colour, its warning beside the field, in the dark and light themes.
+#[test]
+fn the_swatches_look() {
+    let mut results = egui_kittest::SnapshotResults::new();
+    for which in [Builtin::Dark, Builtin::Light] {
+        let mut harness = harness()
+            .with_size(vec2(300.0, 150.0))
+            .with_context_setup(move |ctx| install(ctx, Theme::builtin(which)))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
+                    ui.painter()
+                        .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+                    egui::Frame::new().inner_margin(20.0).show(ui, |ui| {
+                        ui.set_width(260.0);
+                        show(ui, state);
+                    });
+                },
+                State {
+                    accent: None,
+                    picked: Vec::new(),
+                },
+            );
+        harness.run();
+        type_and_leave(&mut harness, "#GG");
+        let name = match which {
+            Builtin::Light => "settings-swatches-light",
+            _ => "settings-swatches-dark",
+        };
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+    results.unwrap();
+}

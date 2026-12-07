@@ -26,7 +26,8 @@
 //!   the dimmed state.
 //! - [`Combo`] and [`Segmented`] for a choice, [`Switch`] for a boolean, [`Slider`] and
 //!   [`Number`] for a number, [`Text`], [`TextArea`] and [`Folder`] for a text, [`Chips`]
-//!   for a list of a choice, [`Readout`] for a value shown and [`Button`] for an action.
+//!   for a list of a choice, [`Swatches`] for an opaque colour, [`Readout`] for a value
+//!   shown and [`Button`] for an action.
 //! - [`Search`], Find a setting at the top of the page list.
 //!
 //! A box is `raised` (a combo, a button); a well is `sunken` (a segmented choice, a field, a
@@ -44,6 +45,7 @@ mod row;
 mod search;
 mod segmented;
 mod slider;
+mod swatches;
 mod switch;
 mod text;
 
@@ -56,6 +58,7 @@ pub use row::{Note, RowGlyph, RowOutput, SettingRow};
 pub use search::Search;
 pub use segmented::Segmented;
 pub use slider::Slider;
+pub use swatches::{Picked, Swatch, Swatches};
 pub use switch::Switch;
 pub use text::{Folder, FolderOutput, Text, TextArea};
 

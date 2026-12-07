@@ -514,6 +514,28 @@ fn hex_colours() {
     assert_eq!(hex::parse("#GGGGGG"), None);
 }
 
+/// An opaque colour reads as `#RRGGBB` in either case and is written upper case; any other
+/// text, an alpha or a sign among them, reads as none.
+#[test]
+fn opaque_colours_read_and_write_as_rrggbb() {
+    let blue = Color32::from_rgb(0x2F, 0x80, 0xED);
+    assert_eq!(read_rgb("#2F80ED"), Some(blue));
+    assert_eq!(read_rgb("#2f80ed"), Some(blue));
+    assert_eq!(write_rgb(blue), "#2F80ED");
+    assert_eq!(read_rgb(&write_rgb(Color32::BLACK)), Some(Color32::BLACK));
+    for text in [
+        "2F80ED",
+        "#2F80E",
+        "#2F80ED80",
+        "#GGGGGG",
+        "#+F80ED",
+        "teal",
+        "",
+    ] {
+        assert_eq!(read_rgb(text), None, "{text}");
+    }
+}
+
 #[test]
 fn setting_a_theme_makes_it_current() {
     let ctx = egui::Context::default();
