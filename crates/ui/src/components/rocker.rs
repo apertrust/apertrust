@@ -17,25 +17,29 @@
 //! A tool's rocker (decision 115; the wireframe's rocker preview board): whether a
 //! processing tool is applied, at its header's start ([`super::Section::slot`]).
 //!
-//! It is `sizes.rocker_width` × `sizes.rocker_height`, 15 × 12, its corners nearly square,
-//! its paddle two thirds of it and its blank one third. At rest and focused its lines and
-//! filled paddle are `text` while the tool is applied, On and Fixed, and the dimmer `rocker`
-//! while it is Off, so the tools applied stand out down the panel; `rocker_ground` is under
-//! the rest, `rocker_mark` for I and O on the filled paddle. Under the pointer, held down and disabled its lines and paddle
-//! take the colours the header's icon buttons' icons take, as ↺, presets and ⋯ do
-//! (`IconButton`, decision 81): `text_strong`, `accent_text` and `text_disabled`. The inner edge between paddle and
-//! blank is straight in every form, and the shape and the mark carry the state, never
-//! colour or brightness alone.
+//! It is `sizes.rocker_width` × `sizes.rocker_height`, 18 × 12, drawn by fill alone as the
+//! Switch is, with no outline: a track and on it a paddle two thirds as wide, flush, the
+//! track's full height, every corner of both rounded 2 of its 12 units, nearly square. At
+//! rest and focused the paddle is `text` while the tool is applied, On and Fixed, and the
+//! dimmer `rocker` while it is Off, so the tools applied stand out down the panel, with
+//! `rocker_mark` for I and O on it. Under the pointer, held down and disabled it takes the
+//! colours the header's icon buttons' icons take, as ↺, presets and ⋯ do (`IconButton`,
+//! decision 81): `text_strong`, `accent_text` and `text_disabled`. The track follows
+//! the Switch's but in two states, as `track` says. The shape and the mark carry the state, never colour or
+//! brightness alone.
 //!
 //! | Form | Drawn | Mark |
 //! | --- | --- | --- |
-//! | On | The paddle filled, on the right | I |
-//! | Off | On mirrored: the paddle filled, on the left, O on it in I's stroke and colour | O |
+//! | On | The paddle on the right, on a `button` track | I |
+//! | Off | On mirrored: the paddle on the left, on a `sunken` track, O on it in I's stroke and colour | O |
 //! | Fixed | Filled end to end, at full strength | I |
 //!
+//! High contrast, whose plates have an edge (`button_edge`), outlines the rocker in the
+//! paddle's colour over `rocker_ground` instead, the paddle rounded as in the other themes.
+//!
 //! Its target is the header's slot, `sizes.section_slot` wide and `sizes.section_header`
-//! high, 24 × 34, 44 square once Touch mode's tokens set `section_slot` and `section_header`
-//! (decision 94, planned). Like the header's icon buttons it draws no plate in any state: lit
+//! high, 24 × 34, and 44 × 48 in Touch mode's tokens (decision 94), the rocker 18 × 12
+//! inside either. Like the header's icon buttons it draws no plate in any state: lit
 //! only while the pointer is inside it, high contrast's `button_edge` round the slot under
 //! the pointer and held down, and the shared focus ring round the slot after a key. A click
 //! or Space reports a click, which the caller turns into its command; the rocker holds no
@@ -49,8 +53,8 @@
 
 use egui::emath::GuiRounding as _;
 use egui::{
-    Color32, CornerRadius, Id, Painter, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
-    UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Color32, Id, Painter, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 
 use super::icon_button;
@@ -190,12 +194,12 @@ impl<'a> Rocker<'a> {
                 vec2(t.sizes.rocker_width, t.sizes.rocker_height),
             );
             let rocker = rocker.round_to_pixels(painter.pixels_per_point());
-            // At rest and focused, and for one that is no button, fixed or off where the photo
-            // does not run it, never lit or drawn disabled: `text` while applied, the dimmer
-            // `rocker` while off. Else lit as an icon button's icon is under the pointer, held
-            // down and disabled.
+            // The paddle at rest and focused, and for one that is no button, fixed or off
+            // where the photo does not run it, never lit or drawn disabled: `text` while
+            // applied, the dimmer `rocker` while off. Else lit as an icon button's icon is
+            // under the pointer, held down and disabled.
             let lit = touch.hovered || touch.pressed || !touch.enabled;
-            let line = if inert || !lit {
+            let paddle = if inert || !lit {
                 match self.form {
                     RockerForm::On | RockerForm::Fixed => t.colors.text,
                     RockerForm::Off => t.colors.rocker,
@@ -203,7 +207,8 @@ impl<'a> Rocker<'a> {
             } else {
                 icon_button::colour(&t, touch, false)
             };
-            paint(painter, rocker, self.form, line, &t);
+            let track = track(&t, self.form, touch, inert);
+            paint(painter, rocker, self.form, paddle, track, &t);
             if !inert {
                 paint_focus(painter, rect, t.shape.radius, touch, &t);
             }
@@ -221,18 +226,53 @@ fn unit(rocker: Rect) -> f32 {
     rocker.height() / 12.0
 }
 
-/// Its corners, 2 units: nearly square, so it never reads as a switch's round track.
+/// Its corners and its paddle's, 2 units: nearly square, so it never reads as a switch's
+/// round track.
 fn radius(rocker: Rect) -> f32 {
     2.0 * unit(rocker)
 }
 
-/// The rocker in `rocker`, in `form`, after the board's drawing, its lines and filled paddle
-/// `line`.
-fn paint(painter: &Painter, rocker: Rect, form: RockerForm, line: Color32, t: &Theme) {
+/// The track under the paddle, after the Switch's (`switch.rs`): `sunken` Off and `button`
+/// On, `button_hover` On under the pointer and `button_pressed` held down. It differs in two
+/// states: Off under the pointer it is `sunken_hover`, where the Switch's stays `sunken`;
+/// and disabled it is `sunken` On too, where the Switch's is `button`, since `text_disabled`
+/// reads at 3:1 on `sunken` and not on `button`. One that is no button is at rest. High contrast's, whose plates have an edge, is
+/// `rocker_ground`, the paddle's colour outlining it.
+fn track(t: &Theme, form: RockerForm, touch: Touch, inert: bool) -> Color32 {
+    let c = &t.colors;
+    let on = form != RockerForm::Off;
+    if c.button_edge.a() > 0 {
+        c.rocker_ground
+    } else if !inert && !touch.enabled {
+        c.sunken
+    } else if !inert && touch.pressed {
+        c.button_pressed
+    } else if !inert && touch.hovered && on {
+        c.button_hover
+    } else if !inert && touch.hovered {
+        c.sunken_hover
+    } else if on {
+        c.button
+    } else {
+        c.sunken
+    }
+}
+
+/// The rocker in `rocker`, in `form`, after the board's drawing: its paddle `paddle` on its
+/// track `track`, flush and rounded on every corner, and in high contrast outlined in
+/// `paddle`.
+fn paint(
+    painter: &Painter,
+    rocker: Rect,
+    form: RockerForm,
+    paddle: Color32,
+    track: Color32,
+    t: &Theme,
+) {
     let c = &t.colors;
     let u = unit(rocker);
     let r = radius(rocker);
-    let paddle = rocker.width() * 2.0 / 3.0;
+    let width = rocker.width() * 2.0 / 3.0;
     // I, 1.5 units wide, its ends where the board's rounded ends reach.
     let stroke_i = |x: f32| {
         let x = painter.round_to_pixel_center(x);
@@ -244,42 +284,30 @@ fn paint(painter: &Painter, rocker: Rect, form: RockerForm, line: Color32, t: &T
             Stroke::new(1.5 * u, c.rocker_mark),
         );
     };
-    let rounded = r.round() as u8;
     match form {
         RockerForm::Fixed => {
-            painter.rect_filled(rocker, r, line);
+            painter.rect_filled(rocker, r, paddle);
             stroke_i(rocker.center().x);
         }
         RockerForm::On => {
-            painter.rect_filled(rocker, r, c.rocker_ground);
-            // The paddle on the right, its inner edge straight.
-            let corners = CornerRadius {
-                nw: 0,
-                sw: 0,
-                ne: rounded,
-                se: rounded,
-            };
-            let at = Rect::from_min_max(pos2(rocker.right() - paddle, rocker.top()), rocker.max);
-            painter.rect_filled(at, corners, line);
+            painter.rect_filled(rocker, r, track);
+            // The paddle on the right, the track's full height.
+            let at = Rect::from_min_max(pos2(rocker.right() - width, rocker.top()), rocker.max);
+            painter.rect_filled(at, r, paddle);
             stroke_i(at.center().x);
         }
         RockerForm::Off => {
-            painter.rect_filled(rocker, r, c.rocker_ground);
-            // On mirrored: the paddle on the left, its inner edge straight, O on it in I's
-            // stroke and colour, its outer edge as high as I, 6.7 units.
-            let corners = CornerRadius {
-                nw: rounded,
-                sw: rounded,
-                ne: 0,
-                se: 0,
-            };
-            let at = Rect::from_min_max(rocker.min, pos2(rocker.left() + paddle, rocker.bottom()));
-            painter.rect_filled(at, corners, line);
+            painter.rect_filled(rocker, r, track);
+            // On mirrored: the paddle on the left, O on it in I's stroke and colour, its
+            // outer edge as high as I, 6.7 units.
+            let at = Rect::from_min_max(rocker.min, pos2(rocker.left() + width, rocker.bottom()));
+            painter.rect_filled(at, r, paddle);
             let ring = Stroke::new(1.5 * u, c.rocker_mark);
             painter.circle_stroke(at.center(), (3.35 - 0.75) * u, ring);
         }
     }
-    if form != RockerForm::Fixed {
-        painter.rect_stroke(rocker, r, Stroke::new(u, line), StrokeKind::Inside);
+    // Only high contrast, whose plates have an edge, outlines it.
+    if form != RockerForm::Fixed && c.button_edge.a() > 0 {
+        painter.rect_stroke(rocker, r, Stroke::new(u, paddle), StrokeKind::Inside);
     }
 }

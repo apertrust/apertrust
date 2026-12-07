@@ -1626,7 +1626,7 @@ fn line_row(
             );
         }
         // Every line leaves the rocker's room at its end, so the tags line up.
-        let mut end = rect.right() - ROCKER - t.spacing.xxs;
+        let mut end = rect.right() - rocker_slot(&t).x - t.spacing.xxs;
         if let Some(tag) = &line.tag {
             let tagged = if chosen {
                 t.colors.text_secondary
@@ -1702,8 +1702,9 @@ fn line_row(
             line.tip.said(&words)
         });
     });
-    let at = pos2(rect.right() - ROCKER, rect.center().y - ROCKER / 2.0);
-    let area = egui::Rect::from_min_size(at, vec2(ROCKER, ROCKER));
+    let slot = rocker_slot(&t);
+    let at = pos2(rect.right() - slot.x, rect.center().y - slot.y / 2.0);
+    let area = egui::Rect::from_min_size(at, slot);
     // Whether the primary button's press under way began on the rocker, kept from its frame
     // and read from the press's own event: egui forgets where a press began as it is let
     // go, before the frame's widgets are drawn where both come in one frame, as a tap's do.
@@ -1855,9 +1856,11 @@ fn pressed_on(ui: &egui::Ui, rocker_press: egui::Id) -> bool {
     released && ui.data(|d| d.get_temp::<bool>(rocker_press)) == Some(true)
 }
 
-/// The rocker's slot, at a line's end, as the board draws it: the rocker and a point round
-/// it.
-const ROCKER: f32 = 16.0;
+/// The rocker's slot, at a line's end, as the board draws it: as wide as the rocker and a
+/// point each side, and 16 high.
+fn rocker_slot(t: &apertrust_ui::Theme) -> egui::Vec2 {
+    vec2(t.sizes.rocker_width + 2.0, 16.0)
+}
 
 /// The rocker on a step's line of `tool`, not always on, `applied` as its header's rocker
 /// shows it (decision 115): the same `Rocker`, On or Off, a button taking a click only
@@ -1872,7 +1875,7 @@ fn rocker_button(ui: &mut egui::Ui, tool: &str, applied: Applied, enabled: bool)
     let response = Rocker::new(applied.form(), &name)
         .button(true)
         .enabled(enabled)
-        .size(vec2(ROCKER, ROCKER))
+        .size(rocker_slot(&theme(ui.ctx())))
         .show(ui);
     if let Some(said) = applied.words() {
         let said = words.text(said);

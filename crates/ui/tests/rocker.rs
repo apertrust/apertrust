@@ -24,10 +24,10 @@ use apertrust_ui::components::{
 };
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::testing::harness;
-use apertrust_ui::{Builtin, Icon, Theme};
+use apertrust_ui::{Builtin, Icon, Mode, Theme};
 use egui::accesskit::{Role, Toggled};
 use egui::epaint::TextShape;
-use egui::{Color32, Key, Pos2, Rect, Shape};
+use egui::{Color32, CornerRadius, Key, Pos2, Rect, Shape};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
@@ -115,7 +115,12 @@ fn each_form_is_drawn_by_its_shape_in_text_while_applied_and_grey_while_off() {
                     Shape::Rect(r)
                         if r.fill != Color32::TRANSPARENT && rocker.contains_rect(r.rect) =>
                     {
-                        filled.push((r.rect, r.fill))
+                        // The paddle and the track rounded alike on every corner, 2 units,
+                        // the paddle flush, the track's full height.
+                        let u = rocker.height() / 12.0;
+                        assert_eq!(r.corner_radius, CornerRadius::from(2.0 * u), "{which:?}");
+                        assert_eq!(r.rect.height(), rocker.height(), "{which:?} {form:?}");
+                        filled.push((r.rect, r.fill));
                     }
                     Shape::Circle(o) => {
                         assert_eq!(o.stroke.color, c.rocker_mark, "{which:?} {form:?}");
@@ -130,9 +135,15 @@ fn each_form_is_drawn_by_its_shape_in_text_while_applied_and_grey_while_off() {
                     _ => {}
                 }
             }
-            // Never the accent: every fill is its form's line or the ground.
+            // Never the accent: every fill is its form's paddle or its track, `button` On and
+            // `sunken` Off, or high contrast's ground.
+            let track = match form {
+                _ if c.button_edge.a() > 0 => c.rocker_ground,
+                RockerForm::On => c.button,
+                RockerForm::Off | RockerForm::Fixed => c.sunken,
+            };
             for (_, fill) in &filled {
-                assert!([line, c.rocker_ground].contains(fill), "{which:?} {form:?}");
+                assert!([line, track].contains(fill), "{which:?} {form:?}");
             }
             let paddles: Vec<Rect> = filled
                 .iter()
@@ -245,25 +256,22 @@ fn a_rocker_that_cannot_run_keeps_its_form_and_takes_no_click() {
 }
 
 #[test]
-fn a_rocker_s_target_is_the_slot_and_touch_size_in_touch_s_tokens() {
+fn a_rocker_s_target_is_the_slot_and_touch_mode_s_larger_slot() {
     let harness = alone(Theme::default(), RockerForm::On, true);
     let target = harness
         .get_by_role_and_label(Role::Button, "Apply Vignetting")
         .rect();
     assert_eq!((target.width(), target.height()), (24.0, 34.0));
-    // Touch mode is a second set of token values (decision 94): its slot and header 44
-    // points, its rocker drawn larger.
-    let mut touch = Theme::default();
-    touch.sizes.section_slot = 44.0;
-    touch.sizes.section_header = 44.0;
-    touch.sizes.rocker_width = 24.0;
-    touch.sizes.rocker_height = 19.2;
+    // Touch mode is a second set of token values (decision 94): its slot 44 wide and its
+    // header 48 high, the rocker in it the same 18 × 12.
+    let touch = Theme::default().in_mode(Mode::Touch);
     let harness = alone(touch.clone(), RockerForm::On, true);
     let target = harness
         .get_by_role_and_label(Role::Button, "Apply Vignetting")
         .rect();
-    assert_eq!((target.width(), target.height()), (44.0, 44.0));
+    assert_eq!((target.width(), target.height()), (44.0, 48.0));
     let rocker = rocker_rect(&harness, &touch);
+    assert_eq!((rocker.width(), rocker.height()), (18.0, 12.0));
     assert!(target.contains_rect(rocker));
 }
 
@@ -512,13 +520,18 @@ fn icon_colour(theme: Theme, state: ButtonState) -> Color32 {
         .expect("an icon")
 }
 
-/// Under the pointer, held down and disabled, the rocker's lines take the colour of the
-/// header's icon buttons' icons (↺, presets, ⋯), in every theme; at rest and focused they
-/// keep their form's colour, `text` On and `rocker` Off.
+/// Under the pointer, held down and disabled, the rocker's paddle takes the colour of the
+/// header's icon buttons' icons (↺, presets, ⋯), in every theme; at rest and focused it
+/// keeps its form's colour, `text` On and `rocker` Off. Its track follows its form and state,
+/// after the Switch's but `sunken_hover` Off under the pointer and `sunken` disabled On too,
+/// with no outline, but in high contrast, whose plates have an edge: `rocker_ground`
+/// outlined in the paddle's colour.
 #[test]
-fn the_rocker_s_lines_follow_the_header_buttons_under_the_pointer_and_held() {
+fn the_rocker_s_paddle_follows_the_header_buttons_and_its_track_its_form_and_state() {
     for which in Builtin::ALL {
         let t = Theme::builtin(which);
+        let c = &t.colors;
+        let edged = c.button_edge.a() > 0;
         for form in [RockerForm::Off, RockerForm::On] {
             for state in ButtonState::ALL {
                 let theme = t.clone();
@@ -529,27 +542,45 @@ fn the_rocker_s_lines_follow_the_header_buttons_under_the_pointer_and_held() {
                         Rocker::new(form, "Apply Vignetting").state(state).show(ui);
                     });
                 harness.run();
-                // The outline, the one stroked rectangle as wide as the rocker.
-                let outline = shapes(&harness)
+                let width = |w: f32, r: &egui::epaint::RectShape| (r.rect.width() - w).abs() < 0.01;
+                let rects: Vec<_> = shapes(&harness)
                     .into_iter()
-                    .find_map(|shape| match shape {
-                        Shape::Rect(r)
-                            if (r.rect.width() - t.sizes.rocker_width).abs() < 0.01
-                                && r.stroke.width > 0.0 =>
-                        {
-                            Some(r.stroke.color)
-                        }
+                    .filter_map(|shape| match shape {
+                        Shape::Rect(r) => Some(r),
                         _ => None,
                     })
-                    .expect("an outline");
+                    .collect();
+                let paddle = rects
+                    .iter()
+                    .find(|r| width(2.0 / 3.0 * t.sizes.rocker_width, r))
+                    .expect("a paddle");
+                let track = rects
+                    .iter()
+                    .find(|r| width(t.sizes.rocker_width, r) && r.fill != Color32::TRANSPARENT)
+                    .expect("a track");
+                let outline = rects
+                    .iter()
+                    .find(|r| width(t.sizes.rocker_width, r) && r.stroke.width > 0.0);
                 let expected = match state {
-                    ButtonState::Rest | ButtonState::Focus if form == RockerForm::On => {
-                        t.colors.text
-                    }
-                    ButtonState::Rest | ButtonState::Focus => t.colors.rocker,
+                    ButtonState::Rest | ButtonState::Focus if form == RockerForm::On => c.text,
+                    ButtonState::Rest | ButtonState::Focus => c.rocker,
                     _ => icon_colour(t.clone(), state),
                 };
-                assert_eq!(outline, expected, "{which:?} {form:?} {state:?}");
+                assert_eq!(paddle.fill, expected, "{which:?} {form:?} {state:?}");
+                let on = form == RockerForm::On;
+                let ground = match state {
+                    _ if edged => c.rocker_ground,
+                    ButtonState::Rest | ButtonState::Focus if on => c.button,
+                    ButtonState::Rest | ButtonState::Focus => c.sunken,
+                    ButtonState::Hover if on => c.button_hover,
+                    ButtonState::Hover => c.sunken_hover,
+                    ButtonState::Pressed => c.button_pressed,
+                    ButtonState::Disabled => c.sunken,
+                };
+                assert_eq!(track.fill, ground, "{which:?} {form:?} {state:?}");
+                let outline = outline.map(|r| r.stroke.color);
+                let wanted = edged.then_some(expected);
+                assert_eq!(outline, wanted, "{which:?} {form:?} {state:?}");
             }
         }
     }
@@ -603,7 +634,7 @@ fn only_the_slot_toggles_the_tool_and_every_point_round_it_opens_the_section() {
 }
 
 /// The header is never tinted under the pointer, as a header without a slot is not, and
-/// the rocker draws no plate under it: its lines light, as an icon button's icon does.
+/// the rocker draws no plate under it: its paddle lights, as an icon button's icon does.
 #[test]
 fn the_header_is_never_tinted_under_the_pointer_nor_the_rocker_plated() {
     let t = Theme::default();

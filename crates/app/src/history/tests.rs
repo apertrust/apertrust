@@ -1206,7 +1206,10 @@ fn a_press_on_a_rocker_not_yet_drawn_toggles_its_tool() {
     harness.run();
     assert!(!any_rocker(&harness));
     let line = item(&harness, "Step 2: Grain").rect();
-    let at = egui::pos2(line.right() - ROCKER / 2.0, line.center().y);
+    let at = egui::pos2(
+        line.right() - rocker_slot(&Theme::default()).x / 2.0,
+        line.center().y,
+    );
     harness.state_mut().actions.clear();
     // Both in one frame: the harness gives each event it queues a frame of its own.
     let events = &mut harness.input_mut().events;
@@ -1233,7 +1236,10 @@ fn a_press_where_no_rocker_is_offered_toggles_nothing_when_the_end_moves() {
     harness.remove_cursor();
     harness.run();
     let line = item(&harness, "Step 2: Grain").rect();
-    let at = egui::pos2(line.right() - ROCKER / 2.0, line.center().y);
+    let at = egui::pos2(
+        line.right() - rocker_slot(&Theme::default()).x / 2.0,
+        line.center().y,
+    );
     harness.state_mut().actions.clear();
     let events = &mut harness.input_mut().events;
     events.push(egui::Event::PointerMoved(at));
@@ -1265,7 +1271,10 @@ fn a_tap_on_a_rocker_toggles_its_tool() {
     harness.remove_cursor();
     harness.run();
     let line = item(&harness, "Step 2: Grain").rect();
-    let at = egui::pos2(line.right() - ROCKER / 2.0, line.center().y);
+    let at = egui::pos2(
+        line.right() - rocker_slot(&Theme::default()).x / 2.0,
+        line.center().y,
+    );
     harness.state_mut().actions.clear();
     // All in one frame: the harness gives each event it queues a frame of its own.
     let events = &mut harness.input_mut().events;
