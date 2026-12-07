@@ -22,6 +22,7 @@ const NONE: AdjustDef = AdjustDef {
     view: None,
     gestures: &[],
     secondary: &[],
+    guides: None,
 };
 
 fn drag(secondary: bool) -> PhotoGesture {

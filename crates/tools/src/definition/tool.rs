@@ -311,6 +311,12 @@ pub struct AdjustDef {
     /// to it: Straighten's line, a [`Gesture::Shape`]. None for one that takes no
     /// secondary press, where it opens the photo's menu.
     pub secondary: &'static [Gesture],
+    /// The tool's boolean setting that shows the Toolbar's guides inside its `Frame` mark
+    /// while it is on, as Crop's Show guides, by its name in the tool's settings
+    /// ([`crate::settings::setting`]): the guides go there, not over the whole photo, where
+    /// that setting or the Toolbar's Guides are on. None for one that leaves the guides
+    /// over the whole photo, as Straighten.
+    pub guides: Option<&'static str>,
 }
 
 /// One of the tool's photo modes, of either kind it declares (decision 124;

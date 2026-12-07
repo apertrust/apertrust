@@ -205,3 +205,28 @@ fn straighten_s_marks_in_the_dark_theme() {
 fn straighten_s_marks_in_the_light_theme() {
     photograph_the_marks(apertrust_ui::Builtin::Light, "straighten-marks-light");
 }
+
+/// The guides an Adjust photo mode draws in its frame go in the box round its first `Frame`
+/// mark, and with none there is nowhere to draw them.
+#[test]
+fn the_guides_go_in_the_box_round_the_first_frame() {
+    use apertrust_engine::session::photo_modes::{Mark, Shape, Style};
+    use eframe::egui::{Rect, pos2};
+    let mark = |style, corners: Vec<[f32; 2]>| Mark {
+        shape: Shape::Outline(corners),
+        style,
+        grabs: true,
+        label: None,
+    };
+    let tilted = vec![[0.2, 0.1], [0.9, 0.2], [0.8, 0.9], [0.1, 0.8]];
+    let marks = [
+        mark(Style::Crop, vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]),
+        mark(Style::Frame, tilted),
+        mark(Style::Frame, vec![[0.4, 0.4], [0.6, 0.6]]),
+    ];
+    assert_eq!(
+        super::adjust::frame(&marks),
+        Some(Rect::from_min_max(pos2(0.1, 0.1), pos2(0.9, 0.9)))
+    );
+    assert_eq!(super::adjust::frame(&marks[..1]), None);
+}

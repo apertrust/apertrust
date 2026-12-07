@@ -164,6 +164,7 @@ fn its_page_is_in_the_tool_s_own_order() {
             view: Some(ashift::UNCROPPED),
             gestures: &[Gesture::Area],
             secondary: &[Gesture::Shape],
+            guides: None,
         }]
     );
     assert!(matches!(

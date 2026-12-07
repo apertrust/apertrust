@@ -605,6 +605,17 @@ impl App {
         let zoom = photo.width() / pixels[0].max(1) as f32;
         let held = adjust::held(ui.ctx());
         let words = translator(ui.ctx());
+        if self.guides_in_frame() == Some(true)
+            && let Some(frame) = adjust::frame(marks)
+        {
+            // Inside the frame, as darktable's crop draws them (crop.c 1634-1639).
+            let frame = egui::Rect::from_two_pos(
+                apertrust_ui::overlay::to_screen(photo, frame.min),
+                apertrust_ui::overlay::to_screen(photo, frame.max),
+            );
+            let guide = self.shell.guide;
+            apertrust_ui::guides::draw(&painter, frame, guide.kind, guide.flip);
+        }
         let overlay = Overlay::new(&painter, photo, zoom);
         adjust::paint(&overlay, marks, held, &words, area);
         adjust::name_marks(ui, area, photo, marks);
@@ -752,8 +763,9 @@ impl App {
         }
         let size = [frame.width, frame.height];
         viewport::paint(&painter, area, &frame.buffer, size, shown, clipping);
-        if self.shell.guides {
-            // darktable's guides over the whole photo, in the overlay's line.
+        if self.shell.guides && self.guides_in_frame().is_none() {
+            // darktable's guides over the whole photo, in the overlay's line, but where an
+            // Adjust photo mode draws them inside its frame.
             let guide = self.shell.guide;
             apertrust_ui::guides::draw(&painter, whole, guide.kind, guide.flip);
         }

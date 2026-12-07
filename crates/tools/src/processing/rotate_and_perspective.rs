@@ -278,6 +278,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         view: Some("uncropped"),
         gestures: &[Gesture::Area],
         secondary: &[Gesture::Shape],
+        guides: None,
     }],
     // The margins, in no row, and the crop mode, set off by a failed fit (decision 126).
     followed: &[

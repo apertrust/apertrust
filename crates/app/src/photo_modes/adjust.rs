@@ -452,6 +452,17 @@ fn label_lines(label: &MarkLabel, words: &Translator) -> Vec<String> {
         .collect()
 }
 
+/// The box round the first `Frame` mark among `marks`, in the photo's coordinates: where
+/// the guides go while its photo mode draws them there ([`crate::App::guides_in_frame`]).
+pub fn frame(marks: &[Mark]) -> Option<Rect> {
+    marks
+        .iter()
+        .find_map(|mark| match (&mark.shape, mark.style) {
+            (Shape::Outline(corners), Style::Frame) if !corners.is_empty() => Some(bounds(corners)),
+            _ => None,
+        })
+}
+
 /// The box round `corners`, in the photo's coordinates.
 fn bounds(corners: &[[f32; 2]]) -> Rect {
     Rect::from_points(&corners.iter().map(|&[x, y]| pos2(x, y)).collect::<Vec<_>>())

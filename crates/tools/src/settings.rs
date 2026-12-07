@@ -212,13 +212,18 @@ mod tests {
                 "tools.crop.show_guides",
             ]
         );
-        // Each setting a picker reads, kept: none drawn disabled any more.
+        // Each setting a picker reads, kept: none drawn disabled any more; and each an
+        // Adjust photo mode's guides follow, a boolean.
         for tool in TOOLS {
             let definition = tool.definition();
             for picker in definition.pickers {
                 for name in picker.settings {
                     assert!(setting(definition.tool.id, name).is_some(), "{name}");
                 }
+            }
+            for name in definition.adjust.iter().filter_map(|adjust| adjust.guides) {
+                let found = setting(definition.tool.id, name).expect(name);
+                assert!(matches!(found.kind(), Kind::Boolean), "{name}");
             }
         }
         // The colour checker's still drawn disabled, its tool to come.

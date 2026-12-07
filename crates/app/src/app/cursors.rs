@@ -23,7 +23,9 @@ use std::path::Path;
 use std::time::Instant;
 
 use apertrust_engine::session::photo_modes::PhotoGesture;
-use apertrust_engine::session::{Command, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys};
+use apertrust_engine::session::{
+    Command, ControlValue, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys,
+};
 use apertrust_tools::AdjustDef;
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::translator;
@@ -99,6 +101,18 @@ impl App {
             .then(|| photo_modes::adjust(self.mirror.tools(), on.mode))
             .flatten()
             .filter(|adjust| adjust::takes_any(adjust))
+    }
+
+    /// Where the Toolbar's guides go: `None` over the whole photo, else inside the frame of
+    /// the Adjust photo mode on that names a setting for them (`AdjustDef::guides`),
+    /// `Some(true)` where that setting or the Toolbar's Guides are on.
+    pub(crate) fn guides_in_frame(&self) -> Option<bool> {
+        let name = self.adjusting()?.guides?;
+        let PhotoModeRef::Tool { tool, .. } = self.mirror.photo_modes.on()?.mode else {
+            return None;
+        };
+        let setting = self.shell.tool_settings.get(tool, name);
+        Some(self.shell.guides || matches!(setting, Some(ControlValue::Bool(true))))
     }
 
     /// The kind of the photo mode on that takes a press on the photo, which the cursor
