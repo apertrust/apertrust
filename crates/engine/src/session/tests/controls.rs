@@ -758,6 +758,7 @@ fn an_action_whose_tool_s_rule_panics_reads_available_and_is_warned_of_once() {
     let act = ActionState {
         id: "act",
         available: true,
+        on: None,
     };
     assert_eq!(unruly.actions, std::slice::from_ref(&act));
     let events = driven.run([set("grain", ControlValue::Number(20.0), true)]);
@@ -842,6 +843,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: "look",
                     style: ChoiceStyle::List,
+                    end: &[],
                 },
                 Row::Slider(Slider::new("amount")),
                 Row::Slider(Slider::new("percent")),
@@ -862,6 +864,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -883,6 +886,9 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
         options: &["full"],
         controls: &["amount"],
         pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
     }],
     views: &[View {
         id: "scaled",
@@ -931,6 +937,7 @@ fn a_preset_row_whose_tool_panics_reads_custom_and_refuses_its_options() {
         preset: "look",
         matching: None,
         available: Vec::new(),
+        custom: None,
     };
     assert_eq!(brittle.presets, [state]);
     let events = driven.run([

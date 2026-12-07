@@ -45,6 +45,8 @@ struct State {
     disabled: Vec<usize>,
     /// The option a separator comes before, if any.
     separator: Option<usize>,
+    /// Whether the list takes typed text, and the refusal of the text last typed.
+    typed: Option<Option<&'static str>>,
 }
 
 fn row(style: ChoiceStyle) -> Harness<'static, State> {
@@ -68,6 +70,9 @@ fn row_in(theme: Theme, style: ChoiceStyle) -> Harness<'static, State> {
                 if let Some(at) = state.separator {
                     choice = choice.separator_before(at);
                 }
+                if let Some(refused) = state.typed {
+                    choice = choice.typed(refused);
+                }
                 let action = choice.show(ui);
                 if let Some(action) = action {
                     if let ChoiceAction::Set(i) = action {
@@ -82,6 +87,7 @@ fn row_in(theme: Theme, style: ChoiceStyle) -> Harness<'static, State> {
                 style,
                 disabled: vec![2],
                 separator: None,
+                typed: None,
             },
         );
     harness.run();
@@ -657,4 +663,75 @@ fn enter_with_alt_chooses_the_alternate_shown() {
 fn type_text_in<S>(harness: &mut Harness<'_, S>, text: &str) {
     harness.event(Event::Text(text.to_owned()));
     harness.run();
+}
+
+/// A list that takes typed text (`Choice::typed`), as darktable's editable combobox: a
+/// character no option matches is kept and shown on a line of its own, and Enter answers
+/// the text, choosing nothing; where a plain list drops it and Enter only closes.
+#[test]
+fn a_list_that_takes_typed_text_keeps_it_and_answers_it_on_enter() {
+    for typed in [false, true] {
+        let mut harness = row(ChoiceStyle::Blended);
+        harness.state_mut().typed = typed.then_some(None);
+        harness.run();
+        open(&mut harness);
+        type_text(&mut harness, "7:5");
+        let shown = harness.query_by_label("7:5").is_some();
+        assert_eq!(shown, typed, "the typed line");
+        key(&mut harness, Key::Enter);
+        assert!(!is_open(&harness));
+        let reported = harness.state().reported.clone();
+        if typed {
+            assert_eq!(reported, [ChoiceAction::Typed("7:5".to_owned())]);
+        } else {
+            assert!(reported.is_empty(), "{reported:?}");
+        }
+        assert_eq!(harness.state().selected, 0);
+    }
+}
+
+/// Typed text that is an option's whole words, whatever the case, chooses it, as
+/// darktable's editable combobox does.
+#[test]
+fn typed_text_that_is_an_option_s_words_chooses_it() {
+    let mut harness = row(ChoiceStyle::Blended);
+    harness.state_mut().typed = Some(None);
+    harness.run();
+    open(&mut harness);
+    type_text(&mut harness, "black BODY");
+    key(&mut harness, Key::Enter);
+    assert_eq!(harness.state().reported, [ChoiceAction::Set(1)]);
+}
+
+/// Typed text that is only a part of an option's words is answered, never chosen: "1.8"
+/// is a ratio to parse, not "1.85", as "Black" is not Black body.
+#[test]
+fn typed_text_that_is_a_part_of_an_option_s_words_is_answered() {
+    let mut harness = row(ChoiceStyle::Blended);
+    harness.state_mut().typed = Some(None);
+    harness.run();
+    open(&mut harness);
+    type_text(&mut harness, "Black");
+    key(&mut harness, Key::Enter);
+    let reported = &harness.state().reported;
+    assert_eq!(*reported, [ChoiceAction::Typed("Black".to_owned())]);
+    assert_eq!(harness.state().selected, 0);
+}
+
+/// The caller's refusal of the text last typed draws the row's value in the error colour
+/// while the row has the focus, which comes back to it as the list closes.
+#[test]
+fn a_refused_text_draws_the_value_in_its_error_state_while_the_row_has_the_focus() {
+    let theme = Theme::default();
+    let (error, text) = (theme.colors.error, theme.colors.text);
+    let mut harness = row(ChoiceStyle::Blended);
+    harness.state_mut().typed = Some(Some("Invalid ratio format."));
+    harness.run();
+    open(&mut harness);
+    type_text(&mut harness, "abc");
+    key(&mut harness, Key::Enter);
+    assert_eq!(parts(&harness, "Daylight")[0].2, error);
+    // Away from the row, the value is plain again.
+    key(&mut harness, Key::Escape);
+    assert_eq!(parts(&harness, "Daylight")[0].2, text);
 }

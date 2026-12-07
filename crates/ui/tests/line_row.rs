@@ -16,7 +16,7 @@
 
 //! The line row and a toggle's end items (decision 107; `docs/gui.md`, Line rows and end
 //! items): what each end item reports, the Tab order, a menu button's menu, a toggle's
-//! end item that never toggles it, and the gallery's Line rows section photographed at
+//! end item that never toggles it, an action's button showing its state, and the gallery's Line rows section photographed at
 //! twice the size in the dark and the light theme, and with its menu open. Accepted with
 //! `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test line_row`, reviewed like a golden
 //! image.
@@ -24,8 +24,8 @@
 mod common;
 
 use apertrust_ui::components::{
-    EndAction, EndItem, LineAction, LineRow, LineStart, PickerAction, PickerButton, SliderRow,
-    ToggleRow,
+    Choice, ChoiceAction, EndAction, EndItem, LineAction, LineRow, LineStart, PickerAction,
+    PickerButton, SliderRow, ToggleRow,
 };
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::popup::{Entry, Item};
@@ -333,4 +333,98 @@ fn the_line_row_s_menu_open() {
             .is_some()
     );
     harness.snapshot("line-row-menu-dark");
+}
+
+/// A choice row ending with one action between two states, drawn with an icon of each
+/// (`EndItem::Either`), as Crop's frame's way up, and what it reported.
+struct Either {
+    on: Option<bool>,
+    enabled: bool,
+    pressed: Vec<ChoiceAction>,
+}
+
+/// Its harness, the state `on`, a press turning it to the other state, as a tool's action.
+fn either(on: Option<bool>, enabled: bool) -> Harness<'static, Either> {
+    let mut harness = harness()
+        .with_size(egui::vec2(360.0, 60.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .build_ui_state(
+            |ui, either: &mut Either| {
+                let action = Choice::new("Aspect", &["Freehand", "3:2"], 1)
+                    .name("Aspect")
+                    .end(vec![EndItem::Either {
+                        icons: [Icon::Landscape, Icon::Portrait],
+                        states: ["Landscape", "Portrait"],
+                        name: "Flip crop orientation",
+                        promise: None,
+                        on: either.on,
+                        enabled: either.enabled,
+                    }])
+                    .show(ui);
+                if let Some(action) = action {
+                    if matches!(action, ChoiceAction::End(0, EndAction::Pressed)) {
+                        either.on = Some(either.on != Some(true));
+                    }
+                    either.pressed.push(action);
+                }
+            },
+            Either {
+                on,
+                enabled,
+                pressed: Vec::new(),
+            },
+        );
+    harness.run();
+    harness
+}
+
+/// The button is drawn with the icon of the state the values are in, the first's where
+/// they are in neither.
+#[test]
+fn the_button_shows_the_state_s_icon() {
+    let drawn = |on| either(on, true).render().expect("rendered");
+    let (first, second, neither) = (drawn(Some(false)), drawn(Some(true)), drawn(None));
+    assert_ne!(first.as_raw(), second.as_raw());
+    assert_eq!(first.as_raw(), neither.as_raw());
+}
+
+/// A press runs the action whatever the state, and none while the action is disabled.
+#[test]
+fn a_press_runs_the_action_in_either_state() {
+    let pressed = ChoiceAction::End(0, EndAction::Pressed);
+    let mut harness = either(Some(false), true);
+    harness
+        .get_by_role_and_label(Role::Button, "Landscape")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().on, Some(true));
+    harness
+        .get_by_role_and_label(Role::Button, "Portrait")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().pressed, [pressed.clone(), pressed]);
+    let mut disabled = either(Some(false), false);
+    disabled
+        .get_by_role_and_label(Role::Button, "Landscape")
+        .click();
+    disabled.run();
+    assert!(disabled.state().pressed.is_empty());
+}
+
+/// Screen readers hear a plain button named by the state's words, the first's where the
+/// values are in neither, the action's words its description.
+#[test]
+fn the_button_is_named_by_its_state() {
+    for (on, name, other) in [
+        (Some(false), "Landscape", "Portrait"),
+        (Some(true), "Portrait", "Landscape"),
+        (None, "Landscape", "Portrait"),
+    ] {
+        let harness = either(on, true);
+        let button = harness.get_by_role_and_label(Role::Button, name);
+        let description = button.accesskit_node().description();
+        assert_eq!(description.as_deref(), Some("Flip crop orientation"));
+        assert!(harness.query_by_label(other).is_none(), "{on:?}");
+        assert!(harness.query_by_role(Role::RadioButton).is_none());
+    }
 }

@@ -99,6 +99,9 @@ pub enum Row {
     Preset {
         preset: &'static str,
         style: ChoiceStyle,
+        /// Its end items, drawn as a choice row's (decision 107): planned for Crop's
+        /// Aspect, to end with the frame's way up (#815).
+        end: &'static [End],
     },
     /// One of darktable's own settings for the tool, which darktable keeps in its
     /// darktablerc and never in an edit: the colour checker's chart, an area mode
@@ -453,11 +456,17 @@ pub struct ActionEnd {
     pub unported: bool,
 }
 
-/// An action's face: an icon, or its label as a text button.
+/// An action's face: an icon, its label as a text button, or an icon of each of two states.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Face {
     Icon(ButtonIcon),
     Text,
+    /// One small button for one action between two states, drawn with the first state's
+    /// icon or the second's as the values are in one or the other
+    /// ([`crate::ProcessingTool::action_on`]), the first's where they are in neither, as
+    /// Crop's frame's way up. A press runs the action whatever the state. Each state has
+    /// words of its own ([`crate::messages::action_states`]), the button's name.
+    Either(ButtonIcon, ButtonIcon),
 }
 
 /// The design system's icons an action's face can name, a closed registry as [`Widget`]
@@ -484,6 +493,9 @@ pub enum ButtonIcon {
     StructureVertical,
     StructureHorizontal,
     StructureRectangle,
+    /// A rectangle wider than tall, and one taller than wide: Crop's frame's way up.
+    Landscape,
+    Portrait,
 }
 
 impl Row {
@@ -534,6 +546,7 @@ impl Row {
             Row::Slider(slider) => slider.end.as_slice(),
             Row::Line { end, .. }
             | Row::Choice { end, .. }
+            | Row::Preset { end, .. }
             | Row::Toggle { end, .. }
             | Row::Setting(SettingRow { end, .. }) => end,
             _ => &[],

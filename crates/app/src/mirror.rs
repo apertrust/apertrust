@@ -290,6 +290,19 @@ pub struct Mirror {
 }
 
 impl Mirror {
+    /// The image context `tool`'s code is handed, as the session hands it: the photo's,
+    /// with the stage the session reports for a tool that reads one
+    /// ([`apertrust_engine::session::ToolState::stage`]).
+    pub fn tool_image(&self, tool: &str) -> ImageContext {
+        let stage = (self.values.tools.iter())
+            .find(|state| state.tool == tool)
+            .and_then(|state| state.stage);
+        ImageContext {
+            stage,
+            ..self.photo.image()
+        }
+    }
+
     /// The tools the session was started with.
     pub fn tools(&self) -> &'static [&'static dyn ProcessingTool] {
         self.tools
@@ -1066,6 +1079,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
                 }))
                 .unwrap_or_default(),
                 available: Vec::new(),
+                custom: None,
             })
             .collect();
         let mut views = Vec::new();
@@ -1116,6 +1130,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
                 .map(|(id, _)| ActionState {
                     id,
                     available: false,
+                    on: None,
                 })
                 .collect(),
             // Its warnings for the defaults, as the session will report them.
@@ -1129,6 +1144,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             // darktable's guess before its pipe runs, the photo's own quarter turn, for a
             // tool whose words follow it, as the session reports.
             turned: definition.follows_turn() && apertrust_engine::session::turned_by_exif(&image),
+            stage: None,
         }
     });
     Values {

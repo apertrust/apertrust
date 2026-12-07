@@ -48,10 +48,12 @@ impl Native {
 
 impl Service for Native {
     /// Both kinds today are plain lists; a kind that holds controls, as the slider popup
-    /// will, stays drawn, and so does a list whose items have a second line or an
-    /// accessible name of their own, which AppKit's menus have no place for.
+    /// will, stays drawn, and so does a list that takes typed text, which AppKit's has no
+    /// field for, and one whose items have a second line or an accessible name of their
+    /// own, which AppKit's menus have no place for.
     fn takes(&self, request: &Request) -> bool {
         matches!(request.kind, Kind::PullDown | Kind::Dropdown)
+            && !request.typed
             && !request.has_details()
             && !request.has_accessible_names()
     }
@@ -305,6 +307,18 @@ mod tests {
                 .into(),
         ];
         assert!(!native.takes(&Request::pull_down(anchor, "Subfolders", detailed)));
+    }
+
+    /// A list that takes typed text (`Request::typed`) is drawn: AppKit's has no field to
+    /// type in.
+    #[test]
+    fn a_list_that_takes_typed_text_stays_drawn() {
+        let anchor = Rect::from_min_size(pos2(100.0, 40.0), vec2(80.0, 18.0));
+        let items = vec![Item::new("0", "Freehand"), Item::new("1", "Square")];
+        let native = Native::default();
+        let plain = Request::dropdown(anchor, "Aspect", items);
+        assert!(native.takes(&plain));
+        assert!(!native.takes(&plain.typed()));
     }
 
     #[test]

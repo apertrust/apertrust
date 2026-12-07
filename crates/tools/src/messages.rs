@@ -333,6 +333,13 @@ pub fn action(tool: &str, action: &str) -> [String; 3] {
     ["label", "full", "promise"].map(|part| format!("tool-{tool}-action-{action}-{part}"))
 }
 
+/// The words of each state of an action drawn with an icon of each ([`crate::Face::Either`]),
+/// its button's name in that state, its first state's and its second's:
+/// `tool-<tool>-action-<action>-first` and `-second`.
+pub fn action_states(tool: &str, action: &str) -> [String; 2] {
+    ["first", "second"].map(|part| format!("tool-{tool}-action-{action}-{part}"))
+}
+
 /// A warning's message ([`crate::End::Warning`]), its tooltip and its description to
 /// screen readers: `tool-<tool>-warning-<id>`.
 pub fn warning(tool: &str, id: &str) -> String {
@@ -466,6 +473,18 @@ pub fn preset_option(tool: &str, preset: &str, option: &str) -> String {
     format!("tool-{tool}-preset-{preset}-option-{option}")
 }
 
+/// Why a preset row refused the text typed in it, one of its refusals
+/// ([`crate::PresetRow::typed`]): `tool-<tool>-preset-<preset>-refused-<refusal>`.
+pub fn preset_refusal(tool: &str, preset: &str, refusal: &str) -> String {
+    format!("tool-{tool}-preset-{preset}-refused-{refusal}")
+}
+
+/// What a preset row that says its own Custom shows while the values hold none of its
+/// options ([`crate::PresetRow::custom`]): `tool-<tool>-preset-<preset>-custom`.
+pub fn preset_custom(tool: &str, preset: &str) -> String {
+    format!("tool-{tool}-preset-{preset}-custom")
+}
+
 /// What a preset row shows while the values hold none of its options, the same in every
 /// tool: `preset-custom`, in `ui.ftl`.
 pub const PRESET_CUSTOM: &str = "preset-custom";
@@ -519,6 +538,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         }
         for found in row.end().iter().filter_map(End::action) {
             ids.extend(action(tool, found.id));
+            if let crate::Face::Either(..) = found.face {
+                ids.extend(action_states(tool, found.id));
+            }
             for item in found.menu {
                 ids.extend(action(tool, item));
             }
@@ -612,6 +634,10 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     for row in definition.preset_rows {
         ids.extend(preset(tool, row.id));
         ids.extend(row.options.iter().map(|o| preset_option(tool, row.id, o)));
+        ids.extend(row.typed.iter().map(|r| preset_refusal(tool, row.id, r)));
+        if row.custom {
+            ids.push(preset_custom(tool, row.id));
+        }
     }
     for used in Unit::ALL {
         let units = definition.controls.iter().map(|c| c.unit);

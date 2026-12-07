@@ -27,14 +27,17 @@ pub(crate) mod definition;
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
 use crate::definition::{
-    AdjustDef, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End, Followed, Gesture, Group,
-    GroupKind, LineStart, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Row,
-    SettingRow, Slider, Space, Tab, ToolDefinition, Unit, View, slider_step,
+    ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End,
+    Face, Followed, Gesture, Group, GroupKind, LineStart, Picker, PickerKind, PresetRow,
+    ProcessingDefinition, Range, Row, SettingRow, Slider, Space, Tab, ToolDefinition, Typed, Unit,
+    View, slider_step,
 };
 use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
-use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
+use crate::{
+    Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Setting, ToolValues,
+};
 
 /// A tool over one operation an unedited photo runs and one it does not, its page laid
 /// out as darktable lays one out (decision 29):
@@ -105,6 +108,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             Row::Preset {
                 preset: "look",
                 style: ChoiceStyle::List,
+                end: &[],
             },
             Row::Slider(Slider::new("brightness").end(End::Picker("brightness"))),
         ],
@@ -161,6 +165,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -203,6 +208,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         options: &["untouched", "grainy", "camera"],
         controls: &["brightness", "grain", "size"],
         pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
     }],
     views: &[View {
         id: "pair",
@@ -516,8 +524,9 @@ fn patch(stats: &Stats) -> Shown {
 /// [`Sample`] with follow writes (decision 27), as Colour calibration's illuminant writes
 /// its light: its grain writes what [`Follow`] says, right or wrong as a bug may make it,
 /// for the tests that the session writes them in the same change and refuses a tool's
-/// wrong ones. Its page, binding, look and pair are Sample's; with [`Follow::Fallback`] its
-/// definition lists `size` followed, its fallback fine (decision 126).
+/// wrong ones. Its binding and pair are Sample's, and its page and look too but with
+/// [`Follow::Look`] (`LOOK_FOLLOWS`); with [`Follow::Fallback`] its definition lists
+/// `size` followed, its fallback fine (decision 126).
 pub struct Following(pub Follow);
 
 /// Sample's definition with `size` followed, its fallback fine (decision 126).
@@ -526,6 +535,41 @@ static FALLBACK: ProcessingDefinition = ProcessingDefinition {
     followed: &[Followed {
         control: "size",
         fallback: Some("fine"),
+    }],
+    ..DEFINITION
+};
+
+/// Sample's definition with a look whose option writes grain alone and takes the follow
+/// writes (`PresetRow::follows`), which takes a grain typed as a number, refused as
+/// `number` (`PresetRow::typed`), whose Custom says the grain (`PresetRow::custom`), and
+/// which ends with `swap`, an action drawn with an icon of each of two states
+/// (`Face::Either`), as Crop's Aspect does all four.
+static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        before: &[
+            Row::Preset {
+                preset: "look",
+                style: ChoiceStyle::List,
+                end: &[End::Action(ActionEnd {
+                    id: "swap",
+                    face: Face::Either(ButtonIcon::Landscape, ButtonIcon::Portrait),
+                    menu: &[],
+                    reads: &[],
+                    unported: false,
+                })],
+            },
+            Row::Slider(Slider::new("brightness").end(End::Picker("brightness"))),
+        ],
+        ..DEFINITION.tool
+    },
+    preset_rows: &[PresetRow {
+        id: "look",
+        options: &["untouched", "coarse"],
+        controls: &["grain"],
+        pickers: &[],
+        follows: true,
+        typed: &["number"],
+        custom: true,
     }],
     ..DEFINITION
 };
@@ -547,12 +591,17 @@ pub enum Follow {
     /// Nothing for grain; for `size` but fine, fine, its declared fallback, as darktable's
     /// failed automatic crop sets its own crop mode off.
     Fallback,
+    /// As [`Follow::Size`], its look's coarse writing grain alone at 60 %, its row taking
+    /// the follow writes (`PresetRow::follows`), so size follows it, and its look's `swap`
+    /// swapping grain and bias, as Crop's frame's way up swaps its ratio's terms.
+    Look,
 }
 
 impl ProcessingTool for Following {
     fn definition(&self) -> &'static ProcessingDefinition {
         match self.0 {
             Follow::Fallback => &FALLBACK,
+            Follow::Look => &LOOK_FOLLOWS,
             _ => &DEFINITION,
         }
     }
@@ -573,6 +622,73 @@ impl ProcessingTool for Following {
         Sample.unview(view, coordinates, image)
     }
 
+    /// Sample's look, but with [`Follow::Look`] its own: untouched and coarse, grain at its
+    /// default and at 60 %.
+    fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
+        if self.0 != Follow::Look {
+            return Sample.preset(preset, option, image);
+        }
+        let grain = match (preset, option) {
+            ("look", "untouched") => self.defaults(image).number("grain"),
+            ("look", "coarse") => 60.0,
+            _ => return None,
+        };
+        let mut values = Controls::new();
+        values.set("grain", ControlValue::Number(grain));
+        Some(values)
+    }
+
+    /// With [`Follow::Look`], its look's Custom says the grain.
+    fn custom(
+        &self,
+        preset: &str,
+        values: &Controls,
+        _: &ImageContext,
+    ) -> Option<Vec<(&'static str, f32)>> {
+        (self.0 == Follow::Look && preset == "look")
+            .then(|| vec![("grain", values.number("grain"))])
+    }
+
+    /// With [`Follow::Look`], a grain typed in its look as a number, from 0 to 100, or a
+    /// grain and a bias as `grain:bias`, each from 0 to 100; anything else refused as
+    /// `number`.
+    fn typed(&self, preset: &str, text: &str, _: &ImageContext) -> Result<Controls, Typed> {
+        if self.0 != Follow::Look || preset != "look" {
+            return Err(Typed("number"));
+        }
+        let number = |text: &str| {
+            (text.trim().parse::<f32>().ok())
+                .filter(|value| (0.0..=100.0).contains(value))
+                .ok_or(Typed("number"))
+        };
+        let mut values = Controls::new();
+        let (grain, bias) = match text.split_once(':') {
+            Some((grain, bias)) => (grain, Some(bias)),
+            None => (text, None),
+        };
+        values.set("grain", ControlValue::Number(number(grain)?));
+        if let Some(bias) = bias {
+            values.set("bias", ControlValue::Number(number(bias)?));
+        }
+        Ok(values)
+    }
+
+    /// With [`Follow::Look`], its look's `swap` writes grain the bias and bias the grain.
+    fn action(
+        &self,
+        action: &str,
+        values: &Controls,
+        _: &PublishedValues,
+        _: &ImageContext,
+    ) -> Option<Controls> {
+        (self.0 == Follow::Look && action == "swap").then(|| {
+            let mut writes = Controls::new();
+            writes.set("grain", ControlValue::Number(values.number("bias")));
+            writes.set("bias", ControlValue::Number(values.number("grain")));
+            writes
+        })
+    }
+
     fn follow(&self, control: &str, values: &Controls, _: &ImageContext) -> Controls {
         let mut writes = Controls::new();
         if self.0 == Follow::Fallback {
@@ -585,7 +701,7 @@ impl ProcessingTool for Following {
             return writes;
         }
         match self.0 {
-            Follow::Size => {
+            Follow::Size | Follow::Look => {
                 let coarse = values.number("grain") > 50.0;
                 writes.set(
                     "size",
@@ -630,6 +746,7 @@ static FAULTY: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -726,6 +843,7 @@ static DEFAULTLESS: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -790,6 +908,7 @@ static TWIN: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],

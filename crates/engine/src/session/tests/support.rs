@@ -566,6 +566,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: "look",
                     style: ChoiceStyle::List,
+                    end: &[],
                 },
                 Row::Slider(Slider::new("level")),
                 Row::Toggle {
@@ -593,6 +594,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -628,6 +630,9 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
         options: &["photo"],
         controls: &["level"],
         pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
     }],
     views: &[],
     pickers: &[],

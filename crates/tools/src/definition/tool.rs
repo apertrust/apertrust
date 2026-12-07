@@ -162,6 +162,13 @@ pub struct ProcessingDefinition {
     /// profiles, never turned off. A tool neither switched nor always on is on by default
     /// ([`Self::on_by_default`]). [`crate::check::accept`] refuses one that is both.
     pub always_on: bool,
+    /// Whether the tool's pure functions read
+    /// [`ImageContext::stage`](apertrust_plugin::ImageContext::stage), the size at full
+    /// resolution of the stage its first operation reads, which the session sets on the
+    /// context it hands this tool alone and reports as its state's `stage`: Crop's
+    /// aspect, its flip and its Size read crop's input, which Orientation's turn changes.
+    /// False for every other tool, whose context never holds it.
+    pub reads_stage: bool,
     pub controls: &'static [Control],
     /// The preset rows its [`Row::Preset`]s draw (decision 2): options that each write
     /// several of its controls, as White balance's Mode. Nothing is stored under them.

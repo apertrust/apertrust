@@ -46,6 +46,7 @@ static RIVAL: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -173,6 +174,7 @@ static LISTS: ProcessingDefinition = ProcessingDefinition {
     auto: false,
     switched: false,
     always_on: false,
+    reads_stage: false,
     copy_safe: true,
     in_styles: false,
     publishes: &[],
@@ -1116,5 +1118,248 @@ fn the_values_report_the_turn_after_a_tool_that_asks_for_it() {
     assert!(!turned(&events, "flip"));
     let events = driven.run([orientation("rotate_180")]);
     assert!(!turned(&events, "ashift"));
+    remove(&path);
+}
+
+thread_local! {
+    /// The stage [`Staged`]'s `follow` was last handed, on this thread: a `Driven` engine
+    /// runs on its test's.
+    static FOLLOWED_AT: std::cell::Cell<Option<[u32; 2]>> = const { std::cell::Cell::new(None) };
+}
+
+/// A tool that reads the stage its operation, vignetting, reads
+/// (`ProcessingDefinition::reads_stage`): after Orientation, so its stage turns with the
+/// photo. It binds nothing, and its `follow` records the stage it is handed.
+struct Staged;
+
+static STAGED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "staged",
+        ..RIVAL.tool
+    },
+    reads_stage: true,
+    ..RIVAL
+};
+
+static STAGED_OWNS: [Owned; 1] = [Owned::new("vignette", "scale")];
+
+impl ProcessingTool for Staged {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &STAGED
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &STAGED_OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+
+    fn follow(&self, _: &str, _: &Controls, image: &ImageContext) -> Controls {
+        FOLLOWED_AT.with(|at| at.set(image.stage));
+        Controls::new()
+    }
+}
+
+/// A tool that reads its stage is told it, as the edit leaves the developed image before its
+/// operation: the photo's size, turned where its EXIF turns it; in its state, and on the
+/// context its code is handed as a control changes. Another tool is told none.
+#[test]
+fn a_tool_that_reads_its_stage_is_told_it_as_orientation_turns_it() {
+    for (file, stage) in [("synthetic.ARW", [84, 62]), ("portrait.ARW", [62, 84])] {
+        let path = scratch("staged").with_file_name(file);
+        let mut driven = Driven::new(&[&Sample, &Staged]);
+        let mut events = driven.run([
+            Command::Open(path.clone()),
+            Command::Resize {
+                width: 40,
+                height: 40,
+            },
+        ]);
+        events.extend(driven.settle());
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let state = |events: &[Event], tool: &str| {
+            let tools = &values(events).tools;
+            (tools.iter().find(|state| state.tool == tool))
+                .unwrap_or_else(|| panic!("{tool} in {tools:?}"))
+                .stage
+        };
+        assert_eq!(state(&events, "staged"), Some(stage), "{file}");
+        assert_eq!(state(&events, "sample"), None, "{file}");
+        FOLLOWED_AT.with(|at| at.set(None));
+        let events = driven.run([Command::SetControl {
+            tool: "staged".to_owned(),
+            control: "amount".to_owned(),
+            value: ControlValue::Number(0.5),
+            done: true,
+        }]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert_eq!(
+            FOLLOWED_AT.with(std::cell::Cell::get),
+            Some(stage),
+            "{file}"
+        );
+        remove(&path);
+    }
+}
+
+/// Sample, Orientation and [`Staged`].
+static TURNING: [&dyn ProcessingTool; 3] = [
+    &Sample,
+    &apertrust_tools::processing::orientation::Orientation,
+    &Staged,
+];
+
+/// A tool's stage is the edit's, as its commands read it, whatever `Hide` hides: the
+/// photo the person turned with Orientation, then Orientation hidden, its stage still
+/// turned.
+#[test]
+fn a_tool_s_stage_is_the_edit_s_while_orientation_is_hidden() {
+    let path = scratch("staged-hidden");
+    let mut driven = Driven::new(&TURNING);
+    driven.open(&path);
+    let stage = |events: &[Event]| {
+        let tools = &values(events).tools;
+        (tools.iter().find(|state| state.tool == "staged"))
+            .unwrap()
+            .stage
+    };
+    let events = driven.run([Command::SetControl {
+        tool: "flip".to_owned(),
+        control: "orientation".to_owned(),
+        // rotate_cw_90, a quarter turn.
+        value: ControlValue::Choice(6),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(stage(&events), Some([62, 84]));
+    let events = driven.run([Command::Hide {
+        tool: "flip".to_owned(),
+        hidden: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(stage(&events), Some([62, 84]));
+    remove(&path);
+}
+
+/// Sample with Following's look (`Follow::Look`), whose Custom says the grain.
+static LOOK: [&dyn ProcessingTool; 1] = [&apertrust_tools::testing::Following(
+    apertrust_tools::testing::Follow::Look,
+)];
+
+/// A preset row that says its own Custom reports the words' arguments while no option
+/// matches the values, and none while one does.
+#[test]
+fn a_preset_row_reports_its_own_custom_where_no_option_matches() {
+    let path = scratch("custom");
+    let mut driven = Driven::new(&LOOK);
+    driven.open(&path);
+    let look = |events: &[Event]| {
+        let tools = &values(events).tools;
+        let sample = tools.iter().find(|state| state.tool == "sample").unwrap();
+        let look = sample.presets.iter().find(|row| row.preset == "look");
+        look.unwrap().clone()
+    };
+    // Grain at 37 %: neither untouched nor coarse.
+    let events = driven.run([Command::SetControl {
+        tool: "sample".to_owned(),
+        control: "grain".to_owned(),
+        value: ControlValue::Number(37.0),
+        done: true,
+    }]);
+    let row = look(&events);
+    assert_eq!(row.matching, None);
+    assert_eq!(row.custom, Some(vec![("grain".to_owned(), 37.0)]));
+    let events = driven.run([Command::ApplyPreset {
+        tool: "sample".to_owned(),
+        preset: "look".to_owned(),
+        option: "coarse".to_owned(),
+    }]);
+    let row = look(&events);
+    assert_eq!(row.matching, Some("coarse"));
+    assert_eq!(row.custom, None);
+    remove(&path);
+}
+
+/// Rival's definition with its amount on a line ending with `flip`, drawn with an icon of
+/// each of two states (`Face::Either`), in its second past one half
+/// (`ProcessingTool::action_on`).
+struct Flipping;
+
+static FLIPPING: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition {
+        id: "flipping",
+        tabs: &[Tab {
+            id: None,
+            rows: &[Row::Line {
+                start: apertrust_tools::LineStart::Control("amount"),
+                readout: None,
+                end: &[apertrust_tools::End::Action(apertrust_tools::ActionEnd {
+                    id: "flip",
+                    face: apertrust_tools::Face::Either(
+                        apertrust_tools::ButtonIcon::Landscape,
+                        apertrust_tools::ButtonIcon::Portrait,
+                    ),
+                    menu: &[],
+                    reads: &[],
+                    unported: false,
+                })],
+            }],
+        }],
+        ..RIVAL.tool
+    },
+    ..RIVAL
+};
+
+static FLIPPING_OWNS: [Owned; 1] = [Owned::new("vignette", "scale")];
+
+impl ProcessingTool for Flipping {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &FLIPPING
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &FLIPPING_OWNS
+    }
+
+    fn bind(&self, _: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        Vec::new()
+    }
+
+    fn action_on(&self, action: &str, values: &Controls, _: &ImageContext) -> Option<bool> {
+        (action == "flip").then(|| values.number("amount") > 0.5)
+    }
+}
+
+static WITH_FLIPPING: [&dyn ProcessingTool; 2] = [&Sample, &Flipping];
+
+/// The session reports the state of an action drawn with an icon of each, as the tool's
+/// `action_on` gives it on the values (`ActionState::on`), and none for any other action.
+#[test]
+fn an_action_s_state_is_reported_with_it() {
+    let path = scratch("flipping");
+    let mut driven = Driven::new(&WITH_FLIPPING);
+    driven.open(&path);
+    let on = |events: &[Event]| {
+        let tools = &values(events).tools;
+        let flipping = tools.iter().find(|state| state.tool == "flipping").unwrap();
+        let flip = flipping.actions.iter().find(|action| action.id == "flip");
+        flip.unwrap().on
+    };
+    let events = driven.run([Command::SetControl {
+        tool: "flipping".to_owned(),
+        control: "amount".to_owned(),
+        value: ControlValue::Number(0.2),
+        done: true,
+    }]);
+    assert_eq!(on(&events), Some(false));
+    let events = driven.run([Command::SetControl {
+        tool: "flipping".to_owned(),
+        control: "amount".to_owned(),
+        value: ControlValue::Number(0.8),
+        done: true,
+    }]);
+    assert_eq!(on(&events), Some(true));
     remove(&path);
 }

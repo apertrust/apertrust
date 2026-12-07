@@ -1020,6 +1020,7 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
     const LOOK: Row = Row::Preset {
         preset: "look",
         style: ChoiceStyle::List,
+        end: &[],
     };
     const CONTRAST: Row = Row::Slider(Slider::new("contrast"));
     const QUAD: Row = Row::Slider(Slider::new("contrast").end(End::Picker("level")));
@@ -1033,6 +1034,9 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
                 options: &["soft", "spot"],
                 controls: &["amount"],
                 pickers: Box::leak(turning.into()),
+                follows: false,
+                typed: &[],
+                custom: false,
             }])),
             ..page(with_mode(&all))
         }
@@ -1364,6 +1368,7 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
     let look = Row::Preset {
         preset: "look",
         style: ChoiceStyle::List,
+        end: &[],
     };
     let definition = ProcessingDefinition {
         tool: ToolDefinition {
@@ -1378,6 +1383,9 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
             options: &["soft"],
             controls: &["amount"],
             pickers: &[],
+            follows: false,
+            typed: &[],
+            custom: false,
         }],
         ..PAGE
     };
@@ -1393,6 +1401,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
     const LOOK: Row = Row::Preset {
         preset: "look",
         style: ChoiceStyle::List,
+        end: &[],
     };
     let with = |presets: &'static [PresetRow], before: &'static [Row]| {
         ProcessingDefinition {
@@ -1411,6 +1420,9 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
             options,
             controls,
             pickers: &[],
+            follows: false,
+            typed: &[],
+            custom: false,
         };
         with(Box::leak(Box::new([preset])), &[LOOK, AMOUNT])
     };
@@ -1424,6 +1436,9 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         options: &["soft"],
         controls: &["amount"],
         pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
     }];
     assert_eq!(with(presets, &[AMOUNT]), Ok(()));
     // A control in no row of its own shows through a preset row that writes it, once
@@ -1451,6 +1466,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
     let segmented = Row::Preset {
         preset: "look",
         style: ChoiceStyle::Segmented,
+        end: &[],
     };
     assert_eq!(
         with(presets, Box::leak(Box::new([segmented, AMOUNT]))),
@@ -1477,6 +1493,9 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         options: &["soft"],
         controls: &["amount"],
         pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
     };
     let twice = Box::leak(Box::new([named("look"), named("look")]));
     assert_eq!(
@@ -1606,6 +1625,9 @@ fn a_coordinate_has_an_id_of_its_own_a_range_and_one_slider_row_at_most() {
                 options: &["soft"],
                 controls: &["amount"],
                 pickers: &[],
+                follows: false,
+                typed: &[],
+                custom: false,
             }],
             ..PAGE
         }
@@ -1753,6 +1775,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         auto: false,
         switched: false,
         always_on: false,
+        reads_stage: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],
@@ -1839,6 +1862,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         auto: false,
         switched: false,
         always_on: false,
+        reads_stage: false,
         copy_safe: true,
         in_styles: false,
         publishes: &[],
@@ -2127,4 +2151,43 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
     };
     assert_eq!(with_mode.fallback("mode"), Some(ControlValue::Choice(1)));
     assert_eq!(DEFINITION.fallback("mode"), None);
+}
+
+/// An icon of each of two states is an action's face (`Face::Either`), each state worded
+/// (`messages::action_states`), never a compute's; and a preset row's end items count as
+/// any row's (`Row::end`).
+#[test]
+fn an_icon_of_each_state_is_an_action_s_face_worded_by_each_state() {
+    let either = Face::Either(ButtonIcon::Landscape, ButtonIcon::Portrait);
+    let flip = line(
+        LineStart::Label("flip"),
+        None,
+        &[action("flip", either, false)],
+    );
+    let definition = ProcessingDefinition {
+        pickers: &[],
+        ..page(with_mode(&[
+            Row::Setting(CHART),
+            Row::Slider(Slider::new("contrast")),
+            flip,
+        ]))
+    };
+    assert_eq!(definition.check(), Ok(()));
+    let words = crate::messages::of(&definition);
+    for id in [
+        "tool-page-action-flip-first",
+        "tool-page-action-flip-second",
+    ] {
+        assert!(words.iter().any(|word| word == id), "{id} in {words:?}");
+    }
+    let compute = End::Compute(ComputeEnd {
+        id: "auto",
+        face: either,
+        unported: true,
+    });
+    let computed = line(LineStart::Label("auto"), None, &[compute]);
+    assert_eq!(
+        picking(&[], &[Row::Slider(Slider::new("contrast")), computed]),
+        Err(DefinitionError::EitherCompute("auto"))
+    );
 }

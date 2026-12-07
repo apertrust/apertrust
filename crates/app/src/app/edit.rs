@@ -19,12 +19,13 @@
 //! state waiting for the write; a rating's command; and the Metadata tool's drafts sent
 //! before a command that leaves their photos.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeRef, StepSource, Values,
 };
-use apertrust_tools::ProcessingTool;
+use apertrust_tools::{Controls, ProcessingTool};
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::translator;
 use eframe::egui;
@@ -85,6 +86,7 @@ impl App {
                 | Change::ResetTool { .. }
                 | Change::Enable { .. }
                 | Change::ApplyPreset { .. }
+                | Change::Typed { .. }
                 | Change::Action { .. }
                 | Change::Step(_)
                 | Change::Preset { .. }
@@ -109,6 +111,11 @@ impl App {
         };
         if let Some(why) = cursors::ended_by(&change, self.mirror.pickers.active(), open) {
             self.photo_mode_off(why, ctx);
+        }
+        // A row's refusal of typed text lasts until another change, or until the focus
+        // leaves the row ([`App::tools_panel`]).
+        if !matches!(change, Change::Typed { .. }) {
+            self.panels.forget_refusal();
         }
         match change {
             change @ (Change::Set { .. }
@@ -140,32 +147,11 @@ impl App {
                 tool,
                 action,
                 values,
-            } => {
-                let PhotoState::Open(photo) = &self.mirror.photo else {
-                    return;
-                };
-                // The facts it reads, from the publishing tools as the mirror shows them, so
-                // a button and its registry action, which both come here, read the same.
-                let read = tool_panel::line_rows::published(
-                    self.mirror.tools(),
-                    &self.mirror.values.tools,
-                    tool,
-                    action,
-                    &photo.image,
-                );
-                let writes = tool_panel::line_rows::action_writes(
-                    self.mirror.tools(),
-                    tool,
-                    action,
-                    &values,
-                    &read,
-                    &photo.image,
-                    self.view_only(),
-                );
-                for (control, value, done) in writes {
-                    self.set_control(tool, control, value, done);
-                }
-            }
+            } => self.run_action(tool, action, &values),
+            // Text typed in a preset row that takes it: what the tool parses it into, sent
+            // as a button's writes are, one change; refused, the row shows why until another
+            // change.
+            Change::Typed { tool, preset, text } => self.typed(tool, preset, &text, ctx),
             Change::Toggle { tool, shift } => {
                 let mut tools = self
                     .mirror
@@ -242,6 +228,61 @@ impl App {
                 // A pick measured before it hands no reference back over the clear.
                 self.mirror.picked.settings_cleared(tool, number);
             }
+        }
+    }
+
+    /// darktable's button `action` of `tool`, run on `values`, the values shown: each
+    /// control it writes, sent as one change, shown at once as a slider's is.
+    fn run_action(&mut self, tool: &'static str, action: &'static str, values: &Controls) {
+        let PhotoState::Open(photo) = &self.mirror.photo else {
+            return;
+        };
+        let image = self.mirror.tool_image(tool);
+        // The facts it reads, from the publishing tools as the mirror shows them, so
+        // a button and its registry action, which both come here, read the same.
+        let read = tool_panel::line_rows::published(
+            self.mirror.tools(),
+            &self.mirror.values.tools,
+            tool,
+            action,
+            &photo.image,
+        );
+        let writes = tool_panel::line_rows::action_writes(
+            self.mirror.tools(),
+            tool,
+            action,
+            values,
+            &read,
+            &image,
+            self.view_only(),
+        );
+        for (control, value, done) in writes {
+            self.set_control(tool, control, value, done);
+        }
+    }
+
+    /// `text`, typed in `tool`'s preset row `preset`: what the tool parses it into, sent as
+    /// a button's writes are, one change; refused, the row shows why until another change,
+    /// or until the focus leaves the row, which has it as the list closes.
+    fn typed(&mut self, tool: &'static str, preset: &'static str, text: &str, ctx: &egui::Context) {
+        let image = self.mirror.tool_image(tool);
+        let found = (self.mirror.tools().iter()).find(|found| found.definition().tool.id == tool);
+        let parsed =
+            found.map(|found| catch_unwind(AssertUnwindSafe(|| found.typed(preset, text, &image))));
+        match parsed {
+            Some(Ok(Ok(controls))) => {
+                // Accepted, it ends the refusal the row showed.
+                self.panels.forget_refusal();
+                for (control, value, done) in tool_panel::line_rows::gesture(Some(&controls)) {
+                    self.set_control(tool, control, value, done);
+                }
+            }
+            Some(Ok(Err(why))) => {
+                let focused = ctx.memory(|memory| memory.focused());
+                self.panels.refuse(tool, preset, why, focused);
+            }
+            // The tool's code never takes the UI thread down.
+            Some(Err(_)) | None => {}
         }
     }
 

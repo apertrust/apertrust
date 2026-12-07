@@ -8,11 +8,11 @@ Dropdowns, pull-downs and context menus appear everywhere in the interface. On t
 
 **One popup service that every component asks; native lists on the Mac, drawn popups everywhere else.**
 
-**The service** (`apertrust_ui::popup`) takes plain requests (a kind, an anchor, a name for screen readers, entries: items with an id, words, keys, a check mark and enabled; separators; submenus) and gives back an answer, the id chosen or none, on a later frame, as a click arrives. A request carries its opener, the control the focus goes back to. An app installs a `popup::Service` in a context (`popup::install`) to show the requests it takes itself, answering through `popup::answered`; the drawn popups show the rest, and everything where none is installed.
+**The service** (`apertrust_ui::popup`) takes plain requests (a kind, an anchor, a name for screen readers, entries: items with an id, words, keys, a check mark and enabled; separators; submenus) and gives back an answer on a later frame, as a click arrives: the id chosen, none, or, from a dropdown that takes typed text (`Request::typed`, darktable's editable combobox, built; planned for Crop's Aspect, #815), the text typed where it is no enabled item's words, whatever the case (`Answer::Typed`). A request carries its opener, the control the focus goes back to. An app installs a `popup::Service` in a context (`popup::install`) to show the requests it takes itself, answering through `popup::answered`; the drawn popups show the rest, and everything where none is installed.
 
-**On the Mac** the app's service hands every plain list to `apertrust_display::pop_up_menu`: dropdowns for a value (`Choice`, the chosen item placed over the control, with AppKit's type-to-jump), pull-downs from a button and context menus. The display crate builds an `NSMenu` from plain data of its own, `autoenablesItems` off, every item's target an object that only notes the tag chosen, and shows it with `popUpMenuPositioningItem:atLocation:inView:` from the main run loop, outside winit's event handler, so the window does not freeze; the menu's appearance follows the theme, the font the system's times the interface's scale.
+**On the Mac** the app's service hands every plain list but one that takes typed text to `apertrust_display::pop_up_menu`: dropdowns for a value (`Choice`, the chosen item placed over the control, with AppKit's type-to-jump), pull-downs from a button and context menus. The display crate builds an `NSMenu` from plain data of its own, `autoenablesItems` off, every item's target an object that only notes the tag chosen, and shows it with `popUpMenuPositioningItem:atLocation:inView:` from the main run loop, outside winit's event handler, so the window does not freeze; the menu's appearance follows the theme, the font the system's times the interface's scale.
 
-**Drawn everywhere:** every popup on Windows, Linux and in the browser, and on the Mac whatever previews on hover (presets, styles), holds controls, colour, thumbnails or a search field, and tooltips.
+**Drawn everywhere:** every popup on Windows, Linux and in the browser, and on the Mac whatever previews on hover (presets, styles), holds controls, colour, thumbnails or a search field, a list that takes typed text, which AppKit's has no field for, and tooltips.
 
 **How the drawn popups work:**
 
@@ -20,7 +20,7 @@ Dropdowns, pull-downs and context menus appear everywhere in the interface. On t
 - an egui plugin takes the last popup's keys out of each frame's input before egui reads it: every press without Ctrl, Cmd or Alt except the F-keys, and all typed text; keys with a modifier and F-keys stay the app's, so F10 closes the menu button's menu;
 - opening moves the focus to the chosen line, closing by keys or a choice gives it back; a press outside closes every level and is not swallowed;
 - a submenu opens once the pointer has rested 0.2 s on its line (`PAUSE`);
-- the drawn dropdown filters as darktable's does while letters are typed;
+- the drawn dropdown filters as darktable's does while letters are typed; one that takes typed text keeps every character, shows it on a line over the options, and on Enter chooses an enabled item whose words it is, whatever the case, as darktable's editable combobox does, else answers it;
 - an answer lasts the frame it arrives in and is gone once read (`popup::answer`).
 
 **The slider's fine-control popup** is a kind of the service drawn on every platform ([0042](0042-numbers-shown-typed-and-stored.md)).

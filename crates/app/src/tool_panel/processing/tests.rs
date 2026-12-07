@@ -2239,6 +2239,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             editable: true,
                             groups: &groups,
                             pickers: &Pickers::NONE,
+                            panels: &crate::tool_panel::Panels::default(),
                             controls: Default::default(),
                         };
                         ui.push_id(definition.tool.id, |ui| {

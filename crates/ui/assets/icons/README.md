@@ -51,6 +51,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `label` | Lucide's `circle`, from Feather: a colour label |
 | `flash`, `flash-off` | Lucide's `zap` and `zap-off`: the Info tool's flash, fired or not |
 | `rotate-left`, `rotate-right` | Lucide's `rotate-ccw-square` and `rotate-cw-square` |
+| `landscape`, `portrait` | Lucide's `rectangle-horizontal` and `rectangle-vertical`: Crop's frame's way up |
 | `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
 | `primaries-menu` | Lucide's `list-restart`: AgX's Reset primaries menu (decision 107) |
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107), as `raw` is Edit's Raw tab at 22 points |

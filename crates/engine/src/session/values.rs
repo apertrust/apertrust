@@ -21,6 +21,7 @@
 //!
 //! [`Event::Values`]: super::Event::Values
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
@@ -33,7 +34,7 @@ use super::{
     ActionState, ComputedState, ControlState, CoordinateState, Open, PresetState, ReadoutState,
     StyleState, ToolState, Values, WarningState, photo_mode,
 };
-use crate::edit::{self, panic_message};
+use crate::edit::{self, Edit, panic_message};
 use crate::pipeline::{self, Limits, Pipe};
 
 /// The tools whose code failed as the open photo's values were reported, each warned of
@@ -159,18 +160,9 @@ pub(super) fn turned(
     instances: &[pipeline::Instance],
     image: &ImageContext,
 ) -> bool {
-    let owned = tool.owns().first().map(|owned| owned.operation);
-    let Some(slot) = operations
-        .iter()
-        .find(|operation| Some(operation.manifest().id) == owned)
-        .map(|operation| operation.manifest().slot)
-    else {
+    let Some((before, through)) = place(tool, operations, instances) else {
         return false;
     };
-    let order =
-        |instance: &pipeline::Instance| instance.operation.manifest().slot.pipeline_order(&slot);
-    let before = instances.iter().filter(|i| order(i).is_lt()).count();
-    let through = instances.iter().filter(|i| order(i).is_le()).count();
     let (Ok(all), Ok(upto), Ok(input)) = (
         pipeline::geometries(instances, image),
         pipeline::geometries(&instances[..through], image),
@@ -189,6 +181,59 @@ pub(super) fn turned(
     let alpha = cos.clamp(-1.0, 1.0).acos();
     let pi = std::f32::consts::PI;
     ((alpha + pi) % pi - pi / 2.0).abs() < pi / 4.0
+}
+
+/// Where `tool`'s first owned operation falls among `instances`: how many come before it,
+/// and how many up to it, itself among them; `None` for a tool that owns no operation.
+fn place(
+    tool: &dyn ProcessingTool,
+    operations: &[&dyn Operation],
+    instances: &[pipeline::Instance],
+) -> Option<(usize, usize)> {
+    let owned = tool.owns().first().map(|owned| owned.operation);
+    let slot = (operations.iter())
+        .find(|operation| Some(operation.manifest().id) == owned)
+        .map(|operation| operation.manifest().slot)?;
+    let order =
+        |instance: &pipeline::Instance| instance.operation.manifest().slot.pipeline_order(&slot);
+    let before = instances.iter().filter(|i| order(i).is_lt()).count();
+    let through = instances.iter().filter(|i| order(i).is_le()).count();
+    Some((before, through))
+}
+
+/// The stage `tool`'s first owned operation reads, its size at full resolution, as
+/// `instances` plan it on `image` ([`ImageContext::stage`]): crop's input, the developed
+/// image as Orientation turns it. Only for a tool that reads it
+/// (`ProcessingDefinition::reads_stage`); `None` for any other, and where the operations
+/// before it cannot be worked out.
+pub(super) fn stage(
+    tool: &dyn ProcessingTool,
+    operations: &[&dyn Operation],
+    instances: &[pipeline::Instance],
+    image: &ImageContext,
+) -> Option<[u32; 2]> {
+    if !tool.definition().reads_stage {
+        return None;
+    }
+    let (before, _) = place(tool, operations, instances)?;
+    pipeline::extent(&instances[..before], image).ok()
+}
+
+/// `image` for `tool`'s pure functions over `edit`, as the session hands them, and the
+/// CLI's `edit` and `export` with it: with the stage it reads, as `edit`'s instances plan
+/// it (`stage`).
+pub fn for_tool<'a>(
+    tool: &dyn ProcessingTool,
+    edit: &Edit,
+    tools: &[&dyn ProcessingTool],
+    operations: &[&dyn Operation],
+    image: &'a ImageContext,
+) -> Cow<'a, ImageContext> {
+    if !tool.definition().reads_stage {
+        return Cow::Borrowed(image);
+    }
+    let instances = edit::instances(edit, operations, tools, image).instances;
+    image.with_stage(stage(tool, operations, &instances, image))
 }
 
 /// Whether the photo's own orientation turns it a quarter, clockwise or anticlockwise: what
@@ -214,11 +259,28 @@ impl Open {
         let editable = self.view_only.is_none();
         // The computed values shown, by tool and row, computed once the edit is bound.
         let mut shown_computed = Vec::new();
+        // The edit's instances as the live frame shows them, every tool's that binds and
+        // `Hide` does not hide, as the render plans them, with the Adjust photo mode on's
+        // view (decision 124): its extent the frame's.
+        let instances = {
+            let live = photo_mode::live(&self.image, self.photo_mode.as_ref());
+            edit::instances(&self.shown(), operations, tools, &live).instances
+        };
+        // A tool's stage is the edit's, as its commands' follow writes read it, `Hide`
+        // hiding nothing of it, in an export, on the photo's own context: the shown
+        // instances unless a tool is hidden.
+        let reads_stage = tools.iter().any(|tool| tool.definition().reads_stage);
+        let unhidden = (reads_stage && !self.hidden.is_empty())
+            .then(|| edit::instances(&self.edit, operations, tools, &self.image).instances);
+        let staged_from = unhidden.as_deref().unwrap_or(&instances);
         let mut tools_state: Vec<ToolState> = tools
             .iter()
             .enumerate()
             .map(|(at, tool)| {
                 let definition = tool.definition();
+                // The stage it reads, for a tool that reads one, set on its context.
+                let stage = stage(*tool, operations, staged_from, &self.image);
+                let image = self.image.with_stage(stage);
                 let set = self.edit.tools.get(definition.tool.id);
                 // Every control's value: the edit's over its default for the photo.
                 let over = |defaults: &Controls| {
@@ -237,7 +299,7 @@ impl Open {
                 // its defaults panic, its controls show the definition's, live; the
                 // render, which asks for them too, leaves the tool out and reports it
                 // while the edit holds values of it.
-                let defaults = catch_unwind(AssertUnwindSafe(|| tool.defaults(&self.image)))
+                let defaults = catch_unwind(AssertUnwindSafe(|| tool.defaults(&image)))
                     .unwrap_or_else(|_| definition.defaults());
                 let values = over(&defaults);
                 // A control not ported can change nothing on any photo; the others, as
@@ -247,7 +309,7 @@ impl Open {
                 let available = catch_unwind(AssertUnwindSafe(|| {
                     let available = definition.controls.iter().zip(ported()).map(
                         |(control, ported)| {
-                            ported && tool.available(control.id, &values, &self.image)
+                            ported && tool.available(control.id, &values, &image)
                         },
                     );
                     available.collect::<Vec<bool>>()
@@ -325,11 +387,11 @@ impl Open {
                 let tool_edited = controls.iter().any(|c| c.value != c.default);
                 let toggled = set.is_some_and(|set| set.enabled() || set.disabled());
                 edited |= tool_edited || toggled;
-                let presets = self.presets(*tool, &controls);
-                let readouts = self.readouts(*tool, &values);
-                let actions = self.actions(*tool, &values);
-                let warnings = self.warnings(*tool, &values);
-                let views = self.views(*tool, &controls, &values);
+                let presets = self.presets(*tool, &controls, stage);
+                let readouts = self.readouts(*tool, &values, stage);
+                let actions = self.actions(*tool, &values, stage);
+                let warnings = self.warnings(*tool, &values, stage);
+                let views = self.views(*tool, &controls, &values, stage);
                 let computed = definition.computed(&values);
                 for (row, (value, shown)) in computed.iter().enumerate() {
                     if *shown {
@@ -357,6 +419,7 @@ impl Open {
                     actions,
                     warnings,
                     turned: false,
+                    stage,
                 }
             })
             .collect();
@@ -384,11 +447,7 @@ impl Open {
                 }
             }
         }
-        // The edit's instances as the live frame shows them, every tool's that binds and
-        // `Hide` does not hide, as the render plans them, with the Adjust photo mode on's
-        // view (decision 124): its extent the frame's.
         let live = photo_mode::live(&self.image, self.photo_mode.as_ref());
-        let instances = edit::instances(&self.shown(), operations, tools, &live).instances;
         let extent =
             pipeline::extent(&instances, &live).unwrap_or([self.image.width, self.image.height]);
         // Only a tool with a slider whose words follow the turn asks for it.
@@ -427,7 +486,9 @@ impl Open {
         &mut self,
         tool: &dyn ProcessingTool,
         controls: &[ControlState],
+        stage: Option<[u32; 2]>,
     ) -> Vec<PresetState> {
+        let image = self.image.with_stage(stage);
         let rows = tool.definition().preset_rows;
         let editable = self.view_only.is_none();
         let mut values = Controls::new();
@@ -436,27 +497,40 @@ impl Open {
         }
         let states = catch_unwind(AssertUnwindSafe(|| {
             rows.iter()
-                .map(|row| PresetState {
-                    preset: row.id,
-                    matching: tool.matching(row.id, &values, &self.image),
-                    available: row
-                        .options
-                        .iter()
-                        .copied()
-                        // An option that turns a picker on, wherever a picker can start.
-                        .filter(|option| {
-                            let picks = row.pickers.iter().any(|(id, _)| id == option);
-                            let memory = self.memories.get(tool.definition().tool.id);
-                            let recalls = || {
-                                let memory = memory.cloned().unwrap_or_default();
-                                (tool.recall(row.id, option, &memory, &self.image)).is_some()
-                            };
-                            editable
-                                && (picks
-                                    || tool.preset(row.id, option, &self.image).is_some()
-                                    || recalls())
-                        })
-                        .collect(),
+                .map(|row| {
+                    let matching = tool.matching(row.id, &values, &image);
+                    // A row that says its own Custom, where no option matches.
+                    let custom = (row.custom && matching.is_none())
+                        .then(|| tool.custom(row.id, &values, &image))
+                        .flatten()
+                        .map(|args| {
+                            (args.into_iter())
+                                .map(|(name, value)| (name.to_owned(), value))
+                                .collect()
+                        });
+                    PresetState {
+                        preset: row.id,
+                        matching,
+                        custom,
+                        available: row
+                            .options
+                            .iter()
+                            .copied()
+                            // An option that turns a picker on, wherever a picker can start.
+                            .filter(|option| {
+                                let picks = row.pickers.iter().any(|(id, _)| id == option);
+                                let memory = self.memories.get(tool.definition().tool.id);
+                                let recalls = || {
+                                    let memory = memory.cloned().unwrap_or_default();
+                                    (tool.recall(row.id, option, &memory, &image)).is_some()
+                                };
+                                editable
+                                    && (picks
+                                        || tool.preset(row.id, option, &image).is_some()
+                                        || recalls())
+                            })
+                            .collect(),
+                    }
                 })
                 .collect()
         }));
@@ -474,6 +548,7 @@ impl Open {
                         preset: row.id,
                         matching: None,
                         available: Vec::new(),
+                        custom: None,
                     })
                     .collect()
             }
@@ -483,13 +558,19 @@ impl Open {
     /// Each readout of the tool's lines of pickers while its controls hold `values`, every
     /// control, the edit's over the defaults, on the photo's image context. Should the
     /// tool's code panic, each reads none, and a warning says so once for the photo.
-    fn readouts(&mut self, tool: &dyn ProcessingTool, values: &Controls) -> Vec<ReadoutState> {
+    fn readouts(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        values: &Controls,
+        stage: Option<[u32; 2]>,
+    ) -> Vec<ReadoutState> {
+        let image = self.image.with_stage(stage);
         let definition = tool.definition();
         let read = catch_unwind(AssertUnwindSafe(|| {
             (definition.readouts())
                 .map(|readout| ReadoutState {
                     id: readout.id,
-                    readout: tool.readout(readout.id, values, &self.image),
+                    readout: tool.readout(readout.id, values, &image),
                 })
                 .collect()
         }));
@@ -515,7 +596,13 @@ impl Open {
     /// ported (decision 107). Should the tool's code panic, each ported one reads available
     /// while the photo takes edits, as a control's does, and a warning says so once for
     /// the photo.
-    fn actions(&mut self, tool: &dyn ProcessingTool, values: &Controls) -> Vec<ActionState> {
+    fn actions(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        values: &Controls,
+        stage: Option<[u32; 2]>,
+    ) -> Vec<ActionState> {
+        let image = self.image.with_stage(stage);
         let definition = tool.definition();
         let editable = self.view_only.is_none();
         let ids = definition.action_ids();
@@ -524,7 +611,8 @@ impl Open {
             ends()
                 .map(|(id, can)| ActionState {
                     id,
-                    available: can && tool.available(id, values, &self.image),
+                    available: can && tool.available(id, values, &image),
+                    on: tool.action_on(id, values, &image),
                 })
                 .collect()
         }));
@@ -536,7 +624,11 @@ impl Open {
                 tracing::warn!(target: "pipe", "tool {id}'s actions all available: {message}");
             }
             ends()
-                .map(|(id, available)| ActionState { id, available })
+                .map(|(id, available)| ActionState {
+                    id,
+                    available,
+                    on: None,
+                })
                 .collect()
         })
     }
@@ -545,14 +637,20 @@ impl Open {
     /// control, the edit's over the defaults, on the photo's image context: on where the
     /// tool's `warning` check reports it (decision 107). Should the tool's code panic, each
     /// reads off, and a warning in the log says so once for the photo.
-    fn warnings(&mut self, tool: &dyn ProcessingTool, values: &Controls) -> Vec<WarningState> {
+    fn warnings(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        values: &Controls,
+        stage: Option<[u32; 2]>,
+    ) -> Vec<WarningState> {
+        let image = self.image.with_stage(stage);
         let definition = tool.definition();
         let ids = definition.warnings();
         let checked = catch_unwind(AssertUnwindSafe(|| {
             (ids.iter())
                 .map(|&id| WarningState {
                     id,
-                    on: tool.warning(id, values, &self.image),
+                    on: tool.warning(id, values, &image),
                 })
                 .collect()
         }));
@@ -579,11 +677,13 @@ impl Open {
         tool: &dyn ProcessingTool,
         controls: &[ControlState],
         values: &Controls,
+        stage: Option<[u32; 2]>,
     ) -> Vec<CoordinateState> {
+        let staged = self.image.with_stage(stage);
         let id = tool.definition().tool.id;
         let mut states = Vec::new();
         for view in tool.definition().views {
-            let image = &self.image;
+            let image = &*staged;
             let viewed = self
                 .edit
                 .coordinates(&self.held, tool, view, image)

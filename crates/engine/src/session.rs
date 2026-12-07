@@ -213,7 +213,7 @@ pub use protocol::*;
 pub use seams::TestCommand;
 use selection::Active;
 pub use selection::{Selection, SelectionCommand};
-pub use values::turned_by_exif;
+pub use values::{for_tool, turned_by_exif};
 use writer::Writer;
 pub(crate) use writer::{Over, Reads};
 
@@ -1915,8 +1915,9 @@ impl Engine {
                 value,
                 done,
             } => {
-                let changed = self.change_holding(|edit, held, tools, _, image| {
+                let changed = self.change_holding(|edit, held, tools, operations, image| {
                     let tool = edit::tool(tools, &tool)?;
+                    let image = &values::for_tool(tool, edit, tools, operations, image);
                     let before = edit.clone();
                     if tool.definition().coordinate(&control).is_some() {
                         edit.set_coordinate(held, tool, &control, value, image)?;
@@ -1930,8 +1931,9 @@ impl Engine {
             }
             Command::ResetControl { tool, control } => {
                 // A reset is a change to the default, with its follow writes.
-                let changed = self.change_holding(|edit, held, tools, _, image| {
+                let changed = self.change_holding(|edit, held, tools, operations, image| {
                     let tool = edit::tool(tools, &tool)?;
+                    let image = &values::for_tool(tool, edit, tools, operations, image);
                     let before = edit.clone();
                     if tool.definition().coordinate(&control).is_some() {
                         edit.reset_coordinate(held, tool, &control, image)?;
@@ -2011,14 +2013,16 @@ impl Engine {
                 option,
             } => {
                 // An option's values are the tool's own, every control it describes,
-                // so they take no follow writes, as darktable's `_preset_tune_callback`
-                // writes its parameters without `gui_changed`.
+                // so they take no follow writes, but on a row that declares
+                // `PresetRow::follows`, as darktable's `_preset_tune_callback` writes
+                // its parameters without `gui_changed`.
                 // An option the tool's memory gives writes it back, as user modified does.
                 let memory = (self.open.as_ref())
                     .and_then(|open| open.memories.get(tool.as_str()).cloned())
                     .unwrap_or_default();
-                let changed = self.change(|edit, tools, _, image| {
+                let changed = self.change(|edit, tools, operations, image| {
                     let found = edit::tool(tools, &tool)?;
+                    let image = &values::for_tool(found, edit, tools, operations, image);
                     edit.apply_preset_recalling(found, &preset, &option, &memory, image)
                 })?;
                 (changed, true)

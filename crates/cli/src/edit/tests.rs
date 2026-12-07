@@ -134,6 +134,7 @@ fn set_and_reset_take_tool_controls() {
     }
     reset_control(
         &mut edit,
+        OPERATIONS,
         WITH_SAMPLE,
         "sample.brightness",
         &ImageContext::full(0, 0),
@@ -141,6 +142,7 @@ fn set_and_reset_take_tool_controls() {
     .unwrap();
     reset_control(
         &mut edit,
+        OPERATIONS,
         WITH_SAMPLE,
         "sample.size",
         &ImageContext::full(0, 0),
@@ -150,6 +152,7 @@ fn set_and_reset_take_tool_controls() {
     assert!(
         reset_control(
             &mut edit,
+            OPERATIONS,
             WITH_SAMPLE,
             "sample.contrast",
             &ImageContext::full(0, 0)
@@ -186,7 +189,14 @@ fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
     edit.keep(edit::tool(TOOLS, "agx").unwrap(), PIVOT, false)
         .unwrap();
     let image = ImageContext::full(0, 0);
-    reset_control(&mut edit, TOOLS, "agx.range_black_relative_ev", &image).unwrap();
+    reset_control(
+        &mut edit,
+        OPERATIONS,
+        TOOLS,
+        "agx.range_black_relative_ev",
+        &image,
+    )
+    .unwrap();
     assert_eq!(pivot(&edit), (Some(-10.0), Some(Mark::Kept)));
 }
 
@@ -216,7 +226,7 @@ fn set_and_reset_run_the_tool_s_follow_writes() {
     assert_eq!(Change::between(&Edit::default(), &edit, &wrote).len(), 1);
 
     let set = edit.clone();
-    reset_control(&mut edit, TOOLS, "ashift.rotation", &image).unwrap();
+    reset_control(&mut edit, OPERATIONS, TOOLS, "ashift.rotation", &image).unwrap();
     // The fit of no rotation, full but for float error, as the session's reset leaves it.
     let values = edit.tool(ASHIFT).unwrap();
     assert_eq!(values.get("rotation"), None);
@@ -265,7 +275,7 @@ fn set_and_reset_write_the_control_then_its_follows_then_clamp() {
         assert_eq!(cli, expected, "--set {flag}");
         // A follow wrote another control too.
         assert!(cli.tool(tool).unwrap().values().count() > 1, "--set {flag}");
-        reset_control(&mut cli, TOOLS, target, &image).unwrap();
+        reset_control(&mut cli, OPERATIONS, TOOLS, target, &image).unwrap();
         session(&mut expected, None, tool, control);
         assert_eq!(cli, expected, "--reset {target}");
     }
@@ -340,6 +350,7 @@ fn param_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs() {
     assert_eq!(edit.tool("exposure").unwrap().number("exposure"), Some(1.0));
     reset_control(
         &mut edit,
+        OPERATIONS,
         TOOLS,
         "exposure.exposure",
         &ImageContext::full(0, 0),

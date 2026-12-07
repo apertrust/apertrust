@@ -69,7 +69,7 @@ pub use definition::{
     LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem,
     ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow, ProcessingDefinition, Published,
     Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow, SettingWords, Slider, Space,
-    Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Unit, View, Widget, Word,
+    Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget, Word,
     check_menus, check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, Stage};
@@ -288,8 +288,42 @@ pub trait ProcessingTool: Send + Sync {
     /// its options here. An option takes no follow writes ([`Self::follow`]), as
     /// darktable's presets write their parameters without `gui_changed`, so it writes
     /// itself every control a follow write would otherwise keep in step, as White
-    /// balance's Settings writes `preset` with its coefficients.
+    /// balance's Settings writes `preset` with its coefficients; but on a row that declares
+    /// [`PresetRow::follows`], planned for Crop's Aspect (#815), the controls it changes take
+    /// them.
     fn preset(&self, _preset: &str, _option: &str, _image: &ImageContext) -> Option<Controls> {
+        None
+    }
+
+    /// The controls `text`, typed in the preset row `preset` and no enabled option's words,
+    /// writes on this photo, each within its range, or why the tool refuses it, one of the
+    /// row's refusals ([`PresetRow::typed`]): Crop's ratio typed as `7:5` or `1.4`,
+    /// darktable's `_event_aspect_presets_changed`. The app sends them as `SetControl`s, one
+    /// change, so they take the tool's follow writes. Pure, as [`Self::preset`] is. Only
+    /// a row that takes typed text asks; refused, as provided, with no words.
+    fn typed(&self, _preset: &str, _text: &str, _image: &ImageContext) -> Result<Controls, Typed> {
+        Err(Typed(""))
+    }
+
+    /// Which of its two states the values are in, for an action drawn with an icon of each
+    /// ([`Face::Either`]): `Some(false)` its first icon, `Some(true)` its second, and `None`
+    /// neither, drawn with the first, as Crop's frame's way up follows the frame's shape.
+    /// Pure, as [`Self::action`] is. `None`, as provided.
+    fn action_on(&self, _action: &str, _values: &Controls, _image: &ImageContext) -> Option<bool> {
+        None
+    }
+
+    /// The arguments of the words the preset row `preset` shows as Custom while no option
+    /// matches `values`, every control, for a row that says its own
+    /// ([`PresetRow::custom`]): each a name in its words and a number, as Crop's Aspect's
+    /// `d`, `n` and `ratio` for "7:5  1.40", darktable's `%d:%d %2.2f`. `None`, as
+    /// provided, shows the shared "Custom". Pure, as [`Self::matching`] is.
+    fn custom(
+        &self,
+        _preset: &str,
+        _values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<Vec<(&'static str, f32)>> {
         None
     }
 
@@ -374,8 +408,9 @@ pub trait ProcessingTool: Send + Sync {
     /// moves. Each within its range, and never `control` itself, nor another control the
     /// same command set. Pure, as [`Self::bind`] is: the session writes them in the same
     /// change, each kept, as the command's own, after a control or a coordinate is set or
-    /// reset; never after a preset row's option, which writes every control it keeps in
-    /// step itself ([`Self::preset`]). None, as provided.
+    /// reset; after a preset row's option only where the row declares
+    /// [`PresetRow::follows`], for each control the option changed, any other writing
+    /// every control it keeps in step itself ([`Self::preset`]). None, as provided.
     fn follow(&self, _control: &str, _values: &Controls, _image: &ImageContext) -> Controls {
         Controls::new()
     }

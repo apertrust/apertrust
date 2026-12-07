@@ -127,8 +127,8 @@ pub enum Command {
     /// it lacks, a value of another kind and a choice's option the photo does not list are
     /// refused, as [`Command::SetControl`] refuses them; a number outside its range is
     /// brought inside, as a saved edit's is as it is read. Its values are the tool's own,
-    /// so they take no follow writes, as [`Command::ApplyPreset`]'s take none; the tool is
-    /// redrawn, as darktable's `gui_update` runs after a preset. It completes a change,
+    /// so they take no follow writes, as [`Command::ApplyPreset`]'s take none but on a row
+    /// that declares `PresetRow::follows`; the tool is redrawn, as darktable's `gui_update` runs after a preset. It completes a change,
     /// one step of the tool, which saves the edit.
     SetTool { tool: String, values: ToolValues },
     /// Turn a tool on, with the values it kept and darktable's defaults for every control
@@ -1181,6 +1181,15 @@ pub struct ToolState {
     /// Rotate and perspective's lens shifts swap their labels. Where the plan's geometries
     /// cannot be worked out, the photo's own quarter turn ([`super::turned_by_exif`]).
     pub turned: bool,
+    /// For a tool that reads it ([`apertrust_tools::ProcessingDefinition::reads_stage`]),
+    /// the size at full resolution of the stage its first operation reads, as the edit
+    /// plans it, a tool `Hide` hides counted, as its commands read it: Crop's input,
+    /// after Orientation's turn. The session hands it to the
+    /// tool's pure functions on their [`ImageContext::stage`](apertrust_plugin::ImageContext),
+    /// and a client sets it on its own copy for that tool's calls. `None` for every other
+    /// tool, and where the operations before it cannot be worked out.
+    #[serde(default)]
+    pub stage: Option<[u32; 2]>,
 }
 
 /// A warning at a slider's end ([`apertrust_tools::End::Warning`]): whether it shows on
@@ -1202,6 +1211,11 @@ pub struct ActionState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub id: Id,
     pub available: bool,
+    /// For an action drawn with an icon of each of two states (`Face::Either`), the state
+    /// the values are in, the tool's `action_on`: `Some(false)` its first, `Some(true)` its
+    /// second, `None` neither, as for every other action.
+    #[serde(default)]
+    pub on: Option<bool>,
 }
 
 /// A readout at a line of pickers' start ([`apertrust_tools::ReadoutDef`]): what the tool
@@ -1264,6 +1278,11 @@ pub struct PresetState {
     /// `PhotoModeCommand::On` for it, and `ApplyPreset` refuses it.
     #[serde(deserialize_with = "apertrust_base::wire::id::vec")]
     pub available: Vec<&'static str>,
+    /// For a row that says its own Custom (`PresetRow::custom`), while no option matches:
+    /// the arguments of its words, each a name and a number (`ProcessingTool::custom`), as
+    /// Crop's Aspect's typed ratio. `None` otherwise, Custom then the shared words.
+    #[serde(default)]
+    pub custom: Option<Vec<(String, f32)>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

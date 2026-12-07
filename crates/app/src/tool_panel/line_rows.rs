@@ -149,8 +149,14 @@ pub fn action_writes(
         .iter()
         .find(|found| found.definition().tool.id == tool);
     let writes = found.and_then(|found| found.action(action, values, read, image));
+    gesture(writes.as_ref())
+}
+
+/// `writes` as one gesture of `SetControl`s: every write but the last `done: false`, and
+/// the last `done: true`, so they are one change and one history step.
+pub fn gesture(writes: Option<&Controls>) -> Vec<(&'static str, ControlValue, bool)> {
     let writes: Vec<(&'static str, ControlValue)> = writes
-        .iter()
+        .into_iter()
         .flat_map(Controls::iter)
         .map(|(control, value)| (control, value.clone()))
         .collect();
@@ -183,6 +189,8 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::StructureVertical => apertrust_ui::Icon::StructureVertical,
         ButtonIcon::StructureHorizontal => apertrust_ui::Icon::StructureHorizontal,
         ButtonIcon::StructureRectangle => apertrust_ui::Icon::StructureRectangle,
+        ButtonIcon::Landscape => apertrust_ui::Icon::Landscape,
+        ButtonIcon::Portrait => apertrust_ui::Icon::Portrait,
     }
 }
 
@@ -240,6 +248,11 @@ pub(super) enum EndWords<'a> {
         promise: String,
         enabled: bool,
         items: Vec<(&'static str, String, bool)>,
+        /// For an action drawn with an icon of each of two states, each state's words and
+        /// the state the values are in, as the session reports it (`ActionState::on`);
+        /// empty words and none otherwise.
+        states: [String; 2],
+        on: Option<bool>,
     },
 }
 
@@ -316,6 +329,15 @@ impl<'a> Page<'a> {
                             (item, self.words.text(&label), runs)
                         })
                         .collect();
+                    let states = match action.face {
+                        Face::Either(..) => {
+                            messages::action_states(tool, action.id).map(|id| self.words.text(&id))
+                        }
+                        Face::Icon(_) | Face::Text => [String::new(), String::new()],
+                    };
+                    let on = (self.state.actions.iter())
+                        .find(|state| state.id == action.id)
+                        .and_then(|state| state.on);
                     Some(EndWords::Action {
                         action,
                         label,
@@ -323,6 +345,8 @@ impl<'a> Page<'a> {
                         promise,
                         enabled: self.runs(&action),
                         items,
+                        states,
+                        on,
                     })
                 }
             })
@@ -357,8 +381,10 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
         .iter()
         .map(|words| match words {
             EndWords::Picker(_, button) => EndItem::Picker(button.button()),
+            // An icon of each of two states comes only with an action
+            // (`ProcessingDefinition::check`): its first, should another declare one.
             EndWords::Later {
-                face: Face::Icon(face),
+                face: Face::Icon(face) | Face::Either(face, _),
                 full,
                 promise,
                 ..
@@ -390,7 +416,7 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 icon: icon(match action.face {
                     Face::Icon(face) => face,
                     // A menu button is an icon's (`ProcessingDefinition::check`).
-                    Face::Text => ButtonIcon::PrimariesMenu,
+                    Face::Text | Face::Either(..) => ButtonIcon::PrimariesMenu,
                 }),
                 name: full,
                 promise: Some(promise),
@@ -407,8 +433,18 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 full,
                 promise,
                 enabled,
+                states,
+                on,
                 ..
             } => match action.face {
+                Face::Either(first, second) => EndItem::Either {
+                    icons: [icon(first), icon(second)],
+                    states: [&states[0], &states[1]],
+                    name: full,
+                    promise: Some(promise),
+                    on: *on,
+                    enabled: *enabled,
+                },
                 Face::Icon(face) => EndItem::Icon {
                     icon: icon(face),
                     name: full,

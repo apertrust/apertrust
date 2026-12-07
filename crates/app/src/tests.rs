@@ -114,6 +114,7 @@ mod open_folders;
 mod opening;
 mod panning;
 mod photo_opening;
+mod preset_rows;
 mod quitting;
 mod reveals;
 mod sample_photos;
