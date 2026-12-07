@@ -145,7 +145,7 @@ pub enum Place {
     ToolsPanel,
     /// The Import sheet, from its footer's Help: `import`.
     Import,
-    /// A page of Settings, from its footer's Help: `settings/<page>`.
+    /// A page of Settings, from its Help button: `settings/<page>`.
     Settings(Page),
 }
 

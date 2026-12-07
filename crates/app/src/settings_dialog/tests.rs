@@ -80,8 +80,9 @@ fn dialog_in(keeper: &Keeper, which: Builtin, locale: Locale) -> Harness<'static
     dialog_on(keeper, which, locale, OperatingSystem::Mac)
 }
 
-/// The dialog as [`dialog_in`] draws it, on `os`, its graphics cards those of a
-/// computer like the test laptop (`testing::hardware::running`).
+/// The dialog as [`dialog_in`] draws it, on `os`, with Close but on the Mac, as the app
+/// opens it, its graphics cards those of a computer like the test laptop
+/// (`testing::hardware::running`).
 fn dialog_on(
     keeper: &Keeper,
     which: Builtin,
@@ -104,7 +105,7 @@ fn dialog_with(
     let held = running.lister.take().map(hardware::Lister::held);
     let (lister, permits) = held.unzip();
     running.lister = lister;
-    let mut content = Settings::new(keeper, false).with_hardware(running);
+    let mut content = Settings::new(keeper, os != OperatingSystem::Mac).with_hardware(running);
     for row in content.rows.iter_mut().filter(|row| row.id == "locale") {
         row.default = Some("en-GB".into());
         if !row.overridden {
