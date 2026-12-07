@@ -39,13 +39,13 @@ The question: which tools can be turned off, how a processing tool's header show
 
 ### A processing tool's rocker
 
-**Its drawing:** 15 × 12 points with nearly square corners, 2 of its 12 units, its paddle two thirds (10 points) and its blank one third (5). It responds as the header's buttons at its end, ↺, presets and ⋯, the icon buttons ([0081](0081-icon-only-buttons-draw-no-plates-on-is-the-filled-icon.md)): no plate in any state, its lines and paddle at rest in `text` while the tool is applied, On or Fixed, and in a dimmer neutral grey while it is Off, so the tools applied stand out down the panel at a glance, `text_strong` under the pointer, `accent_text` while held down and `text_disabled` disabled, high contrast's edge round the slot under the pointer, and the focus ring round the slot. The inner edge between paddle and blank is straight in every state.
+**Its drawing:** 18 × 12 points, drawn by fill alone as the Switch is, with no outline: a track, and on it a paddle two thirds as wide (12 points), flush, the track's full height. The track and the paddle are rounded on every corner, 2 of the 12 units, nearly square, the paddle's inner edge too. The track follows the Switch's: `sunken` while Off and `button` while On, `sunken_hover` and `button_hover` under the pointer, `button_pressed` while held down, and `sunken` disabled. It differs from the Switch's in two states: Off under the pointer, `sunken_hover` where the Switch's stays `sunken`; and disabled On, `sunken` where the Switch's is `button`, on which the disabled paddle would not reach 3:1. The rocker responds as the header's buttons at its end, ↺, presets and ⋯, the icon buttons ([0081](0081-icon-only-buttons-draw-no-plates-on-is-the-filled-icon.md)): no plate in any state, its paddle at rest in `text` while the tool is applied, On or Fixed, and in a dimmer neutral grey (`rocker`) while it is Off, so the tools applied stand out down the panel at a glance, `text_strong` under the pointer, `accent_text` while held down and `text_disabled` disabled, high contrast's edge round the slot under the pointer, and the focus ring round the slot. High contrast, whose plates have an edge, draws the rocker as an outline in the paddle's colour over a black ground (`rocker_ground`), the paddle rounded on every corner as in the other themes. `Theme::check` holds the paddle to 3:1 on its track in each state of each built-in theme.
 
 | Form | Drawn | Mark |
 | --- | --- | --- |
-| **On** | The paddle filled, on the right | **I** |
-| **Off** | On mirrored: the paddle filled, on the left, its corners and inner edge as On's, O on it, a ring in I's stroke and colour | **O** |
-| **Fixed** | Filled end to end, at full strength; no button, so it never reads as disabled | **I** |
+| **On** | The paddle on the right, on a `button` track | **I** |
+| **Off** | On mirrored: the paddle on the left, on a `sunken` track, its corners as On's, O on it, a ring in I's stroke and colour | **O** |
+| **Fixed** | Filled end to end in `text`, at full strength; no button, so it never reads as disabled | **I** |
 
 The paddle's side and the mark carry the state, never colour or brightness alone; brightness only makes it quicker to read. While the photo takes no edits (none open, opening, or open for viewing only) the rocker shows its state and takes no click, as every control of the tool.
 
@@ -132,7 +132,7 @@ The paddle's side and the mark carry the state, never colour or brightness alone
 - **A switch,** the built `Switch`, 26 × 14, after the title: about 30 points of title lost at the Tools panel's 240 (139 down to about 109), many more titles cut; a column of twenty switches makes the panel a settings page; not darktable's sign.
 - **A dot after the title,** a mark alone: no way to turn a tool off and on; dots are the kept markers' and a closed group's already.
 - **An eye on the header,** a tap hiding the tool in the view and a hold peeking (the History tab's eye is no view: it sets the edit's own on state, as the rocker does): it mixes a fact of the edit with a view, leaving two "not visible" signs that mean different things, and a latched view lets the screen differ from the export; an eye means "applied" in some editors and "shown" in others.
-- **One grey for every form:** On and Off are then mirror images, told apart only by the paddle's side and a mark at 15 × 12 points, too slow to read down a column of tools.
+- **One grey for every form:** On and Off are then mirror images, told apart only by the paddle's side and a mark at 18 × 12 points, too slow to read down a column of tools.
 - **A dimmed title, or a dimmed or shaded section:** dimmed reads as disabled, as if the tool could not be used now.
 - **A change bar at the header's start edge,** decision 32 kept, the comparison in ⋯ and on holds: no switch, which is what the tester asked for; a leading bar reads as selection or focus; the latched view two clicks deep.
 - **Decision 32 kept whole,** no tool off with its values: a tool's effect cannot be compared without losing its values.

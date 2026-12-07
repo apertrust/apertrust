@@ -280,15 +280,17 @@ pub struct Colors {
     /// The tick on a ticked checkbox.
     #[serde(with = "hex")]
     pub check_mark: Color32,
-    /// A tool's rocker while the tool is off (decision 115): the grey of its lines, its
-    /// outline, its inner edge and its filled paddle at rest, a rocker On or Fixed taking
-    /// `text`. Neutral, never the accent, and as dim as 3:1 against the panel allows.
+    /// A tool's rocker while the tool is off (decision 115): its paddle's grey at rest, on
+    /// its `sunken` track, and in high contrast its outline's too, a rocker On or Fixed
+    /// taking `text`. Neutral, never the accent, and as dim as 3:1 against the panel and
+    /// the track allow.
     #[serde(with = "hex")]
     pub rocker: Color32,
-    /// The rocker's ground, under its blank and its hollow paddle: a step below the panel.
+    /// The rocker's ground in high contrast, whose plates have an edge: under its paddle
+    /// and its outline, where the other themes draw a filled track.
     #[serde(with = "hex")]
     pub rocker_ground: Color32,
-    /// I on the rocker's filled paddle.
+    /// I and O on the rocker's paddle.
     #[serde(with = "hex")]
     pub rocker_mark: Color32,
     /// Lines inside a control: a plot's grid, a tab row's rule.
@@ -1063,8 +1065,8 @@ impl Theme {
                 c.sunken,
                 CONTROL,
             ),
-            // A tool's rocker while the tool is off, its lines and filled paddle on the header
-            // (decision 115).
+            // A tool's rocker while the tool is off, its paddle's outer end, flush with its
+            // track's, and high contrast's outline on the header (decision 115).
             ("rocker", c.rocker, "panel", c.panel, CONTROL),
             // Its lines on its plate, under the pointer and pressed, in `text_secondary`.
             (
@@ -1162,6 +1164,47 @@ impl Theme {
                     c.caption_plate_pressed,
                     "surface",
                     c.surface,
+                    CONTROL,
+                ),
+            ]);
+        }
+        // A tool's rocker's paddle on its track in each state (decision 115): Off at rest,
+        // under the pointer, held down and disabled; On's at rest and under the pointer,
+        // `text` on `button` and `text_strong` on `button_hover`, are held above. Where
+        // plates have an edge, every paddle on `rocker_ground`, its outline round it.
+        if c.button_edge.a() > 0 {
+            menu_band.extend(
+                [
+                    ("text", c.text),
+                    ("rocker", c.rocker),
+                    ("text_strong", c.text_strong),
+                    ("accent_text", c.accent_text),
+                    ("text_disabled", c.text_disabled),
+                ]
+                .map(|(token, paddle)| (token, paddle, "rocker_ground", c.rocker_ground, CONTROL)),
+            );
+        } else {
+            menu_band.extend([
+                ("rocker", c.rocker, "sunken", c.sunken, CONTROL),
+                (
+                    "text_strong",
+                    c.text_strong,
+                    "sunken_hover",
+                    c.sunken_hover,
+                    CONTROL,
+                ),
+                (
+                    "accent_text",
+                    c.accent_text,
+                    "button_pressed",
+                    c.button_pressed,
+                    CONTROL,
+                ),
+                (
+                    "text_disabled",
+                    c.text_disabled,
+                    "sunken",
+                    c.sunken,
                     CONTROL,
                 ),
             ]);
