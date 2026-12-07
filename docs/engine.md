@@ -306,6 +306,7 @@ Operations whose maths depends on position (the CFA pattern, vignetting, lens co
 - The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is in darktable's spelling where darktable's differs from rawler's (decision 27).
 - The camera's white balance presets from darktable's `wb_presets.json` (`white_balance_presets`, darktable's `dt_wb_data` for the camera in the file's order, looked up by `apertrust-raw`, decision 27).
 - The lens corrections the raw carries (`lens_correction`, darktable's four types as darktable stores them, decision 25).
+- A DNG's default user crop (`user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right), from which crop's defaults start (decision 24).
 - For `prepare` alone, the pipe's output profile as matrices to and from XYZ D50, `None` meaning the working profile (decision 26).
 - Planned (decision 111): what the image is, `kind`, `Raw`, `Ldr` or `Hdr` as darktable's flags, `camera` set exactly for a raw; and for an image that is not a raw, its file's own colour description, `profile`, which colorin's `defaults` reads.
 

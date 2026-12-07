@@ -2,7 +2,7 @@
 
 ## Context
 
-Operations need facts about the camera beyond the mosaic: a DNG's colour matrix, the camera's name and ISO to find a noise profile, the lens corrections a raw carries, the camera's white balance presets. darktable reads these in its own ways and matches its data files by its own spellings. Where do they come from, in what form, and who reads them, when operations and tools may not depend on each other ([0028](0028-tools-bound-to-operations.md))?
+Operations need facts about the camera beyond the mosaic: a DNG's colour matrix, the camera's name and ISO to find a noise profile, the lens corrections a raw carries, the camera's white balance presets, a DNG's default user crop. darktable reads these in its own ways and matches its data files by its own spellings. Where do they come from, in what form, and who reads them, when operations and tools may not depend on each other ([0028](0028-tools-bound-to-operations.md))?
 
 ## Decision
 
@@ -23,6 +23,8 @@ Operations need facts about the camera beyond the mosaic: a DNG's colour matrix,
 **Lens corrections** the raw carries, as darktable stores them (`Camera::lens_correction`, an enum of darktable's Sony, Fujifilm, DNG and Olympus types holding `dt_image_correction_data_t`'s values after darktable's checks), read over rawler's public parsers ([0025](0025-lens-correction.md)). Every table and the automatic scale stay in the operation.
 
 **The exposure a highlight-preserving mode held back** (`Camera::highlight_preservation`), darktable's `exif_highlight_preservation`, estimated from the maker notes as darktable reads them through Exiv2 0.28, over rawler's public parsers; the exposure operation gives it back ([ports/exposure.md](../ports/exposure.md)).
+
+**A DNG's default user crop** (`Camera::user_crop`), darktable's `usercrop`, from which crop's defaults start, as darktable's `reload_defaults` does ([ports/crop.md](../ports/crop.md)): `apertrust-raw` reads DefaultUserCrop (tag 0xc7b5) from the raw's IFD, else the first IFD, as darktable reads `Exif.SubImage1`, else `Exif.Image`, and keeps its values, top, left, bottom and right as fractions of the image, only where darktable's `_check_usercrop` does: exactly four, at least one off 0, 0, 1, 1, and more than 0.05 apart each way. `None` otherwise, and for every raw that is not a DNG. Crop applies them to its input as they are, with no turn for the orientation, as darktable does.
 
 **The raw's histogram** is in the image context too, though no decoder gives it: the engine counts it on the GPU, once per photo, for an operation that reads it (`ImageContext::raw_histogram`, [0087](0087-the-raws-histogram-counted-once-for-an-operation-that-reads-it.md)).
 
