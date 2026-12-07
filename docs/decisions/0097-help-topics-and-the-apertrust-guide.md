@@ -16,7 +16,7 @@ Apertrust needs help a person can reach from where they are: every tool, and the
 **The URL.** The app joins four parts and opens the system's browser, through egui's `open_url` (eframe's `links`, already built in): `{base}/{version}/{language}/{topic}/` for a topic, for example `https://guide.apertrust.org/1.0/uk/tools/processing/exposure/`, answered by the page at that path, and `{base}/{version}/{language}/` for the Guide's start page, `https://guide.apertrust.org/1.0/uk/`.
 
 - **`base`** is the setting `help.url`, `https://guide.apertrust.org` by default, so a person can point it at a mirror or a copy of their own (built). It is hidden: on no page of Settings, changed only in `settings.toml`.
-- **`version`** is the release's major and minor, `1.0`, for a build whose version is exactly a release's `X.Y.Z` (decision 44's versions); `development` for every other, a commit after a tag and a version git cannot read among them.
+- **`version`** is the release's major and minor, `1.0`, for a build whose version is exactly a release's `X.Y.Z`, an alpha's or a beta's stage apart (`0.1.0a` gives `0.1`; decision 44's versions); `development` for every other, a commit after a tag and a version git cannot read among them.
 - **`language`** is the interface's: `uk`, `pl`, and `en` for both British and American English, the Guide written in British English as the interface's source is; the pseudo-locale takes `en`.
 - The app holds only the topics it opens, never a list of the Guide's pages or languages.
 

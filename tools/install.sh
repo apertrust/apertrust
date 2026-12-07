@@ -244,7 +244,7 @@ choose_package() {
 # FILE, and checks it against the release's SHA256SUMS. Versions are compared as they
 # are, never ordered: the channel's current build installs, whichever is newer.
 download() {
-    local code status=0 progress=-sS
+    local code status=0 progress=-sS stage
     begin "Finding $NAME's package"
     code="$(fetch -s -o "$TMP/SHA256SUMS" -w '%{http_code}' "$RELEASE/SHA256SUMS")" ||
         status=$?
@@ -262,9 +262,11 @@ download() {
     choose_package "$TMP/SHA256SUMS" "$1"
     VERSION="${PKG_NAME#"$PACKAGE"-}"
     VERSION="${VERSION%"$1"}"
-    # The package's version, X.Y.Z+N, which the release publishes with a . for the +.
-    if [[ "$VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
-        VERSION="${BASH_REMATCH[1]}+${BASH_REMATCH[2]}"
+    # The package's version, X.Y.Z+N, or on Linux an alpha's or a beta's X.Y.Z~a+N or
+    # X.Y.Z~b+N, which the release publishes with a . for the ~ and the +.
+    if [[ "$VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(\.[ab])?\.([0-9]+)$ ]]; then
+        stage="${BASH_REMATCH[2]#.}"
+        VERSION="${BASH_REMATCH[1]}${stage:+"~$stage"}+${BASH_REMATCH[3]}"
     fi
     if [[ -z "$2" ]]; then
         ok "Installing $NAME $VERSION"
@@ -678,7 +680,7 @@ install_tarball() {
     require_closed
     top="$(tar -tzf "$FILE" | sed -n 1p)"
     top="${top%/}"
-    [[ "$top" =~ ^[A-Za-z0-9._+-]+$ ]] || fail "The tarball's layout is not as expected."
+    [[ "$top" =~ ^[A-Za-z0-9._+~-]+$ ]] || fail "The tarball's layout is not as expected."
     mkdir -p "$HOME/.local/bin" "$datadir"
     bindir="$(cd "$HOME/.local/bin" && pwd -P)"
     datadir="$(cd "$datadir" && pwd -P)"

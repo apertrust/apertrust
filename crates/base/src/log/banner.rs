@@ -62,9 +62,10 @@ pub struct Program {
     /// Apertrust's version, the same for every binary of a build, read from git as HEAD
     /// last moved (decision 44): `X.Y.Z` on a commit tagged `release-X.Y.Z`,
     /// `X.Y.Z+N~gHASH` N commits after it, `0.0.0+N~gHASH` before any release tag, N then
-    /// every commit, and `-dirty` after it when tracked files had changes; `0.0.0` where
-    /// git cannot say, a shallow clone or no git, with a warning from the build; or
-    /// `APERTRUST_VERSION` as a packager set it. Not `Cargo.toml`'s.
+    /// every commit, an alpha's or a beta's stage after `X.Y.Z` (`0.1.0a`), and `-dirty`
+    /// after it when tracked files had changes; `0.0.0` where git cannot say, a shallow
+    /// clone or no git, with a warning from the build; or `APERTRUST_VERSION` as a
+    /// packager set it. Not `Cargo.toml`'s.
     pub version: &'static str,
     /// How many commits lead to the one built, beside the version: a number that only
     /// grows along main, for what takes numbers only, as macOS's `CFBundleVersion`.

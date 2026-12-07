@@ -73,11 +73,15 @@ impl Guide {
 }
 
 /// The Guide's version for the build of `version`: a release's major and minor, `X.Y`,
-/// where it is exactly a release's `X.Y.Z`; `development` for every other build, a commit
+/// where it is exactly a release's `X.Y.Z`, an alpha's or a beta's `a` or `b` after it
+/// apart (decision 44); `development` for every other build, a commit
 /// after a tag, one with changes, one before the first release tag, a packager's other
 /// version, and `0.0.0`, which a build that git could not tell its version gives.
 pub fn version_of(version: &str) -> String {
-    let parts: Vec<&str> = version.split('.').collect();
+    let mut parts: Vec<&str> = version.split('.').collect();
+    if let Some(last) = parts.last_mut() {
+        *last = last.strip_suffix(['a', 'b']).unwrap_or(last);
+    }
     let numbers = |part: &&str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
     match parts[..] {
         [x, y, _] if version != "0.0.0" && parts.iter().all(numbers) => format!("{x}.{y}"),
@@ -235,6 +239,12 @@ mod tests {
             ("1.0.0", "1.0"),
             ("1.2.3", "1.2"),
             ("10.11.12", "10.11"),
+            ("0.1.0a", "0.1"),
+            ("0.4.0b", "0.4"),
+            ("0.1.0a+3~gabc1234", "development"),
+            ("0.1.0a-dirty", "development"),
+            ("0.1.0ab", "development"),
+            ("0.1.0c", "development"),
             ("1.0.0+3~g9201df0", "development"),
             ("1.0.0-dirty", "development"),
             ("1.0.0+3~g9201df0-dirty", "development"),

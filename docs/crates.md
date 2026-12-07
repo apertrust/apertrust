@@ -1495,13 +1495,14 @@ The foundations below every crate: nothing that decodes images, nothing of colou
 
 - With a domain on, the startup banner comes first: the version and commit, the build (wgpu and its backends, rawler, Slang, …) and where to report bugs. `--version` (or `-V`) prints the same.
 - `program!()` gives the binary with its version and the banner's versions, which each binary's own `build.rs` reads with `build::version()`: from `Cargo.lock`, the Slang pin, and Apertrust's version, which it also returns, its `Version::numbers` the release's three and the count of commits for what takes numbers only (the Windows version resource).
-- The version comes from the newest `release-X.Y.Z` tag with the commit, or `APERTRUST_VERSION`, read again when HEAD, a tag or `shallow` changes (`src/build/version.rs`). So a commit rebuilds the binaries and no library.
+- The version comes from the newest `release-X.Y.Z` tag with the commit, an alpha's or a beta's `release-X.Y.Za` or `release-X.Y.Zb` among them, or `APERTRUST_VERSION`, read again when HEAD, a tag or `shallow` changes (`src/build/version.rs`). So a commit rebuilds the binaries and no library.
 
 **Version rules** (decision 44). `Cargo.toml`'s version is not the app's.
 
 - A release is tagged on a commit of main, `git tag release-X.Y.Z`, and that commit builds as `X.Y.Z`.
+- An alpha is tagged `release-X.Y.Za` and a beta `release-X.Y.Zb`, building as `X.Y.Za` and `X.Y.Zb`, and later commits as `X.Y.Za+N~gHASH` and `X.Y.Zb+N~gHASH`, until a plain `release-X.Y.Z`. The tag alone marks the stage; `Version::numbers` leaves it out. Each stage is tagged on a commit of its own: of several release tags on one commit, `git describe` names an annotated one before a lightweight one, the newer of two annotated ones, and the first by name of two lightweight ones, so lightweight `release-0.1.0a` and `release-0.1.0b` together build as `0.1.0a`.
 - N commits later a build is `X.Y.Z+N~gHASH`, and before the first release tag `0.0.0+N~gHASH`, N counting every commit. `-dirty` follows when tracked files had changes as HEAD last moved.
-- Other tags are ignored. A release tag that is not three numbers, a shallow clone or a folder without git builds as `0.0.0`, with a warning saying why.
+- Other tags are ignored. A release tag that is not three numbers, alone or with `a` or `b` after them, a shallow clone or a folder without git builds as `0.0.0`, with a warning saying why.
 - A packager sets `APERTRUST_VERSION`, used as given.
 - The banner, `--version` and About show it: each binary's `apertrust_base::program!()`, its `version`, with the commit count beside it as `build_number`.
 - A development build, Apertrust Nightly, is `program!().dev`: once the history has a release tag, a build not on one (`Version::dev`, beside the version); and whatever the tags, a build with `APERTRUST_NIGHTLY=1`, as the nightly packages are. It names itself Apertrust Nightly (`Program::app_name`, `app_id`) and finds Apertrust Nightly's folder (`Folders::find(given, dev)`; [settings.md](settings.md), Development builds).
