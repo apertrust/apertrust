@@ -172,7 +172,6 @@ use apertrust_export::settings::registry::EXPORT_ASK_BEFORE_OVERWRITE;
 
 use crate::export::Values;
 use crate::import::cards::CardConnected;
-use crate::palette;
 use registry::*;
 
 mod keeper;
@@ -505,7 +504,10 @@ impl Settings {
         let shown = store.get(&SCOPES_CHANNELS);
         Settings {
             theme: store.get(&THEME),
-            accent: store.get(&ACCENT).as_deref().and_then(palette::read_accent),
+            accent: store
+                .get(&ACCENT)
+                .as_deref()
+                .and_then(apertrust_ui::theme::read_rgb),
             locale: store.kept(&LOCALE),
             scale: store.get(&SCALE),
             mode: store.get(&INTERFACE_MODE),
@@ -607,7 +609,7 @@ impl Settings {
             store.set(&THEME, s.theme);
         }
         if s.accent != was.accent {
-            store.set(&ACCENT, s.accent.map(palette::write_accent));
+            store.set(&ACCENT, s.accent.map(apertrust_ui::theme::write_rgb));
         }
         if s.locale != was.locale {
             keep(store, &LOCALE, s.locale);
@@ -885,7 +887,7 @@ fn warnings(store: &Store) -> Vec<(&str, String)> {
         });
     let accent = store.get(&ACCENT);
     let accent = (accent.as_deref())
-        .filter(|text| palette::read_accent(text).is_none())
+        .filter(|text| apertrust_ui::theme::read_rgb(text).is_none())
         .map(|text| {
             let text = toml::Value::from(text);
             let warning = format!("{} cannot be {text}; the theme's is used", ACCENT.id);

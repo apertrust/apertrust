@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use super::super::hex;
+use super::super::{hex, write_rgb};
 use super::*;
 
 /// The swatches Settings offers: amber, the dark theme's own accent, then blue, teal, green,
@@ -45,10 +45,6 @@ fn accents() -> Vec<Color32> {
     accents
 }
 
-fn rgb(colour: Color32) -> String {
-    format!("#{:02X}{:02X}{:02X}", colour.r(), colour.g(), colour.b())
-}
-
 /// With no accent chosen, every colour is the one the theme file writes, byte for byte.
 #[test]
 fn with_no_accent_chosen_a_built_in_theme_is_as_its_file_writes_it() {
@@ -76,7 +72,13 @@ fn every_built_in_theme_passes_its_checks_with_any_accent() {
     for which in Builtin::ALL {
         for accent in accents() {
             let theme = Theme::builtin(which).with_accent(Some(accent));
-            assert_eq!(theme.check(), vec![], "{} with {}", which.id(), rgb(accent));
+            assert_eq!(
+                theme.check(),
+                vec![],
+                "{} with {}",
+                which.id(),
+                write_rgb(accent)
+            );
         }
     }
 }
@@ -98,7 +100,7 @@ fn the_three_fills_keep_their_steps_apart() {
         for accent in accents() {
             let c = Theme::builtin(which).with_accent(Some(accent)).colors;
             let l = |colour| Oklch::of(colour).l;
-            let at = format!("{} with {}", which.id(), rgb(accent));
+            let at = format!("{} with {}", which.id(), write_rgb(accent));
             for (fill, by) in [(c.accent_hover, hover_by), (c.accent_pressed, pressed_by)] {
                 let apart = l(fill) - l(c.accent);
                 assert!((apart - by).abs() < 0.015, "{at}: {apart:.3} for {by}");

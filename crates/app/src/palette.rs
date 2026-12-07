@@ -20,8 +20,9 @@
 //! each change of any of them. Each change makes it again from the theme as written, so
 //! one accent chosen gives the same family whatever the theme was before.
 //!
-//! The accent is kept in `settings.toml` as `#RRGGBB` (`accent`, [`read_accent`] and
-//! [`write_accent`]), none for the theme's own.
+//! The accent is kept in `settings.toml` as `#RRGGBB` (`accent`, read and written by
+//! [`apertrust_ui::theme::read_rgb`] and [`apertrust_ui::theme::write_rgb`]), none for the
+//! theme's own.
 
 use apertrust_ui::{Background, Builtin, Theme};
 use eframe::egui::Color32;
@@ -58,50 +59,9 @@ impl Palette {
     }
 }
 
-/// The accent `text` keeps, `#RRGGBB` in either case, opaque; None for any other text,
-/// as `#RRGGBBAA`.
-pub fn read_accent(text: &str) -> Option<Color32> {
-    let digits = text.strip_prefix('#')?;
-    if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let byte = |i: usize| u8::from_str_radix(&digits[i..i + 2], 16).ok();
-    Some(Color32::from_rgb(byte(0)?, byte(2)?, byte(4)?))
-}
-
-/// `accent` as `settings.toml` keeps it: `#RRGGBB`, its digits upper case, as the theme
-/// files write theirs; its alpha left out, since the accent is opaque.
-pub fn write_accent(accent: Color32) -> String {
-    let [r, g, b, _] = accent.to_array();
-    format!("#{r:02X}{g:02X}{b:02X}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_accent_is_read_as_rrggbb_in_either_case_and_written_upper_case() {
-        let blue = Color32::from_rgb(0x2F, 0x80, 0xED);
-        assert_eq!(read_accent("#2F80ED"), Some(blue));
-        assert_eq!(read_accent("#2f80ed"), Some(blue));
-        assert_eq!(write_accent(blue), "#2F80ED");
-        assert_eq!(
-            read_accent(&write_accent(Color32::BLACK)),
-            Some(Color32::BLACK)
-        );
-        for text in [
-            "2F80ED",
-            "#2F80E",
-            "#2F80ED80",
-            "#GGGGGG",
-            "#+F80ED",
-            "teal",
-            "",
-        ] {
-            assert_eq!(read_accent(text), None, "{text}");
-        }
-    }
 
     /// The theme as written for none; the accent chosen is the accent of the theme shown,
     /// its family made from it, and a background chosen leaves that family as it is.

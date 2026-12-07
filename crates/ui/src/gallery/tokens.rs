@@ -59,7 +59,7 @@ pub(super) fn colours(ui: &mut Ui, t: &Theme) {
                 ui.label(name);
                 let [r, g, b, a] = colour.to_srgba_unmultiplied();
                 let hex = if a == 255 {
-                    format!("#{r:02X}{g:02X}{b:02X}")
+                    crate::theme::write_rgb(colour)
                 } else {
                     format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
                 };
