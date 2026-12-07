@@ -414,6 +414,11 @@ pub struct Camera {
     /// A DNG's LinearResponseLimit: the fraction of the white point up to which the
     /// sensor responds linearly; 1 if unrecorded, as darktable takes it.
     pub linear_response_limit: f32,
+    /// A DNG's DefaultUserCrop after darktable's checks (`_check_usercrop`, decision 24):
+    /// top, left, bottom and right as fractions of the image, from which crop's defaults
+    /// start, as darktable's `usercrop`; `None` where the raw has none they keep.
+    #[serde(default)]
+    pub user_crop: Option<[f32; 4]>,
     /// The corrections the raw records for its lens, as darktable reads them, its
     /// `exif_correction_type` and `exif_correction_data` (decision 25); `None` where
     /// darktable finds none. Only Fujifilm's are read so far.
@@ -532,6 +537,45 @@ pub struct Pattern<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A camera's data read without `user_crop`, as written before it was added, has none.
+    #[test]
+    fn a_camera_without_a_user_crop_has_none() {
+        let camera = Camera {
+            make: "Leica".to_owned(),
+            model: "Q2".to_owned(),
+            alias: "Q2".to_owned(),
+            width: 8,
+            height: 6,
+            cfa: None,
+            black: Pattern {
+                width: 1,
+                height: 1,
+                values: vec![0.0],
+            },
+            white: 4000.0,
+            white_balance: None,
+            xyz_to_camera: None,
+            embedded_matrix: false,
+            crop: [0, 0, 8, 6],
+            declared: [0, 0, 8, 6],
+            exposure_bias: 0.0,
+            iso: 0.0,
+            linear_response_limit: 1.0,
+            user_crop: Some([0.1, 0.05, 0.9, 0.95]),
+            lens_correction: None,
+            highlight_preservation: 0.0,
+            orientation: 0,
+            focal_length: 0.0,
+            crop_factor: 0.0,
+        };
+        let mut json = serde_json::to_value(&camera).unwrap();
+        let read: Camera = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(read, camera);
+        json.as_object_mut().unwrap().remove("user_crop");
+        let read: Camera = serde_json::from_value(json).unwrap();
+        assert_eq!(read.user_crop, None);
+    }
 
     #[test]
     fn a_whole_image_pass_covers_its_inputs_stage_at_the_pipes_scale() {

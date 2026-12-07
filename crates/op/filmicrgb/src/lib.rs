@@ -408,6 +408,7 @@ mod tests {
                 declared: [0, 0, 8, 8],
                 exposure_bias: bias,
                 linear_response_limit: 1.0,
+                user_crop: None,
                 lens_correction: None,
                 highlight_preservation: 0.0,
                 focal_length: 0.0,

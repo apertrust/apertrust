@@ -82,6 +82,7 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
             exposure_bias: raw.exposure_bias.unwrap_or(0.0),
             iso: raw.iso.unwrap_or(0.0),
             linear_response_limit: raw.linear_response_limit.unwrap_or(1.0),
+            user_crop: raw.user_crop,
             lens_correction: raw.lens_correction.as_ref().map(lens_correction),
             highlight_preservation: raw.highlight_preservation,
             orientation: flip_bits(raw.orientation),

@@ -143,6 +143,7 @@ fn it_is_counted_over_the_declared_image_only_where_an_instance_reads_it() {
             exposure_bias: 0.0,
             iso: 0.0,
             linear_response_limit: 1.0,
+            user_crop: None,
             lens_correction: None,
             highlight_preservation: 0.0,
             focal_length: 0.0,
