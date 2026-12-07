@@ -49,6 +49,16 @@ impl Palette {
         }
     }
 
+    /// The accent the theme's family is made from: the one chosen, else the theme's own.
+    pub fn accent(self) -> Color32 {
+        (self.accent).unwrap_or_else(|| self.theme_accent())
+    }
+
+    /// The theme's own accent, as written, whatever accent is chosen.
+    pub fn theme_accent(self) -> Color32 {
+        Theme::builtin(self.theme).colors.accent
+    }
+
     /// The theme the windows show: the built-in theme as written, with the background
     /// behind the photo, then the accent's family made from the accent chosen, or the
     /// theme's own for none.
@@ -83,6 +93,12 @@ mod tests {
         let expected = Theme::builtin(Builtin::Light).with_accent(blue);
         assert_eq!(light.theme().colors, expected.colors);
         assert_eq!(light.theme().colors.accent, BLUE);
+        assert_eq!(light.accent(), BLUE);
+        assert_eq!(dark.accent(), Theme::builtin(Builtin::Dark).colors.accent);
+        assert_eq!(
+            light.theme_accent(),
+            Theme::builtin(Builtin::Light).colors.accent
+        );
         let white = Palette {
             background: Some(Background::White),
             ..light

@@ -1286,6 +1286,12 @@ setting-theme-option-dark = Dark
 setting-theme-option-grey = Grey
 setting-theme-option-light = Light
 setting-theme-option-high-contrast = High contrast
+# The accent in place of the theme's own (docs/gui.md, The accent's family), its row under
+# Theme: swatches and a hex field.
+setting-accent-label = Accent colour
+setting-accent-help = The colour of primary buttons, the focus ring and what is chosen, in place of the theme's own. It stays as you change themes.
+# The accent's default, each theme's own: its changed mark says "Reset to" these words.
+setting-accent-default = theme default
 setting-locale-label = Language
 # The language's default, which the app works out from the system's: its changed mark says
 # "Reset to" these words.

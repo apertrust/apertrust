@@ -74,12 +74,15 @@ group = "interface"
 # an opaque sRGB colour, kept as #RRGGBB, from which every theme makes its accent's
 # family, so it carries across a change of theme. None until one is chosen, which is
 # the theme's own; its reset removes it. A text that is no #RRGGBB is warned of and the
-# theme's accent used. Not on a page of the Settings dialog until its chooser is built.
+# theme's accent used. Its row, under Theme, is drawn with swatches and a hex field in
+# place of a text's field (crates/app/src/settings_dialog/accent.rs).
 [accent]
 owner = "app"
 kind = "text"
 optional = true
 applies = "at-once"
+page = "general"
+group = "interface"
 
 # The interface's language, kept only once the user chooses one: until then it follows
 # the system's, as it does when a release build reads the pseudo-locale.

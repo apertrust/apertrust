@@ -59,6 +59,8 @@ folder-cancelled = Reading { $folder } was canceled
 ## Settings
 
 setting-theme-option-grey = Gray
+setting-accent-label = Accent color
+setting-accent-help = The color of primary buttons, the focus ring and what is chosen, in place of the theme's own. It stays as you change themes.
 settings-colour-invalid = Type a color as #RRGGBB
 
 ## About Apertrust
