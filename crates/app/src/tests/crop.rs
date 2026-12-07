@@ -18,7 +18,8 @@
 //! ratio typed in it, the frame's way up by its button and X, and Size typed, each one
 //! change; a ratio refused sending nothing and saying why (`docs/tools/crop.md`, X12 and
 //! X13); the last aspect chosen, shown in a new crop and written with its first change,
-//! never the flip's, and Freehand again after the header's reset (The last aspect).
+//! never the flip's, and Freehand again after the header's reset (The last aspect); a
+//! refusal ended by the next photo.
 
 use apertrust_engine::session::ToolState;
 use apertrust_tools::Typed;
@@ -500,3 +501,20 @@ fn the_header_s_reset_sets_freehand() {
     assert_eq!(remembered(&harness), kept([0.0, 0.0]));
 }
 
+/// A ratio refused is the photo's it was typed on: the next photo opening ends it, the
+/// row's focus kept.
+#[test]
+fn a_refusal_ends_as_the_next_photo_opens() {
+    let mut harness = crop_bench(&AT_3_2);
+    type_in_aspect(&mut harness, "0:3");
+    assert_eq!(
+        harness.state().panels.refused(CROP, "aspect"),
+        Some(Typed("pair"))
+    );
+    harness
+        .state()
+        .queue(Event::Opened(photo_at("/photos/b.ARW")));
+    harness.run();
+    report(&mut harness, &AT_3_2);
+    assert_eq!(harness.state().panels.refused(CROP, "aspect"), None);
+}

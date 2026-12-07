@@ -86,6 +86,11 @@ impl App {
                 }
                 event => event,
             };
+            // A row's refusal of what was typed is the photo's it was typed on: the next
+            // photo's page starts without it.
+            if matches!(event, Event::Opened(_)) {
+                self.panels.forget_refusal();
+            }
             for reaction in self.mirror.apply(event) {
                 match reaction {
                     Reaction::Jobs(asked) => show = show.max(asked),
