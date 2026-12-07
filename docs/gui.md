@@ -322,7 +322,7 @@ A theme is a full set of token values, stored as TOML in `data/themes` and embed
 - **One grey, parted by separators:** the Toolbar, the bars, the Tools panel and, in the dark theme, the photo's surround share one tone (#2D2D2D), and regions and sections part by `separator`, a line or band darker than the surfaces (#191919), not by lighter rules or steps of tone. Wells and the Tools panel's tab strip are a step darker (`sunken`), menus and popovers a step lighter (`raised`); dialog windows, the jobs window and the drawn alert among them, sit on `panel`. The light theme follows the same structure with its own greys; high contrast keeps black with grey separators. The grey theme parts the Toolbar and the bars from the Tools panel by a step of tone as well as by separators.
 - **The grey theme,** after darktable's `darktable-elegant-grey`, keeps neutral greys only, R = G = B: the photo's surround middle grey, L\* 50 (#777777), its caption black (4.7:1); the panels a step darker, L\* 35 (#525252), with soft light text (#D8D8D8, 5.5:1), the Toolbar and the bars a little darker again (#4C4C4C), menus darker than the panel (#4A4A4A), as darktable's grey tooltips are; a text button's plate #5E5E5E, lifting to #666666 under the pointer with its words in `text_strong` (5.0:1). The status colours and the accent's text are lighter than the dark theme's, to pass on grey.
 - **Why a middle-grey surround:** ISO 3664 and ISO 12646 ask for a neutral surround, ISO 12646 at most 20% of white's luminance (#777777 is 18%); darktable's darkroom is middle grey in every theme.
-- **The accent is Rust amber** in every theme, and rare ([Product choices](#product-choices)): `accent` #DC7028 in the dark theme, #E69255 in grey, #D66A20 in light and #E48A47 in high contrast; each theme tunes `accent_text`, `focus_ring` and the accent's states to pass its checks.
+- **The accent is Rust amber** in every theme, and rare ([Product choices](#product-choices)): `accent` #DC7028 in the dark theme, #E69255 in grey, #D66A20 in light and #E48A47 in high contrast; each theme tunes `accent_text`, `focus_ring` and the accent's states to pass its checks, and says how they follow another accent ([The accent's family](#the-accents-family)).
 - **Every theme is checked when it loads:**
   - text against its background, for WCAG AA contrast (4.5:1, and 3:1 for large text and controls), a button's words on its plate in each state, a primary button's on `accent`, `accent_hover` and `accent_pressed`, and `text_secondary` on `hover` and `list_chosen`, and `text` on `list_chosen`, among them;
   - the chosen line's band, `list_chosen`, apart from the band under the pointer, `hover`, and from the grounds lists are drawn on, `panel` and `sunken` (Settings' pages), by at least 1.08:1, so a list's chosen line is told from the one pointed at and seen on any of them: in the dark and grey themes the chosen band is darker than the panel and `sunken`, and `hover` a step lighter than the panel, in the light theme both are darker, the chosen band more, and in the high-contrast theme both are lighter, the chosen band more;
@@ -340,6 +340,41 @@ A theme is a full set of token values, stored as TOML in `data/themes` and embed
   - the typeface (decision 36);
   - colours that are data.
 - **The interface's scale** is a setting rather than a theme value: egui's zoom factor on top of the system's scale.
+
+#### The accent's family
+
+The colours a theme draws from its accent are its family: `accent_hover` and `accent_pressed`, a primary button's fills; `accent_text`, `accent_subtle`, `focus_ring` and `selection`; and `slider_handle_active` and `kept_marker` where the theme draws them in the accent. `text_on_accent` is the one label on the button's three fills. `Theme::with_accent` makes the family again from another accent, or from the theme's own; the Settings choice that calls it is planned.
+
+- **A token of the family is a colour or a rule.** A rule is one of three, and names only the accent and the theme's surfaces (`surface`, `panel`, `raised`, `sunken`, `sunken_hover`, `hover`, `menu_hover`, `list_chosen`, `button`, `button_hover`, `button_pressed`), never another token of the family, so there is one order to make them in:
+
+  | Rule | Makes |
+  | --- | --- |
+  | `{ lightness = 0.05 }` | The accent with its OKLCH lightness moved by so much, -1 to 1, lighter for a positive number. |
+  | `{ mix = 0.25, from = "panel" }` | The surface so far towards the accent, 0 to 1, channel by channel in sRGB. |
+  | `{ contrast = 4.5, on = ["panel"] }` | The accent made lighter or darker as little as brings it to that contrast, 1 to 21, on each surface listed; where no lightness does, black's or white's, whichever gives the higher contrast. |
+
+  A colour OKLCH puts outside sRGB is brought in by reducing its chroma, its lightness and hue kept. Anything else, a rule on a token outside the family or a surface that is not one, is refused when the file is read, the error naming the token (`colors.accent_hover: …`).
+- **`[colors]` may give a token a rule,** followed whatever the accent. **`[accent_rules]`** gives the rules a colour in `[colors]` follows once another accent is chosen; the built-in themes keep their colours in `[colors]` and their rules there, so with no accent chosen they are exactly as written:
+
+  ```toml
+  [colors]
+  accent = "#DC7028"
+  accent_hover = "#E38541"      # as written, with no accent chosen
+  # ...
+
+  [accent_rules]
+  accent_hover = { lightness = 0.045 }
+  accent_pressed = { lightness = -0.05 }   # the light theme's pressed fill is lighter, 0.07
+  accent_text = { contrast = 5.2, on = ["panel"] }
+  accent_subtle = { mix = 0.28, from = "panel" }
+  focus_ring = { contrast = 5.2, on = ["panel"] }
+  selection = { mix = 0.25, from = "panel" }
+  slider_handle_active = { contrast = 3.0, on = ["panel"] }
+  ```
+
+- **The order:** the theme file merged with the theme it extends, its `[accent_rules]` too; then the accent, the theme's own or the one chosen, opaque; then each token of the family from its rule; then the label and the three fills; then the theme's checks ([Themes](#themes)) on the colours that come out, in sRGB.
+- **Which rule a token follows:** its rule in `[colors]`, whatever the accent. With another accent chosen, a colour follows its rule in `[accent_rules]`, else, for the six every theme draws from the accent (all but `slider_handle_active` and `kept_marker`), the built-in dark theme's rule where the theme's panel is dark and the light theme's where it is light: a theme file that extends none and has no rules of its own takes those. With no accent chosen a colour stays as written, so a theme file written before rules looks as it did.
+- **One label on the three fills.** Where any fill is made, `text_on_accent` is whichever of the theme's own label, white and black reads 4.5:1 on all three with the fills moved least, the first of them in that order where two need the same move. The three move together, by the same lightness, so they keep their steps apart; and they come within white and a lightness of 0.1 first, so a step past white or into black is not lost: a white accent shows a step or two under white, a black one as a near-black grey. The chosen colour itself is what settings keep.
 
 #### Quieter icons, lighter headings, 2-point borders
 
