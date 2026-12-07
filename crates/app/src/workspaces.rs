@@ -71,7 +71,7 @@ pub const MOST_TABS: usize = 12;
 /// The Hidden tab's id, reserved: no file's tab takes it.
 pub const HIDDEN: &str = "hidden";
 
-/// The Hidden tab's icon, Lucide's `eye-off`, its filled form on the chosen tab.
+/// The Hidden tab's icon, Lucide's `eye-off`.
 pub const HIDDEN_ICON: Icon = Icon::EyeOff;
 
 /// The Default workspace's id, built in and opened where settings name none or one with no

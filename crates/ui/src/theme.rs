@@ -930,6 +930,7 @@ impl Theme {
                 c.photo_surround,
                 CONTROL,
             ),
+            // The Tools panel's chosen tab, its icon and name on its `panel` plate.
             ("accent_text", c.accent_text, "panel", c.panel, TEXT),
             // An icon toggle that is on (decision 81) on the Toolbar and the bars.
             ("accent_text", c.accent_text, "surface", c.surface, TEXT),
@@ -1242,8 +1243,10 @@ impl Theme {
         issues.extend(pairs.into_iter().chain(menu_band).filter_map(
             |(token, fg, against, bg, minimum)| {
                 let minimum = if minimum == TEXT
-                    && matches!(token, "text" | "text_strong" | "text_secondary")
-                {
+                    && matches!(
+                        token,
+                        "text" | "text_strong" | "text_secondary" | "accent_text"
+                    ) {
                     self.text_ratio()
                 } else {
                     minimum

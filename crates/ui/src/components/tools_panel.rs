@@ -21,6 +21,11 @@
 //! panel. Which sections go where is the user's workspace, kept by the app, and so is the
 //! panel's width.
 //!
+//! The chosen tab sits on a `panel` plate on the bar's `sunken` strip, its outline icon and
+//! its name in `accent_text`, under the pointer too, but `text_disabled` while it is left
+//! empty; another tab's are `text_secondary` at rest and `text` under the pointer. » and ⋮
+//! are icon buttons.
+//!
 //! A tab's name is set as the other labels are, in sentence case, and fits its tile: when
 //! one is too wide, every name shrinks together, by at most [`NAME_SHRINK`] points, and a
 //! name still too wide ends in an ellipsis. The full name stays in the tooltip and for screen readers.
@@ -263,13 +268,7 @@ impl<'a> TabBar<'a> {
                 response.request_focus();
             }
             let on = i == self.selected;
-            let colour = if !tab.enabled {
-                t.colors.text_disabled
-            } else if on || response.hovered() {
-                t.colors.text
-            } else {
-                t.colors.text_secondary
-            };
+            let colour = tab_colour(&t, tab.enabled, on, response.hovered());
             if on {
                 ui.painter().rect_filled(
                     rect,
@@ -287,8 +286,7 @@ impl<'a> TabBar<'a> {
             } else {
                 rect.center()
             };
-            let icon = if on { tab.icon.filled() } else { tab.icon };
-            icon.paint(
+            tab.icon.paint(
                 ui.painter(),
                 Rect::from_center_size(icon_centre, vec2(ICON, ICON)),
                 colour,
@@ -778,6 +776,21 @@ fn button_at(ui: &mut Ui, rect: Rect, side: f32, icon: Icon, name: &str) -> egui
         |ui| IconButton::new(icon, name).size(side).show(ui),
     )
     .inner
+}
+
+/// A tab's icon and name: `accent_text` while chosen, under the pointer too, `text` under
+/// the pointer, `text_secondary` at rest and `text_disabled` for a tab that cannot be chosen.
+fn tab_colour(t: &crate::Theme, enabled: bool, on: bool, hovered: bool) -> egui::Color32 {
+    let c = &t.colors;
+    if !enabled {
+        c.text_disabled
+    } else if on {
+        c.accent_text
+    } else if hovered {
+        c.text
+    } else {
+        c.text_secondary
+    }
 }
 
 /// How the tab names are set: one size for all of them.
@@ -1282,4 +1295,47 @@ pub fn quiet_scroll_rows<R>(
         }));
     });
     out.expect("the scroll area shows its content")
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::Color32;
+
+    use super::*;
+    use crate::{Builtin, Theme};
+
+    #[test]
+    fn the_chosen_tab_is_in_the_accent_and_the_others_are_not() {
+        // Every built-in theme, with its own accent and with one chosen.
+        let blue = Some(Color32::from_rgb(0x4C, 0x94, 0xEC));
+        let themes = Builtin::ALL.into_iter().flat_map(|which| {
+            let t = Theme::builtin(which);
+            [(which, t.clone()), (which, t.with_accent(blue))]
+        });
+        for (which, t) in themes {
+            let c = &t.colors;
+            // Chosen: its icon and name in the accent, under the pointer too.
+            assert_eq!(
+                tab_colour(&t, true, true, false),
+                c.accent_text,
+                "{which:?}"
+            );
+            assert_eq!(tab_colour(&t, true, true, true), c.accent_text, "{which:?}");
+            // Not chosen: neutral at rest and under the pointer, and dimmed disabled.
+            assert_eq!(
+                tab_colour(&t, true, false, false),
+                c.text_secondary,
+                "{which:?}"
+            );
+            assert_eq!(tab_colour(&t, true, false, true), c.text, "{which:?}");
+            assert_eq!(
+                tab_colour(&t, false, false, true),
+                c.text_disabled,
+                "{which:?}"
+            );
+            for unchosen in [c.text_secondary, c.text, c.text_disabled] {
+                assert_ne!(c.accent_text, unchosen, "{which:?}");
+            }
+        }
+    }
 }

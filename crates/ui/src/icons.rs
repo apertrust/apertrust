@@ -245,23 +245,13 @@ pub enum Icon {
     HardDrive,
     Keyboard,
     Sparkles,
-    /// Filled forms, drawn only to show a state: the chosen Tools panel tab, an icon
+    /// Filled forms, drawn only to show a state: the Settings dialog's page shown, an icon
     /// button that is on, a rating's points (`Icon::filled`).
     AdjustFilled,
-    DetailFilled,
-    RawFilled,
-    BaseFilled,
-    ColorFilled,
-    CorrectFilled,
-    EffectFilled,
-    HistoryFilled,
-    FolderFilled,
-    MetadataFilled,
     PhotosSelectedFilled,
     ProofMarginFilled,
     BeforeAfterFilled,
     GridFilled,
-    EyeOffFilled,
     StarFilled,
     PickFilled,
     LineFilled,
@@ -281,7 +271,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 142] = [
+    pub const ALL: [Icon; 132] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -392,20 +382,10 @@ impl Icon {
         Icon::AppIcon,
         Icon::Caret,
         Icon::AdjustFilled,
-        Icon::DetailFilled,
-        Icon::RawFilled,
-        Icon::BaseFilled,
-        Icon::ColorFilled,
-        Icon::CorrectFilled,
-        Icon::EffectFilled,
-        Icon::HistoryFilled,
-        Icon::FolderFilled,
-        Icon::MetadataFilled,
         Icon::PhotosSelectedFilled,
         Icon::ProofMarginFilled,
         Icon::BeforeAfterFilled,
         Icon::GridFilled,
-        Icon::EyeOffFilled,
         Icon::StarFilled,
         Icon::PickFilled,
         Icon::LineFilled,
@@ -426,27 +406,18 @@ impl Icon {
         Icon::MoveHorizontal,
     ];
 
-    /// The icon's filled form, which shows a state: the chosen tab, an icon button that is
-    /// on (a toggle, a quad's picker, a button whose menu is open) or a rating's point. An
-    /// icon without one is its own: one of lines and dots alone, as ⋯, ☰ and », has no
-    /// shape to fill.
+    /// The icon's filled form, which shows a state: the Settings dialog's page shown, an
+    /// icon button that is on (a toggle, a quad's picker, a button whose menu is open) or a
+    /// rating's point. An icon without one is its own: one of lines and dots alone, as ⋯, ☰
+    /// and », has no shape to fill, and the Tools panel's tab icons, whose chosen tab is
+    /// shown by its outline in the accent.
     pub fn filled(self) -> Icon {
         match self {
             Icon::Adjust => Icon::AdjustFilled,
-            Icon::Detail => Icon::DetailFilled,
-            Icon::Raw => Icon::RawFilled,
-            Icon::Base => Icon::BaseFilled,
-            Icon::Color => Icon::ColorFilled,
-            Icon::Correct => Icon::CorrectFilled,
-            Icon::Effect => Icon::EffectFilled,
-            Icon::History => Icon::HistoryFilled,
-            Icon::Folder => Icon::FolderFilled,
-            Icon::Metadata => Icon::MetadataFilled,
             Icon::PhotosSelected => Icon::PhotosSelectedFilled,
             Icon::ProofMargin => Icon::ProofMarginFilled,
             Icon::BeforeAfter => Icon::BeforeAfterFilled,
             Icon::Grid => Icon::GridFilled,
-            Icon::EyeOff => Icon::EyeOffFilled,
             Icon::Star => Icon::StarFilled,
             Icon::Pick => Icon::PickFilled,
             Icon::Line => Icon::LineFilled,
@@ -652,22 +623,12 @@ impl Icon {
             Icon::AppIcon => own!("app-icon", 20.0),
             Icon::Caret => own!("caret", 8.0),
             Icon::AdjustFilled => derived!("adjust-filled", "settings-2", 22.0),
-            Icon::DetailFilled => own!("detail-filled", 22.0),
-            Icon::RawFilled => derived!("raw-filled", "camera", 22.0),
-            Icon::BaseFilled => own!("base-filled", 22.0),
-            Icon::ColorFilled => own!("color-filled", 22.0),
-            Icon::CorrectFilled => own!("correct-filled", 22.0),
-            Icon::EffectFilled => own!("effect-filled", 22.0),
-            Icon::HistoryFilled => derived!("history-filled", "rotate-ccw-clock", 22.0),
-            Icon::FolderFilled => derived!("folder-filled", "folder", 22.0),
-            Icon::MetadataFilled => derived!("metadata-filled", "tag", 22.0),
             Icon::PhotosSelectedFilled => derived!("photos-selected-filled", "layout-grid", 16.0),
             Icon::ProofMarginFilled => own!("proof-margin-filled", 16.0),
             Icon::BeforeAfterFilled => {
                 derived!("before-after-filled", "square-split-horizontal", 16.0)
             }
             Icon::GridFilled => derived!("grid-filled", "grid-3x3", 16.0),
-            Icon::EyeOffFilled => derived!("eye-off-filled", "eye-off", 22.0),
             Icon::StarFilled => derived!("star-filled", "star", 12.0),
             Icon::PickFilled => derived!("pick-filled", "pipette", 14.0),
             Icon::LineFilled => own!("line-filled", 14.0),

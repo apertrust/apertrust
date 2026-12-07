@@ -24,8 +24,8 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::dialog_host;
 
-/// Each page has an icon of its own, drawn filled on the page shown as the Tools panel's
-/// tabs are: every page but Presets, whose lines have no filled form.
+/// Each page has an icon of its own, drawn filled on the page shown: every page but Presets,
+/// whose lines have no filled form.
 #[test]
 fn each_page_has_its_own_icon_and_its_filled_form() {
     let icons: Vec<Icon> = Page::ALL.into_iter().map(page_icon).collect();

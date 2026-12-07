@@ -1004,8 +1004,7 @@ fn page_id(page: Page) -> egui::Id {
     egui::Id::unique(("settings page", page.id()))
 }
 
-/// The icon before a page's name, drawn filled on the page shown (`Icon::filled`), as the
-/// Tools panel's tabs draw theirs.
+/// The icon before a page's name, drawn filled on the page shown (`Icon::filled`).
 fn page_icon(page: Page) -> Icon {
     match page {
         Page::General => Icon::Settings,
