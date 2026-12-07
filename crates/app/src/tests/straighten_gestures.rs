@@ -73,44 +73,6 @@ fn photo_rect() -> egui::Rect {
     node.rect()
 }
 
-/// A drag with `button` held from `from` to `to`, in `steps` moves, each in frames of its
-/// own, `modifiers` held throughout.
-fn drag(
-    harness: &mut Harness<'_, Bench>,
-    button: PointerButton,
-    modifiers: Modifiers,
-    [from, to]: [egui::Pos2; 2],
-    steps: usize,
-) {
-    harness.hover_at(from);
-    harness.run();
-    let press = |pos, pressed| egui::Event::PointerButton {
-        pos,
-        button,
-        pressed,
-        modifiers,
-    };
-    harness.event_modifiers(press(from, true), modifiers);
-    harness.run();
-    for step in 1..=steps {
-        let at = from + (to - from) * (step as f32 / steps as f32);
-        harness.event_modifiers(egui::Event::PointerMoved(at), modifiers);
-        harness.run();
-    }
-    harness.event_modifiers(press(to, false), modifiers);
-    harness.run();
-}
-
-/// The gestures sent since the last look, each with whether it is done.
-fn gestures(harness: &mut Harness<'_, Bench>) -> Vec<(PhotoGesture, bool)> {
-    (picker_commands(harness).into_iter())
-        .map(|command| match command {
-            PhotoModeCommand::Gesture { gesture, done } => (gesture, done),
-            other => panic!("only gestures sent: {other:?}"),
-        })
-        .collect()
-}
-
 /// `at` in the photo's coordinates, 0 to 1 across `photo`.
 fn share(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
     let p = (at - photo.min) / photo.size();
@@ -490,13 +452,6 @@ fn crop([left, top, right, bottom]: [f32; 4]) -> Mark {
         grabs: true,
         label: None,
     }
-}
-
-/// The pointer over `at` on the photo.
-fn pointer_at(harness: &mut Harness<'_, Bench>, at: egui::Pos2) -> egui::CursorIcon {
-    harness.hover_at(at);
-    harness.run();
-    harness.output().platform_output.cursor_icon
 }
 
 /// The crop area is where the fact puts it, at Fit and at 100%: the move pointer inside
