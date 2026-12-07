@@ -48,7 +48,7 @@ pub enum Row {
     Choice {
         control: &'static str,
         style: ChoiceStyle,
-        /// Its end items, before the option (decision 107); none until a choice's are
+        /// Its end items, after the option (decision 107); none until a choice's are
         /// drawn ([`DefinitionError::EndNotDrawn`]).
         end: &'static [End],
     },
