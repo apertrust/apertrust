@@ -25,14 +25,15 @@
 //! `{ contrast = 4.5, on = ["panel"] }`, the accent made lighter or darker as little as
 //! brings it to that contrast on each surface. `[colors]` may give a token a rule, followed
 //! whatever the accent; `[accent_rules]` gives the rules a colour follows once Settings
-//! chooses another accent ([`Theme::with_accent`]).
+//! chooses another accent ([`Theme::with_accent`]). A band a mix makes is then moved apart
+//! from its grounds, and under readable text (`Band`).
 
 use std::sync::LazyLock;
 
 use egui::Color32;
 
 use super::oklch::Oklch;
-use super::{Builtin, Colors, TEXT, Theme, ThemeError, contrast};
+use super::{BANDS, Builtin, Colors, PEEK, TEXT, Theme, ThemeError, contrast};
 
 /// The accents Settings offers in place of a theme's own, after the theme's own as its
 /// default, each with the id its name's words follow (`accent-<id>`): blue, teal, green,
@@ -50,12 +51,14 @@ impl Theme {
     /// This theme with `accent` as its accent in place of its own, opaque, or as it was
     /// authored for None. The family follows it: a token `[colors]` derives by its rule, a
     /// colour by the theme's `[accent_rules]`, else by the built-in dark or light theme's,
-    /// as its panel is dark or light, for the six every theme draws from the accent; the label
-    /// on a primary button is whichever of the theme's own, white and black reads on its three
+    /// as its panel is dark or light, for the six every theme draws from the accent; a band a
+    /// mix makes is moved apart from its grounds and under readable text; the label on a
+    /// primary button is whichever of the theme's own, white and black reads on its three
     /// fills with the fills moved least, all three together. [`Theme::check`] checks what
     /// comes out.
     pub fn with_accent(mut self, accent: Option<Color32>) -> Theme {
-        self.family.resolve(&mut self.colors, accent);
+        let text = self.text_ratio();
+        self.family.resolve(&mut self.colors, accent, text);
         self
     }
 }
@@ -132,9 +135,9 @@ impl Family {
 
     /// Makes the family in `c` from `accent`, or from the theme's own for None: the colours
     /// as written, then each rule `[colors]` gives, and for another accent the rest by
-    /// `[accent_rules]` or the fallback's. Then the label and the three fills, where any of
-    /// them was made.
-    fn resolve(&self, c: &mut Colors, accent: Option<Color32>) {
+    /// `[accent_rules]` or the fallback's, a band a mix makes kept apart with text at `text`
+    /// on it. Then the label and the three fills, where any of them was made.
+    fn resolve(&self, c: &mut Colors, accent: Option<Color32>, text: f32) {
         let authored = &self.authored;
         c.accent = authored.accent;
         c.text_on_accent = authored.label;
@@ -160,7 +163,10 @@ impl Family {
                 && !token.is_fill()
             {
                 let colour = rule.colour(base, c);
-                *token.slot(c) = colour;
+                *token.slot(c) = match (rule, token.band()) {
+                    (Rule::Mix { .. }, Some(band)) => band.apart(colour, c, text),
+                    _ => colour,
+                };
             }
         }
         let (hover, pressed) = (rule(Token::Hover), rule(Token::Pressed));
@@ -258,6 +264,71 @@ fn readable(own: Color32, fills: [Oklch; 3]) -> (Color32, [Color32; 3]) {
     (label, shown(by))
 }
 
+/// A band of the family drawn behind something, which [`Theme::check`] holds [`BANDS`] apart
+/// from the grounds it is drawn on: `selection` behind selected text and a list's chosen
+/// fact, with `text` on it, on the panel and `sunken`; `accent_subtle` behind something
+/// chosen, a Toolbar tile and the path-variables list's row on `raised`, a header's peek band
+/// on the panel, drawn there at [`PEEK`].
+struct Band {
+    /// The grounds it is drawn on, each with the opacity it is drawn at there.
+    on: [(Ground, f32); 2],
+    text: bool,
+}
+
+impl Band {
+    /// `mixed` as it is where it meets the band's checks, else moved lighter or darker as
+    /// little as does, the way with more to spare where both do at once, `text` the ratio
+    /// text holds on it; as mixed where no lightness does.
+    fn apart(&self, mixed: Color32, c: &Colors, text: f32) -> Color32 {
+        let grounds = self.on.map(|(ground, opacity)| (ground.of(c), opacity));
+        let apart = |band: Color32| {
+            grounds.map(|(g, opacity)| contrast(g.blend(band.gamma_multiply(opacity)), g))
+        };
+        let reads = |band: Color32| contrast(band.blend(c.text), band);
+        let meets = |band: Color32| {
+            apart(band).iter().all(|&r| r >= BANDS) && (!self.text || reads(band) >= text)
+        };
+        if meets(mixed) {
+            return mixed;
+        }
+        // How near the nearest check is to failing, 1 where it just passes.
+        let spare = |band: Color32| {
+            let text = self.text.then(|| reads(band) / text);
+            apart(band)
+                .map(|r| r / BANDS)
+                .into_iter()
+                .chain(text)
+                .fold(f32::INFINITY, f32::min)
+        };
+        nearest(Oklch::of(mixed), meets, spare).unwrap_or(mixed)
+    }
+}
+
+/// The pairs [`Theme::check`] holds the accent's bands to, as `(token, colour, against,
+/// ground, minimum)`: each band as it is drawn on each of its grounds, [`BANDS`] apart, and
+/// `text` on a band that holds text, at [`TEXT`], which the check raises to the theme's ratio.
+pub(super) fn band_checks(
+    c: &Colors,
+) -> impl Iterator<Item = (&'static str, Color32, &'static str, Color32, f32)> + '_ {
+    Token::ALL.into_iter().flat_map(move |token| {
+        let colour = token.of(c);
+        token.band().into_iter().flat_map(move |band| {
+            let text = band
+                .text
+                .then_some(("text", c.text, token.name(), colour, TEXT));
+            text.into_iter().chain(band.on.map(|(ground, opacity)| {
+                (
+                    token.name(),
+                    colour.gamma_multiply(opacity),
+                    ground.name(),
+                    ground.of(c),
+                    BANDS,
+                )
+            }))
+        })
+    })
+}
+
 /// The accent's variants: the tokens a theme may derive from its accent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Token {
@@ -310,6 +381,26 @@ impl Token {
     /// A primary button's fill under the pointer or pressed, made with the label.
     fn is_fill(self) -> bool {
         matches!(self, Token::Hover | Token::Pressed)
+    }
+
+    /// The band it is, if it is one.
+    fn band(self) -> Option<Band> {
+        match self {
+            Token::Selection => Some(Band {
+                on: [(Ground::Panel, 1.0), (Ground::Sunken, 1.0)],
+                text: true,
+            }),
+            Token::Subtle => Some(Band {
+                on: [(Ground::Raised, 1.0), (Ground::Panel, PEEK)],
+                text: false,
+            }),
+            Token::Hover
+            | Token::Pressed
+            | Token::Text
+            | Token::FocusRing
+            | Token::HandleActive
+            | Token::KeptMarker => None,
+        }
     }
 
     fn of(self, c: &Colors) -> Color32 {
@@ -504,23 +595,35 @@ fn reach(accent: Oklch, ratio: f32, on: &[Color32]) -> Color32 {
             .map(|&s| contrast(s.blend(colour), s))
             .fold(f32::INFINITY, f32::min)
     };
-    let better = |a: Color32, b: Color32| if least(b) > least(a) { b } else { a };
-    for k in 0..=STEPS {
-        let by = f32::from(k) * STEP;
-        let reaching = [by, -by]
-            .into_iter()
-            .filter(|by| (0.0..=1.0).contains(&(accent.l + by)))
-            .map(|by| accent.lighter(by).to_srgb())
-            .filter(|&colour| least(colour) >= ratio)
-            .reduce(better);
-        if let Some(colour) = reaching {
-            return colour;
+    nearest(accent, |colour| least(colour) >= ratio, least).unwrap_or_else(|| {
+        let (black, white) = (
+            accent.lighter(-accent.l).to_srgb(),
+            accent.lighter(1.0 - accent.l).to_srgb(),
+        );
+        if least(white) > least(black) {
+            white
+        } else {
+            black
         }
-    }
-    better(
-        accent.lighter(-accent.l).to_srgb(),
-        accent.lighter(1.0 - accent.l).to_srgb(),
-    )
+    })
+}
+
+/// `start` made lighter or darker, in [`STEP`]s within black and white, as little as `meets`
+/// it, the way `score` puts higher where both do at once; None where no lightness does.
+fn nearest(
+    start: Oklch,
+    meets: impl Fn(Color32) -> bool,
+    score: impl Fn(Color32) -> f32,
+) -> Option<Color32> {
+    (0..=STEPS).find_map(|k| {
+        let by = f32::from(k) * STEP;
+        [by, -by]
+            .into_iter()
+            .filter(|by| (0.0..=1.0).contains(&(start.l + by)))
+            .map(|by| start.lighter(by).to_srgb())
+            .filter(|&colour| meets(colour))
+            .reduce(|a, b| if score(b) > score(a) { b } else { a })
+    })
 }
 
 const FORMS: &str = "{ lightness = 0.05 }, { mix = 0.25, from = \"panel\" } or { contrast = 4.5, on = [\"panel\"] }";

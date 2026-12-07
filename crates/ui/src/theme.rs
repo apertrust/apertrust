@@ -802,8 +802,11 @@ const CONTROL: f32 = 3.0;
 const TEXT_AAA: f32 = 7.0;
 /// The chosen line's band apart from the band under the pointer, as History's end beside
 /// the line pointed at, and from the grounds a list is drawn on, the panel and, as
-/// Settings' pages, `sunken`.
+/// Settings' pages, `sunken`; and the accent's bands, `selection` and `accent_subtle`, from
+/// the grounds they are drawn on.
 const BANDS: f32 = 1.08;
+/// How strongly a header's peek band, `accent_subtle`, is drawn over the panel.
+pub(crate) const PEEK: f32 = 0.6;
 
 /// The sizes named after the window's parts' old names, which a theme file may still say,
 /// and their names now (decision 95).
@@ -862,6 +865,17 @@ impl Theme {
             ..theme
         }
         .with_accent(None))
+    }
+
+    /// Whether this is the high-contrast theme or one extending it.
+    fn high_contrast(&self) -> bool {
+        self.base == Some(Builtin::HighContrast)
+    }
+
+    /// The contrast text holds on its grounds: AAA's in the high-contrast theme and any theme
+    /// extending it, which it promises, AA's in the rest.
+    fn text_ratio(&self) -> f32 {
+        if self.high_contrast() { TEXT_AAA } else { TEXT }
     }
 
     /// Checks the theme for readable text and controls, for a menu's chosen line that
@@ -1120,16 +1134,18 @@ impl Theme {
                 CONTROL,
             ),
         ];
+        // The accent's bands, held to what draws them (`accent::Band`).
+        let pairs = pairs.into_iter().chain(accent::band_checks(c));
         // A menu's chosen line: a band that shows on `raised`, its text readable on it. The
         // high-contrast theme, and any theme extending it, holds the band to a control's
         // part's ratio, its text to AAA's and a disabled line to a control's.
-        let high_contrast = self.base == Some(Builtin::HighContrast);
+        let high_contrast = self.high_contrast();
         let mut menu_band = vec![(
             "text_on_menu_hover",
             c.text_on_menu_hover,
             "menu_hover",
             c.menu_hover,
-            if high_contrast { TEXT_AAA } else { TEXT },
+            self.text_ratio(),
         )];
         if high_contrast {
             menu_band.push((
@@ -1222,11 +1238,10 @@ impl Theme {
         }
         issues.extend(pairs.into_iter().chain(menu_band).filter_map(
             |(token, fg, against, bg, minimum)| {
-                let minimum = if high_contrast
-                    && minimum == TEXT
+                let minimum = if minimum == TEXT
                     && matches!(token, "text" | "text_strong" | "text_secondary")
                 {
-                    TEXT_AAA
+                    self.text_ratio()
                 } else {
                     minimum
                 };
