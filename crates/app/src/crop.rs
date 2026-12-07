@@ -192,7 +192,9 @@ pub(crate) fn starting(
             note,
             mut commands,
         } => {
-            commands.splice(0..0, first());
+            // Before the first command that writes Crop, so a batch keeps its tools' order.
+            let at = commands.iter().position(writes).unwrap_or_default();
+            commands.splice(at..at, first());
             Command::Step {
                 source,
                 note,
