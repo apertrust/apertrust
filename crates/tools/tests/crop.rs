@@ -517,8 +517,8 @@ fn x10_size_is_the_export_s_size() {
 }
 
 /// Typing 1920 at 16:9 gives 1920 × 1080 within darktable's alignment about the frame's
-/// centre; in Freehand a width keeps the height; a size past the photo's is held to it;
-/// `0`, `-5` and `1.5` are refused.
+/// centre, every margin written; in Freehand a width keeps the height, Top and Bottom
+/// not written; a size past the photo's is held to it; `0`, `-5` and `1.5` are refused.
 #[test]
 fn x10_a_size_typed_sets_the_window() {
     let image = photo(6000, 4000);
@@ -530,6 +530,13 @@ fn x10_a_size_typed_sets_the_window() {
         )
     };
     let mut edit = sized(&image, Some(terms("ratio_16_9")), ("cx", 0.0));
+    let writes = TOOL.field(WIDTH, 1920.0, &every(&edit, &image), &image);
+    let written: Vec<&str> = writes.unwrap().iter().map(|(margin, _)| margin).collect();
+    assert_eq!(
+        written,
+        ["ch", "cw", "cx", "cy"],
+        "at an aspect every margin"
+    );
     let [width, height] = typed(&mut edit, WIDTH, 1920.0).unwrap();
     assert!((1904.0..=1920.0).contains(&width), "{width}");
     assert!((1071.0..=1080.0).contains(&height), "{height}");
@@ -539,6 +546,9 @@ fn x10_a_size_typed_sets_the_window() {
 
     let mut freehand = sized(&image, None, ("cy", 10.0));
     let [_, before] = typed(&mut freehand, HEIGHT, 3200.0).unwrap();
+    let writes = TOOL.field(WIDTH, 3000.0, &every(&freehand, &image), &image);
+    let written: Vec<&str> = writes.unwrap().iter().map(|(margin, _)| margin).collect();
+    assert_eq!(written, ["cw", "cx"], "a width writes Left and Right alone");
     let [width, height] = typed(&mut freehand, WIDTH, 3000.0).unwrap();
     assert_eq!((width, height), (3000.0, before));
 

@@ -322,6 +322,7 @@ impl App {
     fn field(&mut self, tool: &'static str, field: &'static str, value: f32, ctx: &egui::Context) {
         let image = self.mirror.tool_image(tool);
         let state = (self.mirror.values.tools.iter()).find(|state| state.tool == tool);
+        let kept = (state.filter(|state| !state.enabled)).map(crate::mirror::pending::values);
         let mut values = match state {
             Some(state) if !state.enabled => crop::off(state),
             Some(state) => crate::mirror::pending::values(state),
@@ -334,7 +335,17 @@ impl App {
             }))
         });
         match written {
-            Some(Ok(Ok(controls))) => {
+            Some(Ok(Ok(mut controls))) => {
+                // An off tool's value works from its defaults: those it leaves unwritten
+                // go with it where the tool keeps others, so the result is what the
+                // field showed, never mixed with the values kept.
+                if let Some(kept) = &kept {
+                    for (control, value) in values.iter() {
+                        if controls.get(control).is_none() && kept.get(control) != Some(value) {
+                            controls.set(control, value.clone());
+                        }
+                    }
+                }
                 // Accepted, it ends the refusal the field showed.
                 self.panels.forget_refusal();
                 self.set_controls(tool, &controls);

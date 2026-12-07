@@ -508,10 +508,10 @@ impl ProcessingTool for Crop {
     }
 
     /// The margins that give the window `value` pixels wide or high (Size): the side set
-    /// about the frame's centre, the other at the aspect, or kept in freehand, both held
-    /// to the photo at the aspect, then the frame shifted inside the photo, aligned and
-    /// clamped as `_commit_box` leaves it. Refused for a value that is no whole number
-    /// above 0.
+    /// about the frame's centre, the other at the aspect, both held to the photo at the
+    /// aspect, then the frame shifted inside the photo, aligned and clamped as
+    /// `_commit_box` leaves it, every margin; in freehand the other side kept, only the
+    /// typed side's two margins. Refused for a value that is no whole number above 0.
     fn field(
         &self,
         field: &str,
@@ -565,7 +565,22 @@ impl ProcessingTool for Crop {
         let left = (centre[0] - width / 2.0).clamp(0.0, iw - width);
         let top = (centre[1] - height / 2.0).clamp(0.0, ih - height);
         let frame = [left / iw, top / ih, width / iw, height / ih].map(|side| side as f32);
-        Ok(every_margin(commit_box(frame, ratio, stage)))
+        let margins = every_margin(commit_box(frame, ratio, stage));
+        if aspect > 0.0 {
+            return Ok(margins);
+        }
+        // In freehand the other side is kept: its margins are not written at all, so no
+        // round trip through the edges moves them.
+        let typed = if field == WIDTH {
+            &MARGINS[..2]
+        } else {
+            &MARGINS[2..]
+        };
+        let mut writes = Controls::new();
+        for (margin, value) in margins.iter().filter(|(margin, _)| typed.contains(margin)) {
+            writes.set(margin, value.clone());
+        }
+        Ok(writes)
     }
 
     /// The frame's way up, darktable's `_event_key_swap` then `_commit_box`: `ratio_d`

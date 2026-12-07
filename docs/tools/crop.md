@@ -32,7 +32,7 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
 
 **The frame's way up** (`flip`, the Aspect row's end item, `Face::Either`): a landscape frame where the window, in pixels of crop's input, is at least as wide as tall, else a portrait one; a press, or X, negates `ratio_d` and holds the frame at the turned aspect, darktable's `_event_key_swap` then `_commit_box`, as one `SetControls`. Disabled in Freehand, and at −1:−1 only where the last aspect chosen is Freehand: a new crop shows the remembered aspect, and the flip, the button and X alike, turns it.
 
-**Size** (`Row::Fields`, `size`): the window's width and height in pixels as an export writes them before any resize, `apertrust_color::crop::window` on crop's input with the export's alignment; while the tool is off, the photo's whole size. A width or height typed sets that side about the frame's centre, the other at the aspect, or kept in Freehand, held to the photo, then aligned and clamped as `_commit_box` leaves it, one `SetControls`; a value that is no whole number above 0 is refused.
+**Size** (`Row::Fields`, `size`): the window's width and height in pixels as an export writes them before any resize, `apertrust_color::crop::window` on crop's input with the export's alignment; while the tool is off, the photo's whole size. A width or height typed sets that side about the frame's centre, the other at the aspect, held to the photo, then aligned and clamped as `_commit_box` leaves it, every margin in one `SetControls`; in Freehand the other side is kept, its margins not written, but while the tool is off, when the margins its rocker kept are written back to the whole photo it shows; a value that is no whole number above 0 is refused.
 
 **Show guides** (`tools.crop.show_guides`, a setting of the app, never in the edit): the Toolbar's guides inside the frame while the Crop cursor is chosen, drawn by #816.
 
@@ -71,7 +71,7 @@ A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the f
 | X7 | On at its defaults | Binds the operation's own (`check::switched_defaults`) | Exact | CPU |
 | X8 | The flip twice | `ratio_d` back exactly; each press darktable's frame | darktable's alignment | CPU |
 | X9 | A margin against its opposite | Left at 80 with Right at 30 clamped to 69 as Right moves; a value a script sends outside refused; a sidecar's clamped on reading | Exact | CPU |
-| X10 | Size | The export's size before any resize at 3:2, 16:9, 7:5 and Freehand, upright and turned; 1920 typed at 16:9 gives 1920 × 1080 within the alignment, about the frame's centre; in Freehand a width keeps the height; 9000 held to the photo; 0, −5 and 1.5 refused | Exact | CPU |
+| X10 | Size | The export's size before any resize at 3:2, 16:9, 7:5 and Freehand, upright and turned; 1920 typed at 16:9 gives 1920 × 1080 within the alignment, about the frame's centre; in Freehand a width keeps the height, Top and Bottom not written; 9000 held to the photo; 0, −5 and 1.5 refused | Exact | CPU |
 | X11 | An Aspect option | 3:2 and 16:9 write darktable's margins, restated; the original image on a landscape and a portrait photo | Exact | CPU |
 | X12 | A typed ratio | `7:5`, `5/7`, `1.4` and `1,4` give 7:5; `0:3` and `3:0` refused as "number:number", `abc` and `3:` as "a positive number"; in the panel nothing sent, the field in its error state | Exact | CPU; the panel in kittest |
 | X13 | The flip's button | Its state the frame's way up, turning with each press; disabled in Freehand, and at −1:−1 with Freehand remembered; X runs it | Exact | CPU; the panel in kittest |
@@ -113,6 +113,6 @@ The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 
 
 - **Control ids:** darktable's params fields, so the binding needs no table; the margins stored as shown.
 - **Follow writes** (rule 13): a margin moved holds the frame at the aspect from that edge, `_aspect_apply` with its grab then `_commit_box`; the terms from the horizontal grab; nothing in Freehand. They run in crop's input's pixels, in f64 where darktable computes in `double`.
-- **The flip and Size write every margin** they work out, in one `SetControls`, so the session's follow writes leave them as written.
+- **The flip and Size at an aspect write every margin** they work out, in one `SetControls`, so the session's follow writes leave them as written; Size in Freehand writes the typed side's two margins alone, and while the tool is off the other side's kept margins too, back to the whole photo.
 - **Row ids:** X, the next free letter.
 - **In `TOOLS`:** last; the workspaces place it.
