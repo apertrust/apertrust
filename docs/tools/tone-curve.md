@@ -8,7 +8,7 @@ It drives one `rgbcurve` instance. An unedited photo does not run it. It is swit
 
 **Decision 2** (rewrite first, improve later): the first pass shows darktable's RGB curve and RGB levels as tools of their own ([README.md](README.md)). The built Luma curve below becomes RGB curve's linked curve, as separate work, planned:
 
-- `luma_points` becomes its points, `preserve_colour` its preserve colours, and `LumaCurve` the curve it draws.
+- `luma_points` becomes its points, `preserve_colour` its preserve colours, and `LumaCurve` the curve it renders, kept as the tests' reference for it.
 - `tone_curve` then joins `RETIRED`, so an edit holding it loses those values with a warning (decision 43).
 
 **Status:** the curve runs at darktable's place, `rgbcurve` at 42, before the tone mapper (decision 22).
@@ -23,7 +23,8 @@ It drives one `rgbcurve` instance. An unedited photo does not run it. It is swit
 - **Preserve colours:** `preserve_colour` is one choice over six of `rgbcurve`'s norms (`docs/ports/rgbcurve.md`, Tool binding notes): luminance the default, then max RGB, average RGB, sum RGB, norm RGB and basic power, by the port's names (`luminance`, `max_rgb`, `average_rgb`, `sum_rgb`, `norm_rgb`, `basic_power`).
 - **Tabs:** Luma, RGB, Red, Green, Blue and Advanced, Preserve colours on the Advanced tab. RGB, Red, Green and Blue have no rows, so the panel draws them disabled; they give way to RGB curve's mode and channel tabs when the tool becomes RGB curve.
 - **Binding:** one `rgbcurve` instance, linked, monotone Hermite, middle grey compensated, through (0, 0), the points and (1, 1), preserving colours by the choice. Nothing while the curve is straight, every point on the diagonal, whatever Preserve colours holds, so the tool on runs `rgbcurve` at its own defaults, darktable's new instance. The tool owns every `rgbcurve` parameter.
-- **What the panel draws** is the curve `rgbcurve` renders for greys read by their value, on lightness axes (`ProcessingTool::curve`, `tone_curve::LumaCurve`): the nodes made linear, darktable's monotone Hermite tangents and darktable's power law past the last, read back as lightness. A straight curve draws the diagonal exactly, so a point added on it keeps it straight. With Preserve colours on sum or norm, greys do not render as drawn (T4 and T17, below); what to draw then is open.
+- **What the panel draws** is darktable's graph (`rgbcurve.c`, `minmax_curve` over `curve_nodes`; decision 31): its monotone Hermite through the ends and the points as shown, on lightness axes (`ProcessingTool::curve`, `tone_curve::drawn`), smooth from black. A straight curve draws the diagonal exactly, so a point added on it keeps it straight.
+- **What the photo gets** is not that line. `rgbcurve` makes the nodes linear (`uncompensate_middle_grey`) and runs its monotone Hermite through them (`tone_curve::LumaCurve`), as darktable's render does, so read back on lightness axes the rendered curve bends near black, where a small lightness range is a tiny linear one: with one point at (0.47, 0.72) it leaves black at slope 2.7 and has turned to 1.4 by lightness 0.09. The line passes through each point and the ends, and between them it differs from the rendered curve, most near black. The render is held to darktable's (decision 2); making it as the line is shown is for after the migration. With Preserve colours on sum or norm, greys also render other than the rendered curve (T4 and T17, below).
 - **Rows:** T0, T1, T4 to T8, T11, T16 and T17 are tests in `crates/tools/tests/tone_curve.rs`, T4, T5 and T17 for each Preserve colours option, and a switched tool's: T0 off on the corpus too, on at darktable's defaults on the CPU, and version 1's edits ([Results](#results)).
 
 ## Controls
@@ -66,7 +67,7 @@ Rows that measure the tool's output against its input plan the tool's operations
 | --- | --- | --- | --- | --- | --- | --- |
 | T0 | Off; the curve at the identity | Off untouched, kept, or turned off holding values; on with a straight curve | `bind`; the plan's instances and cache keys; the frame | Off: instances, keys and frames as with no edit. Straight: `bind` returns nothing; instances, keys and frames as on at darktable's defaults, `rgbcurve` at its own | Exact | Every image |
 | T1 | Luma's first step | `rgbcurve` at the identity, linked, luminance, explicit | Tool output against its input; frame, ΔE2000 against T0's | No pixel changes beyond the curve's precision | Tool output within 1e-5, relative above 1; frame max ≤ 0.01 (proposed) | Every image |
-| T4 | Luma points | darktable's presets "contrast medium (linear)", "contrast high (linear)" and "contrast compression", and one point at (0.25, 0.35) | Tool output: each pixel's luminance on the axis | Renders as drawn: through each point, and between points as the curve's CPU twin | 2e-4 at the points, 1e-4 between them, in axis units (proposed) | Ramp; 90D |
+| T4 | Luma points | darktable's presets "contrast medium (linear)", "contrast high (linear)" and "contrast compression", and one point at (0.25, 0.35) | Tool output: each pixel's luminance on the axis | Renders through each point, and between points as the curve's CPU twin, `LumaCurve` | 2e-4 at the points, 1e-4 between them, in axis units (proposed) | Ramp; 90D |
 | T5 | Luma points | As T4 | Tool output: each pixel's RGB over its input's | One factor per pixel: hue and saturation are kept | Channel spread ≤ 1e-6 relative, on pixels with luminance over 1e-6 (proposed) | Sweep; chart |
 | T6 | Luma points | Any curve whose points rise left to right | Tool output, on the ramp | Tones keep their order; nothing overshoots between points | Exact order | Ramp |
 | T7 | Adding a point | A point on the identity; a point on each of T4's curves at x 0.1, 0.5 and 0.9 | Tool output, before and after | On the identity, no change from on at darktable's defaults. On a curve, the curve moves by at most 0.01 of the axis anywhere, as the interpolation reshapes the neighbouring segments | 1e-5; 0.01 (proposed; measure before confirming) | Ramp |
@@ -97,7 +98,7 @@ Where a row fails, its proposed bound stays in an ignored test while it is open,
 
 **T4 in detail.** The curves are darktable's "contrast medium (linear)", "contrast high (linear)" and "contrast compression", and the one point at (0.25, 0.35).
 
-- With luminance, max RGB, average RGB and basic power: at most 8.9e-8 of the axis off at the points, the ends included, and 1.8e-7 between them, against the curve the panel draws.
+- With luminance, max RGB, average RGB and basic power: at most 8.9e-8 of the axis off at the points, the ends included, and 1.8e-7 between them, against the rendered curve, `LumaCurve`.
 - With sum RGB and norm RGB: the worst of each curve is 0.073 to 0.19 of the axis with sum and 0.044 to 0.10 with norm, both largest on contrast high.
 
 **T7 in detail.** Adding a point re-derives its neighbours' monotone Hermite tangents, so the segments beside it reshape.
@@ -105,7 +106,7 @@ Where a row fails, its proposed bound stays in an ignored test while it is open,
 - It fails by 0.062 of the axis on contrast compression at 0.5, 0.050 and 0.046 on the one point at 0.5 and 0.9, and 0.0100023 on contrast high at 0.9.
 - At 0.1 it holds on every curve (at most 0.0065), at 0.9 on the other three (at most 0.0064). Medium and high have a point at 0.5 already.
 
-The ignored tests that keep the failing bounds: `t7_adding_a_point_on_a_curve_moves_it_within_its_proposed_bound` and `t4_luma_points_render_as_drawn_with_sum_and_norm`. CI checks T7 on the identity and at 0.1 on every curve, and T4 with the four other options.
+The ignored tests that keep the failing bounds: `t7_adding_a_point_on_a_curve_moves_it_within_its_proposed_bound` and `t4_luma_points_render_as_the_rendered_curve_with_sum_and_norm`. CI checks T7 on the identity and at 0.1 on every curve, and T4 with the four other options.
 
 ## Phases
 
