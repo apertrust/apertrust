@@ -136,6 +136,7 @@ The Crop tool owns all six parameters ([../tools/crop.md](../tools/crop.md)), sw
 - **The follow writes** (rule 13): a margin moved holds the frame at the aspect from that edge, `_aspect_apply` with the edge's grab (`crop.c:772`) then `_commit_box` (`crop.c:324`); either term, written by an Aspect option or a typed ratio, the four margins from `GRAB_HORIZONTAL`; nothing in Freehand, at −1:−1 or where `_aspect_ratio_get` gives no aspect. In crop's input's pixels, `ImageContext::stage`, as darktable's `dt_dev_get_processed_size`.
 - **The flip:** `ratio_d` negated and the frame held at the turned aspect by `_event_key_swap`'s grab, then `_commit_box` (`crop.c:1181-1199`), every margin written.
 - **The typed ratio:** `_event_aspect_presets_changed`'s parser for text no option matches (`crop.c:939-1007`), its terms' larger first, a decimal through `_float_to_fract` and the binary GCD; refused text keeps the aspect, where darktable sets Freehand.
+- **−1:−1:** the tool's default, which the app shows at the last aspect chosen and writes as a crop's first change, as `gui_update` does (`crop.c:1135-1139`); the CLI writes none, as darktable-cli has no GUI to write it.
 - **What is an identity:** 0, 0, 1, 1 at freehand, or at an aspect that is not exact; at an exact aspect an export still aligns. **darktable's defaults for a new instance:** the margins from DefaultUserCrop or 0, 0, 1, 1, and −1:−1.
 
 ## Actions

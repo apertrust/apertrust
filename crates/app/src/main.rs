@@ -61,6 +61,7 @@ mod app;
 mod batch_notice;
 mod closing;
 mod collections;
+mod crop;
 mod cursors;
 mod customise;
 mod dialog_host;
@@ -1281,7 +1282,11 @@ impl App {
             shown: !self.mirror.folder.order().is_empty(),
             waiting: self.mirror.photo.asked().is_some() && !self.mirror.live(),
             editable: takes && self.mirror.live(),
-            tool_actions: actions::tool_action_bits(&self.mirror.values.tools),
+            tool_actions: crop::action_bits(
+                &self.mirror.values.tools,
+                &self.shell.tool_settings,
+                &self.mirror.tool_image(crop::CROP),
+            ),
             view_only: self.view_only(),
             unreadable: options.unreadable,
             discard_why: history::discard_why(options),

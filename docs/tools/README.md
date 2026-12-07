@@ -81,7 +81,7 @@ What changes the frame and corrects the lens: where the pixels land.
 
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
-| Crop | crop | `crop`, camera RGB 24.5 | Background only | Built, switched: its page, the Aspect list with typed ratios and the frame's way up, Size typed, Show guides kept and the Margins group; its cursor on the photo #816 | [page](crop.md), [port](../ports/crop.md) |
+| Crop | crop | `crop`, camera RGB 24.5 | Background only | Built, switched: its page, the Aspect list with typed ratios and the frame's way up, Size typed, Show guides kept, the Margins group, and the last aspect kept across photos; its cursor on the photo #816 | [page](crop.md), [port](../ports/crop.md) |
 | Rotate and perspective | rotate and perspective | `ashift`, camera RGB 15 | Background only | Built, switched: its page, its sliders and choices, the automatic crop's follow writes, the session's uncropped view, Straighten turned on and off by its button and its cursor, and its gestures and crop area, sent and drawn by the app; its structure cursors and Auto the 0.2 follow-up, drawn disabled | [page](rotate-and-perspective.md), [port](../ports/ashift.md) |
 | Orientation | orientation | `flip`, camera RGB 16 | Background only | Built, darktable's page; runs on every photo at auto, the photo's own orientation; its guides and presets to come | [page](orientation.md), [port](../ports/flip.md) |
 | Lens correction | lens correction | `lens`, camera RGB 13 | Background only | Planned (Phase 3), switched; the embedded-metadata method specified (decision 25), Lensfun's later | [port](../ports/lens.md) |
