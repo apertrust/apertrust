@@ -58,8 +58,8 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     }
 }
 
-/// While Crop is off its photo mode's drag starts from its defaults, the whole photo,
-/// with the aspect's terms it keeps, as its Aspect row shows them.
+/// While Crop is off its photo mode's drag starts from its defaults, here the whole
+/// photo, with the aspect's terms it keeps, as its Aspect row shows them.
 #[test]
 fn off_its_frame_is_whole_at_its_terms() {
     let image = ImageContext::full(6000, 4000);

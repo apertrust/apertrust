@@ -93,9 +93,9 @@ pub(crate) fn in_place(tool: &str, values: &mut Controls, settings: &ToolSetting
 
 /// `state` as the page shows it: Crop at −1:−1 at the remembered terms, its Aspect row's
 /// option or Custom, the flip's availability and state and Size worked out for them on
-/// `image`, as the session reports them for those terms, but Size while Crop is off, the
-/// whole stage the session reports, since an off tool does nothing; any other state as it
-/// is.
+/// `image`, as the session reports them for those terms, but Size while Crop is off, its
+/// defaults' window the session reports, a DNG's user crop or else the whole stage, since
+/// an off tool does nothing; any other state as it is.
 pub(crate) fn shown<'a>(
     state: &'a ToolState,
     settings: &ToolSettings,

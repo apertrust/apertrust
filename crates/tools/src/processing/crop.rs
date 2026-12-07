@@ -22,7 +22,8 @@
 //! collapsible group of four sliders.
 //!
 //! It drives `crop`, which an unedited photo does not run, and is switched (decision
-//! 32): off until a command writes a control, then on with darktable's defaults. It owns
+//! 32): off until a command writes a control, then on with darktable's defaults, its
+//! margins a DNG's user crop where the photo has one, else the whole frame. It owns
 //! every parameter of `crop`, each a control under its field name: the margins stored as
 //! their sliders show them, each in percent from its own edge, and the aspect's two
 //! terms, which the Aspect row and the flip write. darktable's `gui_changed` and aspect
@@ -423,6 +424,22 @@ impl ProcessingTool for Crop {
         &DEFINITION
     }
 
+    /// The definition's, but the margins start at a DNG's user crop, as the operation's
+    /// defaults do (darktable's `reload_defaults`), each shown from its own edge: Left the
+    /// user crop's left by 100, Right 100 less its right by 100, and so on. This crate
+    /// cannot call the operation's own, so it is restated here; the tool's tests check
+    /// the two agree.
+    fn defaults(&self, image: &ImageContext) -> Controls {
+        let mut defaults = DEFINITION.defaults();
+        let user_crop = image.camera.as_ref().and_then(|camera| camera.user_crop);
+        if let Some([top, left, bottom, right]) = user_crop {
+            for (margin, value) in every_margin([left, top, right, bottom]).iter() {
+                defaults.set(margin, value.clone());
+            }
+        }
+        defaults
+    }
+
     fn owns(&self) -> &'static [Owned] {
         &OWNS
     }
@@ -685,7 +702,7 @@ impl ProcessingTool for Crop {
         (mode == MODE).then(|| on_photo::gesture(gesture, values, image))?
     }
 
-    /// Its defaults, a whole frame, but the aspect's terms, which its Aspect row shows
+    /// Its defaults, a DNG's user crop or else the whole frame, but the aspect's terms, which its Aspect row shows
     /// while it is off.
     fn off_values(&self, values: &Controls, image: &ImageContext) -> Controls {
         let mut off = self.defaults(image);

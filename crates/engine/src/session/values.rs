@@ -393,7 +393,7 @@ impl Open {
                 let presets = self.presets(*tool, &controls, stage);
                 let readouts = self.readouts(*tool, &values, stage);
                 // An off tool does nothing (decision 32): its fields work out what its
-                // defaults do, Crop's Size the whole stage.
+                // defaults do, Crop's Size a DNG's user crop or else the whole stage.
                 let worked = self.worked(*tool, if enabled { &values } else { &defaults }, stage);
                 let actions = self.actions(*tool, &values, stage);
                 let warnings = self.warnings(*tool, &values, stage);

@@ -30,7 +30,7 @@ use apertrust_color::crop::{clamped, reduce_aligners, region_corner, window};
 use apertrust_plugin::{
     Binding, Domain, Extent, Geometry, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
     Operation, Param, ParamValues, Pass, PipeKind, Prepared, Provenance, Resource, Schema, Slot,
-    Stage,
+    Stage, Value,
 };
 
 /// Generated from `slang/crop.slang`. A window has no continuous parameter to
@@ -221,6 +221,20 @@ impl Operation for Crop {
         &KERNEL
     }
 
+    /// darktable's `reload_defaults`: the margins from a DNG's user crop, its left, top,
+    /// right and bottom applied to crop's input as they are, else the whole frame; the
+    /// aspect −1:−1 either way.
+    fn defaults(&self, image: &ImageContext) -> ParamValues {
+        let mut values = SCHEMA.defaults();
+        let user_crop = image.camera.as_ref().and_then(|camera| camera.user_crop);
+        if let Some([top, left, bottom, right]) = user_crop {
+            for (name, edge) in [("cx", left), ("cy", top), ("cw", right), ("ch", bottom)] {
+                values.set(name, Value::Float(edge));
+            }
+        }
+        values
+    }
+
     /// No pass: the output is the input region, which the planner places at the window
     /// (decision 16).
     fn prepare(
@@ -253,7 +267,7 @@ pub const UNCROPPED: &str = "uncropped";
 
 #[cfg(test)]
 mod tests {
-    use apertrust_plugin::Value;
+    use apertrust_plugin::{Camera, Pattern};
 
     use super::*;
 
@@ -278,12 +292,49 @@ mod tests {
         }
     }
 
+    /// A raw's context whose camera has `user_crop`, top, left, bottom and right.
+    fn dng(user_crop: Option<[f32; 4]>) -> ImageContext {
+        ImageContext {
+            camera: Some(Camera {
+                make: "Leica".to_owned(),
+                model: "Q2".to_owned(),
+                alias: "Q2".to_owned(),
+                width: 3908,
+                height: 2602,
+                cfa: None,
+                black: Pattern {
+                    width: 1,
+                    height: 1,
+                    values: vec![0.0],
+                },
+                white: 16383.0,
+                white_balance: None,
+                xyz_to_camera: None,
+                embedded_matrix: false,
+                crop: [0, 0, 3908, 2602],
+                declared: [0, 0, 3908, 2602],
+                exposure_bias: 0.0,
+                iso: 0.0,
+                linear_response_limit: 1.0,
+                user_crop,
+                lens_correction: None,
+                highlight_preservation: 0.0,
+                orientation: 0,
+                focal_length: 0.0,
+                crop_factor: 0.0,
+            }),
+            ..export()
+        }
+    }
+
     #[test]
     fn defaults_are_the_schemas() {
-        // 0, 0, 1, 1 and −1:−1 on every photo, until a DNG's DefaultUserCrop (#821).
-        let defaults = Crop.defaults(&export());
-        assert_eq!(frame(&defaults), [0.0, 0.0, 1.0, 1.0]);
-        assert_eq!(aspect(&defaults), [-1, -1]);
+        // 0, 0, 1, 1 and −1:−1 on a photo with no DNG's user crop.
+        for image in [export(), dng(None)] {
+            let defaults = Crop.defaults(&image);
+            assert_eq!(frame(&defaults), [0.0, 0.0, 1.0, 1.0]);
+            assert_eq!(aspect(&defaults), [-1, -1]);
+        }
         assert!(!Crop.manifest().default_enabled);
     }
 
@@ -303,6 +354,17 @@ mod tests {
         assert!(Crop.geometry(&cropped, &viewing("crop")).is_none());
         assert!(Crop.geometry(&cropped, &viewing("ashift")).is_some());
         assert!(Crop.geometry(&cropped, &export()).is_some());
+    }
+
+    /// darktable's `reload_defaults`: `cx` the user crop's left, `cy` its top, `cw` its
+    /// right and `ch` its bottom, exactly, with −1:−1.
+    #[test]
+    fn defaults_take_a_dngs_user_crop() {
+        let defaults = Crop.defaults(&dng(Some([0.1, 0.05, 0.9, 0.95])));
+        let margins = ["cx", "cy", "cw", "ch"].map(|name| defaults.float(name));
+        assert_eq!(margins, [0.05, 0.1, 0.95, 0.9]);
+        assert_eq!(aspect(&defaults), [-1, -1]);
+        assert_eq!(Crop.defaults(&dng(None)), Crop.schema().defaults());
     }
 
     #[test]

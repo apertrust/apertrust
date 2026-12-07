@@ -171,7 +171,8 @@ pub fn gesture(
 
 /// The frame's mark ([`Style::Frame`]): its outline through its four corners, from the
 /// top left clockwise, which grabs, and its size over its aspect in its centre; while
-/// Crop is off, `values` none, its defaults', the whole photo with its size and ratio, so
+/// Crop is off, `values` none, its defaults', a DNG's user crop or else the whole photo,
+/// with its size and ratio, so
 /// a drag turns it on.
 pub fn marks(values: Option<&Controls>, image: &ImageContext) -> Vec<Mark> {
     let values = values.map_or_else(|| Crop.defaults(image), Controls::clone);

@@ -17,8 +17,8 @@
 //! Crop's invariants (`docs/tools/crop.md`, Invariants), one test per row, each named
 //! after its row: a switched tool's (decision 32), X0 off, X1 the first step, X2 moved
 //! and reset, X3 the order, X4 the darktable match, X6 identity margins, X7 on at
-//! darktable's defaults; then X8 to X13, the flip, the margins' ranges, Size, the Aspect
-//! options, a typed ratio and the flip's button. X5, on a layer, comes with layers; X13's
+//! darktable's defaults; then X8 to X14, the flip, the margins' ranges, Size, the Aspect
+//! options, a typed ratio, the flip's button and a DNG's user crop. X5, on a layer, comes with layers; X13's
 //! key and X12's field in its error state are the app's
 //! (`crates/app/src/tests/crop.rs`). The small raw and the synthetic sweep run on CI's
 //! software GPUs, the rest on the CPU. The raw.pixls.us corpus runs locally, with
@@ -56,7 +56,7 @@ use apertrust_tools::processing::crop::{
     ASPECT, ASPECTS, CROP, Crop, FLIP, HEIGHT, RATIO_D, RATIO_N, WHOLE, WIDTH, edges,
 };
 use apertrust_tools::processing::orientation::{ORIENTATION, Orientation};
-use apertrust_tools::{ControlValue, Controls, ProcessingTool, PublishedValues, TOOLS};
+use apertrust_tools::{ControlValue, Controls, ProcessingTool, PublishedValues, TOOLS, check};
 
 use common::{Bench, exact, small_raw, sweep};
 use switched::{Frame, Rows};
@@ -681,4 +681,88 @@ fn x13_the_flip_s_button_shows_the_frame_s_way_up() {
     }
     let shortcuts = TOOL.definition().tool.shortcuts;
     assert!(shortcuts.iter().any(|s| s.action == FLIP && s.key == "X"));
+}
+
+// X14: a DNG's user crop.
+
+/// A DNG's context of 6000 × 4000 whose DefaultUserCrop keeps 0.1, 0.05, 0.9, 0.95, top,
+/// left, bottom and right, as `apertrust-raw` reads it after darktable's checks.
+fn dng() -> ImageContext {
+    let mut image = photo(6000, 4000);
+    image.camera.as_mut().unwrap().user_crop = Some([0.1, 0.05, 0.9, 0.95]);
+    image
+}
+
+/// The user crop's edges, left, top, right and bottom.
+const USER_CROP: [f32; 4] = [0.05, 0.1, 0.95, 0.9];
+
+/// Off, untouched or turned off, crop is not planned, so the photo renders whole, as
+/// darktable's does with its module off; the tool's defaults, made explicit, bind the
+/// operation's own, the user crop.
+#[test]
+fn x14_off_a_dng_with_a_user_crop_renders_whole() {
+    let image = dng();
+    assert_eq!(bound(&Edit::default(), &image), None);
+    let mut edit = Edit::default();
+    set_following(&mut edit, "cx", 20.0, &image);
+    edit.enable(TOOL, false).unwrap();
+    assert_eq!(bound(&edit, &image), None);
+    let problems = check::switched_defaults(TOOL, OPERATIONS, &image);
+    assert!(problems.is_empty(), "{problems:?}");
+    let defaults = CropOperation.defaults(&image);
+    close(
+        ["cx", "cy", "cw", "ch"].map(|name| defaults.float(name)),
+        USER_CROP,
+        "the operation's defaults",
+    );
+}
+
+/// Turned on by its first write, the remembered terms as the app writes them, the frame
+/// starts at the user crop: whole in Freehand, its margins unwritten so the operation
+/// keeps its own exactly; fitted to 3:2 by the follow writes, as darktable's `gui_update`
+/// and `_commit_box` fit it, restated in `frame.rs`.
+#[test]
+fn x14_turned_on_the_frame_starts_at_a_dng_s_user_crop() {
+    let image = dng();
+    let mut freehand = Edit::default();
+    let mut terms = Controls::new();
+    terms.set(RATIO_D, ControlValue::Number(0.0));
+    terms.set(RATIO_N, ControlValue::Number(0.0));
+    set_together(&mut freehand, &terms, &image);
+    assert!(freehand.is_on(TOOL));
+    close(frame(&freehand, &image), USER_CROP, "Freehand");
+    // The planner's parameters: what the binding sets over the operation's defaults.
+    let set = switched::bound(&freehand, CROP, &image).unwrap();
+    let schema = CropOperation.schema();
+    let params = schema.resolve_over(&CropOperation.defaults(&image), &set);
+    assert_eq!(
+        apertrust_operations::crop::frame(&params.unwrap()),
+        USER_CROP
+    );
+
+    let mut at_3_2 = Edit::default();
+    terms.set(RATIO_D, ControlValue::Number(3.0));
+    terms.set(RATIO_N, ControlValue::Number(2.0));
+    set_together(&mut at_3_2, &terms, &image);
+    let stage = [6000, 4000];
+    let aspect = aspect([3, 2], stage, stage);
+    let applied = aspect_apply(frame_of(USER_CROP), FrameGrab::HORIZONTAL, aspect, stage);
+    let expected = commit_box(applied, [3, 2], stage);
+    assert_ne!(expected, USER_CROP);
+    close(frame(&at_3_2, &image), expected, "3:2");
+}
+
+/// The tool's reset brings the margins back to the user crop and turns it off, as a reset
+/// to darktable's defaults does.
+#[test]
+fn x14_the_reset_brings_a_dng_s_user_crop_back_and_turns_the_tool_off() {
+    let image = dng();
+    let mut edit = Edit::default();
+    set_following(&mut edit, "cx", 20.0, &image);
+    set_following(&mut edit, "ch", 30.0, &image);
+    assert_ne!(frame(&edit, &image), USER_CROP);
+    edit.reset_tool(TOOL);
+    assert!(!edit.is_on(TOOL));
+    close(frame(&edit, &image), USER_CROP, "reset");
+    assert_eq!(bound(&edit, &image), None);
 }
