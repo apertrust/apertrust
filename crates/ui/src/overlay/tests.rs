@@ -47,8 +47,8 @@ fn a_frame_s_handles_lie_on_its_corners_and_edges() {
 use egui::{Color32, Event, Key, Modifiers, PointerButton, Rect, Shape, pos2, vec2};
 
 use super::{
-    Gaps, Labelled, Near, Overlay, Weight, badge_place, dashes, label_place, outside, snap,
-    square_ends,
+    Gaps, Labelled, Near, Overlay, Weight, badge_place, centred_place, dashes, label_place,
+    outside, snap, square_ends,
 };
 use crate::theme::contrast;
 use crate::{Builtin, Theme};
@@ -237,6 +237,41 @@ fn a_mark_s_label_is_not_drawn_while_the_mark_is_out_of_view() {
     });
     output.drop_without_applying_deltas();
     assert_eq!(drawn, [false, true, false]);
+}
+
+/// A frame's words sit in its centre, moved inside the part shown, 6 points from its
+/// edges, where the centre is near or past one, and drawn only while the frame shows.
+#[test]
+fn a_frame_s_words_sit_in_its_centre_inside_the_part_shown() {
+    let shown = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0));
+    let size = vec2(80.0, 30.0);
+    let centred = centred_place(pos2(200.0, 150.0), size, shown, 6.0);
+    assert_eq!(centred.center(), pos2(200.0, 150.0));
+    let past = centred_place(pos2(420.0, -10.0), size, shown, 6.0);
+    assert_eq!(past.min, pos2(314.0, 6.0));
+    let near = centred_place(pos2(10.0, 290.0), size, shown, 6.0);
+    assert_eq!(near.min, pos2(6.0, 264.0));
+
+    let ctx = egui::Context::default();
+    crate::install(&ctx, Theme::builtin(Builtin::Dark));
+    let mut drawn = Vec::new();
+    let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let photo = Rect::from_min_size(pos2(-400.0, 0.0), vec2(800.0, 300.0));
+        let overlay = Overlay::new(ui.painter(), photo, 1.0);
+        let lines = ["4179 × 2786 px".to_owned(), "3:2".to_owned()];
+        for area in [
+            Rect::from_min_max(pos2(0.1, 0.3), pos2(0.3, 0.6)),
+            Rect::from_min_max(pos2(0.6, 0.3), pos2(0.8, 0.6)),
+        ] {
+            drawn.push(overlay.centred_label(area, &lines, shown));
+        }
+    });
+    output.drop_without_applying_deltas();
+    assert_eq!(drawn[0], None);
+    let words = drawn[1].expect("the frame shows");
+    // The frame runs from 80 to 240 across, 90 to 180 down, on screen.
+    assert!((words.center().x - 160.0).abs() < 1.0, "{words:?}");
+    assert!((words.center().y - 135.0).abs() < 1.0, "{words:?}");
 }
 
 #[test]

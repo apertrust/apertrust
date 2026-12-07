@@ -123,6 +123,7 @@ fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
         shape: Shape::Outline(vec![[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]),
         style: Style::Crop,
         grabs: true,
+        label: None,
     };
     let mut mirror = Mirror::default();
     let with = Some(PhotoModeOn {
@@ -165,11 +166,13 @@ fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
             ]),
             style: Style::Crop,
             grabs: true,
+            label: None,
         },
         Mark {
             shape: Shape::Line([[0.1, 0.7], [0.75, 0.35]]),
             style: Style::Normal,
             grabs: false,
+            label: None,
         },
     ];
     let theme = apertrust_ui::Theme::builtin(which);
@@ -186,7 +189,8 @@ fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
             painter.rect_filled(dark, 0.0, egui::Color32::from_gray(40));
             painter.rect_filled(light, 0.0, egui::Color32::from_gray(210));
             let overlay = apertrust_ui::overlay::Overlay::new(painter, photo, 0.1);
-            super::adjust::paint(&overlay, &marks, None);
+            let words = apertrust_ui::translator(ui.ctx());
+            super::adjust::paint(&overlay, &marks, None, &words, photo);
         });
     harness.run();
     harness.snapshot(name);

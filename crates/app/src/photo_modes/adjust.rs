@@ -43,7 +43,7 @@
 //!   ([`Said`]).
 
 use apertrust_engine::session::photo_modes::{
-    FrameGrab, Keys, LEAST_LINE, Mark, PhotoGesture, Shape, Style, frame_grab,
+    FrameGrab, Keys, LEAST_LINE, Mark, MarkLabel, PhotoGesture, Shape, Style, frame_grab,
 };
 use apertrust_engine::session::{ControlValue, PhotoModeRef, Values};
 use apertrust_tools::{AdjustDef, ProcessingTool, Row};
@@ -401,8 +401,15 @@ fn inside(corners: &[Pos2], at: Pos2) -> bool {
 /// then every mark in the overlay's line, a crop area, a frame and an outline as a closed
 /// outline, a line with a circle at each end, as darktable draws rotate and perspective's
 /// (`ashift.c:4178-4198`, `4269-4285`); then a frame's handles over it, `held` the one a
-/// drag holds ([`held`]).
-pub fn paint(overlay: &Overlay<'_>, marks: &[Mark], held: Option<Grip>) {
+/// drag holds ([`held`]); then each outline's label, its lines in `words`, in its centre,
+/// kept inside `shown`, the part of the photo on screen ([`Overlay::centred_label`]).
+pub fn paint(
+    overlay: &Overlay<'_>,
+    marks: &[Mark],
+    held: Option<Grip>,
+    words: &Translator,
+    shown: Rect,
+) {
     let at = |[x, y]: [f32; 2]| pos2(x, y);
     for mark in marks {
         if let (Shape::Outline(corners), Style::Crop | Style::Frame) = (&mark.shape, mark.style) {
@@ -425,6 +432,24 @@ pub fn paint(overlay: &Overlay<'_>, marks: &[Mark], held: Option<Grip>) {
             overlay.grips(bounds(corners), held);
         }
     }
+    for mark in marks {
+        if let (Shape::Outline(corners), Some(label)) = (&mark.shape, &mark.label) {
+            overlay.centred_label(bounds(corners), &label_lines(label, words), shown);
+        }
+    }
+}
+
+/// `label`'s lines in `words`, each message with its numbers.
+fn label_lines(label: &MarkLabel, words: &Translator) -> Vec<String> {
+    (label.lines.iter())
+        .map(|line| {
+            let mut args = Args::new();
+            for (name, value) in &line.args {
+                args.set(name.clone(), f64::from(*value));
+            }
+            words.text_with(&line.id, Some(&args))
+        })
+        .collect()
 }
 
 /// The box round `corners`, in the photo's coordinates.

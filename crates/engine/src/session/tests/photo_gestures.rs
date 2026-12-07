@@ -269,6 +269,7 @@ fn marks_ride_in_the_fact_as_they_change() {
         shape: photo_modes::Shape::Line([[from, 0.5], [to, 0.5]]),
         style: photo_modes::Style::Normal,
         grabs: false,
+        label: None,
     };
     let events = driven.run([drag(0.25, 0.5, false, false)]);
     assert_eq!(marks(&events), [vec![line(0.25, 0.5)]]);
@@ -475,6 +476,7 @@ fn the_crop_area_follows_the_pointer_on_the_screen() {
                         shape: Shape::Outline(corners),
                         style: Style::Crop,
                         grabs: true,
+                        label: None,
                     },
                 ] => corners.clone(),
                 other => panic!("{other:?}"),

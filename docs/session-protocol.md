@@ -163,12 +163,19 @@ pub struct PhotoModeOn {
     pub marks: Vec<Mark>,
 }
 
-/// One control on the photo: its shape, drawn as which kind of mark, and whether a drag
-/// pressed on it takes hold of it.
+/// One control on the photo: its shape, drawn as which kind of mark, whether a drag
+/// pressed on it takes hold of it, and the words in an outline's centre.
 pub struct Mark {
     pub shape: Shape, // Line([[f32; 2]; 2]) or Outline(Vec<[f32; 2]>)
-    pub style: Style, // Normal, or Crop: the area outside it shaded
+    pub style: Style, // Normal; Crop, the area outside it shaded; Frame, a crop's, with handles
     pub grabs: bool,
+    pub label: Option<MarkLabel>, // none where a client leaves it out
+}
+
+/// Words a client draws in an outline's centre, one line each: a message id of the app's
+/// and its numbers, which the client translates and writes in its locale.
+pub struct MarkLabel {
+    pub lines: Vec<MarkWords>, // MarkWords { id: String, args: Vec<(String, f32)> }
 }
 ```
 

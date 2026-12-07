@@ -367,6 +367,7 @@ impl ProcessingTool for Sample {
                 shape: Shape::Line([from.output, to.output]),
                 style: Style::Normal,
                 grabs: false,
+                label: None,
             }],
             _ => Vec::new(),
         }

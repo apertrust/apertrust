@@ -219,6 +219,24 @@ pub struct Mark {
     pub style: Style,
     /// Whether a press on it grabs it: the move pointer over it.
     pub grabs: bool,
+    /// Words it shows centred in its outline, as Crop's frame its size over its aspect;
+    /// none where a client leaves them out.
+    #[serde(default)]
+    pub label: Option<MarkLabel>,
+}
+
+/// A mark's words, a line each, top to bottom: each a message id a client translates and
+/// its arguments, as `tool-crop-frame-size` with the frame's width and height.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarkLabel {
+    pub lines: Vec<MarkWords>,
+}
+
+/// One line of a [`MarkLabel`]: a message id and its numbers by name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarkWords {
+    pub id: String,
+    pub args: Vec<(String, f32)>,
 }
 
 /// What a mark draws.

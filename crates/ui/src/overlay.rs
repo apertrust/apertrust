@@ -322,6 +322,20 @@ fn badge_place(pointer: Pos2, size: f32, offset: f32, shown: Rect) -> Rect {
     Rect::from_min_size(min, Vec2::splat(size))
 }
 
+/// Where text of `size` centred on `centre` goes, moved inside `shown` with `margin` to
+/// spare, its top-left kept where it is too large to fit, as darktable's `CLAMP`
+/// ([`Overlay::centred_label`]).
+fn centred_place(centre: Pos2, size: Vec2, shown: Rect, margin: f32) -> Rect {
+    let keep = shown.shrink(margin);
+    let min = centre - size / 2.0;
+    let max = keep.max - size;
+    let min = pos2(
+        min.x.min(max.x).max(keep.min.x),
+        min.y.min(max.y).max(keep.min.y),
+    );
+    Rect::from_min_size(min, size)
+}
+
 /// The photo's overlay for one frame: where the photo is on screen, and the painter and
 /// theme every mark is drawn with.
 pub struct Overlay<'a> {
@@ -523,6 +537,51 @@ impl<'a> Overlay<'a> {
         };
         let rect = label_place(near, galley.size(), shown, gaps);
         Some(self.paint_label(rect.min, galley))
+    }
+
+    /// `lines` in the centre of `area`, an area of the photo such as a crop frame, one
+    /// under the other, each centred, in the small text on a plate, `overlay_plate` with
+    /// `shape.radius_large` corners and a spacing's `m` round the text, the first line in
+    /// `overlay_text` and the rest in `overlay_text_secondary`, as the wireframe draws a
+    /// frame's size over its aspect; the plate kept inside `shown`, the part of the photo
+    /// on screen, a spacing's `s` from its edges, as darktable keeps crop's size in the
+    /// window (crop.c 1599–1604). Nothing is drawn while `area` lies wholly outside
+    /// `shown`. Returns where the plate was drawn.
+    pub fn centred_label(&self, area: Rect, lines: &[String], shown: Rect) -> Option<Rect> {
+        let rect = Rect::from_two_pos(self.to_screen(area.min), self.to_screen(area.max));
+        if lines.is_empty() || !rect.intersects(shown) {
+            return None;
+        }
+        let c = &self.t.colors;
+        let font = FontId::proportional(self.t.text.small);
+        let galleys: Vec<_> = (lines.iter().enumerate())
+            .map(|(at, line)| {
+                let colour = if at == 0 {
+                    c.overlay_text
+                } else {
+                    c.overlay_text_secondary
+                };
+                (self.painter).layout_no_wrap(line.clone(), font.clone(), colour)
+            })
+            .collect();
+        let width = galleys.iter().map(|g| g.size().x).fold(0.0, f32::max);
+        let height = galleys.iter().map(|g| g.size().y).sum();
+        let padding = self.t.spacing.m;
+        let plate = vec2(width, height) + Vec2::splat(2.0 * padding);
+        let place = centred_place(rect.center(), plate, shown, self.t.spacing.s);
+        let ppp = self.painter.pixels_per_point();
+        let place = Rect::from_min_size(place.min.round_to_pixels(ppp), place.size());
+        let radius = self.t.shape.radius_large;
+        self.painter.rect_filled(place, radius, c.overlay_plate);
+        let mut top = place.min.y + padding;
+        for galley in galleys {
+            let size = galley.size();
+            let left = place.min.x + padding + (width - size.x) / 2.0;
+            self.painter
+                .galley(pos2(left, top).round_to_pixels(ppp), galley, c.overlay_text);
+            top += size.y;
+        }
+        Some(place)
     }
 
     /// `icon` in `rect`, as large as fits, stroked as the line is: its lines in the line's

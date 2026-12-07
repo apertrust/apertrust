@@ -604,7 +604,9 @@ impl App {
         let painter = ui.painter_at(area);
         let zoom = photo.width() / pixels[0].max(1) as f32;
         let held = adjust::held(ui.ctx());
-        adjust::paint(&Overlay::new(&painter, photo, zoom), marks, held);
+        let words = translator(ui.ctx());
+        let overlay = Overlay::new(&painter, photo, zoom);
+        adjust::paint(&overlay, marks, held, &words, area);
         adjust::name_marks(ui, area, photo, marks);
         for step in gestures {
             let number = self.send_gesture(step.gesture, step.done);
@@ -612,7 +614,6 @@ impl App {
                 (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
             }
         }
-        let words = translator(ui.ctx());
         (self.adjust_said).update(&self.mirror.values, self.mirror.tools(), &words);
         adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
     }

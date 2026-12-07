@@ -912,11 +912,18 @@ fn every_event() -> Vec<Event> {
                         ]),
                         style: photo_modes::Style::Crop,
                         grabs: true,
+                        label: Some(photo_modes::MarkLabel {
+                            lines: vec![photo_modes::MarkWords {
+                                id: "tool-crop-frame-size".to_owned(),
+                                args: vec![("width".to_owned(), 4179.0)],
+                            }],
+                        }),
                     },
                     photo_modes::Mark {
                         shape: photo_modes::Shape::Line([[0.25, 0.5], [0.75, 0.375]]),
                         style: photo_modes::Style::Normal,
                         grabs: false,
+                        label: None,
                     },
                 ],
             }),
