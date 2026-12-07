@@ -70,6 +70,7 @@ crates/app/src/hardware.rs
 crates/app/src/hardware/**
 crates/app/src/restart.rs
 crates/app/src/reveal.rs
+crates/app/src/platform.rs
 crates/app/src/recovery.rs
 crates/app/src/recovery/tests.rs
 crates/app/src/instance.rs

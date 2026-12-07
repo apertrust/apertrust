@@ -16,6 +16,8 @@
 
 //! Showing a file or a folder in the platform's file manager: Finder, File Explorer or the
 //! desktop's, which the Jobs window, Collections and Settings › Storage ask for, and the words for it, "Show in Finder", "Show in Explorer" or "Show in Files".
+//! The file manager is started with [`start`], which `Platform::open_url` shares to start
+//! `xdg-open` for a link on Linux and the BSDs.
 
 use std::path::PathBuf;
 
@@ -61,24 +63,27 @@ pub fn reveal_command(what: &Reveal) -> (&'static str, Vec<std::ffi::OsString>) 
     }
 }
 
-/// Shows `what` in the platform's file manager, started and left to its own: the UI thread
-/// never waits for it.
+/// Shows `what` in the platform's file manager, started with [`start`].
 pub fn reveal(what: &Reveal) {
     let (program, args) = reveal_command(what);
-    match std::process::Command::new(program).args(args).spawn() {
-        Ok(mut child) => {
-            // Reaped by a thread of its own, so it never lingers as a zombie; a failed
-            // call is logged.
-            std::thread::spawn(move || match child.wait() {
-                Ok(status) if !status.success() => {
-                    tracing::warn!(target: "pipe", "the file manager call failed: {status}");
-                }
-                Err(e) => tracing::warn!(target: "pipe", "the file manager call failed: {e}"),
-                Ok(_) => {}
-            });
-        }
-        Err(e) => tracing::warn!(target: "pipe", "cannot show the export in the file manager: {e}"),
+    if let Err(e) = start(program, args) {
+        tracing::warn!(target: "pipe", "cannot show the export in the file manager: {e}");
     }
+}
+
+/// Starts `program` with `args` and leaves it to its own: the UI thread never waits for it.
+/// A thread of its own reaps it, so it never lingers as a zombie, and logs a failed call;
+/// Err where it could not be started.
+pub fn start(program: &'static str, args: Vec<std::ffi::OsString>) -> std::io::Result<()> {
+    let mut child = std::process::Command::new(program).args(args).spawn()?;
+    std::thread::spawn(move || match child.wait() {
+        Ok(status) if !status.success() => {
+            tracing::warn!(target: "pipe", "{program} failed: {status}");
+        }
+        Err(e) => tracing::warn!(target: "pipe", "{program} failed: {e}"),
+        Ok(_) => {}
+    });
+    Ok(())
 }
 
 /// The platform's file manager, for the button's words.

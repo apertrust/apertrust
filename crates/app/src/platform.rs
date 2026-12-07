@@ -30,8 +30,8 @@ use apertrust_display::{CaptionEvent, HitMap, HitTesting};
 use eframe::egui;
 
 use crate::dialog_host::Parent;
-use crate::dialogs;
 use crate::window::{System, TitleBar, run_title_bar};
+use crate::{dialogs, reveal};
 
 /// What the app's frame asks of its platform.
 pub(crate) trait Platform {
@@ -147,9 +147,16 @@ impl Platform for Desktop {
         apertrust_display::reduce_motion
     }
 
-    /// Through egui's `open_url`, which eframe hands to the system's browser at the end of
-    /// the frame.
+    /// Through `xdg-open` on Linux and the BSDs ([`url_command`]), elsewhere through egui's
+    /// `open_url`, which eframe hands to the system's browser at the end of the frame.
     fn open_url(&mut self, url: &str, ctx: &egui::Context) {
+        if let Some((program, args)) = url_command(url) {
+            match reveal::start(program, args) {
+                Ok(()) => return,
+                // No `xdg-open` to start: egui's way may still find a browser.
+                Err(e) => tracing::warn!(target: "control", "cannot start {program}: {e}"),
+            }
+        }
         ctx.open_url(egui::OpenUrl::new_tab(url));
     }
 
@@ -165,5 +172,30 @@ impl Platform for Desktop {
 
     fn caption_events(&mut self) -> Vec<CaptionEvent> {
         (self.hit_testing.as_ref()).map_or_else(Vec::new, HitTesting::take_events)
+    }
+}
+
+/// The program and arguments that open `url` in the system's browser on Linux and the BSDs,
+/// `xdg-open` with the URL as one argument, None on macOS, Windows and Android, where egui's
+/// `open_url` opens it. egui's reaches the `webbrowser` crate, which on Linux splits the
+/// browser's desktop entry's `Exec` line on spaces without its quoting rules, so a quoted
+/// argument there, as in Vivaldi's snap, reaches the browser as a URL; `xdg-open` follows
+/// the desktop's own.
+fn url_command(url: &str) -> Option<(&'static str, Vec<std::ffi::OsString>)> {
+    let desktop = cfg!(all(
+        unix,
+        not(any(target_os = "macos", target_os = "android"))
+    ));
+    desktop.then(|| ("xdg-open", vec![url.into()]))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xdg_open_takes_the_url_as_one_argument() {
+        let url = "https://guide.apertrust.org/1.0/en/browser/?a=1&b=two words";
+        assert_eq!(url_command(url), Some(("xdg-open", vec![url.into()])));
     }
 }
