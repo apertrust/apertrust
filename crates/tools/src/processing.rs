@@ -21,6 +21,7 @@ pub mod agx;
 pub mod colour_balance_rgb;
 pub mod colour_calibration;
 pub mod colour_equalizer;
+pub mod crop;
 pub mod demosaic;
 pub mod exposure;
 pub mod grain;
