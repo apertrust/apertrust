@@ -17,21 +17,10 @@
 use super::super::{hex, write_rgb};
 use super::*;
 
-/// The swatches Settings offers: amber, the dark theme's own accent, then blue, teal, green,
-/// purple and rose at about its lightness in OKLCH.
-const SWATCHES: [(&str, Color32); 6] = [
-    ("amber", Color32::from_rgb(0xDC, 0x70, 0x28)),
-    ("blue", Color32::from_rgb(0x4C, 0x94, 0xEC)),
-    ("teal", Color32::from_rgb(0x00, 0xA8, 0xA2)),
-    ("green", Color32::from_rgb(0x4E, 0xA9, 0x54)),
-    ("purple", Color32::from_rgb(0xA1, 0x7A, 0xDF)),
-    ("rose", Color32::from_rgb(0xDB, 0x66, 0x86)),
-];
-
-/// The swatches, then the colours a person may type at the ends: black and white, nearly
+/// The accents Settings offers besides the theme's own ([`OFFERED_ACCENTS`]), then the colours a person may type at the ends: black and white, nearly
 /// either, greys, sRGB's primaries and secondaries, and a dark blue.
 fn accents() -> Vec<Color32> {
-    let mut accents: Vec<Color32> = SWATCHES.iter().map(|(_, c)| *c).collect();
+    let mut accents: Vec<Color32> = OFFERED_ACCENTS.iter().map(|(_, c)| *c).collect();
     accents.extend(
         [
             0x000000, 0x0A0A0A, 0x404040, 0x808080, 0xC0C0C0, 0xF5F5F5, 0xFFFFFF, 0xFF0000,

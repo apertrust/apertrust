@@ -440,6 +440,17 @@ theme-grey = Grey
 theme-light = Light
 theme-high-contrast = High contrast
 
+## The accents Settings offers, each a swatch: its tooltip and what screen readers hear;
+## first the theme's own, which stands while none is chosen, then those of
+## theme::OFFERED_ACCENTS
+
+accent-theme-default = Theme default
+accent-blue = Blue
+accent-teal = Teal
+accent-green = Green
+accent-purple = Purple
+accent-rose = Rose
+
 ## Counts
 
 photo-count =
@@ -1240,6 +1251,10 @@ settings-number-range-above-to = more than { $min }, up to { $max }
 # Screen-reader names of a number box's − and + buttons. $control is the row's label.
 settings-number-decrease = Decrease { $control }
 settings-number-increase = Increase { $control }
+# The tooltip and screen-reader name of the warning button beside a colour's hex field, as
+# the accent's, while what is typed there is no colour: what to type. #RRGGBB is never
+# translated.
+settings-colour-invalid = Type a colour as #RRGGBB
 # The pages, listed at the dialog's start, and what a page that holds nothing yet says.
 settings-page-general = General
 settings-page-import = Import

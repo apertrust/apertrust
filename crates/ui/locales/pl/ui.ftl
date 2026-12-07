@@ -338,6 +338,13 @@ theme-grey = Szary
 theme-light = Jasny
 theme-high-contrast = Wysoki kontrast
 
+accent-theme-default = Domyślny motywu
+accent-blue = Niebieski
+accent-teal = Morski
+accent-green = Zielony
+accent-purple = Fioletowy
+accent-rose = Różowy
+
 ## Liczności
 
 photo-count =
@@ -974,6 +981,7 @@ settings-number-range-above = więcej niż { $min }
 settings-number-range-above-to = więcej niż { $min }, do { $max }
 settings-number-decrease = Zmniejsz: { $control }
 settings-number-increase = Zwiększ: { $control }
+settings-colour-invalid = Wpisz kolor jako #RRGGBB
 settings-page-general = Ogólne
 settings-page-import = Import
 settings-page-photos = Zdjęcia

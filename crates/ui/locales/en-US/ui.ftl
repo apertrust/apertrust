@@ -59,6 +59,7 @@ folder-cancelled = Reading { $folder } was canceled
 ## Settings
 
 setting-theme-option-grey = Gray
+settings-colour-invalid = Type a color as #RRGGBB
 
 ## About Apertrust
 

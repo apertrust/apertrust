@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Mode;
 
+pub use accent::OFFERED_ACCENTS;
 pub use font_sizes::FontSizes;
 pub use hex::{read_rgb, write_rgb};
 pub use holding::{holding, line_height};

@@ -608,6 +608,8 @@ pub(super) fn rails(ui: &mut Ui, t: &Theme) {
 #[derive(Clone, Debug)]
 pub(super) struct SettingsDemo {
     theme: usize,
+    /// The accent chosen; none for the theme's own, the default.
+    accent: Option<egui::Color32>,
     locale: usize,
     scale: f64,
     marker: usize,
@@ -628,6 +630,7 @@ impl Default for SettingsDemo {
     fn default() -> Self {
         SettingsDemo {
             theme: 0,
+            accent: None,
             locale: 0,
             scale: 110.0,
             marker: 2,
@@ -646,8 +649,8 @@ impl Default for SettingsDemo {
 }
 
 /// Each Settings control in its row, the column at the row's end (`docs/gui.md`, The
-/// Settings dialog): a combo changed from its default and one at it, a slider, two
-/// segmented choices, switches on, off and disabled,
+/// Settings dialog): a combo changed from its default and one at it, the accent's
+/// swatches, a slider, two segmented choices, switches on, off and disabled,
 /// chips, a text area, a number waiting for a restart, a pattern, two texts after a glyph,
 /// a star's and a label's, a folder, a readout and an action; then the switch in each
 /// state.
@@ -657,8 +660,9 @@ impl Default for SettingsDemo {
 )]
 pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo) {
     use crate::components::settings::{
-        Button as SettingButton, Chips, Combo, Folder, Number, Readout, RowGlyph, Search,
-        Segmented as Segments, SettingRow, Slider, Switch as SettingSwitch, Text, TextArea,
+        Button as SettingButton, Chips, Combo, Folder, Number, Picked, Readout, RowGlyph, Search,
+        Segmented as Segments, SettingRow, Slider, Swatch, Swatches, Switch as SettingSwitch, Text,
+        TextArea,
     };
     use crate::components::{ButtonState as State, ColourLabel, Variable};
     let themes = ["Dark", "Grey", "Light", "High contrast"];
@@ -702,6 +706,39 @@ pub(super) fn settings_controls(ui: &mut Ui, t: &Theme, demo: &mut SettingsDemo)
             }
             if out.reset {
                 demo.theme = 0;
+            }
+            let mut row = SettingRow::new("accent", "Accent colour");
+            if demo.accent.is_some() {
+                row = row.changed("theme default");
+            }
+            // The theme's own, then the accents Settings offers, named in the language shown.
+            let words = crate::translator(ui.ctx());
+            let own = words.text("accent-theme-default");
+            let default = Swatch {
+                colour: t.colors.accent,
+                name: &own,
+            };
+            let names =
+                crate::theme::OFFERED_ACCENTS.map(|(id, _)| words.text(&format!("accent-{id}")));
+            let offered: Vec<Swatch> = (crate::theme::OFFERED_ACCENTS.iter().zip(&names))
+                .map(|((_, colour), name)| Swatch {
+                    colour: *colour,
+                    name,
+                })
+                .collect();
+            let out = row.show(ui, |ui| {
+                let shown = demo.accent.unwrap_or(t.colors.accent);
+                Swatches::new("accent", "Accent colour", shown, &offered)
+                    .with_default(default, demo.accent.is_none())
+                    .show(ui)
+            });
+            match out.inner {
+                Some(Picked::Colour(colour)) => demo.accent = Some(colour),
+                Some(Picked::Default) => demo.accent = None,
+                None => {}
+            }
+            if out.reset {
+                demo.accent = None;
             }
             let out = SettingRow::new("locale", "Language").show(ui, |ui| {
                 Combo::new("Language", &locales, Some(demo.locale)).show(ui)
