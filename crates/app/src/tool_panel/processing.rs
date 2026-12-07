@@ -512,12 +512,13 @@ fn preset_row(
         .map(|option| words.text(&messages::preset_option(tool, id, option)))
         .collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    // Custom, in the tool's words for the values where the row says its own.
+    // Custom, in the tool's words for the values where the row says its own, each number
+    // the decimal the tool gave, Crop's 17.3, not the f32's 17.299999 its bits make.
     let custom = match shown.custom.as_ref().filter(|_| row.custom) {
         Some(said) => {
             let mut args = Args::new();
             for (name, value) in said {
-                args.set(name.as_str(), f64::from(*value));
+                args.set(name.as_str(), apertrust_base::settings::written(*value));
             }
             words.text_with(&messages::preset_custom(tool, id), Some(&args))
         }

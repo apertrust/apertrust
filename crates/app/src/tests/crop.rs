@@ -192,6 +192,18 @@ fn an_aspect_option_is_one_change() {
     assert_eq!(harness.state().commands(), []);
 }
 
+/// Custom shows the ratio at darktable's two decimals, 17.30 for a typed 17.3, never the
+/// f32's 17.299999 it holds.
+#[test]
+fn custom_shows_the_ratio_at_two_decimals() {
+    let mut set = AT_3_2;
+    (set[0], set[1]) = (("ratio_d", 173.0), ("ratio_n", 10.0));
+    let harness = crop_bench(&set);
+    let row = harness.get_by_role_and_label(Role::ComboBox, ASPECT_ROW);
+    let shown = row.accesskit_node().value();
+    assert_eq!(shown.as_deref(), Some("173:10  17.30"));
+}
+
 /// A ratio typed in the Aspect list is its two terms, one change, and the last aspect
 /// (X12).
 #[test]
