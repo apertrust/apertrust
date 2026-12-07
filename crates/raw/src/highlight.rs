@@ -241,6 +241,13 @@ fn olympus<R: Read + Seek>(reader: &mut R, exif: &IFD, data: &[u8]) -> Option<Mo
         .map(Mode::OlympusGradation)
 }
 
+/// Where the maker note the Exif IFD `exif` holds starts in the file: what its directories'
+/// offsets are relative to.
+pub(crate) fn olympus_note_start(exif: &IFD) -> Option<u32> {
+    exif.base
+        .checked_add(u32::try_from(exif.get_entry(ExifTag::MakerNotes)?.offset()?).ok()?)
+}
+
 /// The sub-directory `directory` of the Olympus or OM System maker note `data`, which the
 /// Exif IFD `exif` holds, as Exiv2 reads it: CameraSettings (0x2020), RawDevelopment2
 /// (0x2031) or Equipment (0x2010); `None` where the note or the directory does not parse.
@@ -250,9 +257,7 @@ pub(crate) fn olympus_directory<R: Read + Seek>(
     data: &[u8],
     directory: u16,
 ) -> Option<IFD> {
-    let start = exif
-        .base
-        .checked_add(u32::try_from(exif.get_entry(ExifTag::MakerNotes)?.offset()?).ok()?)?;
+    let start = olympus_note_start(exif)?;
     let header: usize = if data.starts_with(b"OLYMPUS\0") {
         12
     } else {

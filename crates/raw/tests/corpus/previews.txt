@@ -24,8 +24,8 @@ Nikon/D850/Nikon-D850-14bit-compressed.NEF | 256x171
 Nikon/Z 6/DSC_0750.NEF | 256x170
 Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossless).NEF | 256x171
 Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossy_High_Efficiency).NEF | 256x171
-OM System/OM-1 Mark II/20mp-12bit.orf | none
-Olympus/E-M1MarkIII/_3160529.ORF | none
+OM System/OM-1 Mark II/20mp-12bit.orf | 256x192
+Olympus/E-M1MarkIII/_3160529.ORF | 256x192
 Panasonic/DC-GH6/1-1.RW2 | 256x192
 Panasonic/DC-S5M2/P1126458_mechanical.RW2 | 256x171
 Panasonic/DC-S5M2/P1126473_96MP.RW2 | 256x171
