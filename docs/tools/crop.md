@@ -28,7 +28,7 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
 - **The margins** are stored as shown, each from its own edge, and the binding converts back in f64, rounded once. A margin's range follows its opposite's, keeping darktable's 1 % (`MIN_CROP_SIZE`, `_update_sliders_and_limit`), so the two never pass each other: a value its opposite's move leaves outside is clamped in the same change, and one a script sends outside is refused.
 - **−1:−1** is darktable's "not set yet", which the operation renders as Freehand and darktable's GUI fills with the last aspect chosen ([The last aspect](#the-last-aspect)).
 
-**The Aspect list** (`Row::Preset`, `aspect`): darktable's 22 aspects in its sorted order, each writing `ratio_d` the first term and `ratio_n` the second, then the follow writes on them (`PresetRow::follows`), the four margins at that aspect, `_aspect_apply(GRAB_HORIZONTAL)` then `_commit_box`. The option shown is the one whose terms are `|ratio_d|` and `ratio_n`, as `gui_update` compares them, else Custom in darktable's `%d:%d %2.2f`. The list takes typed text (`PresetRow::typed`): `x:y` or `x/y`, its terms' larger first, or a decimal through darktable's `_float_to_fract` and binary GCD, so `1.4` gives 7:5, written as both terms in one `SetControls`; text darktable refuses sends nothing, the field drawn in its error state with darktable's words until the text changes, the focus leaves or another photo opens.
+**The Aspect list** (`Row::Preset`, `aspect`): darktable's 22 aspects in its sorted order, each writing `ratio_d` the first term and `ratio_n` the second, then the follow writes on them (`PresetRow::follows`), the four margins at that aspect, `_aspect_apply(GRAB_HORIZONTAL)` then `_commit_box`. The option shown is the one whose terms are `|ratio_d|` and `ratio_n`, as `gui_update` compares them, else Custom in darktable's `%d:%d %2.2f`. The list takes typed text (`PresetRow::typed`): `x:y` or `x/y`, its terms' larger first, or a decimal through darktable's `_float_to_fract` and binary GCD, so `1.4` gives 7:5, written as both terms in one `SetControls`; text darktable refuses sends nothing, the field drawn in its error state with darktable's words until another change in the Tools panel, the focus leaves the row or another photo opens; an undo or redo leaves it.
 
 **The frame's way up** (`flip`, the Aspect row's end item, `Face::Either`): a landscape frame where the window, in pixels of crop's input, is at least as wide as tall, else a portrait one; a press, or X, negates `ratio_d` and holds the frame at the turned aspect, darktable's `_event_key_swap` then `_commit_box`, as one `SetControls`. Disabled in Freehand, and at −1:−1 only where the last aspect chosen is Freehand: a new crop shows the remembered aspect, and the flip, the button and X alike, turns it.
 
@@ -40,9 +40,9 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
 
 darktable keeps the last aspect chosen in its darktablerc and writes it into a crop at −1:−1 as it shows the module (`gui_update`, `crop.c:1135-1139`). Apertrust keeps it in `tools.crop.ratio_d` and `ratio_n` (`docs/settings.md`, A tool's settings):
 
-- **Written** as an Aspect option or a typed ratio changes the aspect, by the terms' magnitudes, so the flip is never remembered; 0:0, Freehand, by the header's reset, as `gui_reset` does.
+- **Written** as an Aspect option or a typed ratio changes the aspect, by the terms' magnitudes, so the flip is never remembered; 0:0, Freehand, by the header's reset, as `gui_reset` does. A term `--conf` sets holds for that run, as every `--conf` setting does (decision 43): neither an Aspect option nor the reset changes it.
 - **Shown:** a crop at −1:−1 shows the remembered terms, its Aspect option and flip worked out for them, and Size too while it is on; off, Size stays the photo's whole size.
-- **Read:** a crop's first write at −1:−1, from any control, the flip, Size or the rocker, but never a control's reset, which writes nothing, starts with `SetControl` of both terms at the remembered values, in the same change and history step; the engine reads no settings (decision 43).
+- **Read:** a crop's first write at −1:−1, a control's change, the flip, Size or the rocker turning it on, starts with the remembered terms in the same change and history step: `SetControl` of both before it in one `Step`, or added to its `SetControls` where it lacks them. An Aspect option writes its own terms, as does a typed ratio; a control's reset, the tool's reset and the tool turned off write none, as darktable's reset at the default changes nothing. The engine reads no settings (decision 43).
 - **The CLI** reads none: `apertrust-cli edit FILE --set crop.cx=10` leaves −1:−1, rendered as Freehand, as darktable-cli does.
 
 ## Sliders against darktable
@@ -66,11 +66,11 @@ A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the f
 | X1 | The first step: a control written at its default | darktable's new instance; the frame no edit's, its plan without crop | Exact | The small raw |
 | X2 | Each control moved and reset: each margin to 10 %, 3:2, 16:9, a typed 7:5, the flip; reset control by control and by the header | Each changes the frame; one control's reset keeps the tool on; the header's reset turns it off, rendering as no edit | Exact | The small raw; the 90D (`#[ignore]`) |
 | X3 | Two margins in either order, in Freehand | The same frame | Exact | The small raw; the 90D (`#[ignore]`) |
-| X4 | The golden cases' values set through the tool | The operation's parameters as the sidecars give them | One f32 step | CPU |
-| X6 | Identity margins at any aspect | In the viewport a no-op; in an export a no-op but for an exact aspect's alignment: mire1 at 3:2 exports 3906 × 2602 from x 1 | Exact | CPU; `crop-3-2-whole` |
+| X4 | The values of `crop-3-2`, `crop-freehand` and `crop-square-0094` set through the tool | The operation's parameters as the sidecars give them | One f32 step | CPU |
+| X6 | Identity margins at any aspect | In the viewport a no-op; in an export a no-op but for an exact aspect's alignment: mire1 at 3:2 exports 3906 × 2602 from x 0, `modify_roi_in`'s unaligned corner | Exact | CPU; `crop-3-2-whole` |
 | X7 | On at its defaults | Binds the operation's own (`check::switched_defaults`) | Exact | CPU |
 | X8 | The flip twice | `ratio_d` back exactly; each press darktable's frame | darktable's alignment | CPU |
-| X9 | A margin against its opposite | Left at 80 with Right at 30 clamped to 69 as Right moves; a value a script sends outside refused; a sidecar's clamped on reading | Exact | CPU |
+| X9 | A margin against its opposite | With Right at 30, Left's range ends at 69 and a value past it is refused, as a script's is; a sidecar's Left 80 and Right 30 clamped on reading to 69 and 19 | Exact | CPU |
 | X10 | Size | The export's size before any resize at 3:2, 16:9, 7:5 and Freehand, upright and turned; 1920 typed at 16:9 gives 1920 × 1080 within the alignment, about the frame's centre; in Freehand a width keeps the height, Top and Bottom not written; 9000 held to the photo; 0, −5 and 1.5 refused | Exact | CPU |
 | X11 | An Aspect option | 3:2 and 16:9 write darktable's margins, restated; the original image on a landscape and a portrait photo | Exact | CPU |
 | X12 | A typed ratio | `7:5`, `5/7`, `1.4` and `1,4` give 7:5; `0:3` and `3:0` refused as "number:number", `abc` and `3:` as "a positive number"; in the panel nothing sent, the field in its error state | Exact | CPU; the panel in kittest |
@@ -83,7 +83,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/crop.rs`, the tool's sou
 | Row | Result |
 | --- | --- |
 | X0, X1, X2, X3 | Hold, exactly, on the small raw |
-| X4 | Holds for every crop golden case; `crop-square-0094`'s right edge one f32 step from the sidecar's, which no f32 margin reaches |
+| X4 | Holds for `crop-3-2`, `crop-freehand` and `crop-square-0094`; `crop-square-0094`'s right edge one f32 step from the sidecar's, which no f32 margin reaches |
 | X6 | Holds; `crop-3-2-whole` against darktable-cli: mean 0, max 0, 3906 × 2602, 3.7 ms a render (min 3.0) |
 | X7 to X13 | Hold |
 

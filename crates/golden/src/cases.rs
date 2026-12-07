@@ -1141,7 +1141,8 @@ pub const CASES: &[Case] = &[
         tolerance: CROP,
     },
     // The whole frame at 3:2, which only the export's alignment trims: 3908 by 2602 to
-    // 3906 by 2602 from x 1, darktable's `modify_roi_out` (`docs/tools/crop.md`, X6).
+    // 3906 by 2602, darktable's `modify_roi_out`, read from x 0, `modify_roi_in`'s
+    // unaligned corner (`docs/tools/crop.md`, X6).
     Case {
         name: "crop-3-2-whole",
         operation: "crop",

@@ -217,7 +217,7 @@ stateDiagram-v2
 
 Off, it renders as no edit, and so does Kept, off with the values it keeps ([0115](../decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)). On, every control it was not given takes darktable's default, or the value it kept.
 
-Built for the Tone equalizer, Colour balance RGB, RGB primaries, Haze removal, Vignetting, Soften and Grain, each at version 2, and Crop, switched from its first version (`ProcessingDefinition::switched`). A version 1 edit migrates on where it rendered something, its values as they were, and off, its values dropped, where it rendered nothing. The other tools marked switched in the tables are switched as they are built. The Tone curve, darktable's rgbcurve, off on a new photo, is switched at version 2 too (decision 115): a version 1 edit migrates on where its curve was not straight, the only edit version 1 rendered, and off, its values dropped, where it was.
+Built for the Tone equalizer, Colour balance RGB, RGB primaries, Haze removal, Vignetting, Soften and Grain, each at version 2, and Crop, switched from its first version (`ProcessingDefinition::switched`). A version 1 edit of the tools switched at version 2 migrates on where it rendered something, its values as they were, and off, its values dropped, where it rendered nothing. The other tools marked switched in the tables are switched as they are built. The Tone curve, darktable's rgbcurve, off on a new photo, is switched at version 2 too (decision 115): a version 1 edit migrates on where its curve was not straight, the only edit version 1 rendered, and off, its values dropped, where it was.
 
 **A tool on by default** (decision 115):
 

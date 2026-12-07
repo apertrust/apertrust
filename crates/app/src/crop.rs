@@ -20,8 +20,9 @@
 //! remembered (`crop.c:1031-1032`). A crop at −1:−1, a new one, is shown at them, and its
 //! first write starts with them, as darktable's `gui_update` writes them in before any
 //! callback runs (`crop.c:1135-1139`); the header's reset sets them to 0:0, Freehand, as
-//! `gui_reset` does (`crop.c:1126-1127`). The engine reads no settings (decision 43): the
-//! app sends them as the crop's own writes.
+//! `gui_reset` does (`crop.c:1126-1127`), but where `--conf` sets them, which holds for
+//! the run (decision 43). The engine reads no settings (decision 43): the app sends them
+//! as the crop's own writes.
 
 use std::borrow::Cow;
 

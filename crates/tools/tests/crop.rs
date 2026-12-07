@@ -314,7 +314,8 @@ fn x4_the_golden_cases_values_bind_to_darktable_s_parameters() {
 /// The whole frame at each aspect: in the viewport no window at any; in an export none in
 /// Freehand, at the original image and at an aspect whose aligners are not exact, and at
 /// an exact one the alignment's trim alone, at most 15 pixels a side, as
-/// `modify_roi_out` trims it: mire1 at 3:2 exports 3906 × 2602 from x 1.
+/// `modify_roi_out` trims it: mire1 at 3:2 exports 3906 × 2602, placed at x 1 by
+/// `modify_roi_out` and read from x 0, `modify_roi_in`'s unaligned corner.
 #[test]
 fn x6_identity_margins_are_a_no_op_but_for_the_export_s_alignment() {
     let export = photo(3908, 2602);
