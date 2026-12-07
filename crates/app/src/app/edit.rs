@@ -87,6 +87,7 @@ impl App {
                 | Change::Enable { .. }
                 | Change::ApplyPreset { .. }
                 | Change::Typed { .. }
+                | Change::Field { .. }
                 | Change::Action { .. }
                 | Change::Step(_)
                 | Change::Preset { .. }
@@ -112,9 +113,9 @@ impl App {
         if let Some(why) = cursors::ended_by(&change, self.mirror.pickers.active(), open) {
             self.photo_mode_off(why, ctx);
         }
-        // A row's refusal of typed text lasts until another change, or until the focus
-        // leaves the row ([`App::tools_panel`]).
-        if !matches!(change, Change::Typed { .. }) {
+        // A row's refusal of typed text, or a field's of a typed value, lasts until another
+        // change, or until the focus leaves the row ([`App::tools_panel`]).
+        if !matches!(change, Change::Typed { .. } | Change::Field { .. }) {
             self.panels.forget_refusal();
         }
         match change {
@@ -152,6 +153,10 @@ impl App {
             // as a button's writes are, one change; refused, the row shows why until another
             // change.
             Change::Typed { tool, preset, text } => self.typed(tool, preset, &text, ctx),
+            // A value typed in a worked field: what the tool writes for it, sent as a
+            // button's writes are, one change; refused, the field shows why until another
+            // change.
+            Change::Field { tool, field, value } => self.field(tool, field, value, ctx),
             Change::Toggle { tool, shift } => {
                 let mut tools = self
                     .mirror
@@ -280,6 +285,38 @@ impl App {
             Some(Ok(Err(why))) => {
                 let focused = ctx.memory(|memory| memory.focused());
                 self.panels.refuse(tool, preset, why, focused);
+            }
+            // The tool's code never takes the UI thread down.
+            Some(Err(_)) | None => {}
+        }
+    }
+
+    /// `value`, typed in `tool`'s worked field `field`: the controls the tool's `field`
+    /// writes for it on the values shown, sent as a button's writes are, one change;
+    /// refused, the field shows why until another change, or until the focus moves on from
+    /// the widget that had it as the value came.
+    fn field(&mut self, tool: &'static str, field: &'static str, value: f32, ctx: &egui::Context) {
+        let image = self.mirror.tool_image(tool);
+        let state = (self.mirror.values.tools.iter()).find(|state| state.tool == tool);
+        let values = state
+            .map(crate::mirror::pending::values)
+            .unwrap_or_default();
+        let written = (self.tool(tool)).map(|found| {
+            catch_unwind(AssertUnwindSafe(|| {
+                found.field(field, value, &values, &image)
+            }))
+        });
+        match written {
+            Some(Ok(Ok(controls))) => {
+                // Accepted, it ends the refusal the field showed.
+                self.panels.forget_refusal();
+                for (control, value, done) in tool_panel::line_rows::gesture(Some(&controls)) {
+                    self.set_control(tool, control, value, done);
+                }
+            }
+            Some(Ok(Err(why))) => {
+                let focused = ctx.memory(|memory| memory.focused());
+                self.panels.refuse_worked(tool, field, why, focused);
             }
             // The tool's code never takes the UI thread down.
             Some(Err(_)) | None => {}

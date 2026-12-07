@@ -255,6 +255,10 @@ pub enum DefinitionError {
     ToolbarIcon(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("more than {MOST_ON_TOOLBAR} toolbar items on a processing tool")]
     ToolbarItems,
+    #[error("a default shortcut names {0:?}, none of the tool's actions or a menu's button")]
+    UnknownShortcutAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the default shortcut of {0} has no key")]
+    ShortcutKey(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two cursors are called {0}")]
     DuplicateCursor(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the cursor {0} names no photo mode of the tool, a picker or an Adjust one")]
@@ -273,6 +277,8 @@ pub enum DefinitionError {
     CursorOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a utility declares cursors, which a utility has none of until the Colour readout's")]
     UtilityCursors,
+    #[error("a utility declares default shortcuts, which only a processing tool's actions have")]
+    UtilityShortcuts,
     #[error(
         "a utility's row edits, by {0}: a utility holds settings, labels, groups and custom rows naming no control"
     )]
@@ -286,7 +292,7 @@ pub enum DefinitionError {
     #[error("a utility's ↺ is a registry action's, its own or none, never a processing tool's")]
     UtilityHeader,
     #[error(
-        "the fields row {0}: not two or three number settings kept under keys, each once, with a separator before each but the first, in a utility"
+        "the fields row {0}: not two or three fields with a separator before each but the first, each once, a utility's number settings kept under keys or a processing tool's worked values"
     )]
     Fields(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the fact {0} is a utility's read-only row, never a processing tool's")]

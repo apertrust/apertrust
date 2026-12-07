@@ -59,6 +59,8 @@ pub struct ValueField<'a> {
     range: RangeInclusive<f64>,
     step: f64,
     look: Option<FieldLook>,
+    /// Whether it is drawn in its error state, its number in `error`.
+    refused: bool,
 }
 
 impl<'a> ValueField<'a> {
@@ -75,6 +77,7 @@ impl<'a> ValueField<'a> {
             range,
             step: 0.0,
             look: None,
+            refused: false,
         }
     }
 
@@ -102,6 +105,13 @@ impl<'a> ValueField<'a> {
     /// decimal separator, the point or the language's own; a paste taken whole or refused.
     pub fn number_only(mut self) -> Self {
         self.number_only = true;
+        self
+    }
+
+    /// Drawn in its error state, its number in `error`, as where the caller refused the
+    /// value last typed in it; what is typed is taken as ever.
+    pub fn refused(mut self) -> Self {
+        self.refused = true;
         self
     }
 
@@ -292,7 +302,11 @@ impl<'a> ValueField<'a> {
             .frame(Frame::NONE.inner_margin(padding))
             .align(egui::Align2::RIGHT_CENTER)
             .font(font)
-            .text_color(look.colour)
+            .text_color(if self.refused {
+                t.colors.error
+            } else {
+                look.colour
+            })
             .desired_width(rect.width());
         // egui makes a text field a control high at least, which would take the slider's
         // strip under it from the pointer; and its selection and cursor are the accent's

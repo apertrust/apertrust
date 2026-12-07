@@ -24,8 +24,8 @@
 use std::collections::BTreeSet;
 
 use crate::definition::{
-    ControlKind, End, GroupKind, LineStart, ProcessingDefinition, Reset, Row, SettingRow, Slider,
-    Unit, Word,
+    ControlKind, End, FieldOf, Fields, GroupKind, LineStart, ProcessingDefinition, Reset, Row,
+    SettingRow, Slider, Unit, Word,
 };
 use crate::utility::UtilityDefinition;
 
@@ -352,6 +352,33 @@ pub fn computed(tool: &str, id: &str) -> [String; 2] {
     ["label", "promise"].map(|part| format!("tool-{tool}-computed-{id}-{part}"))
 }
 
+/// A worked field's name, its folded row's label, and its tooltip
+/// ([`crate::FieldOf::Worked`]): `tool-<tool>-worked-<field>` and `-promise`.
+pub fn worked(tool: &str, field: &str) -> [String; 2] {
+    let name = format!("tool-{tool}-worked-{field}");
+    let promise = format!("{name}-promise");
+    [name, promise]
+}
+
+/// Why a tool refused the value typed in its worked field `field`, `why` one of the field's
+/// refusals ([`crate::FieldOf::Worked`]): `tool-<tool>-worked-<field>-refused-<why>`.
+pub fn worked_refusal(tool: &str, field: &str, why: &str) -> String {
+    format!("tool-{tool}-worked-{field}-refused-{why}")
+}
+
+/// A processing tool's line of fields' words, then each of its worked fields' name,
+/// promise and refusals ([`FieldOf::Worked`]).
+fn line_of_fields(tool: &str, fields: &Fields) -> Vec<String> {
+    let mut ids = vec![fields.words.to_owned()];
+    for field in fields.fields {
+        if let FieldOf::Worked { id, refusals } = field.of {
+            ids.extend(worked(tool, id));
+            ids.extend(refusals.iter().map(|r| worked_refusal(tool, id, r)));
+        }
+    }
+    ids
+}
+
 /// A readout's text `text` and its tooltip ([`crate::ReadoutDef`]):
 /// `tool-<tool>-readout-<readout>-<text>`, its number `$value`, and `-promise`.
 pub fn readout(tool: &str, readout: &str, text: &str) -> [String; 2] {
@@ -509,7 +536,8 @@ pub fn unit_value(unit: Unit) -> String {
 /// setting's words and options, with each option's promise where a picker's words follow
 /// the setting, each action's words, each control's label, full name and promise, each
 /// option, each view's coordinate's label, full name and promise, as a control's, each
-/// preset row's label, full name, promise and options, each unit it uses, Custom if it
+/// preset row's label, full name, promise and options, each line of fields' words and
+/// each of its worked fields' name, promise and refusals, each unit it uses, Custom if it
 /// has a preset row, the patches' words if it has patches, a reference row's if it has
 /// one, each picker's words its button and the viewer bar use ([`picker_words`]), and
 /// each cursor's name and, unless its picker's words follow a setting, how to use it,
@@ -592,6 +620,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
                 }
             }
             Row::Computed(computed) => ids.extend(self::computed(tool, computed.id)),
+            Row::Fields(fields) => ids.extend(line_of_fields(tool, fields)),
             Row::Guides => ids.extend(GUIDES.map(str::to_owned)),
             Row::Patches { .. } => ids.extend(PATCHES.map(str::to_owned)),
             Row::Reference { .. } => ids.extend(REFERENCE.map(str::to_owned)),
@@ -643,6 +672,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         let units = definition.controls.iter().map(|c| c.unit);
         if units
             .chain(coordinates().map(|c| c.unit))
+            .chain(definition.fields().map(|f| f.unit))
             .any(|u| u == Some(used))
         {
             ids.push(unit(used));

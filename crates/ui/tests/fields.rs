@@ -16,8 +16,8 @@
 
 //! The fields row (decision 107; `docs/gui.md`, Line rows and end items): its fields
 //! sharing the line's width, its fold below its least width and only there, its labels
-//! folded, a disabled field, the group screen readers hear, the Tab order and a typed
-//! value reported once; and the gallery's Fields row, photographed at twice the size.
+//! folded, a disabled field, a refused one, the group screen readers hear, the Tab order
+//! and a typed value reported once; and the gallery's Fields row, photographed at twice the size.
 //! Accepted with `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test fields`, reviewed
 //! like a golden image.
 
@@ -40,6 +40,8 @@ struct State {
     given: bool,
     least: f32,
     reported: Vec<(usize, f64)>,
+    /// Why the width's value last typed was refused, if it was.
+    refused: Option<&'static str>,
 }
 
 /// Export's size in pixels as a fields row `width` points wide.
@@ -50,6 +52,7 @@ fn row(width: f32, given: bool) -> Harness<'static, State> {
         given,
         least: 0.0,
         reported: Vec::new(),
+        refused: None,
     };
     let mut harness = harness()
         .with_size(egui::vec2(640.0, 120.0))
@@ -62,10 +65,11 @@ fn row(width: f32, given: bool) -> Harness<'static, State> {
                 if state.given {
                     height = height.disabled("Set by --conf for this run");
                 }
-                let fields = [
-                    RowField::new("Width", state.values[0], 0.0..=100_000.0).unit("px"),
-                    height,
-                ];
+                let mut width = RowField::new("Width", state.values[0], 0.0..=100_000.0).unit("px");
+                if let Some(why) = state.refused {
+                    width = width.refused(why);
+                }
+                let fields = [width, height];
                 ui.allocate_ui(egui::vec2(state.width, 100.0), |ui| {
                     ui.set_width(state.width);
                     let row = FieldsRow::new(egui::Id::unique("size"), "Size in pixels", &fields);
@@ -164,6 +168,35 @@ fn a_disabled_field_takes_no_typing_and_says_why() {
     harness.run();
     assert!(harness.state().reported.is_empty());
     assert_eq!(harness.state().values[1], 1365.0);
+}
+
+/// A field whose value last typed the caller refused says why in its tooltip, and still
+/// takes typing.
+#[test]
+fn a_refused_field_says_why_and_still_takes_typing() {
+    const WHY: &str = "Not a whole number above 0";
+    let mut harness = row(296.0, false);
+    harness.state_mut().refused = Some(WHY);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::TextInput, WIDTH)
+        .hover();
+    harness.run();
+    assert!(harness.query_by_label_contains(WHY).is_some());
+    harness
+        .get_by_role_and_label(Role::TextInput, WIDTH)
+        .focus();
+    harness.run();
+    harness.event(Event::Text("4096".to_owned()));
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state().reported, [(0, 4096.0)]);
+    // Not refused, it says nothing of it.
+    let mut plain = row(296.0, false);
+    plain.get_by_role_and_label(Role::TextInput, WIDTH).hover();
+    plain.run();
+    assert!(plain.query_by_label_contains(WHY).is_none());
 }
 
 #[test]

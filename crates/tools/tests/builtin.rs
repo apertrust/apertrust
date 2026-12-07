@@ -869,6 +869,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        shortcuts: &[],
         lives: apertrust_tools::Lives::ToolsPanel,
     },
     version: 1,

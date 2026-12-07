@@ -22,8 +22,8 @@
 use apertrust_base::settings::Kind;
 use apertrust_engine::session::ControlValue;
 use apertrust_tools::{
-    ControlKind, Fact, Fields, Group, GroupKind, LineStart, Row, SettingRow, ToolDefinition, Word,
-    messages,
+    ControlKind, Fact, FieldOf, Fields, Group, GroupKind, LineStart, Row, SettingRow,
+    ToolDefinition, Word, messages,
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -136,6 +136,19 @@ pub trait Rows {
     /// for a setting not kept yet, drawn disabled at its default.
     fn setting(&self, row: &SettingRow) -> Option<(ControlValue, bool)> {
         tool_setting(self.settings(), self.definition().id, row)
+    }
+
+    /// The value its worked field `field` shows ([`FieldOf::Worked`]), as the session
+    /// reports it, and whether it takes typing; none where the tool works none out, drawn
+    /// disabled. A utility works out none.
+    fn worked(&self, _field: &str) -> Option<(f32, bool)> {
+        None
+    }
+
+    /// Why the tool refused the value last typed in its worked field `field`, in its
+    /// words, while the app keeps the refusal.
+    fn worked_refused(&self, _field: &str) -> Option<String> {
+        None
     }
 
     /// The options of its choice setting `row` that cannot be chosen now, by index, and
@@ -354,42 +367,74 @@ fn draw_kind(ui: &mut egui::Ui, rows: &dyn Rows, row: &Row, top: f32, changes: &
     }
 }
 
-/// A line of a utility's settings as fields (decision 107), Export's `[w] × [h] px`: each
-/// field its setting's value as the page shows it, named by its words with its unit, its
-/// tooltip a setting row's ([`setting_tips`]), and drawn disabled, that tooltip its reason,
-/// where the page says it is not live, as where `--conf` gives it. A value typed is
-/// reported as [`Change::Setting`] by its key, rounded to the decimals the field shows.
+/// The most a worked field takes typed ([`FieldOf::Worked`]), from 0: every whole number
+/// an f32 holds exactly, so a value the tool cannot take reaches the tool, which refuses
+/// it, rather than being clamped; no lower, so the line's least width is measured from 0.
+const WORKED: f32 = 16_777_216.0;
+
+/// A line of fields (decision 107): a utility's settings, Export's `[w] × [h] px`, or values
+/// a processing tool works out ([`FieldOf::Worked`]). A setting's field shows its value as
+/// the page shows it, named by its words with its unit, its tooltip a setting row's
+/// ([`setting_tips`]), and is drawn disabled, that tooltip its reason, where the page says
+/// it is not live, as where `--conf` gives it; a value typed is reported as
+/// [`Change::Setting`] by its key, rounded to the decimals the field shows. A worked field
+/// shows the whole number the page reports for it ([`Rows::worked`]), named by its words
+/// ([`messages::worked`]), drawn disabled where the page reports none or the photo takes no
+/// edit, and in its error state where the tool refused the value last typed
+/// ([`Rows::worked_refused`]); a value typed is reported as [`Change::Field`] as typed.
 fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut Vec<Change>) {
     /// What a field shows, owned for the row to borrow.
     struct Shown {
         name: String,
         unit: Option<String>,
         tip: Option<String>,
+        refused: Option<String>,
         live: bool,
         value: f64,
         range: (f32, f32),
+        decimals: u8,
     }
     let (words, tool) = (page.words(), page.definition().id);
     let shown: Vec<Shown> = (fields.fields.iter())
         .map(|field| {
-            let setting = &field.setting;
-            let [_, full, _] = messages::setting_row(tool, setting);
-            let (value, live) = page
-                .setting(setting)
-                .unwrap_or_else(|| (setting.default(), false));
-            Shown {
-                name: full.map(|id| words.text(&id)).unwrap_or_default(),
-                unit: field.unit.map(|unit| words.text(&messages::unit(unit))),
-                tip: setting_tips(page, setting).0,
-                live,
-                value: match value {
-                    ControlValue::Number(value) => widen(value),
-                    _ => 0.0,
-                },
-                range: match setting.kind {
-                    ControlKind::Number { min, max, .. } => (min, max),
-                    _ => (0.0, 0.0),
-                },
+            let unit = field.unit.map(|unit| words.text(&messages::unit(unit)));
+            match &field.of {
+                FieldOf::Setting(setting) => {
+                    let [_, full, _] = messages::setting_row(tool, setting);
+                    let (value, live) = page
+                        .setting(setting)
+                        .unwrap_or_else(|| (setting.default(), false));
+                    Shown {
+                        name: full.map(|id| words.text(&id)).unwrap_or_default(),
+                        unit,
+                        tip: setting_tips(page, setting).0,
+                        refused: None,
+                        live,
+                        value: match value {
+                            ControlValue::Number(value) => widen(value),
+                            _ => 0.0,
+                        },
+                        range: match setting.kind {
+                            ControlKind::Number { min, max, .. } => (min, max),
+                            _ => (0.0, 0.0),
+                        },
+                        decimals: setting.decimals,
+                    }
+                }
+                &FieldOf::Worked { id, .. } => {
+                    let [name, promise] = messages::worked(tool, id).map(|id| words.text(&id));
+                    let (value, live) = page.worked(id).unwrap_or((0.0, false));
+                    Shown {
+                        name,
+                        unit,
+                        tip: Some(promise),
+                        refused: page.worked_refused(id),
+                        live,
+                        value: widen(value),
+                        range: (0.0, WORKED),
+                        decimals: 0,
+                    }
+                }
             }
         })
         .collect();
@@ -397,12 +442,15 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
         .map(|(field, shown)| {
             let (min, max) = shown.range;
             let mut row = parts::RowField::new(&shown.name, shown.value, widen(min)..=widen(max))
-                .decimals(usize::from(field.setting.decimals));
+                .decimals(usize::from(shown.decimals));
             if let Some(before) = field.before {
                 row = row.before(before.text());
             }
             if let Some(unit) = &shown.unit {
                 row = row.unit(unit);
+            }
+            if let Some(why) = &shown.refused {
+                row = row.refused(why);
             }
             match (&shown.tip, shown.live) {
                 (tip, false) => row = row.disabled(tip.as_deref().unwrap_or_default()),
@@ -414,15 +462,23 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
         .collect();
     let name = words.text(fields.words);
     let id = egui::Id::unique(("fields row", tool, fields.id));
-    if let Some((at, typed)) = parts::FieldsRow::new(id, &name, &row).show(ui) {
-        let (setting, (min, max)) = (&fields.fields[at].setting, shown[at].range);
-        changes.push(Change::Setting {
+    let Some((at, typed)) = parts::FieldsRow::new(id, &name, &row).show(ui) else {
+        return;
+    };
+    let (min, max) = shown[at].range;
+    changes.push(match fields.fields[at].of {
+        FieldOf::Setting(setting) => Change::Setting {
             tool,
             setting: setting.key.unwrap_or(setting.id),
             value: ControlValue::Number(shown_as(typed, setting.decimals, min, max)),
             done: true,
-        });
-    }
+        },
+        FieldOf::Worked { id, .. } => Change::Field {
+            tool,
+            field: id,
+            value: typed as f32,
+        },
+    });
 }
 
 /// What a setting's row says over it, in the page's words: its tooltip, the page's for it

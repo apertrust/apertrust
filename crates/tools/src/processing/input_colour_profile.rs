@@ -212,6 +212,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
     version: 1,

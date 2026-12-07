@@ -20,7 +20,7 @@ use super::{
     ChoiceStyle, DefinitionError, Field, Fields, Published, SettingRow, Slider, Unit, Widget,
 };
 #[cfg(doc)]
-use super::{Control, MOST_IN_SUBMENU, PresetRow, ProcessingDefinition};
+use super::{Control, FieldOf, MOST_IN_SUBMENU, PresetRow, ProcessingDefinition};
 
 /// One tab of the panel. A titled tab with no rows has nothing behind it yet: the panel
 /// draws it disabled, as an action that cannot run is, saying it is to come.
@@ -112,9 +112,11 @@ pub enum Row {
     Setting(SettingRow),
     /// Two or three compact fields on one line, sharing its width, with no label of its
     /// own (decision 107), as Export's `[w] × [h] px`: below the width its fields need, it
-    /// folds into one labelled row each. Its fields are a utility's settings, by their
-    /// keys; [`ProcessingDefinition::check`] refuses it until Lens correction's port brings
-    /// fields of controls ([`DefinitionError::Fields`]). It is no control.
+    /// folds into one labelled row each. A utility's fields are its settings, by their
+    /// keys; a processing tool's are values it works out ([`FieldOf::Worked`]), as Crop's
+    /// Size is planned to be (#815), [`ProcessingDefinition::check`] refusing its
+    /// settings' until Lens correction's port brings fields of controls
+    /// ([`DefinitionError::Fields`]). It is no control.
     Fields(Fields),
     /// One line, darktable's widgets packed in a box (decision 107): a start, a readout in
     /// the label's place, and end items, of any shape:
@@ -563,7 +565,7 @@ impl Row {
     }
 
     /// The setting rows the row shows itself: a setting row's, or a line of fields' one a
-    /// field; none for any other row, a group's and a mode's being their rows'.
+    /// setting's field; none for any other row, a group's and a mode's being their rows'.
     pub fn setting_rows(&self) -> impl Iterator<Item = &SettingRow> {
         let (one, fields): (Option<&SettingRow>, &[Field]) = match self {
             Row::Setting(setting) => (Some(setting), &[]),
@@ -571,7 +573,7 @@ impl Row {
             _ => (None, &[]),
         };
         one.into_iter()
-            .chain(fields.iter().map(|field| &field.setting))
+            .chain(fields.iter().filter_map(|field| field.of.setting()))
     }
 
     /// The rows inside a group or a mode's rows, a control's or a setting's; none for any

@@ -39,6 +39,7 @@ fn with(rows: &'static [Row]) -> UtilityDefinition {
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "sample",
@@ -186,6 +187,18 @@ fn a_utility_s_header_has_no_tool_reset_and_may_have_presets() {
     let mut presets = with(&[]);
     presets.tool.presets = true;
     assert_eq!(presets.check(), Ok(()));
+}
+
+/// A utility declares no default shortcuts: its actions are the registry's own, which hold
+/// their keys (decision 98).
+#[test]
+fn a_utility_has_no_default_shortcut() {
+    let mut keyed = with(&[]);
+    keyed.tool.shortcuts = &[crate::ShortcutDef {
+        action: "undo",
+        key: "U",
+    }];
+    assert_eq!(keyed.check(), Err(DefinitionError::UtilityShortcuts));
 }
 
 /// A utility's cursors wait for the Colour readout's design (`docs/cursors.md`).
@@ -535,7 +548,7 @@ const DEEP: SettingRow = SettingRow {
 /// `setting` as a field, with `before` before it.
 const fn field(setting: SettingRow, before: Option<crate::Separator>) -> crate::Field {
     crate::Field {
-        setting,
+        of: crate::FieldOf::Setting(setting),
         before,
         unit: Some(crate::Unit::Pixels),
     }
@@ -601,6 +614,15 @@ fn a_line_of_fields_holds_two_or_three_number_settings_under_keys() {
     let keyless = SettingRow { key: None, ..HIGH };
     let unkept = [field(WIDE, None), field(keyless, Some(Times))];
     assert_eq!(fields(&unkept).check(), refused);
+    // A value worked out, which only a processing tool does.
+    let worked = crate::Field {
+        of: crate::FieldOf::Worked {
+            id: "high",
+            refusals: &[],
+        },
+        ..field(HIGH, Some(Times))
+    };
+    assert_eq!(fields(&[field(WIDE, None), worked]).check(), refused);
 }
 
 /// A utility holds each fact once among its facts, in its groups or out of them, and

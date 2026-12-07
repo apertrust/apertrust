@@ -183,6 +183,7 @@ pub const IMPORT: UtilityDefinition = UtilityDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        shortcuts: &[],
         lives: Lives::ImportSheet,
     },
     icon: "import",

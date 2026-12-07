@@ -33,8 +33,8 @@
 //!   groups to come and the tool's end, the Summary with the Export button.
 
 use crate::{
-    ControlKind, Field, Fields, Group, GroupKind, Reset, Row, Separator, SettingRow, SettingWords,
-    Tab, ToolDefinition, Track, Unit, Widget, Word,
+    ControlKind, Field, FieldOf, Fields, Group, GroupKind, Reset, Row, Separator, SettingRow,
+    SettingWords, Tab, ToolDefinition, Track, Unit, Widget, Word,
 };
 
 use super::{UtilityDefinition, item};
@@ -184,12 +184,12 @@ const SIZE_IN_PIXELS: Fields = Fields {
     words: "export-size-pixels",
     fields: &[
         Field {
-            setting: side("width", "export.size.width", &WIDTH),
+            of: FieldOf::Setting(side("width", "export.size.width", &WIDTH)),
             before: None,
             unit: Some(Unit::Pixels),
         },
         Field {
-            setting: side("height", "export.size.height", &HEIGHT),
+            of: FieldOf::Setting(side("height", "export.size.height", &HEIGHT)),
             before: Some(Separator::Times),
             unit: Some(Unit::Pixels),
         },
@@ -418,6 +418,7 @@ pub const EXPORT: UtilityDefinition = UtilityDefinition {
         // Export… and Export Again for the Toolbar (decision 92).
         toolbar: &[item("export", "export"), item("export-again", "export")],
         cursors: &[],
+        shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
     icon: "export",

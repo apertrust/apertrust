@@ -136,6 +136,7 @@ fn values() -> Values {
             warnings: Vec::new(),
             turned: false,
             stage: None,
+            worked: Vec::new(),
         }],
         settings: Vec::new(),
         edited: false,

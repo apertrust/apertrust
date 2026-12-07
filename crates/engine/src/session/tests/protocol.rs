@@ -780,6 +780,16 @@ fn every_event() -> Vec<Event> {
                 }],
                 turned: true,
                 stage: None,
+                worked: vec![
+                    WorkedState {
+                        id: "width",
+                        value: Some(1920.0),
+                    },
+                    WorkedState {
+                        id: "height",
+                        value: None,
+                    },
+                ],
             }],
             settings: vec![Setting {
                 operation: "rawprepare",

@@ -88,11 +88,25 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         warnings: Vec::new(),
         turned: false,
         stage: None,
+        worked: Vec::new(),
     };
     state.presets = presets(tool, &state);
     report_availability(tool, &mut state);
     report_readouts(tool, &mut state);
+    report_worked(tool, &mut state);
     state
+}
+
+/// Each value the tool's lines of fields work out as the session reports it for the
+/// values `state` shows on the sample photo.
+pub(crate) fn report_worked(tool: &dyn ProcessingTool, state: &mut ToolState) {
+    let (image, values) = (testing::image(), values(state));
+    state.worked = (tool.definition().worked())
+        .map(|id| apertrust_engine::session::WorkedState {
+            id,
+            value: tool.worked(id, &values, &image),
+        })
+        .collect();
 }
 
 /// Each readout of the tool's lines of pickers as the session reports it for the values
@@ -551,6 +565,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
         menus: &[],
         toolbar: &[],
         cursors: &[],
+        shortcuts: &[],
         lives: apertrust_tools::Lives::ToolsPanel,
     },
     version: 1,

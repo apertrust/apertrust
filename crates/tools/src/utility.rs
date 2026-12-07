@@ -82,7 +82,8 @@ impl UtilityDefinition {
     /// following a choice setting of its own, shown outside them and wherever they show,
     /// for options it has, with rows of their own; what it titles a group of its page, and
     /// what opens at first a collapsible group with rows; no cursors, until the Colour
-    /// readout's design; its toolbar items each naming an action, once, with an icon, any
+    /// readout's design; no default shortcuts, its actions being the registry's own, which
+    /// hold their keys; its toolbar items each naming an action, once, with an icon, any
     /// number of them ([`check_toolbar`]); and its context menu items held to a tool's limits
     /// ([`check_menus`]).
     pub fn check(&self) -> Result<(), DefinitionError> {
@@ -129,6 +130,9 @@ impl UtilityDefinition {
         if !tool.cursors.is_empty() {
             return Err(DefinitionError::UtilityCursors);
         }
+        if !tool.shortcuts.is_empty() {
+            return Err(DefinitionError::UtilityShortcuts);
+        }
         // Its toolbar items have no limit: History offers the edit's six (decision 92).
         check_toolbar(tool.toolbar, None, &[])?;
         check_menus(tool.menus)
@@ -160,12 +164,14 @@ impl UtilityDefinition {
                         DefinitionError::DuplicateSetting,
                     )?;
                 }
-                // Its fields' settings are the utility's, each once among them all.
+                // Its fields' settings are the utility's, each once among them all; a
+                // utility works out no value.
                 Row::Fields(fields) => {
                     fields.check()?;
                     once(&mut seen.fields, fields.id, DefinitionError::Fields)?;
                     for field in fields.fields {
-                        if !seen.settings.insert(field.setting.id) {
+                        let id = field.of.setting().map(|setting| setting.id);
+                        if !id.is_some_and(|id| seen.settings.insert(id)) {
                             return Err(DefinitionError::Fields(fields.id));
                         }
                     }
@@ -330,6 +336,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "histogram",
@@ -384,6 +391,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
                 item("copy-apply-parts", "copy"),
             ],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "history",
@@ -418,6 +426,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             // View › Collections, its tab chosen (decision 92).
             toolbar: &[item("show-collections", "library")],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "library",
@@ -447,6 +456,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             menus: &[],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "info",
@@ -476,6 +486,7 @@ pub const UTILITIES: &[UtilityDefinition] = &[
             menus: &[option(Section::HISTORY, 100, "create-style")],
             toolbar: &[],
             cursors: &[],
+            shortcuts: &[],
             lives: crate::Lives::ToolsPanel,
         },
         icon: "swatch-book",

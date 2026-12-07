@@ -69,6 +69,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
                 menus: &[],
                 toolbar: &[],
                 cursors: &[],
+                shortcuts: &[],
                 lives: crate::Lives::ToolsPanel,
             },
             version: 1,

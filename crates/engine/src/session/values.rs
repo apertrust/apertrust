@@ -17,7 +17,8 @@
 //! The open photo's values (decision 28), what [`Event::Values`] tells of each tool: its
 //! controls with their ranges and the options the photo lists (decision 30), its rows on
 //! the photo (decision 88), what an operation computes from it (decision 87), its preset
-//! rows, readouts, actions and warnings (decision 107) and its lossless views.
+//! rows, readouts, actions and warnings (decision 107), the values its lines of fields
+//! work out and its lossless views.
 //!
 //! [`Event::Values`]: super::Event::Values
 
@@ -32,7 +33,7 @@ use apertrust_tools::{Base, ControlKind, Controls, Mark, ProcessingTool, Setting
 
 use super::{
     ActionState, ComputedState, ControlState, CoordinateState, Open, PresetState, ReadoutState,
-    StyleState, ToolState, Values, WarningState, photo_mode,
+    StyleState, ToolState, Values, WarningState, WorkedState, photo_mode,
 };
 use crate::edit::{self, Edit, panic_message};
 use crate::pipeline::{self, Limits, Pipe};
@@ -45,6 +46,8 @@ pub(super) struct Failed {
     pub(super) presets: BTreeSet<&'static str>,
     /// The tools whose readouts panicked.
     pub(super) readouts: BTreeSet<&'static str>,
+    /// The tools whose worked fields panicked.
+    pub(super) worked: BTreeSet<&'static str>,
     /// The tools whose actions' availability panicked (decision 107).
     pub(super) actions: BTreeSet<&'static str>,
     /// The tools whose warnings' check panicked (decision 107).
@@ -389,6 +392,7 @@ impl Open {
                 edited |= tool_edited || toggled;
                 let presets = self.presets(*tool, &controls, stage);
                 let readouts = self.readouts(*tool, &values, stage);
+                let worked = self.worked(*tool, &values, stage);
                 let actions = self.actions(*tool, &values, stage);
                 let warnings = self.warnings(*tool, &values, stage);
                 let views = self.views(*tool, &controls, &values, stage);
@@ -420,6 +424,7 @@ impl Open {
                     warnings,
                     turned: false,
                     stage,
+                    worked,
                 }
             })
             .collect();
@@ -586,6 +591,39 @@ impl Open {
                     id: readout.id,
                     readout: None,
                 })
+                .collect()
+        })
+    }
+
+    /// Each value the tool's lines of fields work out while its controls hold `values`,
+    /// every control, the edit's over the defaults, on the photo's image context with its
+    /// stage. Should the tool's code panic, each reads none, and a warning says so once for
+    /// the photo.
+    fn worked(
+        &mut self,
+        tool: &dyn ProcessingTool,
+        values: &Controls,
+        stage: Option<[u32; 2]>,
+    ) -> Vec<WorkedState> {
+        let image = self.image.with_stage(stage);
+        let definition = tool.definition();
+        let read = catch_unwind(AssertUnwindSafe(|| {
+            (definition.worked())
+                .map(|id| WorkedState {
+                    id,
+                    value: tool.worked(id, values, &image),
+                })
+                .collect()
+        }));
+        read.unwrap_or_else(|panic| {
+            let id = definition.tool.id;
+            // The values are reported after every change: once is enough.
+            if self.failed.worked.insert(id) {
+                let message = panic_message(panic.as_ref());
+                tracing::warn!(target: "pipe", "tool {id}'s fields worked out none: {message}");
+            }
+            (definition.worked())
+                .map(|id| WorkedState { id, value: None })
                 .collect()
         })
     }

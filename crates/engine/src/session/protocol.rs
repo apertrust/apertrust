@@ -1190,6 +1190,22 @@ pub struct ToolState {
     /// tool, and where the operations before it cannot be worked out.
     #[serde(default)]
     pub stage: Option<[u32; 2]>,
+    /// Every value its lines of fields work out ([`apertrust_tools::FieldOf::Worked`]),
+    /// in the page's order, as the tool's `worked` gives it for the values reported, on
+    /// the photo's image context with its stage: Crop's Size. A client writes a value typed
+    /// in one through the tool's `field`, as `SetControl`s.
+    #[serde(default)]
+    pub worked: Vec<WorkedState>,
+}
+
+/// A value a line of fields works out ([`apertrust_tools::FieldOf::Worked`]): what the
+/// tool's `worked` gives for the values reported, on the photo's image context; `None`
+/// where it gives none, or panics, the field drawn disabled.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorkedState {
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub id: Id,
+    pub value: Option<f32>,
 }
 
 /// A warning at a slider's end ([`apertrust_tools::End::Warning`]): whether it shows on

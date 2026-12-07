@@ -75,6 +75,7 @@ pub(crate) fn report(exposure: f32, through: u64) -> Values {
             warnings: Vec::new(),
             turned: false,
             stage: None,
+            worked: Vec::new(),
         }],
         settings: Vec::new(),
         edited: exposure != 0.0,

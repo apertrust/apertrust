@@ -116,7 +116,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 - **`apertrust-tools`:**
   - `Row::Line`, `LineStart` and `End` replace `Row::Pickers`, `Row::Buttons`, `Row::Action`, `Quad` and `Button`; Slider, Choice, Toggle and Setting gain `end`.
   - The checks carry over: each picker in one place, a label never beside a readout, a line's label id unique among the tool's groups, `tabs` refused as an action id.
-  - `Row::Fields`, its `Field`s and `Separator`, a utility's number settings, refused in a processing tool (`DefinitionError::Fields`) until Lens correction's port.
+  - `Row::Fields`, its `Field`s and `Separator`, a utility's number settings, refused in a processing tool (`DefinitionError::Fields`) until Lens correction's port; a processing tool's values it works out (`FieldOf::Worked`, `ProcessingTool::worked` and `field`, built for Crop's Size, #815).
   - Later, in order: end items' availability; `Published` with `ProcessingDefinition::publishes`, `ProcessingTool::publish` and an action's `reads`; `ProcessingTool::warning`; `Compute` with `ProcessingTool::apply`; `View`; Adjust photo modes in `ProcessingDefinition::adjust`, their cursors in `ToolDefinition::cursors` and `CursorGroup::Geometry` ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)); a tab strip's end items; `Picker::once`, with RGB levels.
 - **The engine:** the published facts given to an action; the compute command and the view command with its fact, each with its first tool.
 - **`apertrust-ui`:** a line row drawing a start and end items; the warning sign in a slider's quad place; the fields row and its folding; buttons at a tab strip's end.

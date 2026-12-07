@@ -151,6 +151,15 @@ pub enum Change {
         preset: &'static str,
         text: String,
     },
+    /// A value typed in a worked field of a line of fields
+    /// ([`apertrust_tools::FieldOf::Worked`]): the app sends what the tool's `field` writes
+    /// for it on the values shown as `SetControl`s, one change, or keeps the tool's refusal
+    /// for the field.
+    Field {
+        tool: &'static str,
+        field: &'static str,
+        value: f32,
+    },
     /// The section opened or closed: the app's own state; `shift`, Shift held on the
     /// header, does the opposite of Open one processing tool at a time.
     Toggle { tool: &'static str, shift: bool },
@@ -209,10 +218,20 @@ pub const GROUP_OPEN: bool = false;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Panels {
     tabs: BTreeMap<&'static str, usize>,
-    /// The tool's refusal of the text last typed in a preset row, by tool and row, with
-    /// the widget that had the focus as it came, the row: shown as the row's error state
-    /// until another change or the focus leaves that widget.
-    refused: Option<(&'static str, &'static str, Typed, Option<egui::Id>)>,
+    /// The tool's refusal of the text last typed in a preset row, or of the value last
+    /// typed in a worked field, by tool and where it was typed, with the widget that had
+    /// the focus as it came, the row: shown as the row's or the field's error state until
+    /// another change or the focus leaves that widget.
+    refused: Option<(&'static str, Typing, Typed, Option<egui::Id>)>,
+}
+
+/// Where a tool refused what was typed ([`Panels`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Typing {
+    /// A preset row, by its id.
+    Preset(&'static str),
+    /// A worked field of a line of fields, by its id ([`apertrust_tools::FieldOf::Worked`]).
+    Worked(&'static str),
 }
 
 impl Panels {
@@ -230,7 +249,18 @@ impl Panels {
     /// Why `tool` refused the text last typed in its preset row `preset`, if it did.
     pub fn refused(&self, tool: &str, preset: &str) -> Option<Typed> {
         self.refused
-            .filter(|&(at, row, ..)| at == tool && row == preset)
+            .filter(|&(at, typing, ..)| {
+                at == tool && matches!(typing, Typing::Preset(row) if row == preset)
+            })
+            .map(|(_, _, why, _)| why)
+    }
+
+    /// Why `tool` refused the value last typed in its worked field `field`, if it did.
+    pub fn refused_worked(&self, tool: &str, field: &str) -> Option<Typed> {
+        self.refused
+            .filter(|&(at, typing, ..)| {
+                at == tool && matches!(typing, Typing::Worked(id) if id == field)
+            })
             .map(|(_, _, why, _)| why)
     }
 
@@ -243,7 +273,20 @@ impl Panels {
         why: Typed,
         focused: Option<egui::Id>,
     ) {
-        self.refused = Some((tool, preset, why, focused));
+        self.refused = Some((tool, Typing::Preset(preset), why, focused));
+    }
+
+    /// Keeps `why`, the tool's refusal of the value typed in its worked field `field`,
+    /// while `focused`, the widget with the focus as it came, keeps it: none where the
+    /// field let it go with Enter, so until another widget takes it.
+    pub fn refuse_worked(
+        &mut self,
+        tool: &'static str,
+        field: &'static str,
+        why: Typed,
+        focused: Option<egui::Id>,
+    ) {
+        self.refused = Some((tool, Typing::Worked(field), why, focused));
     }
 
     /// Ends the refusal shown once the focus has left the row it came to: `focused`, the
@@ -254,7 +297,7 @@ impl Panels {
         }
     }
 
-    /// Ends the refusal shown, as any change but typed text does.
+    /// Ends the refusal shown, as any change but typed text or a typed value does.
     pub fn forget_refusal(&mut self) {
         self.refused = None;
     }
