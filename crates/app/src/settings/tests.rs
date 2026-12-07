@@ -29,6 +29,9 @@ use crate::actions::{ActionId, Keymap, Shortcut};
 use crate::testing::actions::registry;
 use crate::testing::settings::Folder;
 
+/// An accent chosen in place of the theme's.
+const BLUE: Color32 = Color32::from_rgb(0x2F, 0x80, 0xED);
+
 /// Settings with every field off its default.
 #[expect(
     clippy::too_many_lines,
@@ -37,6 +40,7 @@ use crate::testing::settings::Folder;
 fn everything() -> Settings {
     Settings {
         theme: Builtin::HighContrast,
+        accent: Some(BLUE),
         locale: Some(Locale::Pl),
         scale: 1.3,
         mode: Mode::Touch,
@@ -276,6 +280,8 @@ fn the_schema_s_defaults_are_those_the_app_had() {
         Settings::default(),
         Settings {
             theme: Builtin::Dark,
+            // The theme's own.
+            accent: None,
             locale: None,
             scale: 1.0,
             // The platform's: Touch on Android, Standard where the tests run (decision 94).
@@ -468,6 +474,7 @@ fn every_key_is_written_byte_for_byte_as_before() {
 # keys it does not know stay.
 
 version = 2
+accent = \"#2F80ED\"
 locale = \"pl\"
 scale = 1.3
 theme = \"high-contrast\"
@@ -1640,6 +1647,86 @@ fn the_background_follows_the_theme_until_one_is_chosen() {
     let (_, settings) = Keeper::open_with(folder.storage(), &overrides);
     assert_eq!(settings.viewer.background, Some(Background::White));
     assert!(conf(&["viewer.background=grey"]).is_err());
+}
+
+/// The accent is the theme's own until one is chosen, kept as `#RRGGBB` once it is,
+/// read back at the next start, and removed from the file by its reset, the theme's own
+/// again then and at the next start.
+#[test]
+fn the_accent_is_kept_as_rrggbb_and_its_reset_removes_it() {
+    let folder = Folder::new("accent-kept");
+    let (mut keeper, settings) = Keeper::open(folder.storage());
+    assert_eq!(settings.accent, None);
+    let settings = keeper.apply(&settings, "accent", Some(&"#2F80ED".into()));
+    assert_eq!(settings.accent, Some(BLUE));
+    keeper.flush();
+    assert!(folder.text().contains("\naccent = \"#2F80ED\"\n"));
+    // The next start.
+    let (mut keeper, settings) = Keeper::open(folder.storage());
+    assert_eq!(settings.accent, Some(BLUE));
+    let settings = keeper.apply(&settings, "accent", None);
+    assert_eq!(settings.accent, None);
+    keeper.flush();
+    assert!(!folder.text().contains("accent"), "{}", folder.text());
+    let (_, settings) = Keeper::open(folder.storage());
+    assert_eq!(settings.accent, None);
+    // A frame's accent is written upper case, as the theme files write theirs, and read
+    // in either case.
+    let written = Folder::new("accent-written");
+    let yellow = Color32::from_rgb(0xAB, 0xCD, 0x0F);
+    let changed = Settings {
+        accent: Some(yellow),
+        ..Settings::default()
+    };
+    change(&written, &changed);
+    assert!(written.text().contains("\naccent = \"#ABCD0F\"\n"));
+    let (read_, names) = read("version = 2\naccent = \"#abcd0f\"\n");
+    assert_eq!((read_.accent, names.as_slice()), (Some(yellow), &[][..]));
+}
+
+/// An accent that is no `#RRGGBB`, a colour with its alpha among them, is warned of and
+/// the theme's own used, as any value that cannot be read gets its default; it stays in
+/// the file until the user changes it. `--conf` gives one for the run.
+#[test]
+fn an_accent_that_is_no_rrggbb_is_warned_of_and_stays() {
+    for text in ["\"teal\"", "\"#2F80ED80\"", "\"#2F80E\"", "3"] {
+        let (settings, names) = read(&format!("version = 2\naccent = {text}\n"));
+        assert_eq!((settings.accent, names), (None, vec!["accent".to_owned()]));
+    }
+    let folder = Folder::new("accent-unreadable");
+    std::fs::write(folder.settings(), "version = 2\naccent = \"teal\"\n").expect("written");
+    let (_, settings) = Keeper::open(folder.storage());
+    change(
+        &folder,
+        &Settings {
+            scale: 1.5,
+            ..settings.clone()
+        },
+    );
+    let table: Table = folder.text().parse().expect("TOML");
+    assert_eq!(table["accent"].as_str(), Some("teal"));
+    change(
+        &folder,
+        &Settings {
+            accent: Some(BLUE),
+            ..settings
+        },
+    );
+    let table: Table = folder.text().parse().expect("TOML");
+    assert_eq!(table["accent"].as_str(), Some("#2F80ED"));
+
+    let overrides = conf(&["accent=#2F80ED"]).expect("read");
+    let (_, settings) = Keeper::open_with(Folder::new("accent-conf").storage(), &overrides);
+    assert_eq!(settings.accent, Some(BLUE));
+    let overrides = conf(&["accent=teal"]).expect("a text");
+    let (keeper, settings) =
+        Keeper::open_with(Folder::new("accent-conf-teal").storage(), &overrides);
+    assert_eq!(settings.accent, None);
+    let warned = warnings(&keeper.store);
+    assert_eq!(
+        warned.iter().map(|(from, _)| *from).collect::<Vec<_>>(),
+        [CONF_FLAG]
+    );
 }
 
 /// `--conf` sets the app's settings and the engine's for the run, over the file: what

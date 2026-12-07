@@ -87,6 +87,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use std::path::Path;
 use std::time::Duration;
 
+mod accent;
 mod arrows_kept;
 mod benches;
 mod bottom_sheet;

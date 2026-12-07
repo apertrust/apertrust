@@ -29,6 +29,7 @@ impl Shell {
     pub(crate) fn to_settings(&self, ctx: &egui::Context) -> Settings {
         Settings {
             theme: self.theme,
+            accent: self.accent,
             locale: self.kept_locale,
             scale: ctx.zoom_factor(),
             mode: self.mode,
@@ -74,14 +75,17 @@ impl Shell {
     }
 
     /// Takes in what the Settings dialog's rows show of `settings` and shows it in the main
-    /// window, `ctx`'s: the theme, the language, the interface's size and mode, the sliders'
-    /// marker, the menu button, the system's title bar, the tab names, what the wheel does
-    /// over the Tools panel, whether one processing tool is open at a time, square
-    /// thumbnails, whether Export asks before overwriting and the display's profile. The
-    /// engine's settings are the session's at its next start, and nothing of the shell's.
+    /// window, `ctx`'s: the theme and its accent, the language, the interface's size and
+    /// mode, the sliders' marker, the menu button, the system's title bar, the tab names,
+    /// what the wheel does over the Tools panel, whether one processing tool is open at a
+    /// time, square thumbnails, whether Export asks before overwriting and the display's
+    /// profile. The engine's settings are the session's at its next start, and nothing of
+    /// the shell's.
     pub(crate) fn follow(&mut self, settings: &Settings, ctx: &egui::Context) {
-        if settings.theme != self.theme {
+        // Made again from the theme as written, whichever of the two changed.
+        if (settings.theme, settings.accent) != (self.theme, self.accent) {
             self.theme = settings.theme;
+            self.accent = settings.accent;
             apertrust_ui::set_theme(ctx, self.look());
         }
         if settings.locale != self.kept_locale {

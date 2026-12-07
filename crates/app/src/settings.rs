@@ -166,11 +166,13 @@ use apertrust_ui::components::{
     ScopeView, Sort, ThumbnailSize, ToolsPanelPosition,
 };
 use apertrust_ui::{Builtin, Locale, Mode};
+use eframe::egui::Color32;
 
 use apertrust_export::settings::registry::EXPORT_ASK_BEFORE_OVERWRITE;
 
 use crate::export::Values;
 use crate::import::cards::CardConnected;
+use crate::palette;
 use registry::*;
 
 mod keeper;
@@ -219,6 +221,9 @@ pub mod registry {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub theme: Builtin,
+    /// The accent chosen in place of the theme's, `accent`; None for the theme's own, and
+    /// for a text that is no `#RRGGBB`, which stays in the file ([`crate::palette`]).
+    pub accent: Option<Color32>,
     /// The language the user chose; None follows the system's.
     pub locale: Option<Locale>,
     /// The interface's scale, egui's zoom factor on top of the system's.
@@ -439,6 +444,7 @@ impl Default for Settings {
         let channels = SCOPES_CHANNELS.default();
         Settings {
             theme: THEME.default(),
+            accent: None,
             locale: None,
             scale: SCALE.default(),
             mode: INTERFACE_MODE.default(),
@@ -499,6 +505,7 @@ impl Settings {
         let shown = store.get(&SCOPES_CHANNELS);
         Settings {
             theme: store.get(&THEME),
+            accent: store.get(&ACCENT).as_deref().and_then(palette::read_accent),
             locale: store.kept(&LOCALE),
             scale: store.get(&SCALE),
             mode: store.get(&INTERFACE_MODE),
@@ -598,6 +605,9 @@ impl Settings {
         let (s, was) = (self, &Settings::read(store));
         if s.theme != was.theme {
             store.set(&THEME, s.theme);
+        }
+        if s.accent != was.accent {
+            store.set(&ACCENT, s.accent.map(palette::write_accent));
         }
         if s.locale != was.locale {
             keep(store, &LOCALE, s.locale);
@@ -853,23 +863,35 @@ fn keep<T: Stored>(store: &mut Store, setting: &Setting<T>, value: Option<T::Own
 
 /// What the app cannot use of what `store` read, beyond what the store itself warned of,
 /// each after where it came from, the file or `--conf`: a position without its scale
-/// factor, the main window's, Settings', the jobs window's or the log window's.
+/// factor, the main window's, Settings', the jobs window's or the log window's, and an
+/// accent that is no `#RRGGBB`.
 fn warnings(store: &Store) -> Vec<(&str, String)> {
+    let from = |setting: &dyn Declared| {
+        if store.overridden(setting) {
+            CONF_FLAG
+        } else {
+            store.location().unwrap_or_default()
+        }
+    };
     let others = WindowKeys::ALL.iter().filter_map(|keys| keys.position);
-    std::iter::once(MAIN_WINDOW)
+    let positions = std::iter::once(MAIN_WINDOW)
         .chain(others)
         .filter(|(pixels, scale_factor)| {
             store.get(*pixels).is_some() && store.get(*scale_factor).is_none()
         })
         .map(|(pixels, _)| {
-            let from = if store.overridden(pixels) {
-                CONF_FLAG
-            } else {
-                store.location().unwrap_or_default()
-            };
-            (from, format!("{} has no scale factor; not used", pixels.id))
-        })
-        .collect()
+            let warning = format!("{} has no scale factor; not used", pixels.id);
+            (from(pixels), warning)
+        });
+    let accent = store.get(&ACCENT);
+    let accent = (accent.as_deref())
+        .filter(|text| palette::read_accent(text).is_none())
+        .map(|text| {
+            let text = toml::Value::from(text);
+            let warning = format!("{} cannot be {text}; the theme's is used", ACCENT.id);
+            (from(&ACCENT), warning)
+        });
+    positions.chain(accent).collect()
 }
 
 /// The margins round the Viewer's photo and its caption, and the background behind
