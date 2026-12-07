@@ -48,7 +48,8 @@
 //! - Every change is kept as it is committed, with no OK or Apply, and takes effect as its
 //!   setting's `applies` says: it goes to the app as a
 //!   [`Change`], which keeps it through the settings' keeper and shows it in the main
-//!   window; the theme and the language are shown in this dialog's own window at once too.
+//!   window; the theme, with the accent chosen, and the language are shown in this
+//!   dialog's own window at once too.
 //! - A setting the main window changes while the dialog is open, as View › Touch Mode
 //!   does beside the Mac's modeless window, shows in its row at once, the app handing it
 //!   over ([`Handed::Settings`]); the other rows stay as they are.
@@ -88,6 +89,7 @@ use apertrust_engine::settings::registry::{ENGINE_ADAPTER, ENGINE_BACKEND};
 
 use crate::dialog_host::{Asks, Dialog, Form, Handed, KeptWindow, Keys, Look, Output};
 use crate::hardware::{self, Hardware};
+use crate::palette::Palette;
 use crate::settings::registry::{
     IMPORT_WINDOW, INTERFACE_MODE, TOOLBAR_LABELS, TOOLS_PANEL_TAB_NAMES,
 };
@@ -211,6 +213,10 @@ pub struct Settings {
     query: String,
     /// Why the footer's Help cannot run, translated, where it cannot (decision 97).
     help_why_not: Option<String>,
+    /// The palette its own window shows, as settings chose it when it opened, made again
+    /// from the theme as written as its Theme row changes, the accent and the background
+    /// kept.
+    palette: Palette,
 }
 
 /// What the user changed in the dialog: a setting set to a value, as `settings.toml` keeps
@@ -362,6 +368,7 @@ impl Settings {
             hardware: Hardware::default(),
             query: String::new(),
             help_why_not: None,
+            palette: keeper.palette(),
         };
         let kept = keeper.page();
         if dialog.holds(kept, OperatingSystem::from_target_os()) {
@@ -663,8 +670,8 @@ impl Settings {
         asked
     }
 
-    /// Takes in `change`: its row shows it, and a theme, a language or the interface's mode
-    /// shows in this dialog's own window at once.
+    /// Takes in `change`: its row shows it, and a theme, with the accent chosen, a language
+    /// or the interface's mode shows in this dialog's own window at once.
     fn take(&mut self, change: &Change, ctx: &egui::Context) {
         let (id, value) = change.parts();
         let Some(row) = self.rows.iter_mut().find(|row| row.id == id) else {
@@ -675,7 +682,8 @@ impl Settings {
         if id == settings::registry::THEME.id
             && let Some(theme) = chosen.and_then(Builtin::from_id)
         {
-            apertrust_ui::set_theme(ctx, Theme::builtin(theme));
+            self.palette.theme = theme;
+            apertrust_ui::set_theme(ctx, self.palette.theme());
         }
         if id == settings::registry::LOCALE.id
             && let Some(locale) = chosen.and_then(Locale::from_id)

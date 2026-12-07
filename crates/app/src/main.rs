@@ -89,6 +89,7 @@ mod menus;
 mod metadata;
 mod mirror;
 mod opening;
+mod palette;
 mod parts;
 mod paths;
 mod photo_modes;
@@ -606,6 +607,8 @@ struct Shell {
     /// next frame's input ([`actions::field_keys`], the app's `raw_input_hook`).
     field_keys: Vec<egui::Event>,
     theme: Builtin,
+    /// The accent chosen in place of the theme's, `accent`; None for the theme's own.
+    accent: Option<egui::Color32>,
     /// Standard or Touch, as `interface.mode` says, set on the context for the components
     /// to ask (decision 94).
     mode: Mode,
@@ -749,6 +752,7 @@ impl Shell {
             steps: menus::Steps::default(),
             field_keys: Vec::new(),
             theme: settings.theme,
+            accent: settings.accent,
             mode: settings.mode,
             select_mode: false,
             marker: settings.marker,
@@ -772,9 +776,15 @@ impl Shell {
         }
     }
 
-    /// The theme in use, with the background chosen behind the photo, if any.
+    /// The theme in use, with the background chosen behind the photo and the accent
+    /// chosen, if any ([`palette::Palette::theme`]).
     fn look(&self) -> Theme {
-        Theme::builtin(self.theme).with_background(self.viewer.background)
+        let palette = palette::Palette {
+            theme: self.theme,
+            background: self.viewer.background,
+            accent: self.accent,
+        };
+        palette.theme()
     }
 }
 

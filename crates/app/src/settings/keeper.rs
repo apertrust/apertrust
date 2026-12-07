@@ -25,6 +25,7 @@ use apertrust_engine::settings as engine;
 
 use super::registry::{self, *};
 use super::{Settings, registries, warnings};
+use crate::palette::Palette;
 
 /// Keeps the app's settings in the store: reads them once, then hands each frame's to it,
 /// which writes them on a thread of its own once they have stood still, and on exit.
@@ -128,6 +129,12 @@ impl Keeper {
     /// The Settings dialog's page last shown.
     pub fn page(&self) -> apertrust_base::settings::Page {
         self.store.get(&SETTINGS_WINDOW_PAGE)
+    }
+
+    /// The palette the settings choose, for the Settings dialog's own window, which makes
+    /// it again as its theme changes.
+    pub fn palette(&self) -> Palette {
+        Palette::of(&Settings::read(&self.store))
     }
 
     /// Takes in what the user changed in the Settings dialog: the setting `id` set to

@@ -343,7 +343,7 @@ A theme is a full set of token values, stored as TOML in `data/themes` and embed
 
 #### The accent's family
 
-The colours a theme draws from its accent are its family: `accent_hover` and `accent_pressed`, a primary button's fills; `accent_text`, `accent_subtle`, `focus_ring` and `selection`; and `slider_handle_active` and `kept_marker` where the theme draws them in the accent. `text_on_accent` is the one label on the button's three fills. `Theme::with_accent` makes the family again from another accent, or from the theme's own; the Settings choice that calls it is planned.
+The colours a theme draws from its accent are its family: `accent_hover` and `accent_pressed`, a primary button's fills; `accent_text`, `accent_subtle`, `focus_ring` and `selection`; and `slider_handle_active` and `kept_marker` where the theme draws them in the accent. `text_on_accent` is the one label on the button's three fills. `Theme::with_accent` makes the family again from another accent, or from the theme's own. The app's setting `accent` keeps the accent chosen, `#RRGGBB`, none for the theme's own, and every window shows the family made from it, through the theme as written whatever the theme ([settings.md](settings.md#the-settings-schema), The accent); the Settings chooser that sets it, a swatch beside Theme, is planned.
 
 - **A token of the family is a colour or a rule.** A rule is one of three, and names only the accent and the theme's surfaces (`surface`, `panel`, `raised`, `sunken`, `sunken_hover`, `hover`, `menu_hover`, `list_chosen`, `button`, `button_hover`, `button_pressed`), never another token of the family, so there is one order to make them in:
 
