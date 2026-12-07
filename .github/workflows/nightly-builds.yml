@@ -210,14 +210,14 @@ jobs:
       - run: cargo install --locked cargo-packager --version "$CARGO_PACKAGER"
       - run: cargo install --locked cargo-generate-rpm --version "$CARGO_GENERATE_RPM"
       - run: tools/package.sh --nightly
-      # The AppImage under its published name, its `+` a `.` as publish names the other
-      # files, extracted and packed again by appimagetool with the update information,
-      # which also writes the .zsync beside it, naming that file: AppImageUpdate then
-      # fetches only what changed (docs/packaging.md, Nightly builds). It names the
-      # latest pre-release, `latest-pre` in the update-information spec, not the tag
-      # `nightly`: Gear Lever ignores a fixed tag, and AppImageUpdate honours `latest-pre`
-      # from 2.0.0-alpha-1-20251018 (earlier ones read it as `latest`). The same step in
-      # linux-arm, with Arm's files.
+      # The AppImage under its published name, its `+`, and an alpha's or a beta's `~`, a
+      # `.` as publish names the other files, extracted and packed again by appimagetool
+      # with the update information, which also writes the .zsync beside it, naming that
+      # file: AppImageUpdate then fetches only what changed (docs/packaging.md, Nightly
+      # builds). It names the latest pre-release, `latest-pre` in the update-information
+      # spec, not the tag `nightly`: Gear Lever ignores a fixed tag, and AppImageUpdate
+      # honours `latest-pre` from 2.0.0-alpha-1-20251018 (earlier ones read it as
+      # `latest`). The same step in linux-arm, with Arm's files.
       - name: Give the AppImage its update information
         env:
           ARCH: x86_64
@@ -407,8 +407,9 @@ jobs:
           merge-multiple: true
       # The files in one folder (the Mac's come in a folder per chip). GitHub renames an
       # asset whose name holds other characters than letters, digits, `.`, `-` and `_`:
-      # the version's `+` becomes `.` here, so that each file is published under the name
-      # it was given; the AppImages come named so, as their .zsync files name them.
+      # the version's `+`, and an alpha's or a beta's `~`, becomes `.` here, so that each
+      # file is published under the name it was given; the AppImages come named so, as
+      # their .zsync files name them.
       - name: Name the files
         run: |
           mkdir dist

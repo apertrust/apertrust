@@ -3,10 +3,11 @@
 # AppImage and a .deb (the .rpm is cargo-generate-rpm's, from linux/rpm.toml).
 # tools/package.sh builds the binaries, fills in the placeholders and runs it: @ROOT@ is
 # the repository's top folder, @VERSION@ the package's version (the release's X.Y.Z, with
-# +N, the count of commits, unless a packager sets APERTRUST_VERSION), @BINARIES@ the
-# folder of the release binaries, @INFO_PLIST@ macos/Info.plist with its version filled
-# in, and on Linux @PREFIX@ the tarball's tree, laid out as a prefix, and @GLIBC@ the
-# newest glibc the binaries need. Never run cargo-packager on this file itself.
+# +N, the count of commits, unless a packager sets APERTRUST_VERSION, and on Linux an
+# alpha's or a beta's stage as ~a or ~b after X.Y.Z), @BINARIES@ the folder of the release
+# binaries, @INFO_PLIST@ macos/Info.plist with its version filled in, and on Linux
+# @PREFIX@ the tarball's tree, laid out as a prefix, and @GLIBC@ the newest glibc the
+# binaries need. Never run cargo-packager on this file itself.
 
 # Named, so cargo-packager does not look for a Cargo.toml beside the filled-in copy.
 name = "apertrust"

@@ -47,7 +47,10 @@
 # apertrust-0.2.0+615-linux-x86_64.rpm.
 #
 # The version is the build's, as `--version` prints it: from git, or APERTRUST_VERSION
-# when a packager sets it (decision 44).
+# when a packager sets it (decision 44). On Linux an alpha's or a beta's stage is written
+# ~a or ~b, apertrust-0.1.0~a+615-linux-amd64.deb, as apt and rpm sort it before the
+# release; macOS's and Windows' packages take numbers only. --check-versions checks that
+# mapping on its cases, as pre-commit does, and builds nothing.
 #
 # --android builds the experimental Android app's APK from any desktop platform
 # (decision 122; docs/packaging.md, Android), outside cargo-packager, which has no Android
@@ -82,6 +85,7 @@ usage() {
     cat <<'EOF'
 usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]
        tools/package.sh --android [--nightly]
+       tools/package.sh --check-versions
 
 --android builds the release APK, signed with the key these name:
   APERTRUST_ANDROID_KEYSTORE        the keystore
@@ -97,10 +101,12 @@ EOF
 finder_layout=false
 nightly=false
 android=false
+check_versions=false
 only=
 while [[ $# -gt 0 ]]; do
     case "$1" in
     --android) android=true ;;
+    --check-versions) check_versions=true ;;
     --finder-layout) finder_layout=true ;;
     --nightly) nightly=true ;;
     --target)
@@ -118,6 +124,55 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+
+# The package's version from the build's, $1, as `--version` prints it, and the count of
+# commits, $2, none for a packager's APERTRUST_VERSION: the release's three numbers, an
+# alpha's or a beta's stage as ~a or ~b, which apt and rpm sort before the release it
+# leads to, and +N, the count. 0.1.0a+12~gabc1234 and 615 give 0.1.0~a+615,
+# 0.2.0+12~gabc1234 and 615 give 0.2.0+615.
+package_version() {
+    local release=${1%%[+~-]*} stage=
+    case "$release" in
+    *[0-9]a | *[0-9]b)
+        stage="~${release: -1}"
+        release=${release%?}
+        ;;
+    esac
+    if ! grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' <<<"$release"; then
+        echo "error: the version $1 does not start with X.Y.Z, which packages need" >&2
+        return 1
+    fi
+    echo "$release$stage${2:++$2}"
+}
+
+# package_version on its cases: the build's version, the count (- for none) and the
+# package's version, or refused.
+if [[ "$check_versions" = true ]]; then
+    failed=0
+    while read -r full count want; do
+        [[ "$count" = - ]] && count=
+        got=$(package_version "$full" "$count" 2>/dev/null) || got=refused
+        if [[ "$got" != "$want" ]]; then
+            echo "error: $full with the count ${count:-none} packages as $got, not $want" >&2
+            failed=1
+        fi
+    done <<'CASES'
+0.2.0 615 0.2.0+615
+0.2.0+12~gabc1234 615 0.2.0+615
+0.2.0+12~gabc1234-dirty 615 0.2.0+615
+0.0.0+615~gabc1234 615 0.0.0+615
+0.1.0a 615 0.1.0~a+615
+0.1.0a+615 615 0.1.0~a+615
+0.1.0a+12~gabc1234 615 0.1.0~a+615
+0.4.0b+12~gabc1234-dirty 700 0.4.0~b+700
+0.1.0a - 0.1.0~a
+1.4.2-beta.1 - 1.4.2
+0.1.0c 615 refused
+0.1.0ab 615 refused
+2026.11 615 refused
+CASES
+    exit "$failed"
+fi
 
 # The cargo-ndk that builds the Android app's library.
 CARGO_NDK=4.1.2
@@ -521,17 +576,19 @@ package() {
     # The version is the word before the three of "[macos arm64 release]", as the name may
     # be "Apertrust Nightly CLI".
     full=$("$cli" --version | head -1 | awk '{ print $(NF - 3) }')
-    short=${full%%[+~-]*}
-    if ! grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' <<<"$short"; then
-        echo "error: the version $full does not start with X.Y.Z, which packages need" >&2
-        exit 1
-    fi
     if [[ -n "${APERTRUST_VERSION:-}" ]]; then
-        version=$short
+        version=$(package_version "$full")
+        short=${version%%[~+]*}
         build_number=$short
     else
         build_number=$(git rev-list --count HEAD)
-        version=$short+$build_number
+        version=$(package_version "$full" "$build_number")
+        short=${version%%[~+]*}
+    fi
+    # macOS's and Windows' packages, their files' names too, take numbers only: the
+    # bundle's and the installer's version, which NSIS reads as X.Y.Z+N alone.
+    if [[ "$platform" != linux ]]; then
+        version=${version/\~[ab]/}
     fi
     echo "version $full, packaged as $version"
     # Every package's name but its kind and extension.
