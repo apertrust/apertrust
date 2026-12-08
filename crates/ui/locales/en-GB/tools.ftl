@@ -1456,9 +1456,13 @@ tool-crop-frame-size-spoken = { NUMBER($width, useGrouping: "false") } by { NUMB
    *[other] pixels
 }
 tool-crop-frame-aspect = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }
-tool-crop-frame-wide = { NUMBER($ratio, minimumFractionDigits: 2) } : 1
-tool-crop-frame-tall = 1 : { NUMBER($ratio, minimumFractionDigits: 2) }
-tool-crop-frame-square = 1 : 1
+tool-crop-frame-wide = { NUMBER($ratio, minimumFractionDigits: 2, maximumFractionDigits: 2) }:1
+tool-crop-frame-tall = 1:{ NUMBER($ratio, minimumFractionDigits: 2, maximumFractionDigits: 2) }
+tool-crop-frame-square = 1:1
+tool-crop-frame-root-two = √2:1
+tool-crop-frame-root-two-tall = 1:√2
+tool-crop-frame-golden = φ:1
+tool-crop-frame-golden-tall = 1:φ
 tool-crop-worked-width = Width
 tool-crop-worked-width-promise = The cropped photo's width and height in pixels, as an export writes them before any resize. With an aspect, typing one sets the other; in Freehand each is your own.
 tool-crop-worked-width-refused-whole = A whole number of pixels, more than 0.

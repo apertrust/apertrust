@@ -1380,9 +1380,13 @@ tool-crop-frame-size-spoken = { NUMBER($width, useGrouping: "false") } на { NU
    *[other] пікселя
 }
 tool-crop-frame-aspect = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }
-tool-crop-frame-wide = { NUMBER($ratio, minimumFractionDigits: 2) } : 1
-tool-crop-frame-tall = 1 : { NUMBER($ratio, minimumFractionDigits: 2) }
-tool-crop-frame-square = 1 : 1
+tool-crop-frame-wide = { NUMBER($ratio, minimumFractionDigits: 2, maximumFractionDigits: 2) }:1
+tool-crop-frame-tall = 1:{ NUMBER($ratio, minimumFractionDigits: 2, maximumFractionDigits: 2) }
+tool-crop-frame-square = 1:1
+tool-crop-frame-root-two = √2:1
+tool-crop-frame-root-two-tall = 1:√2
+tool-crop-frame-golden = φ:1
+tool-crop-frame-golden-tall = 1:φ
 tool-crop-worked-width = Ширина
 tool-crop-worked-width-promise = Ширина та висота обрізаного знімка в пікселях, як їх записує експорт до будь-якої зміни розміру. Зі співвідношенням введення однієї задає іншу; у вільному режимі кожна ваша.
 tool-crop-worked-width-refused-whole = Ціле число пікселів, більше за 0.

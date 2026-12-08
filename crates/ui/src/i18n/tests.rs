@@ -740,3 +740,17 @@ fn this_module_does_not_use_egui() {
     let code = source.split("#[cfg(test)]").next().unwrap_or_default();
     assert!(!code.contains("use egui") && !code.contains("egui::"));
 }
+
+/// A number's maximum decimals hold: Crop's frame label shows a ratio held as an `f32` and
+/// widened, 16.37 as 16.370001, at two decimals, in each language.
+#[test]
+fn a_number_s_maximum_decimals_hold() {
+    let wide = |locale| {
+        let mut args = Args::new();
+        args.set("ratio", f64::from(16.37_f32));
+        Translator::new(locale).text_with("tool-crop-frame-wide", Some(&args))
+    };
+    assert_eq!(wide(Locale::EnGb), "16.37:1");
+    assert_eq!(wide(Locale::Uk), "16,37:1");
+    assert_eq!(wide(Locale::Pl), "16,37:1");
+}

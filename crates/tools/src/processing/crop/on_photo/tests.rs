@@ -264,7 +264,7 @@ fn a_drag_outside_the_frame_writes_nothing() {
 }
 
 /// The frame's mark: its outline, which grabs, and its size over its aspect, "3:2" or
-/// "2:3" by the frame's way up, darktable's ratio in Freehand; the whole photo with its
+/// "2:3" by the frame's way up, as the Aspect list names it, darktable's ratio in Freehand; the whole photo with its
 /// size and ratio while Crop is off.
 #[test]
 fn the_frame_shows_its_size_and_aspect() {
@@ -307,14 +307,28 @@ fn the_frame_shows_its_size_and_aspect() {
     );
     // Aligned to whole 2:3 steps, as the export writes it.
     assert_eq!(tall[0], size(2666.0, 3999.0));
-    // Terms past two digits, a preset's stored precision: their ratio, as darktable writes it.
+    // An option's stored terms read as its option does: 9:7's 45:35, the golden ratio by
+    // its symbol, turned the other way, and a cinema ratio's to two places.
+    assert_eq!(
+        words([0.0; 4], [45, 35])[1],
+        owned("tool-crop-frame-aspect", &[("d", 9.0), ("n", 7.0)])
+    );
     assert_eq!(
         words([0.0; 4], [16_180_340, 10_000_000])[1],
-        owned("tool-crop-frame-wide", &[("ratio", 1.62)])
+        owned("tool-crop-frame-golden", &[])
+    );
+    assert_eq!(
+        words([side, side, 0.0, 0.0], [-16_180_340, 10_000_000])[1],
+        owned("tool-crop-frame-golden-tall", &[])
     );
     assert_eq!(
         words([0.0; 4], [185, 100])[1],
         owned("tool-crop-frame-wide", &[("ratio", 1.85)])
+    );
+    // Other terms past two digits: their ratio.
+    assert_eq!(
+        words([0.0; 4], [173, 100])[1],
+        owned("tool-crop-frame-wide", &[("ratio", 1.73)])
     );
     // Freehand: the ratio to two places, wide, tall or square.
     assert_eq!(

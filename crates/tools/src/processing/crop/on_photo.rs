@@ -26,7 +26,7 @@ use apertrust_color::crop::MIN_CROP_SIZE;
 use apertrust_plugin::ImageContext;
 
 use super::frame::{aspect, aspect_apply, commit_box, frame_of};
-use super::{Crop, edges, every_margin, exported, input, ratio, writes_to};
+use super::{ASPECTS, Crop, edges, every_margin, exported, input, ratio, writes_to};
 use crate::photo_modes::{
     FrameGrab, Keys, Mark, MarkLabel, MarkWords, OperationGesture, Shape, Style, frame_grab,
 };
@@ -194,42 +194,20 @@ fn outline([x, y, w, h]: [f32; 4]) -> Vec<[f32; 2]> {
 const TERM: i32 = 99;
 
 /// The frame's words: its size in full-size pixels, `tool-crop-frame-size`, over its
-/// aspect: the Aspect's terms the frame's way up, "3:2" or "2:3"
-/// (`tool-crop-frame-aspect`), where both are whole numbers up to [`TERM`]; the terms'
-/// ratio, where they are larger, as the golden ratio's "16180340:10000000" or 1.85:1's
-/// "185:100"; or, with no aspect, freehand or the original image's, the frame's; a ratio to
-/// two places as darktable writes it, "1.62 : 1", "1 : 1.47" or "1 : 1" (`crop.c`
-/// 1578–1590; `tool-crop-frame-wide`, `-tall`, `-square`).
+/// aspect, [`aspect_words`]; or, with no aspect, freehand or the original image's, the
+/// frame's ratio to two places, "1.47:1", "1:1.47" or "1:1" (darktable's `crop.c`
+/// 1578–1590, its brackets and spaces dropped as the Aspect list has none; `tool-crop-frame-wide`, `-tall`,
+/// `-square`).
 fn label(values: &Controls, image: &ImageContext) -> MarkLabel {
     let [_, _, width, height] = exported(values, image);
-    let words = |id: &str, args: &[(&str, f32)]| MarkWords {
-        id: id.to_owned(),
-        args: (args.iter())
-            .map(|&(name, value)| (name.to_owned(), value))
-            .collect(),
-    };
     let size = words(
         "tool-crop-frame-size",
         &[("width", width as f32), ("height", height as f32)],
     );
     let [d, n] = ratio(values);
     let (long, short) = (d.abs().max(n), d.abs().min(n));
-    let tall = width < height;
-    let two = |value: f64| ((value * 100.0).round() / 100.0) as f32;
-    let aspect = if d != 0 && short > 0 && long <= TERM {
-        let [d, n] = if tall { [short, long] } else { [long, short] };
-        words(
-            "tool-crop-frame-aspect",
-            &[("d", d as f32), ("n", n as f32)],
-        )
-    } else if d != 0 && short > 0 {
-        let ratio = f64::from(long) / f64::from(short);
-        let id = if tall {
-            "tool-crop-frame-tall"
-        } else {
-            "tool-crop-frame-wide"
-        };
-        words(id, &[("ratio", two(ratio))])
+    let aspect = if d != 0 && short > 0 {
+        aspect_words([long, short], width < height)
     } else {
         let ratio = f64::from(width) / f64::from(height.max(1));
         if ratio > 1.0 {
@@ -243,6 +221,68 @@ fn label(values: &Controls, image: &ImageContext) -> MarkLabel {
     MarkLabel {
         lines: vec![size, aspect],
     }
+}
+
+/// How the aspect of terms `long` to `short` reads on the frame, `tall` the other way
+/// round, as its option in the Aspect list reads before its name: 9:7's stored 45:35 as
+/// "9:7", US Letter's 110:85 as "22:17", the panorama's 300:100 as "3:1", the print's
+/// 2445:2032 as "6:5"; √2 and the golden ratio by their symbols, "√2:1" and "φ:1"
+/// (`tool-crop-frame-root-two`, `-golden`, each with its `-tall`); other terms up to 99
+/// as they are, "3:2" or "2:3" (`tool-crop-frame-aspect`); larger ones, the cinema ratios',
+/// as their ratio to two places, "1.85:1" (`-wide`, `-tall`).
+pub fn aspect_words([long, short]: [i32; 2], tall: bool) -> MarkWords {
+    let option = (ASPECTS.iter())
+        .find(|(_, terms)| *terms == [long, short])
+        .map(|(id, _)| *id);
+    let [long, short] = match option {
+        Some("print_10_8") => [6, 5],
+        Some("ratio_45_35") => [9, 7],
+        Some("letter") => [22, 17],
+        Some("panorama") => [3, 1],
+        Some(symbol @ ("iso_216" | "golden_cut")) => {
+            let id = if symbol == "iso_216" {
+                "tool-crop-frame-root-two"
+            } else {
+                "tool-crop-frame-golden"
+            };
+            let id = if tall {
+                format!("{id}-tall")
+            } else {
+                id.to_owned()
+            };
+            return words(&id, &[]);
+        }
+        _ => [long, short],
+    };
+    if long <= TERM {
+        let [d, n] = if tall { [short, long] } else { [long, short] };
+        words(
+            "tool-crop-frame-aspect",
+            &[("d", d as f32), ("n", n as f32)],
+        )
+    } else {
+        let id = if tall {
+            "tool-crop-frame-tall"
+        } else {
+            "tool-crop-frame-wide"
+        };
+        words(id, &[("ratio", two(f64::from(long) / f64::from(short)))])
+    }
+}
+
+/// The mark's line of message `id` with its numbers `args`.
+fn words(id: &str, args: &[(&str, f32)]) -> MarkWords {
+    MarkWords {
+        id: id.to_owned(),
+        args: (args.iter())
+            .map(|&(name, value)| (name.to_owned(), value))
+            .collect(),
+    }
+}
+
+/// `value` rounded to two places.
+fn two(value: f64) -> f32 {
+    ((value * 100.0).round() / 100.0) as f32
 }
 
 #[cfg(test)]
