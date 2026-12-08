@@ -41,7 +41,7 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
 
 darktable keeps the last aspect chosen in its darktablerc and writes it into a crop at −1:−1 as it shows the module (`gui_update`, `crop.c:1135-1139`). Apertrust keeps it in `tools.crop.ratio_d` and `ratio_n` (`docs/settings.md`, A tool's settings):
 
-- **Written** as an Aspect option or a typed ratio changes the aspect, by the terms' magnitudes, so the flip is never remembered; 0:0, Freehand, by the header's reset, as `gui_reset` does. A term `--conf` sets holds for that run, as every `--conf` setting does (decision 43): neither an Aspect option nor the reset changes it.
+- **Written** as an Aspect option or a typed ratio changes the aspect, by the terms' magnitudes, so the flip is never remembered; 1:0, the original image, by the header's reset, its default too, where darktable's are 0:0, Freehand, as its `gui_reset` writes. A term `--conf` sets holds for that run, as every `--conf` setting does (decision 43): neither an Aspect option nor the reset changes it.
 - **Shown:** a crop at −1:−1 shows the remembered terms, its Aspect option and flip worked out for them, and Size too while it is on; off, Size stays its defaults' window, a DNG's default user crop or else the whole photo.
 - **Read:** a crop's first write at −1:−1, a control's change, the flip, Size or the rocker turning it on, starts with the remembered terms in the same change and history step: `SetControl` of both before it in one `Step`, or added to its `SetControls` where it lacks them. An Aspect option writes its own terms, as does a typed ratio; a control's reset, the tool's reset and the tool turned off write none, as darktable's reset at the default changes nothing. The engine reads no settings (decision 43).
 - **The CLI** reads none: `apertrust-cli edit FILE --set crop.cx=10` leaves −1:−1, rendered as Freehand, as darktable-cli does.
@@ -146,6 +146,7 @@ None.
 ## Deliberate differences
 
 - **Aspect ratio,** the list's label, where darktable's is "aspect": the term photographers know. Its options read alike, the ratio first, the longer term first, then a name where one helps, "3:2, 35mm", with no ratio as a decimal after them, where darktable mixes ratios, print sizes and names, each with its decimal: Square, Freehand and Original image keep their names, and a typed ratio's Custom words are its terms alone, "173:10". darktable's 21:9 is 2.37:1 by its terms, so it reads "2.37:1, ultrawide".
+- **The last aspect starts at the original image,** and the header's reset sets it back to it, where darktable's starts at Freehand and its reset sets that: a new crop keeps the photo's own shape.
 - **Size,** typed: darktable's crop has no size control.
 - **A refused typed ratio** keeps the aspect, where darktable sets Freehand.
 - **darktable's extra aspects,** which its darktablerc's `plugins/darkroom/clipping/extra_aspect_ratios` entries add to the list (`gui_init`, `crop.c:1303-1348`), are left out: the list is darktable's built-in aspects, and any other is typed.

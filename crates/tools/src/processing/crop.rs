@@ -33,7 +33,8 @@
 //! writes after another tool's action ([`turned`], decision 27).
 //!
 //! The last aspect chosen, darktable's `plugins/darkroom/crop/ratio_d` and `_n`, which
-//! darktable writes into a new crop at −1:−1, is a setting of the app's (`REMEMBERED`):
+//! darktable writes into a new crop at −1:−1, is a setting of the app's (`REMEMBERED`),
+//! the original image's terms at first ([`ORIGINAL`]), where darktable's are freehand's:
 //! the tool's defaults stay −1:−1, which the operation renders as freehand.
 
 pub mod frame;
@@ -129,6 +130,10 @@ pub const ASPECTS: [(&str, [i32; 2]); 22] = [
     ("xpan", [65, 24]),
     ("panorama", [300, 100]),
 ];
+
+/// The original image's terms, [`ASPECTS`]' second: the last aspect's default and what the
+/// tool's reset sets it to, where darktable's are freehand's, 0:0.
+pub const ORIGINAL: [i32; 2] = ASPECTS[1].1;
 
 /// The Aspect row's options, [`ASPECTS`]' ids.
 const OPTIONS: [&str; 22] = {

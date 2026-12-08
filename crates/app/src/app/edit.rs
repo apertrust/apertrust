@@ -149,10 +149,10 @@ impl App {
             self.panels.forget_refusal();
         }
         match change {
-            // Crop's reset sets the last aspect to Freehand, as darktable's `gui_reset`,
-            // but where `--conf` sets it for the run.
+            // Crop's reset sets the last aspect to the original image, its default, where
+            // darktable's `gui_reset` sets Freehand, but where `--conf` sets it for the run.
             Change::ResetTool { tool: crop::CROP } => {
-                crop::remember(&mut self.shell.tool_settings, [0, 0]);
+                crop::remember(&mut self.shell.tool_settings, crop::ORIGINAL);
                 self.send_change(change, ctx);
             }
             change @ (Change::Set { .. }

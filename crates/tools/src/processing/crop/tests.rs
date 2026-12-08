@@ -322,12 +322,12 @@ fn the_flip_needs_an_aspect_and_shows_the_frame_s_way_up() {
 }
 
 /// The last aspect's two settings and Show guides', as the schema declares them: each term
-/// a whole number from 0 to 2²⁴, 0 at first, freehand; Show guides off, darktable's unset
-/// `autoshow`.
+/// a whole number from 0 to 2²⁴, 1:0 at first, the original image; Show guides off,
+/// darktable's unset `autoshow`.
 #[test]
 fn crop_s_settings_are_the_schemas() {
     use apertrust_base::settings::Kind;
-    for term in REMEMBERED {
+    for (term, first) in REMEMBERED.into_iter().zip(ORIGINAL) {
         let declared = crate::settings::setting(CROP, term).unwrap();
         let Kind::Number(number) = declared.kind() else {
             panic!("{term} is no number");
@@ -337,7 +337,7 @@ fn crop_s_settings_are_the_schemas() {
         // A whole number, kept as TOML's integer.
         assert_eq!(
             declared.default_value().and_then(|v| v.as_integer()),
-            Some(0)
+            Some(i64::from(first))
         );
     }
     let guides = crate::settings::setting(CROP, SHOW_GUIDES).unwrap();
