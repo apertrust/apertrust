@@ -1358,6 +1358,28 @@ tool-soften-control-amount-label = Mix
 tool-soften-control-amount-full = Mix
 tool-soften-control-amount-promise = The mix of effect.
 
+## Tones (decision 131): the tuning spike's bare tool.
+
+tool-tones-title = Tones
+    .search = tones
+tool-tones-description = The tuning spike's prototype.
+tool-tones-enable = Turn { tool-tones-title } on or off
+tool-tones-control-highlights-label = Highlights
+tool-tones-control-highlights-full = Highlights
+tool-tones-control-highlights-promise = Highlights.
+tool-tones-control-shadows-label = Shadows
+tool-tones-control-shadows-full = Shadows
+tool-tones-control-shadows-promise = Shadows.
+tool-tones-control-whites-label = Whites
+tool-tones-control-whites-full = Whites
+tool-tones-control-whites-promise = Whites.
+tool-tones-control-blacks-label = Blacks
+tool-tones-control-blacks-full = Blacks
+tool-tones-control-blacks-promise = Blacks.
+tool-tones-control-probe-label = Probe
+tool-tones-control-probe-full = Probe
+tool-tones-control-probe-promise = Probe.
+
 ## Vignetting (docs/tools/vignetting.md): darktable's vignetting, its labels and tooltips
 ## in British English.
 

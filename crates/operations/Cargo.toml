@@ -32,6 +32,7 @@ apertrust-op-rgbcurve.workspace = true
 apertrust-op-rgblevels.workspace = true
 apertrust-op-sigmoid.workspace = true
 apertrust-op-soften.workspace = true
+apertrust-op-tones.workspace = true
 apertrust-op-temperature.workspace = true
 apertrust-op-toneequal.workspace = true
 apertrust-op-vignette.workspace = true

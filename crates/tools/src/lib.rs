@@ -107,6 +107,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::soften::Soften,
     &processing::vignetting::Vignetting,
     &processing::crop::Crop,
+    &processing::tones::Tones,
 ];
 
 /// The ids of the tools Apertrust has retired (decision 43): an older build wrote

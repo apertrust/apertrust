@@ -671,6 +671,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "apertrust-op-tones"
+version = "0.0.0"
+dependencies = [
+ "apertrust-plugin",
+]
+
+[[package]]
 name = "apertrust-op-vignette"
 version = "0.0.0"
 dependencies = [
@@ -706,6 +713,7 @@ dependencies = [
  "apertrust-op-soften",
  "apertrust-op-temperature",
  "apertrust-op-toneequal",
+ "apertrust-op-tones",
  "apertrust-op-vignette",
  "apertrust-plugin",
  "naga",

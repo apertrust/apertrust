@@ -23,6 +23,7 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | colorbalancergb | working space 41.5 | no, as in darktable (decision 32) | 41.5 | Colour balance RGB |
 | rgbcurve | working space 42 | no | 42.0, before rgb levels and the tone mappers | RGB curve, one instance |
 | rgblevels | working space 43 | no | 43.0, after rgb curve, before the tone mappers | RGB levels |
+| tones | working space 44.5 | no | none: Apertrust's own (decision 131) | Tones |
 | sigmoid | working space 45.3 | no | 45.3, before agx | Sigmoid, once an edit can choose it as its tone mapper (decision 33) |
 | agx | working space 45.5 | yes | 45.5 | AgX, while it is the edit's tone mapper (decision 33) |
 | filmicrgb | working space 46 | no | 46.0, after agx | Filmic RGB, once an edit can choose it as its tone mapper (decision 33) |
