@@ -288,7 +288,7 @@ fn the_default_workspace_names_only_tools_and_icons_that_exist() {
     assert_eq!(tab(&shown, "photos").order.last(), Some(&EXPORT));
     let titles: Vec<&Title> = shown.tabs.iter().map(|tab| &tab.title).collect();
     assert_eq!(titles[1], &Title::Message("tab-adjust".to_owned()));
-    assert_eq!(tab(&shown, "geometry").icon, Icon::Correct);
+    assert_eq!(tab(&shown, "geometry").icon, Icon::Compass);
 }
 
 /// The bundled Essentials workspace (decision 96): Photos with Collections pinned, Adjust
@@ -692,7 +692,7 @@ fn tabs_take_their_titles_and_icons() {
     let adjust = tab(&shown, "adjust");
     assert_eq!(
         (&adjust.title, adjust.icon),
-        (&Title::Message("tab-adjust".into()), Icon::Adjust)
+        (&Title::Message("tab-adjust".into()), Icon::Sliders)
     );
     let raw = tab(&shown, "raw");
     assert_eq!(

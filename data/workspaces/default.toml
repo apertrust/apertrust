@@ -35,11 +35,11 @@ toolbar = [
 
 [[tabs]]
 id = "photos"
-icon = "folder"
+icon = "photos"
 
 [[tabs]]
 id = "adjust"
-icon = "adjust"
+icon = "sliders"
 
 [[tabs]]
 id = "detail"
@@ -47,11 +47,11 @@ icon = "detail"
 
 [[tabs]]
 id = "geometry"
-icon = "correct"
+icon = "compass"
 
 [[tabs]]
 id = "effects"
-icon = "effect"
+icon = "sparkles"
 
 [[tabs]]
 id = "raw"

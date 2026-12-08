@@ -1015,7 +1015,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Storage => Icon::HardDrive,
         Page::Shortcuts => Icon::Keyboard,
         Page::Presets => Icon::Presets,
-        Page::Ai => Icon::Sparkles,
+        Page::Ai => Icon::CpuAi,
     }
 }
 

@@ -58,7 +58,7 @@ fn lines(label: &'static str, width: f32) -> Harness<'static, Lines> {
                     vec![
                         EndItem::Picker(PickerButton::new("Range: pick from the photo", false)),
                         EndItem::Icon {
-                            icon: Icon::Raw,
+                            icon: Icon::Camera,
                             name: "Read exposure",
                             promise: Some("From the Exposure tool."),
                             enabled: true,

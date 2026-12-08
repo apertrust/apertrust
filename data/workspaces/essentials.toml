@@ -38,11 +38,11 @@ toolbar = [
 
 [[tabs]]
 id = "photos"
-icon = "folder"
+icon = "photos"
 
 [[tabs]]
 id = "adjust"
-icon = "adjust"
+icon = "sliders"
 
 [[tabs]]
 id = "history"

@@ -54,11 +54,11 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `landscape`, `portrait` | Lucide's `rectangle-horizontal` and `rectangle-vertical`: Crop's frame's way up |
 | `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
 | `primaries-menu` | Lucide's `list-restart`: AgX's Reset primaries menu (decision 107) |
-| `camera` | Lucide's `camera`: AgX's Read exposure (decision 107), as `raw` is Edit's Raw tab at 22 points |
+| `camera` | Lucide's `camera`: AgX's Read exposure (decision 107) |
 | `crop` | Lucide's `crop`: Crop's cursor and its photo mode's button (decision 124) |
 | `straighten`, `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's cursors (decision 107), a tilted line over a dotted level one with the angle between them, two converging uprights, two converging levels and a grid's four lines |
 | `swatch-book` | Lucide's `swatch-book`: the mark of each style applied to the active photo, in the Styles tool |
-| `history` | Lucide's `rotate-ccw-clock`, its arrow removed |
+| `history` | Lucide's `rotate-ccw-clock`: the History tab |
 | `folder` | Lucide's `folder` |
 | `folder-open` | Lucide's `folder-open` |
 | `external-link` | Lucide's `external-link`, from Feather: Show in Finder, Explorer or Files, the platform's file manager |
@@ -74,8 +74,9 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `info` | Lucide's `info`, from Feather: the Info tool's, in its header's slot (decision 115) |
 | `photo`, `photo-filled` | Lucide's `image` |
 | `photo-off` | Lucide's `image-off` |
-| `adjust`, `adjust-filled`, `raw` | Lucide's `settings-2`, `settings-2` and `camera`: Edit's Adjust and Raw tabs (decision 38), `adjust-filled` the Settings dialog's Editing page shown |
-| `base`, `color`, `correct`, `detail`, `effect` | Drawn for Apertrust: darktable's module group shapes, `correct` and `effect` also Edit's Geometry and Effects tabs, and Edit's Detail tab in their family, a circle with fine lines across it (decision 38) |
+| `photos`, `sliders`, `detail`, `compass`, `sparkles`, `raw` | Lucide's `images`, `sliders-horizontal`, `focus`, `drafting-compass`, `sparkles` and `film`: the Default workspace's Photos, Adjust, Detail, Geometry, Effects and Raw tabs (decision 38) |
+| `adjust`, `adjust-filled` | Lucide's `settings-2` and `settings-2`: the Settings dialog's Editing page, `adjust-filled` while it is shown |
+| `base`, `color`, `correct`, `effect` | Drawn for Apertrust: darktable's module group shapes, for a workspace's tabs to name (decision 38) |
 | `histogram`, `waveform`, `parade`, `vectorscope`, `log-scale`, `clip-shadows`, `clip-highlights` | Drawn for Apertrust: the scopes' graphs and toggles |
 | `clip-warnings` | Drawn for Apertrust: the Toolbar's Clipping warnings (decision 92), the photo's frame with `clip-shadows`' wedge in its bottom-left corner and a highlight wedge in its top-right |
 | `minimise`, `maximise`, `restore`, `close` | Drawn for Apertrust: the window's caption buttons in Windows' style, as Windows draws its own |
@@ -83,7 +84,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `app-icon` | Drawn for Apertrust: the app's icon in one colour, the macOS icon's rounded square with the app's mark cut out of it |
 | `caret` | Drawn for Apertrust: the menu button's ▾, after the app's icon |
 | `move-horizontal` | Lucide's `move-horizontal`: a flexible space's tile while the Toolbar is customised (decision 92) |
-| `cpu`, `hard-drive`, `keyboard`, `sparkles` and their filled forms | Lucide's `cpu`, `hard-drive`, `keyboard` and `sparkles`: the Settings dialog's Processing, Storage, Shortcuts and AI pages |
+| `cpu`, `hard-drive`, `keyboard`, `cpu-ai` and their filled forms | Lucide's `cpu`, `hard-drive`, `keyboard` and `cpu-ai`: the Settings dialog's Processing, Storage, Shortcuts and AI pages |
 
 `Icon::file` in `src/icons.rs` is the one place an icon is mapped to its file, its size and the Lucide icon it is derived from.
 
