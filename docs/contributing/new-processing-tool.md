@@ -157,10 +157,10 @@ impl Operation for Vignette {
 
 What each field means:
 
-- **`slot`:** the stage the operation reads and its number in darktable's v5.0 order. No two operations share one, and the numbers rise with the stages ([engine.md](../engine.md#order)).
+- **`slot`:** the stage the operation reads and its number: a port's in darktable's v5.0 order, an operation of Apertrust's own a number between its neighbours', as Tones' 44.5 between basecurve's 44 and filmic rgb's 45. No two operations share one, and the numbers rise with the stages ([engine.md](../engine.md#order)).
 - **`radius`:** its neighbourhood radius at full resolution, 0 for a per-pixel operation: the border a tile needs ([plugins.md](../plugins.md#the-reach)). A reach that depends on the parameters is planned as `Operation::reach`, which the trait does not have yet.
 - **`default_enabled`:** on only for an operation every unedited photo runs; a test holds that set. A new operation is almost always off, planned only while its tool sets one of its parameters or, for a switched tool, while the tool is on.
-- **The schema:** darktable's field names, ranges and defaults, version 1 ([plugins.md](../plugins.md#parameters)). A later change that removes, renames or narrows a parameter raises the version and comes with a migration ([plugins.md](../plugins.md#rules-the-engine-enforces-for-every-plugin)).
+- **The schema:** a port's is darktable's field names, ranges and defaults, an operation of Apertrust's own its own; version 1 ([plugins.md](../plugins.md#parameters)). A later change that removes, renames or narrows a parameter raises the version and comes with a migration ([plugins.md](../plugins.md#rules-the-engine-enforces-for-every-plugin)).
 - **`Operation`'s other methods:** defaults that come from the photo (`defaults`), `geometry` for one that moves pixels, `tiles_whole_image_passes`, `whole_image_at_full_resolution` and `whole_image_covers_window` (needed for whole-image passes before a geometry that keeps part of its stage) for whole-image passes, `reads_raw_histogram`, `computed`, `output_profile`, `input_profile`. Each has a default; override one only when the operation needs it ([plugins.md](../plugins.md#the-interface), [Passes](../plugins.md#passes)).
 
 ### 3.3 The CPU-side setup
@@ -264,7 +264,7 @@ cargo test -p apertrust-operations --test order                      # slots and
 
 - **Unit tests** in `src/lib.rs` and `src/setup.rs`. Vignette's hold the schema's defaults to darktable's (`schema_defaults_are_darktables`), check that every parameter reaches the settings, that `prepare` gives one per-pixel pass of `PARAMS_SIZE` bytes, and that dithering is refused as not ported.
 - **The naga tests** validate each kernel, check that it has `main` and, where `derivatives` is set, both derivative entry points, and walk its IR for writes at a run-time index (`no_kernel_writes_a_local_at_a_run_time_index` in `crates/engine/tests/naga.rs`).
-- **A golden case** compares the operation with darktable-cli by ΔE2000, and **the gradient check** compares its derivatives with finite differences and forward with reverse mode. Both run locally only, since CI cannot install darktable; paste their results in the pull request ([testing.md](../testing.md#the-golden-image-harness-during-the-migration); [section 9](#9-porting-a-darktable-module)).
+- **A golden case** compares a port's operation with darktable-cli by ΔE2000 (an operation of Apertrust's own is tested against its own reference instead, [testing.md](../testing.md#operations-of-apertrusts-own)), and **the gradient check** compares its derivatives with finite differences and forward with reverse mode. Both run locally only, since CI cannot install darktable; paste their results in the pull request ([testing.md](../testing.md#the-golden-image-harness-during-the-migration); [section 9](#9-porting-a-darktable-module)).
 
 darktable's integration-test images are a submodule of darktable's clone, set up beside the checkout as in [section 9](#9-porting-a-darktable-module). From Apertrust's root:
 
@@ -417,7 +417,7 @@ Every control and row of a tool is to be an action, `tool-<tool>-control-<contro
 
 ## 6. The tool's page
 
-A tool writes no UI code. Its page is the rows of its definition, which the app's renderer, `crates/app/src/tool_panel/`, draws with the design system's components from `apertrust-ui`; every row only sends session commands, never touching engine state ([gui.md](../gui.md#tool-panels-from-definitions)). In the first pass the page is darktable's: its controls in `gui_init`'s order, its tabs and sections, its sliders' ranges ([tools/README.md](../tools/README.md#the-rules), rules 3 and 5).
+A tool writes no UI code. Its page is the rows of its definition, which the app's renderer, `crates/app/src/tool_panel/`, draws with the design system's components from `apertrust-ui`; every row only sends session commands, never touching engine state ([gui.md](../gui.md#tool-panels-from-definitions)). In the first pass a port's page is darktable's: its controls in `gui_init`'s order, its tabs and sections, its sliders' ranges ([tools/README.md](../tools/README.md#the-rules), rules 3 and 5). A tool over an operation of Apertrust's own has a page of its own, as its `docs/tools/<name>.md` gives it (decision 131).
 
 ### 6.1 Tabs and groups
 
