@@ -25,7 +25,7 @@
 use apertrust_color::crop::MIN_CROP_SIZE;
 use apertrust_plugin::ImageContext;
 
-use super::frame::{aspect, aspect_apply, commit_box, frame_of};
+use super::frame::{aspect, aspect_apply, commit_box, frame_of, steps};
 use super::{ASPECTS, Crop, edges, every_margin, exported, input, ratio, writes_to};
 use crate::photo_modes::{
     FrameGrab, Keys, Mark, MarkLabel, MarkWords, OperationGesture, Shape, Style, frame_grab,
@@ -94,6 +94,42 @@ pub fn drag(
     aspect_apply(frame, grab, aspect, stage)
 }
 
+/// `frame`, at the aspect `terms` on an input `stage` wide and high, grown at its
+/// proportions where a side would end under 1% of the input's side along it once
+/// [`commit_box`] trims it to its steps ([`steps`]), which the margins would then raise on
+/// its own, losing the aspect: on each axis from the edge `grab` leaves where it is, about
+/// the middle where it holds neither edge or Shift scales about the centre, held inside
+/// the input.
+fn least(
+    frame: [f32; 4],
+    grab: FrameGrab,
+    keys: Keys,
+    terms: [i32; 2],
+    stage: [u32; 2],
+) -> [f32; 4] {
+    let [x, y, w, h] = frame;
+    let [wd, ht] = stage.map(|side| side as f32);
+    let [across, down] = steps(terms, stage).map_or([0.0; 2], |steps| steps.map(|s| s as f32));
+    // A side's least in the input's shares: 1% and a step the trim may take off.
+    let by = ((MIN_CROP_SIZE + across / wd) / w).max((MIN_CROP_SIZE + down / ht) / h);
+    if by <= 1.0 || !by.is_finite() {
+        return frame;
+    }
+    let [nw, nh] = [w * by, h * by].map(|side| side.min(1.0));
+    // Where the side grows from: its far edge kept, its near one, or its middle.
+    let from = |start: f32, side: f32, grown: f32, near: FrameGrab, far: FrameGrab| {
+        let held = (keys.shift, grab.holds(near), grab.holds(far));
+        match held {
+            (false, true, false) => start + side - grown,
+            (false, false, true) => start,
+            _ => start - (grown - side) / 2.0,
+        }
+    };
+    let nx = from(x, w, nw, FrameGrab::LEFT, FrameGrab::RIGHT);
+    let ny = from(y, h, nh, FrameGrab::TOP, FrameGrab::BOTTOM);
+    [nx.clamp(0.0, 1.0 - nw), ny.clamp(0.0, 1.0 - nh), nw, nh]
+}
+
 /// `start` scaled about its centre by a drag of `[dx, dy]` on `grab`, darktable's
 /// `shift_hold` branch (`crop.c` 1715–1764): the width less twice the move inward over the
 /// width for a left or a right grab, the same with the height for a top or a bottom one,
@@ -135,7 +171,8 @@ pub fn reset(aspect: f32, stage: [u32; 2]) -> [f32; 4] {
 }
 
 /// What `gesture` writes, worked from `values` as it began on `image`, crop's input its
-/// stage: a drag the margins of the frame it leaves ([`drag`]), a right-click those of the
+/// stage: a drag the margins of the frame it leaves ([`drag`]), a resize grown at its
+/// aspect to the least (`least`), a right-click those of the
 /// frame reset ([`reset`]), each aligned and clamped as `_commit_box` leaves it, every
 /// margin together; nothing for a drag outside the frame, which grabs nothing, or a
 /// right-click that leaves the frame as it is.
@@ -166,6 +203,11 @@ pub fn gesture(
         return None;
     }
     let moved = drag(start, grab, from.input, to.input, keys, aspect, stage);
+    // A move keeps the frame's size; a resize ends at the least.
+    let moved = match grab.resizes() {
+        true => least(moved, grab, keys, terms, stage),
+        false => moved,
+    };
     Some(every_margin(commit_box(moved, terms, stage)))
 }
 

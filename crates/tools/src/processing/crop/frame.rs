@@ -200,14 +200,9 @@ pub fn commit_box(frame: [f32; 4], [ratio_d, ratio_n]: [i32; 2], stage: [u32; 2]
                 height / aspect
             };
         }
-        let (align_w, align_h) = match flipped == landscape {
-            true => (ratio_n, ratio_d),
-            false => (ratio_d, ratio_n),
-        };
-        let ([align_w, align_h], exact) = reduce_aligners(align_w, align_h);
-        let (dw, dh) = match exact {
-            true => ((width as i32) % align_w, (height as i32) % align_h),
-            false => (0, 0),
+        let (dw, dh) = match steps([ratio_d, ratio_n], stage) {
+            Some([align_w, align_h]) => ((width as i32) % align_w, (height as i32) % align_h),
+            None => (0, 0),
         };
         points[0] += dw as f32 / 2.0;
         points[1] += dh as f32 / 2.0;
@@ -220,6 +215,23 @@ pub fn commit_box(frame: [f32; 4], [ratio_d, ratio_n]: [i32; 2], stage: [u32; 2]
         (points[2] / wd).clamp(MIN_CROP_SIZE, 1.0),
         (points[3] / ht).clamp(MIN_CROP_SIZE, 1.0),
     ]
+}
+
+/// The steps in pixels, across and down, [`commit_box`] trims a frame's sides to at the
+/// aspect `ratio_d` and `ratio_n` on an input `stage` wide and high: the reduced terms
+/// along the input's sides where the aspect is exact (`reduce_aligners`), else none.
+pub fn steps([ratio_d, ratio_n]: [i32; 2], stage: [u32; 2]) -> Option<[i32; 2]> {
+    if ratio_d == 0 || ratio_n == 0 || [ratio_d, ratio_n] == UNSET {
+        return None;
+    }
+    let landscape = stage[0] >= stage[1];
+    let flipped = ratio_d < 0;
+    let (align_w, align_h) = match flipped == landscape {
+        true => (ratio_n, ratio_d),
+        false => (ratio_d, ratio_n),
+    };
+    let (aligners, exact) = reduce_aligners(align_w, align_h);
+    exact.then_some(aligners)
 }
 
 /// The frame `margins`, left, top, right and bottom, hold: darktable's `gui_update`,
