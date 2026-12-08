@@ -1913,7 +1913,7 @@ darktable's color calibration with every tab, owning every `channelmixerrgb` par
 #### Tone curve
 
 - The Luma curve: up to 18 points stored between ends fixed at (0, 0) and (1, 1), which the binding adds (decision 31).
-- One `rgbcurve` instance, planned only while the curve is not straight, and drawn as `rgbcurve` renders it for greys (`LumaCurve`).
+- One `rgbcurve` instance, planned only while the curve is not straight, and drawn as darktable's graph draws it, its spline through the points as shown (`tone_curve::drawn`), where `rgbcurve` renders it through the points made linear (`LumaCurve`, the tests' reference).
 - Preserve colours, in an Advanced tab: luminance and the port's five other norms.
 - Its RGB, Red, Green and Blue tabs are drawn disabled until it becomes RGB curve (decision 2).
 - T7's proposed bound fails on a curve, and T4's with Preserve colours on sum or norm (decision 30).

@@ -260,7 +260,8 @@ impl ProcessingTool for ToneCurve {
         switched_from(values, rendered)
     }
 
-    /// The Luma curve as RGB curve renders it, on lightness axes ([`LumaCurve`]).
+    /// The Luma curve as darktable's graph draws it: monotone Hermite through the nodes as
+    /// shown, on lightness axes (`drawn`).
     fn curve(&self, control: &str, values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
         let Some(ControlValue::Points(points)) = values.get(control).filter(|_| control == LUMA)
         else {
@@ -270,9 +271,30 @@ impl ProcessingTool for ToneCurve {
             // Exactly the diagonal, so a point added on it keeps the curve straight.
             return Some(Box::new(|x| x));
         }
-        let curve = LumaCurve::new(points)?;
-        Some(Box::new(move |x| curve.at(x)))
+        let knots = drawn(points)?;
+        Some(Box::new(move |x| curve::evaluate(&knots, x)))
     }
+}
+
+/// The knots of the Luma curve as darktable's graph draws it (`rgbcurve.c`, `minmax_curve`
+/// on `curve_nodes`): darktable's monotone Hermite through the ends and `points` as they
+/// are shown, on lightness axes, smooth from black. It is not the curve `rgbcurve`
+/// renders, [`LumaCurve`], which runs through the nodes made linear and so bends near
+/// black. `None` where `rgbcurve` cannot interpolate the points.
+fn drawn(points: &[[f32; 2]]) -> Option<Vec<Knot>> {
+    let nodes = nodes(points);
+    let x: Vec<f32> = nodes.iter().map(|node| node[0]).collect();
+    let y: Vec<f32> = nodes.iter().map(|node| node[1]).collect();
+    let tangents = curve::tangents(Interpolation::MonotoneHermite, &x, &y)?;
+    Some(
+        (0..x.len())
+            .map(|i| Knot {
+                x: x[i],
+                y: y[i],
+                tangent: tangents[i],
+            })
+            .collect(),
+    )
 }
 
 /// Whether the points between the ends draw the identity: every one on the diagonal, as
@@ -320,15 +342,16 @@ pub fn luma(points: &[[f32; 2]], preserve: u32) -> Vec<Setting> {
 }
 
 /// The Luma curve as RGB curve renders it (`docs/ports/rgbcurve.md`, Setup and Per
-/// pixel), to draw it and to test against: the nodes made linear, darktable's monotone
+/// pixel), to test the render against: the nodes made linear, darktable's monotone
 /// Hermite tangent at each (`monotone_hermite_set`), cubic Hermite segments between them,
 /// clamped to 0 to 1, and past the last node darktable's power law fitted to the curve,
 /// by the curve maths RGB curve's setup uses (`apertrust_color::curve`). The tool's
-/// tests hold the knots it builds to those the setup builds from the binding.
+/// tests hold the knots it builds to those the setup builds from the binding. The panel
+/// draws another curve, `drawn`.
 ///
 /// It is the curve a grey's luminance goes through. With Preserve colours on sum or norm,
-/// a grey's measure is 3 or √3 times its value, so greys do not render as it draws
-/// (`docs/tools/tone-curve.md`, T17).
+/// a grey's measure is 3 or √3 times its value, so greys do not render as it renders
+/// them (`docs/tools/tone-curve.md`, T17).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LumaCurve {
     /// Each point in linear values with the curve's slope there.
@@ -370,7 +393,7 @@ impl LumaCurve {
     }
 
     /// The output lightness for the input lightness `x`: the lightness of the grey the
-    /// curve makes of the grey whose lightness is `x`. What the panel draws.
+    /// curve makes of the grey whose lightness is `x`.
     pub fn at(&self, x: f32) -> f32 {
         let v = self.profile.uncompensate_middle_grey(x);
         self.profile.compensate_middle_grey(self.linear(v))
@@ -562,6 +585,25 @@ mod tests {
         }
         assert!(LumaCurve::new(&[[0.0, 0.5]]).is_none());
         assert!(LumaCurve::new(&[[0.5, 0.0], [0.4, 1.0]]).is_none());
+    }
+
+    #[test]
+    fn the_panel_draws_darktable_s_spline_through_the_points_as_shown() {
+        // One point near the middle: the rendered curve leaves black at slope 2.7 and
+        // bends to 1.4 by lightness 0.09; the drawn one runs smoothly into it.
+        let points = [[0.47, 0.72]];
+        let mut values = ToneCurve.definition().defaults();
+        values.set(LUMA, super::ControlValue::Points(points.to_vec()));
+        let line = ToneCurve.curve(LUMA, &values).unwrap();
+        for [x, y] in nodes(&points) {
+            assert!((line(x) - y).abs() < 1e-6, "({x}, {y})");
+        }
+        let slope = |from: f32, to: f32| (line(to) - line(from)) / (to - from);
+        let (start, later) = (slope(0.0, 0.03), slope(0.06, 0.09));
+        assert!((start - later).abs() < 0.1 * start, "{start} then {later}");
+        let rendered = LumaCurve::new(&points).unwrap();
+        let bend = |from: f32, to: f32| (rendered.at(to) - rendered.at(from)) / (to - from);
+        assert!(bend(0.06, 0.09) < 0.7 * bend(0.0, 0.03));
     }
 
     #[test]

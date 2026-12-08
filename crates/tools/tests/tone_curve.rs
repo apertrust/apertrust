@@ -200,8 +200,8 @@ fn option(name: &str) -> u32 {
     NORMS.iter().position(|norm| *norm == name).unwrap() as u32
 }
 
-/// The options whose measure of a grey is its value, so greys render as the curve is
-/// drawn, and the two whose measure is a multiple of it: sum, 3 v, and norm, √3 v.
+/// The options whose measure of a grey is its value, so greys render as the rendered
+/// curve, and the two whose measure is a multiple of it: sum, 3 v, and norm, √3 v.
 const GREYS_AS_DRAWN: [&str; 4] = ["luminance", "max_rgb", "average_rgb", "basic_power"];
 const GREYS_SCALED: [&str; 2] = ["sum_rgb", "norm_rgb"];
 
@@ -383,9 +383,9 @@ fn on_the_axis(input: &Picture, output: &Rendered) -> Vec<(f32, f32)> {
 }
 
 /// T4 with Preserve colours on `norm`, for each of T4's curves on the ramp, with greys at
-/// each node's input: the most a grey renders off each node, and off the curve drawn
+/// each node's input: the most a grey renders off each node, and off the rendered curve
 /// between them, in axis units.
-fn rendered_as_drawn(norm: &str) -> Vec<(&'static str, f32, f32)> {
+fn rendered_as_the_curve(norm: &str) -> Vec<(&'static str, f32, f32)> {
     let mut results = Vec::new();
     for (name, points) in CURVES {
         let nodes = nodes(points);
@@ -400,7 +400,7 @@ fn rendered_as_drawn(norm: &str) -> Vec<(&'static str, f32, f32)> {
         for (&(_, y), node) in measured[measured.len() - nodes.len()..].iter().zip(&nodes) {
             at_nodes = at_nodes.max((y - node[1]).abs());
         }
-        // Between them as the curve drawn, wherever the ramp's greys fall.
+        // Between them as the rendered curve, wherever the ramp's greys fall.
         let mut between = 0.0_f32;
         for &(x, y) in &measured {
             if (0.0..=1.0).contains(&x) {
@@ -419,7 +419,7 @@ fn rendered_as_drawn(norm: &str) -> Vec<(&'static str, f32, f32)> {
 fn t4_holds(norms: &[&str]) {
     let mut failures = Vec::new();
     for norm in norms {
-        for (name, at_nodes, between) in rendered_as_drawn(norm) {
+        for (name, at_nodes, between) in rendered_as_the_curve(norm) {
             if at_nodes > 2e-4 || between > 1e-4 {
                 failures.push(format!(
                     "{norm}, {name}: {at_nodes} at the points, {between} between"
@@ -431,17 +431,17 @@ fn t4_holds(norms: &[&str]) {
 }
 
 #[test]
-fn t4_luma_points_render_as_drawn() {
+fn t4_luma_points_render_as_the_rendered_curve() {
     t4_holds(&GREYS_AS_DRAWN);
 }
 
 /// T4 with Preserve colours on sum or norm. Their measure of a grey v is 3v and √3·v, so
-/// the grey renders C(3v)/3 and C(√3·v)/√3, not C(v), the curve the panel draws. Measured
+/// the grey renders C(3v)/3 and C(√3·v)/√3, not C(v), the rendered curve. Measured
 /// on T4's curves, the worst of each: 0.073 to 0.19 of the axis off with sum, 0.044 to
 /// 0.10 with norm, both largest on contrast high (docs/tools/tone-curve.md, Results).
 #[test]
-#[ignore = "fails its bound with Preserve colours on sum and norm, whose greys do not render as the curve drawn: the user decides (docs/tools/tone-curve.md, T4 and T17)"]
-fn t4_luma_points_render_as_drawn_with_sum_and_norm() {
+#[ignore = "fails its bound with Preserve colours on sum and norm, whose greys do not render as the rendered curve: the user decides (docs/tools/tone-curve.md, T4 and T17)"]
+fn t4_luma_points_render_as_the_rendered_curve_with_sum_and_norm() {
     t4_holds(&GREYS_SCALED);
 }
 
@@ -623,7 +623,7 @@ fn t7_a_point_added_on_the_identity_changes_nothing() {
     }
 }
 
-/// The most a point added on T4's curves, on the curve drawn, at x 0.1, 0.5 and 0.9 moves
+/// The most a point added on T4's curves, on the rendered curve, at x 0.1, 0.5 and 0.9 moves
 /// the curve on the ramp, in axis units: each curve's name, the x and the move. Where a
 /// curve already has a point closer than the gap, there is none to add.
 fn points_added_on_curves() -> Vec<(&'static str, f32, f32)> {
