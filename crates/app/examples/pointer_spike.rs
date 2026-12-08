@@ -79,10 +79,18 @@ const OVERLAY_BADGE: f32 = 12.0;
 const OVERLAY_OFFSET: f32 = 12.0;
 
 fn main() -> eframe::Result {
+    // The primary backends, as the app's: never OpenGL, whose AMD driver on Windows
+    // (atio6axx.dll) crashes as it loads beside the others.
+    let mut setup = eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
+    setup.instance_descriptor.backends = eframe::wgpu::Backends::PRIMARY;
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Pointer spike")
             .with_inner_size([1280.0, 860.0]),
+        wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+            wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(setup),
+            ..Default::default()
+        },
         ..Default::default()
     };
     eframe::run_native(
