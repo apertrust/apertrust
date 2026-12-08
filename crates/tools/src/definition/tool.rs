@@ -417,6 +417,13 @@ impl ProcessingDefinition {
         Some(ControlValue::Choice(at as u32))
     }
 
+    /// Whether a follow write may set `control` to `value` while following that control
+    /// ([`Followed::rewrite`]; decision 126): to its fallback, or to any value where it
+    /// is listed [`Rewrite::Any`].
+    pub fn may_rewrite(&self, control: &str, value: &ControlValue) -> bool {
+        self.rewrite(control) == Rewrite::Any || self.fallback(control).as_ref() == Some(value)
+    }
+
     pub fn preset(&self, id: &str) -> Option<&PresetRow> {
         self.preset_rows.iter().find(|preset| preset.id == id)
     }
