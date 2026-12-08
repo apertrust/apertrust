@@ -115,6 +115,11 @@ pub enum Icon {
     /// where Tools Panel Position puts it: at the right or the left.
     ToolsPanelRight,
     ToolsPanelLeft,
+    /// The Toolbar's Grid, the Browser covering the Viewer: a window with the Tools panel's
+    /// column where Tools Panel Position puts it, six thumbnails in the room beside it, two
+    /// across and three down: the column at the right, or at the left, mirrored.
+    BrowserGrid,
+    BrowserGridLeft,
     /// A new layer.
     Plus,
     /// A place taken out of a list, as the Import tool's Places' − (decision 85).
@@ -281,13 +286,15 @@ pub enum Icon {
     BrowserBottomFilled,
     ToolsPanelRightFilled,
     ToolsPanelLeftFilled,
+    BrowserGridFilled,
+    BrowserGridLeftFilled,
     /// Two arrows apart on a line: a flexible space's tile in the Toolbar's customise mode
     /// (decision 92).
     MoveHorizontal,
 }
 
 impl Icon {
-    pub const ALL: [Icon; 143] = [
+    pub const ALL: [Icon; 147] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -328,6 +335,8 @@ impl Icon {
         Icon::BrowserBottom,
         Icon::ToolsPanelRight,
         Icon::ToolsPanelLeft,
+        Icon::BrowserGrid,
+        Icon::BrowserGridLeft,
         Icon::Plus,
         Icon::Minus,
         Icon::ZoomIn,
@@ -430,6 +439,8 @@ impl Icon {
         Icon::BrowserBottomFilled,
         Icon::ToolsPanelRightFilled,
         Icon::ToolsPanelLeftFilled,
+        Icon::BrowserGridFilled,
+        Icon::BrowserGridLeftFilled,
         Icon::MoveHorizontal,
     ];
 
@@ -460,6 +471,8 @@ impl Icon {
             Icon::BrowserBottom => Icon::BrowserBottomFilled,
             Icon::ToolsPanelRight => Icon::ToolsPanelRightFilled,
             Icon::ToolsPanelLeft => Icon::ToolsPanelLeftFilled,
+            Icon::BrowserGrid => Icon::BrowserGridFilled,
+            Icon::BrowserGridLeft => Icon::BrowserGridLeftFilled,
             other => other,
         }
     }
@@ -573,6 +586,8 @@ impl Icon {
             Icon::BrowserBottom => derived!("browser-bottom", "panel-bottom", 16.0),
             Icon::ToolsPanelRight => derived!("tools-panel-right", "panel-right", 16.0),
             Icon::ToolsPanelLeft => derived!("tools-panel-left", "panel-left", 16.0),
+            Icon::BrowserGrid => derived!("browser-grid", "panel-right", 16.0),
+            Icon::BrowserGridLeft => derived!("browser-grid-left", "panel-left", 16.0),
             Icon::Plus => derived!("plus", "plus", 14.0),
             Icon::Minus => derived!("minus", "minus", 14.0),
             // Their files mirrored, the lens at the top right and the handle at the bottom left.
@@ -690,6 +705,10 @@ impl Icon {
                 derived!("tools-panel-right-filled", "panel-right", 16.0)
             }
             Icon::ToolsPanelLeftFilled => derived!("tools-panel-left-filled", "panel-left", 16.0),
+            Icon::BrowserGridFilled => derived!("browser-grid-filled", "panel-right", 16.0),
+            Icon::BrowserGridLeftFilled => {
+                derived!("browser-grid-left-filled", "panel-left", 16.0)
+            }
             Icon::MoveHorizontal => derived!("move-horizontal", "move-horizontal", 14.0),
         }
     }
