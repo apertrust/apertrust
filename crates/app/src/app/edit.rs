@@ -241,9 +241,10 @@ impl App {
                 debug_assert!(false, "{tool}'s setting {setting} reached the app");
                 tracing::warn!(target: "settings", "{tool}: {setting} dropped, not routed to it");
             }
-            // Kept as the user moves it; the session takes them as the gesture ends, and
-            // applies the tool's latest reading again by them, as darktable's settings
-            // callback does (`exposure.c:1170-1175`).
+            // Kept as the user moves it; the session takes those its pickers read as the
+            // gesture ends, and applies the tool's latest reading again by them, as
+            // darktable's settings callback does (`exposure.c:1170-1175`). One no picker
+            // reads, as Crop's Show guides, is the app's alone.
             Change::Setting {
                 tool,
                 setting,
@@ -251,8 +252,8 @@ impl App {
                 done,
             } => {
                 self.shell.tool_settings.set(tool, setting, value);
-                if done {
-                    let settings = self.shell.tool_settings.of(tool);
+                let settings = self.shell.tool_settings.of(tool);
+                if done && settings.iter().any(|(read, _)| *read == setting) {
                     self.send_picker(PhotoModeCommand::Settings { tool, settings }, ctx);
                 }
             }

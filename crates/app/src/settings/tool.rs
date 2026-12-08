@@ -20,18 +20,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use apertrust_base::settings::{Declared, Kind, Store};
 use apertrust_engine::session::ControlValue;
-use apertrust_tools::{ControlKind, Row, SettingRow, TOOLS};
+use apertrust_tools::{ControlKind, Picker, Row, SettingRow, TOOLS};
 
 /// The tools' settings (decision 29; `docs/pickers.md`, A tool's settings): each kept
 /// setting of [`apertrust_tools::settings::registry`], by its tool and its id there,
 /// as the value its row (`Row::Setting`) shows and the picker's commands carry, a
 /// reference row's two (`Row::Reference`, decision 88), its L and its photo's path, each
 /// optional, none until a pick measures one and none again once cleared, and a whole
-/// number no row shows, which the app keeps for the tool, as Crop's last aspect. Kept by the app
-/// as darktable keeps its darktablerc, never in an edit, and sent with
-/// `PhotoModeCommand::On` and `Settings`, a photo's path never. One `--conf` gives keeps
-/// its value for the run, as the store keeps it (decision 43): a set of it is refused, a
-/// measured value's too, and its row is drawn disabled.
+/// number no row shows, which the app keeps for the tool, as Crop's last aspect. Kept by
+/// the app as darktable keeps its darktablerc, never in an edit, and those the tool's
+/// pickers read sent with `PhotoModeCommand::On` and `Settings`, a photo's path never.
+/// One `--conf` gives keeps its value for the run, as the store keeps it (decision 43): a
+/// set of it is refused, a measured value's too, and its row is drawn disabled.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolSettings {
     pub(super) values: BTreeMap<(&'static str, &'static str), ControlValue>,
@@ -277,14 +277,22 @@ impl ToolSettings {
         self.texts.values().map(String::as_str)
     }
 
-    /// `tool`'s kept settings that have a value, as its picker's commands carry them: no
-    /// text, which no pick reads.
+    /// `tool`'s kept settings that have a value and that one of its pickers reads, as its
+    /// picker's commands carry them: none of Crop's last aspect or Show guides, which the
+    /// session refuses there, and no text, which no pick reads.
     pub fn of(&self, tool: &str) -> Vec<(&'static str, ControlValue)> {
         (self.values.iter())
-            .filter(|((m, _), _)| *m == tool)
+            .filter(|((m, setting), _)| *m == tool && read_by_picker(tool, setting))
             .map(|((_, setting), value)| (*setting, value.clone()))
             .collect()
     }
+}
+
+/// Whether one of `tool`'s pickers reads its setting `setting` ([`Picker::reads`]), the
+/// only settings the session takes with `PhotoModeCommand::On` and `Settings`.
+fn read_by_picker(tool: &str, setting: &str) -> bool {
+    let found = TOOLS.iter().find(|t| t.definition().tool.id == tool);
+    found.is_some_and(|found| Picker::reads(found.definition().pickers, setting))
 }
 
 /// How a kept tool setting is kept: as its row's kind, as an optional number, a
