@@ -1435,6 +1435,7 @@ action-browser = Przeglądarka
     .toolbar = Przeglądarka
 action-browser-hide = Ukryj przeglądarkę
 action-browser-show = Pokaż przeglądarkę
+action-browser-grid = Siatka
 action-tools-panel = Narzędzia
     .toolbar = Narzędzia
 action-tools-panel-hide = Ukryj panel narzędzi

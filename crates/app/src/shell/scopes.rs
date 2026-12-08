@@ -28,11 +28,13 @@ use crate::actions::ClipWarning;
 use crate::{Shell, scopes};
 
 impl Shell {
-    /// Whether the Tools panel shows the Scopes section: the panel is drawn in `ctx`'s window
-    /// ([`Shell::panel_drawn`]) and the tab shown holds it, pinned in the Default
-    /// workspace's editing tabs.
+    /// Whether the Scopes section measures the photo: the Tools panel is drawn in `ctx`'s
+    /// window ([`Shell::panel_drawn`]) and the tab shown holds it, pinned in the Default
+    /// workspace's editing tabs; and the Viewer shows, so there is a photo to measure. Grid
+    /// asks for no scopes, the section still drawn with its last graph.
     fn scopes_shown(&self, ctx: &egui::Context) -> bool {
-        self.panel_drawn(ctx) && self.shown_tab().is_some_and(|tab| tab.holds(scopes::ID))
+        let shown = self.shown_tab().is_some_and(|tab| tab.holds(scopes::ID));
+        self.panel_drawn(ctx) && !self.grid.on && shown
     }
 
     /// Applies what the Scopes section asked for, for this run and the next.

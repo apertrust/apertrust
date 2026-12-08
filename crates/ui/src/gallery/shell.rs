@@ -698,6 +698,11 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 demo.shell.active = Some(i);
                 demo.shell.selected = vec![i];
             }
+            // As the session's selection: the active photo closes unless it is the one.
+            BrowserAction::Select(i) => {
+                demo.shell.active = demo.shell.active.filter(|&active| active == i);
+                demo.shell.selected = vec![i];
+            }
             BrowserAction::ToggleSelected(i) => {
                 if let Some(k) = demo.shell.selected.iter().position(|&s| s == i) {
                     demo.shell.selected.remove(k);

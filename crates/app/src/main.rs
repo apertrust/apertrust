@@ -656,6 +656,8 @@ struct Shell {
     /// Whether `--conf` sets `browser.shown` for this run, so the Browser's toggle is
     /// disabled, saying why, as the settings store refuses the change.
     browser_given: bool,
+    /// Grid, the Browser covering the Viewer, kept in `state.toml` (`docs/gui.md`, Grid).
+    grid: shell::GridView,
     /// The window's placement as it last stood while neither maximised nor full screen.
     window: settings::Window,
     /// Where Settings' own window was last left, on the Mac.
@@ -781,6 +783,7 @@ impl Shell {
             groups: settings.edit.groups.clone(),
             scopes: settings.scopes,
             browser: settings.browser,
+            grid: shell::GridView::default(),
             window: settings.window,
             settings_window: settings.settings_window,
             jobs_window: settings.jobs_window,
@@ -1110,6 +1113,8 @@ impl App {
         };
         // On the tab last shown in it, which the recents' `state.toml` keeps.
         shell.open_workspace(workspace);
+        // Grid as `state.toml` keeps it, where the Browser shows: never neither.
+        shell.grid.on = shell.recents.grid() && shell.browser.shown;
         shell.customising.reduce_motion = Some(platform.motion());
         // Its settings `--conf` gives for this run drawn read-only, and kept by its ↺.
         let given = apertrust_export::settings::registry::ALL
@@ -1558,8 +1563,12 @@ impl App {
         let destination = (open.is_none() && !state.modal)
             .then(|| self.export.folder.looked())
             .flatten();
-        // Help asked outside an action, as a tool's ⋯ asks it (decision 97).
+        // Help asked outside an action, as a tool's ⋯ asks it (decision 97), and Grid off,
+        // as Esc and a double-click in it ask it.
         if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::Help(_))) {
+            self.answer(ask, ctx);
+        }
+        if let Some(ask) = (self.shell).take_ask(|ask| matches!(ask, Ask::GridOff)) {
             self.answer(ask, ctx);
         }
         // The Import window's Folder button.
@@ -1789,6 +1798,9 @@ impl eframe::App for App {
         // The keys first, before any widget sees them. What they and the clicks ask for runs
         // after the frame, so the frame never draws half-updated state.
         let state = self.state(&ctx);
+        // Esc in the Browser covering the Viewer turns Grid off, before the frame lays it
+        // out (`docs/gui.md`, Grid).
+        self.shell.grid_escape(&ctx, &state);
         // Alt alone before the access keys take their presses out of the frame.
         self.shell.alt_alone(&ctx, &state);
         self.shell.access_key(&ctx, &state);
@@ -1909,14 +1921,17 @@ impl eframe::App for App {
         // many rows or columns as its edge was dragged to, within the room left, a drag in
         // progress included, the photo held while it moves, or hides or shows, as for the
         // Tools panel's edge.
+        // In Grid it covers the Viewer instead, its panel's place and lines left as they
+        // were, so the photo comes back at its size (`docs/gui.md`, Grid).
         let room = ui.available_size();
         let (browser_frame, browser_edge, lines) = self.shell.browser_frame(&ctx, room);
-        let shown = self.shell.browser.shown;
+        let grid = self.shell.grid.on;
+        let shown = self.shell.browser.shown && !grid;
         let placed = (
             self.shell.browser_place(&ctx),
             if shown { lines } else { 0 },
         );
-        let browser_resized = std::mem::replace(&mut self.browser_lines, placed) != placed;
+        let browser_resized = !grid && std::mem::replace(&mut self.browser_lines, placed) != placed;
         let browser = shown.then(|| {
             let hidden = (covered, under_sheet);
             let (browser, asked) = self.browser_panel(ui, browser_frame, &place, hidden, lines);
@@ -1933,15 +1948,29 @@ impl eframe::App for App {
                 rect
             })
         };
+        // The Viewer, or in Grid the Browser over its room, the viewer bar's too: the photo
+        // is not drawn, so nothing is asked of the session for it, nor is it zoomed.
+        let fill = if grid {
+            t.colors.surface
+        } else {
+            t.colors.photo_surround
+        };
         let central = egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(t.colors.photo_surround))
+            .frame(egui::Frame::NONE.fill(fill))
             .show(ui, |ui| {
                 hidden_under(ui, covered, under_sheet);
-                self.viewer(ui, panel_resized || browser_resized)
+                if grid {
+                    self.shell.zoom.room = None;
+                    (None, None, self.browser(ui, lines))
+                } else {
+                    let (bar, stop, background) = self.viewer(ui, panel_resized || browser_resized);
+                    (Some(bar), stop, background)
+                }
             });
-        let (viewer_bar, photo_stop, background) = central.inner;
+        let (viewer_bar, photo_stop, asked) = central.inner;
         let central = central.response.rect;
-        run.extend(background);
+        run.extend(asked);
+        let browser = if grid { Some(central) } else { browser };
         // The Tools panel parts from the photo by a separator, as the bars do: its edge,
         // which resizes it, over the photo and the panel both; the Browser's likewise.
         if let PanelPlace::Side(edge) = place
@@ -1950,7 +1979,9 @@ impl eframe::App for App {
         {
             self.shell.resize_panel(action);
         }
+        // Not in Grid, where the Browser cannot be resized.
         if !under_sheet
+            && !grid
             && let Some(browser) = browser
             && let Some(action) = browser_edge.show(ui, browser)
         {
@@ -1984,7 +2015,7 @@ impl eframe::App for App {
         let regions: Vec<egui::Rect> = [
             Some(toolbar.response.rect),
             self.dialogs.jobs_card(),
-            shown(Some(viewer_bar)),
+            shown(viewer_bar),
             shown(photo_stop),
             batch,
             tools_panel,
@@ -1993,7 +2024,7 @@ impl eframe::App for App {
         .into_iter()
         .flatten()
         .collect();
-        actions::set_viewer_bar(&ctx, viewer_bar);
+        actions::set_viewer_bar(&ctx, viewer_bar.unwrap_or(egui::Rect::NOTHING));
         if let Some(forward) = tab {
             self.shell.tab(&ctx, &regions, forward);
         }
@@ -2021,6 +2052,7 @@ impl eframe::App for App {
         // popup, and the frame's actions have run, F6 moving the focus among them.
         let panel = tools_panel.unwrap_or(egui::Rect::NOTHING);
         self.shell.find_keys(&ctx, panel);
+        self.shell.grid_keys(&ctx);
         self.time_frame_end(&ctx);
     }
 

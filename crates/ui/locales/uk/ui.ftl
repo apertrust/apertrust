@@ -1431,6 +1431,7 @@ action-browser = Оглядач
     .toolbar = Оглядач
 action-browser-hide = Сховати оглядач
 action-browser-show = Показати оглядач
+action-browser-grid = Сітка
 action-tools-panel = Інструменти
     .toolbar = Інструменти
 action-tools-panel-hide = Сховати панель інструментів

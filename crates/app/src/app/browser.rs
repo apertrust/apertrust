@@ -61,7 +61,8 @@ impl App {
     /// Shift-click select ([`selection::browse`]). Drawn unless the `browser` action hid it, empty
     /// with no folder (`docs/gui.md`, The Browser), and holding the photos open alone, just them,
     /// the active one's cell active. In Touch mode an open folder's browser bar holds Select mode's
-    /// toggle, and while it is on a tap or a slide selects (decision 94). Each cell draws its
+    /// toggle, and while it is on a tap or a slide selects (decision 94). In Grid it covers the
+    /// Viewer, a double-click or Enter on a cell showing its photo there. Each cell draws its
     /// thumbnail once it has come, and those in sight without one are asked for (`thumbnails.rs`),
     /// a photo alone's from its own file, nothing of its folder read. A cell's right-click, or its
     /// menu keys, opens its photo's menu, the photo made active first unless it is already
@@ -80,7 +81,8 @@ impl App {
         let selecting = self.selecting();
         // Help in the browser bar's options rests where it cannot run, saying why.
         let help_why = help::why_not(&self.shell.help, ui.ctx());
-        let (picked, asked, bar, menu, space, rated, select_mode) = {
+        let grid = self.shell.grid.on;
+        let (picked, asked, bar, menu, space, rated, select_mode, entered, focused) = {
             let mirror = &self.mirror;
             let textures = &self.thumbnails;
             let listing = match &mirror.folder.folder {
@@ -109,6 +111,7 @@ impl App {
                 .kept(browser.position)
                 .labels(browser.labels)
                 .square(browser.square_thumbnails)
+                .grid(grid)
                 // Photos opened alone are no collection the session selects in.
                 .several(listing.is_some())
                 .help_unavailable(help_why.as_deref());
@@ -146,7 +149,19 @@ impl App {
             let bar = (output.bar.map(|chosen| ActionId(chosen.id())))
                 .or(output.help.then_some(ActionId::HELP));
             let space = output.space_menu;
-            (picked, asked, bar, menu, space, rated, output.select_mode)
+            let (entered, focused) = (output.entered, output.focused);
+            let select_mode = output.select_mode;
+            (
+                picked,
+                asked,
+                bar,
+                menu,
+                space,
+                rated,
+                select_mode,
+                entered,
+                focused,
+            )
         };
         if let Some(on) = select_mode {
             self.shell.set_select_mode(on);
@@ -181,6 +196,13 @@ impl App {
                 selection::open_for_menu(i, &order, alone, &mut self.mirror, send);
             }
         }
+        // A double-click or Enter in Grid opens the photo and shows it in the Viewer
+        // (`docs/gui.md`, Grid).
+        if grid && entered {
+            self.shell.set_grid(false);
+            ui.ctx().request_repaint();
+        }
+        self.shell.grid.focused = grid && focused;
         // A slide in Select mode is sent as the finger lifts, one change of the selection.
         if !ui.input(|input| input.pointer.primary_down()) {
             let session = &self.session;

@@ -23,7 +23,10 @@
 //! - **The picture alone,** with no box or margin round it: fitted in the square, its
 //!   shape kept, at the square's bottom centre, right above its caption; with square
 //!   thumbnails it fills the square, cut at its longer sides. Until it comes, the file name
-//!   stands in a box of the square's size.
+//!   stands in a box of the square's size. In a slot wider than the square, as the
+//!   Browser's Grid stretches its columns ([`GridCell::width`]), it is fitted into the
+//!   slot instead, at its foot and centred across, and the square, its caption and the
+//!   name's box are centred in it.
 //! - **No preview yet,** where the photo's thumbnail came with no picture
 //!   ([`GridCell::no_preview`]): a plate where a fitted landscape picture lands, 3:2 at the
 //!   square's bottom centre, or the whole square with square thumbnails, in `sunken`
@@ -318,6 +321,8 @@ pub struct GridCell<'a> {
     picture: Option<CellPicture>,
     no_preview: bool,
     side: f32,
+    /// The slot's width, where it is wider than the square.
+    width: Option<f32>,
     labels: bool,
     square: bool,
     rating: Option<CellRating>,
@@ -393,6 +398,7 @@ impl<'a> GridCell<'a> {
             picture: None,
             no_preview: false,
             side: Self::MEDIUM,
+            width: None,
             labels: true,
             square: false,
             rating: None,
@@ -425,6 +431,15 @@ impl<'a> GridCell<'a> {
     /// The side of the square, in points.
     pub fn side(mut self, side: f32) -> Self {
         self.side = side;
+        self
+    }
+
+    /// The slot's width, in points, where it is wider than the square: the Browser's Grid,
+    /// whose columns stretch to fill its width (`docs/gui.md`, Grid). The picture is fitted
+    /// into the slot, as high as the square, at its foot and centred across; the square, the
+    /// caption and the name's box stay the side's width, centred in it. The side by default.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
         self
     }
 
@@ -498,14 +513,19 @@ impl<'a> GridCell<'a> {
         self
     }
 
-    /// The cell's size: its square and the caption under it, always shown with a check
-    /// box.
+    /// The cell's size: its square, or its slot where that is wider, and the caption under
+    /// it, always shown with a check box.
     pub fn size(&self) -> egui::Vec2 {
         let labels = self.labels || self.check.is_some();
         vec2(
-            self.side,
+            self.slot_width(),
             self.side + Self::caption_height(self.side, labels),
         )
+    }
+
+    /// The slot's width: the square's, or the wider one [`GridCell::width`] gives.
+    fn slot_width(&self) -> f32 {
+        self.width.map_or(self.side, |width| width.max(self.side))
     }
 
     /// Draws the cell in the next free space of `ui`.
@@ -527,7 +547,10 @@ impl<'a> GridCell<'a> {
         let selected = self.selected || self.active;
         response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, selected, self.name));
         let painter = ui.painter_at(rect.expand(8.0));
-        let square = Rect::from_min_size(rect.min, vec2(self.side, self.side));
+        // The square centred across the slot, which a fitted picture fills as it may.
+        let slot = Rect::from_min_size(rect.min, vec2(self.slot_width(), self.side));
+        let square = Rect::from_center_size(slot.center(), vec2(self.side, self.side));
+        let room = if self.square { square } else { slot };
 
         // The picture, the No preview yet plate, or the file name in a box of the square's
         // size.
@@ -535,7 +558,7 @@ impl<'a> GridCell<'a> {
         let plate = shown.is_none() && self.no_preview;
         let picture = match shown {
             Some(picture) => {
-                let (place, uv) = placed(square, picture.size, self.square);
+                let (place, uv) = placed(room, picture.size, self.square);
                 let tint = if self.dimmed {
                     Color32::WHITE.gamma_multiply(0.5)
                 } else {
@@ -545,7 +568,7 @@ impl<'a> GridCell<'a> {
                 place
             }
             None if plate => {
-                let (place, _) = placed(square, PLATE, self.square);
+                let (place, _) = placed(room, PLATE, self.square);
                 self.paint_plate(&painter, &t, place, response.hovered());
                 place
             }

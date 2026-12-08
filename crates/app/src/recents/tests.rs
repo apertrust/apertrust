@@ -526,8 +526,8 @@ fn a_chosen_tab_is_written_though_the_move_gave_it() {
 }
 
 /// A merge that finds no file, as the retry after a damaged file was set aside and its
-/// replacement could not be written, starts from what the last write left, its list and
-/// its tabs, not from nothing.
+/// replacement could not be written, starts from what the last write left, its list, its
+/// tabs and Grid, not from nothing.
 #[test]
 fn a_missing_file_is_written_from_the_last_write() {
     let (_dir, file) = state("missing-retry");
@@ -538,6 +538,7 @@ fn a_missing_file_is_written_from_the_last_write() {
             opened: 100,
         })],
         tabs: BTreeMap::from([("default".to_owned(), "raw".to_owned())]),
+        grid: true,
     };
     let entry = Entry {
         kind: OpenKind::Folder,
@@ -549,4 +550,36 @@ fn a_missing_file_is_written_from_the_last_write() {
     let (read, _) = Recents::open(file, none);
     assert_eq!(paths(&read), [folder("b"), folder("a")]);
     assert_eq!(read.tab("default"), Some("raw"));
+    assert!(read.grid());
+}
+
+/// Whether Grid is on is kept as `grid` under `[browser]`, merged into the file as it then
+/// is, so the Browser's other keys stay; one that is no boolean is read as off and left in
+/// the file until replaced.
+#[test]
+fn grid_is_kept_under_browser() {
+    let (_dir, file) = state("grid");
+    let (mut recents, _) = Recents::open(file.clone(), none);
+    assert!(!recents.grid());
+    recents.set_grid(true);
+    recents.flush();
+    assert!(
+        text(&file).contains("[browser]\ngrid = true"),
+        "{}",
+        text(&file)
+    );
+    assert!(Recents::open(file.clone(), none).0.grid());
+    // Meanwhile, outside this process: a key this build lacks.
+    let outside = text(&file).replace("[browser]\n", "[browser]\nodd = 4\n");
+    std::fs::write(&file, outside).expect("written");
+    recents.set_grid(false);
+    recents.flush();
+    let (read, warnings) = Recents::open(file.clone(), none);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(!read.grid());
+    assert!(text(&file).contains("odd = 4"));
+    let odd = text(&file).replace("grid = false", "grid = \"yes\"");
+    std::fs::write(&file, odd).expect("written");
+    assert!(!Recents::open(file.clone(), none).0.grid());
+    assert!(text(&file).contains("grid = \"yes\""));
 }

@@ -91,6 +91,7 @@ mod accent;
 mod arrows_kept;
 mod benches;
 mod bottom_sheet;
+mod browser_grid;
 mod browser_selection;
 mod browser_shown;
 mod clipping_warnings;

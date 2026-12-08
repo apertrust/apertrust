@@ -20,12 +20,13 @@
 //! keeps them in a part of its own, a field of `Shell`, beside its methods: the workspace's
 //! in [`WorkspaceView`], Import's in [`ImportState`], the zoom's in [`ZoomView`], the
 //! Toolbar's customise mode in [`CustomiseMode`], Collections' in [`CollectionsView`], the
-//! cursors' in [`CursorsView`]. The modules are private: the crate names each part, and
+//! cursors' in [`CursorsView`], Grid's in [`GridView`]. The modules are private: the crate names each part, and
 //! what the shell asks of the app ([`Ask`]), from here, as `shell::ImportState`.
 
 mod asks;
 mod collections;
 mod cursors;
+mod grid;
 mod help;
 mod history;
 mod intents;
@@ -46,6 +47,7 @@ mod zoom;
 
 pub(crate) use asks::Ask;
 pub(crate) use cursors::CursorsView;
+pub(crate) use grid::GridView;
 pub(crate) use recents::CollectionsView;
 pub(crate) use sheet::{PanelPlace, hidden_under};
 pub(crate) use tasks::ImportState;

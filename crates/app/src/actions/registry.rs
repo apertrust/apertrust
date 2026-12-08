@@ -92,6 +92,7 @@ impl Action {
             | Intent::Guides
             | Intent::Clipping(_) => Some(state.checked.contains(self.id)),
             Intent::Browser => Some(state.browser.shown),
+            Intent::BrowserGrid => Some(state.grid),
             // A bottom sheet is always shown, hidden or not before.
             Intent::ToolsPanel => Some(state.panel_shown || state.sheet),
             // Zoom to Fit and Zoom to 100% alone, not their Shift forms.
@@ -236,7 +237,8 @@ fn never(_: &State) -> bool {
 /// without the person's files ([`files`]); Import… under a dialog or a sheet; Discard
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions
 /// and the Browser's and the Tools panel's toggles where `--conf` sets them for this run,
-/// [`SET_BY_CONF`], the Tools panel's too while it is a bottom sheet, and Reset Toolbar
+/// [`SET_BY_CONF`], Grid's too where `--conf` hides the Browser, the Tools panel's while
+/// it is a bottom sheet, and Reset Toolbar
 /// where it sets the workspace; Guides' flips while the guide type is one darktable
 /// never flips; Toolbar Labels in Touch mode, which always shows the labels. The message's
 /// id, or none.
@@ -251,6 +253,10 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
         return Some(SET_BY_CONF);
     }
     if state.browser_given && id == ActionId::BROWSER {
+        return Some(SET_BY_CONF);
+    }
+    // Grid would show the Browser `--conf` hides.
+    if state.browser_given && !state.browser.shown && id == ActionId::BROWSER_GRID {
         return Some(SET_BY_CONF);
     }
     if id == ActionId::TOOLS_PANEL {
@@ -443,6 +449,12 @@ const fn browser_bar(
 /// whether it is shown for this run.
 fn browser_toggles(state: &State) -> bool {
     !state.browser_given && browser_anywhere(state)
+}
+
+/// Whether Grid can be turned on or off: as the Browser can be moved, unless `--conf`
+/// hides the Browser for this run, which Grid would show (`docs/gui.md`, Grid).
+fn grid_toggles(state: &State) -> bool {
+    !(state.browser_given && !state.browser.shown) && browser_anywhere(state)
 }
 
 /// What the Toolbar's Browser or Tools says it does, in its tooltip, the message's id; none
@@ -1942,6 +1954,17 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: browser_toggles,
         emits: Emit::Intent(Intent::Browser),
+    },
+    // Grid on or off, the Browser covering the Viewer, in every state, on Shift+G: G is
+    // Guides' (`docs/gui.md`, Grid).
+    Action {
+        id: ActionId::BROWSER_GRID,
+        message: "action-browser-grid",
+        keys: Cow::Borrowed(&[bind(Modifiers::SHIFT, Key::G)]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: grid_toggles,
+        emits: Emit::Intent(Intent::BrowserGrid),
     },
     // The Tools panel hidden or shown, in every state, with no default key.
     Action {
