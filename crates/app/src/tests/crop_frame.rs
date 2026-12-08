@@ -646,6 +646,37 @@ fn the_frame_s_node_says_its_size_and_the_arrows_nudge_it() {
     }
 }
 
+/// An arrow pressed while the pointer drags the frame sends nothing: the drag alone moves
+/// it, its next step not starting again from a nudged frame.
+#[test]
+fn the_arrows_wait_while_the_frame_is_dragged() {
+    let mut harness = framing(OperatingSystem::Nix);
+    frame_node(&harness).focus();
+    harness.run();
+    let at = frame_rect(&harness).center();
+    harness.hover_at(at);
+    harness.run();
+    harness.event(pointer(at, true));
+    harness.run();
+    harness.event(egui::Event::PointerMoved(at + egui::vec2(20.0, 0.0)));
+    harness.run();
+    assert_eq!(gestures(&mut harness).len(), 1, "the drag's first step");
+    assert!(
+        frame_node(&harness).is_focused(),
+        "the frame kept the focus"
+    );
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    assert_eq!(gestures(&mut harness), [], "no nudge");
+    harness.event(pointer(at + egui::vec2(20.0, 0.0), false));
+    harness.run();
+    let sent = gestures(&mut harness);
+    assert!(
+        matches!(sent.as_slice(), [(_, true)]),
+        "the drag done: {sent:?}"
+    );
+}
+
 /// The frame's size is spoken in each locale's words and plural.
 #[test]
 fn the_frame_s_size_is_spoken_in_each_locale() {
