@@ -107,7 +107,12 @@ fn worst(got: &[[f32; 4]], want: &[[f32; 4]]) -> (f32, usize) {
     for (i, (g, w)) in got.iter().zip(want).enumerate() {
         for c in 0..4 {
             let error = (g[c] - w[c]).abs() / w[c].abs().max(1e-6);
-            assert!(error.is_finite(), "pixel {i}, channel {c}: {} against {}", g[c], w[c]);
+            assert!(
+                error.is_finite(),
+                "pixel {i}, channel {c}: {} against {}",
+                g[c],
+                w[c]
+            );
             if error > worst.0 {
                 worst = (error, i);
             }

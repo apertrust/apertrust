@@ -578,6 +578,8 @@ The golden-image harness against darktable-cli (decision 61). AGENTS.md lists it
 | flip | 7 (every orientation, bit for bit) |
 | crop | 3 (bit for bit, against darktable's render without crop cut to its window: decision 128) |
 
+Tones' `tones`, Apertrust's own (decision 131), has gradient cases alone, `tones` and `tones-mixed` (`cases::OWN`), with no image or darktable render: `list` marks them, `gradient --synthetic` runs them on the synthetic sweep, and `gradient` without it refuses them by name.
+
 **Other checks:**
 
 - the raw stage's: `raw-passthrough`, `raw-run` and `raw-defaults`;

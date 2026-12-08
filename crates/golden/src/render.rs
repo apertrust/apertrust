@@ -103,6 +103,15 @@ pub fn developed_before(
     Ok(Some((context, developed)))
 }
 
+/// darktable-cli and the integration images, which `gradient` needs only to render a case's
+/// own image: none with `--synthetic`.
+pub fn gradient_references(synthetic: bool) -> Result<Option<(DarktableCli, PathBuf)>> {
+    if synthetic {
+        return Ok(None);
+    }
+    Ok(Some((DarktableCli::locate()?, images_dir()?)))
+}
+
 /// The darktable integration-test images, from `APERTRUST_TEST_IMAGES`.
 pub fn images_dir() -> Result<PathBuf> {
     let dir: PathBuf = std::env::var_os("APERTRUST_TEST_IMAGES")
