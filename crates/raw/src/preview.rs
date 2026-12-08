@@ -22,7 +22,9 @@
 //! the sensor sees it.
 //!
 //! rawler gives two pictures, a thumbnail (a DNG's) and a preview (most formats'); the
-//! smaller that is at least the size asked is taken, and the larger where neither is.
+//! smaller that is at least the size asked is taken, and the larger where neither is. Its
+//! ORF decoder gives neither, so an Olympus or OM System raw's preview is read from its
+//! maker note here ([`olympus_preview`]).
 //!
 //! The disk cache keeps the pictures read here as JPEGs (decision 76): [`PREVIEW_VERSION`]
 //! names how they were read, and [`read_jpeg`] reads one back, through rawler's own JPEG
@@ -34,9 +36,20 @@ use std::path::Path;
 use rawler::decoders::{Decoder, Orientation as RawlerOrientation, RawDecodeParams};
 use rawler::decompressors::decompress_strips;
 use rawler::decompressors::jpeg::JpegDecompressor;
+use rawler::formats::tiff::reader::TiffReader;
+use rawler::formats::tiff::{GenericTiffReader, Value};
 use rawler::rawsource::RawSource;
+use rawler::tags::ExifTag;
 
+use crate::highlight::{olympus_directory, olympus_note_start};
 use crate::{Error, Orientation, orientation_from};
+
+/// Olympus's CameraSettings directory in its maker note, and its PreviewImageValid,
+/// PreviewImageStart and PreviewImageLength.
+const OLYMPUS_CAMERA_SETTINGS: u16 = 0x2020;
+const PREVIEW_VALID: u16 = 0x0100;
+const PREVIEW_START: u16 = 0x0101;
+const PREVIEW_LENGTH: u16 = 0x0102;
 
 /// A picture in 8-bit RGBA, rows top to bottom, four bytes a pixel, upright.
 #[derive(Clone, PartialEq, Eq)]
@@ -57,7 +70,7 @@ impl std::fmt::Debug for Preview {
 /// own, raised whenever [`read_preview`] would give another picture for the same file. A
 /// cached thumbnail of another reading is read again (decision 76). A test holds the first
 /// to `Cargo.lock`, so updating rawler fails until it is raised.
-pub const PREVIEW_VERSION: &str = "rawler 0.8.0, preview 1";
+pub const PREVIEW_VERSION: &str = "rawler 0.8.0, preview 2";
 
 /// The decoder's 16-bit RGB and the resulting RGBA together. Cached thumbnails need
 /// far less; a corrupt JPEG header must not request tens of gigabytes before decoding.
@@ -164,7 +177,9 @@ fn embedded(
     if !sized && let Some(thumbnail) = thumbnail.as_ref().filter(enough) {
         return (Some(thumbnail.clone()), None);
     }
-    let preview = rgba!(decoder.preview_image(source, params)).filter(|p| side(p) > 0);
+    let preview = rgba!(decoder.preview_image(source, params))
+        .filter(|p| side(p) > 0)
+        .or_else(|| olympus_preview(source).filter(|_| thumbnail.is_none()));
     let larger = match (&thumbnail, &preview) {
         (Some(thumbnail), Some(preview)) if side(thumbnail) > side(preview) => Some(thumbnail),
         (thumbnail, preview) => preview.as_ref().or(thumbnail.as_ref()),
@@ -175,6 +190,31 @@ fn embedded(
         None => larger.cloned(),
     };
     (picture, size.filter(|_| sized))
+}
+
+/// The preview an Olympus or OM System raw holds, which rawler's ORF decoder does not
+/// give: the JPEG that CameraSettings in the maker note places by its PreviewImageStart,
+/// from the maker note's start, and PreviewImageLength, as Exiv2 reads it. `None` for any
+/// other raw, a raw whose maker note does not place one, or a JPEG that does not decode.
+fn olympus_preview(source: &RawSource) -> Option<Preview> {
+    let mut reader = source.reader();
+    let tiff = GenericTiffReader::new(&mut reader, 0, 0, None, &[]).ok()?;
+    let exif = tiff.root_ifd().get_sub_ifd(ExifTag::ExifOffset)?;
+    let Value::Undefined(data) = &exif.get_entry(ExifTag::MakerNotes)?.value else {
+        return None;
+    };
+    if !(data.starts_with(b"OLYMPUS\0") || data.starts_with(b"OM SYSTEM\0")) {
+        return None;
+    }
+    let settings = olympus_directory(&mut reader, exif, data, OLYMPUS_CAMERA_SETTINGS)?;
+    let value = |tag: u16| settings.get_entry(tag).map(|entry| entry.force_u32(0));
+    if value(PREVIEW_VALID) == Some(0) {
+        return None;
+    }
+    let start = u64::from(olympus_note_start(exif)?) + u64::from(value(PREVIEW_START)?);
+    let length = u64::from(value(PREVIEW_LENGTH)?);
+    let jpeg = source.subview(start, length).ok()?;
+    read_jpeg(jpeg).ok()
 }
 
 /// `picture` at most `longest` pixels on its longer side, each pixel the mean of those
@@ -364,6 +404,65 @@ mod tests {
             .map(|p| p[0])
             .collect();
         (picture.width, picture.height, numbers)
+    }
+
+    /// A TIFF file whose Exif IFD holds a maker note starting `make`, in Olympus's layout, and
+    /// whose CameraSettings place a JPEG after it by `valid`, then its start from the
+    /// maker note's and its length.
+    fn olympus(make: &[u8; 8], valid: u16, jpeg: &[u8]) -> Vec<u8> {
+        let entry = |tag: u16, kind: u16, value: u32| {
+            [tag.to_le_bytes(), kind.to_le_bytes()]
+                .into_iter()
+                .flatten()
+                .chain(1u32.to_le_bytes())
+                .chain(value.to_le_bytes())
+                .collect::<Vec<u8>>()
+        };
+        // The note: its header, one IFD with CameraSettings at 30, which is 42 long.
+        let mut note = make.to_vec();
+        note.extend(b"II\x03\x00");
+        note.extend(1u16.to_le_bytes());
+        note.extend(entry(0x2020, 4, 30));
+        note.extend(0u32.to_le_bytes());
+        note.extend(3u16.to_le_bytes());
+        note.extend(entry(0x0100, 3, valid.into()));
+        note.extend(entry(0x0101, 4, 72));
+        note.extend(entry(0x0102, 4, jpeg.len() as u32));
+        note.extend(0u32.to_le_bytes());
+        assert_eq!(note.len(), 72);
+        let mut file = b"II*\x00\x08\x00\x00\x00".to_vec();
+        file.extend(1u16.to_le_bytes());
+        file.extend(entry(0x8769, 4, 26));
+        file.extend(0u32.to_le_bytes());
+        file.extend(1u16.to_le_bytes());
+        let mut maker_note = entry(0x927c, 7, 44);
+        maker_note[4..8].copy_from_slice(&72u32.to_le_bytes());
+        file.extend(maker_note);
+        file.extend(0u32.to_le_bytes());
+        assert_eq!(file.len(), 44);
+        file.extend(note);
+        file.extend(jpeg);
+        file
+    }
+
+    const FOUR_BY_TWO: &[u8] = include_bytes!("../tests/corpus/four-by-two.jpg");
+
+    #[test]
+    fn an_olympus_raw_s_preview_is_read_from_its_maker_note() {
+        let file = olympus(b"OLYMPUS\0", 1, FOUR_BY_TWO);
+        let picture = olympus_preview(&RawSource::new_from_slice(&file)).unwrap();
+        assert_eq!((picture.width, picture.height), (4, 2));
+        assert!(picture.pixels[0] > 150 && picture.pixels[1] < 80);
+    }
+
+    #[test]
+    fn no_olympus_preview_is_read_where_the_note_says_none_or_is_another_make() {
+        let invalid = olympus(b"OLYMPUS\0", 0, FOUR_BY_TWO);
+        let other = olympus(b"SONY DSC", 1, FOUR_BY_TWO);
+        let cut = olympus(b"OLYMPUS\0", 1, &FOUR_BY_TWO[..100]);
+        for file in [invalid, other, cut] {
+            assert!(olympus_preview(&RawSource::new_from_slice(&file)).is_none());
+        }
     }
 
     #[test]
