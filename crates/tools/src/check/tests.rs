@@ -347,14 +347,14 @@ fn a_sweep_finds_follow_writes_that_rewrite_their_control_or_name_none_in_range(
 /// follow write sets is a problem.
 #[test]
 fn a_sweep_takes_a_followed_choice_s_fallback_and_finds_one_never_written() {
-    use crate::Followed;
     use crate::testing::{Follow, Following};
+    use crate::{Followed, Rewrite};
     let image = testing::image();
     assert!(sweep(&Following(Follow::Fallback), OPERATIONS, &image).is_empty());
     // A followed control in no row, which nothing writes.
     static FOLLOWED: [Followed; 1] = [Followed {
         control: "level",
-        fallback: None,
+        rewrite: Rewrite::Never,
     }];
     let mut tool = fake("rowless", &[], Vec::new());
     tool.definition = Box::leak(Box::new(ProcessingDefinition {

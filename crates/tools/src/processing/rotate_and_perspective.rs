@@ -52,7 +52,7 @@ use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorGroup,
     Curve, End, Face, Followed, Gesture, Group, GroupKind, LineStart, ModeEnd,
-    ProcessingDefinition, Row, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
+    ProcessingDefinition, Rewrite, Row, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
 };
 use crate::photo_modes::{Mark, OperationGesture, Stage};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
@@ -284,23 +284,23 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[
         Followed {
             control: "cl",
-            fallback: None,
+            rewrite: Rewrite::Never,
         },
         Followed {
             control: "cr",
-            fallback: None,
+            rewrite: Rewrite::Never,
         },
         Followed {
             control: "ct",
-            fallback: None,
+            rewrite: Rewrite::Never,
         },
         Followed {
             control: "cb",
-            fallback: None,
+            rewrite: Rewrite::Never,
         },
         Followed {
             control: "cropmode",
-            fallback: Some("off"),
+            rewrite: Rewrite::Fallback("off"),
         },
     ],
     follows_actions: &[],

@@ -215,8 +215,10 @@ pub struct ProcessingDefinition {
     /// The controls its follow writes ([`crate::ProcessingTool::follow`]) that a rule needs
     /// declared (decision 126): one in no row, which [`Self::check`] then accepts and
     /// [`crate::check::sweep`] holds to some value making `follow` write it, and a choice
-    /// with a fallback; none for a tool whose follow writes go to controls with rows, as
-    /// Colour calibration's. Rotate and perspective lists its margins and `cropmode`.
+    /// with a fallback, and a control a follow write may rewrite to any value; none for a
+    /// tool whose follow writes go to controls with rows and rewrite none, as Colour
+    /// calibration's. Rotate and perspective lists its margins and `cropmode`, Crop its
+    /// margins.
     pub followed: &'static [Followed],
     /// The other tools' actions it follows (decision 27; `docs/tools/README.md`, rule 13):
     /// after each, its [`crate::ProcessingTool::after_action`] writes its own controls in
@@ -230,10 +232,24 @@ pub struct ProcessingDefinition {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Followed {
     pub control: &'static str,
-    /// For a choice, the one option a follow write may set it to while following the choice
-    /// itself, which is otherwise refused as a rewrite of the control the change wrote:
-    /// darktable's failed automatic crop setting its crop mode off. `None` for any other.
-    pub fallback: Option<&'static str>,
+    /// What a follow write may set it to while following the control itself, which is
+    /// otherwise refused as a rewrite of the control the change wrote.
+    pub rewrite: Rewrite,
+}
+
+/// What a follow write may set the control it follows to (decision 126;
+/// [`Followed::rewrite`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rewrite {
+    /// Nothing: a rewrite is refused.
+    Never,
+    /// For a choice, the one option: darktable's failed automatic crop setting its crop
+    /// mode off.
+    Fallback(&'static str),
+    /// Any value, after a change of that control alone: darktable's crop writing every
+    /// margin back once the aspect has moved the frame (`_update_sliders_and_limit`), the
+    /// one it moved too. After `SetControls` the change's own values stand.
+    Any,
 }
 
 /// A fact another tool publishes, which an action reads ([`ActionEnd::reads`]; decision
@@ -380,14 +396,24 @@ impl ProcessingDefinition {
         self.controls.iter().find(|control| control.id == id)
     }
 
-    /// The fallback of the followed choice `control` ([`Followed::fallback`]) as the value
+    /// What a follow write may set `control` to while following it ([`Followed::rewrite`]):
+    /// [`Rewrite::Never`] where it is not listed.
+    pub fn rewrite(&self, control: &str) -> Rewrite {
+        (self.followed.iter())
+            .find(|f| f.control == control)
+            .map_or(Rewrite::Never, |f| f.rewrite)
+    }
+
+    /// The fallback of the followed choice `control` ([`Rewrite::Fallback`]) as the value
     /// a follow write sets: `None` where it has none.
     pub fn fallback(&self, control: &str) -> Option<ControlValue> {
-        let followed = self.followed.iter().find(|f| f.control == control)?;
+        let Rewrite::Fallback(fallback) = self.rewrite(control) else {
+            return None;
+        };
         let ControlKind::Choice { options, .. } = self.control(control)?.kind else {
             return None;
         };
-        let at = options.iter().position(|o| Some(*o) == followed.fallback)?;
+        let at = options.iter().position(|o| *o == fallback)?;
         Some(ControlValue::Choice(at as u32))
     }
 

@@ -46,9 +46,9 @@ use apertrust_plugin::{ImageContext, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef,
-    CursorGroup, End, Face, Field, FieldOf, Fields, Gesture, Group, GroupKind, ModeEnd, PresetRow,
-    ProcessingDefinition, Row, Separator, SettingRow, ShortcutDef, Slider, Surface, Tab,
-    ToolCursor, ToolDefinition, Track, Unit,
+    CursorGroup, End, Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, ModeEnd,
+    PresetRow, ProcessingDefinition, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider,
+    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
 };
 use crate::photo_modes::{FrameGrab, Mark, OperationGesture, Stage};
 use crate::processing::orientation;
@@ -321,7 +321,26 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         secondary: &[Gesture::Area],
         guides: Some(SHOW_GUIDES),
     }],
-    followed: &[],
+    // Its margins, which its follow writes back once the aspect moves the one set
+    // (decision 126), as darktable's `_update_sliders_and_limit`.
+    followed: &[
+        Followed {
+            control: "cx",
+            rewrite: Rewrite::Any,
+        },
+        Followed {
+            control: "cy",
+            rewrite: Rewrite::Any,
+        },
+        Followed {
+            control: "cw",
+            rewrite: Rewrite::Any,
+        },
+        Followed {
+            control: "ch",
+            rewrite: Rewrite::Any,
+        },
+    ],
     follows_actions: &TURNS,
 };
 
@@ -423,16 +442,16 @@ pub fn turned([left, right, top, bottom]: [f32; 4], action: &str) -> Option<[f32
 }
 
 /// The writes that move the margins `values` hold to `edges`, each one that differs by
-/// more than darktable's 1e-6 of a fraction (`_commit_box`'s `feqf`), but `kept`, the
-/// control the change set.
-fn writes_to(edges: [f32; 4], values: &Controls, kept: &str) -> Controls {
+/// more than darktable's 1e-6 of a fraction (`_commit_box`'s `feqf`), the one the change
+/// set among them, as darktable's `_update_sliders_and_limit` writes every margin back.
+fn writes_to(edges: [f32; 4], values: &Controls) -> Controls {
     let now = self::edges(values);
     let shown = margins_of(edges);
     let mut writes = Controls::new();
     // MARGINS are left, right, top, bottom; edges left, top, right, bottom.
     for (at, edge) in [0, 2, 1, 3].into_iter().enumerate() {
         let margin = MARGINS[at];
-        if margin == kept || (edges[edge] - now[edge]).abs() <= 1e-6 {
+        if (edges[edge] - now[edge]).abs() <= 1e-6 {
             continue;
         }
         writes.set(margin, ControlValue::Number(shown[at]));
@@ -798,7 +817,7 @@ impl ProcessingTool for Crop {
 
     /// darktable's `gui_changed` for a margin, `_aspect_apply` from the edge it moved then
     /// `_commit_box`, and its aspect callback for a term, `_aspect_apply(GRAB_HORIZONTAL)`
-    /// then `_commit_box`: the margins at the aspect, each that moves but the control set.
+    /// then `_commit_box`: the margins at the aspect, each that moves, the one set too.
     /// Nothing where no aspect holds the frame.
     fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
         let grab = match control {
@@ -810,7 +829,7 @@ impl ProcessingTool for Crop {
             _ => return Controls::new(),
         };
         match at_aspect(values, grab, image) {
-            Some(edges) => writes_to(edges, values, control),
+            Some(edges) => writes_to(edges, values),
             None => Controls::new(),
         }
     }

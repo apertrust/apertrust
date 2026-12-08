@@ -27,7 +27,7 @@ use apertrust_base::wire::Id;
 use apertrust_plugin::{ImageContext, Operation, ParamError, Stage, Value};
 use serde::{Deserialize, Serialize};
 
-use crate::definition::{Computed, ControlKind, DefinitionError, MAX_POINTS, Row, Space};
+use crate::definition::{Computed, ControlKind, DefinitionError, MAX_POINTS, Rewrite, Row, Space};
 use crate::{
     Base, Control, ControlValue, Controls, Owned, ProcessingTool, Range, Setting, ToolValues,
 };
@@ -439,8 +439,8 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
 /// each control alone across its range, and with every control at one end of its range
 /// together, it must set only parameters it owns, each within its schema. With each
 /// control alone across its range, its follow writes ([`ProcessingTool::follow`]) must name
-/// other controls of the tool, or the control itself at its declared fallback (decision
-/// 126), each within its range, and some value must make them write each followed control
+/// other controls of the tool, or the control itself at its declared fallback or, where it
+/// declares [`Rewrite::Any`], at any value (decision 126), each within its range, and some value must make them write each followed control
 /// in no row ([`crate::ProcessingDefinition::followed`]). Over the same states each number's
 /// range must hold (decision 30's rules). Returns what fails, empty when the binding holds.
 pub fn sweep(
@@ -638,7 +638,8 @@ struct Follows {
 }
 
 /// What is wrong with the follow writes of `control` taking the value `values` holds: a
-/// write to the control itself, but of its declared fallback (decision 126), to a control
+/// write to the control itself, but of its declared fallback or where it may take any
+/// (decision 126), to a control
 /// the tool lacks, or of a value its control cannot take; and what they write.
 fn follow_problems(
     tool: &dyn ProcessingTool,
@@ -654,7 +655,9 @@ fn follow_problems(
     for (id, value) in given.iter() {
         let problem = match definition.control(id) {
             _ if id == control && definition.fallback(id).as_ref() == Some(value) => continue,
-            _ if id == control => format!("rewrites {id}"),
+            _ if id == control && definition.rewrite(id) != Rewrite::Any => {
+                format!("rewrites {id}")
+            }
             None => format!("writes {id}, which it lacks"),
             Some(found) => match found.check(value) {
                 Ok(()) => continue,

@@ -24,8 +24,8 @@ use super::shortcut::check_shortcuts;
 use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
     Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
-    ProcessingDefinition, ReadoutDef, Row, Slider, ToolDefinition, View, Widget, check_menus,
-    check_section, check_toolbar,
+    ProcessingDefinition, ReadoutDef, Rewrite, Row, Slider, ToolDefinition, View, Widget,
+    check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{FieldOf, ShortcutDef, ToolCursor};
@@ -119,9 +119,9 @@ impl ProcessingDefinition {
         let mut followed = BTreeSet::new();
         for found in self.followed {
             let holds = self.control(found.control).is_some_and(|control| {
-                match (control.kind, found.fallback) {
-                    (_, None) => true,
-                    (ControlKind::Choice { options, .. }, Some(fallback)) => {
+                match (control.kind, found.rewrite) {
+                    (_, Rewrite::Never | Rewrite::Any) => true,
+                    (ControlKind::Choice { options, .. }, Rewrite::Fallback(fallback)) => {
                         options.contains(&fallback)
                     }
                     _ => false,

@@ -334,3 +334,37 @@ fn a_new_crop_s_first_drag_and_its_aspect_go_together() {
     assert_eq!(*ratio, ControlValue::Number(16.0));
     remove(&path);
 }
+
+/// A margin moved at an aspect writes itself back where the aspect moves it, as
+/// darktable's `_update_sliders_and_limit` writes every slider back (#1281): at Square on
+/// a landscape photo, Left set to 5% leaves the frame as high as the photo, so the aspect
+/// moves Left back and the frame stays square.
+#[test]
+fn a_margin_moved_at_an_aspect_is_written_back() {
+    let path = scratch("crop-frame-margin-back");
+    let mut driven = Driven::new(CROPPING);
+    driven.open(&path);
+    let square = Command::Step {
+        source: StepSource::You,
+        note: None,
+        commands: vec![set("ratio_d", 1.0), set("ratio_n", 1.0)],
+    };
+    let mut events = driven.run([square]);
+    events.extend(driven.settle());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let [width, height] = values(&events).extent;
+    assert_eq!(width, height);
+    let left = |events: &[Event]| match control(values(events), "crop", "cx").value {
+        ControlValue::Number(left) => left,
+        ref value => panic!("{value:?}"),
+    };
+    let was = left(&events);
+    assert!(was > 10.0, "{was}");
+    let mut events = driven.run([set("cx", 5.0)]);
+    events.extend(driven.settle());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let now = left(&events);
+    assert!((now - was).abs() < 0.1, "{now} for {was}");
+    assert_eq!(values(&events).extent, [width, height]);
+    remove(&path);
+}

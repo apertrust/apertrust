@@ -18,8 +18,8 @@ use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
     Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
     GroupKind, LineStart, Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef,
-    Reset, Row, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track, View,
-    Widget, is_id,
+    Reset, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track,
+    View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -2241,26 +2241,26 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
     );
     const EXPOSURE: Followed = Followed {
         control: "exposure",
-        fallback: None,
+        rewrite: Rewrite::Never,
     };
     rowless(&[EXPOSURE]).check().unwrap();
     const MODE_SOFT: Followed = Followed {
         control: "mode",
-        fallback: Some("soft"),
+        rewrite: Rewrite::Fallback("soft"),
     };
     rowless(&[EXPOSURE, MODE_SOFT]).check().unwrap();
     for wrong in [
         Followed {
             control: "lens",
-            fallback: None,
+            rewrite: Rewrite::Never,
         },
         Followed {
             control: "mode",
-            fallback: Some("medium"),
+            rewrite: Rewrite::Fallback("medium"),
         },
         Followed {
             control: "preserve",
-            fallback: Some("soft"),
+            rewrite: Rewrite::Fallback("soft"),
         },
         EXPOSURE,
     ] {
@@ -2274,7 +2274,7 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
         adjust: &[],
         followed: &[Followed {
             control: "mode",
-            fallback: Some("hard"),
+            rewrite: Rewrite::Fallback("hard"),
         }],
         ..DEFINITION
     };

@@ -29,8 +29,8 @@ use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 use crate::definition::{
     ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End,
     Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, LineStart, Picker,
-    PickerKind, PresetRow, ProcessingDefinition, Range, Row, Separator, SettingRow, ShortcutDef,
-    Slider, Space, Tab, ToolDefinition, Typed, Unit, View, slider_step,
+    PickerKind, PresetRow, ProcessingDefinition, Range, Rewrite, Row, Separator, SettingRow,
+    ShortcutDef, Slider, Space, Tab, ToolDefinition, Typed, Unit, View, slider_step,
 };
 use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
@@ -539,7 +539,7 @@ static FALLBACK: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[Followed {
         control: "size",
-        fallback: Some("fine"),
+        rewrite: Rewrite::Fallback("fine"),
     }],
     ..DEFINITION
 };
