@@ -146,6 +146,7 @@ impl Shell {
             job: None,
             browser: self.browser,
             browser_given: self.browser_given,
+            grid: self.grid.on,
             // The app's, from the folder it shows ([`App::shell_state`]).
             shown: false,
             background: Background::of(theme(ctx).colors.photo_surround),

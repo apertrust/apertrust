@@ -71,8 +71,8 @@ pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
-    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, files, help_runs,
-    options_tip, panel_tip, step_scale, tool_action, tool_action_bits, tools_panel_icon,
+    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, files, grid_icon,
+    help_runs, options_tip, panel_tip, step_scale, tool_action, tool_action_bits, tools_panel_icon,
     why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
@@ -359,6 +359,9 @@ impl ActionId {
     /// The Browser shown or hidden: the Toolbar's Browser and View › Panels › Browser
     /// (decision 37).
     pub const BROWSER: ActionId = ActionId("browser");
+    /// Grid, the Browser covering the Viewer: the Toolbar's Grid and View › Grid
+    /// (`docs/gui.md`, Grid).
+    pub const BROWSER_GRID: ActionId = ActionId("browser-grid");
     /// The browser bar's options menu and View › Browser Position: left, right, bottom.
     pub const BROWSER_POSITION: [ActionId; 3] = [
         ActionId("browser-position-left"),
@@ -568,6 +571,9 @@ pub enum Intent {
     BrowserBar(BrowserBarAction),
     /// The Browser shown or hidden, `browser.shown` (decision 37).
     Browser,
+    /// Grid on or off, the Browser covering the Viewer, `browser.grid` in `state.toml`
+    /// (`docs/gui.md`, Grid).
+    BrowserGrid,
     /// The Tools panel shown or hidden, `tools_panel.shown` (`docs/gui.md`, Hiding the
     /// Tools panel).
     ToolsPanel,
@@ -846,6 +852,8 @@ pub struct State {
     /// Whether `--conf` sets `browser.shown` for this run: the Browser can be neither
     /// hidden nor shown then, as the settings store refuses the change.
     pub browser_given: bool,
+    /// Whether Grid is on, the Browser covering the Viewer, whose item is shown checked.
+    pub grid: bool,
     /// Whether the Browser shows photos: its browser bar's items rest without any.
     pub shown: bool,
     /// The background behind the photo, whose item is shown checked; None for a theme's

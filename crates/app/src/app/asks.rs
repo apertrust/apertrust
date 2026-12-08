@@ -82,6 +82,11 @@ impl App {
             }
             Ask::Help(topic) => self.help(topic.as_ref(), ctx),
             Ask::GetSamples => self.get_samples(ctx),
+            Ask::GridOff => {
+                let session = &self.session;
+                let send = &mut |command| session.send(command);
+                selection::show_selected(&mut self.mirror, send);
+            }
             Ask::Open => return Some(dialogs::Pick::Files),
             Ask::OpenFolder => return Some(dialogs::Pick::Folder),
             // Asked under the main window or the start window: its chooser opens a later

@@ -109,6 +109,7 @@ pub(crate) fn everything() -> State {
         job: None,
         browser: crate::settings::BrowserSettings::default(),
         browser_given: false,
+        grid: false,
         shown: true,
         background: Some(Background::Dark),
         // A type that takes a flip, so every flip can run.

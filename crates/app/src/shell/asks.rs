@@ -71,6 +71,9 @@ pub(crate) enum Ask {
     /// Get Sample Photos…: the sample photos' folder looked for, then opened or asked
     /// about (decision 129).
     GetSamples,
+    /// Grid turned off: the selected photo opened in the Viewer where none is open
+    /// (`docs/gui.md`, Grid).
+    GridOff,
     /// Open…: the open dialog.
     Open,
     /// Open Folder…: the folder dialog.
@@ -99,9 +102,9 @@ impl Ask {
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
     /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
-    /// action, a tool's enable, Open Recent, Close, Show Log, Help and Get Sample Photos,
-    /// Help asked outside
-    /// an action, by a tool's ⋯ say, at the frame's end. At the end of the frame: Open…,
+    /// action, a tool's enable, Open Recent, Close, Show Log, Help, Get Sample Photos and
+    /// Grid off, Help and Grid off asked outside an action, by a tool's ⋯ or Esc in Grid
+    /// say, at the frame's end. At the end of the frame: Open…,
     /// else Open Folder…, the Import tool's Folder, then Locate… where no other dialog
     /// opens.
     #[deny(
@@ -127,10 +130,11 @@ impl Ask {
             Ask::ShowLog => (When::AfterAction, 14),
             Ask::Help(_) => (When::AfterAction, 15),
             Ask::GetSamples => (When::AfterAction, 16),
-            Ask::Open => (When::FrameEnd, 17),
-            Ask::OpenFolder => (When::FrameEnd, 18),
-            Ask::ImportFolder(_) => (When::FrameEnd, 19),
-            Ask::Locate(_) => (When::FrameEnd, 20),
+            Ask::GridOff => (When::AfterAction, 17),
+            Ask::Open => (When::FrameEnd, 18),
+            Ask::OpenFolder => (When::FrameEnd, 19),
+            Ask::ImportFolder(_) => (When::FrameEnd, 20),
+            Ask::Locate(_) => (When::FrameEnd, 21),
         }
     }
 }

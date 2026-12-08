@@ -134,6 +134,9 @@ photo = "IMG_2041.ARW"
 kind = "folder"
 opened = 1794308254
 path = "/Users/me/Pictures/Wedding"
+
+[browser]
+grid = true
 ```
 
 - **The list:** newest first by `opened`, in whole seconds since 1970, at most ten; an entry opened goes to the top, its `opened` one past the newest's where the clock was set back, so a full list never cuts it off. `kind` is `folder`; a Library, by its id, joins it in Phase 5 (decision 101).
@@ -143,6 +146,7 @@ path = "/Users/me/Pictures/Wedding"
 - **Paths** are written as text, a path that is not valid Unicode with its invalid bytes replaced.
 - **Missing entries:** whether each entry's path is there is asked as the main window shows, and again as it gains the focus and as Collections comes into sight, each on a thread of its own, never the interface's, so a slow share never holds a frame; a path still being asked is not asked again. One found missing is marked, and unmarked once a later check finds it back; one not yet answered is not, and an answer to a question asked before the entry was opened again is dropped. Remove from the List and Locate…'s re-pointing are the list's own (`Recents::remove`, `Recents::repoint`), and so is Clear Menu (`Recents::clear`).
 - **The tab last shown in each workspace** (decision 96): `[tab]`, keyed by workspace id (`default = "adjust"`), and planned, the tab last shown in its second Tools panel, `[second_tab]`, by the same rules (decision 121), set only when the user chooses a tab, so one this build lacks stays until then, and merged per change as the list is; a value that is no text is read as none and left in the file until replaced. `edit.tab`, its old settings key, stays in the schema as `library.recent_folders` does: read only where `state.toml` holds no tab for Default, for its move there, the file's own value, never `--conf`'s, written at once only where the file still holds none for Default as it is merged, and never written by the app.
+- **Grid** (decision 37): `[browser]`'s `grid`, whether the Browser covered the Viewer, written each time Grid turns on or off and merged per change as the list is, taken up as the app starts only where the Browser shows; a value that is no boolean is read as off and left in the file until replaced ([gui.md](gui.md#grid)).
 - **`library.recent_folders`,** the recent folders' old settings key, stays in the schema: read only where `state.toml` holds no list yet, for its move there, written at once, and never written by the app.
 - **The old key stays in `settings.toml`** after the move, as an earlier build wrote it.
 

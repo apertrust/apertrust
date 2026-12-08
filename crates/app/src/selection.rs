@@ -18,7 +18,9 @@
 //! session's (decision 37; `docs/gui.md`, Selection and the active photo, The pointer):
 //!
 //! - **A click,** or Enter, makes the photo active, opening it: one of the selection keeps
-//!   it, so a click moves through several selected; any other is selected alone.
+//!   it, so a click moves through several selected; any other is selected alone. In Grid
+//!   a click selects the photo alone and opens nothing, the photo open closing unless it
+//!   is that one; a double-click or Enter opens it.
 //! - **Ctrl-click** (Cmd on the Mac), or Ctrl+Space on the cell focused, adds the photo to
 //!   the selection, the active photo staying as it is, or removes it. Removing the active
 //!   photo closes it, as File › Close does, and
@@ -35,9 +37,9 @@
 //!
 //! Each command is shown at once in the mirror's selection, by the session's rules, until
 //! the session tells one that includes it ([`Mirror::selecting`]), so a gesture before that
-//! reads what the last one did. Among photos opened alone a click opens the photo and a
-//! click on empty space selects nothing, as in a folder; Ctrl and Shift-click do nothing
-//! yet.
+//! reads what the last one did. Among photos opened alone a click opens the photo, Grid's
+//! selects it, and a click on empty space selects nothing, as in a folder; Ctrl and
+//! Shift-click do nothing yet.
 //!
 //! The Select menu's items run here too ([`edit`]): Select All, Select None, Invert
 //! Selection, Select Unedited and Previous Selection, each drawn disabled where it would
@@ -78,6 +80,7 @@ pub(crate) fn browse(
 ) {
     let i = match action {
         BrowserAction::Open(i)
+        | BrowserAction::Select(i)
         | BrowserAction::SelectRange(i)
         | BrowserAction::ToggleSelected(i) => i,
         BrowserAction::ClearSelection => {
@@ -108,6 +111,18 @@ pub(crate) fn browse(
                 // comes: a photo shown outside the selection is selected alone all the same.
                 if outside && mirror.selection_pending() {
                     select(SelectionCommand::Set(vec![path]), mirror, send);
+                }
+            }
+        }
+        // Grid's click: the photo alone, the one open closing unless it is that one, in a
+        // folder and among photos opened alone.
+        BrowserAction::Select(_) => {
+            if mirror.selected_count() != 1 || !mirror.is_selected(&path) {
+                let closes = active.is_some_and(|active| active != path);
+                select(SelectionCommand::Set(vec![path]), mirror, send);
+                // The session closes the photo it leaves out (`Mirror::closing`).
+                if closes {
+                    mirror.closing();
                 }
             }
         }
@@ -280,14 +295,30 @@ pub(crate) fn open_first(
         return;
     }
     *waiting = None;
-    let first = collection(mirror).and_then(|collection| {
-        (mirror.folder.order().iter())
-            .map(|&i| collection.path(i))
-            .find(|photo| mirror.is_selected(photo))
-    });
-    if let Some(first) = first {
+    if let Some(first) = first_selected(mirror) {
         open_listed(first, mirror, send);
     }
+}
+
+/// Grid turned off with no photo open or opening (`docs/gui.md`, Grid): the selected photo,
+/// the first in the Browser's order where several are, opened in the Viewer; with none
+/// selected, nothing.
+pub(crate) fn show_selected(mirror: &mut Mirror, send: &mut SendCommand<'_>) {
+    if mirror.photo.asked().is_some() {
+        return;
+    }
+    if let Some(first) = first_selected(mirror) {
+        open_listed(first, mirror, send);
+    }
+}
+
+/// The first selected photo in the Browser's order; none with nothing selected or no
+/// collection.
+fn first_selected(mirror: &Mirror) -> Option<PathBuf> {
+    let collection = collection(mirror)?;
+    (mirror.folder.order().iter())
+        .map(|&i| collection.path(i))
+        .find(|photo| mirror.is_selected(photo))
 }
 
 /// What the Select menu's items would change, as the mirror shows the selection and the

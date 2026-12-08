@@ -306,6 +306,7 @@ Folders first, before any library: a folder of raws opens as it is, with nothing
 - [x] Thumbnails from the camera's embedded pictures in the Browser.
 - [x] The browser bar's Sort and Zoom, the Browser resized from its edge in whole rows or columns, and its position at the bottom, left or right.
 - [x] The Browser hidden and shown again from the Toolbar's Browser, View › Panels › Browser and Ctrl+Shift+B, the photo taking its room, kept for the next start (decision 37).
+- [x] Grid, the Browser covering the Viewer from the Toolbar's Grid, View › Grid and Shift+G, the photo not rendered meanwhile, kept for the next start ([#1331](https://github.com/apertrust/apertrust/issues/1331); [gui.md](gui.md#grid)); dragging the Browser's edge across to turn it on to follow.
 - [x] The Tools panel hidden and shown again from the Toolbar's Tools and View › Panels › Tools, the photo taking its room, an action that reveals a tool showing it first, kept for the next start ([#1304](https://github.com/apertrust/apertrust/issues/1304); [gui.md](gui.md#hiding-the-tools-panel)).
 - [x] The thumbnail alone at its square's bottom centre, or filling it with square thumbnails, its rings round the picture and its marks on its corner; under it a caption of the file name, with the reject, rating and colour labels' line drawn once the ratings come; and Show Labels, in the browser bar's options menu and the View menu, which shows or hides the captions.
 - [x] The thumbnail cache, kept within a size limit, its size seen and cleared in Settings › Storage and from the command line (decision 76, [cache.md](cache.md)), and the live photo's own rendered thumbnails.
@@ -427,7 +428,7 @@ The library's steps 10 to 20, 15b, 19b, 19c and 19d, [listed below](#the-library
   - [x] 4: editing several photos: typing over Different, the ⌄ list, Clear on N Photos, Clear Metadata Fields…, the view-only warning, batches and jobs;
   - [ ] 5: Export's Notes, left out unless its Metadata group includes them, and the copy's name as `$(VERSION.NAME)`.
 - [ ] Filters over the open folder, by rating, label, date, camera, keywords and the rest (decision 73).
-- [ ] Culling in the Photo layout with the Browser and the caption's ratings, with no Grid layout; the selected photos side by side, up to 11 and a 12th cell for the rest (decision 37).
+- [ ] Culling in the Photo layout with the Browser and the caption's ratings, or in Grid, with no Grid layout; the selected photos side by side, up to 11 and a 12th cell for the rest (decision 37).
 - [ ] Rating, Apply edit and Export on every selected photo, with one undo.
 - [ ] The Photos workspace for culling (decisions 37 and 96; [gui.md](gui.md#workspaces)).
 - [ ] A visual editor for workspaces (decision 96): adding, naming and removing tabs, hiding and showing tools, a new workspace, with Save as, Rename and Delete Workspace; it replaces the Customise tabs dialog, which is not built on fixed lists.

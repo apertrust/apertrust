@@ -92,6 +92,7 @@ impl Action {
             | Intent::Guides
             | Intent::Clipping(_) => Some(state.checked.contains(self.id)),
             Intent::Browser => Some(state.browser.shown),
+            Intent::BrowserGrid => Some(state.grid),
             // A bottom sheet is always shown, hidden or not before.
             Intent::ToolsPanel => Some(state.panel_shown || state.sheet),
             // Zoom to Fit and Zoom to 100% alone, not their Shift forms.
@@ -236,7 +237,8 @@ fn never(_: &State) -> bool {
 /// without the person's files ([`files`]); Import… under a dialog or a sheet; Discard
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions
 /// and the Browser's and the Tools panel's toggles where `--conf` sets them for this run,
-/// [`SET_BY_CONF`], the Tools panel's too while it is a bottom sheet, and Reset Toolbar
+/// [`SET_BY_CONF`], Grid's too where `--conf` hides the Browser, the Tools panel's while
+/// it is a bottom sheet, and Reset Toolbar
 /// where it sets the workspace; Guides' flips while the guide type is one darktable
 /// never flips; Toolbar Labels in Touch mode, which always shows the labels. The message's
 /// id, or none.
@@ -251,6 +253,10 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
         return Some(SET_BY_CONF);
     }
     if state.browser_given && id == ActionId::BROWSER {
+        return Some(SET_BY_CONF);
+    }
+    // Grid would show the Browser `--conf` hides.
+    if state.browser_given && !state.browser.shown && id == ActionId::BROWSER_GRID {
         return Some(SET_BY_CONF);
     }
     if id == ActionId::TOOLS_PANEL {
@@ -445,15 +451,24 @@ fn browser_toggles(state: &State) -> bool {
     !state.browser_given && browser_anywhere(state)
 }
 
-/// What the Toolbar's Browser or Tools says it does, in its tooltip, the message's id; none
-/// for another action: Hide the Browser while it is shown and Show the Browser while it is
-/// hidden (decision 37), the Tools panel's likewise (`docs/gui.md`, Hiding the Tools
-/// panel), but nothing while it is a bottom sheet, which no press hides or shows; why it
-/// cannot run is its `why` ([`why_unavailable`]).
+/// Whether Grid can be turned on or off: as the Browser can be moved, unless `--conf`
+/// hides the Browser for this run, which Grid would show (`docs/gui.md`, Grid).
+fn grid_toggles(state: &State) -> bool {
+    !(state.browser_given && !state.browser.shown) && browser_anywhere(state)
+}
+
+/// What the Toolbar's Browser, Grid or Tools says it does, in its tooltip, the message's
+/// id; none for another action: Hide the Browser while it is shown and Show the Browser
+/// while it is hidden (decision 37), Grid's likewise (`docs/gui.md`, Grid), the Tools
+/// panel's likewise (`docs/gui.md`, Hiding the Tools panel), but nothing while it is a
+/// bottom sheet, which no press hides or shows; why it cannot run is its `why`
+/// ([`why_unavailable`]).
 pub fn panel_tip(id: ActionId, state: &State) -> Option<&'static str> {
     Some(match id {
         ActionId::BROWSER if state.browser.shown => "action-browser-hide",
         ActionId::BROWSER => "action-browser-show",
+        ActionId::BROWSER_GRID if state.grid => "action-browser-grid-off",
+        ActionId::BROWSER_GRID => "action-browser-grid-on",
         ActionId::TOOLS_PANEL if state.sheet => return None,
         ActionId::TOOLS_PANEL if state.panel_shown => "action-tools-panel-hide",
         ActionId::TOOLS_PANEL => "action-tools-panel-show",
@@ -467,6 +482,15 @@ pub fn browser_icon(position: BrowserPosition) -> Icon {
         BrowserPosition::Left => Icon::BrowserLeft,
         BrowserPosition::Right => Icon::BrowserRight,
         BrowserPosition::Bottom => Icon::BrowserBottom,
+    }
+}
+
+/// The Toolbar's Grid's icon, which shows the side Tools Panel Position puts the panel at,
+/// the grid beside it.
+pub fn grid_icon(position: ToolsPanelPosition) -> Icon {
+    match position {
+        ToolsPanelPosition::Right => Icon::BrowserGrid,
+        ToolsPanelPosition::Left => Icon::BrowserGridLeft,
     }
 }
 
@@ -1943,6 +1967,17 @@ pub static ACTIONS: &[Action] = &[
         available: browser_toggles,
         emits: Emit::Intent(Intent::Browser),
     },
+    // Grid on or off, the Browser covering the Viewer, in every state, on Shift+G: G is
+    // Guides' (`docs/gui.md`, Grid).
+    Action {
+        id: ActionId::BROWSER_GRID,
+        message: "action-browser-grid",
+        keys: Cow::Borrowed(&[bind(Modifiers::SHIFT, Key::G)]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: grid_toggles,
+        emits: Emit::Intent(Intent::BrowserGrid),
+    },
     // The Tools panel hidden or shown, in every state, with no default key.
     Action {
         id: ActionId::TOOLS_PANEL,
@@ -2118,10 +2153,13 @@ pub static ACTIONS: &[Action] = &[
 /// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
 /// tool offers it. The rating's and the colour labels' actions are not: the caption, the
 /// Browser's cells, the keys and the menus reach them (decision 110).
-pub const ICONS: [(ActionId, Icon); 15] = [
+pub const ICONS: [(ActionId, Icon); 16] = [
     (ActionId::IMPORT, Icon::Import),
     // At the left, Browser Position's default; drawn where the Browser is ([`browser_icon`]).
     (ActionId::BROWSER, Icon::BrowserLeft),
+    // Beside the Tools panel at the right, Tools Panel Position's default; drawn beside it
+    // wherever it is ([`grid_icon`]).
+    (ActionId::BROWSER_GRID, Icon::BrowserGrid),
     // At the right, Tools Panel Position's default; drawn where the Tools panel is
     // ([`tools_panel_icon`]).
     (ActionId::TOOLS_PANEL, Icon::ToolsPanelRight),

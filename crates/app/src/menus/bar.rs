@@ -538,6 +538,9 @@ pub static MENUS: [Menu; 8] = [
                 item(ActionId::SHOW_COLLECTIONS),
                 Entry::Submenu(&PANEL_TAB),
                 Entry::Submenu(&WORKSPACE),
+                // Grid, the Browser covering the Viewer, beside the panels (`docs/gui.md`,
+                // Grid).
+                item(ActionId::BROWSER_GRID),
                 Entry::Submenu(&PANELS),
                 Entry::Submenu(&INTERFACE_SIZE),
                 item(ActionId::TOUCH_MODE),

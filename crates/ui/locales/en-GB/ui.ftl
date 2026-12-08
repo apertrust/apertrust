@@ -1831,6 +1831,12 @@ action-browser = Browser
     .toolbar = Browser
 action-browser-hide = Hide the Browser
 action-browser-show = Show the Browser
+# The Toolbar's Grid and View › Grid (decision 37): the Browser covering the Viewer, a grid
+# of thumbnails, and what the button's tooltip says a press does.
+action-browser-grid = Grid
+    .toolbar = Grid
+action-browser-grid-on = Show the photos as a grid
+action-browser-grid-off = Back to the photo
 # The Toolbar's Tools and View › Panels › Tools: the Tools panel shown or hidden, what the
 # button's tooltip says a press does, and why it cannot while the panel is a bottom sheet.
 action-tools-panel = Tools

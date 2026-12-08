@@ -247,7 +247,10 @@ impl Shell {
             Intent::Cursor(cursor) => self.choose_cursor(cursor, ctx),
             Intent::BrowserBar(chosen) => self.browser.apply(chosen),
             // Hidden or shown again as it was: its place, lines, sort and size are kept.
-            Intent::Browser => self.browser.shown = !self.browser.shown,
+            Intent::Browser => self.flip_browser(),
+            // On, the Browser covers the Viewer, shown where it was hidden; off, both come
+            // back as they were (`docs/gui.md`, Grid).
+            Intent::BrowserGrid => self.set_grid(!self.grid.on),
             // Hidden or shown again as it was: its tab, sections, width and side are kept.
             Intent::ToolsPanel => self.flip_panel(),
             Intent::ToolsPanelPosition(position) => self.panel_position = position,

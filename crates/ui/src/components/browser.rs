@@ -52,6 +52,15 @@
 //! panel's rows; what the user did on a caption's first line is reported with its photo
 //! ([`BrowserOutput::cell`]).
 //!
+//! **Grid** ([`Browser::grid`]; `docs/gui.md`, Grid): the panel covers the Viewer, the
+//! browser bar a row across its top wherever its place is, and its cells as many columns
+//! as fit at the thumbnails' size, stretched to fill its width with the strip's edges and
+//! gaps, each picture fitted into its slot ([`GridCell::width`]); rows keep the size's
+//! height. It scrolls up and down, apart from the strip's scroll, which comes back as it
+//! was. A click on a photo's picture selects it alone, opening nothing
+//! ([`BrowserAction::Select`]); a double-click or Enter on a cell opens it and says so
+//! ([`BrowserOutput::entered`]), for the caller to show the photo.
+//!
 //! In Touch mode, where the caller offers it ([`Browser::select_mode`]), the browser bar
 //! holds Select mode's toggle after Sort (decision 94). While Select mode is on, a tap on a
 //! photo's picture adds it to the selection or takes it out, a slide from one photo across
@@ -63,8 +72,8 @@ use std::ops::Range;
 use apertrust_base::settings::Choice;
 use egui::accesskit::{HasPopup, Live};
 use egui::{
-    Align, EventFilter, FontId, Galley, Id, Key, Layout, Modifiers, Rect, Response, Role,
-    ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Align, EventFilter, FontId, Galley, Id, Key, Layout, Modifiers, PointerButton, Rect, Response,
+    Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
 use super::tools_panel::{restore, scroll_area};
@@ -237,6 +246,13 @@ pub struct BrowserOutput {
     /// Help chosen in the browser bar's options: the caller opens the Apertrust Guide's page
     /// of the Browser (decision 97).
     pub help: bool,
+    /// A double-click or Enter with no modifier on a cell's photo this frame, besides the
+    /// action that opens it: in Grid, the caller shows the photo in the Viewer
+    /// (`docs/gui.md`, Grid).
+    pub entered: bool,
+    /// Whether a cell has the focus as the panel is drawn: in Grid, Esc there is the
+    /// caller's, to show the photo again.
+    pub focused: bool,
 }
 
 /// A photo's menu asked for on its cell: by a right-click or the Mac's Control-click, at
@@ -271,6 +287,9 @@ pub struct SpaceMenu {
 pub enum BrowserAction {
     /// Open the photo and select only it.
     Open(usize),
+    /// Select only the photo, opening nothing: a plain click on a cell in Grid, where a
+    /// double-click or Enter opens it ([`Browser::grid`]).
+    Select(usize),
     /// Select the range from the active photo to this one.
     SelectRange(usize),
     /// Add the photo to the selection, or take it out: Ctrl or Cmd-click on its picture, or
@@ -416,6 +435,8 @@ pub struct Browser<'a, F: Fn(usize) -> Thumb<'a>> {
     tally: Option<(usize, usize)>,
     /// Whether Select mode is on, where its toggle is offered.
     select: Option<bool>,
+    /// Whether it covers the Viewer, as Grid.
+    grid: bool,
 }
 
 /// The space round the cells inside the strip, for their outlines and focus rings: before
@@ -453,6 +474,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             tally: None,
             select: None,
             help_why_not: None,
+            grid: false,
         }
     }
 
@@ -501,6 +523,15 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     /// elsewhere, as along the bottom over a bottom sheet; its position by default.
     pub fn kept(mut self, kept: BrowserPosition) -> Self {
         self.kept = Some(kept);
+        self
+    }
+
+    /// Whether it covers the Viewer, as Grid does (`docs/gui.md`, Grid): it fills the room
+    /// it is given, with no separator of its own, the browser bar a row across its top
+    /// wherever its place is, and as many columns as fit at its size, stretched to its
+    /// width, its lines unused. Off by default.
+    pub fn grid(mut self, grid: bool) -> Self {
+        self.grid = grid;
         self
     }
 
@@ -558,7 +589,8 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     )]
     pub fn show(self, ui: &mut Ui) -> BrowserOutput {
         let t = theme(ui.ctx());
-        let column = self.position.is_column();
+        // In Grid it runs up and down, as a column does.
+        let column = self.position.is_column() || self.grid;
         let selecting = self.selecting(ui.ctx());
         let height = if column {
             ui.available_height()
@@ -573,6 +605,9 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         let half = t.shape.separator_width / 2.0;
         let mut inner = strip;
         match self.position {
+            // Covering the Viewer, it parts from nothing of its own: the Tools panel's edge
+            // draws its line.
+            _ if self.grid => {}
             BrowserPosition::Bottom => {
                 ui.painter()
                     .hline(strip.x_range(), strip.top() + half, line);
@@ -648,11 +683,15 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             };
         }
 
-        let cells = Cells {
-            count: self.count,
-            lines: self.lines,
-            cell: self.size.cell(self.labels),
-            column,
+        let cells = if self.grid {
+            Cells::grid(self.count, self.size.cell(self.labels), area.width())
+        } else {
+            Cells {
+                count: self.count,
+                lines: self.lines,
+                cell: self.size.cell(self.labels),
+                column,
+            }
         };
         let cell_id = |i: usize| list.with(i);
         // The focus a key asked for is given when the cell is drawn; the active photo is
@@ -663,18 +702,28 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         let now = (
             self.active,
             self.size,
-            self.lines,
+            cells.lines,
             self.position,
             self.labels,
+            self.grid,
         );
-        let seen: Option<(Option<usize>, ThumbnailSize, usize, BrowserPosition, bool)> =
-            ui.data(|d| d.get_temp(seen_id));
+        type Seen = (
+            Option<usize>,
+            ThumbnailSize,
+            usize,
+            BrowserPosition,
+            bool,
+            bool,
+        );
+        let seen: Option<Seen> = ui.data(|d| d.get_temp(seen_id));
         let changed = seen != Some(now);
         ui.data_mut(|d| d.insert_temp(seen_id, now));
 
         let mut cell_action = None;
+        let mut entered = false;
         let mut menu = None;
         let mut moved = None;
+        let mut focused = false;
         // The photo a slide in Select mode started on, while it goes on.
         let mut sliding = None;
         let mut shown = 0..0;
@@ -694,8 +743,9 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
         // The Tools panel's quiet scroll bar, along the strip's far edge while the cells
         // overflow the panel.
         scroll_area(&mut child, &t, |ui| {
+            // Grid's scroll its own, so the strip's comes back as it was.
             ScrollArea::new([!column, column])
-                .id_salt(("browser", column))
+                .id_salt(("browser", column, self.grid))
                 .auto_shrink([false, !column])
                 .show_viewport(ui, |ui, viewport| {
                     restore(ui, |ui| {
@@ -744,6 +794,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                             }
                             let cell = GridCell::new(thumb.name)
                                 .side(self.size.side())
+                                .width(cells.cell.x)
                                 .labels(self.labels)
                                 .square(self.square)
                                 .rating(thumb.rating)
@@ -759,6 +810,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                             }
                             let (response, picked) = (cell.response, cell.clicked);
                             if response.has_focus() {
+                                focused = true;
                                 moved = moved.or(keyed(ui, id, i, &cells, Modifiers::NONE));
                             }
                             let keys = menu_asked(ui.ctx(), &response);
@@ -782,16 +834,28 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
                                 action = Some(BrowserAction::ClearSelection);
                             }
                             if picked && !clicked {
+                                // A double-click, or Enter rather than Space or a screen
+                                // reader's click.
+                                let pointer = response.clicked_by(PointerButton::Primary);
+                                let enter = !pointer && ui.input(|i| i.key_pressed(Key::Enter));
+                                let opening = response.double_clicked() || enter;
                                 let modifiers = ui.input(|input| input.modifiers);
-                                action = Some(if selecting {
+                                let chosen = if selecting {
                                     BrowserAction::ToggleSelected(i)
                                 } else if modifiers.shift {
                                     BrowserAction::SelectRange(i)
                                 } else if modifiers.command {
                                     BrowserAction::ToggleSelected(i)
+                                } else if self.grid && !opening {
+                                    // Grid opens nothing behind it on a click.
+                                    BrowserAction::Select(i)
                                 } else {
                                     BrowserAction::Open(i)
-                                });
+                                };
+                                // Only an open shows the photo; Shift or Ctrl selects.
+                                let opens = matches!(chosen, BrowserAction::Open(_));
+                                entered |= opens && opening;
+                                action = Some(chosen);
                             }
                         }
                         // A key moved the focus: to a cell in sight now, else after scrolling to it.
@@ -833,6 +897,8 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
             space_menu: space_menu.or(keyed),
             select_mode,
             help,
+            entered,
+            focused,
         }
     }
 
@@ -859,7 +925,7 @@ impl<'a, F: Fn(usize) -> Thumb<'a>> Browser<'a, F> {
     ) {
         let t = theme(ui.ctx());
         let ctx = ui.ctx().clone();
-        let stacked = !self.position.is_column();
+        let stacked = !self.position.is_column() && !self.grid;
         let line = Stroke::new(t.shape.separator_width, t.colors.separator);
         let half = t.shape.separator_width / 2.0;
         if stacked {
@@ -1391,6 +1457,22 @@ pub(super) struct Cells {
 }
 
 impl Cells {
+    /// Grid's cells (`docs/gui.md`, Grid): `count` of them in rows down a room `width`
+    /// points wide, its scroll bar's lane included, as many to a row as fit at `cell`'s
+    /// width with the strip's edges and gaps, each stretched so the row fills the room,
+    /// and as high as `cell`.
+    fn grid(count: usize, cell: egui::Vec2, width: f32) -> Cells {
+        let room = width - SCROLL_BAR - 2.0 * TOP;
+        let lines = (((room + GAP) / (cell.x + GAP)).floor() as usize).max(1);
+        let stretched = (room - (lines - 1) as f32 * GAP) / lines as f32;
+        Cells {
+            count,
+            lines,
+            cell: vec2(stretched.max(cell.x), cell.y),
+            column: true,
+        }
+    }
+
     /// A cell's extent along the strip and across it.
     fn extents(&self) -> (f32, f32) {
         if self.column {

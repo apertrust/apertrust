@@ -44,10 +44,14 @@
 //!   workspace id (decision 96), set only when the person chooses a tab
 //!   ([`Recents::set_tab`]) and merged as what was open last is; one this build cannot read
 //!   is read as none and left in the file until replaced.
+//! - **Whether Grid is on** (`docs/gui.md`, Grid) is kept beside them, as `grid` under
+//!   `[browser]`, set as the person turns it on or off ([`Recents::set_grid`]) and merged
+//!   as what was open last is; one that is no boolean is read as off and left in the file
+//!   until replaced.
 //! - A damaged `state.toml`, one that is not TOML or not UTF-8, is set aside as
 //!   `state.toml.bak` with a warning naming no path in it: read at the start, the list
-//!   starts empty; met by a later write, what the last write left is written, the list
-//!   and the tabs. One a newer
+//!   starts empty; met by a later write, what the last write left is written, the list,
+//!   the tabs and Grid. One a newer
 //!   Apertrust wrote is read as empty and never written.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -74,6 +78,10 @@ const LAST: &str = "last";
 
 /// The key of the tab last shown in each workspace.
 const TAB: &str = "tab";
+
+/// The table of the Browser's state, and its key of whether Grid is on.
+const BROWSER: &str = "browser";
+const GRID: &str = "grid";
 
 /// What an entry is, an open kind: what a window holds, which one photo opened alone is
 /// not. Libraries and projects join folders in Phase 5, each with its label in
@@ -243,6 +251,8 @@ enum Change {
     /// The tab an earlier build kept in settings, moved as a workspace's: written only
     /// where the file holds none for it as it is merged, so another process's tab stays.
     FirstTab(String, String),
+    /// Whether Grid is on.
+    Grid(bool),
 }
 
 /// Applies `change` to `items`, newest first, keeping at most [`MOST`]. An entry opened
@@ -275,7 +285,11 @@ fn apply(items: &mut Vec<Item>, change: &Change) {
             }
         }
         Change::Cleared => items.retain(|item| matches!(item, Item::Unknown(_))),
-        Change::Kept | Change::Last(_) | Change::Tab(..) | Change::FirstTab(..) => {}
+        Change::Kept
+        | Change::Last(_)
+        | Change::Tab(..)
+        | Change::FirstTab(..)
+        | Change::Grid(_) => {}
     }
     // Newest first; the sort is stable, so an entry opened in the same second as another
     // stays where it was put.
@@ -293,6 +307,8 @@ struct Read {
     last: Option<Last>,
     /// The tab last shown in each workspace, those this build reads.
     tabs: BTreeMap<String, String>,
+    /// Whether Grid is on, where the file holds a boolean for it.
+    grid: bool,
     /// Whether there was no file: a damaged one set aside before a write that failed
     /// leaves none, so the retry starts from what the last write left.
     missing: bool,
@@ -384,8 +400,15 @@ fn read(file: &Path) -> Read {
     }
     read.last = table.get(LAST).and_then(Last::read);
     read.tabs = tabs(&table);
+    read.grid = grid(&table);
     read.table = table;
     read
+}
+
+/// Whether `table` holds Grid on.
+fn grid(table: &Table) -> bool {
+    let browser = table.get(BROWSER).and_then(Value::as_table);
+    (browser.and_then(|browser| browser.get(GRID))).and_then(Value::as_bool) == Some(true)
 }
 
 /// The tab last shown in each workspace that `table` holds, each a text.
@@ -407,16 +430,18 @@ fn beside(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// What a write left in the file: the list and the tab last shown in each workspace.
+/// What a write left in the file: the list, the tab last shown in each workspace and
+/// whether Grid is on.
 #[derive(Clone, Debug, Default)]
 struct Written {
     items: Vec<Item>,
     tabs: BTreeMap<String, String>,
+    grid: bool,
 }
 
 /// Merges `changes` into `file` as it is now and writes it through the safe write, its
 /// other keys kept. A damaged file, set aside, gives way to `last`, what the last write
-/// left, its list and its tabs, and so does a missing one, as a damaged one set aside
+/// left, its list, its tabs and Grid, and so does a missing one, as a damaged one set aside
 /// before a write that failed leaves; one that may not be written is an error. Returns
 /// what it wrote.
 fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written> {
@@ -435,6 +460,9 @@ fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written>
                 .iter()
                 .map(|(w, t)| (w.clone(), Value::from(t.clone())));
             table.insert(TAB.into(), Value::Table(tabs.collect()));
+        }
+        if last.grid {
+            set_grid(&mut table, true);
         }
         (table, last.items.clone())
     } else {
@@ -463,6 +491,7 @@ fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written>
                     tabs.insert(workspace.clone(), tab.clone().into());
                 }
             }
+            Change::Grid(on) => set_grid(&mut table, *on),
             _ => {}
         }
     }
@@ -477,7 +506,22 @@ fn merge(file: &Path, changes: &[Change], last: &Written) -> io::Result<Written>
     Ok(Written {
         items,
         tabs: tabs(&table),
+        grid: grid(&table),
     })
+}
+
+/// Writes whether Grid is on into `table`, under `[browser]`, the table's other keys
+/// kept, one that is no table replaced.
+fn set_grid(table: &mut Table, on: bool) {
+    let browser = table
+        .entry(BROWSER)
+        .or_insert_with(|| Value::Table(Table::new()));
+    if !browser.is_table() {
+        *browser = Value::Table(Table::new());
+    }
+    if let Value::Table(browser) = browser {
+        browser.insert(GRID.into(), on.into());
+    }
 }
 
 /// What the writer thread is asked.
@@ -569,6 +613,8 @@ pub struct Recents {
     last: Option<Last>,
     /// The tab last shown in each workspace, by their ids.
     tabs: BTreeMap<String, String>,
+    /// Whether Grid is on.
+    grid: bool,
     /// The workspaces whose tab in `tabs` is the old setting's, moved but not confirmed:
     /// the file may hold another process's ([`Recents::move_tab`]).
     moved: HashSet<String>,
@@ -593,6 +639,7 @@ impl Recents {
             items: Vec::new(),
             last: None,
             tabs: BTreeMap::new(),
+            grid: false,
             moved: HashSet::new(),
             changes: Vec::new(),
             missing: HashSet::new(),
@@ -612,6 +659,7 @@ impl Recents {
             items,
             last,
             tabs,
+            grid,
             writable,
             retryable,
             warnings,
@@ -620,10 +668,12 @@ impl Recents {
         let mut recents = Recents::nowhere();
         recents.last = last;
         recents.tabs = tabs;
+        recents.grid = grid;
         if writable || retryable {
             let last = Written {
                 items: items.clone().unwrap_or_default(),
                 tabs: recents.tabs.clone(),
+                grid,
             };
             recents.writer = Writer::start(file, last);
         }
@@ -724,6 +774,20 @@ impl Recents {
             self.tabs.insert(workspace.to_owned(), tab.to_owned());
             let change = Change::Tab(workspace.to_owned(), tab.to_owned());
             self.changes.push(change);
+        }
+    }
+
+    /// Whether Grid is on, as the file held it at the start or as last set.
+    pub fn grid(&self) -> bool {
+        self.grid
+    }
+
+    /// Grid is now `on` or off: written with the list's next save, and not at all where it
+    /// is the same.
+    pub fn set_grid(&mut self, on: bool) {
+        if self.grid != on {
+            self.grid = on;
+            self.changes.push(Change::Grid(on));
         }
     }
 

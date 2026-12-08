@@ -190,8 +190,8 @@ impl Shell {
                     if let Some(on) = action.checked(state) {
                         button = button.toggled(on);
                     }
-                    // The Browser's and Tools' say what a press does; why they cannot is
-                    // their `why`.
+                    // The Browser's, Grid's and Tools' say what a press does; why they
+                    // cannot is their `why`.
                     if let Some(tip) = actions::panel_tip(action.id, state) {
                         button = button.tip(Some(words.text(tip)));
                     }
@@ -437,11 +437,13 @@ impl Shell {
     }
 
     /// The icon the Toolbar draws the action `id` with, `placed` its own: the Browser's
-    /// where Browser Position puts it ([`actions::browser_icon`]), the Tools panel's where
-    /// Tools Panel Position puts it ([`actions::tools_panel_icon`]).
+    /// where Browser Position puts it ([`actions::browser_icon`]), Grid's and the Tools
+    /// panel's where Tools Panel Position puts it ([`actions::grid_icon`],
+    /// [`actions::tools_panel_icon`]).
     pub(crate) fn toolbar_icon(&self, id: ActionId, placed: Option<Icon>) -> Option<Icon> {
         match id {
             ActionId::BROWSER => Some(actions::browser_icon(self.browser.position)),
+            ActionId::BROWSER_GRID => Some(actions::grid_icon(self.panel_position)),
             ActionId::TOOLS_PANEL => Some(actions::tools_panel_icon(self.panel_position)),
             _ => placed,
         }
