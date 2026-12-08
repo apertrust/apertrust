@@ -39,11 +39,11 @@ use super::{Demo, EV, PERCENT};
 )]
 pub(super) fn tools_panel(page: &mut Ui, t: &Theme, demo: &mut Demo) {
     let ids = [
-        (Icon::Folder, "tab-photos", false),
-        (Icon::Adjust, "tab-adjust", true),
+        (Icon::Photos, "tab-photos", false),
+        (Icon::Sliders, "tab-adjust", true),
         (Icon::Detail, "tab-detail", false),
-        (Icon::Correct, "tab-geometry", true),
-        (Icon::Effect, "tab-effects", true),
+        (Icon::Compass, "tab-geometry", true),
+        (Icon::Sparkles, "tab-effects", true),
         (Icon::Raw, "tab-raw", true),
         (Icon::History, "tab-history", false),
     ];

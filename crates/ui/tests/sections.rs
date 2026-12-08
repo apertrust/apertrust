@@ -1546,11 +1546,11 @@ fn customise_tabs_is_a_disabled_item_while_it_cannot_run() {
 
 /// Edit's tabs, as the app has them (decision 38).
 const TAB_IDS: [(Icon, &str); 7] = [
-    (Icon::Folder, "tab-photos"),
-    (Icon::Adjust, "tab-adjust"),
+    (Icon::Photos, "tab-photos"),
+    (Icon::Sliders, "tab-adjust"),
     (Icon::Detail, "tab-detail"),
-    (Icon::Correct, "tab-geometry"),
-    (Icon::Effect, "tab-effects"),
+    (Icon::Compass, "tab-geometry"),
+    (Icon::Sparkles, "tab-effects"),
     (Icon::Raw, "tab-raw"),
     (Icon::History, "tab-history"),
 ];

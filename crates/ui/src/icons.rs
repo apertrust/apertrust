@@ -53,8 +53,8 @@ pub enum Icon {
     Reset,
     Presets,
     /// A field's button that chooses a folder, as the Export tool's path has: an open
-    /// folder at the header's buttons' 14 points, told apart from [`Icon::Folder`], the
-    /// Photos tab's and Collections' closed folder.
+    /// folder at the header's buttons' 14 points, told apart from [`Icon::Folder`],
+    /// Collections' closed folder.
     ChooseFolder,
     /// Show in Finder, Explorer or Files: a file or a folder shown in the platform's file
     /// manager, as the Metadata tool's Folder row's end item, an arrow out of a box.
@@ -172,12 +172,16 @@ pub enum Icon {
     /// A swatch book: the mark of each style applied to the active photo, in the Styles
     /// tool.
     SwatchBook,
-    /// The Tools panel's tabs (decision 38): the Default workspace's Adjust, Detail and Raw;
-    /// darktable's four module groups, base, color, correct and effect, in darktable's
-    /// shapes and one colour, for a workspace's tabs to name, Correct and Effect also the
-    /// Default workspace's Geometry and Effects; and Apertrust's own.
+    /// The Tools panel's tabs (decision 38): the Default workspace's Photos, Adjust, Detail,
+    /// Geometry, Effects, Raw and History; darktable's four module groups, base, color,
+    /// correct and effect, in darktable's shapes and one colour, for a workspace's tabs to
+    /// name; and Apertrust's own. `Adjust` is the Settings dialog's Editing page.
+    Photos,
+    Sliders,
     Adjust,
     Detail,
+    Compass,
+    Sparkles,
     Raw,
     Base,
     Color,
@@ -242,11 +246,11 @@ pub enum Icon {
     /// The small ▾ after the app's icon on the menu button.
     Caret,
     /// The Settings dialog's page list (`docs/gui.md`, Settings): Processing's chip,
-    /// Storage's drive, Shortcuts' keyboard and AI's sparkles.
+    /// Storage's drive, Shortcuts' keyboard and AI's chip.
     Cpu,
     HardDrive,
     Keyboard,
-    Sparkles,
+    CpuAi,
     /// Filled forms, drawn only to show a state: the Settings dialog's page shown, an icon
     /// button that is on, a rating's points (`Icon::filled`).
     AdjustFilled,
@@ -263,7 +267,7 @@ pub enum Icon {
     CpuFilled,
     HardDriveFilled,
     KeyboardFilled,
-    SparklesFilled,
+    CpuAiFilled,
     BrowserLeftFilled,
     BrowserRightFilled,
     BrowserBottomFilled,
@@ -273,7 +277,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 133] = [
+    pub const ALL: [Icon; 137] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -343,8 +347,12 @@ impl Icon {
         Icon::Portrait,
         Icon::Crop,
         Icon::SwatchBook,
+        Icon::Photos,
+        Icon::Sliders,
         Icon::Adjust,
         Icon::Detail,
+        Icon::Compass,
+        Icon::Sparkles,
         Icon::Raw,
         Icon::Base,
         Icon::Color,
@@ -395,14 +403,14 @@ impl Icon {
         Icon::Cpu,
         Icon::HardDrive,
         Icon::Keyboard,
-        Icon::Sparkles,
+        Icon::CpuAi,
         Icon::SettingsFilled,
         Icon::ImportFilled,
         Icon::PhotoFilled,
         Icon::CpuFilled,
         Icon::HardDriveFilled,
         Icon::KeyboardFilled,
-        Icon::SparklesFilled,
+        Icon::CpuAiFilled,
         Icon::BrowserLeftFilled,
         Icon::BrowserRightFilled,
         Icon::BrowserBottomFilled,
@@ -430,7 +438,7 @@ impl Icon {
             Icon::Cpu => Icon::CpuFilled,
             Icon::HardDrive => Icon::HardDriveFilled,
             Icon::Keyboard => Icon::KeyboardFilled,
-            Icon::Sparkles => Icon::SparklesFilled,
+            Icon::CpuAi => Icon::CpuAiFilled,
             Icon::BrowserLeft => Icon::BrowserLeftFilled,
             Icon::BrowserRight => Icon::BrowserRightFilled,
             Icon::BrowserBottom => Icon::BrowserBottomFilled,
@@ -585,9 +593,13 @@ impl Icon {
             Icon::Landscape => derived!("landscape", "rectangle-horizontal", 14.0),
             Icon::Portrait => derived!("portrait", "rectangle-vertical", 14.0),
             Icon::SwatchBook => derived!("swatch-book", "swatch-book", 12.0),
+            Icon::Photos => derived!("photos", "images", 22.0),
+            Icon::Sliders => derived!("sliders", "sliders-horizontal", 22.0),
             Icon::Adjust => derived!("adjust", "settings-2", 22.0),
-            Icon::Detail => own!("detail", 22.0),
-            Icon::Raw => derived!("raw", "camera", 22.0),
+            Icon::Detail => derived!("detail", "focus", 22.0),
+            Icon::Compass => derived!("compass", "drafting-compass", 22.0),
+            Icon::Sparkles => derived!("sparkles", "sparkles", 22.0),
+            Icon::Raw => derived!("raw", "film", 22.0),
             Icon::Base => own!("base", 22.0),
             Icon::Color => own!("color", 22.0),
             Icon::Correct => own!("correct", 22.0),
@@ -639,14 +651,14 @@ impl Icon {
             Icon::Cpu => derived!("cpu", "cpu", 16.0),
             Icon::HardDrive => derived!("hard-drive", "hard-drive", 16.0),
             Icon::Keyboard => derived!("keyboard", "keyboard", 16.0),
-            Icon::Sparkles => derived!("sparkles", "sparkles", 16.0),
+            Icon::CpuAi => derived!("cpu-ai", "cpu-ai", 16.0),
             Icon::SettingsFilled => derived!("settings-filled", "settings", 16.0),
             Icon::ImportFilled => derived!("import-filled", "download", 16.0),
             Icon::PhotoFilled => derived!("photo-filled", "image", 14.0),
             Icon::CpuFilled => derived!("cpu-filled", "cpu", 16.0),
             Icon::HardDriveFilled => derived!("hard-drive-filled", "hard-drive", 16.0),
             Icon::KeyboardFilled => derived!("keyboard-filled", "keyboard", 16.0),
-            Icon::SparklesFilled => derived!("sparkles-filled", "sparkles", 16.0),
+            Icon::CpuAiFilled => derived!("cpu-ai-filled", "cpu-ai", 16.0),
             Icon::BrowserLeftFilled => derived!("browser-left-filled", "panel-left", 16.0),
             Icon::BrowserRightFilled => derived!("browser-right-filled", "panel-right", 16.0),
             Icon::BrowserBottomFilled => {
