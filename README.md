@@ -25,6 +25,8 @@ Every tool says what it is for, and every edit says what it changed. The picture
 
 It runs on your own computer, on macOS, Windows and Linux: no account, no cloud, no telemetry. The original file is never touched; your edit is a readable file beside it, with its whole history.
 
+![Apertrust on Linux with the bread open: the Toolbar along the top, the Browser's thumbnails at the left, the photo in the Viewer, and the Tools panel at the right with Scopes and Exposure open.](docs/images/window.webp)
+
 ## Principles
 
 1. **Show the work.** Every tool says what it does and when to use it, in plain words, with the technical facts underneath. Every change appears in the history, saying what it changed.
