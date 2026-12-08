@@ -190,6 +190,7 @@ static ROWS: [Row; 4] = [
     Row::Fields(Fields {
         id: "size",
         words: "tool-crop-size",
+        labelled: true,
         fields: &[
             Field {
                 of: FieldOf::Worked {

@@ -57,6 +57,9 @@ pub struct Fields {
     /// Its words, the group's name to screen readers, a message id in full, as Export's
     /// `export-size-pixels`.
     pub words: &'static str,
+    /// Whether its words are drawn at its start, as a row's label, as Crop's Size; Export's
+    /// are not, its Set size row above naming the line.
+    pub labelled: bool,
     pub fields: &'static [Field],
 }
 

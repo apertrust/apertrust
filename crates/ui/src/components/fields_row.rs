@@ -15,19 +15,24 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The fields row (decision 107; `docs/gui.md`, Line rows and end items): two or three
-//! compact value fields on one line, sharing its width, with no label of the line's own,
-//! as Export's `[w] × [h] px`.
+//! compact value fields on one line, sharing its width, as Export's `[w] × [h] px`, with no
+//! label of the line's own, or its words at its start where it is [`FieldsRow::labelled`],
+//! as Crop's Size.
 //!
-//! - **One line,** `panel_line` high: each field a [`ValueField`] taking a number only, a
-//!   separator before it and a unit after it in the small text in `text_secondary`,
-//!   `spacing.s` between the parts, the last unit's ink ending 5 points from the row's end
-//!   ([`field_inset`]). Fields side by side that share a unit draw it once, after the last
-//!   of them. The fields share what the separators, units and gaps leave, in equal parts.
+//! - **One line,** `panel_line` high: its words first where it is labelled, in the body
+//!   text, then each field a [`ValueField`] taking a number only, a separator before it
+//!   and a unit after it in the small text in `text_secondary`, `spacing.s` between the
+//!   parts, the last unit's ink ending 5 points from the row's end ([`field_inset`]).
+//!   Fields side by side that share a unit draw it once, after the last of them. The
+//!   fields share what the separators, units and gaps leave, in equal parts; labelled,
+//!   each is as wide as the widest needs, at the row's end, the words taking the rest.
 //! - **Folded,** below its least width ([`FieldsRow::least_width`]), the widest field's at
-//!   either end of its range, with its decimals and sign, for each field: one labelled row
-//!   per field, its name at the start, cut at its end where it is longer than the room,
-//!   and its field at the end, `value_column` wide, its unit after it, and no separator.
-//!   The fold follows the row's width alone, never the values, so typing never folds it.
+//!   either end of its range or the value it [`RowField::fits`], with its decimals and
+//!   sign, for each field, and its words where it is labelled: one labelled row per
+//!   field, the line's own words not drawn, its name at the start, cut at its end where
+//!   it is longer than the room, and its field at the end, `value_column` wide, its unit
+//!   after it, and no separator. The fold follows the row's width alone, never the values,
+//!   so typing never folds it.
 //! - **A field's tooltip** is its own (`RowField::tip`). A disabled field, one whose
 //!   setting `--conf` gives, takes no typing, and its reason is its tooltip and its
 //!   description to screen readers. A field whose value last typed the caller refused
@@ -56,6 +61,7 @@ pub struct RowField<'a> {
     disabled: Option<&'a str>,
     tip: Option<&'a str>,
     refused: Option<&'a str>,
+    fits: Option<f64>,
 }
 
 impl<'a> RowField<'a> {
@@ -72,6 +78,7 @@ impl<'a> RowField<'a> {
             disabled: None,
             tip: None,
             refused: None,
+            fits: None,
         }
     }
 
@@ -110,6 +117,26 @@ impl<'a> RowField<'a> {
     pub fn refused(mut self, why: &'a str) -> Self {
         self.refused = Some(why);
         self
+    }
+
+    /// Sized for `value` rather than its range's ends, as a field whose range reaches far
+    /// past what it shows, so a value it cannot take reaches the caller.
+    pub fn fits(mut self, value: f64) -> Self {
+        self.fits = Some(value);
+        self
+    }
+
+    /// The width it needs: for the value it [`RowField::fits`], else the widest of its
+    /// range's ends, with its decimals and sign.
+    fn least_width(&self, ui: &Ui, id: Id) -> f32 {
+        let ends = [*self.range.start(), *self.range.end()];
+        (self.fits.map_or(ends, |value| [value; 2]).into_iter())
+            .map(|value| {
+                ValueField::new(id, self.name, value, self.range.clone())
+                    .decimals(self.decimals)
+                    .width(ui)
+            })
+            .fold(0.0, f32::max)
     }
 
     /// Its value field, the id `id`'s.
@@ -154,30 +181,43 @@ pub struct FieldsRow<'a> {
     id: Id,
     name: &'a str,
     fields: &'a [RowField<'a>],
+    labelled: bool,
 }
 
 impl<'a> FieldsRow<'a> {
     /// `id` must be stable across frames; `name` is the row's words, translated, the
     /// group's name to screen readers.
     pub fn new(id: Id, name: &'a str, fields: &'a [RowField<'a>]) -> Self {
-        FieldsRow { id, name, fields }
+        FieldsRow {
+            id,
+            name,
+            fields,
+            labelled: false,
+        }
+    }
+
+    /// Draws its words at its start on one line, as a row's label, the fields sharing what
+    /// is left; folded, each field's row carries its own name alone.
+    pub fn labelled(mut self) -> Self {
+        self.labelled = true;
+        self
     }
 
     /// The width it needs on one line: as many times as it has fields, since they share
-    /// the line alike, the widest a field needs at either end of its range with its decimals
-    /// and sign, "100000" for Export's width ([`ValueField::width`]), with the separators,
-    /// units and gaps and the inset after the last. Narrower, it folds.
+    /// the line alike, the widest a field needs at either end of its range, or for the value
+    /// it [`RowField::fits`], with its decimals and sign, "100000" for Export's width
+    /// ([`ValueField::width`]), with the separators, units and gaps, its words where it is
+    /// labelled, and the inset after the last. Narrower, it folds.
     pub fn least_width(&self, ui: &Ui) -> f32 {
         let t = theme(ui.ctx());
-        let widest = (self.fields.iter())
-            .flat_map(|field| [*field.range.start(), *field.range.end()].map(|end| (field, end)))
-            .map(|(field, end)| {
-                ValueField::new(self.id, field.name, end, field.range.clone())
-                    .decimals(field.decimals)
-                    .width(ui)
-            })
-            .fold(0.0, f32::max);
-        widest * self.fields.len() as f32 + self.fixed(ui, &t) + field_inset(&t)
+        self.widest(ui) * self.fields.len() as f32 + self.fixed(ui, &t) + field_inset(&t)
+    }
+
+    /// The widest a field needs ([`RowField::least_width`]).
+    fn widest(&self, ui: &Ui) -> f32 {
+        (self.fields.iter())
+            .map(|field| field.least_width(ui, self.id))
+            .fold(0.0, f32::max)
     }
 
     /// Draws it, on one line or folded as its width decides; returns the field typed in,
@@ -216,8 +256,23 @@ impl<'a> FieldsRow<'a> {
     fn line(&self, ui: &mut Ui, t: &Theme, typed: &mut Option<(usize, f64)>) {
         ui.horizontal(|ui| {
             ui.set_min_height(t.sizes.panel_line);
-            let room = ui.available_width() - field_inset(t) - self.fixed(ui, t);
-            let each = (room / self.fields.len() as f32).floor().max(8.0);
+            if self.labelled {
+                let label = RichText::new(self.name)
+                    .size(t.text.body)
+                    .color(self.ink(t));
+                ui.add(Label::new(label).selectable(false));
+            }
+            let room = ui.available_width() - field_inset(t) - self.fields_fixed(ui, t);
+            let shared = (room / self.fields.len() as f32).floor().max(8.0);
+            // Labelled, the fields are as wide as the widest needs, at the row's end.
+            let each = if self.labelled {
+                let each = self.widest(ui).min(shared);
+                let rest = room - each * self.fields.len() as f32;
+                ui.add_space(rest.max(0.0));
+                each
+            } else {
+                shared
+            };
             for (at, field) in self.fields.iter().enumerate() {
                 if let Some(before) = field.before {
                     small(ui, t, before);
@@ -239,11 +294,7 @@ impl<'a> FieldsRow<'a> {
         for (at, field) in self.fields.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.set_min_height(t.sizes.panel_line);
-                let colour = if field.disabled.is_some() {
-                    t.colors.text_disabled
-                } else {
-                    t.colors.text
-                };
+                let colour = ink(t, field.disabled.is_some());
                 // The field's box ends with the row, or its unit's ink 5 points short of it;
                 // the label takes the rest, cut at its end where it is longer.
                 let unit = field
@@ -277,8 +328,28 @@ impl<'a> FieldsRow<'a> {
         (next != Some(unit)).then_some(unit)
     }
 
-    /// What the words and the gaps between the parts take on one line.
+    /// Its words' colour: disabled while every field is.
+    fn ink(&self, t: &Theme) -> egui::Color32 {
+        ink(t, self.fields.iter().all(|field| field.disabled.is_some()))
+    }
+
+    /// What the words and the gaps between the parts take on one line, its own words
+    /// and their gap included where it is labelled.
     fn fixed(&self, ui: &Ui, t: &Theme) -> f32 {
+        let label = if self.labelled {
+            let font = FontId::proportional(t.text.body);
+            let drawn = ui
+                .painter()
+                .layout_no_wrap(self.name.to_owned(), font, t.colors.text);
+            drawn.size().x + t.spacing.s
+        } else {
+            0.0
+        };
+        label + self.fields_fixed(ui, t)
+    }
+
+    /// What the separators, units and the gaps between the fields' parts take on one line.
+    fn fields_fixed(&self, ui: &Ui, t: &Theme) -> f32 {
         let mut words: Vec<&str> = Vec::new();
         for (at, field) in self.fields.iter().enumerate() {
             words.extend(field.before);
@@ -287,6 +358,15 @@ impl<'a> FieldsRow<'a> {
         let parts = self.fields.len() + words.len();
         let drawn: f32 = words.iter().map(|text| wide(ui, t, text)).sum();
         drawn + (parts.saturating_sub(1)) as f32 * t.spacing.s
+    }
+}
+
+/// A label's colour, `text_disabled` for a disabled one.
+fn ink(t: &Theme, disabled: bool) -> egui::Color32 {
+    if disabled {
+        t.colors.text_disabled
+    } else {
+        t.colors.text
     }
 }
 

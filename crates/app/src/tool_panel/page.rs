@@ -372,6 +372,10 @@ fn draw_kind(ui: &mut egui::Ui, rows: &dyn Rows, row: &Row, top: f32, changes: &
 /// it, rather than being clamped; no lower, so the line's least width is measured from 0.
 const WORKED: f32 = 16_777_216.0;
 
+/// The value a worked field is sized for, five digits, wider than any photo's side, rather
+/// than [`WORKED`]'s eight.
+const WORKED_FITS: f64 = 99_999.0;
+
 /// A line of fields (decision 107): a utility's settings, Export's `[w] × [h] px`, or values
 /// a processing tool works out ([`FieldOf::Worked`]). A setting's field shows its value as
 /// the page shows it, named by its words with its unit, its tooltip a setting row's
@@ -452,6 +456,9 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
             if let Some(why) = &shown.refused {
                 row = row.refused(why);
             }
+            if field.of.worked().is_some() {
+                row = row.fits(WORKED_FITS);
+            }
             match (&shown.tip, shown.live) {
                 (tip, false) => row = row.disabled(tip.as_deref().unwrap_or_default()),
                 (Some(tip), true) => row = row.tip(tip),
@@ -462,7 +469,11 @@ fn fields_row(ui: &mut egui::Ui, page: &dyn Rows, fields: &Fields, changes: &mut
         .collect();
     let name = words.text(fields.words);
     let id = egui::Id::unique(("fields row", tool, fields.id));
-    let Some((at, typed)) = parts::FieldsRow::new(id, &name, &row).show(ui) else {
+    let mut line = parts::FieldsRow::new(id, &name, &row);
+    if fields.labelled {
+        line = line.labelled();
+    }
+    let Some((at, typed)) = line.show(ui) else {
         return;
     };
     let (min, max) = shown[at].range;

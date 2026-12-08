@@ -182,6 +182,7 @@ const fn side(id: &'static str, key: &'static str, words: &'static SettingWords)
 const SIZE_IN_PIXELS: Fields = Fields {
     id: "size",
     words: "export-size-pixels",
+    labelled: false,
     fields: &[
         Field {
             of: FieldOf::Setting(side("width", "export.size.width", &WIDTH)),

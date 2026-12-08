@@ -569,6 +569,7 @@ static SIZER: UtilityDefinition = UtilityDefinition {
             rows: &[Row::Fields(apertrust_tools::Fields {
                 id: "size",
                 words: "export-size-pixels",
+                labelled: false,
                 fields: &[
                     apertrust_tools::Field {
                         of: apertrust_tools::FieldOf::Setting(SIDE),
