@@ -1594,6 +1594,46 @@ alert-help-button = Open
 # as history-discard-no-alert.
 help-no-alert = Help asks before it first opens the { app-name } Guide online, and that question can’t be shown here yet.
 
+## Learn (decision 97): the Toolbar's button and its panel of the Apertrust Guide's main
+## places, each link opening its page through Help.
+
+# The Toolbar's Learn: its tooltip and name, and its word under its icon.
+action-learn = Learn: the { app-name } Guide
+    .toolbar = Learn
+# The panel's groups: on the left what a person came to do, on the right the Guide's main
+# places, the app's parts as tiles.
+learn-start = Start
+learn-first-edit = Your first edit
+learn-first-edit-detail = From a raw to a finished photo
+learn-tasks = Common tasks
+learn-brighten = Make a photo brighter
+learn-highlights = Recover blown highlights
+learn-colour-cast = Fix a colour cast
+learn-horizon = Straighten the horizon
+learn-import-card = Import from a card
+learn-export-web = Export for the web
+learn-app = The app
+learn-window = The window at a glance
+learn-window-detail = Every part, named and shown
+learn-browser = Browser
+learn-viewer = Viewer
+learn-tools-panel = Tools panel
+learn-toolbar = Toolbar
+learn-import = Import
+learn-export = Export
+learn-tools = Every tool
+learn-settings = Settings
+learn-concepts = Concepts
+learn-scene-referred = Scene-referred editing
+learn-two-kinds = Two kinds of tools
+learn-edit-file = The edit file
+learn-processing-order = Processing order
+# The footer: the Guide's start page, Help › Keyboard Shortcuts once it is built, and a
+# note saying once where every link opens.
+learn-keyboard-shortcuts = Keyboard shortcuts
+learn-later = Coming in a later version
+learn-opens-in-browser = Opens in your browser
+
 # Help › Get Sample Photos… (decision 129): the sample photos downloaded into the Pictures
 # folder and opened in folder mode, or opened where they are there already.
 action-get-sample-photos = Get Sample Photos…

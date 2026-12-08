@@ -629,6 +629,8 @@ pub struct Sizes {
     /// The most a list inside a section grows to outside the Tools panel's body, where its
     /// section stops at two thirds of the body's height instead: 240 points.
     pub section_list: f32,
+    /// Learn's panel's width, under the Toolbar's Learn (decision 97): 600 points.
+    pub learn_panel: f32,
     /// The grip a bottom sheet's handle draws, `grip_width` × `grip_height`, fully rounded,
     /// centred in the handle's strip ([`SheetHandle`](crate::components::SheetHandle)).
     pub grip_width: f32,

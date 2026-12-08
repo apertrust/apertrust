@@ -22,6 +22,7 @@
 mod cells;
 mod controls;
 mod curves;
+mod learn;
 mod overlays;
 mod rows;
 mod scopes;
@@ -52,6 +53,7 @@ use shell::{ShellDemo, cursor_wells, jobs_section, shell, toolbar_customising};
 use tokens::{checks, colours, icons, spacing, translation, typography};
 use tools_panel::{PanelDemo, tool_section, tools_panel};
 
+pub use learn::learn_panel;
 pub use shell::{clipping, customising, toolbar_entries};
 
 /// What the gallery shows: the theme and the language the developer picked.
@@ -378,6 +380,9 @@ impl Gallery {
         ui.add_space(t.spacing.l);
         heading(ui, "Slider curves");
         slider_curves(ui, &t, &mut self.demo.controls);
+        ui.add_space(t.spacing.l);
+        heading(ui, "Learn");
+        learn::learn(ui);
     }
 }
 
