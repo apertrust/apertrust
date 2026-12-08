@@ -117,7 +117,7 @@ A switched tool's rows ([README.md](README.md#rows-every-table-has)), then the f
 | X12 | A typed ratio | `7:5`, `5/7`, `1.4` and `1,4` give 7:5; `0:3` and `3:0` refused as "number:number", `abc` and `3:` as "a positive number"; in the panel nothing sent, the field in its error state | Exact | CPU; the panel in kittest |
 | X13 | The flip's button | Its state the frame's way up, turning with each press; disabled in Freehand, and at −1:−1 with Freehand remembered; X runs it | Exact | CPU; the panel in kittest |
 | X14 | A DNG's user crop | Off, crop not planned, the photo whole; the defaults made explicit bind the operation's own; turned on by its first write, the margins the user crop's, in Freehand unwritten, at 3:2 fitted as `_commit_box` fits them; the tool's reset brings them back and turns it off | Exact | CPU |
-| X15 | Orientation's turns | After each of the four, at 3:2, 16:9, Freehand and −1:−1 on a landscape and a portrait photo, the export's window on the turned input, mapped back, is the window before; the margins `_crop_handle_flip`'s, which the follow writes leave; a DNG's Crop left at its user crop (X14) turns from it; a turn and its inverse give them back exactly; with Crop off or a whole frame nothing is written and Crop stays off; in the app, a turn with Crop on one `Step` of both tools, the frame shown turned at once, with Crop off Orientation's write alone, and Orientation's reset no margin | The window's truncation to whole pixels and an exact aspect's alignment; else exact | CPU; the app in kittest |
+| X15 | Orientation's turns | After each of the four, at 3:2, 16:9, Freehand and −1:−1 on a landscape and a portrait photo, the export's window on the turned input, mapped back, is the window before; the margins `_crop_handle_flip`'s, which the follow writes leave; rotate clockwise then flip horizontally on `crop-freehand`'s frame bind what darktable's GUI stored after the same two buttons, `crop-turned`'s sidecar, within two f32 steps; a DNG's Crop left at its user crop (X14) turns from it; a turn and its inverse give them back exactly; with Crop off or a whole frame nothing is written and Crop stays off; in the app, a turn with Crop on one `Step` of both tools, the frame shown turned at once, with Crop off Orientation's write alone, and Orientation's reset no margin | The window's truncation to whole pixels and an exact aspect's alignment; darktable's stored margins two f32 steps; else exact | CPU; the app in kittest |
 
 ## Results
 
@@ -129,9 +129,9 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/crop.rs`, the tool's sou
 | X4 | Holds for `crop-3-2`, `crop-freehand` and `crop-square-0094`; `crop-square-0094`'s right edge one f32 step from the sidecar's, which no f32 margin reaches |
 | X6 | Holds; `crop-3-2-whole` against darktable-cli: mean 0, max 0, 3906 × 2602, 3.7 ms a render (min 3.0) |
 | X7 to X14 | Hold |
-| X15 | Holds; the windows mapped back within the alignment, 2 400 × 3 597 after a quarter turn of 3 600 × 2 400 at 3:2. Not yet compared with darktable-cli's render: the golden harness has no case of Orientation and Crop together, which waits for a sidecar darktable's GUI wrote after the buttons |
+| X15 | Holds; the windows mapped back within the alignment, 2 400 × 3 597 after a quarter turn of 3 600 × 2 400 at 3:2. After darktable's two buttons on `crop-freehand`, the margins its GUI stored three exact and Left two f32 steps off, its f32 `1 − (1 − x)`; `crop-turned` against darktable-cli: mean 0, max 0, 1181 × 1813 of the turned 2602 × 3908 |
 
-The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 ms a render, `crop-3-2` 3.0 ms, each mean 0 and max 0, on two runs.
+The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 ms a render, `crop-3-2` 3.0 ms, each mean 0 and max 0, on two runs; `crop-turned` 0.8 ms (min 0.4), mean 0 and max 0.
 
 ## In the panel
 
