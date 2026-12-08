@@ -23,7 +23,7 @@ Exposure is darktable's slider, `exposure.exposure` itself, its default the phot
 
 ## The page as redesigned
 
-Exposure's page is the wireframe's board for the Exposure tool, the one exception to darktable's page in the first pass (decisions 2 and 29; decision 88). Its controls, their ids, ranges, defaults and bindings, its operation and its processing stay as [Controls](#controls) has them, so no edit, render, tool version or golden case changes. Where this page and the board differ, the board wins.
+Exposure's page is the wireframe's board for the Exposure tool, making Exposure a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29 and 131; decision 88). Its controls, their ids, ranges, defaults and bindings, its operation and its processing stay as [Controls](#controls) has them, so no edit, render, tool version or golden case changes. Where this page and the board differ, the board wins.
 
 **Manual mode,** top to bottom, the camera's two rows first as darktable's stack has them:
 

@@ -1,6 +1,6 @@
 # A new processing tool and its operation
 
-This guide walks through adding a processing tool to Apertrust together with the operation it drives, in the order the work is done: the operation's crate, its kernel and tests, the tool, its page, running it, and the pull request. The last section says what is particular to porting a darktable module, which is how every first-pass tool is made.
+This guide walks through adding a processing tool to Apertrust together with the operation it drives, in the order the work is done: the operation's crate, its kernel and tests, the tool, its page, running it, and the pull request. The last section says what is particular to porting a darktable module, which is how most first-pass tools are made; a tool over an operation of Apertrust's own, as Tones, is the other case (decision 131).
 
 It is written for a developer who knows Rust but not Apertrust. The rules it touches are designed in the docs it links, which win where the two differ. Vignetting is the worked example throughout: the operation `vignette` in `crates/op/vignette`, the tool in `crates/tools/src/processing/vignetting.rs`. It is small, per pixel and switched, so it shows most of what a new tool needs.
 
@@ -24,7 +24,7 @@ A person never sees an operation. Operations have no labels, no words in the int
 A tool is what a person sees and works with in the Tools panel: its header (title, reset, presets, ⋯), its page of controls, and what those controls do. A processing tool edits the photo:
 
 - **Its controls** are what the edit stores: Vignetting's Fall-off start, Brightness, Automatic ratio and the rest.
-- **It binds** each control to an operation parameter, through a pure function, `bind`. In the first pass each control is one darktable parameter, and no control sets several ([tools/README.md](../tools/README.md#the-rules), rule 3).
+- **It binds** each control to an operation parameter, through a pure function, `bind`. In the first pass each control of a darktable tool is one darktable parameter, and no control sets several ([tools/README.md](../tools/README.md#the-rules), rule 3).
 - **It owns** the parameters it binds. Each parameter has at most one owning tool, so no two tools fight over a value. Depth comes from the tool's own tabs and groups, never from a second tool.
 - **It may translate** a value on the way, through a named transfer function with its derivative, where a control's unit or scale is not the parameter's.
 
@@ -55,7 +55,7 @@ The engine's session runs the bindings, so the app, the CLI and scripts all see 
 
 1. **Open an issue first.** A new tool, a new operation and a darktable port each start with an issue, so the scope is agreed before the code ([CONTRIBUTING.md](../../CONTRIBUTING.md#before-you-start)).
 2. **Find its place.** Each tool has a tab in the Tools panel (Adjust, Detail, Geometry, Effects, Raw), listed in [tools/README.md](../tools/README.md#the-tools-by-tab) with its darktable module, operation, slot and whether it works on layers.
-3. **During the migration, a tool is a darktable port.** In the first pass every tool is one darktable module, under darktable's name and with darktable's controls ([testing.md](../testing.md#the-migration-then-apertrusts-own-way)). An operation of Apertrust's own is a product question for the issue, before it is code.
+3. **During the migration, a tool is a darktable port,** one darktable module, under darktable's name and with darktable's controls ([testing.md](../testing.md#the-migration-then-apertrusts-own-way)), unless it is a tool over an operation of Apertrust's own, as Tones is (decision 131): a product question for the issue, decided and recorded before it is code, its operation tested against its own reference ([testing.md](../testing.md#operations-of-apertrusts-own)).
 
 A tool and its operation land as separate commits: the operation first, then the tool, then the docs.
 
@@ -585,7 +585,7 @@ Then:
 
 ## 9. Porting a darktable module
 
-Every first-pass tool is a darktable module ported to an operation and a tool. darktable is the reference, never a dependency: nothing of it is loaded or linked. What a port adds to the steps above:
+A first-pass darktable tool is a darktable module ported to an operation and a tool; a tool over an operation of Apertrust's own, as Tones, has no port (decision 131). darktable is the reference, never a dependency: nothing of it is loaded or linked. What a port adds to the steps above:
 
 - **The reference release, at its tag.** Port from darktable's latest stable release, the number in `REFERENCE_VERSION` (`crates/golden/src/darktable.rs`), at its tag `release-<number>`, never a newer checkout. Clone darktable once, outside the checkout, and name the clone in `DARKTABLE_SRC` before the rest; unset, `git -C ""` would run in Apertrust's checkout. Run these from Apertrust's root:
 

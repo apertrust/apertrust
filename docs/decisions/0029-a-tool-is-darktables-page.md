@@ -6,7 +6,7 @@ What does a first-pass tool show? darktable's modules have tabs, collapsible sec
 
 ## Decision
 
-**Each tool is darktable's page as darktable has it,** under darktable's name, from its `gui_init`, `gui_changed` and `gui_update` at the reference release. Exposure's page is the one exception, redesigned ([0088](0088-exposures-page-as-redesigned.md), planned).
+**Each tool is darktable's page as darktable has it,** under darktable's name, from its `gui_init`, `gui_changed` and `gui_update` at the reference release. A tool of Apertrust's own design has its own page ([0131](0131-tones-a-tool-of-apertrusts-own.md)): Exposure, a darktable tool with a page of Apertrust's own over darktable's controls ([0088](0088-exposures-page-as-redesigned.md)), and Tones, a tool over an operation of Apertrust's own (planned).
 
 - **Every control darktable shows,** in darktable's order, under its labels and section labels, ported or not. A control not ported is drawn disabled and takes only its default (`Control::unported`). A choice lists every option darktable lists on some photo ([0030](0030-controls-as-darktables.md)), those not ported drawn disabled and refused as commands.
 - **Every darktable tab is a content tab,** in darktable's order, masking, masks, options and advanced included: the tone equalizer's Simple, Advanced and Masking; colour balance rgb's Master, 4 ways and Masks; filmic rgb's Scene, Reconstruct, Look, Display and Options. Rows darktable shows under every tab show whichever tab is chosen. A titled tab without rows yet is drawn disabled.
