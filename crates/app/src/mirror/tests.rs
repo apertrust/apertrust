@@ -1853,7 +1853,12 @@ fn a_real_session_s_reopened_photo_shows_its_steps_in_the_history_tab() {
     assert_eq!((read, history.end), (ids, n + 2));
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
     let today = crate::history::today();
-    let listed = crate::history::listed(Some(&history), live.mirror.tools(), &words, today);
+    let now = crate::history::Now {
+        tools: &live.mirror.values.tools,
+        image: live.mirror.photo.image(),
+    };
+    let tools = live.mirror.tools();
+    let listed = crate::history::listed(Some(&history), tools, &now, &words, today);
     let steps = (listed.lines())
         .filter(|line| matches!(line.place, crate::history::Place::Step { .. }))
         .count();

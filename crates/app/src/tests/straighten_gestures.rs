@@ -20,7 +20,7 @@
 
 use apertrust_engine::picker::DEFAULT_AREA;
 use apertrust_engine::session::PickerReading;
-use apertrust_engine::session::photo_modes::{Mark, PhotoGesture, Shape, Style};
+use apertrust_engine::session::photo_modes::{Keys, Mark, PhotoGesture, Shape, Style};
 use apertrust_ui::Mode;
 use apertrust_ui::testing::{long_press, touch};
 use egui::{PointerButton, TouchPhase};
@@ -73,44 +73,6 @@ fn photo_rect() -> egui::Rect {
     node.rect()
 }
 
-/// A drag with `button` held from `from` to `to`, in `steps` moves, each in frames of its
-/// own, `modifiers` held throughout.
-fn drag(
-    harness: &mut Harness<'_, Bench>,
-    button: PointerButton,
-    modifiers: Modifiers,
-    [from, to]: [egui::Pos2; 2],
-    steps: usize,
-) {
-    harness.hover_at(from);
-    harness.run();
-    let press = |pos, pressed| egui::Event::PointerButton {
-        pos,
-        button,
-        pressed,
-        modifiers,
-    };
-    harness.event_modifiers(press(from, true), modifiers);
-    harness.run();
-    for step in 1..=steps {
-        let at = from + (to - from) * (step as f32 / steps as f32);
-        harness.event_modifiers(egui::Event::PointerMoved(at), modifiers);
-        harness.run();
-    }
-    harness.event_modifiers(press(to, false), modifiers);
-    harness.run();
-}
-
-/// The gestures sent since the last look, each with whether it is done.
-fn gestures(harness: &mut Harness<'_, Bench>) -> Vec<(PhotoGesture, bool)> {
-    (picker_commands(harness).into_iter())
-        .map(|command| match command {
-            PhotoModeCommand::Gesture { gesture, done } => (gesture, done),
-            other => panic!("only gestures sent: {other:?}"),
-        })
-        .collect()
-}
-
 /// `at` in the photo's coordinates, 0 to 1 across `photo`.
 fn share(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
     let p = (at - photo.min) / photo.size();
@@ -144,7 +106,8 @@ fn rotated(degrees: f32, through: u64) -> Values {
 
 /// A drag on the photo is sent as Straighten's: a step at each move past the click's 6
 /// points, `done: false`, each from the press to the pointer in the photo's coordinates,
-/// then its release once, `done: true`; a press let go within them sends nothing.
+/// with a frame's grab zone, 30 points in them, then its release once, `done: true`; a
+/// press let go within them sends nothing.
 #[test]
 fn a_drag_sends_its_steps_then_one_release() {
     let photo = photo_rect();
@@ -167,9 +130,15 @@ fn a_drag_sends_its_steps_then_one_release() {
             from: sent_from,
             to: sent_to,
             secondary,
+            keys,
+            border,
         } = *gesture;
         let along = from + (to - from) * ((step + 1).min(4) as f32 / 4.0);
         assert!(!secondary);
+        assert_eq!(keys, Keys::default());
+        // darktable's 30 points, in the photo's shares at Fit.
+        let thirty = [30.0 / photo.width(), 30.0 / photo.height()];
+        assert!(near(border, thirty), "{gesture:?}");
         assert!(near(sent_from, share(photo, from)), "{gesture:?}");
         assert!(near(sent_to, share(photo, along)), "{gesture:?}");
     }
@@ -183,6 +152,62 @@ fn a_drag_sends_its_steps_then_one_release() {
         1,
     );
     assert_eq!(gestures(&mut harness), []);
+}
+
+/// Every step of a drag carries the keys held at its press, Shift and Cmd or Ctrl, `command`
+/// egui's: a key let go or pressed during the drag changes nothing it sends, as
+/// darktable keeps `shift_hold` and `ctrl_hold` from the press to the release.
+#[test]
+fn a_drag_carries_the_keys_held_at_its_press() {
+    let photo = photo_rect();
+    for (os, command) in [
+        (OperatingSystem::Nix, Modifiers::CTRL | Modifiers::COMMAND),
+        (
+            OperatingSystem::Mac,
+            Modifiers::MAC_CMD | Modifiers::COMMAND,
+        ),
+    ] {
+        let mut harness = straightening(os, Mode::Standard);
+        let from = photo.center();
+        let press = |pos, pressed, modifiers| egui::Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers,
+        };
+        let held = Modifiers::SHIFT | command;
+        harness.hover_at(from);
+        harness.run();
+        harness.event_modifiers(press(from, true, held), held);
+        harness.run();
+        let to = from + egui::vec2(60.0, 20.0);
+        harness.event_modifiers(egui::Event::PointerMoved(to), Modifiers::NONE);
+        harness.run();
+        harness.event_modifiers(press(to, false, Modifiers::NONE), Modifiers::NONE);
+        harness.run();
+        let sent = gestures(&mut harness);
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        let both = Keys {
+            shift: true,
+            command: true,
+        };
+        for (PhotoGesture::Drag { keys, .. }, _) in &sent {
+            assert_eq!(*keys, both, "{os:?}: {sent:?}");
+        }
+
+        // Pressed with none, then Shift held for the rest: none.
+        harness.event_modifiers(press(from, true, Modifiers::NONE), Modifiers::NONE);
+        harness.run();
+        harness.event_modifiers(egui::Event::PointerMoved(to), Modifiers::SHIFT);
+        harness.run();
+        harness.event_modifiers(press(to, false, Modifiers::SHIFT), Modifiers::SHIFT);
+        harness.run();
+        let sent = gestures(&mut harness);
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        for (PhotoGesture::Drag { keys, .. }, _) in &sent {
+            assert_eq!(*keys, Keys::default(), "{os:?}: {sent:?}");
+        }
+    }
 }
 
 /// A drag's steps keep the press where it was first mapped, though a step's rotation
@@ -425,14 +450,8 @@ fn crop([left, top, right, bottom]: [f32; 4]) -> Mark {
         ]),
         style: Style::Crop,
         grabs: true,
+        label: None,
     }
-}
-
-/// The pointer over `at` on the photo.
-fn pointer_at(harness: &mut Harness<'_, Bench>, at: egui::Pos2) -> egui::CursorIcon {
-    harness.hover_at(at);
-    harness.run();
-    harness.output().platform_output.cursor_icon
 }
 
 /// The crop area is where the fact puts it, at Fit and at 100%: the move pointer inside
@@ -473,6 +492,113 @@ fn the_crop_area_is_where_the_fact_puts_it_at_fit_and_at_100_percent() {
     }
 }
 
+/// Over a frame that grabs the pointer is darktable's for what a press grabs, within 30
+/// points of a corner or an edge: a resize pointer over each, the move pointer inside,
+/// the arrow outside; and a drag from a corner keeps its resize pointer while held.
+#[test]
+fn the_pointer_over_a_frame_is_what_a_press_grabs() {
+    let photo = photo_rect();
+    let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+    let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+    let [left, top, right, bottom] = [0.2, 0.2, 0.8, 0.8];
+    let frame = Mark {
+        shape: Shape::Outline(vec![
+            [left, top],
+            [right, top],
+            [right, bottom],
+            [left, bottom],
+        ]),
+        style: Style::Frame,
+        grabs: true,
+        label: None,
+    };
+    told_marks(&mut harness, adjust, vec![frame]);
+    let at = |x: f32, y: f32| photo.min + egui::vec2(x * photo.width(), y * photo.height());
+    let inward = |x: f32, y: f32, by: egui::Vec2| at(x, y) + by;
+    for (point, pointer) in [
+        (
+            inward(left, top, egui::vec2(10.0, 10.0)),
+            egui::CursorIcon::ResizeNorthWest,
+        ),
+        (
+            inward(right, bottom, egui::vec2(-10.0, -10.0)),
+            egui::CursorIcon::ResizeSouthEast,
+        ),
+        (
+            inward(0.5, top, egui::vec2(0.0, 20.0)),
+            egui::CursorIcon::ResizeNorth,
+        ),
+        (
+            inward(left, 0.5, egui::vec2(25.0, 0.0)),
+            egui::CursorIcon::ResizeWest,
+        ),
+        (
+            inward(left, 0.5, egui::vec2(40.0, 0.0)),
+            egui::CursorIcon::Move,
+        ),
+        (at(0.5, 0.5), egui::CursorIcon::Move),
+        (at(0.1, 0.5), egui::CursorIcon::Default),
+    ] {
+        assert_eq!(pointer_at(&mut harness, point), pointer, "{point:?}");
+    }
+    let from = inward(left, top, egui::vec2(10.0, 10.0));
+    harness.hover_at(from);
+    harness.run();
+    harness.event(egui::Event::PointerButton {
+        pos: from,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+    harness.event(egui::Event::PointerMoved(at(0.5, 0.5)));
+    harness.run();
+    let pointer = harness.output().platform_output.cursor_icon;
+    assert_eq!(pointer, egui::CursorIcon::ResizeNorthWest);
+}
+
+/// A secondary drag from a frame's corner holds no handle, where a primary one holds the
+/// corner: a right-drag draws Straighten's line, it moves no corner.
+#[test]
+fn a_secondary_drag_from_a_corner_holds_no_handle() {
+    let photo = photo_rect();
+    let at = |x: f32, y: f32| photo.min + egui::vec2(x * photo.width(), y * photo.height());
+    let frame = Mark {
+        shape: Shape::Outline(vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]),
+        style: Style::Frame,
+        grabs: true,
+        label: None,
+    };
+    for (button, held) in [
+        (
+            PointerButton::Primary,
+            Some(apertrust_ui::overlay::Grip::TopLeft),
+        ),
+        (PointerButton::Secondary, None),
+    ] {
+        let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
+        let adjust = Some((STRAIGHTEN, PhotoModeKind::Adjust));
+        told_marks(&mut harness, adjust, vec![frame.clone()]);
+        let from = at(0.2, 0.2) + egui::vec2(10.0, 10.0);
+        harness.hover_at(from);
+        harness.run();
+        harness.event(egui::Event::PointerButton {
+            pos: from,
+            button,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run();
+        harness.event(egui::Event::PointerMoved(at(0.5, 0.5)));
+        harness.run();
+        assert_eq!(
+            crate::photo_modes::adjust::held(&harness.ctx),
+            held,
+            "{button:?}"
+        );
+    }
+}
+
 /// Straighten's face in the well says its three gestures: a drag rotating, a drag inside
 /// the crop area in Original format moving it, a right-drag drawing a line.
 #[test]
@@ -496,6 +622,7 @@ fn screen_readers_name_the_crop_area_and_the_line_where_they_lie() {
         shape: Shape::Line([[0.1, 0.7], [0.75, 0.35]]),
         style: Style::Normal,
         grabs: false,
+        label: None,
     };
     let marks = vec![crop([0.25, 0.2, 0.75, 0.8]), line];
     told_marks(

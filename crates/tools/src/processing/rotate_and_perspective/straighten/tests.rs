@@ -21,6 +21,7 @@
 use super::super::{RotateAndPerspective, STRAIGHTEN};
 use super::*;
 use crate::ProcessingTool;
+use crate::photo_modes::Keys;
 use apertrust_plugin::ImageContext;
 
 /// A 3:2 photo and its output, uncropped at no rotation.
@@ -65,6 +66,8 @@ fn drag(from: [f32; 2], to: [f32; 2], secondary: bool) -> OperationGesture {
         pressed: at(from),
         to: at(to),
         secondary,
+        keys: Keys::default(),
+        border: [0.0; 2],
         done: true,
     }
 }
@@ -83,6 +86,8 @@ fn held(gesture: OperationGesture) -> OperationGesture {
         pressed,
         to,
         secondary,
+        keys: Keys::default(),
+        border: [0.0; 2],
         done: false,
     }
 }
@@ -288,6 +293,7 @@ fn its_marks_are_the_crop_area_and_the_line_drawn() {
                 shape: Shape::Outline(vec![[cl, ct], [cr, ct], [cr, cb], [cl, cb]]),
                 style: Style::Crop,
                 grabs,
+                label: None,
             }]
         );
     }
@@ -299,6 +305,7 @@ fn its_marks_are_the_crop_area_and_the_line_drawn() {
             shape: Shape::Line([[0.2, 0.3], [0.6, 0.4]]),
             style: Style::Normal,
             grabs: false,
+            label: None,
         }]
     );
     assert_eq!(marks(None, Some(&drag([0.2, 0.3], [0.6, 0.4], false))), []);

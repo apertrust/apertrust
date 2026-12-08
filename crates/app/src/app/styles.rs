@@ -70,14 +70,14 @@ impl App {
                     if let Command::ApplyStyle { photos, .. } = &mut command {
                         *photos = selection::batched(&self.mirror);
                     }
-                    self.send_edit(command);
+                    self.send_edit(command, ctx);
                     if let Some(said) = styles::tool::left_out(&style, &translator(ctx)) {
                         self.status = Some((said, ctx.input(|i| i.time)));
                     }
                 }
             }
             Pressed::Clear { name, file } => {
-                self.send_edit(styles::tool::clear(&name, &file));
+                self.send_edit(styles::tool::clear(&name, &file), ctx);
             }
             Pressed::Rename(ref file) | Pressed::Copy(ref file) => {
                 let Some(folder) = self.shell.presets.styles() else {
@@ -211,7 +211,7 @@ impl App {
     /// Apply Edit (decisions 106 and 109): the edit copied applied in Append mode, to the
     /// active photo, or with several selected to every one of them as one batch, which
     /// skips and names a photo that cannot take it.
-    pub(crate) fn apply_copied(&mut self) {
+    pub(crate) fn apply_copied(&mut self, ctx: &egui::Context) {
         let copied = self.shell.copied.as_ref();
         let Some(copied) = copied.filter(|copied| styles::can_apply(Some(copied), &self.mirror))
         else {
@@ -222,6 +222,6 @@ impl App {
             tools: copied.tools.clone(),
             photos: selection::batched(&self.mirror),
         };
-        self.send_edit(command);
+        self.send_edit(command, ctx);
     }
 }

@@ -2221,13 +2221,15 @@ picker-turned-replaced = { $before } off: another picker turned on. { $picker } 
 photo-mode-turned-replaced = { $before } off. { $picker } on
 # An Adjust photo mode's marks on the photo, to screen readers, by their style.
 photo-mark-crop = Crop area
+photo-mark-frame = Crop frame
 photo-mark-line = Line
 photo-mark-outline = Outline
 photo-mark-at = from { $left }%, { $top }% to { $right }%, { $bottom }%
 # Why a picker turned off: another photo opened; the photo closed; a control of its tool
 # changed, $control its label; a tool changed, $tool its name; its tool turned off; its
-# tool's section closed; Undo, Redo or a move through the history; the edit reset; the
-# reference it picks toward cleared.
+# tool's section closed; Undo, Redo or a move through the history; the edit reset; a
+# style applied, $style its name; a copied edit applied; the reference it picks toward
+# cleared.
 picker-off-photo = another photo
 picker-off-closed = photo closed
 picker-off-control = { $control } changed
@@ -2236,6 +2238,9 @@ picker-off-tool-off = { $tool } turned off
 picker-off-section = { $tool } closed
 picker-off-history = history changed
 picker-off-reset = edit reset
+picker-off-style = { $style } applied
+picker-off-edit-applied = copied edit applied
+picker-off-style-cleared = { $style } cleared
 picker-off-reference = reference cleared
 
 ## The cursors' well (docs/cursors.md, The well; decision 104). $name is a cursor's name,

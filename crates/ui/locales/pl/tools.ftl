@@ -1367,6 +1367,20 @@ tool-crop-action-flip-promise = Zmień orientację kadru między poziomą a pion
 tool-crop-action-flip-first = Pozioma: kliknij, aby zmienić na pionową (X)
 tool-crop-action-flip-second = Pionowa: kliknij, aby zmienić na poziomą (X)
 tool-crop-size = Rozmiar
+tool-crop-summary = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") }
+tool-crop-cursor-crop = Przycięcie
+tool-crop-cursor-crop-how = Przeciągnij róg lub krawędź, aby zmienić rozmiar, Shift zachowuje proporcje i środek; przeciągnij wewnątrz, aby przesunąć, Shift tylko w pionie, { $command } tylko w poziomie; kliknięcie prawym przyciskiem resetuje ramkę
+tool-crop-frame-size = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") } px
+tool-crop-frame-size-spoken = { NUMBER($width, useGrouping: "false") } na { NUMBER($height, useGrouping: "false") } { $height ->
+    [one] piksel
+    [few] piksele
+    [many] pikseli
+   *[other] piksela
+}
+tool-crop-frame-aspect = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }
+tool-crop-frame-wide = { NUMBER($ratio, minimumFractionDigits: 2) } : 1
+tool-crop-frame-tall = 1 : { NUMBER($ratio, minimumFractionDigits: 2) }
+tool-crop-frame-square = 1 : 1
 tool-crop-worked-width = Szerokość
 tool-crop-worked-width-promise = Szerokość i wysokość przyciętego zdjęcia w pikselach, tak jak eksport zapisuje je przed zmianą rozmiaru. Przy zadanych proporcjach wpisanie jednej ustala drugą; w trybie dowolnym każda jest twoja.
 tool-crop-worked-width-refused-whole = Całkowita liczba pikseli, większa od 0.

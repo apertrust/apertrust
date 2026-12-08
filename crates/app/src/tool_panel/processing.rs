@@ -748,31 +748,16 @@ pub(super) fn slider_row(
     // and gestures, as a picker's button is; drawn disabled until its photo mode is built
     // (decision 107).
     let mode = match slider.end {
-        Some(End::Mode(mode)) => {
-            let how = words.text(&messages::cursor_how(tool, mode.id));
-            let enabled = !mode.unported && page.pickers.enabled;
-            let tip = match page.pickers.why {
-                _ if mode.unported => super::line_rows::later(words, &how),
-                Some(why) if !enabled => why.to_owned(),
-                _ => how,
-            };
-            let on = page.pickers.on
-                == Some(PhotoModeRef::Tool {
-                    tool,
-                    mode: mode.id,
-                });
-            let name = words.text(&messages::cursor(tool, mode.id));
-            Some((mode, name, tip, on, enabled))
-        }
+        Some(End::Mode(mode)) => Some(page.mode_words(ui.ctx(), mode)),
         _ => None,
     };
-    if let Some((mode, name, tip, on, enabled)) = &mode {
+    if let Some(mode) = &mode {
         row = row.quad(apertrust_ui::components::Quad {
-            icon: super::line_rows::icon(mode.icon),
-            name,
-            active: *on,
-            enabled: *enabled,
-            tip: Some(tip),
+            icon: super::line_rows::icon(mode.mode.icon),
+            name: &mode.name,
+            active: mode.on,
+            enabled: mode.enabled,
+            tip: Some(&mode.tip),
         });
     }
     // A warning at the row's end, its place kept while it is off (decision 107).
@@ -807,13 +792,8 @@ pub(super) fn slider_row(
         }
         // Its photo mode on, or off pressed again.
         Some(SliderAction::Quad) => {
-            if let Some((mode, _, _, on, _)) = mode {
-                let action = if on {
-                    PickerAction::Off
-                } else {
-                    PickerAction::On { area: false }
-                };
-                changes.push(page.pressed(ui, mode.id, action));
+            if let Some(mode) = &mode {
+                changes.push(page.mode_pressed(ui, mode));
             }
         }
         None => {}

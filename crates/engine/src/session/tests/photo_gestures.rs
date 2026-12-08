@@ -52,6 +52,8 @@ fn drag(from: f32, to: f32, secondary: bool, done: bool) -> Command {
             from: [from, 0.5],
             to: [to, 0.5],
             secondary,
+            keys: photo_modes::Keys::default(),
+            border: [0.0; 2],
         },
         done,
     })
@@ -138,6 +140,52 @@ fn a_release_that_writes_nothing_completes_the_drag() {
     remove(&path);
 }
 
+/// A drag is read with the keys held at its press for every step, whatever its later
+/// steps carry, as darktable keeps `shift_hold` from the press to the release: the
+/// nudge's Shift, held at the press and let go, still moves it twice as far, and pressed
+/// during a drag begun without it, not at all.
+#[test]
+fn a_drag_keeps_the_keys_held_at_its_press() {
+    let (path, mut driven) = nudging("gesture-keys");
+    let with = |command: Command, shift: bool| match command {
+        Command::PhotoMode(PhotoModeCommand::Gesture {
+            gesture:
+                PhotoGesture::Drag {
+                    from,
+                    to,
+                    secondary,
+                    border,
+                    ..
+                },
+            done,
+        }) => Command::PhotoMode(PhotoModeCommand::Gesture {
+            gesture: PhotoGesture::Drag {
+                from,
+                to,
+                secondary,
+                keys: photo_modes::Keys {
+                    shift,
+                    command: false,
+                },
+                border,
+            },
+            done,
+        }),
+        other => other,
+    };
+    let events = driven.run([with(drag(0.25, 0.375, false, false), true)]);
+    assert_eq!(brightness(&events), ControlValue::Number(1.0));
+    let events = driven.run([with(drag(0.25, 0.5, false, true), false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(brightness(&events), ControlValue::Number(2.0));
+
+    let events = driven.run([with(drag(0.5, 0.625, false, false), false)]);
+    assert_eq!(brightness(&events), ControlValue::Number(2.5));
+    let events = driven.run([with(drag(0.5, 0.75, false, true), true)]);
+    assert_eq!(brightness(&events), ControlValue::Number(3.0));
+    remove(&path);
+}
+
 /// A drag let go back at its press writes the value it began with, not the last step's:
 /// one step, the photo as it was.
 #[test]
@@ -221,6 +269,7 @@ fn marks_ride_in_the_fact_as_they_change() {
         shape: photo_modes::Shape::Line([[from, 0.5], [to, 0.5]]),
         style: photo_modes::Style::Normal,
         grabs: false,
+        label: None,
     };
     let events = driven.run([drag(0.25, 0.5, false, false)]);
     assert_eq!(marks(&events), [vec![line(0.25, 0.5)]]);
@@ -301,6 +350,8 @@ fn straighten_drag(from: [f32; 2], to: [f32; 2], secondary: bool, done: bool) ->
             from,
             to,
             secondary,
+            keys: photo_modes::Keys::default(),
+            border: [0.0; 2],
         },
         done,
     })
@@ -425,6 +476,7 @@ fn the_crop_area_follows_the_pointer_on_the_screen() {
                         shape: Shape::Outline(corners),
                         style: Style::Crop,
                         grabs: true,
+                        label: None,
                     },
                 ] => corners.clone(),
                 other => panic!("{other:?}"),

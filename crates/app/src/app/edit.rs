@@ -38,17 +38,18 @@ impl App {
     /// once over them all ([`Command::SetControls`]), as darktable's aspect callback sets
     /// both terms before it applies the aspect, and shows each at once, kept, until a report
     /// includes it.
-    fn set_controls(&mut self, tool: &'static str, writes: &Controls) {
+    fn set_controls(&mut self, tool: &'static str, writes: &Controls, ctx: &egui::Context) {
         if writes.is_empty() {
             return;
         }
         let values = (writes.iter())
             .map(|(control, value)| (control.to_owned(), value.clone()))
             .collect();
-        let number = self.send_edit(Command::SetControls {
+        let command = Command::SetControls {
             tool: tool.to_owned(),
             values,
-        });
+        };
+        let number = self.send_edit(command, ctx);
         for (control, value) in writes.iter() {
             let value = value.clone();
             self.pend(
@@ -64,11 +65,11 @@ impl App {
 
     /// Sends a change of the edit's values ([`sent`]) and shows it at once until a report
     /// includes it.
-    fn send_change(&mut self, change: Change) {
+    fn send_change(&mut self, change: Change, ctx: &egui::Context) {
         let Some((command, shown)) = sent(change) else {
             return;
         };
-        let number = self.send_edit(command);
+        let number = self.send_edit(command, ctx);
         for pending in shown {
             self.pend(number, pending);
         }
@@ -132,17 +133,17 @@ impl App {
             // but where `--conf` sets it for the run.
             Change::ResetTool { tool: crop::CROP } => {
                 crop::remember(&mut self.shell.tool_settings, [0, 0]);
-                self.send_change(change);
+                self.send_change(change, ctx);
             }
             change @ (Change::Set { .. }
             | Change::Reset { .. }
             | Change::Keep { .. }
             | Change::ResetTool { .. }
-            | Change::Step(_)) => self.send_change(change),
+            | Change::Step(_)) => self.send_change(change, ctx),
             // A rocker's click, said politely as it is sent (decision 115).
             Change::Enable { .. } => {
                 self.shell.say_change(&change, ctx);
-                self.send_change(change);
+                self.send_change(change, ctx);
             }
             // Nothing to show before the session reports it: the option's values are the
             // photo's, which only the session knows.
@@ -156,11 +157,12 @@ impl App {
                 {
                     crop::remember(&mut self.shell.tool_settings, terms);
                 }
-                self.send_edit(Command::ApplyPreset {
+                let command = Command::ApplyPreset {
                     tool: tool.to_owned(),
                     preset: preset.to_owned(),
                     option: option.to_owned(),
-                });
+                };
+                self.send_edit(command, ctx);
             }
             // darktable's button, run on the values shown: each control it writes, one
             // change, shown at once as a slider's is.
@@ -168,7 +170,7 @@ impl App {
                 tool,
                 action,
                 values,
-            } => self.run_action(tool, action, &values),
+            } => self.run_action(tool, action, &values, ctx),
             // Text typed in a preset row that takes it: what the tool parses it into, sent
             // as one change, its follow writes once over all; refused, the row shows why
             // until another change.
@@ -207,6 +209,11 @@ impl App {
                     && photo_modes::adjusts(self.mirror.tools(), mode)
                 {
                     self.send_adjust(mode);
+                    // Crop's frame chosen, by either door, shows its tool, whose page
+                    // follows the frame (`docs/tools/crop.md`, On the photo).
+                    if mode == crop::FRAME {
+                        self.shell.reveal(tool);
+                    }
                 } else {
                     let settings = self.shell.tool_settings.of(tool);
                     let command = pickers::pressed(mode, action, keys, settings);
@@ -259,7 +266,13 @@ impl App {
     /// darktable's button `action` of `tool`, run on `values`, the values shown: the
     /// controls it writes, sent as one change whose follow writes run once over them all,
     /// shown at once as a slider's is.
-    fn run_action(&mut self, tool: &'static str, action: &'static str, values: &Controls) {
+    fn run_action(
+        &mut self,
+        tool: &'static str,
+        action: &'static str,
+        values: &Controls,
+        ctx: &egui::Context,
+    ) {
         let PhotoState::Open(photo) = &self.mirror.photo else {
             return;
         };
@@ -284,7 +297,7 @@ impl App {
             &image,
             self.view_only(),
         );
-        self.set_controls(tool, &writes);
+        self.set_controls(tool, &writes, ctx);
     }
 
     /// `text`, typed in `tool`'s preset row `preset`: what the tool parses it into, sent as
@@ -304,7 +317,7 @@ impl App {
                     let terms = apertrust_tools::processing::crop::ratio(&controls);
                     crop::remember(&mut self.shell.tool_settings, terms);
                 }
-                self.set_controls(tool, &controls);
+                self.set_controls(tool, &controls, ctx);
             }
             Some(Ok(Err(why))) => {
                 let focused = ctx.memory(|memory| memory.focused());
@@ -349,7 +362,7 @@ impl App {
                 }
                 // Accepted, it ends the refusal the field showed.
                 self.panels.forget_refusal();
-                self.set_controls(tool, &controls);
+                self.set_controls(tool, &controls, ctx);
             }
             Some(Ok(Err(why))) => {
                 let focused = ctx.memory(|memory| memory.focused());
@@ -360,6 +373,17 @@ impl App {
         }
     }
 
+    /// Why `command` ends the Adjust photo mode on, where it does ([`cursors::left_by`]).
+    fn left_by(&self, command: &Command) -> Option<cursors::Ended> {
+        let on = self.mirror.photo_modes.active()?;
+        let PhotoModeRef::Tool { tool, .. } = on else {
+            return None;
+        };
+        photo_modes::adjusts(self.mirror.tools(), on)
+            .then(|| cursors::left_by(command, tool))
+            .flatten()
+    }
+
     /// The processing tool `id`, among the mirror's.
     pub(crate) fn tool(&self, id: &str) -> Option<&'static dyn ProcessingTool> {
         (self.mirror.tools().iter())
@@ -368,8 +392,13 @@ impl App {
     }
 
     /// Sends a command that changes the edit: the Toolbar's save state waits for the
-    /// session to report a write that includes it, one that completes a change at once.
-    pub(crate) fn send_edit(&mut self, command: Command) -> u64 {
+    /// session to report a write that includes it, one that completes a change at once. An
+    /// Adjust photo mode on ends first where `command` writes another tool
+    /// ([`cursors::left_by`]).
+    pub(crate) fn send_edit(&mut self, command: Command, ctx: &egui::Context) -> u64 {
+        if let Some(why) = self.left_by(&command) {
+            self.photo_mode_off(why, ctx);
+        }
         // A new crop's first write starts with the last aspect chosen, shown at once.
         let settings = &self.shell.tool_settings;
         let (command, terms) = crop::starting(command, &self.mirror.values, settings);
@@ -456,7 +485,7 @@ impl App {
         for command in self.metadata.drafts(ctx, &translator(ctx), staying) {
             let batch = matches!(&command, Command::SetMetadata { photos, .. } if photos.len() > 1);
             let sent = command.clone();
-            let number = self.send_edit(command);
+            let number = self.send_edit(command, ctx);
             if quitting && batch {
                 self.mirror.jobs.draft_sent(number);
             }

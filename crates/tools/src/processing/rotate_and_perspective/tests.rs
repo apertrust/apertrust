@@ -142,7 +142,7 @@ fn its_page_is_in_the_tool_s_own_order() {
         })
         .collect();
     assert_eq!(unported, [false, true, true, true, true]);
-    // Straighten's cursor, the first of Geometry, with no key (decisions 104 and 124).
+    // Straighten's cursor, in Geometry after Crop's, with no key (decisions 104 and 124).
     let [cursor] = DEFINITION.tool.cursors else {
         panic!("one cursor: {:?}", DEFINITION.tool.cursors);
     };
@@ -150,7 +150,7 @@ fn its_page_is_in_the_tool_s_own_order() {
         (cursor.cursor.id, cursor.mode, cursor.cursor.group),
         ("straighten", "straighten", CursorGroup::Geometry)
     );
-    assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 100));
+    assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 200));
     assert_eq!(cursor.cursor.icon, "straighten");
     assert_eq!(DEFINITION.own_actions(), [("auto", true)]);
     // Straighten's button names its Adjust photo mode, the operation's margins full in the
@@ -164,6 +164,7 @@ fn its_page_is_in_the_tool_s_own_order() {
             view: Some(ashift::UNCROPPED),
             gestures: &[Gesture::Area],
             secondary: &[Gesture::Shape],
+            guides: None,
         }]
     );
     assert!(matches!(

@@ -48,8 +48,9 @@ use apertrust_engine::sidecar;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::crop::{Crop as CropOperation, CropGeometry};
 use apertrust_plugin::{Geometry, ImageContext, Operation, ParamValues, PipeKind, Value};
+use apertrust_tools::photo_modes::FrameGrab;
 use apertrust_tools::processing::crop::frame::{
-    Grab, PAIR, POSITIVE, aspect, aspect_apply, commit_box, frame_of,
+    PAIR, POSITIVE, aspect, aspect_apply, commit_box, frame_of,
 };
 use apertrust_tools::processing::crop::{
     ASPECT, ASPECTS, CROP, Crop, FLIP, HEIGHT, RATIO_D, RATIO_N, WHOLE, WIDTH, edges,
@@ -386,9 +387,9 @@ fn x8_the_flip_twice_gives_the_terms_back_and_each_press_darktable_s_frame() {
                 let ratio = [d, terms(option)[1]];
                 let horizontal = (width >= height) == (d < 0);
                 let grab = if horizontal {
-                    Grab::HORIZONTAL
+                    FrameGrab::HORIZONTAL
                 } else {
-                    Grab::VERTICAL
+                    FrameGrab::VERTICAL
                 };
                 let stage = [width, height];
                 let aspect = aspect(ratio, stage, stage);
@@ -477,7 +478,8 @@ fn sized_on(edit: &mut Edit, image: &ImageContext, ratio: Option<[i32; 2]>, marg
 }
 
 /// Size is the export's size before any resize, `pipeline::extent` of its plan, at 3:2,
-/// 16:9, a typed 7:5 and in Freehand, on the photo and with Orientation turning it.
+/// 16:9, a typed 7:5 and in Freehand, on the photo and with Orientation turning it; the
+/// History tab's summary of a step says it too.
 #[test]
 fn x10_size_is_the_export_s_size() {
     let photo = photo(6000, 4000);
@@ -512,6 +514,15 @@ fn x10_size_is_the_export_s_size() {
                 size,
                 extent.map(|side| side as f32),
                 "{ratio:?}, turned {turned}"
+            );
+            // The History tab's line says the same size.
+            let [width, height] = size;
+            assert_eq!(
+                TOOL.summary(&values, &image),
+                Some((
+                    "tool-crop-summary",
+                    vec![("width", width), ("height", height)]
+                ))
             );
         }
     }
@@ -582,7 +593,12 @@ fn x11_an_aspect_option_holds_the_frame_at_it() {
             edit.apply_preset(TOOL, ASPECT, option, &image).unwrap();
             let ratio = terms(option);
             let aspect = aspect(ratio, [width, height], [width, height]);
-            let applied = aspect_apply(frame_of(was), Grab::HORIZONTAL, aspect, [width, height]);
+            let applied = aspect_apply(
+                frame_of(was),
+                FrameGrab::HORIZONTAL,
+                aspect,
+                [width, height],
+            );
             let expected = commit_box(applied, ratio, [width, height]);
             close(frame(&edit, &image), expected, option);
             let values = every(&edit, &image);

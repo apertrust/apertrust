@@ -1425,7 +1425,7 @@ impl App {
                 if command == Command::Reset {
                     self.mirror.pending.clear();
                 }
-                self.send_edit(command);
+                self.send_edit(command, ctx);
             }
         }
     }

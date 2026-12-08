@@ -220,15 +220,15 @@ static ROWS: [Row; 4] = [
     }),
 ];
 
-/// Straighten's cursor (decisions 104 and 124): its photo mode's second door, the first of
-/// the well's Geometry group, with no key, as darktable's horizon quad has none.
+/// Straighten's cursor (decisions 104 and 124): its photo mode's second door, in the well's
+/// Geometry group after Crop's, with no key, as darktable's horizon quad has none.
 const STRAIGHTEN_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: STRAIGHTEN,
         group: CursorGroup::Geometry,
         icon: "straighten",
         key: None,
-        order: 100,
+        order: 200,
         gestures: &[],
         surfaces: &[Surface::Viewer],
         options: &[],
@@ -278,6 +278,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         view: Some("uncropped"),
         gestures: &[Gesture::Area],
         secondary: &[Gesture::Shape],
+        guides: None,
     }],
     // The margins, in no row, and the crop mode, set off by a failed fit (decision 126).
     followed: &[

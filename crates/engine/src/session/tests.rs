@@ -21,6 +21,7 @@ mod batch;
 mod chunks;
 mod classifiers;
 mod controls;
+mod crop_frame;
 mod disk_cache;
 mod fields;
 mod folders;

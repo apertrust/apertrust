@@ -143,7 +143,7 @@ fn a_switch_draws_the_photo_left_until_the_next_one_s_values_arrive() {
         harness.state_mut().shell.workspace.panel_tab = tab;
         harness.run();
         for title in titles(tab) {
-            harness.get_by_role_and_label(Role::Button, &title);
+            assert!(has_button(&harness, &title), "{title}'s header");
         }
     }
 }

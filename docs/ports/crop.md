@@ -70,7 +70,7 @@ Apertrust's are the schema's on every photo: 0, 0, 1, 1 and −1:−1 (deliberat
 
 - **Clamps** (`crop.c:634`): `cx` and `cy` to 0…0.99, `cw` and `ch` to 0.01…1 (`MIN_CROP_SIZE`, `crop.c:46`). A box whose right edge lies left of its left edge is not clamped further; `modify_roi_out`'s `MAX(4, …)` then gives it 4 pixels.
 - **`d->aspect`** (`crop.c:643`) is computed from the ratio, the sensor's ratio for ±1:0, but read only by `modify_roi_out`'s debug print and the `keep_aspect` sizes it prints (`crop.c:541`): not ported.
-- **The focused branch** (`crop.c:625`): darktable renders the whole image while the module has focus, in its darkroom's pipes. Apertrust has no focused tool; Crop's Show on photo is #816.
+- **The focused branch** (`crop.c:625`): darktable renders the whole image while the module has focus, in its darkroom's pipes. Apertrust has no focused tool: Crop's Adjust photo mode takes its place, its view `uncropped`, listed in the manifest's `photo_mode_views`, under which `geometry` returns `None`, so the live frame alone plans the photo whole (`docs/tools/crop.md`, On the photo).
 - **`prepare`** returns no pass and no scratch: its output is its input region, its origin moved (`docs/engine.md`, Geometry, The interface). It refuses no setting.
 - **An identity leaves the plan:** where the window is the whole input in this pipe, `geometry` returns `None`, and `prepare`'s output, its input, is no change, so the planner leaves crop out, as it leaves orientation at no rotation. Margins at 0, 0, 1, 1 with an exact aspect still trim an export (below), which is then no identity there.
 
@@ -145,12 +145,12 @@ darktable's actions for the module (decision 98), with their Apertrust ids:
 
 | darktable | Its default | Apertrust |
 | --- | --- | --- |
-| the module, shown and focused | C (`crop.c:1450`) | the Crop cursor, `tool-crop-cursor-crop`, on C (#816) |
+| the module, shown and focused | C (`crop.c:1450`) | the Crop cursor, `tool-crop-cursor-crop`, on C |
 | `aspect` | none | `tool-crop-preset_row-aspect` |
 | the aspect's quad, `flip` | none | `tool-crop-flip`, on X, Apertrust's own default |
 | `margins`, the collapsible section | none | its group's action, with decision 98's widget actions |
 | `left`, `right`, `top`, `bottom` | none | `tool-crop-control-cx`, `-cw`, `-cy`, `-ch` |
-| `mouse_actions`: drag on the borders, Shift+drag keeping the ratio | | the Crop cursor's gestures (#816) |
+| `mouse_actions`: drag on the borders, Shift+drag keeping the ratio | | the Crop cursor's gestures: a drag on a corner or an edge, Shift scaling about the centre (`crop/on_photo.rs`) |
 
 ## Gradients
 

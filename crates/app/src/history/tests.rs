@@ -333,10 +333,19 @@ fn today() -> i32 {
     local_day(wireframe_s_time()).expect("a day the local clock has")
 }
 
+/// Nothing beyond the steps: no tool's state, so no tool's own summary.
+fn nothing_now() -> Now<'static> {
+    Now {
+        tools: &[],
+        image: apertrust_plugin::ImageContext::full(0, 0),
+    }
+}
+
 fn listed_in(history: Option<&History>, locale: Locale) -> Listed {
     listed(
         history,
         apertrust_tools::TOOLS,
+        &nothing_now(),
         &Translator::new(locale),
         today(),
     )
@@ -837,6 +846,7 @@ fn scene_on(
                             ui,
                             history,
                             tools,
+                            &nothing_now(),
                             toggleable,
                             editable,
                             today(),
@@ -1913,8 +1923,9 @@ fn the_lines_are_worded_once_for_each_history_language_and_day() {
     let tools = apertrust_tools::TOOLS;
     let (en, uk) = (Translator::new(Locale::EnGb), Translator::new(Locale::Uk));
     let history = photo_s(3);
-    let kept_now =
-        |history: &History, tr: &Translator| kept(&ctx, Some(history), tools, tr, today());
+    let kept_now = |history: &History, tr: &Translator| {
+        kept(&ctx, Some(history), tools, &nothing_now(), tr, today())
+    };
     let first = kept_now(&history, &en);
     assert!(Arc::ptr_eq(&first, &kept_now(&history, &en)));
     let moved = History {
@@ -1934,7 +1945,7 @@ fn the_lines_are_worded_once_for_each_history_language_and_day() {
         Some("Експозиція")
     );
     // The next day, its heading says Yesterday.
-    let tomorrow = kept(&ctx, Some(&anew), tools, &uk, today() + 1);
+    let tomorrow = kept(&ctx, Some(&anew), tools, &nothing_now(), &uk, today() + 1);
     assert!(!Arc::ptr_eq(&ukrainian, &tomorrow));
     assert_eq!(
         tomorrow.entries.first(),
@@ -2119,6 +2130,69 @@ fn at_the_narrowest_tools_panel_the_lines_and_the_mark_are_cut() {
     harness.get_by_label("↑ 2 undone · your next edit replaces them");
 }
 
+/// A Crop step's line says the window's size after it, in place of its controls, worked
+/// from Crop's values then: a later step's before where it changed a control after, the
+/// values now for the rest, on Crop's stage.
+#[test]
+fn a_crop_step_says_its_size() {
+    use apertrust_tools::processing::crop::{Crop, RATIO_D, RATIO_N};
+    let mut state = crate::testing::presets::state_of(&Crop);
+    state.stage = Some([6000, 4000]);
+    for control in &mut state.controls {
+        control.value = match control.control {
+            "cx" => ControlValue::Number(10.0),
+            "cy" => ControlValue::Number(5.0),
+            // Freehand, so nothing is aligned to an aspect.
+            RATIO_D | RATIO_N => ControlValue::Number(0.0),
+            _ => continue,
+        };
+    }
+    let crop = |id, control, after| {
+        made(
+            id,
+            StepSource::You,
+            None,
+            vec![change_of("crop", vec![number(control, 0.0, after)])],
+        )
+    };
+    let exposure = change_of("exposure", vec![number("exposure", 0.7, 1.2)]);
+    let history = History {
+        through: 3,
+        steps: vec![
+            crop(1, "cx", 10.0),
+            made(2, StepSource::You, None, vec![exposure]),
+            crop(3, "cy", 5.0),
+        ],
+        end: 3,
+        undo: None,
+        redo: None,
+        held: Vec::new(),
+    };
+    let now = Now {
+        tools: std::slice::from_ref(&state),
+        image: apertrust_plugin::ImageContext::full(6000, 4000),
+    };
+    let tr = Translator::new(Locale::EnGb);
+    let listed = listed(Some(&history), apertrust_tools::TOOLS, &now, &tr, today());
+    let changes: Vec<_> = (listed.lines())
+        .filter(|line| matches!(line.place, Place::Step { .. }))
+        .map(|line| line.change.as_deref())
+        .collect();
+    assert_eq!(
+        changes,
+        [Some("5400 × 3800"), Some("↑"), Some("5400 × 4000")]
+    );
+    // With nothing known of Crop, its own words: the control.
+    let unknown = listed_in(Some(&history), Locale::EnGb);
+    let first = unknown
+        .lines()
+        .find(|line| matches!(line.place, Place::Step { number: 1, .. }));
+    assert_eq!(
+        first.and_then(|line| line.change.as_deref()),
+        Some("Left ↑")
+    );
+}
+
 /// Each line says what changed after its tool's name, the control with a direction:
 /// a number's label and ↑ or ↓, the arrow alone where it is the tool's own control,
 /// no arrow where it did not move; any other control its label; several how many;
@@ -2129,7 +2203,13 @@ fn a_line_says_what_changed_and_which_way() {
     let tr = Translator::new(Locale::EnGb);
     let said = |tool, controls| {
         let step = made(1, StepSource::You, None, vec![change_of(tool, controls)]);
-        summary(&step, apertrust_tools::TOOLS, &tr)
+        summary(
+            std::slice::from_ref(&step),
+            0,
+            apertrust_tools::TOOLS,
+            &nothing_now(),
+            &tr,
+        )
     };
     let shown = |text: &str| Some(text.to_owned());
     // The tool's own control: the arrow alone.
@@ -2177,8 +2257,14 @@ fn a_line_says_what_changed_and_which_way() {
     let pl = Translator::new(Locale::Pl);
     let uk = Translator::new(Locale::Uk);
     let tools = apertrust_tools::TOOLS;
-    assert_eq!(summary(&step, tools, &pl).as_deref(), Some("2 parametry"));
-    assert_eq!(summary(&step, tools, &uk).as_deref(), Some("2 параметри"));
+    assert_eq!(
+        summary(std::slice::from_ref(&step), 0, tools, &nothing_now(), &pl).as_deref(),
+        Some("2 parametry")
+    );
+    assert_eq!(
+        summary(std::slice::from_ref(&step), 0, tools, &nothing_now(), &uk).as_deref(),
+        Some("2 параметри")
+    );
     // Reset, a Default step and a newer build's tool: nothing.
     let reset = made(
         2,
@@ -2189,14 +2275,26 @@ fn a_line_says_what_changed_and_which_way() {
             change_of("grain", Vec::new()),
         ],
     );
-    assert_eq!(summary(&reset, tools, &tr), None);
+    assert_eq!(
+        summary(std::slice::from_ref(&reset), 0, tools, &nothing_now(), &tr),
+        None
+    );
     let applied = made(
         3,
         StepSource::Default,
         None,
         vec![change_of("exposure", vec![number("exposure", 0.0, 0.7)])],
     );
-    assert_eq!(summary(&applied, tools, &tr), None);
+    assert_eq!(
+        summary(
+            std::slice::from_ref(&applied),
+            0,
+            tools,
+            &nothing_now(),
+            &tr
+        ),
+        None
+    );
     assert_eq!(said("lens_2030", Vec::new()), None);
     // An operation's unowned parameter, with no definition: its name, as the tooltip's;
     // rgblevels's, a state made for the test, as no tool owns it yet.

@@ -21,7 +21,7 @@
 //! aspect and clamped (`_commit_box`), and a ratio typed in the Aspect row
 //! (`_event_aspect_presets_changed` with `_float_to_fract`). Pure functions, which the
 //! tool's follow writes, its flip and its Size use, and the Crop cursor on the photo
-//! (#816) will.
+//! (#816) will; which edges moved is [`FrameGrab`], the frame's grab on the photo.
 //!
 //! A frame is darktable's clip box, `[x, y, width, height]`, each a fraction of crop's
 //! input, in f32 as darktable's `clip_x` and the rest are; margins are the operation's
@@ -34,31 +34,7 @@
 use apertrust_color::crop::{MIN_CROP_SIZE, reduce_aligners};
 
 use crate::Typed;
-
-/// Which edges of the frame a change moved, darktable's `_grab_region_t`: an edge, a
-/// corner of two, or both edges of an axis.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Grab(u8);
-
-impl Grab {
-    pub const LEFT: Grab = Grab(1);
-    pub const TOP: Grab = Grab(2);
-    pub const RIGHT: Grab = Grab(4);
-    pub const BOTTOM: Grab = Grab(8);
-    pub const TOP_LEFT: Grab = Grab(3);
-    pub const TOP_RIGHT: Grab = Grab(6);
-    pub const BOTTOM_RIGHT: Grab = Grab(12);
-    pub const BOTTOM_LEFT: Grab = Grab(9);
-    /// The left or the right edge: darktable's `GRAB_HORIZONTAL`.
-    pub const HORIZONTAL: Grab = Grab(5);
-    /// The top or the bottom edge: darktable's `GRAB_VERTICAL`.
-    pub const VERTICAL: Grab = Grab(10);
-
-    /// Whether it holds any of `other`'s edges, darktable's `grab & other`.
-    const fn holds(self, other: Grab) -> bool {
-        self.0 & other.0 != 0
-    }
-}
+use crate::photo_modes::FrameGrab;
 
 /// The terms darktable's `-1:-1` holds, "not set yet": its GUI writes the last aspect
 /// chosen in their place, and the operation renders them as freehand.
@@ -103,7 +79,7 @@ pub fn aspect([ratio_d, ratio_n]: [i32; 2], original: [u32; 2], stage: [u32; 2])
 /// else the sides moved as the grab says, two adjacent ones for a corner, the height about
 /// the frame's centre for the left or the right edge, the width for the top or the bottom,
 /// then the frame held inside the input, shrunk at the aspect where it would cross an edge.
-pub fn aspect_apply(frame: [f32; 4], grab: Grab, aspect: f32, stage: [u32; 2]) -> [f32; 4] {
+pub fn aspect_apply(frame: [f32; 4], grab: FrameGrab, aspect: f32, stage: [u32; 2]) -> [f32; 4] {
     let [iwd, iht] = stage.map(f64::from);
     let mut aspect = f64::from(aspect);
     // The long side of the frame along the long side of the input.
@@ -124,27 +100,27 @@ pub fn aspect_apply(frame: [f32; 4], grab: Grab, aspect: f32, stage: [u32; 2]) -
     // The sides one moved side alone would want, each at the aspect with the other.
     let target_h = iwd * w / (iht * aspect);
     let target_w = iht * h * aspect / iwd;
-    if grab == Grab::TOP_LEFT {
+    if grab == FrameGrab::TOP_LEFT {
         clip_x = clip_x + clip_w - (target_w + clip_w) * 0.5;
         clip_y = clip_y + clip_h - (target_h + clip_h) * 0.5;
         clip_w = (target_w + clip_w) * 0.5;
         clip_h = (target_h + clip_h) * 0.5;
-    } else if grab == Grab::TOP_RIGHT {
+    } else if grab == FrameGrab::TOP_RIGHT {
         clip_y = clip_y + clip_h - (target_h + clip_h) * 0.5;
         clip_w = (target_w + clip_w) * 0.5;
         clip_h = (target_h + clip_h) * 0.5;
-    } else if grab == Grab::BOTTOM_RIGHT {
+    } else if grab == FrameGrab::BOTTOM_RIGHT {
         clip_w = (target_w + clip_w) * 0.5;
         clip_h = (target_h + clip_h) * 0.5;
-    } else if grab == Grab::BOTTOM_LEFT {
+    } else if grab == FrameGrab::BOTTOM_LEFT {
         clip_h = (target_h + clip_h) * 0.5;
         clip_x = clip_x + clip_w - (target_w + clip_w) * 0.5;
         clip_w = (target_w + clip_w) * 0.5;
-    } else if grab.holds(Grab::HORIZONTAL) {
+    } else if grab.holds(FrameGrab::HORIZONTAL) {
         let off = target_h - clip_h;
         clip_h += off;
         clip_y -= 0.5 * off;
-    } else if grab.holds(Grab::VERTICAL) {
+    } else if grab.holds(FrameGrab::VERTICAL) {
         let off = target_w - clip_w;
         clip_w += off;
         clip_x -= 0.5 * off;
@@ -155,7 +131,7 @@ pub fn aspect_apply(frame: [f32; 4], grab: Grab, aspect: f32, stage: [u32; 2]) -
         clip_h *= (clip_w + clip_x - max_x) / clip_w;
         clip_w = clip_w + clip_x - max_x;
         clip_x = max_x;
-        if grab.holds(Grab::TOP) {
+        if grab.holds(FrameGrab::TOP) {
             clip_y += prev_clip_h - clip_h;
         }
     }
@@ -164,7 +140,7 @@ pub fn aspect_apply(frame: [f32; 4], grab: Grab, aspect: f32, stage: [u32; 2]) -
         clip_w *= (clip_h + clip_y - max_y) / clip_h;
         clip_h = clip_h + clip_y - max_y;
         clip_y = max_y;
-        if grab.holds(Grab::LEFT) {
+        if grab.holds(FrameGrab::LEFT) {
             clip_x += prev_clip_w - clip_w;
         }
     }
@@ -172,7 +148,7 @@ pub fn aspect_apply(frame: [f32; 4], grab: Grab, aspect: f32, stage: [u32; 2]) -
         let prev_clip_h = clip_h;
         clip_h *= (max_x + max_w - clip_x) / clip_w;
         clip_w = max_x + max_w - clip_x;
-        if grab.holds(Grab::TOP) {
+        if grab.holds(FrameGrab::TOP) {
             clip_y += prev_clip_h - clip_h;
         }
     }
@@ -180,7 +156,7 @@ pub fn aspect_apply(frame: [f32; 4], grab: Grab, aspect: f32, stage: [u32; 2]) -
         let prev_clip_w = clip_w;
         clip_w *= (max_y + max_h - clip_y) / clip_h;
         clip_h = max_y + max_h - clip_y;
-        if grab.holds(Grab::LEFT) {
+        if grab.holds(FrameGrab::LEFT) {
             clip_x += prev_clip_w - clip_w;
         }
     }

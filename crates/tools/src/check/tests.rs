@@ -260,6 +260,7 @@ fn an_adjust_photo_mode_is_of_an_operation_its_tool_drives() {
                 view: None,
                 gestures: &[],
                 secondary: &[],
+                guides: None,
             }])),
             ..*tool.definition
         }));

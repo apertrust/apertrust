@@ -225,3 +225,4 @@ tool-metadata-fact-colour_space-none = The camera recorded no color space
 tool-metadata-fact-date_digitised-label = Date digitized
 tool-metadata-fact-date_digitised-none = The camera recorded no date digitized
 tool-metadata-fact-colour_labels-label = Color labels
+tool-crop-cursor-crop-how = Drag a corner or an edge to resize, Shift keeps the aspect and the center; drag inside to move, Shift only vertically, { $command } only horizontally; right-click resets the frame

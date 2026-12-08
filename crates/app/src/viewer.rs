@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use apertrust_engine::session::{Command, Frame, PhotoModeKind, PhotoModeRef};
 use apertrust_engine::view::{FramePlace, Placement};
-use apertrust_tools::PickerKind;
+use apertrust_tools::{AdjustDef, PickerKind};
 use apertrust_ui::components::{
     Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
 };
@@ -37,8 +37,9 @@ use crate::menus::{Opened, context_popup};
 use crate::mirror::{self, PhotoState, Picture};
 use crate::photo_modes::adjust;
 use crate::{
-    App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, cursors, exposure, fade, file_name,
-    menus, photo_stop, pickers, rating, same_place, selection, view_only_notice, viewport, zoom,
+    App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, crop, cursors, exposure, fade,
+    file_name, menus, photo_stop, pickers, rating, same_place, selection, view_only_notice,
+    viewport, zoom,
 };
 
 impl App {
@@ -569,36 +570,95 @@ impl App {
         if let (Some(response), Some((area, photo, pixels, _)), Some(adjust)) =
             (adjusting, *picking, self.adjusting())
         {
-            let panning = matches!(
-                self.shell.cursors.mode.press(self.taking()),
-                cursors::Press::Pan
-            );
-            let marks = self.mirror.photo_modes.marks();
-            let on = adjust::Adjusting {
-                adjust,
-                photo,
-                marks,
-                panning,
-            };
-            let gestures = adjust::gestures(ui, response, &on);
-            let painter = ui.painter_at(area);
-            let zoom = photo.width() / pixels[0].max(1) as f32;
-            adjust::paint(&Overlay::new(&painter, photo, zoom), marks);
-            adjust::name_marks(ui, area, photo, marks);
-            for step in gestures {
-                let number = self.send_gesture(step.gesture, step.done);
-                if let Some(mode) = self.mirror.photo_modes.active() {
-                    (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
-                }
-            }
-            let words = translator(ui.ctx());
-            (self.adjust_said).update(&self.mirror.values, self.mirror.tools(), &words);
-            adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
+            self.adjust_on_photo(ui, response, adjust, area, photo, pixels);
         }
         if open {
             zoom_live_region(ui, slot.left_top(), &self.shell.zoom.said);
         }
         asked
+    }
+
+    /// The Adjust photo mode `adjust` on, over the photo area `area` that `response` reads,
+    /// the whole photo's rectangle on the screen `photo`, `pixels` of the frame's scale: its
+    /// marks and the guides inside its frame, the gestures, keys and nudges it sends, its
+    /// giving up and leaving, and its live region (decision 124).
+    fn adjust_on_photo(
+        &mut self,
+        ui: &mut egui::Ui,
+        response: &egui::Response,
+        adjust: &'static AdjustDef,
+        area: egui::Rect,
+        photo: egui::Rect,
+        pixels: [u32; 2],
+    ) {
+        let panning = matches!(
+            self.shell.cursors.mode.press(self.taking()),
+            cursors::Press::Pan
+        );
+        let image = self.mirror.photo.image();
+        let marks = crop::shown_marks(
+            self.mirror.photo_modes.marks(),
+            self.mirror.photo_modes.active(),
+            &self.mirror.values,
+            &self.shell.tool_settings,
+            &image,
+        );
+        let marks = &*marks;
+        let on = adjust::Adjusting {
+            adjust,
+            photo,
+            marks,
+            panning,
+        };
+        // Esc gives up a drag under way, the photo mode staying on; Enter, or a
+        // double-click inside a frame, leaves it.
+        let gave_up = adjust::gives_up(ui);
+        let left = adjust::leaves(ui, response, &on, self.shell.workspace.enter_kept);
+        let gestures = adjust::gestures(ui, response, &on);
+        let painter = ui.painter_at(area);
+        let zoom = photo.width() / pixels[0].max(1) as f32;
+        let held = adjust::held(ui.ctx());
+        let words = translator(ui.ctx());
+        if self.guides_in_frame() == Some(true)
+            && let Some(frame) = adjust::frame(marks)
+        {
+            // Inside the frame, as darktable's crop draws them (crop.c 1634-1639).
+            let frame = egui::Rect::from_two_pos(
+                apertrust_ui::overlay::to_screen(photo, frame.min),
+                apertrust_ui::overlay::to_screen(photo, frame.max),
+            );
+            let guide = self.shell.guide;
+            apertrust_ui::guides::draw(&painter, frame, guide.kind, guide.flip);
+        }
+        let overlay = Overlay::new(&painter, photo, zoom);
+        adjust::paint(&overlay, marks, held, &words, area);
+        adjust::name_marks(ui, area, photo, marks);
+        // The arrows on the focused frame, each one gesture.
+        let nudged = adjust::nudge(ui, photo, marks).map(|gesture| adjust::Step {
+            gesture,
+            first: true,
+            done: true,
+            framed: true,
+        });
+        if gave_up && let Some(PhotoModeRef::Tool { tool, .. }) = self.mirror.photo_modes.active() {
+            let tool = tool.to_owned();
+            self.send_edit(Command::CancelGesture { tool }, ui.ctx());
+        }
+        if left {
+            self.photo_mode_off(cursors::Ended::Asked, ui.ctx());
+        }
+        let steps = (!left).then_some(gestures.into_iter().chain(nudged));
+        for step in steps.into_iter().flatten() {
+            let Some(number) = self.send_gesture(&step) else {
+                continue;
+            };
+            if let Some(mode) = self.mirror.photo_modes.active() {
+                (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
+            }
+        }
+        let tools = self.mirror.tools();
+        (self.adjust_said).update(&self.mirror.values, tools, &image, &words);
+        adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
     }
 
     /// The active colour picker over the photo area `area`, the whole photo's rectangle on
@@ -735,8 +795,9 @@ impl App {
         }
         let size = [frame.width, frame.height];
         viewport::paint(&painter, area, &frame.buffer, size, shown, clipping);
-        if self.shell.guides {
-            // darktable's guides over the whole photo, in the overlay's line.
+        if self.shell.guides && self.guides_in_frame().is_none() {
+            // darktable's guides over the whole photo, in the overlay's line, but where an
+            // Adjust photo mode draws them inside its frame.
             let guide = self.shell.guide;
             apertrust_ui::guides::draw(&painter, whole, guide.kind, guide.flip);
         }

@@ -187,6 +187,55 @@ pub enum Labelled {
     Point(Pos2),
 }
 
+/// One of a frame's eight handles (`docs/gui.md`, On-photo overlays): an angle at each
+/// corner and a bar on the middle of each edge, where darktable's crop grabs the frame
+/// (`_gui_get_grab`, `crop.c:1468-1500`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Grip {
+    TopLeft,
+    Top,
+    TopRight,
+    Right,
+    BottomRight,
+    Bottom,
+    BottomLeft,
+    Left,
+}
+
+impl Grip {
+    pub const ALL: [Grip; 8] = [
+        Grip::TopLeft,
+        Grip::Top,
+        Grip::TopRight,
+        Grip::Right,
+        Grip::BottomRight,
+        Grip::Bottom,
+        Grip::BottomLeft,
+        Grip::Left,
+    ];
+
+    /// The line it draws on `frame`, a rectangle on screen, reaching `arm` points: a
+    /// corner's angle from `arm` along one edge through the corner to `arm` along the
+    /// other, both inside the frame; an edge's bar `arm` each way from its middle, along
+    /// it. An arm is held to half the frame's side, so a small frame's handles never cross.
+    fn points(self, frame: Rect, arm: f32) -> Vec<Pos2> {
+        let across = vec2(arm.min(frame.width() / 2.0), 0.0);
+        let down = vec2(0.0, arm.min(frame.height() / 2.0));
+        let angle = |corner: Pos2, x: Vec2, y: Vec2| vec![corner + y, corner, corner + x];
+        let bar = |middle: Pos2, along: Vec2| vec![middle - along, middle + along];
+        match self {
+            Grip::TopLeft => angle(frame.left_top(), across, down),
+            Grip::TopRight => angle(frame.right_top(), -across, down),
+            Grip::BottomRight => angle(frame.right_bottom(), -across, -down),
+            Grip::BottomLeft => angle(frame.left_bottom(), across, -down),
+            Grip::Top => bar(frame.center_top(), across),
+            Grip::Bottom => bar(frame.center_bottom(), across),
+            Grip::Left => bar(frame.left_center(), down),
+            Grip::Right => bar(frame.right_center(), down),
+        }
+    }
+}
+
 /// A labelled mark on screen, in points ([`label_place`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Near {
@@ -273,6 +322,20 @@ fn badge_place(pointer: Pos2, size: f32, offset: f32, shown: Rect) -> Rect {
     Rect::from_min_size(min, Vec2::splat(size))
 }
 
+/// Where text of `size` centred on `centre` goes, moved inside `shown` with `margin` to
+/// spare, its top-left kept where it is too large to fit, as darktable's `CLAMP`
+/// ([`Overlay::centred_label`]).
+fn centred_place(centre: Pos2, size: Vec2, shown: Rect, margin: f32) -> Rect {
+    let keep = shown.shrink(margin);
+    let min = centre - size / 2.0;
+    let max = keep.max - size;
+    let min = pos2(
+        min.x.min(max.x).max(keep.min.x),
+        min.y.min(max.y).max(keep.min.y),
+    );
+    Rect::from_min_size(min, size)
+}
+
 /// The photo's overlay for one frame: where the photo is on screen, and the painter and
 /// theme every mark is drawn with.
 pub struct Overlay<'a> {
@@ -353,6 +416,30 @@ impl<'a> Overlay<'a> {
         let dash = (mark.weight == Weight::Secondary).then_some(self.t.overlay.dash);
         for path in &paths {
             self.paint(path, Stroke::new(line, self.t.colors.overlay_line), dash);
+        }
+    }
+
+    /// A frame's eight handles on `frame`, in the photo's coordinates ([`Grip`]), each its
+    /// white `overlay.grip` points over its black `overlay.grip_halo`, `held`, the one a
+    /// drag holds, `overlay.grip_held` in `overlay_held` over `overlay.grip_held_halo`;
+    /// their ends square. Drawn over the frame's outline, which [`Mark::outline`] draws.
+    pub fn grips(&self, frame: Rect, held: Option<Grip>) {
+        let o = &self.t.overlay;
+        let c = &self.t.colors;
+        let ppp = self.painter.pixels_per_point();
+        let corner = |at: Pos2| self.snap(self.to_screen(at), o.grip);
+        let on_screen = Rect::from_min_max(corner(frame.min), corner(frame.max));
+        for grip in Grip::ALL {
+            let (line, halo, colour) = if held == Some(grip) {
+                (o.grip_held, o.grip_held_halo, c.overlay_held)
+            } else {
+                (o.grip, o.grip_halo, c.overlay_line)
+            };
+            let points = grip.points(on_screen, o.grip_arm);
+            for (width, colour) in [(halo, c.overlay_halo), (line, colour)] {
+                let stroke = Stroke::new(width, colour);
+                (self.painter).add(Shape::line(square_ends(&points, width, ppp), stroke));
+            }
         }
     }
 
@@ -450,6 +537,51 @@ impl<'a> Overlay<'a> {
         };
         let rect = label_place(near, galley.size(), shown, gaps);
         Some(self.paint_label(rect.min, galley))
+    }
+
+    /// `lines` in the centre of `area`, an area of the photo such as a crop frame, one
+    /// under the other, each centred, in the small text on a plate, `overlay_plate` with
+    /// `shape.radius_large` corners and a spacing's `m` round the text, the first line in
+    /// `overlay_text` and the rest in `overlay_text_secondary`, as the wireframe draws a
+    /// frame's size over its aspect; the plate kept inside `shown`, the part of the photo
+    /// on screen, a spacing's `s` from its edges, as darktable keeps crop's size in the
+    /// window (crop.c 1599–1604). Nothing is drawn while `area` lies wholly outside
+    /// `shown`. Returns where the plate was drawn.
+    pub fn centred_label(&self, area: Rect, lines: &[String], shown: Rect) -> Option<Rect> {
+        let rect = Rect::from_two_pos(self.to_screen(area.min), self.to_screen(area.max));
+        if lines.is_empty() || !rect.intersects(shown) {
+            return None;
+        }
+        let c = &self.t.colors;
+        let font = FontId::proportional(self.t.text.small);
+        let galleys: Vec<_> = (lines.iter().enumerate())
+            .map(|(at, line)| {
+                let colour = if at == 0 {
+                    c.overlay_text
+                } else {
+                    c.overlay_text_secondary
+                };
+                (self.painter).layout_no_wrap(line.clone(), font.clone(), colour)
+            })
+            .collect();
+        let width = galleys.iter().map(|g| g.size().x).fold(0.0, f32::max);
+        let height = galleys.iter().map(|g| g.size().y).sum();
+        let padding = self.t.spacing.m;
+        let plate = vec2(width, height) + Vec2::splat(2.0 * padding);
+        let place = centred_place(rect.center(), plate, shown, self.t.spacing.s);
+        let ppp = self.painter.pixels_per_point();
+        let place = Rect::from_min_size(place.min.round_to_pixels(ppp), place.size());
+        let radius = self.t.shape.radius_large;
+        self.painter.rect_filled(place, radius, c.overlay_plate);
+        let mut top = place.min.y + padding;
+        for galley in galleys {
+            let size = galley.size();
+            let left = place.min.x + padding + (width - size.x) / 2.0;
+            self.painter
+                .galley(pos2(left, top).round_to_pixels(ppp), galley, c.overlay_text);
+            top += size.y;
+        }
+        Some(place)
     }
 
     /// `icon` in `rect`, as large as fits, stroked as the line is: its lines in the line's
@@ -820,302 +952,4 @@ fn circle_points(centre: Pos2, radius: f32) -> Vec<Pos2> {
 }
 
 #[cfg(test)]
-mod tests {
-    use egui::{Color32, Event, Key, Modifiers, PointerButton, Rect, Shape, pos2, vec2};
-
-    use super::{
-        Gaps, Labelled, Near, Overlay, Weight, badge_place, dashes, label_place, outside, snap,
-        square_ends,
-    };
-    use crate::theme::contrast;
-    use crate::{Builtin, Theme};
-
-    /// The focus rings on the photo follow the components' (`FocusVisible`): shown at first
-    /// and after a key, hidden after a press of the pointer.
-    #[test]
-    fn a_press_hides_the_rings_on_the_photo_and_a_key_brings_them_back() {
-        let ctx = egui::Context::default();
-        crate::install(&ctx, Theme::builtin(Builtin::Dark));
-        let ring = crate::theme(&ctx).colors.focus_ring;
-        let rings = |events: Vec<Event>| {
-            let input = egui::RawInput {
-                events,
-                ..Default::default()
-            };
-            let output = ctx.run_ui(input, |ui| {
-                let photo = Rect::from_min_size(pos2(0.0, 0.0), vec2(180.0, 110.0));
-                let overlay = Overlay::new(ui.painter(), photo, 1.0);
-                let area = Rect::from_min_max(pos2(0.1, 0.2), pos2(0.5, 0.8));
-                overlay.focus_rect(area, Weight::Normal);
-                overlay.focus_circle(pos2(0.75, 0.5), 16.0, Weight::Normal);
-            });
-            let count = output
-                .shapes
-                .iter()
-                .filter(|clipped| match &clipped.shape {
-                    Shape::Rect(rect) => rect.stroke.color == ring,
-                    Shape::Circle(circle) => circle.stroke.color == ring,
-                    _ => false,
-                })
-                .count();
-            output.drop_without_applying_deltas();
-            count
-        };
-        assert_eq!(rings(Vec::new()), 2);
-        let press = Event::PointerButton {
-            pos: pos2(40.0, 40.0),
-            button: PointerButton::Primary,
-            pressed: true,
-            modifiers: Modifiers::NONE,
-        };
-        assert_eq!(rings(vec![press]), 0);
-        let tab = Event::Key {
-            key: Key::Tab,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-        };
-        assert_eq!(rings(vec![tab]), 2);
-    }
-
-    /// darktable's line reads on any ground (`docs/gui.md`, On-photo overlays): over every
-    /// grey from black to white, its white stands at least 2:1 from its own black, and the
-    /// white or the black at least 2:1 from the ground. Their least, 2.4:1 and 2.3:1, are
-    /// over white and over a grey of 146.
-    #[test]
-    fn the_line_reads_over_white_black_and_every_grey_between() {
-        for which in Builtin::ALL {
-            let c = Theme::builtin(which).colors;
-            for v in 0..=255u8 {
-                let ground = Color32::from_gray(v);
-                let halo = ground.blend(c.overlay_halo);
-                let line = halo.blend(c.overlay_line);
-                let own = contrast(line, halo);
-                let against = contrast(line, ground).max(contrast(halo, ground));
-                assert!(own >= 2.0, "{which:?} over {v}: {own:.2}");
-                assert!(against >= 2.0, "{which:?} over {v}: {against:.2}");
-            }
-        }
-    }
-
-    /// The part of the photo shown in the placement tests, and a label 60 by 16 points.
-    const SHOWN: Rect = Rect {
-        min: pos2(0.0, 0.0),
-        max: pos2(400.0, 300.0),
-    };
-    const LABEL: egui::Vec2 = vec2(60.0, 16.0);
-    const GAPS: Gaps = Gaps {
-        apart: 4.0,
-        inside: 6.0,
-    };
-
-    /// An area's label by the area from `min` to `max`, its handles 5 points past it and
-    /// nothing else round it.
-    fn by_area(min: egui::Pos2, max: egui::Pos2) -> Rect {
-        let near = Near::Area {
-            rect: Rect::from_min_max(min, max),
-            handle: 5.0,
-            clear: 5.0,
-        };
-        label_place(near, LABEL, SHOWN, GAPS)
-    }
-
-    #[test]
-    fn an_area_s_label_sits_above_its_top_left_handle() {
-        let label = by_area(pos2(100.0, 100.0), pos2(200.0, 200.0));
-        // Left with the handle's outer edge; its bottom 4 over the handle's top.
-        assert_eq!(label.min, pos2(95.0, 100.0 - 5.0 - 4.0 - 16.0));
-        // Focused, 4 over the ring instead.
-        let near = Near::Area {
-            rect: Rect::from_min_max(pos2(100.0, 100.0), pos2(200.0, 200.0)),
-            handle: 5.0,
-            clear: 9.0,
-        };
-        let focused = label_place(near, LABEL, SHOWN, GAPS);
-        assert_eq!(focused.max.y, 100.0 - 9.0 - 4.0);
-    }
-
-    #[test]
-    fn an_area_s_label_goes_below_near_the_top_and_right_aligns_near_the_right() {
-        let below = by_area(pos2(100.0, 10.0), pos2(200.0, 100.0));
-        assert_eq!(below.min, pos2(95.0, 100.0 + 5.0 + 4.0));
-        let right = by_area(pos2(350.0, 100.0), pos2(390.0, 200.0));
-        assert_eq!(right.max.x, 395.0);
-        assert_eq!(right.max.y, 100.0 - 5.0 - 4.0);
-        // Both at the top right corner.
-        let both = by_area(pos2(350.0, 10.0), pos2(390.0, 100.0));
-        assert_eq!((both.max.x, both.min.y), (395.0, 109.0));
-    }
-
-    #[test]
-    fn an_area_s_label_goes_inside_its_corner_where_nothing_else_fits() {
-        // As tall as the part shown: no room above or below.
-        let tall = by_area(pos2(100.0, 10.0), pos2(200.0, 290.0));
-        assert_eq!(tall.min, pos2(100.0 + 5.0 + 6.0, 10.0 + 5.0 + 6.0));
-        // As wide: no room left-aligned or right-aligned.
-        let wide = by_area(pos2(2.0, 100.0), pos2(398.0, 200.0));
-        assert_eq!(wide.min, pos2(2.0 + 11.0, 100.0 + 11.0));
-        // A zoomed area's corner past the part shown: the label inside its edge.
-        let zoomed = by_area(pos2(-100.0, -100.0), pos2(300.0, 290.0));
-        assert_eq!(zoomed.min, pos2(0.0, 0.0));
-    }
-
-    #[test]
-    fn a_point_s_label_sits_past_its_reach_then_flips_left_near_the_edge() {
-        let near = |x: f32| Near::Point {
-            at: pos2(x, 150.0),
-            reach: 16.0,
-        };
-        let right = label_place(near(100.0), LABEL, SHOWN, GAPS);
-        assert_eq!(right.min, pos2(100.0 + 16.0 + 4.0, 150.0 - 8.0));
-        let left = label_place(near(350.0), LABEL, SHOWN, GAPS);
-        assert_eq!(left.max.x, 350.0 - 16.0 - 4.0);
-        assert_eq!(left.center().y, 150.0);
-        // On the top edge, moved down inside it.
-        let top = Near::Point {
-            at: pos2(100.0, 0.0),
-            reach: 16.0,
-        };
-        assert_eq!(label_place(top, LABEL, SHOWN, GAPS).min, pos2(120.0, 0.0));
-    }
-
-    #[test]
-    fn the_badge_sits_below_right_of_the_pointer_and_flips_near_the_edges() {
-        let badge = |x, y| badge_place(pos2(x, y), 12.0, 12.0, SHOWN);
-        assert_eq!(badge(100.0, 100.0).min, pos2(112.0, 112.0));
-        assert_eq!(badge(390.0, 100.0).min, pos2(366.0, 112.0));
-        assert_eq!(badge(100.0, 290.0).min, pos2(112.0, 266.0));
-        assert_eq!(badge(390.0, 290.0).min, pos2(366.0, 266.0));
-    }
-
-    /// A label is drawn by its mark only while the mark shows in the part of the photo shown.
-    #[test]
-    fn a_mark_s_label_is_not_drawn_while_the_mark_is_out_of_view() {
-        let ctx = egui::Context::default();
-        crate::install(&ctx, Theme::builtin(Builtin::Dark));
-        let mut drawn = Vec::new();
-        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let photo = Rect::from_min_size(pos2(-400.0, 0.0), vec2(800.0, 300.0));
-            let overlay = Overlay::new(ui.painter(), photo, 1.0);
-            let shown = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0));
-            for area in [
-                Rect::from_min_max(pos2(0.1, 0.3), pos2(0.3, 0.6)),
-                Rect::from_min_max(pos2(0.6, 0.3), pos2(0.8, 0.6)),
-            ] {
-                let mark = Labelled::Area {
-                    area,
-                    focused: false,
-                };
-                drawn.push(overlay.mark_label(mark, "Exposure", shown).is_some());
-            }
-            let point = Labelled::Point(pos2(0.2, 0.5));
-            drawn.push(overlay.mark_label(point, "Exposure", shown).is_some());
-        });
-        output.drop_without_applying_deltas();
-        assert_eq!(drawn, [false, true, false]);
-    }
-
-    #[test]
-    fn a_line_falls_on_pixel_centres_or_edges_by_its_width() {
-        let at = pos2(10.2, 7.9);
-        // One pixel wide at 1×: the pixel's centre, as darktable's round(x + 0.5) - 0.5.
-        assert_eq!(snap(at, 1.0, 1.0), pos2(10.5, 7.5));
-        // Two pixels wide, selected at 1× or normal at 2×: the pixel's edge.
-        assert_eq!(snap(at, 2.0, 1.0), pos2(10.0, 8.0));
-        assert_eq!(snap(at, 1.0, 2.0), pos2(10.0, 8.0));
-    }
-
-    #[test]
-    fn an_end_is_square_half_the_width_past_the_point_less_egui_s_feather() {
-        // At 1×, egui's feather takes half a pixel of the cap's 1.5 points.
-        let ends = square_ends(&[pos2(0.0, 0.0), pos2(10.0, 0.0)], 3.0, 1.0);
-        assert_eq!(ends, vec![pos2(-1.0, 0.0), pos2(11.0, 0.0)]);
-        let ends = square_ends(&[pos2(0.0, 0.0), pos2(10.0, 0.0)], 3.0, 2.0);
-        assert_eq!(ends, vec![pos2(-1.25, 0.0), pos2(11.25, 0.0)]);
-    }
-
-    #[test]
-    fn a_dash_runs_on_round_a_corner() {
-        // A 6-point square dashed 4 on 4: the third dash turns a corner.
-        let square = [
-            pos2(0.0, 0.0),
-            pos2(6.0, 0.0),
-            pos2(6.0, 6.0),
-            pos2(0.0, 6.0),
-        ];
-        assert_eq!(
-            dashes(&square, true, 4.0, 4.0),
-            vec![
-                vec![pos2(0.0, 0.0), pos2(4.0, 0.0)],
-                vec![pos2(6.0, 2.0), pos2(6.0, 6.0)],
-                vec![pos2(2.0, 6.0), pos2(0.0, 6.0), pos2(0.0, 4.0)],
-            ]
-        );
-    }
-
-    /// The area of the polygon through `points`, by the shoelace.
-    fn area(points: &[egui::Pos2]) -> f32 {
-        let n = points.len();
-        let twice: f32 = (0..n)
-            .map(|i| {
-                let (a, b) = (points[i], points[(i + 1) % n]);
-                a.x * b.y - b.x * a.y
-            })
-            .sum();
-        twice.abs() / 2.0
-    }
-
-    /// The pieces outside a crop area cover the photo but the area, each part once: a
-    /// tilted quad inside the photo, either way round, and one past its edge.
-    #[test]
-    fn the_dimmed_pieces_cover_the_photo_outside_the_outline_once() {
-        let photo = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, 200.0));
-        let tilted = [
-            pos2(60.0, 40.0),
-            pos2(250.0, 60.0),
-            pos2(240.0, 170.0),
-            pos2(50.0, 150.0),
-        ];
-        let mut reversed = tilted;
-        reversed.reverse();
-        for outline in [tilted, reversed] {
-            let pieces = outside(photo, &outline);
-            let dimmed: f32 = pieces.iter().map(|piece| area(piece)).sum();
-            let expected = 300.0 * 200.0 - area(&outline);
-            assert!((dimmed - expected).abs() < 0.01, "{dimmed} {expected}");
-        }
-        // Half past the right-hand edge: only the part inside the photo is kept clear.
-        let past = [
-            pos2(200.0, 50.0),
-            pos2(400.0, 50.0),
-            pos2(400.0, 150.0),
-            pos2(200.0, 150.0),
-        ];
-        let dimmed: f32 = outside(photo, &past).iter().map(|p| area(p)).sum();
-        assert!(
-            (dimmed - (60_000.0 - 100.0 * 100.0)).abs() < 0.01,
-            "{dimmed}"
-        );
-        // No outline keeps nothing, and nor does one of no area, a crop area whose left and
-        // right margins met at the photo's edge, or a point: the photo dimmed once.
-        assert_eq!(outside(photo, &[]).len(), 1);
-        let met = [
-            pos2(300.0, 50.0),
-            pos2(300.0, 50.0),
-            pos2(300.0, 150.0),
-            pos2(300.0, 150.0),
-        ];
-        // The same off the grid, as a crop area's margins times the photo's size give.
-        let off = [
-            pos2(213.37, 41.13),
-            pos2(213.37, 41.13),
-            pos2(213.37, 187.91),
-            pos2(213.37, 187.91),
-        ];
-        for outline in [met, off, [pos2(100.0, 100.0); 4]] {
-            let dimmed: f32 = outside(photo, &outline).iter().map(|p| area(p)).sum();
-            assert!((dimmed - 60_000.0).abs() < 0.01, "{outline:?}: {dimmed}");
-        }
-    }
-}
+mod tests;

@@ -1,0 +1,287 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Crop's frame on the photo (decision 124): its photo mode's `uncropped` view, the live
+//! frame's alone; its frame mark with its words; a drag one step; a right-click resetting
+//! the frame once; a drag outside it adding no step; a drag given up putting it back; a
+//! drag while Crop is off starting from the whole photo; a frame dragged far in one step
+//! moving whole, where a client's `Step` applies in order.
+
+use apertrust_tools::processing::crop::Crop;
+use photo_modes::{Mark, Shape, Style};
+
+use super::*;
+
+static CROPPING: &[&dyn ProcessingTool] = &[&Crop];
+
+const FRAME: PhotoModeRef = PhotoModeRef::Tool {
+    tool: "crop",
+    mode: "crop",
+};
+
+fn set(control: &str, value: f32) -> Command {
+    Command::SetControl {
+        tool: "crop".to_owned(),
+        control: control.to_owned(),
+        value: ControlValue::Number(value),
+        done: true,
+    }
+}
+
+fn frame_on() -> Command {
+    Command::PhotoMode(PhotoModeCommand::On {
+        mode: FRAME,
+        area: false,
+        keys: PickKeys::default(),
+        settings: Vec::new(),
+        channel: None,
+    })
+}
+
+/// A drag from `from` to `to` across the photo, the secondary press's where `secondary`.
+fn drag(from: [f32; 2], to: [f32; 2], secondary: bool, done: bool) -> Command {
+    Command::PhotoMode(PhotoModeCommand::Gesture {
+        gesture: PhotoGesture::Drag {
+            from,
+            to,
+            secondary,
+            keys: photo_modes::Keys::default(),
+            border: [0.05, 0.05],
+        },
+        done,
+    })
+}
+
+/// The steps in the open photo's history.
+fn steps(driven: &Driven) -> usize {
+    let open = driven.engine.open.as_ref().unwrap();
+    open.history.log().steps().len()
+}
+
+/// A photo open with Crop, its left margin at 20%, and the events of the change.
+fn cropped(name: &str) -> (PathBuf, Driven, Vec<Event>) {
+    let path = scratch(name);
+    let mut driven = Driven::new(CROPPING);
+    driven.open(&path);
+    let mut events = driven.run([set("cx", 20.0)]);
+    events.extend(driven.settle());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    (path, driven, events)
+}
+
+/// With the photo mode on, the viewport's extent is crop's input, the frame a mark over
+/// it with its words, while an export of the same edit is the window.
+#[test]
+fn crop_s_uncropped_view_plans_the_photo_uncropped() {
+    let (path, mut driven, events) = cropped("crop-frame-view");
+    let cropped = values(&events).extent;
+    let events = driven.run([frame_on()]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let uncropped = values(&events).extent;
+    assert!(uncropped[0] > cropped[0], "{uncropped:?} of {cropped:?}");
+    assert_eq!(uncropped[1], cropped[1]);
+    let marks = (events.iter()).find_map(|e| match e {
+        Event::PhotoMode { on: Some(on), .. } => Some(on.marks.clone()),
+        _ => None,
+    });
+    let Some(
+        [
+            Mark {
+                shape: Shape::Outline(corners),
+                style: Style::Frame,
+                grabs: true,
+                label: Some(label),
+            },
+        ],
+    ) = marks.as_deref()
+    else {
+        panic!("{marks:?}");
+    };
+    assert!((corners[0][0] - 0.2).abs() < 1e-3, "{corners:?}");
+    assert_eq!(label.lines[0].id, "tool-crop-frame-size");
+    // An export of the live photo crops.
+    let live = driven
+        .engine
+        .live_among(std::slice::from_ref(&path))
+        .expect("the live photo");
+    let engine = &driven.engine;
+    let bound = edit::instances(&live.edit, engine.operations, &engine.tools, &live.image);
+    let extent = crate::pipeline::extent(&bound.instances, &live.image).unwrap();
+    assert_eq!(extent, cropped);
+    remove(&path);
+}
+
+/// A drag inside the frame moves it, one step at its release; a right-click resets the
+/// frame, one step, and on the frame already reset writes nothing.
+#[test]
+fn a_drag_and_a_right_click_are_one_step_each() {
+    let (path, mut driven, _) = cropped("crop-frame-gestures");
+    driven.run([frame_on()]);
+    let before = steps(&driven);
+    let events = driven.run([drag([0.6, 0.5], [0.55, 0.5], false, false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let events = driven.run([drag([0.6, 0.5], [0.5, 0.5], false, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before + 1);
+    let left = control(values(&events), "crop", "cx").value.clone();
+    let ControlValue::Number(left) = left else {
+        panic!("{left:?}")
+    };
+    assert!((left - 10.0).abs() < 0.5, "{left}");
+
+    let events = driven.run([drag([0.5, 0.5], [0.5, 0.5], true, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before + 2);
+    for margin in ["cx", "cw", "cy", "ch"] {
+        let value = &control(values(&events), "crop", margin).value;
+        assert_eq!(*value, ControlValue::Number(0.0), "{margin}");
+    }
+    let events = driven.run([drag([0.5, 0.5], [0.5, 0.5], true, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before + 2);
+    remove(&path);
+}
+
+/// A drag outside the frame, in the darkened photo left of it, adds no step.
+#[test]
+fn a_drag_outside_the_frame_adds_no_step() {
+    let (path, mut driven, _) = cropped("crop-frame-outside");
+    driven.run([frame_on()]);
+    let before = steps(&driven);
+    let events = driven.run([drag([0.05, 0.5], [0.1, 0.5], false, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before);
+    remove(&path);
+}
+
+/// A narrow Freehand frame, Left 60 and Right 20, dragged far left in one step to Left 10
+/// and Right 70: its margins are checked together, against the frame they make, never
+/// Right's 70 against the Left of 60 it is leaving.
+#[test]
+fn a_frame_dragged_far_in_one_step_moves_whole() {
+    let path = scratch("crop-frame-far");
+    let mut driven = Driven::new(CROPPING);
+    driven.open(&path);
+    let narrow = [
+        ("ratio_d", 0.0),
+        ("ratio_n", 0.0),
+        ("cx", 60.0),
+        ("cw", 20.0),
+    ];
+    let events = driven.run(narrow.map(|(control, value)| set(control, value)));
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.run([frame_on()]);
+    let before = steps(&driven);
+    let events = driven.run([drag([0.7, 0.5], [0.2, 0.5], false, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before + 1);
+    let margin = |id| match control(values(&events), "crop", id).value {
+        ControlValue::Number(value) => value,
+        ref value => panic!("{value:?}"),
+    };
+    for (id, near) in [("cx", 10.0), ("cw", 70.0)] {
+        assert!((margin(id) - near).abs() < 0.5, "{id}: {}", margin(id));
+    }
+    remove(&path);
+}
+
+/// A client's `Step` applies in order, never together as a gesture's writes: a new crop's
+/// Square, as the app sends the last aspect before a slider's write, then Top at 25%, keeps
+/// the frame square, its margin written to the square already made.
+#[test]
+fn a_client_s_step_applies_its_controls_in_order() {
+    let path = scratch("crop-frame-step-in-order");
+    let mut driven = Driven::new(CROPPING);
+    driven.open(&path);
+    let step = Command::Step {
+        source: StepSource::You,
+        note: None,
+        commands: vec![set("ratio_d", 1.0), set("ratio_n", 1.0), set("cy", 25.0)],
+    };
+    let events = driven.run([step]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let crop = (values(&events).tools.iter())
+        .find(|tool| tool.tool == "crop")
+        .expect("Crop's state");
+    let size = |id: &str| {
+        (crop.worked.iter())
+            .find(|worked| worked.id == id)
+            .and_then(|worked| worked.value)
+            .unwrap_or_else(|| panic!("{id}: {:?}", crop.worked))
+    };
+    let (width, height) = (size("width"), size("height"));
+    assert!((width - height).abs() <= 1.0, "{width} × {height}");
+    remove(&path);
+}
+
+/// A drag given up, `CancelGesture` as Esc sends it, puts the frame back as it stood and
+/// adds no step; the next drag moves the frame put back, one step.
+#[test]
+fn a_drag_given_up_puts_the_frame_back() {
+    let (path, mut driven, _) = cropped("crop-frame-cancel");
+    driven.run([frame_on()]);
+    let before = steps(&driven);
+    let events = driven.run([drag([0.6, 0.5], [0.5, 0.5], false, false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let cancel = Command::CancelGesture {
+        tool: "crop".to_owned(),
+    };
+    let events = driven.run([cancel]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before);
+    let left = &control(values(&events), "crop", "cx").value;
+    assert_eq!(*left, ControlValue::Number(20.0));
+    let events = driven.run([drag([0.6, 0.5], [0.55, 0.5], false, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before + 1);
+    let left = &control(values(&events), "crop", "cx").value;
+    let ControlValue::Number(left) = *left else {
+        panic!("{left:?}")
+    };
+    assert!((left - 15.0).abs() < 0.5, "{left}");
+    remove(&path);
+}
+
+/// With Crop turned off, its margins kept, a drag starts from the frame the marks show,
+/// the whole photo: a press near its bottom-right corner, outside the kept frame, takes the
+/// corner inward by the drag, and turns Crop on at the frame it leaves.
+#[test]
+fn a_drag_while_crop_is_off_starts_from_the_whole_photo() {
+    let path = scratch("crop-frame-off");
+    let mut driven = Driven::new(CROPPING);
+    driven.open(&path);
+    let events = driven.run(["cx", "cy", "cw", "ch"].map(|margin| set(margin, 20.0)));
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let off = Command::Enable {
+        tool: "crop".to_owned(),
+        on: false,
+    };
+    driven.run([off, frame_on()]);
+    let events = driven.run([drag([0.98, 0.98], [0.9, 0.9], false, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let crop = (values(&events).tools.iter())
+        .find(|state| state.tool == "crop")
+        .unwrap();
+    assert!(crop.enabled);
+    let margin = |id| match control(values(&events), "crop", id).value {
+        ControlValue::Number(value) => value,
+        ref value => panic!("{value:?}"),
+    };
+    for (id, near) in [("cx", 0.0), ("cy", 0.0), ("cw", 8.0), ("ch", 8.0)] {
+        assert!((margin(id) - near).abs() < 0.5, "{id}: {}", margin(id));
+    }
+    remove(&path);
+}

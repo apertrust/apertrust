@@ -327,6 +327,11 @@ pub(super) fn every_command() -> Vec<Command> {
                 from: [0.25, 0.5],
                 to: [-0.125, 1.25],
                 secondary: true,
+                keys: photo_modes::Keys {
+                    shift: true,
+                    command: false,
+                },
+                border: [0.05, 0.075],
             },
             done: false,
         }),
@@ -907,11 +912,18 @@ fn every_event() -> Vec<Event> {
                         ]),
                         style: photo_modes::Style::Crop,
                         grabs: true,
+                        label: Some(photo_modes::MarkLabel {
+                            lines: vec![photo_modes::MarkWords {
+                                id: "tool-crop-frame-size".to_owned(),
+                                args: vec![("width".to_owned(), 4179.0)],
+                            }],
+                        }),
                     },
                     photo_modes::Mark {
                         shape: photo_modes::Shape::Line([[0.25, 0.5], [0.75, 0.375]]),
                         style: photo_modes::Style::Normal,
                         grabs: false,
+                        label: None,
                     },
                 ],
             }),
@@ -1980,6 +1992,45 @@ fn every_command_round_trips_through_json() {
     );
 }
 
+/// A drag a client sends with no keys, as one before they were sent, holds none; one
+/// with a key alone holds it and no other.
+#[test]
+fn a_drag_s_keys_are_none_where_a_client_leaves_them_out() {
+    let keys_of = |keys: Option<serde_json::Value>| {
+        let command = PhotoModeCommand::Gesture {
+            gesture: PhotoGesture::Drag {
+                from: [0.0, 0.0],
+                to: [1.0, 1.0],
+                secondary: false,
+                keys: photo_modes::Keys::default(),
+                border: [0.0; 2],
+            },
+            done: true,
+        };
+        let mut json = serde_json::to_value(&command).unwrap();
+        let drag = json.pointer_mut("/data/gesture/data").expect("the drag");
+        let fields = drag.as_object_mut().expect("its fields");
+        match keys {
+            Some(keys) => fields.insert("keys".to_owned(), keys),
+            None => fields.remove("keys"),
+        };
+        match wire::<PhotoModeCommand>(&json.to_string()) {
+            PhotoModeCommand::Gesture {
+                gesture: PhotoGesture::Drag { keys, .. },
+                ..
+            } => keys,
+            other => panic!("a drag: {other:?}"),
+        }
+    };
+    assert_eq!(keys_of(None), photo_modes::Keys::default());
+    let command = photo_modes::Keys {
+        shift: false,
+        command: true,
+    };
+    let sent = serde_json::json!({ "command": true });
+    assert_eq!(keys_of(Some(sent)), command);
+}
+
 /// Each command's access, as `docs/session-protocol.md`'s Commands table gives it: every
 /// command, by its content where that decides it.
 #[test]
@@ -2207,6 +2258,8 @@ fn every_command_states_its_access() {
                     from: [0.25, 0.5],
                     to: [0.75, 0.5],
                     secondary: false,
+                    keys: photo_modes::Keys::default(),
+                    border: [0.0; 2],
                 },
                 done: true,
             }),

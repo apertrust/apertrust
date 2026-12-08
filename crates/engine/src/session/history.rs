@@ -1933,6 +1933,38 @@ pub(super) fn target(command: &Command) -> Option<Target> {
     }
 }
 
+/// `commands`, an Adjust photo mode's gesture's `Step` ([`PhotoModes::writing`](super::photo_mode::PhotoModes::writing)), as it
+/// applies them: several `SetControl`s of controls one tool declares, alone, none a view's
+/// coordinate, as one [`Command::SetControls`], so a frame dragged far in one step is
+/// checked whole, never against the margins it is leaving, one refused naming the first's
+/// index; any other as they are, each refused naming its own.
+fn together(commands: Vec<Command>, tools: &[&dyn ProcessingTool]) -> Vec<Command> {
+    let Some(Command::SetControl { tool: first, .. }) = commands.first() else {
+        return commands;
+    };
+    let tool = tools
+        .iter()
+        .find(|tool| tool.definition().tool.id == first.as_str());
+    let plain = |command: &Command| {
+        matches!(command, Command::SetControl { tool: id, control, .. }
+        if id == first && tool.is_some_and(|tool| {
+            let definition = tool.definition();
+            definition.control(control).is_some() && definition.coordinate(control).is_none()
+        }))
+    };
+    if commands.len() < 2 || !commands.iter().all(plain) {
+        return commands;
+    }
+    let tool = first.clone();
+    let mut values = Vec::with_capacity(commands.len());
+    for command in commands {
+        if let Command::SetControl { control, value, .. } = command {
+            values.push((control, value));
+        }
+    }
+    vec![Command::SetControls { tool, values }]
+}
+
 /// Whether a `Step` may hold `command`: the edit's own commands alone.
 #[deny(
     clippy::wildcard_enum_match_arm,
@@ -2230,7 +2262,9 @@ impl Engine {
     /// [`Command::Step`]'s commands applied in order to the open photo's edit, in place, all
     /// or none: the edit, the held coordinates, whether the writer has the edit and the
     /// tools' memories are kept aside and put back should one be refused, which refuses the
-    /// whole, naming its index.
+    /// whole, naming its index. An Adjust photo mode's gesture's writes, its tool's controls
+    /// alone, are set together as [`Command::SetControls`] sets them, each checked against
+    /// the others' new values, one refused naming the first's index ([`together`]).
     /// Its source, its steps and its gesture are left to [`Self::apply_edit`]. What it wrote
     /// is what its commands that changed the edit wrote, in order: one that changes nothing
     /// counts as none, as on its own.
@@ -2239,6 +2273,11 @@ impl Engine {
             return Ok(Effect::default());
         };
         let save = commands.iter().any(|command| !goes_on(command));
+        let commands = if self.photo_modes.writing() {
+            together(commands, &self.tools)
+        } else {
+            commands
+        };
         let kept = (
             open.edit.clone(),
             open.held.clone(),

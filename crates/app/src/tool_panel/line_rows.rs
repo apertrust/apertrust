@@ -20,14 +20,15 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_engine::session::ToolState;
+use apertrust_engine::session::{PhotoModeRef, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
-    ActionEnd, ButtonIcon, Controls, End, Face, LineStart, ProcessingDefinition, ProcessingTool,
-    PublishedValues, ReadoutDef, messages,
+    ActionEnd, ButtonIcon, Controls, End, Face, LineStart, ModeEnd, ProcessingDefinition,
+    ProcessingTool, PublishedValues, ReadoutDef, messages,
 };
 use apertrust_ui::components::{
     self as parts, ActionRow, ButtonsAction, ButtonsRow, EndAction, EndItem, LineAction, LineRow,
+    PickerAction,
 };
 use apertrust_ui::{Translator, popup};
 use eframe::egui;
@@ -174,6 +175,7 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::StructureRectangle => apertrust_ui::Icon::StructureRectangle,
         ButtonIcon::Landscape => apertrust_ui::Icon::Landscape,
         ButtonIcon::Portrait => apertrust_ui::Icon::Portrait,
+        ButtonIcon::Crop => apertrust_ui::Icon::Crop,
     }
 }
 
@@ -218,6 +220,7 @@ pub(super) fn action_row(
 /// its words, its tooltip saying it comes later.
 pub(super) enum EndWords<'a> {
     Picker(&'static str, PickerWords<'a>),
+    Mode(ModeWords),
     Later {
         face: Face,
         label: String,
@@ -239,7 +242,55 @@ pub(super) enum EndWords<'a> {
     },
 }
 
+/// An Adjust photo mode's button at a row's end (decision 124), a slider's quad or a line
+/// row's end item: its cursor's name, its tip how to use it, or why it is drawn disabled;
+/// lit while its photo mode is on, whichever door turned it on, and enabled while the
+/// photo takes picks and gestures, as a picker's button is; drawn disabled until its photo
+/// mode is built (decision 107).
+pub(super) struct ModeWords {
+    pub(super) mode: ModeEnd,
+    pub(super) name: String,
+    pub(super) tip: String,
+    pub(super) on: bool,
+    pub(super) enabled: bool,
+}
+
 impl<'a> Page<'a> {
+    /// The button of `mode`, an Adjust photo mode's end item, as it is drawn now, its tip
+    /// its cursor's ([`crate::cursors::tool_how`]).
+    pub(super) fn mode_words(&self, ctx: &egui::Context, mode: ModeEnd) -> ModeWords {
+        let tool = self.tool.definition().tool.id;
+        let how = crate::cursors::tool_how(self.words, tool, mode.id, ctx.os());
+        let enabled = !mode.unported && self.pickers.enabled;
+        let tip = match self.pickers.why {
+            _ if mode.unported => later(self.words, &how),
+            Some(why) if !enabled => why.to_owned(),
+            _ => how,
+        };
+        let on = self.pickers.on
+            == Some(PhotoModeRef::Tool {
+                tool,
+                mode: mode.id,
+            });
+        ModeWords {
+            mode,
+            name: self.words.text(&messages::cursor(tool, mode.id)),
+            tip,
+            on,
+            enabled,
+        }
+    }
+
+    /// What pressing the button `mode` asks: its photo mode on, or off where it is on.
+    pub(super) fn mode_pressed(&self, ui: &egui::Ui, mode: &ModeWords) -> Change {
+        let action = if mode.on {
+            PickerAction::Off
+        } else {
+            PickerAction::On { area: false }
+        };
+        self.pressed(ui, mode.mode.id, action)
+    }
+
     /// Whether the action can run now: the photo takes edits, it is ported, and the tool's
     /// rule allows it on the values shown, as the session reports it with the tool's state
     /// and the pending display follows it (decision 107).
@@ -279,19 +330,7 @@ impl<'a> Page<'a> {
                     .map(|(id, words)| EndWords::Picker(id, words)),
                 // A slider's alone, which its row draws in the quad's place.
                 End::Warning(_) => None,
-                End::Mode(mode) => {
-                    let [full, how] = [
-                        messages::cursor(tool, mode.id),
-                        messages::cursor_how(tool, mode.id),
-                    ]
-                    .map(|id| self.words.text(&id));
-                    Some(EndWords::Later {
-                        face: Face::Icon(mode.icon),
-                        label: full.clone(),
-                        full,
-                        promise: later(self.words, &how),
-                    })
-                }
+                End::Mode(mode) => Some(EndWords::Mode(self.mode_words(ctx, mode))),
                 End::Compute(compute) => {
                     let [label, full, promise] =
                         messages::action(tool, compute.id).map(|id| self.words.text(&id));
@@ -347,6 +386,7 @@ impl<'a> Page<'a> {
             (EndWords::Picker(picker, _), EndAction::Picker(action)) => {
                 Some(self.pressed(ui, picker, action))
             }
+            (EndWords::Mode(mode), EndAction::Pressed) => Some(self.mode_pressed(ui, mode)),
             (EndWords::Action { action, .. }, EndAction::Pressed) => Some(self.run(action.id)),
             // A menu's item, one of its own actions.
             (EndWords::Action { items, .. }, EndAction::Chosen(chosen)) => items
@@ -364,6 +404,13 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
         .iter()
         .map(|words| match words {
             EndWords::Picker(_, button) => EndItem::Picker(button.button()),
+            EndWords::Mode(mode) => EndItem::Mode {
+                icon: icon(mode.mode.icon),
+                name: &mode.name,
+                tip: &mode.tip,
+                on: mode.on,
+                enabled: mode.enabled,
+            },
             // An icon of each of two states comes only with an action
             // (`ProcessingDefinition::check`): its first, should another declare one.
             EndWords::Later {

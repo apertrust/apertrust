@@ -68,17 +68,17 @@ use benches::{
     ADJUST, Bench, CARRIED, COLLECTIONS, Dialogged, Editing, GEOMETRY, HISTORY, OPEN_PHOTO, PHOTOS,
     SPOT, SPOT_PICKER, STRAIGHTEN, Thumbnail, ToolsPanel, ZOOM_ROOM, alt, alt_with, answer_alert,
     apart, asked_alerts, bench, bench_drawing_the_photo, bench_given, bench_in, bench_on,
-    bench_with, closing, commanded, covered, default_enabled, default_tools, dialogged,
+    bench_with, closing, commanded, covered, default_enabled, default_tools, dialogged, drag,
     draws_no_photo, editing, editing_state, effects_tab, empty_point, end_export, essentials,
     export_command, exported, exposure_slider, focus_in_dialog, focused, focused_name, frame,
-    graph_says_in, helped_on, kept, kept_bench, kept_tab, live_bench, menu_line, menu_open,
-    metadata_bench, offs, on_toolbar, one_tool_at_a_time, opened_on, oriented, photo_at,
-    photo_values, picker_commands, pointer, press, press_action, press_close_button,
-    press_in_frame, processing, quick_bench, right_click_at, run_frame, scopes_sent,
-    set_in_settings, show_toolbar, shown_id, spot_on, start_export, stopped, tell_empty_metadata,
-    thumbnail, title_typed, titles, told, told_marks, told_on, toolbar, tools_opened, tools_panel,
-    tools_panel_in, turned, type_title, viewed_only, well, with_alerts, with_drawn_alerts,
-    zoomed_shell, zoomed_to,
+    gestures, graph_says_in, has_button, helped_on, kept, kept_bench, kept_tab, live_bench,
+    menu_line, menu_open, metadata_bench, offs, on_toolbar, one_tool_at_a_time, opened_on,
+    oriented, photo_at, photo_values, picker_commands, pointer, pointer_at, press, press_action,
+    press_close_button, press_in_frame, processing, quick_bench, right_click_at, run_frame,
+    scopes_sent, set_in_settings, show_toolbar, shown_id, spot_on, start_export, stopped,
+    tell_empty_metadata, thumbnail, title_typed, titles, told, told_marks, told_on, toolbar,
+    tools_opened, tools_panel, tools_panel_in, turned, type_title, viewed_only, well, with_alerts,
+    with_drawn_alerts, zoomed_shell, zoomed_to,
 };
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
@@ -96,6 +96,7 @@ mod browser_shown;
 mod clipping_warnings;
 mod context_menus;
 mod crop;
+mod crop_frame;
 mod cursor_well;
 mod customising;
 mod dialog_windows;

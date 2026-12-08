@@ -47,6 +47,7 @@ pub(super) fn gesture(
         to,
         secondary,
         done,
+        ..
     } = *gesture;
     let mut writes = Controls::new();
     if secondary {
@@ -136,6 +137,7 @@ pub(super) fn marks(values: Option<&Controls>, under_way: Option<&OperationGestu
             shape: Shape::Outline(vec![[cl, ct], [cr, ct], [cr, cb], [cl, cb]]),
             style: Style::Crop,
             grabs: values.choice("cropmode") == ORIGINAL_FORMAT,
+            label: None,
         });
     }
     if let Some(&OperationGesture::Drag {
@@ -149,6 +151,7 @@ pub(super) fn marks(values: Option<&Controls>, under_way: Option<&OperationGestu
             shape: Shape::Line([from.output, to.output]),
             style: Style::Normal,
             grabs: false,
+            label: None,
         });
     }
     marks

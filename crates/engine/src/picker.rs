@@ -202,7 +202,8 @@ pub enum PhotoModeCommand {
     /// A gesture of the Adjust photo mode on, its points 0 to 1 across the photo as the
     /// viewport shows it with the photo mode on: mapped to the photo mode's operation, its
     /// tool's `ProcessingTool::gesture` says what it writes, which the session applies as
-    /// `SetControl`s of source You, a drag's steps one change its release, `done`,
+    /// `SetControl`s of source You, set together, each checked against the others' new
+    /// values, a drag's steps one change its release, `done`,
     /// completes, one history step, merging as any control's change does. Refused with no
     /// photo mode on that takes it, before the photo is live, on a photo open for viewing
     /// only and while `Hide` hides a tool.

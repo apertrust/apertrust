@@ -167,6 +167,8 @@ pub enum Icon {
     /// A rectangle wider than tall, and one taller than wide: Crop's frame's way up.
     Landscape,
     Portrait,
+    /// Two crossing corners: Crop's cursor and its photo mode's button (decision 124).
+    Crop,
     /// A swatch book: the mark of each style applied to the active photo, in the Styles
     /// tool.
     SwatchBook,
@@ -271,7 +273,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 132] = [
+    pub const ALL: [Icon; 133] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -339,6 +341,7 @@ impl Icon {
         Icon::StructureRectangle,
         Icon::Landscape,
         Icon::Portrait,
+        Icon::Crop,
         Icon::SwatchBook,
         Icon::Adjust,
         Icon::Detail,
@@ -575,6 +578,7 @@ impl Icon {
             Icon::PrimariesMenu => derived!("primaries-menu", "list-restart", 14.0),
             Icon::Camera => derived!("camera", "camera", 14.0),
             Icon::Straighten => own!("straighten", 14.0),
+            Icon::Crop => derived!("crop", "crop", 14.0),
             Icon::StructureVertical => own!("structure-vertical", 14.0),
             Icon::StructureHorizontal => own!("structure-horizontal", 14.0),
             Icon::StructureRectangle => own!("structure-rectangle", 14.0),

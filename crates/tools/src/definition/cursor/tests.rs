@@ -72,6 +72,7 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
             view: None,
             gestures: &[],
             secondary: &[],
+            guides: None,
         }],
         ..page
     }

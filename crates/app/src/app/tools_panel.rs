@@ -212,7 +212,7 @@ impl App {
         // Collections' and Export's yet.
         for command in tab.commands {
             let sent = command.clone();
-            let number = self.send_edit(command);
+            let number = self.send_edit(command, ui.ctx());
             self.metadata.command_sent(&sent, number);
         }
         // An item of a utility's presets (decision 106).
@@ -262,7 +262,7 @@ impl App {
         let photo = self.mirror.photo.asked();
         let step = (self.shell).step_menu(ui.ctx(), &tab.history, history, &menu_state, photo);
         if let Some(command) = step {
-            self.send_edit(command);
+            self.send_edit(command, ui.ctx());
         }
         self.shell.layout_asked(&state, ui.ctx());
         asked.or(tab_clicked)

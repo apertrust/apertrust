@@ -1723,6 +1723,7 @@ picker-turned-off-why = { $picker }: вимкнено, { $why }
 picker-turned-replaced = { $before }: вимкнено, увімкнено іншу піпетку. { $picker }: увімкнено
 photo-mode-turned-replaced = { $before }: вимкнено. { $picker }: увімкнено
 photo-mark-crop = Область кадрування
+photo-mark-frame = Рамка кадрування
 photo-mark-line = Лінія
 photo-mark-outline = Контур
 photo-mark-at = від { $left }%, { $top }% до { $right }%, { $bottom }%
@@ -1734,6 +1735,9 @@ picker-off-tool-off = { $tool } вимкнено
 picker-off-section = { $tool } згорнуто
 picker-off-history = змінено історію
 picker-off-reset = редагування скинуто
+picker-off-style = застосовано { $style }
+picker-off-edit-applied = застосовано скопійоване редагування
+picker-off-style-cleared = прибрано { $style }
 picker-off-reference = еталон очищено
 
 ## Колодязь курсорів (docs/cursors.md, The well).

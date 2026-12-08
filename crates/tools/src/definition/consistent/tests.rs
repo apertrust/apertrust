@@ -1183,6 +1183,7 @@ fn photo_modes_ids_are_unique_across_pickers_and_adjust_photo_modes() {
         view: None,
         gestures: &[],
         secondary: &[],
+        guides: None,
     };
     assert_eq!(adjusting(&[tilt]), Ok(()));
     let named = |id| AdjustDef { id, ..tilt };
@@ -2133,6 +2134,7 @@ fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
         view: None,
         gestures: &[],
         secondary: &[],
+        guides: None,
     };
     let cursor = |id: &'static str, mode: &'static str| ToolCursor {
         cursor: CursorDef {

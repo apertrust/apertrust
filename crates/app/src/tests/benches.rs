@@ -17,6 +17,7 @@
 //! The harnesses the app's tests share, and the helpers several of their files use.
 
 use apertrust_base::settings::Overrides;
+use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_ui::testing::harness;
 
 use super::*;
@@ -266,6 +267,14 @@ pub(super) fn titles(tab: usize) -> Vec<String> {
         .collect()
 }
 
+/// Whether a button named `name` is drawn: one at least, as a tool's header and Crop's
+/// button at its Aspect row's end are both "Crop".
+pub(super) fn has_button<T>(harness: &Harness<'_, T>, name: &str) -> bool {
+    (harness.query_all_by_role_and_label(Role::Button, name))
+        .next()
+        .is_some()
+}
+
 /// Whether `tab` draws the no-photo state: each of its tools' sections, their resets
 /// and every control disabled, and Scopes with no graph. Panics saying what differs.
 pub(super) fn draws_no_photo(harness: &Harness<'_, Editing>, tab: usize) {
@@ -277,7 +286,7 @@ pub(super) fn draws_no_photo(harness: &Harness<'_, Editing>, tab: usize) {
         "tab {tab}"
     );
     for title in titles(tab) {
-        harness.get_by_role_and_label(Role::Button, &title);
+        assert!(has_button(harness, &title), "{title}'s header");
         let reset = format!("Reset {title}");
         let reset = harness.get_by_role_and_label(Role::Button, &reset);
         assert!(reset.accesskit_node().is_disabled(), "{title}'s reset");
@@ -428,6 +437,51 @@ pub(super) fn right_click_at<T>(harness: &mut Harness<'_, T>, at: egui::Pos2) {
         });
     }
     harness.run();
+}
+
+/// A drag with `button` held from `from` to `to`, in `steps` moves, each in frames of its
+/// own, `modifiers` held throughout.
+pub(super) fn drag(
+    harness: &mut Harness<'_, Bench>,
+    button: egui::PointerButton,
+    modifiers: Modifiers,
+    [from, to]: [egui::Pos2; 2],
+    steps: usize,
+) {
+    harness.hover_at(from);
+    harness.run();
+    let press = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers,
+    };
+    harness.event_modifiers(press(from, true), modifiers);
+    harness.run();
+    for step in 1..=steps {
+        let at = from + (to - from) * (step as f32 / steps as f32);
+        harness.event_modifiers(egui::Event::PointerMoved(at), modifiers);
+        harness.run();
+    }
+    harness.event_modifiers(press(to, false), modifiers);
+    harness.run();
+}
+
+/// The gestures sent since the last look, each with whether it is done.
+pub(super) fn gestures(harness: &mut Harness<'_, Bench>) -> Vec<(PhotoGesture, bool)> {
+    (picker_commands(harness).into_iter())
+        .map(|command| match command {
+            PhotoModeCommand::Gesture { gesture, done } => (gesture, done),
+            other => panic!("only gestures sent: {other:?}"),
+        })
+        .collect()
+}
+
+/// The pointer over `at` on the photo.
+pub(super) fn pointer_at(harness: &mut Harness<'_, Bench>, at: egui::Pos2) -> egui::CursorIcon {
+    harness.hover_at(at);
+    harness.run();
+    harness.output().platform_output.cursor_icon
 }
 
 /// A frame with a thumbnail's menu opened on a right-click anywhere for the photo
@@ -752,7 +806,8 @@ impl Bench {
     /// A change of the photo's edit sent, as Reset sends it ([`App::send_edit`]), its
     /// write not yet confirmed: returns its number.
     pub(super) fn change_edit(&mut self) -> u64 {
-        self.app.send_edit(Command::Reset)
+        self.app
+            .send_edit(Command::Reset, &egui::Context::default())
     }
 
     /// The session reports the photo's edit written through the command `through`.

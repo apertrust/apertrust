@@ -120,6 +120,10 @@ pub(crate) struct WorkspaceView {
     /// Whether a widget had the keys as the last frame ended, whose Escape this frame's is
     /// ([`Shell::find_keys`]).
     pub(crate) escape_kept: bool,
+    /// Whether a widget but the photo's and a frame's on it had the keys as the last frame
+    /// ended, whose Enter this frame's is, so it leaves no photo mode
+    /// ([`crate::photo_modes::adjust::leaves`]; [`Shell::find_keys`]).
+    pub(crate) enter_kept: bool,
     /// Whether the tab shown changed since the app last looked ([`Shell::take_tab_left`]):
     /// the Metadata tool's fields in the tab left are drawn no more to see their focus
     /// leave (decision 110).
@@ -161,6 +165,7 @@ impl WorkspaceView {
             sections: settings.edit.sections.clone(),
             reveal: None,
             escape_kept: false,
+            enter_kept: false,
             tab_left: false,
         }
     }
@@ -1193,8 +1198,14 @@ impl Shell {
     /// photo's stop, a list is open or Find Tool…'s search, whose Escape the next frame's is
     /// then, left in the input for them, never the Select cursor's (decision 104). While a
     /// tool's photo mode is on, a picker or an Adjust photo mode (decision 124), Esc ends it
-    /// wherever the focus is: only a field being typed in, an open list, Find Tool…'s search
-    /// and a picker's own place on the photo, whose Esc ends it there, keep the first.
+    /// wherever the focus is: only a field being typed in, an open list, Find Tool…'s search,
+    /// a picker's own place on the photo, whose Esc ends it there, and an Adjust photo
+    /// mode's drag under way, which Esc gives up ([`adjust::gives_up`]), keep the first.
+    /// Enter is kept the same way by any of those or a widget focused, but the photo's
+    /// stop or a frame on it, so a field's Enter leaves no photo mode ([`adjust::leaves`]).
+    ///
+    /// [`adjust::gives_up`]: crate::photo_modes::adjust::gives_up
+    /// [`adjust::leaves`]: crate::photo_modes::adjust::leaves
     pub(crate) fn find_keys(&mut self, ctx: &egui::Context, panel: egui::Rect) {
         if let Some(search) = &mut self.workspace.find {
             search.inner = inner_keys(ctx, panel);
@@ -1204,10 +1215,13 @@ impl Shell {
         let typing =
             ctx.text_edit_focused() || popup::any_open(ctx) || self.workspace.find.is_some();
         self.workspace.escape_kept = if self.cursors.mode.in_photo_mode() {
-            typing || focused == Some(pickers::photo_id())
+            let dragging = crate::photo_modes::adjust::dragging(ctx);
+            typing || focused == Some(pickers::photo_id()) || dragging
         } else {
             focused.is_some() || typing
         };
+        let frame = crate::photo_modes::adjust::frame_id();
+        self.workspace.enter_kept = typing || focused.is_some_and(|id| id != frame);
     }
 
     /// Shows the Tools panel's tab `tab`, chosen by the user: kept in `state.toml` as the

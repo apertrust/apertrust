@@ -1368,6 +1368,20 @@ tool-crop-action-flip-promise = Зміна орієнтації обрізанн
 tool-crop-action-flip-first = Горизонтальна: клацніть для вертикальної (X)
 tool-crop-action-flip-second = Вертикальна: клацніть для горизонтальної (X)
 tool-crop-size = Розмір
+tool-crop-summary = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") }
+tool-crop-cursor-crop = Кадрування
+tool-crop-cursor-crop-how = Перетягніть кут або край, щоб змінити розмір, Shift зберігає співвідношення та центр; перетягніть усередині, щоб перемістити, Shift лише вертикально, { $command } лише горизонтально; клацання правою кнопкою скидає рамку
+tool-crop-frame-size = { NUMBER($width, useGrouping: "false") } × { NUMBER($height, useGrouping: "false") } px
+tool-crop-frame-size-spoken = { NUMBER($width, useGrouping: "false") } на { NUMBER($height, useGrouping: "false") } { $height ->
+    [one] піксель
+    [few] пікселі
+    [many] пікселів
+   *[other] пікселя
+}
+tool-crop-frame-aspect = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }
+tool-crop-frame-wide = { NUMBER($ratio, minimumFractionDigits: 2) } : 1
+tool-crop-frame-tall = 1 : { NUMBER($ratio, minimumFractionDigits: 2) }
+tool-crop-frame-square = 1 : 1
 tool-crop-worked-width = Ширина
 tool-crop-worked-width-promise = Ширина та висота обрізаного знімка в пікселях, як їх записує експорт до будь-якої зміни розміру. Зі співвідношенням введення однієї задає іншу; у вільному режимі кожна ваша.
 tool-crop-worked-width-refused-whole = Ціле число пікселів, більше за 0.

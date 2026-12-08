@@ -8,7 +8,7 @@ It is darktable's crop in the first pass (decision 2), its page in darktable's o
 
 It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/crop.md)), off on a new photo as darktable's module is (decision 32), and owns its six parameters. Its pure functions read crop's input, the developed image after Orientation's turn (`ProcessingDefinition::reads_stage`, `ImageContext::stage`), as darktable's GUI reads `dt_dev_get_processed_size`.
 
-**Status:** built, in `crates/tools/src/processing/crop.rs`, its frame's maths in `crop/frame.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions); the last aspect is the app's (`crates/app/src/crop.rs`). The Crop cursor, its frame on the photo and its guides are #816.
+**Status:** built, in `crates/tools/src/processing/crop.rs`, its frame's maths in `crop/frame.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions); the last aspect is the app's (`crates/app/src/crop.rs`). Its frame on the photo, the Crop photo mode, is `crop/on_photo.rs` ([On the photo](#on-the-photo)).
 
 - Its rows are tests in `crates/tools/tests/crop.rs`, the tool's source and the app's `crates/app/src/tests/crop.rs`; [Results](#results) gives what they measured.
 - Every row is exact but X4 and X8, whose bounds are darktable's own.
@@ -34,7 +34,7 @@ It drives one operation, `crop` (camera RGB 24.5, [../ports/crop.md](../ports/cr
 
 **Size** (`Row::Fields`, `size`): the window's width and height in pixels as an export writes them before any resize, `apertrust_color::crop::window` on crop's input with the export's alignment; while the tool is off, the photo's whole size. A width or height typed sets that side about the frame's centre, the other at the aspect, held to the photo, then aligned and clamped as `_commit_box` leaves it, every margin in one `SetControls`; in Freehand the other side is kept, its margins not written, but while the tool is off, when the margins its rocker kept are written back to the whole photo it shows; a value that is no whole number above 0 is refused.
 
-**Show guides** (`tools.crop.show_guides`, a setting of the app, never in the edit): the Toolbar's guides inside the frame while the Crop cursor is chosen, drawn by #816.
+**Show guides** (`tools.crop.show_guides`, a setting of the app, never in the edit): the Toolbar's guides inside the frame while Crop's photo mode is on, where this or the Toolbar's Guides is on (`AdjustDef::guides`).
 
 ### The last aspect
 
@@ -44,6 +44,30 @@ darktable keeps the last aspect chosen in its darktablerc and writes it into a c
 - **Shown:** a crop at −1:−1 shows the remembered terms, its Aspect option and flip worked out for them, and Size too while it is on; off, Size stays the photo's whole size.
 - **Read:** a crop's first write at −1:−1, a control's change, the flip, Size or the rocker turning it on, starts with the remembered terms in the same change and history step: `SetControl` of both before it in one `Step`, or added to its `SetControls` where it lacks them. An Aspect option writes its own terms, as does a typed ratio; a control's reset, the tool's reset and the tool turned off write none, as darktable's reset at the default changes nothing. The engine reads no settings (decision 43).
 - **The CLI** reads none: `apertrust-cli edit FILE --set crop.cx=10` leaves −1:−1, rendered as Freehand, as darktable-cli does.
+
+## On the photo
+
+The frame is edited on the photo through Crop's Adjust photo mode `crop` (decision 124, [cursors.md](../cursors.md#photo-modes)): its cursor, **Crop**, first in the Toolbar well's Geometry group and its default face, on C (darktable's key for the module), and its second door, the Crop button at the Aspect row's end, lit while it is on. Apertrust has no focused tool: this replaces darktable's module focus (`commit_params`, `crop.c:625-632`; `gui_focus`).
+
+- **Choosing it,** by its face, its list, C or the button, turns it on and reveals the tool: its tab chosen, its section opened. **Leaving it:** its face or button again, Esc with no drag under way (during one it gives the drag up and the mode stays on), another cursor or photo mode, another tool's control, preset, reset or rocker, the whole edit's reset, a style applied or cleared or a copied edit applied, and, Crop's own, Enter with nothing focused but the photo or the frame, or a double-click inside the frame, each sending `Off`. Leaving commits nothing: each drag was a step at its release. It stays on across photos, zooms, Crop's own controls, Undo and Redo, never saved.
+- **The view:** crop's manifest lists `uncropped` in `photo_mode_views`; under it the live frame plans the photo whole, crop no pass, as darktable's focused pipe renders the whole image. An export, a thumbnail and the golden harness never get it.
+- **The frame:** one `Outline` mark of the window's corners, `Style::Frame`, grabbing: outside it darkened, its handles at the corners and edges, the grabbed one held while dragged; in its centre its size in the export's pixels, "4797 × 3198 px", over its aspect, "3:2", "2:3" once turned, where both terms are whole numbers up to 99, else their ratio, Golden cut's "1.62 : 1", or in Freehand darktable's "1.47 : 1" or "1 : 1.47" (`tool-crop-frame-size`, `-aspect`, `-wide`, `-tall`, `-square`). While Crop is off the mark is the whole photo, with its size and ratio, and a drag starts from it at the aspect the Aspect row shows, turning Crop on; but for a new crop, at −1:−1, which shows its frame at the last aspect chosen instead, as the terms its first drag writes first leave it (the app's `crop::shown_marks`), so the press is read against the frame the drag starts from, and one outside that frame writes nothing.
+- **The pointer,** from `frame_grab`, the same zones the drag reads: a resize pointer over a corner or an edge, within darktable's 30 points (0.45 of the frame while it is the whole photo), the move pointer inside, the arrow outside.
+
+| Gesture | Keys at the press | What it does | darktable |
+| --- | --- | --- | --- |
+| Drag a corner or an edge | | Resizes it, held to the aspect, 1 % of the photo at least, never past its edges | `mouse_moved`, `_aspect_apply` |
+| Drag a corner or an edge | Shift | Scales about the centre, the proportions at the press kept | the `shift_hold` branch |
+| Drag inside | | Moves it, stopped at the photo's edges | `GRAB_ALL` |
+| Drag inside | Shift; Cmd or Ctrl; both | Only vertically; only horizontally; not at all | `shift_hold`, `ctrl_hold` |
+| Drag outside | | Nothing | |
+| Right-click, anywhere on the photo | | Resets the frame to the whole photo at the aspect, from its top left; nothing where it is already | secondary `button_pressed` |
+| Arrows on the focused frame | Shift | Moves it a screen pixel, ten with Shift | |
+| Esc during a drag | | Gives the drag up, the frame back, the photo mode on | |
+
+- **Each drag's release** goes through `_commit_box`, as `button_released` does: one history step, merging as a slider's change does; its History line says the window's size, "4797 × 3198" (`ProcessingTool::summary`, `tool-crop-summary`). The keys are read at the press and kept for the drag.
+- **Screen readers:** the frame is a node after the photo in the Tab order, "Crop frame", its value its words spoken, "4797 by 3198 pixels, 3:2" (`tool-crop-frame-size-spoken`); the arrows move it. A polite live region says what a drag's release changed, "Crop 4797 × 3198"; choosing and leaving are said as every cursor's.
+- **Tests:** the gestures in `crop/on_photo/tests.rs` against `mouse_moved` restated; the view and a drag, a right-click, a drag outside the frame, a drag given up, one while Crop is off, a frame dragged far in one step and a client's `Step` applying in order in the engine's `session/tests/crop_frame.rs`; choosing, leaving, a field's Enter, Esc, the right-click, a right-click and a key during a drag, the last aspect, a new crop's drag outside its frame writing nothing, the frame's node and its words following a drag, the pointer, where the guides go (`App::guides_in_frame`, not their drawing), the live region, another tool's change ending it and Crop's own keeping it through the app's frame in `crates/app/src/tests/crop_frame.rs`; the frame's snapshots at rest and dragged in both themes and zoomed, `crop-frame-*` (`photo_modes/tests.rs`).
 
 ## Sliders against darktable
 
@@ -91,15 +115,14 @@ The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 
 
 ## In the panel
 
-- **No tabs:** Aspect, its end the frame's way up; Size; Show guides; Margins, closed at first.
+- **No tabs:** Aspect, its end the frame's way up and the Crop button; Size; Show guides; Margins, closed at first.
 - **While closed** the section shows its title; its options hold Reset, Copy Settings and Paste Settings, then the layout's items. darktable has no presets for crop.
 - **Actions** (decision 98): `tool-crop-flip` on X, Apertrust's own default; the margins' `tool-crop-control-cx`, `-cw`, `-cy` and `-ch` come with decision 98's actions of every control (planned).
 
 ## Gaps
 
-1. **The Crop cursor,** its frame and handles on the photo, its guides and its C key are #816.
-2. **Orientation's turns** do not move the margins yet, darktable's `_crop_callback` (`flip.c:511-523`): after a turn the window keeps its fractions of the turned photo, until #822.
-3. **A DNG's DefaultUserCrop** as the default is #821.
+1. **Orientation's turns** do not move the margins yet, darktable's `_crop_callback` (`flip.c:511-523`): after a turn the window keeps its fractions of the turned photo, until #822.
+2. **A DNG's DefaultUserCrop** as the default is #821.
 
 ## Deliberate differences
 
@@ -108,6 +131,7 @@ The golden cases of the port, through the operation: `crop-freehand` 0.8 to 1.7 
 - **darktable's extra aspects,** which its darktablerc's `plugins/darkroom/clipping/extra_aspect_ratios` entries add to the list (`gui_init`, `crop.c:1303-1348`), are left out: the list is darktable's built-in aspects, and any other is typed.
 - **A typed ratio's terms:** a negative term is refused with the zero's message, where darktable takes it; and terms past 2^24 (16,777,216) once reduced, the operation's range and every whole number an f32 holds exactly, are refused, where darktable takes any `int`.
 - **The flip** is a button at the Aspect row's end, its icon the frame's way up, where darktable's is the quad, with no default key; X is Apertrust's.
+- **The frame on the photo** is a photo mode chosen by its cursor or button, where darktable shows it while the module has focus; Enter and a double-click inside it leave it, where darktable's double-click does nothing; Esc gives a drag up; the arrows move the focused frame.
 
 ## Design choices
 

@@ -499,7 +499,12 @@ fn a_real_session_applies_a_preset_as_one_step_that_undo_takes_back() {
     assert_eq!(last.changes.len(), 1);
     let words = Translator::new(Locale::EnGb);
     let tools = live.mirror.tools();
-    let listed = crate::history::listed(Some(&history), tools, &words, crate::history::today());
+    let now = crate::history::Now {
+        tools: &[],
+        image: apertrust_plugin::ImageContext::full(0, 0),
+    };
+    let today = crate::history::today();
+    let listed = crate::history::listed(Some(&history), tools, &now, &words, today);
     assert!(
         listed.lines().any(|line| line.name == "Exposure"),
         "{listed:?}"
