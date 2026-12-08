@@ -44,43 +44,75 @@ impl Now<'_> {
     }
 }
 
-/// The summary `tool` gives of the step at `index` of `steps` in `tr`'s words, worked from
-/// its values after it ([`values_after`]) on the photo's context with its stage; none
-/// where it gives none, or the mirror has no state for it.
+/// Each step's values after it of the tool its first change names, worked from the steps
+/// and the values `now` in one pass over the steps for each tool, rather than one for each
+/// step; none for a step that changes no control, or of a tool the mirror has no state
+/// for. A control's value after a step is its after in the last step up to it that changed
+/// it, else its before in the first step after it that did, else its value `now`.
+pub(super) struct Afters<'n, 'a> {
+    now: &'n Now<'a>,
+    by_step: Vec<Option<Controls>>,
+}
+
+impl<'n, 'a> Afters<'n, 'a> {
+    pub(super) fn of(steps: &[Arc<HistoryStep>], now: &'n Now<'a>) -> Self {
+        let mut by_step = vec![None; steps.len()];
+        let mut tools: Vec<&str> = (steps.iter())
+            .filter_map(|step| step.changes.first())
+            .filter(|change| !change.controls.is_empty())
+            .map(|change| &*change.tool)
+            .collect();
+        tools.sort_unstable();
+        tools.dedup();
+        for tool in tools {
+            let Some(state) = now.tools.iter().find(|state| state.tool == tool) else {
+                continue;
+            };
+            // Before the first step: each control's before in the first step that changed
+            // it, else its value now.
+            let mut values = crate::mirror::pending::values(state);
+            for control in changes_of(steps, tool).rev() {
+                values.set(control.control, control.before.clone());
+            }
+            for (step, after) in steps.iter().zip(&mut by_step) {
+                for control in changes_of(std::slice::from_ref(step), tool) {
+                    values.set(control.control, control.after.clone());
+                }
+                if step
+                    .changes
+                    .first()
+                    .is_some_and(|change| change.tool == tool)
+                {
+                    *after = Some(values.clone());
+                }
+            }
+        }
+        Afters { now, by_step }
+    }
+}
+
+/// The summary `tool` gives of the step at `index` in `tr`'s words, worked from its values
+/// after it ([`Afters`]) on the photo's context with its stage; none where it gives none,
+/// or the mirror has no state for it.
 pub(super) fn own_summary(
-    steps: &[Arc<HistoryStep>],
+    afters: &Afters<'_, '_>,
     index: usize,
     tool: &str,
     tools: &[&dyn ProcessingTool],
-    now: &Now<'_>,
     tr: &Translator,
 ) -> Option<String> {
     let code = tools
         .iter()
         .find(|code| code.definition().tool.id == tool)?;
-    let state = now.tools.iter().find(|state| state.tool == tool)?;
-    let image = now.image.with_stage(state.stage);
-    let after = values_after(steps, index, tool, &crate::mirror::pending::values(state));
-    let (id, numbers) = code.summary(&after, &image)?;
+    let state = afters.now.tools.iter().find(|state| state.tool == tool)?;
+    let image = afters.now.image.with_stage(state.stage);
+    let after = afters.by_step.get(index)?.as_ref()?;
+    let (id, numbers) = code.summary(after, &image)?;
     let mut args = Args::new();
     for (name, value) in numbers {
         args.set(name, f64::from(value));
     }
     Some(tr.text_with(id, Some(&args)))
-}
-
-/// `tool`'s values after the step at `index` of `steps`: each control's after in the last
-/// step up to it that changed it, else its before in the first step after it that did,
-/// else its value `now`, the mirror's.
-fn values_after(steps: &[Arc<HistoryStep>], index: usize, tool: &str, now: &Controls) -> Controls {
-    let mut values = now.clone();
-    for control in changes_of(&steps[index + 1..], tool).rev() {
-        values.set(control.control, control.before.clone());
-    }
-    for control in changes_of(&steps[..=index], tool) {
-        values.set(control.control, control.after.clone());
-    }
-    values
 }
 
 /// Each change of `tool`'s controls in `steps`, in their order.

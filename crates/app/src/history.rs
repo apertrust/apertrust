@@ -520,6 +520,7 @@ pub fn listed(
     let mut day = None;
     if let Some(history) = history {
         let steps = &history.steps;
+        let afters = Afters::of(steps, now);
         // The default steps, which the log begins with, are the Defaults group.
         let defaults = (steps.iter())
             .take_while(|step| step.source == StepSource::Default)
@@ -553,7 +554,7 @@ pub fn listed(
             }
             let lines = (first..=last)
                 .rev()
-                .map(|index| step_line(steps, index, end, tools, now, tr));
+                .map(|index| step_line(steps, index, end, tools, &afters, tr));
             match steps[last].batch {
                 Some(batch) if first < last => entries.push(Entry::Group {
                     key: GroupKey::Batch(batch),
@@ -566,7 +567,7 @@ pub fn listed(
             }
         }
         if defaults > 0 {
-            entries.push(defaults_group(&steps[..defaults], end, tools, now, tr));
+            entries.push(defaults_group(&steps[..defaults], end, tools, &afters, tr));
         }
     }
     let original = end == 0;
@@ -601,7 +602,7 @@ fn step_line(
     index: usize,
     end: usize,
     tools: &[&dyn ProcessingTool],
-    now: &Now<'_>,
+    afters: &Afters<'_, '_>,
     tr: &Translator,
 ) -> Line {
     let step = &steps[index];
@@ -615,7 +616,7 @@ fn step_line(
         },
         key: LineKey::Step(step.id),
         name: line_name(step, tools, tr),
-        change: summary(steps, index, tools, now, tr),
+        change: summary(steps, index, tools, afters, tr),
         heard: heard(step, tools, tr),
         tag: tag(step.source, tr),
         tip: tip(step, tools, tr),
@@ -702,12 +703,12 @@ fn defaults_group(
     steps: &[Arc<HistoryStep>],
     end: usize,
     tools: &[&dyn ProcessingTool],
-    now: &Now<'_>,
+    afters: &Afters<'_, '_>,
     tr: &Translator,
 ) -> Entry {
     let lines = (0..steps.len())
         .rev()
-        .map(|index| step_line(steps, index, end, tools, now, tr))
+        .map(|index| step_line(steps, index, end, tools, afters, tr))
         .collect();
     let newest = &steps[steps.len() - 1];
     let last = steps.len();
@@ -2169,7 +2170,7 @@ fn summary(
     steps: &[Arc<HistoryStep>],
     index: usize,
     tools: &[&dyn ProcessingTool],
-    now: &Now<'_>,
+    afters: &Afters<'_, '_>,
     tr: &Translator,
 ) -> Option<String> {
     let step = &steps[index];
@@ -2179,7 +2180,7 @@ fn summary(
     let changed = step.changes.first()?;
     let definition = definition(tools, &changed.tool);
     if !changed.controls.is_empty()
-        && let Some(own) = own_summary(steps, index, &changed.tool, tools, now, tr)
+        && let Some(own) = own_summary(afters, index, &changed.tool, tools, tr)
     {
         return Some(own);
     }
@@ -2552,7 +2553,7 @@ fn noted(note: &Note, tr: &Translator) -> String {
 mod summary;
 
 pub use summary::Now;
-use summary::own_summary;
+use summary::{Afters, own_summary};
 
 #[cfg(test)]
 mod tests;

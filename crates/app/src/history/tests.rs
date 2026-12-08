@@ -2207,7 +2207,7 @@ fn a_line_says_what_changed_and_which_way() {
             std::slice::from_ref(&step),
             0,
             apertrust_tools::TOOLS,
-            &nothing_now(),
+            &Afters::of(std::slice::from_ref(&step), &nothing_now()),
             &tr,
         )
     };
@@ -2258,11 +2258,25 @@ fn a_line_says_what_changed_and_which_way() {
     let uk = Translator::new(Locale::Uk);
     let tools = apertrust_tools::TOOLS;
     assert_eq!(
-        summary(std::slice::from_ref(&step), 0, tools, &nothing_now(), &pl).as_deref(),
+        summary(
+            std::slice::from_ref(&step),
+            0,
+            tools,
+            &Afters::of(std::slice::from_ref(&step), &nothing_now()),
+            &pl
+        )
+        .as_deref(),
         Some("2 parametry")
     );
     assert_eq!(
-        summary(std::slice::from_ref(&step), 0, tools, &nothing_now(), &uk).as_deref(),
+        summary(
+            std::slice::from_ref(&step),
+            0,
+            tools,
+            &Afters::of(std::slice::from_ref(&step), &nothing_now()),
+            &uk
+        )
+        .as_deref(),
         Some("2 параметри")
     );
     // Reset, a Default step and a newer build's tool: nothing.
@@ -2276,7 +2290,13 @@ fn a_line_says_what_changed_and_which_way() {
         ],
     );
     assert_eq!(
-        summary(std::slice::from_ref(&reset), 0, tools, &nothing_now(), &tr),
+        summary(
+            std::slice::from_ref(&reset),
+            0,
+            tools,
+            &Afters::of(std::slice::from_ref(&reset), &nothing_now()),
+            &tr
+        ),
         None
     );
     let applied = made(
@@ -2290,7 +2310,7 @@ fn a_line_says_what_changed_and_which_way() {
             std::slice::from_ref(&applied),
             0,
             tools,
-            &nothing_now(),
+            &Afters::of(std::slice::from_ref(&applied), &nothing_now()),
             &tr
         ),
         None
