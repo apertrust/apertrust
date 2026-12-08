@@ -72,10 +72,17 @@ pub fn reveal(what: &Reveal) {
 }
 
 /// Starts `program` with `args` and leaves it to its own: the UI thread never waits for it.
-/// A thread of its own reaps it, so it never lingers as a zombie, and logs a failed call;
-/// Err where it could not be started.
+/// Its input and output are null, so what it or the program it hands to prints (a browser's
+/// own lines) never reaches the app's terminal. A thread of its own reaps it, so it never
+/// lingers as a zombie, and logs a failed call; Err where it could not be started.
 pub fn start(program: &'static str, args: Vec<std::ffi::OsString>) -> std::io::Result<()> {
-    let mut child = std::process::Command::new(program).args(args).spawn()?;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
     std::thread::spawn(move || match child.wait() {
         Ok(status) if !status.success() => {
             tracing::warn!(target: "pipe", "{program} failed: {status}");
