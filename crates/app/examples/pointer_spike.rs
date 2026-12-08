@@ -88,7 +88,11 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "pointer-spike",
         options,
-        Box::new(|_| Ok(Box::new(Spike::new()))),
+        Box::new(|cc| {
+            // The workspace builds egui without its fonts (decision 36): Apertrust's own.
+            apertrust_ui::fonts::install(&cc.egui_ctx);
+            Ok(Box::new(Spike::new()))
+        }),
     )
 }
 
