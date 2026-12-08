@@ -1401,41 +1401,41 @@ tool-vignette-control-dithering-option-output_8bit = 8-bit output
 tool-vignette-control-dithering-option-output_16bit = 16-bit output
 
 ## Crop (docs/tools/crop.md): darktable's crop, its labels, aspects and tooltips in
-## British English, each aspect's ratio after it to two decimals as darktable writes it.
+## British English; each aspect reads its ratio first, the longer term first, then a name
+## where one helps, with no ratio as a decimal after it.
 ## Size, Show guides' tooltip and the frame's way up's two states are Apertrust's.
 
 tool-crop-title = Crop
     .search = crop|reframe|distortion
 tool-crop-description = Changes the framing: keeps the part of the photo you choose, at an aspect or freehand.
 tool-crop-enable = Turn { tool-crop-title } on or off
-tool-crop-preset-aspect-label = Aspect
-tool-crop-preset-aspect-full = Aspect
+tool-crop-preset-aspect-label = Aspect ratio
+tool-crop-preset-aspect-full = Aspect ratio
 tool-crop-preset-aspect-promise = Set the aspect ratio. The list is sorted from most square to least square. To enter a custom aspect ratio, type it in the list as x:y or as a decimal.
 tool-crop-preset-aspect-option-freehand = Freehand
 tool-crop-preset-aspect-option-original_image = Original image
-tool-crop-preset-aspect-option-square = Square  1.00
-tool-crop-preset-aspect-option-print_10_8 = 10:8 in print  1.20
-tool-crop-preset-aspect-option-ratio_5_4 = 5:4, 4x5, 8x10  1.25
-tool-crop-preset-aspect-option-ratio_14_11 = 11x14  1.27
-tool-crop-preset-aspect-option-ratio_45_35 = 45x35, portrait  1.29
-tool-crop-preset-aspect-option-letter = 8.5x11, letter  1.29
-tool-crop-preset-aspect-option-ratio_4_3 = 4:3, VGA, TV  1.33
-tool-crop-preset-aspect-option-ratio_7_5 = 5x7  1.40
-tool-crop-preset-aspect-option-iso_216 = ISO 216, DIN 476, A4  1.41
-tool-crop-preset-aspect-option-ratio_3_2 = 3:2, 4x6, 35mm  1.50
-tool-crop-preset-aspect-option-ratio_16_10 = 16:10, 8x5  1.60
-tool-crop-preset-aspect-option-golden_cut = Golden cut  1.62
-tool-crop-preset-aspect-option-ratio_16_9 = 16:9, HDTV  1.78
-tool-crop-preset-aspect-option-widescreen = Widescreen  1.85
-tool-crop-preset-aspect-option-ratio_2_1 = 2:1, Univisium  2.00
-tool-crop-preset-aspect-option-cinemascope = CinemaScope  2.35
-tool-crop-preset-aspect-option-ratio_21_9 = 21:9  2.37
-tool-crop-preset-aspect-option-anamorphic = Anamorphic  2.39
-tool-crop-preset-aspect-option-xpan = 65:24, XPan  2.71
-tool-crop-preset-aspect-option-panorama = 3:1, panorama  3.00
-# A ratio no option holds, as darktable writes it: its terms, then their ratio to two
-# decimals.
-tool-crop-preset-aspect-custom = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }  { NUMBER($ratio, minimumFractionDigits: 2) }
+tool-crop-preset-aspect-option-square = Square
+tool-crop-preset-aspect-option-print_10_8 = 6:5, print
+tool-crop-preset-aspect-option-ratio_5_4 = 5:4, large format
+tool-crop-preset-aspect-option-ratio_14_11 = 14:11
+tool-crop-preset-aspect-option-ratio_45_35 = 9:7, passport
+tool-crop-preset-aspect-option-letter = 22:17, US Letter
+tool-crop-preset-aspect-option-ratio_4_3 = 4:3, TV
+tool-crop-preset-aspect-option-ratio_7_5 = 7:5
+tool-crop-preset-aspect-option-iso_216 = √2:1, A4
+tool-crop-preset-aspect-option-ratio_3_2 = 3:2, 35mm
+tool-crop-preset-aspect-option-ratio_16_10 = 16:10
+tool-crop-preset-aspect-option-golden_cut = φ:1, golden ratio
+tool-crop-preset-aspect-option-ratio_16_9 = 16:9, HDTV
+tool-crop-preset-aspect-option-widescreen = 1.85:1, widescreen
+tool-crop-preset-aspect-option-ratio_2_1 = 2:1, Univisium
+tool-crop-preset-aspect-option-cinemascope = 2.35:1, CinemaScope
+tool-crop-preset-aspect-option-ratio_21_9 = 2.37:1, ultrawide
+tool-crop-preset-aspect-option-anamorphic = 2.39:1, anamorphic
+tool-crop-preset-aspect-option-xpan = 65:24, XPan
+tool-crop-preset-aspect-option-panorama = 3:1, panorama
+# A ratio no option holds: its terms alone.
+tool-crop-preset-aspect-custom = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }
 tool-crop-preset-aspect-refused-pair = Invalid ratio format. It should be "number:number".
 tool-crop-preset-aspect-refused-positive = Invalid ratio format. It should be a positive number.
 tool-crop-action-flip-label = Crop orientation

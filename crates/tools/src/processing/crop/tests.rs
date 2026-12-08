@@ -218,7 +218,7 @@ fn matching_ignores_the_flip_and_takes_minus_one_as_freehand() {
     assert_eq!(Crop.matching(ASPECT, &at(7.0, 3.0), &image), None);
     assert_eq!(
         Crop.custom(ASPECT, &at(-7.0, 3.0), &image),
-        Some(vec![("d", 7.0), ("n", 3.0), ("ratio", 2.33)])
+        Some(vec![("d", 7.0), ("n", 3.0)])
     );
 }
 

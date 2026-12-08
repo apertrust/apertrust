@@ -565,8 +565,8 @@ impl ProcessingTool for Crop {
             .map(|(id, _)| *id)
     }
 
-    /// Custom's words, darktable's `%d:%d %2.2f`: the terms' magnitudes and their ratio,
-    /// rounded to two decimals, which the words show.
+    /// Custom's words: the terms' magnitudes, "173:10", where darktable's `%d:%d %2.2f`
+    /// adds their ratio, as the options read with no ratio as a decimal after them.
     fn custom(
         &self,
         preset: &str,
@@ -574,13 +574,7 @@ impl ProcessingTool for Crop {
         _: &ImageContext,
     ) -> Option<Vec<(&'static str, f32)>> {
         let [d, n] = ratio(values).map(i32::unsigned_abs);
-        (preset == ASPECT && n != 0).then(|| {
-            vec![
-                ("d", d as f32),
-                ("n", n as f32),
-                ("ratio", (d as f32 / n as f32 * 100.0).round() / 100.0),
-            ]
-        })
+        (preset == ASPECT && n != 0).then(|| vec![("d", d as f32), ("n", n as f32)])
     }
 
     /// A ratio typed in the Aspect row ([`frame::typed_ratio`]).

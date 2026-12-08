@@ -153,20 +153,19 @@ fn a_number_with_its_decimals_keeps_them() {
     assert_eq!(size(Locale::Pl, 1.5), "1,5 MB");
 }
 
-/// Crop's Custom names its terms ungrouped, as a ratio is typed, in each language, its
-/// ratio in the language's decimals.
+/// Crop's Custom names its terms ungrouped, as a ratio is typed, in each language, with
+/// no ratio as a decimal after them.
 #[test]
 fn crop_s_custom_terms_are_never_grouped() {
     let custom = |locale| {
         let mut args = Args::new();
         args.set("d", 7071.0);
         args.set("n", 5000.0);
-        args.set("ratio", 1.41);
         Translator::new(locale).text_with("tool-crop-preset-aspect-custom", Some(&args))
     };
-    assert_eq!(custom(Locale::EnGb), "7071:5000  1.41");
-    assert_eq!(custom(Locale::Uk), "7071:5000  1,41");
-    assert_eq!(custom(Locale::Pl), "7071:5000  1,41");
+    for locale in [Locale::EnGb, Locale::Uk, Locale::Pl] {
+        assert_eq!(custom(locale), "7071:5000", "{locale:?}");
+    }
 }
 
 #[test]
