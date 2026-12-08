@@ -69,17 +69,10 @@ impl App {
         };
         let number = self.send_edit(command, ctx);
         for (tool, controls) in &writes {
-            for (control, value) in controls.iter() {
-                let value = value.clone();
-                self.pend(
-                    number,
-                    Pending::Control {
-                        tool,
-                        control,
-                        value,
-                    },
-                );
-            }
+            let values = (controls.iter())
+                .map(|(control, value)| (control, value.clone()))
+                .collect();
+            self.pend(number, Pending::Controls { tool, values });
         }
     }
 
