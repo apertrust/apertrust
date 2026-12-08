@@ -66,14 +66,15 @@ An image leaves `apertrust-ui` only with a length of exactly w × h × 4, its ho
 
 ### The fallback
 
-**The overlay's badge,** sized and placed from the system pointer's box (0.5 × `B` across, 0.5 × `B` from the hotspot, in points), beside the system shape, wherever no pointer image can be made:
+**The overlay's badge,** sized and placed from the system pointer's box (on Windows `CursorBaseSize` × the scale, not the art's `B`), 0.5 of it across and 0.5 of it from the hotspot, in points, beside the system shape, wherever no pointer image can be made. On the Mac it stays at the 24-point box whatever Pointer size, which no public API reads. It is drawn:
 
 - Touch mode, where a finger has no pointer and the overlay's badge stands alone;
 - the web client, until its CSS pointers;
 - egui's immediate viewports;
 - a style Apertrust cannot follow: Windows' Inverted, and Black wherever it cannot be told from it, both monochrome masks with no colour bitmap;
 - `--safe-mode`, and `interface.system_pointers`, a setting with no page in the Settings dialog, for `--conf` and diagnosis;
-- over the cap.
+- over the cap;
+- the Mac, if 130.3's check does not take its route.
 
 A person's custom pointer colours are followed where the system's arrow can be read (Windows' White and Custom, the theme's arrow on Linux); macOS's own pointer colour keys, undocumented, are read only if a person asks.
 
@@ -86,7 +87,7 @@ AppKit resets that pointer rarely, only at a change of state, and the next frame
 ### The API
 
 - **`request(ctx, Pointer) -> Shown`** stores the request for the frame, per `egui::Context` (each hosted window has its own), and sets its fallback icon at once, so egui's last-wins order and every existing `cursor_icon` test hold unchanged. `Shown::badge_in_pointer` says whether the image carries the badge; the caller's overlay draws its badge only where it does not.
-- **`finish(ctx) -> Resolved`,** once a frame after every widget, sets the image when the request is still the frame's choice, egui's own later choice (a text field's I-beam) winning over it, and returns what it set, so the app can route the Mac's images to `apertrust-display`.
+- **`finish(ctx) -> Resolved`,** once a frame after every widget, returns the image when the request is still the frame's choice, egui's own later choice (a text field's I-beam) winning over it; on Windows and Linux it also sets it with `set_cursor_image`, and on the Mac it sets none, the app routing the images to `apertrust-display`.
 - **`set_env(ctx, PointerEnv)`:** the platform, the box, the scale, the palette, the alpha (premultiplied on X11, straight elsewhere) and whether art is allowed, which the app sets at start, as the window gains the focus and as the scale changes.
 - **`apertrust_display::pointer::system(window, scale) -> SystemPointer`** gives the box already in physical pixels (points on the Mac), the arrow's colours where they can be read, Windows' shadow and whether the style can be followed, so the app does no unit conversion.
 - **`apertrust_display::pointer::set_cursor` and `release`,** the Mac's, take plain bytes and sizes, never an `apertrust-ui` type: the two crates never depend on each other.

@@ -401,7 +401,7 @@ An interface for photo editing must not be too contrasty, so:
   - **Binary only:** every part of an icon is solid or an outline at full opacity, never a half-tone.
   - **One colour:** every icon is drawn in one colour, the tab icons among them, darktable's module-group shapes too ([The tabs](#the-tabs-by-editing-stage)).
 - **`Picture`** draws an SVG in its own colours, as About's full logo.
-- **Pointer art** sits beside the icons (planned, decision 130): SVG files in `crates/ui/assets/pointers/` on the same 24-unit grid, in two layers painted in the platform's palette rather than a theme colour, rendered by resvg at the system pointer's exact pixel size ([Pointers](#pointer-art)).
+- **Pointer art** sits beside the icons (planned, decision 130): SVG files in `crates/ui/assets/pointers/` on the same 24-unit grid, in two layers painted in the platform's palette rather than a theme colour, rendered by resvg at the exact pixel size of the pointer's box `B` ([Pointers](#pointer-art)).
 
 ### Components
 
@@ -641,20 +641,21 @@ From the system, never Interface size or the theme:
 
 #### The pointer's fallback
 
-**The overlay's badge** beside the system shape, its size 0.5 × `B` and its offset from the hotspot 0.5 × `B`, both converted to points (`Overlay::badge`, taking them), wherever no pointer image can be made:
+**The overlay's badge** beside the system shape, its size and its offset from the hotspot each 0.5 × the system pointer's box (on Windows `CursorBaseSize` × the scale, not the art's `B`), both converted to points (`Overlay::badge`, taking them), wherever no pointer image can be made. On the Mac it stays at the 24-point box whatever Pointer size, which no public API reads. It is drawn:
 
 - **Touch mode,** where a finger has no pointer, so the overlay's badge stands alone;
 - **the web client,** until its CSS pointers;
 - **egui's immediate viewports;**
 - **a style Apertrust cannot follow:** Windows' Inverted, and Black wherever it cannot be told from it, both monochrome masks with no colour bitmap, where White and Custom are 32-bit colour bitmaps with alpha;
 - **`--safe-mode`,** and **`interface.system_pointers`,** a boolean setting with no page in the Settings dialog, false by default and applied at once, for `--conf` and diagnosis, which `--safe-mode` sets for the run;
-- **over the cap.**
+- **over the cap;**
+- **the Mac,** if 130.3's check does not take its route.
 
 `request` says which: `Shown::badge_in_pointer` is false wherever no image carries the badge, and the caller's overlay draws it then. `PointerEnv::art` is false under `--safe-mode`, `interface.system_pointers` and a style Apertrust cannot follow.
 
 #### The Mac's route
 
-winit makes a custom pointer's `NSImage` as many points as the bitmap has pixels, so egui's route is soft at 1x and twice too large at 2x. So:
+winit makes a custom pointer's `NSImage` as many points as the bitmap has pixels, so egui's route is soft at 1x and twice too large at 2x. So, unless 130.3's 240 fps video sees AppKit's resets, where the Mac keeps the system crosshair and the overlay's badge:
 
 - **`apertrust-ui` renders the art twice** on the Mac, at the box in points and at twice it, and `Resolved` carries both.
 - **The app hands them to `apertrust_display::pointer::set_cursor`,** never to egui's `set_cursor_image`; egui still gets the fallback icon, which winit dedupes, so Apertrust's own frames never invalidate winit's cursor rect.
@@ -683,7 +684,7 @@ pub fn finish(ctx: &egui::Context) -> Resolved;                    // Resolved {
 ```
 
 - **`request`** stores the pointer for the frame, per `egui::Context`, each hosted window having its own, and sets its fallback icon at once, so egui's last-wins order and every `cursor_icon` test hold unchanged.
-- **`finish`** takes the stored request; where egui's icon still equals its fallback, it is the frame's pointer, else egui's own later choice wins, a text field's I-beam. Where the pointer has art it sets the image, `set_cursor_image`, keeping the fallback icon so egui-winit falls back to it on an image it refuses, and returns it in `Resolved::image`, for the Mac's route.
+- **`finish`** takes the stored request; where egui's icon still equals its fallback, it is the frame's pointer, else egui's own later choice wins, a text field's I-beam. Where the pointer has art it returns it in `Resolved::image`; on Windows and Linux it also sets it, `set_cursor_image`, keeping the fallback icon so egui-winit falls back to it on an image it refuses, and on the Mac it sets none, the app handing the image to `apertrust-display` ([The Mac's route](#the-macs-route)).
 - **`side(hotspot, size, shown) -> Side`** is the overlay's `badge_place` rule, pure, which the overlay's badge then calls, so the two flip alike.
 
 In `apertrust_display::pointer` (`crates/display/src/pointer.rs`), plain data, no `apertrust-ui` type:
@@ -732,6 +733,7 @@ Not measured: whether AppKit's resets show; the badge's trail in milliseconds (n
 - **KDE, NVIDIA's cursor plane, Windows at 200 % and two monitors at different scales:** checked by hand in 130.1 to 130.3.
 - **The badge's trail,** in milliseconds, the overlay's against the pointer's: with a 240 fps video.
 - **The Windows hand:** drawn from the shared art, the size of `IDC_HAND`; `hand-open.windows.svg` and `hand-closed.windows.svg` only if it is found not to look like a Windows pointer.
+- **The Mac's fallback badge and Pointer size:** the badge stays at the 24-point box, as no public API reads Pointer size; `com.apple.universalaccess`'s `mouseDriverCursorSize` is read only if a person asks.
 - **The upstream scale** for custom pointers, egui's and winit's: their links go here once filed.
 - **The brush's centre:** the Mask group's Crosshair, Dot or None and its outline toggle are settled with masks (Phase 4).
 - **A picker's corners:** darktable's move pointer in the first pass; a diagonal resize per corner tried in the UX pass.
