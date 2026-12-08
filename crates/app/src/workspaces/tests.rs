@@ -870,7 +870,7 @@ fn what_cannot_be_read_is_skipped() {
 }
 
 /// The Toolbar's default list (decision 92), in both built-in workspaces.
-const TOOLBAR: [&str; 17] = [
+const TOOLBAR: [&str; 18] = [
     "browser",
     "import",
     "export",
@@ -888,6 +888,7 @@ const TOOLBAR: [&str; 17] = [
     "copy-edit",
     "apply-edit",
     "learn",
+    "tools-panel",
 ];
 
 /// Both built-in workspaces hold the default list as their Toolbar, every id one this build

@@ -46,6 +46,7 @@ impl Shell {
             single_tool: self.workspace.single_tool,
             show_hidden: self.workspace.show_hidden,
             panel_position: self.panel_position,
+            panel_shown: self.panel_shown,
             panel_width: self.panel_width,
             viewer: self.viewer,
             guides: self.guide,

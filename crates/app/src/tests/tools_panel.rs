@@ -193,7 +193,7 @@ fn a_picker_turns_off_as_one_tool_at_a_time_closes_its_tool() {
 fn a_reveal_closes_its_tab_s_others_and_find_tool_follows_one_tool_at_a_time() {
     for on in [true, false] {
         let mut shell = one_tool_at_a_time(on);
-        shell.reveal("vignette");
+        shell.reveal("vignette", &egui::Context::default());
         assert_eq!(shown_id(&shell), "effects");
         assert!(shell.section_open(processing("vignette")));
         assert_eq!(four_open(&shell), [true, false, false, false], "{on}");
@@ -538,7 +538,8 @@ fn a_draft_is_sent_when_a_reveal_leaves_its_tab() {
             harness.run();
             harness.key_press(Key::Enter);
         } else {
-            harness.state_mut().shell.reveal(metadata::ID);
+            let ctx = harness.ctx.clone();
+            harness.state_mut().shell.reveal(metadata::ID, &ctx);
         }
         harness.run();
         type_title(&mut harness, "Morning market");
@@ -589,7 +590,8 @@ fn copy_typed(typed: &str) -> Harness<'static, Bench> {
         preserved_file_name: None,
         darktable: false,
     }));
-    harness.state_mut().shell.reveal(metadata::ID);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal(metadata::ID, &ctx);
     harness.run();
     harness.get_by_label("Copy").click();
     harness.run();

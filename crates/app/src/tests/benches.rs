@@ -916,7 +916,8 @@ pub(super) fn bench_in(
 /// press to end it: a draft, nothing sent yet.
 pub(super) fn title_typed(typed: &str) -> Harness<'static, Bench> {
     let mut harness = metadata_bench();
-    harness.state_mut().shell.reveal(metadata::ID);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal(metadata::ID, &ctx);
     harness.run();
     type_title(&mut harness, typed);
     harness
@@ -1275,6 +1276,36 @@ pub(super) fn toolbar<S>(harness: &Harness<'_, S>) -> egui::Rect {
         .map(|bar| bar.rect());
     let top = bars.min_by(|a, b| a.top().total_cmp(&b.top()));
     top.expect("the Toolbar")
+}
+
+/// The Toolbar's Tools, its last control by default, found in the last frame.
+pub(super) fn toolbar_tools<'a>(harness: &'a Harness<'_, Bench>) -> egui_kittest::Node<'a> {
+    let bar = toolbar(harness);
+    (harness.query_all_by_role_and_label(Role::Button, "Tools"))
+        .find(|node| bar.contains(node.rect().center()))
+        .expect("the Toolbar's Tools")
+}
+
+/// The room the Viewer leaves the photo, in pixels, one a point.
+pub(super) fn photo_room(harness: &Harness<'_, Bench>) -> egui::Vec2 {
+    let room = harness.state().shell.zoom.room.expect("the photo live");
+    egui::vec2(room.bounds.0 as f32, room.bounds.1 as f32)
+}
+
+/// The icons the last frame painted inside `rect`, by their textures' names, as
+/// `apertrust-ui` names an icon's texture: "icon <file> <pixels>px".
+pub(super) fn icons_in(harness: &Harness<'_, Bench>, rect: egui::Rect) -> Vec<String> {
+    let textures = harness.ctx.tex_manager();
+    let textures = textures.read();
+    (harness.output().shapes.iter())
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Mesh(mesh) if rect.contains_rect(mesh.calc_bounds()) => {
+                textures.meta(mesh.texture_id).map(|meta| meta.name.clone())
+            }
+            _ => None,
+        })
+        .filter_map(|name| Some(name.strip_prefix("icon ")?.split(' ').next()?.to_owned()))
+        .collect()
 }
 
 /// The cursors' well's rectangle, on the Toolbar.

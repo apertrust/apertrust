@@ -50,7 +50,7 @@ pub fn learn_panel(ctx: &egui::Context) -> Learn {
     let tiles = vec![
         link("learn-browser", Icon::BrowserLeft),
         link("learn-viewer", Icon::Photo),
-        link("learn-tools-panel", Icon::BrowserRight),
+        link("learn-tools-panel", Icon::ToolsPanelRight),
         link("learn-toolbar", Icon::Toolbar),
         link("learn-import", Icon::Import),
         link("learn-export", Icon::Export),

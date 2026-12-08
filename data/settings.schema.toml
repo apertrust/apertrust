@@ -363,6 +363,17 @@ type = "apertrust_ui::components::ToolsPanelPosition"
 default = "right"
 applies = "at-once"
 
+# Whether the Tools panel is shown, its tab bar and edge with it, or hidden for the Viewer
+# to take its room: the Toolbar's Tools and View › Panels › Tools, the tools-panel action,
+# and an action that reveals a tool shows it (docs/gui.md, Hiding the Tools panel). Hidden,
+# it keeps its tab, sections, width and side for when it shows again. In Touch mode's
+# portrait the panel is a bottom sheet, which this leaves as it is.
+[tools_panel.shown]
+owner = "app"
+kind = "boolean"
+default = true
+applies = "at-once"
+
 # The Tools panel's width in points, as the user dragged its edge, kept whole; until then
 # the theme's. A narrow window shows the panel narrower, never more than half the window,
 # and keeps this width.

@@ -105,7 +105,7 @@ static WINDOW: [Link; 1] = [detailed(
 static TILES: [Link; 8] = [
     link("learn-browser", Icon::BrowserLeft, "browser"),
     link("learn-viewer", Icon::Photo, "viewer"),
-    link("learn-tools-panel", Icon::BrowserRight, "tools-panel"),
+    link("learn-tools-panel", Icon::ToolsPanelRight, "tools-panel"),
     link("learn-toolbar", Icon::Toolbar, "toolbar"),
     link("learn-import", Icon::Import, "import"),
     link("learn-export", Icon::Export, "tools/utility/export"),

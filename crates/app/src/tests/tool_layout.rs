@@ -110,7 +110,7 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     let ctx = egui::Context::default();
     let folder = crate::testing::settings::Folder::new("reveal-hidden");
     let mut shell = essentials(&folder, false);
-    shell.reveal("grain");
+    shell.reveal("grain", &ctx);
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
@@ -121,14 +121,14 @@ fn a_hidden_tool_a_history_line_opens_is_revealed_in_the_hidden_tab() {
     assert_eq!(kept_tab(&shell), None);
     assert!(!shell.to_settings(&ctx).show_hidden);
     shell.workspace.reveal = None;
-    shell.reveal("exposure");
+    shell.reveal("exposure", &ctx);
     assert_eq!(shown_id(&shell), "adjust");
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, None);
     // With Show Hidden Tools on, the Hidden tab is there already, and chosen.
     let mut shell = essentials(&folder, true);
-    shell.reveal("vignette");
+    shell.reveal("vignette", &ctx);
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
-    shell.reveal("exposure");
+    shell.reveal("exposure", &ctx);
     assert_eq!(shell.state(&ctx, false, false).hidden_tab, Some(false));
 }
 
@@ -174,7 +174,7 @@ fn the_dot_names_the_hidden_tools_that_change_the_photo() {
         "Hidden tools change this photo: Highlight reconstruction, Vignetting"
     );
     // The Hidden tab shown, for the moment or kept: no dot.
-    shell.reveal("grain");
+    shell.reveal("grain", &ctx);
     assert!(shell.hidden_changing(mirror.edited()).is_empty());
     shell.choose_tab(0);
     assert_eq!(shell.hidden_changing(mirror.edited()).len(), 2);
@@ -888,7 +888,7 @@ fn a_reveal_wins_over_a_move_s_focus() {
     let shell = &mut harness.state_mut().shell;
     shell.run_on_section("grain", ActionId::SECTION_PIN, &state, &ctx);
     assert_eq!(shell.workspace.focus_section, Some("grain"));
-    shell.reveal("vignette");
+    shell.reveal("vignette", &ctx);
     assert_eq!(shell.workspace.focus_section, None);
     harness.run();
     harness.run();

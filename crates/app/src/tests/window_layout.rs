@@ -564,7 +564,8 @@ fn the_scopes_view_and_whether_they_are_open_survive_a_new_shell() {
     assert_eq!(shell.scopes, parade);
     assert!(!shell.section_open(&scopes::declared().tool));
     // Closed, the next run asks for the totals alone.
-    assert_eq!(shell.scopes_wanted(), Some(Graphs::default()));
+    let ctx = egui::Context::default();
+    assert_eq!(shell.scopes_wanted(&ctx), Some(Graphs::default()));
 }
 
 #[test]

@@ -760,8 +760,8 @@ impl Shell {
     /// shows. A hidden tool is revealed in the Hidden tab, shown for the moment where Show
     /// Hidden Tools is off (decision 96). Anything else, as an operation's unowned
     /// parameters, changes nothing.
-    pub(crate) fn reveal(&mut self, tool: &'static str) {
-        self.reveal_in(tool, self.workspace.shown.holding(tool));
+    pub(crate) fn reveal(&mut self, tool: &'static str, ctx: &egui::Context) {
+        self.reveal_in(tool, self.workspace.shown.holding(tool), ctx);
     }
 
     /// Opens `tool`'s section in the tab shown at `tab`, chosen, as [`Shell::reveal`] does in
@@ -769,10 +769,12 @@ impl Shell {
     /// Every other open section of that tab, pinned or scrolling, is closed, as its header
     /// would close it, so the tool is the only one open there; other tabs are left as they
     /// are, and nothing reopens them.
-    fn reveal_in(&mut self, tool: &'static str, tab: Option<usize>) {
+    fn reveal_in(&mut self, tool: &'static str, tab: Option<usize>, ctx: &egui::Context) {
         if tab.is_none() && !self.workspace.shown.hides(tool) {
             return;
         }
+        // The Tools panel, hidden, shown first (`docs/gui.md`, Hiding the Tools panel).
+        self.show_panel(ctx);
         // Shown in its tab, so Find Tool…'s search, which would hide it, closes; never
         // where nothing is revealed. The tools found are drawn no more, as a tab left.
         if self.workspace.find.take().is_some() {
@@ -1136,7 +1138,7 @@ impl Shell {
             .tab(tab)
             .is_some_and(|added| added.holds(tool))
         {
-            self.reveal_in(tool, Some(tab));
+            self.reveal_in(tool, Some(tab), ctx);
         }
     }
 
@@ -1204,9 +1206,16 @@ impl Shell {
     /// Enter is kept the same way by any of those or a widget focused, but the photo's
     /// stop or a frame on it, so a field's Enter leaves no photo mode ([`adjust::leaves`]).
     ///
+    /// First, while the Tools panel is not drawn, hidden outside Touch mode's portrait
+    /// ([`Shell::panel_drawn`]), Find Tool…'s search closes, as Esc would, so a panel not
+    /// drawn never keeps Escape.
+    ///
     /// [`adjust::gives_up`]: crate::photo_modes::adjust::gives_up
     /// [`adjust::leaves`]: crate::photo_modes::adjust::leaves
     pub(crate) fn find_keys(&mut self, ctx: &egui::Context, panel: egui::Rect) {
+        if !self.panel_drawn(ctx) {
+            self.workspace.find = None;
+        }
         if let Some(search) = &mut self.workspace.find {
             search.inner = inner_keys(ctx, panel);
         }

@@ -71,8 +71,9 @@ pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
-    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, browser_tip, files,
-    help_runs, options_tip, step_scale, tool_action, tool_action_bits, why_unavailable, workspace,
+    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, files, help_runs,
+    options_tip, panel_tip, step_scale, tool_action, tool_action_bits, tools_panel_icon,
+    why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -360,6 +361,9 @@ impl ActionId {
         ActionId("browser-position-right"),
         ActionId("browser-position-bottom"),
     ];
+    /// The Tools panel shown or hidden: the Toolbar's Tools and View › Panels › Tools
+    /// (`docs/gui.md`, Hiding the Tools panel).
+    pub const TOOLS_PANEL: ActionId = ActionId("tools-panel");
     /// The Tools panel's ⋮ and View › Tools Panel Position: left, right.
     pub const TOOLS_PANEL_POSITION: [ActionId; 2] = [
         ActionId("tools-panel-position-left"),
@@ -557,6 +561,9 @@ pub enum Intent {
     BrowserBar(BrowserBarAction),
     /// The Browser shown or hidden, `browser.shown` (decision 37).
     Browser,
+    /// The Tools panel shown or hidden, `tools_panel.shown` (`docs/gui.md`, Hiding the
+    /// Tools panel).
+    ToolsPanel,
     /// Where the Tools panel is, as its ⋮ and View › Tools Panel Position choose it.
     ToolsPanelPosition(ToolsPanelPosition),
     /// The background behind the photo (`docs/gui.md`, The background).
@@ -809,6 +816,15 @@ pub struct State {
     /// Whether `--conf` sets `tools_panel.position` for this run: the Tools panel cannot
     /// move then, as the settings store refuses the change.
     pub panel_position_given: bool,
+    /// Whether the Tools panel is shown, whose item is shown checked, as it is while the
+    /// panel is a bottom sheet ([`State::sheet`]).
+    pub panel_shown: bool,
+    /// Whether `--conf` sets `tools_panel.shown` for this run: the Tools panel can be
+    /// neither hidden nor shown then, as the settings store refuses the change.
+    pub panel_shown_given: bool,
+    /// Whether the Tools panel is a bottom sheet, in Touch mode's portrait (decision 94):
+    /// always shown, it can be neither hidden nor shown then.
+    pub sheet: bool,
     /// Where the section the layout's actions act on is: the one whose header has the
     /// focus, or in ⋯ its own; none where none has, and they cannot run.
     pub section: Option<Placing>,

@@ -631,14 +631,14 @@ fn a_click_on_the_history_tab_shows_the_history_section() {
 #[test]
 fn a_tool_a_history_line_opens_is_shown_in_its_tab_open() {
     let mut shell = opened_on("history");
-    shell.reveal("grain");
+    shell.reveal("grain", &egui::Context::default());
     assert_eq!(shell.workspace.panel_tab, 4);
     assert!(shell.section_open(&apertrust_tools::processing::grain::Grain.definition().tool));
     assert!(shell.revealing());
     shell.workspace.reveal = None;
     // An operation no tool owns yet, rgblevels, standing for a line of unowned
     // parameters: a state made for the test.
-    shell.reveal("rgblevels");
+    shell.reveal("rgblevels", &egui::Context::default());
     assert_eq!(shell.workspace.panel_tab, 4);
     assert_eq!(shell.workspace.reveal, None);
     assert!(!shell.revealing());

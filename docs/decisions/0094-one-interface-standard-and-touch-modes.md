@@ -77,7 +77,7 @@ Planned, but where marked built:
 - **Select mode** (built): a Select toggle on the browser bar, so in every tab the Browser shows; while it is on, a tap or a slide selects photos, with a batch bar for what acts on them, the actions a thumbnail's menu offers for several photos, and Done.
 - **Every dialog opens inside the main window,** over the dimmed view below the Toolbar, with no setting: Import as it opens there on the desktop when Settings › Import's Open Import says Inside the main window, that row drawn disabled in Touch mode ([0114](0114-import-inside-the-main-window-or-in-a-window-of-its-own.md)); Settings, About, the log window and the name dialogs the same way, each a panel as Import's is. What the system's alerts and choosers become is designed with the mobile phase.
 - **The jobs window** is a card under the Toolbar's jobs spinner, modal to nothing: the photo and the tools stay in use while it is open.
-- **The Toolbar's default list** is one, shared by both modes. View › Panels › Tools, which hides the Tools panel in landscape, is offered for the Toolbar when customising it, in no default list.
+- **The Toolbar's default list** is one, shared by both modes. Its Tools, last in it, hides the Tools panel in landscape; in portrait, where the panel is the bottom sheet, it and View › Panels › Tools are drawn disabled, saying why.
 
 ### In both modes
 
@@ -110,7 +110,7 @@ Standard is built now and Touch later, so these keep Touch an add-on rather than
 - **A double-tap on the photo doing nothing,** as a double-click does on the desktop: the middle-click's zoom cycle would have no touch gesture.
 - **The jobs window as a panel inside the window,** as Settings: it would cover the photo for jobs that run in the background.
 - **The Tools panel 380 points wide:** 360 already keeps every caption control at 44 beside the Browser's column.
-- **A Tools panel item in Touch mode's default Toolbar:** a second default list, kept per mode; the item is offered for customising instead.
+- **A default Toolbar list of Touch mode's own,** kept per mode beside Standard's: two lists to keep in step, where one list serves both modes, its Tools disabled in portrait.
 - **Android's Font size folded into Interface Size's default,** the whole interface growing: that is what Android's Display size does, and Font size means text.
 
 ## Consequences

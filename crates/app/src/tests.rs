@@ -135,6 +135,7 @@ mod switching;
 mod tool_layout;
 mod toolbar_list;
 mod tools_panel;
+mod tools_panel_shown;
 mod touch_mode;
 mod touch_photo;
 mod touch_presses;

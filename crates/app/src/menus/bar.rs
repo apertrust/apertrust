@@ -399,8 +399,8 @@ static BROWSER_POSITION: Menu = Menu {
     ]],
 };
 
-/// View › Panels: the Browser shown or hidden (decision 37), then the Toolbar's Toolbar
-/// Labels and Customise Toolbar…, which the toolbar menu holds too (decision 92). Reset
+/// View › Panels: the Browser shown or hidden (decision 37), and the Tools panel, then the
+/// Toolbar's Toolbar Labels and Customise Toolbar…, which the toolbar menu holds too (decision 92). Reset
 /// Toolbar is the customise mode's alone.
 pub(super) static PANELS: Menu = Menu {
     title: "menu-panels",
@@ -408,6 +408,7 @@ pub(super) static PANELS: Menu = Menu {
     on: Platforms::All,
     groups: &[&[
         item(ActionId::BROWSER),
+        item(ActionId::TOOLS_PANEL),
         item(ActionId::TOOLBAR_LABELS),
         item(ActionId::CUSTOMISE_TOOLBAR),
     ]],

@@ -608,7 +608,8 @@ fn title_typed_on_three(host: FakeHost) -> Harness<'static, Bench> {
             previous: false,
             through,
         }));
-    harness.state_mut().shell.reveal(metadata::ID);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal(metadata::ID, &ctx);
     harness.run();
     type_title(&mut harness, "Morning market");
     harness.state_mut().forget_sent();

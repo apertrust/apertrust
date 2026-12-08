@@ -232,7 +232,7 @@ impl App {
                     // Crop's frame chosen, by either door, shows its tool, whose page
                     // follows the frame (`docs/tools/crop.md`, On the photo).
                     if mode == crop::FRAME {
-                        self.shell.reveal(tool);
+                        self.shell.reveal(tool, ctx);
                     }
                 } else {
                     let settings = self.shell.tool_settings.of(tool);

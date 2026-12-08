@@ -22,15 +22,17 @@
 
 use apertrust_engine::session::Graphs;
 use apertrust_ui::components::HistogramAction;
+use eframe::egui;
 
 use crate::actions::ClipWarning;
 use crate::{Shell, scopes};
 
 impl Shell {
-    /// Whether the Tools panel shows the Scopes section: the tab shown holds it, pinned
-    /// in the Default workspace's editing tabs.
-    fn scopes_shown(&self) -> bool {
-        self.shown_tab().is_some_and(|tab| tab.holds(scopes::ID))
+    /// Whether the Tools panel shows the Scopes section: the panel is drawn in `ctx`'s window
+    /// ([`Shell::panel_drawn`]) and the tab shown holds it, pinned in the Default
+    /// workspace's editing tabs.
+    fn scopes_shown(&self, ctx: &egui::Context) -> bool {
+        self.panel_drawn(ctx) && self.shown_tab().is_some_and(|tab| tab.holds(scopes::ID))
     }
 
     /// Applies what the Scopes section asked for, for this run and the next.
@@ -63,11 +65,11 @@ impl Shell {
         }
     }
 
-    /// What the session is to count of each frame for the Scopes section as it stands
-    /// ([`scopes::wanted`]); asked whether a photo is open or not, so a photo's first frame
-    /// is counted as it renders.
-    pub(crate) fn scopes_wanted(&self) -> Option<Graphs> {
+    /// What the session is to count of each frame for the Scopes section as it stands in
+    /// `ctx`'s window ([`scopes::wanted`]); asked whether a photo is open or not, so a
+    /// photo's first frame is counted as it renders.
+    pub(crate) fn scopes_wanted(&self, ctx: &egui::Context) -> Option<Graphs> {
         let open = self.section_open(&scopes::declared().tool);
-        scopes::wanted(self.scopes_shown(), open, self.scopes)
+        scopes::wanted(self.scopes_shown(ctx), open, self.scopes)
     }
 }

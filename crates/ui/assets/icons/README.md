@@ -35,7 +35,8 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `before-after`, `before-after-filled` | Lucide's `square-split-horizontal` |
 | `grid`, `grid-filled` | Lucide's `grid-3x3` |
 | `guides` | Lucide's `frame`: the Toolbar's Guides (decision 92) |
-| `browser-left`, `browser-right`, `browser-bottom` and their filled forms | Lucide's `panel-left`, `panel-right` and `panel-bottom`: the Toolbar's Browser, at each Browser Position, the filled forms the Browser's strip filled while it is shown |
+| `browser-left`, `browser-right`, `browser-bottom` and their filled forms | Lucide's `panel-left`, `panel-right` and `panel-bottom`: the Toolbar's Browser, at each Browser Position, three thumbnails in the Browser's strip, the filled forms the strip filled while it is shown, the thumbnails cut out |
+| `tools-panel-right`, `tools-panel-left` and their filled forms | Lucide's `panel-right` and `panel-left`: the Toolbar's Tools, at each Tools Panel Position, the column from x = 12 to the edge holding two sliders, each a short line with a knob, the filled forms the column filled while the Tools panel is shown, the sliders cut out |
 | `plus` | Lucide's `plus`, from Feather |
 | `minus` | Lucide's `minus`, from Feather |
 | `zoom-in`, `zoom-out` | Lucide's `zoom-in` and `zoom-out`, from Feather, mirrored left to right: the lens at the top right, the handle at the bottom left |

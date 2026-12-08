@@ -233,7 +233,7 @@ impl App {
         }
         // Show in Metadata: the Metadata tool opened in its tab, as Add Tool ▸ shows a tool.
         if let Some(tool) = asked.reveal {
-            self.shell.reveal(tool);
+            self.shell.reveal(tool, ui.ctx());
             ui.ctx().request_repaint();
         }
         // ＋, a group opened or closed, or a preset applied, as the settings keep them.
