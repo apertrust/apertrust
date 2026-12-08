@@ -457,11 +457,11 @@ fn number_in<const L: usize, M>(value: &FluentValue, _: &M) -> Option<String> {
         return None;
     };
     let locale = [Locale::EnGb, Locale::Uk, Locale::Pl, Locale::EnUs][L];
-    let decimals = number
-        .options
-        .minimum_fraction_digits
-        .unwrap_or(0)
-        .max(natural_decimals(number.value));
+    // As many decimals as the value needs, at least its minimum and at most its maximum.
+    let options = &number.options;
+    let decimals = (options.minimum_fraction_digits.unwrap_or(0))
+        .max(natural_decimals(number.value))
+        .min(options.maximum_fraction_digits.unwrap_or(usize::MAX));
     Some(signed_number(
         locale,
         number.value,

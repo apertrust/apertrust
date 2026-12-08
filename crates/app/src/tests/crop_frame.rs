@@ -667,6 +667,43 @@ fn the_frame_s_size_is_spoken_in_each_locale() {
     }
 }
 
+/// The frame names each aspect as its option in the Aspect list does, before the option's
+/// name, in each locale: "9:7" for 45:35, "√2:1", "1.85:1" or "1,85:1"; turned, the other
+/// way round.
+#[test]
+fn the_frame_names_each_aspect_as_its_list_does() {
+    use apertrust_tools::processing::crop::ASPECTS;
+    use apertrust_ui::i18n::{Args, Locale};
+    let said = |words: &Translator, line: apertrust_tools::photo_modes::MarkWords| {
+        let mut args = Args::new();
+        for (name, value) in line.args {
+            args.set(name, f64::from(value));
+        }
+        words.text_with(&line.id, Some(&args))
+    };
+    // Pseudo's brackets and padding wrap the whole option, not its ratio.
+    for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
+        let words = Translator::new(locale);
+        // Past Freehand, the original image and Square, which go by their names.
+        for (id, terms) in &ASPECTS[3..] {
+            let option = words.text(&format!("tool-crop-preset-aspect-option-{id}"));
+            let ratio = option.split(", ").next().unwrap_or_default();
+            assert_eq!(
+                said(&words, on_photo::aspect_words(*terms, false)),
+                ratio,
+                "{locale:?} {id}"
+            );
+            let (long, short) = ratio.split_once(':').expect("a ratio");
+            let turned = format!("{short}:{long}");
+            assert_eq!(
+                said(&words, on_photo::aspect_words(*terms, true)),
+                turned,
+                "{locale:?} {id}"
+            );
+        }
+    }
+}
+
 /// The frame's words follow a drag: as the session tells the frame each step leaves, its
 /// node says that frame's size, while the drag is still held.
 #[test]
