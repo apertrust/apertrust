@@ -31,7 +31,7 @@ Decision 131. An operation with no darktable module behind it, Tones' `tones` th
 | Its CPU reference | The golden cases | The kernel's output against the operation's Rust CPU version, a test reference only, on the synthetic images and the corpus, within a tolerance its tool page gives |
 | Its tool's invariants table | The darktable match | Every row a test ([tools/README.md](tools/README.md#invariants)): off and untouched exact, and the operation's own promises, as Tones' response, monotonic order, commuting with Exposure, chromaticity, no rim and texture ([tools/tones.md](tools/tones.md#invariants)) |
 | The gradient check | Nothing: a port has it too | Its derivatives against finite differences, and forward against reverse mode, as for every operation |
-| Apertrust's baselines | darktable-cli's references | Once it ships: its response tables pinned at the release that ships it, and its renders on the corpus once [the baselines after the migration](#open-questions) are kept; each change to one a deliberate, reviewed decision with its size stated |
+| Apertrust's baselines | darktable-cli's references | Once it ships: its response, the values its invariants' tests hold, pinned at the release that ships it, and its renders on the corpus once [the baselines after the migration](#open-questions) are kept; each change to one a deliberate, reviewed decision with its size stated |
 
 - **Its tool is switched,** off on a new photo, so the default pipeline, the golden cases and Phase 1's exit test never run it.
 - **A retune after it ships is a new tool version,** and an edit made with an earlier version keeps that version's maths, so its baselines stay as they were.

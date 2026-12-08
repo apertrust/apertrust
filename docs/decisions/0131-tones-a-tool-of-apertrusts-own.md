@@ -39,10 +39,11 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 | Row | Control | Range and track | Step, decimals | Default |
 | --- | --- | --- | --- | --- |
 | Highlights | `highlights` | −2 to +2 EV | 0.01 EV, 2 | 0 |
-| Shadows | `shadows` | −2 to +2 EV | 0.01 EV, 2 | 0 |
+| Shadows | `shadows` | −3 to +3 EV | 0.01 EV, 2 | 0 |
 | Whites | `whites` | −2 to +2 EV | 0.01 EV, 2 | 0 |
 | Blacks | `blacks` | −2 to +2 EV | 0.01 EV, 2 | 0 |
 
+- **Shadows reaches ±3 EV,** the others ±2: the tuning spike found the maintainer's reference edits lifting the deepest shadows by up to 2.9 EV, and more range would buy little under the bound below. That range is to review.
 - **In EV,** as Exposure and the Tone equalizer are: each value is the shift in stops at the tones its slider is named for, so "+1 EV" means the same on every photo.
 - **Each control binds the parameter of its name,** unchanged; the tool owns all four, and none is fixed.
 - **Switched:** any write of a control turns it on, with the values it kept and its defaults for the rest; resetting one control leaves it on; the header's ↺ turns it off and clears its values; its rocker turns it off keeping them.
@@ -57,7 +58,7 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 
 **The guide,** what Highlights and Shadows read:
 
-- the input's linear Y, box-averaged into a grid of fixed size on its long edge, between 512 and 2,048 cells as the tuning spike sets it;
+- the input's linear Y, box-averaged into a grid of fixed size on its long edge, 1,024 cells as the tuning spike set it ([tools/tones.md](../tools/tones.md#version-1s-response));
 - smoothed on that linear Y by the tone equalizer's EIGF filter, which moves to `apertrust-color` as a helper two operations share ([0065](0065-names-and-crates.md)), in a move commit of its own;
 - then taken to log₂.
 - **Linear, not log, inside the filter:** the EIGF normalises its variance by the average times the value, so it is invariant to a gain on linear data, where Exposure acts, and not to the shift that gain makes in log₂ Y. Its floor on that product, 1e-6, reached where Y is about 1e-3, some 7.5 EV under middle grey, is the one place the invariance ends.
@@ -71,29 +72,29 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 **The four shifts:**
 
 - **Each shift is the slider's stops times a weight,** a smooth ramp from 0 to 1 over stops of tone. Every weight reads the guide or the pixel as it came in, and the four shifts add.
-- **Shadows and Highlights** are region shifts, their weights read on the guide at the pixel's place. Shadows is full below the median and fades to 0 at the median; Highlights is 0 at the median and rises to full above it.
+- **Shadows and Highlights** are region shifts, their weights read on the guide at the pixel's place. Shadows is full well below the median and fades to 0 a little above it, 1.5 EV in version 1, so its full move also lifts the median; Highlights is 0 at the median and rises to full above it. Shadows reaching past the median is to review.
 - **Inside a region** the shift is one gain, so its texture keeps its contrast; across an edge the shift changes over the guide's soft gradient, never as a rim.
-- **Whites and Blacks** are per-pixel shifts on the pixel's own log₂ Y. Whites moves the photo's top by its stops, its weight 0 until at least 0.5 EV above the median and full at the top, or past it where the top lies near the median (below), and tones above the top shift by the full amount. Blacks does the same downwards to the floor: up opens the deepest tones by a gain, with no veil; down deepens them toward the tone mapper's toe.
-- **Never reversing.** Since the shifts add, a tone's slope out against in is 1 plus each slider's stops times its weight's slope, so ramps that overlap are bounded together. Highlights and Whites overlap above the median, and Shadows and Blacks below it; Shadows and Highlights meet at the median without overlapping. **The bound,** at every log₂ Y value x:
-  - 2 EV × (|w_H′(x)| + |w_W′(x)|) < 1, for Highlights and Whites;
-  - 2 EV × (|w_S′(x)| + |w_B′(x)|) < 1, for Shadows and Blacks.
+- **Whites and Blacks** are per-pixel shifts on the pixel's own log₂ Y. Whites moves the photo's brightest tones, its weight 0 until at least 0.5 EV above the median and full from the top, or from further up where the top lies near the median, 7.5 EV above it in version 1 (below; version 1's in [tools/tones.md](../tools/tones.md#version-1s-response)), tones above that point shifting by the full amount and those between the top and it by part of it. Blacks does the same downwards from the floor: up opens the deepest tones by a gain, with no veil; down deepens them toward the tone mapper's toe.
+- **Never reversing.** Since the shifts add, a tone's slope out against in is 1 plus each slider's stops times its weight's slope, so ramps that overlap are bounded together, all of them wherever they overlap. Above the median Highlights, Whites and the end of Shadows overlap; below it Shadows and Blacks. **The bound,** at every log₂ Y value x, with R each slider's largest shift, the end of its range, summed over every ramp live at x:
+  - R_H × |w_H′(x)| + R_S × |w_S′(x)| + R_W × |w_W′(x)| < 1 above the median;
+  - R_S × |w_S′(x)| + R_B × |w_B′(x)| < 1 below it.
 
   The bound holds the curve each pixel follows at its guide value: pixels under the same guide never swap order. Highlights and Shadows read the guide, not the pixel, so two pixels under different guides, either side of an edge, follow different curves, and a dark pixel in a bright region may end brighter than a brighter pixel in a dark one, as in any local tone adjustment. The edge-aware guide keeps that to edges, and the no-rim row bounds the overshoot there.
-- **The widths follow from the bound, not the other way round.** A single ramp, whatever its shape, rises by 1 with its slope under ½, so it is more than 2 EV wide: the bare minimum. Two ramps may each be steep where the other is flat, so they may be narrower wherever their steep parts do not coincide. Where the top lies closer to the median than Whites' ramp needs, the ramp runs past the top, and Blacks' past the floor likewise.
-- **The spike sets the ramps' shapes, positions and widths within the bound,** and a CPU test holds every layout to it pointwise, sampled finely over the guide's range.
+- **The widths follow from the bound, not the other way round.** A single ramp, whatever its shape, rises by 1 with its slope under 1 / R, so it is more than R EV wide: the bare minimum, 2 EV for a slider of ±2. Ramps may each be steep where the others are flat, so they may be narrower wherever their steep parts do not coincide; ramps sharing the bound trade widths, a steeper Shadows asking for wider Highlights and Whites. Where the top lies closer to the median than Whites' ramp needs, the ramp runs past the top, and Blacks' past the floor likewise.
+- **The spike set the ramps' shapes, positions and widths within the bound** ([tools/tones.md](../tools/tones.md#version-1s-response)), and a CPU test, planned with the operation, holds every layout to it pointwise, sampled finely over the guide's range.
 - **The tone mapper's business:** Whites and Blacks move the photo's own top and floor in scene stops; where they land on screen is still the tone mapper's (AgX's white and black relative exposure, sigmoid's targets). Whites up pushes the top past the tone mapper's white, and Whites down pulls clipped highlights back inside it. Tones never reads or writes another tool's controls, so it works the same under every tone mapper.
 
 **Four passes:** the grid, the EIGF filter and the statistic, whole-image passes into scratch, then the main pass per pixel, which takes log₂ of the guide.
 
-- **A drag reruns the main pass alone:** none of the four sliders is in the guide's or the statistic's uniforms, so their results stay cached. The main pass is estimated at about 1.3 ms at the viewport's size on the Apple M4, before fusion; the spike measures it.
-- **A change upstream,** Exposure or White balance, reruns the guide on its fixed grid. At the fitted viewport, whose size is the window's, that cost does not grow with the photo's size; an export's box average still reads every pixel. The spike times it on the M4, the Radeon 780M and lavapipe.
+- **A drag reruns the main pass alone:** none of the four sliders is in the guide's or the statistic's uniforms, so their results stay cached. The main pass takes about 1.4 ms at a 2,400 × 1,600 viewport on the Apple M4, as any per-pixel pass does there, before fusion.
+- **A change upstream,** Exposure or White balance, reruns the guide on its fixed grid. At the fitted viewport, whose size is the window's, that cost does not grow with the photo's size; an export's box average still reads every pixel. On the M4 its passes take about 1 ms at a grid of 1,024; the Radeon 780M and lavapipe are still to measure.
 
 **Derivatives:** the kernel exports `tones_backward` and `tones_forward_diff`. The guide and the anchors are held constant (`no_diff`), as the tone equalizer's mask is; derivatives flow to the four sliders and the input's RGB, and the gradient check runs as for every operation.
 
 **Tuning and versions:**
 
 - **A spike first,** before any of the build: on about eight reference raws (backlit, a portrait, snow, night, foliage, a sunset, high-key, flat overcast), against the maintainer's reference edits of them, it sets the grid's size, the ramps' shapes, positions and widths within the bound, and the anchors' percentiles, and times the guide.
-- **Fixed as version 1 once 0.1 ships.** Its response tables are pinned then, the baseline for its maths.
+- **Fixed as version 1 once 0.1 ships.** Its response, L5's values, is pinned then, the baseline for its maths.
 - **A later retune is a new tool version.** The operation keeps each released response, chosen by a parameter its tool binds from the version an edit was made with, so an edit made with version 1 renders with version 1's maths for good. Version 1 has one response and no such parameter; it comes with the first retune.
 
 **Its place:** the Adjust tab. In the Default workspace, right after Exposure, the Tone equalizer staying in its place. In Essentials, Tones takes the Tone equalizer's place, which is then hidden there. Both planned, the workspaces' data files changing with the build ([0038](0038-the-side-panels-tabs-by-editing-stage.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)). Tones is the simple tool, and the Tone equalizer the depth one level down.
@@ -108,7 +109,8 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 - **Tones over the Tone equalizer and RGB levels:** Highlights and Shadows driving the tone equalizer's bands, Whites and Blacks RGB levels' white and black. No new kernel, and the processing already matched to darktable, but the tone equalizer's eighteen parameters and RGB levels' have their owners ([0004](0004-tools-for-people-operations-for-algorithms.md)): a second owner, a second instance outside layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), or Tones and the Tone equalizer as alternatives, one per edit. Shadows would write several bands, one control setting several parameters. The bands sit at fixed mask EV, so what counts as a highlight moves with Exposure, short of the mask compensations' setup; RGB levels' white is a linear scale, per channel or by a norm, which shifts colour; and the work splits across camera RGB 24 and working 43.
 - **Presets and actions on the Tone equalizer's page,** such as compress shadows and highlights or fill light: they fit every rule and change no processing, but they are not four sliders. darktable's own presets come with the presets' phase 2 regardless.
 - **Waiting for the migration's end:** the same design, missing 0.1.
-- **Fixed wide ramps,** each wide enough that the sum of the two ramps' steepest slopes keeps the bound wherever they lie: too soft, Shadows reaching its full effect only far below the median.
+- **Fixed wide ramps,** each wide enough that the sum of the ramps' steepest slopes keeps the bound wherever they lie: too soft, Shadows reaching its full effect only far below the median.
+- **Shadows fading to 0 at the median,** where Highlights starts, so the two never overlap: the maintainer's reference edits lift the median itself by 1 to 3 EV with their Shadows, which such a ramp cannot follow at any range; its mean error against them was about half again as large.
 - **Region shifts applied in turn,** Highlights reading the guide as Shadows has shifted it: the slopes would compose rather than add, and the bound that keeps tones in order would depend on the sliders' values.
 - **Fixed placement,** each slider's weights at fixed stops around middle grey: what counts as a highlight moves with Exposure, and Highlights reaches too little on a low-contrast photo. Adapted to each photo's median, top and floor, the sliders need no setup.
 - **Anchors from the full-resolution image:** a small specular would move the top, and with it what Whites and Highlights reach.
