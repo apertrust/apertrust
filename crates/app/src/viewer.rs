@@ -596,13 +596,7 @@ impl App {
             cursors::Press::Pan
         );
         let image = self.mirror.photo.image();
-        let marks = crop::shown_marks(
-            self.mirror.photo_modes.marks(),
-            self.mirror.photo_modes.active(),
-            &self.mirror.values,
-            &self.shell.tool_settings,
-            &image,
-        );
+        let marks = crop::shown_marks(&self.mirror, &self.shell.tool_settings);
         let marks = &*marks;
         let on = adjust::Adjusting {
             adjust,
