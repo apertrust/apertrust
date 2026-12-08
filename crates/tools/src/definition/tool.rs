@@ -218,6 +218,12 @@ pub struct ProcessingDefinition {
     /// with a fallback; none for a tool whose follow writes go to controls with rows, as
     /// Colour calibration's. Rotate and perspective lists its margins and `cropmode`.
     pub followed: &'static [Followed],
+    /// The other tools' actions it follows (decision 27; `docs/tools/README.md`, rule 13):
+    /// after each, its [`crate::ProcessingTool::after_action`] writes its own controls in
+    /// the same change, as darktable's crop moves its margins after orientation's buttons.
+    /// Never one of its own actions, which [`Self::check`] refuses. Crop lists Orientation's
+    /// four turns; none for every other tool.
+    pub follows_actions: &'static [ActionRef],
 }
 
 /// A control a tool's follow writes, declared (decision 126; [`ProcessingDefinition::followed`]).
@@ -238,6 +244,15 @@ pub struct Followed {
 pub struct Published {
     pub tool: &'static str,
     pub id: &'static str,
+}
+
+/// Another tool's action a tool follows ([`ProcessingDefinition::follows_actions`];
+/// decision 27): the acting tool's id and the action's, one of its
+/// [`ProcessingDefinition::own_actions`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActionRef {
+    pub tool: &'static str,
+    pub action: &'static str,
 }
 
 /// One of the tool's colour pickers (decision 79; `docs/pickers.md`, Declaring

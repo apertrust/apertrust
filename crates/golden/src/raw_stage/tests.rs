@@ -52,6 +52,7 @@ fn test_raw(width: u32, height: u32, values: Vec<u16>) -> RawImage {
         color_matrices: Vec::new(),
         dng_color: None,
         linear_response_limit: None,
+        user_crop: None,
         orientation: Orientation::Normal,
         exposure_bias: None,
         iso: None,

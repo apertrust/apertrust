@@ -215,6 +215,7 @@ mod tests {
             color_matrices: Vec::new(),
             dng_color: None,
             linear_response_limit: None,
+            user_crop: None,
             orientation: Orientation::Normal,
             exposure_bias: None,
             iso: None,

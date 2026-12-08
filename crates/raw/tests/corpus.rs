@@ -162,8 +162,12 @@ fn fingerprint(raw: &RawImage) -> String {
         })
         .collect();
     let black = &raw.black_level;
+    // Only a DNG whose DefaultUserCrop darktable keeps adds one, so no other line moves.
+    let user_crop = raw.user_crop.map_or(String::new(), |crop| {
+        format!(" | user crop {}", numbers(&crop))
+    });
     format!(
-        "{} {} | alias {} | iso {} | {}x{}x{} {kind} {hash:016x} | active {} crop {} masked {} | cfa {cfa} | black {}x{} {} | white {:?} | wb {} | matrices {} | {:?}",
+        "{} {} | alias {} | iso {} | {}x{}x{} {kind} {hash:016x} | active {} crop {} masked {} | cfa {cfa} | black {}x{} {} | white {:?} | wb {} | matrices {} | {:?}{user_crop}",
         raw.camera.make,
         raw.camera.model,
         raw.camera.alias,

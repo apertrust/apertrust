@@ -199,23 +199,19 @@ fn a_tool_s_registry_action_runs_as_its_button_does() {
     };
     assert_eq!((tool, action), ("flip", "rotate_cw"));
     let image = mirror.photo.image();
-    let read = tool_panel::line_rows::published(
+    let writes = tool_panel::line_rows::action_writes(
         mirror.tools(),
         &mirror.values.tools,
         tool,
         action,
-        &image,
-    );
-    let writes = tool_panel::line_rows::action_writes(
-        mirror.tools(),
-        tool,
-        action,
         &values,
-        &read,
         &image,
         false,
     );
-    let written: Vec<&str> = writes.iter().map(|(control, _)| control).collect();
+    let [("flip", written)] = &writes[..] else {
+        panic!("{writes:?}");
+    };
+    let written: Vec<&str> = written.iter().map(|(control, _)| control).collect();
     assert_eq!(written, ["orientation"], "{writes:?}");
 }
 

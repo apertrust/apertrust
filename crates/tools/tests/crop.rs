@@ -17,8 +17,8 @@
 //! Crop's invariants (`docs/tools/crop.md`, Invariants), one test per row, each named
 //! after its row: a switched tool's (decision 32), X0 off, X1 the first step, X2 moved
 //! and reset, X3 the order, X4 the darktable match, X6 identity margins, X7 on at
-//! darktable's defaults; then X8 to X13, the flip, the margins' ranges, Size, the Aspect
-//! options, a typed ratio and the flip's button. X5, on a layer, comes with layers; X13's
+//! darktable's defaults; then X8 to X15, the flip, the margins' ranges, Size, the Aspect
+//! options, a typed ratio, the flip's button, a DNG's user crop and Orientation's turns. X5, on a layer, comes with layers; X13's
 //! key and X12's field in its error state are the app's
 //! (`crates/app/src/tests/crop.rs`). The small raw and the synthetic sweep run on CI's
 //! software GPUs, the rest on the CPU. The raw.pixls.us corpus runs locally, with
@@ -53,10 +53,10 @@ use apertrust_tools::processing::crop::frame::{
     PAIR, POSITIVE, aspect, aspect_apply, commit_box, frame_of,
 };
 use apertrust_tools::processing::crop::{
-    ASPECT, ASPECTS, CROP, Crop, FLIP, HEIGHT, RATIO_D, RATIO_N, WHOLE, WIDTH, edges,
+    ASPECT, ASPECTS, CROP, Crop, FLIP, HEIGHT, RATIO_D, RATIO_N, WHOLE, WIDTH, edges, exported,
 };
-use apertrust_tools::processing::orientation::{ORIENTATION, Orientation};
-use apertrust_tools::{ControlValue, Controls, ProcessingTool, PublishedValues, TOOLS};
+use apertrust_tools::processing::orientation::{self, ORIENTATION, Orientation};
+use apertrust_tools::{ControlValue, Controls, ProcessingTool, PublishedValues, TOOLS, check};
 
 use common::{Bench, exact, small_raw, sweep};
 use switched::{Frame, Rows};
@@ -681,4 +681,200 @@ fn x13_the_flip_s_button_shows_the_frame_s_way_up() {
     }
     let shortcuts = TOOL.definition().tool.shortcuts;
     assert!(shortcuts.iter().any(|s| s.action == FLIP && s.key == "X"));
+}
+
+// X14: a DNG's user crop.
+
+/// A DNG's context of 6000 × 4000 whose DefaultUserCrop keeps 0.1, 0.05, 0.9, 0.95, top,
+/// left, bottom and right, as `apertrust-raw` reads it after darktable's checks.
+fn dng() -> ImageContext {
+    let mut image = photo(6000, 4000);
+    image.camera.as_mut().unwrap().user_crop = Some([0.1, 0.05, 0.9, 0.95]);
+    image
+}
+
+/// The user crop's edges, left, top, right and bottom.
+const USER_CROP: [f32; 4] = [0.05, 0.1, 0.95, 0.9];
+
+/// Off, untouched or turned off, crop is not planned, so the photo renders whole, as
+/// darktable's does with its module off; the tool's defaults, made explicit, bind the
+/// operation's own, the user crop.
+#[test]
+fn x14_off_a_dng_with_a_user_crop_renders_whole() {
+    let image = dng();
+    assert_eq!(bound(&Edit::default(), &image), None);
+    let mut edit = Edit::default();
+    set_following(&mut edit, "cx", 20.0, &image);
+    edit.enable(TOOL, false).unwrap();
+    assert_eq!(bound(&edit, &image), None);
+    let problems = check::switched_defaults(TOOL, OPERATIONS, &image);
+    assert!(problems.is_empty(), "{problems:?}");
+    let defaults = CropOperation.defaults(&image);
+    close(
+        ["cx", "cy", "cw", "ch"].map(|name| defaults.float(name)),
+        USER_CROP,
+        "the operation's defaults",
+    );
+}
+
+/// Turned on by its first write, the remembered terms as the app writes them, the frame
+/// starts at the user crop: whole in Freehand, its margins unwritten so the operation
+/// keeps its own exactly; fitted to 3:2 by the follow writes, as darktable's `gui_update`
+/// and `_commit_box` fit it, restated in `frame.rs`.
+#[test]
+fn x14_turned_on_the_frame_starts_at_a_dng_s_user_crop() {
+    let image = dng();
+    let mut freehand = Edit::default();
+    let mut terms = Controls::new();
+    terms.set(RATIO_D, ControlValue::Number(0.0));
+    terms.set(RATIO_N, ControlValue::Number(0.0));
+    set_together(&mut freehand, &terms, &image);
+    assert!(freehand.is_on(TOOL));
+    close(frame(&freehand, &image), USER_CROP, "Freehand");
+    // The planner's parameters: what the binding sets over the operation's defaults.
+    let set = switched::bound(&freehand, CROP, &image).unwrap();
+    let schema = CropOperation.schema();
+    let params = schema.resolve_over(&CropOperation.defaults(&image), &set);
+    assert_eq!(
+        apertrust_operations::crop::frame(&params.unwrap()),
+        USER_CROP
+    );
+
+    let mut at_3_2 = Edit::default();
+    terms.set(RATIO_D, ControlValue::Number(3.0));
+    terms.set(RATIO_N, ControlValue::Number(2.0));
+    set_together(&mut at_3_2, &terms, &image);
+    let stage = [6000, 4000];
+    let aspect = aspect([3, 2], stage, stage);
+    let applied = aspect_apply(frame_of(USER_CROP), FrameGrab::HORIZONTAL, aspect, stage);
+    let expected = commit_box(applied, [3, 2], stage);
+    assert_ne!(expected, USER_CROP);
+    close(frame(&at_3_2, &image), expected, "3:2");
+}
+
+/// The tool's reset brings the margins back to the user crop and turns it off, as a reset
+/// to darktable's defaults does.
+#[test]
+fn x14_the_reset_brings_a_dng_s_user_crop_back_and_turns_the_tool_off() {
+    let image = dng();
+    let mut edit = Edit::default();
+    set_following(&mut edit, "cx", 20.0, &image);
+    set_following(&mut edit, "ch", 30.0, &image);
+    assert_ne!(frame(&edit, &image), USER_CROP);
+    edit.reset_tool(TOOL);
+    assert!(!edit.is_on(TOOL));
+    close(frame(&edit, &image), USER_CROP, "reset");
+    assert_eq!(bound(&edit, &image), None);
+}
+
+// X15: Orientation's turns.
+
+/// `window`, x, y, width and height on the input `turned` gives after Orientation's
+/// `action`, mapped back onto the input before it, `stage` wide and high.
+fn turned_back([x, y, w, h]: [u32; 4], action: &str, [width, height]: [u32; 2]) -> [u32; 4] {
+    match action {
+        "flip_horizontally" => [width - x - w, y, w, h],
+        "flip_vertically" => [x, height - y - h, w, h],
+        // A point (u, v) turns to (height − v, u).
+        "rotate_cw" => [y, height - x - w, h, w],
+        // A point (u, v) turns to (v, width − u).
+        "rotate_ccw" => [width - y - h, x, h, w],
+        _ => unreachable!("{action}"),
+    }
+}
+
+/// After each of Orientation's four actions, run as the app runs it, the turn's change
+/// with Crop's writes after it, the frame covers the same part of the photo as before:
+/// the export's window on the turned input, mapped back, is the window before, within the
+/// window's truncation to whole pixels and an exact aspect's alignment. The writes are
+/// every margin, so the follow writes leave them as `_crop_handle_flip` gives them.
+#[test]
+fn x15_orientation_s_turns_keep_the_frame_on_the_same_part_of_the_photo() {
+    for stage in [[6000, 4000], [4000, 6000]] {
+        let image = photo(stage[0], stage[1]);
+        for (ratio, margin) in [
+            (Some(terms("ratio_3_2")), ("cx", 12.0)),
+            (Some(terms("ratio_16_9")), ("cy", 7.0)),
+            (Some(terms("freehand")), ("cw", 23.0)),
+            (None, ("ch", 31.0)),
+        ] {
+            let mut edit = sized(&image, ratio, margin);
+            set_following(&mut edit, "cx", 4.0, &image);
+            let values = every(&edit, &image);
+            let before = exported(&values, &image);
+            let (aligners, exact) = match ratio {
+                Some([d, n]) => reduce_aligners(d, n),
+                None => ([1, 1], false),
+            };
+            let slack = 1 + if exact {
+                aligners[0].max(aligners[1]) as u32
+            } else {
+                0
+            };
+            for action in orientation::ACTIONS {
+                let quarter = action.starts_with("rotate");
+                let after_stage = if quarter { [stage[1], stage[0]] } else { stage };
+                let turned_image = photo(after_stage[0], after_stage[1]);
+                // None where the frame comes back as it was, a mirror of a centred one.
+                let writes = (TOOL.after_action(orientation::FLIP, action, &values, &image))
+                    .unwrap_or_default();
+                let mut turned = edit.clone();
+                if !writes.is_empty() {
+                    set_together(&mut turned, &writes, &turned_image);
+                }
+                assert_eq!(every(&turned, &turned_image), {
+                    let mut expected = values.clone();
+                    for (control, value) in writes.iter() {
+                        expected.set(control, value.clone());
+                    }
+                    expected
+                });
+                let after = exported(&every(&turned, &turned_image), &turned_image);
+                let back = turned_back(after, action, stage);
+                for (a, b) in back.iter().zip(before) {
+                    assert!(
+                        a.abs_diff(b) <= slack,
+                        "{ratio:?} {margin:?} on {stage:?}, {action}: {back:?}, before {before:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// On a DNG, Crop turned on at its user crop and left there turns from those margins, its
+/// defaults (X14), as `_crop_handle_flip` moves darktable's parameters, which start at it:
+/// a quarter turn clockwise gives Left Bottom's, Right Top's, Top Left's and Bottom Right's.
+#[test]
+fn x15_a_turn_moves_a_dng_s_user_crop_with_the_photo() {
+    let image = dng();
+    let mut edit = Edit::default();
+    let mut freehand = Controls::new();
+    freehand.set(RATIO_D, ControlValue::Number(0.0));
+    freehand.set(RATIO_N, ControlValue::Number(0.0));
+    set_together(&mut edit, &freehand, &image);
+    close(frame(&edit, &image), USER_CROP, "before");
+    let values = every(&edit, &image);
+    let writes = TOOL.after_action(orientation::FLIP, "rotate_cw", &values, &image);
+    let mut turned_image = photo(4000, 6000);
+    turned_image.camera = image.camera.clone();
+    set_together(&mut edit, &writes.unwrap(), &turned_image);
+    close(frame(&edit, &turned_image), [0.1, 0.05, 0.9, 0.95], "after");
+}
+
+/// With Crop's frame whole, untouched or reset, Orientation's turns write nothing, so it
+/// stays off.
+#[test]
+fn x15_a_whole_frame_turns_with_no_write() {
+    let image = photo(6000, 4000);
+    let mut reset = sized(&image, Some(terms("ratio_3_2")), ("cx", 10.0));
+    reset.reset_tool(TOOL);
+    for edit in [Edit::default(), reset] {
+        assert!(!edit.is_on(TOOL));
+        let values = every(&edit, &image);
+        for action in orientation::ACTIONS {
+            let writes = TOOL.after_action(orientation::FLIP, action, &values, &image);
+            assert_eq!(writes, None, "{action}");
+        }
+    }
 }

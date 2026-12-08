@@ -97,6 +97,7 @@ mod clipping_warnings;
 mod context_menus;
 mod crop;
 mod crop_frame;
+mod crop_turns;
 mod cursor_well;
 mod customising;
 mod dialog_windows;

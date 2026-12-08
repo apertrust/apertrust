@@ -70,49 +70,23 @@ fn a_button_s_writes_are_one_change() {
     let image = testing::image();
     let values = Orientation.defaults(&image);
     let orientation: &[&dyn ProcessingTool] = &[&Orientation];
-    let read = PublishedValues::new();
+    let writes = |tools, tool, action, view_only| {
+        action_writes(tools, &[], tool, action, &values, &image, view_only)
+    };
+    let rotated = writes(orientation, "flip", "rotate_cw", false);
+    let [(tool, rotated)] = &rotated[..] else {
+        panic!("{rotated:?}");
+    };
+    assert_eq!(*tool, "flip");
     assert_eq!(
-        action_writes(
-            orientation,
-            "flip",
-            "rotate_cw",
-            &values,
-            &read,
-            &image,
-            false
-        )
-        .iter()
-        .collect::<Vec<_>>(),
+        rotated.iter().collect::<Vec<_>>(),
         [("orientation", &ControlValue::Choice(6))]
     );
-    assert!(
-        action_writes(
-            orientation,
-            "flip",
-            "rotate_cw",
-            &values,
-            &read,
-            &image,
-            true
-        )
-        .is_empty()
-    );
-    assert!(action_writes(orientation, "flip", "spin", &values, &read, &image, false).is_empty());
-    assert!(
-        action_writes(
-            orientation,
-            "exposure",
-            "rotate_cw",
-            &values,
-            &read,
-            &image,
-            false
-        )
-        .is_empty()
-    );
-    let twice: &[&dyn ProcessingTool] = &[&Twice];
-    let writes = action_writes(twice, "flip", "rotate_cw", &values, &read, &image, false);
-    let written: Vec<&str> = writes.iter().map(|(control, _)| control).collect();
+    assert!(writes(orientation, "flip", "rotate_cw", true).is_empty());
+    assert!(writes(orientation, "flip", "spin", false).is_empty());
+    assert!(writes(orientation, "exposure", "rotate_cw", false).is_empty());
+    let twice = writes(&[&Twice], "flip", "rotate_cw", false);
+    let written: Vec<&str> = twice[0].1.iter().map(|(control, _)| control).collect();
     assert_eq!(written, ["first", "second"]);
 }
 
@@ -209,27 +183,23 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
 fn set_from_above_is_sent_as_one_change() {
     let mut values = values(&untouched(&Agx));
     values.set("red_inset", ControlValue::Number(20.0));
+    let image = testing::image();
     let writes = action_writes(
         &[&Agx],
+        &[],
         "agx",
         "set_from_above",
         &values,
-        &PublishedValues::new(),
-        &testing::image(),
+        &image,
         false,
     );
+    let [("agx", writes)] = &writes[..] else {
+        panic!("{writes:?}");
+    };
     assert_eq!(writes.iter().count(), 8);
     assert_eq!(writes.get("red_outset"), Some(&ControlValue::Number(20.0)));
     // Nothing on a photo open for viewing only.
-    let viewing = action_writes(
-        &[&Agx],
-        "agx",
-        "set_from_above",
-        &values,
-        &PublishedValues::new(),
-        &testing::image(),
-        true,
-    );
+    let viewing = action_writes(&[&Agx], &[], "agx", "set_from_above", &values, &image, true);
     assert!(viewing.is_empty());
 }
 
@@ -305,21 +275,21 @@ fn reset_primaries_opens_its_menu_and_smooth_sends_its_writes() {
     else {
         panic!("{:?}", harness.state().changes);
     };
+    let image = testing::image();
     let writes = action_writes(
         &[&Agx],
+        &[],
         "agx",
         "primaries_smooth",
         &values,
-        &PublishedValues::new(),
-        &testing::image(),
+        &image,
         false,
     );
-    let image = testing::image();
     let read = PublishedValues::new();
     let smooth = Agx
         .action("primaries_smooth", &values, &read, &image)
         .unwrap();
-    assert_eq!(writes, smooth);
+    assert_eq!(writes, [("agx", smooth)]);
 }
 
 /// AgX's Primaries tab, Reset primaries' menu button and Set from above at Reverse
@@ -364,14 +334,22 @@ fn read_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     let e = read.get(&fact).unwrap();
     assert!((e - 0.3).abs() < 1e-6, "{e}");
     let values = values(&states[0]);
-    let writes = action_writes(tools, "agx", "read_exposure", &values, &read, &image, false);
+    let writes = action_writes(
+        tools,
+        &states,
+        "agx",
+        "read_exposure",
+        &values,
+        &image,
+        false,
+    );
     let scaling = 1.0 + values.number("dynamic_range_scaling") / 100.0;
     let black = (-8.0 + 0.5 * e) * scaling;
     let white = ((4.0 + 0.8 * f64::from(e)) * f64::from(scaling)) as f32;
     let mut expected = apertrust_tools::Controls::new();
     expected.set("range_black_relative_ev", ControlValue::Number(black));
     expected.set("range_white_relative_ev", ControlValue::Number(white));
-    assert_eq!(writes, expected);
+    assert_eq!(writes, [("agx", expected)]);
     // Only what an action declares it reads: nothing for Set from above.
     let none = published(tools, &states, "agx", "set_from_above", &image);
     assert_eq!(none, PublishedValues::new());

@@ -53,6 +53,7 @@ static RIVAL: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
     controls: &[Control {
         id: "amount",
         kind: ControlKind::Number {
@@ -182,6 +183,7 @@ static LISTS: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
     controls: &[
         Control {
             id: "mode",

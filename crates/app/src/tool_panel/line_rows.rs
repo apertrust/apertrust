@@ -128,28 +128,65 @@ pub fn published(
     read
 }
 
-/// What a button's action sends, as one `SetControls`: each control `tool`'s action
-/// writes on `values`, the values shown, and `read`, the facts it reads ([`published`]),
-/// so several writes are one change and one history step, the tool's follow writes run
-/// once over them all. Nothing on a photo open for viewing only, nor for a tool or action
-/// the tools do not have.
+/// What a button's action sends, as one change: each control `tool`'s action writes on
+/// `values`, the values shown, and the facts it reads ([`published`]), one `SetControls`,
+/// so several writes are one history step, the tool's follow writes run once over them
+/// all; then the writes of each tool that follows the action
+/// ([`apertrust_tools::ProcessingDefinition::follows_actions`]; decision 27), from the
+/// values `states` show for it before the action, each tool's in a `SetControls` of its
+/// own, in the same change. Each tool runs on `photo` with its own stage. A tool that is
+/// off follows nothing, since its write would turn it on, and so does one whose code
+/// panics: the tool's code never takes the UI thread down. Nothing on a photo open for
+/// viewing only, nor for a tool or action the tools do not have.
 pub fn action_writes(
     tools: &[&dyn ProcessingTool],
+    states: &[ToolState],
     tool: &str,
     action: &str,
     values: &Controls,
-    read: &PublishedValues,
-    image: &ImageContext,
+    photo: &ImageContext,
     view_only: bool,
-) -> Controls {
+) -> Vec<(&'static str, Controls)> {
     if view_only {
-        return Controls::new();
+        return Vec::new();
     }
+    let image_of = |id: &str| {
+        let state = states.iter().find(|state| state.tool == id);
+        photo
+            .with_stage(state.and_then(|state| state.stage))
+            .into_owned()
+    };
     let found = tools
         .iter()
         .find(|found| found.definition().tool.id == tool);
-    let writes = found.and_then(|found| found.action(action, values, read, image));
-    writes.unwrap_or_default()
+    let Some(found) = found else {
+        return Vec::new();
+    };
+    let read = published(tools, states, tool, action, photo);
+    let Some(own) = found.action(action, values, &read, &image_of(tool)) else {
+        return Vec::new();
+    };
+    let mut writes = vec![(found.definition().tool.id, own)];
+    for follower in tools {
+        let definition = follower.definition();
+        let follows = (definition.follows_actions.iter())
+            .any(|found| found.tool == tool && found.action == action);
+        let state = states.iter().find(|state| state.tool == definition.tool.id);
+        let Some(state) = state.filter(|state| follows && state.enabled) else {
+            continue;
+        };
+        let shown = crate::mirror::pending::values(state);
+        let image = image_of(definition.tool.id);
+        let after = catch_unwind(AssertUnwindSafe(|| {
+            follower.after_action(tool, action, &shown, &image)
+        }));
+        if let Ok(Some(after)) = after
+            && !after.is_empty()
+        {
+            writes.push((definition.tool.id, after));
+        }
+    }
+    writes
 }
 
 /// An end item's promise followed by why it is drawn disabled: what it runs comes in a

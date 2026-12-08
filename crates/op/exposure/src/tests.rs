@@ -58,6 +58,7 @@ fn raw(cfa: bool, exposure_bias: f32) -> ImageContext {
             exposure_bias,
             iso: 0.0,
             linear_response_limit: 1.0,
+            user_crop: None,
             lens_correction: None,
             highlight_preservation: 0.0,
             focal_length: 0.0,

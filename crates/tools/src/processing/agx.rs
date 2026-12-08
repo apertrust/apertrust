@@ -704,6 +704,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
 };
 
 /// Every parameter of `agx`: the tool is darktable's and owns them all, each with its

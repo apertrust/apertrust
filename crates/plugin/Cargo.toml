@@ -17,5 +17,9 @@ apertrust-base.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+# The serde default test of the image context's camera.
+serde_json.workspace = true
+
 [lints]
 workspace = true

@@ -39,27 +39,47 @@ impl App {
     /// both terms before it applies the aspect, and shows each at once, kept, until a report
     /// includes it.
     fn set_controls(&mut self, tool: &'static str, writes: &Controls, ctx: &egui::Context) {
-        if writes.is_empty() {
-            return;
-        }
-        let values = (writes.iter())
-            .map(|(control, value)| (control.to_owned(), value.clone()))
+        self.set_tools_controls(vec![(tool, writes.clone())], ctx);
+    }
+
+    /// Sends `writes`, each several of a tool's controls, as one change: one tool's as its
+    /// [`Command::SetControls`], several tools' as one `Step` of them, a step of each tool
+    /// in one batch, as an action and the tools that follow it write (decision 27); each
+    /// shown at once, kept, until a report includes it.
+    fn set_tools_controls(&mut self, writes: Vec<(&'static str, Controls)>, ctx: &egui::Context) {
+        let writes: Vec<_> = (writes.into_iter())
+            .filter(|(_, controls)| !controls.is_empty())
             .collect();
-        let command = Command::SetControls {
-            tool: tool.to_owned(),
-            values,
+        let mut commands: Vec<Command> = (writes.iter())
+            .map(|(tool, controls)| Command::SetControls {
+                tool: (*tool).to_owned(),
+                values: (controls.iter())
+                    .map(|(control, value)| (control.to_owned(), value.clone()))
+                    .collect(),
+            })
+            .collect();
+        let command = match commands.len() {
+            0 => return,
+            1 => commands.remove(0),
+            _ => Command::Step {
+                source: StepSource::You,
+                note: None,
+                commands,
+            },
         };
         let number = self.send_edit(command, ctx);
-        for (control, value) in writes.iter() {
-            let value = value.clone();
-            self.pend(
-                number,
-                Pending::Control {
-                    tool,
-                    control,
-                    value,
-                },
-            );
+        for (tool, controls) in &writes {
+            for (control, value) in controls.iter() {
+                let value = value.clone();
+                self.pend(
+                    number,
+                    Pending::Control {
+                        tool,
+                        control,
+                        value,
+                    },
+                );
+            }
         }
     }
 
@@ -264,8 +284,8 @@ impl App {
     }
 
     /// darktable's button `action` of `tool`, run on `values`, the values shown: the
-    /// controls it writes, sent as one change whose follow writes run once over them all,
-    /// shown at once as a slider's is.
+    /// controls it writes, and those of the tools that follow it, sent as one change whose
+    /// follow writes run once over each tool's, shown at once as a slider's is.
     fn run_action(
         &mut self,
         tool: &'static str,
@@ -276,28 +296,21 @@ impl App {
         let PhotoState::Open(photo) = &self.mirror.photo else {
             return;
         };
-        let image = self.mirror.tool_image(tool);
         let mut values = values.clone();
         crop::in_place(tool, &mut values, &self.shell.tool_settings);
-        // The facts it reads, from the publishing tools as the mirror shows them, so
-        // a button and its registry action, which both come here, read the same.
-        let read = tool_panel::line_rows::published(
+        // The facts it reads come from the publishing tools as the mirror shows them, and
+        // the tools that follow it work from theirs, so a button and its registry action,
+        // which both come here, write the same.
+        let writes = tool_panel::line_rows::action_writes(
             self.mirror.tools(),
             &self.mirror.values.tools,
             tool,
             action,
-            &photo.image,
-        );
-        let writes = tool_panel::line_rows::action_writes(
-            self.mirror.tools(),
-            tool,
-            action,
             &values,
-            &read,
-            &image,
+            &photo.image,
             self.view_only(),
         );
-        self.set_controls(tool, &writes, ctx);
+        self.set_tools_controls(writes, ctx);
     }
 
     /// `text`, typed in `tool`'s preset row `preset`: what the tool parses it into, sent as

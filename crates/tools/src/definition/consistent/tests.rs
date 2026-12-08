@@ -15,10 +15,11 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, Coordinate,
-    Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group, GroupKind,
-    LineStart, Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Row,
-    Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
+    ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
+    Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
+    GroupKind, LineStart, Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef,
+    Reset, Row, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track, View,
+    Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -977,6 +978,33 @@ fn a_tool_publishes_each_fact_once() {
     assert_eq!(publishing(&["Level"]), Err(DefinitionError::Id("Level")));
 }
 
+/// A tool follows other tools' actions, never one of its own, whose writes are the
+/// action's (decision 27).
+#[test]
+fn a_tool_follows_no_action_of_its_own() {
+    let following = |follows_actions: &'static [ActionRef]| {
+        ProcessingDefinition {
+            follows_actions,
+            ..DEFINITION
+        }
+        .check()
+    };
+    const OTHER: ActionRef = ActionRef {
+        tool: "flip",
+        action: "rotate_cw",
+    };
+    const OWN: ActionRef = ActionRef {
+        tool: "look",
+        action: "rotate_cw",
+    };
+    assert_eq!(DEFINITION.tool.id, OWN.tool);
+    assert_eq!(following(&[OTHER]), Ok(()));
+    assert_eq!(
+        following(&[OTHER, OWN]),
+        Err(DefinitionError::FollowsItself("rotate_cw"))
+    );
+}
+
 /// A choice's and a setting's end items wait for decision 107's next steps.
 #[test]
 fn a_choice_and_a_setting_take_no_end_item_yet() {
@@ -1877,6 +1905,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         publishes: &[],
         adjust: &[],
         followed: &[],
+        follows_actions: &[],
         controls: &CONTROLS[..1],
         preset_rows: &[],
         views: &[],
@@ -1965,6 +1994,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         publishes: &[],
         adjust: &[],
         followed: &[],
+        follows_actions: &[],
         controls,
         preset_rows: &[],
         views: &[],

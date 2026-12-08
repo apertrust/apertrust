@@ -208,6 +208,7 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    follows_actions: &[],
     controls: &[
         Control {
             id: "strength",

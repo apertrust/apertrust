@@ -22,12 +22,15 @@
 //! collapsible group of four sliders.
 //!
 //! It drives `crop`, which an unedited photo does not run, and is switched (decision
-//! 32): off until a command writes a control, then on with darktable's defaults. It owns
+//! 32): off until a command writes a control, then on with darktable's defaults, its
+//! margins a DNG's user crop where the photo has one, else the whole frame. It owns
 //! every parameter of `crop`, each a control under its field name: the margins stored as
 //! their sliders show them, each in percent from its own edge, and the aspect's two
 //! terms, which the Aspect row and the flip write. darktable's `gui_changed` and aspect
 //! callback hold the frame at the aspect: its follow writes, through the frame's maths in
-//! `frame.rs`, on crop's input ([`ImageContext::stage`], `reads_stage`).
+//! `frame.rs`, on crop's input ([`ImageContext::stage`], `reads_stage`). Orientation's four
+//! turns move the margins with the photo, as darktable's `_crop_handle_flip` does: its
+//! writes after another tool's action ([`turned`], decision 27).
 //!
 //! The last aspect chosen, darktable's `plugins/darkroom/crop/ratio_d` and `_n`, which
 //! darktable writes into a new crop at −1:−1, is a setting of the app's (`REMEMBERED`):
@@ -41,12 +44,13 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup,
-    End, Face, Field, FieldOf, Fields, Gesture, Group, GroupKind, ModeEnd, PresetRow,
+    ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, CursorDef,
+    CursorGroup, End, Face, Field, FieldOf, Fields, Gesture, Group, GroupKind, ModeEnd, PresetRow,
     ProcessingDefinition, Row, Separator, SettingRow, ShortcutDef, Slider, Surface, Tab,
     ToolCursor, ToolDefinition, Track, Unit,
 };
 use crate::photo_modes::{FrameGrab, Mark, OperationGesture, Stage};
+use crate::processing::orientation;
 use crate::{
     Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Range, Setting,
     ToolValues, Typed, slider_step,
@@ -238,6 +242,21 @@ const CURSOR: ToolCursor = ToolCursor {
     mode: MODE,
 };
 
+/// Orientation's four buttons, which move the frame with the photo (`flip.c:525-594`).
+static TURNS: [ActionRef; 4] = [
+    turn(orientation::ACTIONS[0]),
+    turn(orientation::ACTIONS[1]),
+    turn(orientation::ACTIONS[2]),
+    turn(orientation::ACTIONS[3]),
+];
+
+const fn turn(action: &'static str) -> ActionRef {
+    ActionRef {
+        tool: orientation::FLIP,
+        action,
+    }
+}
+
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         cursors: &[CURSOR],
@@ -297,6 +316,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         guides: Some(SHOW_GUIDES),
     }],
     followed: &[],
+    follows_actions: &TURNS,
 };
 
 /// Every parameter of `crop`.
@@ -376,6 +396,26 @@ pub fn exported(values: &Controls, image: &ImageContext) -> [u32; 4] {
     window(input(image), edges(values), ratio(values), true)
 }
 
+/// The margins, as their sliders show them, left, right, top and bottom ([`MARGINS`]),
+/// after Orientation's `action` turned or mirrored crop's input, so the frame keeps the
+/// same part of the photo: darktable's `_crop_handle_flip` (`crop.c:1235-1250`), which
+/// maps the operation's fractions, here each margin taking the one of the edge that turns
+/// to its own, so a turn and its inverse give the margins back exactly. `None` for an
+/// action that is no turn or mirror.
+pub fn turned([left, right, top, bottom]: [f32; 4], action: &str) -> Option<[f32; 4]> {
+    Some(match action {
+        // `cx = 1 - cw`, `cw = 1 - cx`.
+        "flip_horizontally" => [right, left, top, bottom],
+        // `cy = 1 - ch`, `ch = 1 - cy`.
+        "flip_vertically" => [left, right, bottom, top],
+        // `cx = 1 - ch`, `ch = cw`, `cw = 1 - cy`, `cy = cx`.
+        "rotate_cw" => [bottom, top, left, right],
+        // `cx = cy`, `cy = 1 - cw`, `cw = ch`, `ch = 1 - cx`.
+        "rotate_ccw" => [top, bottom, right, left],
+        _ => return None,
+    })
+}
+
 /// The writes that move the margins `values` hold to `edges`, each one that differs by
 /// more than darktable's 1e-6 of a fraction (`_commit_box`'s `feqf`), but `kept`, the
 /// control the change set.
@@ -421,6 +461,22 @@ fn at_aspect(values: &Controls, grab: FrameGrab, image: &ImageContext) -> Option
 impl ProcessingTool for Crop {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
+    }
+
+    /// The definition's, but the margins start at a DNG's user crop, as the operation's
+    /// defaults do (darktable's `reload_defaults`), each shown from its own edge: Left the
+    /// user crop's left by 100, Right 100 less its right by 100, and so on. This crate
+    /// cannot call the operation's own, so it is restated here; the tool's tests check
+    /// the two agree.
+    fn defaults(&self, image: &ImageContext) -> Controls {
+        let mut defaults = DEFINITION.defaults();
+        let user_crop = image.camera.as_ref().and_then(|camera| camera.user_crop);
+        if let Some([top, left, bottom, right]) = user_crop {
+            for (margin, value) in every_margin([left, top, right, bottom]).iter() {
+                defaults.set(margin, value.clone());
+            }
+        }
+        defaults
     }
 
     fn owns(&self) -> &'static [Owned] {
@@ -666,6 +722,34 @@ impl ProcessingTool for Crop {
         Some(writes)
     }
 
+    /// The margins after Orientation's turn or mirror `action`, darktable's
+    /// `_crop_handle_flip` ([`turned`]): every margin, so the change's follow writes leave
+    /// them as written, as darktable's `_commit_box` does nothing inside the `gui_update`
+    /// that follows (`DT_IN_GUI_UPDATE`); the terms as they are, the frame and its input
+    /// turning together. Nothing for a whole frame, which darktable leaves alone
+    /// (`crop.c:1238-1239`), nor where the margins come back as they were.
+    fn after_action(
+        &self,
+        tool: &str,
+        action: &str,
+        values: &Controls,
+        _: &ImageContext,
+    ) -> Option<Controls> {
+        if tool != orientation::FLIP {
+            return None;
+        }
+        let margins = MARGINS.map(|margin| values.number(margin));
+        let turned = turned(margins, action)?;
+        if margins == [0.0; 4] || turned == margins {
+            return None;
+        }
+        let mut writes = Controls::new();
+        for (margin, value) in MARGINS.into_iter().zip(turned) {
+            writes.set(margin, ControlValue::Number(value));
+        }
+        Some(writes)
+    }
+
     /// The frame's way up: landscape, `Some(false)`, where the window is at least as wide
     /// as tall in pixels of crop's input, else portrait.
     fn action_on(&self, action: &str, values: &Controls, image: &ImageContext) -> Option<bool> {
@@ -685,7 +769,7 @@ impl ProcessingTool for Crop {
         (mode == MODE).then(|| on_photo::gesture(gesture, values, image))?
     }
 
-    /// Its defaults, a whole frame, but the aspect's terms, which its Aspect row shows
+    /// Its defaults, a DNG's user crop or else the whole frame, but the aspect's terms, which its Aspect row shows
     /// while it is off.
     fn off_values(&self, values: &Controls, image: &ImageContext) -> Controls {
         let mut off = self.defaults(image);

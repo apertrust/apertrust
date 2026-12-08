@@ -58,8 +58,8 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     }
 }
 
-/// While Crop is off its photo mode's drag starts from its defaults, the whole photo,
-/// with the aspect's terms it keeps, as its Aspect row shows them.
+/// While Crop is off its photo mode's drag starts from its defaults, here the whole
+/// photo, with the aspect's terms it keeps, as its Aspect row shows them.
 #[test]
 fn off_its_frame_is_whole_at_its_terms() {
     let image = ImageContext::full(6000, 4000);
@@ -347,4 +347,137 @@ fn crop_s_settings_are_the_schemas() {
         Some(false)
     );
     assert!(DEFINITION.tool.setting(SHOW_GUIDES).is_some());
+}
+
+/// darktable's `_crop_handle_flip` (`crop.c:1235-1250`) restated on the operation's
+/// fractions, `[cx, cy, cw, ch]`, in f32 as darktable computes them.
+fn crop_handle_flip(p: [f32; 4], action: &str) -> [f32; 4] {
+    let [cx, cy, cw, ch] = p;
+    match action {
+        "flip_horizontally" => [1.0 - cw, cy, 1.0 - cx, ch],
+        "flip_vertically" => [cx, 1.0 - ch, cw, 1.0 - cy],
+        "rotate_cw" => [1.0 - ch, cx, 1.0 - cy, cw],
+        "rotate_ccw" => [cy, 1.0 - cw, ch, 1.0 - cx],
+        _ => unreachable!("{action}"),
+    }
+}
+
+/// The margins, `MARGINS`' order, that `set` gives on a grid: each margin 0, 7.5, 20 and
+/// 41 %, each pair kept from passing.
+fn grid() -> Vec<[f32; 4]> {
+    let steps = [0.0, 7.5, 20.0, 41.0];
+    let mut margins = Vec::new();
+    for left in steps {
+        for right in steps {
+            for top in steps {
+                for bottom in steps {
+                    margins.push([left, right, top, bottom]);
+                }
+            }
+        }
+    }
+    margins
+}
+
+/// Each of Orientation's four actions on a grid of margins moves the edges as darktable's
+/// `_crop_handle_flip` does, to an f32 step of the fractions.
+#[test]
+fn turned_is_crop_handle_flip() {
+    for margins in grid() {
+        let set: Vec<_> = MARGINS.into_iter().zip(margins).collect();
+        let [left, top, right, bottom] = edges(&every(&set));
+        let p = [left, top, right, bottom];
+        for action in orientation::ACTIONS {
+            let turned = turned(margins, action).unwrap();
+            let set: Vec<_> = MARGINS.into_iter().zip(turned).collect();
+            let expected = crop_handle_flip(p, action);
+            for (got, expected) in edges(&every(&set)).iter().zip(expected) {
+                assert!(
+                    (got - expected).abs() <= 1e-6,
+                    "{action} of {margins:?}: {turned:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(turned([1.0, 2.0, 3.0, 4.0], "spin"), None);
+}
+
+/// A turn and its inverse, and each mirror twice, give the margins back exactly.
+#[test]
+fn turned_and_back_is_the_identity() {
+    for margins in grid() {
+        let twice = |first, second| turned(turned(margins, first).unwrap(), second).unwrap();
+        assert_eq!(twice("rotate_cw", "rotate_ccw"), margins);
+        assert_eq!(twice("rotate_ccw", "rotate_cw"), margins);
+        assert_eq!(twice("flip_horizontally", "flip_horizontally"), margins);
+        assert_eq!(twice("flip_vertically", "flip_vertically"), margins);
+    }
+}
+
+/// A whole frame, at any aspect, as a crop never edited or off is, is left alone, as
+/// darktable's early return leaves it; so is any action not Orientation's.
+#[test]
+fn a_whole_frame_is_left_alone() {
+    let image = photo(6000, 4000);
+    for ratio in [[-1.0, -1.0], [0.0, 0.0], [3.0, 2.0]] {
+        let values = every(&[(RATIO_D, ratio[0]), (RATIO_N, ratio[1])]);
+        for action in orientation::ACTIONS {
+            let writes = Crop.after_action(orientation::FLIP, action, &values, &image);
+            assert_eq!(writes, None, "{ratio:?} {action}");
+        }
+    }
+    let values = every(&[("cx", 20.0)]);
+    let image = &image;
+    assert_eq!(
+        Crop.after_action("exposure", "rotate_cw", &values, image),
+        None
+    );
+    assert_eq!(
+        Crop.after_action(orientation::FLIP, "spin", &values, image),
+        None
+    );
+}
+
+/// 3:2 off centre on a landscape photo, after `rotate_cw`, writes every margin at
+/// `_crop_handle_flip`'s, the terms kept: darktable's `_commit_box` returns at once inside
+/// the `gui_update` that follows, so its crop is stored unaligned on the portrait stage
+/// and lies there at 2:3, the frame's way up turned with the photo.
+#[test]
+fn after_action_writes_darktable_s_margins_unaligned() {
+    let image = photo(6000, 4000);
+    let set = [
+        (RATIO_D, 3.0),
+        (RATIO_N, 2.0),
+        ("cx", 10.0),
+        ("cw", 30.0),
+        ("cy", 12.5),
+        ("ch", 27.5),
+    ];
+    let values = every(&set);
+    let writes = Crop
+        .after_action(orientation::FLIP, "rotate_cw", &values, &image)
+        .unwrap();
+    let written: Vec<(&str, f32)> = (writes.iter())
+        .map(|(control, value)| match value {
+            ControlValue::Number(value) => (control, *value),
+            other => panic!("{control}: {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        written,
+        [("ch", 30.0), ("cw", 12.5), ("cx", 27.5), ("cy", 10.0)]
+    );
+    // 3600 × 2400 of 6000 × 4000, turned: 2400 × 3600 of 4000 × 6000, 2:3 within the
+    // window's truncation to whole pixels and the export's alignment to 2 and 3.
+    let mut after = values.clone();
+    for (control, value) in writes.iter() {
+        after.set(control, value.clone());
+    }
+    let portrait = photo(4000, 6000);
+    let [_, _, width, height] = exported(&after, &portrait);
+    assert!(
+        2400 - width <= 2 && 3600 - height <= 3,
+        "{width} × {height}"
+    );
+    assert_eq!(Crop.action_on(FLIP, &after, &portrait), Some(true));
 }
