@@ -154,7 +154,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] 5. The tab bar's menu, on a right-click and in ⋮ beside step 3's Show Hidden Tools: Find Tool…, Show Hidden Tools, Workspace ▸ (ending in Restore Defaults, deleting a built-in workspace's file), Reset Tab, Processing Order. Find Tool… and Workspace ▸ in ⋮ are built ahead of it.
 - [x] Add Tool ▸, the tab bar's menu's first item, alone in it so far: on a right-click on a tab's icon, the bar's empty end or the Tools panel's empty space under a tab's last tool, Shift+F10 on a tab, and in ⋮; the tools not in the tab under the tab holding them, then the hidden ones, each moved or shown there by its `section-move-to-tab-<n>`.
 - [x] 6. Search: Find Tool… (Ctrl+Shift+F), the field in the tabs' place, the tabs disabled, the list empty until typing, hidden tools found too, Esc back to the tab.
-- [ ] 7. Dragging a header, as decision 83 designs it: reorder, pin by a drop in the pinned area, move to another tab through its icon.
+- [ ] 7. Dragging a header, as decision 83 designs it: reorder, pin by a drop in the pinned area, move to another tab through its icon; the closed hand while one is carried (decision 130).
 
 **Actions and shortcuts after darktable** (decision 98; [gui.md](gui.md#actions-after-darktable)): darktable's action and shortcut framework ported whole, by stable ids, `[keys]` keeping the differences. Phase 2's four steps, each one pull request usable on its own; steps 5 to 9 are [Phase 3's](#shortcuts):
 
@@ -270,8 +270,17 @@ One cursor chosen at a time decides what a press on the photo does (decision 104
 - [x] 104.4 The app: Select, the default, Pan and Pick on the Toolbar between two empty strips, the pointers on the photo, Esc, A held and K.
 - [x] 104.5 The well shows the picker that is on, whichever door turned it on, and Select, or the cursor the person chose, once it turns off, each turn-off announced with its reason; Esc ends a picker wherever the focus is, but a field being typed in or an open list keeps the first Esc; A held pans over a picker; the crosshair over the photo; "Right-click resets the area." in the viewer bar.
 - [x] 104.6 The picker cursor as a second door to its tool's picker: choosing it sends `On`, never `Once`; disabled with the reason where the picker cannot turn on; Exposure's reference picker gets its cursor; no picker cursor gestures of its own, no last pick's mark and no Show the last pick.
-- [x] 104.7 The label on the picker's area naming its tool, and the pointer's badge, drawn by the overlay.
+- [x] 104.7 The label on the picker's area naming its tool, and the pointer's badge, drawn by the overlay, its fallback once 130.3 puts it in the pointer.
 - [ ] 104.8 The Colour picker's own group in the well, after Pick, with the Colour picker tool (79.16): its cursor on Shift+K, the second door to its picker, and Start as, Point or Area.
+
+### Pointers
+
+Every pointer asked for by its meaning, the system's shape first and Apertrust's art where none fits (decision 130; [gui.md](gui.md#pointers)), one pull request each, each reviewed before the next that needs it:
+
+- [ ] 130.1 The system pointer read in `apertrust-display`: its size, its arrow's colours and Windows' shadow on each platform, kept up to date at start, on focus and on a change of scale ([#558](https://github.com/apertrust/apertrust/issues/558)).
+- [ ] 130.2 The pointer API, `apertrust_ui::pointer`, every call site moved to it, clippy refusing egui's cursor methods elsewhere, `interface.system_pointers` and About's version line the arrow; then Pan's hands on Windows, the first art ([#557](https://github.com/apertrust/apertrust/issues/557)).
+- [ ] 130.3 The picker's precise pointer, an open-centred crosshair carrying its badge, on Windows and Linux, the overlay's badge the fallback sized from the system pointer; then the Mac's sharp route, an `NSCursor` of `apertrust-display`'s own, unless a 240 fps video sees AppKit's resets ([#560](https://github.com/apertrust/apertrust/issues/560)).
+- [ ] 130.4 A scale for custom pointers proposed upstream to egui and winit.
 
 ### Line rows and end items
 
@@ -438,7 +447,7 @@ The library's steps 10 to 20, 15b, 19b, 19c and 19d, [listed below](#the-library
 - [x] The window's minimum width raised to what the Toolbar never folds (decision 92, #492).
 - [x] An action's own menu on the Toolbar, Guides' the first (decision 92, #576; [gui.md](gui.md#an-actions-own-menu)): Copy edit and Apply edit right of the cursors' well; darktable's guide types and flip, drawn as darktable draws them, in View › Guides ▸; Guides on the Toolbar, off the viewer bar; its menu of types and Flip ▸ on a right-click, a submenu in ».
 - [x] On Linux, the window widened to that minimum after a restore from maximised and at a start at a large interface size (#544).
-- [ ] Copy and apply, a cursor of its own on the photo and the Browser's thumbnails, with Copy Parts; and a cursor's key held to borrow it until released, with the dispatcher (decision 104; [cursors.md](cursors.md#keys)).
+- [ ] Copy and apply, a cursor of its own on the photo and the Browser's thumbnails, with Copy Parts, its badged pointers, apply, copy and cannot, and `CursorOwner::pointer` (decision 130); and a cursor's key held to borrow it until released, with the dispatcher (decision 104; [cursors.md](cursors.md#keys)).
 - [ ] Changes made outside Apertrust noticed; nothing overwritten without reading it first.
 - [ ] Virtual copies.
 - [ ] Two computers editing the same photo: both versions kept, never one lost.
@@ -488,7 +497,7 @@ Goal: local editing.
 - [ ] Gradients and shapes, then Feather and Edge, range parts, the brush, paths and a mask overlay, combined top to bottom, ported from darktable's master (decision 74).
 - [ ] Colour calibration's adaptation on a masked layer, for mixed light.
 - [ ] Retouch layers, heal and clone, darktable's retouch ported from its master (decision 74), then AI erase.
-- [ ] The Mask and Retouch cursors on the Toolbar's well, sharing one state with the Layers section's buttons, with their group settings, amounts, `[` and `]` and keys (decision 104; [cursors.md](cursors.md)).
+- [ ] The Mask and Retouch cursors on the Toolbar's well, sharing one state with the Layers section's buttons, with their group settings, amounts, `[` and `]` and keys (decision 104; [cursors.md](cursors.md)), and their pointers: the brush's precise centre with the overlay's circles, the pen and the clone's target (decision 130; [gui.md](gui.md#every-pointer)).
 - [ ] AI masks for subject, sky, background, people and a clicked object, and a depth part, run locally through ONNX Runtime's WebGPU provider (decision 60), recomputed once per photo when copied.
 - [ ] The binary sidecar, `.apdata` (decision 49).
 - [ ] Shortcuts on layers (decision 98): a shortcut's instance, darktable's preferred-instance settings mapped onto layers, `<blending>` as the layers' and masks' actions, and visual mapping's instance.
@@ -522,7 +531,7 @@ Goal: the signature features.
 
 Goal: reach and polish.
 
-- [ ] `apertrust-cli serve` and a web client with frame streaming, editing from a browser on a home server, from the same server.
+- [ ] `apertrust-cli serve` and a web client with frame streaming, editing from a browser on a home server, from the same server; its pointers as CSS pointers from the same art (decision 130).
 - [ ] HDR display, managed by the system.
 - [ ] Signed installers: a notarised macOS app with a Developer ID, a code-signed Windows installer and MSIX, and Flatpak.
 

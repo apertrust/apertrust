@@ -14,6 +14,8 @@ How is the interface built so that its parts are reused, it can be themed and tr
 
 **Icons** are one-colour SVG files, rendered by resvg (pure Rust) at their pixel size and tinted with a theme colour, with no gradients or opacity; `Picture` draws an SVG in its own colours, for the logo.
 
+**Pointer art** sits beside the icons (planned, [0130](0130-pointers-the-systems-shapes-first-apertrusts-art-where-none-fits.md)): one set of shapes in two layers, an outline and a fill, SVG files in `crates/ui/assets/pointers/` on the icons' 24-unit grid, rendered by resvg at the exact pixel size of the system pointer and painted in the platform's palette, read from the system's own arrow, never in a theme colour; the precise crosshair drawn in code; badges the icons, stroked twice.
+
 **Translation** lives in an egui-free `i18n` module: Fluent messages in `crates/ui/locales`, so translators control plurals and selectors, and ICU4X for numbers and dates in each language's CLDR format. British English, the source, with Ukrainian and Polish from the start, American English as an overlay of the messages it spells differently, and a pseudo-locale that catches clipped and untranslated text. Every user-visible string is a message id; `tools/check-ui-strings.sh` refuses English literals in CI. The engine sends error codes and message ids, never words. Plex covers Latin, Cyrillic and Greek; CJK comes with fallback fonts loaded on demand; right-to-left languages once egui lays them out. The module becomes a crate, `apertrust-i18n`, only when the CLI or the server needs translated text.
 
 **Also:**
@@ -41,6 +43,6 @@ How is the interface built so that its parts are reused, it can be themed and tr
 
 ## Consequences
 
-- `crates/ui` holds the components and the gallery (`cargo run -p apertrust-ui --example gallery`); snapshots are reviewed like golden images.
+- `crates/ui` holds the components, the pointers (`apertrust_ui::pointer`, planned) and the gallery (`cargo run -p apertrust-ui --example gallery`); snapshots are reviewed like golden images.
 - The app crate wires components to the session; it adds no component of its own.
 - Every new string needs its message in all three languages.
