@@ -196,7 +196,7 @@ const TERM: i32 = 99;
 /// The frame's words: its size in full-size pixels, `tool-crop-frame-size`, over its
 /// aspect: the Aspect's terms the frame's way up, "3:2" or "2:3"
 /// (`tool-crop-frame-aspect`), where both are whole numbers up to [`TERM`]; the terms'
-/// ratio, where they are larger, as Golden cut's "16180340:10000000" or Widescreen's
+/// ratio, where they are larger, as the golden ratio's "16180340:10000000" or 1.85:1's
 /// "185:100"; or, with no aspect, freehand or the original image's, the frame's; a ratio to
 /// two places as darktable writes it, "1.62 : 1", "1 : 1.47" or "1 : 1" (`crop.c`
 /// 1578–1590; `tool-crop-frame-wide`, `-tall`, `-square`).

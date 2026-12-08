@@ -559,6 +559,7 @@ fn fields(fields: &[crate::Field]) -> UtilityDefinition {
     with(Box::leak(Box::new([Row::Fields(crate::Fields {
         id: "size",
         words: "sample-size",
+        labelled: false,
         fields: Box::leak(fields.into()),
     })])))
 }

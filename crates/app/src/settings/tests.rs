@@ -368,7 +368,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                         ("channelmixerrgb", "target_chroma"),
                         ControlValue::Number(0.0)
                     ),
-                    (("crop", "ratio_d"), ControlValue::Number(0.0)),
+                    (("crop", "ratio_d"), ControlValue::Number(1.0)),
                     (("crop", "ratio_n"), ControlValue::Number(0.0)),
                     (("crop", "show_guides"), ControlValue::Bool(false)),
                 ]),

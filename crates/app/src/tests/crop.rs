@@ -18,8 +18,8 @@
 //! ratio typed in it, the frame's way up by its button and X, and Size typed, each one
 //! change; a ratio refused sending nothing and saying why (`docs/tools/crop.md`, X12 and
 //! X13); the last aspect chosen, shown in a new crop and written with its first change,
-//! never the flip's, and Freehand again after the header's reset (The last aspect); a
-//! refusal ended by the next photo.
+//! never the flip's, and the original image again after the header's reset (The last
+//! aspect); a refusal ended by the next photo.
 
 use apertrust_engine::session::ToolState;
 use apertrust_tools::Typed;
@@ -27,8 +27,8 @@ use apertrust_tools::processing::crop::{CROP, Crop, FLIP, RATIO_D, RATIO_N};
 
 use super::*;
 
-/// Crop's Aspect row, as screen readers name it.
-const ASPECT_ROW: &str = "Aspect";
+/// Crop's Aspect ratio row, as screen readers name it.
+const ASPECT_ROW: &str = "Aspect ratio";
 
 /// The flip's button in its first state, a landscape frame.
 const LANDSCAPE: &str = "Landscape: click for portrait (X)";
@@ -180,7 +180,7 @@ fn crop_is_first_in_the_geometry_tab() {
 #[test]
 fn an_aspect_option_is_one_change() {
     let mut harness = crop_bench(&AT_3_2);
-    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    choose_aspect(&mut harness, "16:9, HDTV");
     let chosen = Command::ApplyPreset {
         tool: CROP.to_owned(),
         preset: "aspect".to_owned(),
@@ -188,20 +188,20 @@ fn an_aspect_option_is_one_change() {
     };
     assert_eq!(harness.state_mut().take_commands(), [chosen]);
     let mut harness = crop_bench(&AT_3_2);
-    choose_aspect(&mut harness, "3:2, 4x6, 35mm  1.50");
+    choose_aspect(&mut harness, "3:2, 35mm");
     assert_eq!(harness.state().commands(), []);
 }
 
-/// Custom shows the ratio at darktable's two decimals, 17.30 for a typed 17.3, never the
-/// f32's 17.299999 it holds.
+/// Custom shows its terms alone, as every option shows its ratio, with no ratio as a
+/// decimal after them.
 #[test]
-fn custom_shows_the_ratio_at_two_decimals() {
+fn custom_shows_its_terms() {
     let mut set = AT_3_2;
     (set[0], set[1]) = (("ratio_d", 173.0), ("ratio_n", 10.0));
     let harness = crop_bench(&set);
     let row = harness.get_by_role_and_label(Role::ComboBox, ASPECT_ROW);
     let shown = row.accesskit_node().value();
-    assert_eq!(shown.as_deref(), Some("173:10  17.30"));
+    assert_eq!(shown.as_deref(), Some("173:10"));
 }
 
 /// A ratio typed in the Aspect list is its two terms, one change, and the last aspect
@@ -209,12 +209,12 @@ fn custom_shows_the_ratio_at_two_decimals() {
 #[test]
 fn a_typed_ratio_is_one_change() {
     let mut harness = crop_bench(&AT_3_2);
-    type_in_aspect(&mut harness, "7:5");
+    type_in_aspect(&mut harness, "7:4");
     let typed = Crop
-        .typed("aspect", "7:5", &crate::testing::tool_panel::crop_photo())
+        .typed("aspect", "7:4", &crate::testing::tool_panel::crop_photo())
         .unwrap();
     assert_eq!(harness.state().commands(), [set_together(&typed)]);
-    assert_eq!(remembered(&harness), kept([7.0, 5.0]));
+    assert_eq!(remembered(&harness), kept([7.0, 4.0]));
 }
 
 /// A ratio refused sends nothing; the row keeps darktable's words for why, its value in
@@ -352,6 +352,7 @@ fn a_size_typed_while_off_starts_from_the_whole_photo() {
 fn a_freehand_width_typed_while_off_keeps_the_whole_height() {
     let kept = [("cy", 10.0), ("ch", 10.0)];
     let mut harness = crop_bench(&kept);
+    crate::crop::remember(&mut harness.state_mut().shell.tool_settings, [0, 0]);
     let mut values = photo_values(0.0, harness.state().record.count());
     let at = values.tools.iter().position(|tool| tool.tool == CROP);
     let mut off = crate::testing::tool_panel::crop(&kept);
@@ -389,14 +390,11 @@ fn a_freehand_width_typed_while_off_keeps_the_whole_height() {
 #[test]
 fn a_new_crop_starts_at_the_last_aspect_chosen() {
     let mut harness = crop_bench(&[("ratio_d", 16.0), ("ratio_n", 9.0)]);
-    choose_aspect(&mut harness, "3:2, 4x6, 35mm  1.50");
+    choose_aspect(&mut harness, "3:2, 35mm");
     assert_eq!(remembered(&harness), kept([3.0, 2.0]));
     report_new(&mut harness);
     harness.state_mut().forget_sent();
-    assert_eq!(
-        aspect_shown(&harness).as_deref(),
-        Some("3:2, 4x6, 35mm  1.50")
-    );
+    assert_eq!(aspect_shown(&harness).as_deref(), Some("3:2, 35mm"));
     press_on_left(&mut harness, Key::ArrowRight);
     harness.run();
     let sent = harness.state_mut().take_commands();
@@ -423,7 +421,7 @@ fn a_new_crop_starts_at_the_last_aspect_chosen() {
 #[test]
 fn a_reset_on_a_new_crop_sends_no_terms_and_leaves_it_off() {
     let mut harness = crop_bench(&AT_3_2);
-    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    choose_aspect(&mut harness, "16:9, HDTV");
     report_new(&mut harness);
     harness.state_mut().forget_sent();
     press_on_left(&mut harness, Key::Delete);
@@ -436,18 +434,15 @@ fn a_reset_on_a_new_crop_sends_no_terms_and_leaves_it_off() {
     assert!(!crop_state(&harness).enabled);
 }
 
-/// A new crop is shown at the last aspect chosen, Freehand where none was, Custom's words
-/// for terms no option holds, its flip available there, as darktable's `gui_update` writes
-/// them in.
+/// A new crop is shown at the last aspect chosen, the original image where none was,
+/// Custom's words for terms no option holds, its flip available there, as darktable's
+/// `gui_update` writes them in.
 #[test]
 fn a_new_crop_is_shown_at_the_remembered_aspect() {
     let mut harness = crop_bench(&AT_3_2);
-    assert_eq!(
-        aspect_shown(&harness).as_deref(),
-        Some("3:2, 4x6, 35mm  1.50")
-    );
+    assert_eq!(aspect_shown(&harness).as_deref(), Some("3:2, 35mm"));
     report_new(&mut harness);
-    assert_eq!(aspect_shown(&harness).as_deref(), Some("Freehand"));
+    assert_eq!(aspect_shown(&harness).as_deref(), Some("Original image"));
     let terms = [("ratio_d", 9.0), ("ratio_n", 7.0)];
     for (term, value) in terms {
         let value = ControlValue::Number(value);
@@ -458,7 +453,7 @@ fn a_new_crop_is_shown_at_the_remembered_aspect() {
             .set(CROP, term, value);
     }
     harness.run();
-    assert_eq!(aspect_shown(&harness).as_deref(), Some("9:7  1.29"));
+    assert_eq!(aspect_shown(&harness).as_deref(), Some("9:7"));
     let button = harness.get_by_role_and_label(Role::Button, LANDSCAPE);
     assert!(!button.accesskit_node().is_disabled());
 }
@@ -520,7 +515,7 @@ fn an_off_crop_s_size_is_the_whole_photo() {
 #[test]
 fn the_flip_is_not_remembered() {
     let mut harness = crop_bench(&AT_3_2);
-    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    choose_aspect(&mut harness, "16:9, HDTV");
     report(&mut harness, &AT_3_2);
     harness
         .get_by_role_and_label(Role::Button, LANDSCAPE)
@@ -533,12 +528,12 @@ fn the_flip_is_not_remembered() {
     assert_eq!(remembered(&harness), kept([16.0, 9.0]));
 }
 
-/// The header's reset sets the last aspect to Freehand, as darktable's `gui_reset`, and
-/// sends the reset alone.
+/// The header's reset sets the last aspect to the original image, its default, where
+/// darktable's `gui_reset` sets Freehand, and sends the reset alone.
 #[test]
-fn the_header_s_reset_sets_freehand() {
+fn the_header_s_reset_sets_the_original_image() {
     let mut harness = crop_bench(&AT_3_2);
-    choose_aspect(&mut harness, "16:9, HDTV  1.78");
+    choose_aspect(&mut harness, "16:9, HDTV");
     harness.state_mut().forget_sent();
     harness
         .get_by_role_and_label(Role::Button, "Reset Crop")
@@ -548,7 +543,7 @@ fn the_header_s_reset_sets_freehand() {
         tool: CROP.to_owned(),
     };
     assert_eq!(harness.state_mut().take_commands(), [reset]);
-    assert_eq!(remembered(&harness), kept([0.0, 0.0]));
+    assert_eq!(remembered(&harness), kept([1.0, 0.0]));
 }
 
 /// A ratio refused is the photo's it was typed on: the next photo opening ends it, the

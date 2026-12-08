@@ -1049,6 +1049,7 @@ fn a_processing_tool_s_fields_are_values_it_works_out() {
         Row::Fields(Fields {
             id,
             words: "sample-size",
+            labelled: false,
             fields: Box::leak(fields.into()),
         })
     };

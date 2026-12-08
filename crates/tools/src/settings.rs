@@ -88,10 +88,13 @@ mod tests {
                 } if *lightness == name || *photo == name => Some(*lightness == name),
                 _ => None,
             });
-            // Crop's last aspect, no row's: each term a whole number from 0, 0:0 freehand
-            // at first, darktable's unset key.
+            // Crop's last aspect, no row's: each term a whole number from 0, 1:0 the
+            // original image at first, where darktable's unset key is freehand.
+            let remembered = crate::processing::crop::REMEMBERED
+                .iter()
+                .position(|&term| term == name);
             if tool == crate::processing::crop::CROP
-                && crate::processing::crop::REMEMBERED.contains(&name)
+                && let Some(at) = remembered
             {
                 let Kind::Number(number) = declared.kind() else {
                     panic!("{name} is declared {:?}", declared.kind());
@@ -101,7 +104,7 @@ mod tests {
                 // A whole number, kept as TOML's integer.
                 assert_eq!(
                     declared.default_value().and_then(|v| v.as_integer()),
-                    Some(0)
+                    Some(i64::from(crate::processing::crop::ORIGINAL[at]))
                 );
                 continue;
             }

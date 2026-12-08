@@ -19,9 +19,10 @@
 //! darktable keeps them in its darktablerc, by their magnitudes, so the flip is never
 //! remembered (`crop.c:1031-1032`). A crop at −1:−1, a new one, is shown at them, and its
 //! first write starts with them, as darktable's `gui_update` writes them in before any
-//! callback runs (`crop.c:1135-1139`); the header's reset sets them to 0:0, Freehand, as
-//! `gui_reset` does (`crop.c:1126-1127`), but where `--conf` sets them, which holds for
-//! the run (decision 43). The engine reads no settings (decision 43): the app sends them
+//! callback runs (`crop.c:1135-1139`). They start at 1:0, the original image, and the
+//! header's reset sets them back to it, where darktable's start at 0:0, Freehand, and its
+//! `gui_reset` sets that (`crop.c:1126-1127`), but where `--conf` sets them, which holds
+//! for the run (decision 43). The engine reads no settings (decision 43): the app sends them
 //! as the crop's own writes.
 
 use std::borrow::Cow;
@@ -32,7 +33,7 @@ use apertrust_engine::session::{
 };
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::crop::frame::UNSET;
-pub(crate) use apertrust_tools::processing::crop::{ASPECT, CROP};
+pub(crate) use apertrust_tools::processing::crop::{ASPECT, CROP, ORIGINAL};
 use apertrust_tools::processing::crop::{ASPECTS, Crop, FLIP, MODE, REMEMBERED, on_photo, ratio};
 use apertrust_tools::{Controls, ProcessingTool};
 
@@ -42,10 +43,13 @@ use crate::settings::ToolSettings;
 
 /// The terms remembered, `ratio_d` then `ratio_n`.
 pub(crate) fn remembered(settings: &ToolSettings) -> [f32; 2] {
-    REMEMBERED.map(|term| match settings.get(CROP, term) {
-        Some(ControlValue::Number(value)) => *value,
-        _ => 0.0,
-    })
+    let mut terms = ORIGINAL.map(|term| term as f32);
+    for (term, value) in REMEMBERED.into_iter().zip(&mut terms) {
+        if let Some(ControlValue::Number(remembered)) = settings.get(CROP, term) {
+            *value = *remembered;
+        }
+    }
+    terms
 }
 
 /// Remembers `terms` by their magnitudes, as darktable's `abs`.

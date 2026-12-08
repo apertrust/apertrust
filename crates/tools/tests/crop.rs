@@ -140,8 +140,9 @@ fn terms(option: &str) -> [i32; 2] {
 }
 
 /// darktable's 22 aspects in its order, freehand and the original image first, the rest
-/// by their ratio; each option's words end as `_aspect_format` writes them, two spaces and
-/// the ratio, long side over short, with two decimals.
+/// by their ratio; each option after Square reads its ratio first, the longer term first,
+/// "3:2" or "1.85:1", √2 and φ by their symbols, within 0.01 of its terms', then a name
+/// after a comma where it has one, and no ratio as a decimal after it.
 #[test]
 fn the_aspect_list_is_darktables() {
     let ids: Vec<&str> = ASPECTS.iter().map(|(id, _)| *id).collect();
@@ -152,10 +153,20 @@ fn the_aspect_list_is_darktables() {
         .find(|row| row.id == ASPECT);
     assert_eq!(row.unwrap().options, &ids[..]);
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
-    for (id, [d, n]) in &ASPECTS[2..] {
+    let term = |text: &str| match text {
+        "√2" => std::f64::consts::SQRT_2,
+        "φ" => (1.0 + 5f64.sqrt()) / 2.0,
+        text => text.parse().unwrap_or(f64::NAN),
+    };
+    for (id, [d, n]) in &ASPECTS[3..] {
         let ratio = (*d).max(*n) as f64 / (*d).min(*n) as f64;
         let text = words.text(&apertrust_tools::messages::preset_option(CROP, ASPECT, id));
-        assert!(text.ends_with(&format!("  {ratio:.2}")), "{id}: {text}");
+        let shown = text.split(", ").next().unwrap_or_default();
+        let (long, short) = shown.split_once(':').expect(&text);
+        let (long, short) = (term(long), term(short));
+        assert!(long >= short, "{id}: {text}");
+        assert!((long / short - ratio).abs() < 0.01, "{id}: {text}");
+        assert!(!text.contains("  "), "{id}: {text}");
     }
 }
 

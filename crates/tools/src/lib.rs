@@ -347,8 +347,7 @@ pub trait ProcessingTool: Send + Sync {
     /// The arguments of the words the preset row `preset` shows as Custom while no option
     /// matches `values`, every control, for a row that says its own
     /// ([`PresetRow::custom`]): each a name in its words and a number, as Crop's Aspect's
-    /// `d`, `n` and `ratio` for "7:5  1.40", darktable's `%d:%d %2.2f`. `None`, as
-    /// provided, shows the shared "Custom". Pure, as [`Self::matching`] is.
+    /// `d` and `n` for "7:4". `None`, as provided, shows the shared "Custom". Pure, as [`Self::matching`] is.
     fn custom(
         &self,
         _preset: &str,

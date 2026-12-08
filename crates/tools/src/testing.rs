@@ -596,6 +596,7 @@ static WORKED: ProcessingDefinition = ProcessingDefinition {
             Row::Fields(Fields {
                 id: "amounts",
                 words: "tool-sample-amounts",
+                labelled: false,
                 fields: &[
                     Field {
                         of: FieldOf::Worked {

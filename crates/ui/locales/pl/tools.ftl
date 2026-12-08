@@ -1327,7 +1327,8 @@ tool-vignette-control-dithering-option-output_8bit = Wyjście 8-bitowe
 tool-vignette-control-dithering-option-output_16bit = Wyjście 16-bitowe
 
 ## Przycięcie (docs/tools/crop.md): etykiety, proporcje i podpowiedzi z pl.po
-## darktable, po każdej proporcji jej liczba z dwoma miejscami po przecinku.
+## darktable; każda proporcja najpierw jako stosunek, dłuższy bok pierwszy, potem nazwa,
+## gdzie pomaga, bez liczby dziesiętnej po niej.
 
 tool-crop-title = Przycięcie
     .search = przycięcie|zmiana kadru|zniekształcenie
@@ -1338,27 +1339,27 @@ tool-crop-preset-aspect-full = Proporcje
 tool-crop-preset-aspect-promise = Ustaw proporcje. Lista jest posortowana od najbardziej zbliżonych do kwadratu do najmniej zbliżonych. Własne proporcje: wpisz je na liście w formacie x:y lub dziesiętnym.
 tool-crop-preset-aspect-option-freehand = Dowolne
 tool-crop-preset-aspect-option-original_image = Obraz oryginalny
-tool-crop-preset-aspect-option-square = Kwadrat  1,00
-tool-crop-preset-aspect-option-print_10_8 = 10:8 w wydruku  1,20
-tool-crop-preset-aspect-option-ratio_5_4 = 5:4, 4x5, 8x10  1,25
-tool-crop-preset-aspect-option-ratio_14_11 = 11x14  1,27
-tool-crop-preset-aspect-option-ratio_45_35 = 45x35, pionowy  1,29
-tool-crop-preset-aspect-option-letter = 8.5x11, letter  1,29
-tool-crop-preset-aspect-option-ratio_4_3 = 4:3, VGA, TV  1,33
-tool-crop-preset-aspect-option-ratio_7_5 = 5x7  1,40
-tool-crop-preset-aspect-option-iso_216 = ISO 216, DIN 476, A4  1,41
-tool-crop-preset-aspect-option-ratio_3_2 = 3:2, 4x6, 35mm  1,50
-tool-crop-preset-aspect-option-ratio_16_10 = 16:10, 8x5  1,60
-tool-crop-preset-aspect-option-golden_cut = Złoty podział  1,62
-tool-crop-preset-aspect-option-ratio_16_9 = 16:9, HDTV  1,78
-tool-crop-preset-aspect-option-widescreen = Ekran panoramiczny  1,85
-tool-crop-preset-aspect-option-ratio_2_1 = 2:1, Univisium  2,00
-tool-crop-preset-aspect-option-cinemascope = CinemaScope  2,35
-tool-crop-preset-aspect-option-ratio_21_9 = 21:9  2,37
-tool-crop-preset-aspect-option-anamorphic = Anamorficzny  2,39
-tool-crop-preset-aspect-option-xpan = 65:24, XPan  2,71
-tool-crop-preset-aspect-option-panorama = 3:1, panorama  3,00
-tool-crop-preset-aspect-custom = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }  { NUMBER($ratio, minimumFractionDigits: 2) }
+tool-crop-preset-aspect-option-square = Kwadrat
+tool-crop-preset-aspect-option-print_10_8 = 6:5, wydruk
+tool-crop-preset-aspect-option-ratio_5_4 = 5:4, duży format
+tool-crop-preset-aspect-option-ratio_14_11 = 14:11
+tool-crop-preset-aspect-option-ratio_45_35 = 9:7, paszport
+tool-crop-preset-aspect-option-letter = 22:17, US Letter
+tool-crop-preset-aspect-option-ratio_4_3 = 4:3, TV
+tool-crop-preset-aspect-option-ratio_7_5 = 7:5
+tool-crop-preset-aspect-option-iso_216 = √2:1, A4
+tool-crop-preset-aspect-option-ratio_3_2 = 3:2, 35mm
+tool-crop-preset-aspect-option-ratio_16_10 = 16:10
+tool-crop-preset-aspect-option-golden_cut = φ:1, złoty podział
+tool-crop-preset-aspect-option-ratio_16_9 = 16:9, HDTV
+tool-crop-preset-aspect-option-widescreen = 1,85:1, ekran panoramiczny
+tool-crop-preset-aspect-option-ratio_2_1 = 2:1, Univisium
+tool-crop-preset-aspect-option-cinemascope = 2,35:1, CinemaScope
+tool-crop-preset-aspect-option-ratio_21_9 = 2,37:1, ultraszeroki
+tool-crop-preset-aspect-option-anamorphic = 2,39:1, anamorficzny
+tool-crop-preset-aspect-option-xpan = 65:24, XPan
+tool-crop-preset-aspect-option-panorama = 3:1, panorama
+tool-crop-preset-aspect-custom = { NUMBER($d, useGrouping: "false") }:{ NUMBER($n, useGrouping: "false") }
 tool-crop-preset-aspect-refused-pair = Nieprawidłowy format proporcji. Powinno być „liczba:liczba”.
 tool-crop-preset-aspect-refused-positive = Nieprawidłowy format proporcji. Powinien być liczbą dodatnią.
 tool-crop-action-flip-label = Orientacja kadru

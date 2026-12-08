@@ -33,7 +33,8 @@
 //! writes after another tool's action ([`turned`], decision 27).
 //!
 //! The last aspect chosen, darktable's `plugins/darkroom/crop/ratio_d` and `_n`, which
-//! darktable writes into a new crop at −1:−1, is a setting of the app's (`REMEMBERED`):
+//! darktable writes into a new crop at −1:−1, is a setting of the app's (`REMEMBERED`),
+//! the original image's terms at first ([`ORIGINAL`]), where darktable's are freehand's:
 //! the tool's defaults stay −1:−1, which the operation renders as freehand.
 
 pub mod frame;
@@ -130,6 +131,10 @@ pub const ASPECTS: [(&str, [i32; 2]); 22] = [
     ("panorama", [300, 100]),
 ];
 
+/// The original image's terms, [`ASPECTS`]' second: the last aspect's default and what the
+/// tool's reset sets it to, where darktable's are freehand's, 0:0.
+pub const ORIGINAL: [i32; 2] = ASPECTS[1].1;
+
 /// The Aspect row's options, [`ASPECTS`]' ids.
 const OPTIONS: [&str; 22] = {
     let mut ids = [""; 22];
@@ -190,6 +195,7 @@ static ROWS: [Row; 4] = [
     Row::Fields(Fields {
         id: "size",
         words: "tool-crop-size",
+        labelled: true,
         fields: &[
             Field {
                 of: FieldOf::Worked {
@@ -564,8 +570,8 @@ impl ProcessingTool for Crop {
             .map(|(id, _)| *id)
     }
 
-    /// Custom's words, darktable's `%d:%d %2.2f`: the terms' magnitudes and their ratio,
-    /// rounded to two decimals, which the words show.
+    /// Custom's words: the terms' magnitudes, "173:10", where darktable's `%d:%d %2.2f`
+    /// adds their ratio, as the options read with no ratio as a decimal after them.
     fn custom(
         &self,
         preset: &str,
@@ -573,13 +579,7 @@ impl ProcessingTool for Crop {
         _: &ImageContext,
     ) -> Option<Vec<(&'static str, f32)>> {
         let [d, n] = ratio(values).map(i32::unsigned_abs);
-        (preset == ASPECT && n != 0).then(|| {
-            vec![
-                ("d", d as f32),
-                ("n", n as f32),
-                ("ratio", (d as f32 / n as f32 * 100.0).round() / 100.0),
-            ]
-        })
+        (preset == ASPECT && n != 0).then(|| vec![("d", d as f32), ("n", n as f32)])
     }
 
     /// A ratio typed in the Aspect row ([`frame::typed_ratio`]).

@@ -1382,9 +1382,9 @@ applies = "at-once"
 # Crop's settings (docs/tools/crop.md), kept here as darktable keeps them in its
 # darktablerc, never in an edit. The last aspect chosen, darktable's
 # plugins/darkroom/crop/ratio_d and ratio_n: written as the Aspect row changes the aspect,
-# each term's magnitude, so the frame's way up is not kept, and 0:0, freehand, by the
-# tool's reset; read into a crop at -1:-1, a new one, as darktable's gui_update does. No
-# row shows them.
+# each term's magnitude, so the frame's way up is not kept, and 1:0, the original image,
+# by the tool's reset, the default too, where darktable's are 0:0, freehand; read into a
+# crop at -1:-1, a new one, as darktable's gui_update does. No row shows them.
 [tools.crop.ratio_d]
 owner = "tool:crop"
 kind = "number"
@@ -1392,7 +1392,7 @@ min = 0.0
 max = 16777216.0
 step = 1.0
 decimals = 0
-default = 0.0
+default = 1.0
 applies = "at-once"
 
 [tools.crop.ratio_n]

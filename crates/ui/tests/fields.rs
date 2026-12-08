@@ -16,8 +16,9 @@
 
 //! The fields row (decision 107; `docs/gui.md`, Line rows and end items): its fields
 //! sharing the line's width, its fold below its least width and only there, its labels
-//! folded, a disabled field, a refused one, the group screen readers hear, the Tab order
-//! and a typed value reported once; and the gallery's Fields row, photographed at twice the size.
+//! folded, its own words at its start where it is labelled, a field sized for a value, a
+//! disabled field, a refused one, the group screen readers hear, the Tab order and a
+//! typed value reported once; and the gallery's Fields row, photographed at twice the size.
 //! Accepted with `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test fields`, reviewed
 //! like a golden image.
 
@@ -42,10 +43,23 @@ struct State {
     reported: Vec<(usize, f64)>,
     /// Why the width's value last typed was refused, if it was.
     refused: Option<&'static str>,
+    /// Whether its words are drawn at its start.
+    labelled: bool,
+    /// The value both fields are sized for, if not their range's ends.
+    fits: Option<f64>,
 }
 
 /// Export's size in pixels as a fields row `width` points wide.
 fn row(width: f32, given: bool) -> Harness<'static, State> {
+    row_of(width, given, false, None)
+}
+
+/// The same row with its words at its start, as Crop's Size.
+fn labelled(width: f32) -> Harness<'static, State> {
+    row_of(width, false, true, None)
+}
+
+fn row_of(width: f32, given: bool, labelled: bool, fits: Option<f64>) -> Harness<'static, State> {
     let state = State {
         width,
         values: [2048.0, 1365.0],
@@ -53,6 +67,8 @@ fn row(width: f32, given: bool) -> Harness<'static, State> {
         least: 0.0,
         reported: Vec::new(),
         refused: None,
+        labelled,
+        fits,
     };
     let mut harness = harness()
         .with_size(egui::vec2(640.0, 120.0))
@@ -69,10 +85,17 @@ fn row(width: f32, given: bool) -> Harness<'static, State> {
                 if let Some(why) = state.refused {
                     width = width.refused(why);
                 }
+                if let Some(value) = state.fits {
+                    (width, height) = (width.fits(value), height.fits(value));
+                }
                 let fields = [width, height];
                 ui.allocate_ui(egui::vec2(state.width, 100.0), |ui| {
                     ui.set_width(state.width);
-                    let row = FieldsRow::new(egui::Id::unique("size"), "Size in pixels", &fields);
+                    let mut row =
+                        FieldsRow::new(egui::Id::unique("size"), "Size in pixels", &fields);
+                    if state.labelled {
+                        row = row.labelled();
+                    }
                     state.least = row.least_width(ui);
                     if let Some((at, value)) = row.show(ui) {
                         state.values[at] = value;
@@ -150,6 +173,60 @@ fn folded_each_row_carries_its_label() {
     }
     // No separator folded.
     assert!(harness.query_by_label("×").is_none());
+}
+
+/// Its words as drawn text, not the group screen readers hear.
+fn words(harness: &Harness<'_, State>) -> Option<egui::Rect> {
+    (harness.query_by_role_and_label(Role::Label, "Size in pixels")).map(|node| node.rect())
+}
+
+#[test]
+fn labelled_its_words_start_the_line_and_its_fields_end_it_as_wide_as_they_need() {
+    let (plain, harness) = (row(296.0, false), labelled(296.0));
+    assert!(words(&plain).is_none());
+    assert!(one_line(&harness));
+    let words = words(&harness).expect("its words drawn");
+    let (w, h) = (field(&harness, WIDTH), field(&harness, HEIGHT));
+    assert!((words.center().y - w.center().y).abs() < 1.0);
+    assert!(words.right() < w.left(), "{words:?} {w:?}");
+    // Each field as wide as "100000" needs, the row's end where the plain row's is.
+    assert_eq!(w.width(), h.width());
+    assert!(w.width() < field(&plain, WIDTH).width());
+    let end = field(&plain, HEIGHT).right();
+    assert!((h.right() - end).abs() < 2.0, "{h:?} {end}");
+    // Wider, the fields keep their width and the row's end.
+    let wide = labelled(400.0);
+    let (wide_w, wide_h) = (field(&wide, WIDTH), field(&wide, HEIGHT));
+    assert_eq!(wide_w.width(), w.width());
+    assert!((wide_h.right() - field(&row(400.0, false), HEIGHT).right()).abs() < 2.0);
+    // Its least width counts its words: wider than the plain row's by them and their gap.
+    let (least, plain_least) = (harness.state().least, plain.state().least);
+    let gap = least - plain_least - words.width();
+    assert!((gap - 6.0).abs() < 1.0, "{least} {plain_least} {words:?}");
+}
+
+#[test]
+fn a_field_sized_for_a_value_is_as_wide_as_it_needs() {
+    // Sized for more digits than its range's ends, it is wider, and the fold follows;
+    // sized for five, it keeps the least width a value field has.
+    let wider = row_of(296.0, false, true, Some(16_777_216.0));
+    let (five, ends) = (row_of(296.0, false, true, Some(99_999.0)), labelled(296.0));
+    let (wide, narrow) = (field(&wider, WIDTH).width(), field(&five, WIDTH).width());
+    assert!(narrow < wide, "{narrow} {wide}");
+    assert!(five.state().least < wider.state().least);
+    assert_eq!(narrow, field(&ends, WIDTH).width());
+}
+
+#[test]
+fn labelled_it_folds_below_its_least_width_and_draws_only_the_fields_names() {
+    let least = labelled(296.0).state().least;
+    assert!(one_line(&labelled(least.ceil())), "at {least}");
+    let folded = labelled(least.ceil() - 1.0);
+    assert!(!one_line(&folded), "under {least}");
+    assert!(words(&folded).is_none());
+    assert!(folded.query_by_label("Width").is_some());
+    let group = folded.get_by_role_and_label(Role::Group, "Size in pixels");
+    assert!(group.rect().width() > 0.0);
 }
 
 #[test]

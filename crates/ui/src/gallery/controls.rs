@@ -959,7 +959,7 @@ fn groups(ui: &mut Ui, demo: &mut Demo) {
 }
 
 /// Crop's Aspect's first options, for the typed list.
-const ASPECTS: [&str; 4] = ["Freehand", "Square", "3:2, 4x6, 35mm", "16:9, HDTV"];
+const ASPECTS: [&str; 4] = ["Freehand", "Square", "3:2, 35mm", "16:9, HDTV"];
 
 /// The controls' sample values, one of each state the wireframe draws.
 #[derive(Clone, Debug)]
