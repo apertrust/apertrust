@@ -20,8 +20,8 @@
 //! one of its edges moves (`_aspect_apply`), the margins it commits, aligned to an exact
 //! aspect and clamped (`_commit_box`), and a ratio typed in the Aspect row
 //! (`_event_aspect_presets_changed` with `_float_to_fract`). Pure functions, which the
-//! tool's follow writes, its flip and its Size use, and the Crop cursor on the photo
-//! (#816) will; which edges moved is [`FrameGrab`], the frame's grab on the photo.
+//! tool's follow writes, its flip and its Size use, as does its frame on the photo
+//! (`on_photo.rs`); which edges moved is [`FrameGrab`], the frame's grab on the photo.
 //!
 //! A frame is darktable's clip box, `[x, y, width, height]`, each a fraction of crop's
 //! input, in f32 as darktable's `clip_x` and the rest are; margins are the operation's

@@ -128,8 +128,9 @@ impl App {
     /// Sends `step`, a gesture on the photo for the Adjust photo mode on (decision 124),
     /// done at its release, which completes a change the session saves. A new crop's first
     /// gesture on its frame starts with the last aspect chosen, in the same change
-    /// ([`crop::before_gesture`]); one elsewhere, which the frame shown takes nothing of,
-    /// sends nothing, `None`, since the session would read it against the whole photo.
+    /// ([`crop::before_gesture`]); a drag elsewhere, which the frame shown takes nothing
+    /// of, sends nothing, `None`, since the session would read it against the whole
+    /// photo; a right-click resets the frame from anywhere.
     pub(crate) fn send_gesture(&mut self, step: &adjust::Step) -> Option<u64> {
         let adjust::Step {
             gesture,
