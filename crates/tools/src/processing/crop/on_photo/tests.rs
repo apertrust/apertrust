@@ -361,3 +361,71 @@ fn the_frame_shows_its_size_and_aspect() {
         ]
     );
 }
+
+/// A frame at an aspect dragged down to the least commits its aspect, every side 1% of
+/// the photo or more once aligned: 16:9, 7:5 and 3:1 on a 6000 × 4000 photo, from the
+/// bottom-right corner and from the top-left, where darktable's least would leave a side
+/// under 1% and the margins raise it alone, a 3:1 frame of 60 × 20 pixels 60 × 40.
+#[test]
+fn a_frame_at_an_aspect_keeps_it_at_the_least() {
+    for terms in [[16, 9], [7, 5], [3, 1]] {
+        let start = values([20.0, 20.0, 20.0, 20.0], terms);
+        for (at, to) in [([0.8, 0.8], [0.0, 0.0]), ([0.2, 0.2], [1.0, 1.0])] {
+            let writes = gesture(&press(at, to, false, NONE), &start, &photo());
+            let writes = writes.expect("the frame's margins");
+            let [left, top, right, bottom] = edges(&writes);
+            let (w, h) = ((right - left) * 6000.0, (bottom - top) * 4000.0);
+            assert!(w >= 59.99 && h >= 39.99, "{terms:?} {w} × {h}");
+            let (d, n) = (terms[0] as f32, terms[1] as f32);
+            // At the aspect within the two pixels `commit_box`'s truncation leaves, as
+            // darktable's does, where the margins alone would miss it by tens.
+            assert!((w - h * d / n).abs() <= 2.0, "{terms:?} {w} × {h}");
+            // At the least: the side that binds within a step and a pixel of 1%.
+            let step = d.max(n);
+            let over = (w - 60.0).min(h - 40.0);
+            assert!(over <= step + 1.0, "{terms:?} {w} × {h}");
+        }
+    }
+}
+
+/// A frame at an aspect whose edge is dragged to the least grows across the drag about
+/// its middle, as `_aspect_apply` holds it: 3:1 on a 6000 × 4000 photo, its left edge
+/// dragged past the right, stays centred down the photo, not grown down from its top.
+#[test]
+fn an_edge_at_the_least_grows_about_the_middle() {
+    let start = values([20.0, 20.0, 20.0, 20.0], [3, 1]);
+    let writes = gesture(
+        &press([0.2, 0.5], [1.0, 0.5], false, NONE),
+        &start,
+        &photo(),
+    );
+    let [_, top, _, bottom] = edges(&writes.expect("the frame's margins"));
+    let middle = (top + bottom) / 2.0 * 4000.0;
+    assert!((middle - 2000.0).abs() <= 1.0, "{top} to {bottom}");
+}
+
+/// A frame at an aspect at 1 % high never grows when moved: 3:1 at 120 × 40
+/// on a 6000 × 4000 photo, as a typed Size leaves it, moved from inside, zoomed in so its
+/// handles leave room to.
+#[test]
+fn a_frame_at_the_least_never_grows_when_moved() {
+    let start = values([49.0, 49.0, 49.5, 49.5], [3, 1]);
+    let size = |values: &Controls| {
+        let [left, top, right, bottom] = edges(values);
+        [(right - left) * 6000.0, (bottom - top) * 4000.0]
+    };
+    let [left, top, right, bottom] = edges(&start);
+    let middle = [(left + right) / 2.0, (top + bottom) / 2.0];
+    let to = [middle[0] + 0.1, middle[1] + 0.1];
+    let mut zoomed = press(middle, to, false, NONE);
+    let OperationGesture::Drag { border, .. } = &mut zoomed;
+    *border = [0.001; 2];
+    let moved = gesture(&zoomed, &start, &photo());
+    let [w, h] = size(&moved.expect("the frame's margins"));
+    let [was_w, was_h] = size(&start);
+    // Aligned again it may lose part of a step, as any move does.
+    assert!(
+        w <= was_w + 0.5 && h <= was_h + 0.5,
+        "{was_w} × {was_h} to {w} × {h}"
+    );
+}

@@ -73,7 +73,7 @@ The frame is edited on the photo through Crop's Adjust photo mode `crop` (decisi
 
 | Gesture | Keys at the press | What it does | darktable |
 | --- | --- | --- | --- |
-| Drag a corner or an edge | | Resizes it, held to the aspect, 1 % of the photo at least, never past its edges | `mouse_moved`, `_aspect_apply` |
+| Drag a corner or an edge | | Resizes it, held to the aspect, 1 % of the photo at least, grown at the aspect until no side is under 1 % of the photo's side along it once aligned, rather than the aspect lost, never past its edges | `mouse_moved`, `_aspect_apply` |
 | Drag a corner or an edge | Shift | Scales about the centre, the proportions at the press kept | the `shift_hold` branch |
 | Drag inside | | Moves it, stopped at the photo's edges | `GRAB_ALL` |
 | Drag inside | Shift; Cmd or Ctrl; both | Only vertically; only horizontally; not at all | `shift_hold`, `ctrl_hold` |
@@ -152,6 +152,7 @@ None.
 - **darktable's extra aspects,** which its darktablerc's `plugins/darkroom/clipping/extra_aspect_ratios` entries add to the list (`gui_init`, `crop.c:1303-1348`), are left out: the list is darktable's built-in aspects, and any other is typed.
 - **A typed ratio's terms:** a negative term is refused with the zero's message, where darktable takes it; and terms past 2^24 (16,777,216) once reduced, the operation's range and every whole number an f32 holds exactly, are refused, where darktable takes any `int`.
 - **The flip** is a button at the Aspect row's end, its icon the frame's way up, where darktable's is the quad, with no default key; X is Apertrust's.
+- **A frame at an aspect dragged to its least** grows at the aspect until no side is under 1 % of the photo's side along it once aligned, where darktable's `_aspect_apply` and `_commit_box`'s alignment leave that side under 1 %: the margins' ranges keep 1 % between opposite edges, which would otherwise raise that side alone and lose the aspect.
 - **Orientation's turns while Crop is off** leave the margins it keeps, a DNG's user crop among them, where darktable moves them and keeps the module off: in Apertrust a write turns a switched tool on (decision 32).
 - **The frame on the photo** is a photo mode chosen by its cursor or button, where darktable shows it while the module has focus; Enter and a double-click inside it leave it, where darktable's double-click does nothing; Esc gives a drag up; the arrows move the focused frame.
 
