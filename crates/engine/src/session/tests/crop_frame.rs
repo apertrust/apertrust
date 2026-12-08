@@ -285,3 +285,42 @@ fn a_drag_while_crop_is_off_starts_from_the_whole_photo() {
     }
     remove(&path);
 }
+
+/// A new crop's first drag, sent as the app sends it: the last aspect chosen as a
+/// gesture's writes, then the drag. Given up, `CancelGesture` as Esc sends it, both go,
+/// the crop back at −1:−1 with no step added; done, they are one step.
+#[test]
+fn a_new_crop_s_first_drag_and_its_aspect_go_together() {
+    let path = scratch("crop-frame-new");
+    let mut driven = Driven::new(CROPPING);
+    driven.open(&path);
+    driven.run([frame_on()]);
+    let before = steps(&driven);
+    let term = |control: &str, value: f32| Command::SetControl {
+        tool: "crop".to_owned(),
+        control: control.to_owned(),
+        value: ControlValue::Number(value),
+        done: false,
+    };
+    let terms = || Command::Step {
+        source: StepSource::You,
+        note: None,
+        commands: vec![term("ratio_d", 16.0), term("ratio_n", 9.0)],
+    };
+    let events = driven.run([terms(), drag([0.98, 0.98], [0.8, 0.8], false, false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let cancel = Command::CancelGesture {
+        tool: "crop".to_owned(),
+    };
+    let events = driven.run([cancel]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before);
+    let ratio = &control(values(&events), "crop", "ratio_d").value;
+    assert_eq!(*ratio, ControlValue::Number(-1.0));
+    let events = driven.run([terms(), drag([0.98, 0.98], [0.8, 0.8], false, true)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(steps(&driven), before + 1);
+    let ratio = &control(values(&events), "crop", "ratio_d").value;
+    assert_eq!(*ratio, ControlValue::Number(16.0));
+    remove(&path);
+}
