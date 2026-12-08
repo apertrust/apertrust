@@ -569,6 +569,68 @@ fn a_new_crop_s_first_drag_starts_with_the_last_aspect() {
     }
 }
 
+/// A new crop's frame stays at the last aspect chosen once its first drag sends it, until
+/// the session's marks follow: 1:1 remembered on a 3:2 photo shows a square through the
+/// drag, never the whole photo the marks of the crop at −1:−1 still give (#1314), then the
+/// marks the session tells through the drag, its terms still pending.
+#[test]
+fn a_new_crop_s_frame_keeps_its_aspect_until_the_marks_follow() {
+    let mut harness = live(OperatingSystem::Nix);
+    report(&mut harness, &[]);
+    let settings = &mut harness.state_mut().shell.tool_settings;
+    for term in [RATIO_D, RATIO_N] {
+        settings.set(CROP, term, ControlValue::Number(1.0));
+    }
+    told_frame(&mut harness, &[]);
+    harness.state_mut().forget_sent();
+    let square = frame_rect(&harness);
+    assert!((square.aspect_ratio() - 1.0).abs() < 0.02, "{square:?}");
+    let at = square.center();
+    let steps = [at, at + egui::vec2(-10.0, 0.0)];
+    drag(
+        &mut harness,
+        PointerButton::Primary,
+        Modifiers::NONE,
+        steps,
+        2,
+    );
+    let sent = harness.state_mut().take_commands();
+    assert!(
+        matches!(sent.first(), Some(Command::Step { .. })),
+        "{sent:?}"
+    );
+    let shown = frame_rect(&harness);
+    assert!((shown.aspect_ratio() - 1.0).abs() < 0.02, "{shown:?}");
+    told_frame(&mut harness, &AT_3_2);
+    let told = frame_rect(&harness);
+    assert!((told.aspect_ratio() - 1.5).abs() < 0.03, "{told:?}");
+}
+
+/// X on a new crop shows its frame turned at once, while the flip's terms are pending
+/// ahead of the session's marks, never the remembered way up: 3:2 remembered on a 3:2
+/// photo, the frame wide, then tall (#1314).
+#[test]
+fn a_new_crop_s_flip_shows_turned_until_the_marks_follow() {
+    let mut harness = live(OperatingSystem::Nix);
+    report(&mut harness, &[]);
+    let settings = &mut harness.state_mut().shell.tool_settings;
+    for (term, value) in [(RATIO_D, 3.0), (RATIO_N, 2.0)] {
+        settings.set(CROP, term, ControlValue::Number(value));
+    }
+    told_frame(&mut harness, &[]);
+    harness.state_mut().forget_sent();
+    let wide = frame_rect(&harness);
+    assert!(wide.aspect_ratio() > 1.0, "{wide:?}");
+    harness.hover_at(wide.center());
+    harness.run();
+    press_in_frame(&mut harness, Modifiers::NONE, egui::Key::X);
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    assert!(!sent.is_empty(), "the flip");
+    let shown = frame_rect(&harness);
+    assert!(shown.aspect_ratio() < 1.0, "{shown:?}");
+}
+
 /// A new crop's drag outside the frame shown, in the darkened photo beside it, sends
 /// nothing, its gesture neither, which the session would read against the whole photo:
 /// 1:1 remembered on a 3:2 photo, a drag in the band left of the square frame.

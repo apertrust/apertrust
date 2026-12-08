@@ -38,6 +38,7 @@ use apertrust_tools::processing::crop::{ASPECTS, Crop, FLIP, MODE, REMEMBERED, o
 use apertrust_tools::{Controls, ProcessingTool};
 
 use crate::actions;
+use crate::mirror::Mirror;
 use crate::mirror::pending::{Pending, values};
 use crate::settings::ToolSettings;
 
@@ -259,27 +260,37 @@ pub(crate) fn before_gesture(
     Some((step, terms_shown(settings)))
 }
 
-/// `marks`, the session's for the photo mode `mode`, as the Viewer shows them: Crop's
-/// frame, where `mode` is it and `values` shows Crop at −1:−1, at the remembered terms as
-/// their writes and follow writes leave it once [`before_gesture`] sends them, term after
-/// term, so the frame a new crop's first drag starts from is the one shown and its press is
-/// read against it; any other marks as they are. Crop is the last operation that moves
-/// pixels, so its frame's shares are the photo's as the viewport shows it.
-pub(crate) fn shown_marks<'m>(
-    marks: &'m [Mark],
-    mode: Option<PhotoModeRef>,
-    values: &Values,
-    settings: &ToolSettings,
-    image: &ImageContext,
-) -> Cow<'m, [Mark]> {
-    let state = values.tools.iter().find(|state| state.tool == CROP);
-    let (Some(state), true, true) = (state, mode == Some(FRAME), unset(values)) else {
+/// The marks of `mirror`'s photo mode on, as the Viewer shows them: Crop's frame, where it
+/// is on, while Crop is at −1:−1 at the remembered terms, and while the terms a new crop's
+/// first change starts with ([`starting`], [`before_gesture`]) are pending ahead of the
+/// session's marks at the terms shown, each as the terms' writes and follow writes leave
+/// it, term after term: so the frame a new crop's first drag starts from is the one shown,
+/// its press read against it, and stays until the session's marks follow; any other marks
+/// as they are. Crop is the last operation that moves pixels, so its frame's shares are the
+/// photo's as the viewport shows it.
+pub(crate) fn shown_marks<'m>(mirror: &'m Mirror, settings: &ToolSettings) -> Cow<'m, [Mark]> {
+    let photo_modes = &mirror.photo_modes;
+    let marks = photo_modes.marks();
+    let state = mirror.values.tools.iter().find(|state| state.tool == CROP);
+    let through = photo_modes.through();
+    let terms_ahead = mirror.pending.iter().any(|(number, pending)| {
+        let term = matches!(pending, Pending::Control { tool: CROP, control, .. }
+            if REMEMBERED.contains(control));
+        term && through.is_none_or(|through| *number > through)
+    });
+    let unset = unset(&mirror.values);
+    let new = unset || terms_ahead;
+    let (Some(state), true, true) = (state, photo_modes.active() == Some(FRAME), new) else {
         return Cow::Borrowed(marks);
     };
+    let image = mirror.photo.image();
     let image = &*image.with_stage(state.stage);
     let mut controls = self::values(state);
     for (term, value) in REMEMBERED.into_iter().zip(remembered(settings)) {
-        controls.set(term, ControlValue::Number(value));
+        // Pending, the terms shown are those sent, a flip's turned among them.
+        if unset {
+            controls.set(term, ControlValue::Number(value));
+        }
         for (control, write) in Crop.follow(term, &controls, image).iter() {
             controls.set(control, write.clone());
         }
