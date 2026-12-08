@@ -1277,6 +1277,28 @@ pub(super) fn toolbar<S>(harness: &Harness<'_, S>) -> egui::Rect {
     top.expect("the Toolbar")
 }
 
+/// The room the Viewer leaves the photo, in pixels, one a point.
+pub(super) fn photo_room(harness: &Harness<'_, Bench>) -> egui::Vec2 {
+    let room = harness.state().shell.zoom.room.expect("the photo live");
+    egui::vec2(room.bounds.0 as f32, room.bounds.1 as f32)
+}
+
+/// The icons the last frame painted inside `rect`, by their textures' names, as
+/// `apertrust-ui` names an icon's texture: "icon <file> <pixels>px".
+pub(super) fn icons_in(harness: &Harness<'_, Bench>, rect: egui::Rect) -> Vec<String> {
+    let textures = harness.ctx.tex_manager();
+    let textures = textures.read();
+    (harness.output().shapes.iter())
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Mesh(mesh) if rect.contains_rect(mesh.calc_bounds()) => {
+                textures.meta(mesh.texture_id).map(|meta| meta.name.clone())
+            }
+            _ => None,
+        })
+        .filter_map(|name| Some(name.strip_prefix("icon ")?.split(' ').next()?.to_owned()))
+        .collect()
+}
+
 /// The cursors' well's rectangle, on the Toolbar.
 pub(super) fn well<S>(harness: &Harness<'_, S>) -> egui::Rect {
     let bar = toolbar(harness);

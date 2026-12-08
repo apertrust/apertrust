@@ -17,6 +17,7 @@
 //! The Browser hidden and shown again (decision 37; `docs/gui.md`, The Browser): the
 //! Toolbar's Browser, View › Panels › Browser and Ctrl+Shift+B, the `browser` action.
 
+use super::benches::{icons_in, photo_room};
 use super::*;
 use apertrust_ui::Icon;
 use apertrust_ui::components::ThumbnailSize;
@@ -80,12 +81,6 @@ fn browser_panel(harness: &Harness<'_, Bench>) -> egui::Rect {
     panel.expect("the Browser laid out").outer_rect
 }
 
-/// The room the Viewer leaves the photo, in pixels, one a point.
-fn photo_room(harness: &Harness<'_, Bench>) -> egui::Vec2 {
-    let room = harness.state().shell.zoom.room.expect("the photo live");
-    egui::vec2(room.bounds.0 as f32, room.bounds.1 as f32)
-}
-
 /// Decision 37: the Toolbar's Browser, View › Panels › Browser and Ctrl+Shift+B each hide
 /// the Browser with its browser bar, the Viewer growing by its width at a side or its
 /// height at the bottom, and show it again, the Viewer as it was; the button and the item
@@ -140,22 +135,6 @@ fn toolbar_browser<'a>(harness: &'a Harness<'_, Bench>) -> egui_kittest::Node<'a
     (harness.query_all_by_role_and_label(Role::Button, "Browser"))
         .find(|node| bar.contains(node.rect().center()))
         .expect("the Toolbar's Browser")
-}
-
-/// The icons the last frame painted inside `rect`, by their textures' names, as
-/// `apertrust-ui` names an icon's texture: "icon <file> <pixels>px".
-fn icons_in(harness: &Harness<'_, Bench>, rect: egui::Rect) -> Vec<String> {
-    let textures = harness.ctx.tex_manager();
-    let textures = textures.read();
-    (harness.output().shapes.iter())
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Mesh(mesh) if rect.contains_rect(mesh.calc_bounds()) => {
-                textures.meta(mesh.texture_id).map(|meta| meta.name.clone())
-            }
-            _ => None,
-        })
-        .filter_map(|name| Some(name.strip_prefix("icon ")?.split(' ').next()?.to_owned()))
-        .collect()
 }
 
 /// The Toolbar's Browser is drawn with the icon of the place Browser Position puts the
