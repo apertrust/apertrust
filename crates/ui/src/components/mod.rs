@@ -57,6 +57,7 @@ mod histogram;
 mod hue_curve;
 mod icon_button;
 mod jobs;
+mod learn;
 mod line_row;
 mod marker;
 mod patches;
@@ -130,6 +131,7 @@ pub use jobs::{
     ActivityAction, FileManager, Job, JobArg, JobFailure, JobId, JobMessage, JobPhase, Jobs,
     RowMenu, failure_line, kind_icon,
 };
+pub use learn::{Learn, LearnGroup, LearnLink};
 pub use line_row::{EndAction, EndItem, LineAction, LineRow, LineStart};
 pub use marker::{Marker, marker, set_marker};
 pub use patches::{Patch, Patches};

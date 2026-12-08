@@ -15,12 +15,18 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Help asked of the shell (decision 97; `docs/gui.md`, Help and the Apertrust Guide): a
-//! tool's topic for its ⋯'s Help, and a place's for its menu's Help or its footer's, asked
-//! of the app as [`Ask::Help`], which opens the Apertrust Guide's page ([`crate::help`]).
+//! tool's topic for its ⋯'s Help, a place's for its menu's Help or its footer's, and a
+//! link's of Learn's panel, asked of the app as [`Ask::Help`], which opens the Apertrust
+//! Guide's page ([`crate::help`]).
+
+use apertrust_ui::components::{Learn, Toolbar};
+use apertrust_ui::translator;
+use eframe::egui;
 
 use crate::Shell;
 use crate::actions::ActionId;
 use crate::help::Place;
+use crate::learn;
 use crate::shell::Ask;
 
 impl Shell {
@@ -35,6 +41,40 @@ impl Shell {
     /// Help for `place`: the Guide's page of its topic.
     pub(crate) fn help_on(&mut self, place: Place) {
         self.ask(Ask::Help(Some(place.topic())));
+    }
+
+    /// Learn (`Intent::Learn`): its panel opened, or closed where it is open, as a second
+    /// press on its button closes it.
+    pub(crate) fn flip_learn(&self, ctx: &egui::Context) {
+        if Learn::is_open(ctx) {
+            Learn::close(ctx);
+        } else {
+            Learn::open(ctx);
+        }
+    }
+
+    /// Learn's panel while it is open, hung under Learn's button as the Toolbar drew it this
+    /// frame, else under », else under the Toolbar's end; closed while the Toolbar is
+    /// customised, when it gives no anchor, and whenever a dialog is open (`dialog`, the
+    /// frame's [`State::dialog`](crate::actions::State::dialog)), leaving the dialog its keys
+    /// and the focus, as the menu button's menu does. A link chosen asks for its page, as
+    /// Help does.
+    pub(crate) fn learn(&mut self, ctx: &egui::Context, dialog: bool) {
+        if !Learn::is_open(ctx) {
+            return;
+        }
+        if dialog {
+            Learn::dismiss(ctx);
+            return;
+        }
+        let Some(anchor) = Toolbar::anchor(ctx, ActionId::LEARN.0) else {
+            Learn::close(ctx);
+            return;
+        };
+        let chosen = learn::panel(&translator(ctx)).show(ctx, anchor);
+        if let Some(page) = chosen.as_deref().and_then(learn::page) {
+            self.ask(Ask::Help(page));
+        }
     }
 
     /// `chosen` in a menu of `place`, the browser bar's options or the Browser's own, the

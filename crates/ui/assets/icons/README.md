@@ -72,6 +72,8 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `search` | Lucide's `search`, from Feather |
 | `help` | Lucide's `circle-question-mark`: a footer's Help (decision 97) |
 | `info` | Lucide's `info`, from Feather: the Info tool's, in its header's slot (decision 115) |
+| `learn` | Lucide's `book-open`: the Toolbar's Learn and its panel's Apertrust Guide (decision 97) |
+| `toolbar` | Lucide's `panel-top`: the Toolbar's tile in Learn's panel |
 | `photo`, `photo-filled` | Lucide's `image` |
 | `photo-off` | Lucide's `image-off` |
 | `photos`, `sliders`, `detail`, `compass`, `sparkles`, `raw` | Lucide's `images`, `sliders-horizontal`, `focus`, `drafting-compass`, `sparkles` and `film`: the Default workspace's Photos, Adjust, Detail, Geometry, Effects and Raw tabs (decision 38) |

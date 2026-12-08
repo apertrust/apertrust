@@ -253,10 +253,9 @@ fn the_actions_run_after_the_panels_are_drawn() {
 fn tab_moves_one_stop_among_the_regions_this_frame_drew() {
     let mut harness = bench(OperatingSystem::Nix);
     harness.run();
-    // Clipping warnings' chevron, the last control the Toolbar lets focus with nothing
-    // copied.
+    // Learn, the Toolbar's last control.
     harness
-        .get_by_role_and_label(Role::Button, "Clipping warnings options")
+        .get_by_role_and_label(Role::Button, "Learn: the Apertrust Guide")
         .focus();
     harness.run();
     let first = harness

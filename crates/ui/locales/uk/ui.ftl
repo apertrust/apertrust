@@ -1245,6 +1245,40 @@ alert-help-message = Довідка відкриває посібник { app-na
 alert-help-button = Відкрити
 help-no-alert = Довідка спершу питає, перш ніж уперше відкрити посібник { app-name } в інтернеті, а це питання тут поки не можна показати.
 
+## Навчання
+
+action-learn = Навчання: посібник { app-name }
+    .toolbar = Навчання
+learn-start = Початок
+learn-first-edit = Ваша перша обробка
+learn-first-edit-detail = Від raw до готового фото
+learn-tasks = Поширені завдання
+learn-brighten = Зробити фото світлішим
+learn-highlights = Відновити пересвітлені відблиски
+learn-colour-cast = Прибрати колірний відтінок
+learn-horizon = Вирівняти горизонт
+learn-import-card = Імпортувати з картки
+learn-export-web = Експортувати для вебу
+learn-app = Програма
+learn-window = Вікно з першого погляду
+learn-window-detail = Кожна частина, названа й показана
+learn-browser = Оглядач
+learn-viewer = Переглядач
+learn-tools-panel = Панель інструментів
+learn-toolbar = Смуга інструментів
+learn-import = Імпорт
+learn-export = Експорт
+learn-tools = Усі інструменти
+learn-settings = Налаштування
+learn-concepts = Поняття
+learn-scene-referred = Обробка у просторі сцени
+learn-two-kinds = Два види інструментів
+learn-edit-file = Файл обробки
+learn-processing-order = Порядок обробки
+learn-keyboard-shortcuts = Клавіатурні скорочення
+learn-later = З'явиться в одній із наступних версій
+learn-opens-in-browser = Відкривається у вашому браузері
+
 action-get-sample-photos = Завантажити приклади фото…
 alert-samples-title = Завантажити приклади фото?
 alert-samples-message = { app-name } завантажить свої приклади фото, { $size }, у { $folder } і відкриє їх.

@@ -21,13 +21,7 @@
 use apertrust_ui::alert;
 
 use super::*;
-
-/// The Guide's start page for this build, in British English, at `base`: its version as
-/// the build's own gives it, a release's `X.Y` or `development`.
-pub(super) fn start_page(base: &str) -> String {
-    let version = help::version_of(apertrust_base::program!().version);
-    format!("{base}/{version}/en/")
-}
+use crate::testing::help::start_page;
 
 /// The app on Linux, whose host draws its alerts, with Help's settings `help`.
 pub(super) fn helped(help: settings::Help) -> Harness<'static, Bench> {

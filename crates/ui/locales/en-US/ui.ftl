@@ -97,3 +97,7 @@ metadata-metering_mode-2 = Center-weighted average
 ## The Info tool.
 
 info-spoken-focal = { $value } millimeters
+
+## Learn
+
+learn-colour-cast = Fix a color cast

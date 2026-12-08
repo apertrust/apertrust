@@ -86,9 +86,9 @@ Every way of working on the photo that a press goes to is a photo mode ([decisio
 
 ## The well
 
-**Where:** one toolbar item, `cursors`, a part of the Toolbar's (decision 92), between two flexible spaces after Redo, at the start of the middle group, the jobs spinner and the save state after it, which the flexible spaces centre in the room between the actions at the start and Guides, Clipping warnings, Copy edit and Apply edit at the end, with the window's drag strip on both sides:
+**Where:** one toolbar item, `cursors`, a part of the Toolbar's (decision 92), between two flexible spaces after Redo, at the start of the middle group, the jobs spinner and the save state after it, which the flexible spaces centre in the room between the actions at the start and Guides, Clipping warnings, Copy edit, Apply edit and Learn at the end, with the window's drag strip on both sides:
 
-`import, export, cull, reset, undo, redo, flexible-space, cursors, jobs, assistant, save-state, flexible-space, guides, clipping, space, copy-edit, apply-edit`
+`import, export, cull, reset, undo, redo, flexible-space, cursors, jobs, assistant, save-state, flexible-space, guides, clipping, space, copy-edit, apply-edit, learn`
 
 The well stands where the workspace's list places `cursors` (built), and is drawn nowhere where the list leaves it out. It is client area: a press on it never moves the window, and a double-click never maximises it (`HTCLIENT` on Windows).
 

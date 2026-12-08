@@ -198,6 +198,10 @@ pub enum Icon {
     Help,
     /// The round i: the Info tool's, in its header's slot (decision 115).
     Info,
+    /// An open book: the Toolbar's Learn and its panel's Apertrust Guide (decision 97).
+    Learn,
+    /// A window with its top strip: the Toolbar's tile in Learn's panel.
+    Toolbar,
     /// One photo: Collections' top line while a photo is open alone.
     Photo,
     /// A photo struck through: the Browser's empty state, a folder with no raws.
@@ -277,7 +281,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 137] = [
+    pub const ALL: [Icon; 139] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -365,6 +369,8 @@ impl Icon {
         Icon::Search,
         Icon::Help,
         Icon::Info,
+        Icon::Learn,
+        Icon::Toolbar,
         Icon::Photo,
         Icon::PhotoOff,
         Icon::Histogram,
@@ -611,6 +617,8 @@ impl Icon {
             Icon::Search => derived!("search", "search", 16.0),
             Icon::Help => derived!("help", "circle-question-mark", 16.0),
             Icon::Info => derived!("info", "info", 16.0),
+            Icon::Learn => derived!("learn", "book-open", 16.0),
+            Icon::Toolbar => derived!("toolbar", "panel-top", 16.0),
             Icon::Photo => derived!("photo", "image", 14.0),
             Icon::PhotoOff => derived!("photo-off", "image-off", 16.0),
             Icon::Histogram => own!("histogram", 14.0),
