@@ -1642,6 +1642,7 @@ fn view_panels_holds_the_browser_and_the_toolbar_menu_s_items() {
             .collect();
         let expected = vec![
             ("browser".into(), true, Some(true), None),
+            ("tools-panel".into(), true, Some(true), None),
             ("toolbar-labels".into(), true, Some(false), None),
             ("customise-toolbar".into(), true, None, None),
         ];

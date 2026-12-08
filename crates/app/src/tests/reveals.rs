@@ -99,13 +99,13 @@ fn show_in_metadata_opens_the_metadata_tool_in_its_tab() {
     let metadata = &metadata::definition().tool;
     let mut shell = opened_on("adjust");
     assert!(!shell.section_open(metadata));
-    shell.reveal(metadata::ID);
+    shell.reveal(metadata::ID, &egui::Context::default());
     assert_eq!(shell.shown_tab().map(|tab| tab.id.as_str()), Some("photos"));
     assert!(shell.section_open(metadata));
     assert_eq!(shell.workspace.reveal, Some(metadata::ID));
     let folder = crate::testing::settings::Folder::new("show-in-metadata");
     let mut shell = essentials(&folder, false);
-    shell.reveal(metadata::ID);
+    shell.reveal(metadata::ID, &egui::Context::default());
     assert_eq!(
         shell.shown_tab().map(|tab| tab.id.as_str()),
         Some(workspaces::HIDDEN)
@@ -142,7 +142,8 @@ fn a_metadata_draft_is_sent_as_export_s_reveal_closes_the_tool() {
         preserved_file_name: None,
         darktable: false,
     }));
-    harness.state_mut().shell.reveal(metadata::ID);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal(metadata::ID, &ctx);
     harness.run();
     harness.get_by_label("Title").click();
     harness.run();
@@ -449,7 +450,8 @@ fn revealing_export_collapses_every_other_section_of_its_tab() {
         harness.state_mut().shell.set_section_open(id, true);
     }
     harness.run();
-    harness.state_mut().shell.reveal(export::ID);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal(export::ID, &ctx);
     harness.run_steps(4);
     let shell = &harness.state().shell;
     assert_eq!(shell.workspace.reveal, None);
@@ -522,7 +524,7 @@ fn a_reveal_never_touches_other_tabs() {
     }
     let scopes = &scopes::declared().tool;
     assert!(shell.section_open(scopes));
-    shell.reveal(export::ID);
+    shell.reveal(export::ID, &egui::Context::default());
     assert_eq!(shell.workspace.panel_tab, PHOTOS);
     assert!(shell.section_open(&export::definition().tool));
     for tool in open {
@@ -558,7 +560,7 @@ fn a_click_on_a_header_never_collapses_another_section() {
 #[test]
 fn a_reveal_turns_off_a_collapsed_tool_s_picker() {
     let mut shell = one_tool_at_a_time(false);
-    shell.reveal("exposure");
+    shell.reveal("exposure", &egui::Context::default());
     assert!(!shell.section_open(processing("temperature")));
     assert_eq!(
         shell.closed_picker(Some(SPOT_PICKER)),
@@ -570,6 +572,6 @@ fn a_reveal_turns_off_a_collapsed_tool_s_picker() {
         mode: "spot",
     };
     let mut shell = one_tool_at_a_time(false);
-    shell.reveal("exposure");
+    shell.reveal("exposure", &egui::Context::default());
     assert_eq!(shell.closed_picker(Some(exposure_picker)), None);
 }

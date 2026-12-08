@@ -87,6 +87,8 @@ impl Action {
             | Intent::Guides
             | Intent::Clipping(_) => Some(state.checked.contains(self.id)),
             Intent::Browser => Some(state.browser.shown),
+            // A bottom sheet is always shown, hidden or not before.
+            Intent::ToolsPanel => Some(state.panel_shown || state.sheet),
             // Zoom to Fit and Zoom to 100% alone, not their Shift forms.
             Intent::Zoom(_) if matches!(self.id, ActionId::ZOOM_FIT | ActionId::ZOOM_100) => {
                 Some(state.checked.contains(self.id))
@@ -227,8 +229,9 @@ fn never(_: &State) -> bool {
 /// reason is one the person can act on: Open…, Open Folder…, Import… and Open Recent
 /// without the person's files ([`files`]); Import… under a dialog or a sheet; Discard
 /// History… where it would ask and the platform shows no alert; the Tools panel's positions
-/// and the Browser's toggle where `--conf` sets them for this run, [`SET_BY_CONF`], and Reset
-/// Toolbar where it sets the workspace; Guides' flips while the guide type is one darktable
+/// and the Browser's and the Tools panel's toggles where `--conf` sets them for this run,
+/// [`SET_BY_CONF`], the Tools panel's too while it is a bottom sheet, and Reset Toolbar
+/// where it sets the workspace; Guides' flips while the guide type is one darktable
 /// never flips; Toolbar Labels in Touch mode, which always shows the labels. The message's
 /// id, or none.
 pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
@@ -243,6 +246,14 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
     }
     if state.browser_given && id == ActionId::BROWSER {
         return Some(SET_BY_CONF);
+    }
+    if id == ActionId::TOOLS_PANEL {
+        if state.panel_shown_given {
+            return Some(SET_BY_CONF);
+        }
+        if state.sheet {
+            return Some("action-tools-panel-sheet");
+        }
     }
     if state.workspace_given && id == ActionId::RESET_TOOLBAR {
         return Some(SET_BY_CONF);
@@ -417,15 +428,20 @@ fn browser_toggles(state: &State) -> bool {
     !state.browser_given && browser_anywhere(state)
 }
 
-/// What the Toolbar's Browser says it does, in its tooltip (decision 37): Hide the Browser
-/// while it is shown and Show the Browser while it is hidden; why it cannot run is its
-/// `why` ([`why_unavailable`]). The message's id.
-pub fn browser_tip(state: &State) -> &'static str {
-    if state.browser.shown {
-        "action-browser-hide"
-    } else {
-        "action-browser-show"
-    }
+/// What the Toolbar's Browser or Tools says it does, in its tooltip, the message's id; none
+/// for another action: Hide the Browser while it is shown and Show the Browser while it is
+/// hidden (decision 37), the Tools panel's likewise (`docs/gui.md`, Hiding the Tools
+/// panel), but nothing while it is a bottom sheet, which no press hides or shows; why it
+/// cannot run is its `why` ([`why_unavailable`]).
+pub fn panel_tip(id: ActionId, state: &State) -> Option<&'static str> {
+    Some(match id {
+        ActionId::BROWSER if state.browser.shown => "action-browser-hide",
+        ActionId::BROWSER => "action-browser-show",
+        ActionId::TOOLS_PANEL if state.sheet => return None,
+        ActionId::TOOLS_PANEL if state.panel_shown => "action-tools-panel-hide",
+        ActionId::TOOLS_PANEL => "action-tools-panel-show",
+        _ => return None,
+    })
 }
 
 /// The Toolbar's Browser's icon, which shows where Browser Position puts the Browser.
@@ -434,6 +450,20 @@ pub fn browser_icon(position: BrowserPosition) -> Icon {
         BrowserPosition::Left => Icon::BrowserLeft,
         BrowserPosition::Right => Icon::BrowserRight,
         BrowserPosition::Bottom => Icon::BrowserBottom,
+    }
+}
+
+/// Whether the Tools panel can be hidden or shown: as the Browser can be moved, unless
+/// `--conf` sets whether it is shown for this run, or it is a bottom sheet, always shown.
+fn tools_panel_toggles(state: &State) -> bool {
+    !state.panel_shown_given && !state.sheet && browser_anywhere(state)
+}
+
+/// The Toolbar's Tools' icon, which shows the side Tools Panel Position puts the panel at.
+pub fn tools_panel_icon(position: ToolsPanelPosition) -> Icon {
+    match position {
+        ToolsPanelPosition::Right => Icon::ToolsPanelRight,
+        ToolsPanelPosition::Left => Icon::ToolsPanelLeft,
     }
 }
 
@@ -1880,6 +1910,16 @@ pub static ACTIONS: &[Action] = &[
         available: browser_toggles,
         emits: Emit::Intent(Intent::Browser),
     },
+    // The Tools panel hidden or shown, in every state, with no default key.
+    Action {
+        id: ActionId::TOOLS_PANEL,
+        message: "action-tools-panel",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: tools_panel_toggles,
+        emits: Emit::Intent(Intent::ToolsPanel),
+    },
     // Where the Browser goes, in every state: the browser bar's options menu opens with
     // nothing shown too.
     browser_bar(
@@ -2045,10 +2085,13 @@ pub static ACTIONS: &[Action] = &[
 /// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
 /// tool offers it. The rating's and the colour labels' actions are not: the caption, the
 /// Browser's cells, the keys and the menus reach them (decision 110).
-pub const ICONS: [(ActionId, Icon); 14] = [
+pub const ICONS: [(ActionId, Icon); 15] = [
     (ActionId::IMPORT, Icon::Import),
     // At the left, Browser Position's default; drawn where the Browser is ([`browser_icon`]).
     (ActionId::BROWSER, Icon::BrowserLeft),
+    // At the right, Tools Panel Position's default; drawn where the Tools panel is
+    // ([`tools_panel_icon`]).
+    (ActionId::TOOLS_PANEL, Icon::ToolsPanelRight),
     (ActionId::GUIDES, Icon::Guides),
     (ActionId::CLIPPING, Icon::ClipWarnings),
     (ActionId::OPEN, Icon::Photo),

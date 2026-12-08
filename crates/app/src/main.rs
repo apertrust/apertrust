@@ -519,6 +519,12 @@ struct Shell {
     panel_width: Option<f32>,
     /// Where the Tools panel is, at the window's right or left, kept app-wide.
     panel_position: ToolsPanelPosition,
+    /// Whether the Tools panel is shown, or hidden for the Viewer to take its room, kept
+    /// app-wide (`docs/gui.md`, Hiding the Tools panel).
+    panel_shown: bool,
+    /// Whether `--conf` sets `tools_panel.shown` for this run, so the Tools panel's toggle
+    /// is disabled, saying why, as the settings store refuses the change.
+    panel_shown_given: bool,
     /// Where the Tools panel rests as a bottom sheet, in Touch mode's portrait, for this run
     /// (decision 94; [`Shell::panel_place`]).
     sheet: SheetRest,
@@ -719,6 +725,8 @@ impl Shell {
             wheel_scrolls_panel: settings.wheel_scrolls_panel,
             panel_width: settings.panel_width,
             panel_position: settings.panel_position,
+            panel_shown: settings.panel_shown,
+            panel_shown_given: false,
             sheet: SheetRest::default(),
             guides: false,
             guide: settings.guides,
@@ -1077,6 +1085,7 @@ impl App {
             recents,
             presets,
             panel_position_given: keeper.overridden(&settings::registry::TOOLS_PANEL_POSITION),
+            panel_shown_given: keeper.overridden(&settings::registry::TOOLS_PANEL_SHOWN),
             browser_given: keeper.overridden(&settings::registry::BROWSER_SHOWN),
             style_mode_given: keeper.overridden(&settings::registry::STYLES_MODE),
             import: shell::ImportState {
@@ -1855,6 +1864,10 @@ impl eframe::App for App {
         ];
         let place = self.shell.panel_place(ui, toolbar_height, &names);
         let (panel_frame, panel_size) = place.frame(&self.shell, &ctx);
+        // Hidden by the `tools-panel` action, the Viewer taking its room (`docs/gui.md`,
+        // Hiding the Tools panel); a bottom sheet is always drawn.
+        let panel_drawn = self.shell.panel_drawn(&ctx);
+        let panel_size = if panel_drawn { panel_size } else { 0.0 };
         let panel_resized = std::mem::replace(&mut self.panel_size_seen, panel_size) != panel_size;
         // At the window's right or left, outside the Browser on its side, or along the
         // bottom under it. A move lays the window out again on this frame: the photo keeps
@@ -1865,15 +1878,23 @@ impl eframe::App for App {
         let covered = drawn.inside;
         let under_sheet = place.covers(panel_size);
         let names_shown = self.shell.tab_names_shown();
-        let tools_panel = panel_frame
-            .frame(egui::Frame::NONE.fill(t.colors.panel))
-            .show(ui, |ui| {
-                hide_from_readers(ui, covered);
-                place.show_inside(ui, names_shown, |ui, page| self.tools_panel(ui, peek, page))
-            });
-        let (asked, rest) = tools_panel.inner;
-        run.extend(asked);
-        self.shell.sheet = rest.unwrap_or(self.shell.sheet);
+        let tools_panel = panel_drawn.then(|| {
+            let panel = panel_frame
+                .frame(egui::Frame::NONE.fill(t.colors.panel))
+                .show(ui, |ui| {
+                    hide_from_readers(ui, covered);
+                    place.show_inside(ui, names_shown, |ui, page| self.tools_panel(ui, peek, page))
+                });
+            let (asked, rest) = panel.inner;
+            run.extend(asked);
+            self.shell.sheet = rest.unwrap_or(self.shell.sheet);
+            panel.response.rect
+        });
+        // Hidden, a Metadata field being edited is drawn no more to see its focus leave, so
+        // its draft goes to its photos now, as a collapsed sheet's does.
+        if !panel_drawn {
+            self.send_tab_drafts(&ctx);
+        }
         // Empty with no folder open, hidden by the `browser` action, the Viewer taking its
         // room, and not drawn under a bottom sheet at full height (`docs/gui.md`, The Browser).
         // Along the bottom, or a column at the window's left or right, between the photo and
@@ -1917,7 +1938,8 @@ impl eframe::App for App {
         // The Tools panel parts from the photo by a separator, as the bars do: its edge,
         // which resizes it, over the photo and the panel both; the Browser's likewise.
         if let PanelPlace::Side(edge) = place
-            && let Some(action) = edge.show(ui, tools_panel.response.rect)
+            && let Some(panel) = tools_panel
+            && let Some(action) = edge.show(ui, panel)
         {
             self.shell.resize_panel(action);
         }
@@ -1958,7 +1980,7 @@ impl eframe::App for App {
             shown(Some(viewer_bar)),
             shown(photo_stop),
             batch,
-            Some(tools_panel.response.rect),
+            tools_panel,
             shown(browser),
         ]
         .into_iter()
@@ -1981,8 +2003,8 @@ impl eframe::App for App {
             self.photo_mode_off(why, &ctx);
         }
         // The scopes count what the section now shows: its tab, whether it is open, the
-        // graph.
-        if let Some(command) = self.mirror.scopes.ask(self.shell.scopes_wanted()) {
+        // graph, and nothing while the Tools panel is hidden.
+        if let Some(command) = self.mirror.scopes.ask(self.shell.scopes_wanted(&ctx)) {
             self.session.send(command);
         }
         let target = browser.map_or(central, |browser| central.union(browser));
@@ -1990,7 +2012,8 @@ impl eframe::App for App {
         // Who has the keys for the next frame's Escape, last: once everything that may
         // have taken them this frame has drawn, a found tool's picker on the photo or a
         // popup, and the frame's actions have run, F6 moving the focus among them.
-        self.shell.find_keys(&ctx, tools_panel.response.rect);
+        let panel = tools_panel.unwrap_or(egui::Rect::NOTHING);
+        self.shell.find_keys(&ctx, panel);
         self.time_frame_end(&ctx);
     }
 

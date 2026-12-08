@@ -1829,6 +1829,13 @@ action-browser = Browser
     .toolbar = Browser
 action-browser-hide = Hide the Browser
 action-browser-show = Show the Browser
+# The Toolbar's Tools and View › Panels › Tools: the Tools panel shown or hidden, what the
+# button's tooltip says a press does, and why it cannot while the panel is a bottom sheet.
+action-tools-panel = Tools
+    .toolbar = Tools
+action-tools-panel-hide = Hide the Tools panel
+action-tools-panel-show = Show the Tools panel
+action-tools-panel-sheet = Touch mode always shows the Tools panel as a sheet in portrait.
 # Where the Browser goes: the browser bar's options menu and View › Browser Position.
 action-browser-position-left = Left
 action-browser-position-right = Right

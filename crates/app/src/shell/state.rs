@@ -134,6 +134,9 @@ impl Shell {
             workspace_given: self.workspace.given,
             panel_position: self.panel_position,
             panel_position_given: self.panel_position_given,
+            panel_shown: self.panel_shown,
+            panel_shown_given: self.panel_shown_given,
+            sheet: self.sheet_shown(ctx),
             section: self
                 .focused_section(ctx)
                 .and_then(|tool| self.placing(tool)),

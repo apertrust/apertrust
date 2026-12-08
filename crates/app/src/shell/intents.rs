@@ -101,7 +101,7 @@ impl Shell {
             // The tool's tab, the Photos tab in the Default workspace: chosen, opened, and
             // scrolled to.
             Intent::Import => self.open_import(),
-            Intent::Export => self.reveal(export::ID),
+            Intent::Export => self.reveal(export::ID, ctx),
             Intent::ExportAgain => self.ask(Ask::ExportAgain),
             Intent::Step { next } => self.ask(Ask::Step(next)),
             Intent::Rate(rate) => self.ask(Ask::Rate(rate)),
@@ -176,7 +176,12 @@ impl Shell {
                 }
             }
             Intent::ShowHiddenTools => self.toggle_show_hidden(),
-            Intent::FindTool => self.toggle_find(),
+            // The hidden Tools panel shown first, its search opened: hiding it closed the
+            // search.
+            Intent::FindTool => {
+                self.show_panel(ctx);
+                self.toggle_find();
+            }
             Intent::Workspace(id) => {
                 // A tab bar's menu open on the workspace left lists its tabs' places.
                 popup::dismiss(ctx, Self::tab_menu_id());
@@ -203,7 +208,7 @@ impl Shell {
             // Revealed as any tool is, in the first tab holding it, else in the Hidden tab
             // (decision 96): opened, scrolled to and the only section open there, Find
             // Tool…'s search, which would hide it, closed first.
-            Intent::ShowCollections => self.reveal(collections::ID),
+            Intent::ShowCollections => self.reveal(collections::ID, ctx),
             Intent::ScaleUp | Intent::ScaleDown => {
                 let up = intent == Intent::ScaleUp;
                 ctx.set_zoom_factor(actions::step_scale(ctx.zoom_factor(), up));
@@ -242,6 +247,8 @@ impl Shell {
             Intent::BrowserBar(chosen) => self.browser.apply(chosen),
             // Hidden or shown again as it was: its place, lines, sort and size are kept.
             Intent::Browser => self.browser.shown = !self.browser.shown,
+            // Hidden or shown again as it was: its tab, sections, width and side are kept.
+            Intent::ToolsPanel => self.flip_panel(),
             Intent::ToolsPanelPosition(position) => self.panel_position = position,
             Intent::Background(background) => {
                 self.viewer.background = Some(background);

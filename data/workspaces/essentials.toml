@@ -35,6 +35,7 @@ toolbar = [
     "copy-edit",
     "apply-edit",
     "learn",
+    "tools-panel",
 ]
 
 [[tabs]]

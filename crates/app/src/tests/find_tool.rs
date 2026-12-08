@@ -729,17 +729,17 @@ fn a_reveal_closes_the_search_only_where_it_reveals_a_tool() {
     let (workspace, _) = workspaces::Workspaces::builtin().open(workspaces::ESSENTIALS);
     shell.open_workspace(workspace);
     shell.toggle_find();
-    shell.reveal("no-such-tool");
+    shell.reveal("no-such-tool", &egui::Context::default());
     assert!(shell.workspace.find.is_some());
     assert_eq!(shell.workspace.reveal, None);
     // Hidden in Essentials, revealed in the Hidden tab.
     assert!(shell.workspace.shown.hides("vignette"));
-    shell.reveal("vignette");
+    shell.reveal("vignette", &egui::Context::default());
     assert!(shell.workspace.find.is_none());
     assert_eq!(shown_id(&shell), workspaces::HIDDEN);
     // In a tab.
     shell.toggle_find();
-    shell.reveal("exposure");
+    shell.reveal("exposure", &egui::Context::default());
     assert!(shell.workspace.find.is_none());
     assert!(shell.shown_tab().is_some_and(|tab| tab.holds("exposure")));
 }

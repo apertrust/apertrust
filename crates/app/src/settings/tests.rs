@@ -90,6 +90,7 @@ fn everything() -> Settings {
         single_tool: true,
         show_hidden: true,
         panel_position: ToolsPanelPosition::Left,
+        panel_shown: false,
         panel_width: Some(480.0),
         viewer: Viewer {
             margin: 16.0,
@@ -311,6 +312,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             single_tool: false,
             show_hidden: false,
             panel_position: ToolsPanelPosition::Right,
+            panel_shown: true,
             panel_width: None,
             viewer: Viewer {
                 margin: 10.0,
@@ -640,6 +642,7 @@ target = \"lightness\"
 [tools_panel]
 position = \"left\"
 show_hidden = true
+shown = false
 single_tool = true
 tab_names = false
 wheel_scrolls_panel = false

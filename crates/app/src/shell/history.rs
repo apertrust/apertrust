@@ -54,7 +54,7 @@ impl Shell {
         }
         for action in actions {
             if let history::Pressed::Open(tool) = action {
-                self.reveal(tool);
+                self.reveal(tool, ctx);
                 ctx.request_repaint();
             }
         }
@@ -112,7 +112,7 @@ impl Shell {
             StepItem::GoTo => Some(Command::GoTo { step }),
             StepItem::ShowTool => {
                 if let Some(tool) = menu.tool {
-                    self.reveal(tool);
+                    self.reveal(tool, ctx);
                     ctx.request_repaint();
                 }
                 None

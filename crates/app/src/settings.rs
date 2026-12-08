@@ -67,6 +67,7 @@
 //! single_tool = true
 //! show_hidden = true
 //! position = "left"
+//! shown = false
 //! width = 480
 //!
 //! [viewer]
@@ -107,8 +108,8 @@
 //!
 //! A setting the user never changed is not written, so a missing one is its default.
 //! The language is kept only once the user chooses one; until then it follows the
-//! system's. The Tools panel's side, right or left, is kept once chosen, app-wide. Its
-//! width is in points, as the user dragged it, within the widths it can be dragged to;
+//! system's. The Tools panel's side, right or left, is kept once chosen, app-wide, and
+//! so is whether it is shown (`docs/gui.md`, Hiding the Tools panel). Its width is in points, as the user dragged it, within the widths it can be dragged to;
 //! until then it is the theme's. A tool's collapsible
 //! groups are kept by the tool's id and the group's, only those the user opened or
 //! closed, the others starting closed (decision 29). The scopes' view is kept by part:
@@ -260,6 +261,9 @@ pub struct Settings {
     pub show_hidden: bool,
     /// Where the Tools panel is, at the window's right or left, `tools_panel.position`.
     pub panel_position: ToolsPanelPosition,
+    /// Whether the Tools panel is shown, or hidden for the Viewer to take its room: the
+    /// `tools-panel` action, `tools_panel.shown`.
+    pub panel_shown: bool,
     /// The Tools panel's width in points, within `PANEL_WIDTHS`, as the user dragged it;
     /// None for the theme's.
     pub panel_width: Option<f32>,
@@ -464,6 +468,7 @@ impl Default for Settings {
             single_tool: TOOLS_PANEL_SINGLE_TOOL.default(),
             show_hidden: TOOLS_PANEL_SHOW_HIDDEN.default(),
             panel_position: TOOLS_PANEL_POSITION.default(),
+            panel_shown: TOOLS_PANEL_SHOWN.default(),
             panel_width: None,
             viewer: Viewer::default(),
             guides: Guides::default(),
@@ -533,6 +538,7 @@ impl Settings {
             single_tool: store.get(&TOOLS_PANEL_SINGLE_TOOL),
             show_hidden: store.get(&TOOLS_PANEL_SHOW_HIDDEN),
             panel_position: store.get(&TOOLS_PANEL_POSITION),
+            panel_shown: store.get(&TOOLS_PANEL_SHOWN),
             panel_width: store.kept(&TOOLS_PANEL_WIDTH),
             viewer: Viewer {
                 margin: store.get(&VIEWER_MARGIN),
@@ -676,6 +682,9 @@ impl Settings {
         }
         if s.panel_position != was.panel_position {
             store.set(&TOOLS_PANEL_POSITION, s.panel_position);
+        }
+        if s.panel_shown != was.panel_shown {
+            store.set(&TOOLS_PANEL_SHOWN, s.panel_shown);
         }
         if s.panel_width != was.panel_width {
             keep(store, &TOOLS_PANEL_WIDTH, s.panel_width);

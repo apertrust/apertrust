@@ -82,7 +82,7 @@ fn toolbar(
 }
 
 /// The common actions' names, in the panel's order.
-const ACTIONS: [&str; 11] = [
+const ACTIONS: [&str; 12] = [
     "Browser",
     "Import…",
     "Export…",
@@ -94,6 +94,7 @@ const ACTIONS: [&str; 11] = [
     "Copy edit",
     "Apply edit",
     "Learn: the Apertrust Guide",
+    "Tools",
 ];
 
 #[test]
@@ -125,6 +126,7 @@ fn the_toolbar_reports_its_actions_with(labels: bool) {
             ToolbarAction::Button("copy-edit"),
             ToolbarAction::Button("apply-edit"),
             ToolbarAction::Button("learn"),
+            ToolbarAction::Button("tools-panel"),
         ]
     );
     // No Settings button: Settings is in the menus and on its keys. No mark either: About
@@ -472,7 +474,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
     wide.run();
     // Every action, with its word where labels are on; no ».
     let full = shown(&wide);
-    assert_eq!(full.len(), 11);
+    assert_eq!(full.len(), 12);
     let labelled = |width: f32| if labels { width > 32.0 } else { width == 32.0 };
     assert!(full.iter().all(|(_, w)| labelled(*w)), "{labels}: {full:?}");
     assert!(wide.query_by_label("More actions").is_none());
@@ -514,6 +516,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
         [
             vec!["Apply edit"],
             vec!["Copy edit"],
+            vec!["Tools"],
             vec!["Learn: the Apertrust Guide"],
             vec!["Clipping warnings"],
             vec!["Guides"],
@@ -803,6 +806,7 @@ fn a_narrowing_toolbar_always_leaves_room_to_move_the_window() {
             "action-copy-edit",
             "action-apply-edit",
             "action-learn",
+            "action-tools-panel",
         ]
         .map(|id| words.text(id));
         let minimise = words.text("window-minimise");
@@ -828,18 +832,18 @@ fn a_narrowing_toolbar_always_leaves_room_to_move_the_window() {
                         .filter(|rect| rect.right() <= middle.left())
                         .map(|rect| rect.right())
                         .fold(0.0, f32::max);
-                    // » where it shows, else Learn, at the end, before the caption buttons'
+                    // » where it shows, else Tools, at the end, before the caption buttons'
                     // gap or the margin.
                     let more = harness.query_by_label(&parts[0]).map(|more| more.rect());
-                    let learn = harness.query_by_label(&parts[9]).map(|node| node.rect());
+                    let tools = harness.query_by_label(&parts[10]).map(|node| node.rect());
                     let edge = if caption {
                         harness.get_by_label(&minimise).rect().left() - 16.0
                     } else {
                         harness.get_by_role(Role::Toolbar).rect().right() - 8.0
                     };
-                    let last_item = more.or(learn).expect("» or Learn");
+                    let last_item = more.or(tools).expect("» or Tools");
                     assert_eq!(last_item.right(), edge, "{locale:?}, {width}, {saved:?}");
-                    // Guides, Clipping warnings, Copy edit, Apply edit and Learn, or », after
+                    // Guides, Clipping warnings, Copy edit, Apply edit, Learn and Tools, or », after
                     // the middle group.
                     let end = (shown.iter())
                         .filter(|rect| rect.left() >= middle.right())
@@ -1073,32 +1077,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [960, 952, 946, 540, 481, 423],
-            [760, 752, 746, 495, 461, 403],
+            [1004, 996, 990, 540, 481, 423],
+            [794, 786, 780, 495, 461, 403],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [1085, 1077, 1071, 665, 606, 548],
-            [885, 877, 871, 620, 586, 528],
+            [1129, 1121, 1115, 665, 606, 548],
+            [919, 911, 905, 620, 586, 528],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [1074, 1066, 1060, 654, 595, 537],
-            [874, 866, 860, 609, 575, 517],
+            [1118, 1110, 1104, 654, 595, 537],
+            [908, 900, 894, 609, 575, 517],
         ),
         (
             Locale::Uk,
             None,
-            [1142, 1134, 1128, 625, 564, 480],
-            [787, 779, 773, 522, 488, 403],
+            [1225, 1217, 1211, 625, 564, 480],
+            [821, 813, 807, 522, 488, 403],
         ),
         (
             Locale::Pl,
             None,
-            [1123, 1115, 1109, 588, 506, 433],
-            [775, 767, 761, 510, 476, 403],
+            [1190, 1182, 1176, 588, 506, 433],
+            [809, 801, 795, 510, 476, 403],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -2130,11 +2134,7 @@ fn the_caption_buttons_report_their_clicks() {
         let minimise = harness.get_by_label("Minimise").rect();
         // A group's gap before them.
         assert_eq!(
-            minimise.left()
-                - harness
-                    .get_by_label("Learn: the Apertrust Guide")
-                    .rect()
-                    .right(),
+            minimise.left() - harness.get_by_label("Tools").rect().right(),
             16.0,
             "{style:?}"
         );

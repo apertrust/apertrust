@@ -313,7 +313,8 @@ fn a_metadata_draft_is_sent_as_the_sheet_collapses() {
     let mut harness = window(Mode::Touch, PORTRAIT);
     tell_empty_metadata(&harness);
     harness.state_mut().shell.sheet = SheetRest::Full;
-    harness.state_mut().shell.reveal(metadata::ID);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().shell.reveal(metadata::ID, &ctx);
     harness.run();
     type_title(&mut harness, "Morning market");
     let drafted = |sent: &[Command]| {
