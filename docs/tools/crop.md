@@ -79,7 +79,7 @@ The frame is edited on the photo through Crop's Adjust photo mode `crop` (decisi
 | Drag inside | Shift; Cmd or Ctrl; both | Only vertically; only horizontally; not at all | `shift_hold`, `ctrl_hold` |
 | Drag outside | | Nothing | |
 | Right-click, anywhere on the photo | | Resets the frame to the whole photo at the aspect, from its top left; where it is already, nothing, but for a new crop, whose right-click still writes the last aspect chosen, turning Crop on with a History step, the frame unmoved, as darktable's always adds a history item | secondary `button_pressed` |
-| Arrows on the focused frame | Shift | Moves it a screen pixel, ten with Shift | |
+| Arrows on the focused frame | Shift | Moves it a screen pixel, ten with Shift; nothing while a press on the photo is under way | |
 | Esc during a drag | | Gives the drag up, the frame back, the photo mode on | |
 
 - **Each drag's release** that moves the frame goes through `_commit_box`, as `button_released` does: one history step, merging as a slider's change does; its History line says the window's size, "4797 × 3198" (`ProcessingTool::summary`, `tool-crop-summary`). The keys are read at the press and kept for the drag.

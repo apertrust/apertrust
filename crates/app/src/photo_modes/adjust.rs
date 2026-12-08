@@ -366,10 +366,12 @@ pub fn frame_id() -> egui::Id {
 
 /// The move the arrows ask of the frame among `marks` while its node has the focus, placed
 /// over `photo`: a drag of its centre by a screen pixel, ten with Shift, sent as one
-/// gesture with no keys of a drag's, so Shift locks no side.
+/// gesture with no keys of a drag's, so Shift locks no side. None while a press on the
+/// photo is under way, whose drag's next step would start again from the moved frame.
 pub fn nudge(ui: &egui::Ui, photo: Rect, marks: &[Mark]) -> Option<PhotoGesture> {
     let ctx = ui.ctx();
-    if !ctx.memory(|m| m.has_focus(frame_id())) {
+    let pressed = ctx.data(|d| d.get_temp::<Press>(press_key())).is_some();
+    if pressed || !ctx.memory(|m| m.has_focus(frame_id())) {
         return None;
     }
     let frame = frame(marks)?;
