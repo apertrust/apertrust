@@ -71,8 +71,8 @@ pub(crate) use registry::declared;
 #[cfg(test)]
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
-    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, files, help_runs,
-    options_tip, panel_tip, step_scale, tool_action, tool_action_bits, tools_panel_icon,
+    Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, files, grid_icon,
+    help_runs, options_tip, panel_tip, step_scale, tool_action, tool_action_bits, tools_panel_icon,
     why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};

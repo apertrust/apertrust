@@ -82,8 +82,9 @@ fn toolbar(
 }
 
 /// The common actions' names, in the panel's order.
-const ACTIONS: [&str; 12] = [
+const ACTIONS: [&str; 13] = [
     "Browser",
+    "Grid",
     "Import…",
     "Export…",
     "Reset",
@@ -116,6 +117,7 @@ fn the_toolbar_reports_its_actions_with(labels: bool) {
         *harness.state(),
         vec![
             ToolbarAction::Button("browser"),
+            ToolbarAction::Button("browser-grid"),
             ToolbarAction::Button("import"),
             ToolbarAction::Button("export"),
             ToolbarAction::Button("reset"),
@@ -222,7 +224,8 @@ fn the_actions_come_first_in_order_and_saved_last() {
             .query_by_role_and_label(Role::Button, "Menu")
             .is_none()
     );
-    assert_eq!(rect("Import…").left() - rect("Browser").right(), 2.0);
+    assert_eq!(rect("Grid").left() - rect("Browser").right(), 2.0);
+    assert_eq!(rect("Import…").left() - rect("Grid").right(), 2.0);
     assert_eq!(rect("Export…").left() - rect("Import…").right(), 2.0);
     assert_eq!(rect("Reset").left() - rect("Export…").right(), 2.0);
     // The empty strip that moves the window, the save state in its middle, which shows
@@ -312,6 +315,7 @@ fn labels_stand_under_their_icons_in_a_taller_toolbar() {
     let caption = Theme::default().text.caption;
     for (name, id) in ACTIONS.iter().zip([
         "action-browser",
+        "action-browser-grid",
         "action-import",
         "action-export",
         "action-reset",
@@ -474,7 +478,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
     wide.run();
     // Every action, with its word where labels are on; no ».
     let full = shown(&wide);
-    assert_eq!(full.len(), 12);
+    assert_eq!(full.len(), 13);
     let labelled = |width: f32| if labels { width > 32.0 } else { width == 32.0 };
     assert!(full.iter().all(|(_, w)| labelled(*w)), "{labels}: {full:?}");
     assert!(wide.query_by_label("More actions").is_none());
@@ -523,6 +527,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
             vec!["Reset"],
             vec!["Export…"],
             vec!["Import…"],
+            vec!["Grid"],
             vec!["Browser"],
             vec!["Undo", "Redo"],
         ],
@@ -770,8 +775,12 @@ fn a_folded_button_with_a_menu_of_its_own_is_a_submenu_under_more() {
         thirds.accesskit_node().toggled(),
         Some(egui::accesskit::Toggled::True)
     );
-    narrow
-        .get_by_role_and_label(Role::MenuItemCheckBox, "Grid")
+    // Guides' own Grid, in its submenu beside Rules of thirds, not Grid the button folded
+    // under » too.
+    let beside = thirds.rect().left();
+    (narrow.query_all_by_role_and_label(Role::MenuItemCheckBox, "Grid"))
+        .find(|grid| (grid.rect().left() - beside).abs() < 1.0)
+        .expect("Guides' Grid")
         .click();
     narrow.run();
     assert_eq!(*narrow.state(), vec![ToolbarAction::Button("guides-grid")]);
@@ -1077,32 +1086,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [1004, 996, 990, 540, 481, 423],
-            [794, 786, 780, 495, 461, 403],
+            [1044, 1036, 1030, 540, 481, 423],
+            [828, 820, 814, 495, 461, 403],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [1129, 1121, 1115, 665, 606, 548],
-            [919, 911, 905, 620, 586, 528],
+            [1169, 1161, 1155, 665, 606, 548],
+            [953, 945, 939, 620, 586, 528],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [1118, 1110, 1104, 654, 595, 537],
-            [908, 900, 894, 609, 575, 517],
+            [1158, 1150, 1144, 654, 595, 537],
+            [942, 934, 928, 609, 575, 517],
         ),
         (
             Locale::Uk,
             None,
-            [1225, 1217, 1211, 625, 564, 480],
-            [821, 813, 807, 522, 488, 403],
+            [1270, 1262, 1256, 625, 564, 480],
+            [855, 847, 841, 522, 488, 403],
         ),
         (
             Locale::Pl,
             None,
-            [1190, 1182, 1176, 588, 506, 433],
-            [809, 801, 795, 510, 476, 403],
+            [1238, 1230, 1224, 588, 506, 433],
+            [843, 835, 829, 510, 476, 403],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -1485,8 +1494,8 @@ fn a_dotted_button_says_why_in_its_tooltip_and_description() {
             .build_ui_state(
                 move |ui, dot: &mut bool| {
                     let mut entries = toolbar_entries(ui.ctx(), &[]);
-                    // Import…, second after the Browser.
-                    if let Some(ToolbarEntry::Button(import)) = entries.get_mut(1) {
+                    // Import…, third after the Browser and Grid.
+                    if let Some(ToolbarEntry::Button(import)) = entries.get_mut(2) {
                         *import = import.clone().dot(dot.then(|| says.to_owned()));
                     }
                     Toolbar::new()
@@ -1548,7 +1557,7 @@ fn a_disabled_button_s_reason_is_its_description() {
             .build_ui(move |ui| {
                 let mut entries = toolbar_entries(ui.ctx(), &["import"]);
                 // Import… disabled and Export… enabled, each with a reason and a tip.
-                for at in [1, 2] {
+                for at in [2, 3] {
                     if let Some(ToolbarEntry::Button(button)) = entries.get_mut(at) {
                         let given = button.clone().why(Some(why.to_owned()));
                         *button = given.tip(Some(says.to_owned()));
@@ -1912,7 +1921,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
     );
     assert_eq!(*harness.state(), vec![ToolbarAction::MoveWindow]);
     // A right-click on it, between its faces too, asks for the toolbar menu on the well,
-    // the list's eighth entry (decision 92).
+    // the list's ninth entry (decision 92).
     for at in [between, select.center()] {
         harness.state_mut().clear();
         right_click(&mut harness, at);
@@ -1920,7 +1929,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
             [ToolbarAction::ContextMenu(menu)] => menu,
             ref other => panic!("{other:?}"),
         };
-        assert_eq!(menu.entry, Some(7));
+        assert_eq!(menu.entry, Some(8));
     }
 }
 
@@ -2007,12 +2016,12 @@ fn a_right_click_anywhere_asks_for_the_toolbar_menu_with_what_is_under_it() {
         // The list's places: Clipping warnings' on its face and on its chevron alike.
         let buttons = [
             ("Browser", 0),
-            ("Import…", 1),
-            ("Reset", 3),
-            ("Undo", 4),
-            ("Clipping warnings", 12),
-            ("Clipping warnings options", 12),
-            ("Apply edit", 15),
+            ("Import…", 2),
+            ("Reset", 4),
+            ("Undo", 5),
+            ("Clipping warnings", 13),
+            ("Clipping warnings options", 13),
+            ("Apply edit", 16),
         ];
         for (name, _) in buttons {
             let control = harness.get_by_label(name).rect().center();
@@ -2045,7 +2054,7 @@ fn the_menu_keys_on_a_focused_button_ask_for_the_toolbar_menu_on_it() {
         let asked = menus_asked(&harness);
         assert_eq!(asked.len(), 1, "{key:?}");
         let (entry, at, opener) = asked[0];
-        assert_eq!((entry, at), (Some(4), under), "{key:?}");
+        assert_eq!((entry, at), (Some(5), under), "{key:?}");
         let opener = opener.map(|id| id.accesskit_id());
         assert_eq!(
             opener,
@@ -2090,7 +2099,7 @@ fn a_control_click_on_the_mac_asks_for_the_toolbar_menu() {
         });
     }
     harness.run();
-    assert_eq!(menus_asked(&harness), vec![(Some(3), reset, None)]);
+    assert_eq!(menus_asked(&harness), vec![(Some(4), reset, None)]);
 }
 
 /// The title bar with the window's caption buttons in `style`, with labels or without,

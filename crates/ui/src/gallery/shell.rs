@@ -356,14 +356,14 @@ fn sample_jobs() -> Vec<Job> {
 /// The Toolbar's entries as the app draws the default workspace's list (decision 92), each
 /// button named in `ctx`'s language with its `.toolbar` word as its label, those
 /// `disabled` names drawn disabled: Browser, on, as the Browser at the left shows it
-/// (decision 37), Import…, Export…, Reset, Undo and Redo, which fold last, the cursors'
-/// well, the jobs and the save state between two flexible spaces, then Guides, Clipping
-/// warnings with its list, both overlays off, a space, Copy edit, Apply edit, Learn and
-/// Tools, on, as the Tools panel at the right shows it: the list
+/// (decision 37), Grid, off, Import…, Export…, Reset, Undo and Redo, which fold last, the
+/// cursors' well, the jobs and the save state between two flexible spaces, then Guides,
+/// Clipping warnings with its list, both overlays off, a space, Copy edit, Apply edit,
+/// Learn and Tools, on, as the Tools panel at the right shows it: the list
 /// `data/workspaces/default.toml` holds, as a test of the app's checks. Every button but
-/// Browser, Import…, Guides, Clipping warnings, Learn and Tools, the app's own, is a tool's item,
-/// Export's or History's, which folds first. The gallery and the design system's tests
-/// draw it.
+/// Browser, Grid, Import…, Guides, Clipping warnings, Learn and Tools, the app's own, is a
+/// tool's item, Export's or History's, which folds first. The gallery and the design
+/// system's tests draw it.
 pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEntry> {
     let words = crate::translator(ctx);
     let made = |id: &'static str, icon: Icon| {
@@ -376,6 +376,7 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         let button = button.enabled(!disabled.contains(&id));
         let own = [
             "browser",
+            "browser-grid",
             "import",
             "guides",
             "clipping",
@@ -388,6 +389,7 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
     let button = |id: &'static str, icon: Icon| ToolbarEntry::Button(made(id, icon));
     vec![
         ToolbarEntry::Button(made("browser", Icon::BrowserLeft).toggled(true)),
+        ToolbarEntry::Button(made("browser-grid", Icon::BrowserGrid).toggled(false)),
         button("import", Icon::Import),
         button("export", Icon::Export),
         button("reset", Icon::Reset),
@@ -483,7 +485,7 @@ fn sample_well<R>(draw: impl FnOnce(CursorWell<'_>) -> R) -> R {
 pub(super) fn toolbar_customising(ui: &mut Ui, t: &Theme) {
     let ctx = ui.ctx().clone();
     let rows: [(bool, Option<usize>, f64, bool); 3] = [
-        (true, Some(4), 1.0, false),
+        (true, Some(5), 1.0, false),
         (false, None, 0.04, false),
         (true, None, 1.0, true),
     ];

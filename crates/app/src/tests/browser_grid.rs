@@ -18,9 +18,10 @@
 //! and Shift+G, the `browser-grid` action, and the ways out of it.
 
 use apertrust_engine::session::SelectionCommand;
-use apertrust_ui::Mode;
+use apertrust_ui::components::ToolsPanelPosition;
+use apertrust_ui::{Icon, Mode};
 
-use super::benches::{bench_remembering, photo_room, scopes_sent};
+use super::benches::{bench_remembering, icons_in, photo_room, scopes_sent};
 use super::*;
 
 /// One way the person turns Grid on or off.
@@ -153,6 +154,62 @@ fn view_grid_and_shift_g_each_cover_the_viewer_with_the_browser_and_back() {
             assert_eq!(photo_room(&harness), room, "{case}");
             assert_eq!(browser_list(&harness), list, "{case}");
         }
+    }
+}
+
+/// The Toolbar's Grid, found in the last frame.
+fn toolbar_grid<'a>(harness: &'a Harness<'_, Bench>) -> egui_kittest::Node<'a> {
+    let bar = toolbar(harness);
+    (harness.query_all_by_role_and_label(Role::Button, "Grid"))
+        .find(|node| bar.contains(node.rect().center()))
+        .expect("the Toolbar's Grid")
+}
+
+/// The Toolbar's Grid, right after Browser, turns Grid on and off, drawn with the icon of
+/// the side Tools Panel Position puts the Tools panel at, in outline while off and filled
+/// while on, saying what a press does in its tooltip and its description.
+#[test]
+fn the_toolbar_s_grid_turns_grid_on_and_off_beside_the_tools_panel() {
+    for (position, icon) in [
+        (ToolsPanelPosition::Right, Icon::BrowserGrid),
+        (ToolsPanelPosition::Left, Icon::BrowserGridLeft),
+    ] {
+        let settings = Settings {
+            panel_position: position,
+            ..Settings::default()
+        };
+        let mut harness = browsing(&settings, egui::vec2(1200.0, 600.0));
+        let button = toolbar_grid(&harness);
+        let browser = harness
+            .get_by_role_and_label(Role::Button, "Browser")
+            .rect();
+        assert!(button.rect().left() > browser.right(), "{position:?}");
+        assert_eq!(button.accesskit_node().toggled(), Some(Toggled::False));
+        let says = button.accesskit_node().description();
+        assert_eq!(says.as_deref(), Some("Show the photos as a grid"));
+        assert_eq!(
+            icons_in(&harness, button.rect()),
+            [icon.name()],
+            "{position:?}"
+        );
+        button.hover();
+        harness.run();
+        let tip = "Grid (Shift+G)\nShow the photos as a grid";
+        assert!(harness.query_by_label(tip).is_some(), "{position:?}");
+        toolbar_grid(&harness).click();
+        harness.run();
+        assert!(harness.state().shell.grid.on, "{position:?}");
+        assert!(!viewer_bar_drawn(&harness), "{position:?}");
+        let button = toolbar_grid(&harness);
+        assert_eq!(button.accesskit_node().toggled(), Some(Toggled::True));
+        let says = button.accesskit_node().description();
+        assert_eq!(says.as_deref(), Some("Back to the photo"));
+        let filled = [icon.filled().name()];
+        assert_eq!(icons_in(&harness, button.rect()), filled, "{position:?}");
+        toolbar_grid(&harness).click();
+        harness.run();
+        assert!(!harness.state().shell.grid.on, "{position:?}");
+        assert!(viewer_bar_drawn(&harness), "{position:?}");
     }
 }
 

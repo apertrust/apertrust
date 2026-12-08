@@ -16,6 +16,7 @@ hidden = []
 # on Windows and Linux it stands first whatever the list holds.
 toolbar = [
     "browser",
+    "browser-grid",
     "import",
     "export",
     "reset",
