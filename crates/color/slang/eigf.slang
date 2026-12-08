@@ -16,13 +16,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-// darktable's helpers from src/common/ that the tone equalizer's EIGF mask uses, in
-// darktable's order of arithmetic: the bilinear resampling of fast_guided_filter.h
-// (interpolate_bilinear), its quantiser (quantize), the clamp and the recursion of
-// gaussian.c's Deriche filter (dt_gaussian_blur), and eigf.h's blends. They stay in the
-// operation's crate until a second operation needs them (decision 15); src/filters.rs
-// holds their Rust references. In a folder of its own, so build-kernels.sh compiles it
-// only as the kernel imports it.
+// darktable's EIGF filter (src/common/eigf.h, fast_eigf_surface_blur()) and the helpers
+// from src/common/ it uses, in darktable's order of arithmetic: the bilinear resampling of
+// fast_guided_filter.h (interpolate_bilinear), its quantiser (quantize), the clamp and
+// the recursion of gaussian.c's Deriche filter (dt_gaussian_blur), eigf.h's ranges and
+// line walks (eigf_variance_analysis()) and its blends. A kernel walks one grid line per
+// invocation, as darktable's loops do, and says where values are read and written
+// (IEigfRanges, IEigfLine), as box_filter.slang's IBoxLine. Shared by the tone
+// equalizer's mask and, once built, Tones' guide on linear Y (decision 131), the helper
+// two operations share (decision 65). The Rust restatement is `apertrust_color::eigf`.
 module eigf;
 
 // darktable MIN_FLOAT, 2^-16: the mask's floor.
@@ -155,4 +157,174 @@ public float blend(float image, float mapped, bool geomean)
 {
     float floored = max(mapped, MIN_MASK);
     return geomean ? sqrt(image * floored) : floored;
+}
+
+// eigf_variance_analysis()'s starting minimum and maximum of each channel.
+static const float RANGE_MIN = 10000000.0;
+static const float RANGE_MAX = 0.0;
+// Larger than any mask value: the range's identity for an invocation past the grid.
+static const float FLT_MAX = 3.402823466e38;
+
+// The range passes' workgroup, 16 × 16 invocations, and its minima and maxima.
+static const uint WORKGROUP = 256;
+groupshared float4 shared_low[WORKGROUP];
+groupshared float4 shared_high[WORKGROUP];
+
+// Where the range passes read and write: the kernel's grid samples and its scratch.
+public interface IEigfRanges
+{
+    // The guide, the mask and their product at grid sample i.
+    public float3 channels(uint i);
+    // Workgroup k's partial result: its minima, then its maxima.
+    public float4 low(uint k);
+    public float4 high(uint k);
+    public void write_partial(uint k, float4 low, float4 high);
+    // The ranges: the guide's and its square's minima, then maxima, then the mask's and
+    // the product's.
+    public void write_ranges(float4 guide, float4 mask);
+}
+
+// The workgroup's minima and maxima of what each invocation holds, into shared_low[0] and
+// shared_high[0]. Every invocation of the workgroup calls it.
+void reduce_range(float4 low, float4 high, uint t)
+{
+    shared_low[t] = low;
+    shared_high[t] = high;
+    GroupMemoryBarrierWithGroupSync();
+    for (uint stride = WORKGROUP / 2; stride > 0; stride /= 2)
+    {
+        if (t < stride)
+        {
+            shared_low[t] = min(shared_low[t], shared_low[t + stride]);
+            shared_high[t] = max(shared_high[t], shared_high[t + stride]);
+        }
+        GroupMemoryBarrierWithGroupSync();
+    }
+}
+
+// The ranges' first pass (decision 15), in workgroups of 16 × 16: each workgroup's minima
+// and maxima of the guide, the mask and their product over its grid samples, as partial
+// result `index`. `at` is the invocation's grid sample, `grid` the grid's size, `t` its
+// index in the workgroup.
+public void eigf_partial_ranges<R : IEigfRanges>(R ranges, uint2 at, uint2 grid, uint t, uint index)
+{
+    float4 low = float4(FLT_MAX);
+    float4 high = float4(-FLT_MAX);
+    if (at.x < grid.x && at.y < grid.y)
+    {
+        float3 c = ranges.channels(at.y * grid.x + at.x);
+        low = float4(c, 0.0);
+        high = float4(c, 0.0);
+    }
+    reduce_range(low, high, t);
+    if (t == 0)
+        ranges.write_partial(index, shared_low[0], shared_high[0]);
+}
+
+// The ranges' second pass, one workgroup of 16 × 16: the `partials` partial results
+// combined, from eigf_variance_analysis()'s starting values, the square's range from the
+// guide's, which is positive.
+public void eigf_combine_ranges<R : IEigfRanges>(R ranges, uint partials, uint t)
+{
+    float4 low = float4(FLT_MAX);
+    float4 high = float4(-FLT_MAX);
+    for (uint k = t; k < partials; k += WORKGROUP)
+    {
+        low = min(low, ranges.low(k));
+        high = max(high, ranges.high(k));
+    }
+    reduce_range(low, high, t);
+    if (t == 0)
+    {
+        float3 lowest = shared_low[0].xyz;
+        float3 highest = shared_high[0].xyz;
+        float2 low_guide = min(float2(RANGE_MIN), float2(lowest.x, lowest.x * lowest.x));
+        float2 high_guide = max(float2(RANGE_MAX), float2(highest.x, highest.x * highest.x));
+        float2 low_mask = min(float2(RANGE_MIN), lowest.yz);
+        float2 high_mask = max(float2(RANGE_MAX), highest.yz);
+        ranges.write_ranges(float4(low_guide, high_guide), float4(low_mask, high_mask));
+    }
+}
+
+// A line of the grid that dt_gaussian_blur() walks, a column or a row: where its values
+// are read and its sums written.
+public interface IEigfLine
+{
+    // The guide's two channels at position i, the guide and its square, clamped to their
+    // ranges; and with quantisation the mask's, the mask and the product.
+    public float2 guide(uint i);
+    public float2 mask(uint i);
+    // The causal sums at i, stored.
+    public void store_guide(uint i, float2 sum);
+    public void store_mask(uint i, float2 sum);
+    // The anticausal sums at i, added to the stored ones: the guide's first, returning
+    // the total, which the mask's then takes.
+    public float2 add_guide(uint i, float2 sum);
+    public void add_mask(uint i, float2 sum, float2 guide);
+}
+
+// dt_gaussian_blur()'s recursion along one line of `count` values, as darktable's loop
+// walks it: the causal sums stored, then the anticausal ones added. The guide's two
+// channels, and with quantisation the mask's.
+public void eigf_blur_line<L : IEigfLine>(L line, Deriche d, uint count, bool quantised)
+{
+    float2 xp = line.guide(0);
+    float2 yb = xp * d.coefp;
+    float2 yp = yb;
+    // The mask's channels only with quantisation: a kernel's buffers for them may be
+    // empty otherwise.
+    float2 xp_m = float2(0.0);
+    if (quantised)
+        xp_m = line.mask(0);
+    float2 yb_m = xp_m * d.coefp;
+    float2 yp_m = yb_m;
+    for (uint i = 0; i < count; i++)
+    {
+        float2 xc = line.guide(i);
+        float2 yc = causal(d, xc, xp, yp, yb);
+        line.store_guide(i, yc);
+        xp = xc;
+        yb = yp;
+        yp = yc;
+        if (quantised)
+        {
+            float2 xc_m = line.mask(i);
+            float2 yc_m = causal(d, xc_m, xp_m, yp_m, yb_m);
+            line.store_mask(i, yc_m);
+            xp_m = xc_m;
+            yb_m = yp_m;
+            yp_m = yc_m;
+        }
+    }
+
+    float2 xn = line.guide(count - 1);
+    float2 xa = xn;
+    float2 yn = xn * d.coefn;
+    float2 ya = yn;
+    float2 xn_m = float2(0.0);
+    if (quantised)
+        xn_m = line.mask(count - 1);
+    float2 xa_m = xn_m;
+    float2 yn_m = xn_m * d.coefn;
+    float2 ya_m = yn_m;
+    for (uint i = count; i > 0; i--)
+    {
+        float2 xc = line.guide(i - 1);
+        float2 yc = anticausal(d, xn, xa, yn, ya);
+        xa = xn;
+        xn = xc;
+        ya = yn;
+        yn = yc;
+        float2 guide = line.add_guide(i - 1, yc);
+        if (quantised)
+        {
+            float2 xc_m = line.mask(i - 1);
+            float2 yc_m = anticausal(d, xn_m, xa_m, yn_m, ya_m);
+            xa_m = xn_m;
+            xn_m = xc_m;
+            ya_m = yn_m;
+            yn_m = yc_m;
+            line.add_mask(i - 1, yc_m, guide);
+        }
+    }
 }

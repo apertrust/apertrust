@@ -16,10 +16,16 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! darktable's EIGF filter restated on the CPU, in f32 and darktable's order of
-//! arithmetic, loop by loop: the references the tone equalizer's whole-image passes are
-//! tested against (`crates/golden/tests/toneequal.rs`). They are the Rust side of
-//! `slang/eigf.slang`; nothing renders through them.
+//! darktable's EIGF filter (`src/common/eigf.h`, `fast_eigf_surface_blur()`) and the
+//! helpers it uses restated on the CPU, in f32 and darktable's order of arithmetic, loop
+//! by loop: the references the kernels' whole-image passes are tested against
+//! (`crates/golden/tests/toneequal.rs`). They are the Rust side of `slang/eigf.slang`;
+//! nothing renders through them.
+//!
+//! Shared by the tone equalizer's mask (`apertrust-op-toneequal`) and, once built, Tones'
+//! guide (decision 131), the helper two operations share (decision 65). Tones runs it on
+//! linear Y without quantisation, where the filter commutes with a gain above its floors,
+//! `MIN_FLOAT` and its normaliser's 1e-6, so its guide follows Exposure.
 
 /// darktable `MIN_FLOAT`, 2^-16: the mask's floor.
 pub const MIN_FLOAT: f32 = 1.525_878_9e-5;
@@ -321,3 +327,6 @@ pub fn fast_eigf_surface_blur(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

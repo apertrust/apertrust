@@ -16,11 +16,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! darktable's mask filters restated on the CPU, in f32 and darktable's order of
-//! arithmetic, loop by loop: the references the kernel's whole-image passes are tested
-//! against (`crates/golden/tests/toneequal.rs`). They are the Rust side of
-//! `slang/filters/eigf.slang`, kept in the operation's crate until a second operation
-//! needs them (decision 15); nothing renders through them.
+//! darktable's luminance mask restated on the CPU, in f32 and darktable's order of
+//! arithmetic: the estimators of `luminance_mask.h` and `compute_luminance_mask()`, the
+//! references the kernel's whole-image passes are tested against
+//! (`crates/golden/tests/toneequal.rs`). Its EIGF filter is `apertrust_color::eigf`,
+//! which the tone equalizer shares with Tones once built (decision 65); nothing renders
+//! through them.
 
 use apertrust_color::eigf::{MIN_FLOAT, fast_eigf_surface_blur};
 
