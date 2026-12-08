@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The platform as the app's frame reaches it (decision 120): the open dialog, the
-//! window's gestures on its title bar, the files the system asks the app to open with
+//! window's gestures on its title bar and the screen it is on, the files the system asks the app to open with
 //! the Dock icon's click, the system's preference for less motion, and the system's
 //! browser, which Help opens the Apertrust Guide in (decision 97), and on Windows the
 //! system's hit testing of the title bar the app draws (decision 39). [`Desktop`] is
@@ -30,7 +30,7 @@ use apertrust_display::{CaptionEvent, HitMap, HitTesting};
 use eframe::egui;
 
 use crate::dialog_host::Parent;
-use crate::window::{System, TitleBar, run_title_bar};
+use crate::window::{System, TitleBar, run_title_bar, screen};
 use crate::{dialogs, reveal};
 
 /// What the app's frame asks of its platform.
@@ -52,6 +52,10 @@ pub(crate) trait Platform {
     /// Does what `gesture` on the title bar asks of `frame`'s window ([`run_title_bar`]),
     /// and returns whether a move went to the system, which may keep its release from egui.
     fn title_bar(&mut self, gesture: TitleBar, ctx: &egui::Context, frame: &eframe::Frame) -> bool;
+
+    /// The screen `frame`'s window is on, its rectangle in physical pixels, where the
+    /// platform reports one.
+    fn screen(&self, frame: &eframe::Frame) -> Option<egui::Rect>;
 
     /// The files the system asked the app to open since the last look, Finder's.
     fn opened_files(&mut self) -> Option<Vec<PathBuf>>;
@@ -133,6 +137,10 @@ impl Platform for Desktop {
         };
         run_title_bar(gesture, ctx, &mut system);
         system.handed_off
+    }
+
+    fn screen(&self, frame: &eframe::Frame) -> Option<egui::Rect> {
+        frame.winit_window().and_then(|window| screen(window))
     }
 
     fn opened_files(&mut self) -> Option<Vec<PathBuf>> {

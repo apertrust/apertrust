@@ -52,6 +52,11 @@ pub struct Action {
 }
 
 impl Action {
+    /// Whether it is hidden ([`HIDDEN`]): run by its key alone, which cannot be changed.
+    pub fn hidden(&self) -> bool {
+        HIDDEN.contains(&self.id)
+    }
+
     /// Whether it can run now. An action not built yet never can, nor a tool's own action
     /// its tool's rule does not allow now ([`State::tool_actions`]).
     pub fn can_run(&self, state: &State) -> bool {
@@ -140,6 +145,7 @@ impl Action {
             | Intent::CloseWindow
             | Intent::Quit
             | Intent::Restart
+            | Intent::GuideLayout
             | Intent::Peek
             | Intent::Cursor(_)
             | Intent::Zoom(_)
@@ -389,6 +395,17 @@ const fn rate(id: ActionId, message: &'static str, keys: &'static [Binding], rat
         available: rateable,
         emits: Emit::Intent(Intent::Rate(rate)),
     }
+}
+
+/// The actions run by their keys alone, for the project's own work: in no menu, Toolbar
+/// list, Find Tool… or Learn's panel, left out of Settings › Shortcuts, their keys fixed
+/// ([`Keymap::load`](super::Keymap::load) refuses any settings give them).
+const HIDDEN: [ActionId; 1] = [ActionId::GUIDE_LAYOUT];
+
+/// Whether the Guide's screenshot layout can be set: on the main window, with no modal
+/// dialog over it, where the window can be sized, so never on Android.
+fn lays_out_for_guide(state: &State) -> bool {
+    !cfg!(target_os = "android") && browser_anywhere(state)
 }
 
 /// Whether the browser bar's menus can be used: the Browser shows photos, on the main
@@ -1472,6 +1489,22 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: on_main_window,
         emits: Emit::Intent(Intent::FullScreen),
+    },
+    // Hidden ([`HIDDEN`]): the Apertrust Guide's screenshot layout, on its one fixed key,
+    // resting where the window cannot be sized (`guide_layout`).
+    Action {
+        id: ActionId::GUIDE_LAYOUT,
+        message: "action-guide-layout",
+        keys: Cow::Borrowed(&[bind(
+            Modifiers::COMMAND
+                .plus(Modifiers::ALT)
+                .plus(Modifiers::SHIFT),
+            Key::L,
+        )]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: lays_out_for_guide,
+        emits: Emit::Intent(Intent::GuideLayout),
     },
     // What is open, the folder or the photo, on the main window with no modal dialog over
     // it. Ctrl+W on Windows and Linux; on the Mac Cmd+W is Close Window's, so Close has

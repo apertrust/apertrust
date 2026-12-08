@@ -94,6 +94,31 @@ fn with_no_place_kept_the_main_window_is_centred_on_its_monitor() {
     assert_eq!(small, least);
 }
 
+/// A window centred on a second screen right of a first 3024 pixels wide, at two pixels
+/// a point; on a screen smaller than it, its corner at the screen's.
+#[test]
+fn a_window_is_centred_on_its_own_screen() {
+    let screen = egui::Rect::from_min_size(egui::pos2(3024.0, 0.0), egui::vec2(3840.0, 2160.0));
+    let at = centred_on(screen, egui::vec2(1280.0, 828.0), 2.0);
+    assert_eq!(at, egui::pos2(3024.0 + 640.0, 252.0));
+    let small = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1366.0, 768.0));
+    let at = centred_on(small, egui::vec2(1280.0, 828.0), 1.0);
+    assert_eq!(at, egui::pos2(43.0, 0.0));
+}
+
+/// The start window and the Guide's layout take the window out of full screen first, then
+/// out of its maximised state, each once the system reports the last, and only then size
+/// it.
+#[test]
+fn a_window_leaves_full_screen_then_its_maximised_state_before_it_takes_a_size() {
+    let full_screen = Some(egui::ViewportCommand::Fullscreen(false));
+    assert_eq!(leaving(true, true), full_screen);
+    assert_eq!(leaving(true, false), full_screen);
+    let maximised = Some(egui::ViewportCommand::Maximized(false));
+    assert_eq!(leaving(false, true), maximised);
+    assert_eq!(leaving(false, false), None);
+}
+
 #[test]
 fn a_window_opens_on_a_monitor_that_is_still_there() {
     let monitor = |x: f32, w: f32, h: f32, scale_factor: f32, primary: bool| Monitor {

@@ -1362,6 +1362,7 @@ action-next-region = Następny panel
 action-previous-region = Poprzedni panel
 action-full-screen = Pełny ekran
     .toolbar = Pełny ekran
+action-guide-layout = Układ zrzutów ekranu do przewodnika { app-name }
 action-close-window = Zamknij okno
 action-close = Zamknij
 action-open-recent-1 = Otwórz ostatnie 1

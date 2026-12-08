@@ -268,6 +268,10 @@ impl ActionId {
     /// build's default again (decision 92).
     pub const RESET_TOOLBAR: ActionId = ActionId("reset-toolbar");
     pub const FULL_SCREEN: ActionId = ActionId("full-screen");
+    /// The Apertrust Guide's screenshot layout, hidden ([`Action::hidden`]): the window at
+    /// 1280 × 800 points, centred, the Tools panel and the Browser as they start, the
+    /// photo at Fit (`guide_layout`).
+    pub const GUIDE_LAYOUT: ActionId = ActionId("guide-layout");
     /// File › Close: the folder or photo open.
     pub const CLOSE: ActionId = ActionId("close");
     /// File › Close Window, the Mac's alone: the key window, a dialog's or the main one.
@@ -539,6 +543,9 @@ pub enum Intent {
     ToolbarRemove,
     ToolbarDone,
     FullScreen,
+    /// The window and its panels set to the Apertrust Guide's screenshot layout
+    /// (`guide_layout`).
+    GuideLayout,
     /// The main window, which ends the app as Quit does; a dialog's own window is the
     /// app's to close (`run_action`, in the app's `main`).
     CloseWindow,

@@ -22,7 +22,9 @@ use eframe::egui::{self, os::OperatingSystem};
 
 use crate::actions::{ActionId, State};
 use crate::mirror::{Mirror, PhotoState};
-use crate::window::{MAXIMISES, WindowMin, placed_on_monitor, reshape, start_placement};
+use crate::window::{
+    WindowMin, left_full_screen_and_maximised, placed_on_monitor, reshape, start_placement,
+};
 use crate::{App, folder, settings, start};
 
 impl App {
@@ -53,20 +55,14 @@ impl App {
         }
         let zoom = ctx.zoom_factor();
         let viewport = ctx.input(|i| i.viewport().clone());
-        let full_screen = viewport.fullscreen.unwrap_or(false);
-        let maximised = MAXIMISES && viewport.maximized.unwrap_or(false);
         let changed = self.start.zoom != zoom;
-        match start_shape(wanted, self.start.reshape, changed, full_screen, maximised) {
+        match start_shape(wanted, self.start.reshape, changed) {
             StartShape::Keep => {}
-            StartShape::LeaveFullScreen => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-                ctx.request_repaint();
-            }
-            StartShape::Unmaximise => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
-                ctx.request_repaint();
-            }
             StartShape::Resize { centred } => {
+                // Out of full screen, then its maximised state, first.
+                if !left_full_screen_and_maximised(ctx, &viewport) {
+                    return;
+                }
                 let placement = start_placement(&self.shell.window, zoom);
                 let placement = settings::Window {
                     position: placement.position.filter(|_| centred),
@@ -137,22 +133,13 @@ pub(crate) fn reveals_for(chosen: &[ActionId]) -> bool {
 }
 
 /// What the window does this frame as the start window `shown` (`wanted`), as it is to take
-/// the start window's place (`reshape`) or the scale has `changed`: leave full screen, then
-/// its maximised state, then take the start window's size, centred where the main window
-/// was only as it becomes the start window; nothing otherwise.
-pub(crate) fn start_shape(
-    wanted: bool,
-    reshape: bool,
-    changed: bool,
-    full_screen: bool,
-    maximised: bool,
-) -> StartShape {
+/// the start window's place (`reshape`) or the scale has `changed`: take the start window's
+/// size, once out of full screen and its maximised state
+/// ([`left_full_screen_and_maximised`]), centred where the main window was only as it
+/// becomes the start window; nothing otherwise.
+pub(crate) fn start_shape(wanted: bool, reshape: bool, changed: bool) -> StartShape {
     if !wanted || !(reshape || changed) {
         StartShape::Keep
-    } else if full_screen {
-        StartShape::LeaveFullScreen
-    } else if maximised {
-        StartShape::Unmaximise
     } else {
         StartShape::Resize { centred: reshape }
     }
@@ -161,8 +148,6 @@ pub(crate) fn start_shape(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StartShape {
     Keep,
-    LeaveFullScreen,
-    Unmaximise,
     Resize { centred: bool },
 }
 

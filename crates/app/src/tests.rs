@@ -108,6 +108,7 @@ mod editing;
 mod export_alerts;
 mod find_tool;
 mod frame_steps;
+mod guide_layout;
 mod guide_screenshots;
 mod help_guide;
 mod help_places;

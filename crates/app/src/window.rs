@@ -456,14 +456,7 @@ pub(crate) fn placed_on_monitor(
     let Some(handle) = window.current_monitor() else {
         return placement;
     };
-    let monitor = Monitor {
-        rect: egui::Rect::from_min_size(
-            egui::pos2(handle.position().x as f32, handle.position().y as f32),
-            egui::vec2(handle.size().width as f32, handle.size().height as f32),
-        ),
-        scale_factor: handle.scale_factor() as f32,
-        primary: false,
-    };
+    let monitor = Monitor::of(&handle, false);
     let size = placement
         .size
         .unwrap_or(settings::registry::WINDOW_SIZE.default());
@@ -473,16 +466,23 @@ pub(crate) fn placed_on_monitor(
     }
 }
 
-/// Where a window of `size` logical pixels stands centred on `monitor`, its corner never
-/// above or left of the monitor's.
+/// Where a window of `size` logical pixels stands centred on `monitor` ([`centred_on`]),
+/// never smaller than [`WINDOW_MIN`].
 fn centred(monitor: &Monitor, size: [f32; 2]) -> settings::Position {
-    let size = egui::Vec2::from(size).max(egui::Vec2::from(WINDOW_MIN)) * monitor.scale_factor;
-    let room = (monitor.rect.size() - size).max(egui::Vec2::ZERO);
-    let at = monitor.rect.min + room / 2.0;
+    let size = egui::Vec2::from(size).max(egui::Vec2::from(WINDOW_MIN));
+    let at = centred_on(monitor.rect, size, monitor.scale_factor);
     settings::Position {
         pixels: [at.x.round(), at.y.round()],
         scale_factor: monitor.scale_factor,
     }
+}
+
+/// Where a window `size` large, `scale` physical pixels to its unit, stands centred on
+/// `screen`, a rectangle in physical pixels: its corner in physical pixels, never above or
+/// left of the screen's.
+pub(crate) fn centred_on(screen: egui::Rect, size: egui::Vec2, scale: f32) -> egui::Pos2 {
+    let room = (screen.size() - size * scale).max(egui::Vec2::ZERO);
+    screen.min + room / 2.0
 }
 
 /// The monitors there are now, as `window`'s platform reports them.
@@ -490,15 +490,43 @@ pub(crate) fn monitors(window: &egui_winit::winit::window::Window) -> Vec<Monito
     let primary = window.primary_monitor();
     window
         .available_monitors()
-        .map(|m| Monitor {
-            rect: egui::Rect::from_min_size(
-                egui::pos2(m.position().x as f32, m.position().y as f32),
-                egui::vec2(m.size().width as f32, m.size().height as f32),
-            ),
-            scale_factor: m.scale_factor() as f32,
-            primary: primary.as_ref() == Some(&m),
-        })
+        .map(|m| Monitor::of(&m, primary.as_ref() == Some(&m)))
         .collect()
+}
+
+/// The rectangle, in physical pixels, of the monitor `window` is on, where winit knows it.
+pub(crate) fn screen(window: &egui_winit::winit::window::Window) -> Option<egui::Rect> {
+    let monitor = window.current_monitor()?;
+    Some(Monitor::of(&monitor, false).rect)
+}
+
+/// Takes the window, as `viewport` describes it, a step a frame out of full screen, then
+/// out of its maximised state where egui follows it ([`MAXIMISES`]), each once the system
+/// reports the last ([`leaving`]); whether it is neither now, free to take a size.
+pub(crate) fn left_full_screen_and_maximised(
+    ctx: &egui::Context,
+    viewport: &egui::ViewportInfo,
+) -> bool {
+    let full_screen = viewport.fullscreen.unwrap_or(false);
+    let maximised = MAXIMISES && viewport.maximized.unwrap_or(false);
+    let Some(command) = leaving(full_screen, maximised) else {
+        return true;
+    };
+    ctx.send_viewport_cmd(command);
+    ctx.request_repaint();
+    false
+}
+
+/// What a window `full_screen` or `maximised` asks next on its way to a size of its own:
+/// to leave full screen, then its maximised state; nothing once it is neither.
+fn leaving(full_screen: bool, maximised: bool) -> Option<egui::ViewportCommand> {
+    if full_screen {
+        Some(egui::ViewportCommand::Fullscreen(false))
+    } else if maximised {
+        Some(egui::ViewportCommand::Maximized(false))
+    } else {
+        None
+    }
 }
 
 /// Puts `window`'s corner at `spot`, the main window's or a dialog's.
@@ -518,6 +546,19 @@ pub(crate) struct Monitor {
 }
 
 impl Monitor {
+    /// `handle` as winit reports it, `primary` or not.
+    fn of(handle: &egui_winit::winit::monitor::MonitorHandle, primary: bool) -> Self {
+        let (at, size) = (handle.position(), handle.size());
+        Self {
+            rect: egui::Rect::from_min_size(
+                egui::pos2(at.x as f32, at.y as f32),
+                egui::vec2(size.width as f32, size.height as f32),
+            ),
+            scale_factor: handle.scale_factor() as f32,
+            primary,
+        }
+    }
+
     /// Its rectangle in points, as macOS places windows.
     fn points(&self) -> egui::Rect {
         self.rect / self.scale_factor

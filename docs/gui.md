@@ -5564,6 +5564,7 @@ Ctrl means Cmd on macOS.
 | App | Browser (`browser`): hide the Browser, or show it again | Ctrl+Shift+B, darktable's key for its bottom panel, which holds its filmstrip; its Ctrl+F stays Search Photos'… | Built (decision 37): View › Panels › Browser and the Toolbar's Browser run it too; disabled while `--conf` sets `browser.shown` |
 | App | Jobs | Ctrl+Shift+J | Opens the jobs window, or brings it to the front; never disabled, as the window opens beside any dialog |
 | App | Full screen | F11; on macOS Control+Cmd+F first (spelt Ctrl+Cmd+F), since macOS keeps F11 for showing the desktop | The window's full-screen command |
+| App | The Guide's screenshot layout (`guide-layout`), hidden | Ctrl+Alt+Shift+L, Cmd+Option+Shift+L on macOS, fixed | Built, for the Apertrust Guide's screenshots: the window out of full screen or maximised, at 1280 × 800 points centred on its screen, the Tools panel at the theme's width, the Browser at its default place and size, both kept as the person's own change, and the photo at Fit; the theme, the photo, the tools open and whether the panels show stay. A hidden action (`Action::hidden`) is in no menu, Toolbar list, Find Tool… or Learn's panel, never on Settings › Shortcuts, and `[keys]` cannot change its key. Rests on Android (`guide_layout.rs`) |
 | App | Close | Ctrl+W, Windows and Linux | Built: closes what is open, and the start window takes the main window's place |
 | App | Close Window | Cmd+W, macOS only | Closes the key window: a dialog's own window when it has the focus, the start window, else the main window, where it does what Close does, and quits as Quit does with nothing open. Rests under a modal dialog over the main window, unless a dialog's own window has the focus |
 | App | Quit | Ctrl+Q | Closes the window |
@@ -5720,6 +5721,8 @@ Planned (decision 98's step 3): darktable's page, `dt_shortcuts_prefs`, on the S
 3. **A splitter,** its place kept.
 4. **The shortcuts list,** grouped in active view, fallbacks (while they are on), speed adjustments and disabled defaults; its columns shortcut, action, element, effect, speed and instance, element, effect and speed edited in place, element and effect as dropdowns of the kind's lists; the instance shows the preferred one alone, read-only, until instances come in Phase 4. Enter on a row records a new trigger for it; Delete removes it after asking "Remove the selected shortcut?", or for a default "Disable the selected default shortcut?" or "Restore the selected default shortcut?".
 5. **The bar:** Search actions and Search shortcuts, darktable's incremental searches over the translated words, a shortcut's matching its trigger's words too; ?, the page's help; and Restore…, all from step 3; Enable fallbacks, with darktable's tooltip, from step 6; Export…, Import extras and Import… from step 8, the page showing none of them until its step.
+
+The page lists every action but a hidden one (`Action::hidden`), whose key is fixed: the Guide's screenshot layout ([The default keyboard map](#the-default-keyboard-map)).
 
 Then **Load default shortcuts at startup** (`shortcuts.load_defaults`, on; what it does to `[keys]` is in [Reading and writing](#reading-and-writing)) and, with layers, darktable's instance preferences, which darktable keeps under miscellaneous.
 
