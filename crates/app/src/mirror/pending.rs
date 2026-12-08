@@ -30,11 +30,19 @@ use apertrust_tools::{Controls, ProcessingDefinition, ProcessingTool, View, chec
 #[derive(Debug, Clone, PartialEq)]
 pub enum Pending {
     /// A control's new value, or a lossless view's coordinate's (`Command::SetControl`,
-    /// or one of `Command::SetControls`' values).
+    /// or a remembered term a new crop's first change starts with, `crop::starting`'s
+    /// and `crop::before_gesture`'s).
     Control {
         tool: &'static str,
         control: &'static str,
         value: ControlValue,
+    },
+    /// Several of a tool's controls set by one command (`Command::SetControls`), shown
+    /// together before the ranges follow, as the session applies them, so a write of
+    /// Crop's left and right margins never shows one clamped by the other's old value.
+    Controls {
+        tool: &'static str,
+        values: Vec<(&'static str, ControlValue)>,
     },
     /// A control or a coordinate back to its default (`Command::ResetControl`).
     Reset {
@@ -60,6 +68,7 @@ impl Pending {
     pub fn tool(&self) -> &'static str {
         match *self {
             Pending::Control { tool, .. }
+            | Pending::Controls { tool, .. }
             | Pending::Reset { tool, .. }
             | Pending::Keep { tool, .. }
             | Pending::ResetTool { tool }
@@ -99,23 +108,12 @@ impl Pending {
         match *self {
             Pending::Control {
                 control, ref value, ..
-            } => match definition.coordinate(control) {
-                Some((view, at)) => {
-                    if let Ok(value) = view.coordinates[at].check(value) {
-                        set_coordinate(tool, state, view, at, value, image);
-                        // Any write turns a tool that is off on (decisions 32 and 115).
-                        (state.enabled, state.off) = (true, false);
-                    }
+            } => show_set(tool, state, control, value, image),
+            Pending::Controls { ref values, .. } => {
+                for (control, value) in values {
+                    show_set(tool, state, control, value, image);
                 }
-                None => {
-                    if control_mut(state, control).is_some() {
-                        (state.enabled, state.off) = (true, false);
-                    }
-                    if put(state, control, value.clone(), Some(Mark::Kept)) {
-                        follow(tool, state, &[control], None, image);
-                    }
-                }
-            },
+            }
             Pending::Reset { control, .. } => match definition.coordinate(control) {
                 Some((view, at)) => reset_coordinate(tool, state, view, at, image),
                 None => {
@@ -311,6 +309,36 @@ pub(crate) fn control_mut<'s>(state: &'s mut ToolState, id: &str) -> Option<&'s 
         .controls
         .iter_mut()
         .find(|control| control.control == id)
+}
+
+/// Shows `control` set to `value` in `state`: a lossless view's coordinate through the
+/// tool's `unview`, else the control itself, kept, its follow writes after it; either
+/// turns a tool that is off on.
+fn show_set(
+    tool: &dyn ProcessingTool,
+    state: &mut ToolState,
+    control: &'static str,
+    value: &ControlValue,
+    image: &ImageContext,
+) {
+    let definition = tool.definition();
+    match definition.coordinate(control) {
+        Some((view, at)) => {
+            if let Ok(value) = view.coordinates[at].check(value) {
+                set_coordinate(tool, state, view, at, value, image);
+                // Any write turns a tool that is off on (decisions 32 and 115).
+                (state.enabled, state.off) = (true, false);
+            }
+        }
+        None => {
+            if control_mut(state, control).is_some() {
+                (state.enabled, state.off) = (true, false);
+            }
+            if put(state, control, value.clone(), Some(Mark::Kept)) {
+                follow(tool, state, &[control], None, image);
+            }
+        }
+    }
 }
 
 /// Shows `value` and `mark` for the control `id`; whether its value moved.

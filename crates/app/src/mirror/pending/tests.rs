@@ -209,3 +209,29 @@ fn a_reset_ends_every_hold_over_a_control_whose_value_shows_the_same() {
     assert_eq!(twin_views(&state), [[80.0, -40.0], [140.0, -20.0]]);
     assert!(state.controls.iter().all(|c| c.mark.is_none()));
 }
+
+/// A `Pending::Controls` shows a tool's controls one command sets together, as the session
+/// applies them: a Freehand frame of left 10 and right 60 written as left 60 and right 10
+/// shows those, never the left clamped to 39 by the right's old 60 (#1314).
+#[test]
+fn a_controls_pending_shows_its_values_together() {
+    use apertrust_tools::processing::crop::{CROP, Crop};
+    let image = crate::testing::tool_panel::crop_photo();
+    let mut state = crate::testing::tool_panel::crop(&[
+        ("ratio_d", 0.0),
+        ("ratio_n", 0.0),
+        ("cx", 10.0),
+        ("cw", 60.0),
+        ("cy", 10.0),
+        ("ch", 10.0),
+    ]);
+    let margins =
+        [("cx", 60.0), ("cw", 10.0)].map(|(control, value)| (control, ControlValue::Number(value)));
+    let written = Pending::Controls {
+        tool: CROP,
+        values: margins.to_vec(),
+    };
+    written.show(&Crop, &mut state, &image);
+    let shown = values(&state);
+    assert_eq!((shown.number("cx"), shown.number("cw")), (60.0, 10.0));
+}
