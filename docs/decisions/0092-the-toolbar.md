@@ -2,7 +2,7 @@
 
 ## Context
 
-The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Browser, Import…, Export…, Reset, Undo, Redo, the cursors' well, the jobs spinner and the save state, Guides, Clipping warnings, Copy edit, Apply edit, Learn and Tools. As it narrows it folds the actions into » one at a time.
+The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Browser, Grid, Import…, Export…, Reset, Undo, Redo, the cursors' well, the jobs spinner and the save state, Guides, Clipping warnings, Copy edit, Apply edit, Learn and Tools. As it narrows it folds the actions into » one at a time.
 
 People want the actions they use on every photo within reach, and tools want buttons of their own there, such as Orientation's rotations. Several things constrain how:
 
@@ -22,7 +22,7 @@ There is one ordered list of item ids for each workspace. The menu button, the c
 
 | Platform | The default list, today's order |
 | --- | --- |
-| macOS | (the traffic lights) `browser`, `import`, `export`, `cull` (Phase 3), `reset`, `undo`, `redo`, `flexible-space`, `cursors`, `jobs`, `assistant` (Phase 6), `save-state`, `flexible-space`, `guides`, `clipping`, `space`, `copy-edit`, `apply-edit`, `learn`, `tools-panel` |
+| macOS | (the traffic lights) `browser`, `browser-grid`, `import`, `export`, `cull` (Phase 3), `reset`, `undo`, `redo`, `flexible-space`, `cursors`, `jobs`, `assistant` (Phase 6), `save-state`, `flexible-space`, `guides`, `clipping`, `space`, `copy-edit`, `apply-edit`, `learn`, `tools-panel` |
 | Windows, Linux | (the menu button) the same, then 16 points (`spacing.xl`) before minimise, maximise and close |
 
 - There is one list for every platform.
@@ -68,7 +68,7 @@ The items declared:
 | Rotate 90° anticlockwise | `tool-flip-rotate_ccw` | Orientation | its button's, `rotate-left` |
 | Rotate 90° clockwise | `tool-flip-rotate_cw` | Orientation | its button's, `rotate-right` |
 
-The app's own, with the icons the registry gives them: `browser` (`browser-left`, `browser-right` or `browser-bottom` as Browser Position puts the Browser, three thumbnails in its strip, filled while it shows; [0037](0037-one-view-the-photos-tab.md)), `tools-panel` (`tools-panel-right` or `tools-panel-left` as Tools Panel Position puts the Tools panel, two sliders in its column, filled while it shows; View › Panels › Tools, no default key; [gui.md](../gui.md#hiding-the-tools-panel)), `import` (`import`, until the Import tool), `guides` (`guides`), `clipping` (`clip-warnings`), `open` (`photo`), `open-folder` (`folder-open`), `settings` (`settings`), `full-screen` (`maximise`), `zoom-100` (`zoom-in`), `zoom-fit` (`zoom-out`), `show-jobs` (`process`), `next-photo` (`chevron`), `previous-photo` (`back`) and `learn` (`learn`, Lucide's book-open), which opens its panel of the Apertrust Guide's main places under its button ([0097](0097-help-topics-and-the-apertrust-guide.md), [gui.md](../gui.md#learn)).
+The app's own, with the icons the registry gives them: `browser` (`browser-left`, `browser-right` or `browser-bottom` as Browser Position puts the Browser, three thumbnails in its strip, filled while it shows; [0037](0037-one-view-the-photos-tab.md)), `browser-grid` (`browser-grid` or `browser-grid-left` as Tools Panel Position puts the Tools panel, a grid of six thumbnails in the room beside its column, filled while Grid is on; View › Grid, Shift+G; [0037](0037-one-view-the-photos-tab.md), [gui.md](../gui.md#grid)), `tools-panel` (`tools-panel-right` or `tools-panel-left` as Tools Panel Position puts the Tools panel, two sliders in its column, filled while it shows; View › Panels › Tools, no default key; [gui.md](../gui.md#hiding-the-tools-panel)), `import` (`import`, until the Import tool), `guides` (`guides`), `clipping` (`clip-warnings`), `open` (`photo`), `open-folder` (`folder-open`), `settings` (`settings`), `full-screen` (`maximise`), `zoom-100` (`zoom-in`), `zoom-fit` (`zoom-out`), `show-jobs` (`process`), `next-photo` (`chevron`), `previous-photo` (`back`) and `learn` (`learn`, Lucide's book-open), which opens its panel of the Apertrust Guide's main places under its button ([0097](0097-help-topics-and-the-apertrust-guide.md), [gui.md](../gui.md#learn)).
 
 **Guards.** A status part can be hidden only in its quiet states, and what it guards still works:
 
@@ -130,9 +130,9 @@ The overflow always keeps 24 points of them. On Windows the hit map's `HTCAPTION
   ```toml
   # workspaces/default.toml: the toolbar is one key of the workspace's whole file, beside its tabs
   version = 1
-  toolbar = ["browser", "import", "export", "reset", "undo", "redo", "flexible-space",
-             "cursors", "jobs", "save-state", "flexible-space", "guides", "clipping",
-             "space", "copy-edit", "apply-edit", "learn", "tools-panel"]
+  toolbar = ["browser", "browser-grid", "import", "export", "reset", "undo", "redo",
+             "flexible-space", "cursors", "jobs", "save-state", "flexible-space", "guides",
+             "clipping", "space", "copy-edit", "apply-edit", "learn", "tools-panel"]
 
   [[tabs]]
   id = "photos"
