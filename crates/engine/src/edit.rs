@@ -689,11 +689,11 @@ impl Edit {
     /// one's, each written and kept, as the command's own are, but a write of the control's
     /// default for the photo resets it, value and mark, as a reset does. A write that
     /// leaves a control as it is changes nothing. A write to a control the tool lacks or
-    /// the change set, but the followed control's own declared fallback, or any value
-    /// where it declares [`Rewrite::Any`] (decision 126), of a value its control cannot take or a choice's option the photo
-    /// does not list (decision 30), or a follow that panics is the tool's failure,
-    /// [`EditError::FollowFailed`], and the edit is `before` again: a refused change
-    /// changes nothing.
+    /// the change set, but the followed control's own declared rewrite
+    /// ([`apertrust_tools::ProcessingDefinition::may_rewrite`], decision 126), of a value
+    /// its control cannot take or a choice's option the photo does not list (decision 30),
+    /// or a follow that panics is the tool's failure, [`EditError::FollowFailed`], and the
+    /// edit is `before` again: a refused change changes nothing.
     pub fn follow(
         &mut self,
         before: &Edit,
@@ -706,7 +706,8 @@ impl Edit {
 
     /// [`Self::follow`] for several controls a change set together
     /// ([`Command::SetControls`]): a follow write to one of `set` is left out, the
-    /// change's own value standing, as the tool worked them out together.
+    /// change's own value standing, as the tool worked them out together, but the
+    /// followed control's declared fallback (decision 126).
     ///
     /// [`Command::SetControls`]: crate::session::Command::SetControls
     pub fn follow_together(
@@ -771,17 +772,17 @@ impl Edit {
             let given = catch_unwind(AssertUnwindSafe(|| tool.follow(control.id, &now, image)))
                 .map_err(|panic| failed(panic_message(panic.as_ref())))?;
             for (written, value) in given.iter() {
-                // A rewrite of the followed control the definition declares (decision 126):
-                // its fallback, darktable's failed automatic crop setting its mode off.
-                let fallback =
-                    written == control.id && definition.fallback(written).as_ref() == Some(value);
-                // A control that may take any rewrite takes it after a change of it alone,
-                // as darktable's crop writes back the margin the aspect moved.
-                let any = written == control.id && definition.rewrite(written) == Rewrite::Any;
-                if set.contains(&written) && !fallback {
+                // A rewrite of the followed control the definition declares (decision 126)
+                // stands after a change of it alone, as darktable's failed automatic crop
+                // sets its mode off and its crop writes back the margin the aspect moved;
+                // after `SetControls` only a fallback does, the change's own values standing.
+                let rewrite = written == control.id && definition.may_rewrite(written, value);
+                let fallback = rewrite && definition.rewrite(written) != Rewrite::Any;
+                if set.contains(&written) {
                     match own {
+                        Own::Refused if rewrite => {}
+                        Own::Kept if fallback => {}
                         Own::Kept => continue,
-                        Own::Refused if any => {}
                         Own::Refused => {
                             return Err(failed(format!(
                                 "rewrites {written}, which the change set"
