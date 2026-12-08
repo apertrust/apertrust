@@ -429,3 +429,47 @@ fn a_frame_at_the_least_never_grows_when_moved() {
         "{was_w} × {was_h} to {w} × {h}"
     );
 }
+
+/// A tiny frame at an aspect grown to its least commits within a pixel of its aspect,
+/// though the least puts a side at a whole number of steps, where a float a hair under
+/// would lose a step to the trim: frames from 8 pixels up, at each grab and Shift, in the
+/// middle and at the photo's corner, on landscape, portrait and turned aspects.
+#[test]
+fn a_frame_grown_to_the_least_commits_at_its_aspect() {
+    let mut grown = 0;
+    for (stage, terms) in [
+        ([1000, 4000], [-7, 5]),
+        ([1000, 4000], [7, 5]),
+        ([6000, 4000], [7, 5]),
+        ([5600, 4000], [16, 9]),
+        ([4000, 6000], [3, 2]),
+    ] {
+        let [wd, ht] = stage.map(|side| side as f32);
+        let aspect = aspect(terms, stage, stage);
+        for (grab, at, keys) in [
+            (FrameGrab::BOTTOM_RIGHT, 0.3, NONE),
+            (FrameGrab::TOP_LEFT, 0.3, NONE),
+            (FrameGrab::RIGHT, 0.3, NONE),
+            (FrameGrab::BOTTOM, 0.3, NONE),
+            (FrameGrab::BOTTOM_LEFT, 0.0, SHIFT),
+            (FrameGrab::BOTTOM_RIGHT, 0.0, SHIFT),
+            (FrameGrab::TOP_LEFT, 0.0, NONE),
+        ] {
+            for k in 0..4000 {
+                let side = 0.002 + k as f32 * 0.000_004;
+                let frame = aspect_apply([at, at, side, side], grab, aspect, stage);
+                let least = least(frame, grab, keys, terms, stage);
+                if least == frame {
+                    continue;
+                }
+                grown += 1;
+                let want = frame[2] * wd / (frame[3] * ht);
+                let [_, _, w, h] = frame_of(commit_box(least, terms, stage));
+                let (w, h) = (w * wd, h * ht);
+                let off = (w - h * want).abs().min((h - w / want).abs());
+                assert!(off < 1.0, "{stage:?} {terms:?} {grab:?} k {k}: {w} × {h}");
+            }
+        }
+    }
+    assert!(grown > 10_000, "{grown} grown");
+}
