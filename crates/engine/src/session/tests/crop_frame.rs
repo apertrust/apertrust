@@ -287,7 +287,8 @@ fn a_drag_while_crop_is_off_starts_from_the_whole_photo() {
 }
 
 /// A new crop's first drag, sent as the app sends it: the last aspect chosen as a
-/// gesture's writes, then the drag. Given up, `CancelGesture` as Esc sends it, both go,
+/// gesture's writes, then the drag, which moves the frame those leave, 16:9 centred on the
+/// 84 × 62 photo, up from its middle. Given up, `CancelGesture` as Esc sends it, both go,
 /// the crop back at −1:−1 with no step added; done, they are one step.
 #[test]
 fn a_new_crop_s_first_drag_and_its_aspect_go_together() {
@@ -307,8 +308,16 @@ fn a_new_crop_s_first_drag_and_its_aspect_go_together() {
         note: None,
         commands: vec![term("ratio_d", 16.0), term("ratio_n", 9.0)],
     };
-    let events = driven.run([terms(), drag([0.98, 0.98], [0.8, 0.8], false, false)]);
+    let top = |events: &[Event]| match control(values(events), "crop", "cy").value {
+        ControlValue::Number(top) => top,
+        ref other => panic!("{other:?}"),
+    };
+    // The frame the terms leave is centred, its top 13.5% down once aligned; the drag moves
+    // it up.
+    let moved = || drag([0.5, 0.5], [0.5, 0.45], false, false);
+    let events = driven.run([terms(), moved()]);
     assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(top(&events) < 10.0, "moved: {}", top(&events));
     let cancel = Command::CancelGesture {
         tool: "crop".to_owned(),
     };
@@ -317,8 +326,9 @@ fn a_new_crop_s_first_drag_and_its_aspect_go_together() {
     assert_eq!(steps(&driven), before);
     let ratio = &control(values(&events), "crop", "ratio_d").value;
     assert_eq!(*ratio, ControlValue::Number(-1.0));
-    let events = driven.run([terms(), drag([0.98, 0.98], [0.8, 0.8], false, true)]);
+    let events = driven.run([terms(), drag([0.5, 0.5], [0.5, 0.45], false, true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(top(&events) < 10.0, "moved: {}", top(&events));
     assert_eq!(steps(&driven), before + 1);
     let ratio = &control(values(&events), "crop", "ratio_d").value;
     assert_eq!(*ratio, ControlValue::Number(16.0));
