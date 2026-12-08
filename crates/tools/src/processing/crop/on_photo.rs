@@ -193,7 +193,7 @@ fn outline([x, y, w, h]: [f32; 4]) -> Vec<[f32; 2]> {
 /// precision, shows as the terms' ratio.
 const TERM: i32 = 99;
 
-/// The frame's words: its size in the export's pixels, `tool-crop-frame-size`, over its
+/// The frame's words: its size in full-size pixels, `tool-crop-frame-size`, over its
 /// aspect: the Aspect's terms the frame's way up, "3:2" or "2:3"
 /// (`tool-crop-frame-aspect`), where both are whole numbers up to [`TERM`]; the terms'
 /// ratio, where they are larger, as Golden cut's "16180340:10000000" or Widescreen's

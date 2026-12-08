@@ -753,7 +753,7 @@ fn guides_in_frame_follows_either_switch() {
     assert_eq!(harness.state().guides_in_frame(), None);
 }
 
-/// Once a drag's release is reported, the live region says Crop's size in the export's
+/// Once a drag's release is reported, the live region says Crop's size in full-size
 /// pixels, as its History line does.
 #[test]
 fn the_live_region_says_the_size_once_the_release_is_reported() {

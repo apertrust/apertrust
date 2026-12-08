@@ -594,7 +594,8 @@ impl ProcessingTool for Crop {
         Ok(values)
     }
 
-    /// The window's size in the export's pixels, "4179 × 2786", as Size shows it.
+    /// The window's size in full-size pixels, before any resize an export makes,
+    /// "4179 × 2786", as Size shows it.
     fn summary(
         &self,
         after: &Controls,
