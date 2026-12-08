@@ -58,6 +58,7 @@ import color;
 import pass;
 import box_downscale;
 import common.guided_filter;
+import select;
 
 // darktable's characteristic depth, distance and strength, the two parameters the
 // derivative entry points differentiate against, in this order.
@@ -277,40 +278,9 @@ void plane_rows(uint3 id: SV_DispatchThreadID)
 }
 
 // ---------------------------------------------------------------------------------
-// darktable's _quick_select(), exactly, as a radix select: the value of rank `rank`
-// among the selection's values in ascending order, found from the top of their bits
-// in three digits of 11, 11 and 10 bits. Each digit counts the values whose higher
-// digits match the prefix found so far into bins, with integer atomics (decision 19),
-// then one workgroup finds the bin holding the rank.
-
-static const uint BINS = 2048;
-
-// The value's bits in an order the unsigned integers keep: negative values' bits
-// flipped, positive values' sign bit set, -0 taken as +0 as a comparison of floats
-// takes it.
-uint order_key(float value)
-{
-    uint bits = asuint(value);
-    if (bits == 0x80000000u)
-        bits = 0u;
-    return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
-}
-
-float from_order_key(uint key)
-{
-    return asfloat((key & 0x80000000u) != 0u ? key & 0x7fffffffu : ~key);
-}
-
-// The bits below this digit, and the digit's own.
-uint digit_shift(uint digit)
-{
-    return digit == 0u ? 21u : (digit == 1u ? 10u : 0u);
-}
-
-uint digit_bits(uint digit)
-{
-    return digit == 2u ? 10u : 11u;
-}
+// darktable's _quick_select(), exactly, as a radix select (select.slang): the value of
+// rank `rank` among the selection's values in ascending order, the dark channel's or,
+// among the pixels at or above the critical haze level, the brightness.
 
 // darktable's brightness of a pixel: pixel_in[0] + pixel_in[1] + pixel_in[2].
 float brightness(float3 rgb)
@@ -318,25 +288,68 @@ float brightness(float3 rgb)
     return (rgb.r + rgb.g) + rgb.b;
 }
 
+// The selections' bins and their running prefix and rank.
+struct Selection : ISelectState
+{
+    uint bin(uint k)
+    {
+        return bins[k].load();
+    }
+
+    void add_to_bin(uint k, uint count)
+    {
+        bins[k].add(count);
+    }
+
+    void clear_bin(uint k)
+    {
+        bins[k].store(0u);
+    }
+
+    uint prefix()
+    {
+        return state[PREFIX];
+    }
+
+    uint rank()
+    {
+        return state[RANK];
+    }
+
+    void set(uint prefix, uint rank)
+    {
+        state[PREFIX] = prefix;
+        state[RANK] = rank;
+    }
+};
+
+// The selection's values: the dark channel, or the brightness of the pixels whose dark
+// channel is at or above the critical haze level.
+struct Selected : ISelectValues
+{
+    uint selection;
+    float critical_haze;
+
+    bool value(uint2 at, out float value)
+    {
+        uint i = pixel_index(int(at.x), int(at.y));
+        float dark = plane_b[i];
+        value = dark;
+        if (selection == 0u)
+            return true;
+        value = brightness(image[i].rgb);
+        return dark >= critical_haze;
+    }
+};
+
 // Clears the bins and starts the first selection.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void select_begin(uint t: SV_GroupIndex)
 {
-    for (uint bin = t; bin < BINS; bin += WORKGROUP)
-        bins[bin].store(0u);
-    if (t == 0u)
-    {
-        state[PREFIX] = 0u;
-        state[RANK] = params.haze.rank;
-    }
+    Selection s;
+    select_start(s, params.haze.rank, t);
 }
-
-groupshared Atomic<uint> shared_bins[BINS];
-
-// Pixels a side each invocation of the counts and the ambient sums adds up, so fewer,
-// larger workgroups each clear and add up their 8 KB of bins once.
-static const uint BLOCK = 4;
 
 // Counts this digit of the selection's values whose higher digits match the prefix,
 // over a block of pixels per invocation.
@@ -344,45 +357,10 @@ static const uint BLOCK = 4;
 [numthreads(16, 16, 1)]
 void select_count(uint3 id: SV_DispatchThreadID, uint t: SV_GroupIndex)
 {
-    for (uint bin = t; bin < BINS; bin += WORKGROUP)
-        shared_bins[bin].store(0u);
-    GroupMemoryBarrierWithGroupSync();
-    uint digit = params.haze.digit;
-    uint mask = (1u << digit_bits(digit)) - 1u;
-    uint prefix = state[PREFIX];
-    float critical_haze = asfloat(state[CRITICAL_HAZE]);
-    for (uint by = 0u; by < BLOCK; by++)
-    {
-        for (uint bx = 0u; bx < BLOCK; bx++)
-        {
-            uint x = BLOCK * id.x + bx;
-            uint y = BLOCK * id.y + by;
-            if (x >= params.haze.width || y >= params.haze.height)
-                continue;
-            uint i = pixel_index(int(x), int(y));
-            float dark = plane_b[i];
-            float value = dark;
-            bool counted = true;
-            if (params.haze.selection != 0u)
-            {
-                value = brightness(image[i].rgb);
-                counted = dark >= critical_haze;
-            }
-            uint key = order_key(value);
-            if (counted && (digit == 0u || (key >> digit_shift(digit - 1u)) == prefix))
-                shared_bins[(key >> digit_shift(digit)) & mask].add(1u);
-        }
-    }
-    GroupMemoryBarrierWithGroupSync();
-    for (uint bin = t; bin < BINS; bin += WORKGROUP)
-    {
-        uint count = shared_bins[bin].load();
-        if (count != 0u)
-            bins[bin].add(count);
-    }
+    Selection s;
+    Selected values = { params.haze.selection, asfloat(state[CRITICAL_HAZE]) };
+    count_digit(s, values, params.haze.digit, id.xy, uint2(params.haze.width, params.haze.height), t);
 }
-
-groupshared uint shared_sums[WORKGROUP];
 
 // One workgroup: the bin the rank falls in, which extends the prefix; the bins cleared
 // for the next digit. After the last digit, the selection's value; after the first
@@ -391,68 +369,34 @@ groupshared uint shared_sums[WORKGROUP];
 [numthreads(16, 16, 1)]
 void select_scan(uint t: SV_GroupIndex)
 {
-    uint digit = params.haze.digit;
-    uint per = (1u << digit_bits(digit)) / WORKGROUP;
-    uint first = t * per;
-    // Read before the barriers, so the thread that finds the bin cannot change them
-    // under another.
-    uint rank = state[RANK];
-    uint prefix = state[PREFIX];
-    uint sum = 0u;
-    for (uint k = 0u; k < per; k++)
-        sum += bins[first + k].load();
-    shared_sums[t] = sum;
-    GroupMemoryBarrierWithGroupSync();
-    for (uint offset = 1u; offset < WORKGROUP; offset *= 2u)
+    Selection s;
+    uint prefix;
+    uint rank;
+    if (scan_digit(s, params.haze.digit, t, prefix, rank) && params.haze.digit == 2u)
     {
-        uint add = t >= offset ? shared_sums[t - offset] : 0u;
-        GroupMemoryBarrierWithGroupSync();
-        shared_sums[t] += add;
-        GroupMemoryBarrierWithGroupSync();
-    }
-    uint inclusive = shared_sums[t];
-    uint below = inclusive - sum;
-    if (rank >= below && rank < inclusive)
-    {
-        uint bin = first;
-        for (uint k = 0u; k < per; k++)
+        float value = from_order_key(prefix);
+        if (params.haze.selection == 0u)
         {
-            uint count = bins[first + k].load();
-            if (rank < below + count)
-            {
-                bin = first + k;
-                break;
-            }
-            below += count;
+            state[CRITICAL_HAZE] = asuint(value);
+            // Every pixel at or above the critical haze level: the pixels less the
+            // `rank` the selection started from, less the rank among equal values it
+            // ended with.
+            uint hazy = params.haze.width * params.haze.height - (params.haze.rank - rank);
+            state[HAZY] = hazy;
+            state[PREFIX] = 0u;
+            // darktable's (size_t)(N_most_hazy * bright_quantil).
+            state[RANK] = uint(float(hazy) * 0.95f);
         }
-        rank -= below;
-        prefix = (prefix << digit_bits(digit)) | bin;
-        state[PREFIX] = prefix;
-        state[RANK] = rank;
-        if (digit == 2u)
+        else
         {
-            float value = from_order_key(prefix);
-            if (params.haze.selection == 0u)
-            {
-                state[CRITICAL_HAZE] = asuint(value);
-                // Every pixel at or above the critical haze level: the pixels less the
-                // `rank` the selection started from, less the rank among equal values
-                // it ended with.
-                uint hazy = params.haze.width * params.haze.height - (params.haze.rank - rank);
-                state[HAZY] = hazy;
-                state[PREFIX] = 0u;
-                // darktable's (size_t)(N_most_hazy * bright_quantil).
-                state[RANK] = uint(float(hazy) * 0.95f);
-            }
-            else
-            {
-                state[CRITICAL_BRIGHTNESS] = asuint(value);
-            }
+            state[CRITICAL_BRIGHTNESS] = asuint(value);
         }
     }
-    for (uint k = 0u; k < per; k++)
-        bins[first + k].store(0u);
 }
+
+// Pixels a side each invocation of the ambient sums adds up, as the selection's counts
+// do, so fewer, larger workgroups each add up their partial sums once.
+static const uint BLOCK = SELECT_BLOCK;
 
 // ---------------------------------------------------------------------------------
 // darktable's _ambient_light(): A0, the mean colour of the pixels at or above both

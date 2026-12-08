@@ -28,14 +28,16 @@
 //! of `slang/box_filter.slang`), the recursive Gaussian (`gaussian`, of
 //! `slang/gaussian.slang`), the bilinear resampling between grids (`bilinear`, of
 //! `slang/bilinear.slang`), the tone equalizer's EIGF filter (`eigf`, of
-//! `slang/eigf.slang`), which Tones' guide is to share, darktable's warp interpolators
-//! (`interpolation`, of `slang/interpolation.slang`), which rotate and perspective's
-//! kernel samples through, lens correction's is to, and the engine's resample takes
-//! lanczos's taps from, the tone equalizer's correction curve (`tone_equalizer`), which
-//! its operation's setup and its tool's band graph share, AgX's tone curve
-//! (`agx_curve`), which its operation's setup uses and its tool's pickers are to, rotate
-//! and perspective's homography (`perspective`), which its operation and its tool share
-//! (decision 125), and crop's window (`crop`), which its operation and its tool share.
+//! `slang/eigf.slang`), which Tones' guide is to share, an exact selection by radix
+//! select (`slang/select.slang`, with no Rust twin), which haze removal's quantiles take
+//! and Tones' anchors are to, darktable's warp interpolators (`interpolation`, of
+//! `slang/interpolation.slang`), which rotate and perspective's kernel samples through,
+//! lens correction's is to, and the engine's resample takes lanczos's taps from, the tone
+//! equalizer's correction curve (`tone_equalizer`), which its operation's setup and its
+//! tool's band graph share, AgX's tone curve (`agx_curve`), which its operation's setup
+//! uses and its tool's pickers are to, rotate and perspective's homography
+//! (`perspective`), which its operation and its tool share (decision 125), and crop's
+//! window (`crop`), which its operation and its tool share.
 //!
 //! It also holds the display's transform (`display`, decision 26), which the app applies
 //! on the way to the screen, through moxcms.

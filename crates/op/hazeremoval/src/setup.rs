@@ -38,7 +38,8 @@ const QUANTILE: f32 = 0.95;
 /// each workgroup clears and adds up, run fewer, larger workgroups.
 const BLOCK: u32 = 4;
 const WORKGROUP: u32 = 16;
-/// The selections' bins, as the kernel's `BINS`, and the words of its `state`.
+/// The selections' bins, as `apertrust-color`'s `select.slang`'s `SELECT_BINS`, and the
+/// words of the kernel's `state`.
 const BINS: u64 = 2048;
 const STATE_WORDS: u64 = 16;
 
