@@ -17,8 +17,8 @@
 //! The on-photo overlay's primitives (`docs/gui.md`, On-photo overlays): the gallery's
 //! section, each weight, handle and point mark, the label and the focus ring over a light,
 //! a dark and a busy photo, photographed at twice the size, where a line's pixels show. The
-//! overlay's colours are the same in every theme; the gallery's snapshots hold the section,
-//! and the ring's colour, in each. Accepted with `UPDATE_SNAPSHOTS=1 cargo test -p
+//! overlay's colours are the same in every theme but the high-contrast theme's plate; the
+//! gallery's snapshots hold the section, and the ring's colour and that plate, in each. Accepted with `UPDATE_SNAPSHOTS=1 cargo test -p
 //! apertrust-ui --test overlay`, reviewed like a golden image.
 
 mod common;
