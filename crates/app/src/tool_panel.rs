@@ -181,8 +181,9 @@ pub enum Change {
         keys: PickKeys,
     },
     /// One of the tool's settings, kept by the app in its settings, never in the edit
-    /// (decision 29): `done` on the last change of a gesture, when the app sends the
-    /// tool's settings as `PhotoModeCommand::Settings`.
+    /// (decision 29): `done` on the last change of a gesture, when the app sends those of
+    /// the tool's settings its pickers read as `PhotoModeCommand::Settings`, where they
+    /// read this one.
     Setting {
         tool: &'static str,
         setting: &'static str,
@@ -190,7 +191,8 @@ pub enum Change {
         done: bool,
     },
     /// A reference cleared, ⋯ › Clear Reference (decision 88): both its settings gone from
-    /// the app's, which sends the tool's settings as `PhotoModeCommand::Settings`.
+    /// the app's, which sends those of the tool's settings its pickers read as
+    /// `PhotoModeCommand::Settings`.
     ClearReference {
         tool: &'static str,
         lightness: &'static str,

@@ -303,6 +303,14 @@ pub struct Picker {
     pub words_by: Option<&'static str>,
 }
 
+impl Picker {
+    /// Whether one of a tool's `pickers` reads its setting `setting` ([`Picker::settings`]):
+    /// the only settings the session takes with a picker's commands, which the app sends.
+    pub fn reads(pickers: &[Picker], setting: &str) -> bool {
+        (pickers.iter()).any(|picker| picker.settings.contains(&setting))
+    }
+}
+
 /// One of the tool's Adjust photo modes (decision 124; `docs/cursors.md`, Photo modes):
 /// a way of working on the photo that measures nothing and puts the tool's controls on it,
 /// as Straighten.

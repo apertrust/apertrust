@@ -1832,17 +1832,12 @@ fn ready(
     })
 }
 
-/// Refuses settings that none of `pickers` reads.
+/// Refuses settings that none of `pickers` reads ([`Picker::reads`]).
 fn check_settings(
     pickers: &[Picker],
     settings: &[(&'static str, ControlValue)],
 ) -> Result<(), SessionError> {
-    let read: BTreeSet<&str> = pickers
-        .iter()
-        .flat_map(|picker| picker.settings)
-        .copied()
-        .collect();
-    match settings.iter().find(|(setting, _)| !read.contains(setting)) {
+    match (settings.iter()).find(|(setting, _)| !Picker::reads(pickers, setting)) {
         Some(&(setting, _)) => Err(SessionError::UnknownSetting(setting)),
         None => Ok(()),
     }
