@@ -433,7 +433,7 @@ pub struct Colors {
     pub overlay_held: Color32,
     /// The plate under a mark's words in its centre ([`crate::overlay::Overlay::centred_label`]):
     /// #1E1E1E at 90%, dark in every theme as the overlay is, so every line on it reaches
-    /// 4.5:1 even over a white photo.
+    /// 4.5:1 even over a white photo; the high-contrast theme's black at 95%, 7:1.
     #[serde(with = "hex")]
     pub overlay_plate: Color32,
     /// A mark's words on `overlay_plate`: the first line in `overlay_text`, #E6E6E6, the
