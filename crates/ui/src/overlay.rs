@@ -422,14 +422,17 @@ impl<'a> Overlay<'a> {
     /// A frame's eight handles on `frame`, in the photo's coordinates ([`Grip`]), each its
     /// white `overlay.grip` points over its black `overlay.grip_halo`, `held`, the one a
     /// drag holds, `overlay.grip_held` in `overlay_held` over `overlay.grip_held_halo`;
-    /// their ends square. Drawn over the frame's outline, which [`Mark::outline`] draws.
+    /// their ends square, the held one drawn last. Drawn over the frame's outline, which
+    /// [`Mark::outline`] draws.
     pub fn grips(&self, frame: Rect, held: Option<Grip>) {
         let o = &self.t.overlay;
         let c = &self.t.colors;
         let ppp = self.painter.pixels_per_point();
         let corner = |at: Pos2| self.snap(self.to_screen(at), o.grip);
         let on_screen = Rect::from_min_max(corner(frame.min), corner(frame.max));
-        for grip in Grip::ALL {
+        // The held one last, so on a tiny frame the others never cover its look.
+        let rest = Grip::ALL.into_iter().filter(|&grip| held != Some(grip));
+        for grip in rest.chain(held) {
             let (line, halo, colour) = if held == Some(grip) {
                 (o.grip_held, o.grip_held_halo, c.overlay_held)
             } else {

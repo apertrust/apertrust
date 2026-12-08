@@ -102,6 +102,27 @@ fn a_press_hides_the_rings_on_the_photo_and_a_key_brings_them_back() {
     assert_eq!(rings(vec![tab]), 2);
 }
 
+/// The held handle is drawn after the others, so on a frame of 10 × 16 points, where the
+/// Top and Left bars reach the top-left corner, its held look stays on top.
+#[test]
+fn the_held_handle_is_drawn_over_the_others() {
+    let ctx = egui::Context::default();
+    crate::install(&ctx, Theme::builtin(Builtin::Dark));
+    let held = crate::theme(&ctx).colors.overlay_held;
+    let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let photo = Rect::from_min_size(pos2(0.0, 0.0), vec2(100.0, 160.0));
+        let overlay = Overlay::new(ui.painter(), photo, 1.0);
+        let frame = Rect::from_min_max(pos2(0.0, 0.0), pos2(0.1, 0.1));
+        overlay.grips(frame, Some(super::Grip::TopLeft));
+    });
+    let last = output.shapes.last().map(|clipped| match &clipped.shape {
+        Shape::Path(path) => path.stroke.color.clone(),
+        other => panic!("a line, not {other:?}"),
+    });
+    output.drop_without_applying_deltas();
+    assert_eq!(last, Some(egui::epaint::ColorMode::Solid(held)));
+}
+
 /// darktable's line reads on any ground (`docs/gui.md`, On-photo overlays): over every
 /// grey from black to white, its white stands at least 2:1 from its own black, and the
 /// white or the black at least 2:1 from the ground. Their least, 2.4:1 and 2.3:1, are
