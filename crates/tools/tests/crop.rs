@@ -270,6 +270,40 @@ fn shown_for(edge: f32, far: bool) -> f32 {
         .unwrap()
 }
 
+/// The golden case `name`'s crop parameters, as the harness reads them from its sidecar.
+fn darktable_s(name: &str) -> ParamValues {
+    let case = golden::cases::find(name).unwrap();
+    let theirs = golden::ports::plan_values(case).unwrap().unwrap();
+    CropOperation.schema().resolve(&theirs).unwrap()
+}
+
+/// A crop parameter `params` holds, a margin's fraction.
+fn edge_of(params: &ParamValues, name: &str) -> f32 {
+    match params.get(name) {
+        Some(Value::Float(edge)) => edge,
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+/// The controls, as the sliders show them, that bind `theirs` ([`shown_for`]).
+fn shown_controls(theirs: &ParamValues) -> Vec<(String, ControlValue)> {
+    let edge = |name: &str| edge_of(theirs, name);
+    let term = |name: &str| match theirs.get(name) {
+        Some(Value::Int(term)) => term as f32,
+        other => panic!("{name}: {other:?}"),
+    };
+    [
+        ("cx", shown_for(edge("cx"), false)),
+        ("cw", shown_for(edge("cw"), true)),
+        ("cy", shown_for(edge("cy"), false)),
+        ("ch", shown_for(edge("ch"), true)),
+        (RATIO_D, term("ratio_d")),
+        (RATIO_N, term("ratio_n")),
+    ]
+    .map(|(control, value)| (control.to_owned(), ControlValue::Number(value)))
+    .into()
+}
+
 /// The golden cases' crops, set through the tool as the sliders show them, unrounded, bind
 /// the parameters the harness reads from their sidecars: bit for bit, but an edge no f32
 /// margin reaches, one f32 step off, as AgX's A4 allows.
@@ -277,27 +311,9 @@ fn shown_for(edge: f32, far: bool) -> f32 {
 fn x4_the_golden_cases_values_bind_to_darktable_s_parameters() {
     let image = photo(3908, 2602);
     for name in ["crop-3-2", "crop-freehand", "crop-square-0094"] {
-        let case = golden::cases::find(name).unwrap();
-        let theirs = golden::ports::plan_values(case).unwrap().unwrap();
-        let theirs = CropOperation.schema().resolve(&theirs).unwrap();
-        let edge = |name: &str| match theirs.get(name) {
-            Some(Value::Float(edge)) => edge,
-            other => panic!("{name}: {other:?}"),
-        };
-        let term = |name: &str| match theirs.get(name) {
-            Some(Value::Int(term)) => term as f32,
-            other => panic!("{name}: {other:?}"),
-        };
-        let pairs: Vec<(String, ControlValue)> = [
-            ("cx", shown_for(edge("cx"), false)),
-            ("cw", shown_for(edge("cw"), true)),
-            ("cy", shown_for(edge("cy"), false)),
-            ("ch", shown_for(edge("ch"), true)),
-            (RATIO_D, term("ratio_d")),
-            (RATIO_N, term("ratio_n")),
-        ]
-        .map(|(control, value)| (control.to_owned(), ControlValue::Number(value)))
-        .into();
+        let theirs = darktable_s(name);
+        let edge = |name: &str| edge_of(&theirs, name);
+        let pairs = shown_controls(&theirs);
         let mut edit = Edit::default();
         edit.set_controls(TOOL, &pairs, &image).unwrap();
         let ours = bound(&edit, &image).expect("planned");
@@ -871,6 +887,35 @@ fn x15_a_turn_moves_a_dng_s_user_crop_with_the_photo() {
     turned_image.camera = image.camera.clone();
     set_together(&mut edit, &writes.unwrap(), &turned_image);
     close(frame(&edit, &turned_image), [0.1, 0.05, 0.9, 0.95], "after");
+}
+
+/// Rotate clockwise then flip horizontally on `crop-freehand`'s frame, run as the app runs
+/// them, bind the parameters darktable's GUI stored after the same two button presses on
+/// it, `crop-turned`'s sidecar: three bit for bit, and Left two f32 steps from ours,
+/// darktable's f32 `1 − (1 − x)` over the two turns where the tool swaps the shown margins
+/// exactly.
+#[test]
+fn x15_two_turns_bind_what_darktable_s_buttons_stored() {
+    let mut image = photo(3908, 2602);
+    let mut edit = Edit::default();
+    edit.set_controls(TOOL, &shown_controls(&darktable_s("crop-freehand")), &image)
+        .unwrap();
+    for action in ["rotate_cw", "flip_horizontally"] {
+        let values = every(&edit, &image);
+        let writes = TOOL.after_action(orientation::FLIP, action, &values, &image);
+        image = photo(2602, 3908);
+        set_together(&mut edit, &writes.expect(action), &image);
+    }
+    let ours = bound(&edit, &image).expect("planned");
+    let theirs = darktable_s("crop-turned");
+    for param in ["ratio_d", "ratio_n"] {
+        assert_eq!(ours.get(param), theirs.get(param), "{param}");
+    }
+    for (param, most) in [("cx", 2), ("cy", 0), ("cw", 0), ("ch", 0)] {
+        let (bound, edge) = (edge_of(&ours, param), edge_of(&theirs, param));
+        let steps = bound.to_bits().abs_diff(edge.to_bits());
+        assert!(steps <= most, "{param} {bound}, darktable's {edge}");
+    }
 }
 
 /// With Crop's frame whole, untouched or reset, Orientation's turns write nothing, so it

@@ -1164,6 +1164,19 @@ pub const CASES: &[Case] = &[
         tolerance: CROP,
     },
     Case {
+        // crop-freehand's frame after Orientation's rotate 90 degrees CW then flip
+        // horizontally, pressed in the reference release's GUI, which moved crop's margins
+        // (`_crop_handle_flip`) and wrote this sidecar: the window on the turned photo.
+        name: "crop-turned",
+        operation: "crop",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/crop-turned.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: CROP,
+    },
+    Case {
         // Test 0094-highlight-segmentation: its crop entry darktable's own, params
         // version 1, a 1:1 window from the left edge, which is not exact, so no export
         // aligns it. filmic rgb runs after crop over what crop keeps, its reconstruction

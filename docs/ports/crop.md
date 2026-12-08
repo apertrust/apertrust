@@ -124,6 +124,7 @@ None: both copy the input region whole.
 - **A window inside the input.** Where `MAX(4, …)` or a box under 4 pixels would carry darktable's window past the input's edge, an input under 400 pixels at `cx` 0.99, darktable would read past its buffer; the port pulls the corner back so the window ends at the edge. `input_region` does the same at a scale, where darktable's corner can end a pixel past `Extent::scaled`.
 - **Thumbnails do not align.** darktable aligns its thumbnail pipe as it does an export; Apertrust's thumbnails are the viewport's plans, unaligned: at most 15 pixels of the full-resolution window, at a thumbnail's scale under a pixel.
 - **The ints' range** is ±2²⁴, where darktable's has none: every aspect darktable lists, and every one its typed ratio makes from a control, lies inside it.
+- **Orientation's turns swap the shown margins exactly** (`after_action`), so a turn and its inverse give them back, where `_crop_handle_flip` computes an f32 `1 − x` at each turn and can land a few f32 steps away: after rotate 90 degrees CW then flip horizontally on `crop-freehand`'s frame, darktable stores Left two f32 steps from Apertrust's, the window the same (`crop-turned`).
 - **`d->aspect` and `keep_aspect`** are not ported: they feed only a debug print.
 - **Version 2 parameters** are refused, until the import of darktable's edits (decision 51).
 
@@ -158,10 +159,11 @@ None, an understood gap as the raw stage's are: a window has no continuous param
 
 ## Test plan
 
-- **Golden cases.** darktable's integration tests have no case for crop alone, so three cases' sidecars are Apertrust's, test 0000-nop's history with a crop entry at version 3, on `mire1.cr2` (3908×2602), and one is darktable's own:
+- **Golden cases.** darktable's integration tests have no case for crop alone, so three cases' sidecars are Apertrust's, test 0000-nop's history with a crop entry at version 3, on `mire1.cr2` (3908×2602), and two are darktable's own, `crop-square-0094`'s and `crop-turned`'s:
   - `crop-3-2`: a 3:2 window whose export alignment trims both sides;
   - `crop-freehand`: a window off centre at 0:0, which the alignment leaves;
   - `crop-square-0094`: test 0094-highlight-segmentation's sidecar on its image, its crop entry darktable's own at version 1, a 1:1 window, which is not exact.
+  - `crop-turned`: `crop-freehand`'s frame after Orientation's rotate 90 degrees CW then flip horizontally, pressed in darktable's GUI, its sidecar as darktable wrote it, crop's margins moved by `_crop_handle_flip` (`crop.c:1235`): the window, 1181 by 1813, on the turned photo, 2602 by 3908, the tool's X15 (mean 0, max 0 on the Apple M4);
   - `crop-3-2-whole`: the whole frame at 3:2, which only the export's alignment trims, 3908 by 2602 to 3906 by 2602, read from x 0, as `modify_roi_in` takes the unaligned frame's corner, the tool's X6 (mean 0, max 0 on the Apple M4).
 
   Each runs as a one-instance plan, its output's size taken from the plan. **Expected output:** the case's input, darktable's render without crop, cut to the window (decision 128), once darktable's render with crop is found there: its size the window's, and its interior, 4 pixels in, nearer the input at the window's corner than one pixel off in any direction (`ports::crop`, with its tests). **Tolerance:** none, mean and max ΔE2000 0 (`cases::CROP`).
