@@ -23,7 +23,8 @@
 //! passes are tested against, and nothing renders through it.
 //!
 //! Shared by the colour equalizer (`apertrust-op-colorequal`), its second user, and the
-//! tone equalizer's EIGF mask, whose own copy in `eigf` is to move here (decision 65).
+//! tone equalizer's EIGF filter, whose Rust restatement (`eigf`) calls it; its kernel's
+//! copy in `eigf.slang` is to move here (decision 65).
 
 /// `dt_gaussian_blur()`'s coefficients for order 0: darktable `_compute_gauss_params()`.
 #[derive(Debug, Clone, Copy, PartialEq)]

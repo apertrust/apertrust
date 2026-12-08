@@ -27,49 +27,10 @@
 //! linear Y without quantisation, where the filter commutes with a gain above its floors,
 //! `MIN_FLOAT` and its normaliser's 1e-6, so its guide follows Exposure.
 
+use crate::gaussian::gaussian_blur;
+
 /// darktable `MIN_FLOAT`, 2^-16: the mask's floor.
 pub const MIN_FLOAT: f32 = 1.525_878_9e-5;
-
-/// `dt_gaussian_blur()`'s coefficients for order 0: darktable `_compute_gauss_params()`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Deriche {
-    pub a0: f32,
-    pub a1: f32,
-    pub a2: f32,
-    pub a3: f32,
-    pub b1: f32,
-    pub b2: f32,
-    pub coefp: f32,
-    pub coefn: f32,
-}
-
-impl Deriche {
-    /// darktable `_compute_gauss_params()` for `DT_IOP_GAUSSIAN_ZERO`, in its f32
-    /// arithmetic: `e^-2α` computed apart from `(e^-α)²`.
-    pub fn new(sigma: f32) -> Self {
-        let alpha = 1.695 / sigma;
-        let ema = (-alpha).exp();
-        let ema2 = (-2.0 * alpha).exp();
-        let k = (1.0 - ema) * (1.0 - ema) / (1.0 + (2.0 * alpha * ema) - ema2);
-        let (a0, a1, a2, a3) = (
-            k,
-            k * (alpha - 1.0) * ema,
-            k * (alpha + 1.0) * ema,
-            -k * ema2,
-        );
-        let (b1, b2) = (-2.0 * ema, ema2);
-        Self {
-            a0,
-            a1,
-            a2,
-            a3,
-            b1,
-            b2,
-            coefp: (a0 + a1) / (1.0 + b1 + b2),
-            coefn: (a2 + a3) / (1.0 + b1 + b2),
-        }
-    }
-}
 
 /// darktable `interpolate_bilinear()` on `ch` interleaved channels.
 pub fn interpolate_bilinear(
@@ -118,92 +79,6 @@ pub fn quantize(image: &[f32], sampling: f32) -> Vec<f32> {
             (((v.log2() / sampling).floor() * sampling).exp2()).clamp(6.103_515_6e-5, 4.0)
         })
         .collect()
-}
-
-/// darktable `CLAMPF`: `mn` when `a` is below it, even when `mn > mx`.
-fn clampf(a: f32, mn: f32, mx: f32) -> f32 {
-    if a >= mn {
-        if a <= mx { a } else { mx }
-    } else {
-        mn
-    }
-}
-
-/// darktable `dt_gaussian_blur()` (and `dt_gaussian_blur_4c()`, the same arithmetic per
-/// channel) of order 0 on `ch` interleaved channels, each clamped to `min` and `max`:
-/// Deriche's recursion down each column, then along each row of the result.
-pub fn gaussian_blur(
-    input: &[f32],
-    width: usize,
-    height: usize,
-    ch: usize,
-    min: &[f32],
-    max: &[f32],
-    sigma: f32,
-) -> Vec<f32> {
-    let d = Deriche::new(sigma);
-    let clamp = |v: f32, k: usize| clampf(v, min[k], max[k]);
-    let mut temp = vec![0.0f32; input.len()];
-    for i in 0..width {
-        for k in 0..ch {
-            let at = |j: usize| (j * width + i) * ch + k;
-            let mut xp = clamp(input[at(0)], k);
-            let mut yb = xp * d.coefp;
-            let mut yp = yb;
-            for j in 0..height {
-                let xc = clamp(input[at(j)], k);
-                let yc = (d.a0 * xc) + (d.a1 * xp) - (d.b1 * yp) - (d.b2 * yb);
-                temp[at(j)] = yc;
-                xp = xc;
-                yb = yp;
-                yp = yc;
-            }
-            let mut xn = clamp(input[at(height - 1)], k);
-            let mut xa = xn;
-            let mut yn = xn * d.coefn;
-            let mut ya = yn;
-            for j in (0..height).rev() {
-                let xc = clamp(input[at(j)], k);
-                let yc = (d.a2 * xn) + (d.a3 * xa) - (d.b1 * yn) - (d.b2 * ya);
-                xa = xn;
-                xn = xc;
-                ya = yn;
-                yn = yc;
-                temp[at(j)] += yc;
-            }
-        }
-    }
-    let mut out = vec![0.0f32; input.len()];
-    for j in 0..height {
-        for k in 0..ch {
-            let at = |i: usize| (j * width + i) * ch + k;
-            let mut xp = clamp(temp[at(0)], k);
-            let mut yb = xp * d.coefp;
-            let mut yp = yb;
-            for i in 0..width {
-                let xc = clamp(temp[at(i)], k);
-                let yc = (d.a0 * xc) + (d.a1 * xp) - (d.b1 * yp) - (d.b2 * yb);
-                out[at(i)] = yc;
-                xp = xc;
-                yb = yp;
-                yp = yc;
-            }
-            let mut xn = clamp(temp[at(width - 1)], k);
-            let mut xa = xn;
-            let mut yn = xn * d.coefn;
-            let mut ya = yn;
-            for i in (0..width).rev() {
-                let xc = clamp(temp[at(i)], k);
-                let yc = (d.a2 * xn) + (d.a3 * xa) - (d.b1 * yn) - (d.b2 * ya);
-                xa = xn;
-                xn = xc;
-                ya = yn;
-                yn = yc;
-                out[at(i)] += yc;
-            }
-        }
-    }
-    out
 }
 
 /// darktable `eigf_variance_analysis_no_mask()`: the guide's average and variance.

@@ -21,7 +21,7 @@
 //! curve and its fit are `apertrust-color`'s (`tone_equalizer`), which the tool's band
 //! graph draws too (decision 65). See `docs/ports/toneequal.md`.
 
-use apertrust_color::eigf::Deriche;
+use apertrust_color::gaussian::Deriche;
 use apertrust_color::tone_equalizer::{self, Curve};
 pub use apertrust_color::tone_equalizer::{BAND_CENTRES, CURVE_CENTRES, fit};
 use apertrust_plugin::{Binding, NotPorted, Pass, PassKind, Resource, Scratch};
