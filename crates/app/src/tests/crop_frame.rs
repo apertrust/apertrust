@@ -660,6 +660,47 @@ fn a_new_crop_s_drag_outside_its_frame_writes_nothing() {
     assert!(sent.is_empty(), "{sent:?}");
 }
 
+/// A new crop's right-click in the band beside its frame resets the frame, as a
+/// right-click anywhere does: the last aspect chosen first, then one secondary gesture,
+/// done; 1:1 remembered on a 3:2 photo (#1314).
+#[test]
+fn a_new_crop_s_right_click_beside_its_frame_resets_it() {
+    let mut harness = live(OperatingSystem::Nix);
+    report(&mut harness, &[]);
+    let settings = &mut harness.state_mut().shell.tool_settings;
+    for term in [RATIO_D, RATIO_N] {
+        settings.set(CROP, term, ControlValue::Number(1.0));
+    }
+    told_frame(&mut harness, &[]);
+    harness.state_mut().forget_sent();
+    let frame = frame_rect(&harness);
+    let at = egui::pos2(frame.left() - frame.width() / 5.0, frame.center().y);
+    right_click_at(&mut harness, at);
+    let sent = harness.state_mut().take_commands();
+    let [Command::Step { commands, .. }, Command::PhotoMode(gesture)] = sent.as_slice() else {
+        panic!("the terms, then the gesture: {sent:?}");
+    };
+    let terms: Vec<_> = (commands.iter())
+        .map(|command| match command {
+            Command::SetControl {
+                control,
+                value: ControlValue::Number(value),
+                ..
+            } => (control.as_str(), *value),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(terms, [(RATIO_D, 1.0), (RATIO_N, 1.0)]);
+    let PhotoModeCommand::Gesture {
+        gesture: PhotoGesture::Drag { secondary, .. },
+        done,
+    } = gesture
+    else {
+        panic!("{gesture:?}");
+    };
+    assert!(*secondary && *done, "{gesture:?}");
+}
+
 /// A new crop's frame shows at the last aspect chosen, as the terms its first drag writes
 /// first leave it, so the press is read against the frame the drag starts from: 16:9
 /// remembered on a 3:2 photo, the frame as wide as the photo and 16:9 high, and its
