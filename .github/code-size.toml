@@ -11,6 +11,12 @@
 #   [[struct]]        path, name, reason
 #   [[inline-tests]]  path, reason: every inline test module of the file
 
+# Files.
+
+[[file]]
+path = "crates/app/src/actions/registry.rs"
+reason = "A table: ACTIONS declares each of the app's own actions, one entry each, with the predicates their availability shares; each tool's, its on and off, the cursors' and the workspaces' are made from what the app holds as it starts"
+
 # Structs.
 
 [[struct]]

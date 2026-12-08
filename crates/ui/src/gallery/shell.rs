@@ -358,9 +358,9 @@ fn sample_jobs() -> Vec<Job> {
 /// `disabled` names drawn disabled: Browser, on, as the Browser at the left shows it
 /// (decision 37), Import…, Export…, Reset, Undo and Redo, which fold last, the cursors'
 /// well, the jobs and the save state between two flexible spaces, then Guides, Clipping
-/// warnings with its list, both overlays off, a space, Copy edit and Apply edit: the list
-/// `data/workspaces/default.toml` holds, as a test of the app's checks. Every button but
-/// Browser, Import…, Guides and Clipping warnings, the app's own, is a tool's item,
+/// warnings with its list, both overlays off, a space, Copy edit, Apply edit and Learn: the
+/// list `data/workspaces/default.toml` holds, as a test of the app's checks. Every button
+/// but Browser, Import…, Guides, Clipping warnings and Learn, the app's own, is a tool's item,
 /// Export's or History's, which folds first. The gallery and the design system's tests
 /// draw it.
 pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEntry> {
@@ -373,7 +373,7 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
             .unwrap_or_else(|| name.clone());
         let button = ToolbarButton::new(id, icon, name).label(label);
         let button = button.enabled(!disabled.contains(&id));
-        let own = ["browser", "import", "guides", "clipping"];
+        let own = ["browser", "import", "guides", "clipping", "learn"];
         let button = button.folds_first(!own.contains(&id));
         button.folds_last(["undo", "redo"].contains(&id))
     };
@@ -399,6 +399,7 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         ToolbarEntry::Space,
         button("copy-edit", Icon::Copy),
         button("apply-edit", Icon::Apply),
+        button("learn", Icon::Learn),
     ]
 }
 

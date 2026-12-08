@@ -1195,10 +1195,9 @@ fn tab_leaves_the_toolbar_for_the_viewer_bar_past_a_scrolled_tools_panel() {
     // White balance's header, scrolled out of sight, lies under the Toolbar.
     let header = harness.get_by_role_and_label(Role::Button, "White balance");
     assert!(toolbar(&harness).contains(header.rect().center()));
-    // Clipping warnings' chevron, the last control the Toolbar lets focus with nothing
-    // copied.
+    // Learn, the Toolbar's last control.
     harness
-        .get_by_role_and_label(Role::Button, "Clipping warnings options")
+        .get_by_role_and_label(Role::Button, "Learn: the Apertrust Guide")
         .focus();
     harness.run();
     harness.key_press(Key::Tab);

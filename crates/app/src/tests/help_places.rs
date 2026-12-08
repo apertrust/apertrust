@@ -17,23 +17,9 @@
 //! Help in every place that offers it (decision 97): each opens the Apertrust Guide's page
 //! of its topic, and where the platform cannot ask first, is drawn disabled saying why.
 
-use super::help_guide::{helped, start_page};
+use super::help_guide::helped;
 use super::*;
-
-/// Help's settings with the Guide's own address agreed to, so Help opens at once.
-fn agreed() -> settings::Help {
-    let url = "https://guide.apertrust.org".to_owned();
-    settings::Help {
-        url: url.clone(),
-        allowed: Some(url),
-        samples: None,
-    }
-}
-
-/// The Guide's page of `topic` for this build, in British English.
-fn page(topic: &str) -> String {
-    format!("{}{topic}/", start_page("https://guide.apertrust.org"))
-}
+use crate::testing::help::{agreed, page};
 
 /// Help chosen in the menu `opener` opened: its last item, a line before it.
 fn choose_help(harness: &mut Harness<'_, Bench>, opener: &str) {

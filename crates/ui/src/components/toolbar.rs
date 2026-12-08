@@ -752,6 +752,16 @@ impl<'a> Toolbar<'a> {
         ctx.data(|d| d.get_temp(jobs_anchor_id()))
     }
 
+    /// Where a panel opened by the button `id` hangs from, as last drawn (decision 97,
+    /// Learn's): the button's rectangle; where it is folded under », or not on the panel,
+    /// »'s; with neither, the panel's end, under its bar. None before a Toolbar has drawn,
+    /// and while it is customised.
+    pub fn anchor(ctx: &egui::Context, id: &str) -> Option<Rect> {
+        let anchors: Anchors = ctx.data(|d| d.get_temp(anchors_id()))?;
+        let button = anchors.buttons.iter().find(|(button, _)| *button == id);
+        Some(button.map_or(anchors.more.unwrap_or(anchors.end), |(_, rect)| *rect))
+    }
+
     /// The least width, in whole points, the panel last drawn needs for what never folds
     /// (decision 92): its parts, the cursors' well among them, », the caption buttons and
     /// the empty panel left to move the window by, at the scale and in the language it was
@@ -1187,7 +1197,10 @@ impl<'a> Toolbar<'a> {
         // marking what the fold at rest would take at this width.
         if let Some(customising) = self.customising.take() {
             // No spinner stands where it would at rest: nothing hangs from it.
-            ctx.data_mut(|d| d.remove::<Rect>(jobs_anchor_id()));
+            ctx.data_mut(|d| {
+                d.remove::<Rect>(jobs_anchor_id());
+                d.remove::<Anchors>(anchors_id());
+            });
             let folded = self.dropped(fold, well.is_some());
             let more = self.arrange(fold, well.is_some()).last() == Some(&Drawn::More);
             let frame = edit::Frame {
@@ -1269,10 +1282,19 @@ impl<'a> Toolbar<'a> {
         let mut jobs_rect = None;
         let mut more_rect = None;
         let mut more_at = None;
+        let mut anchors = Anchors {
+            buttons: Vec::new(),
+            more: None,
+            end: Rect::from_min_max(
+                pos2(inner.max.x, bar.top()),
+                pos2(inner.max.x, bar.bottom()),
+            ),
+        };
         for (d, x, w) in placed {
             let rect = room(x, w);
-            if let Drawn::Button(_) = d {
+            if let Drawn::Button(button) = d {
                 items.push((entry_of(d), rect));
+                anchors.buttons.push((button.id, rect));
             }
             let builder = |salt: &str| UiBuilder::new().id_salt(salt).max_rect(rect);
             let left = |salt: &str| builder(salt).layout(Layout::left_to_right(Align::Center));
@@ -1507,6 +1529,7 @@ impl<'a> Toolbar<'a> {
                     let more = more.show(ui);
                     pressed(more.clone());
                     more_rect = Some(more.rect);
+                    anchors.more = Some(more.rect);
                     if at_rest {
                         popup::close(ui.ctx(), popup::button_menu(more.id));
                         return None;
@@ -1552,6 +1575,7 @@ impl<'a> Toolbar<'a> {
                 action = Some(ToolbarAction::Button(id));
             }
         }
+        ctx.data_mut(|d| d.insert_temp(anchors_id(), anchors));
         // At the very end: the window's caption buttons, after everything else in the focus
         // order too, each in its own place, the panel round them empty.
         let (caption, captions) = self.captions(ui, bar);
@@ -1893,6 +1917,18 @@ enum MenuPress {
 
 fn menu_anchor_id() -> Id {
     Id::unique("apertrust-ui toolbar menu anchor")
+}
+
+/// Where each button stands as last drawn, », and the panel's end, for [`Toolbar::anchor`].
+#[derive(Clone, Debug)]
+struct Anchors {
+    buttons: Vec<(&'static str, Rect)>,
+    more: Option<Rect>,
+    end: Rect,
+}
+
+fn anchors_id() -> Id {
+    Id::unique("apertrust-ui toolbar anchors")
 }
 
 fn jobs_anchor_id() -> Id {

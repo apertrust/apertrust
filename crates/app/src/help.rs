@@ -33,7 +33,7 @@ use apertrust_ui::{Locale, tr, translator};
 use eframe::egui;
 use egui::os::OperatingSystem;
 
-use crate::{dialog_host, settings, workspaces};
+use crate::{dialog_host, learn, settings, workspaces};
 
 /// The Guide's version for a build that is no release's.
 const DEVELOPMENT: &str = "development";
@@ -192,13 +192,15 @@ pub fn topic_lines() -> String {
         .collect()
 }
 
-/// Every topic the app opens, sorted, each once: every Tools panel tool's and every
-/// place's; the Import tool's none, its Help the sheet's ([`Place::Import`]). For the
-/// test that holds each to a topic and `--list-help-topics`, which the Guide's checks run.
+/// Every topic the app opens, sorted, each once: every Tools panel tool's, every place's
+/// and every one Learn's panel links to (`learn::topics`); the Import tool's none, its Help
+/// the sheet's ([`Place::Import`]). For the test that holds each to a topic and
+/// `--list-help-topics`, which the Guide's checks run.
 pub fn every_topic() -> Vec<Topic> {
     let tools = workspaces::known().into_iter();
     let tools = tools.filter_map(apertrust_tools::help::tool);
-    let mut topics: Vec<Topic> = tools.chain(Place::all().map(Place::topic)).collect();
+    let places = Place::all().map(Place::topic);
+    let mut topics: Vec<Topic> = tools.chain(places).chain(learn::topics()).collect();
     topics.sort();
     topics.dedup();
     topics
@@ -369,6 +371,9 @@ mod tests {
         for place in Place::all() {
             assert!(every.contains(&place.topic()), "{place:?}");
         }
+        for topic in learn::topics() {
+            assert!(every.contains(&topic), "{topic:?}");
+        }
         let import = apertrust_tools::help::tool(apertrust_tools::utility::import::ID);
         assert!(
             !every.contains(&import.expect("a utility")),
@@ -389,6 +394,7 @@ mod tests {
         assert!(listed.contains(&"tools/processing/exposure"));
         assert!(listed.contains(&"tools/utility/export"));
         assert!(listed.contains(&"settings/storage"));
+        assert!(listed.contains(&"getting-started/first-edit"));
         assert!(
             listed
                 .iter()

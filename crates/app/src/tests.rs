@@ -114,6 +114,7 @@ mod help_places;
 mod history_tab;
 mod import_window;
 mod keys;
+mod learn_panel;
 mod menu_bar;
 mod open_folders;
 mod opening;

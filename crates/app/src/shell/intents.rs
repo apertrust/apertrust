@@ -80,6 +80,7 @@ impl Shell {
         match intent {
             Intent::About => self.about.open(ctx),
             Intent::Help(topic) => self.ask(Ask::Help(topic)),
+            Intent::Learn => self.flip_learn(ctx),
             Intent::GetSamples => self.ask(Ask::GetSamples),
             Intent::ShowLog => self.ask(Ask::ShowLog),
             Intent::ShowJobs => self.ask(Ask::ShowJobs),

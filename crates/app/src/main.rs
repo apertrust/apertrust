@@ -84,6 +84,7 @@ mod info;
 mod instance;
 mod jobs;
 mod launch;
+mod learn;
 mod log_window;
 mod menus;
 mod metadata;
@@ -1941,6 +1942,9 @@ impl eframe::App for App {
         let about = task::always_inside(self.shell.mode).then_some(below);
         self.shell.about.show(&ctx, about);
         run.extend(self.shell.popups(&ctx));
+        // Learn's panel, hung under its button as drawn this frame, closed while a dialog is
+        // open (decision 97).
+        self.shell.learn(&ctx, state.dialog);
 
         // F6 and Tab go through the regions in reading order: the jobs card after the Toolbar
         // it hangs from, the photo after the viewer bar while it is zoomed past Fit, then the

@@ -24,6 +24,7 @@ pub mod display_colour;
 pub mod dropped;
 pub mod export_again;
 pub mod hardware;
+pub mod help;
 pub mod history;
 pub mod import;
 pub mod jobs;

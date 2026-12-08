@@ -107,6 +107,9 @@ impl ActionId {
     /// Help, last in the browser bar's options, the Tools panel's ⋮ and the toolbar menu,
     /// each its own place's page of the Guide (decision 97).
     pub const HELP: ActionId = ActionId("help");
+    /// The Toolbar's Learn: its panel of the Apertrust Guide's main places, opened or
+    /// closed (decision 97; `learn`).
+    pub const LEARN: ActionId = ActionId("learn");
     /// Help › Show Log: the log window.
     pub const SHOW_LOG: ActionId = ActionId("show-log");
     /// View › Jobs: the jobs window.
@@ -451,6 +454,9 @@ pub enum Intent {
     /// in the system's browser, asked first unless its address was agreed to (decision 97;
     /// `help`).
     Help(Option<Topic>),
+    /// Learn's panel of the Apertrust Guide's main places opened, or closed where it is
+    /// open (decision 97; `learn`).
+    Learn,
     /// Get Sample Photos…: Apertrust Sample Photos opened, asked first and got where it is
     /// not there (decision 129; `samples`).
     GetSamples,

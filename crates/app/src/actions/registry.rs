@@ -102,6 +102,7 @@ impl Action {
             Intent::Rate(rate) => state.rating.and_then(|r| rate.checked(r)),
             Intent::About
             | Intent::Help(_)
+            | Intent::Learn
             | Intent::GetSamples
             | Intent::ShowLog
             | Intent::ShowJobs
@@ -279,7 +280,12 @@ pub fn help_runs(state: &State) -> bool {
 
 /// The actions that open the Apertrust Guide, which rest where Help cannot run
 /// ([`helps`]).
-const HELP: [ActionId; 3] = [ActionId::GUIDE, ActionId::HELP, ActionId::SECTION_HELP];
+const HELP: [ActionId; 4] = [
+    ActionId::GUIDE,
+    ActionId::HELP,
+    ActionId::SECTION_HELP,
+    ActionId::LEARN,
+];
 
 /// Whether Open… and Open Folder… can run: where the person's files can be read
 /// ([`files`]) and no modal dialog is open.
@@ -610,6 +616,17 @@ pub static ACTIONS: &[Action] = &[
         trigger: Trigger::Press,
         available: help_runs,
         emits: Emit::Intent(Intent::Help(None)),
+    },
+    // The Toolbar's Learn, with no default key: its panel of the Guide's main places,
+    // opened or closed, each link Help's, so it rests where Help does (`help_runs`).
+    Action {
+        id: ActionId::LEARN,
+        message: "action-learn",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::App,
+        trigger: Trigger::Press,
+        available: help_runs,
+        emits: Emit::Intent(Intent::Learn),
     },
     // Help › Get Sample Photos…: asked first over the main window unless the folder is
     // there, so it rests under a modal dialog as the Guide does, and where the person's
@@ -2028,7 +2045,7 @@ pub static ACTIONS: &[Action] = &[
 /// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
 /// tool offers it. The rating's and the colour labels' actions are not: the caption, the
 /// Browser's cells, the keys and the menus reach them (decision 110).
-pub const ICONS: [(ActionId, Icon); 13] = [
+pub const ICONS: [(ActionId, Icon); 14] = [
     (ActionId::IMPORT, Icon::Import),
     // At the left, Browser Position's default; drawn where the Browser is ([`browser_icon`]).
     (ActionId::BROWSER, Icon::BrowserLeft),
@@ -2043,6 +2060,7 @@ pub const ICONS: [(ActionId, Icon); 13] = [
     (ActionId::SHOW_JOBS, Icon::Process),
     (ActionId::NEXT_PHOTO, Icon::Chevron),
     (ActionId::PREVIOUS_PHOTO, Icon::Back),
+    (ActionId::LEARN, Icon::Learn),
 ];
 
 /// Every action the app has (decision 98): [`ACTIONS`], then those made as the app starts
