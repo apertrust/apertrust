@@ -55,6 +55,7 @@ pub mod crop;
 pub mod curve;
 pub mod display;
 mod dng;
+pub mod eigf;
 pub mod gaussian;
 pub mod illuminants;
 pub mod interpolation;

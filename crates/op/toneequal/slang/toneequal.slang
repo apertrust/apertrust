@@ -35,7 +35,7 @@
 
 import color;
 import pass;
-import filters.eigf;
+import eigf;
 
 // darktable dt_iop_luminance_mask_method_t.
 static const uint RGB_AVERAGE = 0;

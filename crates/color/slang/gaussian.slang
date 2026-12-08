@@ -22,7 +22,7 @@
 // darktable's loops do, so the sums are darktable's, in darktable's order; the
 // coefficients come from its uniforms, computed on the CPU by
 // apertrust_color::gaussian::Deriche, whose module also restates the blur on the CPU.
-// Shared by the colour equalizer and, once its copy in its crate moves here, the tone
+// Shared by the colour equalizer and, once its copy in eigf.slang moves here, the tone
 // equalizer's EIGF mask (decision 65).
 
 module gaussian;
