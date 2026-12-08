@@ -748,3 +748,28 @@ fn the_mode_and_the_font_size_apply_together() {
     set_font_sizes(&ctx, None);
     assert_eq!(*theme(&ctx), grey);
 }
+
+/// Every line of a mark's words reaches 4.5:1 on its plate over the brightest and the
+/// darkest photo, in every theme.
+#[test]
+fn a_mark_s_words_read_on_their_plate_over_any_photo() {
+    for which in Builtin::ALL {
+        let c = Theme::builtin(which).colors;
+        let plate = c.overlay_plate;
+        let alpha = f32::from(plate.a()) / 255.0;
+        for photo in [Color32::WHITE, Color32::BLACK] {
+            let over = |plate: u8, photo: u8| {
+                (f32::from(plate) * alpha + f32::from(photo) * (1.0 - alpha)).round() as u8
+            };
+            let under = Color32::from_rgb(
+                over(plate.r(), photo.r()),
+                over(plate.g(), photo.g()),
+                over(plate.b(), photo.b()),
+            );
+            for text in [c.overlay_text, c.overlay_text_secondary] {
+                let ratio = contrast(text, under);
+                assert!(ratio >= 4.5, "{which:?} {text:?} over {photo:?}: {ratio}");
+            }
+        }
+    }
+}
