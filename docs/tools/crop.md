@@ -159,7 +159,7 @@ None.
 ## Design choices
 
 - **Control ids:** darktable's params fields, so the binding needs no table; the margins stored as shown.
-- **Follow writes** (rule 13): a margin moved holds the frame at the aspect from that edge, `_aspect_apply` with its grab then `_commit_box`; the terms from the horizontal grab; nothing in Freehand. They run in crop's input's pixels, in f64 where darktable computes in `double`.
+- **Follow writes** (rule 13): a margin moved holds the frame at the aspect from that edge, `_aspect_apply` with its grab then `_commit_box`, the moved margin itself written back where the aspect moves it, as darktable's `_update_sliders_and_limit` does (`Rewrite::Any`, decision 126): Left set to 5 % at Square on a 6000 × 4000 photo goes back near 16.7 %, the frame 4000 × 4000; the terms from the horizontal grab; nothing in Freehand. They run in crop's input's pixels, in f64 where darktable computes in `double`.
 - **The flip and Size at an aspect write every margin** they work out, in one `SetControls`, so the session's follow writes leave them as written; Size in Freehand writes the typed side's two margins alone, and while the tool is off the other side's kept margins too, back to its defaults', a DNG's default user crop or else the whole photo.
 - **Row ids:** X, the next free letter.
 - **In `TOOLS`:** last; the workspaces place it.

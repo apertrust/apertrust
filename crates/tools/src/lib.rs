@@ -68,8 +68,8 @@ pub use definition::{
     DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture,
     Group, GroupKind, LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,
     MenuEntry, MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow,
-    ProcessingDefinition, Published, Range, ReadoutDef, Reset, Row, Section, Separator, SettingRow,
-    SettingWords, ShortcutDef, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
+    ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite, Row, Section, Separator,
+    SettingRow, SettingWords, ShortcutDef, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
     ToolbarItem, Track, Typed, Unit, View, Widget, Word, check_menus, check_section, check_toolbar,
     slider_step,
 };
@@ -436,8 +436,9 @@ pub trait ProcessingTool: Send + Sync {
     /// 27; `docs/tools/README.md`, rule 13): Colour calibration's `x`, `y` and
     /// `temperature` when its illuminant changes, so every control describing the light
     /// describes the same one; White balance's `preset` user modified when a coefficient
-    /// moves. Each within its range, and never `control` itself, nor another control the
-    /// same command set. Pure, as [`Self::bind`] is: the session writes them in the same
+    /// moves. Each within its range, and never `control` itself, but as the definition
+    /// declares its rewrite ([`crate::Followed::rewrite`]; decision 126), nor another
+    /// control the same command set. Pure, as [`Self::bind`] is: the session writes them in the same
     /// change, each kept, as the command's own, after a control or a coordinate is set or
     /// reset; after a preset row's option only where the row declares
     /// [`PresetRow::follows`], for each control the option changed, any other writing

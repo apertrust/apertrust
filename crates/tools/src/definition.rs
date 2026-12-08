@@ -68,6 +68,6 @@ pub use setting_row::{Field, FieldOf, Fields, Separator, SettingRow, SettingWord
 pub use shortcut::ShortcutDef;
 pub use tool::{
     ActionRef, AdjustDef, Followed, Lives, PhotoModeDef, Picker, ProcessingDefinition, Published,
-    Reset, ToolDefinition,
+    Reset, Rewrite, ToolDefinition,
 };
 pub use widget::{ChoiceStyle, Track, Widget};

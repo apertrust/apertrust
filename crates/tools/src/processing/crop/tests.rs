@@ -264,8 +264,8 @@ fn in_freehand_nothing_follows() {
     }
 }
 
-/// A margin moved at 3:2 sets the other two at the aspect about the frame's centre, never
-/// itself, darktable's `gui_changed` then `_commit_box`.
+/// A margin moved at 3:2 sets the other two at the aspect about the frame's centre, itself
+/// left where the aspect keeps it, darktable's `gui_changed` then `_commit_box`.
 #[test]
 fn a_margin_moved_at_an_aspect_sets_the_other_two() {
     let image = photo(6000, 4000);

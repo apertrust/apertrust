@@ -196,7 +196,7 @@ pub fn gesture(
     let start = frame_of(edges(values));
     if secondary {
         let reset = commit_box(reset(aspect, stage), terms, stage);
-        return (!writes_to(reset, values, "").is_empty()).then(|| every_margin(reset));
+        return (!writes_to(reset, values).is_empty()).then(|| every_margin(reset));
     }
     let grab = frame_grab(&outline(start), pressed.input, border);
     if grab == FrameGrab::NONE {
