@@ -226,6 +226,7 @@ impl Shell {
                 let on = ctx.input(|i| i.viewport().fullscreen).unwrap_or(false);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!on));
             }
+            Intent::GuideLayout => self.guide_layout(),
             // The main window, the app's one: a dialog's own is the app's to close. A close
             // the app leaves by, never the start window's own. Restart is Quit by now
             // (`App::run_actions`).

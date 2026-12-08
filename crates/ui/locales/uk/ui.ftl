@@ -1358,6 +1358,7 @@ action-next-region = Наступна панель
 action-previous-region = Попередня панель
 action-full-screen = На весь екран
     .toolbar = На весь екран
+action-guide-layout = Макет знімків екрана для посібника { app-name }
 action-close-window = Закрити вікно
 action-close = Закрити
 action-open-recent-1 = Відкрити недавнє 1

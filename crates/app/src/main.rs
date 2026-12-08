@@ -76,6 +76,7 @@ mod find;
 mod folder;
 mod format;
 mod frame_times;
+mod guide_layout;
 mod hardware;
 mod help;
 mod history;
@@ -666,6 +667,9 @@ struct Shell {
     log: settings::Log,
     /// Whether the window is still to be maximised once it shows ([`Shell::maximise`]).
     maximise: bool,
+    /// While the window is still to take the Guide's screenshot layout, the frames its size
+    /// has been asked on so far ([`App::follow_guide_layout`]).
+    guide_layout: Option<u32>,
 }
 
 impl Shell {
@@ -782,6 +786,7 @@ impl Shell {
             jobs_window: settings.jobs_window,
             log: settings.log.clone(),
             maximise: MAXIMISES && settings.window.maximized,
+            guide_layout: None,
         }
     }
 
@@ -1835,6 +1840,8 @@ impl eframe::App for App {
         let card = (self.shell.import.card.as_ref()).map(|card| card.words(&translator(&ctx)));
         import::cards::said_region(ui, said_at, card.as_deref().unwrap_or_default());
         self.follow_window_min(&ctx, frame);
+        // After the least width's, so the Guide's size is the window's last asked.
+        self.follow_guide_layout(&ctx, frame);
         let mut window = None;
         let mut toolbar_asked = None;
         let mut edited = None;

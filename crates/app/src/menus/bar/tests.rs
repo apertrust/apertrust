@@ -179,7 +179,8 @@ fn every_action_is_placed_or_left_out_on_purpose() {
         for action in ACTIONS {
             let placed = ids.contains(&action.id);
             let off_mac = os != OperatingSystem::Mac && MAC_ONLY.contains(&action.id);
-            let left_out = LEFT_OUT.contains(&action.id) || off_mac;
+            // A hidden action is in no menu (`Action::hidden`).
+            let left_out = LEFT_OUT.contains(&action.id) || action.hidden() || off_mac;
             assert!(placed != left_out, "{os:?}: {}", action.id.0);
         }
     }

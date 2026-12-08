@@ -185,27 +185,20 @@ fn a_menu_choice_shows_the_hidden_start_window_but_for_what_needs_none() {
     assert!(!reveals_for(&[]));
 }
 
-/// As it becomes the start window, the window leaves full screen, then its maximised
-/// state, then takes the start window's size centred where it was; as only the scale
-/// changes, its size where it stands; nothing as the main window.
+/// As it becomes the start window, the window takes the start window's size centred where
+/// it was; as only the scale changes, its size where it stands; nothing as the main window.
+/// Out of full screen and its maximised state first: `window`'s
+/// `a_window_leaves_full_screen_then_its_maximised_state_before_it_takes_a_size`.
 #[test]
-fn the_window_leaves_full_screen_and_maximised_before_it_takes_the_start_size() {
-    // wanted, reshape, changed, full screen, maximised
+fn the_window_takes_the_start_size_centred_as_it_becomes_the_start_window() {
+    // wanted, reshape, changed
     let shape = start_shape;
-    assert_eq!(shape(false, true, true, true, true), StartShape::Keep);
-    assert_eq!(shape(true, false, false, true, true), StartShape::Keep);
-    assert_eq!(
-        shape(true, true, false, true, true),
-        StartShape::LeaveFullScreen
-    );
-    assert_eq!(
-        shape(true, true, false, false, true),
-        StartShape::Unmaximise
-    );
+    assert_eq!(shape(false, true, true), StartShape::Keep);
+    assert_eq!(shape(true, false, false), StartShape::Keep);
     let centred = StartShape::Resize { centred: true };
-    assert_eq!(shape(true, true, false, false, false), centred);
+    assert_eq!(shape(true, true, false), centred);
     let in_place = StartShape::Resize { centred: false };
-    assert_eq!(shape(true, false, true, false, false), in_place);
+    assert_eq!(shape(true, false, true), in_place);
 }
 
 /// File › Close with a picker on: the start window shows, and the picker's turning off

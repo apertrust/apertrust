@@ -61,7 +61,8 @@ impl Keymap {
 
     /// The defaults on `os` of `registry`'s actions with the keys settings keep in their
     /// place, by action id, and why any was refused. An override is refused when it names
-    /// no action, holds text that is no key, holds a key egui keeps for the clipboard
+    /// no action or a hidden one, whose keys are fixed (`Action::hidden`), holds text that
+    /// is no key, holds a key egui keeps for the clipboard
     /// ([`clipboard`]) or one that opens the menu button's menu (F10, or Alt with a letter:
     /// [`opens_menu`]), or holds a key that one press can be with another action's where
     /// both work: in one scope, or in a view and the app ([`conflict`]). Two overrides that
@@ -85,6 +86,13 @@ impl Keymap {
                 refused.insert(name.clone(), texts.clone());
                 continue;
             };
+            if action.hidden() {
+                warnings.push(format!(
+                    "keys.{name}: its keys are fixed; default keys kept"
+                ));
+                refused.insert(name.clone(), texts.clone());
+                continue;
+            }
             match texts
                 .iter()
                 .map(|text| Shortcut::parse(text).ok_or(text))

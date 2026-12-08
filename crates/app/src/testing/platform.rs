@@ -72,13 +72,15 @@ impl dialogs::OpenDialog for Person {
 /// A stand-in for the window's platform: its double-click setting, and whether it
 /// moves and zooms the window itself (`native`), else egui's `StartDrag` and
 /// `Maximized` do; `drags` and `zooms` count what was asked of it, and `menus` holds
-/// where the window's menu was asked for.
+/// where the window's menu was asked for; `screen` is the screen it is on, in physical
+/// pixels, none unless the test gives one.
 pub(crate) struct Stub {
     pub(crate) double_click: DoubleClick,
     pub(crate) native: bool,
     pub(crate) drags: usize,
     pub(crate) zooms: usize,
     pub(crate) menus: Vec<egui::Pos2>,
+    pub(crate) screen: Option<egui::Rect>,
 }
 
 impl WindowControl for Stub {
@@ -110,6 +112,7 @@ impl Default for Stub {
             drags: 0,
             zooms: 0,
             menus: Vec::new(),
+            screen: None,
         }
     }
 }
@@ -191,6 +194,10 @@ impl Platform for Standing {
     fn title_bar(&mut self, gesture: TitleBar, ctx: &egui::Context, _: &eframe::Frame) -> bool {
         run_title_bar(gesture, ctx, &mut *self.window());
         false
+    }
+
+    fn screen(&self, _: &eframe::Frame) -> Option<egui::Rect> {
+        self.0.borrow().window.screen
     }
 
     fn opened_files(&mut self) -> Option<Vec<PathBuf>> {

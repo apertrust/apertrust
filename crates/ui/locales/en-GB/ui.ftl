@@ -1743,6 +1743,8 @@ action-next-region = Next pane
 action-previous-region = Previous pane
 action-full-screen = Full screen
     .toolbar = Full screen
+# Hidden, run by its key alone: the window and its panels set for the Guide's screenshots.
+action-guide-layout = { app-name } Guide screenshot layout
 # File › Close Window on the Mac: the window with the focus, Settings' or the main window,
 # which quits.
 action-close-window = Close window

@@ -414,6 +414,25 @@ fn an_override_naming_no_action_or_no_key_is_kept_unused() {
     assert_eq!(keymap.overrides(), &wanted);
 }
 
+/// A hidden action's keys are fixed (`Action::hidden`): the Guide's screenshot layout keeps
+/// Ctrl+Alt+Shift+L, Cmd+Option+Shift+L on the Mac, whatever settings give it, or none;
+/// the override is kept unused, as one naming no action is.
+#[test]
+fn a_hidden_action_s_keys_cannot_be_changed() {
+    let guide = registry().action(ActionId::GUIDE_LAYOUT).unwrap();
+    assert!(guide.hidden());
+    let fixed = Shortcut::parse("Ctrl+Alt+Shift+L").unwrap();
+    for os in PLATFORMS {
+        for keys in [&["Ctrl+Alt+G"][..], &[]] {
+            let wanted = overrides(&[("guide-layout", keys)]);
+            let (keymap, warnings) = Keymap::load(registry(), os, &wanted);
+            assert_eq!(warnings.len(), 1, "{os:?}: {warnings:?}");
+            assert_eq!(keymap.keys(ActionId::GUIDE_LAYOUT), [fixed], "{os:?}");
+            assert_eq!(keymap.overrides(), &wanted);
+        }
+    }
+}
+
 /// A tool's action takes keys from the settings file as any action does, and only one
 /// that clashes with none.
 #[test]
