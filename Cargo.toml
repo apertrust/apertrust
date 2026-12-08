@@ -63,6 +63,7 @@ apertrust-op-sigmoid = { path = "crates/op/sigmoid" }
 apertrust-op-soften = { path = "crates/op/soften" }
 apertrust-op-temperature = { path = "crates/op/temperature" }
 apertrust-op-toneequal = { path = "crates/op/toneequal" }
+apertrust-op-tones = { path = "crates/op/tones" }
 apertrust-op-vignette = { path = "crates/op/vignette" }
 apertrust-operations = { path = "crates/operations" }
 apertrust-plugin = { path = "crates/plugin" }

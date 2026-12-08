@@ -577,6 +577,32 @@ fn a_haze_removal_strength_drag_runs_its_main_alone() {
 }
 
 #[test]
+fn a_tones_drag_runs_its_main_alone() {
+    // Only `main`'s uniforms hold the four shifts (decision 131), so while only they
+    // change the guide and the anchors stay in scratch and no frame after the first runs
+    // their passes; a change upstream runs them again (decision 15).
+    let gpu = default_gpu();
+    let scene = Scene::small();
+    let plan = scene.plan(&gpu, &[], VIEWPORT);
+    let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, scene.upload(&gpu))).unwrap();
+    pipeline.render(&gpu).unwrap();
+    let shadows = |ev| ("tones", "shadows", ev);
+    let kept = &["tones"];
+    // It joins after exposure, the edit cache's point, and runs every pass.
+    pipeline = scene.change(&gpu, pipeline, &[shadows(1.0)], VIEWPORT, "exposure");
+    // A drag: its first step keeps Tones' input, the next starts there.
+    for (ev, starts_at) in [(1.5, "exposure"), (-0.5, "tones"), (3.0, "tones")] {
+        pipeline = scene.change_keeping(&gpu, pipeline, &[shadows(ev)], VIEWPORT, starts_at, kept);
+    }
+    let settings = [shadows(3.0), ("tones", "highlights", -2.0)];
+    pipeline = scene.change_keeping(&gpu, pipeline, &settings, VIEWPORT, "tones", kept);
+    // A change upstream runs them.
+    let exposure = ("exposure", "exposure", 0.5);
+    let settings = [exposure, shadows(3.0), ("tones", "highlights", -2.0)];
+    scene.change(&gpu, pipeline, &settings, VIEWPORT, "exposure");
+}
+
+#[test]
 fn haze_removal_estimates_from_the_viewports_full_resolution() {
     // Decision 15: in the untiled viewport, haze removal's whole-image passes bind the
     // full-resolution image the downscale read, with no copy of it, and run at its size,

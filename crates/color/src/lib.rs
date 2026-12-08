@@ -28,9 +28,9 @@
 //! of `slang/box_filter.slang`), the recursive Gaussian (`gaussian`, of
 //! `slang/gaussian.slang`), the bilinear resampling between grids (`bilinear`, of
 //! `slang/bilinear.slang`), the tone equalizer's EIGF filter (`eigf`, of
-//! `slang/eigf.slang`), which Tones' guide is to share, an exact selection by radix
-//! select (`slang/select.slang`, with no Rust twin), which haze removal's quantiles take
-//! and Tones' anchors are to, darktable's warp interpolators (`interpolation`, of
+//! `slang/eigf.slang`), which Tones' guide shares, an exact selection by radix select
+//! (`slang/select.slang`, with no Rust twin), which haze removal's quantiles and Tones'
+//! anchors take, darktable's warp interpolators (`interpolation`, of
 //! `slang/interpolation.slang`), which rotate and perspective's kernel samples through,
 //! lens correction's is to, and the engine's resample takes lanczos's taps from, the tone
 //! equalizer's correction curve (`tone_equalizer`), which its operation's setup and its

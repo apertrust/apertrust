@@ -376,7 +376,7 @@ flowchart LR
 
 ### Where the filters live
 
-The EIGF filter is a Slang module in `apertrust-color`, `crates/color/slang/eigf.slang`, which the kernel imports (`import eigf;`), and its Rust reference is `apertrust_color::eigf`. Its range passes and its line walks are functions there that read and write through interfaces (`IEigfRanges`, `IEigfLine`), as the box mean's `IBoxLine`; the kernel's entry points say where they read and write. The tone equalizer shares it with Tones' guide once that is built (decision 131), as decision 65 has a helper move at its second user. The mask's estimators and `compute_luminance_mask`, which read the operation's settings, stay in this crate's `src/filters.rs`.
+The EIGF filter is a Slang module in `apertrust-color`, `crates/color/slang/eigf.slang`, which the kernel imports (`import eigf;`), and its Rust reference is `apertrust_color::eigf`. Its range passes and its line walks are functions there that read and write through interfaces (`IEigfRanges`, `IEigfLine`), as the box mean's `IBoxLine`; the kernel's entry points say where they read and write. The tone equalizer shares it with Tones' guide (decision 131), as decision 65 has a helper move at its second user. The mask's estimators and `compute_luminance_mask`, which read the operation's settings, stay in this crate's `src/filters.rs`.
 
 darktable shares these filters widely:
 
