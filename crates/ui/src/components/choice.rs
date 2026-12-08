@@ -17,7 +17,9 @@
 //! The dropdown row, always one line (`docs/gui.md`, How the rows are laid out), in one of
 //! two styles (decision 42, `docs/gui.md`, Choice rows: two styles). Either way the label
 //! is at the start, the row's quad just before the option and its end items after it, at
-//! the row's end, with a point of the row over and under them.
+//! the row's end, with a point of the row over and under them. End items are controls of
+//! their own: the list's plate, its target, band and focus ring, ends a group's gap
+//! (`spacing.m`) before them, as a toggle row's does, and the option at the plate's end.
 //!
 //! - **Boxed**, the default, everywhere but tool panels: the box at the end, its end edge
 //!   on the value fields', a field high and styled as a value field, its text followed by
@@ -472,7 +474,10 @@ impl<'a> Choice<'a> {
         } else {
             Sense::hover()
         };
-        let response = ui.interact(row, id, sense);
+        // The list's own part of the row: the whole row, or what is left before its end
+        // items, which are controls of their own.
+        let plate = places.plate;
+        let response = ui.interact(plate, id, sense);
         // Text the caller refused draws the value in its error state while the row has the
         // focus ([`Choice::typed`]).
         let refused = self.refused.filter(|_| response.has_focus());
@@ -496,14 +501,14 @@ impl<'a> Choice<'a> {
         // The marker follows the label as drawn, cut or not.
         let (marker_at, marker_target) =
             Places::marker(row, &t, places.label.left() + label.size().x);
-        if ui.is_rect_visible(row) {
+        if ui.is_rect_visible(plate) {
             let painter = ui.painter();
             // A Blended row's band stays under its marker and quad, as the row's. A Boxed
             // row has none: its box is the control, and hovering it changes nothing.
             let over = response.contains_pointer() && !dragging_other(ui.ctx(), Some(id));
             if self.enabled && blended && over {
                 painter.rect_filled(
-                    row.expand2(vec2(t.spacing.xs, 0.0)),
+                    plate.expand2(vec2(t.spacing.xs, 0.0)),
                     t.shape.radius,
                     t.colors.hover,
                 );
@@ -539,9 +544,9 @@ impl<'a> Choice<'a> {
                     ),
                     secondary,
                 );
-                // Round the whole row, as far out as its band, as a slider row's.
+                // Round the plate, as far out as its band, as a slider row's.
                 if response.has_focus() {
-                    focus_ring_centred(painter, row.expand2(vec2(t.spacing.xs, 0.0)), &t);
+                    focus_ring_centred(painter, plate.expand2(vec2(t.spacing.xs, 0.0)), &t);
                 }
             } else {
                 let colours = (value_colour, secondary);
@@ -597,8 +602,9 @@ impl<'a> Choice<'a> {
             marker
                 .widget_info(|| WidgetInfo::selected(Role::Button, self.enabled, kept, &keep_name));
             if ui.is_rect_visible(marker_at) {
-                let near =
-                    under_pointer(ui, row, Some(id)) || response.has_focus() || marker.has_focus();
+                let near = under_pointer(ui, plate, Some(id))
+                    || response.has_focus()
+                    || marker.has_focus();
                 let fade = |c: Color32| {
                     if self.enabled {
                         c
@@ -647,7 +653,7 @@ impl<'a> Choice<'a> {
         let list = id.with("list");
         let open = popup::is_open(ui.ctx(), list);
         // The wheel over the row, as darktable's combobox takes it: an option a notch.
-        if let Some(turned) = notches(ui, id, row, self.wheel, self.enabled && !open) {
+        if let Some(turned) = notches(ui, id, plate, self.wheel, self.enabled && !open) {
             // Each run of notches in the order it came, so notches in one frame reach the
             // option the same notches in frames of their own would.
             let reached = (turned.steps.iter())
@@ -667,7 +673,7 @@ impl<'a> Choice<'a> {
             if open {
                 popup::close(ui.ctx(), list);
             } else {
-                let request = self.list(places.option).inside(row).opened_by(id);
+                let request = self.list(places.option).inside(plate).opened_by(id);
                 popup::open(ui.ctx(), list, request);
             }
         }
@@ -884,6 +890,9 @@ enum Buttons {
 /// marker's target after it, then the quad and the option, or the option and the end
 /// items, at the end, each a field high, the buttons at least a target.
 struct Places {
+    /// The list's own part of the row, its target, band and ring: the whole row, or with
+    /// end items what is left a group's gap before them.
+    plate: Rect,
     label: Rect,
     /// The quad's, or the end items'; empty where the row has neither.
     buttons: Rect,
@@ -917,11 +926,12 @@ impl Places {
             Buttons::None => 0.0,
             Buttons::Quad(width) | Buttons::End(width) => width,
         };
-        let taken = if width > 0.0 {
-            width + t.spacing.xs
-        } else {
-            0.0
+        // End items are controls of their own, a group's gap after the list's plate.
+        let gap = match buttons {
+            Buttons::End(_) => t.spacing.m,
+            Buttons::None | Buttons::Quad(_) => t.spacing.xs,
         };
+        let taken = if width > 0.0 { width + gap } else { 0.0 };
         let room = (row.width() - t.spacing.l - marker - taken).max(0.0);
         let option = shares(&[label, option], room)[1];
         let across = |start: f32, end: f32, high: f32| {
@@ -930,26 +940,29 @@ impl Places {
                 row.center().y - high / 2.0..=row.center().y + high / 2.0,
             )
         };
-        let (option, buttons, start) = match buttons {
+        // The option, the quad or end items, where the label ends, and the list's plate.
+        let (option, buttons, start, plate) = match buttons {
             Buttons::None => {
                 let option = across(row.right() - option, row.right(), s.field);
-                (option, Rect::NOTHING, option.left())
+                (option, Rect::NOTHING, option.left(), row)
             }
             Buttons::Quad(width) => {
                 let option = across(row.right() - option, row.right(), s.field);
                 let quad_end = option.left() - t.spacing.xs;
                 let quad = across(quad_end - width, quad_end, side);
-                (option, quad, quad.left())
+                (option, quad, quad.left(), row)
             }
             Buttons::End(width) => {
                 let end = across(row.right() - width, row.right(), side);
-                let option_end = end.left() - t.spacing.xs;
+                let option_end = end.left() - gap;
                 let option = across(option_end - option, option_end, s.field);
-                (option, end, option.left())
+                let plate = Rect::from_x_y_ranges(row.left()..=option_end, row.y_range());
+                (option, end, option.left(), plate)
             }
         };
         let label_end = start - t.spacing.l - marker;
         Places {
+            plate,
             label: Rect::from_x_y_ranges(row.left()..=label_end.max(row.left()), row.y_range()),
             buttons,
             option,
@@ -990,18 +1003,21 @@ mod tests {
         Places::across(row, &t, fit(60.0), fit(80.0), false, buttons)
     }
 
-    /// End items go after the option, at the row's end, a gap after it; a quad keeps its
-    /// place before the option, which then ends the row.
+    /// End items go after the option, at the row's end, a group's gap after it and the
+    /// list's plate, which ends with the option; a quad keeps its place before the option,
+    /// which then ends the row and the plate is the whole row.
     #[test]
     fn end_items_follow_the_option_and_a_quad_comes_before_it() {
         let t = Theme::builtin(Builtin::Dark);
         let end = places(Buttons::End(30.0));
         assert_eq!(end.buttons.right(), 360.0);
-        assert_eq!(end.buttons.left() - end.option.right(), t.spacing.xs);
+        assert_eq!(end.buttons.left() - end.option.right(), t.spacing.m);
+        assert_eq!(end.plate.right(), end.option.right());
         assert!(end.label.right() < end.option.left());
         let quad = places(Buttons::Quad(30.0));
         assert_eq!(quad.option.right(), 360.0);
         assert_eq!(quad.option.left() - quad.buttons.right(), t.spacing.xs);
         assert!(quad.label.right() < quad.buttons.left());
+        assert_eq!(quad.plate.right(), 360.0);
     }
 }
