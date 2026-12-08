@@ -6,7 +6,7 @@ Technically it is:
 
 - **a Rust engine on wgpu,** a GPU-resident, scene-referred fp32 pipeline whose kernels are written in Slang and compiled to WGSL, with derivatives that let it set the sliders;
 - **darktable's trusted colour science,** migrated first, module by module, and then evolved on its own (decision 2);
-- **tools over operations:** people edit tools, the first pass darktable's modules as darktable has them; the engine runs operations, each bound to one owning tool;
+- **tools over operations:** people edit tools, the first pass darktable's modules as darktable has them, with a few tools of Apertrust's own design beside them (decision 131); the engine runs operations, each bound to one owning tool;
 - **one session protocol** that every client speaks: the egui desktop app, the command line, and later the web browser, MCP agents and scripts;
 - **sidecars as the truth,** an `.apxmp` beside each photo, or in the user data folder for a folder set to Keep Edits on This Computer, folders the unit and Libraries optional, never a database;
 - **ONNX Runtime** with its WebGPU execution provider for AI, and MCP for assistants, both later.

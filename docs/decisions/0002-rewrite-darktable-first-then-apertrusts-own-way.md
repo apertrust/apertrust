@@ -20,11 +20,16 @@ A major part of Apertrust is built on darktable's trusted colour science. How cl
 
 **The agreed differences**, kept because they make the later evolution easier: one view and Apertrust's design system; layers in place of darktable's instances and per-module masks ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)); darktable's order kept fixed; tone mappers as tools of their own, one per edit ([0033](0033-one-tone-mapper-per-edit.md)); darktable's legacy and overlapping modules left out.
 
-**One tool's page departs from darktable's within the first pass:** Exposure's, as the wireframe's board designs it, its processing, controls and stored values still darktable's ([0088](0088-exposures-page-as-redesigned.md)). Every other tool keeps darktable's page.
+**Tools of Apertrust's own design join the first pass,** each decided on its own, of two kinds ([0131](0131-tones-a-tool-of-apertrusts-own.md)):
+
+- **A darktable tool with a page of Apertrust's own,** its controls, stored values and processing still darktable's, so it is compared with darktable and counts toward the migration's end as its module: Exposure's page, as the wireframe's board designs it ([0088](0088-exposures-page-as-redesigned.md)).
+- **A tool over an operation of Apertrust's own,** off on a new photo, tested without darktable and counting neither way toward the migration's end: Tones, four sliders.
+
+An unedited photo still renders as darktable's. Every other tool keeps darktable's page.
 
 **The migration ends once, for the whole project,** at the end of Phase 3, when:
 
-- every first-pass tool is in the app and passes its comparisons (darktable's retouch is not one: it is ported as retouch layers in Phase 4, [0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), and
+- every darktable module of the first pass is in the app, as its operation and its tool, and passes its comparisons, a tool over an operation of Apertrust's own counting neither way (darktable's retouch is not one: it is ported as retouch layers in Phase 4, [0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), and
 - darktable's edits that use only ported modules import and render as in darktable ([0051](0051-importing-darktables-edits.md)).
 
 **Until then** image quality is judged against darktable-cli at the reference release ([0003](0003-the-reference-is-darktables-latest-stable-release.md)): golden ΔE2000 comparisons with per-case tolerances ([0061](0061-golden-image-tests-against-darktable-cli.md)) and the whole-pipeline comparison ([0062](0062-the-whole-pipeline-comparison.md)).
@@ -51,5 +56,5 @@ A major part of Apertrust is built on darktable's trusted colour science. How cl
 ## Consequences
 
 - Tools stay a layer over operations, and edits store tool values with versions ([0028](0028-tools-bound-to-operations.md)), so later tools can rebind to the same operations and old edits migrate without touching a kernel.
-- [tools/README.md](../tools/README.md) holds the first pass's tools and rules; each port follows darktable's source at the reference release.
+- [tools/README.md](../tools/README.md) holds the first pass's tools and rules; each port follows darktable's source at the reference release, and each tool of Apertrust's own design its decision and its page.
 - Before the end of Phase 3: where Apertrust's own baselines are kept (per GPU), and what the cases' inputs become.

@@ -1,10 +1,10 @@
 # Tools
 
-The tools users edit with. In the first pass each is darktable's own: one tool per darktable module Apertrust includes, under darktable's name and with darktable's controls (decision 2: rewrite first, improve later). Exposure's page is the one exception, redesigned over darktable's controls (decision 88). Once the whole project is migrated (decision 2), Apertrust evolves on its own.
+The tools users edit with. In the first pass most are darktable's own: one tool per darktable module Apertrust includes, under darktable's name and with darktable's controls (decision 2: rewrite first, improve later). Beside them are tools of Apertrust's own design, each decided on its own, of two kinds (decision 131): a darktable tool with a page of Apertrust's own, Exposure, its page redesigned over darktable's controls (decision 88); and a tool over an operation of Apertrust's own, Tones, four sliders (planned). Once the whole project is migrated (decision 2), Apertrust evolves on its own.
 
 - A built tool's controls, defaults and invariants are on its page here.
 - What each operation ports, and how, is in its spec in [ports/](../ports/).
-- A tool still to build takes its controls from darktable's source at the reference release: the params struct's `$DESCRIPTION`s, `gui_init`, `gui_changed` and `gui_update` for when a row shows, and `init_presets` for its presets.
+- A darktable tool still to build takes its controls from darktable's source at the reference release: the params struct's `$DESCRIPTION`s, `gui_init`, `gui_changed` and `gui_update` for when a row shows, and `init_presets` for its presets.
 
 ## Processing tools and utilities
 
@@ -22,7 +22,7 @@ Every tool in the Tools panel has one header, one page and one ⋯, and is one o
 
 ## The tools by tab
 
-Every tool's operation keeps darktable's place, darktable's v5.0 order throughout (decision 22; `src/common/iop_order.c`; [engine.md](../engine.md), Order): the tone equalizer at camera RGB 24.0, RGB curve and RGB levels at 42 and 43, before the tone mapper.
+Every ported operation keeps darktable's place, darktable's v5.0 order throughout (decision 22; `src/common/iop_order.c`; [engine.md](../engine.md), Order): the tone equalizer at camera RGB 24.0, RGB curve and RGB levels at 42 and 43, before the tone mapper. An operation of Apertrust's own takes a number between darktable's around its place: `tones` at working 44.5, after RGB levels and before the tone mappers (decision 131).
 
 The Default workspace's tabs are Photos, Adjust, Detail, Geometry, Effects, Raw and History (decision 38): the tools grouped by editing stage, so that a normal edit stays in one tab, between Apertrust's own Photos and History, with no quick access panel or active-modules tab. Each tab lists its tools top to bottom in editing order, the order a person reaches for them; Raw, the raw stage's tools and the colour profiles, lists them in processing order. The lists are display order only: the processing order stays the pipeline's whatever a tab lists. These lists are the Default workspace's defaults: `data/workspaces/default.toml` holds them for the built tools, and a test holds them to decision 38's lists and each tool the Default workspace places in a tab to exactly one of them, a tool hidden by default in Edit, as the Colour picker will be, excepted. A tab with no tool built yet, Detail for now, is drawn disabled, saying it is to come. Each workspace's tabs, each tab's tools and the tools it hides are kept in the workspace's own file; a person is to reorder, pin, move, hide and float sections on screen, never the processing order, through a tool's ⋯ (Pin Tool, Move Tool to Tab ▸, Remove Tool, and Show Tool in Tab ▸ for a hidden tool), a drag of its header, keys and screen readers' actions, and a tool in no tab of a workspace is hidden, still reached from the Hidden tab and by Find Tool…, which matches a tool's name and darktable's (decisions 83 and 96; built: Phase 2's steps 1 to 4 and 6; planned: steps 5 and 7, floating in Phase 3). A new tool goes into its default tab where the workspace has one, else it is hidden. How the bar looks and behaves is [gui.md](../gui.md)'s (The Tools panel).
 
@@ -31,8 +31,8 @@ No built-in workspace keeps darktable's scene-referred groups; a person who want
 The tables below are in the Default workspace's order:
 
 - **Built** means the tool is in `apertrust-tools`'s `TOOLS` and in the app; the details are on its page.
-- **Switched** means a tool darktable leaves off on a new photo ([rule 4](#the-rules)); every other tool is on by default or always on, as rule 4 lists them.
-- A **slot** is darktable's: the stage, then the order number.
+- **Switched** means a tool darktable leaves off on a new photo, or a tool over an operation of Apertrust's own ([rule 4](#the-rules)); every other tool is on by default or always on, as rule 4 lists them.
+- A **slot** is darktable's, the stage, then the order number, or for an operation of Apertrust's own the number its decision gives it between darktable's.
 
 ### Adjust
 
@@ -43,6 +43,7 @@ Light and colour together, since a scene-referred edit interleaves them. The tab
 | White balance | white balance | `temperature`, raw 3 | Background only | Built, its picker from Settings' from image area (decision 79); the button bar to come; the camera's presets with Finetune designed (decision 27), to build | [page](white-balance.md), [port](../ports/temperature.md) |
 | Colour calibration | color calibration | `channelmixerrgb`, working 28.5 | Background only, until layers | Built, every tab, the CAT tab with follow writes and its picker; runs on every colour raw (decision 27) | [page](colour-calibration.md), [port](../ports/channelmixerrgb.md) |
 | Exposure | exposure | `exposure`, camera RGB 21 | Yes | Built, every control ported, automatic mode with its computed EC readout (decision 87); Contrast and Pivot left for Colour balance RGB | [page](exposure.md), [port](../ports/exposure.md) |
+| Tones | none: Apertrust's own (decision 131) | `tones`, working 44.5 | With layers (Phase 4) | Planned for 0.1, switched: Highlights, Shadows, Whites and Blacks | [page](tones.md) |
 | AgX | AgX | `agx`, working 45.5 | Background; on layers when they come, as a replacement | Built, the default tone mapper, with its five pickers; its actions and Show curve to come | [page](agx.md), [port](../ports/agx.md) |
 | Sigmoid | sigmoid | `sigmoid`, darktable's 45.3 | Background; on layers when they come, as a replacement | Operation ported; tool planned (Phase 3), a tone mapper | [port](../ports/sigmoid.md) |
 | Filmic RGB | filmic rgb | `filmicrgb`, darktable's 46.0 | Background; on layers when they come, as a replacement | Operation ported, v3 to v7; tool planned (Phase 3), a tone mapper | [port](../ports/filmicrgb.md) |
@@ -55,6 +56,7 @@ Light and colour together, since a scene-referred edit interleaves them. The tab
 | Colour equalizer | color equalizer | `colorequal`, working 41.2 | Yes | Built, switched (decision 32), darktable's page in its default layout, the graph alone; the mask displays and presets to come | [page](colour-equalizer.md), [port](../ports/colorequal.md) |
 | RGB primaries | rgb primaries | `primaries`, working 28.9 | Yes | Built, switched (decision 32); the painted tracks to come | [page](rgb-primaries.md), [port](../ports/primaries.md) |
 
+- **Tones** is the simple tool for the four tones a person moves first, the Tone equalizer the depth one level down (decision 131). Neither drives the other's parameters.
 - **Colour calibration's** grey tab is darktable's black and white: any grey weight off 0 makes the photo grey.
 - **Local contrast,** once on, starts at darktable's local laplacian filter, detail 125 %, highlights and shadows 50 % and midtone range 0.5.
 - **RGB curve** keeps decision 31's fixed ends at (0, 0) and (1, 1); black and white are RGB levels'. Its graph is darktable's (decision 22).
@@ -125,7 +127,7 @@ A built-in workspace beside Default (decision 96), `data/workspaces/essentials.t
 | Tab | Tools, top to bottom |
 | --- | --- |
 | Photos | Collections, Export |
-| Adjust | Scopes, pinned; White balance, Exposure, AgX, Tone equalizer, Colour balance RGB, Orientation |
+| Adjust | Scopes, pinned; White balance, Exposure, AgX, Tone equalizer, Colour balance RGB, Orientation, Crop; planned with Tones, Tones in the Tone equalizer's place, which is then hidden (decision 131) |
 | History | History |
 
 Every other tool is in no tab, so hidden: a workspace decides only what is shown, and a hidden tool is still processed. A tool's ⋯ › Remove Tool hides it the same way (built with step 4), its edit staying, and Show Tool in Tab ▸ brings it back; Remove Tool is disabled for Export, which every workspace keeps, and, once floating panels come (Phase 3), for a floating tool until it docks (decision 96).
@@ -145,6 +147,7 @@ Every other tool is in no tab, so hidden: a workspace decides only what is shown
 Port specs, tool pages and code cite these by number.
 
 1. **One darktable module, one tool.** Each darktable module Apertrust includes is one tool, under darktable's name in British spelling. Its id is its operation's (`exposure`, `toneequal`, `colorbalancergb`). Operations never appear in the UI: a tool is a layer over its operation (decisions 4 and 28).
+   - **A tool over an operation of Apertrust's own** (decision 131) has its own name, id, page and controls, decided on its own with its page here: Tones, id `tones`, over its operation `tones`. It is switched (rule 4), so an unedited photo never runs it. The rules below hold for it as for any tool, but where a rule says darktable's, its own page says what it has instead. A darktable tool with a page of Apertrust's own, as Exposure, keeps darktable's name, id, controls and processing (rule 5).
 2. **Both white balances, as darktable has them** (decision 27). White balance is darktable's white balance over the raw-stage `temperature`, so a drag reruns demosaic (decision 12). Colour calibration is darktable's color calibration with its CAT tab. Improvements come after the rewrite works.
 3. **Controls are darktable's, every one it shows** (decision 29).
    - In darktable's order, under its labels and ranges, ported or not; a control not ported is drawn disabled.
@@ -155,7 +158,7 @@ Port specs, tool pages and code cite these by number.
 4. **A tool that is off is untouched** (decision 32): it adds nothing of its own, whatever values it holds. Each tool is one of darktable's three kinds ([below](#switched-tools); decision 115):
    - **Always on:** Raw black/white point, Demosaic, Input colour profile and Output colour profile, which darktable gives no on/off button (`ProcessingDefinition::always_on`, darktable's `hide_enable_button`). It starts at the photo as first shown, the operation's defaults for it, is untouched there, and is never off.
    - **On by default:** White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and the tone mapper, which darktable has on by default or its workflow turns on, with an on/off button. It starts at the photo as first shown and is untouched there; `Enable` turns it off keeping its values, its operations then skipped as darktable's pipe skips a module off, and its reset turns it back on at its defaults, as darktable's does. One exception, darktable's: White balance off still hands colorin the late correction its kept preset asks for, as darktable's disabled `temperature` does, so it is not quite a no-op; `ProcessingTool::off` is the one way a tool says what it still sets while off.
-   - **Off by default:** a tool darktable leaves off on a new photo, the Tone curve among them, is **switched**: off until a command writes one of its controls, then on with the values it kept and darktable's defaults for the rest, until `Enable` turns it off, keeping its values (decision 115), or its reset turns it off and clears them. Resetting one control leaves it on.
+   - **Off by default:** a tool darktable leaves off on a new photo, the Tone curve among them, and a tool over an operation of Apertrust's own, as Tones (decision 131), is **switched**: off until a command writes one of its controls, then on with the values it kept and darktable's defaults for the rest, until `Enable` turns it off, keeping its values (decision 115), or its reset turns it off and clears them. Resetting one control leaves it on.
    - The **rocker** at the start of its header, in place of the chevron (decision 115), shows whether it is applied, by shape and mark, and a click turns it on or off, keeping its values, one history step; off with any values, it is still untouched. An always-on tool has a fixed rocker and is never off. Its reset is available while a control is off its default, on or off. Nothing else shows that it is off: no dimming.
 5. **darktable's page, as darktable has it** (decisions 2 and 29). There is no Advanced controls toggle in the first pass.
    - A processing tool starts closed, as darktable's processing modules start collapsed, and so does Export, while Collections, Scopes and History start open, each declared in its `ToolDefinition` (`open_at_first`, decision 93); a tool's open state, once the person changes it, is kept in settings, never in the edit.
@@ -164,7 +167,7 @@ Port specs, tool pages and code cite these by number.
    - A group that is the first row of a tool's body, a tab or a group draws no space above it, so every tool's first row is 4 points under its header, or 8 under its tab strip, whatever the row (decision 100).
    - **Every darktable tab is a content tab**, in darktable's order, masking, masks, options and advanced included. Rows darktable shows under every tab show whichever tab is chosen.
    - **Rows follow darktable's conditions.** A row darktable shows only in one mode is hidden otherwise. A control that cannot act in the current state is drawn disabled, never hidden (decision 30), but for Exposure's two camera rows, hidden where the photo gives them nothing to do (`ProcessingTool::visible`, decision 88); hiding any other row needs a decision of its own. One parameter shown under two labels by mode has one row per mode.
-   - **Exposure is the one exception** (decision 88): its page is redesigned. A Manual | Automatic switch replaces the Mode list, and Picker target with a reference replaces Area exposure mapping and measure mode; it adds Last pick with its warnings and labels with the camera's value, and drops Auto, while its controls, bindings and processing stay darktable's ([exposure.md](exposure.md#the-page-as-redesigned)).
+   - **A page of Apertrust's own** (decision 131): a tool over an operation of Apertrust's own has its own, as Tones' one untitled tab of four sliders ([tones.md](tones.md#controls)); and Exposure, a darktable tool with a page of Apertrust's own, has its page redesigned (decision 88): a Manual | Automatic switch replaces the Mode list, and Picker target with a reference replaces Area exposure mapping and measure mode; it adds Last pick with its warnings and labels with the camera's value, and drops Auto, while its controls, bindings and processing stay darktable's ([exposure.md](exposure.md#the-page-as-redesigned)).
 6. **Lossless views** (decision 2). Where darktable shows the same stored values twice, the second is a second row, an exact, invertible change of coordinates the tool gives ([below](#lossless-views)). Nothing is stored twice.
 7. **Presets are darktable's,** from `init_presets`, in the menu of the header's presets button.
    - Applying one is one change and one history step.
@@ -267,6 +270,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | colorbalancergb | working 41.5 | Colour balance RGB | — |
 | rgbcurve | working 42 | RGB curve | the end nodes, at (0, 0) and (1, 1) (decision 31) |
 | rgblevels | working 43 | RGB levels | — |
+| tones | working 44.5 | Tones (planned, decision 131) | — |
 | agx | working 45.5 | AgX | — |
 | grain | display 65 | Grain | `channel` (no widget) |
 | vignette | display 68 | Vignetting | `unbound` (no widget) |
@@ -305,7 +309,7 @@ It then lists one row per invariant, and each row is a test in `crates/tools/tes
 
 The tables come before the bindings. A tolerance or a choice that a page marks as proposed is still open. A page with open questions ends with them and their options.
 
-A first-pass tool's table needs only the rows every table has (below) and the darktable match (decision 22). The Tone curve is built as the Luma curve, which becomes RGB curve's linked curve in the first pass (decision 2).
+A first-pass darktable tool's table needs only the rows every table has (below) and the darktable match (decision 22). A tool over an operation of Apertrust's own has no darktable match: its table pins its operation's own response, and its operation is tested against its own reference ([testing.md](../testing.md#operations-of-apertrusts-own); decision 131). The Tone curve is built as the Luma curve, which becomes RGB curve's linked curve in the first pass (decision 2).
 
 ### Rows every table has
 
@@ -334,11 +338,11 @@ Every tool also has the CPU tests the `tool-bindings` skill lists under "Testing
 
 ### Row ids
 
-A letter per tool and a number: H for the Colour equalizer, A for AgX, D for Demosaic, O for Output colour profile, E for Exposure, C for Colour calibration, Q for the Tone equalizer, B for Colour balance RGB, P for RGB primaries, Z for Haze removal, G for Grain, S for Soften, V for Vignetting, R for Raw black/white point, K for Highlight reconstruction, T for Tone curve, W for White balance, J for Rotate and perspective, X for Crop. A test's name starts with its row's id, such as `e4_exposure_scales_every_pixel_alike`. Ids are permanent: a dropped row leaves its number unused.
+A letter per tool and a number: H for the Colour equalizer, A for AgX, D for Demosaic, O for Output colour profile, E for Exposure, C for Colour calibration, Q for the Tone equalizer, B for Colour balance RGB, P for RGB primaries, Z for Haze removal, G for Grain, S for Soften, V for Vignetting, R for Raw black/white point, K for Highlight reconstruction, T for Tone curve, W for White balance, J for Rotate and perspective, X for Crop, L for Tones. A test's name starts with its row's id, such as `e4_exposure_scales_every_pixel_alike`. Ids are permanent: a dropped row leaves its number unused.
 
 ## Sliders against darktable
 
-A first-pass tool's sliders are darktable's (rule 3, decision 30). Each tool's page records them, audited against darktable's params and `gui_init`, and a test in the tool's source holds its definition to that table through `testing::slider_differences`. It compares every slider row and number setting with darktable's (`testing::DarktableSlider`: the hard range, the soft range, the factor and offset it shows by, its digits, its curve). What is compared, in the units shown:
+A first-pass darktable tool's sliders are darktable's (rule 3, decision 30); a tool over an operation of Apertrust's own records its own on its page, its table its own definition's. Each tool's page records them, audited against darktable's params and `gui_init`, and a test in the tool's source holds its definition to that table through `testing::slider_differences`. It compares every slider row and number setting with darktable's (`testing::DarktableSlider`: the hard range, the soft range, the factor and offset it shows by, its digits, its curve). What is compared, in the units shown:
 
 - **The range** a value may hold, the control's: darktable's hard range, the params' `$MIN` and `$MAX`, times the factor plus the offset. A typed value, a script or a preset may reach it. Where darktable's `gui_changed` moves it with other controls, as AgX's pivot's spans black to white relative exposure, the range, the track and the step are compared for given values through `ProcessingTool::range`, at the tool's defaults and, in the tool's own test, at others; the definition's range is then the widest any values give (decision 30).
 - **The track's span at rest:** darktable's soft range (`dt_bauhaus_slider_set_soft_range`), `Slider::soft`, else the range. The track widens to show a value beyond it, and keeps that span until the row is reset, as darktable's `dt_bauhaus_slider_set` widens its visible range; a drag and the keys stay inside the span shown (`docs/gui.md`, How the rows are laid out).
@@ -360,6 +364,8 @@ A first-pass tool's sliders are darktable's (rule 3, decision 30). Each tool's p
 | Step chart | Flat grey patches 1/2 EV apart, from −8 to +4 EV around RGB 0.18. Each patch is at least four times the widest spatial filter's diameter, and is read over its central quarter. For operations with a neighbourhood, such as the tone equalizer's mask | CI |
 | Corpus | The 29 raw.pixls.us samples of Phase 1's exit test. Rows name the ones they need: Canon EOS 90D (exposure bias −0.67 EV), Nikon Z 6 (bias 0), Fujifilm X-T5 (X-Trans), Sony ILCE-1 (bias +1 EV) | Locally, `#[ignore]` |
 | Chart | `mire1.cr2` from darktable's integration images: a colour chart with saturated patches, test 0083's input | Locally |
+| Edge | Planned with Tones: a flat dark area beside a flat bright one, 8 EV apart, 40 % and 60 % of the frame, in both versions, so the median lies on the larger ([tones.md](tones.md#invariants)) | CI |
+| Textured patches | Planned with Tones: a flat grey over 90 % of the frame, with two patches of noise of a known spread in log₂ Y, 8 EV above and below it | CI |
 
 "Every image" means all of them.
 

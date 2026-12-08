@@ -1,6 +1,6 @@
 # What Apertrust is
 
-**Status:** architecture decision 1 records this page, and decision 2 how Apertrust gets there: darktable's colour science and modules first, rewritten as darktable has them in Apertrust's interface, then Apertrust's own way once the whole project is migrated. Product decisions follow this page, and `docs/roadmap.md` carries what it means for the plan. Where the first pass differs, this page says so.
+**Status:** architecture decision 1 records this page, and decision 2 how Apertrust gets there: darktable's colour science and modules first, rewritten as darktable has them in Apertrust's interface, with a few tools of Apertrust's own design beside them (decision 131), then Apertrust's own way once the whole project is migrated. Product decisions follow this page, and `docs/roadmap.md` carries what it means for the plan. Where the first pass differs, this page says so.
 
 This page is about what photographers get from Apertrust and how it should feel to use. How it is built is covered elsewhere:
 
@@ -17,7 +17,7 @@ For photographers who care how their pictures look, Apertrust gets them there qu
 
 A major part of Apertrust is built on darktable's trusted colour science. It comes in two stages.
 
-- **The migration, first.** darktable's processing and modules are rewritten for the GPU, and every step is compared with darktable's own render until it matches. The migration ends once, for the whole project, when every tool of the first pass is in the app and matches, at the end of Phase 3.
+- **The migration, first.** darktable's processing and modules are rewritten for the GPU, and every step is compared with darktable's own render until it matches. The migration ends once, for the whole project, when every darktable module of the first pass is in the app and matches, at the end of Phase 3. Beside them the first pass holds tools over operations of Apertrust's own, such as Tones, checked against Apertrust's own reference.
 - **Then Apertrust's own way.** From there Apertrust's own renders are its reference, and every change to how a photo looks is deliberate, measured and reviewed. Its processing may then evolve on its own, and it does not claim to reproduce darktable.
 
 Nothing of darktable is loaded or linked at any stage, and edits made with the migrated tools keep looking exactly as they did.
@@ -72,7 +72,7 @@ Photographers who care how their pictures look and want to get there quickly. Tw
   - their looks to carry over;
   - no step down in quality.
 - **Struggles with:** open-source editors that feel either like a cockpit or like a toy.
-- **In the first pass:** darktable's modules, in darktable's words, in Apertrust's interface.
+- **In the first pass:** darktable's modules, in darktable's words, in Apertrust's interface, and tools of Apertrust's own where a familiar way of working needs one, such as Tones' Highlights, Shadows, Whites and Blacks.
 
 ### Later
 
@@ -128,7 +128,7 @@ Eight principles, following the three parts of the promise. Each one helps choos
 
 #### 5. Every control keeps to what it says
 
-- Each control is a darktable parameter and does what darktable's does, checked against darktable.
+- Each control of a darktable tool is a darktable parameter and does what darktable's does, checked against darktable. A control of a tool over an operation of Apertrust's own says what it does in its tool's invariants table, checked against Apertrust's own reference (decision 131).
 - A tool that is off leaves the photo untouched, as darktable's does: a tool darktable leaves off on a new photo stays off until one of its controls changes, then works from darktable's own defaults, and its reset turns it off again (architecture decision 32); planned, the person turns it on and off at its header, its values kept while it is off (decision 115). A tool darktable has on by default, Exposure or White balance, is untouched at its defaults, and planned, can be turned off, skipped as darktable skips it; the four darktable never lets be turned off, the raw's black and white points, demosaicing and the input and output colour profiles, are always on.
 - No control depends on hidden settings or on the order it was used in. These hold now, and are tested.
 - Local work uses the same sliders. Click the subject or the sky, brush, or drag a gradient, then adjust as you would anywhere else; a slider will behave the same on a layer as on the whole photo when layers come.
@@ -138,8 +138,9 @@ Eight principles, following the three parts of the promise. Each one helps choos
 
 #### 6. One tool for each task, its depth inside it
 
-- The processing tools are darktable's processing modules, one per algorithm, without its legacy and overlapping ones, in darktable's words.
-- Depth comes from inside the tool, in its tabs and collapsible groups.
+- The processing tools are darktable's processing modules, one per algorithm, without its legacy and overlapping ones, in darktable's words, and a few tools of Apertrust's own design (decision 131).
+- A tool over an operation of Apertrust's own may serve a common task simply where a darktable tool serves it in depth, as Tones does beside the Tone equalizer: the simple tool first, the deeper one level down, neither driving the other's parameters.
+- Otherwise, depth comes from inside the tool, in its tabs and collapsible groups.
 - *Rules out:* duplicate tools, legacy alternatives, an expert maze, and copying a layout for its own sake.
 
 ### Help: it can set the sliders for you
@@ -233,8 +234,9 @@ The numbers are first targets; usability tests with photographers confirm or rev
 ## What this means for the plan
 
 - **Rewrite first, improve later.** darktable's modules come first, in Apertrust's interface, so the engine, the interface and the edit are proven on tools people already know. Once the whole project is migrated, Apertrust evolves on its own, and edits made before keep looking exactly as they did.
-- **The rewrite is as close to darktable as it can be:** its modules, parameters, controls, defaults, order and results. It differs only in these ways: one view, Apertrust's design system, layers in place of instances, darktable's order kept fixed, tone mappers as tools of their own with one per edit, and darktable's legacy and overlapping modules left out. Both of darktable's white balance modules stay as darktable has them (architecture decision 27). Improvements come after the rewrite works.
-- **The migration ends for the whole project at once,** when the first pass is complete. Until then darktable's renders are the reference; after it Apertrust's own are (architecture decision 2).
+- **The rewrite is as close to darktable as it can be:** its modules, parameters, controls, defaults, order and results. It differs only in these ways: one view, Apertrust's design system, layers in place of instances, darktable's order kept fixed, tone mappers as tools of their own with one per edit, and darktable's legacy and overlapping modules left out. Both of darktable's white balance modules stay as darktable has them (architecture decision 27). Improvements to the migrated tools come after the rewrite works.
+- **Tools of Apertrust's own design join the first pass** where they serve photographers better, each decided on its own: Exposure's redesigned page, and Tones' four sliders for 0.1 (architecture decisions 88 and 131). A new photo still renders as darktable's: a tool over an operation of Apertrust's own is off until used.
+- **The migration ends for the whole project at once,** when the first pass's darktable modules are complete. Until then darktable's renders are the reference; after it Apertrust's own are (architecture decision 2).
 - **Prove "it sets the sliders" early.** A command-line test that matches a reference photo comes at the start of Phase 3.
 - **Design the interface around the promise,** not around another editor's layout.
 - **Usability tests with photographers,** against the targets above, and fixes from what they find.

@@ -2,11 +2,11 @@
 
 How Apertrust knows its images are right: image quality judged by measurement, never by eye. The golden-image harness came before any engine code, because image quality, not feature count, is the hard part. How to run the checks is in AGENTS.md and the `golden-tests` skill; what each part of the engine tests is [engine.md](engine.md#testing)'s.
 
-**Status.** Built: the golden-image harness against darktable-cli with per-operation cases, the raw stage's checks, the whole-pipeline exit test, the gradient check, and every tool's invariants tables as tests. Planned: homelab GPUs as self-hosted runners, published results, and the baselines after the migration.
+**Status.** Built: the golden-image harness against darktable-cli with per-operation cases, the raw stage's checks, the whole-pipeline exit test, the gradient check, and every tool's invariants tables as tests. Planned: homelab GPUs as self-hosted runners, published results, the baselines after the migration, and the checks of an operation of Apertrust's own (decision 131).
 
 **The checks:**
 
-- **Golden cases:** each ported operation against darktable-cli by ΔE2000 ([below](#the-golden-image-harness-during-the-migration)).
+- **Golden cases:** each ported operation against darktable-cli by ΔE2000 ([below](#the-golden-image-harness-during-the-migration)); an operation of Apertrust's own against its own reference instead ([below](#operations-of-apertrusts-own)).
 - **The whole-pipeline test,** Phase 1's exit: the raw.pixls.us samples through the whole pipeline against darktable-cli's 16-bit render (decision 62; [engine.md](engine.md#testing), The whole pipeline).
 - **The gradient check:** every operation's derivatives against finite differences, and forward against reverse mode ([ai.md](ai.md#the-differentiable-pipeline), rule 5).
 - **Invariants:** each tool's invariants table, every row a test ([tools/README.md](tools/README.md)), and the engine's own invariants, a tool at its defaults or off leaving the render byte for byte as it was.
@@ -20,6 +20,22 @@ Decision 2. Apertrust migrates darktable's colour science in Phases 0 to 3. The 
 - From then on the baselines are Apertrust's own renders, taken at the commit that completes the migration, and each change to one is a deliberate, reviewed decision, its size measured and stated. Apertrust may then evolve its processing on its own and claims no dependency on darktable.
 - **The one exception:** darktable-cli stays the reference for the decoders of images other than raws, what a file holds, compared on the decoded samples before any processing, within 1/255 a sample and at most 1% of samples off; never for the processing, whose baselines are Apertrust's (decision 111; [Images other than raws](#images-other-than-raws)).
 - Nothing of darktable is ever loaded or linked, before or after, and edits made with the migrated tools carry over exactly.
+- **Tools of Apertrust's own design in the first pass** (decision 131): a darktable tool with a page of Apertrust's own, as Exposure, counts as its darktable module and is compared with darktable as any port; a tool over an operation of Apertrust's own, as Tones, counts neither way, its operation tested as [below](#operations-of-apertrusts-own) and never run on an unedited photo, so no darktable comparison changes.
+
+## Operations of Apertrust's own
+
+Decision 131. An operation with no darktable module behind it, Tones' `tones` the first (planned), has no darktable render to match. Four checks hold it instead:
+
+| Check | In place of | What it holds |
+| --- | --- | --- |
+| Its CPU reference | The golden cases | The kernel's output against the operation's Rust CPU version, a test reference only, on the synthetic images and the corpus, within a tolerance its tool page gives |
+| Its tool's invariants table | The darktable match | Every row a test ([tools/README.md](tools/README.md#invariants)): off and untouched exact, and the operation's own promises, as Tones' response, monotonic order, commuting with Exposure, chromaticity, no rim and texture ([tools/tones.md](tools/tones.md#invariants)) |
+| The gradient check | Nothing: a port has it too | Its derivatives against finite differences, and forward against reverse mode, as for every operation |
+| Apertrust's baselines | darktable-cli's references | Once it ships: its response tables pinned at the release that ships it, and its renders on the corpus once [the baselines after the migration](#open-questions) are kept; each change to one a deliberate, reviewed decision with its size stated |
+
+- **Its tool is switched,** off on a new photo, so the default pipeline, the golden cases and Phase 1's exit test never run it.
+- **A retune after it ships is a new tool version,** and an edit made with an earlier version keeps that version's maths, so its baselines stay as they were.
+- **No departure rule:** decision 63's rule is for ports; every change to an operation of Apertrust's own is a baseline change once it ships.
 
 ## The golden-image harness, during the migration
 
@@ -87,6 +103,6 @@ Decision 63, a rule of the migration. After it, a processing change is a baselin
 
 ## Open questions
 
-- **The golden harness after the migration** (decision 2), designed before the end of Phase 3: where Apertrust's own baselines are kept, per GPU, since full-resolution renders are too large to commit (an artefact store with checksums, or re-rendered from the commit that completes the migration); what each case's input becomes, today darktable's render with the module off; and how a baseline change is reviewed and recorded. A decision of its own, with its options, once the first pass's last tools are in sight.
+- **The golden harness after the migration** (decision 2), designed before the end of Phase 3, and before then for an operation of Apertrust's own once it ships, Tones' first (decision 131): where Apertrust's own baselines are kept, per GPU, since full-resolution renders are too large to commit (an artefact store with checksums, or re-rendered from the commit that completes the migration); what each case's input becomes, today darktable's render with the module off; and how a baseline change is reviewed and recorded. A decision of its own, with its options, once the first pass's last tools are in sight.
 - **darktable's official Linux build across x86 CPUs** (decision 103): its functions marked `__DT_CLONE_TARGETS__` pick their instructions by the CPU at run time, from `default` to `avx512f`, so its references on a CPU without AVX-512 are not yet measured against those on one with it, the Ryzen 7 8845HS. Nor is it known why two ports sit further from darktable on the Radeon 780M, against the AppImage's references, than on the M4, against the macOS build's: sigmoid at means up to 0.37 ΔE2000 against 0.0000, and the `hazeremoval` case at 0.0994 against 0.0213, all inside `Tolerance::DARKTABLE`. Rendering one case's reference with both builds, or running both GPUs on the same reference, would tell darktable's builds apart from the GPUs (docs/ports/sigmoid.md, docs/ports/hazeremoval.md). If they differ beyond a case's tolerance, references rendered on one machine and shared are the option to weigh, together with where the baselines after the migration are kept.
 - **The port's departure rule** (decision 63): a port departs from darktable only where a difference is agreed, and its spec lists each one. Where one changes what the export renders, darktable's behaviour stays behind a setting only the golden harness reaches and the difference's size is measured and stated; smaller views follow the export at their scale (principle 2). The agreed differences are grain's seed, vignetting's raised-cosine fall-off and AgX's dynamic range scaling and Curve y gamma; the tone equalizer has none. The rule itself is open to review.

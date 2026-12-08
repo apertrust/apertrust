@@ -13,7 +13,7 @@ Many of Apertrust's first users come from darktable with years of edited photos.
 - **An edit that uses a tool not yet ported is not imported.** Apertrust says which tool is missing, and the photo opens as an unedited one would.
 - **Ratings, colour labels, keywords and darktable's metadata fields** (built for the ratings and labels, the rest with the library's step 15) are read either way, while a photo has no `.apxmp`, and copied into the `.apxmp` the first time Apertrust writes one: Title, Description, Creator, Publisher and Rights as their Dublin Core properties, its notes into Apertrust's Notes and its version name into the virtual copy's name ([0110](0110-the-metadata-tool-groups-after-exif-and-iptc-metadata-as-values-beside-the-edit.md)).
 - **Open, to settle when the import is designed:** how darktable's masks (its drawn and parametric masks, which darktable evaluates per module on that module's input), extra instances and custom module order map onto Apertrust's layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md)), which evaluate range masks once per layer and keep a fixed order.
-- **Planned.** The import is part of the migration's end ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)): when every first-pass tool is in the app and passes its comparisons, a darktable edit of those tools imports whole.
+- **Planned.** The import is part of the migration's end ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)): when every darktable module of the first pass is in the app and passes its comparisons, a darktable edit of those tools imports whole.
 
 ## Options considered
 
