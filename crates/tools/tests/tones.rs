@@ -19,9 +19,10 @@
 //! moved and reset, L3 the order and L4 on at its defaults on the CPU; and the operation's
 //! own promises (decision 131), with no darktable render to match: L5 each slider's
 //! response, version 1's, pinned, L6 no corner reversing the order of tones, on the CPU
-//! reference, L7 Exposure commuting, L8 the chromaticity held, L9 no rim at an edge, L10
-//! texture kept and L11 the view at Fit. The synthetic ramp, sweep, step chart, edge and
-//! textured patches and the small raw run on CI's software GPUs, L4 and L6 on the CPU.
+//! reference, L7 Exposure commuting, L8 the chromaticity held, L9 no rim at an edge and
+//! L10 texture kept, each on the GPU and the CPU reference, and L11 the view at Fit. The
+//! synthetic ramp, sweep, step chart, edge and textured patches and the small raw run on
+//! CI's software GPUs, L4 and L6 on the CPU.
 //! The raw.pixls.us corpus runs locally, with `APERTRUST_RAW_CORPUS` naming it, and
 //! darktable's chart with `APERTRUST_TEST_IMAGES`:
 //!
@@ -49,12 +50,15 @@ mod switched;
 
 use std::path::PathBuf;
 
+use apertrust_color::eigf::interpolate_bilinear;
 use apertrust_engine::edit::Edit;
 use apertrust_engine::export::{BUDGET, Tiling, export};
 use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_operations::OPERATIONS;
-use apertrust_operations::tones::response::{self, Anchors, RANGES, corners};
-use apertrust_operations::tones::{PARAMETERS, Shifts, reference};
+use apertrust_operations::tones::response::{
+    self, Anchors, EIGF_SIGMA, HIGHLIGHTS_WIDTH, RANGES, SHADOWS_WIDTH, corners,
+};
+use apertrust_operations::tones::{PARAMETERS, Shifts, grid_size, reference};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::exposure::Exposure;
@@ -575,13 +579,7 @@ fn chromaticity_edits() -> Vec<Shifts> {
         for sign in [-1.0, 1.0] {
             let mut alone = [0.0; 4];
             alone[i] = sign * end;
-            let [highlights, shadows, whites, blacks] = alone;
-            all.push(Shifts {
-                highlights,
-                shadows,
-                whites,
-                blacks,
-            });
+            all.push(Shifts::from_array(alone));
         }
     }
     all.extend(corners());
@@ -652,6 +650,97 @@ fn l8_on_the_chart() {
 /// (proposed).
 const RIM_TOLERANCE: f64 = 0.05;
 
+/// How far from the edge the gain must have settled, in the guide's σ (proposed): by 3 σ
+/// the edge-aware guide's transition is within 0.0062 EV of its sides, where a plain
+/// Gaussian guide of the same σ is still 0.58 EV off on the edge 60 % dark.
+const SETTLED_BEYOND: f64 = 3.0;
+
+/// How near its side's the gain must lie from [`SETTLED_BEYOND`] σ of the edge on, EV
+/// (proposed): eight times the operation's 0.0062 EV, a tenth of the Gaussian guide's
+/// 0.58.
+const SETTLED_TOLERANCE: f64 = 0.05;
+
+/// The guide's EIGF σ in pixels across an image `width` × `height`: [`EIGF_SIGMA`] cells
+/// of the grid the operation sizes for it.
+fn guide_sigma(width: usize, height: usize) -> f64 {
+    let [cells, _] = grid_size([width as u32, height as u32]);
+    f64::from(EIGF_SIGMA) * width as f64 / f64::from(cells)
+}
+
+/// The shifts `set` makes: each control binds the parameter of its name, unchanged.
+fn shifts_of(set: &[(&str, f32)]) -> Shifts {
+    let mut values = [0.0; 4];
+    for &(control, value) in set {
+        values[PARAMETERS.iter().position(|p| *p == control).unwrap()] = value;
+    }
+    Shifts::from_array(values)
+}
+
+/// Tones alone over `picture` with `set`, on the GPU through `bench` and on the CPU
+/// reference, each named.
+fn on_both(
+    bench: &mut Bench,
+    picture: &Picture,
+    set: &[(&str, f32)],
+) -> [(&'static str, Vec<[f32; 4]>); 2] {
+    let (width, height) = (picture.width as usize, picture.height as usize);
+    [
+        ("the GPU", bench.edit(&ROWS.edit_of(set), Alone).pixels),
+        (
+            "the CPU reference",
+            reference::render(&picture.pixels, width, height, &shifts_of(set)),
+        ),
+    ]
+}
+
+/// The gain across an edge: each side's, the most it overshoots either and moves back, and
+/// the furthest it lies from its side's [`SETTLED_BEYOND`] σ or more from the edge.
+#[derive(Debug, Clone, Copy, Default)]
+struct Across {
+    sides: (f64, f64),
+    overshoot: f64,
+    back: f64,
+    unsettled: f64,
+}
+
+/// The gain across the edge along every row of `output` over `picture`, the edge `share`
+/// dark.
+fn across_the_edge(picture: &Picture, output: &[[f32; 4]], share: f32) -> Across {
+    let (width, height) = (picture.width as usize, picture.height as usize);
+    // The edge lies between this column and the one before it.
+    let edge = synthetic::edge_column(share) as f64;
+    let settled = SETTLED_BEYOND * guide_sigma(width, height);
+    let mut across = Across::default();
+    for row in 0..height {
+        let gains: Vec<f64> = (row * width..(row + 1) * width)
+            .map(|i| shift(&picture.pixels, output, i))
+            .collect();
+        let (left, right) = (gains[0], gains[width - 1]);
+        across.sides = (left, right);
+        // Read from the side with the lower gain, so it should only rise.
+        let rising: Vec<f64> = if left <= right {
+            gains.clone()
+        } else {
+            gains.iter().rev().copied().collect()
+        };
+        let (low, high) = (left.min(right), left.max(right));
+        let mut peak = f64::NEG_INFINITY;
+        for &g in &rising {
+            across.overshoot = across.overshoot.max(g - high).max(low - g);
+            peak = peak.max(g);
+            across.back = across.back.max(peak - g);
+        }
+        for (x, &g) in gains.iter().enumerate() {
+            let centre = x as f64 + 0.5;
+            if (centre - edge).abs() >= settled {
+                let side = if centre < edge { left } else { right };
+                across.unsettled = across.unsettled.max((g - side).abs());
+            }
+        }
+    }
+    across
+}
+
 #[test]
 fn l9_no_rim_at_an_edge() {
     let moves: [&[(&str, f32)]; 3] = [
@@ -662,40 +751,31 @@ fn l9_no_rim_at_an_edge() {
     for share in [0.4, 0.6] {
         let (picture, image) = common::edge(share, -0.67);
         let mut bench = Bench::picture(&picture, image, Pipe::Export);
-        let width = picture.width as usize;
         for set in moves {
-            let output = bench.edit(&ROWS.edit_of(set), Alone).pixels;
-            let (mut overshoot, mut back) = (0.0f64, 0.0f64);
-            let mut sides = (0.0, 0.0);
-            for row in 0..picture.height as usize {
-                let gains: Vec<f64> = (row * width..(row + 1) * width)
-                    .map(|i| shift(&picture.pixels, &output, i))
-                    .collect();
-                let (left, right) = (gains[0], gains[width - 1]);
-                sides = (left, right);
-                // Read from the side with the lower gain, so it should only rise.
-                let rising: Vec<f64> = if left <= right {
-                    gains.clone()
-                } else {
-                    gains.iter().rev().copied().collect()
-                };
-                let (low, high) = (left.min(right), left.max(right));
-                let mut peak = f64::NEG_INFINITY;
-                for &g in &rising {
-                    overshoot = overshoot.max(g - high).max(low - g);
-                    peak = peak.max(g);
-                    back = back.max(peak - g);
-                }
+            for (on, output) in on_both(&mut bench, &picture, set) {
+                let Across {
+                    sides,
+                    overshoot,
+                    back,
+                    unsettled,
+                } = across_the_edge(&picture, &output, share);
+                println!(
+                    "L9 on {on}, the edge {share} dark, {set:?}: from {:+.3} to {:+.3} EV, \
+                     overshooting by {overshoot:.4} EV, moving back by {back:.4} EV at most, \
+                     within {unsettled:.4} EV of its side's from {SETTLED_BEYOND} σ",
+                    sides.0, sides.1
+                );
+                assert!(
+                    overshoot <= RIM_TOLERANCE && back <= RIM_TOLERANCE,
+                    "L9 on {on}, the edge {share} dark, {set:?}: overshoot {overshoot}, back \
+                     {back}"
+                );
+                assert!(
+                    unsettled <= SETTLED_TOLERANCE,
+                    "L9 on {on}, the edge {share} dark, {set:?}: {unsettled} EV off its side's \
+                     {SETTLED_BEYOND} σ from the edge"
+                );
             }
-            println!(
-                "L9, the edge {share} dark, {set:?}: from {:+.3} to {:+.3} EV, overshooting by \
-                 {overshoot:.4} EV, moving back by {back:.4} EV at most",
-                sides.0, sides.1
-            );
-            assert!(
-                overshoot <= RIM_TOLERANCE && back <= RIM_TOLERANCE,
-                "L9, the edge {share} dark, {set:?}: overshoot {overshoot}, back {back}"
-            );
         }
     }
 }
@@ -708,6 +788,11 @@ fn l9_no_rim_at_an_edge() {
 const TEXTURE_MOVE: f64 = 1.8;
 const SPREAD_TOLERANCE: f64 = 0.01;
 
+/// How far the contrast between two of the patch's pixels may change beyond what the
+/// difference of their guides allows, EV (proposed): the operation's is rounding, 3.1e-6
+/// on the GPU, a Shadows reading the pixel's 0.056.
+const GUIDE_TOLERANCE: f64 = 0.005;
+
 /// The mean and the spread, a standard deviation, of `values`.
 fn mean_and_spread(values: &[f64]) -> (f64, f64) {
     let n = values.len() as f64;
@@ -716,16 +801,55 @@ fn mean_and_spread(values: &[f64]) -> (f64, f64) {
     (mean, spread)
 }
 
+/// log₂ of the guide at each pixel of `picture`, as the CPU reference reads it.
+fn guide_at_pixels(picture: &Picture) -> Vec<f64> {
+    let (width, height) = (picture.width as usize, picture.height as usize);
+    let guide = reference::guide(&picture.pixels, width, height);
+    let [gw, gh] = guide.size;
+    interpolate_bilinear(&guide.cells, gw, gh, width, height, 1)
+        .into_iter()
+        .map(|y| f64::from(reference::floored(y).log2()))
+        .collect()
+}
+
+/// The contrast against the guide: how far the shifts of two of `pixels` next to each
+/// other in their guide's order lie apart beyond `slope` times their guides' difference,
+/// at most. A shift read from the guide, at most `slope` steep in it, keeps every contrast
+/// the guide does not hold; a shift read from the pixel's own tone changes it.
+fn off_the_guide(
+    input: &[[f32; 4]],
+    output: &[[f32; 4]],
+    pixels: &[usize],
+    guide: &[f64],
+    slope: f64,
+) -> f64 {
+    let mut order = pixels.to_vec();
+    order.sort_by(|&a, &b| guide[a].total_cmp(&guide[b]));
+    order
+        .windows(2)
+        .map(|pair| {
+            let apart = (shift(input, output, pair[1]) - shift(input, output, pair[0])).abs();
+            apart - slope * (guide[pair[1]] - guide[pair[0]])
+        })
+        .fold(0.0, f64::max)
+}
+
 #[test]
 fn l10_texture_is_kept_where_a_slider_reaches_fully() {
     let (picture, image) = common::textured_patches(-0.67);
     let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    let guide = guide_at_pixels(&picture);
     // Highlights reaches the patch 8 EV above the grey, the first; Shadows the one below.
-    for (control, value, patch) in [(HIGHLIGHTS, -2.0f32, 0), (SHADOWS, 2.0, 1)] {
-        let output = bench.edit(&ROWS.edit_of(&[(control, value)]), Alone).pixels;
+    for (control, value, patch, width) in [
+        (HIGHLIGHTS, -2.0f32, 0, HIGHLIGHTS_WIDTH),
+        (SHADOWS, 2.0, 1, SHADOWS_WIDTH),
+    ] {
         let pixels: Vec<usize> = (0..picture.pixels.len())
             .filter(|&i| synthetic::texture_patch(i) == Some(patch))
             .collect();
+        // The shift's steepest slope in the guide: the slider's value times its ramp's
+        // slope in its linear part, over its width.
+        let slope = f64::from(value.abs() * response::ramp_slope(0.5) / width);
         let log = |image: &[[f32; 4]]| -> Vec<f64> {
             pixels
                 .iter()
@@ -733,22 +857,31 @@ fn l10_texture_is_kept_where_a_slider_reaches_fully() {
                 .collect()
         };
         let (mean_in, spread_in) = mean_and_spread(&log(&picture.pixels));
-        let (mean_out, spread_out) = mean_and_spread(&log(&output));
-        let moved = mean_out - mean_in;
-        let change = spread_out / spread_in - 1.0;
-        println!(
-            "L10, {control} {value:+}: the patch's mean moved {moved:+.4} EV, its spread \
-             {spread_in:.4} EV changed by {:+.3}%",
-            100.0 * change
-        );
-        assert!(
-            moved * f64::from(value.signum()) >= TEXTURE_MOVE,
-            "L10, {control} {value:+}: moved {moved}"
-        );
-        assert!(
-            change.abs() <= SPREAD_TOLERANCE,
-            "L10, {control} {value:+}: the spread changed by {change}"
-        );
+        for (on, output) in on_both(&mut bench, &picture, &[(control, value)]) {
+            let (mean_out, spread_out) = mean_and_spread(&log(&output));
+            let moved = mean_out - mean_in;
+            let change = spread_out / spread_in - 1.0;
+            let off = off_the_guide(&picture.pixels, &output, &pixels, &guide, slope);
+            println!(
+                "L10 on {on}, {control} {value:+}: the patch's mean moved {moved:+.4} EV, its \
+                 spread {spread_in:.4} EV changed by {:+.3}%, its contrast against the guide \
+                 by {off:.2e} EV at most",
+                100.0 * change
+            );
+            assert!(
+                moved * f64::from(value.signum()) >= TEXTURE_MOVE,
+                "L10 on {on}, {control} {value:+}: moved {moved}"
+            );
+            assert!(
+                change.abs() <= SPREAD_TOLERANCE,
+                "L10 on {on}, {control} {value:+}: the spread changed by {change}"
+            );
+            assert!(
+                off <= GUIDE_TOLERANCE,
+                "L10 on {on}, {control} {value:+}: the contrast against the guide changed by \
+                 {off} EV"
+            );
+        }
     }
 }
 
