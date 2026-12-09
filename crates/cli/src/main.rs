@@ -304,7 +304,7 @@ fn main() -> Result<()> {
         }
         Command::Preview(args @ preview::Args { zoom: Some(_), .. }) => {
             let engine = engine(&store(), args.adapter.clone(), args.backend);
-            zoom::run(&args.file.clone(), zoom::Options::of(args), engine)
+            zoom::run(&args.file.clone(), zoom::Options::of(args)?, engine)
         }
         Command::Preview(preview::Args {
             file,

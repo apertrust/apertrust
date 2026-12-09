@@ -75,14 +75,13 @@ fn change_refuses_an_unknown_name() {
     }
 }
 
-/// The drag times in place of the modes that time something else.
+/// The drag times in place of the modes that time something else, but the zoomed view's.
 #[test]
 fn change_conflicts_with_the_other_timings() {
     for other in [
         &["--png", "out.png"][..],
         &["--join", "grain"],
         &["--scopes"],
-        &["--zoom", "1"],
         &["--beside-export", "1"],
     ] {
         let mut args = vec!["--change", "ashift.rotation=0.5:3"];
@@ -93,5 +92,34 @@ fn change_conflicts_with_the_other_timings() {
             stderr.contains("cannot be used with"),
             "{other:?}: {stderr}"
         );
+    }
+}
+
+/// With --zoom, a name that is no tool's number control, or more than one drag, stops the
+/// run before the photo is read, naming why.
+#[test]
+fn a_zoomed_change_takes_one_tool_control() {
+    for (args, why) in [
+        (&["--change", "bilat.detail=0:1"][..], "a tool's control"),
+        (
+            &["--change", "exposure.exposure=0:0"],
+            "FROM and TO are the same",
+        ),
+        (
+            &[
+                "--change",
+                "ashift.rotation=0.5:3",
+                "--change",
+                "ashift.shear=0:0.1",
+            ],
+            "one with --zoom",
+        ),
+    ] {
+        let mut args = args.to_vec();
+        args.extend_from_slice(&["--zoom", "1"]);
+        let (stderr, status) = preview(&args);
+        assert_eq!(status, Some(1), "{args:?}: {stderr}");
+        assert!(stderr.contains(why), "{args:?}: {stderr}");
+        assert!(!stderr.contains("no-such-raw"), "{args:?}: {stderr}");
     }
 }
