@@ -50,9 +50,9 @@ use apertrust_base::settings::Choice;
 use egui::accesskit::{Action, Orientation};
 use egui::text::LayoutJob;
 use egui::{
-    Context, CornerRadius, CursorIcon, EventFilter, FontFamily, FontId, Frame, Id, Key, Layout,
-    Margin, Rect, Response, Role, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, TextFormat, Ui,
-    UiBuilder, WidgetInfo, pos2, scroll_area::ScrollBarVisibility, vec2,
+    Context, CornerRadius, EventFilter, FontFamily, FontId, Frame, Id, Key, Layout, Margin, Rect,
+    Response, Role, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, TextFormat, Ui, UiBuilder,
+    WidgetInfo, pos2, scroll_area::ScrollBarVisibility, vec2,
 };
 
 use super::slider::taking_finger_scroll;
@@ -61,6 +61,7 @@ use super::{
 };
 use crate::Tip as _;
 use crate::i18n::Args;
+use crate::pointer::{self, Pointer, Resize};
 use crate::popup::{Entry, Item};
 use crate::theme::holding;
 use crate::touch;
@@ -1001,7 +1002,7 @@ impl<'a> PanelEdge<'a> {
 
         let active = response.hovered() || response.dragged();
         if active {
-            ui.ctx().set_cursor_icon(CursorIcon::ResizeColumn);
+            pointer::request(ui.ctx(), Pointer::Resize(Resize::Column));
         }
         let colour = if active || response.has_focus() {
             t.colors.border

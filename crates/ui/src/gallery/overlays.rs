@@ -472,11 +472,11 @@ const PICKER_AREA: egui::Rect = egui::Rect {
 };
 
 /// The overlay section's photos, in points.
-const OVERLAY_PHOTO: egui::Vec2 = vec2(180.0, 110.0);
+pub(super) const OVERLAY_PHOTO: egui::Vec2 = vec2(180.0, 110.0);
 
 /// What a synthetic photo under the overlays shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Ground {
+pub(super) enum Ground {
     /// Bright and smooth: a pale sky to a sunlit wall.
     Light,
     /// Deep shadow, near black.
@@ -486,13 +486,13 @@ enum Ground {
 }
 
 impl Ground {
-    const ALL: [Ground; 3] = [Ground::Light, Ground::Dark, Ground::Busy];
+    pub(super) const ALL: [Ground; 3] = [Ground::Light, Ground::Dark, Ground::Busy];
 }
 
 /// A synthetic photo for the overlay section, made in code and kept in the context.
 #[derive(Clone)]
-struct OverlayPhoto {
-    texture: egui::TextureHandle,
+pub(super) struct OverlayPhoto {
+    pub(super) texture: egui::TextureHandle,
     size: [usize; 2],
     pixels: std::sync::Arc<Vec<Color32>>,
 }
@@ -510,7 +510,7 @@ impl OverlayPhoto {
 
 /// `ground` as a photo of a pixel a point at the section's size, or `zoomed`, of a pixel
 /// 10 points across. The same every run: the busy one's noise has a fixed seed.
-fn overlay_photo(ctx: &egui::Context, ground: Ground, zoomed: bool) -> OverlayPhoto {
+pub(super) fn overlay_photo(ctx: &egui::Context, ground: Ground, zoomed: bool) -> OverlayPhoto {
     let id = egui::Id::unique(("gallery overlay photo", ground, zoomed));
     if let Some(photo) = ctx.data(|d| d.get_temp::<OverlayPhoto>(id)) {
         return photo;

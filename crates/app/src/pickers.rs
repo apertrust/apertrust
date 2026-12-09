@@ -57,11 +57,11 @@ use apertrust_tools::{
 use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, ReadoutRow, keep_keys};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
+use apertrust_ui::pointer::{self, Badge, Pointer, Side};
 use apertrust_ui::touch::{self, Secondary};
-use apertrust_ui::{Icon, Mode, Translator};
+use apertrust_ui::{Icon, Mode, Translator, theme};
 use eframe::egui::{
-    self, Color32, CursorIcon, Key, Modifiers, Pos2, Rect, Role, Sense, Vec2, WidgetInfo, pos2,
-    vec2,
+    self, Color32, Key, Modifiers, Pos2, Rect, Role, Sense, Vec2, WidgetInfo, pos2, vec2,
 };
 use egui::accesskit::{Action, ActionData, CustomAction};
 
@@ -1261,9 +1261,16 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
     let corner = pos.is_some_and(|pos| on_corner(on, pos));
     let area_dragged = drag.is_some_and(|press| matches!(press.drag, Drag::Area { .. }));
     if area_dragged || (!on.panning && response.hovered() && corner) {
-        ctx.set_cursor_icon(CursorIcon::Move);
+        pointer::request(&ctx, Pointer::Move);
     } else if !on.panning && (response.hovered() || drag.is_some()) {
-        ctx.set_cursor_icon(CursorIcon::Crosshair);
+        let side = pos.map_or_else(Side::default, |pos| {
+            Overlay::badge_side(&theme(&ctx), pos, on.area)
+        });
+        let badge = Badge {
+            icon: on.badge,
+            side,
+        };
+        pointer::request(&ctx, Pointer::Precise { badge: Some(badge) });
     }
     // The keys and screen readers' actions, while the node has the focus.
     let (mut region, mut switched) = (on.region, on.switched);

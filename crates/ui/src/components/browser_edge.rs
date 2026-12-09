@@ -21,14 +21,14 @@
 
 use egui::accesskit::{Action, Orientation};
 use egui::{
-    Context, CursorIcon, EventFilter, Id, Key, Rect, Response, Role, Sense, Stroke, Ui, WidgetInfo,
-    vec2,
+    Context, EventFilter, Id, Key, Rect, Response, Role, Sense, Stroke, Ui, WidgetInfo, vec2,
 };
 
 use super::browser::{BrowserPosition, GAP, ThumbnailSize};
 use super::focus_ring;
 use super::keep_keys;
 use crate::i18n::Args;
+use crate::pointer::{self, Pointer, Resize};
 use crate::{theme, tr, translator};
 
 /// What the user did to the Browser's edge.
@@ -183,12 +183,8 @@ impl BrowserEdge {
 
         let active = response.hovered() || response.dragged();
         if active {
-            let cursor = if column {
-                CursorIcon::ResizeColumn
-            } else {
-                CursorIcon::ResizeRow
-            };
-            ui.ctx().set_cursor_icon(cursor);
+            let resize = if column { Resize::Column } else { Resize::Row };
+            pointer::request(ui.ctx(), Pointer::Resize(resize));
         }
         let colour = if active || response.has_focus() {
             t.colors.border

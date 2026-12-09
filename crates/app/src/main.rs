@@ -97,6 +97,7 @@ mod paths;
 mod photo_modes;
 mod pickers;
 mod platform;
+mod pointers;
 mod popups;
 mod presets;
 mod rating;
@@ -585,6 +586,10 @@ struct Shell {
     /// The display's profile, `display.profile`, which the windows' colours are converted
     /// to (decision 26).
     display_profile: String,
+    /// Whether the pointers are the system's shapes alone, `interface.system_pointers`, and
+    /// whether the run is `--safe-mode`, which makes them so too (decision 130).
+    system_pointers: bool,
+    safe_mode: bool,
     /// The Styles tool's own state: the styles read, Find style's text, the folders open.
     styles: styles::tool::Kept,
     /// The edit Copy Edit copied, kept for the run, never on disk (decision 106): Apply
@@ -756,6 +761,8 @@ impl Shell {
             rating_notes: settings.rating_notes.clone(),
             help: settings.help.clone(),
             display_profile: settings.display_profile.clone(),
+            system_pointers: settings.system_pointers,
+            safe_mode: false,
             styles: styles::tool::Kept::default(),
             copied: None,
             drawn_menus: os != OperatingSystem::Mac,
@@ -1001,6 +1008,9 @@ impl App {
                 present_mode,
             },
         );
+        if wayland {
+            pointers::wayland(&cc.egui_ctx);
+        }
         // Now the window exists, in the language `App::with` set.
         app.menus = menus::NativeMenus::install(&cc.egui_ctx, &app.shell.registry);
         popups::install(&cc.egui_ctx);
@@ -1136,6 +1146,9 @@ impl App {
             .map(|declared| declared.id().to_owned());
         let metadata = metadata::Metadata::new(shell.kept_metadata.clone()).given(given);
         prepare(ctx, &shell, settings.scale);
+        // `--safe-mode` and `interface.system_pointers` draw the system's shapes alone.
+        shell.safe_mode = launch.run == recovery::Run::SafeMode;
+        pointers::install(ctx, pointers::art(shell.system_pointers, shell.safe_mode));
         // The main window's colours converted to the display's profile, which the first
         // frame asks for (decision 26).
         let display = display_colour::install(ctx, &display_colour::Display::default(), "main");
@@ -1750,6 +1763,8 @@ impl eframe::App for App {
     ///    view's centre.
     /// 5. The dialog is asked at the frame's end ([`App::finish_frame`]).
     /// 6. Who has the keys for the next Escape is noted last.
+    /// 7. The pointer is settled after the window's edges have asked for theirs
+    ///    ([`pointers::finish`]).
     #[expect(
         clippy::too_many_lines,
         reason = "the frame: each panel in the order egui lays them out"
@@ -1781,6 +1796,7 @@ impl eframe::App for App {
         self.follow_start(&ctx, frame);
         if self.start.shown {
             self.start_frame(ui, frame);
+            pointers::finish(&ctx);
             self.time_frame_end(&ctx);
             return;
         }
@@ -2053,6 +2069,8 @@ impl eframe::App for App {
         let panel = tools_panel.unwrap_or(egui::Rect::NOTHING);
         self.shell.find_keys(&ctx, panel);
         self.shell.grid_keys(&ctx);
+        // The pointer last: every widget and the window's edges have asked for theirs.
+        pointers::finish(&ctx);
         self.time_frame_end(&ctx);
     }
 

@@ -24,6 +24,7 @@ mod controls;
 mod curves;
 mod learn;
 mod overlays;
+mod pointers;
 mod rows;
 mod scopes;
 mod shell;
@@ -44,6 +45,7 @@ use controls::{
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, view_marks};
+use pointers::pointers;
 use rows::{
     Fold, RowsDemo, fact_lists, field_wells, fields_row, fields_rows, line_rows, rails,
     setting_rows, settings_controls, tags,
@@ -130,6 +132,12 @@ impl Gallery {
     pub fn show_picker_labels(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());
         picker_labels(ui, &t);
+    }
+
+    /// Draws the Pointers section alone, as the snapshot tests photograph it.
+    pub fn show_pointers(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        pointers(ui, &t);
     }
 
     /// Draws the View marks section alone, as the snapshot tests photograph it.
@@ -383,6 +391,9 @@ impl Gallery {
         ui.add_space(t.spacing.l);
         heading(ui, "Learn");
         learn::learn(ui);
+        ui.add_space(t.spacing.l);
+        heading(ui, "Pointers");
+        pointers(ui, &t);
     }
 }
 

@@ -210,6 +210,7 @@ fn everything() -> Settings {
             samples: Some(2),
         },
         display_profile: "/Library/ColorSync/Profiles/Display P3.icc".to_owned(),
+        system_pointers: true,
     }
 }
 
@@ -393,6 +394,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             },
             // The display's own profile, sRGB until a platform reads one (decision 26).
             display_profile: "system".to_owned(),
+            system_pointers: false,
         }
     );
     // What the app takes where nothing is kept.
@@ -558,6 +560,7 @@ window_size = [1100, 700]
 
 [interface]
 mode = \"touch\"
+system_pointers = true
 
 [jobs_window]
 position = [1200, 160]

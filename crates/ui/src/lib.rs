@@ -36,6 +36,7 @@ pub mod i18n;
 pub mod icons;
 mod mode;
 pub mod overlay;
+pub mod pointer;
 pub mod popup;
 #[cfg(feature = "testing")]
 pub mod testing;

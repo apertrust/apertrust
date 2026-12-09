@@ -125,6 +125,16 @@ page = "general"
 group = "interface"
 control = "segmented"
 
+# Whether the pointers are the system's shapes alone (decision 130), Apertrust drawing no
+# art of its own and the picker's badge staying the overlay's: for --conf and for diagnosis,
+# which --safe-mode sets for the run. On no page of Settings: a person's pointers follow
+# the system's own size and colours.
+[interface.system_pointers]
+owner = "app"
+kind = "boolean"
+default = false
+applies = "at-once"
+
 # The marker on every slider's track and the curve's handles (decision 75): a shape of
 # its own, the user's, not a theme's.
 [sliders.marker]

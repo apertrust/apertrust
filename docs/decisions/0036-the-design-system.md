@@ -43,6 +43,6 @@ How is the interface built so that its parts are reused, it can be themed and tr
 
 ## Consequences
 
-- `crates/ui` holds the components, the pointers (`apertrust_ui::pointer`, planned) and the gallery (`cargo run -p apertrust-ui --example gallery`); snapshots are reviewed like golden images.
+- `crates/ui` holds the components, the pointers (`apertrust_ui::pointer`) and the gallery (`cargo run -p apertrust-ui --example gallery`); snapshots are reviewed like golden images.
 - The app crate wires components to the session; it adds no component of its own.
 - Every new string needs its message in all three languages.

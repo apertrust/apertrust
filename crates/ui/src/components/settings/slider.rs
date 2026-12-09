@@ -50,6 +50,7 @@ use super::super::steps::Press;
 use super::super::value_field::ValueField;
 use super::super::{FieldLook, field_inset};
 use super::{body, dimmed, field_look};
+use crate::pointer::{self, Pointer};
 use crate::touch;
 use crate::{Translator, theme, translator};
 
@@ -402,7 +403,7 @@ impl<'a> Slider<'a> {
                 colour,
             );
             if enabled && value.hovered() {
-                ctx.set_cursor_icon(egui::CursorIcon::Text);
+                pointer::request(&ctx, Pointer::Text);
             }
             // Tab reaches the value too: it shows the ring, Space or Enter opening it.
             if value.has_focus() {

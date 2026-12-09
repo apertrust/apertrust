@@ -322,6 +322,9 @@ pub struct Settings {
     /// The display's profile, `display.profile`: `system`, or an ICC file's path
     /// (decision 26).
     pub display_profile: String,
+    /// Whether the pointers are the system's shapes alone, `interface.system_pointers`
+    /// (decision 130).
+    pub system_pointers: bool,
 }
 
 /// Help's settings (decision 97): `help.url`, where it opens the Apertrust Guide, hidden,
@@ -497,6 +500,7 @@ impl Default for Settings {
             import: Import::default(),
             help: Help::default(),
             display_profile: DISPLAY_PROFILE.default().to_owned(),
+            system_pointers: INTERFACE_SYSTEM_POINTERS.default(),
         }
     }
 }
@@ -599,6 +603,7 @@ impl Settings {
                 samples: store.get(&SAMPLES_RELEASE).map(|release| release as u32),
             },
             display_profile: store.get(&DISPLAY_PROFILE),
+            system_pointers: store.get(&INTERFACE_SYSTEM_POINTERS),
         }
     }
 
@@ -711,6 +716,9 @@ impl Settings {
         }
         if s.display_profile != was.display_profile {
             store.set(&DISPLAY_PROFILE, s.display_profile.clone());
+        }
+        if s.system_pointers != was.system_pointers {
+            store.set(&INTERFACE_SYSTEM_POINTERS, s.system_pointers);
         }
         if s.help.samples != was.help.samples {
             store.set(

@@ -336,6 +336,28 @@ fn the_keys_owner_for_the_next_escape_is_noted_last() {
     assert_eq!(offs(&mut harness), 0, "the picker stays on");
 }
 
+/// Rule 7: the pointer is settled after the window's edges have asked for theirs, which the
+/// frame's end does: with the pointer in the band inside the window's left edge, where the
+/// app draws the frame, the edge's resize pointer is the frame's and is taken within it, so
+/// the next `finish` finds nothing left over.
+#[test]
+fn the_pointer_is_settled_after_the_window_s_edges_ask_for_theirs() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().shell.caption_buttons = true;
+    harness.run();
+    harness.hover_at(egui::pos2(1.0, 300.0));
+    harness.run();
+    let shown = harness.output().platform_output.cursor_icon;
+    assert_eq!(shown, egui::CursorIcon::ResizeWest, "the edge asked");
+    // The pass's output is over, so put the shape the edge asked for where `finish` reads it:
+    // a request left in the context would then be the pointer shown.
+    harness
+        .ctx
+        .output_mut(|output| output.cursor_icon = egui::CursorIcon::ResizeWest);
+    let left_over = apertrust_ui::pointer::finish(&harness.ctx);
+    assert_eq!(left_over.pointer, None, "taken within the frame");
+}
+
 /// The dialogs inside the main window drawn after the panels, over the room the Toolbar
 /// left this frame: with the log window inside in Touch mode, the mode turned to Standard
 /// lowers the Toolbar, and the log's card, which takes the room below the Toolbar whatever

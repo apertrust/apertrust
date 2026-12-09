@@ -51,9 +51,10 @@ use apertrust_tools::{AdjustDef, ProcessingTool, Row};
 use apertrust_ui::components::keep_keys;
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{self, Grip, Overlay, Weight};
+use apertrust_ui::pointer::{self, Pointer, Resize};
 use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Mode, Translator};
-use eframe::egui::{self, CursorIcon, Key, PointerButton, Pos2, Rect, Response, Sense, pos2};
+use eframe::egui::{self, Key, PointerButton, Pos2, Rect, Response, Sense, pos2};
 use egui::accesskit::Role;
 
 use crate::pickers;
@@ -295,19 +296,25 @@ pub fn gestures(ui: &egui::Ui, response: &Response, on: &Adjusting<'_>) -> Vec<S
     });
     match press {
         Some(p) if p.last.is_some() && on.adjust.draws_line(p.secondary) => {
-            ctx.set_cursor_icon(CursorIcon::Crosshair);
+            pointer::request(ctx, Pointer::Precise { badge: None });
         }
         Some(Press {
             frame: Some(grab),
             secondary: false,
             ..
-        }) => ctx.set_cursor_icon(frame_pointer(grab)),
-        Some(p) if p.grabbed && !p.secondary => ctx.set_cursor_icon(CursorIcon::Move),
+        }) => {
+            pointer::request(ctx, frame_pointer(grab));
+        }
+        Some(p) if p.grabbed && !p.secondary => {
+            pointer::request(ctx, Pointer::Move);
+        }
         None if on.panning => {}
         None if over_frame.is_some() => {
-            ctx.set_cursor_icon(over_frame.map_or(CursorIcon::Default, frame_pointer));
+            pointer::request(ctx, over_frame.map_or(Pointer::Arrow, frame_pointer));
         }
-        None if over => ctx.set_cursor_icon(CursorIcon::Move),
+        None if over => {
+            pointer::request(ctx, Pointer::Move);
+        }
         Some(_) | None => {}
     }
     ctx.data_mut(|d| match press {
@@ -419,18 +426,18 @@ fn framed(marks: &[Mark], at: [f32; 2], border: [f32; 2]) -> Option<FrameGrab> {
 
 /// The pointer over what a press grabs of a frame, darktable's (`crop.c:1812-1840`): a
 /// resize pointer over a corner or an edge, the move pointer inside, the arrow outside.
-fn frame_pointer(grab: FrameGrab) -> CursorIcon {
+fn frame_pointer(grab: FrameGrab) -> Pointer {
     match grab {
-        FrameGrab::LEFT => CursorIcon::ResizeWest,
-        FrameGrab::TOP => CursorIcon::ResizeNorth,
-        FrameGrab::RIGHT => CursorIcon::ResizeEast,
-        FrameGrab::BOTTOM => CursorIcon::ResizeSouth,
-        FrameGrab::TOP_LEFT => CursorIcon::ResizeNorthWest,
-        FrameGrab::TOP_RIGHT => CursorIcon::ResizeNorthEast,
-        FrameGrab::BOTTOM_RIGHT => CursorIcon::ResizeSouthEast,
-        FrameGrab::BOTTOM_LEFT => CursorIcon::ResizeSouthWest,
-        FrameGrab::NONE => CursorIcon::Default,
-        _ => CursorIcon::Move,
+        FrameGrab::LEFT => Pointer::Resize(Resize::West),
+        FrameGrab::TOP => Pointer::Resize(Resize::North),
+        FrameGrab::RIGHT => Pointer::Resize(Resize::East),
+        FrameGrab::BOTTOM => Pointer::Resize(Resize::South),
+        FrameGrab::TOP_LEFT => Pointer::Resize(Resize::NorthWest),
+        FrameGrab::TOP_RIGHT => Pointer::Resize(Resize::NorthEast),
+        FrameGrab::BOTTOM_RIGHT => Pointer::Resize(Resize::SouthEast),
+        FrameGrab::BOTTOM_LEFT => Pointer::Resize(Resize::SouthWest),
+        FrameGrab::NONE => Pointer::Arrow,
+        _ => Pointer::Move,
     }
 }
 

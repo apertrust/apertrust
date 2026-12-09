@@ -846,6 +846,20 @@ fn render_stroked(icon: Icon, pixels: u32, points: f32, stroke: f32) -> Option<C
 
 /// Renders `tree` into `width` × `height` pixels, as large as fits in its proportions.
 fn rasterise(tree: &usvg::Tree, width: u32, height: u32) -> Option<ColorImage> {
+    let pixmap = render_pixmap(tree, width, height)?;
+    Some(ColorImage::from_rgba_premultiplied(
+        [width as usize, height as usize],
+        pixmap.data(),
+    ))
+}
+
+/// Renders `tree` into a new premultiplied pixmap of `width` × `height` pixels, as large as
+/// fits in its proportions; the pointers' art uses it too ([`crate::pointer`]).
+pub(crate) fn render_pixmap(
+    tree: &usvg::Tree,
+    width: u32,
+    height: u32,
+) -> Option<tiny_skia::Pixmap> {
     let mut pixmap = tiny_skia::Pixmap::new(width, height)?;
     let size = tree.size();
     let scale = (width as f32 / size.width()).min(height as f32 / size.height());
@@ -854,10 +868,7 @@ fn rasterise(tree: &usvg::Tree, width: u32, height: u32) -> Option<ColorImage> {
         tiny_skia::Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
-    Some(ColorImage::from_rgba_premultiplied(
-        [width as usize, height as usize],
-        pixmap.data(),
-    ))
+    Some(pixmap)
 }
 
 /// An SVG drawn in its own colours, never tinted: the app's full logo, whose files the app

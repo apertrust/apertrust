@@ -32,13 +32,13 @@
 use std::hash::Hash;
 
 use egui::{
-    CursorIcon, Frame, Id, Margin, Rect, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder, pos2,
-    vec2,
+    Frame, Id, Margin, Rect, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder, pos2, vec2,
 };
 
 use super::super::plate::undimmed_painter;
 use super::super::{IconButton, PathField, TextField, Variable, field_inset, keep_keys};
 use super::{body, field_look, paint_well};
+use crate::pointer::{self, Pointer, Resize};
 use crate::{Icon, theme};
 
 /// The lines a text area shows at rest, and the most it grows to by itself.
@@ -205,7 +205,7 @@ impl<'a> TextArea<'a> {
             }
             let offset = ui.data(|d| d.get_temp::<f32>(offset_id));
             if drag.hovered() || offset.is_some() {
-                ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
+                pointer::request(ui.ctx(), Pointer::Resize(Resize::Vertical));
             }
             // Held, where the pointer is; let go, where it was let go, though it moved on
             // in the same pass.

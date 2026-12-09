@@ -2285,6 +2285,7 @@ impl Open {
             if banded {
                 crate::window::resize_hover(ui.ctx(), band);
             }
+            crate::pointers::finish(ui.ctx());
         });
         crate::popups::show(&self.ctx, &*self.window);
         self.info.events.clear();
@@ -2573,8 +2574,10 @@ impl Open {
     /// Follows the main window's theme, mode and language, for the windows that stay open
     /// while Settings or View › Touch Mode changes them (the jobs and the log window); a
     /// dialog's own context is changed by the dialog itself, which the main window then
-    /// follows, so it is left alone.
+    /// follows, so it is left alone. Whether Apertrust's own pointers are allowed follows
+    /// for every window.
     fn follow_look(&mut self) {
+        crate::pointers::follow_art(&self.ctx, &self.main);
         if self.slot == Slot::Dialog {
             return;
         }
@@ -2698,6 +2701,7 @@ fn context(
     apertrust_ui::set_mode(&ctx, apertrust_ui::mode(from));
     apertrust_ui::components::set_marker(&ctx, apertrust_ui::components::marker(from));
     apertrust_ui::set_locale(&ctx, apertrust_ui::translator(from).locale());
+    crate::pointers::inherit(&ctx, from);
     ctx.options_mut(|o| {
         o.zoom_factor = from.zoom_factor();
         o.zoom_with_keyboard = false;

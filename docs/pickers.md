@@ -692,7 +692,7 @@ darktable's color picker utility (`src/libs/colorpicker.c`, in the darkroom's le
 | The Colour picker tool | The app's `colour_picker` module (planned) |
 | A one-shot pick: `Region::pressed`; `PhotoModeCommand::Once` | `apertrust-tools`' `pick`; the session's `session/pickers.rs` |
 | The label on the area and the overlay's badge, the fallback | `apertrust-ui`'s `overlay` (`Overlay::mark_label`, `icon` and `badge`) and the app's `pickers.rs` |
-| The precise pointer and its badge | `apertrust_ui::pointer`, asked for by `pickers.rs`, set by the app's `pointers.rs`; on the Mac through `apertrust_display::pointer` (decision 130, planned) |
+| The precise pointer and its badge | `apertrust_ui::pointer`, asked for by `pickers.rs`, settled by the app's `pointers.rs`; its badge in the pointer and, on the Mac, `apertrust_display::pointer` planned (decision 130) |
 | The colour's name | `apertrust-color` |
 
 ## Tests

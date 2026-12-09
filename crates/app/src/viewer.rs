@@ -29,6 +29,7 @@ use apertrust_ui::components::{
     Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
 };
 use apertrust_ui::overlay::Overlay;
+use apertrust_ui::pointer::{self, Pointer};
 use apertrust_ui::{Mode, Translator, components, popup, theme, tr, translator};
 use eframe::egui::{self, os::OperatingSystem};
 
@@ -901,11 +902,11 @@ pub fn pan_photo(
         let response = ui.interact(area, ui.scope_id().with("photo"), egui::Sense::DRAG);
         if response.dragged_by(egui::PointerButton::Primary) {
             moved += response.drag_delta();
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            pointer::request(ui.ctx(), Pointer::Hand { closed: true });
         } else if response.contains_pointer()
             && !components::dragging_other(ui.ctx(), Some(response.id))
         {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+            pointer::request(ui.ctx(), Pointer::Hand { closed: false });
         }
     }
     if ui.rect_contains_pointer(area) {
