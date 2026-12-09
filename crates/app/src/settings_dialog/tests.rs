@@ -24,17 +24,14 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::dialog_host;
 
-/// Each page has an icon of its own, drawn filled on the page shown: every page but Presets,
-/// whose lines have no filled form.
+/// Each page has an icon of its own.
 #[test]
-fn each_page_has_its_own_icon_and_its_filled_form() {
-    let icons: Vec<Icon> = Page::ALL.into_iter().map(page_icon).collect();
-    let distinct: std::collections::BTreeSet<&str> = icons.iter().map(|i| i.name()).collect();
+fn each_page_has_its_own_icon() {
+    let distinct: std::collections::BTreeSet<&str> = Page::ALL
+        .into_iter()
+        .map(|page| page_icon(page).name())
+        .collect();
     assert_eq!(distinct.len(), Page::ALL.len());
-    for (page, icon) in Page::ALL.into_iter().zip(icons) {
-        let filled = icon.filled() != icon;
-        assert_eq!(filled, page != Page::Presets, "{page:?}");
-    }
 }
 
 /// Settings takes a Storage view other than the one it shows and says it changed; the

@@ -738,8 +738,8 @@ impl Settings {
     }
 
     /// The page list: Find a setting at its top, then each page a line, its icon and its
-    /// name in a tool title's type, the shown one on a `raised` plate with its icon filled,
-    /// those that hold nothing yet dimmed, saying they come later, and never chosen; while
+    /// name in a tool title's type, the shown one on a `raised` plate with its icon in the
+    /// accent, those that hold nothing yet dimmed, saying they come later, and never chosen; while
     /// Find a setting holds something, those with no row that matches it dimmed too, but
     /// chosen still. A click, or ↑ and ↓ while a line has the focus, chooses one. Returns
     /// the page chosen.
@@ -805,13 +805,17 @@ impl Settings {
             if shown {
                 painter.rect_filled(rect, t.shape.radius_small, t.colors.raised);
             }
-            let icon = page_icon(page);
-            let icon = if shown { icon.filled() } else { icon };
+            // The page shown marks its icon in the accent, unless it is dimmed.
+            let icon_colour = if shown && enabled && found {
+                t.colors.accent_text
+            } else {
+                colour
+            };
             let at = pos2(rect.left() + PAGE_INSET, rect.center().y - icon_side / 2.0);
-            icon.paint(
+            page_icon(page).paint(
                 &painter,
                 Rect::from_min_size(at, vec2(icon_side, icon_side)),
-                colour,
+                icon_colour,
             );
             let text = painter.layout_no_wrap(name, font.clone(), colour);
             painter.galley(
@@ -1004,7 +1008,7 @@ fn page_id(page: Page) -> egui::Id {
     egui::Id::unique(("settings page", page.id()))
 }
 
-/// The icon before a page's name, drawn filled on the page shown (`Icon::filled`).
+/// The icon before a page's name.
 fn page_icon(page: Page) -> Icon {
     match page {
         Page::General => Icon::Settings,
