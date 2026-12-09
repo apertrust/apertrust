@@ -821,8 +821,9 @@ fn one_history_a_batch_that_changed_it_and_none_during_a_gesture() {
         set("nothing", ControlValue::Number(1.0), true),
     ]);
     assert_eq!(kinds(&events), ["failed", "values"]);
+    // An Undo and its Redo together leave the plan as it was: nothing rendered.
     let events = driven.run([Command::Undo, Command::Redo]);
-    assert_eq!(kinds(&events), ["values", "history", "frame"]);
+    assert_eq!(kinds(&events), ["values", "history"]);
     throughs.push(history(&events).through);
     assert!(throughs.is_sorted(), "{throughs:?}");
     assert_eq!(fold(&driven), edit(&driven));
@@ -3722,11 +3723,12 @@ fn the_eye_hides_a_tool_from_the_view_alone() {
 fn the_eye_on_an_untouched_tool_every_photo_runs_changes_nothing() {
     let path = scratch("history-eye-untouched");
     let mut driven = Driven::new(&[&Sample, &Soften]);
-    let opened = driven.open(&path);
+    driven.open(&path);
     let all = live_operations(&driven);
     let hidden = driven.run([hide("sample", true)]);
     assert!(state(&hidden, "sample").hidden);
-    assert!(frame(&driven.gpu, &hidden) == frame(&driven.gpu, &opened));
+    // The plan as it was: the frame shown stays, nothing rendered.
+    assert!(!framed(&hidden), "{hidden:?}");
     assert_eq!(live_operations(&driven), all);
     assert!(driven.writes().is_empty());
     assert!(!sidecar::path_for(&path).exists());
@@ -3832,15 +3834,15 @@ fn a_tool_the_end_leaves_not_applied_stays_out_when_hidden() {
     let path = scratch("history-eye-unapplied");
     let mut driven = Driven::new(DEFAULTS);
     let (_, ids) = opened_with_defaults(&mut driven, &path);
-    let balanced = driven.run([Command::GoTo { step: Some(ids[0]) }]);
-    let before = frame(&driven.gpu, &balanced);
+    driven.run([Command::GoTo { step: Some(ids[0]) }]);
     let planned = live_operations(&driven);
     assert!(!planned.contains(&"exposure"), "{planned:?}");
     let hidden = driven.run([hide("exposure", true)]);
     let exposure = state(&hidden, "exposure");
     assert!(exposure.hidden && !exposure.enabled);
     assert_eq!(live_operations(&driven), planned);
-    assert!(frame(&driven.gpu, &hidden) == before);
+    // The plan as it was: the frame shown stays, nothing rendered.
+    assert!(!framed(&hidden), "{hidden:?}");
     remove(&path);
 }
 

@@ -28,9 +28,10 @@ use apertrust_plugin::Format as Pixels;
 use apertrust_tools::testing::{self as tools, Sample};
 
 use super::*;
-use crate::gpu::{GpuContext, GpuOptions};
+use crate::gpu::GpuContext;
 use crate::session::open::{self, Metadata, Mosaic};
 use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
+use crate::testing::gpu;
 use crate::testing::{Hold, path_in};
 
 const TOOLS: &[&dyn ProcessingTool] = &[&Sample];
@@ -679,11 +680,6 @@ fn a_cancel_asked_between_photos_ends_the_preview_with_no_answer() {
         asked.get() > 1
     };
     assert_eq!(run.preview(cancelled), None);
-}
-
-fn gpu() -> GpuContext {
-    pollster::block_on(GpuContext::new(&GpuOptions::default()))
-        .expect("a GPU adapter, hardware or software")
 }
 
 fn synthetic(_: &Path) -> Result<(Metadata, Mosaic), SessionError> {

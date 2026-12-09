@@ -737,6 +737,10 @@ struct Display {
     published: usize,
     /// The commands the published frame includes.
     through: u64,
+    /// Where the frame published at Fit is in the photo, the fitted scale of the bounds
+    /// it was rendered for: bounds of another scale give a frame of the same size, its
+    /// plan the same, its place not. `None` until one is.
+    place: Option<FramePlace>,
 }
 
 impl Display {
@@ -767,6 +771,7 @@ impl Display {
                     size,
                     published: 1,
                     through: 0,
+                    place: None,
                 };
                 (display, true)
             }
@@ -1644,10 +1649,13 @@ impl Engine {
                 Ok(None) => {}
                 Err(error) => events.push(Event::Failed(error)),
             }
-        } else if turn.recount
+        }
+        if turn.recount
+            && !turn.published
             && let Some(display) = &self.display
         {
-            // The frame shown, counted again for what it was not counted for.
+            // The frame shown, where no new frame was, counted again for what it was not
+            // counted for.
             let buffer = display.buffers[display.published].clone();
             let (size, through) = ([display.size.0, display.size.1], display.through);
             self.count(&buffer, size, through, &mut events);

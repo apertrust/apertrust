@@ -65,6 +65,8 @@ struct Client {
     session: Session,
     wakes: mpsc::Receiver<()>,
     frames: Vec<Sample>,
+    /// The last command a frame or the values include ([`told`]).
+    told: u64,
     /// The Exposure tool's Exposure as the session last reported it.
     exposure: Option<f32>,
     /// The export job started by the command of this number, once added, and whether it
@@ -78,13 +80,16 @@ impl Client {
     fn pump(&mut self, timeout: Duration) -> Result<()> {
         let _ = self.wakes.recv_timeout(timeout);
         for event in self.session.events() {
+            self.told = self.told.max(told(&event));
             match event {
                 Event::Opened(_) => self.opened = true,
-                Event::Frame(frame) => self.frames.push(Sample {
-                    through: frame.through,
-                    latency_ms: frame.latency_ms,
-                    render_ms: frame.timings.wall_ms,
-                }),
+                Event::Frame(frame) => {
+                    self.frames.push(Sample {
+                        through: frame.through,
+                        latency_ms: frame.latency_ms,
+                        render_ms: frame.timings.wall_ms,
+                    });
+                }
                 Event::Values(values) => {
                     let control = values
                         .tools
@@ -207,6 +212,7 @@ fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Optio
         session,
         wakes,
         frames: Vec::new(),
+        told: 0,
         exposure: None,
         export: None,
         opened: false,
@@ -254,9 +260,7 @@ fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Optio
         last = client.change(next_ev());
         client.pump(options.interval)?;
     }
-    client.until("warm-up frame", |c| {
-        c.frames.last().is_some_and(|f| f.through >= last)
-    })?;
+    client.until("warm-up change", |c| c.told >= last)?;
 
     let (mut alone, mut beside) = (Vec::new(), Vec::new());
     let (mut export_alone, mut export_beside) = (Vec::new(), Vec::new());
@@ -268,9 +272,7 @@ fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Optio
             last = client.change(next_ev());
             wait_until(&mut client, paced + options.interval * k)?;
         }
-        client.until("frame", |c| {
-            c.frames.last().is_some_and(|f| f.through >= last)
-        })?;
+        client.until("change", |c| c.told >= last)?;
         let frames = client.frames_in(after, last);
         let latencies: Vec<f64> = frames.iter().map(|f| f.latency_ms).collect();
         let render: Vec<f64> = frames.iter().map(|f| f.render_ms).collect();
@@ -302,9 +304,7 @@ fn measure(photo: &Path, folder: &Path, options: &Options, engine: engine::Optio
             wait_until(&mut client, start + options.interval * changes)?;
         }
         let ms = start.elapsed().as_secs_f64() * 1e3;
-        client.until("frame", |c| {
-            c.frames.last().is_some_and(|f| f.through >= last)
-        })?;
+        client.until("change", |c| c.told >= last)?;
         // The export's command is one of those after `after`; its frames are the changes'.
         let frames = client.frames_in(after, last);
         let latencies: Vec<f64> = frames.iter().map(|f| f.latency_ms).collect();
@@ -339,6 +339,40 @@ fn wait_until(client: &mut Client, at: Instant) -> Result<()> {
             return Ok(());
         }
         client.pump(at - now)?;
+    }
+}
+
+/// The commands `event` tells the session has applied, where it is a frame or the values:
+/// a batch whose plan is the one shown renders no frame, as one ending on the value shown
+/// or a tool turned on at its defaults may, but still tells its values.
+#[deny(
+    clippy::wildcard_enum_match_arm,
+    reason = "each event decided here by name (decision 119)"
+)]
+pub(crate) fn told(event: &Event) -> u64 {
+    match event {
+        Event::Frame(frame) => frame.through,
+        Event::Values(values) => values.through,
+        Event::OpenPreview(_)
+        | Event::Opened(_)
+        | Event::Scopes(_)
+        | Event::Picker { .. }
+        | Event::PhotoMode { .. }
+        | Event::Saved { .. }
+        | Event::Job { .. }
+        | Event::Export { .. }
+        | Event::ExportPreview { .. }
+        | Event::Summary { .. }
+        | Event::Library(_)
+        | Event::Cache(_)
+        | Event::History(_)
+        | Event::Selection(_)
+        | Event::View(_)
+        | Event::Batch(_)
+        | Event::Rating(_)
+        | Event::Metadata(_)
+        | Event::Rated { .. }
+        | Event::Failed(_) => 0,
     }
 }
 

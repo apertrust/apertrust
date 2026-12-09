@@ -27,10 +27,7 @@ use apertrust_tools::processing::white_balance::WhiteBalance;
 use super::*;
 use crate::session::outbox::Drain;
 
-pub(super) fn gpu() -> GpuContext {
-    pollster::block_on(GpuContext::new(&GpuOptions::default()))
-        .expect("a GPU adapter, hardware or software")
-}
+pub(super) use crate::testing::gpu;
 
 /// The build the tests' sessions record in the edits they write.
 pub(super) const BUILD: &str = "0.4.0+12~g1a2b3c4";
@@ -363,6 +360,11 @@ pub(super) fn reset(control: &str) -> Command {
         tool: "sample".to_owned(),
         control: control.to_owned(),
     }
+}
+
+/// Whether `events` hold a frame.
+pub(super) fn framed(events: &[Event]) -> bool {
+    events.iter().any(|e| matches!(e, Event::Frame(_)))
 }
 
 pub(super) fn frame(gpu: &GpuContext, events: &[Event]) -> Vec<u8> {

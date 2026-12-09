@@ -26,10 +26,10 @@ use apertrust_tools::testing::{self as tools, Sample};
 
 use super::*;
 use crate::export::export_at;
-use crate::gpu::GpuOptions;
 use crate::jobs::{JobEvent, JobId, Progress, Queue, State};
 use crate::session::open::{self, Metadata, Mosaic};
 use crate::session::{Command, Session, SessionError, TEST_WAIT, TestCommand, ViewOptions};
+use crate::testing::gpu;
 use crate::testing::{darktable_title, path_in, sidecar_title};
 
 /// The build the tests' sessions record.
@@ -40,11 +40,6 @@ const TOOLS: &[&dyn ProcessingTool] = &[&Sample];
 
 /// The tools a warp's test edits with: Rotate and perspective's rotation warps.
 const WARPING: &[&dyn ProcessingTool] = &[&RotateAndPerspective];
-
-fn gpu() -> GpuContext {
-    pollster::block_on(GpuContext::new(&GpuOptions::default()))
-        .expect("a GPU adapter, hardware or software")
-}
 
 /// The tools crate's synthetic photo, whatever the path, as the session's tests load
 /// it, or the wide one for a raw called `wide.ARW` ([`photo`]); one called `broken.ARW`
