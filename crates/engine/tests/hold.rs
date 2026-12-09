@@ -20,12 +20,15 @@
 //! held frame is a fresh render at the held scale, padded or not, bit for bit, and the
 //! release a fresh fitted render; the hold restarts outside the band, moves its region at
 //! its size where the first geometry reads past it, and falls back where it alone passes the
-//! budget, holding beside a fitted plan already past it.
+//! budget, holding beside a fitted plan already past it. The zoomed view's detail holds
+//! too: at 100% and between Fit and 100%, its steps keep its copy or its downscale, its
+//! frame a fresh detail's at the scale held, at 100% the zoom's.
 
 mod common;
 
 use common::raw::Raw;
 
+use apertrust_engine::detail::Results;
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{
     self, DOWNSCALE, Hold, Holding, Instance, Limits, Pipe, Pipeline, Plan, REGION,
@@ -342,4 +345,143 @@ fn a_step_that_moves_neither_the_scale_nor_the_region_holds_nothing() {
     let plan = step(&raw, &mut holding, &pipeline, &stepped, &Limits::NONE);
     assert!(!plan.fitting.unwrap().held);
     assert_eq!(holding.scale(), None);
+}
+
+/// The detail at `scale` of `region` over `fitted`'s source for `instances`: today's plan,
+/// or through a hold `hold`'s.
+fn detail_plan(
+    raw: &Raw,
+    fitted: &Pipeline,
+    instances: &[Instance],
+    (region, scale): ([u32; 4], f64),
+    hold: Option<Hold>,
+) -> Plan {
+    let (source, _) = fitted.detail_source().expect("the viewport's source");
+    let after = pipeline::detail_instances(instances, fitted.plan());
+    let (image, pipe) = (raw.image(), Pipe::Detail { region, scale });
+    let desc = source.desc();
+    match hold {
+        Some(hold) => pipeline::plan_held(&after, &image, desc, pipe, &Limits::NONE, hold),
+        None => pipeline::plan(&after, &image, desc, pipe, &Limits::NONE),
+    }
+    .unwrap()
+}
+
+/// `plan`'s detail pipeline over `fitted`'s source, `old` updated or a new one, with the
+/// whole-image results `results` holds, rendered: its pixels and its passes.
+fn detail(
+    gpu: &GpuContext,
+    fitted: &Pipeline,
+    results: &mut Results,
+    (plan, instances): (Plan, &[Instance]),
+    old: Option<Pipeline>,
+) -> (Pipeline, Vec<&'static str>) {
+    let (source, key) = fitted.detail_source().expect("the viewport's source");
+    let after = pipeline::detail_instances(instances, fitted.plan());
+    let image = plan.image.clone();
+    let budget = Limits::NONE.budget;
+    let planned = results.plan(
+        plan,
+        key,
+        &after,
+        &image,
+        &Limits::NONE,
+        budget,
+        None,
+        Some(fitted),
+    );
+    let (plan, rounds) = planned.unwrap();
+    assert!(rounds.operations().is_empty(), "no whole-image results");
+    let mut pipeline = pollster::block_on(results.pipeline(gpu, plan, source, old)).unwrap();
+    let timings = pipeline.render(gpu).unwrap();
+    (
+        pipeline,
+        timings.passes.iter().map(|(name, _)| *name).collect(),
+    )
+}
+
+/// The key of `plan`'s start, its last cache point: the detail's copy or downscale.
+fn start_key(plan: &Plan) -> u64 {
+    plan.operations[*plan.cached.last().expect("a start")].key
+}
+
+#[test]
+fn a_held_detail_keeps_its_start_and_is_a_fresh_detail_at_the_scale_held() {
+    let (gpu, raw) = (gpu(), photo());
+    for middle in [false, true] {
+        for scale in [1.0, 0.5] {
+            let case = format!("middle {middle}, at {scale}");
+            let first = instances(&raw, 1.0, middle, 0.0);
+            let mut fitted =
+                pollster::block_on(Pipeline::new(&gpu, fitted(&raw, &first), raw.upload(&gpu)))
+                    .unwrap();
+            fitted.render(&gpu).unwrap();
+            // The middle half of the output at the zoom's scale.
+            let size = (fitted.plan().extent()).map(|side| (f64::from(side) * scale) as u32);
+            let at = ([size[0] / 4, size[1] / 4, size[0] / 2, size[1] / 2], scale);
+            let mut results = Results::default();
+            let today = detail_plan(&raw, &fitted, &first, at, None);
+            let (mut pipeline, _) = detail(&gpu, &fitted, &mut results, (today, &first), None);
+            let mut holding = Holding::default();
+            let mut kept = None;
+            let mut last = None;
+            for k in 1..=5 {
+                let stepped = instances(&raw, 1.0 + 0.1 * k as f32, middle, 0.0);
+                let today = detail_plan(&raw, &fitted, &stepped, at, None);
+                let plan_at = |hold| Ok(detail_plan(&raw, &fitted, &stepped, at, Some(hold)));
+                let plan = holding.plan(true, Some(pipeline.plan()), today, &Limits::NONE, plan_at);
+                let fitting = plan.fitting.unwrap();
+                assert!(fitting.held, "{case}, step {k}");
+                if scale == 1.0 {
+                    assert_eq!(fitting.scale, 1.0, "{case}: the zoom's scale");
+                }
+                let key = start_key(&plan);
+                if k > 1 {
+                    assert_eq!(Some(key), kept, "{case}, step {k}: the start's key");
+                }
+                kept = Some(key);
+                let ran;
+                (pipeline, ran) = detail(
+                    &gpu,
+                    &fitted,
+                    &mut results,
+                    (plan.clone(), &stepped),
+                    Some(pipeline),
+                );
+                // The first step pads the region; every later one starts after the start,
+                // the engine's `region` copy cutting the first region from it.
+                if k > 1 {
+                    let starts = (ran.iter())
+                        .filter(|name| [REGION.name, DOWNSCALE.name, "main_region"].contains(name));
+                    assert_eq!(starts.count(), 1, "{case}, step {k}: {ran:?}");
+                }
+                last = Some((plan, stepped));
+            }
+            let (plan, stepped) = last.unwrap();
+            let shown = pipeline.output().download(&gpu).unwrap();
+            // At the scale held with the region the first geometry reads, unpadded; at 100%
+            // the zoom's own, today's plan.
+            let tight = (plan.operations.iter())
+                .rfind(|op| op.id == REGION.name)
+                .map_or(plan.fitting.unwrap().region, |op| op.output_desc.region());
+            let hold = Hold {
+                scale: plan.fitting.unwrap().scale,
+                region: Some(tight),
+            };
+            let mut fresh = vec![detail_plan(&raw, &fitted, &stepped, at, Some(hold))];
+            if scale == 1.0 {
+                fresh.push(detail_plan(&raw, &fitted, &stepped, at, None));
+            }
+            for plan in fresh {
+                let (fresh, _) = detail(
+                    &gpu,
+                    &fitted,
+                    &mut Results::default(),
+                    (plan, &stepped),
+                    None,
+                );
+                assert_eq!(shown, fresh.output().download(&gpu).unwrap(), "{case}");
+            }
+        }
+    }
 }

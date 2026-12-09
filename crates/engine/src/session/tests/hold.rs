@@ -16,7 +16,8 @@
 
 //! A geometry drag's hold of the fitted viewport through the session (decision 16): its
 //! frames at the scale on screen as it starts, which they carry in their place, until the
-//! drag's release, its cancel, another command, a resize or another photo ends it.
+//! drag's release, its cancel, another command, a resize or another photo ends it; zoomed,
+//! the detail's hold beside it, its frames at the zoom's scale, until the release.
 
 use apertrust_tools::processing::rotate_and_perspective::{ASHIFT, RotateAndPerspective};
 
@@ -56,6 +57,11 @@ fn fitted(events: &[Event], bounds: (u32, u32)) -> f64 {
 fn held(driven: &Driven) -> Option<f64> {
     let open = driven.engine.open.as_ref().expect("a photo open");
     open.viewport.holding.scale()
+}
+
+fn detail_held(driven: &Driven) -> Option<f64> {
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    open.viewport.detail_holding.scale()
 }
 
 #[test]
@@ -157,10 +163,173 @@ fn a_render_that_fails_still_ends_the_hold() {
     remove(&path);
 }
 
+#[test]
+fn a_geometry_drag_zoomed_holds_the_fitted_scale_and_the_detail_s_until_the_release() {
+    let path = scratch("hold-zoomed");
+    let mut driven = Driven::new(HOLDING);
+    driven.open(&path);
+    driven.run([Command::View(View {
+        scale: ViewScale::Factor(1.0),
+        centre: [0.5, 0.5],
+    })]);
+    let mut events = driven.run([rotate(1.0, true)]);
+    events.extend(driven.settle());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let on_screen = fitted(&events, BOUNDS);
+    assert_eq!(placed(&events).scale, 1.0, "the detail's frame");
+    for degrees in [2.0, 3.0] {
+        let mut events = driven.run([rotate(degrees, false)]);
+        events.extend(driven.settle());
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert_ne!(fitted(&events, BOUNDS), on_screen, "the drag moves it");
+        assert_eq!(placed(&events).scale, 1.0, "{degrees}°: the detail's frame");
+        assert_eq!(
+            held(&driven),
+            Some(on_screen),
+            "{degrees}°: the fitted scale"
+        );
+        assert_eq!(detail_held(&driven), Some(1.0), "{degrees}°: the detail's");
+    }
+    // The release where the drag stopped, which changes nothing, ends both.
+    let mut events = driven.run([rotate(3.0, true)]);
+    events.extend(driven.settle());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!((held(&driven), detail_held(&driven)), (None, None));
+    assert_eq!(placed(&events).scale, 1.0, "the detail's frame");
+    remove(&path);
+}
+
+#[test]
+fn a_geometry_drag_zoomed_near_the_budget_holds_nothing_that_tiles_or_passes_it() {
+    // At a budget the drag's unheld pipelines just fit, the held fitted plan's headroom
+    // would take it past the budget beside the detail, and an untiled fitted pipeline
+    // would tile: each step falls back to the plans it holds, tiled only where they are,
+    // and the detail's hold counts in the budget beside them (decisions 16 and 99). The
+    // fitted viewport untiled, and tiled as on a GPU that binds less than demosaic's image.
+    for binding in [None, Some(TILING_BINDING)] {
+        near_the_budget(binding);
+    }
+}
+
+/// A binding under the synthetic photo's demosaic image, 84×62 pixels of 16 bytes, and over
+/// the fitted viewport's and the detail's images.
+const TILING_BINDING: u64 = 64 << 10;
+
+fn near_the_budget(binding: Option<u64>) {
+    let case = format!("binding {binding:?}");
+    let zoomed = Command::View(View {
+        scale: ViewScale::Factor(1.0),
+        centre: [0.5, 0.5],
+    });
+    let paths = ["hold-budget", "hold-budget-small"].map(scratch);
+    let bound = |mut driven: Driven| {
+        if let Some(binding) = binding {
+            driven.engine.limits.binding = binding;
+        }
+        driven
+    };
+    let mut sized = bound(Driven::new(HOLDING));
+    sized.open(&paths[0]);
+    sized.run([zoomed.clone()]);
+    // The most the unheld pipelines take at any of the drag's values, and what the held
+    // ones take.
+    let mut budget = 0;
+    for degrees in [2.0, 3.0, 1.0] {
+        let mut events = sized.run([rotate(degrees, true)]);
+        events.extend(sized.settle());
+        assert!(failures(&events).is_empty(), "{case}: {events:?}");
+        let (fitted, Some(detail), reserved) = taken(&sized) else {
+            panic!("{case}: a detail at {degrees}°");
+        };
+        budget = budget.max(reserved + fitted + detail);
+    }
+    let tiles = |driven: &Driven| {
+        let open = driven.engine.open.as_ref().expect("a photo open");
+        let plan = open.viewport.pipeline.as_ref().expect("a pipeline").plan();
+        plan.tiled.is_some()
+    };
+    assert_eq!(tiles(&sized), binding.is_some(), "{case}");
+    let events = sized.run([rotate(2.0, false)]);
+    assert!(failures(&events).is_empty(), "{case}: {events:?}");
+    assert!(held(&sized).is_some(), "{case}");
+    let (fitted, Some(detail), reserved) = taken(&sized) else {
+        panic!("{case}: a detail held");
+    };
+    assert!(
+        reserved + fitted + detail > budget,
+        "{case}: the held plans pass it"
+    );
+    let mut small = bound(Driven::within(HOLDING, budget));
+    small.open(&paths[1]);
+    small.run([zoomed]);
+    small.run([rotate(1.0, true)]);
+    for degrees in [2.0, 3.0] {
+        let mut events = small.run([rotate(degrees, false)]);
+        events.extend(small.settle());
+        assert!(
+            failures(&events).is_empty(),
+            "{case}, {degrees}°: {events:?}"
+        );
+        assert_eq!(
+            placed(&events).scale,
+            1.0,
+            "{case}, {degrees}°: the detail's frame"
+        );
+        assert_eq!(held(&small), None, "{case}, {degrees}°");
+        assert_eq!(tiles(&small), binding.is_some(), "{case}, {degrees}°");
+        let (fitted, Some(detail), reserved) = taken(&small) else {
+            panic!("{case}, {degrees}°: a detail");
+        };
+        assert!(reserved + fitted + detail <= budget, "{case}, {degrees}°");
+    }
+    for path in &paths {
+        remove(path);
+    }
+}
+
+#[test]
+fn a_geometry_drag_below_100_holds_the_detail_at_the_photo_s_corner() {
+    // Below 100% the rounding of the detail's stage sizes from an extent that moves would
+    // move its scale at each step: held, its stages are at the zoom's scale itself, which
+    // its frame carries, and its region, at the photo's right and bottom edges, lies
+    // inside them, so each step holds.
+    let zoom = 0.7;
+    let path = scratch("hold-corner");
+    let mut driven = Driven::new(HOLDING);
+    driven.open(&path);
+    driven.run([Command::View(View {
+        scale: ViewScale::Factor(zoom),
+        centre: [1.0, 1.0],
+    })]);
+    let mut events = driven.run([rotate(1.0, true)]);
+    events.extend(driven.settle());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let scale = f64::from(zoom);
+    assert_eq!(placed(&events).scale, scale, "the detail's frame");
+    for degrees in [1.5, 2.0, 2.5, 3.0] {
+        let mut events = driven.run([rotate(degrees, false)]);
+        events.extend(driven.settle());
+        assert!(failures(&events).is_empty(), "{degrees}°: {events:?}");
+        let place = placed(&events);
+        assert_eq!(place.scale, scale, "{degrees}°: the detail's frame");
+        let [x, y, width, height] = place_region(&driven);
+        let image = pipeline::at_scale(place.extent, scale);
+        assert_eq!([x + width, y + height], image, "{degrees}°: at the corner");
+        assert_eq!(detail_held(&driven), Some(scale), "{degrees}°");
+    }
+    remove(&path);
+}
+
+/// The region of the output image at its scale the detail last rendered.
+fn place_region(driven: &Driven) -> [u32; 4] {
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    open.viewport.detail.as_ref().expect("a detail").region
+}
+
 /// What a drag's step did, to compare two drags by: the scale its last frame is at, the
-/// hold after it, the passes each of its frames ran, and whether it rebuilt the fitted
+/// holds after it, the passes each of its frames ran, and whether it rebuilt the fitted
 /// pipeline.
-type Stepped = (f64, Option<f64>, Vec<Vec<&'static str>>, bool);
+type Stepped = (f64, Option<f64>, Option<f64>, Vec<Vec<&'static str>>, bool);
 
 /// The fitted pipeline's output buffer, which a rebuild replaces.
 fn built(driven: &Driven) -> wgpu::Buffer {
@@ -198,7 +367,7 @@ fn drag_at(view: View, again: bool) -> Vec<Stepped> {
             .collect();
         let rebuilt = built(&driven) != before;
         let place = placed(&events).scale;
-        steps.push((place, held(&driven), ran, rebuilt));
+        steps.push((place, held(&driven), detail_held(&driven), ran, rebuilt));
     }
     remove(&path);
     steps
@@ -209,37 +378,60 @@ fn a_view_sent_again_unchanged_keeps_a_drag_s_hold() {
     // A client sends its view again, unchanged, as the photo's extent moves at each step of
     // a geometry drag: it moves nothing, so each step holds, keeps the downscale and its
     // buffers, just as without it (decision 16).
-    let view = View::default();
-    let alone = drag_at(view, false);
-    for (k, (_, fitted, ran, rebuilt)) in alone.iter().enumerate() {
-        assert!(fitted.is_some(), "step {k}: held");
-        if k > 0 {
-            let downscaled = (ran.iter().flatten())
-                .any(|name| *name == pipeline::DOWNSCALE.name || *name == "main_region");
-            assert!(!downscaled, "step {k}: the downscale kept: {ran:?}");
-            assert!(!rebuilt, "step {k}: no rebuild");
+    let views = [
+        View::default(),
+        View {
+            scale: ViewScale::Factor(1.0),
+            centre: [0.5, 0.5],
+        },
+    ];
+    for view in views {
+        let case = format!("{:?}", view.scale);
+        let alone = drag_at(view, false);
+        for (k, (_, fitted, _, ran, rebuilt)) in alone.iter().enumerate() {
+            assert!(fitted.is_some(), "{case}, step {k}: held");
+            if k > 0 {
+                let downscaled = (ran.iter().flatten())
+                    .any(|name| *name == pipeline::DOWNSCALE.name || *name == "main_region");
+                assert!(!downscaled, "{case}, step {k}: the downscale kept: {ran:?}");
+                assert!(!rebuilt, "{case}, step {k}: no rebuild");
+            }
         }
+        assert_eq!(drag_at(view, true), alone, "{case}");
     }
-    assert_eq!(drag_at(view, true), alone);
 }
 
 #[test]
 fn a_view_that_moves_ends_a_drag_s_hold() {
-    // A zoom in with a drag's step: it moves the view, so it ends the hold.
-    let path = scratch("hold-moved");
-    let mut driven = Driven::new(HOLDING);
-    driven.open(&path);
-    driven.run([rotate(1.0, true)]);
-    let events = driven.run([rotate(2.0, false)]);
-    assert!(failures(&events).is_empty(), "{events:?}");
-    assert!(held(&driven).is_some());
+    // A zoom in or out, or a pan, with a drag's step moves the view, so it ends both holds.
+    let fit = View::default();
     let at_100 = View {
         scale: ViewScale::Factor(1.0),
         centre: [0.5, 0.5],
     };
-    let mut events = driven.run([rotate(2.5, false), Command::View(at_100)]);
-    events.extend(driven.settle());
-    assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(held(&driven), None);
-    remove(&path);
+    let panned = View {
+        centre: [0.3, 0.4],
+        ..at_100
+    };
+    for (from, to) in [(fit, at_100), (at_100, fit), (at_100, panned)] {
+        let case = format!("{from:?} to {to:?}");
+        let path = scratch("hold-moved");
+        let mut driven = Driven::new(HOLDING);
+        driven.open(&path);
+        driven.run([Command::View(from)]);
+        driven.run([rotate(1.0, true)]);
+        let mut events = driven.run([rotate(2.0, false)]);
+        events.extend(driven.settle());
+        assert!(failures(&events).is_empty(), "{case}: {events:?}");
+        assert!(held(&driven).is_some(), "{case}");
+        let mut events = driven.run([rotate(2.5, false), Command::View(to)]);
+        events.extend(driven.settle());
+        assert!(failures(&events).is_empty(), "{case}: {events:?}");
+        assert_eq!(
+            (held(&driven), detail_held(&driven)),
+            (None, None),
+            "{case}"
+        );
+        remove(&path);
+    }
 }

@@ -41,8 +41,8 @@ pub(super) struct Planning<'a> {
     pub(super) limits: &'a Limits,
     pub(super) regions: Option<&'a Regions>,
     pub(super) as_region: Option<AsRegion>,
-    /// Whether a geometry drag holds the fitted viewport's scale, padding its first region
-    /// and giving the buffers after its downscale headroom (decision 16).
+    /// Whether a geometry drag holds the fitted viewport's or the detail's scale, padding
+    /// its first region and giving the buffers after its start headroom (decision 16).
     pub(super) held: bool,
 }
 
@@ -89,10 +89,12 @@ pub(super) fn build(
                 .map_or(region, |at_size| at_size.input_region()),
         ),
         (Pipe::Detail { region, .. }, None) => Some(region),
-        (
-            Pipe::Export | Pipe::Resampled(_) | Pipe::Tile { .. } | Pipe::Detail { .. },
-            Some(regions),
-        ) => Some(regions.region),
+        (Pipe::Export | Pipe::Resampled(_) | Pipe::Tile { .. }, Some(regions)) => {
+            Some(regions.region)
+        }
+        // A detail's start writes the first region padded through a geometry drag, which
+        // the engine's `region` copy then cuts (decision 16).
+        (Pipe::Detail { .. }, Some(regions)) => Some(regions.first),
     };
     // Below 1, a detail's region is at its scale, and the raw stage, or the copy from
     // demosaic's image, makes the region at full resolution its footprints cover
@@ -250,7 +252,7 @@ pub(super) fn build(
     }
     builder.resample(ordered.len())?;
     let mut plan = builder.plan;
-    if let (Pipe::Viewport { .. }, Some(regions)) = (pipe, regions) {
+    if let (Pipe::Viewport { .. } | Pipe::Detail { .. }, Some(regions)) = (pipe, regions) {
         plan.fitting = Some(Fitting {
             scale: regions.fitted,
             region: regions.first,

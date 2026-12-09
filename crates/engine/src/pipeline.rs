@@ -64,8 +64,8 @@ use regions::{
     region_tiles, regions, viewport_split, viewport_tiles, within,
 };
 pub(crate) use regions::{
-    SMALLEST_TILE, at_scale, detail_bytes, fit, fit_scale, fitted_beside, reads_the_whole_image,
-    runs, split, takes_a_first_round,
+    SMALLEST_TILE, at_scale, detail_bytes, detail_within, fit, fit_scale, fitted_beside,
+    reads_the_whole_image, runs, split, takes_a_first_round,
 };
 #[cfg(test)]
 pub(crate) use still::{EDITING_QUIET, TEST_BAND_BYTES};

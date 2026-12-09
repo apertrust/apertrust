@@ -332,8 +332,8 @@ pub struct Plan {
     /// earlier one at full resolution (decision 15). Empty at the start in a tile whose
     /// input is past it; `None` in every other plan.
     pub resample: Option<Range<usize>>,
-    /// In the fitted viewport with geometry, its scale and the region its downscale
-    /// writes, held or not (decision 16); `None` in every other plan.
+    /// In the fitted viewport or the detail with geometry, its scale and the region its
+    /// start writes, held or not (decision 16); `None` in every other plan.
     pub fitting: Option<Fitting>,
 }
 
@@ -871,11 +871,12 @@ pub(crate) fn plan_as(
     planned(instances, image, input, pipe, limits, as_region, None)
 }
 
-/// [`plan`] of the fitted viewport `pipe` through a geometry drag (decision 16;
-/// `docs/engine.md`, Drags): every stage at `hold`'s scale in place of the fitted one, the
-/// downscale writing the first region padded ([`Hold::region`]), and the buffers after it
+/// [`plan`] of the fitted viewport or the detail `pipe` through a geometry drag (decision
+/// 16; `docs/engine.md`, Drags): every stage at `hold`'s scale in place of the fitted
+/// one, or the detail's, the start, the viewport's downscale or the detail's copy or
+/// downscale, writing the first region padded ([`Hold::region`]), and the buffers after it
 /// a quarter larger on each side. Its [`Plan::fitting`] says whether the hold took: only
-/// with geometry, and only in the viewport pipe; any other plan is [`plan`]'s.
+/// with geometry, and only in those pipes; any other plan is [`plan`]'s.
 ///
 /// [`plan`]: fn@plan
 pub fn plan_held(
@@ -899,7 +900,7 @@ fn planned(
     as_region: Option<AsRegion>,
     hold: Option<Hold>,
 ) -> Result<Plan, PlanError> {
-    let hold = hold.filter(|_| matches!(pipe, Pipe::Viewport { .. }));
+    let hold = hold.filter(|_| matches!(pipe, Pipe::Viewport { .. } | Pipe::Detail { .. }));
     let mut ordered: Vec<&Instance> = instances.iter().collect();
     ordered.sort_by(|a, b| {
         a.operation

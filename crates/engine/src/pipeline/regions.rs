@@ -57,8 +57,9 @@ pub(super) fn detail_tiles(at: &Planning, whole: &Plan) -> Result<Option<Plan>, 
         origin: [0, 0],
         ..made
     };
+    // With geometry, the region its start writes, padded through a geometry drag.
     let (start, output) = match regions {
-        Some(regions) => (regions.region, regions.start.scaled),
+        Some(regions) => (regions.first, regions.start.scaled),
         None => {
             let fitted = detail_fitted(made.extent, scale, at.as_region);
             (region, at_scale(made.extent, fitted))
@@ -182,6 +183,19 @@ pub(crate) fn reads_the_whole_image(pass: &Pass) -> bool {
 pub(crate) fn detail_bytes(detail: &Plan) -> u64 {
     let (_, output) = detail.output();
     detail.bytes() - detail.input.buffer_size() + 2 * output.buffer_size()
+}
+
+/// The limits a zoomed view's detail, planned as `detail`, is held within beside the
+/// fitted plan `fitted` through a geometry drag (decision 16): what the budget leaves it
+/// beside `fitted`, so both holds' headroom counts in decision 99's one budget, counted as
+/// [`Plan::bytes`] counts a plan: its input, the fitted pipeline's image it reads in place,
+/// added back, and its pair of display buffers, of `detail`'s output, which a held one
+/// shares, taken off.
+pub(crate) fn detail_within(fitted: &Plan, detail: &Plan, limits: &Limits) -> Limits {
+    let (_, output) = detail.output();
+    let budget = (limits.budget + detail.input.buffer_size())
+        .saturating_sub(fitted.bytes() + 2 * output.buffer_size());
+    Limits { budget, ..*limits }
 }
 
 /// The limits an untiled fitted viewport's plan, `fitted`, is planned again within beside
@@ -333,14 +347,14 @@ pub(super) struct Regions {
     /// for an RGBA input, a tile's after a split, the input's stage.
     pub(super) start: Extent,
     /// The scale its stages are sized at, before an export's resample: the fitted
-    /// viewport's, or through a geometry drag the scale held (decision 16).
+    /// viewport's or the detail's, or through a geometry drag the scale held (decision 16).
     pub(super) fitted: f64,
     /// The region of it the first of them reads: what demosaic makes, a tile copies, or
     /// the viewport's downscale is cut to.
     pub(super) region: [u32; 4],
-    /// The region of it the viewport's downscale writes: `region`, or through a
-    /// geometry drag's hold that region padded ([`padded`]), from which the engine's
-    /// `region` copy cuts `region` (decision 16).
+    /// The region of it the viewport's downscale, or the detail's copy or downscale,
+    /// writes: `region`, or through a geometry drag's hold that region padded
+    /// ([`padded`]), from which the engine's `region` copy cuts `region` (decision 16).
     pub(super) first: [u32; 4],
     /// The pipe's output region at its scale: the whole output, a tile, or the
     /// viewport's frame.
@@ -495,11 +509,16 @@ pub(super) fn regions(
         ),
         Pipe::Tile { region, resample } => (1.0, resample.map_or(1.0, |r| r.scale), region),
         // Every stage at the scale the fitted viewport of the detail's size has them,
-        // where one has it (`detail_fitted`; decision 99).
-        Pipe::Detail { region, scale } => {
-            let operations = detail_scale(extent, scale, as_region);
-            (detail_fitted(extent, scale, as_region), operations, region)
-        }
+        // where one has it (`detail_fitted`; decision 99); through a geometry drag, the
+        // hold's, which the session gives as the zoom's own, so its start's key stays
+        // (decision 16).
+        Pipe::Detail { region, scale } => match hold {
+            Some(hold) => (hold.scale, hold.scale as f32, region),
+            None => {
+                let operations = detail_scale(extent, scale, as_region);
+                (detail_fitted(extent, scale, as_region), operations, region)
+            }
+        },
         // Through a geometry drag, the scale held, which its operations see as it is, so
         // the keys before the first geometry stay as the output's extent moves (decision
         // 16); otherwise the fitted scale, which they see as the output's width rounded.
@@ -701,9 +720,12 @@ pub(super) fn regions(
             stage_full,
         );
     }
-    // Through a geometry drag, the viewport's downscale writes the first region padded.
+    // Through a geometry drag, the viewport's downscale, or the detail's copy or
+    // downscale, writes the first region padded.
     let first = match (pipe, hold) {
-        (Pipe::Viewport { .. }, Some(hold)) => padded(wanted, at(start).scaled, hold.region),
+        (Pipe::Viewport { .. } | Pipe::Detail { .. }, Some(hold)) => {
+            padded(wanted, at(start).scaled, hold.region)
+        }
         _ => wanted,
     };
     Ok(Some(Regions {

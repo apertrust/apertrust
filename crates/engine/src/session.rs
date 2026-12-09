@@ -1630,8 +1630,7 @@ impl Engine {
         // rerun a whole-image round of the detail; any other batch renders a detail a drag
         // left pending: the gesture's end, its cancel or any other command (decision 99),
         // but `FreeMemory` alone, which would drop it as soon as rendered (decision 122).
-        let dragging =
-            turn.gesture_only && (self.open.as_ref()).is_some_and(|o| o.gesture.is_some());
+        let dragging = self.dragging(turn.gesture_only);
         turn.render |= !dragging && !turn.free_only && self.detail_pending();
         // Any other batch ends a geometry drag's hold, rendering at the fitted scale
         // (decision 16).

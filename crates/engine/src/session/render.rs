@@ -36,7 +36,7 @@ use crate::edit;
 use crate::gpu::Submissions;
 use crate::pipeline::{self, Pipe, Pipeline, Plan, Trimmed};
 use crate::raw_histogram;
-use crate::view::{FramePlace, ViewScale};
+use crate::view::FramePlace;
 
 /// How many turns try to render a frame left at manual mode's exposure, once the raw's
 /// histogram is counted after a failure, before it is left as it is (decision 87).
@@ -94,8 +94,10 @@ pub(super) struct Viewport {
     pub(super) zoom_peak: u64,
     /// The tools whose binding failed at the last render, each reported once.
     pub(super) failing: BTreeSet<&'static str>,
-    /// The fitted viewport's scale held through a geometry drag at Fit (decision 16).
+    /// The fitted viewport's scale held through a geometry drag (decision 16).
     pub(super) holding: pipeline::Holding,
+    /// The detail's, its scale the zoom's, through a geometry drag past Fit (decision 16).
+    pub(super) detail_holding: pipeline::Holding,
 }
 
 /// The open photo's raw histogram's failure, and the stale frame it leaves (decision 87):
@@ -177,7 +179,8 @@ impl Engine {
         let Some(since) = self.view.overview_behind else {
             return events;
         };
-        let rendered = self.render(since, false, &mut events);
+        // As the drag's step it follows, while the gesture is under way.
+        let rendered = self.render(since, self.dragging(true), &mut events);
         self.view.answer(&rendered, &mut events, 0);
         match rendered {
             Ok(Some(frame)) => events.push(Event::Frame(frame)),
@@ -415,11 +418,23 @@ impl Engine {
         (self.open.as_ref()).is_some_and(|open| open.histogram.stale_frame)
     }
 
+    /// Whether a render answering a batch, `gesture_only` where it held a gesture's changes
+    /// alone, answers a drag's step: the gesture still under way. Zoomed, a change that would
+    /// rerun a whole-image round then leaves the detail pending (decision 99), and a geometry
+    /// drag holds its scale (decision 16). The fitted frame a detail went out without
+    /// follows such a batch's render.
+    pub(super) fn dragging(&self, gesture_only: bool) -> bool {
+        gesture_only && (self.open.as_ref()).is_some_and(|open| open.gesture.is_some())
+    }
+
     /// Whether a geometry drag's hold is under way (decision 16): a batch that is not the
     /// gesture's changes alone then renders, so the release renders sharp at the fitted
     /// scale though it changes nothing, as at the last step's value.
     pub(super) fn holds(&self) -> bool {
-        (self.open.as_ref()).is_some_and(|open| open.viewport.holding.scale().is_some())
+        (self.open.as_ref()).is_some_and(|open| {
+            let viewport = &open.viewport;
+            viewport.holding.scale().is_some() || viewport.detail_holding.scale().is_some()
+        })
     }
 
     /// After a refresh's `events`, as published, the open photo's stale frame settled
@@ -475,6 +490,7 @@ impl Engine {
         // 16).
         if !dragging && let Some(open) = &mut self.open {
             open.viewport.holding = pipeline::Holding::default();
+            open.viewport.detail_holding = pipeline::Holding::default();
         }
         let (Some(open), Some((width, height))) = (&mut self.open, self.size) else {
             return Ok(None);
@@ -498,20 +514,20 @@ impl Engine {
         open.viewport.failing = failing;
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
         let mut plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits)?;
-        // A geometry drag's step at Fit holds the scale and pads the first region; any other
-        // render ends the hold (decision 16).
-        let holding = dragging && self.view.zoom.normalized().scale == ViewScale::Fit;
+        // A geometry drag's step holds the fitted scale and pads the first region, at Fit
+        // and zoomed; any other render ends the hold (decision 16). The plan it holds is
+        // kept for a detail beside it to fall back to.
+        let unheld = dragging.then(|| plan.clone());
         let (sensor, previous) = (open.raw.sensor, open.viewport.pipeline.as_ref());
         let plan_at =
             |hold| pipeline::plan_held(&bound.instances, &live, sensor, pipe, &limits, hold);
         plan = (open.viewport.holding).plan(
-            holding,
+            dragging,
             previous.map(Pipeline::plan),
             plan,
             &limits,
             plan_at,
         );
-        let held = (plan.fitting).and_then(|fitting| fitting.held.then_some(fitting.scale));
         let extent = plan.extent();
         // Zoomed past Fit, the detail's plan of the region the view shows at the scale it
         // renders, over the fitted pipeline's demosaic image, or in a tiled viewport the raw
@@ -564,11 +580,20 @@ impl Engine {
                 || pipeline::detail_bytes(planned),
                 |d| d.results.counted_beside(planned),
             );
+            // A held plan the detail takes past the budget, where the plan it holds stays
+            // within it, gives way to that one, tiled or not: a hold never tiles the
+            // viewport nor passes the budget beside the detail (decision 16).
+            let over = |fitted: &Plan| fitted.bytes() + own > limits.budget;
+            if let Some(unheld) = unheld.filter(|unheld| over(&plan) && !over(unheld)) {
+                tracing::debug!(target: "pipe", "hold: falls back to the fitted plan: with the detail's {:.0} MiB it passes the budget", pipeline::mebibytes(own));
+                open.viewport.holding = pipeline::Holding::default();
+                plan = unheld;
+            }
             let beside = pipeline::fitted_beside(&plan, own, &limits);
             let tiled = beside.and_then(|within| {
                 pipeline::plan(instances, image, open.raw.sensor, pipe, &within).ok()
             });
-            if let Some(tiled) = tiled.filter(|tiled| tiled.tiled.is_some()) {
+            if let Some((tiled, within)) = tiled.zip(beside).filter(|(t, _)| t.tiled.is_some()) {
                 tracing::debug!(
                     target: "memory",
                     "zoom: the fitted pipeline tiles, giving up demosaic's full-resolution image: {:.0} MiB with the detail's {:.0} MiB passes the {:.0} MiB budget",
@@ -576,10 +601,17 @@ impl Engine {
                     pipeline::mebibytes(own),
                     pipeline::mebibytes(limits.budget)
                 );
-                plan = tiled;
+                // Held as the untiled plan was, within what the detail leaves.
+                let previous = open.viewport.pipeline.as_ref().map(Pipeline::plan);
+                let plan_at = |hold| {
+                    pipeline::plan_held(instances, image, open.raw.sensor, pipe, &within, hold)
+                };
+                plan = (open.viewport.holding).plan(dragging, previous, tiled, &within, plan_at);
                 detail = plan_detail(&plan);
             }
         }
+        // The fitted scale held through a geometry drag, which the frame carries.
+        let held = (plan.fitting).and_then(|fitting| fitting.held.then_some(fitting.scale));
         let detail = match detail {
             Ok(detail) => detail,
             Err(why) => {
@@ -587,6 +619,33 @@ impl Engine {
                 None
             }
         };
+        // The instances the detail runs over its source, for its whole-image results.
+        let after = pipeline::detail_instances(&bound.instances, &plan);
+        // Through a geometry drag the detail holds its stages at the zoom's scale itself,
+        // which the rounding of their sizes would move at each step below 100%, and pads its
+        // first region, so its copy or downscale stays, and its region, placed at that scale,
+        // lies inside them at the photo's edges; any other render ends the hold (decision
+        // 16). It holds within what the budget leaves it beside the fitted plan, so both
+        // holds' headroom counts in decision 99's one budget.
+        let detail = detail.map(|(region, scale, planned)| {
+            let within = pipeline::detail_within(&plan, &planned, &limits);
+            let source = planned.input;
+            let detail = Pipe::Detail { region, scale };
+            let plan_at = |hold: pipeline::Hold| {
+                let hold = pipeline::Hold { scale, ..hold };
+                pipeline::plan_held(&after, &live, source, detail, &limits, hold)
+            };
+            let previous = (open.viewport.detail.as_ref()).map(|kept| kept.pipeline.plan());
+            let holding = &mut open.viewport.detail_holding;
+            (
+                region,
+                scale,
+                holding.plan(dragging, previous, planned, &within, plan_at),
+            )
+        });
+        if detail.is_none() {
+            open.viewport.detail_holding = pipeline::Holding::default();
+        }
         // At Fit, the detail kept is the first to go where it takes the fitted pipeline past
         // the budget, the results it keeps parked before it; going back past Fit builds it
         // again.
@@ -615,8 +674,6 @@ impl Engine {
                 open.viewport.detail = None;
             }
         }
-        // The instances the detail runs over its source, for its whole-image results.
-        let after = pipeline::detail_instances(&bound.instances, &plan);
         let probing = probe
             .then(|| {
                 let image = &live;

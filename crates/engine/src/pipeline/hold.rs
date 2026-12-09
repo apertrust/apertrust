@@ -14,13 +14,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! A geometry drag's hold of the fitted viewport (decision 16; `docs/engine.md`, Drags):
-//! the scale on screen kept while the fitted scale stays within [`BAND`] of it, and the
-//! downscale's first region padded ([`padded`]), so a step whose first geometry reads
-//! inside it keeps the downscale through its key; the buffers after the downscale a
-//! quarter larger on each side ([`headroom`]), so a step whose images grow is taken in
-//! place. [`Holding`] decides each step's plan, which the session and `apertrust-cli
-//! preview --change` both use.
+//! A geometry drag's hold of the fitted viewport and of the zoomed view's detail
+//! (decision 16; `docs/engine.md`, Drags): the scale on screen kept while the fitted
+//! scale stays within [`BAND`] of it, and the first region the start writes padded
+//! ([`padded`]), the fitted viewport's downscale or the detail's copy or downscale, so a
+//! step whose first geometry reads inside it keeps the start through its key; the buffers
+//! after the start a quarter larger on each side ([`headroom`]), so a step whose images
+//! grow is taken in place. A held detail's stages are at the zoom's scale itself, which the
+//! rounding of their sizes would otherwise move at each step. [`Holding`] decides each
+//! step's plan, which the session and `apertrust-cli preview --change` both use.
 
 use apertrust_plugin::ImageDesc;
 
@@ -35,35 +37,37 @@ pub const BAND: [f64; 2] = [0.8, 1.1];
 /// held scale, about 150 pixels at 2400 (decision 16).
 const MARGIN_SHARE: u32 = 16;
 
-/// How much larger, on each side, the buffers after a held plan's downscale are than the
+/// How much larger, on each side, the buffers after a held plan's start are than the
 /// images it writes in them (decision 16): the most the band lets an image grow by.
 const HEADROOM: f64 = 1.25;
 
-/// How a geometry drag plans the fitted viewport (decision 16): [`plan_held`]'s argument.
+/// How a geometry drag plans the fitted viewport or the detail (decision 16):
+/// [`plan_held`]'s argument.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Hold {
-    /// The scale every stage is sized at, in place of the fitted one.
+    /// The scale every stage is sized at, in place of the fitted one, or the detail's.
     pub scale: f64,
-    /// The padded first region the last held plan's downscale wrote at `scale`, kept
+    /// The padded first region the last held plan's start wrote at `scale`, kept
     /// while it holds the region the first operation after the raw stage reads; `None`
     /// where the hold starts, or restarts, and the region is padded afresh.
     pub region: Option<[u32; 4]>,
 }
 
-/// The fitted viewport's scale and the region its downscale writes, with geometry
-/// ([`Plan::fitting`]; decision 16).
+/// The fitted viewport's or the detail's scale and the region its start writes, with
+/// geometry ([`Plan::fitting`]; decision 16).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fitting {
-    /// The scale its stages are sized at: the fitted scale, or a hold's.
+    /// The scale its stages are sized at: the fitted scale, or the detail's, or a hold's.
     pub scale: f64,
-    /// The region of the developed image at `scale` its downscale writes, x, y, width
-    /// and height: the first region, padded where held.
+    /// The region of the developed image at `scale` its start writes, x, y, width and
+    /// height: the first region, padded where held.
     pub region: [u32; 4],
     /// Whether a hold planned it.
     pub held: bool,
 }
 
-/// The hold of a live fitted viewport, step by step through a geometry drag (decision 16).
+/// The hold of a live fitted viewport, or of its detail, step by step through a geometry
+/// drag (decision 16).
 #[derive(Debug, Default)]
 pub struct Holding {
     hold: Option<Hold>,
@@ -81,7 +85,7 @@ impl Holding {
     /// - a hold under way goes on at its scale while `fitted`'s stays within [`BAND`] of
     ///   it, and restarts at `fitted`'s otherwise;
     /// - with none, one starts where `fitted` changes `previous`'s scale or the region its
-    ///   downscale writes, at `previous`'s scale, the one on screen, where `fitted`'s lies
+    ///   start writes, at `previous`'s scale, the one on screen, where `fitted`'s lies
     ///   within the band of it, else at `fitted`'s; a drag that changes neither keeps
     ///   `fitted`;
     /// - the plan `plan_at` makes for the hold is taken where it held, binds within
@@ -147,14 +151,15 @@ impl Holding {
             self.hold = None;
             return fitted;
         }
-        let region = held.fitting.map(|fitting| fitting.region);
+        // The scale and region it holds are the held plan's: a detail's `plan_at` sizes its
+        // stages at the zoom's scale.
+        let (scale, region) = held
+            .fitting
+            .map_or((hold.scale, None), |f| (f.scale, Some(f.region)));
         if self.hold.is_none_or(|kept| kept.region != region) {
-            tracing::debug!(target: "pipe", "hold: scale {:.4}, the downscale's region {region:?}", hold.scale);
+            tracing::debug!(target: "pipe", "hold: scale {scale:.4}, the start's region {region:?}");
         }
-        self.hold = Some(Hold {
-            scale: hold.scale,
-            region,
-        });
+        self.hold = Some(Hold { scale, region });
         held
     }
 }
@@ -165,13 +170,13 @@ fn within_band(fitted: f64, held: f64) -> bool {
     (BAND[0]..=BAND[1]).contains(&ratio)
 }
 
-/// The region a held plan's downscale writes (decision 16), x, y, width and height of a
+/// The region a held plan's start writes (decision 16), x, y, width and height of a
 /// stage of `stage` pixels at the held scale, holding `tight`, the region the first
 /// operation after the raw stage reads, its first geometry's taps included:
 ///
 /// - `kept`, the last held plan's, where it still holds `tight`;
 /// - else `kept` moved, its size kept, to be centred on `tight`, its corner on the grid
-///   where the stage allows, so the downscale's buffer stays;
+///   where the stage allows, so the start's buffer stays;
 /// - else, or with none kept, `tight` grown on each side by a sixteenth of the stage's
 ///   longer side, each edge snapped outward to [`GRID`] and clipped to the stage.
 pub(super) fn padded(tight: [u32; 4], stage: [u32; 2], kept: Option<[u32; 4]>) -> [u32; 4] {
@@ -202,15 +207,16 @@ pub(super) fn padded(tight: [u32; 4], stage: [u32; 2], kept: Option<[u32; 4]>) -
 }
 
 /// A held plan's headroom (decision 16): every working buffer only operations after the
-/// downscale write, and the edit cache, made a quarter larger on each side than the image
-/// it was made for, so a step whose images grow within the band is taken in place. The
-/// edit cache is at least as large as the largest of them, whose buffer it copies whole.
-/// What the plan's operations use of each, `work_used` and `edit_used`, is unchanged.
+/// start write, its last cache point, the fitted viewport's downscale or the detail's copy
+/// or downscale, and the edit cache, made a quarter larger on each side than the image it
+/// was made for, so a step whose images grow within the band is taken in place. The edit
+/// cache is at least as large as the largest of them, whose buffer it copies whole. What
+/// the plan's operations use of each, `work_used` and `edit_used`, is unchanged.
 pub(super) fn headroom(plan: &mut Plan) {
-    let Some(downscale) = (plan.operations.iter()).rposition(|op| op.id == DOWNSCALE.name) else {
+    let Some(&start) = plan.cached.last() else {
         return;
     };
-    let (before, after) = plan.operations.split_at(downscale + 1);
+    let (before, after) = plan.operations.split_at(start + 1);
     let writes = |ops: &[PlannedOperation], index: usize| {
         ops.iter().any(|op| op.output == Buffer::Work(index))
     };
