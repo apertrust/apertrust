@@ -78,6 +78,21 @@ pub trait Operation: Send + Sync {
         false
     }
 
+    /// How many pixels past its right and bottom edges each tile of such a first round
+    /// reads, at the pipe's scale, so that each result its whole-image passes place at a
+    /// tile's pixel is computed in that tile from pixels it holds (decision 15): 1, the
+    /// default, a grid sample's next node, as the tone equalizer's; for Tones its widest
+    /// cell. Asked with what `prepare` is given in the untiled plan, whose
+    /// [`ImageContext::whole_image`] of `input` the round's tiles cut.
+    fn first_round_overlap(
+        &self,
+        _params: &ParamValues,
+        _image: &ImageContext,
+        _input: &ImageDesc,
+    ) -> u32 {
+        1
+    }
+
     /// Whether the viewport computes the whole-image results `params` prepare at full
     /// resolution (decision 15), for an operation whose estimate is not scale-invariant,
     /// as haze removal's is: where it can, the planner then gives `prepare` the

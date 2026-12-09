@@ -116,19 +116,56 @@ fn the_sliders_stay_out_of_the_whole_image_passes() {
 }
 
 /// The whole-image passes cover the whole image at the pipe's scale, whatever region the
-/// pipe asks for: the same passes for any region.
+/// pipe asks for: the same passes for any region, but for the size of the input `grid`
+/// reads, in its words 14 and 15 after the ramps, which every other pass holds as zeros.
 #[test]
 fn the_whole_image_passes_do_not_depend_on_the_region() {
     let region = prepare(&Shifts::default(), &ImageDesc::rgba(1500, 1000), WHOLE);
     let all = prepare(&Shifts::default(), &ImageDesc::rgba(6000, 4000), WHOLE);
+    let input = SHIFTS_SIZE + RAMPS_SIZE + 4 * 14;
+    let words = |pass: &Pass| {
+        let word = |at: usize| u32::from_le_bytes(pass.params[at..at + 4].try_into().unwrap());
+        [word(input), word(input + 4)]
+    };
     let whole = |p: &Prepared| {
         p.passes[..p.passes.len() - 1]
             .iter()
-            .map(|pass| (pass.params.clone(), pass.size))
+            .map(|pass| {
+                let mut params = pass.params.clone();
+                params[input..input + 8].fill(0);
+                (params, pass.size)
+            })
             .collect::<Vec<_>>()
     };
     assert_eq!(whole(&region), whole(&all));
     assert_eq!(region.scratch, all.scratch);
+    for (prepared, size) in [(&region, [1500, 1000]), (&all, [6000, 4000])] {
+        for pass in &prepared.passes {
+            let expected = if pass.entry_point == "grid" {
+                size
+            } else {
+                [0, 0]
+            };
+            assert_eq!(words(pass), expected, "{}", pass.entry_point);
+        }
+    }
+}
+
+/// The overlap an export's first-round tiles take is the widest cell: one where a cell is
+/// a pixel, two where the grid is finer than the image or each cell is two pixels
+/// exactly, and more as the cells widen.
+#[test]
+fn the_overlap_is_the_widest_cell_less_a_pixel() {
+    for (whole, overlap) in [
+        ([1024, 683], 1),
+        ([300, 200], 2),
+        ([2048, 1366], 2),
+        ([6000, 4000], 7),
+        ([9504, 6336], 11),
+        ([6336, 9504], 11),
+    ] {
+        assert_eq!(super::overlap(whole), overlap, "{whole:?}");
+    }
 }
 
 #[test]

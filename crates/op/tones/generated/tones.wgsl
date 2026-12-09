@@ -65,8 +65,8 @@ struct GuideParams_std140_0
     @align(4) feathering_0 : f32,
     @align(16) floor_0 : f32,
     @align(4) limit_0 : f32,
-    @align(8) pad0_0 : u32,
-    @align(4) pad1_0 : u32,
+    @align(8) input_width_0 : u32,
+    @align(4) input_height_0 : u32,
     @align(16) luminance_0 : vec4<f32>,
     @align(16) a_0 : vec4<f32>,
     @align(16) b_0 : vec4<f32>,
@@ -379,8 +379,8 @@ struct GuideParams_0
      feathering_0 : f32,
      floor_0 : f32,
      limit_0 : f32,
-     pad0_0 : u32,
-     pad1_0 : u32,
+     input_width_0 : u32,
+     input_height_0 : u32,
      luminance_0 : vec4<f32>,
      a_0 : vec4<f32>,
      b_0 : vec4<f32>,
@@ -832,8 +832,8 @@ fn _S129( _S130 : ptr<function, DiffPair_vectorx3Cfloatx2C3x3E_0>,  _S131 : ptr<
     _S136.value4_0.feathering_0 = (*_S134).feathering_0;
     _S136.value4_0.floor_0 = (*_S134).floor_0;
     _S136.value4_0.limit_0 = (*_S134).limit_0;
-    _S136.value4_0.pad0_0 = (*_S134).pad0_0;
-    _S136.value4_0.pad1_0 = (*_S134).pad1_0;
+    _S136.value4_0.input_width_0 = (*_S134).input_width_0;
+    _S136.value4_0.input_height_0 = (*_S134).input_height_0;
     _S136.value4_0.luminance_0 = (*_S134).luminance_0;
     _S136.value4_0.a_0 = (*_S134).a_0;
     _S136.value4_0.b_0 = (*_S134).b_0;
@@ -1820,23 +1820,53 @@ fn grid(@builtin(global_invocation_id) id_1 : vec3<u32>)
     {
         return;
     }
-    var _S235 : u32 = _S231.width_1;
     var sx_0 : f32 = f32(_S231.width_1) / f32(_S233);
     var sy_0 : f32 = f32(_S231.height_1) / f32(_S231.grid_height_0);
     var x0_0 : f32 = f32(_S232) * sx_0;
     var x1_0 : f32 = f32(_S232 + u32(1)) * sx_0;
-    var _S236 : u32 = id_1.y;
-    var y0_0 : f32 = f32(_S236) * sy_0;
-    var y1_0 : f32 = f32(_S236 + u32(1)) * sy_0;
-    var _S237 : u32 = u32(floor(x0_0));
-    var _S238 : u32 = min(u32(ceil(x1_0)), _S231.width_1);
-    var _S239 : u32 = min(u32(ceil(y1_0)), _S231.height_1);
-    var py_0 : u32 = u32(floor(y0_0));
+    var _S235 : u32 = id_1.y;
+    var y0_0 : f32 = f32(_S235) * sy_0;
+    var y1_0 : f32 = f32(_S235 + u32(1)) * sy_0;
+    var px0_0 : u32 = u32(floor(x0_0));
+    var _S236 : u32 = min(u32(ceil(x1_0)), _S231.width_1);
+    var py0_0 : u32 = u32(floor(y0_0));
+    var _S237 : u32 = min(u32(ceil(y1_0)), _S231.height_1);
+    var _S238 : u32 = params_0.pass_0.origin_x_0;
+    var _S239 : u32 = params_0.pass_0.origin_y_0;
+    if((px0_0 < (params_0.pass_0.origin_x_0)))
+    {
+        _S234 = true;
+    }
+    else
+    {
+        _S234 = (py0_0 < _S239);
+    }
+    if(_S234)
+    {
+        _S234 = true;
+    }
+    else
+    {
+        _S234 = (_S236 > (_S238 + _S231.input_width_0));
+    }
+    if(_S234)
+    {
+        _S234 = true;
+    }
+    else
+    {
+        _S234 = (_S237 > (_S239 + _S231.input_height_0));
+    }
+    if(_S234)
+    {
+        return;
+    }
+    var py_0 : u32 = py0_0;
     var sum_6 : f32 = 0.0f;
     var weight_0 : f32 = 0.0f;
     loop
     {
-        if((py_0 < _S239))
+        if((py_0 < _S237))
         {
         }
         else
@@ -1845,10 +1875,10 @@ fn grid(@builtin(global_invocation_id) id_1 : vec3<u32>)
         }
         var _S240 : u32 = py_0 + u32(1);
         var _S241 : f32 = min(y1_0, f32(_S240)) - max(y0_0, f32(py_0));
-        var px_0 : u32 = _S237;
+        var px_0 : u32 = px0_0;
         loop
         {
-            if((px_0 < _S238))
+            if((px_0 < _S236))
             {
             }
             else
@@ -1857,7 +1887,7 @@ fn grid(@builtin(global_invocation_id) id_1 : vec3<u32>)
             }
             var _S242 : u32 = px_0 + u32(1);
             var w_0 : f32 = (min(x1_0, f32(_S242)) - max(x0_0, f32(px_0))) * _S241;
-            var _S243 : f32 = floored_0(dot(input_0[py_0 * _S235 + px_0].xyz, _S231.luminance_0.xyz), &(_S231));
+            var _S243 : f32 = floored_0(dot(input_0[(py_0 - _S239) * _S231.input_width_0 + px_0 - _S238].xyz, _S231.luminance_0.xyz), &(_S231));
             var sum_7 : f32 = sum_6 + w_0 * _S243;
             var weight_1 : f32 = weight_0 + w_0;
             px_0 = _S242;
@@ -1867,7 +1897,7 @@ fn grid(@builtin(global_invocation_id) id_1 : vec3<u32>)
         py_0 = _S240;
     }
     var _S244 : f32 = floored_0(sum_6 / weight_0, &(_S231));
-    cells_0[_S236 * _S233 + _S232] = _S244;
+    cells_0[_S235 * _S233 + _S232] = _S244;
     return;
 }
 

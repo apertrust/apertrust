@@ -152,6 +152,24 @@ impl Operation for Tones {
             image.whole_image(input),
         ))
     }
+
+    /// The grid's one pass that reads the input writes only the cells whose pixels its
+    /// tile holds, and the rest read only scratch: an export's first round runs it in
+    /// each tile, each cell computed whole by the tile holding its first pixel
+    /// (decision 15; `docs/tools/tones.md`, How it works).
+    fn tiles_whole_image_passes(&self, _params: &ParamValues) -> bool {
+        true
+    }
+
+    /// The widest cell, so that tile holds all of a cell's pixels.
+    fn first_round_overlap(
+        &self,
+        _params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> u32 {
+        setup::overlap(image.whole_image(input))
+    }
 }
 
 #[cfg(test)]

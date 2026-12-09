@@ -236,6 +236,9 @@ pub struct PlannedOperation {
     /// Whether the operation said an export may run its whole-image passes in a first
     /// round of tiles ([`Operation::tiles_whole_image_passes`]; decision 15).
     pub tiles_whole_image_passes: bool,
+    /// How far past its right and bottom edges each tile of that first round reads
+    /// ([`Operation::first_round_overlap`]; decision 15): 1 for every operation but Tones.
+    pub first_round_overlap: u32,
     /// In the viewport pipe, its whole-image passes and their key, which a render skips
     /// while the operation's scratch holds their result (decision 15); `None` without
     /// them, and in an export, whose rounds of tiles hold the result by construction.

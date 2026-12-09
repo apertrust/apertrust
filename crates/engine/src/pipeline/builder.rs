@@ -621,6 +621,7 @@ impl Builder {
         )?;
         let planned = self.plan.operations.last_mut().expect("just pushed");
         planned.tiles_whole_image_passes = operation.tiles_whole_image_passes(&params);
+        planned.first_round_overlap = operation.first_round_overlap(&params, &context, &input);
         planned.window = context.window;
         planned.full_resolution = full_resolution.map(|full| full.buffer);
         if let (Some(full), Some(whole)) = (full_resolution, &mut planned.whole_image) {
@@ -907,6 +908,7 @@ impl Builder {
             extent: self.stage,
             key,
             tiles_whole_image_passes: false,
+            first_round_overlap: 1,
             whole_image,
             full_resolution: None,
             window: None,
