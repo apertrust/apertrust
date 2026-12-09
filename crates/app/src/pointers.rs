@@ -199,7 +199,8 @@ fn refresh(ctx: &egui::Context, platform: Platform, scale: f32) {
 /// from the system's pointer where it was read (`docs/gui.md`, The pointer's size and
 /// Pointer art). The box is the system's, its pixels following the scale, but on the Mac,
 /// in points, and on Windows, step 1's box at the scale, which Windows enlarges by its
-/// pointer size itself; the palette the arrow's colours, else the platform's default, its
+/// pointer size itself, its own box, `CursorBaseSize` at the scale, kept as the one it draws
+/// in for the overlay's badge; the palette the arrow's colours, else the platform's default, its
 /// shadow Windows' setting, the one platform that adds none to a custom pointer, and none
 /// elsewhere; art off where the style cannot be painted.
 fn environment(platform: Platform, scale: f32, source: &Source) -> PointerEnv {
@@ -212,6 +213,12 @@ fn environment(platform: Platform, scale: f32, source: &Source) -> PointerEnv {
         Platform::Wayland | Platform::X11 if *at > 0.0 => system.size / at * scale,
         Platform::Windows | Platform::Wayland | Platform::X11 | Platform::None => default.size,
     };
+    let drawn = match platform {
+        Platform::Windows if *at > 0.0 => Some(system.size / at * scale),
+        Platform::Mac | Platform::Windows | Platform::Wayland | Platform::X11 | Platform::None => {
+            None
+        }
+    };
     let rgba = |[r, g, b, a]: [u8; 4]| Color32::from_rgba_unmultiplied(r, g, b, a);
     let (fill, outline) = system.colours.map_or(
         (default.palette.fill, default.palette.outline),
@@ -219,6 +226,7 @@ fn environment(platform: Platform, scale: f32, source: &Source) -> PointerEnv {
     );
     PointerEnv {
         size,
+        drawn,
         palette: Palette {
             fill,
             outline,

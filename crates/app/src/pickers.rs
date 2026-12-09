@@ -59,7 +59,7 @@ use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
 use apertrust_ui::pointer::{self, Badge, Pointer, Side};
 use apertrust_ui::touch::{self, Secondary};
-use apertrust_ui::{Icon, Mode, Translator, theme};
+use apertrust_ui::{Icon, Mode, Translator};
 use eframe::egui::{
     self, Color32, Key, Modifiers, Pos2, Rect, Role, Sense, Vec2, WidgetInfo, pos2, vec2,
 };
@@ -1256,21 +1256,26 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
     if reset {
         commands.push(PhotoModeCommand::Reset);
     }
-    // The crosshair, the move pointer over a corner a press would take and while an area
-    // is dragged.
+    // The precise pointer with its badge, the move pointer over a corner a press would take
+    // and while an area is dragged. In Touch mode a finger has no pointer to carry the
+    // badge, so the overlay draws it.
     let corner = pos.is_some_and(|pos| on_corner(on, pos));
     let area_dragged = drag.is_some_and(|press| matches!(press.drag, Drag::Area { .. }));
+    let env = pointer::env(&ctx);
+    let mut badge_in_pointer = false;
     if area_dragged || (!on.panning && response.hovered() && corner) {
         pointer::request(&ctx, Pointer::Move);
     } else if !on.panning && (response.hovered() || drag.is_some()) {
         let side = pos.map_or_else(Side::default, |pos| {
-            Overlay::badge_side(&theme(&ctx), pos, on.area)
+            env.badge_side(pos, on.area, ctx.pixels_per_point())
         });
         let badge = Badge {
             icon: on.badge,
             side,
         };
-        pointer::request(&ctx, Pointer::Precise { badge: Some(badge) });
+        let badge = (!touch).then_some(badge);
+        let shown = pointer::request(&ctx, Pointer::Precise { badge });
+        badge_in_pointer = shown.badge_in_pointer;
     }
     // The keys and screen readers' actions, while the node has the focus.
     let (mut region, mut switched) = (on.region, on.switched);
@@ -1367,9 +1372,11 @@ pub fn on_photo(ui: &mut egui::Ui, on: &OnPhoto) -> PhotoPicked {
         .focused(response.has_focus())
         .paint(&overlay);
     paint_label(&overlay, on, place, response.has_focus());
-    // None while A held gives the pointer to the pan.
-    let pointer = pos.filter(|_| !on.panning && response.contains_pointer());
-    paint_badge(&overlay, on, pointer, area_dragged);
+    // None while A held gives the pointer to the pan, and where the pointer's image
+    // carries the badge.
+    let pointer = pos.filter(|_| !on.panning && !badge_in_pointer && response.contains_pointer());
+    let size = env.fallback_badge(ctx.pixels_per_point());
+    paint_badge(&overlay, on, pointer, area_dragged, size);
     let reveal = keyed.then(|| revealed(on, region, &overlay)).flatten();
 
     // To screen readers.
@@ -1430,12 +1437,14 @@ fn paint_label(overlay: &Overlay, on: &OnPhoto, place: PickerPlace, focused: boo
     overlay.mark_label(mark, on.label, on.area);
 }
 
-/// The pointer's badge, the picker's icon beside `pointer` while it is over the photo area,
-/// hidden while an area is `dragged`, the label then saying whose it is (`docs/pickers.md`,
-/// On the photo). Drawn, not a system pointer, so it trails the pointer by a frame.
-fn paint_badge(overlay: &Overlay, on: &OnPhoto, pointer: Option<Pos2>, dragged: bool) {
+/// The overlay's badge, the fallback where the pointer's image does not carry it: the
+/// picker's icon `size` points square, as far from `pointer` across and down, while it is
+/// over the photo area, hidden while an area is `dragged`, the label then saying whose it
+/// is (`docs/pickers.md`, On the photo). Drawn, not a system pointer, so it trails the
+/// pointer by a frame.
+fn paint_badge(overlay: &Overlay, on: &OnPhoto, pointer: Option<Pos2>, dragged: bool, size: f32) {
     if let Some(pointer) = pointer.filter(|&at| !dragged && on.area.contains(at)) {
-        overlay.badge(on.badge, pointer, on.area);
+        overlay.badge(on.badge, pointer, on.area, size, size);
     }
 }
 

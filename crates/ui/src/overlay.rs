@@ -337,7 +337,7 @@ fn centred_place(centre: Pos2, size: Vec2, shown: Rect, margin: f32) -> Rect {
 /// The photo's overlay for one frame: where the photo is on screen, and the painter and
 /// theme every mark is drawn with.
 pub struct Overlay<'a> {
-    painter: &'a Painter,
+    pub(crate) painter: &'a Painter,
     photo: Rect,
     zoom: f32,
     t: Arc<Theme>,
@@ -595,19 +595,15 @@ impl<'a> Overlay<'a> {
         icon.paint_stroked(self.painter, rect, c.overlay_line, line);
     }
 
-    /// The quadrant of `pointer` the badge goes in over `shown` ([`Overlay::badge`]'s), for
-    /// the pointer's own badge to flip as the overlay's does (`pointer::side`).
-    pub fn badge_side(theme: &Theme, pointer: Pos2, shown: Rect) -> pointer::Side {
-        pointer::side(pointer, theme.text.small + theme.spacing.l, shown)
-    }
-
-    /// The pointer's badge while a picker is on (`docs/pickers.md`, On the photo): `icon`,
-    /// the picker's cursor's, at the small text's size, a spacing's `l` (12 points) below
-    /// and right of `pointer`, the pointer's hotspot on screen, flipped to its other side
-    /// where it would leave `shown`, the part of the photo on screen, at the right or the
-    /// bottom (`badge_place`). Returns where it was drawn.
-    pub fn badge(&self, icon: Icon, pointer: Pos2, shown: Rect) -> Rect {
-        let rect = badge_place(pointer, self.t.text.small, self.t.spacing.l, shown);
+    /// The pointer's badge while a picker is on, where no pointer image carries it
+    /// (`docs/pickers.md`, On the photo; `docs/gui.md`, The pointer's fallback): `icon`, the
+    /// picker's cursor's, `size` points square, `offset` points below and right of `pointer`,
+    /// the pointer's hotspot on screen, both half the system pointer's box
+    /// ([`pointer::PointerEnv::fallback_badge`]), flipped to its other side where it would
+    /// leave `shown`, the part of the photo on screen, at the right or the bottom
+    /// (`badge_place`). Returns where it was drawn.
+    pub fn badge(&self, icon: Icon, pointer: Pos2, shown: Rect, size: f32, offset: f32) -> Rect {
+        let rect = badge_place(pointer, size, offset, shown);
         let rect = Rect::from_min_size(
             rect.min.round_to_pixels(self.painter.pixels_per_point()),
             rect.size(),

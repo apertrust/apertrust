@@ -390,7 +390,8 @@ pub(super) fn pickers(ui: &mut Ui, t: &Theme) {
 /// The active picker's label naming its tool, by its area or point, and the pointer's
 /// badge (`docs/pickers.md`, On the photo), over a light, a dark and a busy photo: in
 /// place, focused, near each edge and in the corner where nothing else fits. A small
-/// crosshair stands in for the system pointer the badge sits beside.
+/// crosshair stands in for the system pointer the badge sits beside, the badge the
+/// fallback's, sized from the platform's default pointer.
 pub(super) fn picker_labels(ui: &mut Ui, t: &Theme) {
     use crate::overlay::{Labelled, Mark, Weight};
 
@@ -453,11 +454,14 @@ pub(super) fn picker_labels(ui: &mut Ui, t: &Theme) {
                     (0.94, 0.3, Icon::PickExposure),
                 ];
                 let corner = (0.6, 0.9, Icon::PickExposure);
+                // Sized from the system pointer's box, the platform's default.
+                let ppp = o.painter.pixels_per_point();
+                let size = crate::pointer::env(o.painter.ctx()).fallback_badge(ppp);
                 for (x, y, icon) in pointers.into_iter().chain([corner]) {
                     let at = pos2(x, y);
                     let reach = t.overlay.handle / 2.0;
                     o.stroke(&Mark::new(Weight::Normal).crosshair(at, reach));
-                    o.badge(icon, o.to_screen(at), shown(o));
+                    o.badge(icon, o.to_screen(at), shown(o), size, size);
                 }
             },
         ),

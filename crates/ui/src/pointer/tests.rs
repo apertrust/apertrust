@@ -17,8 +17,8 @@
 use egui::{Color32, Context, CursorIcon, RawInput, Rect, pos2};
 
 use super::{
-    Alpha, Badge, Platform, Pointer, PointerEnv, Resize, Resolved, Shown, Side, env, finish,
-    request, set_env, side,
+    Alpha, Badge, Platform, Pointer, PointerEnv, Resize, Resolved, Side, env, finish, request,
+    set_env, side,
 };
 use crate::Icon;
 
@@ -113,28 +113,109 @@ fn the_last_request_of_a_frame_wins() {
     );
 }
 
-/// For this step nothing carries a badge in its image.
+/// The badge is in the pointer exactly where its art is made: the precise pointer with a
+/// badge on Windows, Wayland and X11, not on the Mac nor with no platform, not where art is
+/// off nor where its canvas is over the cap; and no pointer without a badge says so.
 #[test]
-fn no_pointer_carries_its_badge_yet() {
-    let ctx = Context::default();
+fn the_badge_is_in_the_pointer_exactly_where_its_art_is_made() {
     let badge = Badge {
-        icon: Icon::Pick,
+        icon: Icon::PickWhiteBalance,
         side: Side::default(),
     };
-    for pointer in [
-        Pointer::Arrow,
-        Pointer::Hand { closed: true },
-        Pointer::Precise { badge: Some(badge) },
+    let badged = Pointer::Precise { badge: Some(badge) };
+    let over_the_cap = PointerEnv {
+        size: 400.0,
+        ..PointerEnv::new(Platform::Wayland, 1.0, true)
+    };
+    let cases = [
+        (PointerEnv::new(Platform::Windows, 1.5, true), true),
+        (PointerEnv::new(Platform::Wayland, 1.25, true), true),
+        (PointerEnv::new(Platform::X11, 2.0, true), true),
+        (PointerEnv::new(Platform::Mac, 2.0, true), false),
+        (PointerEnv::new(Platform::None, 1.0, true), false),
+        (PointerEnv::new(Platform::Windows, 1.0, false), false),
+        (PointerEnv::new(Platform::Wayland, 1.0, false), false),
+        (over_the_cap, false),
+    ];
+    for (env, carried) in cases {
+        let ctx = Context::default();
+        set_env(&ctx, env.clone());
+        let shown = frame(&ctx, |ctx| request(ctx, badged));
+        assert_eq!(shown.badge_in_pointer, carried, "{env:?}");
+        for pointer in [
+            Pointer::Arrow,
+            Pointer::Hand { closed: true },
+            Pointer::Precise { badge: None },
+        ] {
+            let shown = frame(&ctx, |ctx| request(ctx, pointer));
+            assert!(!shown.badge_in_pointer, "{pointer:?} {env:?}");
+        }
+    }
+}
+
+/// The overlay's badge is half the system pointer's box, side and offset alike, in the
+/// frame's points: on Windows `CursorBaseSize` × the scale, not the art's box; never
+/// following Interface size, which only changes the points a pixel is.
+#[test]
+fn the_fallback_badge_is_half_the_system_pointer_s_box() {
+    // Wayland, 24 and 48 logical pixels at 1, at Interface size 100 % and 200 %.
+    for (size, pixels_per_point, points) in [
+        (24.0, 1.0, 12.0),
+        (24.0, 2.0, 6.0),
+        (48.0, 1.0, 24.0),
+        (48.0, 2.0, 12.0),
     ] {
-        let shown = frame(&ctx, |ctx| request(ctx, pointer));
+        let env = PointerEnv {
+            size,
+            ..PointerEnv::new(Platform::Wayland, 1.0, false)
+        };
         assert_eq!(
-            shown,
-            Shown {
-                badge_in_pointer: false
-            },
-            "{pointer:?}"
+            env.fallback_badge(pixels_per_point),
+            points,
+            "{size} {pixels_per_point}"
         );
     }
+    // Windows at 150 %, step 3: the art's box step 1's, the badge from `CursorBaseSize`.
+    let windows = PointerEnv {
+        drawn: Some(64.0 * 1.5),
+        ..PointerEnv::new(Platform::Windows, 1.5, true)
+    };
+    assert_eq!(windows.system_box(), 96.0);
+    assert_eq!(windows.fallback_badge(1.5), 32.0);
+    // The Mac's box in points, at 2x, at Interface size 100 % and 200 %.
+    let mac = PointerEnv::new(Platform::Mac, 2.0, true);
+    assert_eq!(mac.fallback_badge(2.0), 12.0);
+    assert_eq!(mac.fallback_badge(4.0), 6.0);
+}
+
+/// A badged pointer's badge flips where its canvas, 1.5 times the system pointer's box in
+/// the frame's points, would leave what is shown.
+#[test]
+fn a_badged_pointer_flips_by_its_canvas() {
+    let shown = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 300.0));
+    // 32 pixels at 1: a canvas of 48 points.
+    let env = PointerEnv::new(Platform::Windows, 1.0, true);
+    assert_eq!(
+        env.badge_side(pos2(352.0, 252.0), shown, 1.0),
+        Side::BelowEnd
+    );
+    assert_eq!(
+        env.badge_side(pos2(353.0, 100.0), shown, 1.0),
+        Side::BelowStart
+    );
+    assert_eq!(
+        env.badge_side(pos2(100.0, 253.0), shown, 1.0),
+        Side::AboveEnd
+    );
+    // At 2 pixels a point, 24 points.
+    assert_eq!(
+        env.badge_side(pos2(376.0, 276.0), shown, 2.0),
+        Side::BelowEnd
+    );
+    assert_eq!(
+        env.badge_side(pos2(377.0, 277.0), shown, 2.0),
+        Side::AboveStart
+    );
 }
 
 /// egui's own widget, a text field's I-beam, sets its icon after the request and wins.

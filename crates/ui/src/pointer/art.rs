@@ -15,12 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Pointer art (decision 130, `docs/gui.md`, Pointer art): where a pointer is Apertrust's
-//! own and not the system's, its image. The art is SVG in `assets/pointers/` on a 24-unit
+//! own and not the system's, its image. The hands are SVG in `assets/pointers/` on a 24-unit
 //! grid, in two layers, an outline filled `#00FFFF` and a fill filled `#FF00FF`, which are
 //! replaced with the palette's colours as the image is rendered, as the icons'
-//! `currentColor` is. The resolver ([`source`]) chooses by the platform; [`image`] renders
-//! one at the exact pixel size, validates it and keeps it, one `Arc` frame after frame,
-//! which egui-winit keys its one custom pointer on.
+//! `currentColor` is; the precise crosshair is drawn in code with its badge (`precise`).
+//! The resolver ([`source`]) chooses by the platform; [`image`] renders one at the exact
+//! pixel size, validates it and keeps it, one `Arc` frame after frame, which egui-winit keys
+//! its one custom pointer on.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -30,6 +31,8 @@ use resvg::{tiny_skia, usvg};
 
 use super::{Alpha, Palette, Platform, Pointer, PointerEnv};
 use crate::icons;
+
+mod precise;
 
 /// The outline layer's placeholder colour in the art's files.
 const OUTLINE: &str = "#00FFFF";
@@ -76,11 +79,24 @@ pub enum Source {
 }
 
 /// The source of `pointer` in `env`: the hands are Apertrust's art on Windows, which has
-/// none of its own, and the system's elsewhere; every other pointer is the system's, and
+/// none of its own, and the system's elsewhere; the precise crosshair is art on Windows,
+/// Wayland and X11, and the system's on the Mac; every other pointer is the system's, and
 /// so is every one where art is not allowed.
 pub fn source(pointer: Pointer, env: &PointerEnv) -> Source {
-    let hand = matches!(pointer, Pointer::Hand { closed: _ });
-    if env.art && env.platform == Platform::Windows && hand {
+    let drawn = match pointer {
+        Pointer::Hand { closed: _ } => env.platform == Platform::Windows,
+        Pointer::Precise { badge: _ } => matches!(
+            env.platform,
+            Platform::Windows | Platform::Wayland | Platform::X11
+        ),
+        Pointer::Arrow
+        | Pointer::Text
+        | Pointer::Move
+        | Pointer::Resize(_)
+        | Pointer::NotAllowed
+        | Pointer::NoDrop => false,
+    };
+    if env.art && drawn {
         Source::Art
     } else {
         Source::System
@@ -205,15 +221,6 @@ fn check(len: usize, size: [u32; 2], hotspot: [u32; 2]) -> Result<(), &'static s
     Ok(())
 }
 
-/// The base of `pointer`, which [`source`] says is art.
-fn art_of(pointer: Pointer) -> &'static Art {
-    match pointer {
-        Pointer::Hand { closed: true } => &HAND_CLOSED,
-        // The only art there is.
-        _ => &HAND_OPEN,
-    }
-}
-
 /// `colour` as the opaque SVG colour of its red, green and blue.
 fn hex(colour: Color32) -> String {
     let [r, g, b, _] = colour.to_srgba_unmultiplied();
@@ -227,18 +234,17 @@ fn paint(art: &Art, pixels: u32, outline: &str, fill: &str) -> Option<tiny_skia:
     icons::render_pixmap(&tree, pixels, pixels)
 }
 
-/// The base's silhouette in black at [`SHADOW_ALPHA`], moved `reach` pixels down and right
-/// and blurred by as many.
-fn shadow(art: &Art, pixels: u32, reach: usize) -> Option<tiny_skia::Pixmap> {
-    let silhouette = paint(art, pixels, "#000000", "#000000")?;
-    let side = pixels as usize;
-    let alpha: Vec<f32> = silhouette
+/// The silhouette of `drawn`, a square, in black at [`SHADOW_ALPHA`], moved `reach` pixels
+/// down and right and blurred by as many.
+fn shadow(drawn: &tiny_skia::Pixmap, reach: usize) -> Option<tiny_skia::Pixmap> {
+    let side = drawn.width() as usize;
+    let alpha: Vec<f32> = drawn
         .pixels()
         .iter()
         .map(|p| f32::from(p.alpha()) / 255.0)
         .collect();
     let blurred = blur(&blur(&alpha, side, reach, false), side, reach, true);
-    let mut out = tiny_skia::Pixmap::new(pixels, pixels)?;
+    let mut out = tiny_skia::Pixmap::new(drawn.width(), drawn.height())?;
     for y in reach..side {
         for x in reach..side {
             let alpha = blurred[(y - reach) * side + (x - reach)] * SHADOW_ALPHA;
@@ -273,17 +279,38 @@ fn blur(values: &[f32], side: usize, radius: usize, down: bool) -> Vec<f32> {
     out
 }
 
-/// The image of `pointer` at `pixels` square in `env`, none where it fails [`check`].
+/// `pointer`, which [`source`] says is art, in a box `pixels` square painted in `palette`,
+/// premultiplied, with its hotspot; none where it cannot be drawn within the cap.
+fn draw(pointer: Pointer, pixels: u32, palette: Palette) -> Option<(tiny_skia::Pixmap, [u32; 2])> {
+    let art = match pointer {
+        Pointer::Precise { badge } => return precise::draw(pixels, badge, palette, CAP),
+        Pointer::Hand { closed: true } => &HAND_CLOSED,
+        Pointer::Hand { closed: false } => &HAND_OPEN,
+        Pointer::Arrow
+        | Pointer::Text
+        | Pointer::Move
+        | Pointer::Resize(_)
+        | Pointer::NotAllowed
+        | Pointer::NoDrop => return None,
+    };
+    let drawn = paint(art, pixels, &hex(palette.outline), &hex(palette.fill))?;
+    let to_pixel = |unit: f32| (unit * pixels as f32 / GRID).round() as u32;
+    Some((drawn, [to_pixel(art.hotspot[0]), to_pixel(art.hotspot[1])]))
+}
+
+/// The image of `pointer` in a box `pixels` square in `env`, none where it fails [`check`].
+/// The precise pointer's hotspot and the ring round it are cleared last, so its shadow never
+/// covers the pixel being picked.
 fn render(pointer: Pointer, pixels: u32, env: &PointerEnv) -> Option<PointerImage> {
     if pixels == 0 || pixels > CAP {
         return None;
     }
-    let art = art_of(pointer);
-    let mut canvas = tiny_skia::Pixmap::new(pixels, pixels)?;
+    let (drawn, hotspot) = draw(pointer, pixels, env.palette)?;
+    let mut canvas = tiny_skia::Pixmap::new(drawn.width(), drawn.height())?;
     let paint_over = tiny_skia::PixmapPaint::default();
     if env.palette.shadow {
         let reach = (pixels as f32 / GRID).round().max(1.0) as usize;
-        let shadow = shadow(art, pixels, reach)?;
+        let shadow = shadow(&drawn, reach)?;
         canvas.draw_pixmap(
             0,
             0,
@@ -293,12 +320,6 @@ fn render(pointer: Pointer, pixels: u32, env: &PointerEnv) -> Option<PointerImag
             None,
         );
     }
-    let drawn = paint(
-        art,
-        pixels,
-        &hex(env.palette.outline),
-        &hex(env.palette.fill),
-    )?;
     canvas.draw_pixmap(
         0,
         0,
@@ -307,6 +328,9 @@ fn render(pointer: Pointer, pixels: u32, env: &PointerEnv) -> Option<PointerImag
         tiny_skia::Transform::identity(),
         None,
     );
+    if matches!(pointer, Pointer::Precise { badge: _ }) {
+        clear_round(&mut canvas, hotspot);
+    }
     let rgba: Vec<u8> = match env.alpha {
         Alpha::Premultiplied => canvas.data().to_vec(),
         Alpha::Straight => canvas
@@ -318,15 +342,26 @@ fn render(pointer: Pointer, pixels: u32, env: &PointerEnv) -> Option<PointerImag
             })
             .collect(),
     };
-    let to_pixel = |unit: f32| (unit * pixels as f32 / GRID).round() as u32;
-    let hotspot = [to_pixel(art.hotspot[0]), to_pixel(art.hotspot[1])];
-    check(rgba.len(), [pixels, pixels], hotspot).ok()?;
+    let size = [canvas.width(), canvas.height()];
+    check(rgba.len(), size, hotspot).ok()?;
     Some(PointerImage {
         rgba: rgba.into(),
-        size: [pixels as u16, pixels as u16],
+        size: size.map(|side| side as u16),
         hotspot: [hotspot[0] as u16, hotspot[1] as u16],
         scale: env.scale,
     })
+}
+
+/// Clears the pixel at `at` and the ring round it, its 3 × 3 square, within `canvas`.
+fn clear_round(canvas: &mut tiny_skia::Pixmap, at: [u32; 2]) {
+    let (width, height) = (canvas.width(), canvas.height());
+    let around = |v: u32, end: u32| v.saturating_sub(1)..(v + 2).min(end);
+    for y in around(at[1], height) {
+        for x in around(at[0], width) {
+            canvas.pixels_mut()[(y * width + x) as usize] =
+                tiny_skia::PremultipliedColorU8::TRANSPARENT;
+        }
+    }
 }
 
 #[cfg(test)]

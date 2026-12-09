@@ -20,10 +20,12 @@
 //! Nothing else in the code sets egui's cursor: `clippy.toml` refuses egui's own calls
 //! outside this module.
 //!
-//! A pointer is the system's shape ([`Pointer::fallback`]) unless the platform has none of
-//! its own: Apertrust's art, the hands on Windows, is drawn from what [`PointerEnv`] holds
-//! (the `art` module) and handed to egui as the frame's custom pointer, the shape staying
-//! as its fallback.
+//! A pointer is the system's shape ([`Pointer::fallback`]) unless the platform has none
+//! that fits: Apertrust's art, the hands on Windows and the precise crosshair with its badge
+//! on Windows and Linux, is drawn from what [`PointerEnv`] holds (the `art` module) and
+//! handed to egui as the frame's custom pointer, the shape staying as its fallback. Where
+//! no image carries a pointer's badge, [`Shown::badge_in_pointer`] says so and the caller's
+//! overlay draws it, sized from the system pointer ([`PointerEnv::fallback_badge`]).
 
 use egui::{Color32, Context, CursorIcon, CustomCursorImage, Id, Pos2, Rect};
 
@@ -51,8 +53,8 @@ pub enum Pointer {
     /// The photo, or what is dragged, can move (`closed: false`) or is moving. The system's
     /// hands, art on Windows where the system has none.
     Hand { closed: bool },
-    /// A press picks or draws at one pixel: the open-centred crosshair, the system's until
-    /// it is drawn.
+    /// A press picks or draws at one pixel: the open-centred crosshair, its badge in the
+    /// image, art on Windows and Linux, and the system's crosshair elsewhere.
     Precise { badge: Option<Badge> },
 }
 
@@ -173,8 +175,12 @@ pub enum Platform {
 #[derive(Clone, PartialEq, Debug)]
 pub struct PointerEnv {
     pub platform: Platform,
-    /// The system pointer's box: physical pixels, or points on the Mac.
+    /// The box art is drawn in: physical pixels, or points on the Mac; on Windows step 1's
+    /// box at the scale, which Windows enlarges by its pointer size itself.
     pub size: f32,
+    /// The box the system draws its own pointer in, where it is not `size`: on Windows
+    /// `CursorBaseSize` × the scale. None elsewhere, where it is `size`.
+    pub drawn: Option<f32>,
     /// The display's native pixels per point.
     pub scale: f32,
     pub palette: Palette,
@@ -232,6 +238,7 @@ impl PointerEnv {
         PointerEnv {
             platform,
             size,
+            drawn: None,
             scale,
             palette: Palette {
                 fill,
@@ -241,6 +248,38 @@ impl PointerEnv {
             alpha,
             art,
         }
+    }
+}
+
+impl PointerEnv {
+    /// The box the system draws its own pointer in: [`PointerEnv::drawn`], else the art's.
+    pub fn system_box(&self) -> f32 {
+        self.drawn.unwrap_or(self.size)
+    }
+
+    /// The overlay's badge, where no pointer image carries it: its side, and its offset from
+    /// the hotspot across and down, each half the system pointer's box, in the points of a
+    /// frame at `pixels_per_point`, so it follows the pointer's size and never Interface size
+    /// (`docs/gui.md`, The pointer's fallback).
+    pub fn fallback_badge(&self, pixels_per_point: f32) -> f32 {
+        self.points(0.5 * self.system_box(), pixels_per_point)
+    }
+
+    /// The quadrant of a badged pointer's badge at `hotspot` over `shown`, the part of the
+    /// photo on screen, in a frame at `pixels_per_point`: [`side`], the badged canvas, 1.5
+    /// times the system pointer's box, reaching that far.
+    pub fn badge_side(&self, hotspot: Pos2, shown: Rect, pixels_per_point: f32) -> Side {
+        let canvas = (1.5 * self.system_box()).round();
+        side(hotspot, self.points(canvas, pixels_per_point), shown)
+    }
+
+    /// `size`, in the environment's unit, in the points of a frame at `pixels_per_point`.
+    fn points(&self, size: f32, pixels_per_point: f32) -> f32 {
+        let physical = match self.platform {
+            Platform::Mac => size * self.scale,
+            Platform::Windows | Platform::Wayland | Platform::X11 | Platform::None => size,
+        };
+        physical / pixels_per_point
     }
 }
 
@@ -273,7 +312,8 @@ pub fn env(ctx: &Context) -> PointerEnv {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Shown {
     /// Whether the pointer's image carries its badge, so the caller's overlay need not draw
-    /// it. False for every pointer while none has an image.
+    /// it: true exactly where the pointer has a badge and its art is made, false wherever
+    /// it is the system's shape, art is off or its image is refused.
     pub badge_in_pointer: bool,
 }
 
@@ -293,7 +333,8 @@ pub struct Resolved {
 
 /// The pointer this frame; the last request of a frame wins, as egui's cursor icon does.
 /// Its system shape is set at once, so egui's ordering holds: a widget drawn later that sets
-/// a cursor of its own wins over it.
+/// a cursor of its own wins over it. Its art, where it has any, is made now, so the caller
+/// knows whether the image carries the badge.
 pub fn request(ctx: &Context, pointer: Pointer) -> Shown {
     ctx.data_mut(|data| data.insert_temp(requested_id(), Some(pointer)));
     #[expect(
@@ -301,8 +342,9 @@ pub fn request(ctx: &Context, pointer: Pointer) -> Shown {
         reason = "the one place egui's cursor is set (decision 130)"
     )]
     ctx.set_cursor_icon(pointer.fallback());
+    let badged = matches!(pointer, Pointer::Precise { badge: Some(_) });
     Shown {
-        badge_in_pointer: false,
+        badge_in_pointer: badged && art::image(ctx, pointer, &env(ctx)).is_some(),
     }
 }
 
