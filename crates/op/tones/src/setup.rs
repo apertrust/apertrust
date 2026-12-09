@@ -75,6 +75,28 @@ pub fn grid_size(whole: [u32; 2]) -> [u32; 2] {
     }
 }
 
+/// How many pixels past its right and bottom edges each tile of an export's first round
+/// reads (`Operation::first_round_overlap`, decision 15): the widest cell of the grid
+/// for `whole` in pixels, as the kernel's `grid` spans them, so the tile that holds a
+/// cell's first pixel holds all of them, with a pixel to spare should the GPU round the
+/// cell's edges otherwise than f32 here does.
+pub fn overlap(whole: [u32; 2]) -> u32 {
+    let grid = grid_size(whole);
+    let widest = |axis: usize| {
+        let (side, cells) = (whole[axis], grid[axis]);
+        let step = side as f32 / cells as f32;
+        (0..cells)
+            .map(|cell| {
+                let first = (cell as f32 * step).floor() as u32;
+                let end = (((cell + 1) as f32 * step).ceil() as u32).min(side);
+                end - first
+            })
+            .max()
+            .unwrap_or(1)
+    };
+    widest(0).max(widest(1))
+}
+
 /// The EIGF's downsampled grid, where it takes its statistics, and its Gaussian's σ
 /// there: darktable's `fast_eigf_surface_blur()` with σ [`EIGF_SIGMA`] on the grid,
 /// `(size_t)(side / scaling)` with `scaling = clamp(σ, 1, 4)`, at least 1.
@@ -92,6 +114,9 @@ struct Uniforms {
     shifts: Shifts,
     ramps: bool,
     whole: [u32; 2],
+    /// The part of `whole` the input holds, which `grid` alone reads: zeros in every
+    /// other pass, whose bytes so stay the same in every tile.
+    input: [u32; 2],
     grid: [u32; 2],
     samples: [u32; 2],
     partials_across: u32,
@@ -135,8 +160,8 @@ impl Uniforms {
             (1.0 / FEATHERING).to_bits(),
             FLOOR.to_bits(),
             LIMIT.to_bits(),
-            0,
-            0,
+            self.input[0],
+            self.input[1],
         ];
         for word in words {
             bytes.extend_from_slice(&word.to_le_bytes());
@@ -187,6 +212,7 @@ pub fn prepare(shifts: &Shifts, input: &ImageDesc, whole: [u32; 2]) -> Prepared 
         shifts: Shifts::default(),
         ramps: false,
         whole,
+        input: [0, 0],
         grid,
         samples,
         partials_across,
@@ -218,8 +244,17 @@ pub fn prepare(shifts: &Shifts, input: &ImageDesc, whole: [u32; 2]) -> Prepared 
     let lines = |count: u32| Some([WORKGROUP, count.div_ceil(WORKGROUP)]);
 
     let mut passes = vec![
-        // 1. The grid: each cell the mean of its pixels' floored linear Y.
-        whole_image("grid", base, Some(grid), &[INPUT, CELLS]),
+        // 1. The grid: each cell the mean of its pixels' floored linear Y, of the cells
+        // whose pixels the input holds.
+        whole_image(
+            "grid",
+            Uniforms {
+                input: [input.width, input.height],
+                ..base
+            },
+            Some(grid),
+            &[INPUT, CELLS],
+        ),
         // 2. The EIGF filter, the tone equalizer's without quantisation.
         whole_image(
             "eigf_range_partial",

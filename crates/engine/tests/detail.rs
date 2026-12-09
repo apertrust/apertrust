@@ -34,7 +34,7 @@ use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{
     self, Chunking, Instance, Limits, Pipe, Pipeline, Plan, PlanError, PlannedOperation,
 };
-use apertrust_operations::{bilat, bloom, colorequal, crop, hazeremoval, soften, toneequal};
+use apertrust_operations::{bilat, bloom, colorequal, crop, hazeremoval, soften, toneequal, tones};
 use apertrust_plugin::{Format, ImageDesc, Operation, ParamValues, Value};
 use common::fingerprint::{fnv, keys_before_geometry, structure};
 use common::raw::Raw;
@@ -1256,6 +1256,35 @@ fn a_detail_below_100_with_bloom_equals_the_fitted_viewport_at_its_scale() {
                 scale,
                 &Limits::NONE,
                 &["bloom"],
+            );
+        }
+    }
+}
+
+#[test]
+fn a_detail_with_tones_equals_the_exports_region_and_the_fitted_viewport_at_its_scale() {
+    // Tones' grid over the whole image at the detail's scale, in a round of its own
+    // planned by the export's code, its tiles reaching past their edges by its widest
+    // cell: at 100% the export's region, below it the fitted viewport's, Bayer and
+    // X-Trans. Its fixed grid outweighs these small images, so no budget cuts its round
+    // into tiles here; an export's tiles hold the tiled grid (tests/tiles.rs).
+    let gpu = gpu();
+    let shifts = tones::Shifts {
+        highlights: -1.0,
+        shadows: 1.0,
+        ..tones::Shifts::default()
+    };
+    for scene in [bayer(), x_trans()] {
+        let instances = scene.adding(&[], &tones::Tones, tones::values(&shifts));
+        equals_the_exports_regions(&gpu, &scene, &instances, &["tones"]);
+        for scale in BELOW_100 {
+            equals_the_fitted_regions_within(
+                &gpu,
+                &scene,
+                &instances,
+                scale,
+                &Limits::NONE,
+                &["tones"],
             );
         }
     }

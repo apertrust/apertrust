@@ -24,7 +24,9 @@
 // image at the pipe's scale, W × H, into scratch, with no readback:
 //
 // 1. grid: the input's linear Y, floored, area-averaged into a grid of fixed size,
-//    w × h, its long edge 1,024 cells;
+//    w × h, its long edge 1,024 cells; the one pass that reads the input, which an
+//    export's first round of tiles runs in each tile, the rest running once after it
+//    (docs/engine.md, Tiling);
 // 2. eigf_range_partial, eigf_range, eigf_columns, eigf_rows, eigf_blend: the tone
 //    equalizer's EIGF filter on the grid's linear Y without quantisation, darktable's
 //    fast_eigf_surface_blur(), its statistics on the grid downsampled by 4, read from the
@@ -86,8 +88,10 @@ struct GuideParams
     // The floor and the limit on Y wherever it feeds the guide or a weight.
     float floor;
     float limit;
-    uint pad0;
-    uint pad1;
+    // The part of the whole image the input holds, from the pass header's origin: all of
+    // it, or a tile of an export's first round.
+    uint input_width;
+    uint input_height;
     // The working space's Y row, then 0.
     float4 luminance;
     // The Gaussian on the downsampled grid, darktable's _compute_gauss_params().
@@ -139,7 +143,10 @@ float floored(float y, GuideParams g)
 // ---------------------------------------------------------------------------------
 // 1. The grid: each cell the mean of the floored Y of the pixels it covers, each weighted
 // by the area it shares with the cell, so a grid finer than the image samples it as a
-// box filter would.
+// box filter would. In a tile, the cells whose every pixel the tile holds: an export's
+// first-round tiles reach past their right and bottom edges by the widest cell
+// (src/setup.rs, overlap), so the tile holding a cell's first pixel computes it
+// whole, and a cell two tiles hold is computed alike in both.
 
 [shader("compute")]
 [numthreads(16, 16, 1)]
@@ -158,6 +165,10 @@ void grid(uint3 id: SV_DispatchThreadID)
     uint px1 = min(uint(ceil(x1)), g.width);
     uint py0 = uint(floor(y0));
     uint py1 = min(uint(ceil(y1)), g.height);
+    uint2 corner = uint2(params.pass.origin_x, params.pass.origin_y);
+    if (px0 < corner.x || py0 < corner.y || px1 > corner.x + g.input_width
+        || py1 > corner.y + g.input_height)
+        return;
     float sum = 0.0;
     float weight = 0.0;
     for (uint py = py0; py < py1; py++)
@@ -167,7 +178,8 @@ void grid(uint3 id: SV_DispatchThreadID)
         {
             float wx = min(x1, float(px + 1)) - max(x0, float(px));
             float w = wx * wy;
-            sum += w * floored(dot(input[py * g.width + px].rgb, g.luminance.xyz), g);
+            uint i = (py - corner.y) * g.input_width + px - corner.x;
+            sum += w * floored(dot(input[i].rgb, g.luminance.xyz), g);
             weight += w;
         }
     }

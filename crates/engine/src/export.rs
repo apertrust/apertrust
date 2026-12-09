@@ -829,7 +829,8 @@ pub(crate) struct Round<'a> {
 impl Round<'_> {
     /// Its tiles' plans, of `through`, the instances in the tiles up to and including
     /// `run`, from `source`: each tile `overlap` pixels larger to the right and below, so
-    /// a grid sample on its edge reads its next node there ([`grown`]), binding the results of
+    /// a grid sample on its edge reads its next node there, or a Tones cell its last
+    /// pixels ([`grown`]), binding the results of
     /// the operations `held` names, whose whole-image passes it leaves out, and keeping of
     /// `run`'s passes those that read its input, and on the last tile its whole-image
     /// passes that read only scratch. An export's and a detail's rounds alike (decisions

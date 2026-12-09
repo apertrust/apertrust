@@ -219,6 +219,65 @@ fn a_tiled_export_with_the_tone_equalizers_mask_equals_the_whole_one() {
     tiled_through_equals_untiled(&raw, &instances, 2);
 }
 
+#[test]
+fn a_tiled_export_with_tones_equals_the_whole_one() {
+    // The default pipeline and Tones, its grid in a first round of tiles (decision 15),
+    // upright and turned by Orientation in the tiles: the grid, finer than the 98 × 76
+    // image, has cells across every tile's edges.
+    use apertrust_operations::flip::{Flip, ORIENTATIONS};
+    use apertrust_operations::tones::{self, Shifts, Tones};
+    let raw = Raw {
+        cfa: Pattern {
+            width: 2,
+            height: 2,
+            values: vec![0, 1, 1, 2],
+        },
+        sensor: (110, 86),
+        crop: [2, 2, 106, 82],
+        declared: [5, 4, 98, 76],
+        spots: vec![(60.0, 30.0, 3.0)],
+    };
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    let shifts = Shifts {
+        highlights: -1.0,
+        shadows: 1.0,
+        whites: 0.5,
+        blacks: -0.5,
+    };
+    for (orientation, [width, height]) in [("none", [98, 76]), ("rotate_cw_90", [76, 98])] {
+        let mut instances = raw.instances();
+        let flip = (instances.iter_mut())
+            .find(|instance| instance.operation.manifest().id == "flip")
+            .expect("Orientation in the default pipeline");
+        let choice = ORIENTATIONS.iter().position(|&o| o == orientation).unwrap();
+        flip.params.set("orientation", Value::Choice(choice as u32));
+        flip.params = Flip.schema().resolve(&flip.params).unwrap();
+        instances.push(Instance {
+            operation: &Tones,
+            params: tones::values(&shifts),
+        });
+        let whole = raw.export_through(&gpu, Tiling::Whole, &instances);
+        assert_eq!((whole.desc.width, whole.desc.height), (width, height));
+        for size in [[24, 20], [37, 29]] {
+            let tiled = raw.export_through(&gpu, Tiling::Tiles(size), &instances);
+            assert_eq!(tiled.rounds, 2, "{orientation}, {size:?}");
+            let bits = |p: &[f32; 4]| p.map(f32::to_bits);
+            if let Some(i) =
+                (tiled.pixels.iter().zip(&whole.pixels)).position(|(a, b)| bits(a) != bits(b))
+            {
+                panic!(
+                    "{orientation}, tiles of {size:?}: pixel ({}, {}) is {:?} tiled, {:?} whole",
+                    i as u32 % width,
+                    i as u32 / width,
+                    tiled.pixels[i],
+                    whole.pixels[i]
+                );
+            }
+        }
+    }
+}
+
 /// Runs as `inner` does, and keeps the output profile each of its `prepare` calls saw.
 struct Witness {
     inner: &'static dyn Operation,

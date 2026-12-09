@@ -81,7 +81,8 @@ pub trait Operation: Send + Sync {
     /// How many pixels past its right and bottom edges each tile of such a first round
     /// reads, at the pipe's scale, so that each result its whole-image passes place at a
     /// tile's pixel is computed in that tile from pixels it holds (decision 15): 1, the
-    /// default, a grid sample's next node, as the tone equalizer's. Asked with what `prepare` is given in the untiled plan, whose
+    /// default, a grid sample's next node, as the tone equalizer's; for Tones its widest
+    /// cell. Asked with what `prepare` is given in the untiled plan, whose
     /// [`ImageContext::whole_image`] of `input` the round's tiles cut.
     fn first_round_overlap(
         &self,

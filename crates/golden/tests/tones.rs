@@ -339,3 +339,182 @@ fn the_anchors_are_the_guides_exact_percentiles() {
         );
     }
 }
+
+/// Tones with `main` replaced by `grid_probe`, appended to its WGSL: the output pixel at
+/// place k of the whole image, row by row, gets the grid's cell k and the guide's, where
+/// there is one, and the median and the floor the radix select left in `state`, so an
+/// export of it holds the whole grid whatever its tiles. The image must have at least as
+/// many pixels as the grid has cells. Only these tests plan it.
+struct GridProbe;
+
+const GRID_PROBE: &str = r"
+@compute
+@workgroup_size(16, 16, 1)
+fn grid_probe(@builtin(global_invocation_id) id : vec3<u32>)
+{
+    let header = params_0.pass_0;
+    if (id.x >= header.width_0 || id.y >= header.height_0) {
+        return;
+    }
+    let g = params_0.guide_0;
+    let k = (header.origin_y_0 + id.y) * g.width_1 + header.origin_x_0 + id.x;
+    var cell = 0.0;
+    var guide = 0.0;
+    if (k < g.grid_width_0 * g.grid_height_0) {
+        cell = cells_0[k];
+        guide = guide_1[k];
+    }
+    output_0[id.y * header.width_0 + id.x] = vec4<f32>(cell, guide, bitcast<f32>(state_0[4u]),
+        bitcast<f32>(state_0[6u]));
+}
+";
+
+fn grid_probe_kernel() -> &'static Kernel {
+    static KERNEL: OnceLock<Kernel> = OnceLock::new();
+    KERNEL.get_or_init(|| Kernel {
+        name: "tones_grid_probe",
+        wgsl: format!("{}{GRID_PROBE}", tones::KERNEL.wgsl).leak(),
+        derivatives: true,
+    })
+}
+
+impl Operation for GridProbe {
+    fn manifest(&self) -> &'static Manifest {
+        tones::Tones.manifest()
+    }
+
+    fn schema(&self) -> &'static Schema {
+        tones::Tones.schema()
+    }
+
+    fn kernel(&self) -> &'static Kernel {
+        grid_probe_kernel()
+    }
+
+    fn prepare(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> Result<Prepared, NotPorted> {
+        let mut prepared = tones::Tones.prepare(params, image, input)?;
+        let main = prepared.passes.last_mut().expect("main");
+        assert_eq!((main.entry_point, main.kind), ("main", PassKind::PerPixel));
+        main.entry_point = "grid_probe";
+        main.bindings = [
+            (2, Resource::Uniforms),
+            (1, Resource::Output),
+            (10, Resource::Scratch(0)),
+            (15, Resource::Scratch(5)),
+            (17, Resource::Scratch(7)),
+        ]
+        .map(|(binding, resource)| Binding::new(binding, resource))
+        .into();
+        Ok(prepared)
+    }
+
+    fn tiles_whole_image_passes(&self, params: &ParamValues) -> bool {
+        tones::Tones.tiles_whole_image_passes(params)
+    }
+
+    fn first_round_overlap(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> u32 {
+        tones::Tones.first_round_overlap(params, image, input)
+    }
+}
+
+/// An export's first round of tiles builds Tones' grid bit for bit as the untiled export
+/// does (decision 15), and so its guide and anchors: over tiles that cut its cells and
+/// tiles on their edges, of cells two pixels wide and of wider ones, upright and turned
+/// by orientation, which runs whole ahead of the tiles so that Tones is not the first
+/// operation, which an export runs whole.
+#[test]
+fn a_tiled_export_builds_the_grid_bit_for_bit() {
+    use apertrust_engine::export::{Tiling, export};
+    use apertrust_operations::flip::Flip;
+    use apertrust_plugin::Value;
+
+    let gpu = gpu();
+    // A source, the orientation, and the tiles of the image Tones sees: cells exactly two
+    // pixels wide and high, and about 2.05, spanning three or four pixels; tiles on the
+    // cells' edges and across them, 343 and 245 with edges where a cell of four pixels
+    // starts at a tile's last, which only the whole overlap gives that tile.
+    let cases = [
+        (
+            [2048, 1366],
+            "flip_horizontally",
+            vec![[256, 256], [255, 333]],
+        ),
+        (
+            [2100, 900],
+            "flip_horizontally",
+            vec![[300, 200], [343, 245]],
+        ),
+        ([2100, 900], "rotate_cw_90", vec![[200, 300], [245, 343]]),
+    ];
+    for (size, orientation, tilings) in cases {
+        let [width, height] = size;
+        let pixels = scene(width, height);
+        let choice = orientation_choice(orientation).expect("an orientation");
+        let mut flip = ParamValues::new();
+        flip.set("orientation", Value::Choice(choice));
+        let instances = [
+            Instance {
+                operation: &Flip,
+                params: Flip.schema().resolve(&flip).unwrap(),
+            },
+            Instance {
+                operation: &GridProbe,
+                params: tones::values(&Shifts::default()),
+            },
+        ];
+        let image = ImageContext::full(width, height);
+        let exported = |tiling| {
+            let input = GpuImage::upload(gpu, width, height, &pixels).unwrap();
+            pollster::block_on(export(gpu, &instances, &image, input, tiling)).unwrap()
+        };
+        let whole = exported(Tiling::Whole);
+        let stage = [whole.desc.width, whole.desc.height];
+        let [gw, gh] = tones::grid_size(stage);
+        let cells = (gw * gh) as usize;
+        assert!(
+            whole.pixels[..cells].iter().all(|p| p[0] > 0.0),
+            "{size:?} {orientation}: every cell computed"
+        );
+        for tiles in tilings {
+            let tiled = exported(Tiling::Tiles(tiles));
+            assert_eq!(tiled.rounds, 2, "{size:?} {orientation} {tiles:?}");
+            assert!(tiled.tiles > 1);
+            let bits = |p: &[f32; 4]| p.map(f32::to_bits);
+            if let Some(k) =
+                (tiled.pixels.iter().zip(&whole.pixels)).position(|(a, b)| bits(a) != bits(b))
+            {
+                panic!(
+                    "{size:?} {orientation}, tiles of {tiles:?}: cell ({}, {}) is {:?} tiled, {:?} whole",
+                    k % gw as usize,
+                    k / gw as usize,
+                    tiled.pixels[k],
+                    whole.pixels[k]
+                );
+            }
+        }
+        eprintln!(
+            "{size:?} {orientation}: the {gw}×{gh} grid of the {}×{} image, overlap {}",
+            stage[0],
+            stage[1],
+            tones::overlap(stage)
+        );
+    }
+}
+
+/// The index of `name` among Orientation's choices.
+fn orientation_choice(name: &str) -> Option<u32> {
+    let flip = apertrust_operations::flip::ORIENTATIONS;
+    flip.iter()
+        .position(|&choice| choice == name)
+        .map(|i| i as u32)
+}

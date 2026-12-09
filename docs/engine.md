@@ -1153,6 +1153,7 @@ The operations that opt in, each one run:
 | Bloom (`docs/ports/bloom.md`, Neighbourhood and scale) | `threshold` | its tile's own lights | sixteen box-mean passes |
 | Colour equalizer, with its guided filter (`docs/ports/colorequal.md`, Neighbourhood and scale) | `sample` | its tile's own chromaticity, saturation and lightness | its two guided filters' Gaussians and per-pixel passes; without the filter it has no whole-image passes |
 | Soften (`docs/ports/soften.md`, Neighbourhood and scale) | `overexpose` | its tile's own softened RGB, in planes | sixteen box-mean passes |
+| Tones (`docs/tools/tones.md`, How it works) | `grid` | the cells of its grid whose every pixel the tile holds, each cell whole in the tile holding its first pixel, which reads past its right and bottom edges by the widest cell | the EIGF filter and the anchors' radix select |
 | Haze removal (`docs/ports/hazeremoval.md`, One run) | `image_copy` | its tile's RGB, also its guided filter's colour guide, with the smallest channel, the one per-pixel plane it can compute without its statistic | 23 passes, the statistics as partial results; its box filters will run in row strips with halos once image-shaped scratch takes strips, and are bound whole until then |
 
 With haze removal, only the raw stage runs whole before its tiles. The zoomed view's whole-image results come from the same first round, its tiles planned by the same code (`export::Round::plans`) from the detail's source: an export's tiles at 100%, details at the scale below it ([The zoomed view](#the-zoomed-view)).
