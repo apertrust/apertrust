@@ -24,13 +24,16 @@
 //! pointer is read ([`Platform::system_pointer`](crate::platform::Platform)), and whether
 //! Apertrust may draw art at all, which `interface.system_pointers` and `--safe-mode` both
 //! turn off, as does a style of the system's it cannot paint, Windows' Inverted and Black.
+//!
+//! On the Mac the frame's art goes to the system through `apertrust-display` rather than
+//! egui ([`Sharp`]; `docs/gui.md`, The Mac's route).
 
 use std::time::Duration;
 
 use apertrust_display::pointer::SystemPointer;
-use apertrust_ui::pointer::{self, Palette, Platform, PointerEnv};
+use apertrust_ui::pointer::{self, Palette, Platform, PointerEnv, PointerImage, Resolved};
 use eframe::egui::os::OperatingSystem;
-use eframe::egui::{self, Color32, Id};
+use eframe::egui::{self, Color32, CursorIcon, Id};
 
 /// Whether Apertrust may draw its own pointers: not where `interface.system_pointers` says
 /// the system's shapes alone, nor under `--safe-mode`.
@@ -138,11 +141,70 @@ pub(crate) fn follow_art(ctx: &egui::Context, from: &egui::Context) {
 /// frame, as it gains the focus, as its display's scale changes (unknown as the context is
 /// made, and another on another monitor) and, while Linux's settings portal is to answer,
 /// [`PENDING`] after the last read, each frame until then asking for a repaint at its end;
-/// a hosted window, with no `read`, keeps the main window's. The environment is made again at the scale; then what
-/// its widgets asked for is settled ([`pointer::finish`]).
-pub(crate) fn finish(ctx: &egui::Context, read: Option<&mut dyn FnMut(f32) -> SystemPointer>) {
+/// a hosted window, with no `read`, keeps the main window's. The environment is made again
+/// at the scale; then what its widgets asked for is settled ([`pointer::finish`]), and what
+/// the Mac's route is to do with it returned ([`route`]).
+pub(crate) fn finish(
+    ctx: &egui::Context,
+    read: Option<&mut dyn FnMut(f32) -> SystemPointer>,
+) -> Option<Sharp> {
     follow(ctx, read);
-    let _ = pointer::finish(ctx);
+    let resolved = pointer::finish(ctx);
+    route(ctx, &resolved)
+}
+
+impl crate::App {
+    /// Closes the main window's frame's pointer ([`finish`]), the system's pointer read
+    /// through the platform, and hands the platform what the Mac's route is to do with it.
+    pub(crate) fn finish_pointer(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+        let platform = &mut self.platform;
+        let sharp = finish(
+            ctx,
+            Some(&mut |scale| platform.system_pointer(frame, scale)),
+        );
+        if let Some(sharp) = sharp {
+            self.platform.sharp_pointer(frame, &sharp);
+        }
+    }
+}
+
+/// What the Mac's route does with a frame's pointer (`docs/gui.md`, The Mac's route),
+/// through `apertrust_display::pointer`.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Sharp {
+    /// Sets the art, its image at 1x and at 2x, as every frame it shows.
+    Set {
+        one: PointerImage,
+        two: PointerImage,
+    },
+    /// Gives the pointer back to winit's shape, the frame the art stops.
+    Release,
+}
+
+/// What the Mac's route does with `resolved`, `ctx`'s frame's: sets the art wherever it has
+/// its 2x image, which only the Mac's has, a frame more asked for where egui's shape is new,
+/// since winit then sets its own after this frame; releases it the frame it stops while
+/// egui's shape stays the one it showed over, which winit would not set again; and else
+/// nothing, a new shape of egui's setting itself.
+fn route(ctx: &egui::Context, resolved: &Resolved) -> Option<Sharp> {
+    let routed = ctx.data_mut(|data| data.remove_temp::<CursorIcon>(routed_id()));
+    if let (Some(one), Some(two), Some(icon)) = (&resolved.image, &resolved.image_2x, resolved.icon)
+    {
+        if routed != Some(icon) {
+            ctx.request_repaint();
+        }
+        ctx.data_mut(|data| data.insert_temp(routed_id(), icon));
+        return Some(Sharp::Set {
+            one: one.clone(),
+            two: two.clone(),
+        });
+    }
+    let shown = ctx.output(|output| output.cursor_icon);
+    (routed == Some(shown)).then_some(Sharp::Release)
+}
+
+fn routed_id() -> Id {
+    Id::unique("apertrust pointer routed")
 }
 
 /// Reads the system's pointer again where [`finish`] says, and makes `ctx`'s environment
@@ -339,9 +401,11 @@ mod tests {
             .entry(egui::ViewportId::ROOT)
             .or_default()
             .native_pixels_per_point = Some(scale);
-        ctx.run_ui(input, |ui| match &mut read {
-            Some(read) => finish(ui.ctx(), Some(&mut **read)),
-            None => finish(ui.ctx(), None),
+        ctx.run_ui(input, |ui| {
+            let _ = match &mut read {
+                Some(read) => finish(ui.ctx(), Some(&mut **read)),
+                None => finish(ui.ctx(), None),
+            };
         })
         .textures_delta
         .clear();
@@ -417,7 +481,9 @@ mod tests {
                 reads += 1;
                 answer.clone()
             };
-            let mut output = ctx.run_ui(input, |ui| finish(ui.ctx(), Some(&mut read)));
+            let mut output = ctx.run_ui(input, |ui| {
+                let _ = finish(ui.ctx(), Some(&mut read));
+            });
             output.textures_delta.clear();
             output.viewport_output[&egui::ViewportId::ROOT].repaint_delay
         };

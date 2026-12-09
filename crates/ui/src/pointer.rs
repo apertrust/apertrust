@@ -22,10 +22,11 @@
 //!
 //! A pointer is the system's shape ([`Pointer::fallback`]) unless the platform has none
 //! that fits: Apertrust's art, the hands on Windows and the precise crosshair with its badge
-//! on Windows and Linux, is drawn from what [`PointerEnv`] holds (the `art` module) and
-//! handed to egui as the frame's custom pointer, the shape staying as its fallback. Where
-//! no image carries a pointer's badge, [`Shown::badge_in_pointer`] says so and the caller's
-//! overlay draws it, sized from the system pointer ([`PointerEnv::fallback_badge`]).
+//! everywhere, is drawn from what [`PointerEnv`] holds (the `art` module) and handed to
+//! egui as the frame's custom pointer, the shape staying as its fallback; on the Mac it is
+//! drawn at 1x and 2x and the app hands both to `apertrust-display` instead. Where no image
+//! carries a pointer's badge, [`Shown::badge_in_pointer`] says so and the caller's overlay
+//! draws it, sized from the system pointer ([`PointerEnv::fallback_badge`]).
 
 use egui::{Color32, Context, CursorIcon, CustomCursorImage, Id, Pos2, Rect};
 
@@ -54,7 +55,7 @@ pub enum Pointer {
     /// hands, art on Windows where the system has none.
     Hand { closed: bool },
     /// A press picks or draws at one pixel: the open-centred crosshair, its badge in the
-    /// image, art on Windows and Linux, and the system's crosshair elsewhere.
+    /// image, Apertrust's art.
     Precise { badge: Option<Badge> },
 }
 
@@ -327,8 +328,11 @@ pub struct Resolved {
     /// or nothing was requested.
     pub icon: Option<CursorIcon>,
     /// Apertrust's art handed to the system for it, where the resolver draws one; the system
-    /// shape stays set as its fallback.
+    /// shape stays set as its fallback. On the Mac the image at 1x, its box in points as
+    /// pixels, which egui is not given.
     pub image: Option<PointerImage>,
+    /// On the Mac, the art at 2x, its hotspot the same point; none elsewhere.
+    pub image_2x: Option<PointerImage>,
 }
 
 /// The pointer this frame; the last request of a frame wins, as egui's cursor icon does.
@@ -344,35 +348,65 @@ pub fn request(ctx: &Context, pointer: Pointer) -> Shown {
     ctx.set_cursor_icon(pointer.fallback());
     let badged = matches!(pointer, Pointer::Precise { badge: Some(_) });
     Shown {
-        badge_in_pointer: badged && art::image(ctx, pointer, &env(ctx)).is_some(),
+        badge_in_pointer: badged && images(ctx, pointer).is_some(),
+    }
+}
+
+/// `pointer`'s art in `ctx`'s environment and, on the Mac, its 2x image, both made or
+/// neither; none where it is the system's shape or an image is refused.
+fn images(ctx: &Context, pointer: Pointer) -> Option<(PointerImage, Option<PointerImage>)> {
+    let env = env(ctx);
+    let image = art::image(ctx, pointer, &env)?;
+    match env.platform {
+        Platform::Mac => {
+            let double = PointerEnv {
+                size: 2.0 * env.size,
+                ..env
+            };
+            Some((image, Some(art::image(ctx, pointer, &double)?)))
+        }
+        Platform::Windows | Platform::Wayland | Platform::X11 | Platform::None => {
+            Some((image, None))
+        }
     }
 }
 
 /// Once a frame, after every widget: what was set, and the art handed to egui for it, if
-/// any, as its custom pointer, the system shape staying set as its fallback. Takes the
-/// frame's request, so the next frame starts with none.
+/// any, as its custom pointer, the system shape staying set as its fallback; on the Mac
+/// egui is given none, and the caller hands the art to the system itself. Takes the frame's
+/// request, so the next frame starts with none.
 pub fn finish(ctx: &Context) -> Resolved {
     let requested = ctx
         .data_mut(|data| data.remove_temp::<Option<Pointer>>(requested_id()))
         .flatten();
     let shown = ctx.output(|output| output.cursor_icon);
     let resolved = match requested {
-        Some(pointer) if pointer.fallback() == shown => Resolved {
-            pointer: Some(pointer),
-            icon: Some(shown),
-            image: art::image(ctx, pointer, &env(ctx)),
-        },
+        Some(pointer) if pointer.fallback() == shown => {
+            let (image, image_2x) = images(ctx, pointer).unzip();
+            Resolved {
+                pointer: Some(pointer),
+                icon: Some(shown),
+                image,
+                image_2x: image_2x.flatten(),
+            }
+        }
         Some(_) | None => Resolved {
             pointer: None,
             icon: None,
             image: None,
+            image_2x: None,
         },
     };
-    let custom = resolved.image.as_ref().map(|image| CustomCursorImage {
-        rgba: image.rgba.clone(),
-        size: image.size,
-        hotspot: image.hotspot,
-    });
+    let custom = match env(ctx).platform {
+        Platform::Mac => None,
+        Platform::Windows | Platform::Wayland | Platform::X11 | Platform::None => {
+            resolved.image.as_ref().map(|image| CustomCursorImage {
+                rgba: image.rgba.clone(),
+                size: image.size,
+                hotspot: image.hotspot,
+            })
+        }
+    };
     #[expect(
         clippy::disallowed_methods,
         reason = "the one place egui's custom pointer is set (decision 130)"

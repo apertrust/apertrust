@@ -19,7 +19,7 @@
 //! the Dock icon's click, the system's preference for less motion, and the system's
 //! browser, which Help opens the Apertrust Guide in (decision 97), on Windows the
 //! system's hit testing of the title bar the app draws (decision 39), and the system's
-//! pointer (decision 130). [`Desktop`] is
+//! pointer, read and, on the Mac, set to Apertrust's art (decision 130). [`Desktop`] is
 //! the platform's own, made by `App::new`; the tests' stand-in is
 //! `testing::platform::Standing`. Everything else that takes eframe's frame (the colour
 //! tag, the window's buttons and shadow, the surface, the start window's reshape) does
@@ -32,6 +32,7 @@ use apertrust_display::{CaptionEvent, HitMap, HitTesting};
 use eframe::egui;
 
 use crate::dialog_host::Parent;
+use crate::pointers::Sharp;
 use crate::window::{System, TitleBar, run_title_bar, screen};
 use crate::{dialogs, reveal};
 
@@ -93,6 +94,10 @@ pub(crate) trait Platform {
     /// The system's pointer for `frame`'s window at `scale`, its display's native pixels per
     /// point: its size, its arrow's colours and Windows' shadow (decision 130).
     fn system_pointer(&mut self, frame: &eframe::Frame, scale: f32) -> SystemPointer;
+
+    /// Does what the Mac's route says with the frame's pointer in `frame`'s window: sets
+    /// the art, or gives the pointer back to winit (`docs/gui.md`, The Mac's route).
+    fn sharp_pointer(&mut self, frame: &eframe::Frame, sharp: &Sharp);
 }
 
 /// The platform the app runs on: rfd's open dialog ([`dialogs::Native`]), the window's
@@ -190,6 +195,30 @@ impl Platform for Desktop {
 
     fn system_pointer(&mut self, frame: &eframe::Frame, scale: f32) -> SystemPointer {
         apertrust_display::pointer::system(frame, scale)
+    }
+
+    fn sharp_pointer(&mut self, frame: &eframe::Frame, sharp: &Sharp) {
+        #[cfg(target_os = "macos")]
+        {
+            use apertrust_display::pointer::{Rep, release, set_cursor};
+            let done = match sharp {
+                Sharp::Set { one, two } => {
+                    let reps = [one, two].map(|image| Rep {
+                        rgba: &image.rgba,
+                        size: image.size.map(u32::from),
+                    });
+                    let points = one.size.map(f64::from);
+                    let hotspot = one.hotspot.map(f64::from);
+                    set_cursor(&one.rgba, points, hotspot, &reps)
+                }
+                Sharp::Release => release(frame),
+            };
+            if let Err(e) = done {
+                tracing::debug!(target: "settings", "pointer art not handed to the system: {e}");
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (frame, sharp);
     }
 }
 

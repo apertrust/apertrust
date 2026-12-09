@@ -1796,10 +1796,7 @@ impl eframe::App for App {
         self.follow_start(&ctx, frame);
         if self.start.shown {
             self.start_frame(ui, frame);
-            pointers::finish(
-                &ctx,
-                Some(&mut |scale| self.platform.system_pointer(frame, scale)),
-            );
+            self.finish_pointer(&ctx, frame);
             self.time_frame_end(&ctx);
             return;
         }
@@ -2073,10 +2070,7 @@ impl eframe::App for App {
         self.shell.find_keys(&ctx, panel);
         self.shell.grid_keys(&ctx);
         // The pointer last: every widget and the window's edges have asked for theirs.
-        pointers::finish(
-            &ctx,
-            Some(&mut |scale| self.platform.system_pointer(frame, scale)),
-        );
+        self.finish_pointer(&ctx, frame);
         self.time_frame_end(&ctx);
     }
 

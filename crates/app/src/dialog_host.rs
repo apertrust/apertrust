@@ -2285,8 +2285,9 @@ impl Open {
             if banded {
                 crate::window::resize_hover(ui.ctx(), band);
             }
-            // The system's pointer read by the main window alone.
-            crate::pointers::finish(ui.ctx(), None);
+            // The system's pointer read by the main window alone; no dialog asks for art,
+            // so the Mac's route has nothing to set here.
+            let _ = crate::pointers::finish(ui.ctx(), None);
         });
         crate::popups::show(&self.ctx, &*self.window);
         self.info.events.clear();

@@ -31,6 +31,7 @@ use eframe::egui;
 use crate::dialog_host::Parent;
 use crate::dialogs;
 use crate::platform::Platform;
+use crate::pointers::Sharp;
 use crate::window::{TitleBar, WindowControl, run_title_bar};
 
 /// A stand-in for the open dialog and the person answering it: `answer` is what they
@@ -123,7 +124,8 @@ impl Default for Stub {
 /// the system's browser, recorded and never opened; the last hit map published, recorded, and
 /// the maximise button's events the test queues, the system asking the map only where the
 /// test says (`hit_testing`); the system's pointer the one the test gives, 24 logical pixels
-/// with no colours read until it gives one, each read counted; the Dock icon is never
+/// with no colours read until it gives one, each read counted, and what the Mac's route
+/// did with the frame's pointer, recorded; the Dock icon is never
 /// clicked, and the system never asks for less motion, whatever the machine running the
 /// test does. A clone is a handle on the same, the test's beside the app's.
 #[derive(Clone, Default)]
@@ -140,6 +142,7 @@ struct Stand {
     caption_events: Vec<CaptionEvent>,
     pointer: Option<SystemPointer>,
     pointer_reads: Vec<f32>,
+    sharp: Vec<Sharp>,
 }
 
 impl Standing {
@@ -187,6 +190,11 @@ impl Standing {
     /// The scale of each read of the system's pointer, in turn.
     pub(crate) fn pointer_reads(&self) -> Vec<f32> {
         self.0.borrow().pointer_reads.clone()
+    }
+
+    /// What the Mac's route did with each frame's pointer since the last look, in turn.
+    pub(crate) fn take_sharp(&self) -> Vec<Sharp> {
+        std::mem::take(&mut self.0.borrow_mut().sharp)
     }
 }
 
@@ -253,5 +261,8 @@ impl Platform for Standing {
             reproducible: true,
             pending: false,
         })
+    }
+    fn sharp_pointer(&mut self, _: &eframe::Frame, sharp: &Sharp) {
+        self.0.borrow_mut().sharp.push(sharp.clone());
     }
 }

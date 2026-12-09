@@ -80,11 +80,7 @@ fn the_source_follows_the_platform() {
                 );
             }
             for pointer in precise {
-                let on = matches!(
-                    platform,
-                    Platform::Windows | Platform::Wayland | Platform::X11
-                );
-                let expected = drawn(on);
+                let expected = drawn(platform != Platform::None);
                 assert_eq!(
                     source(pointer, &env),
                     expected,

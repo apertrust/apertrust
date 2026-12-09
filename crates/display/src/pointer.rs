@@ -33,13 +33,31 @@
 //!   ([`SystemPointer::pending`]), and the next read takes the answer without asking.
 //! - **macOS:** the system crosshair's size in points; macOS scales a custom pointer by
 //!   Pointer size itself, and no public API reports the pointer's colours.
+//!
+//! On the Mac it also sets Apertrust's art as the pointer, an `NSCursor` with a
+//! representation at 1x and at 2x (`set_cursor`, `release`), since winit's custom
+//! pointer is as many points as its bitmap has pixels, soft at 1x and twice the size at 2x.
 
 use raw_window_handle::HasWindowHandle;
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
 mod windows;
+
+#[cfg(target_os = "macos")]
+pub use macos::{release, set_cursor};
+
+/// One representation of a pointer's image for [`set_cursor`]: straight RGBA, `size` pixels
+/// wide and high.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug)]
+pub struct Rep<'a> {
+    pub rgba: &'a [u8],
+    pub size: [u32; 2],
+}
 
 /// The system's pointer, as [`system`] reads it.
 #[derive(Clone, PartialEq, Debug)]

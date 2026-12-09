@@ -109,13 +109,15 @@ fn the_last_request_of_a_frame_wins() {
             pointer: Some(Pointer::NotAllowed),
             icon: Some(CursorIcon::NotAllowed),
             image: None,
+            image_2x: None,
         }
     );
 }
 
 /// The badge is in the pointer exactly where its art is made: the precise pointer with a
-/// badge on Windows, Wayland and X11, not on the Mac nor with no platform, not where art is
-/// off nor where its canvas is over the cap; and no pointer without a badge says so.
+/// badge wherever the resolver draws, the Mac included, not with no platform, not where art
+/// is off nor where its canvas is over the cap, the Mac's 2x one included; and no pointer
+/// without a badge says so.
 #[test]
 fn the_badge_is_in_the_pointer_exactly_where_its_art_is_made() {
     let badge = Badge {
@@ -127,11 +129,18 @@ fn the_badge_is_in_the_pointer_exactly_where_its_art_is_made() {
         size: 400.0,
         ..PointerEnv::new(Platform::Wayland, 1.0, true)
     };
+    // 200 points: its canvas fits at 1x, 300 pixels, and not at 2x, 600.
+    let mac_over_the_cap = PointerEnv {
+        size: 200.0,
+        ..PointerEnv::new(Platform::Mac, 2.0, true)
+    };
     let cases = [
         (PointerEnv::new(Platform::Windows, 1.5, true), true),
         (PointerEnv::new(Platform::Wayland, 1.25, true), true),
         (PointerEnv::new(Platform::X11, 2.0, true), true),
-        (PointerEnv::new(Platform::Mac, 2.0, true), false),
+        (PointerEnv::new(Platform::Mac, 2.0, true), true),
+        (PointerEnv::new(Platform::Mac, 1.0, false), false),
+        (mac_over_the_cap, false),
         (PointerEnv::new(Platform::None, 1.0, true), false),
         (PointerEnv::new(Platform::Windows, 1.0, false), false),
         (PointerEnv::new(Platform::Wayland, 1.0, false), false),
@@ -234,6 +243,7 @@ fn finish_gives_way_to_a_later_choice_of_egui() {
             pointer: None,
             icon: None,
             image: None,
+            image_2x: None,
         }
     );
 }
@@ -430,5 +440,61 @@ fn a_side_says_which_way_the_badge_goes() {
     ];
     for (side, to_end, below) in ways {
         assert_eq!((side.to_end(), side.below()), (to_end, below), "{side:?}");
+    }
+}
+
+/// The Mac's art at 1x and 2x: the box in points as pixels and twice it, its hotspot the
+/// same point, alone and badged at each side; egui is given no image, the app handing both
+/// to the system, and elsewhere there is no 2x image.
+#[test]
+fn the_mac_s_art_is_drawn_at_1x_and_2x_for_the_app_to_hand_on() {
+    let precise = |side| Pointer::Precise {
+        badge: Some(Badge {
+            icon: Icon::PickWhiteBalance,
+            side,
+        }),
+    };
+    let pointers = [
+        Pointer::Precise { badge: None },
+        precise(Side::BelowEnd),
+        precise(Side::BelowStart),
+        precise(Side::AboveEnd),
+        precise(Side::AboveStart),
+    ];
+    for scale in [1.0, 2.0] {
+        let ctx = Context::default();
+        set_env(&ctx, PointerEnv::new(Platform::Mac, scale, true));
+        for pointer in pointers {
+            let (resolved, custom) = frame(&ctx, |ctx| {
+                request(ctx, pointer);
+                (finish(ctx), ctx.output(|o| o.cursor_image.clone()))
+            });
+            let case = format!("{pointer:?} at {scale}");
+            assert_eq!(resolved.icon, Some(CursorIcon::Crosshair), "{case}");
+            assert!(custom.is_none(), "{case}");
+            let one = resolved.image.expect("the 1x image");
+            let two = resolved.image_2x.expect("the 2x image");
+            let side = if pointer == (Pointer::Precise { badge: None }) {
+                24
+            } else {
+                36
+            };
+            assert_eq!(one.size, [side, side], "{case}");
+            assert_eq!(two.size, [2 * side, 2 * side], "{case}");
+            assert_eq!(two.hotspot, one.hotspot.map(|at| 2 * at), "{case}");
+        }
+    }
+    for env in [
+        PointerEnv::new(Platform::Windows, 1.0, true),
+        PointerEnv::new(Platform::Wayland, 2.0, true),
+    ] {
+        let ctx = Context::default();
+        set_env(&ctx, env.clone());
+        let resolved = frame(&ctx, |ctx| {
+            request(ctx, pointers[1]);
+            finish(ctx)
+        });
+        assert!(resolved.image.is_some(), "{env:?}");
+        assert_eq!(resolved.image_2x, None, "{env:?}");
     }
 }

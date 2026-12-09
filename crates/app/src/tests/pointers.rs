@@ -24,6 +24,7 @@ use apertrust_ui::testing::harness;
 
 use super::benches::parts;
 use super::*;
+use crate::pointers::Sharp;
 use crate::recovery;
 
 /// The app on Linux made as the run `run` opens, nothing open.
@@ -381,9 +382,10 @@ fn overlay_badge(harness: &Harness<'_, Bench>, pointer: egui::Pos2) -> Option<eg
 }
 
 /// A picker on, through the app's real frame on Windows and Wayland: over the photo the
-/// precise pointer as an image, the badge in its canvas, `Crosshair` its fallback and no
-/// badge from the overlay; elsewhere no image; while an area is dragged the move pointer and
-/// no image; with A held the hands, art on Windows alone, and no badge.
+/// precise pointer as egui's image, the badge in its canvas, `Crosshair` its fallback, no
+/// badge from the overlay and nothing for the Mac's route; elsewhere no image; while an
+/// area is dragged the move pointer and no image; with A held the hands, art on Windows
+/// alone, and no badge.
 #[test]
 fn a_picker_s_precise_pointer_carries_its_badge_on_windows_and_linux() {
     // Step 1's 32 pixels on Windows, whatever its pointer size; 24 on Wayland.
@@ -402,6 +404,7 @@ fn a_picker_s_precise_pointer_carries_its_badge_on_windows_and_linux() {
         let image = shown(&harness).1.expect("the precise pointer");
         assert_eq!(image.size, [canvas, canvas], "{os:?}");
         assert_eq!(overlay_badge(&harness, at), None, "{os:?}");
+        assert_eq!(harness.state().stand.take_sharp(), [], "{os:?}");
 
         // Off the photo, over the Toolbar: no image.
         let off = egui::pos2(area.center().x, 4.0);
@@ -450,14 +453,17 @@ fn in_touch_mode_the_overlay_draws_the_picker_s_badge() {
     assert!(overlay_badge(&harness, at).is_some());
 }
 
-/// Where no image can carry the badge, on the Mac until its route or with art off, the
-/// system crosshair and the overlay's badge, half the system pointer's box across and as far
-/// from the hotspot, in the frame's points, at boxes of 24 and 48 and at Interface size
-/// 100 % and 200 %: the badge follows the pointer's size and never Interface size.
+/// Where no image can carry the badge, with art off, the system crosshair and the overlay's
+/// badge, half the system pointer's box across and as far from the hotspot, in the frame's
+/// points, at boxes of 24 and 48 and at Interface size 100 % and 200 %: the badge follows
+/// the pointer's size and never Interface size.
 #[test]
 fn with_no_image_the_overlay_s_badge_follows_the_system_pointer() {
     for (os, given) in [
-        (OperatingSystem::Mac, &[][..]),
+        (
+            OperatingSystem::Mac,
+            &["interface.system_pointers=true"][..],
+        ),
         (
             OperatingSystem::Nix,
             &["interface.system_pointers=true"][..],
@@ -473,6 +479,7 @@ fn with_no_image_the_overlay_s_badge_follows_the_system_pointer() {
                 let case = format!("{os:?} {size} {zoom}");
                 assert_eq!(icon, egui::CursorIcon::Crosshair, "{case}");
                 assert!(shown(&harness).1.is_none(), "{case}");
+                assert_eq!(harness.state().stand.take_sharp(), [], "{case}");
                 let badge = overlay_badge(&harness, at).expect("the overlay's badge");
                 let half = size / 2.0 / zoom;
                 assert!((badge.width() - half).abs() < 0.5, "{case}: {badge:?}");
@@ -482,4 +489,53 @@ fn with_no_image_the_overlay_s_badge_follows_the_system_pointer() {
             }
         }
     }
+}
+
+/// The Mac's route, through the app's real frame: over the photo with a picker on, egui gets
+/// `Crosshair` and no image, and the platform the art at 1x and 2x every frame, the badge in
+/// it and none from the overlay; off the photo, where egui's shape changes, nothing more;
+/// back on, the art again; and art turned off while the pointer stays, egui's shape the
+/// same, the pointer released once, the overlay's badge back.
+#[test]
+fn the_mac_hands_its_art_to_the_system_and_releases_it() {
+    let mut harness = picking(OperatingSystem::Mac, &[], 24.0, false);
+    let ctx = harness.ctx.clone();
+    let area = picker_area(&harness);
+    let at = area.center();
+    let set = |harness: &Harness<'_, Bench>| {
+        let sharp = harness.state().stand.take_sharp();
+        assert!(!sharp.is_empty());
+        for each in &sharp {
+            let Sharp::Set { one, two } = each else {
+                panic!("{sharp:?}");
+            };
+            assert_eq!((one.size, two.size), ([36, 36], [72, 72]));
+            assert_eq!(two.hotspot, one.hotspot.map(|at| 2 * at));
+        }
+    };
+    harness.state().stand.take_sharp();
+    assert_eq!(pointer_at(&mut harness, at), egui::CursorIcon::Crosshair);
+    assert!(shown(&harness).1.is_none());
+    assert_eq!(overlay_badge(&harness, at), None);
+    set(&harness);
+    harness.run();
+    set(&harness);
+
+    let off = egui::pos2(area.center().x, 4.0);
+    pointer_at(&mut harness, off);
+    assert_eq!(harness.state().stand.take_sharp(), []);
+    assert_eq!(pointer_at(&mut harness, at), egui::CursorIcon::Crosshair);
+    set(&harness);
+
+    let art_off = Settings {
+        system_pointers: true,
+        ..Settings::default()
+    };
+    harness.state_mut().shell.follow(&art_off, &ctx);
+    harness.run();
+    assert_eq!(shown(&harness), (egui::CursorIcon::Crosshair, None));
+    assert_eq!(harness.state().stand.take_sharp(), [Sharp::Release]);
+    assert!(overlay_badge(&harness, at).is_some());
+    harness.run();
+    assert_eq!(harness.state().stand.take_sharp(), []);
 }

@@ -79,15 +79,15 @@ pub enum Source {
 }
 
 /// The source of `pointer` in `env`: the hands are Apertrust's art on Windows, which has
-/// none of its own, and the system's elsewhere; the precise crosshair is art on Windows,
-/// Wayland and X11, and the system's on the Mac; every other pointer is the system's, and
-/// so is every one where art is not allowed.
+/// none of its own, and the system's elsewhere; the precise crosshair is art wherever the
+/// resolver draws, the Mac's through its own route; every other pointer is the system's,
+/// and so is every one where art is not allowed.
 pub fn source(pointer: Pointer, env: &PointerEnv) -> Source {
     let drawn = match pointer {
         Pointer::Hand { closed: _ } => env.platform == Platform::Windows,
         Pointer::Precise { badge: _ } => matches!(
             env.platform,
-            Platform::Windows | Platform::Wayland | Platform::X11
+            Platform::Mac | Platform::Windows | Platform::Wayland | Platform::X11
         ),
         Pointer::Arrow
         | Pointer::Text
