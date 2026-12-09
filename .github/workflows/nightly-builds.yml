@@ -358,6 +358,17 @@ jobs:
         run: |
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/nightly.p12"
+      # Gradle's downloads, kept between runs and saved even when a run fails, so Maven
+      # Central's 429s cost each run only what the last one lacked.
+      - name: Restore Gradle's downloads
+        if: steps.key.outputs.present == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-android-${{ hashFiles('packaging/android/**/*.kts', 'packaging/android/gradle.properties', 'packaging/android/gradle/verification-metadata.xml') }}-${{ github.run_id }}
+          restore-keys: |
+            gradle-android-${{ hashFiles('packaging/android/**/*.kts', 'packaging/android/gradle.properties', 'packaging/android/gradle/verification-metadata.xml') }}-
+            gradle-android-
       # tools/package.sh passes the password to none of the build's tools in their
       # environment, exporting it for apksigner; stdin is empty, so a wrong setup fails
       # rather than waits for a prompt.
@@ -371,6 +382,12 @@ jobs:
       - name: Delete the key
         if: always()
         run: rm -f "$RUNNER_TEMP/nightly.p12"
+      - name: Save Gradle's downloads
+        if: always() && steps.key.outputs.present == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-android-${{ hashFiles('packaging/android/**/*.kts', 'packaging/android/gradle.properties', 'packaging/android/gradle/verification-metadata.xml') }}-${{ github.run_id }}
       - if: steps.key.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

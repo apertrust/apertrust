@@ -195,7 +195,7 @@ Apertrust Nightly is an app of its own, installing beside Apertrust, its library
 
 - cargo-ndk 4.1.2 (`cargo install --locked cargo-ndk --version 4.1.2`), which the script checks, and the NDK, `ANDROID_NDK_HOME` or else `ANDROID_NDK_LATEST_HOME`, as GitHub's Ubuntu runner sets both; r30 is the one used;
 - the SDK, `ANDROID_HOME`, with the platform `compileSdk` names and build-tools 35 or later, whose `zipalign` aligns for 16 KB pages, the newest installed used, and a JDK 17 or later (`JAVA_HOME`, Android Studio's `jbr` will do);
-- Gradle, which the script downloads once into `external/gradle-<version>`, its SHA-256 checked, as `tools/fetch-slang.sh` does Slang's compiler. Every dependency Gradle fetches is checked against `packaging/android/gradle/verification-metadata.xml`'s SHA-256s, written by Gradle (`--write-verification-metadata sha256`) and holding `aapt2` for Linux, macOS and Windows; after a version changes, write it again and review its diff.
+- Gradle, which the script downloads once into `external/gradle-<version>`, its SHA-256 checked, as `tools/fetch-slang.sh` does Slang's compiler. Every dependency Gradle fetches is checked against `packaging/android/gradle/verification-metadata.xml`'s SHA-256s, written by Gradle (`--write-verification-metadata sha256`) and holding `aapt2` for Linux, macOS and Windows; after a version changes, write it again and review its diff. Gradle retries a download up to 8 times from 2 s apart (`gradle.properties`), and the nightly build keeps its downloads between runs, saved even when a run fails, so Maven Central's 429s to GitHub's runners cost each run only what the last one lacked.
 
 **What it does:**
 
