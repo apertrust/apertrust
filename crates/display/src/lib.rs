@@ -77,6 +77,9 @@
 //! On Wayland a touchpad's pinch, which winit 0.30 reads on macOS alone, is read over
 //! winit's display by [`Pinch`], for the app to zoom by as by egui's own pinch.
 //!
+//! [`pointer::system`] reads the system's pointer, its size, its arrow's colours and
+//! Windows' shadow, which the app's own pointers are drawn from (decision 130).
+//!
 //! [`reduce_motion`] reads the system's preference for less motion: on macOS and Windows,
 //! not on Linux.
 //!
@@ -99,7 +102,7 @@
 
 #![allow(
     unsafe_code,
-    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal and the reading of its animation setting, the subclass that answers the window's hit tests and hands the maximise button's pointer to the app, the instance's named pipe, its server's user and the foreground right, and the monitor's colour: its display configuration, profile and a hidden window and event hook to follow it; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface and read its screen's colour; on Android, the activity's reference borrowed for JNI and its native method registered"
+    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal, the reading of its animation setting and of the system pointer's size, arrow and shadow, the subclass that answers the window's hit tests and hands the maximise button's pointer to the app, the instance's named pipe, its server's user and the foreground right, and the monitor's colour: its display configuration, profile and a hidden window and event hook to follow it; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface and read its screen's colour; on Android, the activity's reference borrowed for JNI and its native method registered"
 )]
 
 mod alert;
@@ -115,6 +118,7 @@ mod menu_bar;
 mod motion;
 mod opened;
 mod pinch;
+pub mod pointer;
 mod popup_menu;
 mod screen_colour;
 mod shadow;
