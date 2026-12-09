@@ -726,8 +726,8 @@ fn w6_as_shot_to_reference_holds_only_the_as_shot_coefficients() {
 
 // W7: darktable's match.
 
-/// W7: the temperature parameters of every golden sidecar that has them, version 4, set
-/// as the tool's controls, bind exactly darktable's, so the raw stage's checks against
+/// W7: the temperature parameters of every golden sidecar that has them, version 4 with
+/// a `preset` darktable knows, set as the tool's controls, bind exactly darktable's, so the raw stage's checks against
 /// darktable are the tool's.
 #[test]
 fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
@@ -744,6 +744,11 @@ fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
         }
         assert_eq!(params.bytes.len(), 20, "{}", case.name);
         let word = |i: usize| <[u8; 4]>::try_from(&params.bytes[4 * i..4 * i + 4]).unwrap();
+        // darktable's own buttons may store version 4's `preset` as unknown too,
+        // `DT_IOP_TEMP_UNKNOWN`, −1, which no control holds either.
+        if i32::from_le_bytes(word(4)) == -1 {
+            continue;
+        }
         let theirs: Vec<(&str, Value)> = vec![
             ("red", Value::Float(f32::from_le_bytes(word(0)))),
             ("green", Value::Float(f32::from_le_bytes(word(1)))),
