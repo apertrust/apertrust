@@ -275,8 +275,10 @@ impl Row<'_> {
                     let button = IconButton::new(end.icon, end.name);
                     // Its icon's side high, and at least a target.
                     let high = t.sizes.target_of(button.side(ui));
-                    let mut button =
-                        (button.size(high).width(size)).enabled(end.enabled && fact.enabled);
+                    // Enter on the row presses it: the list is one Tab stop.
+                    let mut button = (button.size(high).width(size))
+                        .enabled(end.enabled && fact.enabled)
+                        .tab_stop(false);
                     if let Some(tip) = end.tip {
                         button = button.tip(tip);
                     }

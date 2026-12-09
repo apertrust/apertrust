@@ -52,13 +52,14 @@ const FACTS: [Fact<'static>; 4] = [
     fact("ISO", Some("ISO 200")),
 ];
 
-/// A list of [`FACTS`] above a button, at `width` points, keeping what each frame reported.
+/// A list of [`FACTS`] between two buttons, at `width` points, keeping what each frame reported.
 fn list(width: f32) -> Harness<'static, Vec<FactListOutput>> {
     harness()
         .with_size(egui::vec2(width, 200.0))
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
             |ui, outputs: &mut Vec<FactListOutput>| {
+                let _ = ui.button("Before");
                 outputs.push(FactList::new("Exposure", &FACTS).show(ui));
                 let _ = ui.button("After");
             },
@@ -133,6 +134,25 @@ fn a_click_focuses_a_row_its_keys_move_and_copy() {
     harness.run();
     assert_eq!(harness.state().last().unwrap().focused, None);
     assert!(harness.get_by_label("After").accesskit_node().is_focused());
+}
+
+/// The end item is no Tab stop of its own: Tab from the widget before the list reaches the
+/// row that holds the list's stop, not the item, which egui draws before its row.
+#[test]
+fn the_end_item_is_not_a_tab_stop() {
+    let mut harness = list(320.0);
+    harness.run();
+    harness.get_by_label("Before").focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert_eq!(harness.state().last().unwrap().focused, Some(0));
+    assert!(
+        !harness
+            .get_by_label("Show in Finder")
+            .accesskit_node()
+            .is_focused()
+    );
 }
 
 /// Enter on a row presses its end item, as a click on it does.
