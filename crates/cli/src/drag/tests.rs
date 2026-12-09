@@ -120,3 +120,27 @@ fn each_step_sets_its_values_on_one_instance() {
         );
     }
 }
+
+/// The drag's cost line names the scale `drag_scale` chooses, with the cost it predicts
+/// there, or the fitted scale, or that a pass has no time yet.
+#[test]
+fn the_cost_line_names_the_scale_the_drag_would_take() {
+    let cost = |full_ms, scaled_ms| Some(DragCost { full_ms, scaled_ms });
+    for (cost, line) in [
+        (
+            cost(0.0, 113.0),
+            "113.00 ms, 0.00 ms at full resolution and 113.00 ms at the viewport's scale: 1/4 of the fitted scale, predicted 7.06 ms",
+        ),
+        (
+            cost(5.0, 30.0),
+            "35.00 ms, 5.00 ms at full resolution and 30.00 ms at the viewport's scale: 1/(2√2) of the fitted scale, predicted 8.75 ms",
+        ),
+        (
+            cost(0.0, 7.3),
+            "7.30 ms, 0.00 ms at full resolution and 7.30 ms at the viewport's scale: the fitted scale",
+        ),
+        (None, "no cost yet, a pass it reruns has no time"),
+    ] {
+        assert_eq!(cost_and_scale(cost), line);
+    }
+}

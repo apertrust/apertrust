@@ -254,6 +254,16 @@ pub struct PlannedOperation {
     pub window: Option<[u32; 4]>,
 }
 
+impl PlannedOperation {
+    /// Whether its pass `index` is of its full-resolution part, run over the whole image at
+    /// scale 1 (decision 15).
+    pub(crate) fn at_full_resolution(&self, index: usize) -> bool {
+        (self.whole_image)
+            .and_then(|whole| whole.full_resolution)
+            .is_some_and(|part| index < part.passes)
+    }
+}
+
 /// An operation's whole-image passes in the viewport, and the key of their result
 /// (decision 15): its passes up to its last whole-image one, keyed on their input's key
 /// and their own prepared bytes, never on its later passes', so a change to those alone
