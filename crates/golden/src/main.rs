@@ -104,7 +104,8 @@ enum Command {
         #[arg(long)]
         explain: bool,
         /// Run on a synthetic hue, saturation and level sweep instead of the case's
-        /// image, keeping the case's parameters. Needs no darktable.
+        /// image, keeping the case's parameters. Needs no darktable, and runs the cases
+        /// of operations of Apertrust's own, as `tones`, which have no image.
         #[arg(long)]
         synthetic: bool,
     },
@@ -278,8 +279,8 @@ fn main() -> Result<ExitCode> {
     apertrust_base::log::starting(apertrust_base::program!(), build);
     match cli.command {
         Command::List => {
-            for case in CASES {
-                println!("{:<18} {} on {}", case.name, case.operation, case.image);
+            for case in CASES.iter().chain(cases::OWN) {
+                println!("{}", case.listing());
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -569,17 +570,14 @@ fn gradient(
     explain: bool,
     synthetic: bool,
 ) -> Result<ExitCode> {
-    // darktable is only needed to render a case's own image.
-    let references = if synthetic {
-        None
-    } else {
-        Some((DarktableCli::locate()?, render::images_dir()?))
-    };
+    // A case of Apertrust's own is refused without `--synthetic` before darktable is looked for.
+    let cases = cases::select_gradient(names, synthetic)?;
+    let references = render::gradient_references(synthetic)?;
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))?;
     println!("GPU: {}", gpu.adapter.get_info().name);
     let mut all_passed = true;
 
-    for case in select(names)? {
+    for case in cases {
         let step = step.or(ports::gradient_step(case)).unwrap_or(1e-3);
         if let Some(values) = ports::plan_values(case)? {
             all_passed &= gradient_plan(&gpu, references.as_ref(), case, values, step, explain)?;

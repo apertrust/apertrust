@@ -20,8 +20,8 @@
 //! arithmetic: the estimators of `luminance_mask.h` and `compute_luminance_mask()`, the
 //! references the kernel's whole-image passes are tested against
 //! (`crates/golden/tests/toneequal.rs`). Its EIGF filter is `apertrust_color::eigf`,
-//! which the tone equalizer shares with Tones once built (decision 65); nothing renders
-//! through them.
+//! which the tone equalizer shares with Tones (decision 65); nothing renders through
+//! them.
 
 use apertrust_color::eigf::{MIN_FLOAT, fast_eigf_surface_blur};
 

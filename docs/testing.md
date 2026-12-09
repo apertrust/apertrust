@@ -2,7 +2,7 @@
 
 How Apertrust knows its images are right: image quality judged by measurement, never by eye. The golden-image harness came before any engine code, because image quality, not feature count, is the hard part. How to run the checks is in AGENTS.md and the `golden-tests` skill; what each part of the engine tests is [engine.md](engine.md#testing)'s.
 
-**Status.** Built: the golden-image harness against darktable-cli with per-operation cases, the raw stage's checks, the whole-pipeline exit test, the gradient check, and every tool's invariants tables as tests. Planned: homelab GPUs as self-hosted runners, published results, the baselines after the migration, and the checks of an operation of Apertrust's own (decision 131).
+**Status.** Built: the golden-image harness against darktable-cli with per-operation cases, the raw stage's checks, the whole-pipeline exit test, the gradient check, every tool's invariants tables as tests, and Tones' operation against its CPU reference and by the gradient check (decision 131). Planned: homelab GPUs as self-hosted runners, published results, the baselines after the migration, and Tones' invariants table (decision 131).
 
 **The checks:**
 
@@ -24,7 +24,7 @@ Decision 2. Apertrust migrates darktable's colour science in Phases 0 to 3. The 
 
 ## Operations of Apertrust's own
 
-Decision 131. An operation with no darktable module behind it, Tones' `tones` the first (planned), has no darktable render to match. Four checks hold it instead:
+Decision 131. An operation with no darktable module behind it, Tones' `tones` the first, has no darktable render to match. Four checks hold it instead:
 
 | Check | In place of | What it holds |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ Decision 131. An operation with no darktable module behind it, Tones' `tones` th
 | The gradient check | Nothing: a port has it too | Its derivatives against finite differences, and forward against reverse mode, as for every operation |
 | Apertrust's baselines | darktable-cli's references | Once it ships: its response, the values its invariants' tests hold, pinned at the release that ships it, and its renders on the corpus once [the baselines after the migration](#open-questions) are kept; each change to one a deliberate, reviewed decision with its size stated |
 
+- **Its gradient cases have no image:** no darktable render is behind them, so they name only the operation's values (`cases::OWN`, Tones' `tones` and `tones-mixed`), and `apertrust-golden gradient --synthetic` alone runs them, on the synthetic sweep.
 - **Its tool is switched,** off on a new photo, so the default pipeline, the golden cases and Phase 1's exit test never run it.
 - **A retune after it ships is a new tool version,** and an edit made with an earlier version keeps that version's maths, so its baselines stay as they were.
 - **No departure rule:** decision 63's rule is for ports; every change to an operation of Apertrust's own is a baseline change once it ships.

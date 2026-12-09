@@ -24,6 +24,12 @@
 //! The sidecars in `cases/` come from darktable's integration tests (the
 //! darktable-tests repository, commit 3f2d1ab of 2026-10-22), unchanged unless a case's
 //! comment says what was edited.
+//!
+//! An operation of Apertrust's own has no darktable module to render (decision 131): its
+//! cases, in [`OWN`], name only its values, and only `gradient --synthetic` runs them,
+//! on the synthetic sweep.
+
+use anyhow::{Result, bail};
 
 use crate::delta_e::Tolerance;
 
@@ -1362,4 +1368,62 @@ pub const CROP: Tolerance = Tolerance {
 
 pub fn find(name: &str) -> Option<&'static Case> {
     CASES.iter().find(|case| case.name == name)
+}
+
+/// The gradient check's cases of operations of Apertrust's own, with no image or sidecar:
+/// each names its values in its port module (`ports::tones`).
+pub const OWN: &[Case] = &[own("tones", "tones"), own("tones-mixed", "tones")];
+
+const fn own(name: &'static str, operation: &'static str) -> Case {
+    Case {
+        name,
+        operation,
+        image: "",
+        xmp: "",
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+    }
+}
+
+impl Case {
+    /// A case of an operation of Apertrust's own, among [`OWN`]: no darktable render.
+    pub fn is_own(&self) -> bool {
+        self.xmp.is_empty()
+    }
+
+    /// The case's line in `list`: its operation and image, or for one of Apertrust's own
+    /// that only the gradient check on the synthetic sweep runs it.
+    pub fn listing(&self) -> String {
+        if self.is_own() {
+            format!(
+                "{:<18} {}, Apertrust's own: gradient --synthetic only",
+                self.name, self.operation
+            )
+        } else {
+            format!("{:<18} {} on {}", self.name, self.operation, self.image)
+        }
+    }
+}
+
+/// The gradient check's cases by name, every one when none is named: among [`CASES`],
+/// and on the synthetic sweep among [`OWN`] too, which have no image of their own.
+pub fn select_gradient(names: &[String], synthetic: bool) -> Result<Vec<&'static Case>> {
+    let own = if synthetic { OWN } else { &[] };
+    if names.is_empty() {
+        return Ok(CASES.iter().chain(own).collect());
+    }
+    names
+        .iter()
+        .map(
+            |name| match find(name).or_else(|| OWN.iter().find(|case| case.name == *name)) {
+                Some(case) if case.is_own() && !synthetic => {
+                    bail!("{name} is Apertrust's own, with no image: run it with --synthetic")
+                }
+                Some(case) => Ok(case),
+                None => bail!("no case named {name:?}"),
+            },
+        )
+        .collect()
 }

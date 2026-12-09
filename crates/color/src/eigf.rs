@@ -22,9 +22,10 @@
 //! (`crates/golden/tests/toneequal.rs`). They are the Rust side of `slang/eigf.slang`;
 //! nothing renders through them.
 //!
-//! Shared by the tone equalizer's mask (`apertrust-op-toneequal`) and, once built, Tones'
-//! guide (decision 131), the helper two operations share (decision 65). Tones runs it on
-//! linear Y without quantisation, where the filter commutes with a gain above its floors,
+//! Shared by the tone equalizer's mask (`apertrust-op-toneequal`) and Tones' guide
+//! (`apertrust-op-tones`, decision 131), the helper two operations share (decision 65),
+//! its reference's too (`apertrust_op_tones::reference`). Tones runs it on linear Y
+//! without quantisation, where the filter commutes with a gain above its floors,
 //! `MIN_FLOAT` and its normaliser's 1e-6, so its guide follows Exposure.
 
 use crate::gaussian::gaussian_blur;

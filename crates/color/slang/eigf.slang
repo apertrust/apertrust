@@ -23,8 +23,8 @@
 // line walks (eigf_variance_analysis()) and its blends. A kernel walks one grid line per
 // invocation, as darktable's loops do, and says where values are read and written
 // (IEigfRanges, IEigfLine), as box_filter.slang's IBoxLine. Shared by the tone
-// equalizer's mask and, once built, Tones' guide on linear Y (decision 131), the helper
-// two operations share (decision 65). The Rust restatement is `apertrust_color::eigf`.
+// equalizer's mask and Tones' guide on linear Y (decision 131), the helper two
+// operations share (decision 65). The Rust restatement is `apertrust_color::eigf`.
 module eigf;
 
 // darktable MIN_FLOAT, 2^-16: the mask's floor.

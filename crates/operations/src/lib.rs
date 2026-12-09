@@ -42,6 +42,7 @@ pub use apertrust_op_sigmoid as sigmoid;
 pub use apertrust_op_soften as soften;
 pub use apertrust_op_temperature as temperature;
 pub use apertrust_op_toneequal as toneequal;
+pub use apertrust_op_tones as tones;
 pub use apertrust_op_vignette as vignette;
 use apertrust_plugin::{Kernel, Operation};
 
@@ -69,6 +70,7 @@ pub const OPERATIONS: &[&dyn Operation] = &[
     &colorbalancergb::ColorBalanceRgb,
     &rgbcurve::RgbCurve,
     &rgblevels::RgbLevels,
+    &tones::Tones,
     &sigmoid::Sigmoid,
     &agx::Agx,
     &filmicrgb::FilmicRgb,
@@ -99,6 +101,7 @@ pub const KERNELS: &[Kernel] = &[
     colorbalancergb::KERNEL,
     rgbcurve::KERNEL,
     rgblevels::KERNEL,
+    tones::KERNEL,
     sigmoid::KERNEL,
     agx::KERNEL,
     filmicrgb::KERNEL,

@@ -8,7 +8,7 @@ It is a tool over an operation of Apertrust's own in the first pass, not a darkt
 
 It drives one operation of Apertrust's own, `tones`, in `crates/op/tones`, at working space 44.5: after RGB levels and before the tone mapper, scene-referred, so every slider acts on what the tone mapper receives. An unedited photo does not run it: it is planned while the tool is on. The tool owns the operation's four parameters; none is fixed.
 
-**Status:** planned for 0.1, in `crates/tools/src/processing/tones.rs`, its rows tests in `crates/tools/tests/tones.rs`; the steps are [roadmap.md](../roadmap.md#tones)'s 131.1 to 131.6, the tuning spike done. Its tab is Adjust: in the Default workspace right after Exposure, in Essentials in the Tone equalizer's place ([README.md](README.md#adjust)).
+**Status:** planned for 0.1, its operation `tones` built (`apertrust-op-tones`), the tool in `crates/tools/src/processing/tones.rs`, its rows tests in `crates/tools/tests/tones.rs`; the steps are [roadmap.md](../roadmap.md#tones)'s 131.1 to 131.6, the tuning spike done. Its tab is Adjust: in the Default workspace right after Exposure, in Essentials in the Tone equalizer's place ([README.md](README.md#adjust)).
 
 **Switched** (decision 32; [README.md](README.md), rule 4). Tones is off on a new photo and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and its defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. On with every slider at 0, it renders the photo byte for byte as it was (L1).
 
@@ -55,6 +55,7 @@ The tuning spike set these constants against the maintainer's reference edits of
 - **EIGF:** σ of 32 cells, about 3 % of the long edge, with feathering 1 and one iteration. Its statistics are taken on the grid downsampled by 4.
 - **Sampling:** bilinear, at the pixel's place. Bicubic overshoots at hard edges by several stops of shift.
 - **The floor on Y:** 2⁻¹⁶. No pixel of the eight raws comes within 3.5 EV of it.
+- **The limit on Y:** 10⁶, the most of Y the guide and the weights see, so the grid's sums and log₂ stay finite; real scenes stay far inside it. The gain still multiplies the pixel as it is.
 
 **The anchors:** the floor is the cells' 0.5th percentile, the top their 99.5th, and the gap between the median and Whites' and Blacks' ramps is 0.5 EV.
 
@@ -70,7 +71,7 @@ The tuning spike set these constants against the maintainer's reference edits of
 - **Shadows reaches past the median,** to 0 at m + 1.5, so its full move lifts the median as the reference edits do; that shape is to review.
 - **The widths share the bound:** Shadows' end above the median overlaps Highlights and Whites, so a steeper Shadows would ask for wider Highlights and Whites, and a Highlights much wider than 6.25 EV, or a Whites than 7, no longer reaches the reference edits' full move at a photo's top within ±2. The spike chose the widths that fit the reference edits best with each slider's value held within its range.
 
-- **The bound,** with each slider's largest shift, summed over every ramp live at each tone: 0.968 above the median and 0.944 below it. The spike checked every layout of the anchors, 0.5 to 12 EV from the median in 1/64 EV steps, at 1/1,024 EV; the operation's CPU test, planned with it (131.3), holds them to it.
+- **The bound,** with each slider's largest shift, summed over every ramp live at each tone: 0.968 above the median and 0.944 below it. The operation's CPU test, `every_layout_of_the_anchors_keeps_the_bound` in `crates/op/tones/src/tests.rs`, holds every layout of the anchors, 0.5 to 12 EV from the median in 1/64 EV steps, to it at 1/1,024 EV.
 - **Against the reference edits,** in display EV per tone band:
   - Each slider's value is held within its range. Highlights' mean error is 0.041 EV, Whites' 0.022, Shadows' 0.83 and Blacks' 0.78.
   - **Highlights:** the reference's full move fits about −2.1 to −2.9 EV at full weight. Highlights at −2 shifts a top 5 EV above the median by −1.67 EV.
@@ -94,7 +95,7 @@ The tuning spike set these constants against the maintainer's reference edits of
 
 A switched tool's rows (decision 32; [README.md](README.md), Rows every table has), with no darktable match: the operation is Apertrust's own, so L5 pins its response instead, and the operation's own tests hold the kernel to its Rust CPU reference and its derivatives to the gradient check ([testing.md](../testing.md#operations-of-apertrusts-own)). Every control's unit is Apertrust's, the EV shift at the tones it is named for.
 
-**The operation's own tests** hold the kernel to its Rust CPU reference, every pixel within a proposed 1e-4 relative on each channel, on the ramp, the sweep, the step chart, the edge and the 90D, and its derivatives to the gradient check ([testing.md](../testing.md#operations-of-apertrusts-own)).
+**The operation's own tests** hold the kernel to its Rust CPU reference, every pixel within a proposed 1e-4 relative on each channel, of 1e-6 at least, today on synthetic scenes at three sizes, the sweep and the 90D (`crates/golden/tests/tones.rs`), the ramp, the step chart and the edge joining with the invariants table (131.5), and its derivatives to the gradient check ([testing.md](../testing.md#operations-of-apertrusts-own)). The radix select's anchors match the reference's sort bit for bit, and the guide is held to 1e-4 relative plus 2 × f32's epsilon times the brightest cell of its row and its column: the EIGF's recursive Gaussian carries the rounding of a line's brightest cells along it in absolute terms, a larger share of a cell many stops darker.
 
 Two synthetic images join README's, each region at least four times the guide's widest filter:
 

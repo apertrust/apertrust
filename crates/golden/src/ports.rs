@@ -49,6 +49,7 @@ mod soften;
 #[cfg(test)]
 mod tests;
 mod toneequal;
+mod tones;
 mod vignette;
 
 pub use agx::agx_params_v7;
@@ -76,6 +77,7 @@ use rgblevels::{rgblevels_gradient, rgblevels_inputs, rgblevels_prepare};
 use sigmoid::{sigmoid_gradient, sigmoid_inputs, sigmoid_prepare};
 use soften::{SOFTEN_GRADIENT, soften_settings};
 use toneequal::{TONEEQUAL_GRADIENT, toneequal_perturbed, toneequal_settings};
+use tones::{tones_perturbed, tones_shifts};
 use vignette::{vignette_gradient, vignette_inputs, vignette_prepare, vignette_settings};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -106,9 +108,10 @@ pub fn kernel_inputs(case: &Case) -> Result<Option<KernelInputs>> {
 /// The schema values of a case whose operation runs as a one-instance engine plan
 /// (decision 15): the tone equalizer's, whose mask filters take whole-image passes and
 /// scratch buffers, local contrast's, whose pyramid and grid do, haze removal's, whose
-/// ambient light, depth and transmission do, bloom's and soften's, whose box means do, and
-/// filmic rgb's, whose highlight reconstruction does; orientation's and rotate and
-/// perspective's and crop's, which move pixels; and colorin's, whose setup reads the raw's camera from the plan's image context.
+/// ambient light, depth and transmission do, bloom's and soften's, whose box means do,
+/// filmic rgb's, whose highlight reconstruction does, and Tones', whose guide and anchors
+/// do (decision 131); orientation's and rotate and perspective's and crop's, which move
+/// pixels; and colorin's, whose setup reads the raw's camera from the plan's image context.
 /// `None` for the cases the harness dispatches as one kernel.
 pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
     match case.operation {
@@ -137,6 +140,9 @@ pub fn plan_values(case: &Case) -> Result<Option<ParamValues>> {
         "ashift" => Ok(Some(ashift_values(case.xmp)?)),
         "crop" => Ok(Some(crop_values(case.xmp)?)),
         "colorin" => Ok(Some(colorin_values(case.xmp)?)),
+        "tones" => Ok(Some(apertrust_operations::tones::values(&tones_shifts(
+            case,
+        )?))),
         _ => Ok(None),
     }
 }
@@ -309,6 +315,7 @@ pub fn perturbed_values(case: &Case, index: usize, delta: f32) -> Result<ParamVa
         "ashift" => ashift_perturbed(case.xmp, index, delta),
         "filmicrgb" => filmicrgb_perturbed(case.xmp, index, delta),
         "colorequal" => colorequal_perturbed(case.xmp, index, delta),
+        "tones" => tones_perturbed(case, index, delta),
         "soften" => {
             // The schema's units: the amount in percent, which the kernel's derivative
             // entry points report.
@@ -368,6 +375,7 @@ pub fn gradient_parameters(case: &Case) -> &'static [&'static str] {
         "colorequal" => colorequal_gradient(case),
         "soften" => &SOFTEN_GRADIENT,
         "ashift" => &ASHIFT_GRADIENT,
+        "tones" => &apertrust_operations::tones::PARAMETERS,
         _ => &[],
     }
 }

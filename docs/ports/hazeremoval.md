@@ -142,7 +142,7 @@ flowchart LR
 
 ### The quick selects, exactly
 
-darktable's `_quick_select()` returns the value of a rank in ascending order. The GPU finds the same value as a radix select on the floats' bits.
+darktable's `_quick_select()` returns the value of a rank in ascending order. The GPU finds the same value as a radix select on the floats' bits, `apertrust-color`'s `crates/color/slang/select.slang`, which Tones' anchors share (decision 131): the kernel's `select_*` entry points say where the bins and the state live (`ISelectState`) and which values are selected (`ISelectValues`).
 
 - **The order key:** unsigned integers that keep the floats' order: negative values' bits flipped, positive values' sign bit set, −0 taken as +0 as float comparisons take it.
 - **Three digits** of 11, 11 and 10 bits. Each `select_count` counts the values whose higher digits match the prefix found so far, with integer atomics in shared memory and then in a buffer of 2048 bins (decision 19's counting, inside an operation). `select_scan`, one workgroup, finds the bin holding the rank, extends the prefix, subtracts the counts below and clears the bins. After the third digit the prefix is the value.
