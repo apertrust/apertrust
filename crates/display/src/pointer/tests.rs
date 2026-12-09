@@ -317,3 +317,77 @@ mod linux {
         assert!((16.0..=512.0).contains(&pointer.size), "{pointer:?}");
     }
 }
+
+#[cfg(target_os = "macos")]
+mod mac_route {
+    use std::sync::Arc;
+
+    use super::*;
+
+    /// A 24-point crosshair of `side` pixels a side: a black cross on a clear ground.
+    fn crosshair(side: u32) -> Vec<u8> {
+        let middle = side / 2;
+        (0..side * side)
+            .flat_map(|at| {
+                let (x, y) = (at % side, at / side);
+                if x == middle || y == middle {
+                    BLACK
+                } else {
+                    [0; 4]
+                }
+            })
+            .collect()
+    }
+
+    /// The pointer is 24 points with its hotspot at the centre, whatever its
+    /// representations' pixels, one for each of 1x and 2x.
+    #[test]
+    fn a_crosshair_at_1x_and_2x_makes_one_pointer() {
+        let (one, two) = (crosshair(24), crosshair(48));
+        let reps = [
+            Rep {
+                rgba: &one,
+                size: [24, 24],
+            },
+            Rep {
+                rgba: &two,
+                size: [48, 48],
+            },
+        ];
+        let cursor = macos::cursor([24.0, 24.0], [12.0, 12.0], &reps).expect("a pointer");
+        let image = cursor.image();
+        assert_eq!((image.size().width, image.size().height), (24.0, 24.0));
+        let hotspot = cursor.hotSpot();
+        assert_eq!((hotspot.x, hotspot.y), (12.0, 12.0));
+        let wide: Vec<isize> = image
+            .representations()
+            .iter()
+            .map(|rep| rep.pixelsWide())
+            .collect();
+        assert_eq!(wide, [24, 48]);
+    }
+
+    /// Pixels that are not the size's make no pointer, and setting one sets nothing; off the
+    /// main thread, where the tests run, nothing is set either.
+    #[test]
+    fn a_wrong_length_sets_nothing() {
+        let one = crosshair(24);
+        for size in [[24, 23], [0, 0], [25, 24]] {
+            let reps = [Rep { rgba: &one, size }];
+            assert!(
+                macos::cursor([24.0, 24.0], [12.0, 12.0], &reps).is_none(),
+                "{size:?}"
+            );
+        }
+        let reps = [Rep {
+            rgba: &one[1..],
+            size: [24, 24],
+        }];
+        assert!(macos::cursor([24.0, 24.0], [12.0, 12.0], &reps).is_none());
+        let key: Arc<[u8]> = one.clone().into();
+        assert!(matches!(
+            set_cursor(&key, [24.0, 24.0], [12.0, 12.0], &reps),
+            Err(crate::Error::NotMainThread)
+        ));
+    }
+}

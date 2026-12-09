@@ -34,9 +34,19 @@ fn windows(scale: f32, size: f32) -> PointerEnv {
     }
 }
 
-/// The hands are art on Windows alone; nothing else is, anywhere, and no art where it is off.
+/// The hands are art on Windows alone, the precise crosshair on Windows, Wayland and X11;
+/// nothing else is, anywhere, and no art where it is off.
 #[test]
-fn the_source_is_art_for_the_hands_on_windows_alone() {
+fn the_source_follows_the_platform() {
+    let precise = [
+        Pointer::Precise { badge: None },
+        Pointer::Precise {
+            badge: Some(crate::pointer::Badge {
+                icon: crate::Icon::Pick,
+                side: crate::pointer::Side::AboveStart,
+            }),
+        },
+    ];
     let others = [
         Pointer::Arrow,
         Pointer::Text,
@@ -44,7 +54,6 @@ fn the_source_is_art_for_the_hands_on_windows_alone() {
         Pointer::Resize(Resize::Column),
         Pointer::NotAllowed,
         Pointer::NoDrop,
-        Pointer::Precise { badge: None },
     ];
     for platform in [
         Platform::Mac,
@@ -55,12 +64,23 @@ fn the_source_is_art_for_the_hands_on_windows_alone() {
     ] {
         for art in [true, false] {
             let env = PointerEnv::new(platform, 1.0, art);
-            for pointer in HANDS {
-                let expected = if art && platform == Platform::Windows {
+            let drawn = |yes: bool| {
+                if art && yes {
                     Source::Art
                 } else {
                     Source::System
-                };
+                }
+            };
+            for pointer in HANDS {
+                let expected = drawn(platform == Platform::Windows);
+                assert_eq!(
+                    source(pointer, &env),
+                    expected,
+                    "{pointer:?} {platform:?} {art}"
+                );
+            }
+            for pointer in precise {
+                let expected = drawn(platform != Platform::None);
                 assert_eq!(
                     source(pointer, &env),
                     expected,

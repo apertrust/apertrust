@@ -17,7 +17,7 @@ It is product scope darktable does not cover ([0002](0002-rewrite-darktable-firs
 
 ## Decision
 
-**Every pointer is asked for by its meaning, through one API, `apertrust_ui::pointer`.** Where the platform has a system shape with that meaning, the system draws it, at the person's size and in their colours; where it has none, Apertrust draws its own art, sized and painted from the system's own pointer. Nothing else in the code sets a pointer. The design in full, with the inventory of every pointer, its tests and its open questions, is [gui.md, Pointers](../gui.md#pointers). Built so far: the API with the system's shapes, every call site on it, the gate and `interface.system_pointers`; Pan's hands on Windows, the first art; and the system pointer's read. The steps are 130.1 to 130.3, each a pull request, and 130.4 the upstream proposal ([roadmap.md](../roadmap.md#pointers)).
+**Every pointer is asked for by its meaning, through one API, `apertrust_ui::pointer`.** Where the platform has a system shape with that meaning, the system draws it, at the person's size and in their colours; where it has none, Apertrust draws its own art, sized and painted from the system's own pointer. Nothing else in the code sets a pointer. The design in full, with the inventory of every pointer, its tests and its open questions, is [gui.md, Pointers](../gui.md#pointers). Built so far: the API with the system's shapes, every call site on it, the gate and `interface.system_pointers`; Pan's hands on Windows, the first art; the system pointer's read; and the picker's precise pointer with its badge, on the Mac through its route, the overlay's badge its fallback sized from the system pointer; the 240 fps check of AppKit's resets is still to do by hand. The steps are 130.1 to 130.3, each a pull request, and 130.4 the upstream proposal ([roadmap.md](../roadmap.md#pointers)).
 
 ### One `Pointer` per meaning
 
@@ -73,8 +73,7 @@ An image leaves `apertrust-ui` only with a length of exactly w × h × 4, its ho
 - egui's immediate viewports;
 - a style Apertrust cannot follow: Windows' Inverted, and Black wherever it cannot be told from it, both monochrome masks with no colour bitmap;
 - `--safe-mode`, and `interface.system_pointers`, a setting with no page in the Settings dialog, for `--conf` and diagnosis;
-- over the cap;
-- the Mac, if 130.3's check does not take its route.
+- over the cap.
 
 A person's custom pointer colours are followed where the system's arrow can be read (Windows' White and Custom, the theme's arrow on Linux); macOS's own pointer colour keys, undocumented, are read only if a person asks.
 

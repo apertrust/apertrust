@@ -45,7 +45,7 @@ use controls::{
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, view_marks};
-use pointers::pointers;
+use pointers::{hands, pointers, precise};
 use rows::{
     Fold, RowsDemo, fact_lists, field_wells, fields_row, fields_rows, line_rows, rails,
     setting_rows, settings_controls, tags,
@@ -134,10 +134,17 @@ impl Gallery {
         picker_labels(ui, &t);
     }
 
-    /// Draws the Pointers section alone, as the snapshot tests photograph it.
-    pub fn show_pointers(&mut self, ui: &mut Ui) {
+    /// Draws the Pointers section's hands alone, as the snapshot tests photograph them.
+    pub fn show_pointer_hands(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());
-        pointers(ui, &t);
+        hands(ui, &t);
+    }
+
+    /// Draws the Pointers section's precise pointer in `palette` alone, at 1x and 2x, as the
+    /// snapshot tests photograph it.
+    pub fn show_precise_pointers(&mut self, ui: &mut Ui, palette: crate::pointer::Palette) {
+        let t = theme::theme(ui.ctx());
+        precise(ui, &t, palette, &[1.0, 2.0]);
     }
 
     /// Draws the View marks section alone, as the snapshot tests photograph it.

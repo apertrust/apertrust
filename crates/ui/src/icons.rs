@@ -834,14 +834,31 @@ fn render(icon: Icon, pixels: u32, points: f32) -> Option<ColorImage> {
 
 /// Renders it as `render` does, its lines `stroke` points wide.
 fn render_stroked(icon: Icon, pixels: u32, points: f32, stroke: f32) -> Option<ColorImage> {
-    let mut source = icon.source().replace("currentColor", "#FFFFFF");
+    let tree = stroked_tree(icon, "#FFFFFF", stroke * 24.0 / points)?;
+    rasterise(&tree, pixels, pixels)
+}
+
+/// Renders the icon in `colour`, an SVG colour, into a new premultiplied pixmap `pixels`
+/// square, its lines `stroke` pixels wide: a pointer's badge ([`crate::pointer`]).
+pub(crate) fn stroked_pixmap(
+    icon: Icon,
+    pixels: u32,
+    stroke: f32,
+    colour: &str,
+) -> Option<tiny_skia::Pixmap> {
+    let tree = stroked_tree(icon, colour, stroke * 24.0 / pixels as f32)?;
+    render_pixmap(&tree, pixels, pixels)
+}
+
+/// The icon's file in `colour`, its lines `units` of its 24-unit grid wide, but for one that
+/// keeps its own stroke.
+fn stroked_tree(icon: Icon, colour: &str, units: f32) -> Option<usvg::Tree> {
+    let mut source = icon.source().replace("currentColor", colour);
     if !icon.keeps_its_box() {
         // Every file of Lucide's grid sets its 2-unit stroke once, on the <svg> element.
-        let units = stroke * 24.0 / points;
         source = source.replace(r#"stroke-width="2""#, &format!(r#"stroke-width="{units}""#));
     }
-    let tree = usvg::Tree::from_str(&source, &usvg::Options::default()).ok()?;
-    rasterise(&tree, pixels, pixels)
+    usvg::Tree::from_str(&source, &usvg::Options::default()).ok()
 }
 
 /// Renders `tree` into `width` × `height` pixels, as large as fits in its proportions.

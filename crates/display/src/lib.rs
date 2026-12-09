@@ -102,7 +102,7 @@
 
 #![allow(
     unsafe_code,
-    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal, the reading of its animation setting and of the system pointer's size, arrow and shadow, the subclass that answers the window's hit tests and hands the maximise button's pointer to the app, the instance's named pipe, its server's user and the foreground right, and the monitor's colour: its display configuration, profile and a hidden window and event hook to follow it; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface and read its screen's colour; on Android, the activity's reference borrowed for JNI and its native method registered"
+    reason = "Objective-C calls to tag the window's Metal layer, place its buttons and start its moves, make and set a pointer of Apertrust's art, register a default for the menu bar, present sheets and popup menus from the run loop, and methods given to AppKit's and winit's classes, the open-documents and reopen events' among them; on Windows, the console calls that attach the app to its terminal, the reading of its animation setting and of the system pointer's size, arrow and shadow, the subclass that answers the window's hit tests and hands the maximise button's pointer to the app, the instance's named pipe, its server's user and the foreground right, and the monitor's colour: its display configuration, profile and a hidden window and event hook to follow it; on Linux, the C library's calls for a process's user and a socket peer's; on Wayland, wayland-client's views of winit's display, toplevels and surfaces, to set a dialog's parent, activate a window with a token and draw the main window's shadow round its surface and read its screen's colour; on Android, the activity's reference borrowed for JNI and its native method registered"
 )]
 
 mod alert;
@@ -190,6 +190,8 @@ pub enum Error {
     NoMetalLayer,
     #[error("the view is in no window")]
     NoWindow,
+    #[error("a pointer image whose pixels are not its size's")]
+    PointerImage,
     #[error("off the main thread, where AppKit cannot be used")]
     NotMainThread,
     #[error("the content still moves the window")]
