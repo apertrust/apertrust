@@ -1,5 +1,6 @@
 name: Port a darktable module
 description: Ask for a darktable module to be migrated to Apertrust.
+type: Idea
 labels: ["port"]
 body:
   - type: markdown
