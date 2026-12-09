@@ -16,14 +16,15 @@
 
 //! Stand-ins for the platform (decision 120): the open dialog with the person answering
 //! it, the window's gestures and hit testing, and the files the system asks the app to
-//! open, for the tests of every module that opens a dialog or moves the window, and the
-//! app's own ([`Standing`]).
+//! open, and the system's pointer, for the tests of every module that opens a dialog or
+//! moves the window, and the app's own ([`Standing`]).
 
 use std::cell::{RefCell, RefMut};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use apertrust_display::pointer::SystemPointer;
 use apertrust_display::{CaptionEvent, DoubleClick, HitMap};
 use eframe::egui;
 
@@ -121,9 +122,10 @@ impl Default for Stub {
 /// stand-in, the files the system asks the app to open, in turn, and the URLs opened in
 /// the system's browser, recorded and never opened; the last hit map published, recorded, and
 /// the maximise button's events the test queues, the system asking the map only where the
-/// test says (`hit_testing`); the Dock icon is never clicked, and the system never asks for
-/// less motion, whatever the machine running the test does. A clone is a handle on the
-/// same, the test's beside the app's.
+/// test says (`hit_testing`); the system's pointer the one the test gives, 24 logical pixels
+/// with no colours read until it gives one, each read counted; the Dock icon is never
+/// clicked, and the system never asks for less motion, whatever the machine running the
+/// test does. A clone is a handle on the same, the test's beside the app's.
 #[derive(Clone, Default)]
 pub(crate) struct Standing(Rc<RefCell<Stand>>);
 
@@ -136,6 +138,8 @@ struct Stand {
     hit_map: Option<HitMap>,
     hit_testing: bool,
     caption_events: Vec<CaptionEvent>,
+    pointer: Option<SystemPointer>,
+    pointer_reads: Vec<f32>,
 }
 
 impl Standing {
@@ -173,6 +177,16 @@ impl Standing {
     /// The system sends `events` to the maximise button and the caption.
     pub(crate) fn caption(&self, events: impl IntoIterator<Item = CaptionEvent>) {
         self.0.borrow_mut().caption_events.extend(events);
+    }
+
+    /// Makes `pointer` the system's from the next read on.
+    pub(crate) fn set_pointer(&self, pointer: SystemPointer) {
+        self.0.borrow_mut().pointer = Some(pointer);
+    }
+
+    /// The scale of each read of the system's pointer, in turn.
+    pub(crate) fn pointer_reads(&self) -> Vec<f32> {
+        self.0.borrow().pointer_reads.clone()
     }
 }
 
@@ -226,5 +240,18 @@ impl Platform for Standing {
 
     fn caption_events(&mut self) -> Vec<CaptionEvent> {
         std::mem::take(&mut self.0.borrow_mut().caption_events)
+    }
+
+    fn system_pointer(&mut self, _: &eframe::Frame, scale: f32) -> SystemPointer {
+        let mut stand = self.0.borrow_mut();
+        stand.pointer_reads.push(scale);
+        stand.pointer.clone().unwrap_or(SystemPointer {
+            size: 24.0 * scale,
+            source: "default",
+            colours: None,
+            shadow: None,
+            reproducible: true,
+            pending: false,
+        })
     }
 }

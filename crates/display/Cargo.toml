@@ -1,6 +1,6 @@
 [package]
 name = "apertrust-display"
-description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, reads the colour of the window's screen through Wayland's colour-management protocol, X11's _ICC_PROFILE atoms and colord, and Windows' advanced colour and monitor profile, places the window's buttons in the app's top bar, answers Windows' hit tests on the title bar the app draws, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, Font size's type sizes, the memory, the no-backup folder and ANDROID_ID"
+description = "Apertrust display colour, title bar and dialogs: tags the window surface's colour space where wgpu does not, reads the colour of the window's screen through Wayland's colour-management protocol, X11's _ICC_PROFILE atoms and colord, and Windows' advanced colour and monitor profile, places the window's buttons in the app's top bar, answers Windows' hit tests on the title bar the app draws, presents dialogs as sheets and shows popup menus from the run loop, receives the files Finder opens with the app, draws the main window's shadow on Wayland, reads the system pointer's size, arrow colours and shadow, attaches the Windows app to the terminal it was started from, makes the single-instance hand-off's system calls, and on Android reads the intent, Font size's type sizes, the memory, the no-backup folder and ANDROID_ID"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -26,8 +26,12 @@ winit = { workspace = true, features = ["rwh_06", "wayland", "wayland-dlopen"] }
 # monitors over a connection of its own, and colord's profile for the output over D-Bus;
 # the versions winit and AccessKit bring already.
 # colord's calls run to their end with async-io, the executor zbus's `async-io` brings.
+# The system pointer (`pointer.rs`) too: X11's resources for its size and the settings
+# portal over zbus, and the theme's arrow for its colours, xcursor, the version
+# wayland-cursor brings.
 async-io = "2.6.0"
-x11rb = { version = "0.13.2", features = ["randr"] }
+x11rb = { version = "0.13.2", features = ["randr", "resource_manager"] }
+xcursor = "0.3.11"
 zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -36,7 +40,7 @@ tracing.workspace = true
 # The blocks a sheet's calls are scheduled on the run loop with; objc2-app-kit's already.
 block2 = "0.6.2"
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSAlert", "NSAppearance", "NSApplication", "NSButton", "NSCell", "NSControl", "NSEvent", "NSFont", "NSGraphicsContext", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "NSAccessibility", "objc2-core-foundation", "objc2-quartz-core"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSAlert", "NSAppearance", "NSApplication", "NSButton", "NSCell", "NSControl", "NSCursor", "NSEvent", "NSFont", "NSGraphicsContext", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "NSAccessibility", "objc2-core-foundation", "objc2-quartz-core"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFString"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGColorSpace"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSDate", "NSDictionary", "NSEnumerator", "NSGeometry", "NSObjCRuntime", "NSObject", "NSRunLoop", "NSString", "NSURL", "NSUserDefaults", "NSValue"] }
@@ -59,9 +63,10 @@ tracing.workspace = true
 # (`console.rs`), the instance's named pipe, its server's user and the foreground
 # right (`instance.rs`), the monitor's display configuration, its colour profile
 # and the hidden window and event hook that follow it (`windows_colour.rs`), and the
-# subclass that answers the window's hit tests (`hit_test.rs`); the version eframe and
+# subclass that answers the window's hit tests (`hit_test.rs`), and the system pointer's
+# size, arrow and shadow (`pointer.rs`); the version eframe and
 # rfd already bring.
-windows-sys = { version = "0.101.0", features = ["Win32_Devices_Display", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_ColorSystem", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Devices_Display", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_ColorSystem", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [lints]
 workspace = true
