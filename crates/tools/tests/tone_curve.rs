@@ -30,6 +30,10 @@
 //! from exposure on, leaving colorin out, RGB curve before AgX as in darktable (decision
 //! 22), and reads colorout's output before it is rounded to 8 bits.
 
+#[expect(
+    dead_code,
+    reason = "the Tone curve's rows read none of Tones' synthetic images"
+)]
 mod common;
 mod corpus;
 #[expect(

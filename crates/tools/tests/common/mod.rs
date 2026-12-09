@@ -143,12 +143,11 @@ pub fn extended_ramp(bias: f32) -> (Picture, ImageContext) {
     Picture::row(greys(16 * 22 + 1).collect(), bias)
 }
 
-/// The golden harness's sweep: 360 hues across, 23 saturations from neutral to beyond the
-/// gamut within each of 8 levels from 0.001 to 4 down.
-pub fn sweep(bias: f32) -> (Picture, ImageContext) {
-    let sweep = synthetic::sweep();
-    let (width, height) = (sweep.width as u32, sweep.height as u32);
-    let pixels = sweep
+/// One of the golden harness's synthetic images, over a colour raw's image context with
+/// this exposure bias.
+fn synthetic_picture(image: golden::pfm::Image, bias: f32) -> (Picture, ImageContext) {
+    let (width, height) = (image.width as u32, image.height as u32);
+    let pixels = image
         .pixels
         .iter()
         .map(|&[r, g, b]| [r, g, b, 1.0])
@@ -161,6 +160,30 @@ pub fn sweep(bias: f32) -> (Picture, ImageContext) {
         },
         raw_context(width, height, bias),
     )
+}
+
+/// The golden harness's sweep: 360 hues across, 23 saturations from neutral to beyond the
+/// gamut within each of 8 levels from 0.001 to 4 down.
+pub fn sweep(bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::sweep(), bias)
+}
+
+/// The step chart (`synthetic::step_chart`): 25 flat grey patches ½ EV apart, from −8 to
+/// +4 EV around 0.18, each read over its central quarter (`synthetic::step_centre`).
+pub fn step_chart(bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::step_chart(), bias)
+}
+
+/// The edge (`synthetic::edge`): a flat dark area beside a flat bright one, 8 EV apart,
+/// the dark one `dark_share` of the frame.
+pub fn edge(dark_share: f32, bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::edge(dark_share), bias)
+}
+
+/// The textured patches (`synthetic::textured_patches`): a flat grey over 90 % of the
+/// frame, with two patches of noise, 8 EV above it and 8 EV below.
+pub fn textured_patches(bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::textured_patches(), bias)
 }
 
 /// A small Bayer raw, 96×72 photosites with its declared image inside: a colour gradient

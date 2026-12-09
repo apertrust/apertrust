@@ -361,11 +361,11 @@ A first-pass darktable tool's sliders are darktable's (rule 3, decision 30); a t
 | --- | --- | --- |
 | Ramp | Neutral greys in linear Rec2020, one column per 1/16 EV from 2⁻¹⁶ to 2⁴, with RGB 0.18 and 0.1744 among them; "extended" adds greys up to 2⁶ | CI's software GPUs |
 | Sweep | The golden harness's synthetic sweep (`apertrust-golden`, `synthetic::sweep`): 360 hues, 23 saturations from neutral to beyond the gamut (negative channels included) and 8 levels from 0.001 to 4. It moves to a crate both can use | CI |
-| Step chart | Flat grey patches 1/2 EV apart, from −8 to +4 EV around RGB 0.18. Each patch is at least four times the widest spatial filter's diameter, and is read over its central quarter. For operations with a neighbourhood, such as the tone equalizer's mask | CI |
+| Step chart | Flat grey patches 1/2 EV apart, from −8 to +4 EV around RGB 0.18, 25 of them, five across and five down, each 64 pixels square (`golden::synthetic::step_chart`). Each patch is at least four times the widest spatial filter's diameter, and is read over its central quarter (`step_centre`). For operations with a neighbourhood, such as the tone equalizer's mask. Tones' guide meets it in part: its grid holds 1,024 cells on the long edge whatever the image's size, so a patch is 205 cells, 6.4 times the EIGF's σ of 32 cells, 3.2 times a diameter of 2σ | CI |
 | Corpus | The 29 raw.pixls.us samples of Phase 1's exit test. Rows name the ones they need: Canon EOS 90D (exposure bias −0.67 EV), Nikon Z 6 (bias 0), Fujifilm X-T5 (X-Trans), Sony ILCE-1 (bias +1 EV) | Locally, `#[ignore]` |
 | Chart | `mire1.cr2` from darktable's integration images: a colour chart with saturated patches, test 0083's input | Locally |
-| Edge | Planned with Tones: a flat dark area beside a flat bright one, 8 EV apart, 40 % and 60 % of the frame, in both versions, so the median lies on the larger ([tones.md](tones.md#invariants)) | CI |
-| Textured patches | Planned with Tones: a flat grey over 90 % of the frame, with two patches of noise of a known spread in log₂ Y, 8 EV above and below it | CI |
+| Edge | A flat dark area beside a flat bright one, 0.18 × 2⁻⁴ and 0.18 × 2⁴, 8 EV apart, the dark one the left 40 % or 60 % of the frame, so the median lies on the larger (`golden::synthetic::edge`; [tones.md](tones.md#invariants)) | CI |
+| Textured patches | A flat grey of 0.5 over 90 % of the frame, with two square patches of noise uniform in log₂ Y over ±3 EV, a spread of √3 EV, each 5 % of it, 8 EV above and below the grey, the noise from a fixed seed (`golden::synthetic::textured_patches`) | CI |
 
 "Every image" means all of them.
 
