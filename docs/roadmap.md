@@ -228,7 +228,7 @@ The window's frame time stays under about 20 ms while a slow render runs, a slid
 - [x] 3. The zoomed view in bounded submissions: a change's detail chunks first and the fitted frame's in a frame of their own, or the fitted passes' chunks first where the two join, one frame; a round's tiles in chunks too.
 - [ ] 4. Row strips for passes longer than the bound, at 100% and on 61 MP photos.
 - [ ] 5. The submit gate after wgpu 31, as soon as it and an egui-wgpu on it are released, whichever step the others have reached: a stress test of resizes during renders on the M4, Linux and Windows, then the gate shrunk or gone and chunks of about 4 ms.
-- [ ] 6. A lower resolution while a slow drag lasts (B), only past a measured budget, the scale fixed for the drag, sharp on release; the scopes and pickers during it settled first.
+- [ ] 6. A lower scale while a slow slider drag lasts at Fit (B, decision 132), in two pull requests: first the step's cost from the passes' last times and the scale it gives, in the pipeline alone; then the session, a drag past 16.7 ms a step rendered at 1/√2 to 1/4 of the fitted scale, chosen once and held for the gesture, sharp on release, the scopes following the lowered frame and a tool's picker measuring nothing in it. Measured on the Colour equalizer's drag, on the M4 and the Radeon 780M.
 - [ ] Geometry drags at Fit and zoomed: the fitted scale held within 0.8 to 1.1 through the drag, sharp on release, and the first region of the fitted and the detail pipelines padded, so most steps keep it (decision 16, #1135).
 - [ ] Later: 120 Hz, with chunks of about 2 ms.
 

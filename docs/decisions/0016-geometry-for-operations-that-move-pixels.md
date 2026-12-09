@@ -28,7 +28,7 @@ Four operations change an image's geometry, all after demosaic: lens correction 
 - **Scopes and pickers** read the held frame, which is of the current edit; the frame at the release replaces it.
 - **Estimated, not measured:** about 9 to 10 ms a held step on the M4, close to the release's 8.5 to 8.9 ms; the hold's first step and the release each about one render as today, about 20 ms.
 
-A lower scale for a slow drag ([0112](0112-the-live-render-in-bounded-submissions.md)'s B, planned) lowers this same held scale during a geometry drag, never a second one.
+A lower scale for a slow drag ([0132](0132-a-lower-scale-while-a-slow-slider-drag-lasts.md), [0112](0112-the-live-render-in-bounded-submissions.md)'s B, planned) lowers this same held scale during a geometry drag, never a second one: the hold is handed the lowered plan as the fitted one, and holds its scale within the band. While the scale is lowered, the scopes read the held frame and a tool's picker measures nothing (decision 132).
 
 **No strips:** a warp's input rows vary per strip, and a quarter turn reads every input row. The export's tiles, regions of the output image, reach their inputs back through the geometry, halving until every region fits, bit-identical to untiled ([0013](0013-tiled-exports-equal-to-untiled-ones.md)).
 
@@ -68,4 +68,4 @@ A lower scale for a slow drag ([0112](0112-the-live-render-in-bounded-submission
 - `apertrust-plugin` holds `Geometry`, `Extent` and `ImageDesc`'s extent, origin and scaled extent ([0015](0015-whole-image-passes.md)), `ImageContext::output_region`, `ImageDesc::bounds` and `Geometry::tile_region` ([0025](0025-lens-correction.md)), and `ImageContext::window` and `Operation::whole_image_covers_window`, for whole-image passes before a geometry that keeps part of its stage.
 - Plans without geometry, and their keys, are unchanged.
 - The held scale is planned (#1135) in the session and the planner. Its tests: small rotation or perspective changes within the band and the padded region hit the downscale's cache with no buffer rebuilt, in both directions, cropped and uncropped; misses at the band's and the region's edges; a held frame bit-identical to a fresh render at the held scale, the release to a fresh fitted render; the hold restarting outside the band and ending on a cancel, another command, a resize and another photo. Its pull request reports spike G1's drag on the M4, 0.5° to 3° and back, before and after: the median and 95th percentile to the frame, the downscale's time, the cache hits, rebuilds and peak cache memory; and a tiled viewport on lavapipe, where a downscale's rerun reruns demosaic's tiles too.
-- Decision [0112](0112-the-live-render-in-bounded-submissions.md)'s B lowers the held scale during a geometry drag rather than holding one of its own.
+- Decision [0132](0132-a-lower-scale-while-a-slow-slider-drag-lasts.md), decision 112's B, lowers the held scale during a geometry drag rather than holding one of its own.
