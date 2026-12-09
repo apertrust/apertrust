@@ -92,6 +92,16 @@ impl Shifts {
     pub fn to_array(self) -> [f32; 4] {
         [self.highlights, self.shadows, self.whites, self.blacks]
     }
+
+    /// The shifts from each field's value, in [`Shifts::to_array`]'s order.
+    pub fn from_array([highlights, shadows, whites, blacks]: [f32; 4]) -> Shifts {
+        Shifts {
+            highlights,
+            shadows,
+            whites,
+            blacks,
+        }
+    }
 }
 
 /// The parameter names, in the order of [`Shifts`]' fields.
