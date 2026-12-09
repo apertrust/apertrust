@@ -79,5 +79,5 @@ use support::{
     direct, edit, ended, failures, file, follow, frame, frame_after, frame_pixels, frame_through,
     framed, gpu, grain_and_bias, hide, history, job_of, library_of, live, look, of_job, on,
     open_folder, open_live, pair, photo_folder, pixels, rated, refusal, reset, set, slot_of,
-    spawned, start, start_with, synthetic, undo, until, unviewed, values, viewed, written,
+    spawned, start, start_with, synthetic, taken, undo, until, unviewed, values, viewed, written,
 };
