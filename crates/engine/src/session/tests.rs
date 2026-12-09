@@ -28,6 +28,7 @@ mod folders;
 mod frames;
 mod gestures;
 mod history;
+mod hold;
 mod import;
 mod memory;
 mod metadata;

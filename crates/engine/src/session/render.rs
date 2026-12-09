@@ -36,7 +36,7 @@ use crate::edit;
 use crate::gpu::Submissions;
 use crate::pipeline::{self, Pipe, Pipeline, Plan, Trimmed};
 use crate::raw_histogram;
-use crate::view::FramePlace;
+use crate::view::{FramePlace, ViewScale};
 
 /// How many turns try to render a frame left at manual mode's exposure, once the raw's
 /// histogram is counted after a failure, before it is left as it is (decision 87).
@@ -94,6 +94,8 @@ pub(super) struct Viewport {
     pub(super) zoom_peak: u64,
     /// The tools whose binding failed at the last render, each reported once.
     pub(super) failing: BTreeSet<&'static str>,
+    /// The fitted viewport's scale held through a geometry drag at Fit (decision 16).
+    pub(super) holding: pipeline::Holding,
 }
 
 /// The open photo's raw histogram's failure, and the stale frame it leaves (decision 87):
@@ -413,6 +415,13 @@ impl Engine {
         (self.open.as_ref()).is_some_and(|open| open.histogram.stale_frame)
     }
 
+    /// Whether a geometry drag's hold is under way (decision 16): a batch that is not the
+    /// gesture's changes alone then renders, so the release renders sharp at the fitted
+    /// scale though it changes nothing, as at the last step's value.
+    pub(super) fn holds(&self) -> bool {
+        (self.open.as_ref()).is_some_and(|open| open.viewport.holding.scale().is_some())
+    }
+
     /// After a refresh's `events`, as published, the open photo's stale frame settled
     /// ([`Histogram::settle`], decision 87).
     pub(super) fn settle_stale_frame(&mut self, events: &[Event]) {
@@ -461,6 +470,12 @@ impl Engine {
         // Since when the fitted frame has followed the detail, should it still: any render
         // but a detail's first renders it.
         let behind = self.view.overview_behind.take();
+        // Any render but a drag's step ends a geometry drag's hold before anything can fail,
+        // so one that fails leaves no hold for every later batch to render again (decision
+        // 16).
+        if !dragging && let Some(open) = &mut self.open {
+            open.viewport.holding = pipeline::Holding::default();
+        }
         let (Some(open), Some((width, height))) = (&mut self.open, self.size) else {
             return Ok(None);
         };
@@ -483,6 +498,20 @@ impl Engine {
         open.viewport.failing = failing;
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
         let mut plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits)?;
+        // A geometry drag's step at Fit holds the scale and pads the first region; any other
+        // render ends the hold (decision 16).
+        let holding = dragging && self.view.zoom.normalized().scale == ViewScale::Fit;
+        let (sensor, previous) = (open.raw.sensor, open.viewport.pipeline.as_ref());
+        let plan_at =
+            |hold| pipeline::plan_held(&bound.instances, &live, sensor, pipe, &limits, hold);
+        plan = (open.viewport.holding).plan(
+            holding,
+            previous.map(Pipeline::plan),
+            plan,
+            &limits,
+            plan_at,
+        );
+        let held = (plan.fitting).and_then(|fitting| fitting.held.then_some(fitting.scale));
         let extent = plan.extent();
         // Zoomed past Fit, the detail's plan of the region the view shows at the scale it
         // renders, over the fitted pipeline's demosaic image, or in a tiled viewport the raw
@@ -1018,7 +1047,10 @@ impl Engine {
             detail.shown = false;
             detail.pending = detail_pending;
         }
-        let place = FramePlace::fitted(extent, (width, height));
+        let place = match held {
+            Some(scale) => FramePlace::held(extent, scale),
+            None => FramePlace::fitted(extent, (width, height)),
+        };
         // The frame shown is this one already: the fitted frame, its pipeline's of this very
         // plan in the display at this place, with nothing for a tool's picker to measure, as
         // a change the view plans out leaves it (Crop's margins while its photo mode shows

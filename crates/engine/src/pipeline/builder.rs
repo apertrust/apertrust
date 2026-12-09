@@ -41,6 +41,9 @@ pub(super) struct Planning<'a> {
     pub(super) limits: &'a Limits,
     pub(super) regions: Option<&'a Regions>,
     pub(super) as_region: Option<AsRegion>,
+    /// Whether a geometry drag holds the fitted viewport's scale, padding its first region
+    /// and giving the buffers after its downscale headroom (decision 16).
+    pub(super) held: bool,
 }
 
 /// Plans the ordered instances, the viewport's in tiles if `tiling` says, with the lines
@@ -135,8 +138,10 @@ pub(super) fn build(
             scratch_used: Vec::new(),
             cached: Vec::new(),
             edit_cache: None,
+            edit_used: None,
             tiled: None,
             resample: None,
+            fitting: None,
         },
         reserved: Vec::new(),
         limits: *limits,
@@ -244,7 +249,18 @@ pub(super) fn build(
         builder.detail_start()?;
     }
     builder.resample(ordered.len())?;
-    Ok((builder.plan, builder.lines))
+    let mut plan = builder.plan;
+    if let (Pipe::Viewport { .. }, Some(regions)) = (pipe, regions) {
+        plan.fitting = Some(Fitting {
+            scale: regions.fitted,
+            region: regions.first,
+            held: at.held,
+        });
+    }
+    if at.held {
+        headroom(&mut plan);
+    }
+    Ok((plan, builder.lines))
 }
 
 /// Where among `ordered` an export at a size resamples (decisions 15 and 56): the index

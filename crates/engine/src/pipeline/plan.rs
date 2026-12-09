@@ -318,6 +318,10 @@ pub struct Plan {
     /// of them by bytes, since after a geometry they need not all be its size: a quarter
     /// turn swaps the sides (decision 16).
     pub edit_cache: Option<ImageDesc>,
+    /// The largest image the plan keeps in the edit cache, where its buffer is larger: a
+    /// held plan's, made with headroom (decision 16). `None` where it is `edit_cache`. A
+    /// pipeline takes a plan whose largest image its edit cache holds.
+    pub edit_used: Option<ImageDesc>,
     /// The operations of the viewport's tiles, when it has them (decision 14): per tile,
     /// its copy, the raw stage's operations after the last reduction, and its downscale.
     /// No render restarts inside them, and none keeps an input of theirs.
@@ -328,6 +332,9 @@ pub struct Plan {
     /// earlier one at full resolution (decision 15). Empty at the start in a tile whose
     /// input is past it; `None` in every other plan.
     pub resample: Option<Range<usize>>,
+    /// In the fitted viewport with geometry, its scale and the region its downscale
+    /// writes, held or not (decision 16); `None` in every other plan.
+    pub fitting: Option<Fitting>,
 }
 
 impl Plan {
@@ -618,6 +625,12 @@ impl Plan {
             && !self.operations[op].passes.is_empty()
     }
 
+    /// The largest image the plan keeps in the edit cache: `edit_used`, else
+    /// `edit_cache`'s.
+    pub(crate) fn edit_cache_used(&self) -> Option<ImageDesc> {
+        self.edit_used.or(self.edit_cache)
+    }
+
     /// Whether `other` runs the same passes, with the same bindings, over buffers in the
     /// same roles, so a pipeline built for this plan can run it once its buffers are
     /// large enough (decision 13): only sizes, uniforms and tables may differ.
@@ -855,6 +868,38 @@ pub(crate) fn plan_as(
     limits: &Limits,
     as_region: Option<AsRegion>,
 ) -> Result<Plan, PlanError> {
+    planned(instances, image, input, pipe, limits, as_region, None)
+}
+
+/// [`plan`] of the fitted viewport `pipe` through a geometry drag (decision 16;
+/// `docs/engine.md`, Drags): every stage at `hold`'s scale in place of the fitted one, the
+/// downscale writing the first region padded ([`Hold::region`]), and the buffers after it
+/// a quarter larger on each side. Its [`Plan::fitting`] says whether the hold took: only
+/// with geometry, and only in the viewport pipe; any other plan is [`plan`]'s.
+///
+/// [`plan`]: fn@plan
+pub fn plan_held(
+    instances: &[Instance],
+    image: &ImageContext,
+    input: ImageDesc,
+    pipe: Pipe,
+    limits: &Limits,
+    hold: Hold,
+) -> Result<Plan, PlanError> {
+    planned(instances, image, input, pipe, limits, None, Some(hold))
+}
+
+/// [`plan_as`], through a geometry drag's `hold` where one is given.
+fn planned(
+    instances: &[Instance],
+    image: &ImageContext,
+    input: ImageDesc,
+    pipe: Pipe,
+    limits: &Limits,
+    as_region: Option<AsRegion>,
+    hold: Option<Hold>,
+) -> Result<Plan, PlanError> {
+    let hold = hold.filter(|_| matches!(pipe, Pipe::Viewport { .. }));
     let mut ordered: Vec<&Instance> = instances.iter().collect();
     ordered.sort_by(|a, b| {
         a.operation
@@ -876,7 +921,7 @@ pub(crate) fn plan_as(
         ..image.clone()
     };
     let output_profile = output_profile(&ordered, &bare)?.or(image.output_profile);
-    let regions = regions(&ordered, &bare, &input, pipe, as_region)?;
+    let regions = regions(&ordered, &bare, &input, pipe, as_region, hold)?;
     if let Some(regions) = &regions {
         let [x, y, width, height] = regions.region;
         let [full_width, full_height] = regions.start.full;
@@ -903,6 +948,7 @@ pub(crate) fn plan_as(
         limits,
         regions: regions.as_ref(),
         as_region,
+        held: hold.is_some() && regions.is_some(),
     };
     let (whole, lines) = build(&at, None)?;
     if let Some(tiled) = detail_tiles(&at, &whole)? {

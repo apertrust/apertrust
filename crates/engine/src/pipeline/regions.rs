@@ -332,9 +332,16 @@ pub(super) struct Regions {
     /// The stage the operations after the raw stage start from: the developed image, or
     /// for an RGBA input, a tile's after a split, the input's stage.
     pub(super) start: Extent,
+    /// The scale its stages are sized at, before an export's resample: the fitted
+    /// viewport's, or through a geometry drag the scale held (decision 16).
+    pub(super) fitted: f64,
     /// The region of it the first of them reads: what demosaic makes, a tile copies, or
     /// the viewport's downscale is cut to.
     pub(super) region: [u32; 4],
+    /// The region of it the viewport's downscale writes: `region`, or through a
+    /// geometry drag's hold that region padded ([`padded`]), from which the engine's
+    /// `region` copy cuts `region` (decision 16).
+    pub(super) first: [u32; 4],
     /// The pipe's output region at its scale: the whole output, a tile, or the
     /// viewport's frame.
     pub(super) output: [u32; 4],
@@ -347,13 +354,13 @@ pub(super) struct Regions {
 
 impl Regions {
     /// In the viewport, the region of the developed image at its scale that its downscale
-    /// writes alone, where the first operation after the raw stage reads less than all of
-    /// it, as before crop's window (decision 16); `None` where it reads all of it, as
-    /// after a quarter turn alone, whose downscale makes the whole image as without
-    /// geometry.
+    /// writes alone, where that is less than all of it: where the first operation after
+    /// the raw stage reads less, as before crop's window, or through a geometry drag the
+    /// region it reads padded (decision 16); `None` where it is all of it, as after a
+    /// quarter turn alone, whose downscale makes the whole image as without geometry.
     pub(super) fn first_region(&self) -> Option<[u32; 4]> {
         let [width, height] = self.start.scaled;
-        (self.region != [0, 0, width, height]).then_some(self.region)
+        (self.first != [0, 0, width, height]).then_some(self.first)
     }
 }
 
@@ -410,6 +417,7 @@ pub(super) fn regions(
     input: &ImageDesc,
     pipe: Pipe,
     as_region: Option<AsRegion>,
+    hold: Option<Hold>,
 ) -> Result<Option<Regions>, PlanError> {
     let mut geometries = Vec::with_capacity(ordered.len());
     for instance in ordered {
@@ -492,14 +500,18 @@ pub(super) fn regions(
             let operations = detail_scale(extent, scale, as_region);
             (detail_fitted(extent, scale, as_region), operations, region)
         }
+        // Through a geometry drag, the scale held, which its operations see as it is, so
+        // the keys before the first geometry stay as the output's extent moves (decision
+        // 16); otherwise the fitted scale, which they see as the output's width rounded.
         Pipe::Viewport { width, height } => {
-            let fitted = fit_scale((extent[0], extent[1]), (width, height));
+            let fitted = (hold.map(|hold| hold.scale))
+                .unwrap_or_else(|| fit_scale((extent[0], extent[1]), (width, height)));
             let [width, height] = at_scale(extent, fitted);
-            (
-                fitted,
-                width as f32 / extent[0] as f32,
-                [0, 0, width, height],
-            )
+            let scale = match hold {
+                Some(hold) => hold.scale as f32,
+                None => width as f32 / extent[0] as f32,
+            };
+            (fitted, scale, [0, 0, width, height])
         }
     };
     // Before an export's resample, or with none, a stage at the pipe's scale. After it, at
@@ -689,9 +701,16 @@ pub(super) fn regions(
             stage_full,
         );
     }
+    // Through a geometry drag, the viewport's downscale writes the first region padded.
+    let first = match (pipe, hold) {
+        (Pipe::Viewport { .. }, Some(hold)) => padded(wanted, at(start).scaled, hold.region),
+        _ => wanted,
+    };
     Ok(Some(Regions {
         start: at(start),
+        fitted,
         region: wanted,
+        first,
         output,
         staged,
         at_size: resampled,
@@ -705,7 +724,7 @@ pub(super) fn within(region: [u32; 4], size: [u32; 2]) -> bool {
 }
 
 /// Whether `region` lies inside `bounds`, both x, y, width and height.
-fn inside(region: [u32; 4], bounds: [u32; 4]) -> bool {
+pub(super) fn inside(region: [u32; 4], bounds: [u32; 4]) -> bool {
     let [x, y, width, height] = region.map(u64::from);
     let [left, top, right, bottom] = [
         bounds[0],
