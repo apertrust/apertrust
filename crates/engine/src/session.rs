@@ -1232,6 +1232,8 @@ impl Engine {
     /// going before the control waits for its workers, and goes on once they have.
     fn finish(mut self, inbox: mpsc::Receiver<Inbox>) {
         let saved = catch_unwind(AssertUnwindSafe(|| {
+            // A take-back of fields still queued reaches the open photo before it is saved.
+            let _ = self.catch_up_field_moves(&mut Vec::new());
             self.save_unsaved();
             self.thumbnails.rendered.cancel_all(&self.jobs.control);
             self.close();
