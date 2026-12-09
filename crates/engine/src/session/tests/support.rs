@@ -404,13 +404,17 @@ pub(super) fn failures(events: &[Event]) -> Vec<&SessionError> {
 
 /// The last frame's place in `events`.
 pub(super) fn placed(events: &[Event]) -> FramePlace {
-    let frame = events.iter().rev().find_map(|e| match e {
-        Event::Frame(frame) => Some(frame),
-        _ => None,
-    });
-    frame
+    last_frame(events).place
+}
+
+/// The last frame in `events`.
+pub(super) fn last_frame(events: &[Event]) -> &Frame {
+    (events.iter().rev())
+        .find_map(|e| match e {
+            Event::Frame(frame) => Some(frame),
+            _ => None,
+        })
         .unwrap_or_else(|| panic!("a frame in {events:?}"))
-        .place
 }
 
 /// The scale the photo of the last frame in `events` fits `bounds` at.

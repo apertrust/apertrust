@@ -67,6 +67,9 @@ pub enum TestCommand {
     /// Holds the next `CacheCommand::Clear` at each progress it tells, before each
     /// removal.
     HoldClear(Hold),
+    /// Chooses a slider drag's scale with this budget and target, in milliseconds
+    /// (`Seams::drag_budget`).
+    DragBudget([f64; 2]),
 }
 
 /// No test's command outside the engine's tests: no value, so no [`Command::Test`].
@@ -126,6 +129,11 @@ pub(super) struct Seams {
     pub(super) fail_histogram: bool,
     /// Whether a stale frame's refresh raises a GPU error.
     pub(super) poison_refresh: bool,
+    /// The budget and the target a slider drag's scale is chosen with, in milliseconds,
+    /// in place of `DRAG_BUDGET` and `DRAG_TARGET`, so a test's small photo lowers
+    /// (decision 132). With none, a test's drag is never lowered, whatever the GPU's
+    /// times, so a slow software GPU's drags render fitted as each test expects.
+    pub(super) drag_budget: Option<[f64; 2]>,
 }
 
 impl Engine {
@@ -147,6 +155,7 @@ impl Engine {
             TestCommand::HoldDecode(hold) => self.seams.decode = Some(hold),
             TestCommand::HoldChunks(hold) => self.seams.chunks = Some(hold),
             TestCommand::HoldClear(hold) => self.seams.clear = Some(hold),
+            TestCommand::DragBudget(budget) => self.seams.drag_budget = Some(budget),
         }
     }
 

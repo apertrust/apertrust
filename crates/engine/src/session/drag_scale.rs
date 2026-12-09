@@ -1,0 +1,42 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! A slow slider drag at Fit through the session (decision 132; `docs/engine.md`, The live
+//! frame in bounded submissions): its steps render at the lower scale
+//! [`Lowering`](crate::pipeline::Lowering) chose for the gesture, held until a batch that
+//! is not its step renders the fitted frame ([`Engine::holds`]); a tool's picker measures
+//! nothing meanwhile.
+
+use apertrust_tools::ProcessingTool;
+
+use super::Engine;
+use crate::pipeline::Plan;
+
+impl Engine {
+    /// Whether the open photo's slider drag renders at a lower scale (decision 132): a
+    /// tool's picker then measures nothing, in a render or alone.
+    pub(super) fn lowered(&self) -> bool {
+        (self.open.as_ref()).is_some_and(|open| open.viewport.lowering.scale().is_some())
+    }
+}
+
+/// The first of `plan`'s operations `tool`, the drag's, binds, from which its step reruns
+/// ([`Pipeline::drag_cost`](crate::pipeline::Pipeline::drag_cost)); `None` where it binds
+/// none of them yet.
+pub(super) fn from(plan: &Plan, tool: &dyn ProcessingTool) -> Option<usize> {
+    let owned = tool.owns();
+    (plan.operations.iter()).position(|op| owned.iter().any(|owned| owned.operation == op.id))
+}

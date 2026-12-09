@@ -21,7 +21,7 @@ use super::*;
 use crate::session::render::{STALE_FRAME_RETRY, STALE_FRAME_TRIES, frame_line};
 
 #[test]
-fn a_live_frame_s_line_gives_its_times_and_its_submissions() {
+fn a_live_frame_s_line_gives_its_times_its_scale_and_its_submissions() {
     let timings = Timings {
         passes: vec![("demosaic", 30.0), ("colorequal", 48.3)],
         wall_ms: 80.0,
@@ -32,8 +32,13 @@ fn a_live_frame_s_line_gives_its_times_and_its_submissions() {
     };
     let wall = Duration::from_micros(85_040);
     assert_eq!(
-        frame_line(wall, &timings, submissions),
-        "live frame in 85.0 ms, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
+        frame_line(wall, 92.34, 0.0417, None, &timings, submissions),
+        "live frame in 85.0 ms, latency 92.3 ms, scale 0.0417, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
+    );
+    // A slider drag's lowered frame says so (decision 132).
+    assert_eq!(
+        frame_line(wall, 92.34, 0.0104, Some(0.25), &timings, submissions),
+        "live frame in 85.0 ms, latency 92.3 ms, scale 0.0104, lowered to 1/4 of the fitted, GPU: 78.3 ms, 2 submissions, gate wait: 4.1 ms"
     );
     // Without timestamp queries the GPU time is left out.
     let untimed = Timings {
@@ -45,8 +50,8 @@ fn a_live_frame_s_line_gives_its_times_and_its_submissions() {
         waited: Duration::ZERO,
     };
     assert_eq!(
-        frame_line(wall, &untimed, one),
-        "live frame in 85.0 ms, 1 submission, gate wait: 0.0 ms"
+        frame_line(wall, 85.0, 0.0417, None, &untimed, one),
+        "live frame in 85.0 ms, latency 85.0 ms, scale 0.0417, 1 submission, gate wait: 0.0 ms"
     );
 }
 
