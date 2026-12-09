@@ -1492,6 +1492,25 @@ tool-crop-control-ratio_n-label = Aspect's second term
 tool-crop-control-ratio_n-full = Aspect's second term
 tool-crop-control-ratio_n-promise = The aspect's smaller term. The Aspect list sets it.
 
+## Tones (docs/tools/tones.md): Apertrust's own tool (decision 131).
+
+tool-tones-title = Tones
+    .search = tones|highlights|shadows|whites|blacks|tone|light|dark
+tool-tones-description = Brightens or darkens the photo's highlights, shadows, whites and blacks, each placed by the photo's own range. Reach for it after Exposure.
+tool-tones-enable = Turn { tool-tones-title } on or off
+tool-tones-control-highlights-label = Highlights
+tool-tones-control-highlights-full = Highlights
+tool-tones-control-highlights-promise = Brightens or darkens the bright areas, keeping their texture.
+tool-tones-control-shadows-label = Shadows
+tool-tones-control-shadows-full = Shadows
+tool-tones-control-shadows-promise = Opens or deepens the dark areas, keeping their texture.
+tool-tones-control-whites-label = Whites
+tool-tones-control-whites-full = Whites
+tool-tones-control-whites-promise = Moves the photo's brightest tones, to or from clipping.
+tool-tones-control-blacks-label = Blacks
+tool-tones-control-blacks-full = Blacks
+tool-tones-control-blacks-promise = Moves the photo's deepest tones, deeper or open.
+
 ## What each utility is for, and the words of a header's tooltip (docs/gui.md, The
 ## header's tooltip): a utility's sentence, tool-<utility>-description; what a tool is
 ## for and what it works on, from darktable's purpose, input and output, tool-kind-<kind>

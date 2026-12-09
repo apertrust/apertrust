@@ -37,6 +37,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
             "temperature",
             "channelmixerrgb",
             "exposure",
+            "tones",
             "agx",
             "sigmoid",
             "filmicrgb",
@@ -372,6 +373,7 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         "primaries",
         "colorequal",
         "tone_curve",
+        "tones",
         "grain",
         "soften",
         "vignette",
@@ -812,12 +814,19 @@ fn a_person_s_own_workspace_opens_from_its_file() {
         ["collections", "metadata", "styles", EXPORT]
     );
     assert_eq!(tab(shown, "skin").order, ["exposure"]);
-    // Every other tool of Adjust's defaults joins it, in their order around AgX.
+    // Every other tool of Adjust's defaults joins it, in their order around AgX, Tones
+    // after Colour calibration, its nearest neighbour the tab holds, Exposure being in Skin.
     let adjust = tab(shown, "adjust");
     assert_eq!(adjust.pinned, ["scopes"]);
     assert_eq!(
-        adjust.order[..4],
-        ["temperature", "channelmixerrgb", "agx", "toneequal"]
+        adjust.order[..5],
+        [
+            "temperature",
+            "channelmixerrgb",
+            "tones",
+            "agx",
+            "toneequal"
+        ]
     );
     // Raw's, Effects' and Geometry's tools have no tab here; History's neither.
     for tool in ["demosaic", "vignette", "flip", "history"] {

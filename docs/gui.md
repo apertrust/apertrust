@@ -3743,7 +3743,7 @@ Built: the Default workspace's tabs by editing stage with their labels and icons
   - Ukrainian and Polish follow, awaiting native review as every translation does, each name fitting its tile as [Translation](#translation) has it.
 - **The icons** are one colour, in Lucide's style, drawn at 22 points, outlines only, the chosen tab's in `accent_text` (`crates/ui/assets/icons/README.md`), drawn on the wireframe first. Photos, Adjust, Detail, Geometry, Effects, Raw and History are derived from Lucide's `images`, `sliders-horizontal`, `focus`, `drafting-compass`, `sparkles`, `film` and `rotate-ccw-clock`, and Metadata from its `tag`; darktable's module-group shapes, `base`, `color`, `correct` and `effect`, remain icons a workspace's own tab can name.
 - **Each tab's tools,** top to bottom in editing order, display order only (decision 83; the pipeline's order stays fixed):
-  - Adjust: White balance, Colour calibration, Exposure, Tones (planned, decision 131), the edit's tone mapper, Tone equalizer, Local contrast, Haze removal, RGB curve (the Tone curve at its place until RGB curve replaces it), RGB levels, Colour balance RGB, Colour equalizer, RGB primaries;
+  - Adjust: White balance, Colour calibration, Exposure, Tones (decision 131), the edit's tone mapper, Tone equalizer, Local contrast, Haze removal, RGB curve (the Tone curve at its place until RGB curve replaces it), RGB levels, Colour balance RGB, Colour equalizer, RGB primaries;
   - Detail: Denoise (profiled), Sharpen, Diffuse or sharpen, Retouch (retouch layers, Phase 4; [layers.md](layers.md#retouch-layers));
   - Geometry: Crop, Rotate and perspective, Orientation, Lens correction, Chromatic aberrations;
   - Effects: Vignetting, Grain, Soften, Bloom;
@@ -5152,7 +5152,7 @@ Over a section's header, its title, its empty space and a slot that is no button
   | Works on | What it acts on, from darktable's input and output | `tool-works-<place>` |
   | Input, Process, Output | darktable's lines, word for word, quieter: 11 points, `text_secondary`, 5 points more above them | `tool-fact-<darktable's words>` |
 
-  A utility shows Kind "Edits nothing of its own" and, where it measures something, Measures in place of Works on (Scopes: the finished picture; History: none), and never darktable's lines. A tool that is not darktable's, with no facts, shows its description alone.
+  A utility shows Kind "Edits nothing of its own" and, where it measures something, Measures in place of Works on (Scopes: the finished picture; History: none), and never darktable's lines. A tool of Apertrust's own (decision 131) gives its own facts in darktable's words, so its tooltip has the same rows: Tones', a gain on linear RGB, Exposure's.
 - **One mapping.** Each built tool's definition holds darktable's facts as data (`ProcessingDefinition::facts`, `apertrust_tools::about::Facts`): its purpose, and its input, process and output, each a `Line`. Kind and Works on follow from them through one mapping in `apertrust_tools::about`, so every tool says them alike:
 
   | darktable's fact | The row it becomes |
@@ -5239,7 +5239,7 @@ Over a section's header, its title, its empty space and a slot that is no button
 - **Values are what the row shows:** a definition's 0.01 is f32's 0.0099999998, so the renderer widens each f32 to the decimal it was written as before the slider steps and clamps in f64, and a key step lands on +2.00, not on +1.9999999. A value is then rounded to the row's decimals before it is sent, so nothing finer than the row shows is ever set: a Contrast of 0.1 would run colour balance rgb while its row read "0". A key's move is never less than that last decimal (darktable's `min_visible`), so Ctrl's tenth of a step still moves where the step is the last decimal, as on Global offset chroma.
 - **Which tools a tab shows** is the workspace's: the Default workspace's lists are `data/workspaces/default.toml`'s, in [tools/README.md](tools/README.md)'s order (decision 38; [The tabs](#the-tabs-by-editing-stage)), and the layout shown is worked out from them and the workspace's file in the user data folder, if any, as it is read (`crates/app/src/workspaces.rs`; decisions 83 and 96). The Tools panel draws the tab shown's tools by id, the pinned over the band (`panel_body`). History has a tab of its own only as the Default workspace places it: alone in a tab, wherever that is, it keeps its header at the top and scrolls its end into sight as it moves; beside other tools it is a section as any, which never scrolls the tab.
   - **Built:** the Default workspace's tabs by editing stage, each list in editing order, Raw's in processing order; a test holds the file's lists as decision 38 records them, for the tools built, each tool in exactly one of its tabs, Scopes in the five it pins it in:
-    - Adjust: White balance, Colour calibration, Exposure, AgX (the edit's tone mapper), the Tone equalizer, Haze removal, the Tone curve (RGB curve's place), Colour balance RGB and RGB primaries;
+    - Adjust: White balance, Colour calibration, Exposure, Tones, AgX (the edit's tone mapper), the Tone equalizer, Haze removal, the Tone curve (RGB curve's place), Colour balance RGB and RGB primaries;
     - Detail: nothing yet, so it is drawn disabled;
     - Geometry: Rotate and perspective and Orientation;
     - Effects: Vignetting, Grain and Soften;

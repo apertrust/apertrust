@@ -15,8 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! What each tool is for, as its header's tooltip says it (`docs/gui.md`, The header's
-//! tooltip): every built tool's facts are darktable's `description()` at the reference
-//! release, word for word; every tool and utility has its sentence in every language; and
+//! tooltip): every built darktable tool's facts are darktable's `description()` at the
+//! reference release, word for word, and a tool of Apertrust's own gives its own in
+//! darktable's words; every tool and utility has its sentence in every language; and
 //! darktable's lines read as darktable writes them, in its own Ukrainian and Polish.
 
 use apertrust_tools::TOOLS;
@@ -327,16 +328,34 @@ const TRANSLATED: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// The tools of Apertrust's own (decision 131), not darktable's: their facts their own,
+/// in darktable's words, with a kind and a place the tooltip can say.
+const OWN: &[&str] = &["tones"];
+
 #[test]
 fn every_built_tool_s_facts_are_darktable_s_word_for_word() {
-    let ids: Vec<&str> = TOOLS.iter().map(|tool| tool.definition().tool.id).collect();
+    let all: Vec<&str> = TOOLS.iter().map(|tool| tool.definition().tool.id).collect();
+    for id in OWN {
+        assert!(all.contains(id), "{id} is no built-in tool");
+    }
+    let ids: Vec<&str> = all.into_iter().filter(|id| !OWN.contains(id)).collect();
     let listed: Vec<&str> = DARKTABLE.iter().map(|(id, _, _)| *id).collect();
     let mut sorted = (ids.clone(), listed.clone());
     sorted.0.sort_unstable();
     sorted.1.sort_unstable();
-    assert_eq!(sorted.0, sorted.1, "every tool, and only those, is listed");
+    assert_eq!(
+        sorted.0, sorted.1,
+        "every tool of darktable's, and only those, is listed"
+    );
     for tool in TOOLS {
         let definition = tool.definition();
+        if OWN.contains(&definition.tool.id) {
+            let facts = definition
+                .facts
+                .unwrap_or_else(|| panic!("{} has no facts", definition.tool.id));
+            assert!(facts.works_on().is_some(), "{}", definition.tool.id);
+            continue;
+        }
         let (_, source, [purpose, input, process, output]) = DARKTABLE
             .iter()
             .find(|(id, _, _)| *id == definition.tool.id)
