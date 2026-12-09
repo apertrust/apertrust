@@ -15,8 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The pointers the app's frame asks for (decision 130): the environment they are drawn
-//! from, as `interface.system_pointers` and `--safe-mode` set it, and the frame's end.
+//! from, as `interface.system_pointers`, `--safe-mode` and the system's own pointer, read
+//! through the platform's stand-in, set it, and the frame's end.
 
+use apertrust_display::pointer::SystemPointer;
 use apertrust_ui::pointer::{self as api, Platform, Pointer};
 use apertrust_ui::testing::harness;
 
@@ -115,7 +117,11 @@ fn pans_hands_are_art_on_windows_and_the_system_s_elsewhere() {
         harness.state().open_sized([6000, 4000]);
         harness.state().frame_shown([6000, 4000]);
         harness.run();
+        // The environment kept, its scale following the display's: art as the setting
+        // allows it.
+        let art = env.art;
         api::set_env(&harness.ctx, env);
+        crate::pointers::allow_art(&harness.ctx, art);
         let shell = &mut harness.state_mut().shell;
         shell.cursors.mode.choose(cursors::Cursor::PAN);
         shell.zoom.zoomed = zoomed;
@@ -156,4 +162,149 @@ fn pans_hands_are_art_on_windows_and_the_system_s_elsewhere() {
         drag(&mut harness);
         assert_eq!(output(&harness), (egui::CursorIcon::Grabbing, None));
     }
+}
+
+/// A system pointer as a test reads it: `size` pixels, or points on the Mac, with `colours`
+/// and Windows' `shadow`, its style one Apertrust can paint.
+fn system(size: f32, colours: Option<([u8; 4], [u8; 4])>, shadow: Option<bool>) -> SystemPointer {
+    SystemPointer {
+        size,
+        source: "test",
+        colours,
+        shadow,
+        reproducible: true,
+        pending: false,
+    }
+}
+
+/// Runs a frame of `harness` at `scale` native pixels to the point.
+fn run_at(harness: &mut Harness<'_, Bench>, scale: f32) {
+    let input = harness.input_mut();
+    input
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .native_pixels_per_point = Some(scale);
+    harness.run();
+}
+
+/// The main window's first frame reads the system's pointer, whatever the host's, and its
+/// environment is made from it; another frame reads nothing.
+#[test]
+fn the_first_frame_reads_the_system_s_pointer() {
+    let mut harness = bench(OperatingSystem::Nix);
+    let reads = harness.state().stand.pointer_reads();
+    assert_eq!(reads, [1.0]);
+    assert_eq!(
+        api::env(&harness.ctx),
+        api::PointerEnv::new(Platform::X11, 1.0, true)
+    );
+    harness.run();
+    assert_eq!(harness.state().stand.pointer_reads(), [1.0]);
+}
+
+/// A change of the display's scale reads the system's pointer again, at the new scale, and
+/// gives a new environment from it on each platform: the box the system's, in points on the
+/// Mac and step 1's at the scale on Windows, which enlarges the art itself; the palette the
+/// arrow's; the shadow Windows' setting, none elsewhere.
+#[test]
+fn a_change_of_scale_reads_again_and_makes_a_new_environment() {
+    let black = [0, 0, 0, 255];
+    let teal = [0, 128, 128, 255];
+    let rgba = |[r, g, b, a]: [u8; 4]| egui::Color32::from_rgba_unmultiplied(r, g, b, a);
+    for (os, platform, size, box_at) in [
+        // 24 logical pixels at 1.25 and 2.
+        (OperatingSystem::Nix, Platform::X11, 30.0, [30.0, 48.0]),
+        // `CursorBaseSize` 48 at 125 %; the art's box 32 at the scale.
+        (
+            OperatingSystem::Windows,
+            Platform::Windows,
+            60.0,
+            [40.0, 64.0],
+        ),
+        (OperatingSystem::Mac, Platform::Mac, 24.0, [24.0, 24.0]),
+    ] {
+        let mut harness = bench(os);
+        let shadow = (platform == Platform::Windows).then_some(true);
+        harness
+            .state()
+            .stand
+            .set_pointer(system(size, Some((teal, black)), shadow));
+        run_at(&mut harness, 1.25);
+        let env = api::env(&harness.ctx);
+        assert_eq!(
+            (env.platform, env.scale, env.size),
+            (platform, 1.25, box_at[0]),
+            "{os:?}"
+        );
+        assert_eq!(
+            (env.palette.fill, env.palette.outline),
+            (rgba(teal), rgba(black)),
+            "{os:?}"
+        );
+        assert_eq!(env.palette.shadow, shadow.is_some(), "{os:?}");
+        assert!(env.art, "{os:?}");
+        // The stand-in gives the same box at 2: as many more pixels, or the same points.
+        let at_2 = if platform == Platform::Mac {
+            size
+        } else {
+            size / 1.25 * 2.0
+        };
+        harness
+            .state()
+            .stand
+            .set_pointer(system(at_2, Some((teal, black)), shadow));
+        run_at(&mut harness, 2.0);
+        assert_eq!(
+            harness.state().stand.pointer_reads(),
+            [1.0, 1.25, 2.0],
+            "{os:?}"
+        );
+        let env = api::env(&harness.ctx);
+        assert_eq!((env.scale, env.size), (2.0, box_at[1]), "{os:?}");
+    }
+}
+
+/// The window gaining the focus reads the system's pointer again, a pointer changed in the
+/// system's settings meanwhile taken; losing it reads nothing.
+#[test]
+fn a_focus_gained_reads_again() {
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state().stand.set_pointer(system(48.0, None, None));
+    harness.input_mut().focused = false;
+    harness.run();
+    assert_eq!(harness.state().stand.pointer_reads(), [1.0]);
+    assert_eq!(api::env(&harness.ctx).size, 24.0);
+    harness.input_mut().focused = true;
+    harness.run();
+    assert_eq!(harness.state().stand.pointer_reads(), [1.0, 1.0]);
+    assert_eq!(api::env(&harness.ctx).size, 48.0);
+}
+
+/// A style Apertrust cannot paint, Windows' Inverted, turns art off whatever the setting
+/// says, and a style it can paint, read as the window gains the focus, turns it on again.
+#[test]
+fn a_style_that_cannot_be_painted_turns_art_off() {
+    let mut harness = bench(OperatingSystem::Windows);
+    let ctx = harness.ctx.clone();
+    harness.state().stand.set_pointer(SystemPointer {
+        reproducible: false,
+        ..system(32.0, None, Some(true))
+    });
+    harness.input_mut().focused = false;
+    harness.run();
+    harness.input_mut().focused = true;
+    harness.run();
+    assert!(!api::env(&ctx).art);
+    harness.state_mut().shell.follow(&Settings::default(), &ctx);
+    assert!(!api::env(&ctx).art);
+    harness
+        .state()
+        .stand
+        .set_pointer(system(32.0, None, Some(true)));
+    harness.input_mut().focused = false;
+    harness.run();
+    harness.input_mut().focused = true;
+    harness.run();
+    assert!(api::env(&ctx).art);
 }

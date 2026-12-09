@@ -2285,7 +2285,8 @@ impl Open {
             if banded {
                 crate::window::resize_hover(ui.ctx(), band);
             }
-            crate::pointers::finish(ui.ctx());
+            // The system's pointer read by the main window alone.
+            crate::pointers::finish(ui.ctx(), None);
         });
         crate::popups::show(&self.ctx, &*self.window);
         self.info.events.clear();

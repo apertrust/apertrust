@@ -17,8 +17,9 @@
 //! The platform as the app's frame reaches it (decision 120): the open dialog, the
 //! window's gestures on its title bar and the screen it is on, the files the system asks the app to open with
 //! the Dock icon's click, the system's preference for less motion, and the system's
-//! browser, which Help opens the Apertrust Guide in (decision 97), and on Windows the
-//! system's hit testing of the title bar the app draws (decision 39). [`Desktop`] is
+//! browser, which Help opens the Apertrust Guide in (decision 97), on Windows the
+//! system's hit testing of the title bar the app draws (decision 39), and the system's
+//! pointer (decision 130). [`Desktop`] is
 //! the platform's own, made by `App::new`; the tests' stand-in is
 //! `testing::platform::Standing`. Everything else that takes eframe's frame (the colour
 //! tag, the window's buttons and shadow, the surface, the start window's reshape) does
@@ -26,6 +27,7 @@
 
 use std::path::PathBuf;
 
+use apertrust_display::pointer::SystemPointer;
 use apertrust_display::{CaptionEvent, HitMap, HitTesting};
 use eframe::egui;
 
@@ -87,6 +89,10 @@ pub(crate) trait Platform {
     /// What the pointer did to the maximise button and the caption since the last look,
     /// which the system sent as non-client messages.
     fn caption_events(&mut self) -> Vec<CaptionEvent>;
+
+    /// The system's pointer for `frame`'s window at `scale`, its display's native pixels per
+    /// point: its size, its arrow's colours and Windows' shadow (decision 130).
+    fn system_pointer(&mut self, frame: &eframe::Frame, scale: f32) -> SystemPointer;
 }
 
 /// The platform the app runs on: rfd's open dialog ([`dialogs::Native`]), the window's
@@ -180,6 +186,10 @@ impl Platform for Desktop {
 
     fn caption_events(&mut self) -> Vec<CaptionEvent> {
         (self.hit_testing.as_ref()).map_or_else(Vec::new, HitTesting::take_events)
+    }
+
+    fn system_pointer(&mut self, frame: &eframe::Frame, scale: f32) -> SystemPointer {
+        apertrust_display::pointer::system(frame, scale)
     }
 }
 
