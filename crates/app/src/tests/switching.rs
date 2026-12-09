@@ -293,56 +293,56 @@ fn a_drag_begun_before_a_switch_never_reaches_the_next_photo() {
 
 /// A slider held through a switch whose next photo is live in the drain after it, so no
 /// frame draws the values plain: the drag ends as the open photo changes, and moving on
-/// sets nothing on the next photo.
+/// sets nothing on the next photo. The bench's frames end with the app's
+/// `raw_input_hook`, which lets the drag go.
 #[test]
 fn a_drag_held_through_a_switch_to_a_live_photo_never_reaches_it() {
     use crate::testing::mirror::photo;
-    // Each frame as the app runs it: the open photo's number checked before it
-    // (`App::raw_input_hook`), which the bench does not run.
-    let mut seen = None;
-    let mut run = |harness: &mut Harness<'_, Editing>| {
-        let open = harness.state().mirror.photo.open();
-        let_go_on_switch(&harness.ctx, open, &mut seen, false);
-        harness.run();
-    };
-    let folder = crate::testing::settings::Folder::new("panel-switch-drag-live");
-    let mut harness = editing(&folder);
-    let mirror = &mut harness.state_mut().mirror;
-    mirror.apply(Event::Opened(photo(1)));
-    mirror.apply(Event::Values(photo_values(1.5, 1)));
-    run(&mut harness);
+    let mut harness = bench(OperatingSystem::Nix);
+    harness.state_mut().shell.set_section_open("exposure", true);
+    let through = harness.state().record.count();
+    harness
+        .state()
+        .queue(Event::Values(photo_values(1.5, through)));
+    harness.run();
     let slider = harness
         .get_by_role_and_label(Role::Slider, "Exposure")
         .rect();
     let from = slider.center();
     let at = |step: f32| from + egui::vec2(10.0 * step, 0.0);
     harness.hover_at(from);
-    run(&mut harness);
+    harness.run();
     harness.event(egui::Event::PointerButton {
         pos: from,
         button: egui::PointerButton::Primary,
         pressed: true,
         modifiers: Modifiers::NONE,
     });
-    run(&mut harness);
+    harness.run();
     for step in 1..=2 {
         harness.event(egui::Event::PointerMoved(at(step as f32)));
-        run(&mut harness);
+        harness.run();
     }
-    assert!(!harness.state().changes.is_empty());
-    harness.state_mut().changes.clear();
+    assert!(!harness.state().commands().is_empty());
+    harness.state_mut().forget_sent();
     // The switch after the frame's Tools panel, then the next photo live in the next
     // frame's drain, the button still down: no frame draws the values plain.
-    let mirror = &mut harness.state_mut().mirror;
-    mirror.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
-    mirror.apply(Event::Opened(photo(2)));
-    mirror.apply(Event::Values(photo_values(0.5, 2)));
-    assert_eq!(mirror.inert(), None);
-    run(&mut harness);
+    let next = Photo {
+        path: PathBuf::from("/photos/b.ARW"),
+        ..photo(2)
+    };
+    harness.state_mut().at_frame_end(move |app| {
+        app.mirror
+            .opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+        app.mirror.apply(Event::Opened(next));
+        app.mirror.apply(Event::Values(photo_values(0.5, 2)));
+        assert_eq!(app.mirror.inert(), None);
+    });
+    harness.run();
     assert_eq!(harness.ctx.dragged_id(), None);
     for step in 3..=6 {
         harness.event(egui::Event::PointerMoved(at(step as f32)));
-        run(&mut harness);
+        harness.run();
     }
     harness.event(egui::Event::PointerButton {
         pos: at(6.0),
@@ -350,9 +350,8 @@ fn a_drag_held_through_a_switch_to_a_live_photo_never_reaches_it() {
         pressed: false,
         modifiers: Modifiers::NONE,
     });
-    run(&mut harness);
-    assert_eq!(harness.state().changes, []);
-    assert_eq!(harness.state().sent, []);
+    harness.run();
+    assert_eq!(harness.state().commands(), []);
     assert_eq!(
         exposure_slider(&harness),
         (String::from("+0.500 EV"), false)

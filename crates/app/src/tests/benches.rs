@@ -573,6 +573,9 @@ pub(super) fn kept_tab(shell: &Shell) -> Option<&str> {
     shell.recents.tab(&shell.workspace.shown.id)
 }
 
+/// A change to the app a test makes as a frame ends ([`Bench::at_frame_end`]).
+type AtFrameEnd = Box<dyn FnOnce(&mut App)>;
+
 /// The app as its frame runs it (decision 120; `docs/gui.md`, Testing): made by
 /// [`App::with`] of [`parts`], its `logic` and `ui` run by egui_kittest's eframe harness,
 /// beside the handles the test keeps on it: the recorded session, the platform's
@@ -589,6 +592,8 @@ pub(super) struct Bench {
     pub(super) relaunch: restart::Slot,
     /// How many of the commands sent the test has looked at ([`Bench::forget_sent`]).
     seen: usize,
+    /// A change to the app made as the next frame ends, once ([`Bench::at_frame_end`]).
+    at_frame_end: Option<AtFrameEnd>,
 }
 
 impl std::ops::Deref for Bench {
@@ -605,7 +610,7 @@ impl std::ops::DerefMut for Bench {
     }
 }
 
-/// The app's own frame, nothing added.
+/// The app's own frame, with its `raw_input_hook` as the frame ends.
 impl eframe::App for Bench {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         self.app.logic(ctx, frame);
@@ -613,6 +618,16 @@ impl eframe::App for Bench {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.app.ui(ui, frame);
+        if let Some(change) = self.at_frame_end.take() {
+            change(&mut self.app);
+        }
+        // eframe calls `raw_input_hook` between two frames, with the next one's input;
+        // egui_kittest makes that input itself and never calls it. So the hook runs as a
+        // frame ends, with no input of its own: what it steps between frames (a drag let
+        // go on a switch of photos) happens before the next frame begins, and what it
+        // would add to or take from that frame's events does not reach it.
+        self.app
+            .raw_input_hook(ui.ctx(), &mut egui::RawInput::default());
     }
 }
 
@@ -871,6 +886,13 @@ impl Bench {
             .collect()
     }
 
+    /// Runs `change` on the app as the next frame ends, after its panels are drawn and
+    /// before the app's `raw_input_hook` runs, as an action or the session's answer does
+    /// within a frame, where a change made between frames comes before the hook.
+    pub(super) fn at_frame_end(&mut self, change: impl FnOnce(&mut App) + 'static) {
+        self.at_frame_end = Some(Box::new(change));
+    }
+
     /// Looks at the commands sent so far, which [`Bench::commands`] then leaves out.
     pub(super) fn forget_sent(&mut self) {
         self.seen = self.record.sent().len();
@@ -1075,6 +1097,7 @@ pub(super) fn live_bench(
                 host,
                 relaunch,
                 seen: 0,
+                at_frame_end: None,
             }
         })
 }
@@ -1182,6 +1205,7 @@ fn made(
         host,
         relaunch,
         seen: 0,
+        at_frame_end: None,
     }
 }
 

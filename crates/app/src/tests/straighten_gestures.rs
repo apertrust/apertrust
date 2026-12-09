@@ -84,14 +84,6 @@ fn near(a: [f32; 2], b: [f32; 2]) -> bool {
     (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3
 }
 
-/// A frame as the app runs it: the open photo's number checked before it, `seen` the one
-/// the last frame saw (`App::raw_input_hook`, which the bench does not run).
-fn run_seeing_switch(harness: &mut Harness<'_, Bench>, seen: &mut Option<u64>) {
-    let open = harness.state().app.mirror.photo.open();
-    let_go_on_switch(&harness.ctx, open, seen, false);
-    harness.run();
-}
-
 /// The values the session reports through command `through`, every tool untouched but
 /// Rotate and perspective's rotation, `degrees`.
 fn rotated(degrees: f32, through: u64) -> Values {
@@ -263,8 +255,6 @@ fn a_drag_held_through_a_switch_never_reaches_the_next_photo() {
     use crate::testing::mirror::photo;
     let photo_area = photo_rect();
     let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
-    let mut seen = harness.state().app.mirror.photo.open();
-    let mut run = |harness: &mut Harness<'_, Bench>| run_seeing_switch(harness, &mut seen);
     let from = photo_area.center();
     let press = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -273,23 +263,23 @@ fn a_drag_held_through_a_switch_never_reaches_the_next_photo() {
         modifiers: Modifiers::NONE,
     };
     harness.hover_at(from);
-    run(&mut harness);
+    harness.run();
     harness.event(press(from, true));
-    run(&mut harness);
+    harness.run();
     harness.event(egui::Event::PointerMoved(from + egui::vec2(40.0, 0.0)));
-    run(&mut harness);
+    harness.run();
     assert_eq!(gestures(&mut harness).len(), 1);
     // The next photo, open and live, the button still held.
     harness.state().open(Photo {
         path: "/photos/b.ARW".into(),
         ..photo(2)
     });
-    run(&mut harness);
+    harness.run();
     let to = from + egui::vec2(80.0, 20.0);
     harness.event(egui::Event::PointerMoved(to));
-    run(&mut harness);
+    harness.run();
     harness.event(press(to, false));
-    run(&mut harness);
+    harness.run();
     assert_eq!(gestures(&mut harness), []);
 }
 
@@ -736,8 +726,6 @@ fn a_drag_after_one_a_switch_let_go_says_its_own_change() {
     use crate::testing::mirror::photo;
     let photo_area = photo_rect();
     let mut harness = straightening(OperatingSystem::Nix, Mode::Standard);
-    let mut seen = harness.state().app.mirror.photo.open();
-    let mut run = |harness: &mut Harness<'_, Bench>| run_seeing_switch(harness, &mut seen);
     let at = photo_area.center();
     let press = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -747,11 +735,11 @@ fn a_drag_after_one_a_switch_let_go_says_its_own_change() {
     };
     // A drag on the first photo, at 0°, held through the switch.
     harness.hover_at(at);
-    run(&mut harness);
+    harness.run();
     harness.event(press(at, true));
-    run(&mut harness);
+    harness.run();
     harness.event(egui::Event::PointerMoved(at + egui::vec2(40.0, 0.0)));
-    run(&mut harness);
+    harness.run();
     assert_eq!(gestures(&mut harness).len(), 1);
     // The next photo, open and live at 10°, the button let go there.
     harness.state().queue(Event::Opened(Photo {
@@ -767,9 +755,9 @@ fn a_drag_after_one_a_switch_let_go_says_its_own_change() {
     };
     harness.state().queue(Event::Values(values));
     harness.state().frame_shown(EXTENT);
-    run(&mut harness);
+    harness.run();
     harness.event(press(at, false));
-    run(&mut harness);
+    harness.run();
     assert_eq!(gestures(&mut harness), []);
     // A drag on it back to 0°.
     let steps = [at, at + egui::vec2(-40.0, 0.0)];
