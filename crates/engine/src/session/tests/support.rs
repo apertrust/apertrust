@@ -402,6 +402,22 @@ pub(super) fn failures(events: &[Event]) -> Vec<&SessionError> {
         .collect()
 }
 
+/// The last frame's place in `events`.
+pub(super) fn placed(events: &[Event]) -> FramePlace {
+    let frame = events.iter().rev().find_map(|e| match e {
+        Event::Frame(frame) => Some(frame),
+        _ => None,
+    });
+    frame
+        .unwrap_or_else(|| panic!("a frame in {events:?}"))
+        .place
+}
+
+/// The scale the photo of the last frame in `events` fits `bounds` at.
+pub(super) fn fitted(events: &[Event], bounds: (u32, u32)) -> f64 {
+    FramePlace::fitted(placed(events).extent, bounds).scale
+}
+
 /// What the open photo's pipelines take of the budget (decision 99): the fitted plan's
 /// buffers, the detail's own, if any, and the colour pickers' reserve.
 pub(super) fn taken(driven: &Driven) -> (u64, Option<u64>, u64) {
