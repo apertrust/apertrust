@@ -38,7 +38,7 @@ darktable stays smooth because its interface never touches the compute device's 
 
 **Done for A:** the window's frame time stays under about 20 ms during a render of 100 ms or more, on the Radeon 780M, the M4 and the RTX 5060. **A hand check before A is built:** whether the whole desktop stutters on the 780M during a long render, the GPU's hardware queue being shared by every app; a bounded chunk would help there too.
 
-**B, planned after A: a lower resolution while a slider moves.** Only where a drag's measured frame time passes a budget, the fitted pipeline renders the drag at a lower scale, chosen as the drag starts and fixed until it ends, and the release (`done: true`) renders it sharp, as decision 99's `detail_pending` does for a zoomed drag. It is a lower scale of the fitted pipeline itself, not a third pipe. The budget, the scale, and what the scopes and the pickers read during such a drag are settled when B is designed.
+**B, planned after A: a lower resolution while a slider moves.** Only where a drag's measured frame time passes a budget, the fitted pipeline renders the drag at a lower scale, chosen as the drag starts and fixed until it ends, and the release (`done: true`) renders it sharp, as decision 99's `detail_pending` does for a zoomed drag. It is a lower scale of the fitted pipeline itself, not a third pipe. During a geometry drag it lowers the scale [0016](0016-geometry-for-operations-that-move-pixels.md) already holds (planned, #1135), never a second one, and the scopes and the pickers read the held frame, as decision 16 has them. The budget, the scale, and what the scopes and the pickers read during any other such drag are settled when B is designed.
 
 ## Options considered
 
