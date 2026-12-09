@@ -179,7 +179,8 @@ pub struct FramePlace {
     /// The scale the frame was rendered at, at most 1: the output image at it is `extent`
     /// at that scale, each side rounded, as [`Placement::size`] is. The fitted scale,
     /// [`place`]'s `render` at Fit, for a frame of the whole photo; the detail's, the
-    /// view's `render`, past Fit. Kept in `f64`, as the pipe rounds with it, so a client
+    /// view's `render`, past Fit; through a geometry drag at Fit, the scale held
+    /// (decision 16). Kept in `f64`, as the pipe rounds with it, so a client
     /// rounds to the frame's own size.
     pub scale: f64,
     /// The frame's top-left corner in the output image at `scale`, in pixels: (0, 0) at Fit.
@@ -195,6 +196,17 @@ impl FramePlace {
         let fitted = place(extent, bounds, &View::default());
         FramePlace {
             scale: fitted.render,
+            origin: [0, 0],
+            extent,
+        }
+    }
+
+    /// The place of a frame of the whole photo, its output image `extent` at full
+    /// resolution, rendered at `scale`, a geometry drag's held scale (decision 16), which a
+    /// client draws resampled to the fitted size.
+    pub(crate) fn held(extent: [u32; 2], scale: f64) -> FramePlace {
+        FramePlace {
+            scale,
             origin: [0, 0],
             extent,
         }

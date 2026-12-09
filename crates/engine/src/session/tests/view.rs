@@ -28,7 +28,6 @@
 use crate::pipeline::Chunking;
 use crate::session::history::MERGE_WITHIN;
 use crate::session::render::{OVERVIEW_LAG, STALE_FRAME_RETRY, STALE_FRAME_TRIES};
-use crate::session::view::viewport_limits;
 use crate::settings::registry;
 use crate::view::{ANTICIPATE_MOVE, View, ViewScale};
 
@@ -1326,20 +1325,6 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
     }
     assert_eq!(driven.engine.overview_wait(), None);
     remove(&path);
-}
-
-/// What the open photo's pipelines take of the budget (decision 99): the fitted plan's
-/// buffers, the detail's own, if any, and the colour pickers' reserve.
-fn taken(driven: &Driven) -> (u64, Option<u64>, u64) {
-    let open = driven.engine.open.as_ref().expect("a photo open");
-    let fitted = (open.viewport.pipeline.as_ref())
-        .expect("the fitted pipeline")
-        .plan();
-    let detail = (open.viewport.detail.as_ref()).map(|d| pipeline::detail_bytes(d.pipeline.plan()));
-    let size = driven.engine.size.expect("bounds");
-    let viewport = viewport_limits(&driven.engine.limits, [size.0, size.1], &open.raw.sensor);
-    let reserved = driven.engine.limits.budget - viewport.budget;
-    (fitted.bytes(), detail, reserved)
 }
 
 /// The tone equalizer on, as its blending turns it on.

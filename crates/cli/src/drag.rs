@@ -16,18 +16,21 @@
 
 //! `preview --change`, spike G1's harness (decision 16): a drag in place of the exposure
 //! changes, each `--change` moving a parameter from FROM to TO over `--changes` steps and
-//! the release, as a slider sends them. Each step re-plans, takes the plan, rebuilt or in
-//! place, and renders, as `preview`'s exposure changes do; its time to the frame, the
-//! re-plan's apart, and its GPU time are printed, then their median, 95th percentile and
-//! worst.
+//! the release, as a slider sends them. Each step re-plans, holding the fitted viewport's
+//! scale as the session holds it through a geometry drag (decision 16), takes the plan,
+//! rebuilt or in place, and renders, as `preview`'s exposure changes do; its time to the
+//! frame, the re-plan's apart, and its GPU time are printed, then their median, 95th
+//! percentile and worst.
 
 use std::time::Instant;
 
 use anyhow::Result;
 use apertrust_engine::compute::Timings;
 use apertrust_engine::gpu::GpuContext;
-use apertrust_engine::pipeline::{self, Instance, Pipeline, PlanError};
-use apertrust_plugin::{Kind, Operation, ParamValues, Value};
+use apertrust_engine::pipeline::{
+    self, Hold, Holding, Instance, Limits, Pipe, Pipeline, PlanError,
+};
+use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 
 use crate::OPERATIONS;
 use crate::beside::stats;
@@ -183,15 +186,57 @@ impl Timed {
     }
 }
 
+/// How a drag plans each step: the photo `image`, its mosaic `sensor` and the viewport
+/// `pipe`, within `limits`.
+pub(crate) struct Planner<'a> {
+    image: &'a ImageContext,
+    sensor: ImageDesc,
+    pipe: Pipe,
+    limits: Limits,
+}
+
+impl<'a> Planner<'a> {
+    pub(crate) fn new(
+        image: &'a ImageContext,
+        sensor: ImageDesc,
+        pipe: Pipe,
+        limits: Limits,
+    ) -> Self {
+        Self {
+            image,
+            sensor,
+            pipe,
+            limits,
+        }
+    }
+
+    /// The plan of `instances` as the viewport fits it.
+    fn fitted(&self, instances: &[Instance]) -> Result<pipeline::Plan, PlanError> {
+        pipeline::plan(instances, self.image, self.sensor, self.pipe, &self.limits)
+    }
+
+    /// The plan of `instances` at a geometry drag's `hold` (decision 16).
+    fn held(&self, instances: &[Instance], hold: Hold) -> Result<pipeline::Plan, PlanError> {
+        let Planner {
+            image,
+            sensor,
+            pipe,
+            limits,
+        } = self;
+        pipeline::plan_held(instances, image, *sensor, *pipe, limits, hold)
+    }
+}
+
 /// Times the drag `changes` describe in `n` steps and the release, from the photo `base`
 /// holds, rendered by `pipeline` as `plan` plans it. Its start, each change at FROM, is
 /// rendered first, untimed but for its line, which compiles what joins; each step then
-/// re-plans, takes the plan and renders, every one timed and printed.
+/// re-plans, its scale held as the session holds it, the release at the fitted scale,
+/// takes the plan and renders, every one timed and printed.
 pub(crate) async fn time(
     gpu: &GpuContext,
     mut pipeline: Pipeline,
     base: &[Instance<'static>],
-    plan: impl Fn(&[Instance]) -> Result<pipeline::Plan, PlanError>,
+    plan: &Planner<'_>,
     changes: &[Change],
     n: u32,
 ) -> Result<()> {
@@ -206,7 +251,7 @@ pub(crate) async fn time(
     let kernels = pipeline.kernels();
     let start = Instant::now();
     pipeline = pipeline
-        .update(gpu, plan(&instances(base, changes, 0.0))?)
+        .update(gpu, plan.fitted(&instances(base, changes, 0.0))?)
         .await?;
     let rebuilt_ms = ms(start);
     let timings = pipeline.render(gpu)?;
@@ -219,10 +264,17 @@ pub(crate) async fn time(
 
     let steps = steps(n);
     let mut timed = Vec::new();
+    let mut holding = Holding::default();
     for (k, step) in steps.iter().enumerate() {
         let start = Instant::now();
-        let planned = plan(&instances(base, changes, step.fraction))?;
+        let stepped = instances(base, changes, step.fraction);
+        let fitted = plan.fitted(&stepped)?;
+        let previous = Some(pipeline.plan());
+        let held_at = |hold| plan.held(&stepped, hold);
+        let planned = holding.plan(!step.done, previous, fitted, &plan.limits, held_at);
         let plan_ms = ms(start);
+        let scale =
+            (holding.scale()).map_or(String::new(), |scale| format!(", held at {scale:.4}"));
         let in_place = pipeline.accepts(&planned);
         let start = Instant::now();
         pipeline = pipeline.update(gpu, planned).await?;
@@ -234,7 +286,7 @@ pub(crate) async fn time(
         };
         let from = (step_timed.timings.passes.first()).map_or("nothing", |(name, _)| name);
         println!(
-            "{} {}: {:.2} ms to the frame: re-plan {plan_ms:.2} ms, {} in {update_ms:.2} ms, render {:.2} ms submit to done from {from}{}",
+            "{} {}: {:.2} ms to the frame: re-plan {plan_ms:.2} ms{scale}, {} in {update_ms:.2} ms, render {:.2} ms submit to done from {from}{}",
             if step.done {
                 "Release,".to_owned()
             } else {

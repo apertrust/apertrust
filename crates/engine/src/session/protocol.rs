@@ -1391,7 +1391,8 @@ pub struct Frame {
     /// whose change would rerun a whole-image round of the detail, the frame is the fitted
     /// pipeline's, placed as at Fit, which a client draws enlarged where the detail would
     /// be; the detail, its rounds run, follows the gesture's end, its cancel or any other
-    /// command that keeps the photo open. `false` otherwise.
+    /// command that keeps the photo open, but a `View` of the view the session holds, which
+    /// moves nothing. `false` otherwise.
     pub detail_pending: bool,
 }
 

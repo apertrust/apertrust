@@ -29,6 +29,7 @@
 mod builder;
 mod chunks;
 mod describe;
+mod hold;
 mod kernels;
 mod plan;
 mod regions;
@@ -44,6 +45,8 @@ pub(crate) use chunks::{InFlight, Parts};
 use chunks::{Part, TOUCH, Touched};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
+pub use hold::{BAND, Fitting, Hold, Holding};
+use hold::{headroom, padded};
 pub use kernels::{DOWNSCALE, KERNELS, REGION, RESAMPLE};
 pub(crate) use kernels::{Kernels, compile, scratch_buffer, scratch_size};
 use kernels::{Resources, bind_group, uniform_block, workgroups};
@@ -52,16 +55,17 @@ pub(crate) use plan::{AsRegion, from_source, geometries, geometries_from, input_
 pub use plan::{
     BUDGET, Buffer, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map, Pipe, Plan,
     PlanError, PlannedOperation, Resample, WholeImage, Window, detail_instances, extent, plan,
+    plan_held,
 };
 #[cfg(test)]
 use regions::ViewportTile;
 use regions::{
-    Regions, Staged, Tiling, detail_fitted, detail_scale, detail_tiles, footprints, region_tiles,
-    regions, viewport_split, viewport_tiles, within,
+    Regions, Staged, Tiling, detail_fitted, detail_scale, detail_tiles, footprints, inside,
+    region_tiles, regions, viewport_split, viewport_tiles, within,
 };
 pub(crate) use regions::{
-    SMALLEST_TILE, at_scale, detail_bytes, fit, fit_scale, fitted_beside, reads_the_whole_image,
-    runs, split, takes_a_first_round,
+    SMALLEST_TILE, at_scale, detail_bytes, detail_within, fit, fit_scale, fitted_beside,
+    reads_the_whole_image, runs, split, takes_a_first_round,
 };
 #[cfg(test)]
 pub(crate) use still::{EDITING_QUIET, TEST_BAND_BYTES};
@@ -1033,7 +1037,7 @@ impl Pipeline {
         for (image, desc) in self.work.iter_mut().zip(&plan.work_used) {
             image.set_desc(*desc);
         }
-        if let (Some(edit), Some(desc)) = (&mut self.edit, plan.edit_cache) {
+        if let (Some(edit), Some(desc)) = (&mut self.edit, plan.edit_cache_used()) {
             edit.buffer.set_desc(desc);
         }
         self.plan = plan;
@@ -1067,7 +1071,7 @@ impl Pipeline {
                 .zip(&plan.scratch_used)
                 .all(|(buffer, &bytes)| bytes <= buffer.size())
             && tables_fit
-            && match (&self.edit, plan.edit_cache) {
+            && match (&self.edit, plan.edit_cache_used()) {
                 (Some(edit), Some(desc)) => edit.buffer.holds(&desc),
                 (None, None) => true,
                 _ => false,

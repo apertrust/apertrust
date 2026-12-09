@@ -850,8 +850,9 @@ struct Turn {
     /// The turn's last `View`, by its number: its refusal is told where the frame stays at
     /// Fit (decision 99).
     viewed: Option<u64>,
-    /// Whether every command is a change of a gesture, as a drag sends them, or
-    /// `FreeMemory`, which leaves a gesture as it is (decisions 99 and 122).
+    /// Whether every command is a change of a gesture, as a drag sends them, `FreeMemory`,
+    /// which leaves a gesture as it is, or a `View` of the view held, which moves nothing
+    /// (decisions 16, 99 and 122).
     gesture_only: bool,
     /// Whether every command is `FreeMemory`, which renders nothing of its own (decision
     /// 122).
@@ -1271,7 +1272,9 @@ impl Engine {
         for (at, command) in batch {
             self.applied += 1;
             let freeing = command == Command::FreeMemory;
-            turn.gesture_only &= freeing || history::gesture_of(&command).is_some();
+            // A `View` of the view held moves nothing: a drag's step it comes in stays one.
+            let repeated = self.view.repeats(&command);
+            turn.gesture_only &= freeing || repeated || history::gesture_of(&command).is_some();
             turn.free_only &= freeing;
             turn.values |= on_edit(&command);
             // The tools a command changes, a `Step`'s each of its commands': a tool's
@@ -1622,14 +1625,16 @@ impl Engine {
         // region elsewhere (decision 99). One the session cannot render past Fit renders
         // the fitted frame, and is refused.
         turn.render |= turn.viewed.is_some() && self.zoom_wanted() != self.zoom_shown().map(Ok);
-        // A batch of a gesture's changes alone, the gesture still under way, renders the
-        // fitted frame alone where its change would rerun a whole-image round of the detail;
-        // any other batch renders a detail a drag left pending: the gesture's end, its
-        // cancel or any other command (decision 99), but `FreeMemory` alone, which would
-        // drop it as soon as rendered (decision 122).
-        let dragging =
-            turn.gesture_only && (self.open.as_ref()).is_some_and(|o| o.gesture.is_some());
+        // A batch of a gesture's changes alone, a `View` of the view held among them, the
+        // gesture still under way, renders the fitted frame alone where its change would
+        // rerun a whole-image round of the detail; any other batch renders a detail a drag
+        // left pending: the gesture's end, its cancel or any other command (decision 99),
+        // but `FreeMemory` alone, which would drop it as soon as rendered (decision 122).
+        let dragging = self.dragging(turn.gesture_only);
         turn.render |= !dragging && !turn.free_only && self.detail_pending();
+        // Any other batch ends a geometry drag's hold, rendering at the fitted scale
+        // (decision 16).
+        turn.render |= !dragging && !turn.free_only && self.holds();
         // A `View` of the frame shown, on a live photo, is answered as it is: nothing is
         // left for a later render to refuse it for.
         if turn.viewed.is_some()

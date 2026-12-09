@@ -26,6 +26,7 @@ use apertrust_tools::processing::white_balance::WhiteBalance;
 
 use super::*;
 use crate::session::outbox::Drain;
+use crate::session::view::viewport_limits;
 
 pub(super) use crate::testing::gpu;
 
@@ -399,6 +400,20 @@ pub(super) fn failures(events: &[Event]) -> Vec<&SessionError> {
             _ => None,
         })
         .collect()
+}
+
+/// What the open photo's pipelines take of the budget (decision 99): the fitted plan's
+/// buffers, the detail's own, if any, and the colour pickers' reserve.
+pub(super) fn taken(driven: &Driven) -> (u64, Option<u64>, u64) {
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    let fitted = (open.viewport.pipeline.as_ref())
+        .expect("the fitted pipeline")
+        .plan();
+    let detail = (open.viewport.detail.as_ref()).map(|d| pipeline::detail_bytes(d.pipeline.plan()));
+    let size = driven.engine.size.expect("bounds");
+    let viewport = viewport_limits(&driven.engine.limits, [size.0, size.1], &open.raw.sensor);
+    let reserved = driven.engine.limits.budget - viewport.budget;
+    (fitted.bytes(), detail, reserved)
 }
 
 /// The files each write in `writes` saved, or failed to.

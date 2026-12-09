@@ -329,7 +329,8 @@ pub(crate) async fn preview(
 
     if !options.drag.is_empty() {
         let n = options.changes;
-        return drag::time(&gpu, pipeline, &at_base, &plan_of, &options.drag, n).await;
+        let planner = drag::Planner::new(&image, sensor, options.pipe, limits);
+        return drag::time(&gpu, pipeline, &at_base, &planner, &options.drag, n).await;
     }
 
     // Exposure changes, as a slider drag sends them: each re-plans, writes the changed

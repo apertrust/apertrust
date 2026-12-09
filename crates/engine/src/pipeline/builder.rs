@@ -41,6 +41,9 @@ pub(super) struct Planning<'a> {
     pub(super) limits: &'a Limits,
     pub(super) regions: Option<&'a Regions>,
     pub(super) as_region: Option<AsRegion>,
+    /// Whether a geometry drag holds the fitted viewport's or the detail's scale, padding
+    /// its first region and giving the buffers after its start headroom (decision 16).
+    pub(super) held: bool,
 }
 
 /// Plans the ordered instances, the viewport's in tiles if `tiling` says, with the lines
@@ -86,10 +89,12 @@ pub(super) fn build(
                 .map_or(region, |at_size| at_size.input_region()),
         ),
         (Pipe::Detail { region, .. }, None) => Some(region),
-        (
-            Pipe::Export | Pipe::Resampled(_) | Pipe::Tile { .. } | Pipe::Detail { .. },
-            Some(regions),
-        ) => Some(regions.region),
+        (Pipe::Export | Pipe::Resampled(_) | Pipe::Tile { .. }, Some(regions)) => {
+            Some(regions.region)
+        }
+        // A detail's start writes the first region padded through a geometry drag, which
+        // the engine's `region` copy then cuts (decision 16).
+        (Pipe::Detail { .. }, Some(regions)) => Some(regions.first),
     };
     // Below 1, a detail's region is at its scale, and the raw stage, or the copy from
     // demosaic's image, makes the region at full resolution its footprints cover
@@ -135,8 +140,10 @@ pub(super) fn build(
             scratch_used: Vec::new(),
             cached: Vec::new(),
             edit_cache: None,
+            edit_used: None,
             tiled: None,
             resample: None,
+            fitting: None,
         },
         reserved: Vec::new(),
         limits: *limits,
@@ -244,7 +251,18 @@ pub(super) fn build(
         builder.detail_start()?;
     }
     builder.resample(ordered.len())?;
-    Ok((builder.plan, builder.lines))
+    let mut plan = builder.plan;
+    if let (Pipe::Viewport { .. } | Pipe::Detail { .. }, Some(regions)) = (pipe, regions) {
+        plan.fitting = Some(Fitting {
+            scale: regions.fitted,
+            region: regions.first,
+            held: at.held,
+        });
+    }
+    if at.held {
+        headroom(&mut plan);
+    }
+    Ok((plan, builder.lines))
 }
 
 /// Where among `ordered` an export at a size resamples (decisions 15 and 56): the index

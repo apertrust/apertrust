@@ -22,7 +22,7 @@ use std::time::Instant;
 
 use apertrust_plugin::ImageDesc;
 
-use super::{Detail, Engine, Event, Frame, SessionError, ViewState};
+use super::{Command, Detail, Engine, Event, Frame, SessionError, ViewState};
 use crate::pipeline::{Limits, Plan, PlanError};
 use crate::view::{Placement, View};
 
@@ -79,6 +79,14 @@ impl State {
             overview_behind: None,
             overview_retry: None,
         }
+    }
+
+    /// Whether `command` is a `View` of the view held, as a client sends it again where the
+    /// photo's extent changed, a geometry drag's step among them: it moves nothing, so the
+    /// gesture's batch it comes in is still a drag's step, holding its scale (decision 16)
+    /// and leaving a pending detail pending (decision 99).
+    pub(super) fn repeats(&self, command: &Command) -> bool {
+        matches!(command, Command::View(view) if view.normalized() == self.zoom)
     }
 
     /// After a render, `rendered`, the `View` still to be answered ([`Self::asked`]):
