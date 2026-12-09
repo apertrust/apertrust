@@ -264,9 +264,8 @@ pub enum Icon {
     HardDrive,
     Keyboard,
     CpuAi,
-    /// Filled forms, drawn only to show a state: the Settings dialog's page shown, an icon
+    /// Filled forms, drawn only to show a state: an icon
     /// button that is on, a rating's points (`Icon::filled`).
-    AdjustFilled,
     PhotosSelectedFilled,
     ProofMarginFilled,
     BeforeAfterFilled,
@@ -274,13 +273,6 @@ pub enum Icon {
     StarFilled,
     PickFilled,
     LineFilled,
-    SettingsFilled,
-    ImportFilled,
-    PhotoFilled,
-    CpuFilled,
-    HardDriveFilled,
-    KeyboardFilled,
-    CpuAiFilled,
     BrowserLeftFilled,
     BrowserRightFilled,
     BrowserBottomFilled,
@@ -294,7 +286,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 147] = [
+    pub const ALL: [Icon; 139] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -415,7 +407,6 @@ impl Icon {
         Icon::Output,
         Icon::AppIcon,
         Icon::Caret,
-        Icon::AdjustFilled,
         Icon::PhotosSelectedFilled,
         Icon::ProofMarginFilled,
         Icon::BeforeAfterFilled,
@@ -427,13 +418,6 @@ impl Icon {
         Icon::HardDrive,
         Icon::Keyboard,
         Icon::CpuAi,
-        Icon::SettingsFilled,
-        Icon::ImportFilled,
-        Icon::PhotoFilled,
-        Icon::CpuFilled,
-        Icon::HardDriveFilled,
-        Icon::KeyboardFilled,
-        Icon::CpuAiFilled,
         Icon::BrowserLeftFilled,
         Icon::BrowserRightFilled,
         Icon::BrowserBottomFilled,
@@ -444,14 +428,13 @@ impl Icon {
         Icon::MoveHorizontal,
     ];
 
-    /// The icon's filled form, which shows a state: the Settings dialog's page shown, an
+    /// The icon's filled form, which shows a state: an
     /// icon button that is on (a toggle, a quad's picker, a button whose menu is open) or a
     /// rating's point. An icon without one is its own: one of lines and dots alone, as ⋯, ☰
     /// and », has no shape to fill, and the Tools panel's tab icons, whose chosen tab is
     /// shown by its outline in the accent.
     pub fn filled(self) -> Icon {
         match self {
-            Icon::Adjust => Icon::AdjustFilled,
             Icon::PhotosSelected => Icon::PhotosSelectedFilled,
             Icon::ProofMargin => Icon::ProofMarginFilled,
             Icon::BeforeAfter => Icon::BeforeAfterFilled,
@@ -459,13 +442,6 @@ impl Icon {
             Icon::Star => Icon::StarFilled,
             Icon::Pick => Icon::PickFilled,
             Icon::Line => Icon::LineFilled,
-            Icon::Settings => Icon::SettingsFilled,
-            Icon::Import => Icon::ImportFilled,
-            Icon::Photo => Icon::PhotoFilled,
-            Icon::Cpu => Icon::CpuFilled,
-            Icon::HardDrive => Icon::HardDriveFilled,
-            Icon::Keyboard => Icon::KeyboardFilled,
-            Icon::CpuAi => Icon::CpuAiFilled,
             Icon::BrowserLeft => Icon::BrowserLeftFilled,
             Icon::BrowserRight => Icon::BrowserRightFilled,
             Icon::BrowserBottom => Icon::BrowserBottomFilled,
@@ -675,7 +651,6 @@ impl Icon {
             Icon::Output => derived!("output", "arrow-right-from-line", 12.0),
             Icon::AppIcon => own!("app-icon", 20.0),
             Icon::Caret => own!("caret", 8.0),
-            Icon::AdjustFilled => derived!("adjust-filled", "settings-2", 22.0),
             Icon::PhotosSelectedFilled => derived!("photos-selected-filled", "layout-grid", 16.0),
             Icon::ProofMarginFilled => own!("proof-margin-filled", 16.0),
             Icon::BeforeAfterFilled => {
@@ -689,13 +664,6 @@ impl Icon {
             Icon::HardDrive => derived!("hard-drive", "hard-drive", 16.0),
             Icon::Keyboard => derived!("keyboard", "keyboard", 16.0),
             Icon::CpuAi => derived!("cpu-ai", "cpu-ai", 16.0),
-            Icon::SettingsFilled => derived!("settings-filled", "settings", 16.0),
-            Icon::ImportFilled => derived!("import-filled", "download", 16.0),
-            Icon::PhotoFilled => derived!("photo-filled", "image", 14.0),
-            Icon::CpuFilled => derived!("cpu-filled", "cpu", 16.0),
-            Icon::HardDriveFilled => derived!("hard-drive-filled", "hard-drive", 16.0),
-            Icon::KeyboardFilled => derived!("keyboard-filled", "keyboard", 16.0),
-            Icon::CpuAiFilled => derived!("cpu-ai-filled", "cpu-ai", 16.0),
             Icon::BrowserLeftFilled => derived!("browser-left-filled", "panel-left", 16.0),
             Icon::BrowserRightFilled => derived!("browser-right-filled", "panel-right", 16.0),
             Icon::BrowserBottomFilled => {
