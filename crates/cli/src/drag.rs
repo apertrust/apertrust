@@ -71,7 +71,7 @@ impl std::fmt::Display for Target {
 
 impl Change {
     /// Its value `fraction` of the way from FROM to TO.
-    fn at(&self, fraction: f32) -> f32 {
+    pub(crate) fn at(&self, fraction: f32) -> f32 {
         self.from + (self.to - self.from) * fraction
     }
 }

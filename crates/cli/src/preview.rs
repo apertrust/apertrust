@@ -63,12 +63,15 @@ pub struct Args {
     /// plan and renders, timed to its frame with the re-plan apart and on the GPU. The
     /// drag starts with each change at FROM, rendered untimed, an operation the edit
     /// leaves out joining the plan at its defaults. Repeat to move several together; one
-    /// whose FROM is its TO holds the parameter there.
+    /// whose FROM is its TO holds the parameter there. With --zoom, once, a tool's number
+    /// control of the same name, such as ashift.rotation, dragged through the session as
+    /// the app's slider drags it, in place of the exposure changes there, its release
+    /// timed where it renders.
     #[arg(
         long = "change",
         value_name = "OPERATION.PARAM=FROM:TO",
         value_parser = drag::change,
-        conflicts_with_all = ["png", "join", "scopes", "zoom", "beside_export"]
+        conflicts_with_all = ["png", "join", "scopes", "beside_export"]
     )]
     pub drag: Vec<drag::Change>,
     /// Save the viewport image here, as export writes a PNG.

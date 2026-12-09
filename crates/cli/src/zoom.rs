@@ -21,7 +21,8 @@
 //! there, the detail's frame first and the fitted frame after it, each timed apart, or
 //! where a change would rerun a whole-image round the fitted frame alone, the detail
 //! pending until the drag's end, whose round's tiles, each in chunks of its own, and
-//! detail are timed; and writes the zoomed frame with `--png`. The photo is opened
+//! detail are timed, or with `--change` a drag of a tool's number control, its release
+//! timed too; and writes the zoomed frame with `--png`. The photo is opened
 //! through a link in a folder of its own, so its edit is never written beside it.
 
 use std::path::{Path, PathBuf};
@@ -34,10 +35,10 @@ use apertrust_engine::session::{Command, Event, Frame, Session, SessionError, Vi
 use apertrust_engine::settings as engine;
 use apertrust_engine::sidecar;
 use apertrust_export::{Format, png};
-use apertrust_tools::ControlValue;
+use apertrust_tools::{ControlKind, ControlValue};
 
 use crate::preview::{EXPOSURE, write_file};
-use crate::{OPERATIONS, TOOLS, beside};
+use crate::{OPERATIONS, TOOLS, beside, drag};
 
 /// What `preview --zoom` runs.
 pub(crate) struct Options {
@@ -53,8 +54,10 @@ pub(crate) struct Options {
     pub pans: u32,
     /// The steps of 2% to time after the pans, as a pinch sends them.
     pub pinch: u32,
-    /// The exposure changes to time once zoomed.
+    /// The exposure changes to time once zoomed, or the drag's steps before its release.
     pub changes: u32,
+    /// A drag of a tool's number control to time in place of the exposure changes.
+    pub drag: Option<Drag>,
     /// Whether each change is sent done, as a slider's release, each running the
     /// detail's rounds, rather than as a drag's steps.
     pub done: bool,
@@ -66,9 +69,17 @@ pub(crate) struct Options {
 }
 
 impl Options {
-    /// The options `args` give, with `--zoom`.
-    pub(crate) fn of(args: crate::preview::Args) -> Options {
-        Options {
+    /// The options `args` give, with `--zoom`; an error where `--change` names no number
+    /// control of a tool, or a value it refuses.
+    pub(crate) fn of(args: crate::preview::Args) -> Result<Options> {
+        let drag = match args.drag.as_slice() {
+            [] => None,
+            [change] => {
+                Some(Drag::of(change).with_context(|| format!("--change {}", change.target))?)
+            }
+            _ => bail!("--change: one with --zoom"),
+        };
+        Ok(Options {
             bounds: (args.width, args.height),
             factor: args.zoom.expect("--zoom"),
             centre: args.at.unwrap_or([0.5, 0.5]),
@@ -76,11 +87,46 @@ impl Options {
             pans: args.pans,
             pinch: args.pinch,
             changes: args.changes,
+            drag,
             done: args.done,
             toggle: args.toggle,
             toggles: args.toggles,
             png: args.png,
+        })
+    }
+}
+
+/// `--change`'s drag with `--zoom`: a tool's number control, as the app's slider drags it,
+/// its name the operation's and the parameter's it was read as.
+pub(crate) struct Drag {
+    tool: String,
+    control: String,
+    change: drag::Change,
+}
+
+impl Drag {
+    fn of(change: &drag::Change) -> Result<Drag> {
+        let drag::Target::Param { operation, param } = change.target;
+        let tool = operation.manifest().id;
+        let control = (TOOLS.iter())
+            .find(|candidate| candidate.definition().tool.id == tool)
+            .and_then(|found| found.definition().control(param))
+            .context("with --zoom, TOOL.CONTROL, a tool's control")?;
+        if !matches!(control.kind, ControlKind::Number { .. }) {
+            bail!("{tool}.{param} is no number");
         }
+        for value in [change.from, change.to] {
+            control.check(&ControlValue::Number(value))?;
+        }
+        // Steps that change nothing answer with no frame to time.
+        if change.from == change.to {
+            bail!("FROM and TO are the same");
+        }
+        Ok(Drag {
+            tool: tool.to_owned(),
+            control: param.to_owned(),
+            change: change.clone(),
+        })
     }
 }
 
@@ -94,6 +140,9 @@ struct Client {
     frames: Vec<(Frame, Instant)>,
     /// The Exposure tool's Exposure as the session last reported it.
     exposure: Option<f32>,
+    /// The dragged control, `tool` and `control`, and its value as the session last
+    /// reported it.
+    dragged: Option<(String, String, Option<f32>)>,
     /// Whether each tool renders, as the session last reported it.
     enabled: std::collections::HashMap<String, bool>,
     opened: bool,
@@ -133,6 +182,15 @@ impl Client {
                         .find(|control| control.control == EXPOSURE.1);
                     if let Some(ControlValue::Number(ev)) = control.map(|c| &c.value) {
                         self.exposure = Some(*ev);
+                    }
+                    if let Some((tool, name, value)) = &mut self.dragged {
+                        let control = (values.tools.iter())
+                            .filter(|state| state.tool == tool.as_str())
+                            .flat_map(|state| &state.controls)
+                            .find(|control| control.control == name.as_str());
+                        if let Some(ControlValue::Number(number)) = control.map(|c| &c.value) {
+                            *value = Some(*number);
+                        }
                     }
                 }
                 Event::Failed(SessionError::Stopped) => bail!("the engine stopped"),
@@ -235,11 +293,13 @@ impl Client {
         })
     }
 
-    fn change(&self, ev: f32, done: bool) -> u64 {
+    /// A tool's number control set to `value`, as a slider's drag sends it, `done` at its
+    /// release: Exposure's, or the drag's.
+    fn set(&self, (tool, control): (&str, &str), value: f32, done: bool) -> u64 {
         self.session.send(Command::SetControl {
-            tool: EXPOSURE.0.to_owned(),
-            control: EXPOSURE.1.to_owned(),
-            value: ControlValue::Number(ev),
+            tool: tool.to_owned(),
+            control: control.to_owned(),
+            value: ControlValue::Number(value),
             done,
         })
     }
@@ -452,6 +512,8 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         frame: None,
         frames: Vec::new(),
         exposure: None,
+        dragged: (options.drag.as_ref())
+            .map(|drag| (drag.tool.clone(), drag.control.clone(), None)),
         enabled: std::collections::HashMap::new(),
         opened: false,
         view_only: false,
@@ -461,7 +523,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     client.session.send(Command::Open(photo.to_owned()));
     let (width, height) = options.bounds;
     let resize = client.session.send(Command::Resize { width, height });
-    let (fitted, _) = client.frame(resize)?;
+    let (mut fitted, _) = client.frame(resize)?;
     println!(
         "At Fit: {}×{}, {:.1} ms GPU",
         fitted.width,
@@ -478,12 +540,26 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     }
     let base = match options.exposure {
         Some(ev) if ev != saved => {
-            let sent = client.change(ev, true);
+            let sent = client.set(EXPOSURE, ev, true);
             client.frame(sent)?;
             ev
         }
         Some(_) | None => saved,
     };
+    // The drag's start, its control at FROM, untimed, where the saved edit has it
+    // elsewhere: its frame the fitted one from then on, as FROM may move the extent.
+    if let Some(drag) = &options.drag {
+        if client.view_only {
+            bail!(
+                "--change: the photo is open for viewing only, as a newer Apertrust wrote its edit"
+            );
+        }
+        let saved = client.dragged.as_ref().and_then(|(.., value)| *value);
+        if saved != Some(drag.change.from) {
+            let sent = client.set((&drag.tool, &drag.control), drag.change.from, true);
+            (fitted, _) = client.frame(sent)?;
+        }
+    }
 
     // Entering the zoom: the detail pipeline built and rendered beside the fitted frame.
     let view = View {
@@ -571,7 +647,14 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     for change in 1..=changes {
         let ev = base + if change % 2 == 1 { step } else { 0.0 };
         client.frames.clear();
-        last = client.change(ev, options.done);
+        last = match &options.drag {
+            Some(drag) => client.set(
+                (&drag.tool, &drag.control),
+                drag.change.at(change as f32 / changes as f32),
+                options.done,
+            ),
+            None => client.set(EXPOSURE, ev, options.done),
+        };
         let (frame, fitted) = client.answers(last, render)?;
         (dragged, pending) = (ev, frame.detail_pending);
         let after = match &fitted {
@@ -599,8 +682,12 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         }
     }
     if !times.is_empty() {
+        let what = match &options.drag {
+            Some(drag) => format!("steps of {}.{}", drag.tool, drag.control),
+            None => "exposure changes".to_owned(),
+        };
         let line = format!(
-            "zoom: {} exposure changes{}: to the frame {}; GPU {}",
+            "zoom: {} {what}{}: to the frame {}; GPU {}",
             times.len(),
             if options.done { ", each done" } else { "" },
             beside::stats(&latency),
@@ -619,11 +706,35 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         tracing::debug!(target: "perf", "{line}");
         println!("{line}");
     }
+    // A control's drag's release at TO, as the app sends it: timed where it renders.
+    if let Some(drag) = options.drag.as_ref().filter(|_| changes > 0) {
+        client.frames.clear();
+        last = client.set((&drag.tool, &drag.control), drag.change.to, true);
+        let line = match client.answered(last, render)? {
+            Some((frame, fitted)) => {
+                let after = fitted.map_or_else(String::new, |fitted| {
+                    format!(
+                        "; the fitted frame after it {:.2} ms to it, GPU {:.2} ms",
+                        fitted.latency_ms,
+                        gpu_ms(&fitted)
+                    )
+                });
+                format!(
+                    "zoom: the release: {:.2} ms to the frame, GPU {:.2} ms{after}",
+                    frame.latency_ms,
+                    gpu_ms(&frame)
+                )
+            }
+            None => "zoom: the release renders nothing: the frame shown is of its edit".to_owned(),
+        };
+        tracing::debug!(target: "perf", "{line}");
+        println!("{line}");
+    }
     // The drag's end, as the app sends it, its last value again: it renders the detail
     // the drag left pending, its rounds run first (decision 99); nothing otherwise.
-    if changes > 0 {
+    if changes > 0 && options.drag.is_none() {
         client.frames.clear();
-        let end = client.change(dragged, true);
+        let end = client.set(EXPOSURE, dragged, true);
         if pending {
             last = end;
             let (frame, fitted) = client.answers(end, render)?;
@@ -678,7 +789,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         // The frame shown at the exposure it started from: an odd number of changes left
         // it a step away.
         if changes % 2 == 1 {
-            last = client.change(base, true);
+            last = client.set(EXPOSURE, base, true);
         }
         let (frame, _) = client.frame(last)?;
         let pixels = frame.download(&gpu)?;

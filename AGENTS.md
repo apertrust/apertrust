@@ -116,7 +116,7 @@ cargo run --release -p apertrust-cli -- edit FILE [--set TOOL.CONTROL=VALUE] [--
 cargo run -p apertrust-cli -- history FILE [--undo | --redo | --go-to N | --compress | --truncate | --discard]   # list, or one move
 cargo run --release -p apertrust-cli -- export FILE... [-o PATTERN] [--preset NAME] [--width W --height H --hq BOOL --upscale BOOL] [--set ...] [--param ...] [--skip OP] [--tile N] [--runs N]
 cargo run --release -p apertrust-cli -- preview FILE [--width W --height H] [--exposure EV] [--png OUT] [--join OPERATION] [--scopes[=totals|histogram|waveform|vectorscope]]
-cargo run --release -p apertrust-cli -- -d perf preview FILE --zoom FACTOR [--at X,Y] [--pans N] [--changes N] [--done] [--toggle TOOL] [--png OUT]   # the zoomed view (decision 99)
+cargo run --release -p apertrust-cli -- -d perf preview FILE --zoom FACTOR [--at X,Y] [--pans N] [--changes N] [--change TOOL.CONTROL=FROM:TO] [--done] [--toggle TOOL] [--png OUT]   # the zoomed view (decision 99)
 cargo run --release -p apertrust-cli -- -d perf preview FILE --beside-export ROUNDS [--changes N] [--interval MS]
 cargo run --release -p apertrust-cli -- -d perf preview FILE --changes N --change OP.PARAM=FROM:TO   # a drag's steps timed (spike G1), as ashift.rotation=0.5:3
 cargo run --release -p apertrust-cli -- import SOURCE [--folder DIR] [--subfolder PATTERN] [--name NAME] [--dry-run]   # a card's or folder's new photos
