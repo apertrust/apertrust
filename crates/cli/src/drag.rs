@@ -16,13 +16,14 @@
 
 //! `preview --change`, spike G1's harness (decision 16): a drag in place of the exposure
 //! changes, each `--change` moving a parameter from FROM to TO over `--changes` steps and
-//! the release, as a slider sends them. Each step re-plans, holding the fitted viewport's
-//! scale as the session holds it through a geometry drag (decision 16), takes the plan,
-//! rebuilt or in place, and renders, as `preview`'s exposure changes do; its time to the
-//! frame, the re-plan's apart, and its GPU time are printed, then their median, 95th
-//! percentile and worst. Before the steps, the cost of the first by the start's times and
-//! the scale a slow drag at Fit would take for it (decision 132), and on each step's line
-//! the cost its passes' last times predict; nothing renders at that scale.
+//! the release, as a slider sends them. Each step re-plans as the session does at Fit:
+//! holding the fitted viewport's scale through a geometry drag (decision 16), and at the
+//! lower scale a slow drag takes once its passes have times (decision 132), the release at
+//! the fitted scale; takes the plan, rebuilt or in place, and renders, as `preview`'s
+//! exposure changes do. Each step's time to the frame, the re-plan's apart, its GPU time,
+//! the cost its passes' last times predict and its scale are printed, then the steps'
+//! median, 95th percentile and worst, and the release's apart. Before the steps, the cost of
+//! the first by the start's times and the scale it gives.
 
 use std::time::Instant;
 
@@ -30,8 +31,8 @@ use anyhow::Result;
 use apertrust_engine::compute::Timings;
 use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::pipeline::{
-    self, DRAG_SCALES, DragCost, Hold, Holding, Instance, Limits, Pipe, Pipeline, PlanError,
-    drag_scale,
+    self, DragCost, Hold, Holding, Instance, Limits, Lowering, Pipe, Pipeline, PlanError,
+    drag_scale, scale_name,
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 
@@ -218,22 +219,37 @@ impl<'a> Planner<'a> {
         pipeline::plan(instances, self.image, self.sensor, self.pipe, &self.limits)
     }
 
-    /// The plan of `instances` at a geometry drag's `hold` (decision 16).
-    fn held(&self, instances: &[Instance], hold: Hold) -> Result<pipeline::Plan, PlanError> {
+    /// The plan of `instances` for `pipe`, the viewport's or a lowered drag's, at a geometry
+    /// drag's `hold` (decision 16).
+    fn held(
+        &self,
+        instances: &[Instance],
+        pipe: Pipe,
+        hold: Hold,
+    ) -> Result<pipeline::Plan, PlanError> {
         let Planner {
             image,
             sensor,
-            pipe,
             limits,
+            ..
         } = self;
-        pipeline::plan_held(instances, image, *sensor, *pipe, limits, hold)
+        pipeline::plan_held(instances, image, *sensor, pipe, limits, hold)
+    }
+
+    /// The plan of `instances` as the viewport fits it at `scale` of its bounds' sides, a
+    /// slow drag's (decision 132).
+    fn lowered(&self, instances: &[Instance], scale: f64) -> Result<pipeline::Plan, PlanError> {
+        let bounds = pipeline::viewport_bounds(self.pipe).expect("a drag plans the viewport pipe");
+        let (width, height) = pipeline::lowered(bounds, scale);
+        let pipe = Pipe::Viewport { width, height };
+        pipeline::plan(instances, self.image, self.sensor, pipe, &self.limits)
     }
 }
 
 /// Times the drag `changes` describe in `n` steps and the release, from the photo `base`
 /// holds, rendered by `pipeline` as `plan` plans it. Its start, each change at FROM, is
 /// rendered first, untimed but for its line, which compiles what joins; each step then
-/// re-plans, its scale held as the session holds it, the release at the fitted scale,
+/// re-plans, held and lowered as the session's are at Fit, the release at the fitted scale,
 /// takes the plan and renders, every one timed and printed.
 pub(crate) async fn time(
     gpu: &GpuContext,
@@ -266,8 +282,7 @@ pub(crate) async fn time(
     );
 
     let steps = steps(n);
-    // The scale a session would choose for the drag at its first step, by the start's
-    // times (decision 132); nothing renders at it.
+    // The scale the drag's first step takes by the start's times (decision 132).
     let first = plan.fitted(&instances(base, changes, steps[0].fraction))?;
     println!(
         "The drag's step by its start's times: {}",
@@ -276,16 +291,33 @@ pub(crate) async fn time(
 
     let mut timed = Vec::new();
     let mut holding = Holding::default();
+    let mut lowering = Lowering::default();
     for (k, step) in steps.iter().enumerate() {
         let start = Instant::now();
         let stepped = instances(base, changes, step.fraction);
         let fitted = plan.fitted(&stepped)?;
         let previous = Some(pipeline.plan());
-        let held_at = |hold| plan.held(&stepped, hold);
-        let planned = holding.plan(!step.done, previous, fitted, &plan.limits, held_at);
+        let dragging = !step.done;
+        let mut hold = |planned: pipeline::Plan| {
+            let pipe = planned.pipe;
+            let held_at = |hold| plan.held(&stepped, pipe, hold);
+            holding.plan(dragging, previous, planned, &plan.limits, held_at)
+        };
+        // A step lowered as the session lowers it at Fit, the release at the fitted scale.
+        let planned = if dragging {
+            let lower = |scale| plan.lowered(&stepped, scale);
+            let cost = |held: &pipeline::Plan| step_cost(&pipeline, held, changes);
+            lowering.plan(fitted, hold, lower, cost, drag_scale)
+        } else {
+            lowering = Lowering::default();
+            hold(fitted)
+        };
         let plan_ms = ms(start);
-        let scale =
-            (holding.scale()).map_or(String::new(), |scale| format!(", held at {scale:.4}"));
+        let held = (holding.scale()).map_or(String::new(), |scale| format!(", held at {scale:.4}"));
+        let lowered = (lowering.scale()).map_or(String::new(), |scale| {
+            format!(", lowered to {}", scale_name(scale))
+        });
+        let scale = format!("{lowered}{held}");
         let predicted = step_cost(&pipeline, &planned, changes).map(DragCost::total_ms);
         let in_place = pipeline.accepts(&planned);
         let start = Instant::now();
@@ -318,6 +350,8 @@ pub(crate) async fn time(
         timed.push(step_timed);
     }
 
+    // The steps that moved, apart from the release, which renders at the fitted scale.
+    let release = timed.pop();
     let of = |f: fn(&Timed) -> f64| stats(&timed.iter().map(f).collect::<Vec<_>>());
     println!("Per step, {} of them:", timed.len());
     println!("  to the frame: {}", of(Timed::frame_ms));
@@ -328,8 +362,15 @@ pub(crate) async fn time(
         println!("  on the GPU: {}", of(Timed::gpu_ms));
     }
     // The last step that moved, whose passes a step runs; the release may restart later.
-    if let Some(last) = (n as usize).checked_sub(1).map(|k| &timed[k]) {
+    if let Some(last) = timed.last() {
         println!("Step {n}'s passes: {}", gpu_times(&last.timings));
+    }
+    if let Some(release) = release {
+        println!(
+            "Release: {:.2} ms to the frame{}",
+            release.frame_ms(),
+            on_gpu(release.gpu_ms())
+        );
     }
     Ok(())
 }
@@ -369,16 +410,11 @@ fn cost_and_scale(cost: Option<DragCost>) -> String {
     };
     let scale = match drag_scale(cost) {
         None => "the fitted scale".to_owned(),
-        Some(scale) => {
-            let names = ["1/√2", "1/2", "1/(2√2)", "1/4"];
-            let name = (DRAG_SCALES.iter().zip(names))
-                .find_map(|(&of, name)| (of == scale).then_some(name))
-                .expect("one of the drag's scales");
-            format!(
-                "{name} of the fitted scale, predicted {:.2} ms",
-                cost.at(scale)
-            )
-        }
+        Some(scale) => format!(
+            "{} of the fitted scale, predicted {:.2} ms",
+            scale_name(scale),
+            cost.at(scale)
+        ),
     };
     format!(
         "{:.2} ms, {:.2} ms at full resolution and {:.2} ms at the viewport's scale: {scale}",

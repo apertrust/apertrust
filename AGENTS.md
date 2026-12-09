@@ -118,7 +118,7 @@ cargo run --release -p apertrust-cli -- export FILE... [-o PATTERN] [--preset NA
 cargo run --release -p apertrust-cli -- preview FILE [--width W --height H] [--exposure EV] [--png OUT] [--join OPERATION] [--scopes[=totals|histogram|waveform|vectorscope]]
 cargo run --release -p apertrust-cli -- -d perf preview FILE --zoom FACTOR [--at X,Y] [--pans N] [--changes N] [--change TOOL.CONTROL=FROM:TO] [--done] [--toggle TOOL] [--png OUT]   # the zoomed view (decision 99)
 cargo run --release -p apertrust-cli -- -d perf preview FILE --beside-export ROUNDS [--changes N] [--interval MS]
-cargo run --release -p apertrust-cli -- -d perf preview FILE --changes N --change OP.PARAM=FROM:TO   # a drag's steps timed (spike G1), as ashift.rotation=0.5:3, and the scale a slow one would take (decision 132)
+cargo run --release -p apertrust-cli -- -d perf preview FILE --changes N --change OP.PARAM=FROM:TO   # a drag's steps timed (spike G1), as ashift.rotation=0.5:3, held and lowered as the session's (decisions 16 and 132)
 cargo run --release -p apertrust-cli -- import SOURCE [--folder DIR] [--subfolder PATTERN] [--name NAME] [--dry-run]   # a card's or folder's new photos
 cargo run --release -p apertrust-cli -- library scan DIR                       # one folder's raws, sidecars, edits
 cargo run -p apertrust-cli -- [--cache-dir DIR] cache info                     # the disk cache's folder, limit and sizes

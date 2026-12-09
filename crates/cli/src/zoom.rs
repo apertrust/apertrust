@@ -667,12 +667,14 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
             None if frame.detail_pending => ", the fitted frame, the detail pending".to_owned(),
             None => String::new(),
         };
+        // Its scale: at Fit a slow drag's lower one (decision 132).
         tracing::debug!(
             target: "perf",
-            "zoom: change {change}: {:.2} ms to the frame, GPU {:.2} ms, {} passes{after}",
+            "zoom: change {change}: {:.2} ms to the frame, GPU {:.2} ms, {} passes, scale {:.4}{after}",
             frame.latency_ms,
             gpu_ms(&frame),
             frame.timings.passes.len(),
+            frame.place.scale,
         );
         latency.push(frame.latency_ms);
         times.push(gpu_ms(&frame));
