@@ -19,7 +19,7 @@
 // interpolate_bilinear): corner-aligned, with no half-pixel offset, the nodes clamped to
 // the input, the weights from the clamped next node, in darktable's order of arithmetic.
 // apertrust_color::bilinear restates it on the CPU. Shared by the colour equalizer and,
-// once its copy in its crate moves here, the tone equalizer's EIGF mask (decision 65).
+// once its copy in eigf.slang moves here, the tone equalizer's EIGF mask (decision 65).
 
 module bilinear;
 

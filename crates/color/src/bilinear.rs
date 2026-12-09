@@ -21,8 +21,7 @@
 //! Corner-aligned, with no half-pixel offset, the nodes clamped to the input.
 //!
 //! Shared by the colour equalizer (`apertrust-op-colorequal`), its second user, and the
-//! tone equalizer's EIGF mask, whose own copy in `apertrust-op-toneequal` is to move here
-//! (decision 65).
+//! tone equalizer's EIGF mask, whose own copy in `eigf` is to move here (decision 65).
 
 /// Where `interpolate_bilinear()` reads an image `size_in` across and down for the
 /// pixel at `at` of one `size_out`: the four nodes and their weights, darktable's names.

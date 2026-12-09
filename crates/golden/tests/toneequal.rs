@@ -20,8 +20,9 @@
 //! (`docs/ports/toneequal.md`, Test plan): darktable's ripple at zero bands, colour
 //! ratios, extreme input, every estimator against darktable's C restated here, the
 //! derivatives against finite differences of the curve in f64, and EIGF's whole-image
-//! passes against darktable's loops restated in `toneequal::filters`, untiled and in an
-//! export's two rounds of tiles. CI runs them on software GPUs.
+//! passes: untiled against darktable's loops restated in `toneequal::filters` and
+//! `apertrust_color::eigf`, and in an export's two rounds of tiles against the untiled
+//! render. CI runs them on software GPUs.
 
 use std::sync::{Mutex, OnceLock};
 
@@ -492,9 +493,10 @@ fn derivatives_agree_with_finite_differences() {
     }
 }
 
-/// darktable's mask restated on the CPU (`toneequal::filters`), with the curve in f64,
-/// renders darktable's own filtered cases: the reference the kernel's whole-image passes
-/// are held to is darktable's. Needs darktable-cli and the integration images.
+/// darktable's mask restated on the CPU (`toneequal::filters`, its filter
+/// `apertrust_color::eigf`), with the curve in f64, renders darktable's own filtered
+/// cases: the reference the kernel's whole-image passes are held to is darktable's. Needs
+/// darktable-cli and the integration images.
 #[test]
 #[ignore = "needs darktable-cli and APERTRUST_TEST_IMAGES"]
 fn the_restated_filters_render_darktables_cases() {
@@ -653,13 +655,14 @@ fn render_image(settings: &Settings, pixels: &[[f32; 4]], size: [u32; 2]) -> Vec
 #[test]
 fn eigf_follows_darktables_loops() {
     // The whole-image passes and main on the GPU against darktable's loops restated in
-    // toneequal::filters, the curve in f64. The masks differ by f32 rounding, the
-    // CPU's and the GPU's, which the recursion carries along its lines: on the M4 at most
-    // 2.9e-6 relative in the output without quantisation. With it, the blend's affine
-    // term, avg_m - a avg_g with a above 1 where the mask lies far below its
-    // neighbourhood, cancels and multiplies the covariance's rounding a hundredfold and
-    // more: up to 1.2e-3 by the scene's dark band, where moving the grid by a unit in the
-    // last place moves the CPU's own mask by 1.7e-4 (docs/ports/toneequal.md, Precision).
+    // toneequal::filters and apertrust_color::eigf, the curve in f64. The masks differ by
+    // f32 rounding, the CPU's and the GPU's, which the recursion carries along its lines:
+    // on the M4 at most 2.9e-6 relative in the output without quantisation. With it, the
+    // blend's affine term, avg_m - a avg_g with a above 1 where the mask lies far below
+    // its neighbourhood, cancels and multiplies the covariance's rounding a hundredfold
+    // and more: up to 1.2e-3 by the scene's dark band, where moving the grid by a unit in
+    // the last place moves the CPU's own mask by 1.7e-4 (docs/ports/toneequal.md,
+    // Precision).
     let [width, height] = SCENE;
     let pixels = scene(width, height);
     let input = rgba(&pixels);

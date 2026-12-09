@@ -21,6 +21,7 @@
 //! curve and its fit are `apertrust-color`'s (`tone_equalizer`), which the tool's band
 //! graph draws too (decision 65). See `docs/ports/toneequal.md`.
 
+use apertrust_color::gaussian::Deriche;
 use apertrust_color::tone_equalizer::{self, Curve};
 pub use apertrust_color::tone_equalizer::{BAND_CENTRES, CURVE_CENTRES, fit};
 use apertrust_plugin::{Binding, NotPorted, Pass, PassKind, Resource, Scratch};
@@ -266,47 +267,6 @@ impl Grid {
     fn partials(&self) -> (u32, u32) {
         let [across, down] = self.size.map(|side| side.div_ceil(WORKGROUP));
         (across, across * down)
-    }
-}
-
-/// `dt_gaussian_blur()`'s coefficients for order 0: darktable `_compute_gauss_params()`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Deriche {
-    pub a0: f32,
-    pub a1: f32,
-    pub a2: f32,
-    pub a3: f32,
-    pub b1: f32,
-    pub b2: f32,
-    pub coefp: f32,
-    pub coefn: f32,
-}
-
-impl Deriche {
-    /// darktable `_compute_gauss_params()` for `DT_IOP_GAUSSIAN_ZERO`, in its f32
-    /// arithmetic: `e^-2α` computed apart from `(e^-α)²`.
-    pub fn new(sigma: f32) -> Self {
-        let alpha = 1.695 / sigma;
-        let ema = (-alpha).exp();
-        let ema2 = (-2.0 * alpha).exp();
-        let k = (1.0 - ema) * (1.0 - ema) / (1.0 + (2.0 * alpha * ema) - ema2);
-        let (a0, a1, a2, a3) = (
-            k,
-            k * (alpha - 1.0) * ema,
-            k * (alpha + 1.0) * ema,
-            -k * ema2,
-        );
-        let (b1, b2) = (-2.0 * ema, ema2);
-        Self {
-            a0,
-            a1,
-            a2,
-            a3,
-            b1,
-            b2,
-            coefp: (a0 + a1) / (1.0 + b1 + b2),
-            coefn: (a2 + a3) / (1.0 + b1 + b2),
-        }
     }
 }
 

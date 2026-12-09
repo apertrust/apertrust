@@ -35,7 +35,7 @@
 
 import color;
 import pass;
-import filters.eigf;
+import eigf;
 
 // darktable dt_iop_luminance_mask_method_t.
 static const uint RGB_AVERAGE = 0;
@@ -67,14 +67,6 @@ static const float ESTIMATOR_LIMIT = 1.0e6;
 // 2^16, as darktable's 0 / 0 and cube root of 0 do.
 static const float MIN_SQUARES = 1.0e-30;
 static const float MIN_PRODUCT = 1.0e-30;
-// eigf_variance_analysis()'s starting minimum and maximum of each channel.
-static const float RANGE_MIN = 10000000.0;
-static const float RANGE_MAX = 0.0;
-// Larger than any mask value: the range's identity for an invocation past the grid.
-static const float FLT_MAX = 3.402823466e38;
-
-static const uint WORKGROUP = 256;
-
 struct ToneEqualParams
 {
     // The curve's weights, one per Gaussian, at CENTRES_LOW then CENTRES_HIGH:
@@ -165,9 +157,6 @@ struct Params
 [[vk::binding(15, 0)]] RWStructuredBuffer<float2> statistics_guide;
 [[vk::binding(16, 0)]] RWStructuredBuffer<float2> statistics_mask;
 [[vk::binding(17, 0)]] RWStructuredBuffer<float> mask;
-
-groupshared float4 shared_low[WORKGROUP];
-groupshared float4 shared_high[WORKGROUP];
 
 // darktable's estimators of luminance_mask.h times exposure_boost.
 float estimate(float3 rgb, MaskParams m)
@@ -409,6 +398,38 @@ float3 channels_of(float2 sample)
     return float3(sample.y, sample.x, sample.x * sample.y);
 }
 
+// The range passes' grid samples and scratch: the partial results, two per workgroup,
+// and the ranges.
+struct Ranges : IEigfRanges
+{
+    float3 channels(uint i)
+    {
+        return channels_of(samples[i]);
+    }
+
+    float4 low(uint k)
+    {
+        return partials[2 * k];
+    }
+
+    float4 high(uint k)
+    {
+        return partials[2 * k + 1];
+    }
+
+    void write_partial(uint k, float4 low, float4 high)
+    {
+        partials[2 * k] = low;
+        partials[2 * k + 1] = high;
+    }
+
+    void write_ranges(float4 guide, float4 mask)
+    {
+        ranges[0] = guide;
+        ranges[1] = mask;
+    }
+};
+
 // The ranges' first pass (decision 15): each workgroup's minima and maxima of the guide,
 // the mask and their product over its grid samples.
 [shader("compute")]
@@ -416,73 +437,19 @@ float3 channels_of(float2 sample)
 void eigf_range_partial(uint3 id: SV_DispatchThreadID, uint3 group: SV_GroupID, uint t: SV_GroupIndex)
 {
     MaskParams m = params.mask;
-    float4 low = float4(FLT_MAX);
-    float4 high = float4(-FLT_MAX);
-    if (id.x < m.grid_width && id.y < m.grid_height)
-    {
-        float3 c = channels_of(samples[id.y * m.grid_width + id.x]);
-        low = float4(c, 0.0);
-        high = float4(c, 0.0);
-    }
-    shared_low[t] = low;
-    shared_high[t] = high;
-    GroupMemoryBarrierWithGroupSync();
-    for (uint stride = WORKGROUP / 2; stride > 0; stride /= 2)
-    {
-        if (t < stride)
-        {
-            shared_low[t] = min(shared_low[t], shared_low[t + stride]);
-            shared_high[t] = max(shared_high[t], shared_high[t + stride]);
-        }
-        GroupMemoryBarrierWithGroupSync();
-    }
-    if (t == 0)
-    {
-        uint index = group.y * m.partials_across + group.x;
-        partials[2 * index] = shared_low[0];
-        partials[2 * index + 1] = shared_high[0];
-    }
+    Ranges r;
+    eigf_partial_ranges(r, id.xy, uint2(m.grid_width, m.grid_height), t,
+                        group.y * m.partials_across + group.x);
 }
 
-// The ranges' second pass, one workgroup: the partial results combined, from
-// eigf_variance_analysis()'s starting values, the square's range from the guide's,
-// which is positive. Writes the guide's and its square's minima, then maxima, then the
-// mask's and the product's.
+// The ranges' second pass, one workgroup: the partial results combined. Writes the
+// guide's and its square's minima, then maxima, then the mask's and the product's.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void eigf_range(uint t: SV_GroupIndex)
 {
-    MaskParams m = params.mask;
-    float4 low = float4(FLT_MAX);
-    float4 high = float4(-FLT_MAX);
-    for (uint k = t; k < m.partials; k += WORKGROUP)
-    {
-        low = min(low, partials[2 * k]);
-        high = max(high, partials[2 * k + 1]);
-    }
-    shared_low[t] = low;
-    shared_high[t] = high;
-    GroupMemoryBarrierWithGroupSync();
-    for (uint stride = WORKGROUP / 2; stride > 0; stride /= 2)
-    {
-        if (t < stride)
-        {
-            shared_low[t] = min(shared_low[t], shared_low[t + stride]);
-            shared_high[t] = max(shared_high[t], shared_high[t + stride]);
-        }
-        GroupMemoryBarrierWithGroupSync();
-    }
-    if (t == 0)
-    {
-        float3 lowest = shared_low[0].xyz;
-        float3 highest = shared_high[0].xyz;
-        float2 low_guide = min(float2(RANGE_MIN), float2(lowest.x, lowest.x * lowest.x));
-        float2 high_guide = max(float2(RANGE_MAX), float2(highest.x, highest.x * highest.x));
-        float2 low_mask = min(float2(RANGE_MIN), lowest.yz);
-        float2 high_mask = max(float2(RANGE_MAX), highest.yz);
-        ranges[0] = float4(low_guide, high_guide);
-        ranges[1] = float4(low_mask, high_mask);
-    }
+    Ranges r;
+    eigf_combine_ranges(r, params.mask.partials, t);
 }
 
 // The Gaussian's coefficients from the uniforms.
@@ -513,167 +480,122 @@ float2 mask_channels(float2 sample, float4 range)
     return clampf2(float2(sample.x, sample.x * sample.y), range.xy, range.zw);
 }
 
-// dt_gaussian_blur()'s vertical pass, one invocation per grid column, each walking its
-// rows as darktable's loop does: the causal sums written, then the anticausal ones added.
-// The guide's two channels, and with quantisation the mask's.
+// A grid column for the vertical pass: the samples' channels read, the blurred ones
+// written to the column buffers.
+struct Column : IEigfLine
+{
+    uint column;
+    uint width;
+    float4 range_guide;
+    float4 range_mask;
+
+    float2 guide(uint i)
+    {
+        return guide_channels(samples[i * width + column], range_guide);
+    }
+
+    float2 mask(uint i)
+    {
+        return mask_channels(samples[i * width + column], range_mask);
+    }
+
+    void store_guide(uint i, float2 sum)
+    {
+        columns_guide[i * width + column] = sum;
+    }
+
+    void store_mask(uint i, float2 sum)
+    {
+        columns_mask[i * width + column] = sum;
+    }
+
+    float2 add_guide(uint i, float2 sum)
+    {
+        uint at = i * width + column;
+        float2 total = columns_guide[at] + sum;
+        columns_guide[at] = total;
+        return total;
+    }
+
+    void add_mask(uint i, float2 sum, float2 guide)
+    {
+        uint at = i * width + column;
+        columns_mask[at] = columns_mask[at] + sum;
+    }
+};
+
+// dt_gaussian_blur()'s vertical pass, one invocation per grid column. The guide's two
+// channels, and with quantisation the mask's.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void eigf_columns(uint3 id: SV_DispatchThreadID)
 {
     MaskParams m = params.mask;
     uint column = id.y * 16 + id.x;
-    uint w = m.grid_width;
-    uint h = m.grid_height;
-    if (column >= w)
+    if (column >= m.grid_width)
         return;
-    Deriche d = deriche(m);
-    float4 range_guide = ranges[0];
-    float4 range_mask = ranges[1];
-    bool quantised = m.quantised != 0;
-
-    float2 first = samples[column];
-    float2 xp = guide_channels(first, range_guide);
-    float2 yb = xp * d.coefp;
-    float2 yp = yb;
-    float2 xp_m = mask_channels(first, range_mask);
-    float2 yb_m = xp_m * d.coefp;
-    float2 yp_m = yb_m;
-    for (uint row = 0; row < h; row++)
-    {
-        uint at = row * w + column;
-        float2 sample = samples[at];
-        float2 xc = guide_channels(sample, range_guide);
-        float2 yc = causal(d, xc, xp, yp, yb);
-        columns_guide[at] = yc;
-        xp = xc;
-        yb = yp;
-        yp = yc;
-        if (quantised)
-        {
-            float2 xc_m = mask_channels(sample, range_mask);
-            float2 yc_m = causal(d, xc_m, xp_m, yp_m, yb_m);
-            columns_mask[at] = yc_m;
-            xp_m = xc_m;
-            yb_m = yp_m;
-            yp_m = yc_m;
-        }
-    }
-
-    float2 last = samples[(h - 1) * w + column];
-    float2 xn = guide_channels(last, range_guide);
-    float2 xa = xn;
-    float2 yn = xn * d.coefn;
-    float2 ya = yn;
-    float2 xn_m = mask_channels(last, range_mask);
-    float2 xa_m = xn_m;
-    float2 yn_m = xn_m * d.coefn;
-    float2 ya_m = yn_m;
-    for (uint row = h; row > 0; row--)
-    {
-        uint at = (row - 1) * w + column;
-        float2 sample = samples[at];
-        float2 xc = guide_channels(sample, range_guide);
-        float2 yc = anticausal(d, xn, xa, yn, ya);
-        xa = xn;
-        xn = xc;
-        ya = yn;
-        yn = yc;
-        columns_guide[at] = columns_guide[at] + yc;
-        if (quantised)
-        {
-            float2 xc_m = mask_channels(sample, range_mask);
-            float2 yc_m = anticausal(d, xn_m, xa_m, yn_m, ya_m);
-            xa_m = xn_m;
-            xn_m = xc_m;
-            ya_m = yn_m;
-            yn_m = yc_m;
-            columns_mask[at] = columns_mask[at] + yc_m;
-        }
-    }
+    Column line = { column, m.grid_width, ranges[0], ranges[1] };
+    eigf_blur_line(line, deriche(m), m.grid_height, m.quantised != 0);
 }
 
-// dt_gaussian_blur()'s horizontal pass, one invocation per grid row, its input the
-// vertical pass's output clamped to the same ranges, then eigf_variance_analysis()'s
-// variance and covariance from the blurred channels.
+// A grid row for the horizontal pass: the vertical pass's output read clamped to the same
+// ranges, the statistics written. The mask's channels only with quantisation: their
+// buffers are 16 bytes otherwise.
+struct Row : IEigfLine
+{
+    uint start;
+    float4 range_guide;
+    float4 range_mask;
+
+    float2 guide(uint i)
+    {
+        return clampf2(columns_guide[start + i], range_guide.xy, range_guide.zw);
+    }
+
+    float2 mask(uint i)
+    {
+        return clampf2(columns_mask[start + i], range_mask.xy, range_mask.zw);
+    }
+
+    void store_guide(uint i, float2 sum)
+    {
+        statistics_guide[start + i] = sum;
+    }
+
+    void store_mask(uint i, float2 sum)
+    {
+        statistics_mask[start + i] = sum;
+    }
+
+    // The average, and the variance: the blurred square less the average's square.
+    float2 add_guide(uint i, float2 sum)
+    {
+        float2 guide = statistics_guide[start + i] + sum;
+        statistics_guide[start + i] = float2(guide.x, guide.y - guide.x * guide.x);
+        return guide;
+    }
+
+    // The mask's average, and the covariance: the blurred product less the product of
+    // the averages.
+    void add_mask(uint i, float2 sum, float2 guide)
+    {
+        float2 masked = statistics_mask[start + i] + sum;
+        statistics_mask[start + i] = float2(masked.x, masked.y - guide.x * masked.x);
+    }
+};
+
+// dt_gaussian_blur()'s horizontal pass, one invocation per grid row, then
+// eigf_variance_analysis()'s variance and covariance from the blurred channels.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void eigf_rows(uint3 id: SV_DispatchThreadID)
 {
     MaskParams m = params.mask;
     uint row = id.y * 16 + id.x;
-    uint w = m.grid_width;
     if (row >= m.grid_height)
         return;
-    Deriche d = deriche(m);
-    float4 range_guide = ranges[0];
-    float4 range_mask = ranges[1];
-    bool quantised = m.quantised != 0;
-    uint start = row * w;
-
-    float2 xp = clampf2(columns_guide[start], range_guide.xy, range_guide.zw);
-    float2 yb = xp * d.coefp;
-    float2 yp = yb;
-    // The mask's channels only with quantisation: their buffers are 16 bytes otherwise.
-    float2 xp_m = float2(0.0);
-    if (quantised)
-        xp_m = clampf2(columns_mask[start], range_mask.xy, range_mask.zw);
-    float2 yb_m = xp_m * d.coefp;
-    float2 yp_m = yb_m;
-    for (uint x = 0; x < w; x++)
-    {
-        float2 xc = clampf2(columns_guide[start + x], range_guide.xy, range_guide.zw);
-        float2 yc = causal(d, xc, xp, yp, yb);
-        statistics_guide[start + x] = yc;
-        xp = xc;
-        yb = yp;
-        yp = yc;
-        if (quantised)
-        {
-            float2 xc_m = clampf2(columns_mask[start + x], range_mask.xy, range_mask.zw);
-            float2 yc_m = causal(d, xc_m, xp_m, yp_m, yb_m);
-            statistics_mask[start + x] = yc_m;
-            xp_m = xc_m;
-            yb_m = yp_m;
-            yp_m = yc_m;
-        }
-    }
-
-    float2 xn = clampf2(columns_guide[start + w - 1], range_guide.xy, range_guide.zw);
-    float2 xa = xn;
-    float2 yn = xn * d.coefn;
-    float2 ya = yn;
-    float2 xn_m = float2(0.0);
-    if (quantised)
-        xn_m = clampf2(columns_mask[start + w - 1], range_mask.xy, range_mask.zw);
-    float2 xa_m = xn_m;
-    float2 yn_m = xn_m * d.coefn;
-    float2 ya_m = yn_m;
-    for (uint x = w; x > 0; x--)
-    {
-        uint at = start + x - 1;
-        float2 xc = clampf2(columns_guide[at], range_guide.xy, range_guide.zw);
-        float2 yc = anticausal(d, xn, xa, yn, ya);
-        xa = xn;
-        xn = xc;
-        ya = yn;
-        yn = yc;
-        float2 guide = statistics_guide[at] + yc;
-        // The average, and the variance: the blurred square less the average's square.
-        statistics_guide[at] = float2(guide.x, guide.y - guide.x * guide.x);
-        if (quantised)
-        {
-            float2 xc_m = clampf2(columns_mask[at], range_mask.xy, range_mask.zw);
-            float2 yc_m = anticausal(d, xn_m, xa_m, yn_m, ya_m);
-            xa_m = xn_m;
-            xn_m = xc_m;
-            ya_m = yn_m;
-            yn_m = yc_m;
-            float2 masked = statistics_mask[at] + yc_m;
-            // The mask's average, and the covariance: the blurred product less the
-            // product of the averages.
-            statistics_mask[at] = float2(masked.x, masked.y - guide.x * masked.x);
-        }
-    }
+    Row line = { row * m.grid_width, ranges[0], ranges[1] };
+    eigf_blur_line(line, deriche(m), m.grid_width, m.quantised != 0);
 }
 
 // Every iteration's blend but the last, which main does: the mask at W × H blended
