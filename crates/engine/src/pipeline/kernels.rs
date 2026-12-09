@@ -88,11 +88,7 @@ pub(super) fn uniform_block(op: &PlannedOperation, index: usize, dispatch: &Disp
     let [width, _] = pass
         .size
         .unwrap_or([op.output_desc.width, op.output_desc.height]);
-    let at_full_resolution = op
-        .whole_image
-        .and_then(|whole| whole.full_resolution)
-        .is_some_and(|part| index < part.passes);
-    let (origin, scale) = if at_full_resolution {
+    let (origin, scale) = if op.at_full_resolution(index) {
         ([0, 0], 1.0)
     } else {
         (op.origin, op.scale)

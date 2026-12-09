@@ -20,7 +20,9 @@
 //! scale as the session holds it through a geometry drag (decision 16), takes the plan,
 //! rebuilt or in place, and renders, as `preview`'s exposure changes do; its time to the
 //! frame, the re-plan's apart, and its GPU time are printed, then their median, 95th
-//! percentile and worst.
+//! percentile and worst. Before the steps, the cost of the first by the start's times and
+//! the scale a slow drag at Fit would take for it (decision 132), and on each step's line
+//! the cost its passes' last times predict; nothing renders at that scale.
 
 use std::time::Instant;
 
@@ -28,7 +30,8 @@ use anyhow::Result;
 use apertrust_engine::compute::Timings;
 use apertrust_engine::gpu::GpuContext;
 use apertrust_engine::pipeline::{
-    self, Hold, Holding, Instance, Limits, Pipe, Pipeline, PlanError,
+    self, DRAG_SCALES, DragCost, Hold, Holding, Instance, Limits, Pipe, Pipeline, PlanError,
+    drag_scale,
 };
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 
@@ -263,6 +266,14 @@ pub(crate) async fn time(
     );
 
     let steps = steps(n);
+    // The scale a session would choose for the drag at its first step, by the start's
+    // times (decision 132); nothing renders at it.
+    let first = plan.fitted(&instances(base, changes, steps[0].fraction))?;
+    println!(
+        "The drag's step by its start's times: {}",
+        cost_and_scale(step_cost(&pipeline, &first, changes))
+    );
+
     let mut timed = Vec::new();
     let mut holding = Holding::default();
     for (k, step) in steps.iter().enumerate() {
@@ -275,6 +286,7 @@ pub(crate) async fn time(
         let plan_ms = ms(start);
         let scale =
             (holding.scale()).map_or(String::new(), |scale| format!(", held at {scale:.4}"));
+        let predicted = step_cost(&pipeline, &planned, changes).map(DragCost::total_ms);
         let in_place = pipeline.accepts(&planned);
         let start = Instant::now();
         pipeline = pipeline.update(gpu, planned).await?;
@@ -286,7 +298,7 @@ pub(crate) async fn time(
         };
         let from = (step_timed.timings.passes.first()).map_or("nothing", |(name, _)| name);
         println!(
-            "{} {}: {:.2} ms to the frame: re-plan {plan_ms:.2} ms{scale}, {} in {update_ms:.2} ms, render {:.2} ms submit to done from {from}{}",
+            "{} {}: {:.2} ms to the frame: re-plan {plan_ms:.2} ms{scale}, {} in {update_ms:.2} ms, render {:.2} ms submit to done from {from}{}{}",
             if step.done {
                 "Release,".to_owned()
             } else {
@@ -301,6 +313,7 @@ pub(crate) async fn time(
             },
             step_timed.timings.wall_ms,
             on_gpu(step_timed.gpu_ms()),
+            predicted.map_or(String::new(), |ms| format!(", predicted {ms:.2} ms")),
         );
         timed.push(step_timed);
     }
@@ -328,6 +341,51 @@ fn on_gpu(ms: f64) -> String {
     } else {
         format!(", {ms:.2} ms on the GPU")
     }
+}
+
+/// What a step of the drag rendering `planned` costs on the GPU by `pipeline`'s last
+/// times, from the first operation `changes` move (decision 132); `None` while a pass it
+/// reruns has no time.
+fn step_cost(
+    pipeline: &Pipeline,
+    planned: &pipeline::Plan,
+    changes: &[Change],
+) -> Option<DragCost> {
+    let moves = |id: &str| {
+        (changes.iter()).any(|change| {
+            let Target::Param { operation, .. } = change.target;
+            change.from != change.to && operation.manifest().id == id
+        })
+    };
+    let first = (planned.operations.iter()).position(|op| moves(op.id))?;
+    pipeline.drag_cost(planned, first)
+}
+
+/// A step's cost, its parts at full resolution and at the viewport's scale, and the
+/// scale [`drag_scale`] would choose for the drag with the cost it predicts there.
+fn cost_and_scale(cost: Option<DragCost>) -> String {
+    let Some(cost) = cost else {
+        return "no cost yet, a pass it reruns has no time".to_owned();
+    };
+    let scale = match drag_scale(cost) {
+        None => "the fitted scale".to_owned(),
+        Some(scale) => {
+            let names = ["1/√2", "1/2", "1/(2√2)", "1/4"];
+            let name = (DRAG_SCALES.iter().zip(names))
+                .find_map(|(&of, name)| (of == scale).then_some(name))
+                .expect("one of the drag's scales");
+            format!(
+                "{name} of the fitted scale, predicted {:.2} ms",
+                cost.at(scale)
+            )
+        }
+    };
+    format!(
+        "{:.2} ms, {:.2} ms at full resolution and {:.2} ms at the viewport's scale: {scale}",
+        cost.total_ms(),
+        cost.full_ms,
+        cost.scaled_ms
+    )
 }
 
 #[cfg(test)]

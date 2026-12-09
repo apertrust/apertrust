@@ -29,6 +29,7 @@
 mod builder;
 mod chunks;
 mod describe;
+mod drag_scale;
 mod hold;
 mod kernels;
 mod plan;
@@ -45,6 +46,7 @@ pub(crate) use chunks::{InFlight, Parts};
 use chunks::{Part, TOUCH, Touched};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
+pub use drag_scale::{DRAG_BUDGET, DRAG_SCALES, DRAG_TARGET, DragCost, drag_scale};
 pub use hold::{BAND, Fitting, Hold, Holding};
 use hold::{headroom, padded};
 pub use kernels::{DOWNSCALE, KERNELS, REGION, RESAMPLE};
@@ -75,7 +77,7 @@ pub(crate) use trim::Trimmed;
 use std::ops::Range;
 use std::time::Instant;
 
-use apertrust_plugin::{Format, ImageDesc, Resource};
+use apertrust_plugin::{Format, ImageDesc, Pass, Resource};
 use wgpu::util::DeviceExt;
 
 use crate::compute::{
@@ -325,6 +327,17 @@ struct CompiledDispatch {
     uniform: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     workgroups: (u32, u32),
+}
+
+impl CompiledPass {
+    /// Whether its last time still holds for `pass` of `op` dispatched as `dispatches`:
+    /// a pass whose dispatches change size, as at a new viewport size, has no time until
+    /// it runs again (decision 112).
+    fn keeps_time(&self, op: &PlannedOperation, pass: &Pass, dispatches: &[Dispatch]) -> bool {
+        self.dispatches.len() == dispatches.len()
+            && (self.dispatches.iter().zip(dispatches))
+                .all(|(compiled, dispatch)| compiled.workgroups == workgroups(op, pass, dispatch))
+    }
 }
 
 /// What a render's submission ran, for the bookkeeping and the timings after it.
@@ -987,6 +1000,9 @@ impl Pipeline {
             (op, (after, dispatches)),
         ) in passes.iter_mut().zip(times.iter_mut()).zip(before).zip(new)
         {
+            if !compiled.keeps_time(op, after, dispatches) {
+                *time = None;
+            }
             for ((buffer, table), previous) in compiled
                 .tables
                 .iter()
@@ -1025,13 +1041,7 @@ impl Pipeline {
                         &resources,
                     );
                 }
-                let size = workgroups(op, after, dispatch);
-                // A pass whose dispatches change size, as at a new viewport size, has no
-                // time until it runs again (decision 112).
-                if size != target.workgroups {
-                    *time = None;
-                }
-                target.workgroups = size;
+                target.workgroups = workgroups(op, after, dispatch);
             }
         }
         for (image, desc) in self.work.iter_mut().zip(&plan.work_used) {
@@ -1236,6 +1246,43 @@ impl Pipeline {
                 self.times[pass] = Some(ms);
             }
         }
+    }
+
+    /// What a step of a drag costs on the GPU at the fitted scale, by the passes' last
+    /// times (decision 132): the passes a render of `plan`, the plan the step renders,
+    /// reruns from `operation`, as an index into its operations, the first the drag's
+    /// tool binds, to the end. Those at full resolution are `full_ms`: up to and
+    /// including the viewport's downscale, the last of a tiled viewport's, or every pass
+    /// where the image fits the viewport undownscaled, and an operation's part of its
+    /// whole-image passes over the full-resolution image (decision 15); the rest are
+    /// `scaled_ms`. An operation's whole-image passes whose result its scratch holds for
+    /// `plan` are not counted, since the step skips them. `None` where any counted pass
+    /// has no time, or would have none once the pipeline takes `plan`: before a render
+    /// runs it, on a device without timestamp queries, where its dispatches change size,
+    /// and where the pipeline would not take `plan` in place, which a rebuild takes.
+    pub fn drag_cost(&self, plan: &Plan, operation: usize) -> Option<DragCost> {
+        if !self.accepts(plan) {
+            return None;
+        }
+        let downscale = (plan.operations.iter()).rposition(|op| op.id == DOWNSCALE.name);
+        let mut cost = DragCost::default();
+        for (compiled, time) in self.passes.iter().zip(&self.times) {
+            let op = &plan.operations[compiled.op];
+            if compiled.op < operation
+                || self.results[compiled.op].skip(op.whole_image, compiled.index)
+            {
+                continue;
+            }
+            let (pass, dispatches) = (&op.passes[compiled.index], &op.dispatches[compiled.index]);
+            let ms = time.filter(|_| compiled.keeps_time(op, pass, dispatches))?;
+            let full = op.at_full_resolution(compiled.index);
+            if downscale.is_none_or(|downscale| compiled.op <= downscale) || full {
+                cost.full_ms += ms;
+            } else {
+                cost.scaled_ms += ms;
+            }
+        }
+        Some(cost)
     }
 
     /// [`Self::render_then`] without waiting for the GPU, and so untimed: the passes and

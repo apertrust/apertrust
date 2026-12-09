@@ -60,7 +60,9 @@ pub struct Args {
     /// parameter, such as ashift.rotation=0.5:3, from FROM to TO in --changes steps and
     /// the release at TO, the steps a slider sends, though of the parameter, never a
     /// tool's control, so no binding or follow write runs: each re-plans, takes the
-    /// plan and renders, timed to its frame with the re-plan apart and on the GPU. The
+    /// plan and renders, timed to its frame with the re-plan apart and on the GPU, beside
+    /// the cost its passes' last times predicted; first, the first step's cost and the
+    /// scale a slow drag at Fit would take for it, nothing rendered at it. The
     /// drag starts with each change at FROM, rendered untimed, an operation the edit
     /// leaves out joining the plan at its defaults. Repeat to move several together; one
     /// whose FROM is its TO holds the parameter there. With --zoom, once, a tool's number

@@ -1704,6 +1704,16 @@ fn the_edit_cache_holds_the_largest_image_after_its_start() {
 /// The synthetic photo's operations from the raw stage to the display, exposure at `ev`
 /// EV, planned for `pipe` over `input`.
 fn synthetic_plan(gpu: &GpuContext, input: &ImageDesc, ev: f32, pipe: Pipe) -> Plan {
+    synthetic_plan_with(gpu, input, ("exposure", "exposure", ev), pipe)
+}
+
+/// [`synthetic_plan`] with one operation's parameter set, `(operation, param, value)`.
+fn synthetic_plan_with(
+    gpu: &GpuContext,
+    input: &ImageDesc,
+    (set, param, value): (&str, &str, f32),
+    pipe: Pipe,
+) -> Plan {
     let ids = [
         "rawprepare",
         "temperature",
@@ -1717,8 +1727,8 @@ fn synthetic_plan(gpu: &GpuContext, input: &ImageDesc, ev: f32, pipe: Pipe) -> P
         .map(|id| {
             let operation = apertrust_operations::operation(id).expect("an operation");
             let mut params = ParamValues::new();
-            if *id == "exposure" {
-                params.set("exposure", Value::Float(ev));
+            if *id == set {
+                params.set(param, Value::Float(value));
             }
             Instance { operation, params }
         })
@@ -1798,4 +1808,98 @@ fn a_detail_s_plan_of_another_region_renders() {
     assert!(detail.rendered());
     let detail = pollster::block_on(detail.update(&gpu, at(8))).expect("it updates");
     assert!(!detail.rendered());
+}
+
+/// A drag's step costs the last times of the passes from its tool's first operation to
+/// the end that the step reruns, split at the viewport's downscale (decision 132): none
+/// before a render, the render's own times after it, the whole-image passes whose results
+/// the step keeps left out, and none for a plan whose passes would have none, at another
+/// size or of another shape, nor on the pipeline rebuilt for it.
+#[test]
+fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
+    let gpu = gpu();
+    let mosaic = apertrust_tools::testing::mosaic();
+    let input = GpuImage::upload_mosaic(&gpu, 96, 72, &mosaic).expect("it uploads");
+    let desc = input.desc();
+    let plan = synthetic_plan(&gpu, &desc, 0.0, viewport(40));
+    let ids: Vec<&str> = plan.operations.iter().map(|op| op.id).collect();
+    let at = |id: &str| ids.iter().position(|&op| op == id).expect("in the plan");
+    let (temperature, downscale, exposure) = (at("temperature"), at("downscale"), at("exposure"));
+    assert!(temperature < downscale && downscale < exposure, "{ids:?}");
+    // Each pass's operation, and whether it makes its operation's whole-image result, in
+    // the order a render times them.
+    let passes: Vec<(usize, bool)> = (plan.operations.iter().enumerate())
+        .flat_map(|(index, op)| {
+            let whole = op.whole_image.map_or(0, |whole| whole.passes);
+            (0..op.passes.len()).map(move |pass| (index, pass < whole))
+        })
+        .collect();
+    let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, input)).expect("it builds");
+    let exposure_step = synthetic_plan(&gpu, &desc, 0.5, viewport(40));
+    let white_balance_step =
+        synthetic_plan_with(&gpu, &desc, ("temperature", "red", 1.5), viewport(40));
+    assert_eq!(
+        pipeline.drag_cost(&exposure_step, exposure),
+        None,
+        "before a render"
+    );
+
+    let timings = pipeline.render(&gpu).expect("it renders");
+    if pipeline.timer.is_none() {
+        // A device without timestamp queries times no pass, so never lowers a drag.
+        assert_eq!(pipeline.drag_cost(&exposure_step, exposure), None);
+        return;
+    }
+    assert_eq!(
+        timings.passes.len(),
+        passes.len(),
+        "the first render runs every pass"
+    );
+    let sum = |runs: &dyn Fn(usize, bool) -> bool| -> f64 {
+        (passes.iter().zip(&timings.passes))
+            .filter(|&(&(op, whole), _)| runs(op, whole))
+            .map(|(_, &(_, ms))| ms)
+            .sum()
+    };
+    let scaled_ms = sum(&|op, _| op > downscale);
+    let raw_stage = |op: usize| (temperature..=downscale).contains(&op);
+    let cases = [
+        (
+            "White balance's",
+            &white_balance_step,
+            temperature,
+            sum(&|op, _| raw_stage(op)),
+        ),
+        // Exposure's step keeps the raw stage's whole-image results.
+        (
+            "Exposure's from White balance",
+            &exposure_step,
+            temperature,
+            { sum(&|op, whole| raw_stage(op) && !whole) },
+        ),
+        ("Exposure's", &exposure_step, exposure, 0.0),
+    ];
+    for (drag, step, operation, full_ms) in cases {
+        let cost = pipeline
+            .drag_cost(step, operation)
+            .expect("every pass timed");
+        assert_eq!(cost, DragCost { full_ms, scaled_ms }, "{drag}");
+    }
+
+    // At another size the passes' dispatches change, so their times go.
+    let smaller = synthetic_plan(&gpu, &desc, 0.5, viewport(30));
+    assert_eq!(
+        pipeline.drag_cost(&smaller, exposure),
+        None,
+        "at another size"
+    );
+    // A plan of another shape rebuilds the pipeline, whose passes have no times yet.
+    let other = synthetic_plan(&gpu, &desc, 0.5, Pipe::Export);
+    assert_eq!(
+        pipeline.drag_cost(&other, exposure),
+        None,
+        "of another shape"
+    );
+    let rebuilt = pollster::block_on(pipeline.update(&gpu, other.clone())).expect("it builds");
+    assert_eq!(rebuilt.drag_cost(&other, 0), None, "rebuilt");
 }
