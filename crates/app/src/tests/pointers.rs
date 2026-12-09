@@ -98,3 +98,62 @@ fn the_frame_ends_by_settling_its_pointer() {
     harness.run();
     assert_eq!(api::finish(&harness.ctx).pointer, None);
 }
+
+/// Pan's hands through the app's real frame, over a photo at 100 %: on a Windows environment
+/// the open hand is an image with `Grab` kept as its fallback, a drag has another with
+/// `Grabbing`, and at Fit there is the arrow and no image; on a Mac one, or with art off, the
+/// system's hands alone.
+#[test]
+fn pans_hands_are_art_on_windows_and_the_system_s_elsewhere() {
+    let over = egui::pos2(400.0, 250.0);
+    let output = |harness: &Harness<'_, Bench>| {
+        let platform = &harness.output().platform_output;
+        (platform.cursor_icon, platform.cursor_image.clone())
+    };
+    let panning = |env: api::PointerEnv, zoomed: zoom::Zoomed| {
+        let mut harness = bench(OperatingSystem::Nix);
+        harness.state().open_sized([6000, 4000]);
+        harness.state().frame_shown([6000, 4000]);
+        harness.run();
+        api::set_env(&harness.ctx, env);
+        let shell = &mut harness.state_mut().shell;
+        shell.cursors.mode.choose(cursors::Cursor::PAN);
+        shell.zoom.zoomed = zoomed;
+        harness
+    };
+    let drag = |harness: &mut Harness<'_, Bench>| {
+        harness.hover_at(over);
+        harness.run();
+        harness.drag_at(over);
+        harness.run();
+        harness.hover_at(over + egui::vec2(20.0, 0.0));
+        harness.run();
+    };
+    let at_100 = zoomed_to(zoom::Scale::Factor(1.0), [0.5, 0.5]);
+
+    let windows = api::PointerEnv::new(Platform::Windows, 2.0, true);
+    let mut harness = panning(windows.clone(), at_100);
+    let (icon, open) = (pointer_at(&mut harness, over), output(&harness).1);
+    assert_eq!(icon, egui::CursorIcon::Grab);
+    let open = open.expect("the open hand");
+    drag(&mut harness);
+    let (icon, closed) = output(&harness);
+    assert_eq!(icon, egui::CursorIcon::Grabbing);
+    let closed = closed.expect("the closed hand");
+    assert_ne!(open.rgba, closed.rgba);
+
+    let mut harness = panning(windows, zoom::Zoomed::FIT);
+    assert_eq!(pointer_at(&mut harness, over), egui::CursorIcon::Default);
+    assert!(output(&harness).1.is_none());
+
+    for env in [
+        api::PointerEnv::new(Platform::Mac, 2.0, true),
+        api::PointerEnv::new(Platform::Windows, 2.0, false),
+    ] {
+        let mut harness = panning(env, at_100);
+        assert_eq!(pointer_at(&mut harness, over), egui::CursorIcon::Grab);
+        assert!(output(&harness).1.is_none());
+        drag(&mut harness);
+        assert_eq!(output(&harness), (egui::CursorIcon::Grabbing, None));
+    }
+}

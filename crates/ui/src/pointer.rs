@@ -20,13 +20,18 @@
 //! Nothing else in the code sets egui's cursor: `clippy.toml` refuses egui's own calls
 //! outside this module.
 //!
-//! Every pointer is the system's shape so far ([`Pointer::fallback`]); Apertrust's own art
-//! comes with the resolver's later steps, and [`PointerEnv`] already holds what it will be
-//! drawn from.
+//! A pointer is the system's shape ([`Pointer::fallback`]) unless the platform has none of
+//! its own: Apertrust's art, the hands on Windows, is drawn from what [`PointerEnv`] holds
+//! (the `art` module) and handed to egui as the frame's custom pointer, the shape staying
+//! as its fallback.
 
-use egui::{Color32, Context, CursorIcon, Id, Pos2, Rect};
+use egui::{Color32, Context, CursorIcon, CustomCursorImage, Id, Pos2, Rect};
 
 use crate::icons::Icon;
+
+pub(crate) mod art;
+
+pub use art::PointerImage;
 
 /// What the pointer means over a widget this frame; the resolver chooses the image.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -153,7 +158,7 @@ impl Resize {
 }
 
 /// The windowing system the pointer is drawn for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Platform {
     Mac,
     Windows,
@@ -179,7 +184,7 @@ pub struct PointerEnv {
 }
 
 /// The colours art is painted in, from the system's own arrow.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Palette {
     pub fill: Color32,
     pub outline: Color32,
@@ -246,8 +251,15 @@ impl Default for PointerEnv {
     }
 }
 
-/// Makes `env` what `ctx`'s pointers are drawn from.
+/// Makes `env` what `ctx`'s pointers are drawn from; a different one drops the art made
+/// for the last.
 pub fn set_env(ctx: &Context, env: PointerEnv) {
+    let changed = ctx
+        .data(|data| data.get_temp::<PointerEnv>(env_id()))
+        .is_some_and(|last| last != env);
+    if changed {
+        art::clear(ctx);
+    }
     ctx.data_mut(|data| data.insert_temp(env_id(), env));
 }
 
@@ -266,7 +278,7 @@ pub struct Shown {
 }
 
 /// What [`finish`] settled for the frame.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Resolved {
     /// The pointer the frame shows: the last one requested, unless egui's own widget chose
     /// another shape after it, a text field's I-beam, which wins.
@@ -274,6 +286,9 @@ pub struct Resolved {
     /// The system shape set for it, its [`Pointer::fallback`]; none where egui's choice won
     /// or nothing was requested.
     pub icon: Option<CursorIcon>,
+    /// Apertrust's art handed to the system for it, where the resolver draws one; the system
+    /// shape stays set as its fallback.
+    pub image: Option<PointerImage>,
 }
 
 /// The pointer this frame; the last request of a frame wins, as egui's cursor icon does.
@@ -291,23 +306,37 @@ pub fn request(ctx: &Context, pointer: Pointer) -> Shown {
     }
 }
 
-/// Once a frame, after every widget: what was set. Takes the frame's request, so the next
-/// frame starts with none.
+/// Once a frame, after every widget: what was set, and the art handed to egui for it, if
+/// any, as its custom pointer, the system shape staying set as its fallback. Takes the
+/// frame's request, so the next frame starts with none.
 pub fn finish(ctx: &Context) -> Resolved {
     let requested = ctx
         .data_mut(|data| data.remove_temp::<Option<Pointer>>(requested_id()))
         .flatten();
     let shown = ctx.output(|output| output.cursor_icon);
-    match requested {
+    let resolved = match requested {
         Some(pointer) if pointer.fallback() == shown => Resolved {
             pointer: Some(pointer),
             icon: Some(shown),
+            image: art::image(ctx, pointer, &env(ctx)),
         },
         Some(_) | None => Resolved {
             pointer: None,
             icon: None,
+            image: None,
         },
-    }
+    };
+    let custom = resolved.image.as_ref().map(|image| CustomCursorImage {
+        rgba: image.rgba.clone(),
+        size: image.size,
+        hotspot: image.hotspot,
+    });
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one place egui's custom pointer is set (decision 130)"
+    )]
+    ctx.set_cursor_image(custom);
+    resolved
 }
 
 fn env_id() -> Id {

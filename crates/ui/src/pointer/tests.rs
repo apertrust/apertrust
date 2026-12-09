@@ -108,6 +108,7 @@ fn the_last_request_of_a_frame_wins() {
         Resolved {
             pointer: Some(Pointer::NotAllowed),
             icon: Some(CursorIcon::NotAllowed),
+            image: None,
         }
     );
 }
@@ -150,7 +151,8 @@ fn finish_gives_way_to_a_later_choice_of_egui() {
         resolved,
         Resolved {
             pointer: None,
-            icon: None
+            icon: None,
+            image: None,
         }
     );
 }
@@ -167,6 +169,116 @@ fn finish_takes_the_request() {
     let next = frame(&ctx, finish);
     assert_eq!(next.pointer, None);
     assert_eq!(next.icon, None);
+}
+
+/// On Windows a hand is handed to egui as the custom pointer, the fallback icon kept, the
+/// same `Arc` frame after frame; a frame whose pointer is the system's sets none.
+#[test]
+fn finish_hands_the_hand_to_egui_on_windows() {
+    let ctx = Context::default();
+    let custom = |ctx: &Context| ctx.output(|o| o.cursor_image.clone());
+    set_env(&ctx, PointerEnv::new(Platform::Windows, 1.0, true));
+    let open = frame(&ctx, |ctx| {
+        request(ctx, Pointer::Hand { closed: false });
+        (finish(ctx), custom(ctx), ctx.output(|o| o.cursor_icon))
+    });
+    let (resolved, image, icon) = open;
+    let made = resolved.image.expect("an image");
+    assert_eq!(icon, CursorIcon::Grab);
+    assert_eq!(resolved.icon, Some(CursorIcon::Grab));
+    let image = image.expect("egui has it");
+    assert_eq!(image.size, made.size);
+    assert_eq!(image.hotspot, made.hotspot);
+    assert!(std::sync::Arc::ptr_eq(&image.rgba, &made.rgba));
+
+    // Held, the closed hand is another image and `Grabbing`.
+    let (resolved, image, icon) = frame(&ctx, |ctx| {
+        request(ctx, Pointer::Hand { closed: true });
+        (finish(ctx), custom(ctx), ctx.output(|o| o.cursor_icon))
+    });
+    assert_eq!(icon, CursorIcon::Grabbing);
+    assert!(!std::sync::Arc::ptr_eq(
+        &image.expect("egui has it").rgba,
+        &made.rgba
+    ));
+    assert!(resolved.image.is_some());
+
+    // The same hand again is the same `Arc`, so egui-winit hands nothing to the system again;
+    // `request` sets no image, `finish` does.
+    let before = frame(&ctx, |ctx| {
+        request(ctx, Pointer::Hand { closed: false });
+        custom(ctx)
+    });
+    assert!(before.is_none());
+    let (_, image, _) = frame(&ctx, |ctx| {
+        request(ctx, Pointer::Hand { closed: false });
+        (finish(ctx), custom(ctx), ())
+    });
+    assert!(std::sync::Arc::ptr_eq(
+        &image.expect("egui has it").rgba,
+        &made.rgba
+    ));
+
+    // A frame whose pointer is the system's clears it; so does a frame with none.
+    for pointer in [Some(Pointer::Arrow), None] {
+        let (resolved, image, _) = frame(&ctx, |ctx| {
+            if let Some(pointer) = pointer {
+                request(ctx, pointer);
+            }
+            (finish(ctx), custom(ctx), ())
+        });
+        assert_eq!(resolved.image, None);
+        assert!(image.is_none(), "{pointer:?}");
+        // And a hand after it is made again from the cache.
+        let back = frame(&ctx, |ctx| {
+            request(ctx, Pointer::Hand { closed: false });
+            finish(ctx).image
+        });
+        assert!(std::sync::Arc::ptr_eq(
+            &back.expect("an image").rgba,
+            &made.rgba
+        ));
+    }
+}
+
+/// The Mac and the Linux compositors keep their system hands, and art off keeps them on
+/// Windows too.
+#[test]
+fn finish_sets_no_image_where_the_system_has_the_hands() {
+    for env in [
+        PointerEnv::new(Platform::Mac, 2.0, true),
+        PointerEnv::new(Platform::Wayland, 1.0, true),
+        PointerEnv::new(Platform::X11, 1.0, true),
+        PointerEnv::new(Platform::Windows, 1.0, false),
+        PointerEnv::default(),
+    ] {
+        let ctx = Context::default();
+        set_env(&ctx, env.clone());
+        for (closed, icon) in [(false, CursorIcon::Grab), (true, CursorIcon::Grabbing)] {
+            let (resolved, image) = frame(&ctx, |ctx| {
+                request(ctx, Pointer::Hand { closed });
+                (finish(ctx), ctx.output(|o| o.cursor_image.clone()))
+            });
+            assert_eq!(resolved.icon, Some(icon), "{env:?}");
+            assert_eq!(resolved.image, None, "{env:?}");
+            assert!(image.is_none(), "{env:?}");
+        }
+    }
+}
+
+/// egui's own later choice wins over a hand: no image either.
+#[test]
+fn finish_gives_no_image_to_a_hand_egui_overrode() {
+    let ctx = Context::default();
+    set_env(&ctx, PointerEnv::new(Platform::Windows, 1.0, true));
+    let (resolved, image) = frame(&ctx, |ctx| {
+        request(ctx, Pointer::Hand { closed: false });
+        ctx.output_mut(|o| o.cursor_icon = CursorIcon::Text);
+        (finish(ctx), ctx.output(|o| o.cursor_image.clone()))
+    });
+    assert_eq!(resolved.pointer, None);
+    assert_eq!(resolved.image, None);
+    assert!(image.is_none());
 }
 
 /// Each hosted window has a context of its own, and so its own request and environment.
