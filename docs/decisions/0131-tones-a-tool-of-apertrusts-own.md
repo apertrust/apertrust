@@ -32,7 +32,7 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 
 ### Tones
 
-**A switched processing tool over an operation of Apertrust's own, id `tones`, shown as "Tones", version 1,** off on a new photo, over one operation, `tones`, in `crates/op/tones` (`apertrust-op-tones`). Planned for 0.1; the page is [tools/tones.md](../tools/tones.md).
+**A switched processing tool over an operation of Apertrust's own, id `tones`, shown as "Tones", version 1,** off on a new photo, over one operation, `tones`, in `crates/op/tones` (`apertrust-op-tones`). Built for 0.1; the page is [tools/tones.md](../tools/tones.md).
 
 **Its page:** one untitled tab, no groups, four sliders in this order.
 
@@ -97,7 +97,7 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 - **Fixed as version 1 once 0.1 ships.** Its response, L5's values, is pinned then, the baseline for its maths.
 - **A later retune is a new tool version.** The operation keeps each released response, chosen by a parameter its tool binds from the version an edit was made with, so an edit made with version 1 renders with version 1's maths for good. Version 1 has one response and no such parameter; it comes with the first retune.
 
-**Its place:** the Adjust tab. In the Default workspace, right after Exposure, the Tone equalizer staying in its place. In Essentials, Tones takes the Tone equalizer's place, which is then hidden there. Both planned, the workspaces' data files changing with the build ([0038](0038-the-side-panels-tabs-by-editing-stage.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)). Tones is the simple tool, and the Tone equalizer the depth one level down.
+**Its place:** the Adjust tab. In the Default workspace, right after Exposure, the Tone equalizer staying in its place. In Essentials, Tones takes the Tone equalizer's place, which is then hidden there. Both built, the workspaces' data files changed with the build ([0038](0038-the-side-panels-tabs-by-editing-stage.md), [0096](0096-workspaces-as-files-hidden-tools-and-finding-a-tool.md)). Tones is the simple tool, and the Tone equalizer the depth one level down.
 
 **Tests,** with row letter L ([tools/tones.md](../tools/tones.md#invariants)): the kernel against its Rust CPU reference; a switched tool's rows, off and on at 0 byte-identical; each slider's response pinned on the ramp and the step chart; monotonic at all 16 corners of the four sliders; Exposure commuting with the operation up to fp32; chromaticity held; on a step edge, a gain changing monotonically across it, its overshoot bounded; texture kept inside a region the slider moves fully; the view at Fit against the export scaled to it, within a ΔE2000 bound.
 
@@ -123,8 +123,8 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 
 ## Consequences
 
-- **Decision 2** allows tools of Apertrust's own design in the first pass, of the two kinds, the migration's end counting darktable's modules alone; **29 and 88** read Exposure as a darktable tool with a page of Apertrust's own; **22** gives an operation of Apertrust's own a number between darktable's; **38 and 96** list Tones in the Default and Essentials workspaces, planned.
+- **Decision 2** allows tools of Apertrust's own design in the first pass, of the two kinds, the migration's end counting darktable's modules alone; **29 and 88** read Exposure as a darktable tool with a page of Apertrust's own; **22** gives an operation of Apertrust's own a number between darktable's; **38 and 96** list Tones in the Default and Essentials workspaces.
 - **The docs:** [principles.md](../principles.md), principles 5 and 6 and the first pass; [testing.md](../testing.md#operations-of-apertrusts-own), how an operation of Apertrust's own is tested; [tools/README.md](../tools/README.md), the rules, the Adjust tab, Essentials, the owners and row letter L; [tools/tones.md](../tools/tones.md), the tool's page and invariants; [gui.md](../gui.md), the workspaces' lists; [engine.md](../engine.md#order), the order's rule; [crates.md](../crates.md), `apertrust-op-tones`; [roadmap.md](../roadmap.md#tones), steps 131.1 to 131.6; AGENTS.md's rules on tools and on darktable as the reference.
-- **The code:** built, the EIGF filter moved to `apertrust-color`, the radix select shared there with haze removal, and `apertrust-op-tones`, its manifest at working 44.5 and its row in `crates/operations/order.md`; planned, `crates/tools/src/processing/tones.rs` and `crates/tools/tests/tones.rs`; its words in the four languages; the workspaces' data files.
+- **The code:** built, the EIGF filter moved to `apertrust-color`, the radix select shared there with haze removal, and `apertrust-op-tones`, its manifest at working 44.5 and its row in `crates/operations/order.md`; `crates/tools/src/processing/tones.rs` with its words in the four languages; the workspaces' data files; planned, `crates/tools/tests/tones.rs`.
 - **Unchanged:** the default pipeline, every golden case, Phase 1's exit test and the import of darktable's edits.
 - **The agent kit's skills** that say every first-pass tool is a darktable module (`new-plugin`, `tool-bindings`, `port-module`) follow in a pull request to the kit.

@@ -197,8 +197,9 @@ pub struct ProcessingDefinition {
     pub adjust: &'static [AdjustDef],
     /// darktable's facts about the module the tool is, from its `description()` at the
     /// reference release (`docs/gui.md`, The header's tooltip): what its header's tooltip
-    /// says after the tool's sentence, `tool-<tool>-description`. `None` for a tool that
-    /// is not one of darktable's.
+    /// says after the tool's sentence, `tool-<tool>-description`. A tool of Apertrust's
+    /// own (decision 131) states its own in darktable's words; `None` says the sentence
+    /// alone.
     pub facts: Option<crate::about::Facts>,
     /// Whether Copy Edit takes it (decision 106): false for the tools darktable flags
     /// `IOP_FLAGS_UNSAFE_COPY` at the reference release, settings that belong to one

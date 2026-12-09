@@ -36,5 +36,6 @@ pub mod rotate_and_perspective;
 pub mod soften;
 pub mod tone_curve;
 pub mod tone_equalizer;
+pub mod tones;
 pub mod vignetting;
 pub mod white_balance;

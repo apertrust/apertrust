@@ -83,6 +83,7 @@ adjust = [
     "temperature",
     "channelmixerrgb",
     "exposure",
+    "tones",
     "agx",
     "toneequal",
     "hazeremoval",

@@ -33,8 +33,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 /// A header's tooltip: a utility edits nothing and says what it measures, whatever
-/// facts it is given; darktable's tool has its rows; a tool that is not darktable's
-/// has its sentence alone.
+/// facts it is given; a tool with facts has its rows; a tool with none has its sentence
+/// alone.
 #[test]
 fn a_header_s_tooltip_tells_utilities_darktable_s_tools_and_others_apart() {
     let words = Translator::new(apertrust_ui::Locale::EnGb);

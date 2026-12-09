@@ -63,7 +63,7 @@ adjust = [
     "temperature",
     "exposure",
     "agx",
-    "toneequal",
+    "tones",
     "colorbalancergb",
     "flip",
     "crop",

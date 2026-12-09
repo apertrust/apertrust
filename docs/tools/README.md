@@ -1,6 +1,6 @@
 # Tools
 
-The tools users edit with. In the first pass most are darktable's own: one tool per darktable module Apertrust includes, under darktable's name and with darktable's controls (decision 2: rewrite first, improve later). Beside them are tools of Apertrust's own design, each decided on its own, of two kinds (decision 131): a darktable tool with a page of Apertrust's own, Exposure, its page redesigned over darktable's controls (decision 88); and a tool over an operation of Apertrust's own, Tones, four sliders (planned). Once the whole project is migrated (decision 2), Apertrust evolves on its own.
+The tools users edit with. In the first pass most are darktable's own: one tool per darktable module Apertrust includes, under darktable's name and with darktable's controls (decision 2: rewrite first, improve later). Beside them are tools of Apertrust's own design, each decided on its own, of two kinds (decision 131): a darktable tool with a page of Apertrust's own, Exposure, its page redesigned over darktable's controls (decision 88); and a tool over an operation of Apertrust's own, Tones, four sliders. Once the whole project is migrated (decision 2), Apertrust evolves on its own.
 
 - A built tool's controls, defaults and invariants are on its page here.
 - What each operation ports, and how, is in its spec in [ports/](../ports/).
@@ -43,7 +43,7 @@ Light and colour together, since a scene-referred edit interleaves them. The tab
 | White balance | white balance | `temperature`, raw 3 | Background only | Built, its picker from Settings' from image area (decision 79); the button bar to come; the camera's presets with Finetune designed (decision 27), to build | [page](white-balance.md), [port](../ports/temperature.md) |
 | Colour calibration | color calibration | `channelmixerrgb`, working 28.5 | Background only, until layers | Built, every tab, the CAT tab with follow writes and its picker; runs on every colour raw (decision 27) | [page](colour-calibration.md), [port](../ports/channelmixerrgb.md) |
 | Exposure | exposure | `exposure`, camera RGB 21 | Yes | Built, every control ported, automatic mode with its computed EC readout (decision 87); Contrast and Pivot left for Colour balance RGB | [page](exposure.md), [port](../ports/exposure.md) |
-| Tones | none: Apertrust's own (decision 131) | `tones`, working 44.5 | With layers (Phase 4) | Planned for 0.1, its operation built, switched: Highlights, Shadows, Whites and Blacks | [page](tones.md) |
+| Tones | none: Apertrust's own (decision 131) | `tones`, working 44.5 | With layers (Phase 4) | Built, switched: Highlights, Shadows, Whites and Blacks; its invariants' tests to come | [page](tones.md) |
 | AgX | AgX | `agx`, working 45.5 | Background; on layers when they come, as a replacement | Built, the default tone mapper, with its five pickers; its actions and Show curve to come | [page](agx.md), [port](../ports/agx.md) |
 | Sigmoid | sigmoid | `sigmoid`, darktable's 45.3 | Background; on layers when they come, as a replacement | Operation ported; tool planned (Phase 3), a tone mapper | [port](../ports/sigmoid.md) |
 | Filmic RGB | filmic rgb | `filmicrgb`, darktable's 46.0 | Background; on layers when they come, as a replacement | Operation ported, v3 to v7; tool planned (Phase 3), a tone mapper | [port](../ports/filmicrgb.md) |
@@ -127,7 +127,7 @@ A built-in workspace beside Default (decision 96), `data/workspaces/essentials.t
 | Tab | Tools, top to bottom |
 | --- | --- |
 | Photos | Collections, Export |
-| Adjust | Scopes, pinned; White balance, Exposure, AgX, Tone equalizer, Colour balance RGB, Orientation, Crop; planned with Tones, Tones in the Tone equalizer's place, which is then hidden (decision 131) |
+| Adjust | Scopes, pinned; White balance, Exposure, AgX, Tones, Colour balance RGB, Orientation, Crop; Tones in the Tone equalizer's place, which is hidden (decision 131) |
 | History | History |
 
 Every other tool is in no tab, so hidden: a workspace decides only what is shown, and a hidden tool is still processed. A tool's ⋯ › Remove Tool hides it the same way (built with step 4), its edit staying, and Show Tool in Tab ▸ brings it back; Remove Tool is disabled for Export, which every workspace keeps, and, once floating panels come (Phase 3), for a floating tool until it docks (decision 96).
@@ -270,7 +270,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | colorbalancergb | working 41.5 | Colour balance RGB | — |
 | rgbcurve | working 42 | RGB curve | the end nodes, at (0, 0) and (1, 1) (decision 31) |
 | rgblevels | working 43 | RGB levels | — |
-| tones | working 44.5 | Tones (planned, decision 131) | — |
+| tones | working 44.5 | Tones (decision 131) | — |
 | agx | working 45.5 | AgX | — |
 | grain | display 65 | Grain | `channel` (no widget) |
 | vignette | display 68 | Vignetting | `unbound` (no widget) |

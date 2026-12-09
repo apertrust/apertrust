@@ -1415,6 +1415,26 @@ tool-crop-control-ratio_n-label = Drugi wyraz proporcji
 tool-crop-control-ratio_n-full = Drugi wyraz proporcji
 tool-crop-control-ratio_n-promise = Mniejszy wyraz proporcji. Ustawia go lista proporcji.
 
+## Tony (docs/tools/tones.md): własne narzędzie Apertrust (decyzja 131); szkice do
+## sprawdzenia przez rodzimego użytkownika języka.
+
+tool-tones-title = Tony
+    .search = Tony|światła|cienie|biele|czernie|ton|jasne|ciemne|tones|highlights|shadows|whites|blacks|tone|light|dark
+tool-tones-description = Rozjaśnia lub przyciemnia światła, cienie, biele i czernie zdjęcia, każde według zakresu samego zdjęcia. Sięgnij po nie po ustawieniu Ekspozycji.
+tool-tones-enable = Włącz lub wyłącz: { tool-tones-title }
+tool-tones-control-highlights-label = Światła
+tool-tones-control-highlights-full = Światła
+tool-tones-control-highlights-promise = Rozjaśnia lub przyciemnia jasne obszary, zachowując ich teksturę.
+tool-tones-control-shadows-label = Cienie
+tool-tones-control-shadows-full = Cienie
+tool-tones-control-shadows-promise = Otwiera lub pogłębia ciemne obszary, zachowując ich teksturę.
+tool-tones-control-whites-label = Biele
+tool-tones-control-whites-full = Biele
+tool-tones-control-whites-promise = Przesuwa najjaśniejsze tony zdjęcia, ku przepaleniu lub od niego.
+tool-tones-control-blacks-label = Czernie
+tool-tones-control-blacks-full = Czernie
+tool-tones-control-blacks-promise = Przesuwa najgłębsze tony zdjęcia, pogłębiając je lub otwierając.
+
 ## Do czego służy każde narzędzie pomocnicze, i słowa podpowiedzi nagłówka (docs/gui.md,
 ## The header's tooltip). Wiersze tool-fact-* to własne tłumaczenia darktable (po/pl.po,
 ## release-5.6.2).

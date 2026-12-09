@@ -83,8 +83,9 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
 /// balance RGB, Tone curve, which becomes RGB curve, Haze removal, then RGB primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
-/// in earlier builds, then Crop; the order the Tools panel shows them in is the app's
-/// (decision 38). The first pass's other tools follow (`docs/gui.md`, Build order).
+/// in earlier builds, then Crop, then Tones, Apertrust's own (decision 131); the order
+/// the Tools panel shows them in is the app's (decision 38). The first pass's other tools
+/// follow (`docs/gui.md`, Build order).
 pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::raw_black_white_point::RawBlackWhitePoint,
     &processing::highlight_reconstruction::HighlightReconstruction,
@@ -107,6 +108,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::soften::Soften,
     &processing::vignetting::Vignetting,
     &processing::crop::Crop,
+    &processing::tones::Tones,
 ];
 
 /// The ids of the tools Apertrust has retired (decision 43): an older build wrote

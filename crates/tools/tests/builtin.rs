@@ -266,6 +266,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "crop",
             "preset fields setting group slider slider slider slider",
         ),
+        ("tones", "slider slider slider slider"),
     ];
     let kind = |row: &Row| match row {
         Row::Slider(Slider {
@@ -483,7 +484,9 @@ fn the_built_in_tools_offer_their_toolbar_items() {
 
 /// Each built-in tool carries its darktable module's flags at the reference release
 /// (decision 106): `copy_safe` false where the module has `IOP_FLAGS_UNSAFE_COPY`,
-/// `in_styles` true where it has `IOP_FLAGS_INCLUDE_IN_STYLES`.
+/// `in_styles` true where it has `IOP_FLAGS_INCLUDE_IN_STYLES`. A tool of Apertrust's own,
+/// Tones, has no module to read them from and is held as a module with neither flag:
+/// copy-safe and not in styles (`docs/tools/tones.md`).
 #[test]
 fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
     let unsafe_to_copy = ["flip", "rawprepare", "temperature"];
@@ -553,8 +556,9 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 
 /// The switched tools (decision 32): those darktable leaves off on a new photo, no
 /// `default_enabled` and no auto-applied preset, each over operations an unedited photo
-/// does not run; the Tone curve, darktable's rgbcurve, among them.
-const SWITCHED: [&str; 11] = [
+/// does not run; the Tone curve, darktable's rgbcurve, among them; and Tones, a tool over
+/// an operation of Apertrust's own, switched by decision 131.
+const SWITCHED: [&str; 12] = [
     "ashift",
     "toneequal",
     "colorbalancergb",
@@ -566,6 +570,7 @@ const SWITCHED: [&str; 11] = [
     "soften",
     "vignette",
     "crop",
+    "tones",
 ];
 
 /// The always-on tools (decision 115): the modules darktable sets `hide_enable_button` on

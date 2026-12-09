@@ -437,9 +437,10 @@ pub fn rocker(applied: Applied, name: &str) -> Rocker<'_> {
 
 /// What the header's tooltip of the tool or utility `id` says (`docs/gui.md`, The header's
 /// tooltip), in `words`: its sentence; for a utility ([`apertrust_tools::utility::UTILITIES`]),
-/// that it edits nothing and what it measures; for a tool with darktable's `facts`, its
-/// kind and what it works on in plain words and darktable's lines word for word; for a tool
-/// that is not darktable's, its sentence alone.
+/// that it edits nothing and what it measures; for a tool with `facts`, its
+/// kind and what it works on in plain words and darktable's lines word for word, a tool of
+/// Apertrust's own giving its own in darktable's words; for a tool with none, its sentence
+/// alone.
 pub fn about(words: &Translator, id: &str, facts: Option<&Facts>) -> parts::About {
     let description = words.text(&messages::description(id));
     if let Some(utility) = utility::utility(id) {

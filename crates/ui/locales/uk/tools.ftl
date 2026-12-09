@@ -1416,6 +1416,26 @@ tool-crop-control-ratio_n-label = Другий член співвідношен
 tool-crop-control-ratio_n-full = Другий член співвідношення
 tool-crop-control-ratio_n-promise = Менший член співвідношення. Його задає список співвідношень.
 
+## Тони (docs/tools/tones.md): власний інструмент Apertrust (рішення 131); чернетки
+## для перевірки носієм мови.
+
+tool-tones-title = Тони
+    .search = Тони|світлі тони|тіні|білі|чорні|тон|світле|темне|tones|highlights|shadows|whites|blacks|tone|light|dark
+tool-tones-description = Освітлює або затемнює світлі тони, тіні, білі й чорні знімка, кожні за власним діапазоном знімка. Скористайтеся ним після Експозиції.
+tool-tones-enable = Увімкнути або вимкнути: { tool-tones-title }
+tool-tones-control-highlights-label = Світлі тони
+tool-tones-control-highlights-full = Світлі тони
+tool-tones-control-highlights-promise = Освітлює або затемнює світлі ділянки, зберігаючи їхню текстуру.
+tool-tones-control-shadows-label = Тіні
+tool-tones-control-shadows-full = Тіні
+tool-tones-control-shadows-promise = Висвітлює або поглиблює темні ділянки, зберігаючи їхню текстуру.
+tool-tones-control-whites-label = Білі
+tool-tones-control-whites-full = Білі
+tool-tones-control-whites-promise = Зсуває найсвітліші тони знімка, до відсікання або від нього.
+tool-tones-control-blacks-label = Чорні
+tool-tones-control-blacks-full = Чорні
+tool-tones-control-blacks-promise = Зсуває найглибші тони знімка, поглиблюючи або відкриваючи їх.
+
 ## Для чого кожна утиліта, і слова підказки заголовка (docs/gui.md, The header's
 ## tooltip). Рядки tool-fact-* — власні переклади darktable (po/uk.po, release-5.6.2).
 

@@ -8,7 +8,7 @@ It is a tool over an operation of Apertrust's own in the first pass, not a darkt
 
 It drives one operation of Apertrust's own, `tones`, in `crates/op/tones`, at working space 44.5: after RGB levels and before the tone mapper, scene-referred, so every slider acts on what the tone mapper receives. An unedited photo does not run it: it is planned while the tool is on. The tool owns the operation's four parameters; none is fixed.
 
-**Status:** planned for 0.1, its operation `tones` built (`apertrust-op-tones`), the tool in `crates/tools/src/processing/tones.rs`, its rows tests in `crates/tools/tests/tones.rs`; the steps are [roadmap.md](../roadmap.md#tones)'s 131.1 to 131.6, the tuning spike done. Its tab is Adjust: in the Default workspace right after Exposure, in Essentials in the Tone equalizer's place ([README.md](README.md#adjust)).
+**Status:** built for 0.1, its operation `tones` (`apertrust-op-tones`) and the tool in `crates/tools/src/processing/tones.rs`; planned, its rows tests in `crates/tools/tests/tones.rs`; the steps are [roadmap.md](../roadmap.md#tones)'s 131.1 to 131.6. Its tab is Adjust: in the Default workspace right after Exposure, in Essentials in the Tone equalizer's place, which Essentials then hides ([README.md](README.md#adjust)).
 
 **Switched** (decision 32; [README.md](README.md), rule 4). Tones is off on a new photo and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and its defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. On with every slider at 0, it renders the photo byte for byte as it was (L1).
 
