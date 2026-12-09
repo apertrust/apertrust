@@ -67,6 +67,23 @@ pub const RANGES: Shifts = Shifts {
     blacks: 2.0,
 };
 
+/// The 16 corners of the four sliders at their [`RANGES`]' ends, each slider at either
+/// end: where the bound and the tests that hold Tones to it look.
+pub fn corners() -> impl Iterator<Item = Shifts> {
+    (0..16).map(|corner| {
+        let [highlights, shadows, whites, blacks] = std::array::from_fn(|i| {
+            let end = RANGES.to_array()[i];
+            if corner >> i & 1 == 0 { -end } else { end }
+        });
+        Shifts {
+            highlights,
+            shadows,
+            whites,
+            blacks,
+        }
+    })
+}
+
 /// The rank, from 0, of percentile `p` among `cells` values in ascending order.
 pub fn rank(p: f32, cells: u32) -> u32 {
     ((f64::from(p) * f64::from(cells - 1)).round() as u32).min(cells - 1)

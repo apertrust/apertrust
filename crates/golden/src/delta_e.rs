@@ -43,15 +43,16 @@ pub fn rec2020_to_lab(rgb: [f32; 3]) -> [f64; 3] {
 
 /// sRGB, encoded with its transfer function, to CIELAB under D65, white at 1.
 pub fn srgb_to_lab(rgb: [f32; 3]) -> [f64; 3] {
-    let linear = rgb.map(|c| {
-        let c = f64::from(c);
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    });
-    linear_rec709_to_lab(linear)
+    linear_rec709_to_lab(rgb.map(|c| srgb_to_linear(f64::from(c))))
+}
+
+/// sRGB's transfer function undone: an encoded value to linear light.
+pub fn srgb_to_linear(c: f64) -> f64 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// Linear Rec709, sRGB's primaries without its transfer function, to CIELAB under D65,

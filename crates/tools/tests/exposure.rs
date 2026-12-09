@@ -51,8 +51,8 @@ use apertrust_tools::processing::exposure::{self, Exposure};
 use apertrust_tools::{Base, ControlValue, ProcessingTool, TOOLS};
 
 use common::{
-    BEFORE_THE_WORKING_SPACE, Bench, Picture, RAMP_STEPS, Rendered, exact, extended_ramp, id,
-    raw_context, small_raw, sweep,
+    BEFORE_THE_WORKING_SPACE, Bench, Picture, RAMP_STEPS, Rendered, darktable_factor, exact,
+    exposure_taken_off, extended_ramp, id, raw_context, small_raw, sweep,
 };
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw, export_bench};
 
@@ -63,20 +63,8 @@ fn landing(image: &ImageContext, scene: f64) -> f32 {
         base.float("exposure", "exposure"),
         base.float("exposure", "black"),
     );
-    let white = f64::from(exposure::rendered_white(default, taken_off(image)));
+    let white = f64::from(exposure::rendered_white(default, exposure_taken_off(image)));
     (scene * (white - f64::from(black)) + f64::from(black)) as f32
-}
-
-/// What the exposure operation takes off the exposure on `image` at its defaults: the
-/// camera's bias less the exposure a highlight-preserving mode held back, both
-/// compensated where the operation's defaults compensate them.
-fn taken_off(image: &ImageContext) -> f32 {
-    let base = Base::new(OPERATIONS, image);
-    exposure::taken_off(
-        image,
-        base.flag("exposure", "compensate_exposure_bias"),
-        base.flag("exposure", "compensate_hilite_pres"),
-    )
 }
 
 /// The ramp (`docs/tools/README.md`, Test images): neutral greys one per 1/16 EV from
@@ -345,17 +333,6 @@ fn exposures() -> Vec<f32> {
         .collect()
 }
 
-/// The factor darktable's exposure scales its untouched output by at `value` on
-/// `image`: (w₀ − b₀) / (w − b₀), w = 2^−(e − β) the white each renders and b₀ the
-/// photo's black (`src/iop/exposure.c`, `commit_params`).
-fn darktable_factor(image: &ImageContext, value: f32) -> f64 {
-    let base = Base::new(OPERATIONS, image);
-    let bias = taken_off(image);
-    let black = f64::from(base.float("exposure", "black"));
-    let white = |e: f32| f64::from(exposure::rendered_white(e, bias));
-    (white(base.float("exposure", "exposure")) - black) / (white(value) - black)
-}
-
 #[test]
 fn e4_exposure_scales_every_pixel_alike() {
     for (name, (picture, image)) in [("ramp", ramp(-0.67)), ("sweep", sweep(-0.67))] {
@@ -479,7 +456,10 @@ fn e30_black_level_sets_black_and_keeps_white() {
         let mut bench = Bench::picture(&picture, image.clone(), SCENE);
         let base = Base::new(OPERATIONS, &image);
         let default = base.float("exposure", "black");
-        let white = exposure::rendered_white(base.float("exposure", "exposure"), taken_off(&image));
+        let white = exposure::rendered_white(
+            base.float("exposure", "exposure"),
+            exposure_taken_off(&image),
+        );
         // The worst error, and the worst where a black that reaches the white goes 0.01
         // below it, whose margin amplifies the GPU's `exp2` error (decision 30).
         let (mut worst, mut at_stop) = (0.0_f64, 0.0_f64);

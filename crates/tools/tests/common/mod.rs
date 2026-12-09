@@ -30,7 +30,8 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe, Pipeline};
 use apertrust_engine::raw_histogram;
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
-use apertrust_tools::{ControlKind, ControlValue, ProcessingTool, TOOLS};
+use apertrust_tools::processing::exposure;
+use apertrust_tools::{Base, ControlKind, ControlValue, ProcessingTool, TOOLS};
 use golden::{delta_e, synthetic};
 
 pub fn gpu() -> &'static GpuContext {
@@ -143,12 +144,11 @@ pub fn extended_ramp(bias: f32) -> (Picture, ImageContext) {
     Picture::row(greys(16 * 22 + 1).collect(), bias)
 }
 
-/// The golden harness's sweep: 360 hues across, 23 saturations from neutral to beyond the
-/// gamut within each of 8 levels from 0.001 to 4 down.
-pub fn sweep(bias: f32) -> (Picture, ImageContext) {
-    let sweep = synthetic::sweep();
-    let (width, height) = (sweep.width as u32, sweep.height as u32);
-    let pixels = sweep
+/// One of the golden harness's synthetic images, over a colour raw's image context with
+/// this exposure bias.
+fn synthetic_picture(image: golden::pfm::Image, bias: f32) -> (Picture, ImageContext) {
+    let (width, height) = (image.width as u32, image.height as u32);
+    let pixels = image
         .pixels
         .iter()
         .map(|&[r, g, b]| [r, g, b, 1.0])
@@ -161,6 +161,30 @@ pub fn sweep(bias: f32) -> (Picture, ImageContext) {
         },
         raw_context(width, height, bias),
     )
+}
+
+/// The golden harness's sweep: 360 hues across, 23 saturations from neutral to beyond the
+/// gamut within each of 8 levels from 0.001 to 4 down.
+pub fn sweep(bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::sweep(), bias)
+}
+
+/// The step chart (`synthetic::step_chart`): 25 flat grey patches ½ EV apart, from −8 to
+/// +4 EV around 0.18, each read over its central quarter (`synthetic::step_centre`).
+pub fn step_chart(bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::step_chart(), bias)
+}
+
+/// The edge (`synthetic::edge`): a flat dark area beside a flat bright one, 8 EV apart,
+/// the dark one `dark_share` of the frame.
+pub fn edge(dark_share: f32, bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::edge(dark_share), bias)
+}
+
+/// The textured patches (`synthetic::textured_patches`): a flat grey over 90 % of the
+/// frame, with two patches of noise, 8 EV above it and 8 EV below.
+pub fn textured_patches(bias: f32) -> (Picture, ImageContext) {
+    synthetic_picture(synthetic::textured_patches(), bias)
 }
 
 /// A small Bayer raw, 96×72 photosites with its declared image inside: a colour gradient
@@ -198,10 +222,12 @@ pub fn id(instance: &Instance) -> &'static str {
     instance.operation.manifest().id
 }
 
-/// What one render gave: its operations with their cache keys, and the output.
+/// What one render gave: its operations with their cache keys, and the output, with its
+/// size, width and height.
 pub struct Rendered {
     plan: Vec<(&'static str, u64)>,
     pub pixels: Vec<[f32; 4]>,
+    pub size: [u32; 2],
 }
 
 /// What a row reads, as each test file defines it.
@@ -305,9 +331,15 @@ impl Bench {
         }
         .unwrap();
         pipeline.render(gpu()).unwrap();
-        let pixels = pipeline.output().download(gpu()).unwrap();
+        let output = pipeline.output();
+        let desc = output.desc();
+        let pixels = output.download(gpu()).unwrap();
         self.pipeline = Some(pipeline);
-        Rendered { plan: ids, pixels }
+        Rendered {
+            plan: ids,
+            pixels,
+            size: [desc.width, desc.height],
+        }
     }
 
     pub fn edit(&mut self, edit: &Edit, measure: impl Measure) -> Rendered {
@@ -395,6 +427,29 @@ pub fn jump(before: &[[f32; 4]], after: &[[f32; 4]], keep: impl Fn(usize) -> boo
         over_one: parts.iter().map(|p| p.2).sum(),
         max: parts.iter().map(|p| p.3).fold(0.0, f64::max),
     }
+}
+
+/// What the exposure operation takes off the exposure on `image` at its defaults: the
+/// camera's bias less the exposure a highlight-preserving mode held back, both
+/// compensated where the operation's defaults compensate them.
+pub fn exposure_taken_off(image: &ImageContext) -> f32 {
+    let base = Base::new(OPERATIONS, image);
+    exposure::taken_off(
+        image,
+        base.flag("exposure", "compensate_exposure_bias"),
+        base.flag("exposure", "compensate_hilite_pres"),
+    )
+}
+
+/// The factor darktable's exposure scales its untouched output by at `value` on
+/// `image`: (w₀ − b₀) / (w − b₀), w = 2^−(e − β) the white each renders and b₀ the
+/// photo's black (`src/iop/exposure.c`, `commit_params`).
+pub fn darktable_factor(image: &ImageContext, value: f32) -> f64 {
+    let base = Base::new(OPERATIONS, image);
+    let bias = exposure_taken_off(image);
+    let black = f64::from(base.float("exposure", "black"));
+    let white = |e: f32| f64::from(exposure::rendered_white(e, bias));
+    (white(base.float("exposure", "exposure")) - black) / (white(value) - black)
 }
 
 /// The tool with each control it can move set off its default, one by one, on a colour

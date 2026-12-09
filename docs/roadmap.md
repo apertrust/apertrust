@@ -388,7 +388,7 @@ For 0.1: Tones, a tool over an operation of Apertrust's own, Highlights, Shadows
 - [x] 131.2 The tone equalizer's EIGF filter moved to `apertrust-color`, a move commit of its own, its golden cases unchanged.
 - [x] 131.3 The operation `tones` in `crates/op/tones`: its manifest at working space 44.5 and its row in `crates/operations/order.md`; the grid, EIGF, statistic and main passes; its Rust CPU reference and its GPU tests against it; `tones_backward`, `tones_forward_diff` and the gradient check.
 - [x] 131.4 The Tones tool: its definition, binding and page, switched, with its words in British English, American English, Ukrainian and Polish.
-- [ ] 131.5 Its invariants table, rows L0 to L11, as tests, L5's response from version 1's constants, its values in the test, with the edge and the textured patches.
+- [x] 131.5 Its invariants table, rows L0 to L11, as tests, L5's response from version 1's constants, its values in the test, with the step chart, the edge and the textured patches. Done, every row holding at its proposed tolerance but L11's share of pixels over 2.3, held at 0.1 % over its proposed 0.01 %, to review ([tools/tones.md](tools/tones.md#results)); the tolerances are to settle.
 - [x] 131.6 Its place in the workspaces' data files: Default's Adjust right after Exposure, and Essentials' Adjust in the Tone equalizer's place.
 
 Once 0.1 ships, its response is version 1's, pinned; a later retune is a new tool version, and an edit made with version 1 keeps version 1's maths.

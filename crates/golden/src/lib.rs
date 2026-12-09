@@ -30,5 +30,6 @@ pub mod pfm;
 pub mod ports;
 pub mod raw_stage;
 pub mod render;
+pub mod scale;
 pub mod synthetic;
 pub mod xmp;

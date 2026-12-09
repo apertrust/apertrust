@@ -2,7 +2,7 @@
 
 How Apertrust knows its images are right: image quality judged by measurement, never by eye. The golden-image harness came before any engine code, because image quality, not feature count, is the hard part. How to run the checks is in AGENTS.md and the `golden-tests` skill; what each part of the engine tests is [engine.md](engine.md#testing)'s.
 
-**Status.** Built: the golden-image harness against darktable-cli with per-operation cases, the raw stage's checks, the whole-pipeline exit test, the gradient check, every tool's invariants tables as tests, and Tones' operation against its CPU reference and by the gradient check (decision 131). Planned: homelab GPUs as self-hosted runners, published results, the baselines after the migration, and Tones' invariants table (decision 131).
+**Status.** Built: the golden-image harness against darktable-cli with per-operation cases, the raw stage's checks, the whole-pipeline exit test, the gradient check, every tool's invariants tables as tests, and Tones' operation against its CPU reference, by its invariants table and by the gradient check (decision 131). Planned: homelab GPUs as self-hosted runners, published results and the baselines after the migration.
 
 **The checks:**
 

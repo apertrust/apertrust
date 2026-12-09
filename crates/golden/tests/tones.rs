@@ -17,8 +17,9 @@
 //! Tones' kernel against its Rust CPU reference (decision 131; `docs/testing.md`,
 //! Operations of Apertrust's own): the guide and the anchors the radix select finds, and
 //! the output within 1e-4 relative on each channel, of 1e-6 at least, each slider alone
-//! at its range's ends and the 16 corners. CI runs them on software GPUs; the 90D's
-//! needs the raw corpus.
+//! at its range's ends and the 16 corners, on synthetic scenes, the sweep and the step
+//! chart, edge and textured patches the invariants read. CI runs them on software GPUs;
+//! the 90D's needs the raw corpus.
 
 use std::sync::OnceLock;
 
@@ -82,12 +83,7 @@ fn every_shift() -> Vec<Shifts> {
             all.push(shifts(alone));
         }
     }
-    for corner in 0..16 {
-        all.push(shifts(std::array::from_fn(|i| {
-            let end = r.to_array()[i];
-            if corner >> i & 1 == 0 { -end } else { end }
-        })));
-    }
+    all.extend(response::corners());
     all
 }
 
@@ -180,16 +176,32 @@ fn the_kernel_matches_its_cpu_reference() {
     }
 }
 
-#[test]
-fn the_kernel_matches_its_cpu_reference_on_the_sweep() {
-    let sweep = golden::synthetic::sweep();
-    let pixels: Vec<[f32; 4]> = sweep
+/// A synthetic image as the pipeline takes it, alpha 1.
+fn matches_the_reference_on(name: &str, image: &golden::pfm::Image) {
+    let pixels: Vec<[f32; 4]> = image
         .pixels
         .iter()
         .map(|&[r, g, b]| [r, g, b, 1.0])
         .collect();
-    let (width, height) = (sweep.width as u32, sweep.height as u32);
-    matches_the_reference("the sweep", &pixels, width, height);
+    let (width, height) = (image.width as u32, image.height as u32);
+    matches_the_reference(name, &pixels, width, height);
+}
+
+#[test]
+fn the_kernel_matches_its_cpu_reference_on_the_sweep() {
+    matches_the_reference_on("the sweep", &golden::synthetic::sweep());
+}
+
+/// The synthetic images Tones' invariants read (`docs/tools/tones.md`, Invariants): the
+/// step chart, the edge in both versions and the textured patches.
+#[test]
+fn the_kernel_matches_its_cpu_reference_on_the_invariants_images() {
+    use golden::synthetic::{edge, step_chart, textured_patches};
+    matches_the_reference_on("the step chart", &step_chart());
+    for share in [0.4, 0.6] {
+        matches_the_reference_on(&format!("the edge, {share} dark"), &edge(share));
+    }
+    matches_the_reference_on("the textured patches", &textured_patches());
 }
 
 #[test]
