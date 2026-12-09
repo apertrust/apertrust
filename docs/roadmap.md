@@ -278,7 +278,7 @@ One cursor chosen at a time decides what a press on the photo does (decision 104
 Every pointer asked for by its meaning, the system's shape first and Apertrust's art where none fits (decision 130; [gui.md](gui.md#pointers)), one pull request each, each reviewed before the next that needs it:
 
 - [ ] 130.1 The system pointer read in `apertrust-display`: its size, its arrow's colours and Windows' shadow on each platform, kept up to date at start, on focus and on a change of scale ([#558](https://github.com/apertrust/apertrust/issues/558)).
-- [ ] 130.2 The pointer API, `apertrust_ui::pointer`, every call site moved to it, clippy refusing egui's cursor methods elsewhere, `interface.system_pointers` and About's version line the arrow; then Pan's hands on Windows, the first art ([#557](https://github.com/apertrust/apertrust/issues/557)).
+- [ ] 130.2 The pointer API, `apertrust_ui::pointer`, every call site moved to it, clippy refusing egui's cursor methods elsewhere, `interface.system_pointers` and About's version line the arrow; built: the API with the system's shapes; then Pan's hands on Windows, the first art, to come ([#557](https://github.com/apertrust/apertrust/issues/557)).
 - [ ] 130.3 The picker's precise pointer, an open-centred crosshair carrying its badge, on Windows and Linux, the overlay's badge the fallback sized from the system pointer; then the Mac's sharp route, an `NSCursor` of `apertrust-display`'s own, unless a 240 fps video sees AppKit's resets ([#560](https://github.com/apertrust/apertrust/issues/560)).
 - [ ] 130.4 A scale for custom pointers proposed upstream to egui and winit.
 

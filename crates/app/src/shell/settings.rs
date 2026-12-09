@@ -22,7 +22,7 @@ use apertrust_ui::Mode;
 use eframe::egui;
 
 use crate::settings::{self, Settings};
-use crate::{Shell, alerts, offered};
+use crate::{Shell, alerts, offered, pointers};
 
 impl Shell {
     /// What settings keep of the shell, and of the interface's scale, which egui holds.
@@ -72,6 +72,7 @@ impl Shell {
             import: self.import.settings.clone(),
             help: self.help.clone(),
             display_profile: self.display_profile.clone(),
+            system_pointers: self.system_pointers,
         }
     }
 
@@ -138,6 +139,11 @@ impl Shell {
         // The display's profile, whose transform the app builds and swaps in at its next
         // frame (`display_colour::follow`).
         self.display_profile.clone_from(&settings.display_profile);
+        // Whether pointers may be Apertrust's own, `--safe-mode` keeping them the system's.
+        if settings.system_pointers != self.system_pointers {
+            self.system_pointers = settings.system_pointers;
+            pointers::allow_art(ctx, pointers::art(self.system_pointers, self.safe_mode));
+        }
         ctx.request_repaint();
     }
 

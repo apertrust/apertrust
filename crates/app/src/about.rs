@@ -29,6 +29,7 @@
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{Button, IconButton, focus_ring_centred, quiet_scroll};
 use apertrust_ui::i18n::Args;
+use apertrust_ui::pointer::{self, Pointer};
 use apertrust_ui::{Icon, Picture, fonts, theme, tr, translator};
 use eframe::egui::{self, Align2, Key, Modifiers, Role, Sense, UiBuilder, WidgetInfo};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
@@ -275,7 +276,9 @@ impl About {
         }
         self.copied = self.copied.filter(|at| now - at < COPIED_FOR);
         let id = response.id;
-        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        if response.hovered() {
+            pointer::request(&ctx, Pointer::Arrow);
+        }
         let copied = words.text("about-version-copied");
         let said = match self.copied {
             Some(at) => {
@@ -559,11 +562,11 @@ mod tests {
             line.accesskit_node().description().as_deref(),
             Some("Click to copy the version")
         );
-        // Under the pointer it shows the hand, and after a moment its tooltip.
+        // Under the pointer it shows the arrow, and after a moment its tooltip.
         line.hover();
         harness.run_steps(4);
         let cursor = harness.output().platform_output.cursor_icon;
-        assert_eq!(cursor, egui::CursorIcon::PointingHand);
+        assert_eq!(cursor, egui::CursorIcon::Default);
         assert!(
             harness
                 .query_by_role_and_label(Role::Label, "Click to copy the version")

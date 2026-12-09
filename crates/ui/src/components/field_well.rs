@@ -50,12 +50,13 @@
 
 use egui::text::{CCursor, CCursorRange, CharIndex, LayoutJob, TextWrapping};
 use egui::{
-    CursorIcon, Event, FontId, Frame, Id, Key, Margin, Modifiers, Rect, Role, ScrollArea, Sense,
-    Stroke, StrokeKind, TextBuffer, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Event, FontId, Frame, Id, Key, Margin, Modifiers, Rect, Role, ScrollArea, Sense, Stroke,
+    StrokeKind, TextBuffer, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
 use super::{field_inset, focus_ring, keep_keys, pull_down, truncated, under_pointer};
 use crate::Tip as _;
+use crate::pointer::{self, Pointer};
 use crate::popup::{self, Entry, Item, Request};
 use crate::touch;
 use crate::{Icon, theme};
@@ -399,7 +400,7 @@ impl<'a> FieldWell<'a> {
             .inner;
         keep_keys(&ctx, self.id, keeps);
         if response.hovered() && self.enabled {
-            ctx.set_cursor_icon(CursorIcon::Text);
+            pointer::request(&ctx, Pointer::Text);
         }
         // A click on the well's padding edits too.
         if self.enabled

@@ -26,7 +26,7 @@ use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme};
 use egui::accesskit::{Action, ActionData, ActionRequest, Live, Role, Toggled, TreeId};
 use egui::os::OperatingSystem;
-use egui::{Color32, Key, Modifiers, PointerButton, Rect, UiBuilder, pos2, vec2};
+use egui::{Color32, CursorIcon, Key, Modifiers, PointerButton, Rect, UiBuilder, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 

@@ -20,10 +20,11 @@
 //! panel's edge resizes it beside the photo.
 
 use egui::accesskit::{Action, Orientation};
-use egui::{Context, CursorIcon, EventFilter, Id, Key, Rect, Response, Role, Sense, Stroke, Ui};
+use egui::{Context, EventFilter, Id, Key, Rect, Response, Role, Sense, Stroke, Ui};
 use egui::{WidgetInfo, vec2};
 
 use super::{focus_ring, keep_keys};
+use crate::pointer::{self, Pointer, Resize};
 use crate::{Theme, theme, tr};
 
 /// Where a bottom sheet rests.
@@ -215,7 +216,7 @@ impl<'a> SheetHandle<'a> {
 
         let active = response.hovered() || response.dragged() || lower.dragged();
         if active {
-            ui.ctx().set_cursor_icon(CursorIcon::ResizeRow);
+            pointer::request(ui.ctx(), Pointer::Resize(Resize::Row));
         }
         let lit = active || response.has_focus();
         let (line, grip) = if lit {

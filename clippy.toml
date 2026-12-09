@@ -8,6 +8,9 @@ too-many-lines-threshold = 150
 # A tooltip goes through the design system's `apertrust_ui::Tip`, which shows egui's in
 # Standard and holds one above the finger in Touch mode (decision 94).
 #
+# A pointer is asked for through `apertrust_ui::pointer::request`, which names a meaning
+# and sets egui's cursor in the one place that may (decision 130).
+#
 # A test makes its egui_kittest harness with `apertrust_ui::testing::harness`, whose
 # snapshots draw on the one GPU device its test binary opens; egui_kittest's own opens a
 # device for each harness that renders, on several threads at once, which crashed
@@ -19,6 +22,10 @@ disallowed-methods = [
     { path = "egui::Response::on_disabled_hover_ui", reason = "use apertrust_ui::Tip::disabled_tip" },
     { path = "egui::Response::on_hover_text_at_pointer", reason = "use apertrust_ui::Tip::tip_at_pointer" },
     { path = "egui::Response::on_hover_ui_at_pointer", reason = "use apertrust_ui::Tip::tip_at_pointer" },
+    { path = "egui::Context::set_cursor_icon", reason = "ask through apertrust_ui::pointer::request" },
+    { path = "egui::Context::set_cursor_image", reason = "ask through apertrust_ui::pointer::request" },
+    { path = "egui::Response::on_hover_cursor", reason = "ask through apertrust_ui::pointer::request" },
+    { path = "egui::Response::on_hover_and_drag_cursor", reason = "ask through apertrust_ui::pointer::request" },
     { path = "egui_kittest::Harness::builder", reason = "use apertrust_ui::testing::harness()" },
     { path = "egui_kittest::Harness::new_ui", reason = "use apertrust_ui::testing::harness().build_ui(…)" },
     { path = "egui_kittest::Harness::new_ui_state", reason = "use apertrust_ui::testing::harness().build_ui_state(…)" },

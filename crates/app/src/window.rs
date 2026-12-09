@@ -39,6 +39,7 @@ use std::time::Instant;
 use apertrust_display::{CaptionEvent, DoubleClick, HitMap, PixelRect, WindowButtons};
 use apertrust_ui::Theme;
 use apertrust_ui::components::{CaptionStyle, HitAreas};
+use apertrust_ui::pointer::{self, Pointer, Resize};
 use eframe::egui::{self, os::OperatingSystem};
 use eframe::egui_wgpu;
 
@@ -969,19 +970,19 @@ pub(crate) fn resize_direction(
     }
 }
 
-/// The cursor that says which way the window resizes.
-fn resize_cursor(way: egui::ResizeDirection) -> egui::CursorIcon {
-    use egui::{CursorIcon, ResizeDirection as Way};
-    match way {
-        Way::North => CursorIcon::ResizeNorth,
-        Way::South => CursorIcon::ResizeSouth,
-        Way::East => CursorIcon::ResizeEast,
-        Way::West => CursorIcon::ResizeWest,
-        Way::NorthEast => CursorIcon::ResizeNorthEast,
-        Way::SouthEast => CursorIcon::ResizeSouthEast,
-        Way::NorthWest => CursorIcon::ResizeNorthWest,
-        Way::SouthWest => CursorIcon::ResizeSouthWest,
-    }
+/// The pointer that says which way the window resizes.
+fn resize_pointer(way: egui::ResizeDirection) -> Pointer {
+    use egui::ResizeDirection as Way;
+    Pointer::Resize(match way {
+        Way::North => Resize::North,
+        Way::South => Resize::South,
+        Way::East => Resize::East,
+        Way::West => Resize::West,
+        Way::NorthEast => Resize::NorthEast,
+        Way::SouthEast => Resize::SouthEast,
+        Way::NorthWest => Resize::NorthWest,
+        Way::SouthWest => Resize::SouthWest,
+    })
 }
 
 /// Whether the window, as `viewport` describes it, can be resized from its edges: not
@@ -1038,7 +1039,7 @@ pub(crate) fn resize_hover(ctx: &egui::Context, band: f32) {
     if let (true, false, Some(at)) = (can, down, at)
         && let Some(way) = resize_direction(window, at, band)
     {
-        ctx.set_cursor_icon(resize_cursor(way));
+        pointer::request(ctx, resize_pointer(way));
     }
 }
 

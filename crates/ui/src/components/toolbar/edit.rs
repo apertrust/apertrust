@@ -25,8 +25,8 @@
 
 use egui::accesskit::{Action, ActionData, CustomAction, Orientation};
 use egui::{
-    Align2, Color32, CursorIcon, FontId, Id, Key, LayerId, Modifiers, Order, Pos2, Rect, Response,
-    Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Align2, Color32, FontId, Id, Key, LayerId, Modifiers, Order, Pos2, Rect, Response, Role, Sense,
+    Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::{
@@ -35,6 +35,7 @@ use super::{
 };
 use crate::Tip as _;
 use crate::components::{Button, CursorWell, focus_ring, keep_keys, menu_asked_of};
+use crate::pointer::{self, Pointer};
 use crate::touch::{self, Secondary};
 use crate::{Icon, theme, tr};
 
@@ -612,7 +613,7 @@ pub(super) fn show(
     for (at, item) in &items {
         if dragging.is_none() && !item.dragged() {
             if item.hovered() {
-                ctx.set_cursor_icon(CursorIcon::Grab);
+                pointer::request(&ctx, Pointer::Hand { closed: false });
             }
             let tip = edit.tips.get(*at).cloned().unwrap_or_default();
             let tip = if folded.get(*at).copied().unwrap_or(false) {
@@ -710,11 +711,14 @@ pub(super) fn show(
     // nearest gap, and a line says what a release does.
     if let (Some((from, grab)), Some(p)) = (kept.lifted, pointer) {
         let on_bar = bar.contains(p);
-        ctx.set_cursor_icon(if on_bar {
-            CursorIcon::Grabbing
-        } else {
-            CursorIcon::NoDrop
-        });
+        pointer::request(
+            &ctx,
+            if on_bar {
+                Pointer::Hand { closed: true }
+            } else {
+                Pointer::NoDrop
+            },
+        );
         let slot = &slots[from];
         let plate = plate_of(slot, 0.0);
         let lifted = Rect::from_min_size(p - grab, plate.size());

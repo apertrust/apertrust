@@ -82,9 +82,9 @@ use egui::epaint::Mesh;
 use egui::os::OperatingSystem;
 use egui::style::ScrollAnimation;
 use egui::{
-    Align2, Color32, CornerRadius, CursorIcon, Event, EventFilter, FontId, Key, Modifiers,
-    PointerButton, Pos2, Rangef, Rect, Response, Role, Sense, Stroke, TouchPhase, Ui, UiBuilder,
-    Vec2, WidgetInfo, pos2, vec2,
+    Align2, Color32, CornerRadius, Event, EventFilter, FontId, Key, Modifiers, PointerButton, Pos2,
+    Rangef, Rect, Response, Role, Sense, Stroke, TouchPhase, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
+    vec2,
 };
 
 use super::keep_keys;
@@ -96,6 +96,7 @@ use super::{
     focus_ring, focus_ring_centred, marker, paint_keep_marker, truncated, under_pointer,
 };
 use crate::Tip as _;
+use crate::pointer::{self, Pointer};
 use crate::touch;
 use crate::{Icon, Mode, Theme, theme, translator};
 
@@ -1079,7 +1080,10 @@ impl<'a> SliderRow<'a> {
         if let Some(value) = value
             && self.enabled
         {
-            value.on_hover_cursor(CursorIcon::Text).tip(tr.text(if mac {
+            if value.hovered() {
+                pointer::request(ui.ctx(), Pointer::Text);
+            }
+            value.tip(tr.text(if mac {
                 "slider-value-tip-mac"
             } else {
                 "slider-value-tip"

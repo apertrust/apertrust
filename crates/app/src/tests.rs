@@ -123,6 +123,7 @@ mod opening;
 mod panning;
 mod photo_opening;
 mod picker_settings;
+mod pointers;
 mod preset_rows;
 mod quitting;
 mod reveals;

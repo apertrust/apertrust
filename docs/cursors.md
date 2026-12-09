@@ -182,7 +182,7 @@ Pick has none: its picker's area is the live picker's, drawn while it is on. Eac
 - **A structure cursor's right-click** (decision 107, planned with Rotate and perspective's 0.2 follow-up): while Vertical, Horizontal or Rectangle is chosen, a right-click on the photo, or a long press on touch, puts that cursor's lines back at their starting positions, removing nothing, and the photo's menu does not open: the cursor's own gesture, an exception to decision 91's photo context menu and to AGENTS.md's rule that a tool takes no right-click, as Crop's frame reset is its cursor's.
 - **Crop's right-click** (decision 124): while Crop's frame is on, a right-click on the photo, inside the frame or outside it, resets the frame, the app sending it as a drag of no length, and the photo's menu does not open; during a drag it does nothing.
 
-**The pointer** over the photo, a `Pointer` each, asked for by its meaning through `apertrust_ui::pointer`: the system's shape where it has one, Apertrust's art where none fits ([gui.md, Pointers](gui.md#pointers), decision 130, planned). Built: each as its system shape, set where it is used.
+**The pointer** over the photo, a `Pointer` each, asked for by its meaning through `apertrust_ui::pointer`: the system's shape where it has one, Apertrust's art where none fits ([gui.md, Pointers](gui.md#pointers), decision 130). Built: each as its system shape, asked for through `apertrust_ui::pointer::request`; the art is planned.
 
 | Cursor | Pointer |
 | --- | --- |
@@ -326,7 +326,7 @@ Nothing new: a cursor is interface state, and its gestures send the commands the
 | A picker cursor's `On`, sent as its button's is | `App::follow_chosen_cursor`, through `Change::PhotoMode` |
 | The gestures and the pointer over the photo | Pan's the Viewer's (`pan_photo`); a picker's, its crosshair and badge included, in `pickers.rs` |
 | The overlay's badge, the fallback, and the area's label | `apertrust-ui`'s `overlay` (`Overlay::mark_label`, `icon` and `badge`), drawn by `pickers.rs` |
-| Every pointer a cursor asks for, by its meaning, and the badge in the pointer | `apertrust_ui::pointer`, set once a frame by the app's `pointers.rs` (decision 130, planned) |
+| Every pointer a cursor asks for, by its meaning, and the badge in the pointer | `apertrust_ui::pointer`, settled once a frame by the app's `pointers.rs` (decision 130; art planned) |
 | The cursor actions | The app's actions, generated as tools' actions are (`actions::registry::cursor_actions`) |
 | `[cursors.<group>]` | `data/settings.schema.toml` |
 

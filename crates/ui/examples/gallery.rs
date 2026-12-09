@@ -48,5 +48,6 @@ impl eframe::App for App {
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| self.gallery.show(ui));
         });
+        apertrust_ui::pointer::finish(ui.ctx());
     }
 }

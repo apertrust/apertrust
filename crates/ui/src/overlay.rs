@@ -34,7 +34,7 @@ use egui::{
 };
 
 use crate::components::focus_shows;
-use crate::{Icon, Theme};
+use crate::{Icon, Theme, pointer};
 
 /// How a mark is drawn (`docs/gui.md`, the three weights).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -306,19 +306,17 @@ fn label_place(near: Near, size: Vec2, shown: Rect, gaps: Gaps) -> Rect {
 
 /// Where the pointer's badge, `size` points square, goes by `pointer`: `offset` below and
 /// right of it, or on its other side across or down where that would leave `shown`
-/// ([`Overlay::badge`]).
+/// ([`Overlay::badge`]; the quadrant is [`pointer::side`]'s).
 fn badge_place(pointer: Pos2, size: f32, offset: f32, shown: Rect) -> Rect {
-    let one = |at: f32, end: f32| {
-        if at + offset + size <= end {
+    let side = pointer::side(pointer, offset + size, shown);
+    let one = |at: f32, after: bool| {
+        if after {
             at + offset
         } else {
             at - offset - size
         }
     };
-    let min = pos2(
-        one(pointer.x, shown.right()),
-        one(pointer.y, shown.bottom()),
-    );
+    let min = pos2(one(pointer.x, side.to_end()), one(pointer.y, side.below()));
     Rect::from_min_size(min, Vec2::splat(size))
 }
 
@@ -595,6 +593,12 @@ impl<'a> Overlay<'a> {
         let c = &self.t.colors;
         icon.paint_stroked(self.painter, rect, c.overlay_halo, halo);
         icon.paint_stroked(self.painter, rect, c.overlay_line, line);
+    }
+
+    /// The quadrant of `pointer` the badge goes in over `shown` ([`Overlay::badge`]'s), for
+    /// the pointer's own badge to flip as the overlay's does (`pointer::side`).
+    pub fn badge_side(theme: &Theme, pointer: Pos2, shown: Rect) -> pointer::Side {
+        pointer::side(pointer, theme.text.small + theme.spacing.l, shown)
     }
 
     /// The pointer's badge while a picker is on (`docs/pickers.md`, On the photo): `icon`,
