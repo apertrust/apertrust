@@ -15,14 +15,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! How a render is submitted (decision 112; `docs/engine.md`, The live frame in bounded
-//! submissions): whole, or in chunks of bounded GPU time with at most two in flight, or
-//! in parts a job submits one a step.
+//! submissions): whole, or in chunks of bounded GPU time with at most two in flight, a
+//! pass longer than the bound cut into row strips where it can be, or in parts a job
+//! submits one a step.
 
 use std::collections::VecDeque;
 use std::ops::Range;
 
 use super::*;
-use crate::compute::{ComputeError, Done, WORKGROUP};
+use crate::compute::{ComputeError, Done, Timings, WORKGROUP};
 use crate::gpu::GpuContext;
 
 /// The GPU time a live render's submission takes at most, in milliseconds, by the
@@ -34,10 +35,11 @@ pub const CHUNK_BOUND: f64 = 12.0;
 /// invocations (decision 112): about what a slow GPU takes for a pass that does a little
 /// work at each pixel, so a new plan's first render groups its passes by their size,
 /// where a pass a chunk of its own would make a plan of thousands of small tiles thousands
-/// of submissions. The estimate only places the chunks' boundaries, which a render fixes
-/// before it submits any pass, so a pass that runs longer than it does not end its chunk
-/// early and the chunk can pass the bound. The render after has the pass's measured time
-/// where the device has timestamp queries, and the estimate again where it has none.
+/// of submissions. The estimate only places the chunks' boundaries and a pass's row
+/// strips, which a render fixes before it submits any pass, so a pass that runs longer
+/// than it does not end its chunk early and the chunk can pass the bound. The render after
+/// has the pass's measured time where the device has timestamp queries, and the estimate
+/// again where it has none.
 pub const UNTIMED_MS_PER_MPIXEL: f64 = 4.0;
 
 /// The time [`UNTIMED_MS_PER_MPIXEL`] gives a pass that dispatches `workgroups`
@@ -46,6 +48,10 @@ pub fn untimed_ms(workgroups: u64) -> f64 {
     let invocations = workgroups * u64::from(WORKGROUP) * u64::from(WORKGROUP);
     invocations as f64 / 1e6 * UNTIMED_MS_PER_MPIXEL
 }
+
+/// The most row strips a live render cuts one pass into (decision 112): a pass longer than
+/// this many bounds, as on a software GPU, runs in strips longer than the bound.
+pub const MOST_STRIPS: u32 = 16;
 
 /// How [`Pipeline::render`] submits a render's passes (decision 112).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -106,6 +112,302 @@ pub fn chunks(times: &[Option<f64>], bound: f64) -> Vec<Range<usize>> {
         chunks.push(first..times.len());
     }
     chunks
+}
+
+/// The row strips a live render cuts a pass into (decision 112), each as the first of the
+/// pass's `rows` of invocations it runs and how many: where the pass's GPU time, `time`,
+/// passes `bound`, as few strips as keep each within it by its share of the rows, each a
+/// multiple of `granularity` rows but the last, at most [`MOST_STRIPS`]. None where
+/// the pass stays whole: with no time, within the bound, or with rows for one strip only.
+pub fn strip_rows(time: Option<f64>, bound: f64, rows: u32, granularity: u32) -> Vec<[u32; 2]> {
+    let Some(time) = time.filter(|&time| time > bound) else {
+        return Vec::new();
+    };
+    let granularity = granularity.max(1);
+    let granules = rows.div_ceil(granularity);
+    let most = granules.min(MOST_STRIPS);
+    // Each strip's rows for `n` strips, in whole granules.
+    let height = |n: u32| granules.div_ceil(n) * granularity;
+    let within = |n: u32| time * f64::from(height(n).min(rows)) / f64::from(rows) <= bound;
+    let n = (2..=most).find(|&n| within(n)).unwrap_or(most);
+    if n < 2 {
+        return Vec::new();
+    }
+    let height = height(n);
+    (0..rows)
+        .step_by(height as usize)
+        .map(|first| [first, height.min(rows - first)])
+        .collect()
+}
+
+/// A pass a render runs, as its chunks are planned (decision 112): its last GPU time, or
+/// the one its size gives it, and, where it can be cut into row strips, dispatched whole,
+/// its rows of invocations and the multiple of them its strips keep.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Timed {
+    pub(super) time: Option<f64>,
+    pub(super) rows: Option<[u32; 2]>,
+}
+
+/// What a render's chunks are cut between (decision 112): a pass, all its dispatches in
+/// one compute pass, or one of the row strips a live render cuts it into, each its own
+/// compute pass with a timestamp slot of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Unit {
+    /// The pass, by its place among those the render runs.
+    pub(super) at: usize,
+    /// Its strip; `None` for the whole pass.
+    pub(super) strip: Option<Cut>,
+}
+
+/// One of the row strips a pass is cut into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Cut {
+    /// Its place among the pass's strips, and how many it takes.
+    pub(super) index: usize,
+    pub(super) of: usize,
+    /// The first of the pass's rows of invocations it runs, and how many.
+    pub(super) rows: [u32; 2],
+}
+
+impl Unit {
+    /// Each of the `passes` a render runs whole, in order.
+    pub(super) fn whole(passes: usize) -> Vec<Self> {
+        (0..passes).map(|at| Self { at, strip: None }).collect()
+    }
+
+    /// Whether it is its pass's first: the whole pass, or its first strip.
+    pub(super) fn begins(self) -> bool {
+        self.strip.is_none_or(|cut| cut.index == 0)
+    }
+
+    /// Whether it is its pass's last: the whole pass, or its last strip.
+    pub(super) fn ends(self) -> bool {
+        self.strip.is_none_or(|cut| cut.index + 1 == cut.of)
+    }
+}
+
+/// The units a render of `passes` is cut between within `bound`, in order, and each one's
+/// time (decision 112): each pass whole, but one whose time passes the bound and that
+/// can be cut into row strips, cut into them ([`strip_rows`]), each strip with its share
+/// of the pass's time by its rows, while they fit in `slots` units, a timestamp slot
+/// each: a pass whose strips would take more stays whole. A pure function of the times,
+/// the bound and the slots, as [`chunks`](fn@chunks) is, which cuts the units into
+/// chunks.
+pub(super) fn units(passes: &[Timed], bound: f64, slots: usize) -> (Vec<Unit>, Vec<Option<f64>>) {
+    let (mut units, mut times) = (Vec::new(), Vec::new());
+    for (at, pass) in passes.iter().enumerate() {
+        let rows = (pass.rows)
+            .map(|[rows, granularity]| strip_rows(pass.time, bound, rows, granularity))
+            .unwrap_or_default();
+        // The units so far, this pass's strips and a unit for each pass after it.
+        let fits = units.len() + rows.len() + (passes.len() - at - 1) <= slots;
+        if rows.is_empty() || !fits {
+            units.push(Unit { at, strip: None });
+            times.push(pass.time);
+            continue;
+        }
+        let height: u32 = rows.iter().map(|&[_, count]| count).sum();
+        for (index, &strip) in rows.iter().enumerate() {
+            let of = rows.len();
+            units.push(Unit {
+                at,
+                strip: Some(Cut {
+                    index,
+                    of,
+                    rows: strip,
+                }),
+            });
+            let share = f64::from(strip[1]) / f64::from(height);
+            times.push(pass.time.map(|time| time * share));
+        }
+    }
+    (units, times)
+}
+
+/// One of the row strips a live render cuts a pass into ([`strip_rows`]): made the first
+/// time and kept while the pass is cut into the same rows, its uniforms written from the
+/// plan as it is at each render; dropped where the pass's dispatches change size.
+pub(super) struct Strip {
+    /// The first of the pass's rows of invocations it runs, and how many.
+    pub(super) rows: [u32; 2],
+    pub(super) dispatch: CompiledDispatch,
+}
+
+impl Pipeline {
+    /// What a render of the compiled passes `run` is cut between, in order, and each one's
+    /// GPU time by the last render's ([`units`](fn@units)), a pass with no time yet taking
+    /// the one its size gives it ([`untimed_ms`]): under a bound, a pass whose time passes
+    /// it, that can run in row strips and that the plan dispatches whole, cut into row
+    /// strips, each its own compute pass binding its images whole, as the pass does, with
+    /// its own rows in its header, so it computes what the pass computes there (decision
+    /// 14). A pass that binds a window of an image stays as the plan has it: one in strips
+    /// on a GPU that binds less, keeping the plan's, and a tile's copy of the rows it
+    /// needs. A pass stays whole where its strips would take more timestamp slots than the
+    /// timer has left.
+    pub(super) fn units(
+        &mut self,
+        gpu: &GpuContext,
+        run: &[usize],
+    ) -> (Vec<Unit>, Vec<Option<f64>>) {
+        let timed: Vec<Timed> = (run.iter())
+            .map(|&pass| {
+                let compiled = &self.passes[pass];
+                let op = &self.plan.operations[compiled.op];
+                let planned = &op.passes[compiled.index];
+                // Dispatched once, binding its images whole, as each strip binds them.
+                let rows = match (planned.strips, op.dispatches[compiled.index].as_slice()) {
+                    (Some(strips), [whole]) if whole.input.is_none() && whole.output.is_none() => {
+                        Some([whole.rows[1], strips.granularity])
+                    }
+                    _ => None,
+                };
+                // A pass with no time yet, as in a new plan's first render or on a device
+                // without timestamp queries, takes the time its size gives it.
+                Timed {
+                    time: self.times[pass].or_else(|| Some(compiled.untimed_ms())),
+                    rows,
+                }
+            })
+            .collect();
+        let whole = || {
+            let times = timed.iter().map(|pass| pass.time).collect();
+            (Unit::whole(run.len()), times)
+        };
+        let Chunking::Bounded(bound) = self.chunking else {
+            return whole();
+        };
+        let slots = (self.timer.as_ref()).map_or(usize::MAX, |timer| timer.slots() as usize);
+        let (cut, times) = units(&timed, bound, slots);
+        for (at, &pass) in run.iter().enumerate() {
+            let rows: Vec<[u32; 2]> = (cut.iter())
+                .filter(|unit| unit.at == at)
+                .filter_map(|unit| unit.strip.map(|cut| cut.rows))
+                .collect();
+            if !rows.is_empty() {
+                self.make_strips(gpu, pass, &rows);
+            }
+        }
+        (cut, times)
+    }
+
+    /// Makes compiled pass `pass`'s strips of `rows` where it has none of them, or writes
+    /// the plan's uniforms into those it has, a slider having moved since.
+    fn make_strips(&mut self, gpu: &GpuContext, pass: usize, rows: &[[u32; 2]]) {
+        let Self {
+            plan,
+            input,
+            work,
+            scratch,
+            kernels,
+            passes,
+            ..
+        } = self;
+        let compiled = &mut passes[pass];
+        let op = &plan.operations[compiled.op];
+        let planned = &op.passes[compiled.index];
+        let dispatch = |rows: [u32; 2]| Dispatch {
+            rows,
+            input: None,
+            output: None,
+        };
+        if compiled
+            .strips
+            .iter()
+            .map(|strip| strip.rows)
+            .eq(rows.iter().copied())
+        {
+            for strip in &compiled.strips {
+                let block = uniform_block(op, compiled.index, &dispatch(strip.rows));
+                gpu.queue.write_buffer(&strip.dispatch.uniform, 0, &block);
+            }
+            return;
+        }
+        let image = |buffer: Buffer| match buffer {
+            Buffer::Input => &*input,
+            Buffer::Work(index) => &work[index],
+        };
+        let resources = Resources {
+            input: image(op.input).buffer(),
+            output: image(op.output).buffer(),
+            full_resolution: op.full_resolution.map(|buffer| image(buffer).buffer()),
+            tables: &compiled.tables,
+            scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
+            readout: None,
+            places: None,
+        };
+        let strips = (rows.iter())
+            .map(|&rows| {
+                let dispatch = dispatch(rows);
+                let uniform = gpu
+                    .device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some(compiled.label),
+                        contents: &uniform_block(op, compiled.index, &dispatch),
+                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    });
+                let bind_group = bind_group(
+                    gpu,
+                    &kernels.compiled[compiled.kernel],
+                    compiled.label,
+                    planned,
+                    &dispatch,
+                    &uniform,
+                    &resources,
+                );
+                let workgroups = workgroups(op, planned, &dispatch);
+                Strip {
+                    rows,
+                    dispatch: CompiledDispatch {
+                        uniform,
+                        bind_group,
+                        workgroups,
+                    },
+                }
+            })
+            .collect();
+        compiled.strips = strips;
+    }
+}
+
+/// How a render was submitted, for its perf line (decision 112).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Chunked {
+    pub(super) chunks: usize,
+    /// The longest chunk's GPU time in milliseconds; NaN without timestamp queries.
+    pub(super) longest: f64,
+    /// The passes it cut into row strips, and their strips.
+    pub(super) cut: usize,
+    pub(super) strips: usize,
+}
+
+impl Chunked {
+    /// A render whose timestamp slots held the passes `slots`, by their places, cut into
+    /// `chunks` over the slots, and timed `by_slot`.
+    pub(super) fn of(slots: &[usize], chunks: &[Range<usize>], by_slot: &Timings) -> Self {
+        let longest = (chunks.iter())
+            .map(|chunk| {
+                (by_slot.passes[chunk.clone()].iter())
+                    .map(|(_, ms)| ms)
+                    .sum()
+            })
+            .fold(f64::NAN, f64::max);
+        // A pass in strips takes a slot a strip, its slots one after another.
+        let mut runs: Vec<usize> = Vec::new();
+        for (i, &at) in slots.iter().enumerate() {
+            match runs.last_mut() {
+                Some(count) if slots[i - 1] == at => *count += 1,
+                _ => runs.push(1),
+            }
+        }
+        let cut: Vec<usize> = runs.into_iter().filter(|&count| count > 1).collect();
+        Self {
+            chunks: chunks.len(),
+            longest,
+            cut: cut.len(),
+            strips: cut.iter().sum(),
+        }
+    }
 }
 
 /// The live frame's chunks submitted and not yet seen done, oldest first, at most two

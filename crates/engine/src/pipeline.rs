@@ -42,9 +42,11 @@ pub(crate) use builder::bound_scratch;
 use builder::{AtSize, AxisAt, Planning, build, resample_place};
 #[cfg(test)]
 use builder::{full_resolution_part, row_bytes};
-pub use chunks::{CHUNK_BOUND, Chunking, UNTIMED_MS_PER_MPIXEL, chunks, untimed_ms};
+pub use chunks::{
+    CHUNK_BOUND, Chunking, MOST_STRIPS, UNTIMED_MS_PER_MPIXEL, chunks, strip_rows, untimed_ms,
+};
+use chunks::{Chunked, Part, Strip, TOUCH, Touched, Unit};
 pub(crate) use chunks::{InFlight, Parts};
-use chunks::{Part, TOUCH, Touched};
 pub(crate) use describe::mebibytes;
 use describe::{MESSAGE, count, describe, log, log_full_resolution, pack, pass_lines};
 #[cfg(test)]
@@ -299,6 +301,9 @@ pub struct Pipeline {
     chunking: Chunking,
     /// The submissions [`Self::render`] took last.
     chunks: usize,
+    /// The passes [`Self::render`] cut into row strips last, each with its strips'
+    /// count, in order (decision 112).
+    cut: Vec<(&'static str, usize)>,
     /// For a test: the next render cut before each pass, and this called once its first
     /// chunk is submitted, before the next.
     #[cfg(test)]
@@ -341,6 +346,9 @@ struct CompiledPass {
     tables: Vec<wgpu::Buffer>,
     /// One per dispatch: the whole pass, or each of its row strips.
     dispatches: Vec<CompiledDispatch>,
+    /// The row strips a live render cuts it into, where its time passes the bound
+    /// (decision 112): none until one does.
+    strips: Vec<Strip>,
 }
 
 struct CompiledDispatch {
@@ -390,9 +398,13 @@ pub(crate) struct Recording {
     first: usize,
     runs: Vec<bool>,
     names: Vec<&'static str>,
+    /// Each timestamp slot's pass, by its place among `names`: one slot a pass, or one a
+    /// row strip of a pass cut into strips (decision 112).
+    slots: Vec<usize>,
     copied: Option<wgpu::Buffer>,
     start: Instant,
-    chunks: usize,
+    /// Its chunks, as ranges over `slots`.
+    chunks: Vec<Range<usize>>,
 }
 
 /// A tool's colour picker's measurement at its operation in a live render (decision
@@ -715,6 +727,7 @@ impl Pipeline {
                     kernel,
                     tables,
                     dispatches,
+                    strips: Vec::new(),
                 });
             }
         }
@@ -728,8 +741,14 @@ impl Pipeline {
             &counted,
         )
         .await?;
-        let timer = GpuTimer::new(gpu, passes.len() as u32)
-            .filter(|timer| timer.slots() as usize >= passes.len());
+        // A slot a pass, and room for the row strips a live render cuts those that take
+        // them into (decision 112).
+        let strips = (plan.passes())
+            .filter(|(_, pass)| pass.strips.is_some())
+            .count();
+        let slots = passes.len() + strips * (MOST_STRIPS as usize - 1);
+        let timer =
+            GpuTimer::new(gpu, slots as u32).filter(|timer| timer.slots() as usize >= passes.len());
         // The plan's kernels that an earlier plan compiled.
         let mut reused: Vec<usize> = passes
             .iter()
@@ -756,6 +775,7 @@ impl Pipeline {
             times: vec![None; passes.len()],
             chunking: Chunking::of(&plan.pipe),
             chunks: 0,
+            cut: Vec::new(),
             #[cfg(test)]
             hold: None,
             #[cfg(test)]
@@ -815,6 +835,7 @@ impl Pipeline {
             times: _,
             chunking: _,
             chunks: _,
+            cut: _,
             #[cfg(test)]
                 hold: _,
             #[cfg(test)]
@@ -1051,6 +1072,7 @@ impl Pipeline {
         {
             if !compiled.keeps_time(op, after, dispatches) {
                 *time = None;
+                compiled.strips.clear();
             }
             for ((buffer, table), previous) in compiled
                 .tables
@@ -1200,7 +1222,8 @@ impl Pipeline {
         let start = Instant::now();
         let (submitted, copies) = self.begin();
         let run = ran(&submitted.runs);
-        let chunks = self.chunks_of(&run);
+        let (units, times) = self.units(gpu, &run);
+        let chunks = self.chunks_of(&times);
         let (mut probe, mut probed) = (probe, false);
         let mut then = Some(then);
         let mut copied = None;
@@ -1208,10 +1231,10 @@ impl Pipeline {
         self.turns.clear();
         for (index, chunk) in chunks.iter().enumerate() {
             let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            let passes = chunk.clone();
-            probed |= self.record_passes(&mut encoder, &run, passes, copies, true, &mut probe);
+            let (record, slots) = (chunk.clone(), units.len() as u32);
+            probed |=
+                self.record_passes(&mut encoder, &run, &units, record, copies, true, &mut probe);
             if index + 1 == chunks.len() {
-                let slots = run.len() as u32;
                 copied =
                     (self.timer.as_ref()).map(|timer| timer.copy_out(gpu, &mut encoder, slots));
                 if let Some(then) = then.take() {
@@ -1222,13 +1245,26 @@ impl Pipeline {
             flight.submit(gpu, encoder.finish())?;
             #[cfg(test)]
             self.turns.push(gpu.gate.turns());
-            self.settle_chunk(&submitted, chunk.clone());
+            // The passes it finishes, and whether it ends inside one, between its strips.
+            // A render of no passes is one empty chunk.
+            let place = |unit: Option<&Unit>| unit.map_or(run.len(), |unit| unit.at);
+            let next = units.get(chunk.end);
+            let passes = place(units.get(chunk.start))..place(next);
+            self.settle_chunk(&submitted, passes, next.is_some_and(|unit| !unit.begins()));
             #[cfg(test)]
             if let Some(hold) = self.hold.take() {
                 hold();
             }
         }
         self.chunks = chunks.len();
+        self.cut = (units.iter())
+            .filter_map(|unit| {
+                unit.strip
+                    .filter(|cut| cut.index == 0)
+                    .map(|cut| (unit, cut))
+            })
+            .map(|(unit, cut)| (self.passes[run[unit.at]].label, cut.of))
+            .collect();
         let ops: Vec<usize> = run.iter().map(|&pass| self.passes[pass].op).collect();
         self.readouts_recorded(|op| ops.contains(&op));
         let Submitted {
@@ -1238,9 +1274,10 @@ impl Pipeline {
             first,
             runs,
             names,
+            slots: units.iter().map(|unit| unit.at).collect(),
             copied,
             start,
-            chunks: chunks.len(),
+            chunks,
         };
         Ok((recording, probed))
     }
@@ -1258,6 +1295,19 @@ impl Pipeline {
         self.chunks
     }
 
+    /// The row strips [`Self::render`] cut its passes into last, those longer than the
+    /// bound that can run in them (decision 112); none for a pass it ran whole.
+    pub fn strips(&self) -> usize {
+        self.cut.iter().map(|&(_, strips)| strips).sum()
+    }
+
+    /// The passes [`Self::render`] cut into row strips last, by their labels (the
+    /// operation's id for a `main` entry point, else the entry point's name), each with its
+    /// strips' count, in order (decision 112).
+    pub fn cut(&self) -> &[(&'static str, usize)] {
+        &self.cut
+    }
+
     /// For a test: the submit gate's turns the chunks of the last render took, in order,
     /// each counted once its chunk is submitted.
     #[cfg(test)]
@@ -1265,33 +1315,27 @@ impl Pipeline {
         &self.turns
     }
 
-    /// For a test: the next render cut before each pass, and `hold` called once its first
-    /// chunk is submitted, before the next is.
+    /// For a test: the next render cut before each pass and each row strip, and `hold`
+    /// called once its first chunk is submitted, before the next is.
     #[cfg(test)]
     pub(crate) fn hold_chunks(&mut self, hold: impl FnOnce() + Send + 'static) {
         self.hold = Some(Box::new(hold));
     }
 
-    /// The chunks a render of the compiled passes `run` takes, in order, as ranges over
-    /// `run`: at least one, the last for the timestamps and what follows the passes.
-    fn chunks_of(&self, run: &[usize]) -> Vec<Range<usize>> {
+    /// The chunks a render of units whose last GPU times are `times` takes, in order, as
+    /// ranges over them ([`Self::units`]): at least one, the last for the timestamps and
+    /// what follows the passes.
+    fn chunks_of(&self, times: &[Option<f64>]) -> Vec<Range<usize>> {
         #[cfg(test)]
-        if self.hold.is_some() && !run.is_empty() {
-            return (0..run.len()).map(|pass| pass..pass + 1).collect();
+        if self.hold.is_some() && !times.is_empty() {
+            return (0..times.len()).map(|unit| unit..unit + 1).collect();
         }
         let cut = match self.chunking {
             Chunking::Whole => Vec::new(),
-            Chunking::Bounded(bound) => {
-                // A pass with no time yet, as in a new plan's first render or on a device
-                // without timestamp queries, takes the time its size gives it.
-                let times: Vec<Option<f64>> = (run.iter())
-                    .map(|&pass| self.times[pass].or_else(|| Some(self.passes[pass].untimed_ms())))
-                    .collect();
-                chunks(&times, bound)
-            }
+            Chunking::Bounded(bound) => chunks(times, bound),
         };
         if cut.is_empty() {
-            return std::iter::once(0..run.len()).collect();
+            return std::iter::once(0..times.len()).collect();
         }
         cut
     }
@@ -1375,14 +1419,26 @@ impl Pipeline {
             first,
             runs,
             names,
+            slots,
             copied,
             start,
             chunks,
         } = recording;
         let ticks = self.timer.as_ref().zip(copied.as_ref());
-        let timings = Timings::read(gpu, ticks, &names, start)?;
+        let named: Vec<&'static str> = slots.iter().map(|&at| names[at]).collect();
+        let by_slot = Timings::read(gpu, ticks, &named, start)?;
+        // A pass cut into row strips takes the sum of theirs.
+        let mut passes: Vec<(&'static str, f64)> = names.iter().map(|&name| (name, 0.0)).collect();
+        for (&at, &(_, ms)) in slots.iter().zip(&by_slot.passes) {
+            passes[at].1 += ms;
+        }
+        let timings = Timings {
+            passes,
+            wall_ms: by_slot.wall_ms,
+        };
         self.keep_times(&ran(&runs), &timings);
-        self.log_render(first, &runs, &names, &timings, chunks);
+        let chunked = Chunked::of(&slots, &chunks, &by_slot);
+        self.log_render(first, &runs, &names, &timings, &chunked);
         Ok(timings)
     }
 
@@ -1517,8 +1573,9 @@ impl Pipeline {
     ) -> (Submitted, bool) {
         let (mut submitted, copies) = self.begin();
         let run = ran(&submitted.runs);
+        let units = Unit::whole(run.len());
         let passes = 0..run.len();
-        let probed = self.record_passes(encoder, &run, passes, copies, timed, &mut probe);
+        let probed = self.record_passes(encoder, &run, &units, passes, copies, timed, &mut probe);
         submitted.copied = (self.timer.as_ref())
             .filter(|_| timed)
             .map(|timer| timer.copy_out(gpu, encoder, run.len() as u32));
@@ -1567,27 +1624,35 @@ impl Pipeline {
         (submitted, Copies { restore, capture })
     }
 
-    /// Records the passes `run[passes]`, `run` the compiled passes a render runs, in order:
-    /// each operation's input first restored from the edit cache or captured into it as
-    /// `copies` asks, before its first pass; the timestamps, each in the slot of its pass's
-    /// place in `run`, where `timed` and the device has them; and `probe`, taking it, right
-    /// after its operation's last pass. Whether `probe` was recorded. A range ending inside
-    /// an operation, a chunk's (decision 112), leaves its copies to the first range and its
-    /// probe to the last.
+    /// Records the units `units[record]` of the compiled passes `run` a render runs, in
+    /// order, each a pass or one of its row strips: each operation's input first restored
+    /// from the edit cache or captured into it as `copies` asks, before its first pass; the
+    /// timestamps, each in the slot of its unit's place in `units`, where `timed` and the
+    /// device has them; and `probe`, taking it, right after its operation's last pass.
+    /// Whether `probe` was recorded. A range ending inside an operation or a pass, a
+    /// chunk's (decision 112), leaves its copies to the first range and its probe to the
+    /// last.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a render's recording and its range"
+    )]
     fn record_passes(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         run: &[usize],
-        passes: Range<usize>,
+        units: &[Unit],
+        record: Range<usize>,
         copies: Copies,
         timed: bool,
         probe: &mut Option<Probe>,
     ) -> bool {
         let mut probed = false;
         let op = |at: usize| self.passes[run[at]].op;
-        for at in passes {
+        for slot in record {
+            let unit = units[slot];
+            let at = unit.at;
             let pass = &self.passes[run[at]];
-            if at == 0 || op(at - 1) != pass.op {
+            if unit.begins() && (at == 0 || op(at - 1) != pass.op) {
                 let input = self.image(self.plan.operations[pass.op].input).buffer();
                 let edit = self.edit.as_ref().map(|edit| edit.buffer.buffer());
                 if let (Some(edit), true) = (edit, copies.restore == Some(pass.op)) {
@@ -1597,20 +1662,24 @@ impl Pipeline {
                     encoder.copy_buffer_to_buffer(input, 0, edit, 0, input.size());
                 }
             }
-            let slot = at as u32;
             let timer = self.timer.as_ref().filter(|_| timed);
             let mut compute = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some(pass.label),
-                timestamp_writes: timer.map(|timer| timer.writes(slot)),
+                timestamp_writes: timer.map(|timer| timer.writes(slot as u32)),
             });
             compute.set_pipeline(self.kernels.compiled[pass.kernel].pipeline());
-            // A pass in row strips dispatches once per strip, in the same compute pass.
-            for dispatch in &pass.dispatches {
+            // A pass the plan runs in row strips dispatches once per strip, in the same
+            // compute pass; one a live render cuts into strips, one strip a unit.
+            let dispatches = match unit.strip {
+                None => pass.dispatches.iter().collect(),
+                Some(cut) => vec![&pass.strips[cut.index].dispatch],
+            };
+            for dispatch in dispatches {
                 compute.set_bind_group(0, &dispatch.bind_group, &[]);
                 compute.dispatch_workgroups(dispatch.workgroups.0, dispatch.workgroups.1, 1);
             }
             drop(compute);
-            if at + 1 == run.len() || op(at + 1) != pass.op {
+            if unit.ends() && (at + 1 == run.len() || op(at + 1) != pass.op) {
                 probed |= self.measure(encoder, pass.op, probe);
                 self.record_readouts(encoder, pass.op, false);
             }
@@ -1749,7 +1818,9 @@ impl Pipeline {
             capture: copies.capture.filter(|_| output),
         };
         let run = ran(&runs);
-        self.record_passes(&mut encoder, &run, 0..run.len(), copies, false, &mut None);
+        let units = Unit::whole(run.len());
+        let passes = 0..run.len();
+        self.record_passes(&mut encoder, &run, &units, passes, copies, false, &mut None);
         let mut ops: Vec<usize> = run.iter().map(|&pass| self.passes[pass].op).collect();
         if counts && !ops.contains(&op) {
             // No pass of `op` ran to record them after.
@@ -1940,16 +2011,17 @@ impl Pipeline {
     /// leaves them.
     fn settle(&mut self, submitted: &Submitted) {
         let passes = submitted.runs.iter().filter(|&&runs| runs).count();
-        self.settle_chunk(submitted, 0..passes);
+        self.settle_chunk(submitted, 0..passes, false);
     }
 
     /// Takes the cache points, the edit cache and the scratch's results as the chunk of
     /// `submitted` that runs the passes `passes`, a range over those it runs, leaves them
-    /// (decision 112): what the chunk finishes, from `first` on for the first chunk, as
+    /// (decision 112), the pass at its end begun where it ends `inside` it, between its
+    /// row strips: what the chunk finishes, from `first` on for the first chunk, as
     /// written, the operations it runs no pass of among them; an operation it begins and a
     /// later chunk finishes as holding nothing, until then; the edit cache once the chunk
     /// has its capture. The last chunk takes the render as rendered.
-    fn settle_chunk(&mut self, submitted: &Submitted, passes: Range<usize>) {
+    fn settle_chunk(&mut self, submitted: &Submitted, passes: Range<usize>, inside: bool) {
         let Submitted {
             keys,
             first,
@@ -1968,7 +2040,7 @@ impl Pipeline {
             finished(passes.start)
         };
         let to = finished(passes.end);
-        let begun = (!last && passes.end > 0 && op(passes.end - 1) == op(passes.end))
+        let begun = (!last && (inside || (passes.end > 0 && op(passes.end - 1) == op(passes.end))))
             .then(|| op(passes.end));
         // The capture's copy comes before its operation's first pass.
         let captured = capture.filter(|&at| {
@@ -2001,15 +2073,16 @@ impl Pipeline {
     }
 
     /// The perf domain's lines for a render from operation `first` that ran the passes
-    /// `runs` marks, `names`, in `timings`, in `chunks` submissions (decision 112), named
-    /// where more than one.
+    /// `runs` marks, `names`, in `timings`, submitted as `chunked` says (decision 112):
+    /// its chunks where more than one, with the longest's GPU time, and the passes it cut
+    /// into row strips.
     fn log_render(
         &self,
         first: usize,
         runs: &[bool],
         names: &[&str],
         timings: &Timings,
-        chunks: usize,
+        chunked: &Chunked,
     ) {
         let from = self
             .plan
@@ -2036,8 +2109,21 @@ impl Pipeline {
                 format!(", GPU: {gpu_ms:.1} ms")
             }
         );
+        let Chunked {
+            chunks,
+            longest,
+            cut,
+            strips,
+        } = *chunked;
         if chunks > 1 {
             rendered.push_str(&format!(", {}", count(chunks, "chunk", "chunks")));
+            if !longest.is_nan() {
+                rendered.push_str(&format!(", longest {longest:.1} ms"));
+            }
+        }
+        if cut > 0 {
+            let passes = count(cut, "pass", "passes");
+            rendered.push_str(&format!(", {passes} in {strips} strips"));
         }
         // Named when they fit the line (decision 44), otherwise counted, and named at
         // trace level.

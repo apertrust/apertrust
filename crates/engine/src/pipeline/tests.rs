@@ -20,6 +20,7 @@ use apertrust_plugin::{
     Scratch, Slot, Stage, Strips, Value,
 };
 
+use super::chunks::{Timed, units};
 use super::*;
 use crate::testing::gpu;
 
@@ -142,6 +143,204 @@ fn every_pass_is_in_exactly_one_chunk_in_order() {
             }
         }
     }
+}
+
+/// A pass past the bound is cut into as few row strips as keep each within it by its
+/// share of the rows, whole granules each but the last, at most [`MOST_STRIPS`] or a
+/// strip a granule; one that cannot pass the bound, or has rows for one strip only,
+/// stays whole (decision 112).
+#[test]
+fn a_pass_past_the_bound_is_cut_into_row_strips_within_it() {
+    // Its time, the bound, its rows of invocations and their granularity.
+    let cut = [
+        (44.0, 12.0, 6336, 1),
+        (13.0, 12.0, 6335, 1),
+        (17.9, 12.0, 2112, 1),
+        (27.5, 12.0, 1584, 16),
+        (40.0, 4.0, 6336, 1),
+        (12.5, 12.0, 33, 16),
+        (1000.0, 12.0, 6336, 1),
+        (100.0, 12.0, 40, 16),
+        (0.1, 0.0, 9, 1),
+    ];
+    for (time, bound, rows, granularity) in cut {
+        let strips = strip_rows(Some(time), bound, rows, granularity);
+        let case = format!("{time} ms within {bound} over {rows} rows of {granularity}");
+        assert!(strips.len() > 1, "{case}: {strips:?}");
+        // In order, every row once, each starting on a granule.
+        let mut next = 0;
+        for &[first, count] in &strips {
+            assert_eq!(first, next, "{case}: {strips:?}");
+            assert_eq!(first % granularity, 0, "{case}: {strips:?}");
+            assert!(count > 0, "{case}: {strips:?}");
+            next = first + count;
+        }
+        assert_eq!(next, rows, "{case}: {strips:?}");
+        // Each within the bound by its share, but where the strips can be no more.
+        let most = rows.div_ceil(granularity).min(MOST_STRIPS) as usize;
+        assert!(strips.len() <= most, "{case}: {strips:?}");
+        let share = |count: u32| time * f64::from(count) / f64::from(rows);
+        if strips.len() < most {
+            assert!(
+                strips.iter().all(|&[_, count]| share(count) <= bound),
+                "{case}: {strips:?}"
+            );
+        }
+    }
+    assert_eq!(
+        strip_rows(Some(44.0), 12.0, 6336, 1),
+        [[0, 1584], [1584, 1584], [3168, 1584], [4752, 1584]]
+    );
+    // Two strips of 32 rows would take 12.1 ms each.
+    assert_eq!(
+        strip_rows(Some(12.5), 12.0, 33, 16),
+        [[0, 16], [16, 16], [32, 1]]
+    );
+    assert_eq!(strip_rows(Some(1000.0), 12.0, 6336, 1).len(), 16);
+
+    // Whole: no time, a NaN, within the bound, one granule, no rows.
+    let whole = [
+        (None, 12.0, 6336, 1),
+        (Some(f64::NAN), 12.0, 6336, 1),
+        (Some(12.0), 12.0, 6336, 1),
+        (Some(3.0), 12.0, 6336, 1),
+        (Some(0.0), 0.0, 6336, 1),
+        (Some(100.0), 12.0, 16, 16),
+        (Some(100.0), 12.0, 1, 1),
+        (Some(100.0), 12.0, 0, 1),
+    ];
+    for (time, bound, rows, granularity) in whole {
+        let strips = strip_rows(time, bound, rows, granularity);
+        assert!(strips.is_empty(), "{time:?} within {bound}: {strips:?}");
+    }
+}
+
+/// The step of a white balance drag on a 61 MP raw, by the M4's times: the raw stage's
+/// passes, which take row strips (a pass's rows and their granularity), then passes that
+/// take none, one with no time yet.
+fn raw_drag() -> Vec<Timed> {
+    let cut = |time, rows, granularity| Timed {
+        time: Some(time),
+        rows: Some([rows, granularity]),
+    };
+    let whole = |time| Timed {
+        time: Some(time),
+        rows: None,
+    };
+    vec![
+        cut(6.1, 6336, 1),
+        cut(7.2, 6336, 1),
+        cut(9.5, 2112, 1),
+        cut(17.9, 2112, 1),
+        cut(6.7, 1584, 16),
+        whole(0.05),
+        cut(13.7, 6336, 1),
+        whole(24.2),
+        whole(28.3),
+        whole(40.7),
+        Timed {
+            time: None,
+            rows: Some([6336, 1]),
+        },
+        whole(10.9),
+        whole(1.3),
+        whole(1.4),
+    ]
+}
+
+/// Cut into units within each bound, then into chunks, a render's every chunk stays within
+/// the bound, but for one pass that takes no strips, one with no time, and a strip of one
+/// cut into as many as it can be; every pass that can be cut past the bound is, in order,
+/// its strips covering its rows (decision 112).
+#[test]
+fn no_chunk_passes_the_bound_but_a_pass_that_stays_whole() {
+    let passes = raw_drag();
+    for bound in [CHUNK_BOUND, 4.0, 2.0, 0.5] {
+        let (units, times) = units(&passes, bound, usize::MAX);
+        assert_eq!(units.len(), times.len());
+        // Every pass in order, whole or in strips over all its rows.
+        for (at, pass) in passes.iter().enumerate() {
+            let own: Vec<Unit> = units.iter().copied().filter(|u| u.at == at).collect();
+            let past = pass.time.is_some_and(|time| time > bound);
+            match pass.rows.filter(|_| past) {
+                Some([rows, _]) => {
+                    let strips: Vec<[u32; 2]> = own.iter().map(|u| u.strip.unwrap().rows).collect();
+                    assert_eq!(strips.first().map(|s| s[0]), Some(0), "pass {at}");
+                    let covered: u32 = strips.iter().map(|s| s[1]).sum();
+                    assert_eq!(covered, rows, "pass {at} within {bound}");
+                    assert!(own.len() > 1, "pass {at} within {bound}: {own:?}");
+                }
+                None => assert_eq!(own, [Unit { at, strip: None }], "pass {at}"),
+            }
+        }
+        let places: Vec<usize> = units.iter().map(|unit| unit.at).collect();
+        assert!(places.is_sorted(), "{places:?}");
+        for chunk in chunks(&times, bound) {
+            let sum: f64 = times[chunk.clone()]
+                .iter()
+                .map(|t| t.unwrap_or(f64::NAN))
+                .sum();
+            if sum <= bound {
+                continue;
+            }
+            assert_eq!(chunk.len(), 1, "{chunk:?} within {bound}: {sum} ms");
+            let unit = units[chunk.start];
+            let pass = passes[unit.at];
+            let most = |[rows, granularity]: [u32; 2]| {
+                rows.div_ceil(granularity).min(MOST_STRIPS) as usize
+            };
+            let stays = match unit.strip {
+                None => pass.rows.is_none() || pass.time.is_none(),
+                Some(cut) => pass.rows.is_some_and(|rows| cut.of == most(rows)),
+            };
+            assert!(stays, "{unit:?} within {bound}: {sum} ms");
+        }
+    }
+}
+
+/// Where the timer has too few slots for every pass's strips, the passes are cut in order
+/// while their strips fit, a slot a unit, and those after stay whole; a pass that cannot
+/// fit stays whole while a later one with fewer strips is cut (decision 112).
+#[test]
+fn passes_are_cut_while_their_strips_fit_the_timer_s_slots() {
+    let passes = raw_drag();
+    let (all, _) = units(&passes, 0.5, usize::MAX);
+    for slots in [
+        passes.len(),
+        passes.len() + 3,
+        passes.len() + 20,
+        all.len() - 1,
+        all.len(),
+    ] {
+        let (units, times) = units(&passes, 0.5, slots);
+        assert_eq!(units.len(), times.len());
+        assert!(
+            units.len() <= slots,
+            "{} units in {slots} slots",
+            units.len()
+        );
+        // Every pass once at least, in order, each cut as it is with room for all or whole.
+        for (at, _) in passes.iter().enumerate() {
+            let own: Vec<Unit> = units.iter().copied().filter(|u| u.at == at).collect();
+            let unbounded: Vec<Unit> = all.iter().copied().filter(|u| u.at == at).collect();
+            assert!(
+                own == unbounded || own == [Unit { at, strip: None }],
+                "pass {at} in {slots} slots: {own:?}"
+            );
+        }
+        // A pass left whole was one whose strips did not fit.
+        let cut = |units: &[Unit]| units.iter().filter(|u| u.strip.is_some()).count();
+        if slots >= all.len() {
+            assert_eq!(units, all);
+        } else {
+            assert!(cut(&units) < cut(&all), "{slots} slots");
+        }
+    }
+    // With no room beyond a slot a pass, nothing is cut.
+    assert_eq!(
+        units(&passes, 0.5, passes.len()).0,
+        Unit::whole(passes.len())
+    );
 }
 
 /// Plans as [`super::plan`] does on a GPU that binds anything.
