@@ -930,7 +930,7 @@ fn scan_digit_0( digit_2 : u32,  t_0 : u32,  prefix_1 : ptr<function, u32>,  ran
         sum_0 = sum_1;
     }
     shared_sums_0[t_0] = sum_0;
-    workgroupBarrier();
+    storageBarrier(); textureBarrier(); workgroupBarrier();;
     var offset_0 : u32 = u32(1);
     loop
     {
