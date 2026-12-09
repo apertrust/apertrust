@@ -4,7 +4,8 @@ Thank you for your interest. Apertrust is in early development, so the way to co
 
 ## Before you start
 
-- **Open an issue or a discussion first** for a feature, a darktable port or any large change. It lets us agree on the scope before you spend time on code. A small fix or a typo needs no issue.
+- **Start with an issue** for a feature, a darktable port or any large change, so we agree on the scope before you spend time on code. A small fix or a typo needs no issue.
+- **Issues come in four types.** An **Idea** is something you'd like Apertrust to do, from the Idea form. A **Bug** is something that doesn't work as it should, from the Bug report form. Once an idea is decided, we write a **Feature**: the spec a pull request builds, small enough for one pull request, with its goal, steps, rules and what done means. A **Task** is work nobody sees in the app, such as CI, a refactor or the docs. A pull request builds a Feature, a Bug or a Task; an Idea first becomes one of them.
 - **A new tool or a port:** [docs/contributing/new-processing-tool.md](docs/contributing/new-processing-tool.md) walks through one, from the operation's crate to the pull request.
 - **Read the rules.** [AGENTS.md](AGENTS.md) holds the engineering rules and the commands. [docs/principles.md](docs/principles.md) says what Apertrust is for.
 - **Design decisions** are recorded in [docs/decisions/](docs/decisions/README.md), a file each with its number. They are settled. To change one, open an issue that says which decision and why.

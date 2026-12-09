@@ -1,0 +1,54 @@
+name: Idea
+description: Something you'd like Apertrust to do, in your own words.
+type: Idea
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing it. You don't need to know how it would work: tell us what you'd like to do and when it came up for you.
+        We read every idea and group similar ones, so we may not answer each one. Once we decide to build one, we describe the feature in an issue of its own, linked here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to do?
+      description: In your own words, such as "I'd like to compare two versions of a photo side by side."
+    validations:
+      required: true
+  - type: textarea
+    id: when
+    attributes:
+      label: When did it come up?
+      description: The shoot, the photo or the task, such as "Culling 800 wedding photos, I wanted to…". A real moment makes the need clear.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: In Apertrust, in another program, or not at all.
+    validations:
+      required: false
+  - type: dropdown
+    id: matters
+    attributes:
+      label: How much would it matter to you?
+      options:
+        - Nice to have
+        - It would make my work easier
+        - I can't use Apertrust for my work without it
+    validations:
+      required: false
+  - type: input
+    id: photography
+    attributes:
+      label: What do you photograph?
+      description: Such as weddings, landscapes, wildlife or family. It helps us see who needs what.
+    validations:
+      required: false
+  - type: textarea
+    id: examples
+    attributes:
+      label: Pictures or examples
+      description: Screenshots, sample photos or links, if they help. You can drag files in here.
+    validations:
+      required: false
