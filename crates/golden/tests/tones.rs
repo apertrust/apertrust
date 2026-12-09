@@ -83,12 +83,7 @@ fn every_shift() -> Vec<Shifts> {
             all.push(shifts(alone));
         }
     }
-    for corner in 0..16 {
-        all.push(shifts(std::array::from_fn(|i| {
-            let end = r.to_array()[i];
-            if corner >> i & 1 == 0 { -end } else { end }
-        })));
-    }
+    all.extend(response::corners());
     all
 }
 

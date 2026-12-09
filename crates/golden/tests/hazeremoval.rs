@@ -391,31 +391,16 @@ fn strength_zero_changes_each_value_by_one_rounding_at_most() {
     }
 }
 
-/// The engine's downscale: output pixel `o` of `output` covers the source pixels from
-/// `o × source / output` up to `(o + 1) × source / output`, and averages them.
+/// The engine's downscale, `golden::scale`'s box filter, to `width` by `height`.
 fn downscale(image: &Image, width: usize, height: usize) -> Image {
-    let bounds = |o: usize, out: usize, source: usize| (o * source / out, (o + 1) * source / out);
-    let mut pixels = Vec::with_capacity(width * height);
-    for oy in 0..height {
-        let (y0, y1) = bounds(oy, height, image.height);
-        for ox in 0..width {
-            let (x0, x1) = bounds(ox, width, image.width);
-            let mut sum = [0.0f64; 3];
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    for (s, c) in sum.iter_mut().zip(image.pixels[y * image.width + x]) {
-                        *s += f64::from(c);
-                    }
-                }
-            }
-            let n = ((y1 - y0) * (x1 - x0)) as f64;
-            pixels.push(sum.map(|s| (s / n) as f32));
-        }
-    }
     Image {
         width,
         height,
-        pixels,
+        pixels: golden::scale::box_downscale(
+            &image.pixels,
+            [image.width, image.height],
+            [width, height],
+        ),
     }
 }
 

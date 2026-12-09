@@ -32,7 +32,7 @@
 
 #[expect(
     dead_code,
-    reason = "the Tone curve's rows read none of Tones' synthetic images"
+    reason = "the Tone curve's rows read neither Tones' synthetic images nor a frame's size"
 )]
 mod common;
 mod corpus;

@@ -19,7 +19,7 @@ use apertrust_plugin::Kind;
 use super::*;
 use crate::response::{
     Anchors, BLACKS_WIDTH, GAP, HIGHLIGHTS_WIDTH, RANGES, SHADOWS_END, SHADOWS_WIDTH, WHITES_WIDTH,
-    Weights, bound, gain, ramp, ramp_slope, slopes, weights,
+    Weights, bound, corners, gain, ramp, ramp_slope, slopes, weights,
 };
 
 /// A scene's median, log₂ Y: middle grey's.
@@ -167,22 +167,6 @@ fn scene(width: usize, height: usize) -> Vec<[f32; 4]> {
             [rgb[0], rgb[1], rgb[2], 1.0]
         })
         .collect()
-}
-
-/// The 16 corners of the four sliders at their ranges' ends.
-fn corners() -> impl Iterator<Item = Shifts> {
-    (0..16).map(|corner| {
-        let [h, s, w, b] = std::array::from_fn(|i| {
-            let end = RANGES.to_array()[i];
-            if corner >> i & 1 == 0 { -end } else { end }
-        });
-        Shifts {
-            highlights: h,
-            shadows: s,
-            whites: w,
-            blacks: b,
-        }
-    })
 }
 
 /// The gains the commuting tests take, Exposure's moves of −2 to +2 EV.
