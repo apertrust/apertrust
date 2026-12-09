@@ -1800,6 +1800,14 @@ impl Operation for ByPipeKind {
     fn tiles_whole_image_passes(&self, params: &ParamValues) -> bool {
         self.0.tiles_whole_image_passes(params)
     }
+    fn first_round_overlap(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> u32 {
+        self.0.first_round_overlap(params, image, input)
+    }
     fn whole_image_at_full_resolution(&self, params: &ParamValues) -> bool {
         self.0.whole_image_at_full_resolution(params)
     }
@@ -2646,6 +2654,14 @@ impl Operation for Told<'_> {
     }
     fn tiles_whole_image_passes(&self, params: &ParamValues) -> bool {
         self.inner.tiles_whole_image_passes(params)
+    }
+    fn first_round_overlap(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> u32 {
+        self.inner.first_round_overlap(params, image, input)
     }
     fn whole_image_at_full_resolution(&self, params: &ParamValues) -> bool {
         self.inner.whole_image_at_full_resolution(params)

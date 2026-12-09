@@ -885,6 +885,7 @@ impl Tiles<'_> {
         PLANNED.set(PLANNED.get() + regions.len());
         let round = Round {
             run: op.id,
+            overlap: op.first_round_overlap,
             extent: end,
             regions,
             resample: None,

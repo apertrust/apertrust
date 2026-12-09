@@ -267,6 +267,14 @@ impl Operation for Witness {
     fn tiles_whole_image_passes(&self, params: &ParamValues) -> bool {
         self.inner.tiles_whole_image_passes(params)
     }
+    fn first_round_overlap(
+        &self,
+        params: &ParamValues,
+        image: &ImageContext,
+        input: &ImageDesc,
+    ) -> u32 {
+        self.inner.first_round_overlap(params, image, input)
+    }
     fn geometry(&self, params: &ParamValues, image: &ImageContext) -> Option<Box<dyn Geometry>> {
         self.inner.geometry(params, image)
     }

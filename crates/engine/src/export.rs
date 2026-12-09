@@ -336,8 +336,9 @@ async fn render_export(
     // A first round of tiles per operation with whole-image passes after demosaic
     // (decision 15): each tile runs up to it and through its whole-image passes that read
     // its input, writing its part of their result into scratch the export holds, and the
-    // last tile then runs the passes that read only scratch. Its tiles overlap by a pixel
-    // to the right and below, so a grid sample on a tile's edge reads its next node there.
+    // last tile then runs the passes that read only scratch. Its tiles grow to the right
+    // and below by its operation's overlap, a pixel unless it says more, so a grid sample
+    // on a tile's edge reads its next node there.
     // Each run's tiles are of the image it covers, by its place against the resample in
     // the plan (decision 15): after the resample, or at full size, the output image's,
     // walked back through the resample as the last round's are; before it, at
@@ -412,6 +413,7 @@ async fn render_export(
         let earlier: Vec<&str> = held.iter().map(|&(id, _)| id).collect();
         let round = Round {
             run,
+            overlap: overlap(&whole, run),
             extent: round_extent,
             regions: round_regions,
             resample: round_resample,
@@ -799,6 +801,12 @@ fn past_the_resample(whole: &Plan, run: &str) -> bool {
         .is_some_and(|(resample, index)| index >= resample.end)
 }
 
+/// How far the first round of the operation `run` grows its tiles, its
+/// `PlannedOperation::first_round_overlap`, a pixel where `whole` does not plan it.
+fn overlap(whole: &Plan, run: &str) -> u32 {
+    (whole.operations.iter().find(|op| op.id == run)).map_or(1, |op| op.first_round_overlap)
+}
+
 /// A first round of tiles for the operation `run` (decision 15): tiles of `extent`, its
 /// stage at the round's scale, or of the window of it that ends at `extent` before a
 /// geometry that keeps part of it (decision 16), cut as `regions`, resampled as
@@ -806,6 +814,9 @@ fn past_the_resample(whole: &Plan, run: &str) -> bool {
 /// details at, each downscaling its footprints as the fitted viewport at that scale does.
 pub(crate) struct Round<'a> {
     pub(crate) run: &'static str,
+    /// How far its tiles grow to the right and below ([`grown`]), the run's
+    /// `PlannedOperation::first_round_overlap`.
+    pub(crate) overlap: u32,
     pub(crate) extent: [u32; 2],
     pub(crate) regions: &'a [[u32; 4]],
     pub(crate) resample: Option<Resample>,
@@ -817,8 +828,8 @@ pub(crate) struct Round<'a> {
 
 impl Round<'_> {
     /// Its tiles' plans, of `through`, the instances in the tiles up to and including
-    /// `run`, from `source`: each tile a pixel larger to the right and below, so a grid
-    /// sample on its edge reads its next node there ([`grown`]), binding the results of
+    /// `run`, from `source`: each tile `overlap` pixels larger to the right and below, so
+    /// a grid sample on its edge reads its next node there ([`grown`]), binding the results of
     /// the operations `held` names, whose whole-image passes it leaves out, and keeping of
     /// `run`'s passes those that read its input, and on the last tile its whole-image
     /// passes that read only scratch. An export's and a detail's rounds alike (decisions
@@ -833,7 +844,7 @@ impl Round<'_> {
     ) -> Result<Vec<Plan>, PlanError> {
         let last = self.regions.len() - 1;
         let tile = |(k, &region): (usize, &[u32; 4])| {
-            let region = grown(region, self.extent);
+            let region = grown(region, self.extent, self.overlap);
             let pipe = match self.detail {
                 Some(scale) => Pipe::Detail { region, scale },
                 None => Pipe::Tile {
@@ -880,16 +891,16 @@ pub(crate) fn instances_through<'a>(instances: &[Instance<'a>], id: &str) -> Vec
         .collect()
 }
 
-/// A first round's tile: `region` a pixel larger to the right and below, but at the
-/// edges of the output image, `extent`, so the grid samples it places can read their
-/// nodes (decision 15).
-pub(crate) fn grown(region: [u32; 4], extent: [u32; 2]) -> [u32; 4] {
+/// A first round's tile: `region` `overlap` pixels larger to the right and below, but at
+/// the edges of the output image, `extent`, so the results it places can read the pixels
+/// past its edges they need, a grid sample its nodes (decision 15).
+pub(crate) fn grown(region: [u32; 4], extent: [u32; 2], overlap: u32) -> [u32; 4] {
     let [x, y, width, height] = region;
     [
         x,
         y,
-        (width + 1).min(extent[0] - x),
-        (height + 1).min(extent[1] - y),
+        (width + overlap).min(extent[0] - x),
+        (height + overlap).min(extent[1] - y),
     ]
 }
 
@@ -1027,7 +1038,8 @@ pub(crate) fn log_held(
 }
 
 /// No tiles when the whole image fits; otherwise the largest square tiles, halving from
-/// 8192 to [`SMALLEST_TILE`], whose plans all fit beside the image the tiles start from.
+/// 8192 to [`SMALLEST_TILE`], whose plans all fit beside the image the tiles start from,
+/// each tile planned as large as the widest first round grows it ([`grown`]).
 /// Both are sized without the whole-image scratch the export holds across its rounds,
 /// which no tile size changes, so an export whose other buffers fit runs whole, in one
 /// round; that scratch is logged where it and the largest plan's other buffers exceed
@@ -1056,10 +1068,17 @@ fn auto_tile(
     held_scratch_binds(whole, &runs, limits)?;
     let (_, after) = divide(instances, whole, split);
     let source = whole.operations[split - 1].output_desc;
+    // Each tile as large as a first round grows it, so its round fits too.
+    let grow = runs
+        .iter()
+        .map(|run| overlap(whole, run))
+        .max()
+        .unwrap_or(0);
     let mut edge = at_most.unwrap_or(8192);
     while edge >= SMALLEST_TILE {
         let mut largest = Some(0);
         for region in regions(output_extent(whole), [edge, edge]) {
+            let region = grown(region, output_extent(whole), grow);
             let pipe = Pipe::Tile { region, resample };
             let plan = pipeline::plan(&after, image, source, pipe, limits)?;
             let own = plan.bytes() - held_bytes(&plan, &runs);
