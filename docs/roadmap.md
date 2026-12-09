@@ -384,11 +384,11 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 For 0.1: Tones, a tool over an operation of Apertrust's own, Highlights, Shadows, Whites and Blacks, off on a new photo (decision 131; [tools/tones.md](tools/tones.md)). One pull request each, each reviewed before the next:
 
-- [ ] 131.1 The tuning spike, before any of the build: on about eight reference raws (backlit, a portrait, snow, night, foliage, a sunset, high-key, flat overcast), against the maintainer's reference edits of them, it sets the guide's grid size, the ramps' shapes, positions and widths within decision 131's bound, and the anchors' percentiles; it times the guide on the Apple M4, the Radeon 780M and lavapipe, and the per-pixel pass at the viewport's size.
+- [x] 131.1 The tuning spike, before any of the build: on about eight reference raws (backlit, a portrait, snow, night, foliage, a sunset, high-key, flat overcast), against the maintainer's reference edits of them, it sets the guide's grid size, the ramps' shapes, positions and widths within decision 131's bound, and the anchors' percentiles; it times the guide on the Apple M4, the Radeon 780M and lavapipe, and the per-pixel pass at the viewport's size. Done, its results in [tools/tones.md](tools/tones.md#version-1s-response), Shadows' range ±3 EV to review; the Radeon 780M's and lavapipe's timings are still to measure.
 - [ ] 131.2 The tone equalizer's EIGF filter moved to `apertrust-color`, a move commit of its own, its golden cases unchanged.
 - [ ] 131.3 The operation `tones` in `crates/op/tones`: its manifest at working space 44.5 and its row in `crates/operations/order.md`; the grid, EIGF, statistic and main passes; its Rust CPU reference and its GPU tests against it; `tones_backward`, `tones_forward_diff` and the gradient check.
 - [ ] 131.4 The Tones tool: its definition, binding and page, switched, with its words in British English, American English, Ukrainian and Polish.
-- [ ] 131.5 Its invariants table, rows L0 to L11, as tests, L5's response tables from the spike, with the edge and the textured patches.
+- [ ] 131.5 Its invariants table, rows L0 to L11, as tests, L5's response from version 1's constants, its values in the test, with the edge and the textured patches.
 - [ ] 131.6 Its place in the workspaces' data files: Default's Adjust right after Exposure, and Essentials' Adjust in the Tone equalizer's place.
 
 Once 0.1 ships, its response is version 1's, pinned; a later retune is a new tool version, and an edit made with version 1 keeps version 1's maths.
