@@ -929,6 +929,29 @@ fn rows_waiting_show_dots_after_150_ms() {
     assert!(fact_named(&harness, "Aperture: …"));
 }
 
+/// A row the twelve photos differ in is described to screen readers by how many photos and
+/// values it holds, "12 photos, 2 different values", then its tooltip, where its name says
+/// "Different" alone;
+/// a row they share keeps its tooltip.
+#[test]
+fn a_different_row_is_described_to_screen_readers() {
+    let mut harness = drawn(Builtin::Dark, 320.0, twelve());
+    harness.run();
+    answer(&mut harness, false);
+    let lens = harness.get_by_label("Edited: Different");
+    assert_eq!(
+        lens.accesskit_node().description().as_deref(),
+        Some(
+            "12 photos, 2 different values\n7 of 12 photos edited\n\
+             The last step of the edit’s history"
+        )
+    );
+    // A row they share keeps its tooltip as its description.
+    let iso = harness.get_by_label("ISO: ISO 200");
+    let said = iso.accesskit_node().description().unwrap_or_default();
+    assert!(!said.contains("different"), "{said}");
+}
+
 #[test]
 fn copy_information_and_coordinates_with_several_photos() {
     let mut harness = drawn(Builtin::Dark, 320.0, twelve());

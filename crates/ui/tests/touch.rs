@@ -339,6 +339,7 @@ fn the_tools_panel_s_targets_in_touch_mode_are_44_points_at_least() {
             cut: FactCut::Middle,
             end: Some(end),
             enabled: true,
+            different: None,
         };
         FactList::new("Basic", &[folder]).show(ui);
     });
@@ -383,6 +384,7 @@ fn a_fact_s_end_item_runs_over_no_other_row_in_touch_mode() {
             cut: FactCut::Middle,
             end,
             enabled: true,
+            different: None,
         };
         let end = FactEnd {
             icon: Icon::ShowInFolder,

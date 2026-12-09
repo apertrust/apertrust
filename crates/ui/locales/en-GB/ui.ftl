@@ -2747,6 +2747,15 @@ metadata-copy-of = { $number } of { $count }
 # Several photos' fields (decision 110): a field's tooltip and its values list, $field its
 # label, $count the photos; the view-only warning, $count of $of photos; ⋯'s Clear.
 metadata-field-of = { $field } of { $count } photos
+metadata-different-fact =
+    { $count ->
+        [one] { $count } photo
+       *[other] { $count } photos
+    }, { $values ->
+        [one] { $values } different value
+       *[other] { $values } different values
+    }
+metadata-different-fact-none = { metadata-different-fact }, { $none } with none
 metadata-different-description = { $count } photos, { $values } different values. Typing replaces them all.
 metadata-values-of = Values of { $field } on { $count } photos
 metadata-clear-on =

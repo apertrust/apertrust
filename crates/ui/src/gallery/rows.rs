@@ -299,6 +299,7 @@ pub(super) fn fact_lists(ui: &mut Ui, t: &Theme) {
         cut,
         end: None,
         enabled: true,
+        different: None,
     };
     let facts = [
         fact(
@@ -336,6 +337,16 @@ pub(super) fn fact_lists(ui: &mut Ui, t: &Theme) {
         Fact {
             enabled: false,
             ..fact("Aperture", None, "Select a photo", FactCut::End)
+        },
+        // Several photos that differ in it: the word in `text_secondary`.
+        Fact {
+            different: Some("12 photos, 3 different lenses"),
+            ..fact(
+                "Lens",
+                Some("Different"),
+                "Summicron 28 mm · 7\nSummilux 35 mm · 4\nSummarit 50 mm · 1",
+                FactCut::End,
+            )
         },
         fact(
             "Image description (camera’s)",

@@ -52,6 +52,7 @@ const fn fact(label: &'static str, value: &'static str) -> Fact<'static> {
         cut: FactCut::End,
         end: None,
         enabled: true,
+        different: None,
     }
 }
 

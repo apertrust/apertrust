@@ -24,7 +24,9 @@
 //!   tooltip; then, 8 points after it, the value in `text`, in the small text, cut with …
 //!   in its middle (a path, a file name keeping its extension) or at its end, the whole value
 //!   in its tooltip. No value reads "—" in `text_disabled`, its tooltip saying why, and
-//!   screen readers hear "None". An end item, an icon button, may follow the value; its
+//!   screen readers hear "None". Where the photos it describes differ in a value, the word
+//!   "Different" reads in `text_secondary`, a state rather than a value, and screen readers
+//!   hear the row described, "12 photos, 3 different values", then its tooltip's lines. An end item, an icon button, may follow the value; its
 //!   row grows to a target's height where that is more ([`crate::theme::Sizes::target_of`],
 //!   44 points in Touch mode).
 //! - **Under the pointer** the `hover` band, and the arrow, never an I-beam.
@@ -87,6 +89,10 @@ pub struct Fact<'a> {
     pub end: Option<FactEnd<'a>>,
     /// A disabled row is drawn in `text_disabled` and takes no focus.
     pub enabled: bool,
+    /// The photos it describes differ in this value, `value` being the word "Different":
+    /// drawn in `text_secondary`, and described to screen readers as this, "12 photos, 3
+    /// different values", then the tooltip's lines, where "Different" alone says too little.
+    pub different: Option<&'a str>,
 }
 
 /// What the user did to a list this frame, each a row's index.
@@ -335,10 +341,10 @@ impl Row<'_> {
                         Some(middle_cut(&painter, stem, tail, &font, room))
                     }
                 };
-                let colour = if fact.enabled {
-                    t.colors.text
-                } else {
-                    t.colors.text_disabled
+                let colour = match (fact.enabled, fact.different) {
+                    (false, _) => t.colors.text_disabled,
+                    (true, Some(_)) => t.colors.text_secondary,
+                    (true, None) => t.colors.text,
                 };
                 (shown.unwrap_or_else(|| value.to_owned()), colour)
             }
@@ -362,6 +368,18 @@ impl Row<'_> {
             fact.tip.to_owned()
         };
         let clicked = response.clicked();
+        // A Different row has one description, its count and then the tooltip's detail,
+        // set before the tooltip is, which gives a node a description only where it has
+        // none.
+        if let Some(description) = fact.different {
+            let described = match tip.is_empty() {
+                true => description.to_owned(),
+                false => format!("{description}\n{tip}"),
+            };
+            ui.ctx().accesskit_node_builder(self.id, |node| {
+                node.set_description(described);
+            });
+        }
         if !tip.is_empty() {
             response.tip(tip);
         }
