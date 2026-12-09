@@ -65,20 +65,15 @@ fn each_choice_the_session_starts_with_reaches_the_viewport_s_context() {
 fn a_change_re_plans_the_viewport_and_a_plan_with_no_warp_keeps_its_keys() {
     let path = scratch("warp-change");
     let mut driven = Driven::new(&[&Sample]);
-    let events = driven.open(&path);
-    let before = frame(&driven.gpu, &events);
+    driven.open(&path);
     let (bicubic, keys) = planned(&driven);
     assert_eq!(bicubic, WarpInterpolator::Bicubic);
 
     for &(choice, _) in WarpInterpolator::OPTIONS {
         let events = driven.run([Command::WarpInterpolator(choice)]);
-        // The same choice renders nothing; another renders the frame, re-planned.
-        let rendered = events.iter().any(|e| matches!(e, Event::Frame(_)));
-        assert_eq!(rendered, choice != bicubic, "{choice:?}: {events:?}");
-        if rendered {
-            // No operation of the session warps, so the frame and every key stay.
-            assert!(frame(&driven.gpu, &events) == before, "{choice:?}");
-        }
+        // Another choice re-plans; no operation of the session warps, so every key stays
+        // and the frame shown with them: nothing renders, as for the same choice.
+        assert!(!framed(&events), "{choice:?}: {events:?}");
         assert!(failures(&events).is_empty(), "{events:?}");
         assert_eq!(planned(&driven), (choice, keys.clone()));
         driven.run([Command::WarpInterpolator(bicubic)]);

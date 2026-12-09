@@ -98,6 +98,38 @@ fn a_frame_has_the_size_its_photo_gives_for_the_bounds_it_was_rendered_for() {
     }
 }
 
+/// Bounds of another fitted scale that give a frame of the same size publish its new place.
+#[test]
+fn a_resize_that_keeps_the_frame_s_size_publishes_its_new_place() {
+    use crate::pipeline::{at_scale, fit_scale};
+    let path = scratch("resize-place");
+    let mut driven = Driven::new(&[&Sample]);
+    let extent = values(&driven.open(&path)).extent;
+    // A pixel more of height that makes the width limit the fit: a scale of its own, the
+    // frame's size as it was.
+    let image = (extent[0], extent[1]);
+    let size = |bounds| at_scale(extent, fit_scale(image, bounds));
+    let (from, to) = (1..extent[0])
+        .rev()
+        .flat_map(|width| (1..extent[1]).map(move |height| (width, height)))
+        .map(|(width, height)| ((width, height), (width, height + 1)))
+        .find(|&(from, to)| {
+            fit_scale(image, from) != fit_scale(image, to) && size(from) == size(to)
+        })
+        .expect("such bounds");
+    let resize = |(width, height)| Command::Resize { width, height };
+    let events = driven.run([resize(from)]);
+    assert!(framed(&events), "{events:?}");
+    let events = driven.run([resize(to)]);
+    let frame = (events.iter()).find_map(|e| match e {
+        Event::Frame(frame) => Some(frame),
+        _ => None,
+    });
+    let frame = frame.unwrap_or_else(|| panic!("a frame for {to:?}: {events:?}"));
+    assert_eq!(frame.place, FramePlace::fitted(extent, to));
+    remove(&path);
+}
+
 /// A photo whose EXIF orientation turns it shows upright: at full size, its frame is
 /// the frame of the same photo the right way up, turned 90° anticlockwise, pixel
 /// for pixel, as darktable's flip turns its buffer.
@@ -407,13 +439,14 @@ fn an_untouched_tool_renders_what_the_engine_did_before_tools() {
     let untouched = frame(&driven.gpu, &events);
     assert!(untouched == direct(&driven.gpu, &[], &[]));
 
-    // Set to their defaults and kept, the controls change nothing.
+    // Set to their defaults and kept, the controls change nothing: the plan as it was,
+    // the untouched frame shown stays, nothing rendered.
     let events = driven.run([
         set("brightness", ControlValue::Number(0.0), true),
         set("grain", ControlValue::Number(0.0), true),
         set("size", ControlValue::Choice(1), true),
     ]);
-    assert!(frame(&driven.gpu, &events) == untouched);
+    assert!(!framed(&events), "{events:?}");
     let values = values(&events);
     assert!(!values.edited && !values.tools[0].edited);
     let brightness = control(values, "sample", "brightness");

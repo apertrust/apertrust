@@ -18,7 +18,9 @@
 //! frame's alone; its frame mark with its words; a drag one step; a right-click resetting
 //! the frame once; a drag outside it adding no step; a drag given up putting it back; a
 //! drag while Crop is off starting from the whole photo; a frame dragged far in one step
-//! moving whole, where a client's `Step` applies in order.
+//! moving whole, where a client's `Step` applies in order; a drag of the frame, or one
+//! given up, rendering nothing, while the photo mode turned off and Exposure's change
+//! render.
 
 use apertrust_tools::processing::crop::Crop;
 use photo_modes::{Mark, Shape, Style};
@@ -366,5 +368,189 @@ fn a_margin_moved_at_an_aspect_is_written_back() {
     let now = left(&events);
     assert!((now - was).abs() < 0.1, "{now} for {was}");
     assert_eq!(values(&events).extent, [width, height]);
+    remove(&path);
+}
+
+/// The marks of the photo mode on that `events` tell, the last told.
+fn marks(events: &[Event]) -> Option<Vec<Mark>> {
+    (events.iter().rev()).find_map(|e| match e {
+        Event::PhotoMode { on: Some(on), .. } => Some(on.marks.clone()),
+        _ => None,
+    })
+}
+
+/// The left and right sides of the frame `marks` outline, across the photo.
+fn sides(marks: &[Mark]) -> (f32, f32) {
+    let [
+        Mark {
+            shape: Shape::Outline(corners),
+            ..
+        },
+    ] = marks
+    else {
+        panic!("{marks:?}");
+    };
+    let across = corners.iter().map(|corner| corner[0]);
+    let left = across.clone().fold(f32::INFINITY, f32::min);
+    (left, across.fold(f32::NEG_INFINITY, f32::max))
+}
+
+/// A turn of `commands` that renders nothing, the frame shown the plan's already: no frame
+/// published and nothing submitted, its marks and values told all the same.
+fn unrendered(driven: &mut Driven, commands: impl IntoIterator<Item = Command>) -> Vec<Event> {
+    let turns = driven.gpu.gate.turns();
+    let events = driven.run(commands);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!framed(&events), "{events:?}");
+    assert_eq!(driven.gpu.gate.turns(), turns, "{events:?}");
+    values(&events);
+    events
+}
+
+/// While the photo mode shows the photo uncropped, a drag of the frame changes nothing the
+/// live frame plans: each step of a move, and of an edge's, and each release, sends the
+/// frame's marks where it moved it and renders nothing; each drag is one step.
+#[test]
+fn a_drag_of_the_frame_renders_nothing() {
+    let (path, mut driven, _) = cropped("crop-frame-unrendered");
+    let events = driven.run([frame_on()]);
+    assert!(framed(&events), "{events:?}");
+    let before = steps(&driven);
+    let mut shown = marks(&events).expect("the frame's marks");
+    // A move from inside the frame, its left edge from 20% to 15%; then that edge, grabbed
+    // inside its band of 5%, dragged in.
+    let drags = [([0.6, 0.5], [0.55, 0.5]), ([0.16, 0.5], [0.21, 0.5])];
+    let mut moved = Vec::new();
+    for (drag_number, (from, to)) in drags.into_iter().enumerate() {
+        let halfway = [(from[0] + to[0]) / 2.0, to[1]];
+        for (step, done) in [(halfway, false), (to, false), (to, true)] {
+            let events = unrendered(&mut driven, [drag(from, step, false, done)]);
+            if let Some(marks) = marks(&events) {
+                assert_ne!(marks, shown);
+                shown = marks;
+            } else {
+                assert!(done, "a step tells the marks it moves: {events:?}");
+            }
+        }
+        assert_eq!(steps(&driven), before + drag_number + 1);
+        moved.push(sides(&shown));
+    }
+    // The move kept the width; the edge's drag moved the left side alone, by the drag's
+    // length.
+    let [(left, right), (resized_left, resized_right)] = moved[..] else {
+        panic!("{moved:?}");
+    };
+    assert!((left - 0.15).abs() < 1e-3, "{left}");
+    assert!((resized_left - 0.2).abs() < 1e-3, "{resized_left}");
+    assert!(
+        (resized_right - right).abs() < 1e-4,
+        "{resized_right} for {right}"
+    );
+    remove(&path);
+}
+
+/// A drag given up, `CancelGesture` as Esc sends it, puts the frame back as it stood and
+/// renders nothing, as its steps did.
+#[test]
+fn a_drag_given_up_renders_nothing() {
+    let (path, mut driven, _) = cropped("crop-frame-cancel-unrendered");
+    driven.run([frame_on()]);
+    unrendered(&mut driven, [drag([0.6, 0.5], [0.5, 0.5], false, false)]);
+    let cancel = Command::CancelGesture {
+        tool: "crop".to_owned(),
+    };
+    let events = unrendered(&mut driven, [cancel]);
+    let left = &control(values(&events), "crop", "cx").value;
+    assert_eq!(*left, ControlValue::Number(20.0));
+    remove(&path);
+}
+
+/// The photo mode turned off after a drag of the frame renders the photo cropped where the
+/// drag left the frame: the view changes the plan.
+#[test]
+fn the_frame_turned_off_renders_the_crop() {
+    let (path, mut driven, _) = cropped("crop-frame-off-renders");
+    driven.run([frame_on()]);
+    let events = unrendered(&mut driven, [drag([0.2, 0.5], [0.3, 0.5], false, true)]);
+    let uncropped = values(&events).extent;
+    let events = driven.run([Command::PhotoMode(PhotoModeCommand::Off)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let frame = (events.iter()).find_map(|e| match e {
+        Event::Frame(frame) => Some(frame),
+        _ => None,
+    });
+    let frame = frame.unwrap_or_else(|| panic!("the cropped frame: {events:?}"));
+    // The left margin at 30% now: the window 70% of the photo's width.
+    let cropped = values(&events).extent;
+    assert_eq!(frame.place.extent, cropped);
+    assert_eq!(cropped[1], uncropped[1]);
+    assert!(
+        cropped[0].abs_diff(uncropped[0] * 7 / 10) <= 1,
+        "{cropped:?} of {uncropped:?}"
+    );
+    remove(&path);
+}
+
+/// A change that reaches a pass while the photo mode is on, Exposure's, still renders.
+#[test]
+fn an_exposure_change_under_the_frame_renders() {
+    let (path, mut driven, _) = cropped("crop-frame-exposure");
+    driven.run([frame_on()]);
+    unrendered(&mut driven, [drag([0.6, 0.5], [0.55, 0.5], false, true)]);
+    let turns = driven.gpu.gate.turns();
+    let brighter = Command::Set {
+        operation: "exposure".to_owned(),
+        param: "exposure".to_owned(),
+        value: Value::Float(1.0),
+    };
+    let events = driven.run([brighter]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(framed(&events), "{events:?}");
+    assert!(driven.gpu.gate.turns() > turns);
+    remove(&path);
+}
+
+#[test]
+fn the_scopes_asked_with_a_drag_step_count_the_frame_shown() {
+    let (path, mut driven, _) = cropped("crop-frame-scopes");
+    driven.run([frame_on()]);
+    let events = driven.run([
+        Command::Scopes(Some(Graphs::default())),
+        drag([0.6, 0.5], [0.55, 0.5], false, false),
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!framed(&events), "{events:?}");
+    // No frame came, so the one shown is counted, as including the step.
+    let readings = driven.readings();
+    let [reading] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    assert_eq!(reading.through, driven.engine.applied);
+    remove(&path);
+}
+
+#[test]
+fn quick_margin_changes_under_the_frame_merge_within_the_review_of_the_frame_shown() {
+    use crate::session::history::{MERGE_WITHIN, REVIEW};
+    // A gesture on the photo never merges; a control does, timed from the frame shown,
+    // which under the frame no change renders again.
+    let (path, mut driven, _) = cropped("crop-frame-merge");
+    // Apart from the crop's own step.
+    let mut at = Instant::now() + MERGE_WITHIN;
+    driven.run_at(at, [frame_on()]);
+    let before = steps(&driven);
+    let mut left = |at: Instant, value: f32| {
+        let events = driven.run_at(at, [set("cx", value)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        assert!(!framed(&events), "{events:?}");
+        steps(&driven)
+    };
+    assert_eq!(left(at, 22.0), before + 1);
+    // Within the review of the frame shown: one step.
+    at += REVIEW / 2;
+    assert_eq!(left(at, 24.0), before + 1);
+    // Past it, though well within a merge's whole time: a step of its own.
+    at += REVIEW * 2;
+    assert_eq!(left(at, 26.0), before + 2);
     remove(&path);
 }

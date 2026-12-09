@@ -937,8 +937,7 @@ fn set_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs() {
 fn a_tool_whose_binding_fails_is_left_out_and_the_rest_renders() {
     let path = scratch("faulty");
     let mut driven = Driven::new(&[&Faulty, &Sample]);
-    let opened = driven.open(&path);
-    let untouched = frame(&driven.gpu, &opened);
+    driven.open(&path);
     let faulty = |control: &str| Command::SetControl {
         tool: "faulty".to_owned(),
         control: control.to_owned(),
@@ -956,7 +955,8 @@ fn a_tool_whose_binding_fails_is_left_out_and_the_rest_renders() {
         ),
         "{events:?}"
     );
-    assert!(frame(&driven.gpu, &events) == untouched);
+    // The tool left out, the plan as it was: the untouched frame shown stays.
+    assert!(!framed(&events), "{events:?}");
     // Reported once: the next change renders Sample's part, and says nothing more.
     let events = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
     assert!(failures(&events).is_empty(), "{events:?}");

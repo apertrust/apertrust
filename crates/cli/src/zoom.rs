@@ -102,6 +102,8 @@ struct Client {
     view_only: bool,
     /// The commands the latest view fact includes.
     viewed: u64,
+    /// The last command a frame or the values include ([`beside::told`]).
+    told: u64,
 }
 
 impl Client {
@@ -109,6 +111,7 @@ impl Client {
     fn pump(&mut self, timeout: Duration) -> Result<()> {
         let _ = self.wakes.recv_timeout(timeout);
         for event in self.session.events() {
+            self.told = self.told.max(beside::told(&event));
             match event {
                 Event::Opened(photo) => {
                     self.opened = true;
@@ -140,13 +143,14 @@ impl Client {
         Ok(())
     }
 
-    /// The frame that includes the command numbered `sent`, waiting two minutes at most.
+    /// The frame shown once the command numbered `sent` is applied, waiting two minutes at
+    /// most: the one that includes it, or the latest where its turn published none.
     fn frame(&mut self, sent: u64) -> Result<(Frame, Instant)> {
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
             if let Some((frame, at)) = &self.frame
                 && self.opened
-                && frame.through >= sent
+                && (frame.through >= sent || self.told >= sent)
             {
                 return Ok((frame.clone(), *at));
             }
@@ -157,14 +161,31 @@ impl Client {
         }
     }
 
+    /// [`Self::answered`] for a command that renders: an error where its turn published no
+    /// frame.
+    fn answers(&mut self, sent: u64, zoomed: Option<f64>) -> Result<(Frame, Option<Frame>)> {
+        self.answered(sent, zoomed)?
+            .context("no frame: the command left the photo as shown")
+    }
+
     /// The frames that answer the command numbered `sent`, among those arrived since
     /// [`Self::frames`] was last emptied, waiting two minutes at most: the first to include
     /// it, and zoomed, the detail rendering at `zoomed`, where that one is the detail's
     /// alone, the fitted frame that follows it, its overview; none follows a fitted frame
-    /// standing in for a pending detail (decision 99). An error where the frame stayed at
-    /// Fit, the detail unable to render the edit, which no later frame changes.
-    fn answers(&mut self, sent: u64, zoomed: Option<f64>) -> Result<(Frame, Option<Frame>)> {
+    /// standing in for a pending detail (decision 99). `None` where its turn told its values
+    /// and published no frame, its plan the one shown, as a tool turned on at its defaults
+    /// may leave it. An error where the frame stayed at Fit, the detail unable to render the
+    /// edit, which no later frame changes.
+    fn answered(
+        &mut self,
+        sent: u64,
+        zoomed: Option<f64>,
+    ) -> Result<Option<(Frame, Option<Frame>)>> {
         let deadline = Instant::now() + Duration::from_secs(120);
+        // Whether the values that include `sent` came with no frame after the last look:
+        // a turn's frame follows its values, so one more look takes it in where its events
+        // were still arriving.
+        let mut unanswered = false;
         loop {
             let mut answering = (self.frames.iter()).filter(|(frame, _)| frame.through >= sent);
             if let Some((first, _)) = answering.next() {
@@ -175,11 +196,15 @@ impl Client {
                     );
                 }
                 if zoomed.is_none() || first.overview.is_some() || first.detail_pending {
-                    return Ok((first.clone(), None));
+                    return Ok(Some((first.clone(), None)));
                 }
                 if let Some((fitted, _)) = answering.find(|(frame, _)| frame.overview.is_some()) {
-                    return Ok((first.clone(), Some(fitted.clone())));
+                    return Ok(Some((first.clone(), Some(fitted.clone()))));
                 }
+            } else if unanswered {
+                return Ok(None);
+            } else {
+                unanswered = self.told >= sent;
             }
             if Instant::now() > deadline {
                 bail!("no frame within two minutes");
@@ -431,6 +456,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
         opened: false,
         view_only: false,
         viewed: 0,
+        told: 0,
     };
     client.session.send(Command::Open(photo.to_owned()));
     let (width, height) = options.bounds;
@@ -523,7 +549,7 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
     {
         client.frames.clear();
         let on = client.enable(tool, true);
-        client.answers(on, render)?;
+        client.answered(on, render)?;
     }
 
     // Exposure changes, as a slider drag sends them, each waited for: zoomed, the detail
@@ -624,13 +650,17 @@ fn zoom(photo: &Path, options: &Options, engine: engine::Options) -> Result<()> 
             for (state, times) in [(false, &mut off), (true, &mut on)] {
                 client.frames.clear();
                 last = client.enable(tool, state);
-                let (frame, _) = client.answers(last, render)?;
-                times.0.push(frame.latency_ms);
-                times.1.push(gpu_ms(&frame));
+                if let Some((frame, _)) = client.answered(last, render)? {
+                    times.0.push(frame.latency_ms);
+                    times.1.push(gpu_ms(&frame));
+                }
             }
         }
         for (name, (latency, gpu)) in [("off", off), ("on", on)] {
             if gpu.is_empty() {
+                if options.toggles > 0 {
+                    println!("zoom: {tool} turned {name}: no frame, the photo as shown");
+                }
                 continue;
             }
             let line = format!(

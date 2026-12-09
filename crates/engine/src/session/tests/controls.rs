@@ -227,8 +227,7 @@ fn enable_in_a_step() {
     let path = scratch("enable-step");
     let mut driven = Driven::new(&[&OutputColourProfile, &Soften]);
     let edit = |driven: &Driven| driven.engine.open.as_ref().unwrap().edit.clone();
-    let opened = driven.open(&path);
-    let untouched = frame(&driven.gpu, &opened);
+    driven.open(&path);
     let step = |commands| Command::Step {
         source: StepSource::Assistant,
         note: None,
@@ -249,7 +248,8 @@ fn enable_in_a_step() {
     let soften = edit(&driven).tool("soften").cloned().unwrap();
     assert!(!soften.enabled());
     assert_eq!(soften.number("amount"), Some(40.0));
-    assert!(frame(&driven.gpu, &events) == untouched);
+    // The plan as it was: the untouched frame shown stays, nothing rendered.
+    assert!(!framed(&events), "{events:?}");
 
     let events = driven.run([step(vec![enable("soften", true), enable("colorout", true)])]);
     assert!(

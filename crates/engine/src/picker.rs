@@ -1169,12 +1169,7 @@ fn copy(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gpu::GpuOptions;
-
-    fn gpu() -> GpuContext {
-        pollster::block_on(GpuContext::new(&GpuOptions::default()))
-            .expect("a GPU adapter, hardware or software")
-    }
+    use crate::testing::gpu;
 
     /// An RGBA buffer of `width` × `height` with values that differ in every pixel.
     fn frame(gpu: &GpuContext, width: u32, height: u32) -> GpuImage {

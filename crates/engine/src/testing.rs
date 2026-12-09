@@ -26,6 +26,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::gpu::{GpuContext, GpuOptions};
 use crate::sidecar;
 
 /// Holds the first step of an export's render, on the engine thread, as a long step
@@ -219,4 +220,10 @@ pub(crate) fn problem_kind(problem: &sidecar::Problem) -> &'static str {
         sidecar::Problem::AppliedStyle { .. } => "applied style",
         sidecar::Problem::Field { .. } => "field",
     }
+}
+
+/// The tests' GPU, hardware or software.
+pub(crate) fn gpu() -> GpuContext {
+    pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software")
 }

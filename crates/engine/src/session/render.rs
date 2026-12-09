@@ -133,6 +133,23 @@ impl Histogram {
     }
 }
 
+/// When a frame published now is, which the history's merging times from: in the tests the
+/// time the seam `published_at` hands in, where one does. A function of the seams
+/// alone, as its callers hold the open photo and the display borrowed.
+fn publish_time(#[cfg(test)] seams: &super::seams::Seams) -> Instant {
+    #[cfg(test)]
+    if let Some(at) = seams.published_at {
+        return at;
+    }
+    Instant::now()
+}
+
+/// Whether a pipeline's frame is to be rendered: where its display pair is `fresh`, holding
+/// no frame yet, or its plan is not the one it rendered last ([`Pipeline::rendered`]).
+fn due(pipeline: &Pipeline, fresh: bool) -> bool {
+    fresh || !pipeline.rendered()
+}
+
 impl Engine {
     /// How long the engine thread may wait before a stale frame is tried again, while one
     /// is (decision 87); `None` otherwise.
@@ -197,7 +214,9 @@ impl Engine {
     /// and the frame is rendered again without it. `dragging` where it answers a batch of
     /// a gesture's changes alone, the gesture still under way: zoomed past Fit, a change
     /// that would rerun a whole-image round of the detail then leaves the detail pending
-    /// and renders the fitted frame alone (decision 99).
+    /// and renders the fitted frame alone (decision 99). At Fit, where the frame shown is
+    /// the fitted pipeline's of the plan it would render, as a change its view plans out
+    /// leaves it, nothing is rendered or published ([`Self::shown_current`]).
     ///
     /// Under `-d perf`, a frame's line follows its pipelines': its time, its passes' GPU
     /// time, its submissions and their summed wait for the submit gate (decision 112's
@@ -371,6 +390,11 @@ impl Engine {
                 &self.tools,
                 self.applied,
             )));
+            // Rendered whatever the fitted pipeline rendered last: only a frame of its own
+            // proves the frame shown applies the histogram.
+            if let Some(pipeline) = &mut open.viewport.pipeline {
+                pipeline.forget_render();
+            }
         }
         events.extend(self.view_event());
         let rendered = self.render(Instant::now(), false, &mut events);
@@ -397,6 +421,28 @@ impl Engine {
         }
     }
 
+    /// Where the frame shown is the one a render would publish, the fitted frame of the
+    /// plan its pipeline rendered last (decision 12): what a frame published settles, with
+    /// none. It includes every change so far, which the history's merging times from and
+    /// the scopes count it as again; and it answers a `View` the render did not refuse
+    /// (decision 99). A stale frame is no such frame: [`Self::stale_frame`] renders it
+    /// again whatever (decision 87).
+    fn shown_current(&mut self) {
+        let published = publish_time(
+            #[cfg(test)]
+            &self.seams,
+        );
+        if let Some(display) = &mut self.display {
+            display.through = self.applied;
+        }
+        if let Some(open) = &mut self.open {
+            open.history.published(published);
+        }
+        if self.view.zoom_refused.is_none() {
+            self.view.asked = None;
+        }
+    }
+
     /// [`Self::render`]'s one try, measuring at the tool picker's operation with
     /// `probe`; `reduced` says whether a reduction there went into its submission.
     #[expect(clippy::too_many_lines, reason = "one try at a frame, step by step")]
@@ -409,6 +455,9 @@ impl Engine {
         reduced: &mut bool,
     ) -> Result<Option<Frame>, SessionError> {
         self.view.zoom_refused = None;
+        // What the frame published last shows: the detail's region and scale, or the
+        // fitted frame, and whether a gesture left the detail pending behind it.
+        let shown = (self.zoom_shown(), self.detail_pending());
         // Since when the fitted frame has followed the detail, should it still: any render
         // but a detail's first renders it.
         let behind = self.view.overview_behind.take();
@@ -600,6 +649,9 @@ impl Engine {
         let (display, fresh) = Display::for_frames(&self.gpu, self.display.take(), size, bytes);
         let display = self.display.insert(display);
         let next = 1 - display.published;
+        // Whether the display holds this plan's fitted frame already, taken before a zoomed
+        // render that stays at Fit may have rendered the fitted pipeline unpublished.
+        let fitted_current = !due(pipeline, fresh);
         // A tool's colour picker measured at its operation while what it reads changes,
         // in the same chunk, right after the operation's last pass.
         let mut recorded = None;
@@ -612,7 +664,7 @@ impl Engine {
             };
             // The fitted frame, rendered where the edit or the size changed it; else the
             // one published, which the overview shows again.
-            let fitted_due = fresh || !pipeline.rendered();
+            let fitted_due = !fitted_current;
             let (source, key) = (pipeline.detail_source()).expect("a viewport's first cache point");
             // What the frame shown last is, kept should this render not publish one.
             let was_shown = (open.viewport.detail.as_ref())
@@ -755,7 +807,7 @@ impl Engine {
             let detail_bytes = detail_desc.buffer_size();
             // The detail, rendered where the edit, its region or its scale changed it;
             // else the one published, shown again.
-            let detail_due = detail_fresh || !detail.rendered();
+            let detail_due = due(&detail, detail_fresh);
             let detail_next = if detail_due {
                 1 - detail_display.published
             } else {
@@ -934,10 +986,10 @@ impl Engine {
                     pipeline::mebibytes(limits.budget)
                 );
             }
-            #[cfg(not(test))]
-            let published = Instant::now();
-            #[cfg(test)]
-            let published = self.seams.published_at.unwrap_or_else(Instant::now);
+            let published = publish_time(
+                #[cfg(test)]
+                &self.seams,
+            );
             open.history.published(published);
             // The scopes and the Colour picker read the fitted frame, so they give the
             // same values at every zoom (decisions 19, 79 and 99): where it follows, as
@@ -967,6 +1019,19 @@ impl Engine {
             detail.pending = detail_pending;
         }
         let place = FramePlace::fitted(extent, (width, height));
+        // The frame shown is this one already: the fitted frame, its pipeline's of this very
+        // plan in the display at this place, with nothing for a tool's picker to measure, as
+        // a change the view plans out leaves it (Crop's margins while its photo mode shows
+        // the photo uncropped). Nothing is rendered or published, so the turn's facts go out
+        // at once.
+        if fitted_current
+            && display.place == Some(place)
+            && probing.is_none()
+            && shown == (None, detail_pending)
+        {
+            self.shown_current();
+            return Ok(None);
+        }
         let probe = Self::probe(
             self.pickers.probe_mut(),
             &self.gpu,
@@ -987,15 +1052,18 @@ impl Engine {
         Self::poison(self.seams.poison.as_ref(), &self.gpu, *reduced);
         let probing =
             probing.filter(|probing| probing.missed() || matches!(rendered, Ok((_, true))));
-        let (timings, _) = rendered?;
+        // A render whose end was not seen leaves the display as it was: the plan is rendered
+        // again, never taken as the frame shown.
+        let (timings, _) = rendered.inspect_err(|_| pipeline.forget_render())?;
         let display = self.display.as_mut().expect("the display just used");
         display.published = next;
         display.through = self.applied;
+        display.place = Some(place);
         // The frame includes every change so far, which the history's merging times from.
-        #[cfg(not(test))]
-        let published = Instant::now();
-        #[cfg(test)]
-        let published = self.seams.published_at.unwrap_or_else(Instant::now);
+        let published = publish_time(
+            #[cfg(test)]
+            &self.seams,
+        );
         open.history.published(published);
         let buffer = display.buffers[next].clone();
         // The reading at the operation on its way; then counted after the copy, if a

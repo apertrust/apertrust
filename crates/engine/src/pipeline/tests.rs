@@ -20,6 +20,7 @@ use apertrust_plugin::{
 };
 
 use super::*;
+use crate::testing::gpu;
 
 /// A pass is named with its operation where its entry point names it, and the same
 /// pass of each viewport tile is added up, so the lines add up by operation.
@@ -1698,4 +1699,103 @@ fn the_edit_cache_holds_the_largest_image_after_its_start() {
     assert_eq!((widened.width, widened.height), (40, 10));
     assert_eq!(plan.edit_cache, Some(widened));
     assert!(plan.edit_cache_takes(1));
+}
+
+/// The synthetic photo's operations from the raw stage to the display, exposure at `ev`
+/// EV, planned for `pipe` over `input`.
+fn synthetic_plan(gpu: &GpuContext, input: &ImageDesc, ev: f32, pipe: Pipe) -> Plan {
+    let ids = [
+        "rawprepare",
+        "temperature",
+        "highlights",
+        "demosaic",
+        "exposure",
+        "colorin",
+        "colorout",
+    ];
+    let instances: Vec<Instance> = (ids.iter())
+        .map(|id| {
+            let operation = apertrust_operations::operation(id).expect("an operation");
+            let mut params = ParamValues::new();
+            if *id == "exposure" {
+                params.set("exposure", Value::Float(ev));
+            }
+            Instance { operation, params }
+        })
+        .collect();
+    let image = apertrust_tools::testing::image();
+    crate::pipeline::plan(&instances, &image, *input, pipe, &Limits::of(gpu)).expect("a plan")
+}
+
+/// The fitted viewport of the synthetic photo at 40 × 40, rendered once, exposure at 0 EV.
+fn rendered_viewport(gpu: &GpuContext) -> Pipeline {
+    let mosaic = apertrust_tools::testing::mosaic();
+    let input = GpuImage::upload_mosaic(gpu, 96, 72, &mosaic).expect("it uploads");
+    let plan = synthetic_plan(gpu, &input.desc(), 0.0, viewport(40));
+    let mut pipeline = pollster::block_on(Pipeline::new(gpu, plan, input)).expect("it builds");
+    pipeline.render(gpu).expect("it renders");
+    pipeline
+}
+
+/// The viewport pipe at `side` × `side`.
+fn viewport(side: u32) -> Pipe {
+    Pipe::Viewport {
+        width: side,
+        height: side,
+    }
+}
+
+/// A plan the same as the one a pipeline rendered last, taken again, as a change the view
+/// plans out makes it, needs no render: the live frame shown is the plan's already.
+#[test]
+fn a_plan_the_same_as_the_one_rendered_needs_no_render() {
+    let gpu = gpu();
+    let pipeline = rendered_viewport(&gpu);
+    assert!(pipeline.rendered());
+    let same = synthetic_plan(&gpu, &pipeline.plan().input, 0.0, viewport(40));
+    let pipeline = pollster::block_on(pipeline.update(&gpu, same)).expect("it updates");
+    assert!(pipeline.rendered());
+}
+
+/// A plan with one uniform changed, exposure's, still renders.
+#[test]
+fn a_plan_with_a_uniform_changed_renders() {
+    let gpu = gpu();
+    let pipeline = rendered_viewport(&gpu);
+    let brighter = synthetic_plan(&gpu, &pipeline.plan().input, 1.0, viewport(40));
+    let pipeline = pollster::block_on(pipeline.update(&gpu, brighter)).expect("it updates");
+    assert!(!pipeline.rendered());
+}
+
+/// A plan at another viewport size still renders.
+#[test]
+fn a_plan_at_another_size_renders() {
+    let gpu = gpu();
+    let pipeline = rendered_viewport(&gpu);
+    let smaller = synthetic_plan(&gpu, &pipeline.plan().input, 0.0, viewport(30));
+    let pipeline = pollster::block_on(pipeline.update(&gpu, smaller)).expect("it updates");
+    assert!(!pipeline.rendered());
+}
+
+/// A detail's plan of another region, as a pan past the margin makes it, still renders;
+/// of the same region it needs none.
+#[test]
+fn a_detail_s_plan_of_another_region_renders() {
+    let gpu = gpu();
+    let fitted = rendered_viewport(&gpu);
+    let (source, key) = fitted.demosaiced().expect("demosaic's image");
+    let at = |x: u32| {
+        let pipe = Pipe::Detail {
+            region: [x, 0, 32, 32],
+            scale: 1.0,
+        };
+        synthetic_plan(&gpu, &source.desc(), 0.0, pipe).keyed_on(key)
+    };
+    let detail = pollster::block_on(Pipeline::new(&gpu, at(0), source.clone()));
+    let mut detail = detail.expect("it builds");
+    detail.render(&gpu).expect("it renders");
+    let detail = pollster::block_on(detail.update(&gpu, at(0))).expect("it updates");
+    assert!(detail.rendered());
+    let detail = pollster::block_on(detail.update(&gpu, at(8))).expect("it updates");
+    assert!(!detail.rendered());
 }
