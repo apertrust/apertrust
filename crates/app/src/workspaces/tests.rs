@@ -278,6 +278,69 @@ fn essentials_adjust_lists_crop_after_orientation() {
     assert_eq!(adjust.order[adjust.order.len() - 2..], ["flip", "crop"]);
 }
 
+/// The position of `tool` in `tab`'s tools shown, which must hold it.
+fn place(tab: &Tab, tool: &str) -> usize {
+    let at = tab.order.iter().position(|shown| *shown == tool);
+    at.unwrap_or_else(|| panic!("{tool} not in {}", tab.id))
+}
+
+/// Default's Adjust lists Tones right after Exposure (decision 131).
+#[test]
+fn default_adjust_lists_tones_right_after_exposure() {
+    let (workspace, _) = Workspaces::builtin().open(DEFAULT);
+    let adjust = tab(&workspace.shown, "adjust");
+    assert_eq!(place(adjust, "tones"), place(adjust, "exposure") + 1);
+}
+
+/// Essentials' Adjust shows Tones in the Tone equalizer's place, right after AgX, and
+/// hides the Tone equalizer (decision 131).
+#[test]
+fn essentials_shows_tones_in_the_tone_equalizer_s_place() {
+    let (workspace, _) = Workspaces::builtin().open(ESSENTIALS);
+    let adjust = tab(&workspace.shown, "adjust");
+    assert_eq!(place(adjust, "tones"), place(adjust, "agx") + 1);
+    assert_eq!(workspace.holding("toneequal"), None);
+    assert!(workspace.hides("toneequal"));
+}
+
+/// A person's copy of Default or Essentials saved before Tones was built, its `seen`
+/// every other tool, gets Tones after its neighbour in that workspace's defaults: after
+/// Exposure in Default, after AgX in Essentials, which keeps showing the Tone equalizer
+/// its copy lists.
+#[test]
+fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
+    let known = known();
+    let seen = (known.iter().filter(|id| **id != "tones"))
+        .map(|id| format!("\"{id}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let saved = |adjust: &str| {
+        format!("seen = [{seen}]\n[[tabs]]\nid = \"adjust\"\n[order]\nadjust = [{adjust}]\n")
+    };
+    let default =
+        saved("\"temperature\", \"channelmixerrgb\", \"exposure\", \"agx\", \"toneequal\"");
+    let (shown, _) = resolve(&parsed(&default), &[&default_layout()], &known);
+    assert_eq!(
+        tab(&shown, "adjust").order[..6],
+        [
+            "temperature",
+            "channelmixerrgb",
+            "exposure",
+            "tones",
+            "agx",
+            "toneequal"
+        ]
+    );
+    let essentials = saved("\"temperature\", \"exposure\", \"agx\", \"toneequal\"");
+    let defaults = Layout::defaults(ESSENTIALS).expect("built in");
+    let (shown, _) = resolve(&parsed(&essentials), &[&defaults], &known);
+    holds_the_invariants(&shown, &known);
+    assert_eq!(
+        tab(&shown, "adjust").order[..5],
+        ["temperature", "exposure", "agx", "tones", "toneequal"]
+    );
+}
+
 /// The bundled Default workspace names only what the build has ([`names_only_what_exists`]).
 /// Detail, with nothing built, is drawn disabled; the others can be chosen.
 #[test]
@@ -308,7 +371,7 @@ fn the_essentials_workspace_shows_the_tools_most_edits_need() {
                 "temperature",
                 "exposure",
                 "agx",
-                "toneequal",
+                "tones",
                 "colorbalancergb",
                 "flip",
                 "crop",
@@ -368,12 +431,12 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         "demosaic",
         "hazeremoval",
         "ashift",
+        "toneequal",
         "colorin",
         "channelmixerrgb",
         "primaries",
         "colorequal",
         "tone_curve",
-        "tones",
         "grain",
         "soften",
         "vignette",

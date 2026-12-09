@@ -127,7 +127,7 @@ A built-in workspace beside Default (decision 96), `data/workspaces/essentials.t
 | Tab | Tools, top to bottom |
 | --- | --- |
 | Photos | Collections, Export |
-| Adjust | Scopes, pinned; White balance, Exposure, AgX, Tone equalizer, Colour balance RGB, Orientation, Crop; planned with Tones, Tones in the Tone equalizer's place, which is then hidden (decision 131) |
+| Adjust | Scopes, pinned; White balance, Exposure, AgX, Tones, Colour balance RGB, Orientation, Crop; Tones in the Tone equalizer's place, which is hidden (decision 131) |
 | History | History |
 
 Every other tool is in no tab, so hidden: a workspace decides only what is shown, and a hidden tool is still processed. A tool's ⋯ › Remove Tool hides it the same way (built with step 4), its edit staying, and Show Tool in Tab ▸ brings it back; Remove Tool is disabled for Export, which every workspace keeps, and, once floating panels come (Phase 3), for a floating tool until it docks (decision 96).
