@@ -923,6 +923,38 @@ fn the_warp_interpolator_set_in_settings_reaches_the_session_once() {
     assert_eq!(warps(&mut harness), [bicubic]);
 }
 
+/// Adaptive resolution while dragging, set in Settings, reaches the session at once, once,
+/// as `Command::LowerSlowDrags`; its reset sends on again (decision 132).
+#[test]
+fn adaptive_resolution_set_in_settings_reaches_the_session_once() {
+    use settings_dialog::Change;
+    const ID: &str = "engine.lower_slow_drags";
+    let host = FakeHost::default();
+    let mut harness = dialogged(host.clone());
+    harness.run();
+    press_action(&mut harness, ActionId::SETTINGS);
+    harness.state_mut().forget_sent();
+    let sent = |harness: &mut Harness<'_, Dialogged>| {
+        let sent = harness.state_mut().take_commands().into_iter();
+        let sent = sent.filter(|command| matches!(command, Command::LowerSlowDrags(_)));
+        sent.collect::<Vec<_>>()
+    };
+    let off = || {
+        let off = Change::Set(ID, toml::Value::Boolean(false));
+        vec![dialog_host::Output::Settings(off)]
+    };
+    host.0.borrow_mut().outputs = off();
+    harness.step();
+    assert_eq!(sent(&mut harness), [Command::LowerSlowDrags(false)]);
+    harness.step();
+    host.0.borrow_mut().outputs = off();
+    harness.step();
+    assert_eq!(sent(&mut harness), []);
+    host.0.borrow_mut().outputs = vec![dialog_host::Output::Settings(Change::Reset(ID))];
+    harness.step();
+    assert_eq!(sent(&mut harness), [Command::LowerSlowDrags(true)]);
+}
+
 #[test]
 fn close_window_closes_the_focused_dialog_s_window_or_else_the_main_window() {
     let host = FakeHost::default();

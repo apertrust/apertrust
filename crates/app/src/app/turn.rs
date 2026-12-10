@@ -58,6 +58,15 @@ impl App {
         }
     }
 
+    /// Gives the session whether slow drags are lowered where Settings changed it, applied
+    /// from the next drag (decision 132).
+    pub(crate) fn follow_lower_slow_drags(&mut self) {
+        let now = self.keeper.lower_slow_drags();
+        if let Some(on) = changed(&mut self.lower_slow_drags, now) {
+            self.session.send(Command::LowerSlowDrags(on));
+        }
+    }
+
     /// Takes in what the engine has reported since the last frame through the mirror
     /// (`mirror.rs`), the one place events enter, and does what it asks in reply. One of
     /// `logic`'s steps, which eframe calls before each frame and alone while the window is

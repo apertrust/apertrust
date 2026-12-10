@@ -103,8 +103,8 @@ pub(crate) type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// How the session renders its photo, from the engine's settings
 /// ([`crate::settings::Options::view`]), kept while it runs, so a change applies at the
-/// next start; but for the warp interpolator, which [`Command::WarpInterpolator`] changes
-/// at once.
+/// next start; but for the warp interpolator and whether slow drags are lowered, which
+/// [`Command::WarpInterpolator`] and [`Command::LowerSlowDrags`] change at once.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewOptions {
     /// The GPU memory a photo is planned within, in bytes (decision 12):
@@ -121,17 +121,21 @@ pub struct ViewOptions {
     /// The interpolator every warp of every plan samples with (decision 123):
     /// `processing.warp_interpolator`.
     pub warp_interpolator: WarpInterpolator,
+    /// Whether a slow slider drag at Fit renders at a lower scale (decision 132):
+    /// `engine.lower_slow_drags`, [`Command::LowerSlowDrags`] changing it at once.
+    pub lower_slow_drags: bool,
 }
 
 impl Default for ViewOptions {
-    /// The settings' defaults: [`pipeline::BUDGET`], [`crate::view::ANTICIPATE_MOVE`] and
-    /// bicubic.
+    /// The settings' defaults: [`pipeline::BUDGET`], [`crate::view::ANTICIPATE_MOVE`],
+    /// bicubic and slow drags lowered.
     fn default() -> ViewOptions {
         ViewOptions {
             budget: pipeline::BUDGET,
             ceiling: None,
             anticipate_move: crate::view::ANTICIPATE_MOVE,
             warp_interpolator: WarpInterpolator::default(),
+            lower_slow_drags: true,
         }
     }
 }

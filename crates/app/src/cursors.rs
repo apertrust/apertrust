@@ -420,6 +420,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }

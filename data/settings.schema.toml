@@ -905,6 +905,20 @@ applies = "at-once"
 page = "processing"
 group = "warps"
 
+# Whether a slider drag whose step is slow renders its steps at a lower scale until the
+# slider is let go (decision 132): a slow tool's drag stays smooth, and the settled frame
+# is the fitted render as ever. Off, every drag renders at the fitted scale, as slow as its
+# tool is. A change takes effect from the next drag; a drag under way keeps its scale. The
+# session takes it as it starts and each change of it (`Command::LowerSlowDrags`); the CLI
+# reads it from this file and --conf.
+[engine.lower_slow_drags]
+owner = "engine"
+kind = "boolean"
+default = true
+applies = "at-once"
+page = "processing"
+group = "while_dragging"
+
 # Whether the cache's limited kinds, thumbnails first, are kept within cache.limit
 # (decision 76; docs/cache.md, The limit and Unlimited). Off is Unlimited: nothing is
 # removed by size, and the sizes and Clear stay.

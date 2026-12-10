@@ -274,6 +274,59 @@ fn the_warp_interpolator_comes_from_conf_then_the_file_then_bicubic() {
     assert!(stderr.ends_with(line), "{stderr}");
 }
 
+/// `engine.lower_slow_drags` (decision 132): on where nothing gives it, the file's and
+/// `--conf`'s over it for the run, a value that is no boolean refused.
+#[test]
+fn lowering_slow_drags_comes_from_conf_then_the_file_then_on() {
+    let folder = Folder::holding(
+        "lower-drags",
+        "version = 1\n[engine]\nlower_slow_drags = false\n",
+    );
+    let elsewhere = Folder::new("lower-drags-elsewhere");
+    let dir = folder.0.display().to_string();
+    let export = export(&elsewhere);
+    let export: Vec<&str> = export.iter().map(String::as_str).collect();
+
+    let (stderr, _) = run(&export, &elsewhere.0, None);
+    assert!(
+        logged(&stderr, "engine.lower_slow_drags: true, from: default"),
+        "{stderr}"
+    );
+    let from_file = [&["--user-data-dir", &dir][..], &export].concat();
+    let (stderr, _) = run(&from_file, &elsewhere.0, None);
+    assert!(
+        logged(&stderr, "engine.lower_slow_drags: false, from: file"),
+        "{stderr}"
+    );
+    let over = [
+        &[
+            "--user-data-dir",
+            &dir,
+            "--conf",
+            "engine.lower_slow_drags=true",
+        ][..],
+        &export,
+    ]
+    .concat();
+    let (stderr, _) = run(&over, &elsewhere.0, None);
+    assert!(
+        logged(&stderr, "engine.lower_slow_drags: true, from: --conf"),
+        "{stderr}"
+    );
+
+    let args = [
+        &["--conf", "engine.lower_slow_drags=sometimes"][..],
+        &export,
+    ]
+    .concat();
+    let (stderr, status) = run_status(&args, Some(&elsewhere.0), None);
+    assert_eq!(status, Some(2), "{stderr}");
+    assert!(
+        stderr.contains("--conf engine.lower_slow_drags: cannot be"),
+        "{stderr}"
+    );
+}
+
 const EXPORT: &str = "version = 1\n[export]\nformat = \"jpeg\"\n\n\
                       [export.jpeg]\nquality = 80\nsubsample = \"420\"\n\n\
                       [export.png]\nbit_depth = \"16\"\n\n\

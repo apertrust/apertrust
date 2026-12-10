@@ -346,6 +346,7 @@ fn writes(command: &Command) -> bool {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }

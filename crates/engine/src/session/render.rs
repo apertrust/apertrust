@@ -580,9 +580,14 @@ impl Engine {
                     let from = super::drag_scale::from(held, tool?)?;
                     previous?.drag_cost(held, from)
                 };
+                // With `engine.lower_slow_drags` off, no drag is lowered.
+                let lowers = self.lower_slow_drags;
                 // A test's drag lowers only with the budget it sets, whatever the GPU's
                 // times, so a slow software GPU's drags stay fitted in every other test.
                 let choose = |cost| {
+                    if !lowers {
+                        return None;
+                    }
                     #[cfg(test)]
                     let choice = (self.seams.drag_budget).and_then(|[budget, target]| {
                         pipeline::drag_scale_within(cost, budget, target)

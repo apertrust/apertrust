@@ -331,7 +331,8 @@ pub(crate) async fn preview(
 
     if !options.drag.is_empty() {
         let n = options.changes;
-        let planner = drag::Planner::new(&image, sensor, options.pipe, limits);
+        let lowers = engine.lower_slow_drags;
+        let planner = drag::Planner::new(&image, sensor, options.pipe, limits, lowers);
         return drag::time(&gpu, pipeline, &at_base, &planner, &options.drag, n).await;
     }
 

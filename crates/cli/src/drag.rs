@@ -191,12 +191,13 @@ impl Timed {
 }
 
 /// How a drag plans each step: the photo `image`, its mosaic `sensor` and the viewport
-/// `pipe`, within `limits`.
+/// `pipe`, within `limits`, and whether a slow drag is lowered (`engine.lower_slow_drags`).
 pub(crate) struct Planner<'a> {
     image: &'a ImageContext,
     sensor: ImageDesc,
     pipe: Pipe,
     limits: Limits,
+    lowers: bool,
 }
 
 impl<'a> Planner<'a> {
@@ -205,12 +206,14 @@ impl<'a> Planner<'a> {
         sensor: ImageDesc,
         pipe: Pipe,
         limits: Limits,
+        lowers: bool,
     ) -> Self {
         Self {
             image,
             sensor,
             pipe,
             limits,
+            lowers,
         }
     }
 
@@ -286,7 +289,7 @@ pub(crate) async fn time(
     let first = plan.fitted(&instances(base, changes, steps[0].fraction))?;
     println!(
         "The drag's step by its start's times: {}",
-        cost_and_scale(step_cost(&pipeline, &first, changes))
+        cost_and_scale(step_cost(&pipeline, &first, changes), plan.lowers)
     );
 
     let mut timed = Vec::new();
@@ -307,7 +310,7 @@ pub(crate) async fn time(
         let planned = if dragging {
             let lower = |scale| plan.lowered(&stepped, scale);
             let cost = |held: &pipeline::Plan| step_cost(&pipeline, held, changes);
-            lowering.plan(fitted, hold, lower, cost, drag_scale)
+            lowering.plan(fitted, hold, lower, cost, |cost| chosen(plan.lowers, cost))
         } else {
             lowering = Lowering::default();
             hold(fitted)
@@ -402,13 +405,21 @@ fn step_cost(
     pipeline.drag_cost(planned, first)
 }
 
+/// The scale a drag whose step costs `cost` takes: [`drag_scale`]'s, none where `lowers` is
+/// off (`engine.lower_slow_drags`).
+fn chosen(lowers: bool, cost: DragCost) -> Option<f64> {
+    drag_scale(cost).filter(|_| lowers)
+}
+
 /// A step's cost, its parts at full resolution and at the viewport's scale, and the
-/// scale [`drag_scale`] would choose for the drag with the cost it predicts there.
-fn cost_and_scale(cost: Option<DragCost>) -> String {
+/// scale [`drag_scale`] would choose for the drag with the cost it predicts there, the
+/// fitted scale where `lowers` is off (`engine.lower_slow_drags`).
+fn cost_and_scale(cost: Option<DragCost>, lowers: bool) -> String {
     let Some(cost) = cost else {
         return "no cost yet, a pass it reruns has no time".to_owned();
     };
-    let scale = match drag_scale(cost) {
+    let scale = match chosen(lowers, cost) {
+        None if !lowers => "the fitted scale, lowering is off".to_owned(),
         None => "the fitted scale".to_owned(),
         Some(scale) => format!(
             "{} of the fitted scale, predicted {:.2} ms",

@@ -1539,6 +1539,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -1611,6 +1612,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -1686,6 +1688,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -1740,6 +1743,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::Hide { .. }
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -1796,6 +1800,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -1852,6 +1857,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -1920,6 +1926,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -2006,6 +2013,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
