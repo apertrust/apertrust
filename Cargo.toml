@@ -222,9 +222,13 @@ why = "the app reaches the raw and the four layers of the library through the se
 
 [workspace.metadata.crate-deps.apertrust-cli]
 may = "any"
+never = ["apertrust", "apertrust-ui", "apertrust-display", "egui", "eframe", "winit"]
+why = "the CLI is headless: it reaches the engine and the libraries, never the app, the design system or the window (decision 58)"
 
 [workspace.metadata.crate-deps.apertrust-golden]
 may = "any"
+never = ["apertrust", "apertrust-ui", "apertrust-display", "egui", "eframe", "winit"]
+why = "the golden harness is headless: it reaches the engine and the libraries, never the app, the design system or the window (decision 58)"
 
 [workspace.metadata.crate-deps.apertrust-engine]
 may = [
