@@ -148,6 +148,53 @@ fn a_later_summarise_cancels_the_one_before_which_keeps_what_it_read() {
     assert_eq!(reads(&a), 2, "kept, not read again");
 }
 
+/// A read blocked on a share that does not answer holds no worker: the next `Summarise`
+/// is answered while it is still blocked, the cancelled one answering no more, and the
+/// facts it was reading are kept once the read returns, so a summary of that photo reads
+/// nothing.
+#[test]
+fn a_read_blocked_on_a_hung_share_is_left_behind_by_a_cancel_and_kept_when_it_returns() {
+    let gpu = gpu();
+    let folder = two_photos("summary-hung");
+    let (a, b) = (folder.join("A.ARW"), folder.join("B.ARW"));
+    let (session, wakes) = start_with(&gpu, &[], synthetic);
+    opened(&session, &wakes, &folder);
+    let (hold, begun, permit) = crate::testing::Hold::new();
+    session.send(Command::Test(TestCommand::HoldSummary(hold)));
+    let first = session.send(Command::Summarise {
+        photos: vec![a.clone(), b.clone()],
+    });
+    // A read, the thread held before B as a call into a hung share would be.
+    begun
+        .recv_timeout(TEST_WAIT)
+        .expect("the first summary reads its first photo");
+    let second = session.send(Command::Summarise {
+        photos: vec![a.clone()],
+    });
+    // Answered with the thread still held: the cancelled job freed its worker.
+    let events = until(
+        &session,
+        &wakes,
+        |e| matches!(e, Event::Summary { through, .. } if *through == second),
+    );
+    assert_eq!(answering(&events, first).len(), 1, "as it began, no more");
+    assert_eq!(reads(&b), 1, "B not read yet");
+    // The share answers: B's facts are kept.
+    permit.send(()).unwrap();
+    let deadline = Instant::now() + TEST_WAIT;
+    while reads(&b) < 2 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(reads(&b), 2, "the open's and the cancelled summary's");
+    std::thread::sleep(Duration::from_millis(100));
+    let third = session.send(Command::Summarise {
+        photos: vec![b.clone()],
+    });
+    let answered = answers(&session, &wakes, third);
+    assert_eq!(answered.len(), 1, "answered at once, nothing to read");
+    assert_eq!(reads(&b), 2, "kept, not read again");
+}
+
 /// Each photo's `.apxmp` titled `title`.
 fn titled(photos: &[&Path], title: &str) {
     use apertrust_library::clock::{Clock, MachineId};

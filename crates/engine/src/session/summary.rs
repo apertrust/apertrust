@@ -17,15 +17,17 @@
 //! The Metadata tool's summary of several photos (decision 110): [`super::Command::Summarise`]
 //! answered by [`super::Event::Summary`]. The session takes what it knows of the photos,
 //! their listing and the facts read before; a job with no progress, off the engine thread,
-//! reads the facts it lacks, each photo's once (`Shot::read`), hands them to the engine
-//! thread to keep for the next summary, and answers as it goes, at most every [`AGAIN`],
-//! the rows of photos not read yet `Waiting`, then once all are read. A later `Summarise`
-//! cancels it; the facts it read by then are kept. A folder's open reads none of them: its
-//! capture times come from the EXIF alone.
+//! reads the facts it lacks, each photo's once (`Shot::read`) on a thread of its own, which
+//! hands them to the engine thread to keep for the next summary, and answers as it goes,
+//! at most every [`AGAIN`], the rows of photos not read yet `Waiting`, then once all are
+//! read. A later `Summarise` cancels it at once, a read blocked on a share that does not
+//! answer left to the thread; the facts it read by then are kept, and the thread's last
+//! once its read returns. A folder's open reads none of them: its capture times come from
+//! the EXIF alone.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{self, Sender};
 use std::time::{Duration, Instant};
 
 use apertrust_library::fields::Fields;
@@ -109,67 +111,103 @@ impl Run {
             summary: Arc::new(summary::build(&photos)),
         });
     }
-
-    /// Hands `read` to the engine thread to keep, emptying it.
-    fn keep(&self, read: &mut Vec<(PathBuf, Option<Arc<Shot>>)>) {
-        if !read.is_empty() {
-            let facts = std::mem::take(read);
-            let _ = self.inbox.send(Inbox::Facts {
-                open: self.open,
-                facts,
-            });
-        }
-    }
 }
 
 /// The job answering `run` over `known`: an answer at once, the facts not read yet then
 /// read in turn, an answer again at most every [`AGAIN`] while they are, and once they all
-/// are. A cancel stops it between two photos, the facts read by then kept, with no answer.
+/// are. The reads run on a thread of their own that nothing joins, as the photos opened
+/// alone are read (`Engine::photos_alone`): a photo on a share that does not answer holds
+/// neither the job's worker nor the session's end, and a cancel returns at once, with no
+/// answer. Each photo's facts go to the engine thread as they are read, the cancelled
+/// job's thread too once its read returns, so the next summary does not read them again.
 pub(super) fn job(run: Run, mut known: Vec<Known>) -> Job {
     let description = format!("summary of {} photos", known.len());
     Job::new("summary", description, move |context| {
-        let unread: Vec<usize> = (known.iter().enumerate())
+        let unread: Vec<(usize, PathBuf)> = (known.iter().enumerate())
             .filter(|(_, photo)| photo.facts.is_none())
-            .map(|(at, _)| at)
+            .map(|(at, photo)| (at, photo.path.clone()))
             .collect();
         if context.cancelled() {
             return Ok(());
         }
         run.answer(&known);
-        let mut read = Vec::new();
-        let mut answered = Instant::now();
-        for (count, at) in unread.iter().enumerate() {
+        if unread.is_empty() {
+            return Ok(());
+        }
+        let count = unread.len();
+        let (read, reading) = mpsc::channel();
+        let reader = Reader {
+            open: run.open,
+            inbox: run.inbox.clone(),
+            read,
             #[cfg(test)]
-            if count == 1
-                && let Some(hold) = &run.hold
-            {
-                hold.wait();
-            }
-            if context.cancelled() {
-                run.keep(&mut read);
+            hold: run.hold.clone(),
+        };
+        let spawned = std::thread::Builder::new()
+            .name("summary".to_owned())
+            .spawn(move || reader.read(unread));
+        if let Err(error) = spawned {
+            // The rows stay waiting.
+            tracing::warn!(target: "control", "cannot read the photos' facts: {error}");
+            return Ok(());
+        }
+        let mut answered = Instant::now();
+        for taken in 1..=count {
+            // Cancelled, or the reader gone: what it read is kept already.
+            let Ok((at, shot)) = context.wait(&reading) else {
                 return Ok(());
-            }
-            let shot = Shot::read(&known[*at].path).map(Arc::new);
-            read.push((known[*at].path.clone(), shot.clone()));
-            known[*at].facts = Some(shot);
-            // Cancelled during the read: the facts kept, nothing sent.
-            if context.cancelled() {
-                run.keep(&mut read);
-                return Ok(());
-            }
-            let last = count + 1 == unread.len();
-            if !last && answered.elapsed() >= AGAIN {
-                run.keep(&mut read);
+            };
+            known[at].facts = Some(shot);
+            if taken < count && answered.elapsed() >= AGAIN {
                 run.answer(&known);
                 answered = Instant::now();
             }
         }
-        run.keep(&mut read);
-        if !unread.is_empty() && !context.cancelled() {
+        if !context.cancelled() {
             run.answer(&known);
         }
         Ok(())
     })
+}
+
+/// What the thread reading a summary's facts hands back: each photo's, by its place in
+/// the job's list.
+type Read = (usize, Option<Arc<Shot>>);
+
+/// The thread of a summary's reads.
+struct Reader {
+    open: u64,
+    inbox: Sender<Inbox>,
+    read: Sender<Read>,
+    /// Holds the thread before it reads the second photo's facts, for a test.
+    #[cfg(test)]
+    hold: Option<crate::testing::Hold>,
+}
+
+impl Reader {
+    /// Reads each of `photos` in turn, each handed to the engine thread to keep for the
+    /// next summary and to the job; ends where the job has gone, once its read returns.
+    fn read(self, photos: Vec<(usize, PathBuf)>) {
+        for (count, (at, path)) in photos.into_iter().enumerate() {
+            // Only a test holds the thread.
+            let _ = count;
+            #[cfg(test)]
+            if count == 1
+                && let Some(hold) = &self.hold
+            {
+                hold.wait();
+            }
+            let shot = Shot::read(&path).map(Arc::new);
+            let facts = vec![(path, shot.clone())];
+            let kept = self.inbox.send(Inbox::Facts {
+                open: self.open,
+                facts,
+            });
+            if kept.is_err() || self.read.send((at, shot)).is_err() {
+                return;
+            }
+        }
+    }
 }
 
 impl Engine {
