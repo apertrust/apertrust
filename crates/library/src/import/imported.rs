@@ -58,8 +58,8 @@ const CANCEL_POLL: Duration = Duration::from_millis(20);
 /// where that is no absolute folder, where the pattern cannot be read, and where it is the
 /// file system's root, which would walk the whole system: `/` on macOS and Linux, the system
 /// drive on Windows, the drive that holds Windows (`%SystemDrive%`, `C:` where it is not
-/// set). Any other drive's root or volume, a card's or a backup disk's, is a tree as any
-/// folder is.
+/// set), however it is spelled, with `.` or `..` parts among them. Any other drive's root
+/// or volume, a card's or a backup disk's, is a tree as any folder is.
 pub fn tree_root(pattern: &str, places: &Places) -> Option<PathBuf> {
     let system_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
     tree_root_as(pattern, places, cfg!(windows), &system_drive)
@@ -121,13 +121,33 @@ fn tree_root_as(
     } else {
         text.starts_with('/')
     };
-    let bare = text.trim_end_matches(separator);
+    // Spelled with `.` and `..` it is the same folder, so the check reads the folders it
+    // names: `/./` is the root, `C:/./` the system drive's.
+    let bare = folders(&text, separator, drive);
     let system_root = if windows {
         bare.eq_ignore_ascii_case(system_drive.trim_end_matches(separator))
     } else {
         bare.is_empty()
     };
     (absolute && !system_root).then(|| PathBuf::from(text))
+}
+
+/// The folders `text` names, lexically, joined with `/`: its empty and `.` parts left out,
+/// each `..` taking the folder before it, none before a root's own, a drive's letter on
+/// Windows.
+fn folders(text: &str, separator: impl Fn(char) -> bool, drive: impl Fn(&str) -> bool) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    for part in text.split(separator) {
+        match part {
+            "" | "." => {}
+            ".." if matches!(kept.as_slice(), [first] if drive(first)) => {}
+            ".." => {
+                kept.pop();
+            }
+            part => kept.push(part),
+        }
+    }
+    kept.join("/")
 }
 
 /// The trees the check walks, Folder's first: the trees of Folder's pattern, `base_folder`
