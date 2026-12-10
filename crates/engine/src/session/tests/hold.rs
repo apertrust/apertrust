@@ -38,22 +38,6 @@ fn rotate(degrees: f32, done: bool) -> Command {
     }
 }
 
-/// The last frame's place in `events`.
-fn placed(events: &[Event]) -> FramePlace {
-    let frame = events.iter().rev().find_map(|e| match e {
-        Event::Frame(frame) => Some(frame),
-        _ => None,
-    });
-    frame
-        .unwrap_or_else(|| panic!("a frame in {events:?}"))
-        .place
-}
-
-/// The scale the photo of the last frame in `events` fits `bounds` at.
-fn fitted(events: &[Event], bounds: (u32, u32)) -> f64 {
-    FramePlace::fitted(placed(events).extent, bounds).scale
-}
-
 fn held(driven: &Driven) -> Option<f64> {
     let open = driven.engine.open.as_ref().expect("a photo open");
     open.viewport.holding.scale()

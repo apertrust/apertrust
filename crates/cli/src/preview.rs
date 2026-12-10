@@ -62,13 +62,13 @@ pub struct Args {
     /// tool's control, so no binding or follow write runs: each re-plans, takes the
     /// plan and renders, timed to its frame with the re-plan apart and on the GPU, beside
     /// the cost its passes' last times predicted; first, the first step's cost and the
-    /// scale a slow drag at Fit would take for it, nothing rendered at it. The
-    /// drag starts with each change at FROM, rendered untimed, an operation the edit
-    /// leaves out joining the plan at its defaults. Repeat to move several together; one
-    /// whose FROM is its TO holds the parameter there. With --zoom, once, a tool's number
-    /// control of the same name, such as ashift.rotation, dragged through the session as
-    /// the app's slider drags it, in place of the exposure changes there, its release
-    /// timed where it renders.
+    /// scale it gives; the steps lowered as the session lowers a slow drag at Fit, and
+    /// the release timed apart, at the fitted scale. The drag starts with each change at
+    /// FROM, rendered untimed, an operation the edit leaves out joining the plan at its
+    /// defaults. Repeat to move several together; one whose FROM is its TO holds the
+    /// parameter there. With --zoom, once, a tool's number control of the same name, such
+    /// as ashift.rotation, dragged through the session as the app's slider drags it, in
+    /// place of the exposure changes there, its release timed where it renders.
     #[arg(
         long = "change",
         value_name = "OPERATION.PARAM=FROM:TO",

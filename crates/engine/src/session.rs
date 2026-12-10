@@ -113,6 +113,7 @@
 mod batch;
 mod cache;
 mod cards;
+mod drag_scale;
 mod export;
 mod fields;
 mod folders;
@@ -186,7 +187,6 @@ pub use crate::picker::{
     FrameReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef,
     PickKeys, PickerReading, Region, Shown, Stats, ToolReading,
 };
-#[cfg(test)]
 use crate::pipeline;
 use crate::pipeline::{Kernels, Limits, Pipeline};
 pub use crate::scopes::{Graphs, Reading};
@@ -1272,9 +1272,12 @@ impl Engine {
         for (at, command) in batch {
             self.applied += 1;
             let freeing = command == Command::FreeMemory;
-            // A `View` of the view held moves nothing: a drag's step it comes in stays one.
+            // A `View` of the view held moves nothing: a drag's step it comes in stays one; nor
+            // does a test's own command, which acts on nothing a client sees.
             let repeated = self.view.repeats(&command);
-            turn.gesture_only &= freeing || repeated || history::gesture_of(&command).is_some();
+            let testing = matches!(command, Command::Test(_));
+            turn.gesture_only &=
+                freeing || repeated || testing || history::gesture_of(&command).is_some();
             turn.free_only &= freeing;
             turn.values |= on_edit(&command);
             // The tools a command changes, a `Step`'s each of its commands': a tool's
@@ -2328,6 +2331,8 @@ impl Open {
             let other =
                 |g: &Gesture| g.tool != tool || g.source != source || g.note.as_ref() != note;
             if self.gesture.as_ref().is_none_or(other) {
+                // Another gesture decides its scale afresh (decision 132).
+                self.viewport.lowering = pipeline::Lowering::default();
                 self.gesture = Some(Gesture {
                     tool: tool.to_owned(),
                     source,

@@ -51,18 +51,33 @@ pub(super) const STALE_FRAME_RETRY: Duration = Duration::from_millis(100);
 pub(super) const OVERVIEW_LAG: Duration = Duration::from_millis(100);
 
 /// The perf domain's line for a live frame that took `wall` from the render's start to its
-/// publication: its passes' GPU time from `timings`, left out where NaN, without timestamp
-/// queries, and its `submissions` (decision 112's measurement).
-pub(super) fn frame_line(wall: Duration, timings: &Timings, submissions: Submissions) -> String {
+/// publication and `latency_ms` from the first command it answers (decision 112's
+/// measurement): its scale, of its place, and the share of the fitted scale it was
+/// `lowered` to, where a slider drag lowered it (decision 132); its passes' GPU time from
+/// `timings`, left out where NaN, without timestamp queries; and its `submissions`.
+pub(super) fn frame_line(
+    wall: Duration,
+    latency_ms: f64,
+    scale: f64,
+    lowered: Option<f64>,
+    timings: &Timings,
+    submissions: Submissions,
+) -> String {
     let gpu_ms: f64 = timings.passes.iter().map(|(_, ms)| ms).sum();
     let gpu = if gpu_ms.is_nan() {
         String::new()
     } else {
         format!(", GPU: {gpu_ms:.1} ms")
     };
+    let lowered = lowered.map_or_else(String::new, |lowered| {
+        format!(
+            ", lowered to {} of the fitted",
+            pipeline::scale_name(lowered)
+        )
+    });
     let Submissions { count, waited } = submissions;
     format!(
-        "live frame in {:.1} ms{gpu}, {count} {}, gate wait: {:.1} ms",
+        "live frame in {:.1} ms, latency {latency_ms:.1} ms, scale {scale:.4}{lowered}{gpu}, {count} {}, gate wait: {:.1} ms",
         wall.as_secs_f64() * 1e3,
         if count == 1 {
             "submission"
@@ -98,6 +113,9 @@ pub(super) struct Viewport {
     pub(super) holding: pipeline::Holding,
     /// The detail's, its scale the zoom's, through a geometry drag past Fit (decision 16).
     pub(super) detail_holding: pipeline::Holding,
+    /// The scale a slider drag at Fit renders at, chosen once for its gesture (decision
+    /// 132).
+    pub(super) lowering: pipeline::Lowering,
 }
 
 /// The open photo's raw histogram's failure, and the stale frame it leaves (decision 87):
@@ -243,7 +261,15 @@ impl Engine {
         }
         if let (Some((start, before)), Ok(Some(frame))) = (timed, &rendered) {
             let submissions = Submissions::so_far().since(before);
-            let line = frame_line(start.elapsed(), &frame.timings, submissions);
+            let lowered = (self.open.as_ref()).and_then(|open| open.viewport.lowering.scale());
+            let line = frame_line(
+                start.elapsed(),
+                frame.latency_ms,
+                frame.place.scale,
+                lowered,
+                &frame.timings,
+                submissions,
+            );
             tracing::debug!(target: "perf", "{line}");
         }
         rendered
@@ -427,13 +453,16 @@ impl Engine {
         gesture_only && (self.open.as_ref()).is_some_and(|open| open.gesture.is_some())
     }
 
-    /// Whether a geometry drag's hold is under way (decision 16): a batch that is not the
-    /// gesture's changes alone then renders, so the release renders sharp at the fitted
-    /// scale though it changes nothing, as at the last step's value.
+    /// Whether a geometry drag's hold (decision 16) or a slider drag's lower scale
+    /// (decision 132) is under way: a batch that is not the gesture's changes alone then
+    /// renders, so the release renders sharp at the fitted scale though it changes nothing,
+    /// as at the last step's value.
     pub(super) fn holds(&self) -> bool {
         (self.open.as_ref()).is_some_and(|open| {
             let viewport = &open.viewport;
-            viewport.holding.scale().is_some() || viewport.detail_holding.scale().is_some()
+            viewport.holding.scale().is_some()
+                || viewport.detail_holding.scale().is_some()
+                || viewport.lowering.scale().is_some()
         })
     }
 
@@ -485,12 +514,13 @@ impl Engine {
         // Since when the fitted frame has followed the detail, should it still: any render
         // but a detail's first renders it.
         let behind = self.view.overview_behind.take();
-        // Any render but a drag's step ends a geometry drag's hold before anything can fail,
-        // so one that fails leaves no hold for every later batch to render again (decision
-        // 16).
+        // Any render but a drag's step ends a geometry drag's hold and a slider drag's lower
+        // scale before anything can fail, so one that fails leaves neither for every later
+        // batch to render again (decisions 16 and 132).
         if !dragging && let Some(open) = &mut self.open {
             open.viewport.holding = pipeline::Holding::default();
             open.viewport.detail_holding = pipeline::Holding::default();
+            open.viewport.lowering = pipeline::Lowering::default();
         }
         let (Some(open), Some((width, height))) = (&mut self.open, self.size) else {
             return Ok(None);
@@ -514,21 +544,56 @@ impl Engine {
         open.viewport.failing = failing;
         let limits = viewport_limits(&self.limits, [width, height], &open.raw.sensor);
         let mut plan = pipeline::plan(&bound.instances, &live, open.raw.sensor, pipe, &limits)?;
+        let extent = plan.extent();
+        let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
         // A geometry drag's step holds the fitted scale and pads the first region, at Fit
         // and zoomed; any other render ends the hold (decision 16). The plan it holds is
         // kept for a detail beside it to fall back to.
         let unheld = dragging.then(|| plan.clone());
         let (sensor, previous) = (open.raw.sensor, open.viewport.pipeline.as_ref());
-        let plan_at =
-            |hold| pipeline::plan_held(&bound.instances, &live, sensor, pipe, &limits, hold);
-        plan = (open.viewport.holding).plan(
-            dragging,
-            previous.map(Pipeline::plan),
-            plan,
-            &limits,
-            plan_at,
-        );
-        let extent = plan.extent();
+        let holding = &mut open.viewport.holding;
+        let mut hold = |plan: Plan| {
+            // At the plan's own bounds, a lowered drag's too.
+            let pipe = plan.pipe;
+            let plan_at =
+                |hold| pipeline::plan_held(&bound.instances, &live, sensor, pipe, &limits, hold);
+            holding.plan(
+                dragging,
+                previous.map(Pipeline::plan),
+                plan,
+                &limits,
+                plan_at,
+            )
+        };
+        // A slider drag's step at Fit renders at the lower scale its gesture chose, once its
+        // passes had times; the fitted pipeline beside the detail never does (decision 132).
+        plan = match (open.gesture.as_ref()).filter(|_| dragging && placed.is_none()) {
+            Some(gesture) => {
+                let tool = edit::tool(&self.tools, &gesture.tool).ok();
+                let lower = |scale| {
+                    let (width, height) = pipeline::lowered((width, height), scale);
+                    let pipe = Pipe::Viewport { width, height };
+                    pipeline::plan(&bound.instances, &live, sensor, pipe, &limits)
+                };
+                let cost = |held: &Plan| {
+                    let from = super::drag_scale::from(held, tool?)?;
+                    previous?.drag_cost(held, from)
+                };
+                // A test's drag lowers only with the budget it sets, whatever the GPU's
+                // times, so a slow software GPU's drags stay fitted in every other test.
+                let choose = |cost| {
+                    #[cfg(test)]
+                    let choice = (self.seams.drag_budget).and_then(|[budget, target]| {
+                        pipeline::drag_scale_within(cost, budget, target)
+                    });
+                    #[cfg(not(test))]
+                    let choice = pipeline::drag_scale(cost);
+                    choice
+                };
+                (open.viewport.lowering).plan(plan, hold, lower, cost, choose)
+            }
+            None => hold(plan),
+        };
         // Zoomed past Fit, the detail's plan of the region the view shows at the scale it
         // renders, over the fitted pipeline's demosaic image, or in a tiled viewport the raw
         // stage's output it keeps (decision 99). Where it cannot render yet, with an
@@ -538,7 +603,6 @@ impl Engine {
             tracing::debug!(target: "pipe", "zoom: stays at Fit: {why}");
             Some(SessionError::Zoom(why))
         };
-        let placed = crate::view::zoomed(extent, (width, height), &self.view.zoom);
         let kept = open.viewport.detail.as_ref();
         let (image, anticipate, device) = (&live, self.view.anticipate_move, &self.limits);
         let instances = &bound.instances;
@@ -612,6 +676,8 @@ impl Engine {
         }
         // The fitted scale held through a geometry drag, which the frame carries.
         let held = (plan.fitting).and_then(|fitting| fitting.held.then_some(fitting.scale));
+        // The bounds the plan fits the photo in: a lowered drag's, else the viewport's.
+        let bounds = pipeline::viewport_bounds(plan.pipe).unwrap_or((width, height));
         let detail = match detail {
             Ok(detail) => detail,
             Err(why) => {
@@ -674,7 +740,10 @@ impl Engine {
                 open.viewport.detail = None;
             }
         }
-        let probing = probe
+        // A tool's picker measures nothing in a lowered render, its reading the last fitted
+        // render's until the settle's measures again (decision 132).
+        let lowered = open.viewport.lowering.scale().is_some();
+        let probing = (probe && !lowered)
             .then(|| {
                 let image = &live;
                 pickers::probing(
@@ -1104,9 +1173,11 @@ impl Engine {
             detail.shown = false;
             detail.pending = detail_pending;
         }
+        // A lowered drag's frame at its own bounds' scale, which a client draws resampled to
+        // the fitted size, as a held one (decision 132).
         let place = match held {
             Some(scale) => FramePlace::held(extent, scale),
-            None => FramePlace::fitted(extent, (width, height)),
+            None => FramePlace::fitted(extent, bounds),
         };
         // The frame shown is this one already: the fitted frame, its pipeline's of this very
         // plan in the display at this place, with nothing for a tool's picker to measure, as

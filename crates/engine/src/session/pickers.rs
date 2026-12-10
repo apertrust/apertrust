@@ -1261,8 +1261,10 @@ impl Engine {
     /// Where it reads what it read last, a reading due is not, and a release completes
     /// the gesture with the values already written.
     pub(super) fn probe_alone(&mut self, events: &mut Vec<Event>) {
-        // Nothing measured while `Hide` hides a tool: its reading would be the view's.
-        if !self.pickers.probing() || self.hiding() {
+        // Nothing measured while `Hide` hides a tool: its reading would be the view's; nor
+        // while a slider drag renders at a lower scale, so no reading is of a lowered plan
+        // (decision 132).
+        if !self.pickers.probing() || self.hiding() || self.lowered() {
             return;
         }
         let through = self.applied;
