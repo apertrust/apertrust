@@ -23,7 +23,7 @@
 //!
 //! The IFDs are found where Exiv2 finds them: at the file's TIFF header for the formats
 //! built on TIFF (DNG, CR2, NEF, ARW, ORF, RW2, PEF, SRW, 3FR and the rest), with IFD0's
-//! tags a Panasonic raw lacks from the JPEG it embeds, in a CR3's CMT1 and CMT2 boxes, and in
+//! tags, and the 35 mm equivalent, a Panasonic raw lacks from the JPEG it embeds, in a CR3's CMT1 and CMT2 boxes, and in
 //! the EXIF of a RAF's embedded JPEG. Any other file, or one
 //! whose structure does not parse, has none of them ([`read`] gives `None`).
 
@@ -141,10 +141,10 @@ pub(crate) fn read(source: &RawSource) -> Option<Tags> {
             .and_then(|exif| canon_note(&mut reader, exif))
             .and_then(|note| canon_focal_length(&note));
     }
-    // A Panasonic raw's IFD0 holds few of them: Exiv2 takes the rest of IFD0's from the
-    // EXIF of the JPEG it embeds.
+    // A Panasonic raw's IFD0 holds few of them: Exiv2 takes the rest of IFD0's, and the
+    // 35 mm equivalent its own Exif IFD lacks, from the EXIF of the JPEG it embeds.
     if let Some(jpeg) = panasonic_jpeg(source, root) {
-        tags = tags.or(of(&jpeg, None));
+        tags = tags.or(of(&jpeg, jpeg.get_sub_ifd(ExifTag::ExifOffset)));
     }
     Some(tags)
 }
@@ -169,9 +169,10 @@ fn starts_with_exif(start: &[u8]) -> bool {
 }
 
 impl Tags {
-    /// These tags, each of IFD0's missing taken from `other`'s.
+    /// These tags, each of IFD0's and the 35 mm equivalent missing taken from `other`'s.
     fn or(self, other: Tags) -> Tags {
         Tags {
+            focal_length_35mm: self.focal_length_35mm.or(other.focal_length_35mm),
             make: self.make.or(other.make),
             model: self.model.or(other.model),
             software: self.software.or(other.software),
@@ -417,6 +418,25 @@ mod tests {
         ]);
         let tags = of(&odd, Some(&odd));
         assert_eq!((tags.contrast, tags.make), (None, None));
+    }
+
+    /// A Panasonic raw's own Exif IFD has no FocalLengthIn35mmFilm: the embedded JPEG's has
+    /// it, which Exiv2 merges; a value the raw has is kept.
+    #[test]
+    fn a_panasonic_raw_takes_the_35mm_equivalent_from_its_embedded_jpeg() {
+        let own = of(
+            &ifd(vec![(MAKE, ascii("Panasonic"))]),
+            Some(&ifd(Vec::new())),
+        );
+        assert_eq!(own.focal_length_35mm, None);
+        let jpeg_exif = ifd(vec![(FOCAL_LENGTH_IN_35MM_FILM, Value::Short(vec![24]))]);
+        let jpeg = of(&ifd(vec![(SOFTWARE, ascii("Ver.1.0"))]), Some(&jpeg_exif));
+        let merged = own.or(jpeg);
+        assert_eq!(merged.focal_length_35mm, Some(24.0));
+        assert_eq!(merged.software.as_deref(), Some("Ver.1.0"));
+        let own = ifd(vec![(FOCAL_LENGTH_IN_35MM_FILM, Value::Short(vec![28]))]);
+        let kept = of(&ifd(Vec::new()), Some(&own)).or(of(&ifd(Vec::new()), Some(&jpeg_exif)));
+        assert_eq!(kept.focal_length_35mm, Some(28.0));
     }
 
     #[test]
