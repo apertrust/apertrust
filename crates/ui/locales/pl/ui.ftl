@@ -2206,6 +2206,16 @@ metadata-field-of = { $field } · { $count ->
         [few] { $count } zdjęcia
        *[other] { $count } zdjęć
     }
+metadata-different-fact = { $count ->
+        [one] { $count } zdjęcie
+        [few] { $count } zdjęcia
+       *[other] { $count } zdjęć
+    }, { $values ->
+        [one] { $values } różna wartość
+        [few] { $values } różne wartości
+       *[other] { $values } różnych wartości
+    }
+metadata-different-fact-none = { metadata-different-fact }, bez wartości: { $none }
 metadata-different-description = { $count ->
         [one] { $count } zdjęcie
         [few] { $count } zdjęcia

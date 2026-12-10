@@ -143,6 +143,9 @@ pub struct Words<'a> {
 pub struct Row {
     pub value: Option<String>,
     pub tip: String,
+    /// For a value they differ in, how screen readers hear it: "12 photos, 3 different
+    /// values".
+    pub different: Option<String>,
 }
 
 /// The row `id` of `summary`, the summary held, none until one comes; `none` the row's
@@ -152,13 +155,14 @@ pub fn row(id: &str, summary: Option<&Summary>, none: &str, cx: &Words<'_>) -> R
         // Nothing yet, then "…".
         return Row {
             value: Some(String::new()),
-            tip: String::new(),
+            ..Row::default()
         };
     };
     let Some(fact) = summary.get(id) else {
         return Row {
             value: None,
             tip: none.to_owned(),
+            ..Row::default()
         };
     };
     let words = cx.words;
@@ -170,14 +174,16 @@ pub fn row(id: &str, summary: Option<&Summary>, none: &str, cx: &Words<'_>) -> R
                 "metadata-reading",
                 &[("read", number(*read, words)), ("of", number(*of, words))],
             ),
+            ..Row::default()
         },
         FactSummary::None => Row {
             value: None,
             tip: none.to_owned(),
+            ..Row::default()
         },
         FactSummary::Same(value) if id == "edited" && value.key == Key::Bool(false) => Row {
             value: Some(words.text("metadata-edited-never")),
-            tip: String::new(),
+            ..Row::default()
         },
         FactSummary::Same(value) if id != "edited" => {
             let shown = worded(id, value, cx);
@@ -185,6 +191,7 @@ pub fn row(id: &str, summary: Option<&Summary>, none: &str, cx: &Words<'_>) -> R
                 tip: shown.clone(),
                 // A value worded as nothing reads "—".
                 value: Some(shown).filter(|shown| !shown.is_empty()),
+                ..Row::default()
             }
         }
         FactSummary::Same(_) | FactSummary::Different { .. } if id == "edited" => {
@@ -197,6 +204,17 @@ pub fn row(id: &str, summary: Option<&Summary>, none: &str, cx: &Words<'_>) -> R
                     &[],
                     &[("count", edited), ("of", summary.photos)],
                 ),
+                // Every photo edited is one value, some of them two.
+                different: Some(differ(
+                    words,
+                    summary.photos,
+                    if matches!(fact, FactSummary::Same(_)) {
+                        1
+                    } else {
+                        2
+                    },
+                    0,
+                )),
             }
         }
         FactSummary::Different {
@@ -206,10 +224,12 @@ pub fn row(id: &str, summary: Option<&Summary>, none: &str, cx: &Words<'_>) -> R
         } => Row {
             value: Some(words.text("metadata-different")),
             tip: different(id, values, *more, *missing, cx),
+            different: Some(differ(words, summary.photos, values.len() + more, *missing)),
         },
         FactSummary::Range { low, high, missing } => Row {
             value: Some(range(id, low, high, cx)).filter(|range| !range.is_empty()),
             tip: covers(summary.photos - missing, *missing, words),
+            ..Row::default()
         },
         FactSummary::Total { bytes } => Row {
             value: Some(say(
@@ -218,9 +238,27 @@ pub fn row(id: &str, summary: Option<&Summary>, none: &str, cx: &Words<'_>) -> R
                 &[("size", size(*bytes, words))],
             )),
             tip: covers(summary.photos, 0, words),
+            ..Row::default()
         },
         FactSummary::Same(_) => Row::default(),
     }
+}
+
+/// How screen readers hear a row the `photos` differ in, with `values` different values
+/// and `none` photos with none, which are no value: "12 photos, 3 different values", or
+/// "12 photos, 2 different values, 3 with none", where "Different" alone says too little.
+fn differ(words: &Translator, photos: usize, values: usize, none: usize) -> String {
+    let id = if none == 0 {
+        "metadata-different-fact"
+    } else {
+        "metadata-different-fact-none"
+    };
+    counted(
+        words,
+        id,
+        &[],
+        &[("count", photos), ("values", values), ("none", none)],
+    )
 }
 
 /// What the rows waiting show.
@@ -536,6 +574,57 @@ mod tests {
         };
         assert_eq!(tip(1), "Reading 1 of 12 photos");
         assert_eq!(tip(6), "Reading 6 of 12 photos");
+    }
+
+    /// What screen readers hear of a Different row: the photos and the values recorded, the
+    /// photos with none counted apart, never as a value.
+    #[test]
+    fn a_different_row_counts_the_values_and_the_photos_with_none_apart() {
+        let words = Translator::new(Locale::EnGb);
+        assert_eq!(differ(&words, 12, 3, 0), "12 photos, 3 different values");
+        assert_eq!(differ(&words, 2, 1, 0), "2 photos, 1 different value");
+        assert_eq!(
+            differ(&words, 12, 2, 3),
+            "12 photos, 2 different values, 3 with none"
+        );
+    }
+
+    /// Edited reads Different over photos some of which are edited, and where all are: one
+    /// value then, two otherwise.
+    #[test]
+    fn the_edited_row_counts_one_value_where_every_photo_is_edited() {
+        use apertrust_engine::session::facts::{Facts, Summed, build};
+        let words = Translator::new(Locale::EnGb);
+        let cx = Words {
+            words: &words,
+            home: None,
+            active: None,
+        };
+        let folder = Path::new("/photos");
+        let none = Default::default();
+        let described = |edited: [bool; 2]| {
+            let photos: Vec<Summed<'_>> = edited
+                .iter()
+                .map(|&edited| Summed {
+                    name: "R.DNG",
+                    folder,
+                    size: 1,
+                    edited,
+                    facts: Facts::Missing,
+                    fields: &none,
+                })
+                .collect();
+            let summary = build(&photos);
+            row("edited", Some(&summary), "", &cx).different
+        };
+        assert_eq!(
+            described([true, true]).as_deref(),
+            Some("2 photos, 1 different value")
+        );
+        assert_eq!(
+            described([true, false]).as_deref(),
+            Some("2 photos, 2 different values")
+        );
     }
 
     #[test]

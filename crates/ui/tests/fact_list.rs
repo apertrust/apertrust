@@ -34,6 +34,7 @@ const fn fact<'a>(label: &'a str, value: Option<&'a str>) -> Fact<'a> {
         cut: FactCut::End,
         end: None,
         enabled: true,
+        different: None,
     }
 }
 
@@ -84,6 +85,34 @@ fn each_row_is_a_list_item_named_by_its_label_and_value() {
             "ISO: ISO 200",
         ]
     );
+}
+
+/// A row the photos differ in is described to screen readers beyond its word "Different";
+/// the others have no description.
+#[test]
+fn a_different_row_carries_its_description() {
+    let facts = [
+        Fact {
+            different: Some("12 photos, 3 different lenses"),
+            tip: "Summicron · 7\nSummilux · 4",
+            ..fact("Lens", Some("Different"))
+        },
+        fact("ISO", Some("ISO 200")),
+    ];
+    let mut harness = harness()
+        .with_size(egui::vec2(320.0, 100.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui(|ui| {
+            FactList::new("Exposure", &facts).show(ui);
+        });
+    harness.run();
+    let lens = harness.get_by_label("Lens: Different");
+    assert_eq!(
+        lens.accesskit_node().description().as_deref(),
+        Some("12 photos, 3 different lenses\nSummicron · 7\nSummilux · 4")
+    );
+    let iso = harness.get_by_label("ISO: ISO 200");
+    assert_eq!(iso.accesskit_node().description(), None);
 }
 
 /// A click focuses a row and Ctrl+C copies its value; ↑, ↓, Home and End move the focus

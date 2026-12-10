@@ -2203,6 +2203,16 @@ metadata-field-of = { $field } · { $count ->
         [few] { $count } знімки
        *[other] { $count } знімків
     }
+metadata-different-fact = { $count ->
+        [one] { $count } знімок
+        [few] { $count } знімки
+       *[other] { $count } знімків
+    }, { $values ->
+        [one] { $values } різне значення
+        [few] { $values } різні значення
+       *[other] { $values } різних значень
+    }
+metadata-different-fact-none = { metadata-different-fact }, без значення: { $none }
 metadata-different-description = { $count ->
         [one] { $count } знімок
         [few] { $count } знімки

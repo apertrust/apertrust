@@ -682,10 +682,12 @@ impl Metadata {
                     },
                     end: None,
                     enabled: true,
+                    different: None,
                 };
                 let worded = self.worded(fact.id, &subject, cx);
                 row.enabled = worded.enabled;
                 row.value = worded.value;
+                row.different = worded.different;
                 row.tip = [Some(worded.tip), Some(tag)]
                     .into_iter()
                     .flatten()
@@ -1018,6 +1020,8 @@ struct Worded {
     value: Option<String>,
     tip: String,
     enabled: bool,
+    /// How screen readers hear a row several photos differ in.
+    different: Option<String>,
 }
 
 impl Metadata {
@@ -1041,6 +1045,7 @@ impl Metadata {
                 value: None,
                 tip: words.text("metadata-select-a-photo"),
                 enabled: false,
+                different: None,
             },
             Subject::Several { count, names } if id == "file_name" => {
                 let mut tip = names.join("\n");
@@ -1059,6 +1064,7 @@ impl Metadata {
                     value: Some(words.text_with("photo-count", Some(&args))),
                     tip,
                     enabled: true,
+                    different: None,
                 }
             }
             Subject::Several { .. } => {
@@ -1075,6 +1081,7 @@ impl Metadata {
                     value: row.value,
                     tip: row.tip,
                     enabled: true,
+                    different: row.different,
                 }
             }
             // The sidecar's, as the session's `Metadata` tells it.
@@ -1084,6 +1091,7 @@ impl Metadata {
                     tip: value.clone().unwrap_or(none),
                     value,
                     enabled: true,
+                    different: None,
                 }
             }
             Subject::One(photo) => {
@@ -1092,6 +1100,7 @@ impl Metadata {
                     value,
                     tip,
                     enabled: true,
+                    different: None,
                 }
             }
         }
@@ -1235,6 +1244,8 @@ struct Drawn {
     cut: FactCut,
     end: Option<End>,
     enabled: bool,
+    /// How screen readers hear a row several photos differ in.
+    different: Option<String>,
 }
 
 /// A row's end item, Folder's Show in Finder: what it shows in the platform's file manager,
@@ -1371,6 +1382,7 @@ impl UtilityTool for Metadata {
                     tip: (!end.why.is_empty()).then_some(end.why.as_str()),
                 }),
                 enabled: row.enabled,
+                different: row.different.as_deref(),
             })
             .collect();
         let group = facts
