@@ -24,7 +24,7 @@ darktable's two flags, `compatibility_mode` and `adaptive`, which `gui_changed` 
 
 ## Controls
 
-Each control is one `hazeremoval` parameter as it is: darktable's sliders show their parameters with no factor or offset. Each range is darktable's hard range, the params' `$MIN` and `$MAX`; darktable sets no soft range, so each track spans its range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names.
+Each control is one `hazeremoval` parameter as it is: darktable's sliders show their parameters with no factor or offset. Each range is darktable's hard range, the params' `$MIN` and `$MAX`; darktable sets no soft range, so each track spans its range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
 
 | Control | Parameter | Range | Soft range: the track's span | Step | Decimals | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** darktable's parameter names, `strength` and `distance`, so `--set` and scripts name what darktable's history names, as RGB primaries' do. They are darktable's labels too.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `strength` and `distance`. They are darktable's labels too.
 - **When the operation is planned:** while the tool is on (decision 32), from the first write of a control until the tool's reset, whatever the controls hold.
 - **What binds:** each control only while off its default, darktable's 0.2, the operation's own.
 - **The distance at a strength of 0:** enabled, as darktable draws it (no `gtk_widget_set_sensitive`). `ProcessingTool::available` is kept for what darktable's own GUI disables (decision 30).

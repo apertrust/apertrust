@@ -33,7 +33,7 @@ darktable's page, top to bottom: the button bar, Settings, Finetune, the SCENE I
 | `tint` | In the same group: the view's other coordinate | Shown as −100·ln(tint) of darktable's tint (0.135 to 2.326, below 1 magenta): −84 to +200, 0 neutral, + more magenta, no soft range, 0 decimals, step 1, about darktable's 0.01; a lossless view, nothing stored under it; its track painted green to magenta; its tooltip ending with the photo's As shot value; unavailable without a colour matrix | As shot's | — |
 | `red`, `green`, `blue` | The Channel coefficients collapsible group, closed at first | Number, 0 to 8, no soft range, 3 decimals, step 0.1 | The as-shot coefficient over green, held to 0 to 8 | `red`, `green`, `blue` |
 | `various` | None of its own: Emerald, which darktable shows on a four-colour sensor alone; Settings writes it | Number, 0 to 8, 3 decimals; not ported (`Control::unported`), so it takes only its default, temperature porting no four-colour sensor | The fourth as-shot coefficient, or 1, which it is on every corpus raw | `various` |
-| `preset` | None of its own: Settings shows it with the coefficients | Choice: darktable's five, `as_shot`, `spot`, `user`, `d65`, `d65_late`, then darktable's camera presets by name, 90 permanent ids (`CAMERA_PRESETS`, decision 27), the photo listing its camera's (`ProcessingTool::options`); darktable stores a camera preset's position in its list instead | `d65_late` with a colour matrix, `as_shot` without | `preset`, a camera preset written as the operation's `camera` |
+| `preset` | None of its own: Settings shows it with the coefficients | Choice: darktable's five, `as_shot`, `spot`, `user`, `d65`, `d65_late`, then darktable's camera presets by name, 90 ids from darktable's names (`CAMERA_PRESETS`, decisions 27 and 136), the photo listing its camera's (`ProcessingTool::options`); darktable stores a camera preset's position in its list instead | `d65_late` with a colour matrix, `as_shot` without | `preset`, a camera preset written as the operation's `camera` |
 
 **Settings** writes what darktable's `_preset_tune_callback` writes, all four coefficients (`_temp_params_from_array`) and `preset`:
 
@@ -141,7 +141,7 @@ Decision 27, with no Finetune, built ([Build](#build)). It follows darktable's `
 
 The file lists 485 models of 16 makers, 20,284 entries and 90 names. rawler's names reach 438 of the models, 20 of them corpus cameras (22 samples); darktable's spellings bring 12 more, 450 in all, the OM-1 Mark II of the corpus among them (21 corpus cameras, 23 samples), and rawler knows none of the other 35.
 
-**The ids.** The `preset` control's options are darktable's five, then darktable's 90 names, each a permanent id (`CAMERA_PRESETS`), in the order the file first gives them.
+**The ids.** The `preset` control's options are darktable's five, then darktable's 90 names, each an id from its name (`CAMERA_PRESETS`; decision 136), in the order the file first gives them.
 
 - An id is the name with each run of characters other than a to z and 0 to 9 replaced by one underscore, and none at the ends: `cool white fluorescent` is `cool_white_fluorescent`, `high temp. mercury-vapor fluorescent` is `high_temp_mercury_vapor_fluorescent`, `flash (auto mode)` is `flash_auto_mode`, `black & white` is `black_white`.
 - A kelvin preset, a number then `k`, is `kelvin_` and the number: `5000k` is `kelvin_5000`.
@@ -207,7 +207,7 @@ Decision 27, planned after the move from darktable's master, but for the three p
 
 In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once history is read again, both read Custom, as darktable relabels `spot`.
 
-**Auto** is darktable's "from image area" over its default box, 2 % to 98 % of the frame: one pick, then the picker turns off. It is one history step of source Auto, through the action `tool-temperature-auto`, the processing unchanged. Its tooltip names its limit: it averages the photo to grey, so a sunset loses its glow.
+**Auto** is darktable's "from image area" over its default box, 2 % to 98 % of the frame: one pick, then the picker turns off. It is one history step of source Auto, through the action `tool-temperature-auto` (`tool-white_balance-auto` from decision 136's rename), the processing unchanged. Its tooltip names its limit: it averages the photo to grey, so a sunset loses its glow.
 
 **Temperature** is darktable's coefficient model through the camera matrix (`temperature_tint`), 1901 to 25000 K, the number nearest the camera's own and the only kelvin on screen. It steps by 1 mired, as darktable 5.8's does.
 

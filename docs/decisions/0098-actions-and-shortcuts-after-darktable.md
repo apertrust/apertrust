@@ -44,7 +44,7 @@ The registry stays flat by id. Each action gains an **owner**, which places it i
 | `lua` | Scripts | with scripting |
 | `fallbacks` | Fallbacks | one node per kind |
 
-**Ids are stable and ASCII; the tree shows the translated path.** Tool, control and action ids are snake_case with no hyphen, so `-` always splits a family's parts:
+**Ids are stable and ASCII; the tree shows the translated path.** Tool, control and action ids are snake_case with no hyphen, the English labels' words, stable from the first release ([0136](0136-ids-follow-the-interfaces-english-words.md)), so `-` always splits a family's parts:
 
 | Family | Id | darktable's |
 | --- | --- | --- |

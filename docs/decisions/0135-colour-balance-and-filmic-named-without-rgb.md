@@ -9,7 +9,7 @@ A tool takes its darktable module's name in British spelling (`docs/tools/README
 **Colour balance RGB is named Colour balance, and Filmic RGB is named Filmic,** wherever the interface names the tool: its header, its message ids' text, the Tools panel's lists, menus, history items and the workspace editor.
 
 - **Rule 1's exception:** "RGB" is dropped from a darktable module's name when it only tells that module from an older one Apertrust does not include. It stays where it says what the tool edits: RGB curve, RGB levels, RGB primaries.
-- **What does not change:** the ids (`colorbalancergb`, `filmicrgb`), their message ids, action ids and the sidecar's names; the operations' names; darktable's module names in port specs and provenance.
+- **The ids follow the names** ([0136](0136-ids-follow-the-interfaces-english-words.md)): `colour_balance` and `filmic`, their message ids, action ids and the sidecar's names with them. **What does not change:** the operations' names (`colorbalancergb`, `filmicrgb`); darktable's module names in port specs and provenance.
 - **Search still finds them by darktable's words:** the Tools panel's search matches darktable's module name and aliases (`docs/gui.md`, Matching and order), so "color balance rgb", "color grading" or "filmic rgb" finds the tool.
 - **Built:** nothing yet. `tool-colorbalancergb-title` still reads "Colour balance RGB" in `crates/ui/locales/*/tools.ftl`; renaming it is planned, one change. Filmic is named so when its tool is built (Phase 3).
 
@@ -22,5 +22,5 @@ A tool takes its darktable module's name in British spelling (`docs/tools/README
 ## Consequences
 
 - `docs/tools/README.md`'s rule 1 states the exception.
-- **The rename is one change, planned:** the Fluent title, the tests that read it, and every place in the docs that names the tool, together, so the docs never name a tool the app does not show. `docs/tools/colour-balance-rgb.md` keeps its file name, which follows the id.
+- **The rename is one change, planned:** the Fluent title, the id `colour_balance` (decision 136's rename), the tests that read them, and every place in the docs that names the tool, together, so the docs never name a tool the app does not show. `docs/tools/colour-balance-rgb.md` becomes `colour-balance.md`, a page's file following the tool's English name.
 - The wireframe's boards name the two tools so.

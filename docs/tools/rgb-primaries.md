@@ -28,7 +28,7 @@ Each control is one `primaries` parameter, shown as darktable's slider shows it,
 
 The binding goes back as darktable's slider does with a typed value, `(value − offset) / factor` in f32. Each range is darktable's hard range in the unit shown; 180° binds 3.1415925, one f32 step inside darktable's π, the same turn.
 
-Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft range, since these sliders set none. The soft range is the span its track shows, as darktable's does ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names.
+Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft range, since these sliders set none. The soft range is the span its track shows, as darktable's does ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
 
 | Control | Parameter | Shown as | Range | Soft range: the track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** darktable's parameter names, `achromatic_tint_hue` and `achromatic_tint_purity` among them, so `--set` and scripts name what darktable's history names, as Colour balance RGB's do.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `achromatic_tint_hue` and `achromatic_tint_purity` among them.
 - **Units:** stored as shown, with darktable's slider factor and offset, the binding converting back in f32 as darktable's slider does.
 - **Ranges:** darktable's hard ranges in the units shown, so every value darktable's sliders take when typed fits.
 - **Steps and decimals:** darktable's: its computed steps over the soft ranges, and one decimal.

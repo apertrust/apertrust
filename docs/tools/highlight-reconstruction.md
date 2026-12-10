@@ -23,7 +23,7 @@ Each control is darktable's parameter as its slider shows it ([Sliders against d
 - There is no soft range, as darktable sets none.
 - The digits are darktable's, and the step is what `dt_bauhaus_slider_get_step` gives over the range.
 
-Control ids are darktable's parameter names, and the method's options the operation's choices.
+Control ids are darktable's parameter names, and the method's options the operation's choices, until decision 136's rename, planned, gives them the labels' words.
 
 | Control | Parameter | Range or options | Step | Default | Shows |
 | --- | --- | --- | --- | --- | --- |

@@ -1,0 +1,486 @@
+# 0136. Ids follow the interface's English words
+
+## Context
+
+A tool's, control's and option's id is what a person types and reads outside the panel: `apertrust-cli edit --set TOOL.CONTROL`, the names `.apxmp` stores, action and shortcut ids (`tool-<tool>-control-<control>`, [0098](0098-actions-and-shortcuts-after-darktable.md)), the Fluent message ids translators read, and test and invariant names. The ids built so far are darktable's operation and parameter names ([0028](0028-tools-bound-to-operations.md)): White balance is `temperature`, Global chroma `colorbalancergb.chroma_global`, and the tone equalizer's −4 EV band `toneequal.shadows`, a band darktable calls mid-tones. Every label decided since (decisions 27, 134, 135 and the pages of Apertrust's own design) widens the gap. Nothing is released, so no edit needs keeping. Operations and their parameters never appear in the interface, and their names are what tie each port to darktable's source.
+
+## Decision
+
+**Every tool, control and option id is its English label in snake_case, in British spelling, the source language.** Tabs, groups, pickers, cursors, preset rows, view coordinates, end items and actions take their labels' words the same way, and so does everything built from an id: `--set` and `--reset`, `.apxmp`'s names, action and shortcut ids, Fluent message ids, and test and invariant names that carry an id.
+
+**Operations keep darktable's names:** an operation's id, its parameters and their choices, so `--param OP.PARAM`, `--skip OP`, `crates/op/<id>`, manifests, schemas, port specs, `Setting` and the golden cases are unchanged. A binding maps the tool's ids to them.
+
+**Until the first release, a label change renames its id in the same change:** the definition, the Fluent ids in every locale, the tests, the docs. There is no migration and no `RETIRED` entry. **From the first release an id is permanent:** a rename then needs a tool version and a migration (`docs/tools/README.md`, Edits), and the label may then move away from its id.
+
+**From a label to an id:**
+
+1. Lower case; each run of characters other than a to z and 0 to 9 becomes one underscore, none at the ends: `Raw black/white point` → `raw_black_white_point`, `Fall-off start` → `fall_off_start`.
+2. A possessive `'s` is dropped (`Aspect's first term` → `aspect_first_term`); `&` and `+` read "and"; "a", "an" and "the" are dropped, but for a label that is one letter (`A (incandescent)` → `a`); a tab labelled by one letter takes the word it stands for (Colour calibration's R, G and B stay `red`, `green` and `blue`).
+3. A note in parentheses or after a dash is dropped (`Adobe RGB (compatible)` → `adobe_rgb`, `F1 (Daylight 6430 K) – medium CRI` → `f1`), unless it is what tells two apart (`RCD (dual)` → `rcd_dual`, `Lens shift (vertical)` → `lens_shift_vertical`).
+4. An id starts with a letter (`is_id`), so a label that starts with a number or a sign puts its first word before it, the sign spelled: `−8 EV` → `ev_minus_8`, `+0 EV` → `ev_0`, `2 px` → `px_2`, `8-bit output` → `output_8_bit`, `Rotate −90°` → `rotate_minus_90`.
+5. **A label repeated within one tool** takes the control's full name, the name its action and tooltip show: `Hue: red` → `hue_red`, `Red, input R` → `red_input_r`, `Shadows chroma` → `shadows_chroma`. Two options of one label, Demosaic's Bayer and X-Trans passthroughs, take `_x_trans` on the X-Trans one.
+6. **The label is the one decided,** where a decided page renames it before it is built (White balance's Light, decision 27; decision 134's words; Colour balance, decision 135), and the one an upright photo shows, where a label changes with the photo (Rotate and perspective's lens shifts).
+
+**What keeps its own names:**
+
+- **Utilities:** their ids already are their titles (`scopes`, `history`, `collections`, `info`, `styles`, `metadata`, `export`, `import`). Their rows keep their ids: the Metadata tool's name the standard's field each shows ([0110](0110-the-metadata-tool-groups-after-exif-and-iptc-metadata-as-values-beside-the-edit.md)), and Export's and Import's setting rows name their settings keys.
+- **Settings keys** under `export.*`, `import.*` and every other table keep decision 43's scheme, grouped dotted paths a person reads in `settings.toml`, moved by the file's version ([0043](0043-settings-and-apertrusts-folders.md), [0095](0095-the-windows-parts-named-by-their-role.md)). A tool's own settings, `tools.<tool>.<setting>`, take the tool's new id and their label's words as a control does: `tools.channelmixerrgb.*` → `tools.colour_calibration.*`, `tools.exposure.target` → `tools.exposure.picker_target`.
+- **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
+- **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
+
+**Built:** nothing yet. Today's ids are darktable's; the rename is one mechanical pull request, planned (Consequences).
+
+### The rename
+
+The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 283 change: 14 tools, 193 controls and 76 options, and 6 tabs and groups. Each tool below lists the ids that change; every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134 and 135); ² a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
+
+#### Raw black/white point
+
+Tool: `rawprepare` → `raw_black_white_point`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Black level 0 | `raw_black_level_separate_0` | `black_level_0` |
+| Black level 1 | `raw_black_level_separate_1` | `black_level_1` |
+| Black level 2 | `raw_black_level_separate_2` | `black_level_2` |
+| Black level 3 | `raw_black_level_separate_3` | `black_level_3` |
+| White point | `raw_white_point` | `white_point` |
+| Flat field correction | `flat_field` | `flat_field_correction` |
+| ↳ Disabled | `off` | `disabled` |
+| ↳ Embedded GainMap | `embedded` | `embedded_gainmap` |
+
+#### Highlight reconstruction
+
+Tool: `highlights` → `highlight_reconstruction`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Method | `mode` | `method` |
+| ↳ Inpaint opposed | `opposed` | `inpaint_opposed` |
+| ↳ Reconstruct in LCh | `lch` | `reconstruct_in_lch` |
+| ↳ Clip highlights | `clip` | `clip_highlights` |
+| ↳ Segmentation based | `segments` | `segmentation_based` |
+| ↳ Guided laplacians | `laplacian` | `guided_laplacians` |
+| Clipping threshold | `clip` | `clipping_threshold` |
+| Rebuild | `recovery` | `rebuild` |
+| Inpaint a flat colour | `solid_color` | `inpaint_flat_colour` |
+| Diameter of reconstruction | `scales` | `diameter_of_reconstruction` |
+
+#### Demosaic
+
+Tool: `demosaic`, unchanged.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Method | `demosaicing_method` | `method` |
+| ↳ Passthrough (monochrome)² | `passthrough_monochrome` | `passthrough` |
+| ↳ Photosite colour (debug)² | `photosite_color` | `photosite_colour` |
+| ↳ Markesteijn 1-pass | `markesteijn` | `markesteijn_1_pass` |
+| ↳ Markesteijn 3-pass² | `markesteijn_3` | `markesteijn_3_pass` |
+| ↳ Frequency domain chroma | `fdc` | `frequency_domain_chroma` |
+| ↳ Markesteijn 3-pass (dual)² | `markesteijn_3_dual` | `markesteijn_3_pass_dual` |
+| ↳ Passthrough (monochrome)² | `passthrough_monochrome_xtrans` | `passthrough_x_trans` |
+| ↳ Photosite colour (debug)² | `photosite_color_xtrans` | `photosite_colour_x_trans` |
+| Dual threshold | `dual_thrs` | `dual_threshold` |
+| Edge threshold | `median_thrs` | `edge_threshold` |
+| ↳ Refine & medians | `refine_medians` | `refine_and_medians` |
+| ↳ 2x refine + medians | `refine_2x_medians` | `refine_2x_and_medians` |
+| Colour smoothing | `color_smoothing` | `colour_smoothing` |
+| ↳ Disabled | `off` | `disabled` |
+| ↳ Three times | `three` | `three_times` |
+| ↳ Four times | `four` | `four_times` |
+| ↳ Five times | `five` | `five_times` |
+| Match greens | `green_eq` | `match_greens` |
+| ↳ Disabled | `no` | `disabled` |
+| ↳ Local average | `local` | `local_average` |
+| ↳ Full average | `full` | `full_average` |
+| ↳ Full and local average | `both` | `full_and_local_average` |
+| Capture sharpen | `cs_enabled` | `capture_sharpen` |
+| Iterations | `cs_iter` | `iterations` |
+| Radius | `cs_radius` | `radius` |
+| Contrast sensitivity | `cs_thrs` | `contrast_sensitivity` |
+| Corner boost | `cs_boost` | `corner_boost` |
+| Sharp centre | `cs_center` | `sharp_centre` |
+
+#### AgX
+
+Tool: `agx`, unchanged.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| White relative exposure | `range_white_relative_ev` | `white_relative_exposure` |
+| Black relative exposure | `range_black_relative_ev` | `black_relative_exposure` |
+| Pivot relative exposure | `curve_pivot_x` | `pivot_relative_exposure` |
+| Pivot target output | `curve_pivot_y_linear_output` | `pivot_target_output` |
+| Contrast | `curve_contrast_around_pivot` | `contrast` |
+| Shoulder power | `curve_shoulder_power` | `shoulder_power` |
+| Toe power | `curve_toe_power` | `toe_power` |
+| Shoulder start | `curve_linear_ratio_above_pivot` | `shoulder_start` |
+| Target white | `curve_target_display_white_ratio` | `target_white` |
+| Toe start | `curve_linear_ratio_below_pivot` | `toe_start` |
+| Target black | `curve_target_display_black_ratio` | `target_black` |
+| Keep the pivot on the diagonal | `auto_gamma` | `keep_pivot_on_diagonal` |
+| Curve y gamma | `curve_gamma` | `curve_y_gamma` |
+| Slope | `look_slope` | `slope` |
+| Lift | `look_lift` | `lift` |
+| Brightness | `look_brightness` | `brightness` |
+| Saturation | `look_saturation` | `saturation` |
+| Preserve hue | `look_original_hue_mix_ratio` | `preserve_hue` |
+| Disable adjustments | `disable_primaries_adjustments` | `disable_adjustments` |
+| Red attenuation | `red_inset` | `red_attenuation` |
+| Green attenuation | `green_inset` | `green_attenuation` |
+| Blue attenuation | `blue_inset` | `blue_attenuation` |
+| Reverse all | `completely_reverse_primaries` | `reverse_all` |
+| Master purity boost | `master_outset_ratio` | `master_purity_boost` |
+| Master rotation reversal | `master_unrotation_ratio` | `master_rotation_reversal` |
+| Red purity boost | `red_outset` | `red_purity_boost` |
+| Red reverse rotation | `red_unrotation` | `red_reverse_rotation` |
+| Green purity boost | `green_outset` | `green_purity_boost` |
+| Green reverse rotation | `green_unrotation` | `green_reverse_rotation` |
+| Blue purity boost | `blue_outset` | `blue_purity_boost` |
+| Blue reverse rotation | `blue_unrotation` | `blue_reverse_rotation` |
+
+#### Input colour profile
+
+Tool: `colorin` → `input_colour_profile`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Input profile | `type` | `input_profile` |
+| ↳ Standard colour matrix | `standard_matrix` | `standard_colour_matrix` |
+| ↳ Linear Rec709 RGB | `lin_rec709` | `linear_rec709_rgb` |
+| ↳ Rec709 RGB | `rec709` | `rec709_rgb` |
+| ↳ Linear Rec2020 RGB | `lin_rec2020` | `linear_rec2020_rgb` |
+| ↳ PQ Rec2020 RGB | `pq_rec2020` | `pq_rec2020_rgb` |
+| ↳ HLG Rec2020 RGB | `hlg_rec2020` | `hlg_rec2020_rgb` |
+| ↳ PQ P3 RGB | `pq_p3` | `pq_p3_rgb` |
+| ↳ HLG P3 RGB | `hlg_p3` | `hlg_p3_rgb` |
+| ↳ Display P3 RGB | `display_p3` | `display_p3_rgb` |
+| ↳ Linear ProPhoto RGB | `prophoto_rgb` | `linear_prophoto_rgb` |
+| ↳ Linear XYZ | `xyz` | `linear_xyz` |
+| ↳ Linear infrared BGR | `infrared` | `linear_infrared_bgr` |
+| Working profile | `type_work` | `working_profile` |
+| ↳ Linear Rec709 RGB | `lin_rec709` | `linear_rec709_rgb` |
+| ↳ Rec709 RGB | `rec709` | `rec709_rgb` |
+| ↳ Linear Rec2020 RGB | `lin_rec2020` | `linear_rec2020_rgb` |
+| ↳ PQ Rec2020 RGB | `pq_rec2020` | `pq_rec2020_rgb` |
+| ↳ HLG Rec2020 RGB | `hlg_rec2020` | `hlg_rec2020_rgb` |
+| ↳ PQ P3 RGB | `pq_p3` | `pq_p3_rgb` |
+| ↳ HLG P3 RGB | `hlg_p3` | `hlg_p3_rgb` |
+| ↳ Display P3 RGB | `display_p3` | `display_p3_rgb` |
+| ↳ Linear ProPhoto RGB | `prophoto_rgb` | `linear_prophoto_rgb` |
+| Gamut clipping | `normalize` | `gamut_clipping` |
+| ↳ Linear Rec709 RGB | `lin_rec709` | `linear_rec709_rgb` |
+| ↳ Linear Rec2020 RGB | `lin_rec2020` | `linear_rec2020_rgb` |
+
+#### Output colour profile
+
+Tool: `colorout` → `output_colour_profile`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Export profile | `type` | `export_profile` |
+| ↳ Linear Rec709 RGB | `lin_rec709` | `linear_rec709_rgb` |
+| ↳ Rec709 RGB | `rec709` | `rec709_rgb` |
+| ↳ Linear Rec2020 RGB | `lin_rec2020` | `linear_rec2020_rgb` |
+| ↳ PQ Rec2020 RGB | `pq_rec2020` | `pq_rec2020_rgb` |
+| ↳ HLG Rec2020 RGB | `hlg_rec2020` | `hlg_rec2020_rgb` |
+| ↳ PQ P3 RGB | `pq_p3` | `pq_p3_rgb` |
+| ↳ HLG P3 RGB | `hlg_p3` | `hlg_p3_rgb` |
+| ↳ Display P3 RGB | `display_p3` | `display_p3_rgb` |
+| ↳ Linear ProPhoto RGB | `prophoto_rgb` | `linear_prophoto_rgb` |
+
+#### White balance¹
+
+Tool: `temperature` → `white_balance`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Light¹ | `preset` | `light` |
+| ↳ Picked area¹ | `spot` | `picked_area` |
+| ↳ Custom¹ | `user` | `custom` |
+| ↳ Camera reference | `d65` | `camera_reference` |
+| ↳ As shot to reference | `d65_late` | `as_shot_to_reference` |
+| Emerald | `various` | `emerald` |
+
+The preset row that shows Light, `settings` today, shares its label with the stored control: it becomes `light_presets`, the control `light`. `as_shot_to_reference` goes with the move to darktable's master (decision 27); the page's new ids are `auto` and `from_colour_calibration` among Light's options and the control `prepare_for_colour_calibration` (`late_correction`). The camera presets' ids (`CAMERA_PRESETS`) already follow darktable's names.
+
+#### Rotate and perspective
+
+Tool: `ashift` → `rotate_and_perspective`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Automatic cropping | `cropmode` | `automatic_cropping` |
+| Lens shift (vertical)² | `lensshift_v` | `lens_shift_vertical` |
+| Lens shift (horizontal)² | `lensshift_h` | `lens_shift_horizontal` |
+| Lens model | `mode` | `lens_model` |
+| Focal length | `f_length` | `focal_length` |
+| Aspect adjust | `aspect` | `aspect_adjust` |
+| Left edge | `cl` | `left_edge` |
+| Right edge | `cr` | `right_edge` |
+| Top edge | `ct` | `top_edge` |
+| Bottom edge | `cb` | `bottom_edge` |
+
+Rotate and perspective's lens shifts swap labels on a flipped photo; their ids follow the labels on an upright one.
+
+#### Orientation
+
+Tool: `flip` → `orientation`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Transform | `orientation` | `transform` |
+| ↳ Autodetect | `auto` | `autodetect` |
+| ↳ No rotation | `none` | `no_rotation` |
+| ↳ Rotate −90°² | `rotate_cw_90` | `rotate_minus_90` |
+| ↳ Rotate 90° | `rotate_ccw_90` | `rotate_90` |
+
+#### Exposure
+
+Tool: `exposure`, unchanged.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Compensate camera exposure | `camera_bias` | `compensate_camera_exposure` |
+| Highlight preservation mode | `compensate_hilite_pres` | `highlight_preservation_mode` |
+| Measure at | `deflicker_percentile` | `measure_at` |
+| Place it at | `deflicker_target_level` | `place_it_at` |
+| Black level correction | `black_level` | `black_level_correction` |
+
+#### Colour calibration
+
+Tool: `channelmixerrgb` → `colour_calibration`. The page's new Illuminant option is `from_white_balance` (decision 27).
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| ↳ Same as pipeline (D50) | `pipeline` | `same_as_pipeline` |
+| ↳ As shot in camera | `camera` | `as_shot_in_camera` |
+| F source | `illum_fluo` | `f_source` |
+| LED source | `illum_led` | `led_source` |
+| Gamut compression | `gamut` | `gamut_compression` |
+| Clip negative RGB from gamut | `clip` | `clip_negative_rgb_from_gamut` |
+| Red, input R² | `red_r` | `red_input_r` |
+| Red, input G² | `red_g` | `red_input_g` |
+| Red, input B² | `red_b` | `red_input_b` |
+| Red, normalise channels² | `red_normalise` | `red_normalise_channels` |
+| Green, input R² | `green_r` | `green_input_r` |
+| Green, input G² | `green_g` | `green_input_g` |
+| Green, input B² | `green_b` | `green_input_b` |
+| Green, normalise channels² | `green_normalise` | `green_normalise_channels` |
+| Blue, input R² | `blue_r` | `blue_input_r` |
+| Blue, input G² | `blue_g` | `blue_input_g` |
+| Blue, input B² | `blue_b` | `blue_input_b` |
+| Blue, normalise channels² | `blue_normalise` | `blue_normalise_channels` |
+| Colourfulness, input R² | `colourfulness_r` | `colourfulness_input_r` |
+| Colourfulness, input G² | `colourfulness_g` | `colourfulness_input_g` |
+| Colourfulness, input B² | `colourfulness_b` | `colourfulness_input_b` |
+| Colourfulness, normalise channels² | `colourfulness_normalise` | `colourfulness_normalise_channels` |
+| Brightness, input R² | `brightness_r` | `brightness_input_r` |
+| Brightness, input G² | `brightness_g` | `brightness_input_g` |
+| Brightness, input B² | `brightness_b` | `brightness_input_b` |
+| Brightness, normalise channels² | `brightness_normalise` | `brightness_normalise_channels` |
+| Grey, input R² | `grey_r` | `grey_input_r` |
+| Grey, input G² | `grey_g` | `grey_input_g` |
+| Grey, input B² | `grey_b` | `grey_input_b` |
+| Grey, normalise channels² | `grey_normalise` | `grey_normalise_channels` |
+
+Tabs and groups: collapsible `colour_checker` → `calibrate_with_colour_checker`.
+
+#### Tone equalizer
+
+Tool: `toneequal` → `tone_equalizer`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| −8 EV | `noise` | `ev_minus_8` |
+| −7 EV | `ultra_deep_blacks` | `ev_minus_7` |
+| −6 EV | `deep_blacks` | `ev_minus_6` |
+| −5 EV | `blacks` | `ev_minus_5` |
+| −4 EV | `shadows` | `ev_minus_4` |
+| −3 EV | `midtones` | `ev_minus_3` |
+| −2 EV | `highlights` | `ev_minus_2` |
+| −1 EV | `whites` | `ev_minus_1` |
+| +0 EV | `speculars` | `ev_0` |
+| Curve smoothing | `smoothing` | `curve_smoothing` |
+| Zone shift¹ | `exposure_boost` | `zone_shift` |
+| Zone spread¹ | `contrast_boost` | `zone_spread` |
+| Brightness from¹ | `method` | `brightness_from` |
+| ↳ HSV value / RGB max | `hsv_value` | `hsv_value_rgb_max` |
+| Preserve details | `details` | `preserve_details` |
+| ↳ Off¹ | `none` | `off` |
+| ↳ Half, guided¹ | `averaged_guided_filter` | `half_guided` |
+| ↳ Full, guided¹ | `guided_filter` | `full_guided` |
+| ↳ Half¹ | `averaged_eigf` | `half` |
+| ↳ Full¹ | `eigf` | `full` |
+| Smoothing passes¹ | `iterations` | `smoothing_passes` |
+| Smoothing size¹ | `blending` | `smoothing_size` |
+| Follow edges¹ | `feathering` | `follow_edges` |
+| Zone steps¹ | `quantization` | `zone_steps` |
+
+Tabs and groups: tab `masking` → `zones`. The bands' ids name their EV (rule 4), where darktable's parameter names are a band off its own words below −2 EV (`shadows` is the −4 EV band).
+
+#### Colour balance¹
+
+Tool: `colorbalancergb` → `colour_balance`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Hue shift | `hue_angle` | `hue_shift` |
+| Global vibrance | `vibrance` | `global_vibrance` |
+| Global chroma | `chroma_global` | `global_chroma` |
+| Shadows chroma² | `chroma_shadows` | `shadows_chroma` |
+| Mid-tones chroma² | `chroma_midtones` | `mid_tones_chroma` |
+| Highlights chroma² | `chroma_highlights` | `highlights_chroma` |
+| Global saturation | `saturation_global` | `global_saturation` |
+| Shadows saturation² | `saturation_shadows` | `shadows_saturation` |
+| Mid-tones saturation² | `saturation_midtones` | `mid_tones_saturation` |
+| Highlights saturation² | `saturation_highlights` | `highlights_saturation` |
+| Global brightness¹ | `brilliance_global` | `global_brightness` |
+| Shadows brightness¹² | `brilliance_shadows` | `shadows_brightness` |
+| Mid-tones brightness¹² | `brilliance_midtones` | `mid_tones_brightness` |
+| Highlights brightness¹² | `brilliance_highlights` | `highlights_brightness` |
+| Global offset luminance² | `global_y` | `global_offset_luminance` |
+| Global offset hue² | `global_h` | `global_offset_hue` |
+| Global offset chroma² | `global_c` | `global_offset_chroma` |
+| Shadows lift luminance² | `shadows_y` | `shadows_lift_luminance` |
+| Shadows lift hue² | `shadows_h` | `shadows_lift_hue` |
+| Shadows lift chroma² | `shadows_c` | `shadows_lift_chroma` |
+| Highlights gain luminance² | `highlights_y` | `highlights_gain_luminance` |
+| Highlights gain hue² | `highlights_h` | `highlights_gain_hue` |
+| Highlights gain chroma² | `highlights_c` | `highlights_gain_chroma` |
+| Power luminance² | `midtones_y` | `power_luminance` |
+| Power hue² | `midtones_h` | `power_hue` |
+| Power chroma² | `midtones_c` | `power_chroma` |
+| ↳ UCS 22¹ | `ucs` | `ucs_22` |
+| Shadows fall-off | `shadows_weight` | `shadows_fall_off` |
+| Mid-tones centre¹ | `mask_grey_fulcrum` | `mid_tones_centre` |
+| Highlights fall-off | `highlights_weight` | `highlights_fall_off` |
+| White point¹ | `white_fulcrum` | `white_point` |
+| Contrast pivot¹ | `grey_fulcrum` | `contrast_pivot` |
+
+Tabs and groups: tab `masks` → `zones`; group `perceptual_brilliance_grading` → `perceptual_brightness_grading`; group `luminance_ranges` → `tonal_ranges`; group `threshold` → `white_and_pivot`.
+
+#### Tone curve
+
+Tool: `tone_curve`, unchanged.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Luma | `luma_points` | `luma` |
+| Preserve colours | `preserve_colour` | `preserve_colours` |
+
+#### Haze removal
+
+Tool: `hazeremoval` → `haze_removal`.
+
+No control or option changes.
+
+#### Colour equalizer
+
+Tool: `colorequal` → `colour_equalizer`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Saturation: red² | `sat_red` | `saturation_red` |
+| Saturation: orange² | `sat_orange` | `saturation_orange` |
+| Saturation: yellow² | `sat_yellow` | `saturation_yellow` |
+| Saturation: green² | `sat_green` | `saturation_green` |
+| Saturation: cyan² | `sat_cyan` | `saturation_cyan` |
+| Saturation: blue² | `sat_blue` | `saturation_blue` |
+| Saturation: lavender² | `sat_lavender` | `saturation_lavender` |
+| Saturation: magenta² | `sat_magenta` | `saturation_magenta` |
+| Brightness: red² | `bright_red` | `brightness_red` |
+| Brightness: orange² | `bright_orange` | `brightness_orange` |
+| Brightness: yellow² | `bright_yellow` | `brightness_yellow` |
+| Brightness: green² | `bright_green` | `brightness_green` |
+| Brightness: cyan² | `bright_cyan` | `brightness_cyan` |
+| Brightness: blue² | `bright_blue` | `brightness_blue` |
+| Brightness: lavender² | `bright_lavender` | `brightness_lavender` |
+| Brightness: magenta² | `bright_magenta` | `brightness_magenta` |
+| Node placement | `hue_shift` | `node_placement` |
+| Hue curve | `smoothing_hue` | `hue_curve` |
+| Use guided filter | `use_filter` | `use_guided_filter` |
+| Hue analysis radius | `chroma_size` | `hue_analysis_radius` |
+| Saturation threshold | `threshold` | `saturation_threshold` |
+| Effect radius | `param_size` | `effect_radius` |
+
+#### RGB primaries
+
+Tool: `primaries` → `rgb_primaries`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Tint hue | `achromatic_tint_hue` | `tint_hue` |
+| Tint purity | `achromatic_tint_purity` | `tint_purity` |
+
+#### Grain
+
+Tool: `grain`, unchanged.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Coarseness | `scale` | `coarseness` |
+| Mid-tones bias | `midtones_bias` | `mid_tones_bias` |
+
+#### Soften
+
+Tool: `soften`, unchanged.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Mix | `amount` | `mix` |
+
+#### Vignetting
+
+Tool: `vignette` → `vignetting`.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Fall-off start | `scale` | `fall_off_start` |
+| Fall-off radius | `falloff_scale` | `fall_off_radius` |
+| Horizontal centre | `center_x` | `horizontal_centre` |
+| Vertical centre | `center_y` | `vertical_centre` |
+| Automatic ratio | `autoratio` | `automatic_ratio` |
+| Width/height ratio | `whratio` | `width_height_ratio` |
+| ↳ 8-bit output | `output_8bit` | `output_8_bit` |
+| ↳ 16-bit output | `output_16bit` | `output_16_bit` |
+
+#### Crop
+
+Tool: `crop`, unchanged.
+
+| Control or option | Now | Becomes |
+| --- | --- | --- |
+| Left | `cx` | `left` |
+| Right | `cw` | `right` |
+| Top | `cy` | `top` |
+| Bottom | `ch` | `bottom` |
+| Aspect's first term | `ratio_d` | `aspect_first_term` |
+| Aspect's second term | `ratio_n` | `aspect_second_term` |
+
+The Aspect ratio preset row, `aspect`, becomes `aspect_ratio`; its options, never stored, become `ratio_` and the ratio their label shows where it has one (`print_10_8` → `ratio_6_5`, `ratio_45_35` → `ratio_9_7`, `letter` → `ratio_22_17`, `iso_216` → `ratio_sqrt2_1`, `golden_cut` → `ratio_phi_1`, `widescreen` → `ratio_1_85_1`, `cinemascope` → `ratio_2_35_1`, `ratio_21_9` → `ratio_2_37_1`, `anamorphic` → `ratio_2_39_1`, `xpan` → `ratio_65_24`, `panorama` → `ratio_3_1`), `freehand`, `original_image` and `square` unchanged.
+
+#### Tones
+
+Tool: `tones`, unchanged.
+
+No control or option changes.
+
+## Options considered
+
+- **Keep darktable's ids.** Traceable to darktable's history, but a person types `colorbalancergb.chroma_global` for Global chroma and `toneequal.shadows` for a band labelled −4 EV, every page needs a table from its labels to its ids, and the gap grows with each redesign. Traceability is the operations', which keep darktable's names.
+- **Rename the labels only, ids frozen.** The same gap, made permanent by the first release.
+- **Rename operations and their parameters too.** They never appear in the interface; their names tie each port to darktable's source, its port spec, its golden cases and the import of darktable's edits. Renaming them costs that link and gives no reader anything.
+- **Rename after the first release.** The same result, with a tool version and a migration for every tool.
+
+## Consequences
+
+- **Decisions 2, 4, 28, 30, 98, 134 and 135** say ids follow the labels; `docs/engine.md`, `docs/tools/README.md` and each tool page's design choices say today's ids are darktable's until the rename.
+- **A redesign that relabels a tool or a control renames its ids in the same pull request,** until the first release: White balance and Colour calibration's page, the Tone equalizer's, Colour balance's, Primaries, the Colour equalizer's, Curves, AgX's and Tone mapping.
+- **The rename is one mechanical pull request,** after the White balance work in flight (its camera presets and its processing on darktable's master) merges, a commit per piece:
+  1. `apertrust-tools`: every definition's ids by the table, the `pub const` names and the bindings' maps from them to the operations' parameters; the tests and invariant tests that name ids; `apertrust_tools::messages` unchanged.
+  2. `crates/ui/locales/*/tools.ftl` and `ui.ftl` in the four locales, every message id built from an id; `data/settings.schema.toml`'s `tools.<tool>.*` keys and their statics; `data/workspaces/*.toml`'s tool lists; the built-in styles in `data/styles/*.apstyle`; the app's registry defaults (`[keys]`) and any code naming a tool or control id; the CLI's examples and tests; the golden harness where it names a tool (`pipeline --off TOOL`); the corpus sidecars and test fixtures holding `.apxmp`.
+  3. The docs: `docs/tools/*.md` (each page's controls table and design choices; a page's file already follows the tool's English name), `docs/crates.md`, `docs/gui.md`, `docs/engine.md`, `docs/history.md`, `docs/cursors.md`, `docs/pickers.md`, `docs/contributing/new-processing-tool.md`, the README's and AGENTS.md's examples, and the table above, which then says the rename is built.
+- **Checked by** `cargo test --workspace` (the message-id test, the definitions' `check`, every invariant), `tools/check-ui-strings.sh`, the golden checks and `pipeline` (the render unchanged, byte for byte), and a grep that no old id remains outside operations: each old tool id as a word in `crates/tools`, `crates/app`, `crates/cli`, `crates/ui/locales`, `data/` and `docs/tools/`, then each old control id in its tool's file and messages, the hits that remain operations' names.
+- **The agent kit** changes after: `tool-bindings` (ids snake_case and permanent from the first release, from the label; the White balance id), `port-module` (a port's spec lists its actions with ids from the labels), `new-plugin` and `ui-conventions` where they name a tool's id.

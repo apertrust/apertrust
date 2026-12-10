@@ -11,7 +11,7 @@ A major part of Apertrust is built on darktable's trusted colour science. How cl
 **The mirroring rule:**
 
 - darktable's names, in British spelling.
-- A first-pass tool's id is its operation's (`exposure`, `toneequal`, `colorbalancergb`, `temperature`).
+- A tool's, control's and option's id is its English label in snake_case, the operation and its parameters keeping darktable's names ([0136](0136-ids-follow-the-interfaces-english-words.md)): `white_balance` over `temperature`, `tone_equalizer` over `toneequal`.
 - The raw tools are darktable's three, Raw black/white point, Highlight reconstruction and Demosaic, not one combined tool.
 - Both of darktable's white balances, their processing darktable's, White balance's page Apertrust's own ([0027](0027-both-of-darktables-white-balances.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)).
 - Tools that do another's job are left out: colour zones (the colour equalizer's), monochrome (colour calibration's grey), base curve and the other display-referred legacy tone tools, and every module darktable marks deprecated.

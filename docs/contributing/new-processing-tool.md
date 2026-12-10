@@ -290,7 +290,7 @@ GPU tests need an adapter; a software one (lavapipe, WARP) counts.
 
 ## 5. The tool
 
-A processing tool lives in `apertrust-tools` (`crates/tools`), which never depends on egui, wgpu, the engine or an operation crate: it names operations and parameters by id. Its source and tests are named by its English name, its id by its operation's ([tools/README.md](../tools/README.md#the-rules), rule 1):
+A processing tool lives in `apertrust-tools` (`crates/tools`), which never depends on egui, wgpu, the engine or an operation crate: it names operations and parameters by id. Its source and tests are named by its English name, and its id, its controls' and its options' are their English labels in snake_case (decision 136; [tools/README.md](../tools/README.md#the-rules), rule 1). The tools built so far keep darktable's names until that decision's rename, planned, as Vignetting's `vignette` below:
 
 | What | Path |
 | --- | --- |

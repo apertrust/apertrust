@@ -35,7 +35,7 @@ Each tab is darktable's graph of its curve, `Widget::HueCurve` over the tab's ei
 
 ## Controls
 
-Each control is one `colorequal` parameter, shown as darktable's slider shows it: a saturation or brightness node as 100 times its gain less 100, so darktable's 1 is 0 %; Saturation threshold as 100 times its parameter; every other control as it is. The binding goes back as darktable's slider does with a typed value, `(value − offset) / factor` in f32. Control ids are darktable's parameter names.
+Each control is one `colorequal` parameter, shown as darktable's slider shows it: a saturation or brightness node as 100 times its gain less 100, so darktable's 1 is 0 %; Saturation threshold as 100 times its parameter; every other control as it is. The binding goes back as darktable's slider does with a typed value, `(value − offset) / factor` in f32. Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
 
 | Control | Parameter | Shown as | Range | Soft range: the track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |

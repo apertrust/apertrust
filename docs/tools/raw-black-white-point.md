@@ -24,7 +24,7 @@ Each level is one `rawprepare` parameter as it is ([Sliders against darktable](#
 - darktable's soft range, 0 to 16384, the span its track shows;
 - darktable's step, 1, what `dt_bauhaus_slider_from_params` gives an integer.
 
-Control ids are the operation's parameter names, darktable's with the array's index as a suffix.
+Control ids are the operation's parameter names, darktable's with the array's index as a suffix, until decision 136's rename, planned, gives them the labels' words.
 
 | Control | Parameter | Range | Track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- |
@@ -148,7 +148,7 @@ What darktable's page has or does that the panel does not yet:
 ## Design choices
 
 - **Tool id:** `rawprepare`, darktable's operation name (rule 1).
-- **Control ids:** the operation's parameter names, darktable's with the array's index as a suffix (`raw_black_level_separate_0`), so `--set` names what darktable's history names, as RGB primaries' and Grain's do.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, the operation's parameter names, darktable's with the array's index as a suffix (`raw_black_level_separate_0`).
 - **The defaults:** the operation's for the photo, restated in the tool from the image context, as Exposure restates the camera bias's clamp. Tests hold the restatement to the operation's own on every kind of black pattern and on the corpus. `Base`, which a binding has, is not available to `ProcessingTool::defaults`.
 - **A level as a number:** a number control stepping by 1 with no decimals, bound as the nearest whole number, as the Tone equalizer's Filter diffusion is. The panel sends whole numbers, and a fractional value from a script binds as darktable's slider rounds a typed one.
 - **Flat field correction:** a choice of darktable's two options, Embedded GainMap not ported, and unavailable on every photo, since darktable shows it only for a raw with usable gain maps and rawler reads none. The control as a whole is not marked not ported (`Control::unported`), since its parameter's off value is ported.

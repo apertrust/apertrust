@@ -27,7 +27,7 @@ Each control is one `vignette` parameter, shown as darktable's slider shows it, 
 - Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over that range, since `gui_init` sets no soft range.
 - Each row's decimals are darktable's digits.
 
-Control ids are the operation's parameter names, darktable's but for the centre's, `center.x` and `center.y` in darktable's params.
+Control ids are the operation's parameter names until decision 136's rename, planned, gives them the labels' words, darktable's but for the centre's, `center.x` and `center.y` in darktable's params.
 
 | Control | Parameter | Shown as | Range | Step | Decimals | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** the operation's parameter names, `scale`, `falloff_scale`, `center_x` and `center_y` among them, so `--set` and scripts name what darktable's history names, as RGB primaries' do.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, the operation's parameter names, `scale`, `falloff_scale`, `center_x` and `center_y` among them.
 - **Switched** (decision 32): off until a control is written, every default darktable's, brightness and saturation −0.5 among them, and `unbound` at the operation's default, on. An untouched tool never changes the image.
 - **Dithering:** a list with Off live and the two noises not ported, as Exposure's Mode lists its automatic option, so the row shows what darktable's does. Option ids are `off`, `output_8bit` and `output_16bit`, since an id starts with a letter, each the operation's choice at the same place. The map from option to choice comes with the noises' port; the binding sets none until then.
 - **Rows:** a switched tool's, V0 to V4, V7 and V8, and V6. V4 covers the five cases the tool can reach; `vignette-clip` needs `unbound` as a control, which darktable does not show.

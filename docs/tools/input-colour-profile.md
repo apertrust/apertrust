@@ -35,7 +35,7 @@ Then darktable's built-in input profiles, in the order `dt_colorspaces_init` giv
 
 Working profile has one value an edit can choose, its default, so it changes nothing on any photo: it is unavailable (`ProcessingTool::available`, decision 30), its box drawn disabled at it, as Output colour profile's Export profile is.
 
-Each option's id is the operation's choice of that name (`apertrust_color::PROFILE_TYPES` for the two profiles, colorin's `normalize` choices for gamut clipping), and the binding writes the operation's choice by its name.
+Until decision 136's rename, planned, each option's id is the operation's choice of that name (`apertrust_color::PROFILE_TYPES` for the two profiles, colorin's `normalize` choices for gamut clipping), and the binding writes the operation's choice by its name.
 
 **Commands.**
 
@@ -102,7 +102,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** `type`, `type_work` and `normalize`, the operation's parameters and darktable's params fields, so `--set` and scripts name what darktable's history names.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, `type`, `type_work` and `normalize`, the operation's parameters and darktable's params fields.
 - **Option ids:** the operation's choices by name, so the binding needs no table of its own.
 - **The lists:** darktable's, in its order, less what no photo in Apertrust can list ([Gaps](#gaps), 1 and 2).
 - **Input profile's default** is colorin's for the photo, which this crate cannot call, so it repeats colorin's rule; I5 holds the two together.

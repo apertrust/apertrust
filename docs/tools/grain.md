@@ -24,7 +24,7 @@ Each control is one `grain` parameter, shown as darktable's slider shows it: the
 
 The binding goes back as darktable's slider does, `value / factor` in f32 with darktable's f32 factor. So 20, 1600 and 6400 ISO bind darktable's minimum, default and maximum bit for bit, a whole ISO binds the quotient darktable's slider computes for it, and the golden cases' values bind their fields (row G4).
 
-Each range is darktable's hard range in the unit shown, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names.
+Each range is darktable's hard range in the unit shown, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
 
 | Control | Parameter | Shown as | Range | Track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -115,7 +115,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** darktable's parameter names, `scale` for the coarseness among them, so `--set` and scripts name what darktable's history names, as RGB primaries' and Colour balance RGB's do.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `scale` for the coarseness among them.
 - **The coarseness's unit:** stored in ISO, as shown, the binding dividing by darktable's f32 factor in f32, as darktable's slider does.
   - A drag rounds to the ISO shown as `roundf(base · value) / base`, `base` the f32 213.2 (`_slider_set_normalized`). A typed value takes the same rounding, `dt_bauhaus_slider_set_val` setting `value / factor` through `_slider_set_normalized` too, both in f32.
   - With no digits a whole ISO rounds to itself, so the binding's `value / factor` is the quotient darktable's slider stores for it, before its round trip through the track's position, and every golden case's value round-trips bit for bit.

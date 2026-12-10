@@ -29,7 +29,7 @@ Each control is one `colorbalancergb` parameter, shown as darktable's slider sho
 - **Degrees and EV** are the parameter as it is.
 - **Every slider** shows two decimals, as darktable's do. Its range is darktable's hard range, what a value may hold; its track spans darktable's soft range; its step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft range ([Sliders against darktable](#sliders-against-darktable)).
 
-Control ids are darktable's parameter names in snake_case.
+Control ids are darktable's parameter names in snake_case until decision 136's rename, planned, gives them the labels' words.
 
 | Tab | Plain group | Control | Parameter | Range | Soft range: the track's span | Step | Default | Track |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -172,13 +172,13 @@ What darktable's page has that the panel does not draw yet. A row the definition
 3. **Mask preview settings,** darktable's last section label with its two checkerboard colours and size: darktable's settings. The size becomes the mask preview's app setting when it comes (rule 12), and could be drawn disabled as a `Row::Setting` (`docs/gui.md`, Tool panels from definitions). The two colours are not settings: the mask view draws a fixed checkerboard from the theme, and a colour kind of setting is planned for later (decision 107).
 4. **Tooltips with no message:** darktable's tabs' ("global grading", "selective color grading", "isolate luminances"), and a tool tooltip mentioning the first step's shift, which [README.md](README.md) asks for: a definition implies no message for either, so this document says it (B1).
 5. **Tracks:** darktable paints a wheel's chroma track in that wheel's hue, which a track following another control's value would need; the luminance and saturation bands are drawn plain meanwhile.
-6. **Its words** (decision 134): "mask" names only a layer's mask, so the Masks tab becomes Zones, Mask middle-grey fulcrum Mid-tones centre, the three mask displays Show shadows, Show mid-tones and Show highlights, and the header's tooltip says each tonal range is picked out by its zone. Its labels speak photographers' words, darktable's staying in each tooltip: Luminance ranges becomes Tonal ranges, Threshold White and pivot, White fulcrum White point, Contrast grey fulcrum Contrast pivot, brilliance brightness wherever a label says it, the formula's darktable UCS (2022) UCS 22, and the presets Standard colour, Natural colour and Vibrant colour. Their ids stay. Planned, one change to the Fluent files.
+6. **Its words** (decision 134): "mask" names only a layer's mask, so the Masks tab becomes Zones, Mask middle-grey fulcrum Mid-tones centre, the three mask displays Show shadows, Show mid-tones and Show highlights, and the header's tooltip says each tonal range is picked out by its zone. Its labels speak photographers' words, darktable's staying in each tooltip: Luminance ranges becomes Tonal ranges, Threshold White and pivot, White fulcrum White point, Contrast grey fulcrum Contrast pivot, brilliance brightness wherever a label says it, the formula's darktable UCS (2022) UCS 22, and the presets Standard colour, Natural colour and Vibrant colour. Their ids follow the new words (decision 136). Planned, one change to the Fluent files.
 
 darktable changes no row's range by mode in this module, so the renderer's missing per-mode ranges (`docs/gui.md`, What the renderer still lacks) do not touch it.
 
 ## Design choices
 
-- **Control ids:** darktable's parameter names in snake_case, `shadows_y` for `shadows_Y`, the rest as darktable's, so `--set` and scripts name what darktable's history names.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names in snake_case, `shadows_y` for `shadows_Y`, the rest as darktable's.
 - **Ranges:** darktable's hard ranges, in the unit shown, so every value darktable's sliders take when typed, and every preset, fits.
 - **Percentages:** stored as shown, the binding dividing by 100 in f32.
 - **Steps:** darktable's, from its soft ranges.
