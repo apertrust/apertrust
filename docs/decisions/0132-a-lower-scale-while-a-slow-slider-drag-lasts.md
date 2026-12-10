@@ -22,6 +22,8 @@ Its per-pixel passes scale with the pixels (`sample` 1.39 ms at 1, 0.05 ms at 0.
 
 **At Fit, a slider drag whose step would pass a budget renders its steps through the fitted viewport pipeline at a lower scale.** The scale is chosen once for the gesture, from the passes' last measured times, and held until the gesture ends. Every other render, the release first, is at the fitted scale, so every settled frame is the fitted pipeline's, the same frame as without this decision. Built.
 
+**Adaptive resolution while dragging** (`engine.lower_slow_drags`, Settings › Processing, its While dragging group) turns it off: a boolean, on by default, applied at once, so the next drag takes it and a drag under way keeps the scale it has. Off, no drag is lowered, every step renders at the fitted scale however slow its tool is, and nothing else changes. The app sends each change as `Command::LowerSlowDrags`; a session starts with it from `ViewOptions`, and `--conf engine.lower_slow_drags=false` gives it to the CLI, whose `preview --change` then keeps every step at the fitted scale.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Undecided: a gesture's first step
@@ -35,7 +37,7 @@ stateDiagram-v2
 ### Which drags
 
 - **A slider gesture:** the run of `SetControl { done: false }` on one tool (decision [0042](0042-numbers-shown-typed-and-stored.md)), or a `Step` of them, whose batch is a drag's step (`Engine::dragging`: the gesture's changes alone, with `FreeMemory`, a `View` of the view held and a test's own command, `Command::Test`, among them).
-- **Never lowered:** a click, a typed value, a reset, an undo, a preset or any other completed change; a picker's drag, whose picks read at the fitted scale ([Scopes and pickers](#scopes-and-pickers)); and any drag past Fit ([Zoom](#zoom)).
+- **Never lowered:** any drag while `engine.lower_slow_drags` is off; a click, a typed value, a reset, an undo, a preset or any other completed change; a picker's drag, whose picks read at the fitted scale ([Scopes and pickers](#scopes-and-pickers)); and any drag past Fit ([Zoom](#zoom)).
 
 ### The trigger
 
@@ -147,7 +149,7 @@ The colour equalizer's cost by the start's times, 118 to 145 ms, all at the view
 
 ## Consequences
 
-- **The code, built.** `apertrust-engine`'s pipeline has `pipeline/drag_scale.rs`: `DragCost`, `DRAG_BUDGET`, `DRAG_TARGET`, `DRAG_SCALES` and `drag_scale`, pure, with `Pipeline::drag_cost` beside the chunks' use of the same times, and `Lowering`, the gesture's choice, undecided, fitted or lowered, whose `plan` makes each step's plan, hands it to the hold and decides once from the cost of the held plan, as `Holding` does for decision 16, so the session and `preview --change` share it. The session keeps it beside decision 16's `Viewport::holding`, uses it in `render` for a drag's step at Fit, clears it with the hold and as another gesture begins, counts it in `Engine::holds`, places a lowered frame at its own bounds' scale, as `FramePlace::held` places a held one, and skips a tool picker's probe in a lowered render and alone (`session/drag_scale.rs`). No change to the app, the protocol's types, the edit, history or export. The golden cases do not move: settled frames are the fitted ones.
+- **The code, built.** `apertrust-engine`'s pipeline has `pipeline/drag_scale.rs`: `DragCost`, `DRAG_BUDGET`, `DRAG_TARGET`, `DRAG_SCALES` and `drag_scale`, pure, with `Pipeline::drag_cost` beside the chunks' use of the same times, and `Lowering`, the gesture's choice, undecided, fitted or lowered, whose `plan` makes each step's plan, hands it to the hold and decides once from the cost of the held plan, as `Holding` does for decision 16, so the session and `preview --change` share it. The session keeps it beside decision 16's `Viewport::holding`, uses it in `render` for a drag's step at Fit, clears it with the hold and as another gesture begins, counts it in `Engine::holds`, places a lowered frame at its own bounds' scale, as `FramePlace::held` places a held one, and skips a tool picker's probe in a lowered render and alone (`session/drag_scale.rs`). The setting `engine.lower_slow_drags` is read in `render`, where the scale is chosen, and held in `Engine::lower_slow_drags`, set from `ViewOptions` and `Command::LowerSlowDrags`; the CLI's `drag::Planner` carries it for `preview --change`. No change to the edit, history or export. The golden cases do not move: settled frames are the fitted ones.
 - **Decisions it touches:** 112's B is this decision; decision 16's hold is handed the lowered plan; decision 79's tool pickers measure nothing in a lowered render; decision 99's zoomed view is unchanged; decision 17's order makes a lowered frame never follow a settled one.
 - **It builds on decision 16's hold** (#1135): its `Holding`, `FramePlace::held`, `Engine::dragging` and `Engine::holds`. Nothing in the hold changes first.
 - **The build, two pull requests, each reviewed before the next:**

@@ -46,8 +46,8 @@ pub mod registry {
 }
 
 use registry::{
-    CACHE_LIMIT, CACHE_LIMITED, ENGINE_ADAPTER, ENGINE_BACKEND, ENGINE_MEMORY_BUDGET,
-    PROCESSING_WARP_INTERPOLATOR, VIEWER_ANTICIPATE_MOVE,
+    CACHE_LIMIT, CACHE_LIMITED, ENGINE_ADAPTER, ENGINE_BACKEND, ENGINE_LOWER_SLOW_DRAGS,
+    ENGINE_MEMORY_BUDGET, PROCESSING_WARP_INTERPOLATOR, VIEWER_ANTICIPATE_MOVE,
 };
 
 /// A gigabyte of `cache.limit`, as disks count it.
@@ -143,6 +143,9 @@ pub struct Options {
     /// `processing.warp_interpolator`: the interpolator every warp samples with (decision
     /// 123), for every plan's image context.
     pub warp_interpolator: WarpInterpolator,
+    /// `engine.lower_slow_drags`: whether a slow slider drag at Fit renders at a lower scale
+    /// (decision 132).
+    pub lower_slow_drags: bool,
     /// Where each came from: the adapter's, the budget's, then the backend's.
     pub sources: [Source; 3],
 }
@@ -159,6 +162,7 @@ impl Options {
             ceiling: memory.ceiling,
             anticipate_move: self.anticipate_move,
             warp_interpolator: self.warp_interpolator,
+            lower_slow_drags: self.lower_slow_drags,
         }
     }
 
@@ -264,6 +268,10 @@ impl Options {
             Some(value) => (value, Source::kept(store, &PROCESSING_WARP_INTERPOLATOR)),
             None => (PROCESSING_WARP_INTERPOLATOR.default(), Source::Default),
         };
+        let (lower_slow_drags, lower_from) = match store.kept(&ENGINE_LOWER_SLOW_DRAGS) {
+            Some(value) => (value, Source::kept(store, &ENGINE_LOWER_SLOW_DRAGS)),
+            None => (ENGINE_LOWER_SLOW_DRAGS.default(), Source::Default),
+        };
         let by = instead.map(|instead| (instead.backend, instead.by));
         let (backend, backend_from, backend_shown) = backend(store, flags, by, variable, finds);
         let (adapter_id, budget_id) = (ENGINE_ADAPTER.id, ENGINE_MEMORY_BUDGET.id);
@@ -275,6 +283,8 @@ impl Options {
         tracing::debug!(target: "settings", "{anticipate_id}: {anticipate_move}, from: {anticipate_from}");
         let (warp_id, warp) = (PROCESSING_WARP_INTERPOLATOR.id, warp_interpolator.id());
         tracing::debug!(target: "settings", "{warp_id}: {warp}, from: {warp_from}");
+        let lower_id = ENGINE_LOWER_SLOW_DRAGS.id;
+        tracing::debug!(target: "settings", "{lower_id}: {lower_slow_drags}, from: {lower_from}");
         Options {
             gpu: GpuOptions {
                 backend,
@@ -284,6 +294,7 @@ impl Options {
             budget: given.map(|mib| mib << 20),
             anticipate_move,
             warp_interpolator,
+            lower_slow_drags,
             sources: [adapter_from, budget_from, backend_from],
         }
     }

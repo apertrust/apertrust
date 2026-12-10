@@ -160,6 +160,7 @@ fn the_schema_is_read_and_its_ids_are_unique() {
             "engine.backend",
             "engine.memory_budget",
             "processing.warp_interpolator",
+            "engine.lower_slow_drags",
             "cache.limited",
             "cache.limit",
             "cache.unused_after"

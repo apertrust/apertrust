@@ -435,6 +435,12 @@ pub enum Command {
     /// same, nothing. Thumbnails and stills made with another stay until they are made
     /// again. Never a command on the edit: the edit does not store it.
     WarpInterpolator(WarpInterpolator),
+    /// Whether a slow slider drag at Fit renders at a lower scale until it is let go, as
+    /// `engine.lower_slow_drags` now gives it (decision 132), for a setting that applies
+    /// at once: from the next drag on, off lowering none; a drag under way keeps the scale
+    /// it has. Renders nothing, and is never a command on the edit: the edit does not store
+    /// it.
+    LowerSlowDrags(bool),
     /// The photo mode on (decision 124; `docs/session-protocol.md`, Photo modes): one at
     /// a time, whatever its kind, turning one on turning the one before it off, told in
     /// [`Event::PhotoMode`]. An Adjust photo mode's `On` and `Off` are taken with or
@@ -628,6 +634,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::FreeMemory
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::Hide { .. }
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
@@ -788,6 +795,8 @@ impl Command {
             },
             // The person's setting `processing.warp_interpolator`, which every export renders by.
             Command::WarpInterpolator(_) => Access::Organise,
+            // The person's setting `engine.lower_slow_drags`.
+            Command::LowerSlowDrags(_) => Access::Organise,
             // The tests' own start jobs; the top scope, so never the loosest case.
             Command::Test(_) => Access::Organise,
         }

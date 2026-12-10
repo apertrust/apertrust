@@ -178,6 +178,94 @@ fn a_slow_drag_lowers_from_its_first_step_at_one_scale_and_place_taken_in_place(
     remove(&path);
 }
 
+/// A drag of Sample's brightness through `values`, undone by its release at 0.5, the
+/// scale it took and the place each step's frame had.
+fn dragged(driven: &mut Driven, values: [f32; 3]) -> (Lowering, Vec<f64>) {
+    let mut scales = Vec::new();
+    let mut lowered = Lowering::default();
+    for value in values {
+        let events = driven.run([brightness(value, false)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        scales.push(placed(&events).scale);
+        lowered = lowering(driven);
+    }
+    driven.run([brightness(0.5, true)]);
+    (lowered, scales)
+}
+
+/// `engine.lower_slow_drags` off, a drag the budget would lower stays at the fitted scale
+/// at every step, as one in a session started with it off; on again, from the next drag it
+/// lowers (decision 132).
+#[test]
+fn a_drag_is_lowered_only_while_the_setting_is_on() {
+    let path = scratch("drag-scale-setting");
+    let mut driven = slow(&[&Sample]);
+    driven.open(&path);
+    driven.run([brightness(0.5, true)]);
+    if !timestamps(&driven) {
+        remove(&path);
+        return;
+    }
+    let values = [0.6, 0.7, 0.8];
+    let (lowered, scales) = dragged(&mut driven, values);
+    assert_eq!(lowered, Lowering::Lowered(QUARTER));
+    assert!(scales.iter().all(|&scale| scale < fitted_scale_of(&driven)));
+
+    let events = driven.run([Command::LowerSlowDrags(false)]);
+    assert!(
+        events.iter().all(|e| !matches!(e, Event::Frame(_))),
+        "no render"
+    );
+    let (kept, scales) = dragged(&mut driven, values);
+    assert_eq!(kept, Lowering::Fitted);
+    assert!(
+        scales
+            .iter()
+            .all(|&scale| scale == fitted_scale_of(&driven))
+    );
+
+    driven.run([Command::LowerSlowDrags(true)]);
+    let (again, _) = dragged(&mut driven, values);
+    assert_eq!(again, Lowering::Lowered(QUARTER));
+    remove(&path);
+}
+
+/// The fitted scale of the synthetic photo in [`BOUNDS`].
+fn fitted_scale_of(driven: &Driven) -> f64 {
+    let open = driven.engine.open.as_ref().expect("a photo open");
+    let extent = open
+        .viewport
+        .pipeline
+        .as_ref()
+        .expect("its pipeline")
+        .plan()
+        .extent();
+    FramePlace::fitted(extent, BOUNDS).scale
+}
+
+/// A session started with the setting off never lowers, and the default is on.
+#[test]
+fn a_session_started_with_the_setting_off_never_lowers() {
+    assert!(ViewOptions::default().lower_slow_drags);
+    let path = scratch("drag-scale-setting-off");
+    let view = ViewOptions {
+        lower_slow_drags: false,
+        ..ViewOptions::default()
+    };
+    let mut driven = Driven::with(&[&Sample], view);
+    driven.engine.seams.drag_budget = Some(SLOW);
+    driven.open(&path);
+    driven.run([brightness(0.5, true)]);
+    let (lowered, scales) = dragged(&mut driven, [0.6, 0.7, 0.8]);
+    assert!(matches!(lowered, Lowering::Fitted | Lowering::Undecided));
+    assert!(
+        scales
+            .iter()
+            .all(|&scale| scale == fitted_scale_of(&driven))
+    );
+    remove(&path);
+}
+
 #[test]
 fn a_cold_drag_renders_its_first_step_fitted_then_lowers() {
     // Grain's first change adds its operation, so the first step's plan has passes with no

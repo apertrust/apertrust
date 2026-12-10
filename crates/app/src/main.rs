@@ -383,6 +383,9 @@ struct App {
     /// The interpolator every warp samples with, as the session was last given it
     /// (decision 123).
     warp_interpolator: WarpInterpolator,
+    /// Whether a slow slider drag is lowered, as the session was last given it (decision
+    /// 132).
+    lower_slow_drags: bool,
     /// The folders the trees the session last watched the cards against resolve to, sent
     /// again as they change (decision 85).
     cards_watched: Option<Vec<PathBuf>>,
@@ -1167,6 +1170,7 @@ impl App {
         let raw_thumbnails = keeper.raw_thumbnails();
         // The session started with it, from the same settings.
         let warp_interpolator = keeper.warp_interpolator();
+        let lower_slow_drags = keeper.lower_slow_drags();
         session.send(Command::Library(LibraryCommand::RawThumbnails(
             raw_thumbnails,
         )));
@@ -1230,6 +1234,7 @@ impl App {
             cache_limit,
             raw_thumbnails,
             warp_interpolator,
+            lower_slow_drags,
             cards_watched: None,
             focused: true,
             open_seen: None,
@@ -2344,6 +2349,7 @@ impl App {
             self.follow_cache_limit();
             self.follow_raw_thumbnails();
             self.follow_warp_interpolator();
+            self.follow_lower_slow_drags();
         }
         for asked in std::mem::take(&mut taken.storage) {
             self.storage_asked(asked);

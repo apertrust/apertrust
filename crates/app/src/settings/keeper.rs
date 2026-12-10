@@ -227,6 +227,13 @@ impl Keeper {
             .get(&engine::registry::PROCESSING_WARP_INTERPOLATOR)
     }
 
+    /// Whether a slow slider drag renders at a lower scale, as `engine.lower_slow_drags`
+    /// gives it now, which the session takes as it starts and again each time it changes
+    /// (decision 132).
+    pub fn lower_slow_drags(&self) -> bool {
+        self.store.get(&engine::registry::ENGINE_LOWER_SLOW_DRAGS)
+    }
+
     /// Takes in a frame's settings at `now`, which the store writes once they have stood
     /// still for a second. Returns how long until they will have, for a frame then.
     pub fn frame(&mut self, now: Instant, settings: &Settings) -> Option<Duration> {

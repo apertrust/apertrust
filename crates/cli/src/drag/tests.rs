@@ -141,6 +141,23 @@ fn the_cost_line_names_the_scale_the_drag_would_take() {
         ),
         (None, "no cost yet, a pass it reruns has no time"),
     ] {
-        assert_eq!(cost_and_scale(cost), line);
+        assert_eq!(cost_and_scale(cost, true), line);
     }
+}
+
+/// With `engine.lower_slow_drags` off the cost line says the drag stays at the fitted
+/// scale, and none is chosen for a cost it would lower.
+#[test]
+fn lowering_off_keeps_a_slow_drag_at_the_fitted_scale() {
+    let cost = DragCost {
+        full_ms: 0.0,
+        scaled_ms: 113.0,
+    };
+    let line = cost_and_scale(Some(cost), false);
+    assert_eq!(
+        line,
+        "113.00 ms, 0.00 ms at full resolution and 113.00 ms at the viewport's scale: the fitted scale, lowering is off"
+    );
+    assert_eq!(chosen(true, cost), Some(0.25));
+    assert_eq!(chosen(false, cost), None);
 }

@@ -74,6 +74,7 @@ fn the_engine_s_settings_are_generated_from_the_schema() {
             "engine.backend",
             "engine.memory_budget",
             "processing.warp_interpolator",
+            "engine.lower_slow_drags",
             "cache.limited",
             "cache.limit",
             "cache.unused_after"
@@ -287,6 +288,24 @@ fn the_warp_interpolator_is_read_into_the_view_options() {
         Flags::default(),
     );
     assert_eq!(options.view(&gpu).warp_interpolator, Lanczos2);
+}
+
+/// `engine.lower_slow_drags` (decision 132): on by default, `--conf` over the file, into the
+/// session's view options; applied at once.
+#[test]
+fn lowering_slow_drags_is_on_unless_conf_or_the_file_turns_it_off() {
+    assert!(ENGINE_LOWER_SLOW_DRAGS.default());
+    assert_eq!(ENGINE_LOWER_SLOW_DRAGS.applies, Applies::AtOnce);
+    assert!(read("", Flags::default()).lower_slow_drags);
+    let off = "version = 1\n[engine]\nlower_slow_drags = false\n";
+    assert!(!read(off, Flags::default()).lower_slow_drags);
+    let on = read_with(off, &["engine.lower_slow_drags=true"], Flags::default());
+    assert!(on.lower_slow_drags);
+    let conf = read_with("", &["engine.lower_slow_drags=false"], Flags::default());
+    assert!(!conf.lower_slow_drags);
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default())).expect("a GPU");
+    assert!(!conf.view(&gpu).lower_slow_drags);
+    assert!(read("", Flags::default()).view(&gpu).lower_slow_drags);
 }
 
 /// `engine.backend`: `WGPU_BACKEND`, then `--backend`, then `--conf`, then the file,

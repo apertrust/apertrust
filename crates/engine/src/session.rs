@@ -260,6 +260,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -322,6 +323,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::WarpInterpolator(_)
+        | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -375,6 +377,9 @@ struct Engine {
     /// 123), which each photo's image context takes as it arrives, and an export's
     /// ([`Command::WarpInterpolator`]).
     warp_interpolator: WarpInterpolator,
+    /// Whether a slow slider drag at Fit renders at a lower scale, `engine.lower_slow_drags`
+    /// (decision 132), as the client last gave it ([`Command::LowerSlowDrags`]).
+    lower_slow_drags: bool,
     /// The open under way, from its `Open` until its photo is live or it fails (decision
     /// 77), while every command on the edit is refused.
     opening: Option<Opening>,
@@ -955,6 +960,7 @@ impl Engine {
             size: None,
             view: view::State::new(view.anticipate_move, view.ceiling),
             warp_interpolator: view.warp_interpolator,
+            lower_slow_drags: view.lower_slow_drags,
             opening: None,
             decodes: Arc::default(),
             kernels: Kernels::default(),
@@ -1350,6 +1356,11 @@ impl Engine {
                 // A setting: the frame renders again where it changed.
                 Command::WarpInterpolator(choice) => {
                     turn.render |= self.set_warp_interpolator(choice);
+                    Ok(())
+                }
+                // A setting: the next drag takes it, nothing renders.
+                Command::LowerSlowDrags(on) => {
+                    self.set_lower_slow_drags(on);
                     Ok(())
                 }
                 // View state: its values say so, and the frame shows it.
@@ -1869,6 +1880,7 @@ impl Engine {
                 | Command::RetrySave
                 | Command::Scopes(_)
                 | Command::WarpInterpolator(_)
+                | Command::LowerSlowDrags(_)
                 | Command::PhotoMode(_)
                 | Command::CancelJob { .. }
                 | Command::RetryJob { .. }
@@ -2122,6 +2134,7 @@ impl Engine {
             | Command::FreeMemory
             | Command::Scopes(_)
             | Command::WarpInterpolator(_)
+            | Command::LowerSlowDrags(_)
             | Command::Hide { .. }
             | Command::PhotoMode(_)
             | Command::CancelJob { .. }

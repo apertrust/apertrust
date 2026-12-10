@@ -26,6 +26,15 @@ use super::Engine;
 use crate::pipeline::Plan;
 
 impl Engine {
+    /// [`Command::LowerSlowDrags`]: whether the next slow drag may be lowered. A drag
+    /// already lowered keeps its scale until its release; nothing renders.
+    ///
+    /// [`Command::LowerSlowDrags`]: super::Command::LowerSlowDrags
+    pub(super) fn set_lower_slow_drags(&mut self, on: bool) {
+        self.lower_slow_drags = on;
+        tracing::debug!(target: "settings", "engine.lower_slow_drags: {on}, from the client");
+    }
+
     /// Whether the open photo's slider drag renders at a lower scale (decision 132): a
     /// tool's picker then measures nothing, in a render or alone.
     pub(super) fn lowered(&self) -> bool {
