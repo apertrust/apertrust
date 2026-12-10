@@ -8,7 +8,7 @@ It is darktable's white balance module as its page has it, over the raw-stage `t
 
 A change runs the raw stage and demosaic again (decision 12; `docs/engine.md`, Pipes). The light the photo is adapted for is Colour calibration's CAT tab's (`colour-calibration.md`), as in darktable's scene-referred workflow at the reference release.
 
-Its page is Apertrust's own over darktable's processing (decision 27; decision 131, its first kind): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. Three pieces are built over the reference release: Tint shown as −100·ln(tint), the painted tracks and As shot in Temperature's and Tint's tooltips. The rest comes with the move to darktable 5.8, whose processing makes White balance the place to set the light ([The page over darktable 5.8](#the-page-over-darktable-58)).
+Its page is Apertrust's own over darktable's processing (decision 27; decision 131, its first kind): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. Three pieces are built over the reference release: Tint shown as −100·ln(tint), the painted tracks and As shot in Temperature's and Tint's tooltips. The rest follows the move of its processing from darktable's master, ahead of 5.8.0's tag, which makes White balance the place to set the light ([The page over darktable 5.8](#the-page-over-darktable-58)).
 
 **Status:** built, in `crates/tools/src/processing/white_balance.rs` (decision 27), after Demosaic in `TOOLS`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, first, before Colour calibration (decision 38). darktable's model of temperature and tint is `apertrust_color::white_balance`. Its id is its operation's ([README.md](README.md), rule 1).
 
@@ -110,7 +110,7 @@ A pick and another option move no memory, as darktable's callbacks for them leav
 
 ### The picker
 
-`spot`, darktable's "from image area" (`dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)`, `temperature.c:2088`): an area, never switched to a point on the photo, which would read one photosite, a Ctrl-click there a plain click (decision 105), not denoised, read at `temperature`'s input in no space of its own, so the mosaic per CFA colour (`Space::Operation`), not keep-active, writing `red`, `green`, `blue` and `preset`, reading no setting. Until Light's ◎ comes with the move to darktable 5.8 (decision 27), Settings' from image area is its one place (`PresetRow::pickers`). Its words: `tool-temperature-picker-spot-label` "From image area", which the viewer bar shows as "White balance · From image area" with the area sentence, and `-promise` "Pick an area that should be neutral grey".
+`spot`, darktable's "from image area" (`dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)`, `temperature.c:2088`): an area, never switched to a point on the photo, which would read one photosite, a Ctrl-click there a plain click (decision 105), not denoised, read at `temperature`'s input in no space of its own, so the mosaic per CFA colour (`Space::Operation`), not keep-active, writing `red`, `green`, `blue` and `preset`, reading no setting. Until Light's ◎ comes with the page over darktable 5.8 (decision 27), Settings' from image area is its one place (`PresetRow::pickers`). Its words: `tool-temperature-picker-spot-label` "From image area", which the viewer bar shows as "White balance · From image area" with the area sentence, and `-promise` "Pick an area that should be neutral grey".
 
 **Its pick** (`ProcessingTool::pick`, darktable's `color_picker_apply`, `temperature.c:1948-1969`), on the reading's input mean `m`, one channel per CFA colour:
 
@@ -190,7 +190,7 @@ Read from darktable's `src/iop/temperature.c` (`gui_init`; the params' `$MIN` an
 
 ## The page over darktable 5.8
 
-Decision 27, planned with the move to darktable 5.8 but for the three pieces built over the reference release ([Controls](#controls): Tint as shown, the painted tracks, As shot in the tooltips). White balance is where you set the light; Colour calibration follows it, unless you choose a light there yourself. The page always says which tool sets the light, and the other tool never shows a second, different kelvin. Only the page is Apertrust's own (decision 131, its first kind): the processing is darktable 5.8's, and an action writes only this tool's parameters, opening Colour calibration where it is needed.
+Decision 27, planned after the move from darktable's master, but for the three pieces built over the reference release ([Controls](#controls): Tint as shown, the painted tracks, As shot in the tooltips). White balance is where you set the light; Colour calibration follows it, unless you choose a light there yourself. The page always says which tool sets the light, and the other tool never shows a second, different kelvin. Only the page is Apertrust's own (decision 131, its first kind): the processing is darktable 5.8's, ported from master ahead of its tag, and an action writes only this tool's parameters, opening Colour calibration where it is needed.
 
 **The first view** is Light, Temperature, Tint and the closed Channel coefficients group. The layout never jumps: there is no readout row and no Finetune. Light is darktable's Settings (`preset`), renamed, with the picker ◎ at its end, making an area neutral. darktable's button bar goes: its buttons are Light's options and ◎.
 
@@ -233,15 +233,15 @@ These replace darktable 5.6.2's trouble messages, which are not mirrored.
 
 **Tests,** through the app's frame (decision 120): each state of the page; a pick in Colour calibration handing over, and From White balance handing back; Fix in one step, undone at once; Auto as one step of source Auto.
 
-### At the move to darktable 5.8
+### The move, from darktable's master
 
-Planned, as soon as 5.8.0 is tagged, with the rest of the move (decision 3); until then the processing above is the reference release's, as built.
+Planned, ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27); until then the processing above is the reference release's, as built. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
 
 - `temperature` version 5 with `late_correction`, and its migration from version 4. "As shot to reference" is gone: As shot and Camera reference apply the image's own coefficients.
 - `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame; the lock.
 - colorin and highlight reconstruction read the coefficients White balance applied, carried in the image context past colorin with White balance's mode, as darktable's `pipe->wb` is (decision 21).
 - White balance off is a plain skip, coefficients 1 and no late correction, which ends `ProcessingTool::off`'s hand-off ([Off](#off-decision-115)).
-- Temperature steps by 1 mired.
+- Temperature steps by 1 mired, here and in Colour calibration.
 - **Copy and paste:** As shot and Camera reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light.
 
 ## Invariants
@@ -279,7 +279,7 @@ Where `unview` at a point of the two ranges gives a coefficient outside the oper
 
 A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
 
-White balance is the one tool on by default not quite a no-op while off, as darktable's disabled `temperature` is not (`commit_params`, `src/iop/temperature.c:707-725`): off, it still hands colorin the late correction its kept preset asks for, so with "as shot to reference" colorin still corrects towards the camera's D65 reference. `ProcessingTool::off`, the one way a tool says what it still sets while off, plans `temperature` with its `enabled` parameter false, darktable's `piece->enabled`, and its preset; `prepare` then runs no pass, and the planner leaves it out of the plan, handing the late correction on. On, at any coefficients, unit ones among them, it runs its pass and stays planned, so From image area still reads the mosaic (`docs/ports/temperature.md`, Setup on the CPU). Its Off row expects that, and `off_plans_no_temperature_but_hands_colorin_its_late_correction` pins it: no `temperature` in the plan, the image reaching colorin asking for the late correction with "as shot to reference" and not with "as shot". At the move to darktable 5.8 off becomes a plain skip, coefficients 1 and no late correction, and the hand-off ends (decision 27, planned).
+White balance is the one tool on by default not quite a no-op while off, as darktable's disabled `temperature` is not (`commit_params`, `src/iop/temperature.c:707-725`): off, it still hands colorin the late correction its kept preset asks for, so with "as shot to reference" colorin still corrects towards the camera's D65 reference. `ProcessingTool::off`, the one way a tool says what it still sets while off, plans `temperature` with its `enabled` parameter false, darktable's `piece->enabled`, and its preset; `prepare` then runs no pass, and the planner leaves it out of the plan, handing the late correction on. On, at any coefficients, unit ones among them, it runs its pass and stays planned, so From image area still reads the mosaic (`docs/ports/temperature.md`, Setup on the CPU). Its Off row expects that, and `off_plans_no_temperature_but_hands_colorin_its_late_correction` pins it: no `temperature` in the plan, the image reaching colorin asking for the late correction with "as shot to reference" and not with "as shot". With the move, from darktable's master, off becomes a plain skip, coefficients 1 and no late correction, and the hand-off ends (decision 27, planned).
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -366,19 +366,26 @@ What is not built yet, and what brings it:
 Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 1. **Built:** the tool with W0 to W9, and its picker with W15 ([pickers.md](../pickers.md#the-plan), 79.8); over the reference release, Tint as shown, the painted tracks and As shot in the tooltips, with W16.
-2. **The camera's presets,** with no Finetune (its tasks in [Build](#build)), before the move.
-3. **The move to darktable 5.8,** as soon as 5.8.0 is tagged (decision 3; [At the move](#at-the-move-to-darktable-58)).
+2. **The camera's presets,** with no Finetune (its tasks in [Build](#build)), independent of the move.
+3. **The move, from darktable's master,** ahead of 5.8.0's tag (decisions 3 and 27; [The move](#the-move-from-darktables-master)), its tasks 9 to 14 in [Build](#build).
 4. **The page over darktable 5.8** ([below](#the-page-over-darktable-58)).
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1, 3, 4, 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1, 3, 4, 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
 
 ```mermaid
 flowchart LR
     T1["Task 1: The file and its reader"] --> T2["Task 2: darktable's spellings"] --> T3["Task 3: The presets in the image context"] --> T4["Task 4: The operation's fallback"]
     T5["Task 5: Preset rows with a photo's options"] --> T6["Task 6: The session's listed options"] --> T7["Task 7: The panel"]
     T3 --> T8["Task 8: White balance's camera presets"]
+    T9["Task 9: The master darktable-cli"] --> T10["Task 10: The applied white balance"] --> T11["Task 11: temperature version 5"] --> T12["Task 12: Off a plain skip"]
+    T11 --> T13["Task 13: channelmixerrgb version 4"]
+    T14["Task 14: 1-mired steps"]
+    T8 --> P["The page"]
+    T12 --> P
+    T13 --> P
+    T14 --> P
     T4 --> T8
     T6 --> T8
     T7 --> T8
@@ -416,3 +423,35 @@ flowchart LR
    - Tests: W10, W11, W12; W14, darktable's panel on copies of the X-T5, a D850 and the X-E4, the results and screenshots in Results.
    - Files: `crates/tools/src/processing/white_balance.rs`, `crates/tools/tests/white_balance.rs`, `crates/op/temperature/src/lib.rs` (`PRESETS`), `crates/ui/locales/{en-GB,uk,pl}/tools.ftl`, this file's Results.
    - Out of scope: the picker, the CLI.
+9. **The master darktable-cli in the harness** (decision 27; [testing.md](../testing.md#the-golden-image-harness-during-the-migration)).
+   - Deliver: `MASTER_VERSION` (`5.7.0+2603~g19b8bd7bcd`, as the nightly's darktable-cli reports it) and `MASTER_COMMIT` beside `REFERENCE_VERSION` in `crates/golden/src/darktable.rs`; `DARKTABLE_MASTER_CLI` naming it, with no default location; a case declaring its reference, the release or master, checked against its constant and hashed into the cache key; a configuration folder of its own for master's darktable-cli, whose library schema differs; `raw-run --reference master`. AGENTS.md's harness paragraph names the variable.
+   - Tests: the version check refuses each darktable-cli as the other; a case's cache key differs between the two references; the harness's end-to-end check (`--ignored`) with both.
+   - Files: `crates/golden/src/darktable.rs`, the case table, `raw-run`, `docs/testing.md`, AGENTS.md.
+   - Out of scope: any case on master, the equivalences, the operations. Then a pull request to the agent kit: the `golden-tests` skill's second darktable-cli, and the `port-module` skill's source step for a port from a master commit.
+10. **The applied white balance in the image context** (decision 21).
+    - Deliver: what White balance applied, carried past colorin as darktable's `pipe->wb`: the coefficients, the D65 ones, the late correction, Camera reference and whether White balance ran, computed from `temperature`'s parameters as `_wb_from_params` computes it. colorin completes the late correction as D65 over the applied coefficients, and only where White balance ran (`dt_dev_wb_late_correction`); highlight reconstruction's inpaint opposed correction the same. At `temperature` version 4 every state the tools reach renders as now; "as shot to reference" with coefficients other than the as-shot ones, which no tool's control writes but `Command::Set` and `SetTool` can, renders as master does.
+    - Tests: for each version 4 preset at the as-shot coefficients, colorin's and highlight reconstruction's corrections exactly as now; one with other coefficients taking D65 over them; `raw-run` and `pipeline` unchanged on the corpus.
+    - Files: `crates/plugin/src/image.rs` (the type), the engine's image context, `crates/op/temperature`, `crates/op/colorin`, `crates/op/highlights`, `docs/plugins.md`, the three port specs.
+    - Out of scope: `temperature` version 5, Off, colorin's and highlight reconstruction's other changes on master.
+11. **`temperature` version 5.**
+    - Deliver: `late_correction`; "as shot to reference" gone, and the migration from version 4 as darktable's `legacy_params`; As shot and Camera reference applying the photo's own coefficients; stored coefficients with no preset taking their mode where they equal the photo's; the defaults As shot with the late correction on for a colour raw with a matrix. The tool's version 2 with its migration; Settings without "as shot to reference"; `late_correction` owned by White balance with no control until the page, every option but Camera reference writing it on, as darktable does when Colour calibration adapts. The harness writes As shot with the late correction to darktable 5.6.2 as "as shot to reference". The spec's header and the manifest's provenance name the commit.
+    - Tests: the migration of every version 4 preset; W1, W5, W6 and W7 updated, W7 against darktable master's migration of test 0174's sidecar; `raw-run --reference master` on the corpus for As shot with and without the late correction, Camera reference and user coefficients with it, highlight reconstruction off on both sides; the exit test on the reference release.
+    - Files: `crates/op/temperature`, `crates/tools/src/processing/white_balance.rs`, `crates/tools/tests/white_balance.rs`, the harness's equivalence for `temperature`, `docs/ports/temperature.md`, this file.
+    - Out of scope: Off, `channelmixerrgb`, the page's rows, 1-mired steps.
+12. **White balance off a plain skip.**
+    - Deliver: off, `temperature` is skipped with coefficients 1 and no late correction; `ProcessingTool::off`, which only White balance implements, removed, with decision 115's and AGENTS.md's mentions of it. The harness writes White balance off to darktable 5.6.2 as `temperature` on at coefficients 1, user modified.
+    - Tests: the Off rows; `off_plans_no_temperature_but_hands_colorin_its_late_correction` replaced by one pinning no late correction; `pipeline --off temperature` on the EOS 90D.
+    - Files: `crates/tools/src/lib.rs`, `crates/tools/src/processing/white_balance.rs`, the engine's planner tests, the harness, `docs/testing.md`, this file's Off, decision 115, AGENTS.md.
+    - Out of scope: everything else of the move.
+13. **`channelmixerrgb` version 4.**
+    - Deliver: `checker_box` and its migration from version 3, owned with no control; From White balance, its light from the applied coefficients each run, through the D65 ones without the late correction, D50 where none resolves; As shot in camera resolved each run; CAT16 forced for both; the default From White balance for a colour raw whose as-shot light resolves, unsnapped; gamut compression at 1 as the plain distance. The tool's version 2 with its migration, From White balance among Illuminant's options. The harness writes From White balance to darktable 5.6.2 as a custom light at its coordinates under CAT16. The spec's header and the manifest's provenance name the commit.
+    - Tests: the migration; the eleven cases and new ones rendered on master: From White balance at the defaults, after a White balance change and without the late correction; the defaults' check on the 29 exit samples against master; C0 to C8 updated; the exit test on the reference release.
+    - Files: `crates/op/channelmixerrgb`, `crates/color` (the light from the coefficients), `crates/tools/src/processing/colour_calibration.rs` and its tests, the golden cases and the harness's equivalence, `docs/ports/channelmixerrgb.md`, `colour-calibration.md`.
+    - Out of scope: the page, the lock, the colour checker.
+14. **1-mired steps.**
+    - Deliver: Temperature in White balance and in Colour calibration steps by 1 mired, as master's `gui_init` sets them.
+    - Tests: `testing::slider_differences` against master's sliders.
+    - Files: the two tools' definitions, and the slider's step where it takes no mired step yet.
+    - Out of scope: the page.
+
+**The page** follows, decision 27's step 4 ([The page over darktable 5.8](#the-page-over-darktable-58)), with the lock and Prepare for Colour calibration's row, its tasks written before it starts. Copy and paste's White balance rule comes with copy and paste.

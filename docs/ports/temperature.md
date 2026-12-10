@@ -16,6 +16,7 @@ Ported. The kernel is `slang/temperature.slang` in `crates/op/temperature`, with
 - **Not ported:** four-colour sensors and monochrome raws, which return `NotPorted`.
 - **Against darktable:** with the same parameters, rawprepare then temperature match darktable within 9.5e-7 (Results). darktable's default coefficients equal Apertrust's.
 - **GPUs:** checked on one, the Apple M4.
+- **Planned, the move from darktable's master** (decision 27; `docs/tools/white-balance.md`, Build, tasks 9 to 12): version 5 from master at commit 19b8bd7bcd, ahead of 5.8.0's tag: `late_correction`, "as shot to reference" gone and its migration from version 4, As shot and Camera reference applying the photo's own coefficients (`_own_coeffs`, `_params_mode`), what it applied carried in the image context as `pipe->wb` (`_wb_from_params`), and off a plain skip. Its cases then render with darktable's nightly build of that commit; this header names the commit, and at 5.8.0's tag the spec is checked against the release.
 
 ## Purpose
 

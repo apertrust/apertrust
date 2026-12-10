@@ -9,7 +9,7 @@ Layers' masks follow darktable's Flexi masks ([0034](0034-layers-masked-tool-ins
 - **Masks are ported from darktable's latest master,** at a commit the port spec names, `docs/ports/masks.md` (planned): Flexi's model, not its code or panel. That is its elements, its groups folded in list order, its refinement, and its rules for a missing mask, as decision 34 uses them.
 - **The spec follows master's later changes to the mask code** with the port-module skill's steps for an upstream change, until a stable darktable release holds Flexi. That release is then the masks' reference.
 - **Retouch is ported the same way,** with layers in Phase 4 (decision 34): darktable's retouch module, heal and clone, from the same master commit.
-- **Their golden cases render with a darktable-cli built from that commit,** its version kept apart from `REFERENCE_VERSION`, so they never mix with the migration's references (planned).
+- **Their golden cases render with darktable's official nightly build of that commit** ([0103](0103-golden-references-from-darktables-official-build.md)), its version kept apart from `REFERENCE_VERSION`, so they never mix with the migration's references, through the harness's second darktable-cli, which White balance's and Colour calibration's move brings first ([0027](0027-both-of-darktables-white-balances.md); planned).
 
 ## Options considered
 
@@ -19,5 +19,5 @@ Layers' masks follow darktable's Flexi masks ([0034](0034-layers-masked-tool-ins
 ## Consequences
 
 - `docs/ports/masks.md` names the master commit in its header, as other ports name the reference release.
-- The golden harness gains a second darktable-cli for the masks' cases (planned with Phase 4).
-- Decision 3's rule is unchanged for the migration's tools.
+- The masks' cases use the golden harness's second darktable-cli, at their own commit (planned with Phase 4).
+- Decision 3's rule is unchanged for the migration's tools but White balance and Colour calibration ([0027](0027-both-of-darktables-white-balances.md)).

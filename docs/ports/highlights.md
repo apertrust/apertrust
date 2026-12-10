@@ -16,6 +16,7 @@ Ported, inpaint opposed only. The kernel is `slang/highlights.slang` in `crates/
 - **Ported:** Bayer and X-Trans mosaics. The chrominance offset is a reduction (decision 15).
 - **Not ported:** the other methods, linear raws (sraw), four-colour sensors and monochrome raws, which return `NotPorted`.
 - **Checks:** it matches a restatement of darktable's CPU loops within 2e-6 relative on synthetic mosaics. It matches darktable itself on 29 of the 33 corpus mosaics, every one whose decoders and camera matrices agree (Results). Checked on one GPU, the Apple M4.
+- **Planned with White balance's move from darktable's master** at 19b8bd7bcd (decision 27; `docs/tools/white-balance.md`, Build, task 10): inpaint opposed's late correction and the clip thresholds from what temperature applied (`pipe->wb`), D65 over the applied coefficients and only where temperature ran. The module's other changes on master, version 5 and the inpaint opposed fixes, wait for 5.8.0.
 - **Tool:** Highlight reconstruction is built ([../tools/highlight-reconstruction.md](../tools/highlight-reconstruction.md); Tool binding notes).
 
 ## Purpose
