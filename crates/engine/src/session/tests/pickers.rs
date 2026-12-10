@@ -2640,7 +2640,7 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
 
     // Undo, then Redo: shown again, user modified, the file still holding from image area.
     let undone = driven.run([Command::Undo]);
-    assert_eq!(settings(values(&undone)).0, Some("d65_late"));
+    assert_eq!(settings(values(&undone)).0, Some("as_shot"));
     let redone = driven.run([Command::Redo]);
     assert!(failures(&redone).is_empty(), "{redone:?}");
     assert_eq!(settings(values(&redone)), (Some("user"), preset("user")));

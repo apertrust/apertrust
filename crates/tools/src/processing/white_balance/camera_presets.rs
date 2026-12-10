@@ -24,7 +24,7 @@
 
 use apertrust_plugin::{Camera, ImageContext, WhiteBalancePreset};
 
-use super::{COEFFICIENTS, SETTINGS};
+use super::{COEFFICIENTS, PRESETS};
 use crate::{ControlValue, Controls, Listed, ListedLabel};
 
 /// The names of darktable's presets, lowercased as its reader leaves them, in the order
@@ -125,7 +125,7 @@ pub const NAMES: [&str; 90] = [
 /// The ids of darktable's 90 preset names, permanent, in the order of [`NAMES`]: the name
 /// with each run of characters other than a to z and 0 to 9 replaced by one underscore and
 /// none at the ends, a kelvin preset `kelvin_` and its number. They are the `preset`
-/// control's options after darktable's five, where darktable stores a position in the
+/// control's options after the tool's own six, where darktable stores a position in the
 /// camera's list, which means another preset on another camera.
 pub const CAMERA_PRESETS: [&str; 90] = [
     "daylight",
@@ -220,15 +220,15 @@ pub const CAMERA_PRESETS: [&str; 90] = [
     "kelvin_8500",
 ];
 
-/// The `preset` control's options: Settings' five, then the camera presets.
-pub(super) const OPTIONS: [&str; SETTINGS.len() + CAMERA_PRESETS.len()] = {
-    let mut options = [""; SETTINGS.len() + CAMERA_PRESETS.len()];
+/// The `preset` control's options: its own six, then the camera presets.
+pub(super) const OPTIONS: [&str; PRESETS.len() + CAMERA_PRESETS.len()] = {
+    let mut options = [""; PRESETS.len() + CAMERA_PRESETS.len()];
     let mut at = 0;
     while at < options.len() {
-        options[at] = if at < SETTINGS.len() {
-            SETTINGS[at]
+        options[at] = if at < PRESETS.len() {
+            PRESETS[at]
         } else {
-            CAMERA_PRESETS[at - SETTINGS.len()]
+            CAMERA_PRESETS[at - PRESETS.len()]
         };
         at += 1;
     }
@@ -240,12 +240,12 @@ const MOST: usize = 50;
 
 /// The `preset` control's value for the camera preset `id`.
 pub(super) fn value(id: usize) -> u32 {
-    (SETTINGS.len() + id) as u32
+    (PRESETS.len() + id) as u32
 }
 
-/// The id of the camera preset a `preset` value names, `None` for one of Settings' five.
+/// The id of the camera preset a `preset` value names, `None` for one of the tool's own.
 pub(super) fn id_of(value: u32) -> Option<usize> {
-    (value as usize).checked_sub(SETTINGS.len())
+    (value as usize).checked_sub(PRESETS.len())
 }
 
 /// The camera's presets: each name's run of entries, with its id in [`CAMERA_PRESETS`], in

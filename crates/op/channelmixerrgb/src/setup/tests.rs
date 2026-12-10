@@ -119,7 +119,7 @@ fn illuminants_resolve_as_darktables_commit_params() {
 
 #[test]
 fn the_camera_illuminant_follows_the_image_description() {
-    // At the camera's reference ("as shot to reference" after colorin's late
+    // At the camera's reference (As shot with the late correction after colorin's late
     // correction, or temperature at the D65 multipliers): the as-shot illuminant,
     // darktable's own result for test 0165.
     let reference = x_t4(d65(&x_t4([1.0; 3])));

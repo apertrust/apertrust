@@ -1103,10 +1103,12 @@ fn a_still_reading_the_live_pipe_stops_only_for_a_frame_that_writes_it() {
     );
     // A change to the raw stage writes its cache point: the still stops first.
     driven.run([
+        // Camera reference: As shot applies the photo's own coefficients whatever the
+        // stored ones, so a coefficient alone would change nothing.
         Command::Set {
             operation: "temperature".into(),
-            param: "red".into(),
-            value: Value::Float(1.1),
+            param: "preset".into(),
+            value: Value::Choice(apertrust_operations::temperature::D65),
         },
         set("brightness", ControlValue::Number(0.7), false),
     ]);

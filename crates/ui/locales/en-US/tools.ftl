@@ -60,6 +60,9 @@ tool-temperature-control-preset-option-high_temp_mercury_vapor_fluorescent = Hig
 tool-temperature-preset-settings-listed-high_temp_mercury_vapor = High temp. mercury-vapor
 tool-temperature-preset-settings-listed-sodium_vapor_fluorescent = Sodium-vapor fluorescent
 tool-temperature-preset-settings-listed-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
+tool-temperature-control-late_correction-label = Prepare for Color calibration
+tool-temperature-control-late_correction-full = Prepare the photo for Color calibration
+tool-temperature-control-late_correction-promise = Later corrects the white balance to the camera's reference, so Color calibration sets the light.
 
 ## Rotate and perspective
 

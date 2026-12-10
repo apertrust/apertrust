@@ -1160,7 +1160,7 @@ fn from_image_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<C
 /// writes back the coefficients it remembers (decision 27).
 #[test]
 fn user_modified_is_offered_and_applied() {
-    // The photo's defaults, as shot to reference, so User modified is another option.
+    // The photo's defaults, as shot, so User modified is another option.
     let mut state = untouched(&WhiteBalance);
     for (control, value) in WhiteBalance.defaults(&testing::image()).iter() {
         set(&mut state, control, value.clone(), None);

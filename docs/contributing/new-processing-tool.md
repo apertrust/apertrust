@@ -284,7 +284,7 @@ cargo run --release -p apertrust-golden -- raw-run        # the raw stage and co
 cargo run --release -p apertrust-golden -- raw-defaults   # darktable's rawprepare defaults vs ours
 ```
 
-Each runs on every raw in `APERTRUST_TEST_IMAGES`; name images after the command to run only those, and add `--as-shot` to `raw-run` to compare with temperature's preset at "as shot" on both sides.
+Each runs on every raw in `APERTRUST_TEST_IMAGES`; name images after the command to run only those, and add `--white-balance as-shot` to `raw-run` to compare with temperature at as shot without the late correction on both sides.
 
 GPU tests need an adapter; a software one (lavapipe, WARP) counts.
 

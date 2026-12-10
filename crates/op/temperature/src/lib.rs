@@ -15,17 +15,19 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! White balance (darktable's temperature), ported from darktable
-//! (`src/iop/temperature.c`): multiplies each photosite of the mosaic by its filter
-//! colour's coefficient, the camera's as-shot white balance by default.
-//! `docs/ports/temperature.md` is its spec.
+//! White balance (darktable's temperature), ported from darktable's master at commit
+//! 19b8bd7bcd (`src/iop/temperature.c`, decision 27): multiplies each photosite of the
+//! mosaic by its filter colour's coefficient, the camera's as-shot white balance by
+//! default. `docs/ports/temperature.md` is its spec.
 //!
-//! What it applies goes to the operations after it through the image context, as
-//! darktable's `pipe->wb` (decision 27, [`Temperature::applied_white_balance`]):
-//! "as shot to reference", darktable's scene-referred default, has colorin complete the
-//! late correction towards the camera's D65 reference. darktable's temperature and tint
-//! controls, its colour picker and its camera presets belong to tools, not to this
-//! operation, which keeps only that one was applied, `camera`.
+//! As shot and Camera reference apply the photo's own coefficients, whatever the stored
+//! ones (darktable's `_own_coeffs`). What it applies goes to the operations after it
+//! through the image context, as darktable's `pipe->wb` (decision 27,
+//! [`Temperature::applied_white_balance`]): with `late_correction`, on by default where
+//! the camera has a colour matrix, colorin completes the late correction towards the
+//! camera's D65 reference. darktable's temperature and tint controls, its colour picker
+//! and its camera presets belong to tools, not to this operation, which keeps only
+//! that one was applied, `camera`.
 
 use apertrust_plugin::{
     AppliedWhiteBalance, Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest,
@@ -55,10 +57,11 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     default_enabled: true,
     photo_mode_views: &[],
+    // darktable's master ahead of 5.8.0's tag (decision 27), as its nightly build names it.
     provenance: Some(Provenance {
         darktable_module: "temperature",
-        release: "5.6.2",
-        commit: "20891f6c6f",
+        release: "5.7.0+2603~g19b8bd7bcd",
+        commit: "19b8bd7bcd",
         sources: &["src/iop/temperature.c", "data/kernels/basic.cl"],
     }),
 };
@@ -67,21 +70,29 @@ const fn coefficient(name: &'static str) -> Param {
     Param::float(name, 1.0, 0.0, 8.0)
 }
 
-/// darktable's presets, in its order, then `camera`: one of the camera's white balance
-/// presets, darktable's positions 6 on, which colorin treats as any but as shot to
-/// reference, with no late correction.
-pub const PRESETS: &[&str] = &["as_shot", "spot", "user", "d65", "d65_late", "camera"];
-const AS_SHOT: u32 = 0;
-const D65: u32 = 3;
-const D65_LATE: u32 = 4;
+/// darktable's modes, `DT_IOP_TEMP_AS_SHOT` to `DT_IOP_TEMP_D65` in its order, then
+/// `unknown`, its `DT_IOP_TEMP_UNKNOWN`: stored coefficients with no mode, which apply as
+/// As shot or Camera reference where they equal the photo's own (`_params_mode`); then
+/// `camera`: one of the camera's white balance presets, darktable's positions 5 on, which
+/// applies its stored coefficients.
+pub const PRESETS: &[&str] = &["as_shot", "spot", "user", "d65", "unknown", "camera"];
+/// As shot's index in [`PRESETS`].
+pub const AS_SHOT: u32 = 0;
+/// Camera reference's index in [`PRESETS`].
+pub const D65: u32 = 3;
+const UNKNOWN: u32 = 4;
 #[cfg(test)]
 const CAMERA: u32 = 5;
 
-/// darktable `dt_iop_temperature_params_t`, with its ranges. Without a camera, the
-/// defaults are darktable's for an image that is not a raw: every coefficient 1, as
-/// shot; [`Temperature::defaults`] gives a raw's own.
+/// The value darktable's params store for each of [`PRESETS`], `camera` its first camera
+/// preset's.
+pub const DARKTABLE_PRESETS: [i32; 6] = [0, 1, 2, 3, -1, 5];
+
+/// darktable `dt_iop_temperature_params_t` version 5, with its ranges. Without a camera,
+/// the defaults are darktable's for an image that is not a raw: every coefficient 1, as
+/// shot, no late correction; [`Temperature::defaults`] gives a raw's own.
 static SCHEMA: Schema = Schema {
-    version: 1,
+    version: 2,
     params: &[
         coefficient("red"),
         coefficient("green"),
@@ -95,28 +106,52 @@ static SCHEMA: Schema = Schema {
                 choices: PRESETS,
             },
         },
+        // darktable's "prepare data for color calibration": colorin completes the late
+        // correction towards the camera's D65 reference, never in Camera reference.
+        Param::flag("late_correction", false),
         // darktable's `piece->enabled`, which its `commit_params` reads: false only while
         // White balance is off (decision 115), when no pass runs but the late correction
-        // the preset asks for is still left to colorin.
+        // As shot asks for is still left to colorin, as darktable 5.6.2 left it.
         Param::flag("enabled", true),
     ],
 };
+
+/// darktable's `legacy_params` from version 4 to 5, in darktable's values: "as shot to
+/// reference" (4) becomes As shot with the late correction, the camera's presets after it
+/// one lower, and every other preset keeps its value without the late correction.
+pub fn from_version_4(preset: i32) -> (i32, bool) {
+    const LEGACY_D65_LATE: i32 = 4;
+    match preset {
+        LEGACY_D65_LATE => (DARKTABLE_PRESETS[AS_SHOT as usize], true),
+        later if later > LEGACY_D65_LATE => (later - 1, false),
+        other => (other, false),
+    }
+}
 
 /// The largest colour pattern the kernel holds: X-Trans's 6×6.
 const MAX_PATTERN: usize = 36;
 
 /// darktable `_find_coeffs`, normalised: the as-shot multipliers, else daylight's from
 /// the camera's matrix, else the camera's first white balance preset entry, else
-/// darktable's last resort (`apertrust-color`).
-fn as_shot(camera: &Camera) -> [f64; 4] {
-    apertrust_color::as_shot_multipliers(
+/// darktable's last resort (`apertrust-color`), each within the schema's range and 1 for
+/// one that is no number, so a strange camera cannot stop planning. darktable's
+/// `chr->as_shot`, which the defaults store and As shot applies.
+fn as_shot(camera: &Camera) -> [f32; 4] {
+    let multipliers = apertrust_color::as_shot_multipliers(
         camera.white_balance.as_deref(),
         camera.xyz_to_camera.as_ref(),
         camera
             .white_balance_presets
             .first()
             .map(|preset| &preset.channels),
-    )
+    );
+    multipliers.map(|c| {
+        if c.is_finite() {
+            c.clamp(0.0, 8.0) as f32
+        } else {
+            1.0
+        }
+    })
 }
 
 /// The camera's D65 coefficients, darktable's `D65coeffs`, as `reload_defaults` finds
@@ -128,6 +163,35 @@ fn d65(camera: &Camera) -> [f64; 3] {
         (Some(_), Some(matrix)) => apertrust_color::daylight_multipliers(matrix),
         _ => [1.0; 3],
     }
+}
+
+/// The stored red, green and blue coefficients.
+fn stored(params: &ParamValues) -> [f32; 3] {
+    ["red", "green", "blue"].map(|name| params.float(name))
+}
+
+/// darktable's `_params_mode` and `_own_coeffs`: the mode `params` apply on `camera`,
+/// their own or, with none, As shot or Camera reference where the stored coefficients
+/// equal the photo's within darktable's `dt_dev_equal_chroma` (1e-5 on each of the first
+/// three); and the coefficients the mode applies, the photo's own for As shot and Camera
+/// reference, the stored ones for the others.
+fn applied(params: &ParamValues, camera: &Camera) -> (u32, [f32; 3]) {
+    let stored = stored(params);
+    let [r, g, b, _] = as_shot(camera);
+    let as_shot = [r, g, b];
+    let d65 = d65(camera).map(|c| c as f32);
+    let equal = |own: [f32; 3]| (0..3).all(|c| (stored[c] - own[c]).abs() < 1e-5);
+    let mode = match params.choice("preset") {
+        UNKNOWN if equal(as_shot) => AS_SHOT,
+        UNKNOWN if equal(d65) => D65,
+        mode => mode,
+    };
+    let coefficients = match mode {
+        AS_SHOT => as_shot,
+        D65 => d65,
+        _ => stored,
+    };
+    (mode, coefficients)
 }
 
 impl Operation for Temperature {
@@ -144,31 +208,24 @@ impl Operation for Temperature {
     }
 
     /// darktable's scene-referred `reload_defaults`: a colour raw gets its as-shot
-    /// coefficients; a monochrome raw and an image that is not a raw keep every
-    /// coefficient at 1. With a colour matrix the preset is "as shot to reference", so
-    /// colorin returns the image to the camera's D65 reference and color calibration
-    /// white balances it (decision 27); without one it is "as shot".
+    /// coefficients, As shot; a monochrome raw and an image that is not a raw keep every
+    /// coefficient at 1. With a colour matrix the late correction is on, so colorin
+    /// returns the image to the camera's D65 reference and color calibration white
+    /// balances it (decision 27); without one darktable finds the coefficients alone, and
+    /// it is off.
     fn defaults(&self, image: &ImageContext) -> ParamValues {
         let mut values = SCHEMA.defaults();
         let Some(camera) = image.camera.as_ref().filter(|camera| camera.cfa.is_some()) else {
             return values;
         };
-        let coefficients = as_shot(camera);
-        for (name, coefficient) in ["red", "green", "blue", "various"].iter().zip(coefficients) {
-            // Within the schema's range, so a strange camera cannot stop planning.
-            let value = if coefficient.is_finite() {
-                coefficient.clamp(0.0, 8.0)
-            } else {
-                1.0
-            };
-            values.set(name, Value::Float(value as f32));
+        for (name, coefficient) in ["red", "green", "blue", "various"]
+            .iter()
+            .zip(as_shot(camera))
+        {
+            values.set(name, Value::Float(coefficient));
         }
-        let preset = if camera.xyz_to_camera.is_some() {
-            D65_LATE
-        } else {
-            AS_SHOT
-        };
-        values.set("preset", Value::Choice(preset));
+        let late = camera.xyz_to_camera.is_some();
+        values.set("late_correction", Value::Bool(late));
         values
     }
 
@@ -186,7 +243,7 @@ impl Operation for Temperature {
             return Err(not_ported("images other than a prepared mosaic"));
         }
         // Disabled, as White balance off plans it (decision 115), it moves no pixel and
-        // runs no pass: the planner leaves it out. The late correction its preset asks of
+        // runs no pass: the planner leaves it out. The late correction As shot asks of
         // colorin goes there through the image context ([`Self::applied_white_balance`]).
         if !params.flag("enabled") {
             return Ok(Prepared {
@@ -195,20 +252,14 @@ impl Operation for Temperature {
                 scratch: Vec::new(),
             });
         }
-        let cfa = image
-            .camera
-            .as_ref()
-            .and_then(|camera| camera.cfa.as_ref())
+        let (camera, cfa) = (image.camera.as_ref())
+            .and_then(|camera| Some((camera, camera.cfa.as_ref()?)))
             .ok_or(not_ported("monochrome raws"))?;
         let size = (cfa.width * cfa.height) as usize;
         if size == 0 || size > MAX_PATTERN || cfa.values.len() != size {
             return Err(not_ported("colour patterns larger than X-Trans's"));
         }
-        let coefficients = [
-            params.float("red"),
-            params.float("green"),
-            params.float("blue"),
-        ];
+        let (_, coefficients) = applied(params, camera);
         // `TemperatureParams` in the kernel: the pattern's size, the mosaic's corner on
         // the sensor, then a coefficient per position of the pattern.
         let mut bytes = Vec::with_capacity(16 + 4 * MAX_PATTERN);
@@ -234,43 +285,43 @@ impl Operation for Temperature {
         Ok(prepared)
     }
 
-    /// darktable's `_wb_from_params` (darktable's master at the commit decision 27
-    /// names), what `commit_params` sets as `pipe->wb`: the coefficients applied, 1 where
-    /// none are, on a raw with no colour filters or with the operation disabled; the
-    /// camera's D65 coefficients; Camera reference; and the late correction, asked by
-    /// "as shot to reference", never in Camera reference or where nothing is applied.
-    /// Version 4's parameters apply their stored coefficients in every preset.
+    /// darktable's `_wb_from_params`, what `commit_params` sets as `pipe->wb`: the
+    /// coefficients applied, the photo's own for As shot and Camera reference
+    /// (`_own_coeffs`), 1 where none are, on a raw with no colour filters; the camera's
+    /// D65 coefficients; Camera reference; and the late correction, as `late_correction`
+    /// asks, never in Camera reference or where nothing is applied.
     ///
     /// Disabled, as White balance off plans it (decision 115), it still asks colorin to
-    /// complete the late correction its preset asks over its stored coefficients, as
-    /// darktable 5.6.2's disabled module does (`src/iop/temperature.c:707-725`), where
-    /// the tools reach that preset only with the as-shot coefficients.
+    /// complete the late correction As shot asks for over the photo's as-shot
+    /// coefficients, as darktable 5.6.2's disabled module does for "as shot to
+    /// reference" (`src/iop/temperature.c:707-725` at the reference release).
     fn applied_white_balance(
         &self,
         params: &ParamValues,
         image: &ImageContext,
     ) -> Option<AppliedWhiteBalance> {
         let camera = image.camera.as_ref()?;
-        let stored = ["red", "green", "blue"].map(|name| params.float(name));
-        let preset = params.choice("preset");
+        let (mode, coefficients) = applied(params, camera);
+        let late = params.flag("late_correction");
         let d65 = d65(camera);
         if !params.flag("enabled") {
+            let asks = mode == AS_SHOT && late;
             return Some(AppliedWhiteBalance {
-                coefficients: stored,
+                coefficients,
                 d65,
-                late_correction: preset == D65_LATE,
+                late_correction: asks,
                 camera_reference: false,
-                ran: preset == D65_LATE,
+                ran: asks,
             });
         }
         // A raw with no colour filters is white balanced by nothing, whatever the
         // parameters say.
         let applied = camera.cfa.is_some();
-        let camera_reference = applied && preset == D65;
+        let camera_reference = applied && mode == D65;
         Some(AppliedWhiteBalance {
-            coefficients: if applied { stored } else { [1.0; 3] },
+            coefficients: if applied { coefficients } else { [1.0; 3] },
             d65,
-            late_correction: applied && !camera_reference && preset == D65_LATE,
+            late_correction: applied && !camera_reference && late,
             camera_reference,
             ran: applied,
         })
@@ -278,280 +329,4 @@ impl Operation for Temperature {
 }
 
 #[cfg(test)]
-mod tests {
-    use apertrust_plugin::{Pattern, WhiteBalancePreset};
-
-    use super::*;
-
-    fn camera(white_balance: Option<Vec<f32>>, matrix: Option<[[f32; 3]; 3]>) -> ImageContext {
-        ImageContext {
-            camera: Some(Camera {
-                make: String::new(),
-                model: String::new(),
-                alias: String::new(),
-                width: 12,
-                height: 10,
-                cfa: Some(Pattern {
-                    width: 2,
-                    height: 2,
-                    values: vec![0, 1, 1, 2],
-                }),
-                black: Pattern {
-                    width: 1,
-                    height: 1,
-                    values: vec![0.0],
-                },
-                white: 4095.0,
-                white_balance,
-                xyz_to_camera: matrix,
-                embedded_matrix: false,
-                crop: [1, 1, 10, 8],
-                declared: [1, 1, 10, 8],
-                exposure_bias: 0.0,
-                iso: 0.0,
-                linear_response_limit: 1.0,
-                user_crop: None,
-                lens_correction: None,
-                highlight_preservation: 0.0,
-                focal_length: 0.0,
-                crop_factor: 0.0,
-                white_balance_presets: [].into(),
-                orientation: 0,
-            }),
-            ..ImageContext::full(10, 8)
-        }
-    }
-
-    const MATRIX: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 0.5]];
-
-    fn resolved(image: &ImageContext) -> ParamValues {
-        SCHEMA
-            .resolve_over(&Temperature.defaults(image), &ParamValues::new())
-            .unwrap()
-    }
-
-    fn rgb(values: &ParamValues) -> [f32; 3] {
-        [
-            values.float("red"),
-            values.float("green"),
-            values.float("blue"),
-        ]
-    }
-
-    #[test]
-    fn defaults_are_the_as_shot_coefficients_normalised_to_green() {
-        let image = camera(Some(vec![2048.0, 1024.0, 1536.0]), Some(MATRIX));
-        let values = resolved(&image);
-        assert_eq!(rgb(&values), [2.0, 1.0, 1.5]);
-        // As shot to reference, for color calibration to white balance (decision 27).
-        assert_eq!(values.choice("preset"), D65_LATE);
-        // Without a matrix there is no reference to return to: as shot.
-        let values = resolved(&camera(Some(vec![2048.0, 1024.0, 1536.0]), None));
-        assert_eq!(rgb(&values), [2.0, 1.0, 1.5]);
-        assert_eq!(values.choice("preset"), AS_SHOT);
-    }
-
-    #[test]
-    fn without_as_shot_coefficients_daylight_comes_from_the_matrix() {
-        let values = resolved(&camera(None, Some(MATRIX)));
-        // One over each row of the matrix times sRGB's D65 white, then over green's.
-        let white = [0.950456, 1.0, 1.088754];
-        let mul = [
-            1.0 / white[0],
-            1.0 / (2.0 * white[1]),
-            1.0 / (0.5 * white[2]),
-        ];
-        let expected = [mul[0] / mul[1], 1.0, mul[2] / mul[1]];
-        for (got, want) in rgb(&values).iter().zip(expected) {
-            assert!((f64::from(*got) - want).abs() < 1e-5, "{got} != {want}");
-        }
-        // Nothing at all: darktable's last resort.
-        assert_eq!(rgb(&resolved(&camera(None, None))), [2.0, 1.0, 1.5]);
-    }
-
-    /// darktable's `_find_coeffs` without as-shot coefficients or a matrix: the camera's
-    /// first preset entry, whatever its name and tuning, over green's; a matrix comes first.
-    #[test]
-    fn without_a_matrix_the_camera_s_first_preset_entry_comes_next() {
-        let with_presets = |matrix| {
-            let mut image = camera(None, matrix);
-            let entry = |name: &str, tuning, channels| WhiteBalancePreset {
-                name: name.to_owned(),
-                tuning,
-                channels,
-            };
-            image.camera.as_mut().unwrap().white_balance_presets = [
-                entry("cloudy", -3, [2.5, 1.25, 2.0, 0.0]),
-                entry("cloudy", 0, [1.5, 1.0, 1.25, 0.0]),
-            ]
-            .into();
-            image
-        };
-        assert_eq!(rgb(&resolved(&with_presets(None))), [2.0, 1.0, 1.6]);
-        assert_eq!(
-            rgb(&resolved(&with_presets(Some(MATRIX)))),
-            rgb(&resolved(&camera(None, Some(MATRIX))))
-        );
-    }
-
-    #[test]
-    fn an_image_that_is_not_a_raw_keeps_every_coefficient_at_one() {
-        let values = resolved(&ImageContext::full(10, 8));
-        assert_eq!(rgb(&values), [1.0; 3]);
-        assert_eq!(values.choice("preset"), AS_SHOT);
-    }
-
-    /// Disabled, as White balance off plans it (decision 115), it runs no pass and leaves
-    /// the image as it is, but asks colorin for the late correction where its preset
-    /// does, over its stored coefficients, as darktable 5.6.2's disabled module does.
-    /// Enabled at unit coefficients, it runs its pass, as any coefficients do, so it
-    /// stays planned.
-    #[test]
-    fn disabled_it_runs_no_pass_and_keeps_the_late_correction() {
-        let image = camera(Some(vec![2.0, 1.0, 1.5]), Some(MATRIX));
-        let input = ImageDesc::new(10, 8, Format::Mosaic);
-        let mut params = resolved(&image);
-        params.set("enabled", Value::Bool(false));
-        for (preset, late) in [(D65_LATE, true), (AS_SHOT, false), (CAMERA, false)] {
-            params.set("preset", Value::Choice(preset));
-            let prepared = Temperature.prepare(&params, &image, &input).unwrap();
-            assert!(prepared.passes.is_empty() && prepared.scratch.is_empty());
-            assert_eq!(prepared.output, input);
-            let applied = Temperature.applied_white_balance(&params, &image).unwrap();
-            assert_eq!(applied.coefficients, [2.0, 1.0, 1.5]);
-            assert_eq!(applied.completes_late_correction(), late);
-        }
-        let mut unit = resolved(&image);
-        for name in ["red", "green", "blue", "various"] {
-            unit.set(name, Value::Float(1.0));
-        }
-        let prepared = Temperature.prepare(&unit, &image, &input).unwrap();
-        assert_eq!(prepared.passes.len(), 1);
-    }
-
-    #[test]
-    fn each_position_of_the_pattern_gets_its_colours_coefficient() {
-        let image = camera(Some(vec![2.0, 1.0, 1.5]), Some(MATRIX));
-        let input = ImageDesc {
-            sensor_origin: [1, 1],
-            ..ImageDesc::new(10, 8, Format::Mosaic)
-        };
-        let prepared = Temperature
-            .prepare(&resolved(&image), &image, &input)
-            .unwrap();
-        assert_eq!(
-            prepared.output,
-            ImageDesc {
-                maximum: [2.0, 1.0, 1.5],
-                white_balance: [2.0, 1.0, 1.5],
-                ..input
-            }
-        );
-        let bytes = &prepared.passes[0].params;
-        let word = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
-        let float = |at: usize| f32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
-        assert_eq!([word(0), word(4), word(8), word(12)], [2, 2, 1, 1]);
-        assert_eq!([16, 20, 24, 28].map(float), [2.0, 1.0, 1.0, 1.5]);
-        assert_eq!(bytes.len(), 16 + 4 * MAX_PATTERN);
-    }
-
-    /// darktable's `_wb_from_params` at version 4: the stored coefficients and the
-    /// camera's D65 ones; the late correction for "as shot to reference" alone, the
-    /// default, never for "as shot" or Camera reference; Camera reference for its preset.
-    #[test]
-    fn what_it_applies_is_darktables_pipe_wb() {
-        let image = camera(Some(vec![2.0, 1.0, 1.5]), Some(MATRIX));
-        let d65 = apertrust_color::daylight_multipliers(&MATRIX);
-        let mut params = resolved(&image);
-        for (preset, late, reference) in [
-            (D65_LATE, true, false),
-            (AS_SHOT, false, false),
-            (D65, false, true),
-            (1, false, false),
-            (2, false, false),
-        ] {
-            params.set("preset", Value::Choice(preset));
-            params.set("red", Value::Float(2.5));
-            let applied = Temperature.applied_white_balance(&params, &image).unwrap();
-            assert_eq!(
-                applied,
-                AppliedWhiteBalance {
-                    coefficients: [2.5, 1.0, 1.5],
-                    d65,
-                    late_correction: late,
-                    camera_reference: reference,
-                    ran: true,
-                },
-                "{}",
-                PRESETS[preset as usize]
-            );
-        }
-        // Without a matrix the D65 coefficients are 1; without colour filters nothing is
-        // applied; an image that is not a raw has no white balance of its own.
-        let unmatrixed = camera(Some(vec![2.0, 1.0, 1.5]), None);
-        let applied = Temperature
-            .applied_white_balance(&resolved(&unmatrixed), &unmatrixed)
-            .unwrap();
-        assert_eq!(applied.d65, [1.0; 3]);
-        let mut monochrome = image.clone();
-        monochrome.camera.as_mut().unwrap().cfa = None;
-        let applied = Temperature
-            .applied_white_balance(&resolved(&image), &monochrome)
-            .unwrap();
-        assert_eq!(
-            (applied.coefficients, applied.d65, applied.ran),
-            ([1.0; 3], [1.0; 3], false)
-        );
-        assert!(!applied.completes_late_correction());
-        let jpeg = ImageContext::full(10, 8);
-        assert_eq!(
-            Temperature.applied_white_balance(&resolved(&jpeg), &jpeg),
-            None
-        );
-    }
-
-    /// At version 4, every preset at the as-shot coefficients leaves colorin and highlight
-    /// reconstruction the correction darktable 5.6.2 gave, D65 over the as-shot
-    /// coefficients for "as shot to reference" and none for the rest: exactly where the
-    /// coefficients are f32 numbers, and to the f32 rounding of the coefficients
-    /// otherwise, since master divides by those temperature applied.
-    #[test]
-    fn at_the_as_shot_coefficients_the_late_correction_is_5_6_s() {
-        for recorded in [vec![2048.0, 1024.0, 1536.0], vec![2.1, 1.0, 1.7]] {
-            let image = camera(Some(recorded.clone()), Some(MATRIX));
-            let exact = recorded == [2048.0, 1024.0, 1536.0];
-            let then = apertrust_color::late_correction(Some(&recorded), &MATRIX);
-            let mut params = resolved(&image);
-            for preset in 0..PRESETS.len() as u32 {
-                params.set("preset", Value::Choice(preset));
-                let now = Temperature
-                    .applied_white_balance(&params, &image)
-                    .unwrap()
-                    .late_correction_ratios();
-                if preset != D65_LATE {
-                    assert_eq!(now, [1.0; 3]);
-                } else if exact {
-                    assert_eq!(now, then);
-                } else {
-                    for (now, then) in now.iter().zip(then) {
-                        assert!((now / then - 1.0).abs() <= f32::EPSILON, "{now} {then}");
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn other_inputs_and_filters_are_not_ported() {
-        let image = camera(Some(vec![2.0, 1.0, 1.5]), None);
-        let params = resolved(&image);
-        let mosaic16 = ImageDesc::new(10, 8, Format::Mosaic16);
-        assert!(Temperature.prepare(&params, &image, &mosaic16).is_err());
-        let mut cmyg = image.clone();
-        if let Some(camera) = cmyg.camera.as_mut() {
-            camera.cfa.as_mut().unwrap().values = vec![3, 1, 1, 3];
-        }
-        let mosaic = ImageDesc::new(10, 8, Format::Mosaic);
-        assert!(Temperature.prepare(&params, &cmyg, &mosaic).is_err());
-    }
-}
+mod tests;

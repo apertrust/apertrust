@@ -1122,7 +1122,9 @@ fn a_white_balance_change_at_100_runs_the_raw_stage_once() {
     driven.open(&path);
     let centre = [0.6, 0.4];
     driven.run([zoom(ViewScale::Factor(1.0), centre)]);
-    let red = ("temperature", "red", Value::Float(1.6));
+    // Camera reference, the D65 coefficients: As shot applies the photo's own whatever
+    // the stored ones, so a coefficient alone would change nothing.
+    let red = ("temperature", "preset", camera_reference());
     let events = driven.run([Command::Set {
         operation: red.0.to_owned(),
         param: red.1.to_owned(),
@@ -1139,6 +1141,11 @@ fn a_white_balance_change_at_100_runs_the_raw_stage_once() {
     assert!(frame_bytes(&driven.gpu, frame) == direct_detail(&driven.gpu, &[red], region));
     assert!(overview(&driven.gpu, frame) == direct(&driven.gpu, &[], &[red]));
     remove(&path);
+}
+
+/// `temperature`'s Camera reference, which applies the D65 coefficients.
+fn camera_reference() -> Value {
+    Value::Choice(apertrust_operations::temperature::D65)
 }
 
 fn haze(strength: f32) -> Command {
@@ -1179,10 +1186,10 @@ fn a_change_at_100_renders_the_detail_first_where_the_fitted_passes_write_nothin
     // with no overview, and the fitted frame in the next turn; one that changes either
     // renders both in one frame. Every frame and overview are those of a session that
     // zooms after the same changes.
-    let red = |value| Command::Set {
+    let camera_reference = Command::Set {
         operation: "temperature".to_owned(),
-        param: "red".to_owned(),
-        value: Value::Float(value),
+        param: "preset".to_owned(),
+        value: camera_reference(),
     };
     let cases = [
         // What changes, the command, whether the detail goes first.
@@ -1197,7 +1204,11 @@ fn a_change_at_100_renders_the_detail_first_where_the_fitted_passes_write_nothin
             true,
         ),
         ("the strength's sign, the estimate again", haze(-0.3), false),
-        ("white balance, the detail's source again", red(1.6), false),
+        (
+            "white balance, the detail's source again",
+            camera_reference,
+            false,
+        ),
         (
             "exposure again",
             set("brightness", ControlValue::Number(0.2), false),

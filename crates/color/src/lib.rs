@@ -609,10 +609,10 @@ pub fn as_shot_multipliers(
     raw.map(|v| v / raw[1])
 }
 
-/// darktable's late correction, `chr->D65coeffs / chr->as_shot`: the camera's daylight
-/// multipliers over its as-shot ones. Temperature's preset "as shot to reference" leaves
-/// it to colorin, and highlight reconstruction's inpaint opposed weighs its averages by
-/// it meanwhile.
+/// The reference release's late correction, `chr->D65coeffs / chr->as_shot`: the camera's
+/// daylight multipliers over its as-shot ones. colorin and highlight reconstruction take
+/// theirs from what temperature applied (`AppliedWhiteBalance::correction`, decision 27);
+/// this is darktable 5.6.2's, which their tests and temperature's compare with.
 pub fn late_correction(white_balance: Option<&[f32]>, xyz_to_camera: &Mat3) -> [f32; 3] {
     let daylight = daylight_multipliers(xyz_to_camera);
     let as_shot = as_shot_multipliers(white_balance, Some(xyz_to_camera), None);

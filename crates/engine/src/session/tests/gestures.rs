@@ -59,7 +59,7 @@ fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() 
     };
     assert_eq!(
         settings(values(&opened)),
-        (Some("d65_late"), preset("d65_late"), None)
+        (Some("as_shot"), preset("as_shot"), None)
     );
     let views = &values(&opened).tools[0].views;
     assert!(
@@ -761,7 +761,7 @@ fn a_cancelled_drag_of_white_balance_s_temperature_leaves_the_photo_untouched() 
             control(values, "temperature", "preset").mark,
         )
     };
-    assert_eq!(settings(&before), (Some("d65_late"), None));
+    assert_eq!(settings(&before), (Some("as_shot"), None));
     let temperature = coordinate(&before, "temperature");
     let mut events = Vec::new();
     for step in [300.0, 600.0, 900.0] {

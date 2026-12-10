@@ -31,7 +31,7 @@
 
 mod common;
 
-use common::X_TRANS;
+use common::{CAMERA_REFERENCE, X_TRANS};
 
 use apertrust_engine::compute::{GpuImage, Timings};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
@@ -342,7 +342,9 @@ fn a_restarted_render_equals_a_full_one_and_starts_where_the_change_does() {
         "exposure",
     );
     // A raw-stage change runs everything.
-    let red = ("temperature", "red", 2.2);
+    // Camera reference: As shot applies the photo's own coefficients whatever the
+    // stored ones, so a coefficient alone would change nothing.
+    let red = ("temperature", "preset", CAMERA_REFERENCE);
     pipeline = scene.change(
         &gpu,
         pipeline,
@@ -462,7 +464,9 @@ fn a_tiled_viewport_rebuilt_keeps_the_raw_stages_output() {
     pipeline = scene.change(&gpu, pipeline, &[], larger, "exposure");
     assert_eq!(pipeline.kernels(), kernels + 1);
     // Grain joins with a raw-stage change, which no cache point holds.
-    let red = ("temperature", "red", 2.2);
+    // Camera reference: As shot applies the photo's own coefficients whatever the
+    // stored ones, so a coefficient alone would change nothing.
+    let red = ("temperature", "preset", CAMERA_REFERENCE);
     scene.change(&gpu, pipeline, &[grain[0], red], larger, "rawprepare");
 }
 
@@ -478,7 +482,9 @@ fn a_rebuild_with_a_change_before_a_cache_point_runs_from_there() {
     let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, scene.upload(&gpu))).unwrap();
     pipeline.render(&gpu).unwrap();
     let grain = ("grain", "strength", 25.0);
-    let red = ("temperature", "red", 2.2);
+    // Camera reference: As shot applies the photo's own coefficients whatever the
+    // stored ones, so a coefficient alone would change nothing.
+    let red = ("temperature", "preset", CAMERA_REFERENCE);
     pipeline = scene.change(&gpu, pipeline, &[grain, red], VIEWPORT, "rawprepare");
     // Grain leaves while exposure changes: demosaic's image and its downscale hold.
     let exposure = ("exposure", "exposure", 0.5);
@@ -642,7 +648,9 @@ fn haze_removal_estimates_from_the_viewports_full_resolution() {
     let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, scene.upload(&gpu))).unwrap();
     pipeline.render(&gpu).unwrap();
     // A raw-stage change reruns everything, the estimate at full resolution among it.
-    let red = ("temperature", "red", 2.2);
+    // Camera reference: As shot applies the photo's own coefficients whatever the
+    // stored ones, so a coefficient alone would change nothing.
+    let red = ("temperature", "preset", CAMERA_REFERENCE);
     scene.change(&gpu, pipeline, &[strength[0], red], VIEWPORT, "rawprepare");
 
     let limits = Limits {
@@ -717,7 +725,9 @@ fn a_resize_keeps_haze_removals_estimate() {
         pipeline = scene.change_keeping(&gpu, pipeline, &settings, smaller, "hazeremoval", kept);
     }
     // A raw-stage change runs both parts.
-    let red = ("temperature", "red", 2.2);
+    // Camera reference: As shot applies the photo's own coefficients whatever the
+    // stored ones, so a coefficient alone would change nothing.
+    let red = ("temperature", "preset", CAMERA_REFERENCE);
     scene.change(&gpu, pipeline, &[strength(0.5), red], smaller, "rawprepare");
 }
 
@@ -960,7 +970,9 @@ fn a_tiled_viewport_restarts_where_the_change_does() {
     );
     pipeline = scene.change(&gpu, pipeline, &[exposure, saturation(1.4)], pipe, "agx");
     // A raw-stage change before the tiles runs everything.
-    let red = ("temperature", "red", 2.2);
+    // Camera reference: As shot applies the photo's own coefficients whatever the
+    // stored ones, so a coefficient alone would change nothing.
+    let red = ("temperature", "preset", CAMERA_REFERENCE);
     pipeline = scene.change(
         &gpu,
         pipeline,

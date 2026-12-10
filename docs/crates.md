@@ -1457,7 +1457,7 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 | Operation | What is ported |
 | --- | --- |
 | rawprepare | |
-| temperature | "as shot to reference" where the camera has a matrix |
+| temperature | as shot, with the late correction where the camera has a matrix |
 | highlights | inpaint opposed |
 | demosaic | RCD, Markesteijn 1-pass |
 | flip | orientation: every orientation, auto the photo's own from its EXIF; at no rotation it runs no pass and leaves the plan |
@@ -1869,11 +1869,11 @@ darktable's AgX, the tone mapper.
 
 darktable's white balance over the raw-stage `temperature` (decision 27).
 
-- **Settings**, a preset row over the coefficients and `preset`: as shot, camera reference, as shot to reference; from image area turning the picker on; user modified writing the coefficients the session remembers for the photo, darktable's `mod_coeff` (`ProcessingTool::remember` and `recall`, decision 27). Under its own options it lists the camera's presets (`camera_presets`: `ProcessingTool::listed`, `listed_heading` and `options`), darktable's `_generate_preset_combo` over `Camera::white_balance_presets`, each writing its untuned entry and `preset` as its id, one of `CAMERA_PRESETS`, which the binding writes as the operation's `camera`; there is no Finetune. Its label: the option the coefficients match within darktable's 1e-5, a camera preset where they are its untuned entry's, user modified when none (a finetuned preset reads so), and from image area while `preset` holds it.
-- **The picker**, `spot`, an area of the mosaic at `temperature`'s input: darktable's `color_picker_apply`, the coefficients that make the area neutral, where every channel's mean is above darktable's 0.001 floor and every coefficient inside 0 to 8, and `preset` from image area (`ProcessingTool::pick`); redrawn, as the photo opens and after Undo, Redo or a move through history, from image area becomes what the coefficients match within 1e-5, as shot or camera reference, else user modified (`ProcessingTool::redrawn`).
+- **Settings**, a preset row over the coefficients and `preset`: as shot, writing `late_correction` too, and camera reference; from image area turning the picker on; user modified writing the coefficients the session remembers for the photo, darktable's `mod_coeff` (`ProcessingTool::remember` and `recall`, decision 27). Under its own options it lists the camera's presets (`camera_presets`: `ProcessingTool::listed`, `listed_heading` and `options`), darktable's `_generate_preset_combo` over `Camera::white_balance_presets`, each writing its untuned entry and `preset` as its id, one of `CAMERA_PRESETS`, which the binding writes as the operation's `camera`; there is no Finetune. Its label: the mode, as darktable master's `gui_update` names it, as shot or camera reference by `preset` alone, a camera preset `preset` holds where the coefficients are still its untuned entry's, user modified otherwise (a finetuned preset reads so), and from image area while `preset` holds it. `late_correction` has no control until the page; version 1's values migrate as darktable's `legacy_params` (decision 27).
+- **The picker**, `spot`, an area of the mosaic at `temperature`'s input: darktable's `color_picker_apply`, the coefficients that make the area neutral, where every channel's mean is above darktable's 0.001 floor and every coefficient inside 0 to 8, and `preset` from image area (`ProcessingTool::pick`); redrawn, as the photo opens and after Undo, Redo or a move through history, from image area becomes user modified (`ProcessingTool::redrawn`).
 - **Temperature and Tint**, a view of the three coefficients through darktable's model, unavailable without the camera's matrix; Tint shown as −100·ln(tint), + magenta, −84 to +200; their tracks painted, Temperature's blue to amber and Tint's green to magenta, and their tooltips ending with the photo's As shot value (decision 27).
 - **The closed Channel coefficients group.** `various` is a control not ported, in no row, which Settings writes with the other three.
-- A coefficient, temperature or tint writes `preset` user modified, and `preset` set or reset to as shot, camera reference or as shot to reference writes that option's four coefficients (`ProcessingTool::follow`).
+- A coefficient, temperature or tint writes `preset` user modified, and `preset` set or reset to as shot or camera reference writes that option's four coefficients, as shot its late correction too (`ProcessingTool::follow`).
 - W3's proposed bound, and the view's reach outside 0 to 8, are ignored tests (decision 30).
 
 #### Rotate and perspective

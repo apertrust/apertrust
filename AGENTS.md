@@ -170,7 +170,7 @@ cargo run --release -p apertrust-golden -- render [CASE...]             # cached
 cargo run --release -p apertrust-golden -- run [CASE...] [--heatmaps DIR]   # run our kernels, check, time
 cargo run --release -p apertrust-golden -- gradient [CASE...] [--explain] [--synthetic]
 cargo run --release -p apertrust-golden -- raw-passthrough [IMAGE...]   # darktable vs rawler, no port needed
-cargo run --release -p apertrust-golden -- raw-run [--as-shot] [--reference master] [IMAGE...]   # the raw stage and colorin vs darktable, its 5.6.2 or the master build
+cargo run --release -p apertrust-golden -- raw-run [--white-balance defaults|as-shot|camera-reference|user] [--reference master] [IMAGE...]   # the raw stage and colorin vs darktable, its 5.6.2 or the master build
 cargo run --release -p apertrust-golden -- raw-defaults [IMAGE...]      # darktable's rawprepare defaults vs ours
 cargo run --release -p apertrust-golden -- pipeline [IMAGE...]          # Phase 1's exit test
 cargo run --release -p apertrust-golden -- pipeline IMAGE... --width W --height H [--hq BOOL --darktable-hq BOOL --upscale BOOL] [--add CASE]

@@ -36,6 +36,7 @@ use apertrust_engine::pipeline::{
 };
 use apertrust_operations::{bilat, bloom, colorequal, crop, hazeremoval, soften, toneequal, tones};
 use apertrust_plugin::{Format, ImageDesc, Operation, ParamValues, Value};
+use common::CAMERA_REFERENCE;
 use common::fingerprint::{fnv, keys_before_geometry, structure};
 use common::raw::Raw;
 
@@ -1763,7 +1764,7 @@ fn a_tiled_viewports_white_balance_change_runs_the_raw_stage_once() {
     let region = [64, 64, 128, 96];
     let fitted = tiled_fitted(&small, &scene, &scene.with(&[]));
     let detail = tiled_detail(&small, &scene, &fitted, None, &scene.with(&[]), region);
-    let red = scene.with(&[("temperature", "red", 2.2)]);
+    let red = scene.with(&[("temperature", "preset", CAMERA_REFERENCE)]);
     let limits = Limits::of(&small);
     let plan = pipeline::plan(&red, &scene.image(), scene.sensor(), VIEWPORT, &limits).unwrap();
     let mut fitted = pollster::block_on(fitted.update(&small, plan)).unwrap();

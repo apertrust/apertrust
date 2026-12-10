@@ -60,7 +60,7 @@ Its default threshold is the lower of 1 and the DNG tag LinearResponseLimit (`re
 ## Setup on the CPU (`commit_params` and `_process_opposed`)
 
 - **Clipping levels:** `0.987 × clip × coefficient`, temperature's coefficient for each colour (`highlights_clip_magics`).
-- **Late correction:** where temperature ran and asks for it, "as shot to reference" at version 4, the opposing averages weigh each colour by the camera's D65 multipliers over the coefficients temperature applied (`dt_dev_wb_get_rgb_correction`, darktable's master), the correction colorin completes later. Otherwise 1 (`AppliedWhiteBalance::late_correction_ratios`). darktable 5.6.2 divided by the as-shot coefficients whenever the preset asked: the same at the as-shot coefficients, but for their f32 rounding.
+- **Late correction:** where temperature ran and asks for it, with `late_correction` (version 4's "as shot to reference"), never in Camera reference, the opposing averages weigh each colour by the camera's D65 multipliers over the coefficients temperature applied (`dt_dev_wb_get_rgb_correction`, darktable's master), the correction colorin completes later. Otherwise 1 (`AppliedWhiteBalance::late_correction_ratios`). darktable 5.6.2 divided by the as-shot coefficients whenever the preset asked: the same at the as-shot coefficients, but for their f32 rounding.
 - **The masks' grid:** a superpixel per 3×3 photosites, `width / 3` by `height / 3`. darktable allocates each mask with both sides rounded up to 8 and keeps six masks one after another.
 - **The colours:** a 6×6 tile of filter colours from the mosaic's corner, X-Trans's pattern or Bayer's repeated.
 
@@ -159,7 +159,7 @@ None: the raw stage exports no derivatives (decision 21).
 - **`crates/engine/tests/highlights.rs`:** the pipeline on a GPU against darktable's CPU loops restated in Rust.
   - Synthetic Bayer and X-Trans scenes with clipped highlights at the corners and in the middle, at sizes that are not multiples of 3. The Bayer grid is 48 × 40, so the last rows read past one dilated mask into the next. The X-Trans case runs with the late correction.
   - The same scenes on the GPU opened to bind 40 KiB at once, so every pass that reads the mosaic runs in two bands, the dilation too, and the middle highlight crosses the sums' boundary at row 64 and the dilation's. They give the same offsets, counts and photosites bit for bit (decision 14). A dilation that left out the header's origin fails it.
-- **`apertrust-golden raw-run`:** the raw stage with highlight reconstruction, demosaic and colorin, against darktable with the same parameters, highlights v4 written into its history. By default with temperature "as shot to reference", so the opposing averages weigh by the late correction (decision 27), and with `--as-shot` without it.
+- **`apertrust-golden raw-run`:** the raw stage with highlight reconstruction, demosaic and colorin, against darktable with the same parameters, highlights v4 written into its history. By default with temperature as shot with the late correction, "as shot to reference" to the reference release, so the opposing averages weigh by it (decision 27), and with `--white-balance as-shot` without it. With `--reference master` highlight reconstruction is off on both sides, its own changes on master not ported.
 - **Unit tests:** the clipping levels and grid, the uniform block's size, the late correction, the default threshold from LinearResponseLimit, what is not ported.
 
 ## Results
@@ -168,7 +168,7 @@ Apple M4. Against the restatement of darktable's loops: within 2e-6 relative on 
 
 ### Against darktable
 
-`raw-run --as-shot` on darktable's five test raws and the 40 raw.pixls.us samples, highlight reconstruction in the chain: 29 of the 33 mosaics match darktable to a mean of 7.9e-9 to 1.4e-7, the same 29 as without it. The other 4 differ for their decoders or camera matrix.
+`raw-run --white-balance as-shot` on darktable's five test raws and the 40 raw.pixls.us samples, highlight reconstruction in the chain: 29 of the 33 mosaics match darktable to a mean of 7.9e-9 to 1.4e-7, the same 29 as without it. The other 4 differ for their decoders or camera matrix.
 
 The table lists the raws with clipped highlights, photosites at or above 0.987 of white. 15 of the samples have none, so there highlight reconstruction changes nothing on either side.
 

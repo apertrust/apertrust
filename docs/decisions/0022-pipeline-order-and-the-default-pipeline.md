@@ -23,7 +23,7 @@ In what order do operations run, and which run on a photo nobody has edited? dar
 | Operation | Slot | Default mode |
 | --- | --- | --- |
 | rawprepare | raw 1 | the raw's own crop and levels |
-| temperature | raw 3 | "as shot to reference" where the camera has a matrix, else "as shot" |
+| temperature | raw 3 | as shot, with the late correction where the camera has a matrix |
 | highlights | raw 4 | inpaint opposed |
 | demosaic | raw 8 | RCD on Bayer, Markesteijn 1-pass on X-Trans |
 | exposure | camera RGB 21 | +0.7 EV, the camera's bias compensated |

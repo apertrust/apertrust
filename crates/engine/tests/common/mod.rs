@@ -90,6 +90,11 @@ pub fn image(
     }
 }
 
+/// `temperature`'s Camera reference, its `preset` index for [`instances`]: the D65
+/// coefficients, a raw-stage change where a coefficient alone changes nothing, As shot
+/// applying the photo's own whatever is stored.
+pub const CAMERA_REFERENCE: f32 = apertrust_operations::temperature::D65 as f32;
+
 /// The default pipeline on `image` with these parameters set, as an edit sets them, and
 /// every operation an unedited photo does not run that a setting names, with its settings,
 /// as a tool's binding adds it (decision 28); no tools, so the tests stay about the

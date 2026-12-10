@@ -154,10 +154,11 @@ impl Scene {
     fn render(&self, gpu: &GpuContext, late_correction: bool) -> (Vec<f32>, Vec<f32>) {
         let image = self.image();
         let raw = self.raw();
-        // "As shot to reference", the default with a matrix (decision 27), or "as shot".
+        // As shot with the late correction, the default with a matrix (decision 27), or
+        // without it.
         let mut temperature = ParamValues::new();
-        let preset = if late_correction { 4 } else { 0 };
-        temperature.set("preset", Value::Choice(preset));
+        temperature.set("preset", Value::Choice(0));
+        temperature.set("late_correction", Value::Bool(late_correction));
         let render = |operations: &[&'static dyn Operation]| {
             let instances: Vec<Instance> = operations
                 .iter()

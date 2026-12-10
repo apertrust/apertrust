@@ -385,7 +385,7 @@ mod tests {
         );
         let clips = [8, 9, 10].map(|i| float(bytes, i));
         assert_eq!(clips, [2.0, 1.0, 1.5].map(|wb| 0.987 * wb));
-        // No late correction without temperature's "as shot to reference".
+        // No late correction without temperature's `late_correction`.
         assert_eq!([12, 13, 14].map(|i| float(bytes, i)), [1.0; 3]);
         // The pattern from the mosaic's corner, one photosite into the sensor's.
         assert_eq!([16, 17, 22, 23].map(|i| word(bytes, i)), [1, 0, 2, 1]);
