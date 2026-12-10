@@ -12,7 +12,7 @@ Takes the demosaiced image from the camera's own RGB, its filters' primaries, to
 
 - **darktable position:** after exposure (order 28.0), before color calibration.
 - **Domain:** scene-referred; camera RGB in, working RGB out. darktable outputs Lab and converts to the working space for the next RGB module; Apertrust outputs the working space directly.
-- **Assumes earlier modules:** demosaic; temperature's preset decides the late correction (decision 21).
+- **Assumes earlier modules:** demosaic; temperature's preset decides the late correction (decision 21). Planned with White balance's move from darktable's master at 19b8bd7bcd (decision 27; `docs/tools/white-balance.md`, Build, task 10): the late correction from what temperature applied (`pipe->wb`), D65 over the applied coefficients and only where temperature ran (`dt_dev_wb_late_correction`). colorin's other changes on master, version 8 and the DNG forward matrix, wait for 5.8.0.
 - **Layer support:** background only.
 
 ## Parameters

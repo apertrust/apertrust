@@ -14,7 +14,10 @@ During the migration ([0002](0002-rewrite-darktable-first-then-apertrusts-own-wa
 2. Each operation manifest's provenance (`release`, `commit`): the release its port was written from.
 3. darktable's own file paths, blob ids, checksums and commit ids.
 
-**A port reads darktable's source at the reference release's tag,** never a newer checkout. Masks and retouch are the one exception: they are ported from darktable's master, at a commit their port spec names ([0074](0074-masks-ported-from-darktables-master.md)).
+**A port reads darktable's source at the reference release's tag,** never a newer checkout. Two exceptions are ported from darktable's master, at a commit their port specs name, their golden cases rendered by darktable's official nightly build of it ([0103](0103-golden-references-from-darktables-official-build.md)):
+
+- masks and retouch ([0074](0074-masks-ported-from-darktables-master.md)), until a stable release holds Flexi;
+- White balance's and Colour calibration's processing, `temperature` and `channelmixerrgb` and the late correction colorin and highlight reconstruction complete ([0027](0027-both-of-darktables-white-balances.md)), until 5.8.0, whose move checks them against the tag.
 
 **Following a new release is its own piece of work:**
 
@@ -30,7 +33,7 @@ The rule ends with the migration.
 ## Options considered
 
 - A pinned release named everywhere: says one version where the intent is the latest trusted one, and every mention changes at each release.
-- darktable's master: moves between releases (new parameter versions the stable release cannot read), so the references would shift under the baselines.
+- darktable's master for the whole project: moves between releases (new parameter versions the stable release cannot read), so the references would shift under the baselines. A named commit of it serves only the two exceptions above.
 
 ## Consequences
 

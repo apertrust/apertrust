@@ -18,6 +18,7 @@ Measured on a Linux machine, an AMD Ryzen 7 8845HS (Zen 4, AVX-512) with a Radeo
 **Which builds count:**
 
 - darktable's official release packages for the reference release, from its GitHub release: the Linux AppImage (`Darktable-X.Y.Z-x86_64.AppImage`, `-aarch64` on Arm), the macOS disk image (`darktable-X.Y.Z-arm64.dmg`) and the Windows installer (`darktable-X.Y.Z-win64.exe`, `-woa64` on Arm);
+- for the cases ported from a commit of darktable's master (decisions [0027](0027-both-of-darktables-white-balances.md) and [0074](0074-masks-ported-from-darktables-master.md)), darktable's official nightly build of that commit, from its `nightly` pre-release, the same packages built by the same workflow as a release's, installed apart from the reference release's and named by a variable of its own (planned); darktable keeps only the latest nightly, so each machine keeps its copy, and one without it takes the current nightly by moving the commit (decision 27);
 - a distribution's package or a local build only if it is built generically, with `BINARY_PACKAGE_BUILD=ON` (`-mtune=generic` instead of `-march=native`), at the reference release's tag, and only when the official package cannot run on the machine.
 
 **How the harness reaches it:**
