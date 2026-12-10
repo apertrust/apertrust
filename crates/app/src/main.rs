@@ -91,6 +91,7 @@ mod menus;
 mod metadata;
 mod mirror;
 mod opening;
+mod overlays;
 mod palette;
 mod parts;
 mod paths;
@@ -531,6 +532,9 @@ struct Shell {
     guides: bool,
     /// Which guides, and their flip, kept app-wide: `guides.type` and `guides.flip`.
     guide: settings::Guides,
+    /// The viewer bar's Overlays button: the set its face last hid, for the run, and what it
+    /// said (decision 133).
+    overlays: overlays::Overlays,
     proof_margin: bool,
     /// The photo's zoom, the room it was given and the gesture under way, and what its
     /// live region says (`docs/gui.md`, The zoom).
@@ -738,6 +742,7 @@ impl Shell {
             sheet: SheetRest::default(),
             guides: false,
             guide: settings.guides,
+            overlays: overlays::Overlays::default(),
             proof_margin: false,
             zoom: shell::ZoomView::default(),
             viewer: settings.viewer,
@@ -1976,9 +1981,10 @@ impl eframe::App for App {
                 hidden_under(ui, covered, under_sheet);
                 if grid {
                     self.shell.zoom.room = None;
-                    (None, None, self.browser(ui, lines))
+                    (None, None, self.browser(ui, lines).into_iter().collect())
                 } else {
-                    let (bar, stop, background) = self.viewer(ui, panel_resized || browser_resized);
+                    let resized = panel_resized || browser_resized;
+                    let (bar, stop, background) = self.viewer(ui, resized, &drawn);
                     (Some(bar), stop, background)
                 }
             });

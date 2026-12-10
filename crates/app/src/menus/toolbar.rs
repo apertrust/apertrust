@@ -16,7 +16,8 @@
 
 //! The Toolbar's menus (decision 92): an action's own menu, Guides' alone, and what » holds
 //! for it ([`ACTION_MENUS`]); an action's list, which a chevron beside its button opens,
-//! Clipping warnings' alone ([`ACTION_LISTS`]); the toolbar menu a right-click on the
+//! Clipping warnings' alone ([`ACTION_LISTS`]), and the viewer bar's Overlays list built
+//! beside them ([`overlays_list`]); the toolbar menu a right-click on the
 //! Toolbar opens ([`toolbar_items`]); and the customise mode's menu with its Add ▸
 //! ([`customise`]).
 
@@ -114,6 +115,92 @@ pub fn list_entries(
         .filter_map(|id| action_item(*id, bound, state, &steps, os, tr))
         .map(Into::into)
         .collect()
+}
+
+/// A line of the viewer bar's Overlays list (decision 133; `docs/gui.md`, Overlays), declared
+/// as data beside the Toolbar's lists: each overlay is its action's item, its parts and
+/// settings under it indented.
+pub enum OverlayLine {
+    /// The registry action's item, with its check and its keys, its words indented
+    /// `indent` levels.
+    Item(ActionId, u8),
+    /// A setting's choices, each a registry action of one of a set: a submenu indented
+    /// `indent` levels, its words `message` naming the choice in use as `variable`.
+    Choice {
+        message: &'static str,
+        variable: &'static str,
+        items: &'static [ActionId],
+        indent: u8,
+    },
+    /// A line between two overlays.
+    Separator,
+}
+
+/// The Overlays list's lines: Guides first, used most, with its type and flip under it;
+/// then Clipping warnings, both overlays at once, with each alone under it.
+pub static OVERLAYS_LIST: [OverlayLine; 7] = [
+    OverlayLine::Item(ActionId::GUIDES, 0),
+    OverlayLine::Choice {
+        message: "overlays-type",
+        variable: "type",
+        items: &ActionId::GUIDE_TYPES,
+        indent: 1,
+    },
+    OverlayLine::Choice {
+        message: "overlays-flip",
+        variable: "flip",
+        items: &ActionId::GUIDE_FLIPS,
+        indent: 1,
+    },
+    OverlayLine::Separator,
+    OverlayLine::Item(ActionId::CLIPPING, 0),
+    OverlayLine::Item(ActionId::CLIPPING_HIGHLIGHTS, 1),
+    OverlayLine::Item(ActionId::CLIPPING_SHADOWS, 1),
+];
+
+/// The viewer bar's Overlays list ([`OVERLAYS_LIST`]): its entries, each item its registry
+/// action's as the menus draw it ([`action_item`]), a choice's words naming the one in
+/// use; and the id of every item it holds, at any level, which the bar reports a choice by.
+pub fn overlays_list(
+    bound: Bound<'_>,
+    state: &State,
+    os: OperatingSystem,
+    tr: &Translator,
+) -> (Vec<popup::Entry>, Vec<&'static str>) {
+    let steps = Steps::default();
+    let item = |id: ActionId, indent: u8| -> Option<popup::Item> {
+        action_item(id, bound, state, &steps, os, tr).map(|item| item.indented(indent))
+    };
+    let (mut entries, mut ids) = (Vec::new(), Vec::new());
+    for line in &OVERLAYS_LIST {
+        match line {
+            OverlayLine::Item(id, indent) => {
+                entries.extend(item(*id, *indent).map(popup::Entry::from));
+                ids.push(id.0);
+            }
+            OverlayLine::Choice {
+                message,
+                variable,
+                items,
+                indent,
+            } => {
+                let chosen = items.iter().find_map(|id| {
+                    let action = bound.registry.action(*id)?;
+                    action.checked(state)?.then(|| tr.text(action.message))
+                });
+                let mut args = apertrust_ui::i18n::Args::new();
+                args.set(*variable, chosen.unwrap_or_default());
+                let words = tr.text_with(message, Some(&args));
+                let choices = items.iter().filter_map(|id| item(*id, 0));
+                let choices = choices.map(popup::Entry::from).collect();
+                let submenu = popup::Submenu::new(*message, words, choices);
+                entries.push(submenu.indented(*indent).into());
+                ids.extend(items.iter().map(|id| id.0));
+            }
+            OverlayLine::Separator => entries.push(popup::Entry::Separator),
+        }
+    }
+    (entries, ids)
 }
 
 /// The entries » holds for the Toolbar's item with `menu`, as the menu button's menu draws
