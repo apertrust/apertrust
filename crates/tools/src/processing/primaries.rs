@@ -31,15 +31,16 @@
 //!
 //! Each slider's track spans darktable's soft range, ±20° for a primary's hue, −50 % to
 //! +50 % for its purity and 0 % to 20 % for the tint's, and takes a typed value to the
-//! hard range. Left out until the renderer can draw them: its tracks painted in the
-//! colours each primary turns through.
+//! hard range. Each is painted as darktable paints it, a hue in the colours its primary
+//! turns through and a purity from white to its primary at the hue set ([`crate::painted`]).
 
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    Control, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition, Unit,
+    Control, ProcessingDefinition, Reset, Row, Slider, Tab, ToolDefinition, Track, Unit,
 };
+use crate::painted::Primary;
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
 pub struct Primaries;
@@ -148,14 +149,24 @@ const fn slider(control: &'static str) -> Slider {
     Slider::new(control).decimals(1)
 }
 
-/// A primary's hue, its track over darktable's soft range of ±20°.
-const fn hue_row(control: &'static str) -> Row {
-    Row::Slider(slider(control).soft(-20.0, 20.0))
+/// A primary's hue, its track over darktable's soft range of ±20°, painted in the colours
+/// the primary turns through.
+const fn hue_row(control: &'static str, primary: Primary) -> Row {
+    Row::Slider(
+        slider(control)
+            .track(Track::PrimaryHue(primary))
+            .soft(-20.0, 20.0),
+    )
 }
 
-/// A primary's purity, its track over darktable's soft range of −50 % to +50 %.
-const fn purity_row(control: &'static str) -> Row {
-    Row::Slider(slider(control).soft(-50.0, 50.0))
+/// A primary's purity, its track over darktable's soft range of −50 % to +50 %, painted
+/// from white to the primary at the hue `hue` sets.
+const fn purity_row(control: &'static str, primary: Primary, hue: &'static str) -> Row {
+    Row::Slider(
+        slider(control)
+            .track(Track::PrimaryPurity { primary, hue })
+            .soft(-50.0, 50.0),
+    )
 }
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
@@ -164,15 +175,20 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         tabs: &[Tab {
             id: None,
             rows: &[
-                hue_row("red_hue"),
-                purity_row("red_purity"),
-                hue_row("green_hue"),
-                purity_row("green_purity"),
-                hue_row("blue_hue"),
-                purity_row("blue_purity"),
-                // The tint's hue spans the whole turn, as darktable sets it no soft range.
-                Row::Slider(slider("tint_hue")),
-                Row::Slider(slider("tint_purity").soft(0.0, 20.0)),
+                hue_row("red_hue", Primary::Red),
+                purity_row("red_purity", Primary::Red, "red_hue"),
+                hue_row("green_hue", Primary::Green),
+                purity_row("green_purity", Primary::Green, "green_hue"),
+                hue_row("blue_hue", Primary::Blue),
+                purity_row("blue_purity", Primary::Blue, "blue_hue"),
+                // The tint's hue spans the whole turn, as darktable sets it no soft range;
+                // its colours are red's, as it is measured from red's direction.
+                Row::Slider(slider("tint_hue").track(Track::PrimaryHue(Primary::Red))),
+                Row::Slider(
+                    slider("tint_purity")
+                        .track(Track::TintPurity { hue: "tint_hue" })
+                        .soft(0.0, 20.0),
+                ),
             ],
         }],
         before: &[],

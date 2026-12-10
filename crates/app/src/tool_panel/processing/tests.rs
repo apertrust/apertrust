@@ -2102,6 +2102,37 @@ fn primaries_draws_darktable_s_eight_sliders_in_order() {
     assert!(harness.state().changes.is_empty());
 }
 
+/// Primaries' tracks are painted as darktable paints them (`_paint_hue_slider`,
+/// `_paint_purity_slider`): each hue in the colours its primary turns through, the tint's
+/// in red's, each purity from white to its primary at the hue set, so green's, with
+/// Green hue at +90°, ends in another colour than blue's at 0°.
+#[test]
+fn primaries_paints_its_tracks_and_a_purity_follows_its_hue() {
+    let tool: &'static dyn ProcessingTool = &Primaries;
+    let mut state = untouched(tool);
+    set(
+        &mut state,
+        "green_hue",
+        ControlValue::Number(90.0),
+        Some(Mark::Kept),
+    );
+    let mut harness = panel(tool, state);
+    harness.set_size(egui::vec2(400.0, 640.0));
+    harness.run();
+    harness.snapshot("primaries-painted-tracks");
+
+    // A purity's track is the same row's with another hue: the stops differ only past the
+    // first, whose colour is white either way.
+    let purity = apertrust_tools::Track::PrimaryPurity {
+        primary: apertrust_tools::painted::Primary::Green,
+        hue: "green_hue",
+    };
+    let range = (-99.0, 400.0);
+    let at = |hue: f32| crate::tool_panel::track(purity, range, (-50.0, 50.0), |_| Some(hue));
+    assert_ne!(at(0.0), at(90.0));
+    assert_eq!(at(90.0), at(90.0));
+}
+
 #[test]
 fn vignetting_draws_darktable_s_page_in_order() {
     let mut harness = vignetting(untouched(&Vignetting));
