@@ -20,8 +20,9 @@
 //! Colour calibration (`docs/tools/colour-calibration.md`): darktable's color
 //! calibration as its page has it, every tab, the CAT tab first (decision 27).
 //!
-//! - **CAT:** the adaptation, unavailable while the illuminant is as shot in camera, which
-//!   forces CAT16 (decision 30), then, unless it is none, the illuminant and what its type
+//! - **CAT:** the adaptation, unavailable while the illuminant is as shot in camera or
+//!   from White balance, which force CAT16 (decision 30), then, unless it is none, the
+//!   illuminant and what its type
 //!   reads, as darktable's `_update_illuminants` shows them: an F or an LED source, a
 //!   temperature, or a custom light's hue and chroma, a lossless view of its `x` and `y`
 //!   ([`hue_chroma`]); then gamut compression, Clip negative RGB from gamut, and the area
@@ -45,15 +46,16 @@
 //! Each control is its darktable parameter as it is, so the tool has no transfer
 //! function. It drives `channelmixerrgb`, which every colour raw runs (decision 27), and
 //! owns every parameter of it. Its defaults are the operation's on every photo, As shot
-//! on a colour raw, darktable's: the camera's own light, as daylight or Planckian where
-//! one lies close, as a custom illuminant otherwise: a control at its default sets
-//! nothing, and the tool adds no operation, so it has no first step.
+//! on a colour raw, darktable's master's: from White balance, the camera's own light
+//! stored in `x` and `y`: a control at its default sets nothing, and the tool adds no
+//! operation, so it has no first step.
 //! darktable shows its saturation algorithm (`version`) only for an edit made with an
 //! older one, which no Apertrust edit is, so the tool owns it with no control and leaves
-//! it at version 3 (`docs/tools/README.md`, rule 12).
+//! it at version 3 (`docs/tools/README.md`, rule 12), and the colour checker's frame, which
+//! the colour checker will set, unset.
 
 use apertrust_color::adaptation::{NORM_MIN, chroma_adapt_pixel};
-use apertrust_color::illuminants::{self, Illuminant, TEMPERATURE_RANGE};
+use apertrust_color::illuminants::{self, D50_XY, Illuminant, TEMPERATURE_RANGE};
 use apertrust_color::{
     Adaptation, Mat3, WorkingProfile, apply, lab_to_xyz_d50, xyz_d50_to_srgb, xyz_to_lab_d50,
 };
@@ -117,8 +119,21 @@ pub const PARAMS: [(&str, &str); 24] = [
     ("grey_normalise", "normalize_grey"),
 ];
 
-/// The colourfulness algorithm, owned and left at darktable's version 3.
-const VERSION: &str = "version";
+/// The parameters owned with no control: the colourfulness algorithm, left at
+/// darktable's version 3, and the colour checker's frame, unset until the colour checker
+/// sets it.
+const FIXED: [&str; 10] = [
+    "version",
+    "checker_box_set",
+    "checker_box_0",
+    "checker_box_1",
+    "checker_box_2",
+    "checker_box_3",
+    "checker_box_4",
+    "checker_box_5",
+    "checker_box_6",
+    "checker_box_7",
+];
 
 /// The lossless view of a custom light: its hue and chroma.
 pub const HUE_CHROMA: &str = "hue_chroma";
@@ -137,8 +152,10 @@ pub const ADAPTATIONS: [&str; 5] = [
 const ADAPTING: [&str; 4] = ["linear_bradford", "cat16", "non_linear_bradford", "xyz"];
 
 /// darktable's illuminants as its combobox lists them, those `dt_illuminant_t` describes:
-/// the detection modes, which darktable compiles out, are not among them.
-pub const ILLUMINANTS: [&str; 9] = [
+/// the detection modes, which darktable compiles out, are not among them. From White
+/// balance, master's "from the white balance module", is last, so version 1's indices
+/// stand.
+pub const ILLUMINANTS: [&str; 10] = [
     "pipeline",
     "a",
     "d",
@@ -148,11 +165,12 @@ pub const ILLUMINANTS: [&str; 9] = [
     "planckian",
     "custom",
     "camera",
+    "from_white_balance",
 ];
 
 /// Each of [`ILLUMINANTS`] as darktable's `dt_illuminant_t`, the operation's choice by its
 /// value.
-pub const ILLUMINANT_VALUES: [Illuminant; 9] = [
+pub const ILLUMINANT_VALUES: [Illuminant; 10] = [
     Illuminant::Pipe,
     Illuminant::A,
     Illuminant::D,
@@ -162,6 +180,7 @@ pub const ILLUMINANT_VALUES: [Illuminant; 9] = [
     Illuminant::BlackBody,
     Illuminant::Custom,
     Illuminant::Camera,
+    Illuminant::FromWhiteBalance,
 ];
 
 /// darktable's fluorescent and LED lights (`dt_illuminant_fluo_t`, `dt_illuminant_led_t`),
@@ -648,7 +667,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
-    version: 1,
+    // 2: darktable's master (decision 27), From White balance among the illuminants and
+    // the defaults.
+    version: 2,
     // Background only until Phase 4's layers (`docs/tools/colour-calibration.md`).
     layers: false,
     auto: false,
@@ -675,11 +696,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     follows_actions: &[],
 };
 
-/// Every parameter of `channelmixerrgb`: the CAT tab's, the mixer's, and `version`.
-static OWNS: [Owned; CAT.len() + PARAMS.len() + 1] = owns();
+/// Every parameter of `channelmixerrgb`: the CAT tab's, the mixer's, then those with no
+/// control ([`FIXED`]).
+static OWNS: [Owned; CAT.len() + PARAMS.len() + FIXED.len()] = owns();
 
-const fn owns() -> [Owned; CAT.len() + PARAMS.len() + 1] {
-    let mut owns = [Owned::new(CHANNEL_MIXER, VERSION); CAT.len() + PARAMS.len() + 1];
+const fn owns() -> [Owned; CAT.len() + PARAMS.len() + FIXED.len()] {
+    let mut owns = [Owned::new(CHANNEL_MIXER, FIXED[0]); CAT.len() + PARAMS.len() + FIXED.len()];
     let mut i = 0;
     while i < CAT.len() {
         owns[i] = Owned::new(CHANNEL_MIXER, CAT[i]);
@@ -687,6 +709,10 @@ const fn owns() -> [Owned; CAT.len() + PARAMS.len() + 1] {
     }
     while i < CAT.len() + PARAMS.len() {
         owns[i] = Owned::new(CHANNEL_MIXER, PARAMS[i - CAT.len()].1);
+        i += 1;
+    }
+    while i < owns.len() {
+        owns[i] = Owned::new(CHANNEL_MIXER, FIXED[i - CAT.len() - PARAMS.len()]);
         i += 1;
     }
     owns
@@ -720,19 +746,38 @@ impl ProcessingTool for ColourCalibration {
         &OWNS
     }
 
-    /// `version`, the last parameter the tool owns, left at darktable's version 3.
-    fn fixed(&self) -> &'static [Owned] {
-        &OWNS[OWNS.len() - 1..]
+    /// Version 1's values, every one kept as darktable's `legacy_params` from version 3
+    /// copies them; but where they hold a light, `x` or `y`, or an adaptation, and no
+    /// illuminant, the edit moved the temperature, the hue, the chroma or the adaptation at
+    /// version 1's As shot, custom, D or Planckian, so it keeps that light as custom, where
+    /// version 2's As shot, From White balance, would ignore it and force CAT16.
+    fn migrate(&self, from: u32, mut values: ToolValues) -> ToolValues {
+        if from < 2
+            && values.get("illuminant").is_none()
+            && ["x", "y", "adaptation"]
+                .iter()
+                .any(|control| values.get(control).is_some())
+        {
+            values.set(
+                "illuminant",
+                ControlValue::Choice(illuminant(Illuminant::Custom)),
+            );
+        }
+        values
     }
 
-    /// The adaptation can change nothing while the illuminant is as shot in camera, which
-    /// forces CAT16, so darktable makes it insensitive then (`gui_changed`'s
-    /// `gtk_widget_set_sensitive(g->adaptation, p->illuminant != DT_ILLUMINANT_CAMERA)`,
-    /// decision 30); it still takes a value, which the camera's light ignores.
+    /// The parameters owned with no control, the last the tool owns (`FIXED`): `version`
+    /// at darktable's version 3, and the colour checker's frame unset.
+    fn fixed(&self) -> &'static [Owned] {
+        &OWNS[OWNS.len() - FIXED.len()..]
+    }
+
+    /// The adaptation can change nothing while the illuminant is as shot in camera or from
+    /// White balance, which force CAT16, so darktable makes it insensitive then
+    /// (`gui_update`'s `gtk_widget_set_sensitive(g->adaptation, …)`, decision 30); it
+    /// still takes a value, which those lights ignore.
     fn available(&self, control: &str, values: &Controls, _: &ImageContext) -> bool {
-        control != "adaptation"
-            || ILLUMINANT_VALUES.get(values.choice("illuminant") as usize)
-                != Some(&Illuminant::Camera)
+        control != "adaptation" || !forces_cat16(values)
     }
 
     /// Each control off its default as its parameter, the value as it is, an illuminant by
@@ -787,18 +832,20 @@ impl ProcessingTool for ColourCalibration {
     ///   as shot in camera, and the temperature to the light's correlated colour
     ///   temperature (`_check_if_close_to_daylight`), unless it is daylight, Planckian or
     ///   as shot in camera;
-    /// - choosing as shot in camera first writes `x` and `y` from the camera, where the
-    ///   photo records its light, at its temperature, and the adaptation to CAT16, which
-    ///   as shot in camera forces;
+    /// - choosing as shot in camera or from White balance first writes `x` and `y` from
+    ///   the camera or from White balance, where the photo gives a light (From White
+    ///   balance D50 where it gives none), at its temperature, and the adaptation to
+    ///   CAT16, which both force;
     /// - editing `x` or `y`, which hue and chroma do, writes the temperature (`xy_to_CCT`,
     ///   `CCT_reverse_lookup` below 3000 K).
     ///
     /// darktable's memory of the last daylight and Planckian temperatures of its session
     /// is not mirrored (decision 27): choosing daylight or Planckian takes the stored
-    /// temperature, the last light's. darktable also reads the camera's light when as shot
-    /// in camera is left; this has the values alone, which choosing it set to the camera's
-    /// light, so leaving it keeps that light, as darktable's does, unless a script moved
-    /// `x`, `y` or the adaptation meanwhile. A temperature is held to its control's range,
+    /// temperature, the last light's. darktable also reads the camera's or White balance's
+    /// light again when as shot in camera or from White balance is left; this has the
+    /// values alone, which choosing it, or the defaults, set to that light, so leaving it
+    /// keeps that light, as darktable's does, unless White balance or a script moved it
+    /// meanwhile. A temperature is held to its control's range,
     /// as the operation's defaults hold one, where darktable stores the correlated colour
     /// temperature whatever it is.
     fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
@@ -815,9 +862,14 @@ impl ProcessingTool for ColourCalibration {
         };
         match control {
             "illuminant" | "illum_fluo" | "illum_led" | "temperature" => {
-                if control == "illuminant" && *chosen == Illuminant::Camera {
-                    if let Some(camera) = camera_light(image) {
-                        xy = camera;
+                let derived = match chosen {
+                    Illuminant::Camera => camera_light(image),
+                    Illuminant::FromWhiteBalance => Some(white_balance_light(image)),
+                    _ => None,
+                };
+                if control == "illuminant" && forces_cat16(values) {
+                    if let Some(light) = derived {
+                        xy = light;
                         write("x", ControlValue::Number(xy[0]));
                         write("y", ControlValue::Number(xy[1]));
                     }
@@ -828,7 +880,10 @@ impl ProcessingTool for ColourCalibration {
                         ControlValue::Choice(adaptation(Adaptation::Cat16)),
                     );
                 }
-                if !matches!(chosen, Illuminant::Custom | Illuminant::Camera) {
+                if !matches!(
+                    chosen,
+                    Illuminant::Custom | Illuminant::Camera | Illuminant::FromWhiteBalance
+                ) {
                     let fluorescent = values.choice("illum_fluo") as usize;
                     let led = values.choice("illum_led") as usize;
                     if let Some(light) =
@@ -841,7 +896,10 @@ impl ProcessingTool for ColourCalibration {
                 }
                 let described = matches!(
                     chosen,
-                    Illuminant::D | Illuminant::BlackBody | Illuminant::Camera
+                    Illuminant::D
+                        | Illuminant::BlackBody
+                        | Illuminant::Camera
+                        | Illuminant::FromWhiteBalance
                 );
                 if let (false, Some(temperature)) = (described, daylight_temperature(xy)) {
                     write("temperature", ControlValue::Number(temperature));
@@ -939,10 +997,9 @@ impl ProcessingTool for ColourCalibration {
         let mut writes = Controls::new();
         match target.mode {
             AreaMode::Measure => {
-                // As shot in camera adapts by CAT16 (`_check_if_close_to_daylight`).
-                let camera = ILLUMINANT_VALUES.get(values.choice("illuminant") as usize)
-                    == Some(&Illuminant::Camera);
-                let adaptation = if camera {
+                // As shot in camera and from White balance adapt by CAT16
+                // (`_check_if_close_to_daylight`).
+                let adaptation = if forces_cat16(values) {
                     Adaptation::Cat16
                 } else {
                     adaptation
@@ -1018,15 +1075,27 @@ impl Target {
     }
 }
 
+/// Whether the values' illuminant is one darktable derives from multipliers, as shot in
+/// camera or from White balance, for which it forces CAT16.
+fn forces_cat16(values: &Controls) -> bool {
+    matches!(
+        ILLUMINANT_VALUES.get(values.choice("illuminant") as usize),
+        Some(Illuminant::Camera | Illuminant::FromWhiteBalance)
+    )
+}
+
 /// The light the values describe, as darktable's `illuminant_to_xy` gives it: a standard
-/// illuminant's, the stored `x` and `y` for custom, and for as shot in camera the camera's
-/// light at the reference coefficients, as the follow writes take it ([`camera_light`]):
-/// White balance's coefficients are a known gap (`docs/tools/white-balance.md`, Gaps).
+/// illuminant's, the stored `x` and `y` for custom, for as shot in camera the camera's
+/// light at the reference coefficients, as the follow writes take it ([`camera_light`]),
+/// and from White balance White balance's at its defaults ([`white_balance_light`]).
 fn light(values: &Controls, image: &ImageContext) -> [f32; 2] {
     let stored = [values.number("x"), values.number("y")];
     let Some(chosen) = ILLUMINANT_VALUES.get(values.choice("illuminant") as usize) else {
         return stored;
     };
+    if *chosen == Illuminant::FromWhiteBalance {
+        return white_balance_light(image);
+    }
     illuminants::illuminant_to_xy(
         *chosen,
         values.number("temperature"),
@@ -1104,16 +1173,16 @@ struct AsShot {
 }
 
 /// As shot: colour calibration's defaults for the photo (`docs/ports/channelmixerrgb.md`,
-/// Defaults), darktable's `reload_defaults`. This crate cannot call the operation's
-/// `image_defaults`, so this restates it; the tool's tests hold the two equal, bit for
-/// bit.
+/// Defaults), darktable's master's `reload_defaults`. This crate cannot call the
+/// operation's `image_defaults`, so this restates it; the tool's tests hold the two equal,
+/// bit for bit.
 ///
-/// - A colour raw: in `x` and `y` the light its as-shot multipliers neutralise at the
-///   camera's reference ([`camera_light`]), or darktable's stored 0.333, 0.333 where it
-///   records no white balance under a camera matrix, described as
-///   `_check_if_close_to_daylight` describes it: daylight or Planckian at its correlated
-///   colour temperature where either lies within 0.005 of it in darktable's UCS, custom
-///   otherwise, under CAT16.
+/// - A colour raw: in `x` and `y` the light its as-shot multipliers neutralise
+///   ([`camera_light`]), at its correlated colour temperature, under CAT16, from White
+///   balance; where it records no light under a camera matrix, darktable's stored 0.333,
+///   0.333 described as `_check_if_close_to_daylight` describes it: daylight or Planckian
+///   at its correlated colour temperature where either lies within 0.005 of it in
+///   darktable's UCS, custom otherwise.
 /// - A monochrome raw: the pipeline's own illuminant without adaptation, darktable's plain
 ///   channel mixer.
 /// - Any other image: darktable's defaults before it looks at the image, daylight at
@@ -1136,10 +1205,15 @@ fn as_shot(image: &ImageContext) -> AsShot {
         };
     }
     let (min, max) = TEMPERATURE_RANGE;
-    let xy = camera_light(image).unwrap_or(unedited.xy);
-    let (temperature, illuminant) = illuminants::closest_cct_model(xy[0], xy[1]);
+    let light = camera_light(image);
+    let xy = light.unwrap_or(unedited.xy);
+    let (temperature, model) = illuminants::closest_cct_model(xy[0], xy[1]);
     AsShot {
-        illuminant,
+        illuminant: if light.is_some() {
+            Illuminant::FromWhiteBalance
+        } else {
+            model
+        },
         xy,
         temperature: temperature.clamp(min, max),
         adaptation: Adaptation::Cat16,
@@ -1148,8 +1222,9 @@ fn as_shot(image: &ImageContext) -> AsShot {
 
 /// The light a colour raw's as-shot white balance neutralises, at the camera's reference,
 /// where the raw stage leaves the image unless White balance moves it (decision 27):
-/// darktable's `find_temperature_from_raw_coeffs` with no correction (`custom_wb` 1). None
-/// on a photo without a camera matrix or normal multipliers, or that is no colour raw.
+/// darktable's `find_illuminant_xy_from_as_shot_coeffs` with no correction. None on a
+/// photo without a camera matrix or normal multipliers, whose light is not usable, or
+/// that is no colour raw.
 fn camera_light(image: &ImageContext) -> Option<[f32; 2]> {
     let camera = image.camera.as_ref()?;
     camera.cfa.as_ref()?;
@@ -1157,7 +1232,17 @@ fn camera_light(image: &ImageContext) -> Option<[f32; 2]> {
     let &[r, g, b, ..] = camera.white_balance.as_deref()? else {
         return None;
     };
-    illuminants::camera_illuminant_xy(&matrix, [r, g, b])
+    illuminants::as_shot_illuminant_xy(&matrix, [r, g, b], [1.0; 3])
+}
+
+/// From White balance's light, darktable's `_illuminant_xy_from_wb_or_D50`, as the
+/// readout, the measure pick and the follow writes take it: White balance's at its
+/// defaults, As shot with the late correction, the as-shot light ([`camera_light`]), or
+/// D50 where none resolves. The tool does not see White balance's values, a gap recorded
+/// on both tools' pages (`docs/tools/white-balance.md`, Gaps); the render reads what
+/// White balance applied.
+fn white_balance_light(image: &ImageContext) -> [f32; 2] {
+    camera_light(image).unwrap_or(D50_XY)
 }
 
 /// `_check_if_close_to_daylight`'s correlated colour temperature of a light, held to the

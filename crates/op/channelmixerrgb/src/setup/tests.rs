@@ -19,6 +19,7 @@ use super::*;
 use apertrust_color::adaptation::{
     BRADFORD_LMS_TO_XYZ, CAT16_LMS_TO_XYZ, IDENTITY, XYZ_TO_BRADFORD_LMS, XYZ_TO_CAT16_LMS,
 };
+use apertrust_color::daylight_multipliers;
 use apertrust_color::illuminants::{cct_to_xy_blackbody, cct_to_xy_daylight};
 
 fn profile() -> WorkingProfile {
@@ -39,20 +40,34 @@ fn prepared(settings: &Settings) -> Prepared {
 }
 
 /// The Fujifilm X-T4 of test 0165: darktable's matrix and the as-shot multipliers.
-fn x_t4(applied: [f32; 3]) -> CameraWhite {
+const X_T4: Mat3 = [
+    [1.3426, -0.6334, -0.1177],
+    [-0.4244, 1.2136, 0.2371],
+    [-0.058, 0.1303, 0.598],
+];
+const X_T4_AS_SHOT: [f32; 3] = [1.9139073, 1.0, 2.1887417];
+
+/// The X-T4 with White balance at `coefficients`, with or without the late correction.
+fn x_t4(coefficients: [f32; 3], late_correction: bool) -> CameraWhite {
     CameraWhite {
-        xyz_to_camera: [
-            [1.3426, -0.6334, -0.1177],
-            [-0.4244, 1.2136, 0.2371],
-            [-0.058, 0.1303, 0.598],
-        ],
-        as_shot: [1.9139073, 1.0, 2.1887417],
-        applied,
+        xyz_to_camera: X_T4,
+        as_shot: X_T4_AS_SHOT,
+        applied: AppliedWhiteBalance {
+            coefficients,
+            d65: daylight_multipliers(&X_T4),
+            late_correction,
+            camera_reference: false,
+            ran: true,
+        },
     }
 }
 
-fn d65(camera: &CameraWhite) -> [f32; 3] {
-    daylight_multipliers(&camera.xyz_to_camera).map(|v| v as f32)
+fn d65() -> [f32; 3] {
+    daylight_multipliers(&X_T4).map(|v| v as f32)
+}
+
+fn near(got: Option<[f32; 2]>, want: [f32; 2], tolerance: f32) -> bool {
+    got.is_some_and(|[x, y]| (x - want[0]).abs() < tolerance && (y - want[1]).abs() < tolerance)
 }
 
 #[test]
@@ -118,40 +133,80 @@ fn illuminants_resolve_as_darktables_commit_params() {
 }
 
 #[test]
-fn the_camera_illuminant_follows_the_image_description() {
-    // At the camera's reference (As shot with the late correction after colorin's late
-    // correction, or temperature at the D65 multipliers): the as-shot illuminant,
-    // darktable's own result for test 0165.
-    let reference = x_t4(d65(&x_t4([1.0; 3])));
-    assert_eq!(reference.custom_wb(), [1.0; 3]);
-    let [x, y] = reference.illuminant_xy().unwrap();
-    assert!((x - 0.3892037).abs() < 2e-7 && (y - 0.41662326).abs() < 2e-7);
-    // Balanced as shot without the correction: darktable's D65 over the applied
-    // multipliers, which brings the illuminant to D50 as seen through the camera's
-    // own balance.
-    let as_shot = x_t4([1.9139073, 1.0, 2.1887417]);
-    let custom = as_shot.custom_wb();
-    let daylight = d65(&as_shot);
+fn the_camera_and_white_balance_lights_follow_what_white_balance_applied() {
+    // darktable's own result for test 0165, the light of the as-shot multipliers.
+    let as_shot_light = [0.3892037, 0.41662326];
+    // As shot with the late correction, the defaults: both the as-shot light.
+    let prepared = x_t4(X_T4_AS_SHOT, true);
+    assert_eq!(prepared.correction_ratios(), [1.0; 3]);
+    assert!(near(prepared.illuminant_xy(), as_shot_light, 2e-7));
+    assert!(near(prepared.white_balance_xy(), as_shot_light, 2e-7));
+    // Other coefficients with the late correction: White balance's light is theirs, as
+    // shot in camera's stays the as-shot one.
+    let warmer = x_t4([2.2, 1.0, 1.8], true);
+    assert!(near(warmer.illuminant_xy(), as_shot_light, 2e-7));
+    let light = illuminants::camera_illuminant_xy(&X_T4, [2.2, 1.0, 1.8]);
+    assert_eq!(warmer.white_balance_xy(), light);
+    assert!(!near(light, as_shot_light, 1e-3));
+    // As shot without the correction: darktable's D65 over the applied coefficients for
+    // the camera's, and the as-shot multipliers rescaled by the same for White
+    // balance's, both the camera's reference, near D50, the data being balanced already.
+    let unprepared = x_t4(X_T4_AS_SHOT, false);
+    let ratios = unprepared.correction_ratios();
     for c in 0..3 {
-        assert!((custom[c] - daylight[c] / as_shot.as_shot[c]).abs() < 1e-6);
+        assert!((ratios[c] - d65()[c] / X_T4_AS_SHOT[c]).abs() < 1e-6);
     }
-    let [x, y] = as_shot.illuminant_xy().unwrap();
-    let pipe = PIPE_XY;
-    assert!(
-        (x - pipe[0]).abs() < 2e-3 && (y - pipe[1]).abs() < 2e-3,
-        "{x} {y}"
+    assert!(near(unprepared.illuminant_xy(), PIPE_XY, 2e-3));
+    assert!(near(unprepared.white_balance_xy(), PIPE_XY, 2e-3));
+    // Camera reference: the D65 coefficients, prepared, whose light is near D50; as shot
+    // in camera's is the as-shot light, the data at the reference.
+    let reference = CameraWhite {
+        applied: AppliedWhiteBalance {
+            camera_reference: true,
+            ..x_t4(d65(), false).applied
+        },
+        ..x_t4(d65(), false)
+    };
+    assert_eq!(reference.correction_ratios(), [1.0; 3]);
+    assert!(near(reference.illuminant_xy(), as_shot_light, 2e-7));
+    assert!(near(reference.white_balance_xy(), PIPE_XY, 2e-3));
+    // White balance off (every coefficient 1, no late correction): no correction for as
+    // shot in camera, darktable's guard; White balance's light from the as-shot
+    // multipliers times the D65 ones.
+    let off = x_t4([1.0; 3], false);
+    assert_eq!(off.correction_ratios(), [1.0; 3]);
+    let times_d65: [f32; 3] = std::array::from_fn(|c| X_T4_AS_SHOT[c] * d65()[c]);
+    assert_eq!(
+        off.white_balance_xy(),
+        illuminants::camera_illuminant_xy(&X_T4, times_d65)
     );
-    // Without temperature (every multiplier 1): no correction, darktable's guard.
-    assert_eq!(x_t4([1.0; 3]).custom_wb(), [1.0; 3]);
-    // The camera forces CAT16, whatever the adaptation set.
-    let settings = Settings {
-        illuminant: Illuminant::Camera,
-        adaptation: Adaptation::Xyz,
+    // Both force CAT16, whatever the adaptation set; From White balance without what it
+    // needs is D50.
+    for illuminant in [Illuminant::Camera, Illuminant::FromWhiteBalance] {
+        let settings = Settings {
+            illuminant,
+            adaptation: Adaptation::Xyz,
+            ..Settings::DEFAULT
+        };
+        let p = prepare(&settings, &profile(), Some(&prepared)).unwrap();
+        assert_eq!(p.adaptation, Adaptation::Cat16);
+        assert!((p.x - 0.3892037).abs() < 2e-7);
+    }
+    let from_wb = Settings {
+        illuminant: Illuminant::FromWhiteBalance,
         ..Settings::DEFAULT
     };
-    let p = prepare(&settings, &profile(), Some(&reference)).unwrap();
-    assert_eq!(p.adaptation, Adaptation::Cat16);
-    assert!((p.x - 0.3892037).abs() < 2e-7);
+    assert_eq!(illuminant_xy(&from_wb, None), D50_XY);
+    // Coefficients that are not normal give no light: D50 too.
+    let zero = x_t4([0.0, 1.0, 1.0], true);
+    assert_eq!(illuminant_xy(&from_wb, Some(&zero)), D50_XY);
+    // Normal coefficients whose light CAT16 cannot adapt from, a blue a tenth of green's,
+    // which puts it beyond the cones' reach (`_is_usable_illuminant_xy`): D50 too.
+    let blue = [1.0, 1.0, 0.1];
+    assert!(blue.iter().all(|v: &f32| v.is_normal()));
+    assert_eq!(illuminants::camera_illuminant_xy(&X_T4, blue), None);
+    let unusable = x_t4(blue, true);
+    assert_eq!(illuminant_xy(&from_wb, Some(&unusable)), D50_XY);
 }
 
 #[test]
@@ -301,36 +356,42 @@ fn what_is_not_ported() {
 
 #[test]
 fn defaults_describe_the_cameras_light_as_darktable_does() {
-    // darktable's own defaults for test 0165, the X-T4: the camera's light, too far
-    // from both loci to snap, so custom.
-    let camera = x_t4([1.0; 3]);
+    // darktable's own light for test 0165, the X-T4, in x and y, From White balance.
+    let camera = x_t4([1.0; 3], false);
     let settings = image_defaults(DefaultsFor::ColourRaw(Some(&camera)));
-    assert_eq!(settings.illuminant, Illuminant::Custom);
+    assert_eq!(settings.illuminant, Illuminant::FromWhiteBalance);
     assert_eq!(settings.adaptation, Adaptation::Cat16);
     assert!((settings.x - 0.3892037).abs() < 2e-7 && (settings.y - 0.41662326).abs() < 2e-7);
     assert!((settings.temperature - 4005.0747).abs() < 0.01);
     // And for test 0174, mire1.cr2's Canon EOS 40D (darktable's matrix and the
-    // as-shot multipliers): the camera's light in x and y, snapped to daylight at
-    // 3927.06 K, below 4000 K the Planckian, which the render reads.
+    // as-shot multipliers): the camera's light in x and y at 3927.06 K, unsnapped, which
+    // the render reads from White balance, at its defaults the same light.
+    let canon_matrix = [
+        [0.6071, -0.0747, -0.0856],
+        [-0.7653, 1.5365, 0.2441],
+        [-0.2025, 0.2553, 0.7315],
+    ];
     let canon = CameraWhite {
-        xyz_to_camera: [
-            [0.6071, -0.0747, -0.0856],
-            [-0.7653, 1.5365, 0.2441],
-            [-0.2025, 0.2553, 0.7315],
-        ],
+        xyz_to_camera: canon_matrix,
         as_shot: [2.115_234_4, 1.0, 1.398_437_5],
-        applied: [1.0; 3],
+        applied: AppliedWhiteBalance {
+            coefficients: [2.115_234_4, 1.0, 1.398_437_5],
+            d65: daylight_multipliers(&canon_matrix),
+            late_correction: true,
+            camera_reference: false,
+            ran: true,
+        },
     };
     let settings = image_defaults(DefaultsFor::ColourRaw(Some(&canon)));
     assert_eq!(
         (settings.illuminant, settings.adaptation),
-        (Illuminant::D, Adaptation::Cat16)
+        (Illuminant::FromWhiteBalance, Adaptation::Cat16)
     );
     assert!((settings.x - 0.381_967_5).abs() < 2e-7 && (settings.y - 0.3699879).abs() < 2e-7);
     assert!((settings.temperature - 3927.0596).abs() < 0.01);
     assert_eq!(
-        illuminant_xy(&settings, None),
-        cct_to_xy_blackbody(settings.temperature)
+        illuminant_xy(&settings, Some(&canon)),
+        [settings.x, settings.y]
     );
     let monochrome = image_defaults(DefaultsFor::MonochromeRaw);
     assert_eq!(
@@ -362,7 +423,7 @@ fn a_raw_without_a_camera_illuminant_gets_darktables_defaults() {
     // Multipliers that are not normal give no camera illuminant either.
     let unrecorded = CameraWhite {
         as_shot: [0.0, 1.0, 1.0],
-        ..x_t4([1.0; 3])
+        ..x_t4([1.0; 3], false)
     };
     assert_eq!(
         image_defaults(DefaultsFor::ColourRaw(Some(&unrecorded))),

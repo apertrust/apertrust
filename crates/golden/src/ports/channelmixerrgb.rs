@@ -18,32 +18,36 @@
 //! inputs of Apertrust's kernel or plan.
 
 use anyhow::{Context, Result, bail, ensure};
-use apertrust_color::WorkingProfile;
+use apertrust_color::{Adaptation, Illuminant, WorkingProfile};
 use apertrust_operations::channelmixerrgb;
+use apertrust_plugin::{AppliedWhiteBalance, ImageContext, Value};
 
 use super::{KernelInputs, words};
 use crate::cases::Case;
 use crate::xmp::module_params;
 
-/// darktable `dt_iop_channelmixer_rgb_params_t`, version 3, which every test sidecar
-/// holds: 160 bytes, the arrays `red`, `green`, `blue`, `saturation`, `lightness` and
-/// `grey` of four f32 each (the fourth unused), then the six normalisations (gboolean),
-/// `illuminant`, `illum_fluo`, `illum_led` and `adaptation` (enums), `x`, `y`,
-/// `temperature` and `gamut` (f32), `clip` (gboolean) and `version` (enum). Versions 1
-/// and 2 would need `legacy_params`' migration, which no case needs (the spec's
-/// Parameter versions). Public for the Colour calibration tool's darktable match
+/// darktable `dt_iop_channelmixer_rgb_params_t`, version 3, which the reference
+/// release's sidecars hold, or 4, darktable's master's: 160 bytes, the arrays `red`,
+/// `green`, `blue`, `saturation`, `lightness` and `grey` of four f32 each (the fourth
+/// unused), then the six normalisations (gboolean), `illuminant`, `illum_fluo`,
+/// `illum_led` and `adaptation` (enums), `x`, `y`, `temperature` and `gamut` (f32),
+/// `clip` (gboolean) and `version` (enum); version 4 adds `checker_box_set` (gboolean)
+/// and `checker_box` (eight f32), 196 bytes. Version 3 is read as master's
+/// `legacy_params` migrates it, with no colour checker's frame. Versions 1 and 2 would
+/// need `legacy_params`' migration, which no case needs (the spec's Parameter versions).
+/// Public for the Colour calibration tool's darktable match
 /// (`crates/tools/tests/colour_calibration.rs`).
 pub fn channelmixerrgb_settings(xmp: &str) -> Result<channelmixerrgb::Settings> {
-    use apertrust_color::{Adaptation, Illuminant};
     let params = module_params(xmp, "channelmixerrgb")?;
+    let expected = match params.version {
+        3 => V3_SIZE,
+        4 => V4_SIZE,
+        version => bail!("channelmixerrgb params version {version} is not supported"),
+    };
     ensure!(
-        params.version == 3,
-        "channelmixerrgb params version {} is not supported",
-        params.version
-    );
-    ensure!(
-        params.bytes.len() == 160,
-        "channelmixerrgb v3 params are {} bytes, expected 160",
+        params.bytes.len() == expected,
+        "channelmixerrgb v{} params are {} bytes, expected {expected}",
+        params.version,
         params.bytes.len()
     );
     let word = words(&params.bytes);
@@ -81,13 +85,40 @@ pub fn channelmixerrgb_settings(xmp: &str) -> Result<channelmixerrgb::Settings> 
         clip: flag(38)?,
         version: channelmixerrgb::Version::from_darktable(int(39))
             .with_context(|| format!("unknown channelmixerrgb version {}", int(39)))?,
+        checker_box_set: params.version == 4 && flag(40)?,
+        checker_box: std::array::from_fn(|i| if params.version == 4 { f(41 + i) } else { 0.0 }),
     })
 }
 
+/// The sizes of version 3's and version 4's params.
+const V3_SIZE: usize = 160;
+const V4_SIZE: usize = 196;
+
 /// darktable `dt_iop_channelmixer_rgb_params_t` version 3 for these settings, the inverse
 /// of `channelmixerrgb_settings`: 40 four-byte fields in the struct's order, each array's
-/// unused fourth element 0.
-pub fn channel_mixer_params_v3(settings: &channelmixerrgb::Settings) -> Vec<u8> {
+/// unused fourth element 0. The colour checker's frame, version 4's, is left out, and
+/// From White balance, which the reference release lacks, is refused: the caller writes
+/// its light ([`for_the_release`]).
+pub fn channel_mixer_params_v3(settings: &channelmixerrgb::Settings) -> Result<Vec<u8>> {
+    ensure!(
+        settings.illuminant != Illuminant::FromWhiteBalance,
+        "darktable {} has no illuminant from White balance",
+        crate::darktable::Reference::Release.version()
+    );
+    Ok(v3_words(settings).concat())
+}
+
+/// darktable `dt_iop_channelmixer_rgb_params_t` version 4, darktable's master's: version
+/// 3's fields, then `checker_box_set` and `checker_box`, 49 four-byte fields.
+pub fn channel_mixer_params_v4(settings: &channelmixerrgb::Settings) -> Vec<u8> {
+    let mut words = v3_words(settings);
+    words.push(i32::from(settings.checker_box_set).to_le_bytes());
+    words.extend(settings.checker_box.map(f32::to_le_bytes));
+    words.concat()
+}
+
+/// Version 3's 40 fields, of any illuminant.
+fn v3_words(settings: &channelmixerrgb::Settings) -> Vec<[u8; 4]> {
     // Every field named, so a new one cannot be left out.
     let channelmixerrgb::Settings {
         red,
@@ -112,6 +143,8 @@ pub fn channel_mixer_params_v3(settings: &channelmixerrgb::Settings) -> Vec<u8> 
         gamut,
         clip,
         version,
+        checker_box_set: _,
+        checker_box: _,
     } = *settings;
     let version = channelmixerrgb::Version::ALL
         .iter()
@@ -141,55 +174,94 @@ pub fn channel_mixer_params_v3(settings: &channelmixerrgb::Settings) -> Vec<u8> 
     );
     words.extend([x, y, temperature, gamut].map(f32::to_le_bytes));
     words.extend([i32::from(clip), version].map(i32::to_le_bytes));
-    words.concat()
+    words
 }
 
-/// What the camera's illuminant needs, from rawler's decode of the case's raw, as
-/// `prepare` gets it from the image context. The case must be at the camera's reference
-/// as darktable's default leaves it: temperature (params version 4) at "as shot to
-/// reference" with the as-shot multipliers, which colorin's late correction turns into
-/// the camera's D65 multipliers.
+/// What the reference release renders as `settings` with `camera`: From White balance,
+/// which it lacks, as a custom light at White balance's coordinates under CAT16, which
+/// master forces for it; any other illuminant as it is.
+pub fn for_the_release(
+    settings: &channelmixerrgb::Settings,
+    camera: Option<&channelmixerrgb::CameraWhite>,
+) -> channelmixerrgb::Settings {
+    if settings.illuminant != Illuminant::FromWhiteBalance {
+        return *settings;
+    }
+    let [x, y] = channelmixerrgb::illuminant_xy(settings, camera);
+    channelmixerrgb::Settings {
+        illuminant: Illuminant::Custom,
+        adaptation: Adaptation::Cat16,
+        x,
+        y,
+        ..*settings
+    }
+}
+
+/// What the camera's illuminant and White balance's light need, as `prepare` gets them
+/// from the image context: rawler's decode of the case's raw, and what the case's
+/// temperature entry applies ([`applied_white_balance`]).
 fn channelmixerrgb_camera(case: &Case) -> Result<channelmixerrgb::CameraWhite> {
     let path = crate::render::images_dir()?.join(case.image);
     let raw = apertrust_raw::decode_file(&path)
         .with_context(|| format!("decoding {}", path.display()))?;
-    let image = apertrust_engine::raw::image_context(&raw);
-    let camera = image.camera.context("the case's image is no raw")?;
-    let xyz_to_camera = camera
-        .xyz_to_camera
-        .context("rawler has no matrix for the case's camera")?;
-    let as_shot = match camera.white_balance.as_deref() {
-        Some([r, g, b, ..]) => [*r, *g, *b],
-        _ => bail!("rawler has no as-shot white balance for {}", case.image),
-    };
-    let temperature = module_params(case.xmp, "temperature")?;
-    ensure!(
-        temperature.version == 4 && temperature.bytes.len() == 20,
-        "the camera case needs temperature params version 4"
-    );
-    let word = words(&temperature.bytes);
-    let coefficients = [0, 1, 2].map(|c| f32::from_le_bytes(word[c]));
-    ensure!(
-        i32::from_le_bytes(word[4]) == 4
-            && (0..3).all(|c| (coefficients[c] - as_shot[c]).abs() < 1e-5),
-        "the camera case needs temperature at \"as shot to reference\" with the as-shot \
-         multipliers {as_shot:?}, not {coefficients:?}"
-    );
-    let applied = apertrust_color::daylight_multipliers(&xyz_to_camera).map(|v| v as f32);
-    Ok(channelmixerrgb::CameraWhite {
-        xyz_to_camera,
-        as_shot,
-        applied,
+    let mut image = apertrust_engine::raw::image_context(&raw);
+    image.applied_white_balance = applied_white_balance(case.xmp, &image)?;
+    channelmixerrgb::camera_white(&image).with_context(|| {
+        format!(
+            "rawler has no matrix or as-shot white balance for {}",
+            case.image
+        )
     })
+}
+
+/// What Apertrust's temperature applies to `image` with the parameters of the sidecar's
+/// temperature entry, darktable's `pipe->wb`: version 4's, which the reference release
+/// writes, migrated as darktable's master's `legacy_params` migrates it, or version 5's.
+/// darktable's camera presets, from 5 on, are Apertrust's one `camera`, which applies the
+/// stored coefficients as each does.
+pub fn applied_white_balance(xmp: &str, image: &ImageContext) -> Result<AppliedWhiteBalance> {
+    use apertrust_operations::temperature::{DARKTABLE_PRESETS, from_version_4};
+    let params = module_params(xmp, "temperature")?;
+    let word = words(&params.bytes);
+    let int = |i: usize| i32::from_le_bytes(word[i]);
+    let (preset, late_correction) = match (params.version, params.bytes.len()) {
+        (4, 20) => from_version_4(int(4)),
+        (5, 24) => (int(4), int(5) != 0),
+        (version, size) => bail!("temperature params version {version} of {size} bytes"),
+    };
+    let camera = DARKTABLE_PRESETS.len() - 1;
+    let choice = DARKTABLE_PRESETS
+        .iter()
+        .position(|&value| value == preset)
+        .or((preset > DARKTABLE_PRESETS[camera]).then_some(camera))
+        .with_context(|| format!("no temperature preset {preset}"))?;
+    let temperature =
+        apertrust_operations::operation("temperature").context("no temperature operation")?;
+    let mut values = temperature.defaults(image);
+    for (c, name) in ["red", "green", "blue"].into_iter().enumerate() {
+        values.set(name, Value::Float(f32::from_le_bytes(word[c])));
+    }
+    values.set("preset", Value::Choice(choice as u32));
+    values.set("late_correction", Value::Bool(late_correction));
+    temperature
+        .applied_white_balance(&values, image)
+        .context("temperature applies nothing to the case's image")
 }
 
 pub(super) fn channelmixerrgb_prepare(case: &Case) -> Result<channelmixerrgb::Prepared> {
     let settings = channelmixerrgb_settings(case.xmp)?;
-    let camera = if settings.illuminant == apertrust_color::Illuminant::Camera {
+    let camera = if matches!(
+        settings.illuminant,
+        Illuminant::Camera | Illuminant::FromWhiteBalance
+    ) {
         let camera = channelmixerrgb_camera(case)?;
+        let found = match settings.illuminant {
+            Illuminant::Camera => camera.illuminant_xy(),
+            _ => camera.white_balance_xy(),
+        };
         ensure!(
-            camera.illuminant_xy().is_some(),
-            "no camera illuminant for {}",
+            found.is_some(),
+            "no light from the camera for {}",
             case.image
         );
         Some(camera)
@@ -229,7 +301,6 @@ mod tests {
 
     #[test]
     fn channelmixerrgb_test_0085_reads_as_darktable_stores_it() {
-        use apertrust_color::{Adaptation, Illuminant};
         let case = cases::find("channelmixerrgb").unwrap();
         // Two entries of one instance; the second is active.
         assert_eq!(
@@ -261,7 +332,6 @@ mod tests {
 
     #[test]
     fn every_channelmixerrgb_case_has_kernel_inputs_and_its_gradient() {
-        use apertrust_color::{Adaptation, Illuminant};
         let mut adaptations = Vec::new();
         for case in cases::CASES
             .iter()
@@ -269,8 +339,12 @@ mod tests {
         {
             let settings = channelmixerrgb_settings(case.xmp).unwrap();
             adaptations.push(settings.adaptation);
-            // The camera's illuminant needs the raw, which `--ignored` tests read.
-            if settings.illuminant == Illuminant::Camera {
+            // The camera's and White balance's lights need the raw, which `--ignored`
+            // tests read.
+            if matches!(
+                settings.illuminant,
+                Illuminant::Camera | Illuminant::FromWhiteBalance
+            ) {
                 continue;
             }
             let inputs = kernel_inputs(case).unwrap().unwrap();
@@ -299,8 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn channelmixerrgb_v3_params_round_trip() {
-        use apertrust_color::{Adaptation, Illuminant};
+    fn channelmixerrgb_params_round_trip() {
         // Every case's settings, then each field a value of its own, so a field written
         // in another's place shows.
         let mut all: Vec<_> = cases::CASES
@@ -332,15 +405,48 @@ mod tests {
             gamut: 2.5,
             clip: false,
             version: channelmixerrgb::Version::V2,
+            checker_box_set: true,
+            checker_box: std::array::from_fn(|i| i as f32 / 8.0),
         });
         let case = cases::find("channelmixerrgb").unwrap();
         for settings in all {
-            let bytes = channel_mixer_params_v3(&settings);
-            assert_eq!(bytes.len(), 160);
+            let bytes = channel_mixer_params_v4(&settings);
+            assert_eq!(bytes.len(), V4_SIZE);
+            let xmp =
+                crate::xmp::set_params_and_version(case.xmp, "channelmixerrgb", 4, &bytes).unwrap();
+            assert_eq!(channelmixerrgb_settings(&xmp).unwrap(), settings);
+            // Version 3 has no colour checker's frame, nor From White balance.
+            let Ok(bytes) = channel_mixer_params_v3(&settings) else {
+                assert_eq!(settings.illuminant, Illuminant::FromWhiteBalance);
+                continue;
+            };
+            assert_eq!(bytes.len(), V3_SIZE);
             let xmp =
                 crate::xmp::set_params_and_version(case.xmp, "channelmixerrgb", 3, &bytes).unwrap();
-            assert_eq!(channelmixerrgb_settings(&xmp).unwrap(), settings);
+            let without_frame = channelmixerrgb::Settings {
+                checker_box_set: false,
+                checker_box: [0.0; 8],
+                ..settings
+            };
+            assert_eq!(channelmixerrgb_settings(&xmp).unwrap(), without_frame);
         }
+    }
+
+    #[test]
+    fn from_white_balance_reaches_the_release_as_its_light() {
+        let settings = channelmixerrgb::Settings {
+            illuminant: Illuminant::FromWhiteBalance,
+            adaptation: Adaptation::Xyz,
+            ..channelmixerrgb::Settings::DEFAULT
+        };
+        let release = for_the_release(&settings, None);
+        assert_eq!(
+            (release.illuminant, release.adaptation),
+            (Illuminant::Custom, Adaptation::Cat16)
+        );
+        assert_eq!([release.x, release.y], apertrust_color::illuminants::D50_XY);
+        let daylight = channelmixerrgb::Settings::DEFAULT;
+        assert_eq!(for_the_release(&daylight, None), daylight);
     }
 
     #[test]

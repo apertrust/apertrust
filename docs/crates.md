@@ -1463,7 +1463,7 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 | flip | orientation: every orientation, auto the photo's own from its EXIF; at no rotation it runs no pass and leaves the plan |
 | exposure | |
 | colorin | |
-| channelmixerrgb | colour calibration: every adaptation and illuminant. As shot by default, as darktable's `reload_defaults`: the camera's white under CAT16, snapped to daylight or Planckian where one lies close (decision 27) |
+| channelmixerrgb | colour calibration, from darktable's master at 19b8bd7bcd: every adaptation and illuminant. As shot by default, as master's `reload_defaults`: From White balance, the light of the coefficients White balance applied, under CAT16, unsnapped (decision 27) |
 | agx | |
 | colorout | |
 
@@ -1906,15 +1906,15 @@ darktable's exposure module, on one untitled tab, its page the board's (decision
 darktable's color calibration with every tab, owning every `channelmixerrgb` parameter (decision 27).
 
 - **CAT tab:**
-  - the adaptation, unavailable while the illuminant is as shot in camera (decision 30);
-  - then, unless none, the illuminant (darktable's nine, as shot in camera bound by its value 10) and what its type reads: an F or LED source, a temperature, or a custom light's hue and chroma, a lossless view of `x` and `y` reaching darktable's chroma of 300 within the operation's widened `x` and `y`;
+  - the adaptation, unavailable while the illuminant is as shot in camera or From White balance, which force CAT16 (decision 30);
+  - then, unless none, the illuminant (darktable master's ten, as shot in camera and From White balance bound by their values 10 and 11) and what its type reads: an F or LED source, a temperature, or a custom light's hue and chroma, a lossless view of `x` and `y` reaching darktable's chroma of 300 within the operation's widened `x` and `y`;
   - gamut compression, clipping, and the area colour mapping, live: its settings kept as `tools.channelmixerrgb.*`, its patches with the input's L, h and c, its title "(active)" (`ProcessingTool::group_active`);
-  - its defaults As shot, the operation's for the photo, restated and held to it bit for bit;
+  - its defaults As shot, the operation's for the photo, From White balance on a colour raw whose as-shot light resolves, restated and held to it bit for bit;
   - choosing an illuminant, a source or a temperature writes the light's `x`, `y` and temperature, and hue or chroma writes its temperature, as darktable's `gui_changed` does (`ProcessingTool::follow`);
   - after the adaptation, the readout row: the CCT and its model, the light's colour (`ProcessingTool::readout`) and the picker, `illuminant`, darktable's `_auto_set_illuminant` in correction and measure mode (`ProcessingTool::pick`); C8 lands a flat patch at its target's lightness on the target within ΔE2000 0.5, and with a mix, which changes the patch's luminance, on the target's chroma and hue alone.
 - **R, G, B, Colourfulness, Brightness and Grey tabs:** each Input R, G and B and Normalise channels, every control its parameter as it is. `version` is owned at 3, with no control (rule 12).
 - The colour checker's settings, under every tab, are drawn disabled until the colour checker is built.
-- C4 ties it to the eleven channelmixerrgb golden cases, and C6 to darktable's `gui_changed` restated. Two proposed bounds are kept `#[ignore]`d, awaiting a decision (decision 30): C5's on the hue, which fails below a chroma of 12 %, and C1's on an illuminant reset control by control, which keeps its light as custom rather than As shot.
+- C4 ties it to the fourteen channelmixerrgb golden cases, and C6 to darktable's `gui_changed` restated. One proposed bound is kept `#[ignore]`d, awaiting a decision (decision 30): C5's on the hue, which fails below a chroma of 12 %.
 
 #### Tone equalizer
 

@@ -296,28 +296,44 @@ fn moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     moves
 }
 
-/// A move of every CAT control that leaves the light to its own controls, each changing
-/// the small raw's frame, where the camera's own light is the default: the adaptation, a
-/// custom light, gamut compression and clipping.
+/// A move of every CAT control that changes the small raw's frame at the defaults, From
+/// White balance: gamut compression and clipping.
 fn cat_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
-        vec![("adaptation", choice("adaptation", "xyz"))],
-        vec![("adaptation", choice("adaptation", "none"))],
-        vec![("x", number(0.36)), ("y", number(0.37))],
         vec![("gamut", number(4.0))],
         vec![("gamut", number(0.0)), ("clip", OFF)],
     ]
 }
 
+/// The CAT tab's moves From White balance, the default, ignores, as darktable's does: the
+/// adaptation, which it forces to CAT16, and a custom light's `x` and `y`, which it takes
+/// from White balance.
+fn ignored_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
+    vec![
+        vec![("adaptation", choice("adaptation", "xyz"))],
+        vec![("adaptation", choice("adaptation", "none"))],
+        vec![("x", number(0.36)), ("y", number(0.37))],
+    ]
+}
+
 /// A move of the illuminant to each one that describes another light, with a temperature,
-/// an F source and an LED source: each writes the light's `x` and `y` as it moves (C6),
-/// which its reset leaves. As shot in camera renders the camera's own light, the
-/// default's, through CAT16, so it changes nothing on its own (C6 follows it).
+/// an F source and an LED source, and daylight with each adaptation the defaults ignore:
+/// each writes the light's `x` and `y` as it moves (C6). As shot
+/// in camera renders the camera's own light, the default's at White balance's defaults,
+/// through CAT16, so it changes nothing on its own (C6 follows it).
 fn light_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
         vec![("illuminant", illuminant("pipeline"))],
         vec![("illuminant", illuminant("a"))],
         vec![("illuminant", illuminant("d"))],
+        vec![
+            ("illuminant", illuminant("d")),
+            ("adaptation", choice("adaptation", "xyz")),
+        ],
+        vec![
+            ("illuminant", illuminant("d")),
+            ("adaptation", choice("adaptation", "none")),
+        ],
         vec![("illuminant", illuminant("e"))],
         vec![
             ("illuminant", illuminant("planckian")),
@@ -346,39 +362,25 @@ fn reset_following(edit: &mut Edit, control: &str, image: &ImageContext) {
 
 /// Each move as the session makes it, then reset by `ResetTool` (the header's reset)
 /// and by `ResetControl` (a double-click or Delete), on the bench's one pipeline: each
-/// renders as no edit once the tool is reset, and, but for the light's moves, once its
-/// controls are. A light's control reset keeps the light it wrote, as darktable's
-/// `gui_changed` does where the illuminant's default is custom: the controls' resets
-/// leave `x` and `y` holding it, kept, and the illuminant at its default, custom.
-fn c1_holds(bench: &mut Bench, moves: Vec<Vec<(&'static str, ControlValue)>>, light: bool) {
+/// renders as no edit once the tool is reset, and once its controls are. A light's
+/// illuminant reset returns to From White balance, whose follow writes take `x`, `y`,
+/// the temperature and the adaptation back to White balance's light, their defaults, as
+/// darktable's `gui_changed` does, so nothing is left.
+fn c1_holds(bench: &mut Bench, moves: Vec<Vec<(&'static str, ControlValue)>>) {
     let image = bench.image.clone();
     let none = bench.edit(&Edit::default(), Frame);
     for set in moves {
         let mut edit = followed(&set, &image);
         let moved: Rendered = bench.edit(&edit, Frame);
         assert_ne!(none.pixels, moved.pixels, "{set:?} changes the frame");
-        let written = every(&edit, &image);
         for (control, _) in &set {
             reset_following(&mut edit, control, &image);
         }
-        if light {
-            let kept = edit.tool(TOOL).unwrap();
-            for control in ["x", "y"] {
-                assert_eq!(
-                    kept.get(control),
-                    written.get(control),
-                    "{set:?}: {control}"
-                );
-                assert_eq!(kept.mark(control), Some(apertrust_tools::Mark::Kept));
-            }
-            assert_eq!(kept.get("illuminant"), None, "{set:?}");
-        } else {
-            assert_eq!(edit, Edit::default(), "{set:?}");
-            assert!(
-                exact(&none, &bench.edit(&edit, Frame)),
-                "{set:?}, reset control by control"
-            );
-        }
+        assert_eq!(edit, Edit::default(), "{set:?}");
+        assert!(
+            exact(&none, &bench.edit(&edit, Frame)),
+            "{set:?}, reset control by control"
+        );
         let mut edit = followed(&set, &image);
         bench.edit(&edit, Frame);
         edit.reset_tool(&ColourCalibration);
@@ -402,108 +404,24 @@ fn small_raw_bench() -> Bench {
 #[test]
 fn c1_a_control_moved_and_reset_renders_as_no_edit() {
     let (picture, image) = sweep(0.0);
-    c1_holds(
-        &mut Bench::picture(&picture, image, Pipe::Export),
-        moves(),
-        false,
-    );
+    c1_holds(&mut Bench::picture(&picture, image, Pipe::Export), moves());
     let mut every = moves();
     every.extend(cat_moves());
-    c1_holds(&mut small_raw_bench(), every, false);
-    c1_holds(&mut small_raw_bench(), light_moves(), true);
+    every.extend(light_moves());
+    c1_holds(&mut small_raw_bench(), every);
 }
 
-/// C1's bound for the light's moves, "as C0 once reset", control by control: it fails on
-/// the small raw, whose As shot is custom, its light too far from both loci to snap,
-/// since a reset of the illuminant keeps the light it wrote into `x` and `y`, so the photo
-/// renders that light as a custom one, not As shot, as darktable's `gui_changed` does
-/// where the illuminant's default is custom. On a photo whose As shot snaps, the
-/// temperature reset too returns As shot
-/// (`c1_on_a_photo_whose_as_shot_snaps_a_light_reset_with_its_temperature_returns_as_shot`).
-/// Kept until the user decides (decision 30).
+/// The moves From White balance ignores render as no edit on the small raw, as in
+/// darktable: it forces CAT16 and reads White balance's light, not `x` and `y`.
 #[test]
-#[ignore = "where As shot is custom, a reset of the illuminant keeps its light as custom (decision 30)"]
-fn c1_a_light_moved_and_reset_control_by_control_renders_as_no_edit() {
+fn c1_from_white_balance_ignores_the_adaptation_and_a_custom_light() {
     let mut bench = small_raw_bench();
     let image = bench.image.clone();
     let none = bench.edit(&Edit::default(), Frame);
-    for set in light_moves() {
-        let mut edit = followed(&set, &image);
-        for (control, _) in &set {
-            reset_following(&mut edit, control, &image);
-        }
+    for set in ignored_moves() {
+        let edit = followed(&set, &image);
         assert!(exact(&none, &bench.edit(&edit, Frame)), "{set:?}");
     }
-}
-
-/// The Canon EOS 40D of darktable's test 0174 (darktable's matrix and the as-shot
-/// multipliers) over the small raw's context: a photo whose As shot snaps, to daylight at
-/// 3927.06 K, below 4000 K the Planckian.
-fn snapping_raw() -> ImageContext {
-    let mut image = raw_context(84, 62, 0.0);
-    let camera = image.camera.as_mut().unwrap();
-    camera.white_balance = Some(vec![2.115_234_4, 1.0, 1.398_437_5]);
-    camera.xyz_to_camera = Some([
-        [0.6071, -0.0747, -0.0856],
-        [-0.7653, 1.5365, 0.2441],
-        [-0.2025, 0.2553, 0.7315],
-    ]);
-    image
-}
-
-/// The light `edit` renders on `image`: its `channelmixerrgb` instance resolved over the
-/// operation's defaults, as `prepare` takes it, the camera's at its reference.
-fn rendered_light(edit: &Edit, image: &ImageContext) -> [f32; 2] {
-    let instances = edit::instances(edit, OPERATIONS, TOOLS, image)
-        .all()
-        .unwrap();
-    let instance = instances.iter().find(|i| id(i) == TOOL).unwrap();
-    let operation = instance.operation;
-    let params = operation
-        .schema()
-        .resolve_over(&operation.defaults(image), &instance.params)
-        .unwrap();
-    let camera = image.camera.as_ref().unwrap();
-    let xyz_to_camera = camera.xyz_to_camera.unwrap();
-    let wb = camera.white_balance.as_deref().unwrap();
-    let white = channelmixerrgb::CameraWhite {
-        xyz_to_camera,
-        as_shot: [wb[0], wb[1], wb[2]],
-        applied: apertrust_color::daylight_multipliers(&xyz_to_camera).map(|v| v as f32),
-    };
-    channelmixerrgb::illuminant_xy(&channelmixerrgb::settings(&params), Some(&white))
-}
-
-/// C1's light moves on a photo whose As shot snaps, on the CPU: each moves the light, and,
-/// reset control by control with the temperature reset too, renders As shot's light
-/// exactly, since daylight and Planckian read the temperature, not `x` and `y`. Reset
-/// without the temperature, as C1's bound has it, only the moves that leave the
-/// temperature at its default do (daylight, and Planckian with a temperature); the others'
-/// follow writes set the temperature to their light's, which daylight then reads.
-#[test]
-fn c1_on_a_photo_whose_as_shot_snaps_a_light_reset_with_its_temperature_returns_as_shot() {
-    let image = snapping_raw();
-    let as_shot = rendered_light(&Edit::default(), &image);
-    let defaults = ColourCalibration.defaults(&image);
-    assert_eq!(defaults.get("illuminant"), Some(&illuminant("d")));
-    let temperature = defaults.number("temperature");
-    assert!((temperature - 3927.0596).abs() < 0.01, "{temperature}");
-    assert_eq!(as_shot, illuminants::cct_to_xy_blackbody(temperature));
-    for set in light_moves() {
-        let mut edit = followed(&set, &image);
-        let moved = rendered_light(&edit, &image);
-        for (control, _) in &set {
-            reset_following(&mut edit, control, &image);
-        }
-        let reset = rendered_light(&edit, &image);
-        reset_following(&mut edit, "temperature", &image);
-        let with_temperature = rendered_light(&edit, &image);
-        println!(
-            "{set:?}: moved {moved:?}, reset {reset:?}, with the temperature {with_temperature:?}"
-        );
-        assert_eq!(with_temperature, as_shot, "{set:?}");
-    }
-    println!("As shot {as_shot:?}");
 }
 
 // C2: the order controls were set in.
@@ -531,6 +449,10 @@ fn c2_two_controls_render_the_same_whichever_came_first() {
     c2_holds(("brightness_r", number(0.2)), ("green_b", number(-0.4)));
     // The CAT tab's controls of other quantities than the light, and the light with them.
     c2_holds(("illuminant", illuminant("d")), ("gamut", number(2.0)));
+    c2_holds(
+        ("illuminant", illuminant("a")),
+        ("adaptation", choice("adaptation", "xyz")),
+    );
     c2_holds(("adaptation", choice("adaptation", "xyz")), ("clip", OFF));
     c2_holds(("illuminant", illuminant("f")), ("red_g", number(0.3)));
 }
@@ -548,12 +470,13 @@ fn c3_it_works_on_the_background_only() {
 /// with the mixer, colourfulness, brightness, grey and normalisations, set as the tool's
 /// controls, bind exactly the parameters darktable rendered the case with, so the cases'
 /// ΔE2000 against darktable (`docs/ports/channelmixerrgb.md`, Results) is the
-/// tool's. `version` is the 3 every case holds.
+/// tool's. `version` is the 3 every case holds. The three From White balance cases are
+/// among them, rendered on darktable's master.
 #[test]
 fn c4_each_golden_case_s_values_bind_darktable_s_parameters() {
     let image = raw_context(8, 8, 0.0);
     let cases: Vec<_> = CASES.iter().filter(|case| case.operation == TOOL).collect();
-    assert_eq!(cases.len(), 11);
+    assert_eq!(cases.len(), 14);
     for case in cases {
         let theirs =
             channelmixerrgb::values(&golden::ports::channelmixerrgb_settings(case.xmp).unwrap());
@@ -710,12 +633,28 @@ enum Widget {
     HueChroma,
 }
 
-/// darktable's `find_temperature_from_raw_coeffs` at the camera's reference, `custom_wb`
-/// 1, where the raw stage leaves the image.
+/// darktable's `find_illuminant_xy_from_as_shot_coeffs` at the camera's reference, with no
+/// correction, where the raw stage leaves the image.
 fn camera(image: &ImageContext) -> Option<[f32; 2]> {
     let camera = image.camera.as_ref()?;
     let wb = camera.white_balance.as_deref()?;
     illuminants::camera_illuminant_xy(&camera.xyz_to_camera?, [wb[0], wb[1], wb[2]])
+}
+
+/// darktable's `_illuminant_xy_from_wb_or_D50` at White balance's defaults, As shot with
+/// the late correction: the camera's light, or D50.
+fn from_white_balance(image: &ImageContext) -> [f32; 2] {
+    camera(image).unwrap_or(illuminants::D50_XY)
+}
+
+/// The light darktable's `gui_changed` takes for as shot in camera or from White balance,
+/// `None` for any other illuminant, and none where the camera gives none.
+fn derived(illuminant: Illuminant, image: &ImageContext) -> Option<Option<[f32; 2]>> {
+    match illuminant {
+        Illuminant::Camera => Some(camera(image)),
+        Illuminant::FromWhiteBalance => Some(Some(from_white_balance(image))),
+        _ => None,
+    }
 }
 
 /// darktable's `_check_if_close_to_daylight` for the temperature alone, held to the
@@ -730,17 +669,23 @@ fn close_to_daylight(x: f32, y: f32) -> f32 {
 /// last daylight and Planckian temperatures is the stored temperature, and a temperature
 /// it stores is held to the parameter's range.
 fn gui_changed(p: &mut Light, w: Widget, image: &ImageContext) {
+    let derives = |p: &Light| {
+        matches!(
+            p.illuminant,
+            Illuminant::Camera | Illuminant::FromWhiteBalance
+        )
+    };
     if let Widget::Illuminant { previous } = w {
-        if previous == Illuminant::Camera {
-            if let Some([x, y]) = camera(image) {
+        if let Some(light) = derived(previous, image) {
+            if let Some([x, y]) = light {
                 (p.x, p.y) = (x, y);
             }
             p.temperature = close_to_daylight(p.x, p.y);
             p.adaptation = Adaptation::Cat16;
         }
         // `p->temperature = g->last_daylight_temperature` and `last_bb_temperature`.
-        if p.illuminant == Illuminant::Camera {
-            if let Some([x, y]) = camera(image) {
+        if let Some(light) = derived(p.illuminant, image) {
+            if let Some([x, y]) = light {
                 (p.x, p.y) = (x, y);
             }
             p.temperature = close_to_daylight(p.x, p.y);
@@ -748,7 +693,7 @@ fn gui_changed(p: &mut Light, w: Widget, image: &ImageContext) {
         }
     }
     if !matches!(w, Widget::HueChroma) {
-        if p.illuminant != Illuminant::Custom && p.illuminant != Illuminant::Camera {
+        if p.illuminant != Illuminant::Custom && !derives(p) {
             let light = illuminants::illuminant_to_xy(
                 p.illuminant,
                 p.temperature,
@@ -760,10 +705,7 @@ fn gui_changed(p: &mut Light, w: Widget, image: &ImageContext) {
                 (p.x, p.y) = (x, y);
             }
         }
-        if p.illuminant != Illuminant::D
-            && p.illuminant != Illuminant::BlackBody
-            && p.illuminant != Illuminant::Camera
-        {
+        if p.illuminant != Illuminant::D && p.illuminant != Illuminant::BlackBody && !derives(p) {
             p.temperature = close_to_daylight(p.x, p.y);
         }
     } else {
@@ -809,7 +751,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
             transitions += 1;
         }
     }
-    assert_eq!(transitions, 81);
+    assert_eq!(transitions, 100);
 
     // An F source, an LED source, and a temperature on daylight and on Planckian.
     for (mode, control, value, widget) in [
@@ -924,7 +866,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     // The control a change set is never rewritten: a temperature on a custom light, which
     // only a script reaches, stays as set, where darktable's `gui_changed` would put the
     // light's own back.
-    let mut edit = Edit::default();
+    let mut edit = followed(&[("illuminant", illuminant("custom"))], &image);
     set_following(&mut edit, "temperature", number(6000.0), &image);
     assert_eq!(ours(&edit).temperature, 6000.0);
     assert_eq!(ours(&edit).illuminant, Illuminant::Custom);
@@ -1043,7 +985,8 @@ fn c7_the_cat_tab_shows_its_rows_as_darktable_does() {
             assert_eq!(shown(&values), expected, "{adaptation}, {option}");
             for control in definition.controls {
                 let available = ColourCalibration.available(control.id, &values, &image);
-                let insensitive = control.id == "adaptation" && option == "camera";
+                let insensitive =
+                    control.id == "adaptation" && matches!(option, "camera" | "from_white_balance");
                 assert_eq!(
                     available, !insensitive,
                     "{}: {adaptation}, {option}",
@@ -1064,7 +1007,10 @@ fn c7_the_adaptation_is_unavailable_while_as_shot_in_camera_is_chosen() {
     let image = raw_context(8, 8, 0.0);
     let available =
         |edit: &Edit| ColourCalibration.available("adaptation", &every(edit, &image), &image);
+    // From White balance, the default, forces CAT16 too.
     let mut edit = Edit::default();
+    assert!(!available(&edit));
+    set_following(&mut edit, "illuminant", illuminant("custom"), &image);
     assert!(available(&edit));
     set_following(&mut edit, "illuminant", illuminant("camera"), &image);
     assert!(!available(&edit));

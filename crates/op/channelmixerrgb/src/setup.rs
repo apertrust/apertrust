@@ -19,9 +19,9 @@
 //! `commit_params()` and the part of `process()` that runs once per image. See
 //! `docs/ports/channelmixerrgb.md`, Setup on the CPU.
 
-use apertrust_color::illuminants::{self, D50_XY, FLUORESCENT, LED};
-use apertrust_color::{Adaptation, Illuminant, Mat3, WorkingProfile, daylight_multipliers, mul};
-use apertrust_plugin::NotPorted;
+use apertrust_color::illuminants::{self, AppliedCoefficients, D50_XY, FLUORESCENT, LED};
+use apertrust_color::{Adaptation, Illuminant, Mat3, WorkingProfile, mul};
+use apertrust_plugin::{AppliedWhiteBalance, NotPorted};
 
 /// darktable `dt_iop_channelmixer_rgb_version_t`: the colourfulness algorithm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +44,7 @@ impl Version {
     }
 }
 
-/// The module's settings: darktable params version 3, field for field, without the
+/// The module's settings: darktable params version 4, field for field, without the
 /// arrays' unused fourth elements.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
@@ -79,6 +79,10 @@ pub struct Settings {
     /// Clip negative RGB from gamut.
     pub clip: bool,
     pub version: Version,
+    /// Whether the colour checker's frame is stored, and its four corners, x then y, as
+    /// fractions of the image's width and height: version 4's, which nothing renders.
+    pub checker_box_set: bool,
+    pub checker_box: [f32; 8],
 }
 
 impl Settings {
@@ -107,46 +111,66 @@ impl Settings {
         gamut: 1.0,
         clip: true,
         version: Version::V3,
+        checker_box_set: false,
+        checker_box: [0.0; 8],
     };
 }
 
-/// What the camera's illuminant needs (Setup, 7): the camera's XYZ to camera matrix
-/// under D65 and its as-shot multipliers, and the multipliers the image carries when it
-/// reaches this operation, the image description's `white_balance`.
+/// What the camera's illuminant and the light from White balance need (Setup, 7): the
+/// camera's XYZ to camera matrix under D65, its as-shot multipliers, and what White
+/// balance applied, darktable's `pipe->wb`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CameraWhite {
     pub xyz_to_camera: Mat3,
     pub as_shot: [f32; 3],
-    pub applied: [f32; 3],
+    /// Its D65 coefficients the camera's, whether White balance ran or not, as darktable's
+    /// `pipe->wb` keeps them.
+    pub applied: AppliedWhiteBalance,
 }
 
 impl CameraWhite {
-    /// darktable `_get_white_balance_coeff`: 1 when the image is at the camera's D65
-    /// reference (darktable's `_dev_is_D65_chroma`, each multiplier within 1e-5);
-    /// otherwise the camera's D65 multipliers over the applied ones, when some applied
-    /// multiplier exceeds 1, else 1.
-    ///
-    /// darktable compares temperature's coefficients, before colorin's late correction;
-    /// after colorin, the image description holds them with the correction applied, which
-    /// gives darktable's result in every state darktable reaches (the spec's Setup, 7).
-    pub fn custom_wb(&self) -> [f32; 3] {
-        let d65 = daylight_multipliers(&self.xyz_to_camera).map(|v| v as f32);
-        let at_reference = (0..3).all(|c| (self.applied[c] - d65[c]).abs() < 1e-5);
-        let valid = d65.iter().all(|&v| v > 0.0);
-        let changed = self.applied.iter().any(|&v| v > 1.0);
-        if at_reference || !valid || !changed {
-            [1.0; 3]
+    /// darktable `_get_d65_correction_ratios`: 1 where the data are at the camera's
+    /// reference (`_dev_is_D65_chroma`: the late correction, or the applied coefficients
+    /// within 1e-5 of the D65 ones); otherwise the D65 coefficients over the applied ones,
+    /// where the D65 ones are valid and some applied coefficient exceeds 1, else 1.
+    pub fn correction_ratios(&self) -> [f32; 3] {
+        let wb = &self.applied;
+        let at_reference = wb.late_correction
+            || (0..3).all(|c| (wb.coefficients[c] - wb.d65[c] as f32).abs() < 1e-5);
+        let valid = wb.d65.iter().all(|&v| v > 0.0);
+        let changed = wb.coefficients.iter().any(|&v| v > 1.0);
+        if !at_reference && valid && changed {
+            wb.correction()
         } else {
-            [0, 1, 2].map(|c| d65[c] / self.applied[c])
+            [1.0; 3]
         }
     }
 
-    /// darktable `find_temperature_from_raw_coeffs`: the light the as-shot multipliers
-    /// neutralise, as the pipeline sees it.
+    /// As shot in camera's light, darktable `find_illuminant_xy_from_as_shot_coeffs` with
+    /// [`Self::correction_ratios`]: the light the as-shot multipliers neutralise, as the
+    /// pipeline sees it.
     pub fn illuminant_xy(&self) -> Option<[f32; 2]> {
-        let custom = self.custom_wb();
-        let wb = [0, 1, 2].map(|c| self.as_shot[c] * custom[c]);
-        illuminants::camera_illuminant_xy(&self.xyz_to_camera, wb)
+        illuminants::as_shot_illuminant_xy(
+            &self.xyz_to_camera,
+            self.as_shot,
+            self.correction_ratios(),
+        )
+    }
+
+    /// From White balance's light, darktable `_illuminant_xy_from_wb_or_D50` but for its
+    /// D50 fallback: the light White balance's coefficients neutralise
+    /// ([`illuminants::white_balance_illuminant_xy`]).
+    pub fn white_balance_xy(&self) -> Option<[f32; 2]> {
+        let wb = &self.applied;
+        illuminants::white_balance_illuminant_xy(
+            &self.xyz_to_camera,
+            self.as_shot,
+            &AppliedCoefficients {
+                coefficients: wb.coefficients,
+                d65: wb.d65,
+                prepared: wb.late_correction || wb.camera_reference,
+            },
+        )
     }
 }
 
@@ -273,10 +297,17 @@ fn normalisable(weights: [f32; 3]) -> bool {
     sum.abs() > NORMALISE_MIN * sizes
 }
 
-/// The illuminant's chromaticity for these settings: darktable `illuminant_to_xy` from
-/// `commit_params`, falling back to the stored x and y; the camera's comes from
-/// `camera`, or is unknown without it.
+/// The illuminant's chromaticity for these settings, as `commit_params` and
+/// `_get_pipe_illuminant` find it: from White balance, its light, or D50 where none
+/// resolves (`_illuminant_xy_from_wb_or_D50`); otherwise darktable `illuminant_to_xy`,
+/// falling back to the stored x and y. The camera's and White balance's come from
+/// `camera`, or are unknown without it.
 pub fn illuminant_xy(settings: &Settings, camera: Option<&CameraWhite>) -> [f32; 2] {
+    if settings.illuminant == Illuminant::FromWhiteBalance {
+        return camera
+            .and_then(CameraWhite::white_balance_xy)
+            .unwrap_or(D50_XY);
+    }
     let camera_xy = camera.and_then(CameraWhite::illuminant_xy);
     illuminants::illuminant_to_xy(
         settings.illuminant,
@@ -288,10 +319,11 @@ pub fn illuminant_xy(settings: &Settings, camera: Option<&CameraWhite>) -> [f32;
     .unwrap_or([settings.x, settings.y])
 }
 
-/// darktable `commit_params`: the settings, in the working space `profile`, as the
-/// kernel's inputs. `camera` is what the camera illuminant needs, `None` for an image
-/// without a camera's white balance, where it falls back to the stored x and y as in
-/// darktable.
+/// darktable `commit_params` and `_get_pipe_illuminant`: the settings, in the working
+/// space `profile`, as the kernel's inputs. `camera` is what the camera's illuminant and
+/// White balance's light need, `None` for an image without a camera's matrix or white
+/// balance, where the camera's falls back to the stored x and y and White balance's to
+/// D50, as in darktable.
 pub fn prepare(
     settings: &Settings,
     profile: &WorkingProfile,
@@ -339,9 +371,12 @@ pub fn prepare(
         1.0
     };
 
-    // darktable forces CAT16 for the camera's illuminant, through
+    // darktable forces CAT16 for the lights it derives from multipliers, through
     // `_check_if_close_to_daylight`.
-    let adaptation = if s.illuminant == Illuminant::Camera {
+    let adaptation = if matches!(
+        s.illuminant,
+        Illuminant::Camera | Illuminant::FromWhiteBalance
+    ) {
         Adaptation::Cat16
     } else {
         s.adaptation
@@ -426,14 +461,15 @@ pub enum DefaultsFor<'a> {
 }
 
 /// The settings an unedited image starts from, as darktable's `reload_defaults` gives them
-/// (the spec's Defaults; decision 27). A colour raw stores the camera's chromaticity in x
-/// and y, the one for an image at the camera's reference, as temperature's "as shot to
-/// reference" leaves it, or darktable's 0.333, 0.333 without a camera illuminant; then
-/// `_check_if_close_to_daylight` describes it: daylight or Planckian at its correlated
-/// colour temperature where either lies within 0.005 of it in darktable's UCS, which the
-/// render then reads instead of x and y, custom otherwise, under CAT16. A monochrome raw
-/// gets darktable's plain channel mixer, the pipeline's illuminant without adaptation; any
-/// other image the introspection defaults.
+/// (the spec's Defaults; decision 27). A colour raw stores the light its as-shot
+/// multipliers neutralise in x and y (`find_illuminant_xy_from_as_shot_coeffs` with no
+/// correction), or darktable's 0.333, 0.333 where none resolves; its correlated colour
+/// temperature as `_check_if_close_to_daylight` gives it; CAT16; and the illuminant From
+/// White balance where the light resolves, unsnapped, else the model
+/// `_check_if_close_to_daylight` describes the stored light with: daylight or Planckian
+/// where either lies within 0.005 of it in darktable's UCS, custom otherwise. A monochrome
+/// raw gets darktable's plain channel mixer, the pipeline's illuminant without adaptation;
+/// any other image the introspection defaults.
 pub fn image_defaults(image: DefaultsFor) -> Settings {
     let mut settings = Settings::DEFAULT;
     let camera = match image {
@@ -445,21 +481,19 @@ pub fn image_defaults(image: DefaultsFor) -> Settings {
         }
         DefaultsFor::ColourRaw(camera) => camera,
     };
-    // darktable's `find_temperature_from_raw_coeffs` into x and y, then
-    // `_check_if_close_to_daylight` on them, whether the camera gave a light or not.
-    let at_reference = camera.and_then(|camera| {
-        CameraWhite {
-            applied: daylight_multipliers(&camera.xyz_to_camera).map(|v| v as f32),
-            ..*camera
-        }
-        .illuminant_xy()
+    let light = camera.and_then(|camera| {
+        illuminants::as_shot_illuminant_xy(&camera.xyz_to_camera, camera.as_shot, [1.0; 3])
     });
-    if let Some([x, y]) = at_reference {
+    if let Some([x, y]) = light {
         (settings.x, settings.y) = (x, y);
     }
     let (temperature, model) = illuminants::closest_cct_model(settings.x, settings.y);
     let (min, max) = illuminants::TEMPERATURE_RANGE;
-    settings.illuminant = model;
+    settings.illuminant = if light.is_some() {
+        Illuminant::FromWhiteBalance
+    } else {
+        model
+    };
     settings.temperature = temperature.clamp(min, max);
     settings.adaptation = Adaptation::Cat16;
     settings

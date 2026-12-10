@@ -127,7 +127,11 @@ fn standard_illuminants_fall_through_like_darktables_switch() {
         );
     }
     assert_eq!(Illuminant::from_darktable(10), Some(Illuminant::Camera));
-    assert_eq!(Illuminant::from_darktable(11), None);
+    assert_eq!(
+        Illuminant::from_darktable(11),
+        Some(Illuminant::FromWhiteBalance)
+    );
+    assert_eq!(Illuminant::from_darktable(12), None);
 }
 
 #[test]
@@ -187,6 +191,61 @@ fn camera_illuminants_are_darktables() {
     // No illuminant without normal multipliers.
     assert_eq!(camera_illuminant_xy(&fuji, [0.0, 1.0, 1.0]), None);
     assert_eq!(camera_illuminant_xy(&fuji, [f32::NAN, 1.0, 1.0]), None);
+}
+
+#[test]
+fn only_lights_cat16_can_adapt_from_are_usable() {
+    assert!(is_usable_illuminant_xy(D50_XY));
+    assert!(is_usable_illuminant_xy(A_XY));
+    // z negative, x negative, y zero, NaN.
+    for xy in [[0.7, 0.4], [-0.01, 0.3], [0.3, 0.0], [f32::NAN, 0.3]] {
+        assert!(!is_usable_illuminant_xy(xy), "{xy:?}");
+    }
+    // Inside x, y, z > 0 but past a CAT16 cone: deep red, its second cone negative.
+    assert!(!is_usable_illuminant_xy([0.8, 0.15]));
+}
+
+#[test]
+fn the_white_balance_light_follows_darktables_two_paths() {
+    let fuji = matrix([
+        [13426.0, -6334.0, -1177.0],
+        [-4244.0, 12136.0, 2371.0],
+        [-580.0, 1303.0, 5980.0],
+    ]);
+    let as_shot = [1.9139073, 1.0, 2.1887417];
+    let d65 = crate::daylight_multipliers(&fuji);
+    let d65_f32 = d65.map(|c| c as f32);
+    let light = camera_illuminant_xy(&fuji, as_shot).unwrap();
+    // Prepared, the applied coefficients' own light.
+    let prepared = |coefficients| AppliedCoefficients {
+        coefficients,
+        d65,
+        prepared: true,
+    };
+    let found = white_balance_illuminant_xy(&fuji, as_shot, &prepared(as_shot));
+    assert_eq!(found, Some(light));
+    // Unprepared at the camera's reference: the as-shot light, rescaled by 1.
+    let unprepared = |coefficients| AppliedCoefficients {
+        coefficients,
+        d65,
+        prepared: false,
+    };
+    let at_reference = white_balance_illuminant_xy(&fuji, as_shot, &unprepared(d65_f32));
+    assert!(
+        close(at_reference.unwrap(), light, 1e-6),
+        "{at_reference:?}"
+    );
+    // Unprepared at the as-shot coefficients, which balanced the data already: the
+    // reference's own light, D65 adapted to D50, near D50.
+    let balanced = white_balance_illuminant_xy(&fuji, as_shot, &unprepared(as_shot));
+    assert!(close(balanced.unwrap(), D50_XY, 2e-3), "{balanced:?}");
+    // None to find from coefficients that are no numbers.
+    let zero = white_balance_illuminant_xy(&fuji, as_shot, &unprepared([0.0, 1.0, 1.0]));
+    assert_eq!(zero, None);
+    assert_eq!(
+        as_shot_illuminant_xy(&fuji, [f32::NAN, 1.0, 1.0], [1.0; 3]),
+        None
+    );
 }
 
 #[test]

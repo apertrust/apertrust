@@ -112,7 +112,6 @@ None in the result: `whitebalance_1f` and `whitebalance_1f_xtrans` multiply by `
 - **The fourth coefficient** defaults to 1 when the camera records three, and when the defaults come from a preset entry. darktable keeps whatever the decoder reports; from a preset entry it keeps 0 in the defaults and 1 over green in the as-shot coefficients, unused on red, green and blue sensors.
 - **Four-colour and monochrome sensors are not ported.**
 - **The late correction as Settings writes it** (until the page): darktable's `_update_preset` turns it on only coming from Camera reference to As shot or a camera preset, and only while color calibration adapts (`dt_dev_cat_is_active`), and keeps it otherwise; it has a checkbox. White balance has no control for it yet, so As shot and User modified write it on wherever the camera has a colour matrix, as the defaults hold it, color calibration adapting by default (decision 27).
-- **White balance's moves barely change the photo until Colour calibration's move** (`docs/tools/white-balance.md`, task 13): a move keeps the late correction on, so colorin takes the image to the camera's D65 reference whatever coefficients the move applied, and Colour calibration, still the reference release's, adapts from the as-shot light rather than from what White balance applied. Master's Colour calibration, "from the white balance module", reads that light; with it, a move changes the photo as in darktable's master. The two moves merge together.
 
 ## Tool binding notes
 

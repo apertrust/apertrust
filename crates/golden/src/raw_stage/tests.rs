@@ -186,7 +186,7 @@ fn history_keeps_what_also_names_on() {
 }
 
 /// Color calibration's version 3 params with a custom illuminant under CAT16, as
-/// Apertrust's defaults give a colour raw.
+/// Apertrust's defaults, From White balance, reach the reference release.
 fn channel_mixer() -> Vec<u8> {
     use apertrust_operations::channelmixerrgb::Settings;
     crate::ports::channel_mixer_params_v3(&Settings {
@@ -196,6 +196,7 @@ fn channel_mixer() -> Vec<u8> {
         temperature: 3927.1,
         ..Settings::DEFAULT
     })
+    .unwrap()
 }
 
 #[test]

@@ -54,7 +54,10 @@ mod vignette;
 
 pub use agx::agx_params_v7;
 pub use ashift::warp_interpolator;
-pub use channelmixerrgb::{channel_mixer_params_v3, channelmixerrgb_settings};
+pub use channelmixerrgb::{
+    applied_white_balance, channel_mixer_params_v3, channel_mixer_params_v4,
+    channelmixerrgb_settings, for_the_release,
+};
 pub use crop::cut_to_window;
 
 use agx::{agx_inputs, agx_prepare};
@@ -381,9 +384,10 @@ pub fn gradient_parameters(case: &Case) -> &'static [&'static str] {
 }
 
 /// Why the gradient check's loss, the sum of the output's RGB, cannot see this gradient
-/// parameter on the synthetic sweep, when it cannot: `gradient --synthetic` then skips it
-/// and says so. The case's own image still checks it, and the port's GPU tests check it
-/// per pixel, as for vignette's saturation, which no case names (the golden-tests skill).
+/// parameter on the synthetic sweep, or finite differences cannot measure it there, when
+/// so: `gradient --synthetic` then skips it and says so. The case's own image still checks
+/// it, and the port's GPU tests check it per pixel, as for vignette's saturation, which no
+/// case names (the golden-tests skill).
 pub fn sweep_blind(case: &Case, parameter: &str) -> Option<&'static str> {
     match case.operation {
         // A primary's hue or purity, not the tint's (docs/ports/primaries.md, Gradients).
@@ -391,6 +395,17 @@ pub fn sweep_blind(case: &Case, parameter: &str) -> Option<&'static str> {
             "grey maps to the white whatever the primaries, and the sweep is grey on average, \
              so the loss's derivative cancels",
         ),
+        // The light's x without the late correction (docs/ports/channelmixerrgb.md,
+        // Gradients).
+        "channelmixerrgb"
+            if case.name == "channelmixerrgb-from-wb-unprepared" && parameter == "x" =>
+        {
+            Some(
+                "under a light near D50 the sweep's cyan column keeps red at the clip to 0 \
+                 after the mix, so finite differences straddle the kink, where forward and \
+                 reverse mode agree",
+            )
+        }
         _ => None,
     }
 }

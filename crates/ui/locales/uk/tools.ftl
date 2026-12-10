@@ -847,6 +847,7 @@ tool-channelmixerrgb-control-illuminant-option-led = LED (LED світло)
 tool-channelmixerrgb-control-illuminant-option-planckian = Планківський (чорне тіло)
 tool-channelmixerrgb-control-illuminant-option-custom = Власний
 tool-channelmixerrgb-control-illuminant-option-camera = Як знято в камері
+tool-channelmixerrgb-control-illuminant-option-from_white_balance = З Балансу білого
 tool-channelmixerrgb-control-illum_fluo-label = F джерело
 tool-channelmixerrgb-control-illum_fluo-full = Флуоресцентне джерело
 tool-channelmixerrgb-control-illum_fluo-promise = Яке флуоресцентне світло CIE освітлювало сцену.

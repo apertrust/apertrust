@@ -297,7 +297,18 @@ fn restated(p: &Prepared, rgb: [f32; 3], guards: bool) -> Restated {
     let correction = if p.compression == 0.0 {
         0.0
     } else if !guards {
-        distance.powf(p.compression)
+        // darktable's master: the distance itself at compression 1.
+        if p.compression == 1.0 {
+            distance
+        } else {
+            distance.powf(p.compression)
+        }
+    } else if p.compression == 1.0 {
+        // The kernel: the distance itself, a negative one held at -2^20, as an odd power's
+        // is, then held at most 1.
+        let limit = LOG2_POWER_LIMIT.exp2();
+        t.fired |= distance < -limit;
+        distance.max(-limit).min(1.0)
     } else {
         // The kernel: the power never formed above 1 and held at most 2^20, which
         // matters only for a negative power, darktable's NaN for a negative base and a
@@ -666,192 +677,192 @@ fn every_value_stays_finite_on_extreme_input() {
     }
 }
 
-/// darktable's own defaults for color calibration on the 29 raw.pixls.us samples the exit
-/// test compares (the whole-pipeline test), each `<Make>/<Model>/<file>` with the
-/// illuminant, x and y and temperature `reload_defaults` stores: read from the history
-/// darktable-cli embeds in an unedited export (no sidecar, a fresh configuration,
-/// `--apply-custom-presets false`, so the scene-referred workflow's preset, which takes the
-/// module's defaults).
+/// darktable master's own defaults for color calibration, at the commit the port follows,
+/// on the 29 raw.pixls.us samples the exit test compares (the whole-pipeline test), each
+/// `<Make>/<Model>/<file>` with the illuminant, x and y and temperature `reload_defaults`
+/// stores: read from the history master's darktable-cli embeds in an unedited export (no
+/// sidecar, a fresh configuration, `--apply-custom-presets false`, so the scene-referred
+/// workflow's preset, which takes the module's defaults).
 const DARKTABLE_DEFAULTS: [(&str, Illuminant, [f32; 2], f32); 29] = [
     (
         "Adobe DNG Converter/Canon EOS 5D Mark III/5G4A9394-compressed-lossless.DNG",
-        Illuminant::Custom,
-        [0.4252481460571289, 0.4112094044685364],
-        3227.179931640625,
+        Illuminant::FromWhiteBalance,
+        [0.4252481460571289, 0.41120946407318115],
+        3227.18017578125,
     ),
     (
         "Canon/EOS 5D Mark IV/B13A0729.CR2",
-        Illuminant::D,
-        [0.37760594487190247, 0.38625046610832214],
-        4134.7001953125,
+        Illuminant::FromWhiteBalance,
+        [0.37760594487190247, 0.3862505257129669],
+        4134.70068359375,
     ),
     (
         "Canon/EOS 7D Mark II/capture000106.cr2",
-        Illuminant::D,
-        [0.3630446791648865, 0.37675556540489197],
-        4495.54443359375,
+        Illuminant::FromWhiteBalance,
+        [0.36304473876953125, 0.3767555058002472],
+        4495.54248046875,
     ),
     (
         "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3",
-        Illuminant::D,
-        [0.3367232382297516, 0.3532083034515381],
-        5327.896484375,
+        Illuminant::FromWhiteBalance,
+        [0.33672332763671875, 0.35320836305618286],
+        5327.89306640625,
     ),
     (
         "Canon/EOS M50/Canon_EOS_M50_CRAW_ISO_100_nocrop_nodual.CR3",
-        Illuminant::D,
-        [0.4567256271839142, 0.4132149815559387],
-        2723.263916015625,
+        Illuminant::FromWhiteBalance,
+        [0.4567255675792694, 0.41321489214897156],
+        2723.1240234375,
     ),
     (
         "Canon/EOS R5/Canon_EOS_R5_CRAW_ISO_100_nocrop_nodual.CR3",
-        Illuminant::Custom,
-        [0.39277976751327515, 0.39467599987983704],
-        3805.50830078125,
+        Illuminant::FromWhiteBalance,
+        [0.39277973771095276, 0.39467599987983704],
+        3805.509033203125,
     ),
     (
         "Canon/EOS R6 Mark II/canon-r6m2-img_0346-raw-normal-full.cr3",
-        Illuminant::BlackBody,
-        [0.34265029430389404, 0.34879687428474426],
-        5098.22412109375,
+        Illuminant::FromWhiteBalance,
+        [0.34265026450157166, 0.34879693388938904],
+        5098.22509765625,
     ),
     (
         "Fujifilm/GFX 50S/20170525_0036TEST.RAF",
-        Illuminant::D,
-        [0.38204437494277954, 0.3886508047580719],
-        4033.01513671875,
+        Illuminant::FromWhiteBalance,
+        [0.38204440474510193, 0.3886508047580719],
+        4033.013916015625,
     ),
     (
         "Fujifilm/X-H2S/IMG-20221005-0665.raf",
-        Illuminant::D,
-        [0.37010860443115234, 0.37957122921943665],
-        4305.1240234375,
+        Illuminant::FromWhiteBalance,
+        [0.37010857462882996, 0.37957119941711426],
+        4305.125,
     ),
     (
         "Fujifilm/X-T5/DSCF0021.RAF",
-        Illuminant::BlackBody,
-        [0.3598983883857727, 0.3653758764266968],
-        4547.603515625,
+        Illuminant::FromWhiteBalance,
+        [0.35989832878112793, 0.3653758466243744],
+        4547.60595703125,
     ),
     (
         "Fujifilm/X100VI/DSCF0074.RAF",
-        Illuminant::BlackBody,
-        [0.3447182774543762, 0.3526223599910736],
-        5026.72265625,
+        Illuminant::FromWhiteBalance,
+        [0.3447182774543762, 0.35262230038642883],
+        5026.72216796875,
     ),
     (
         "Google/Pixel 4a/PXL_20201121_100251397.dng",
-        Illuminant::Custom,
-        [0.37224987149238586, 0.38830316066741943],
-        4285.84375,
+        Illuminant::FromWhiteBalance,
+        [0.37224987149238586, 0.38830313086509705],
+        4285.84326171875,
     ),
     (
         "Leica/Q2/L1000750.DNG",
-        Illuminant::Custom,
-        [0.36463215947151184, 0.38676267862319946],
-        4487.5615234375,
+        Illuminant::FromWhiteBalance,
+        [0.36463212966918945, 0.3867626488208771],
+        4487.56201171875,
     ),
     (
         "Nikon/D5100/00.nikon.12b-lossy-raw.nef",
-        Illuminant::D,
-        [0.4160034656524658, 0.4030682146549225],
-        3352.086669921875,
+        Illuminant::FromWhiteBalance,
+        [0.4160034656524658, 0.4030682444572449],
+        3352.08642578125,
     ),
     (
         "Nikon/D850/Nikon-D850-12bit-lossless-compressed.NEF",
-        Illuminant::BlackBody,
-        [0.3705316185951233, 0.36893802881240845],
-        4242.1796875,
+        Illuminant::FromWhiteBalance,
+        [0.3705316185951233, 0.36893805861473083],
+        4242.18017578125,
     ),
     (
         "Nikon/D850/Nikon-D850-14bit-compressed.NEF",
-        Illuminant::BlackBody,
-        [0.3705316185951233, 0.36893802881240845],
-        4242.1796875,
+        Illuminant::FromWhiteBalance,
+        [0.3705316185951233, 0.36893805861473083],
+        4242.18017578125,
     ),
     (
         "Nikon/Z 6/DSC_0750.NEF",
-        Illuminant::D,
-        [0.4585377871990204, 0.4103979468345642],
+        Illuminant::FromWhiteBalance,
+        [0.4585378170013428, 0.41039806604385376],
         2709.771484375,
     ),
     (
         "Nikon/Z 9/Nikon_-_NIKON_Z_9_-_14bit_compressed_(Lossless).NEF",
-        Illuminant::Custom,
-        [0.3851586878299713, 0.3888202905654907],
-        3955.7734375,
+        Illuminant::FromWhiteBalance,
+        [0.3851586878299713, 0.3888203203678131],
+        3955.773193359375,
     ),
     (
         "OM System/OM-1 Mark II/20mp-12bit.orf",
-        Illuminant::D,
-        [0.37147456407546997, 0.3808433413505554],
+        Illuminant::FromWhiteBalance,
+        [0.37147456407546997, 0.3808434307575226],
         4273.0712890625,
     ),
     (
         "Olympus/E-M1MarkIII/_3160529.ORF",
-        Illuminant::Custom,
-        [0.4003484547138214, 0.4026147127151489],
-        3681.38427734375,
+        Illuminant::FromWhiteBalance,
+        [0.4003484845161438, 0.40261468291282654],
+        3681.383544921875,
     ),
     (
         "Panasonic/DC-GH6/1-1.RW2",
-        Illuminant::Custom,
-        [0.38433393836021423, 0.39121201634407043],
-        3989.471923828125,
+        Illuminant::FromWhiteBalance,
+        [0.38433390855789185, 0.39121201634407043],
+        3989.472412109375,
     ),
     (
         "Panasonic/DC-S5M2/P1126458_mechanical.RW2",
-        Illuminant::D,
-        [0.36976757645606995, 0.3793656826019287],
-        4313.72607421875,
+        Illuminant::FromWhiteBalance,
+        [0.36976760625839233, 0.3793656826019287],
+        4313.72509765625,
     ),
     (
         "Panasonic/DC-S5M2/P1126473_96MP.RW2",
-        Illuminant::D,
-        [0.36976757645606995, 0.3793656826019287],
-        4313.72607421875,
+        Illuminant::FromWhiteBalance,
+        [0.36976760625839233, 0.3793656826019287],
+        4313.72509765625,
     ),
     (
         "Pentax/K-1 Mark II/_IMG2387.DNG",
-        Illuminant::D,
-        [0.3731016218662262, 0.3772692382335663],
-        4210.953125,
+        Illuminant::FromWhiteBalance,
+        [0.37310168147087097, 0.3772692084312439],
+        4210.951171875,
     ),
     (
         "Pentax/K-3 Mark III/IMGP9854.PEF",
-        Illuminant::D,
-        [0.373922199010849, 0.3860223889350891],
-        4230.84716796875,
+        Illuminant::FromWhiteBalance,
+        [0.3739222288131714, 0.3860223591327667],
+        4230.84619140625,
     ),
     (
         "Samsung/NX1/2016-07-23-142101_sam_9364.srw",
-        Illuminant::D,
-        [0.3813008964061737, 0.38426682353019714],
-        4028.301513671875,
+        Illuminant::FromWhiteBalance,
+        [0.38130083680152893, 0.3842668831348419],
+        4028.303466796875,
     ),
     (
         "Sony/ILCE-1/A1_full_compressed.ARW",
-        Illuminant::D,
-        [0.37600648403167725, 0.38502421975135803],
-        4170.66015625,
+        Illuminant::FromWhiteBalance,
+        [0.37600645422935486, 0.38502421975135803],
+        4170.66064453125,
     ),
     (
         "Sony/ILCE-6400/DSC00087.ARW",
-        Illuminant::D,
-        [0.3609854578971863, 0.378569632768631],
-        4562.7587890625,
+        Illuminant::FromWhiteBalance,
+        [0.36098548769950867, 0.378569632768631],
+        4562.7578125,
     ),
     (
         "Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW",
-        Illuminant::D,
-        [0.36765506863594055, 0.38211026787757874],
-        4384.7744140625,
+        Illuminant::FromWhiteBalance,
+        [0.36765509843826294, 0.38211023807525635],
+        4384.7734375,
     ),
 ];
 
-/// The operation's defaults are darktable's on every sample the exit test compares: the
-/// illuminant `reload_defaults` snaps to, and the camera's light and temperature from
-/// rawler's metadata as darktable's from its own.
+/// The operation's defaults are darktable master's on every sample the exit test compares:
+/// From White balance, and the camera's light and temperature from rawler's metadata as
+/// darktable's from its own.
 #[test]
 #[ignore = "needs the raw.pixls.us corpus (APERTRUST_RAW_CORPUS)"]
 fn the_defaults_are_darktables_on_the_corpus() {
@@ -873,13 +884,8 @@ fn the_defaults_are_darktables_on_the_corpus() {
         assert_eq!(ours.illuminant, illuminant, "{name}");
         assert_eq!(ours.adaptation, Adaptation::Cat16, "{name}");
         assert!(gap < 2e-7, "{name}: x and y {gap:e} apart");
-        // On the Canon M50, below 3000 K, the reverse lookup decides, on a minimum so flat
-        // that darktable's fast-math build tips it to the next of its samples, 0.14 K up
-        // (the spec's Deliberate differences); every other sample within 0.01 K.
-        let m50 = name.starts_with("Canon/EOS M50/");
-        let bound = if m50 { 0.15 } else { 0.01 };
         let off = (ours.temperature - temperature).abs();
-        assert!(off < bound, "{name}: the temperature {off} K apart");
+        assert!(off < 0.01, "{name}: the temperature {off} K apart");
         xy_gap = xy_gap.max(gap);
         temperature_gap = temperature_gap.max(off);
     }

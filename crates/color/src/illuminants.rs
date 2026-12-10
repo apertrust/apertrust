@@ -17,7 +17,7 @@
 
 //! Illuminants as darktable models them (`src/common/illuminants.h`): CIE 1931 2°
 //! chromaticities of the standard lights, the daylight and Planckian loci, correlated
-//! colour temperature, and the light a camera's as-shot white balance neutralises. In
+//! colour temperature, and the light a camera's white balance multipliers neutralise. In
 //! `f32` like darktable, but where darktable computes in `f64`.
 //!
 //! Every chromaticity here is relative to darktable's pipeline, whose white is D50: a
@@ -27,8 +27,8 @@
 use crate::adaptation::{BRADFORD_D50, BRADFORD_D65, BRADFORD_LMS_TO_XYZ, XYZ_TO_BRADFORD_LMS};
 use crate::{Mat3, apply};
 
-/// darktable `dt_illuminant_t`, by its values: 8 and 9 are the detection modes, which
-/// darktable compiles out.
+/// darktable `dt_illuminant_t`, by its values, as darktable's master has it at the commit
+/// decision 27 names: 8 and 9 are the detection modes, which darktable compiles out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Illuminant {
     /// The pipeline's own D50 ("same as pipeline").
@@ -51,11 +51,15 @@ pub enum Illuminant {
     DetectEdges,
     /// The light the camera's as-shot white balance neutralises.
     Camera,
+    /// The light White balance's coefficients neutralise ("from the white balance
+    /// module"), which the caller derives from what White balance applied
+    /// ([`white_balance_illuminant_xy`]).
+    FromWhiteBalance,
 }
 
 impl Illuminant {
-    /// In darktable's order of values, 0 to 10.
-    pub const ALL: [Self; 11] = [
+    /// In darktable's order of values, 0 to 11.
+    pub const ALL: [Self; 12] = [
         Self::Pipe,
         Self::A,
         Self::D,
@@ -67,6 +71,7 @@ impl Illuminant {
         Self::DetectSurfaces,
         Self::DetectEdges,
         Self::Camera,
+        Self::FromWhiteBalance,
     ];
 
     pub fn from_darktable(value: i32) -> Option<Self> {
@@ -213,9 +218,9 @@ pub fn cct_reverse_lookup(x: f32, y: f32) -> f32 {
 
 /// darktable `illuminant_to_xy`: the chromaticity of a standard illuminant, or `None`
 /// where darktable keeps the stored x and y (custom, the detection modes, a camera with no
-/// illuminant). Its `switch` falls through: daylight outside its locus to the Planckian,
-/// the Planckian outside its range to the camera, the camera without one to custom.
-/// `fluorescent` and `led` index the tables.
+/// illuminant) or where the caller derives it (from White balance). Its `switch` falls
+/// through: daylight outside its locus to the Planckian, the Planckian outside its range
+/// to the camera. `fluorescent` and `led` index the tables.
 pub fn illuminant_to_xy(
     illuminant: Illuminant,
     temperature: f32,
@@ -235,7 +240,10 @@ pub fn illuminant_to_xy(
         Illuminant::D => found(cct_to_xy_daylight(temperature)).or_else(black_body),
         Illuminant::BlackBody => black_body(),
         Illuminant::Camera => camera(),
-        Illuminant::Custom | Illuminant::DetectSurfaces | Illuminant::DetectEdges => None,
+        Illuminant::Custom
+        | Illuminant::DetectSurfaces
+        | Illuminant::DetectEdges
+        | Illuminant::FromWhiteBalance => None,
     }
 }
 
@@ -296,17 +304,88 @@ pub fn white_balance_to_illuminant_xy(cam_to_xyz: &Mat3, wb: [f32; 3]) -> [f32; 
     [x / sum, y / sum]
 }
 
-/// darktable `find_temperature_from_raw_coeffs`: the light a camera's white balance
-/// multipliers neutralise, from its XYZ to camera matrix under D65, or `None` when a
-/// multiplier is not a normal, non-zero number. `wb` is darktable's
-/// `img->wb_coeffs` times its `custom_wb`; its scale cancels.
+/// darktable `find_illuminant_xy_from_wb_coeffs`: the light white balance multipliers
+/// `wb` neutralise, from the camera's XYZ to camera matrix under D65, or `None` when a
+/// multiplier is not a normal, non-zero number or the light is not usable
+/// ([`is_usable_illuminant_xy`]). The scale of `wb` cancels.
 pub fn camera_illuminant_xy(xyz_to_camera: &Mat3, wb: [f32; 3]) -> Option<[f32; 2]> {
     if !wb.iter().all(|v| v.is_normal()) {
         return None;
     }
     let cam_to_xyz = pseudoinverse(xyz_to_camera);
     let xy = white_balance_to_illuminant_xy(&cam_to_xyz, wb);
-    xy.iter().all(|v| v.is_finite()).then_some(xy)
+    is_usable_illuminant_xy(xy).then_some(xy)
+}
+
+/// darktable `_is_usable_illuminant_xy`: whether CAT16, which colour calibration forces
+/// for the lights it derives from multipliers, can adapt from `[x, y]`: x, y and z
+/// positive, and every CAT16 cone response of its XYZ at Y = 1 too. A small multiplier
+/// puts the light near a camera primary, possibly outside the spectral locus. Written as
+/// positive tests, so NaN fails.
+pub fn is_usable_illuminant_xy([x, y]: [f32; 2]) -> bool {
+    let z = 1.0 - x - y;
+    if !(x > 0.0 && y > 0.0 && z > 0.0) {
+        return false;
+    }
+    let lms = apply(
+        &crate::adaptation::XYZ_TO_CAT16_LMS,
+        illuminant_xy_to_xyz([x, y]),
+    );
+    lms.iter().all(|&c| c > 0.0)
+}
+
+/// What White balance applied, as darktable's `dt_dev_wb_t` holds it (`pipe->wb`) for
+/// [`white_balance_illuminant_xy`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AppliedCoefficients {
+    /// The coefficients it applied, 1 where it applied none.
+    pub coefficients: [f32; 3],
+    /// The camera's D65 coefficients.
+    pub d65: [f64; 3],
+    /// Whether the data are prepared for colour calibration: the late correction or
+    /// Camera reference, whose coefficients are the camera's reference.
+    pub prepared: bool,
+}
+
+/// darktable `_illuminant_xy_from_wb_or_D50` but for its D50 fallback, which the caller
+/// takes on `None`: the light White balance's coefficients neutralise, colour
+/// calibration's "from the white balance module". Prepared data (the late correction or
+/// Camera reference) give it from the applied coefficients
+/// ([`camera_illuminant_xy`]); unprepared data, whose coefficients take the place of the
+/// camera's reference, from the as-shot multipliers rescaled by the D65 coefficients
+/// over the applied ones (`_illuminant_xy_from_unprepared_wb`, through
+/// `find_illuminant_xy_from_as_shot_coeffs`).
+pub fn white_balance_illuminant_xy(
+    xyz_to_camera: &Mat3,
+    as_shot: [f32; 3],
+    applied: &AppliedCoefficients,
+) -> Option<[f32; 2]> {
+    if applied.prepared {
+        return camera_illuminant_xy(xyz_to_camera, applied.coefficients);
+    }
+    if !applied.coefficients.iter().all(|v| v.is_normal()) {
+        return None;
+    }
+    let ratios: [f32; 3] =
+        std::array::from_fn(|c| (applied.d65[c] / f64::from(applied.coefficients[c])) as f32);
+    as_shot_illuminant_xy(xyz_to_camera, as_shot, ratios)
+}
+
+/// darktable `find_illuminant_xy_from_as_shot_coeffs`: the light the as-shot multipliers
+/// neutralise, each times its correction ratio, or `None` where an as-shot multiplier is
+/// not a normal number or [`camera_illuminant_xy`] finds none.
+pub fn as_shot_illuminant_xy(
+    xyz_to_camera: &Mat3,
+    as_shot: [f32; 3],
+    ratios: [f32; 3],
+) -> Option<[f32; 2]> {
+    if !as_shot.iter().all(|v| v.is_normal()) {
+        return None;
+    }
+    camera_illuminant_xy(
+        xyz_to_camera,
+        std::array::from_fn(|c| as_shot[c] * ratios[c]),
+    )
 }
 
 /// darktable `_check_if_close_to_daylight`: the correlated colour temperature of a

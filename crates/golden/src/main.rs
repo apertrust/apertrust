@@ -1705,17 +1705,21 @@ fn darktable_history(
     automatic: Option<Automatic>,
 ) -> Result<String> {
     // Exposure at Apertrust's effective value, color calibration with Apertrust's
-    // illuminant and AgX at Apertrust's parameters.
+    // illuminant, From White balance as its light, and AgX at Apertrust's parameters.
     let stage = darktable_stage(image, metadata, instances, Reference::Release)?;
     let exposure_params = params_of(instances, "exposure")?;
     let channel_mixer = channelmixerrgb::settings(params_of(instances, "channelmixerrgb")?);
+    let channel_mixer = ports::for_the_release(
+        &channel_mixer,
+        channelmixerrgb::camera_white(&applied(instances, context)).as_ref(),
+    );
     let agx_params = ports::agx_params_v7(&agx::settings(params_of(instances, "agx")?));
     let xmp = raw_stage::pipeline_xmp(
         &stage,
         exposure_params.float("black"),
         exposure::effective_exposure(exposure_params, context),
         automatic,
-        &ports::channel_mixer_params_v3(&channel_mixer),
+        &ports::channel_mixer_params_v3(&channel_mixer)?,
         &agx_params,
     )?;
     // At a size, darktable resamples where Apertrust does, before colorout.
@@ -1727,6 +1731,21 @@ fn darktable_history(
         xmp = golden::xmp::append_entry(&xmp, case.xmp, case.operation)?;
     }
     Ok(xmp)
+}
+
+/// `context` with what `instances`' temperature applies, as the planner hands it to every
+/// `prepare` (decision 27): the context's own where White balance is off.
+fn applied(instances: &[Instance], context: &ImageContext) -> ImageContext {
+    let mut applied = context.clone();
+    for instance in instances {
+        if let Some(answer) = instance
+            .operation
+            .applied_white_balance(&instance.params, context)
+        {
+            applied.applied_white_balance = answer;
+        }
+    }
+    applied
 }
 
 /// Exposure's automatic mode at `automatic`'s settings in `instances`.

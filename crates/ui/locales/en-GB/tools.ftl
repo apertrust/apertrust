@@ -904,6 +904,7 @@ tool-channelmixerrgb-control-illuminant-option-led = LED (LED light)
 tool-channelmixerrgb-control-illuminant-option-planckian = Planckian (black body)
 tool-channelmixerrgb-control-illuminant-option-custom = Custom
 tool-channelmixerrgb-control-illuminant-option-camera = As shot in camera
+tool-channelmixerrgb-control-illuminant-option-from_white_balance = From White balance
 tool-channelmixerrgb-control-illum_fluo-label = F source
 tool-channelmixerrgb-control-illum_fluo-full = Fluorescent source
 tool-channelmixerrgb-control-illum_fluo-promise = Which CIE fluorescent light lit the scene.
