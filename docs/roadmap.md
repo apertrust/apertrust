@@ -378,7 +378,8 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [x] Copy Edit and Apply Edit, on the active photo and on every selected photo as one batch with one Undo (#372, decisions 106 and 109; [gui.md](gui.md#selection-and-the-active-photo)).
 - [ ] Before and after, on the Toolbar (decision 133), and warnings.
 - [ ] Colour calibration's colour checker, darktable's, with its chart data and fit.
-- [ ] Show mask: one way to see a tool's mask on the photo, for every tool with a mask button, never saved in the edit.
+- [ ] Show on the photo what a control acts on: one way for every tool with a show button, named "Show" and what it shows (Show zones, Show clipping; decision 134), never saved in the edit.
+- [ ] "Mask" only for a layer's mask in every tool's words: the Tone equalizer's and Colour balance RGB's Zones (decision 134).
 - [ ] Every tool's values stored as darktable's sliders round them, so the processing gets darktable's parameters bit for bit.
 - [ ] Software GPUs: large images' scratch bound in windows (decision 15), lifting the size limits of Local contrast, Bloom, Soften, Colour equalizer, Filmic RGB and Haze removal.
 
