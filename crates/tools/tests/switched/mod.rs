@@ -139,7 +139,7 @@ impl common::Measure for Frame {
 /// controls were set in.
 pub struct Rows {
     pub tool: &'static dyn ProcessingTool,
-    /// The letter the tool's rows are named by, `"P"` for RGB primaries'.
+    /// The letter the tool's rows are named by, `"P"` for Primaries'.
     pub letter: &'static str,
 }
 

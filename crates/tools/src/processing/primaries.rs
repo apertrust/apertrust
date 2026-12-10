@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! RGB primaries (`docs/tools/primaries.md`): darktable's rgb primaries as
+//! Primaries (`docs/tools/primaries.md`): darktable's rgb primaries as
 //! the user edits with it, in the first pass (decision 2): darktable's page, its eight
 //! sliders in `gui_init`'s order under its labels, red, green and blue hue and purity,
 //! then the tint's hue and purity. It has no tabs, groups or presets.
@@ -42,7 +42,7 @@ use crate::definition::{
 };
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
 
-pub struct RgbPrimaries;
+pub struct Primaries;
 
 /// The operation it drives.
 const PRIMARIES: &str = "primaries";
@@ -73,7 +73,7 @@ impl Parameter {
     }
 }
 
-/// A hue in radians, shown in degrees.
+/// A hue in radians, shown in degrees, a control and parameter of one name.
 const fn degrees(control: &'static str) -> Parameter {
     Parameter {
         control,
@@ -93,8 +93,8 @@ const fn purity(control: &'static str) -> Parameter {
     }
 }
 
-/// Every control's parameter, in the page's order. The controls are darktable's parameter
-/// names.
+/// Every control's parameter, in the page's order. The controls are the labels' English
+/// words, the tint's two apart from darktable's parameter names (decision 136).
 pub static PARAMETERS: [Parameter; 8] = [
     degrees("red_hue"),
     purity("red_purity"),
@@ -102,9 +102,14 @@ pub static PARAMETERS: [Parameter; 8] = [
     purity("green_purity"),
     degrees("blue_hue"),
     purity("blue_purity"),
-    degrees("achromatic_tint_hue"),
     Parameter {
-        control: "achromatic_tint_purity",
+        control: "tint_hue",
+        param: "achromatic_tint_hue",
+        factor: RAD_2_DEG,
+        offset: 0.0,
+    },
+    Parameter {
+        control: "tint_purity",
         param: "achromatic_tint_purity",
         factor: 100.0,
         offset: 0.0,
@@ -133,21 +138,9 @@ static CONTROLS: [Control; 8] = [
     hue("blue_hue"),
     primary_purity("blue_purity"),
     // No soft range, so darktable steps it by 1° over the whole turn.
-    Control::number(
-        "achromatic_tint_hue",
-        (-180.0, 180.0),
-        1.0,
-        0.0,
-        Some(Unit::Degrees),
-    ),
+    Control::number("tint_hue", (-180.0, 180.0), 1.0, 0.0, Some(Unit::Degrees)),
     // 0 % to 99 %; darktable steps it by 0.1 % over its soft range of 0 % to 20 %.
-    Control::number(
-        "achromatic_tint_purity",
-        (0.0, 99.0),
-        0.1,
-        0.0,
-        Some(Unit::Percent),
-    ),
+    Control::number("tint_purity", (0.0, 99.0), 0.1, 0.0, Some(Unit::Percent)),
 ];
 
 /// A slider row as darktable's: one decimal, a plain track, filled.
@@ -178,8 +171,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 hue_row("blue_hue"),
                 purity_row("blue_purity"),
                 // The tint's hue spans the whole turn, as darktable sets it no soft range.
-                Row::Slider(slider("achromatic_tint_hue")),
-                Row::Slider(slider("achromatic_tint_purity").soft(0.0, 20.0)),
+                Row::Slider(slider("tint_hue")),
+                Row::Slider(slider("tint_purity").soft(0.0, 20.0)),
             ],
         }],
         before: &[],
@@ -234,7 +227,7 @@ const fn owns() -> [Owned; 8] {
     owns
 }
 
-impl ProcessingTool for RgbPrimaries {
+impl ProcessingTool for Primaries {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
     }
@@ -277,7 +270,7 @@ mod tests {
     use std::f32::consts::PI;
 
     use apertrust_operations::OPERATIONS;
-    use apertrust_operations::primaries::Primaries;
+    use apertrust_operations::primaries::Primaries as Kernel;
     use apertrust_plugin::{Kind, Operation};
 
     use super::*;
@@ -292,18 +285,18 @@ mod tests {
         for &(control, value) in set {
             values.set(control, ControlValue::Number(value));
         }
-        let values = values.off_defaults(&RgbPrimaries.defaults(&image));
-        RgbPrimaries.bind(&values, &image, &Base::new(OPERATIONS, &image))
+        let values = values.off_defaults(&Primaries.defaults(&image));
+        Primaries.bind(&values, &image, &Base::new(OPERATIONS, &image))
     }
 
     #[test]
     fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
         DEFINITION.check().unwrap();
-        let (accepted, rejected) = check::accept(&[&RgbPrimaries], OPERATIONS);
+        let (accepted, rejected) = check::accept(&[&Primaries], OPERATIONS);
         assert!(rejected.is_empty(), "{rejected:?}");
         assert_eq!(accepted.len(), 1);
         for image in [crate::testing::image(), ImageContext::full(8, 8)] {
-            let problems = check::sweep(&RgbPrimaries, OPERATIONS, &image);
+            let problems = check::sweep(&Primaries, OPERATIONS, &image);
             assert!(problems.is_empty(), "{problems:?}");
         }
     }
@@ -323,8 +316,8 @@ mod tests {
                 "green_purity",
                 "blue_hue",
                 "blue_purity",
-                "achromatic_tint_hue",
-                "achromatic_tint_purity",
+                "tint_hue",
+                "tint_purity",
             ]
         );
         let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
@@ -335,7 +328,7 @@ mod tests {
 
     #[test]
     fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
-        let schema = Primaries.schema();
+        let schema = Kernel.schema();
         let owned: Vec<&str> = OWNS.iter().map(|owned| owned.param).collect();
         let params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
         assert_eq!(owned.len(), params.len());
@@ -401,8 +394,8 @@ mod tests {
         hue("blue_hue"),
         purity("blue_purity"),
         // The tint's hue: no soft range.
-        DarktableSlider::new("achromatic_tint_hue", (-PI, PI), 1).shown_as(RAD_2_DEG, 0.0),
-        DarktableSlider::new("achromatic_tint_purity", (0.0, 0.99), 1)
+        DarktableSlider::new("tint_hue", (-PI, PI), 1).shown_as(RAD_2_DEG, 0.0),
+        DarktableSlider::new("tint_purity", (0.0, 0.99), 1)
             .shown_as(100.0, 0.0)
             .soft(0.0, 0.2),
     ];
@@ -410,7 +403,7 @@ mod tests {
     #[test]
     fn its_sliders_are_darktable_s() {
         let differences =
-            crate::testing::slider_differences(&RgbPrimaries, &DEFINITION.defaults(), &DARKTABLE);
+            crate::testing::slider_differences(&Primaries, &DEFINITION.defaults(), &DARKTABLE);
         assert!(differences.is_empty(), "{differences:#?}");
         // The factor and offset each shows are the ones its binding undoes.
         for p in &PARAMETERS {
@@ -428,11 +421,7 @@ mod tests {
     fn at_its_defaults_it_sets_nothing() {
         let image = crate::testing::image();
         let base = Base::new(OPERATIONS, &image);
-        assert!(
-            RgbPrimaries
-                .bind(&ToolValues::new(), &image, &base)
-                .is_empty()
-        );
+        assert!(Primaries.bind(&ToolValues::new(), &image, &base).is_empty());
         let defaults: Vec<(&str, f32)> = CONTROLS.iter().map(|c| (c.id, 0.0)).collect();
         assert!(bind(&defaults).is_empty());
     }
@@ -443,7 +432,7 @@ mod tests {
             ("red_hue", 9.5),
             ("green_purity", 23.5),
             ("blue_purity", -18.0),
-            ("achromatic_tint_purity", 13.4),
+            ("tint_purity", 13.4),
         ]);
         let value = |param: &str| {
             settings

@@ -82,7 +82,7 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// Raw black/white point, Highlight reconstruction, Demosaic, AgX and Output colour
 /// profile, in the Profile tab's order, Input colour profile among them after Demosaic;
 /// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
-/// balance RGB, Tone curve, which becomes RGB curve, Haze removal, then RGB primaries,
+/// balance RGB, Tone curve, which becomes RGB curve, Haze removal, then Primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
 /// in earlier builds, then Crop, then Tones, Apertrust's own (decision 131); the order
 /// the Tools panel shows them in is the app's (decision 38). The first pass's other tools
@@ -104,7 +104,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::colour_equalizer::ColourEqualizer,
     &processing::tone_curve::ToneCurve,
     &processing::haze_removal::HazeRemoval,
-    &processing::primaries::RgbPrimaries,
+    &processing::primaries::Primaries,
     &processing::grain::Grain,
     &processing::soften::Soften,
     &processing::vignetting::Vignetting,

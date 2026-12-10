@@ -186,7 +186,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] The tab ids `adjust`, `detail`, `geometry`, `effects` and `raw`, darktable's old ids read as unknown in the Default workspace, and the labels in British and American English, Ukrainian and Polish.
   - [x] Five tab icons, one colour in Lucide's style, drawn on the wireframe first.
   - [x] The test that held each tab's list to `OPERATIONS` reversed replaced by one holding the Default workspace's lists to decision 38's, each tool in exactly one tab.
-- [ ] Phase 2's tools are darktable's: raw black/white point, white balance, highlight reconstruction, demosaic, denoise (profiled), rotate and perspective, orientation, input colour profile, exposure, tone equalizer, colour calibration, RGB primaries, colour equalizer, colour balance RGB, AgX and output colour profile. Of these, left:
+- [ ] Phase 2's tools are darktable's: raw black/white point, white balance, highlight reconstruction, demosaic, denoise (profiled), rotate and perspective, orientation, input colour profile, exposure, tone equalizer, colour calibration, Primaries, colour equalizer, colour balance RGB, AgX and output colour profile. Of these, left:
   - [x] Input colour profile as a tool.
   - [ ] Colour equalizer as a tool (its processing is ported).
   - [ ] Rotate and perspective, ported.
@@ -218,7 +218,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.
   - [ ] 3. The move of both tools' processing from darktable's master at 19b8bd7bcd (decisions 3 and 27), its golden cases rendered by darktable's official nightly build of that commit, checked against 5.8.0 at its tag: the master darktable-cli in the harness; the applied white balance in the image context, read by colorin and highlight reconstruction; `temperature` version 5 with `late_correction`, "as shot to reference" gone; White balance off a plain skip; `channelmixerrgb` version 4 defaulting to "from the white balance module", with Temperature in 1-mired steps. All built (tasks 9 to 14) but the check against 5.8.0 at its tag. The paste rule comes with copy and paste.
   - [ ] 4. The page at the move: Light with its list (built) and Auto, no button bar, the Raw multipliers group with Prepare for Colour calibration (built), the handed-over state in both tools (built), Colour calibration's two tabs, Adaptation and Mixer (built), the Adaptation tab's order with "Following White balance" and Adaptation shown disabled, the Picker group (Neutral, Colour or Reference; built) in place of Area colour mapping, the two warnings with Fix and Show Tool (built), and White balance without a colour matrix and on a monochrome raw (built).
-- [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance, RGB primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
+- [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance, Primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
 - [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
   - [x] 2. The `Rocker` component and the section header's slot in place of the chevron, in `apertrust-ui`, with its snapshots.
@@ -379,7 +379,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 ### The rest of the migration
 
-- [x] Haze removal, RGB primaries and Soften (built ahead of this phase).
+- [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
 - [ ] RGB levels and RGB curve as tools (their processing is ported), the built Tone curve reshaped into RGB curve, with their pickers (79.12 and 79.13).
 - [ ] Sigmoid and Filmic RGB as tone mappers, one per edit (their processing is ported; decision 33).

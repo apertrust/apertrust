@@ -415,7 +415,7 @@ Tool: `colorequal` → `colour_equalizer`.
 | Saturation threshold | `threshold` | `saturation_threshold` |
 | Effect radius | `param_size` | `effect_radius` |
 
-#### RGB primaries
+#### Primaries
 
 Tool: `primaries`, unchanged (the tool is named Primaries, decision 0135).
 
