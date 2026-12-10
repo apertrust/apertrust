@@ -182,18 +182,12 @@ use window::{
 
 /// What the banner and `--version` list the app as built with.
 fn build(program: &apertrust_base::log::Program) -> Vec<apertrust_base::log::Item> {
-    let languages: Vec<&str> = Locale::ALL
-        .into_iter()
-        .filter(|l| offered(*l, cfg!(debug_assertions)))
-        .map(Locale::id)
-        .collect();
     vec![
         apertrust_base::log::wgpu(program, gpu::backends()),
         apertrust_base::log::egui(program),
         apertrust_base::log::rawler(program),
         apertrust_base::log::kernels(program),
         apertrust_base::log::accesskit(program),
-        apertrust_base::log::languages(&languages),
         apertrust_base::log::onnx_runtime(),
     ]
 }

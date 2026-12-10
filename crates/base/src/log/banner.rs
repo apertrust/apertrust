@@ -222,11 +222,6 @@ pub fn accesskit(program: &Program) -> Item {
     Item::package(program, "AccessKit", "accesskit").detail("screen readers")
 }
 
-/// The interface's languages, by their identifiers.
-pub fn languages(ids: &[&str]) -> Item {
-    Item::new("UI languages", ids.join(", "))
-}
-
 /// ONNX Runtime, which AI masks will load at run time (AGENTS.md, Rust, not C or C++).
 pub fn onnx_runtime() -> Item {
     Item::disabled("ONNX Runtime", "AI masks are not available yet")
@@ -424,7 +419,6 @@ mod tests {
             wgpu(&program, "Metal (Vulkan, DX12, GL not built for macOS)"),
             rawler(&program),
             kernels(&program),
-            languages(&["en-GB", "uk", "pl"]),
             onnx_runtime(),
         ];
         let text = banner(program, &build, "apertrust-cli -d all info B13A0729.CR2");
@@ -449,9 +443,8 @@ mod tests {
             lines[7].contains("- generated WGSL, checked with naga "),
             "{text}"
         );
-        assert_eq!(lines[8], "  UI languages           -> en-GB, uk, pl");
         assert_eq!(
-            lines[9],
+            lines[8],
             "  ONNX Runtime           -> DISABLED - AI masks are not available yet"
         );
         assert!(text.contains(&format!("See {REPOSITORY}/issues to report bugs.")));
