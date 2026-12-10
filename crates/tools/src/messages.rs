@@ -297,15 +297,11 @@ pub fn reference_options(
         .collect()
 }
 
-/// A last pick row's words ([`crate::Row::LastPick`], decision 88), every tool's: its
-/// label; its value, `$before` and `$after` the area's L and `$change` the change of the
-/// control with its unit, in the language's numbers; its tooltip; the clipped warning and
-/// its tooltip; and the short warning and its tooltip, `$control` the control's label,
-/// `$value` the end it is held at with its unit, `$reached` and `$target` the Ls.
-pub const LAST_PICK: [&str; 7] = [
-    "last-pick-label",
-    "last-pick-value",
-    "last-pick-promise",
+/// A pick warnings row's words ([`crate::Row::PickWarnings`], decision 88), every tool's:
+/// the clipped warning and its tooltip; and the short warning and its tooltip, `$control`
+/// the control's label, `$value` the end it is held at with its unit, `$reached` and
+/// `$target` the Ls the area reached and was to reach, in the language's numbers.
+pub const PICK_WARNINGS: [&str; 4] = [
     "pick-warning-clipped",
     "pick-warning-clipped-tip",
     "pick-warning-short",
@@ -643,8 +639,8 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
             Row::Guides => ids.extend(GUIDES.map(str::to_owned)),
             Row::Patches { .. } => ids.extend(PATCHES.map(str::to_owned)),
             Row::Reference { .. } => ids.extend(REFERENCE.map(str::to_owned)),
-            Row::LastPick { picker } => {
-                ids.extend(LAST_PICK.map(str::to_owned));
+            Row::PickWarnings { picker } => {
+                ids.extend(PICK_WARNINGS.map(str::to_owned));
                 ids.push(short_black(tool, picker));
             }
             _ => {}

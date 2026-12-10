@@ -205,8 +205,10 @@ pub enum DefinitionError {
     PickerSettings(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the reference row's picker {0} writes controls; a reference's picker only measures")]
     ReferenceWrites(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("a last pick row names {0}: no picker of the tool that writes controls, or one twice")]
-    LastPick(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error(
+        "a pick warnings row names {0}: no picker of the tool that writes controls, or one twice"
+    )]
+    PickWarnings(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the picker {0}'s words follow no choice setting of the tool")]
     WordsBy(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a row shows the picker {0}, which the tool lacks")]

@@ -188,7 +188,7 @@ impl ProcessingDefinition {
             BTreeSet::new(),
             BTreeSet::new(),
         );
-        let mut last_picks = BTreeSet::new();
+        let mut pick_warnings = BTreeSet::new();
         let mut readouts = BTreeSet::new();
         // The actions that run, which a context menu, the toolbar or a shortcut may name.
         let mut runnable = BTreeSet::new();
@@ -421,13 +421,13 @@ impl ProcessingDefinition {
                         return Err(DefinitionError::ReferenceWrites(picker));
                     }
                 }
-                // What it shows is what its picker wrote: one of the tool's that writes.
-                Row::LastPick { picker } => {
+                // What it warns of is what its picker wrote: one of the tool's that writes.
+                Row::PickWarnings { picker } => {
                     if !self.picker(picker).is_some_and(|p| !p.writes.is_empty()) {
-                        return Err(DefinitionError::LastPick(picker));
+                        return Err(DefinitionError::PickWarnings(picker));
                     }
-                    if !last_picks.insert(*picker) {
-                        return Err(DefinitionError::LastPick(picker));
+                    if !pick_warnings.insert(*picker) {
+                        return Err(DefinitionError::PickWarnings(picker));
                     }
                 }
                 Row::Computed(Computed { id, .. }) => {

@@ -2229,7 +2229,7 @@ fn exposure_s_picker_waits_for_a_reference_and_turns_off_when_it_goes() {
 }
 
 /// A tool picker's reading carries its operation's input's maximum, each channel's, which
-/// Exposure's pick reads clipped pixels by (decision 88), and the pick shows its Last pick.
+/// Exposure's pick reads clipped pixels by (decision 88), and the pick shows its patch.
 #[test]
 fn a_reading_carries_its_operation_s_input_maximum() {
     use apertrust_tools::processing::exposure::Exposure;
@@ -2258,7 +2258,7 @@ fn a_reading_carries_its_operation_s_input_maximum() {
         .rev()
         .find_map(|reading| reading.as_ref()?.tool.as_ref()?.picked.clone())
         .unwrap_or_else(|| panic!("a pick shown in {events:?}"));
-    assert!(shown.last.is_some(), "{shown:?}");
+    assert!(shown.patch.is_some(), "{shown:?}");
     remove(&path);
 }
 

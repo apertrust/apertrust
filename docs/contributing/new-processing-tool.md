@@ -445,7 +445,7 @@ Every row is a variant of `Row` in `crates/tools/src/definition/row.rs`:
 | `Setting(SettingRow)` | One of darktable's own settings for the tool, kept in the app's settings, never the edit | Colour calibration's checker, the tone equalizer's mask display |
 | `Line { start, readout, end }` | darktable's packed line: a start (none, a label, or a control) and end items (`End::Picker`, `End::Action`), drawn in three shapes for now: a label or a readout with picker buttons at its end; a control's reset label with icon action buttons that write it; one text action alone, drawn disabled until it runs (decision 107) | AgX's Auto tune levels and buttons, Orientation's rotate and flip, the tests' `testing::Sample` |
 | `Computed(Computed)` | A read-only number the operation computes | Exposure's computed EC |
-| `Reference`, `LastPick`, `Patches` | A kept reference, what the last pick did, a picker's input and target patches | Exposure's first two; `Patches` no tool yet |
+| `Reference`, `PickWarnings`, `Patches` | A kept reference, what went wrong with the last pick, a picker's input and target patches | Exposure's first two; `Patches` no tool yet |
 | `Guides` | darktable's guides toggle | Orientation |
 
 Each control appears in one row. A row darktable draws only in one mode goes inside a `When`; one parameter shown under two labels by mode has one row per mode.
@@ -468,7 +468,7 @@ rows: &[
                     .end(End::Picker("exposure")),
             ),
             // … Picker target, Lightness, Reference
-            Row::LastPick { picker: "exposure" },
+            Row::PickWarnings { picker: "exposure" },
         ],
     },
     Row::When {

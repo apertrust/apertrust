@@ -1461,15 +1461,15 @@ fn a_reference_row_names_a_picker_that_writes_nothing_and_two_settings() {
     );
 }
 
-/// A last pick row (decision 88) names a picker of the tool that writes controls, once;
+/// A pick warnings row (decision 88) names a picker of the tool that writes controls, once;
 /// it shows no control and no picker of its own.
 #[test]
-fn a_last_pick_row_names_a_picker_that_writes_once() {
+fn a_pick_warnings_row_names_a_picker_that_writes_once() {
     let quad = Row::Slider(Slider::new("contrast").end(End::Picker("level")));
-    let last = Row::LastPick { picker: "level" };
+    let last = Row::PickWarnings { picker: "level" };
     assert!(last.controls().is_empty() && last.pickers().next().is_none());
     assert_eq!(picking(&[LEVEL], &[quad.clone(), last.clone()]), Ok(()));
-    let wrong = Err(DefinitionError::LastPick("level"));
+    let wrong = Err(DefinitionError::PickWarnings("level"));
     assert_eq!(
         picking(&[LEVEL], &[quad.clone(), last.clone(), last.clone()]),
         wrong
@@ -1479,10 +1479,10 @@ fn a_last_pick_row_names_a_picker_that_writes_once() {
         ..LEVEL
     };
     assert_eq!(picking(&[shows], &[quad.clone(), last.clone()]), wrong);
-    let other = Row::LastPick { picker: "spot" };
+    let other = Row::PickWarnings { picker: "spot" };
     assert_eq!(
         picking(&[LEVEL], &[quad, other]),
-        Err(DefinitionError::LastPick("spot"))
+        Err(DefinitionError::PickWarnings("spot"))
     );
 }
 

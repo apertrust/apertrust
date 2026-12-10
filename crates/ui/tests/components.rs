@@ -4113,11 +4113,10 @@ fn a_choice_box_is_a_named_combo_box_whose_tooltip_holds_what_it_cuts() {
     harness.get_by_label("Folder: 2026-10 Lisbon");
 }
 
-/// Last pick's parts (decision 88): a readout of words of its own with two patches before
-/// them, heard as one label, its promise the tooltip; and a warning row, its words a label
-/// and its explanation the description and the tooltip, drawn in the warning colour.
+/// A warning row (decision 88), its words a label and its explanation the description and
+/// the tooltip, drawn in the warning colour.
 #[test]
-fn a_last_pick_readout_and_a_warning_row_say_what_they_show() {
+fn a_warning_row_says_what_it_shows() {
     let mut harness = harness()
         .with_size(egui::vec2(360.0, 80.0))
         .with_context_setup(|ctx| {
@@ -4127,11 +4126,6 @@ fn a_last_pick_readout_and_a_warning_row_say_what_they_show() {
         .build_ui(|ui| {
             WarningRow::new("The area has clipped pixels")
                 .tip("Its lightness reads low: pick an area with no clipped highlights")
-                .show(ui);
-            ReadoutRow::new("Last pick", None)
-                .text("■ L 41 % → ■ L 50 % · +0.55 EV")
-                .patches(&[egui::Color32::from_gray(98), egui::Color32::from_gray(119)])
-                .promise("The area picked, before and after, and the exposure it took")
                 .show(ui);
         });
     harness.run();
@@ -4155,28 +4149,9 @@ fn a_last_pick_readout_and_a_warning_row_say_what_they_show() {
             _ => false,
         });
     assert!(painted, "the warning in the warning colour");
-    let readout =
-        harness.get_by_role_and_label(Role::Label, "Last pick L 41 % → L 50 % · +0.55 EV");
-    let row = readout.rect();
-    // The two patches, in their colours, inside the row.
-    let patches = harness
-        .output()
-        .shapes
-        .iter()
-        .filter(|clipped| match &clipped.shape {
-            egui::Shape::Rect(shape) => {
-                row.contains_rect(shape.rect)
-                    && [98, 119]
-                        .map(egui::Color32::from_gray)
-                        .contains(&shape.fill)
-            }
-            _ => false,
-        })
-        .count();
-    assert_eq!(patches, 2);
-    harness.hover_at(row.center());
+    harness.hover_at(warning.rect().center());
     harness.run();
-    harness.get_by_label("The area picked, before and after, and the exposure it took");
+    harness.get_by_label("Its lightness reads low: pick an area with no clipped highlights");
 }
 
 /// A group's warning button, a problem that covers the whole group (decision 110): a button

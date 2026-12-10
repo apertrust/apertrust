@@ -131,24 +131,8 @@ pub struct Shown {
     /// sliders; the client keeps them in its settings.
     #[serde(deserialize_with = "apertrust_base::wire::id::pairs")]
     pub settings: Vec<(&'static str, ControlValue)>,
-    /// What the pick did, for a picker that writes controls and a tool that says so: its
-    /// Last pick (decision 88).
-    pub last: Option<LastPick>,
     /// What went wrong with the pick, each on its own (decision 88).
     pub warnings: PickWarnings,
-}
-
-/// What a pick did (decision 88), as Exposure's Last pick shows it, "L 41 % → L 50 % ·
-/// +0.55 EV": the area's L as it rendered before the pick and as it renders after, and
-/// the change of the control it set, in its unit.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct LastPick {
-    pub before: f32,
-    pub after: f32,
-    /// The change of the control the pick set: Exposure's, in EV.
-    pub exposure: f32,
-    /// The area as a grey of its L before and after.
-    pub patches: [Patch; 2],
 }
 
 /// The warnings a pick gave, independent (decision 88): an area of clipped pixels can also

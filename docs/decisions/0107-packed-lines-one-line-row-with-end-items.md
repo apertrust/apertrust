@@ -108,7 +108,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 - **darktable's Fit row for Rotate and perspective,** its buttons fitting whatever lines are drawn: a fit away from the lines it fits, and a second way to choose a direction beside the cursor already chosen. Each structure cursor's Apply fits its own.
 - **The photo's menu on a structure cursor's right-click,** with a Reset Lines item: two steps for darktable's one, while the cursor is plain to see, as for a picker's area ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)).
 - **Lens correction's three fields stacked, and RGB curve's pickers on a line under the tabs:** each departs from darktable's page with no gain, and Export's pixels line would stay a custom widget.
-- **Warnings in a channel under the header,** as Last pick's warning lines: the warning then sits away from the slider it is about, and a line of text in the panel, which only important warnings get.
+- **Warnings in a channel under the header,** as a pick's warning lines: the warning then sits away from the slider it is about, and a line of text in the panel, which only important warnings get.
 - **A colour setting now:** a new setting kind and a colour chooser for two settings that a fixed checkerboard serves.
 
 ## Consequences

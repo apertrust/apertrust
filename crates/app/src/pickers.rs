@@ -50,11 +50,11 @@ use apertrust_engine::picker::{DEFAULT_AREA, DEFAULT_POINT};
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region, Values,
 };
-use apertrust_tools::pick::{LastPick, PRESSED, Patch, PickWarnings, Shown};
+use apertrust_tools::pick::{PRESSED, Patch, PickWarnings, Shown};
 use apertrust_tools::{
     ControlKind, PickerKind, ProcessingDefinition, ProcessingTool, Row, messages,
 };
-use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, ReadoutRow, keep_keys};
+use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, keep_keys};
 use apertrust_ui::i18n::Args;
 use apertrust_ui::overlay::{Labelled, Overlay, Point, Weight};
 use apertrust_ui::pointer::{self, Badge, Pointer, Side};
@@ -206,15 +206,15 @@ impl Mirror {
 /// What the tools' picks showed on the photo, darktable's `spot_RGB` and L readout: each
 /// tool's last input patch, for its panel's patches (`Row::Patches`), kept after its
 /// picker turns off until the tool's values change from outside a pick ([`Picked::sent`])
-/// or the photo closes, as darktable's `gui_update` zeroes `spot_RGB`; what its last pick
-/// did and its warnings, kept and taken away with it (decision 88); and the tool's settings
+/// or the photo closes, as darktable's `gui_update` zeroes `spot_RGB`; its last pick's
+/// warnings, kept and taken away with it (decision 88); and the tool's settings
 /// a pick measured, as a measure mode's target, handed to the app's settings once.
 #[derive(Debug, Default)]
 pub struct Picked {
     patches: BTreeMap<&'static str, Patch>,
-    /// What each tool's last pick did and its warnings, kept and taken away as its patch is
-    /// (decision 88).
-    lasts: BTreeMap<&'static str, (&'static str, LastPick, PickWarnings)>,
+    /// Each tool's last pick's warnings, with the picker that gave them, kept and taken away
+    /// as its patch is (decision 88).
+    warnings: BTreeMap<&'static str, (&'static str, PickWarnings)>,
     /// The latest pick shown of the tool whose picker is on: every reading after it
     /// carries it again, so its patch and the settings it measured are taken once.
     seen: Option<(&'static str, Shown)>,
@@ -231,7 +231,7 @@ impl Picked {
     pub const fn new() -> Picked {
         Picked {
             patches: BTreeMap::new(),
-            lasts: BTreeMap::new(),
+            warnings: BTreeMap::new(),
             seen: None,
             cleared: 0,
             cleared_tool: BTreeMap::new(),
@@ -276,17 +276,13 @@ impl Picked {
         {
             self.patches.insert(tool, patch);
         }
-        // A pick of the picker that gave the Last pick shown, with none of its own, as one
-        // toward L 0 that writes nothing, takes it away rather than leave an older one.
+        // A pick of the picker that gave the warnings shown, with none of its own, takes
+        // them away rather than leave older ones.
         if reading.through >= cleared {
-            match shown.last {
-                Some(last) => {
-                    self.lasts.insert(tool, (picker, last, shown.warnings));
-                }
-                None if self.lasts.get(tool).is_some_and(|(by, ..)| *by == picker) => {
-                    self.lasts.remove(tool);
-                }
-                None => {}
+            if shown.warnings != PickWarnings::default() {
+                self.warnings.insert(tool, (picker, shown.warnings));
+            } else if self.warnings.get(tool).is_some_and(|(by, _)| *by == picker) {
+                self.warnings.remove(tool);
             }
         }
         (!shown.settings.is_empty() && !refused).then(|| (tool, shown.settings.clone()))
@@ -304,11 +300,9 @@ impl Picked {
         self.patches.get(tool)
     }
 
-    /// What `tool`'s last pick did, and its warnings (decision 88).
-    pub fn last(&self, tool: &str) -> Option<(&LastPick, &PickWarnings)> {
-        self.lasts
-            .get(tool)
-            .map(|(_, last, warnings)| (last, warnings))
+    /// The warnings of `tool`'s last pick (decision 88).
+    pub fn warnings(&self, tool: &str) -> Option<&PickWarnings> {
+        self.warnings.get(tool).map(|(_, warnings)| warnings)
     }
 
     /// The photo is left: its patches with it.
@@ -353,12 +347,12 @@ impl Picked {
         match clears {
             Some(None) => {
                 self.patches.clear();
-                self.lasts.clear();
+                self.warnings.clear();
                 self.cleared = number;
             }
             Some(Some(tool)) => {
                 self.patches.remove(tool.as_str());
-                self.lasts.remove(tool.as_str());
+                self.warnings.remove(tool.as_str());
                 self.cleared_tool.insert(tool, number);
             }
             None => {}
@@ -703,44 +697,20 @@ pub fn by_setting(
     Some(words.text_with(&id, Some(&args)))
 }
 
-/// A last pick's words (decision 88, `Row::LastPick`): its readout, "■ L 41 % → ■ L 50 % ·
-/// +0.55 EV", each ■ where the row draws a patch, and its warning lines, each with its
-/// tooltip, the clipped one first.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LastPickWords {
-    pub label: String,
-    pub value: String,
-    pub promise: String,
-    pub warnings: Vec<(String, String)>,
-}
-
-impl LastPickWords {
-    /// What the live region says of it, once: its warnings, then the readout.
-    pub fn said(&self) -> String {
-        let mut lines: Vec<&str> = self
-            .warnings
-            .iter()
-            .map(|(text, _)| text.as_str())
-            .collect();
-        let readout = format!("{} {}", self.label, ReadoutRow::spoken(&self.value));
-        lines.push(&readout);
-        lines.join(". ")
-    }
-}
-
-/// The words of `picker`'s last pick `last` with its `warnings`, the control it set the
-/// picker's first write, its change and an end it was held at written with its unit in
-/// the language's numbers, the Ls whole. `None` for a picker of no tool's or one that
-/// writes nothing.
-pub fn last_pick_words(
+/// The words of `picker`'s last pick's `warnings`, each line with its tooltip, the clipped
+/// one first (decision 88, `Row::PickWarnings`): the control it set the picker's first
+/// write, the end it was held at written with its unit in the language's numbers, the Ls
+/// whole. None for a picker of no tool's or one that writes nothing.
+pub fn pick_warning_words(
     words: &Translator,
     definition: &ProcessingDefinition,
     picker: &apertrust_tools::Picker,
-    last: &LastPick,
     warnings: &PickWarnings,
-) -> Option<LastPickWords> {
+) -> Vec<(String, String)> {
     let tool = definition.tool.id;
-    let control = *picker.writes.first()?;
+    let Some(&control) = picker.writes.first() else {
+        return Vec::new();
+    };
     let unit = definition.control(control).and_then(|found| found.unit);
     let with_unit = |value: f32, decimals: usize| {
         let number = words.format_number(f64::from(value), decimals, true);
@@ -754,20 +724,7 @@ pub fn last_pick_words(
         }
     };
     let lightness = |l: f32| words.format_number(f64::from(l), 0, false);
-    let [
-        label,
-        value_id,
-        promise,
-        clipped,
-        clipped_tip,
-        short,
-        short_tip,
-    ] = messages::LAST_PICK;
-    let mut args = Args::new();
-    args.set("before", lightness(last.before));
-    args.set("after", lightness(last.after));
-    args.set("change", with_unit(last.exposure, 2));
-    let value = words.text_with(value_id, Some(&args));
+    let [clipped, clipped_tip, short, short_tip] = messages::PICK_WARNINGS;
     let mut lines = Vec::new();
     if warnings.clipped {
         lines.push((words.text(clipped), words.text(clipped_tip)));
@@ -785,12 +742,7 @@ pub fn last_pick_words(
         }
         lines.push((words.text_with(short, Some(&args)), tip));
     }
-    Some(LastPickWords {
-        label: words.text(label),
-        value,
-        promise: words.text(promise),
-        warnings: lines,
-    })
+    lines
 }
 
 /// The name a reference's photo shows by, "IMG_2041": its file's name without its
@@ -1817,9 +1769,10 @@ pub fn tool_values(picker: PhotoModeRef, values: &Values) -> Vec<(&'static str, 
         .unwrap_or_default()
 }
 
-/// What `reading` read out says: for a picker with a Last pick row, that row's words
-/// ([`LastPickWords::said`]); else each control its pick wrote that differs from `before`,
-/// with its value, or the frame's mean colour.
+/// What `reading` read out says: for a picker with a pick warnings row, its warnings first,
+/// then each control its pick wrote that differs from `before`, with its value, joined by
+/// ". " (decision 88); with no warning, the changed controls joined by ", "; with neither,
+/// the frame's mean colour.
 pub fn said(
     reading: &PickerReading,
     before: &[(&'static str, ControlValue)],
@@ -1827,29 +1780,29 @@ pub fn said(
     tools: &[&dyn ProcessingTool],
     words: &Translator,
 ) -> String {
-    // A picker with a Last pick row says that row's words, its warnings first (decision
-    // 88).
-    if let Some((definition, declared)) = declared(tools, reading.mode) {
-        let has_row = (definition.rows())
-            .any(|row| matches!(row, Row::LastPick { picker } if *picker == declared.id));
-        let picked = reading.tool.as_ref().and_then(|tool| tool.picked.as_ref());
-        if has_row
-            && let Some(shown) = picked
-            && let Some(last) = &shown.last
-            && let Some(said) = last_pick_words(words, definition, declared, last, &shown.warnings)
-        {
-            return said.said();
-        }
-    }
     let now = tool_values(reading.mode, values);
-    let changed: Vec<String> = declared(tools, reading.mode)
+    let declared = declared(tools, reading.mode);
+    let changed: Vec<String> = declared
         .map(|(definition, declared)| {
             let writes = declared.writes.iter().copied();
             changed_words(words, definition, writes, before, &now)
         })
         .unwrap_or_default();
-    if !changed.is_empty() {
-        return changed.join(", ");
+    // A picker with a pick warnings row says its warnings first (decision 88).
+    let mut lines = Vec::new();
+    if let Some((definition, declared)) = declared {
+        let has_row = (definition.rows())
+            .any(|row| matches!(row, Row::PickWarnings { picker } if *picker == declared.id));
+        let picked = reading.tool.as_ref().and_then(|tool| tool.picked.as_ref());
+        if has_row && let Some(shown) = picked {
+            let warned = pick_warning_words(words, definition, declared, &shown.warnings);
+            lines.extend(warned.into_iter().map(|(text, _)| text));
+        }
+    }
+    let warned = !lines.is_empty();
+    lines.extend(changed);
+    if !lines.is_empty() {
+        return lines.join(if warned { ". " } else { ", " });
     }
     let Some(frame) = reading.frame else {
         return String::new();
