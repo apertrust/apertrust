@@ -23,9 +23,9 @@ use egui::{Frame, RichText, Sense, Ui, vec2};
 use crate::components::{
     BatchBar, Browser, BrowserAction, ButtonState, CaptionStyle, CellRating, CellStatus,
     ColourLabel, ColourLabels, CursorWell, CursorWellAction, Customising, FileManager, Job,
-    JobFailure, JobMessage, JobPhase, Jobs, Margin, MenuButtonStyle, PhotoCaption, PhotoFrame,
-    SaveState, Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, ViewerBar,
-    ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
+    JobFailure, JobMessage, JobPhase, Jobs, Margin, MenuButtonStyle, Overlays, PhotoCaption,
+    PhotoFrame, SaveState, Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry,
+    ViewerBar, ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
 };
 use crate::i18n::Args;
 use crate::popup::{self, Answer, Entry, Item, Request, Submenu};
@@ -357,12 +357,12 @@ fn sample_jobs() -> Vec<Job> {
 /// button named in `ctx`'s language with its `.toolbar` word as its label, those
 /// `disabled` names drawn disabled: Browser, on, as the Browser at the left shows it
 /// (decision 37), Grid, off, Import…, Export…, Reset, Undo and Redo, which fold last, the
-/// cursors' well, the jobs and the save state between two flexible spaces, then Guides,
-/// Clipping warnings with its list, both overlays off, a space, Copy edit, Apply edit,
-/// Learn and Tools, on, as the Tools panel at the right shows it: the list
-/// `data/workspaces/default.toml` holds, as a test of the app's checks. Every button but
-/// Browser, Grid, Import…, Guides, Clipping warnings, Learn and Tools, the app's own, is a
-/// tool's item, Export's or History's, which folds first. The gallery and the design
+/// cursors' well, the jobs and the save state between two flexible spaces, then Guides, a
+/// space, Copy edit, Apply edit, Learn and Tools, on, as the Tools panel at the right shows
+/// it: the list `data/workspaces/default.toml` holds, as a test of the app's checks.
+/// Clipping warnings, placeable, is [`clipping`]'s. Every button but Browser, Grid, Import…,
+/// Guides, Learn and Tools, the app's own, is a tool's item, Export's or History's, which
+/// folds first. The gallery and the design
 /// system's tests draw it.
 pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEntry> {
     let words = crate::translator(ctx);
@@ -401,11 +401,6 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         ToolbarEntry::SaveState,
         ToolbarEntry::FlexibleSpace,
         button("guides", Icon::Guides),
-        ToolbarEntry::Button(clipping(
-            made("clipping", Icon::ClipWarnings),
-            &words,
-            [false; 2],
-        )),
         ToolbarEntry::Space,
         button("copy-edit", Icon::Copy),
         button("apply-edit", Icon::Apply),
@@ -604,8 +599,12 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         .toggles(
             Toggle::new(false, true),
             Toggle::new(demo.shell.proof, true),
-            Toggle::new(false, false),
         )
+        .overlays(overlays_button(
+            &crate::translator(&ctx),
+            demo.shell.overlays,
+            true,
+        ))
         .layers(true)
         .values(Some([142, 128, 113]))
         .zoom_enabled(true)
@@ -618,6 +617,24 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         match action {
             ViewerBarAction::ProofMargin => demo.shell.proof = !demo.shell.proof,
             ViewerBarAction::Zoom(zoom) => demo.shell.zoom = zoom,
+            ViewerBarAction::Overlays => {
+                // Hides what shows, else brings Guides back.
+                let any = demo.shell.overlays.contains(&true);
+                demo.shell.overlays = [!any, false, false];
+            }
+            ViewerBarAction::OverlaysItem(id) => {
+                let [guides, highlights, shadows] = &mut demo.shell.overlays;
+                match id {
+                    "guides" => *guides = !*guides,
+                    "clipping" => {
+                        let both = !(*highlights && *shadows);
+                        (*highlights, *shadows) = (both, both);
+                    }
+                    "clipping-highlights" => *highlights = !*highlights,
+                    "clipping-shadows" => *shadows = !*shadows,
+                    _ => demo.last = format!("Overlays: {id}"),
+                }
+            }
             other => demo.last = format!("Viewer bar: {other:?}"),
         }
     }
@@ -731,6 +748,86 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     }
 }
 
+/// The viewer bar's Overlays button (decision 133) as the app draws it, in the language of
+/// `words`: `on` says which of Guides and the highlight and shadow clipping warnings show,
+/// `enabled` whether a photo is live. Its list holds Guides, checked while on, its type
+/// (Rules of thirds in use) and its flip (None) under it, indented, a line, then Clipping
+/// warnings, checked while both show, with Highlights and Shadows under it.
+pub fn overlays_button(words: &crate::Translator, on: [bool; 3], enabled: bool) -> Overlays {
+    const TYPES: [&str; 10] = [
+        "guides-grid",
+        "guides-rules-of-thirds",
+        "guides-metering",
+        "guides-perspective",
+        "guides-diagonal-method",
+        "guides-harmonious-triangles",
+        "guides-golden-sections",
+        "guides-golden-spiral",
+        "guides-golden-spiral-sections",
+        "guides-golden-mean",
+    ];
+    const FLIPS: [&str; 4] = [
+        "guides-flip-none",
+        "guides-flip-horizontally",
+        "guides-flip-vertically",
+        "guides-flip-both",
+    ];
+    let [guides, highlights, shadows] = on;
+    let word = |id: &str| words.text(&format!("action-{id}"));
+    let radio = |ids: &[&str], chosen: &str| -> Vec<Entry> {
+        let item = |id: &&str| Item::new(*id, word(id)).radio(*id == chosen);
+        ids.iter().map(|id| item(id).into()).collect()
+    };
+    let named = |message: &str, variable: &str, chosen: &str| {
+        let mut args = Args::new();
+        args.set(variable, word(chosen));
+        words.text_with(message, Some(&args))
+    };
+    let entries = vec![
+        Item::new("guides", word("guides"))
+            .shortcut("G")
+            .checked(guides)
+            .into(),
+        Submenu::new(
+            "overlays-type",
+            named("overlays-type", "type", "guides-rules-of-thirds"),
+            radio(&TYPES, "guides-rules-of-thirds"),
+        )
+        .indented(1)
+        .into(),
+        Submenu::new(
+            "overlays-flip",
+            named("overlays-flip", "flip", "guides-flip-none"),
+            radio(&FLIPS, "guides-flip-none"),
+        )
+        .indented(1)
+        .into(),
+        Entry::Separator,
+        Item::new("clipping", word("clipping"))
+            .shortcut("J")
+            .checked(highlights && shadows)
+            .into(),
+        Item::new("clipping-highlights", word("clipping-highlights"))
+            .checked(highlights)
+            .indented(1)
+            .into(),
+        Item::new("clipping-shadows", word("clipping-shadows"))
+            .checked(shadows)
+            .indented(1)
+            .into(),
+    ];
+    let ids = (TYPES.iter().chain(&FLIPS))
+        .copied()
+        .chain([
+            "guides",
+            "clipping",
+            "clipping-highlights",
+            "clipping-shadows",
+        ])
+        .collect();
+    Overlays::new(on.contains(&true), enabled).list(entries, ids)
+}
+
 /// The shell's sample state: whether the menu button's menu is to open by itself
 /// ([`Gallery::with_menu_open`](super::Gallery::with_menu_open)), the viewer bar's toggles
 /// and scale, the Browser and its Select mode, and the cursors' well.
@@ -738,6 +835,8 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
 pub(super) struct ShellDemo {
     pub(super) open_menu: bool,
     proof: bool,
+    /// Whether Guides and the highlight and shadow clipping warnings show.
+    overlays: [bool; 3],
     zoom: Zoom,
     active: Option<usize>,
     selected: Vec<usize>,
@@ -753,6 +852,7 @@ impl Default for ShellDemo {
         ShellDemo {
             open_menu: false,
             proof: false,
+            overlays: [true, false, false],
             zoom: Zoom::Percent(400.0),
             active: Some(5),
             selected: vec![5, 6],

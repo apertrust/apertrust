@@ -2,11 +2,11 @@
 
 ## Context
 
-What is drawn over the photo without changing the edit has no one place. Guides is a Toolbar button with its own menu ([0092](0092-the-toolbar.md)); the clipping warnings, highlights and shadows, are a second Toolbar button with its own list, J and View › Clipping Warnings, and the Scopes section's corner toggles. Later overlays, the mask overlay and annotations among them, would each want a button of their own. The viewer bar's third photo toggle, Before and after, is a disabled placeholder until Phase 3. The viewer bar holds controls and no status ([0118](0118-notices-over-the-photo-states-where-they-live.md)), and the Toolbar is drawn from the workspace's list (92).
+What is drawn over the photo without changing the edit has no one place. Guides is a Toolbar button with its own menu ([0092](0092-the-toolbar.md)); the clipping warnings, highlights and shadows, are a second Toolbar button with its own list, J and View › Clipping Warnings, and the Scopes section's corner toggles. Later overlays, the mask overlay and annotations among them, would each want a button of their own. The viewer bar's third photo button had no use before Phase 3's Before and after, which belongs with the Toolbar's actions. The viewer bar holds controls and no status ([0118](0118-notices-over-the-photo-states-where-they-live.md)), and the Toolbar is drawn from the workspace's list (92).
 
 ## Decision
 
-**The viewer bar's third photo button is Overlays,** in the place Before and after held, after Show all selected photos and Proof margin, the Map toggle (later) immediately after it. Before and after moves to the Toolbar (planned). Planned, all of it.
+**The viewer bar's third photo button is Overlays,** in the place Before and after held, after Show all selected photos and Proof margin, the Map toggle (later) immediately after it. Before and after moves to the Toolbar (planned). The rest is built.
 
 **An overlay** is what is drawn over the photo to inform, never changing the edit and taking no press: today Guides, the highlight clipping warning and the shadow clipping warning, each with its own state as now (Guides for the run, the clipping warnings in settings' `[scopes]`). Later overlays join with their features (planned). A tool's controls on the photo are not overlays: the active picker's marks, an Adjust photo mode's marks and the guides it draws in its frame by its own setting (`AdjustDef::guides`, [0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)) stay its tool's.
 

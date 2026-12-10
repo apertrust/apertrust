@@ -92,6 +92,9 @@ pub struct Item {
     /// held, as macOS's alternate menu items are: its own id, words, state and tip. None
     /// for an item with none.
     pub alternate: Option<Box<Item>>,
+    /// How many levels its words are indented, under the line above it that it belongs to
+    /// (`NSMenuItem.indentationLevel` on the Mac): 0 for a line at the menu's edge.
+    pub indent: u8,
 }
 
 impl Item {
@@ -108,6 +111,7 @@ impl Item {
             alternate: None,
             detail: None,
             accessible_name: None,
+            indent: 0,
         }
     }
 
@@ -154,6 +158,12 @@ impl Item {
         self
     }
 
+    /// Indents its words `levels` levels, under the line above.
+    pub fn indented(mut self, levels: u8) -> Self {
+        self.indent = levels;
+        self
+    }
+
     /// Shows `item` in its place while Option (Alt) is held; its own alternate is never
     /// shown.
     pub fn alternate(mut self, item: Item) -> Self {
@@ -181,6 +191,8 @@ pub struct Submenu {
     /// top, the words are shown as given.
     pub text: String,
     pub entries: Vec<Entry>,
+    /// How many levels its words are indented, as [`Item::indent`].
+    pub indent: u8,
 }
 
 impl Submenu {
@@ -189,7 +201,14 @@ impl Submenu {
             id: id.into(),
             text: text.into(),
             entries,
+            indent: 0,
         }
+    }
+
+    /// Indents its words `levels` levels, under the line above.
+    pub fn indented(mut self, levels: u8) -> Self {
+        self.indent = levels;
+        self
     }
 
     /// Its access key, the letter after its `&`, if it has one.

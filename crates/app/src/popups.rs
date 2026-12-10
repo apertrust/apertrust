@@ -178,6 +178,7 @@ fn entries(lines: &[Entry], top: bool, space: &str) -> Vec<MenuEntry> {
                 tip: None,
                 keys: None,
                 alternate: None,
+                indent: 0,
             }),
             Entry::Submenu(submenu) => MenuEntry::Submenu {
                 title: if top {
@@ -185,6 +186,7 @@ fn entries(lines: &[Entry], top: bool, space: &str) -> Vec<MenuEntry> {
                 } else {
                     submenu.text.clone()
                 },
+                indent: submenu.indent,
                 entries: entries(&submenu.entries, false, space),
             },
         })
@@ -205,6 +207,7 @@ fn menu_item(item: &popup::Item, space: &str) -> MenuItem {
             .as_deref()
             .and_then(|keys| key_equivalent(keys, space)),
         alternate: (item.alternate.as_deref()).map(|other| Box::new(menu_item(other, space))),
+        indent: item.indent,
     }
 }
 
@@ -352,6 +355,7 @@ mod tests {
                     tip: None,
                     keys: None,
                     alternate: None,
+                    indent: 0,
                 }),
                 MenuEntry::Item(MenuItem {
                     id: "1".to_owned(),
@@ -361,6 +365,7 @@ mod tests {
                     tip: None,
                     keys: None,
                     alternate: None,
+                    indent: 0,
                 }),
                 MenuEntry::Item(MenuItem {
                     id: "2".to_owned(),
@@ -370,6 +375,7 @@ mod tests {
                     tip: Some("Coming in a later version".to_owned()),
                     keys: None,
                     alternate: None,
+                    indent: 0,
                 }),
             ]
         );
@@ -409,6 +415,7 @@ mod tests {
                 MenuEntry::Submenu {
                     // The access key's & taken out at the top, kept below it.
                     title: "File".to_owned(),
+                    indent: 0,
                     entries: vec![
                         MenuEntry::Item(MenuItem {
                             id: "open".to_owned(),
@@ -418,10 +425,12 @@ mod tests {
                             tip: None,
                             keys: Some(keys("o", true, false, false, false)),
                             alternate: None,
+                            indent: 0,
                         }),
                         MenuEntry::Separator,
                         MenuEntry::Submenu {
                             title: "Open &Recent".to_owned(),
+                            indent: 0,
                             entries: vec![],
                         },
                     ],
@@ -434,6 +443,7 @@ mod tests {
                     tip: None,
                     keys: None,
                     alternate: None,
+                    indent: 0,
                 }),
                 // Its alternate goes with it, for AppKit to show while Option is held.
                 MenuEntry::Item(MenuItem {
@@ -451,7 +461,9 @@ mod tests {
                         tip: Some("Drops".to_owned()),
                         keys: None,
                         alternate: None,
+                        indent: 0,
                     })),
+                    indent: 0,
                 }),
             ]
         );
@@ -474,6 +486,7 @@ mod tests {
                 tip: None,
                 keys: None,
                 alternate: None,
+                indent: 0,
             })]
         );
     }

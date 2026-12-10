@@ -148,11 +148,7 @@ fn opening_scene(folder: &crate::testing::settings::Folder) -> Harness<'static, 
                         .then(|| tr(ui.ctx(), "photo-rendering"));
                     let layer = tr(ui.ctx(), "layer-image");
                     ViewerBar::new(&layer, Zoom::Fit)
-                        .toggles(
-                            Toggle::new(false, false),
-                            Toggle::new(false, false),
-                            Toggle::new(false, false),
-                        )
+                        .toggles(Toggle::new(false, false), Toggle::new(false, false))
                         .status(rendering.as_deref())
                         .show(ui);
                     let slot = egui::Rect::from_min_max(ui.cursor().min, centre.max);

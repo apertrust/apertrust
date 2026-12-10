@@ -24,7 +24,7 @@ use apertrust_ui::components::{
     SaveState, Thumb, Toggle, Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry, ToolbarMenu,
     ViewerBar, ViewerBarAction, WellCursor, WellGroup, WellSetting, Zoom,
 };
-use apertrust_ui::gallery::toolbar_entries;
+use apertrust_ui::gallery::{clipping, toolbar_entries};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Icon, Locale, Theme, Translator};
 use egui::accesskit::{Action, Role};
@@ -82,7 +82,7 @@ fn toolbar(
 }
 
 /// The common actions' names, in the panel's order.
-const ACTIONS: [&str; 13] = [
+const ACTIONS: [&str; 12] = [
     "Browser",
     "Grid",
     "Import…",
@@ -91,7 +91,6 @@ const ACTIONS: [&str; 13] = [
     "Undo",
     "Redo",
     "Guides",
-    "Clipping warnings",
     "Copy edit",
     "Apply edit",
     "Learn: the Apertrust Guide",
@@ -124,7 +123,6 @@ fn the_toolbar_reports_its_actions_with(labels: bool) {
             ToolbarAction::Button("undo"),
             ToolbarAction::Button("redo"),
             ToolbarAction::Button("guides"),
-            ToolbarAction::Button("clipping"),
             ToolbarAction::Button("copy-edit"),
             ToolbarAction::Button("apply-edit"),
             ToolbarAction::Button("learn"),
@@ -229,22 +227,93 @@ fn the_actions_come_first_in_order_and_saved_last() {
     assert_eq!(rect("Export…").left() - rect("Import…").right(), 2.0);
     assert_eq!(rect("Reset").left() - rect("Export…").right(), 2.0);
     // The empty strip that moves the window, the save state in its middle, which shows
-    // nothing while saving works: no word, no tick; then Guides, Clipping warnings with its
-    // chevron right against it and, a group of their own 16 points on with no line, Copy
-    // edit and Apply edit at the end.
+    // nothing while saving works: no word, no tick; then Guides and, a group of their own 16
+    // points on with no line, Copy edit and Apply edit at the end.
     assert!(rect("Redo").right() < bar.center().x);
     assert!(rect("Guides").left() > bar.center().x);
-    assert_eq!(
-        rect("Clipping warnings").left() - rect("Guides").right(),
-        2.0
-    );
-    let chevron = rect("Clipping warnings options");
-    assert_eq!(chevron.left(), rect("Clipping warnings").right());
-    assert_eq!(rect("Copy edit").left() - chevron.right(), 16.0);
+    assert_eq!(rect("Copy edit").left() - rect("Guides").right(), 16.0);
     assert_eq!(rect("Apply edit").left() - rect("Copy edit").right(), 2.0);
     for word in ["Saved", "Saving…", "Not saved"] {
         assert!(harness.query_by_label(word).is_none(), "{word}");
     }
+}
+
+/// The default list with Clipping warnings placed after Guides, as a person may place it
+/// (it is out of the default list, decision 133), its chevron's list both overlays off.
+fn with_clipping(ctx: &egui::Context) -> Vec<ToolbarEntry> {
+    let words = Translator::new(Locale::EnGb);
+    let mut entries = toolbar_entries(ctx, &[]);
+    let guides = (entries.iter())
+        .position(|entry| matches!(entry, ToolbarEntry::Button(b) if b.name() == "Guides"))
+        .expect("Guides");
+    let face = ToolbarButton::new("clipping", Icon::ClipWarnings, "Clipping warnings")
+        .label("Clipping warnings");
+    let button = clipping(face, &words, [false; 2]);
+    entries.insert(guides + 1, ToolbarEntry::Button(button));
+    entries
+}
+
+/// Placed, Clipping warnings stands right of Guides with its chevron right against it and a
+/// group's space before Copy edit, is a hit area of the Toolbar on its face and on its
+/// chevron, and a right-click on either asks for the toolbar menu on its place in the list.
+#[test]
+fn a_placed_clipping_warnings_keeps_its_place_and_its_hit_areas() {
+    let mut harness = harness()
+        .with_size(egui::vec2(1200.0, 120.0))
+        .with_step_dt(1.0 / 60.0)
+        .with_context_setup(install)
+        .build_ui_state(
+            |ui, state: &mut (Vec<ToolbarAction>, Option<HitAreas>)| {
+                let bar = Toolbar::new()
+                    .entries(with_clipping(ui.ctx()))
+                    .saved(SaveState::Saved)
+                    .title_bar(true);
+                state.0.extend(bar.show(ui));
+                state.1 = HitAreas::drawn(ui.ctx());
+            },
+            (Vec::new(), None),
+        );
+    harness.run();
+    let rect = |harness: &Harness<'_, _>, name: &str| harness.get_by_label(name).rect();
+    let (guides, face, chevron, copy) = (
+        rect(&harness, "Guides"),
+        rect(&harness, "Clipping warnings"),
+        rect(&harness, "Clipping warnings options"),
+        rect(&harness, "Copy edit"),
+    );
+    assert_eq!(face.left() - guides.right(), 2.0);
+    assert_eq!(chevron.left(), face.right());
+    assert_eq!(copy.left() - chevron.right(), 16.0);
+    let areas = harness
+        .state()
+        .1
+        .clone()
+        .expect("kept as the title bar drew");
+    for name in ["Clipping warnings", "Clipping warnings options"] {
+        let area = rect(&harness, name).expand(5.0);
+        assert!(areas.controls.contains(&area), "{name}");
+    }
+    for name in ["Clipping warnings", "Clipping warnings options"] {
+        let at = rect(&harness, name).center();
+        harness.run_steps(30);
+        harness.hover_at(at);
+        for pressed in [true, false] {
+            harness.event(egui::Event::PointerButton {
+                pos: at,
+                button: PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        harness.run();
+    }
+    let asked: Vec<Option<usize>> = (harness.state().0.iter())
+        .map(|action| match action {
+            ToolbarAction::ContextMenu(menu) => menu.entry,
+            other => panic!("{other:?} is no toolbar menu"),
+        })
+        .collect();
+    assert_eq!(asked, [Some(13), Some(13)]);
 }
 
 #[test]
@@ -322,7 +391,6 @@ fn labels_stand_under_their_icons_in_a_taller_toolbar() {
         "action-undo",
         "action-redo",
         "action-guides",
-        "action-clipping",
         "action-copy-edit",
         "action-apply-edit",
         "action-learn",
@@ -478,7 +546,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
     wide.run();
     // Every action, with its word where labels are on; no ».
     let full = shown(&wide);
-    assert_eq!(full.len(), 13);
+    assert_eq!(full.len(), 12);
     let labelled = |width: f32| if labels { width > 32.0 } else { width == 32.0 };
     assert!(full.iter().all(|(_, w)| labelled(*w)), "{labels}: {full:?}");
     assert!(wide.query_by_label("More actions").is_none());
@@ -522,7 +590,6 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
             vec!["Copy edit"],
             vec!["Tools"],
             vec!["Learn: the Apertrust Guide"],
-            vec!["Clipping warnings"],
             vec!["Guides"],
             vec!["Reset"],
             vec!["Export…"],
@@ -852,7 +919,7 @@ fn a_narrowing_toolbar_always_leaves_room_to_move_the_window() {
                     };
                     let last_item = more.or(tools).expect("» or Tools");
                     assert_eq!(last_item.right(), edge, "{locale:?}, {width}, {saved:?}");
-                    // Guides, Clipping warnings, Copy edit, Apply edit, Learn and Tools, or », after
+                    // Guides, Copy edit, Apply edit, Learn and Tools, or », after
                     // the middle group.
                     let end = (shown.iter())
                         .filter(|rect| rect.left() >= middle.right())
@@ -901,23 +968,18 @@ fn fold_widths(locale: Locale, menu: Option<MenuButtonStyle>, labels: bool) -> [
             with_well(0, |well| bar.cursors(well).show(ui));
         });
     let words = Translator::new(locale);
-    let [browser, clipping, options, copy, more, undo, failed] = [
+    let [browser, guides, copy, more, undo, failed] = [
         "action-browser",
-        "action-clipping",
-        "toolbar-clipping-options",
+        "action-guides",
         "action-copy-edit",
         "toolbar-more",
         "action-undo",
         "status-not-saved",
     ]
     .map(|id| words.text(id));
-    // The room between Clipping warnings' end, its chevron's or, labelled, its face's, and
-    // Copy edit, the fixed space's, while both show.
+    // The room between Guides' end and Copy edit, the fixed space's, while both show.
     let space = |harness: &Harness<'_>| {
-        let face = harness.query_by_label(&clipping)?.rect();
-        let end = face
-            .right()
-            .max(harness.query_by_label(&options)?.rect().right());
+        let end = harness.query_by_label(&guides)?.rect().right();
         Some(harness.query_by_label(&copy)?.rect().left() - end)
     };
     let sign = 2.0 * Theme::default().spacing.s + Icon::Warning.size();
@@ -1086,32 +1148,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [1044, 1036, 1030, 540, 481, 423],
-            [828, 820, 814, 495, 461, 403],
+            [986, 978, 972, 540, 481, 423],
+            [783, 775, 769, 495, 461, 403],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [1169, 1161, 1155, 665, 606, 548],
-            [953, 945, 939, 620, 586, 528],
+            [1111, 1103, 1097, 665, 606, 548],
+            [908, 900, 894, 620, 586, 528],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [1158, 1150, 1144, 654, 595, 537],
-            [942, 934, 928, 609, 575, 517],
+            [1100, 1092, 1086, 654, 595, 537],
+            [897, 889, 883, 609, 575, 517],
         ),
         (
             Locale::Uk,
             None,
-            [1270, 1262, 1256, 625, 564, 480],
-            [855, 847, 841, 522, 488, 403],
+            [1199, 1191, 1185, 625, 564, 480],
+            [810, 802, 796, 522, 488, 403],
         ),
         (
             Locale::Pl,
             None,
-            [1238, 1230, 1224, 588, 506, 433],
-            [843, 835, 829, 510, 476, 403],
+            [1171, 1163, 1157, 588, 506, 433],
+            [798, 790, 784, 510, 476, 403],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -2013,15 +2075,14 @@ fn a_right_click_anywhere_asks_for_the_toolbar_menu_with_what_is_under_it() {
         right_click(&mut harness, empty);
         assert_eq!(menus_asked(&harness), vec![(None, empty, None)], "{on}");
         harness.state_mut().clear();
-        // The list's places: Clipping warnings' on its face and on its chevron alike.
+        // The list's places.
         let buttons = [
             ("Browser", 0),
             ("Import…", 2),
             ("Reset", 4),
             ("Undo", 5),
-            ("Clipping warnings", 13),
-            ("Clipping warnings options", 13),
-            ("Apply edit", 16),
+            ("Guides", 12),
+            ("Apply edit", 15),
         ];
         for (name, _) in buttons {
             let control = harness.get_by_label(name).rect().center();
@@ -2818,11 +2879,7 @@ fn viewer_bar_in(theme: Theme, size: egui::Vec2) -> Harness<'static, Photo> {
                 ui.painter()
                     .rect_filled(ui.ctx().content_rect(), 0.0, panel);
                 if let Some(action) = ViewerBar::new("Image", state.zoom)
-                    .toggles(
-                        Toggle::new(false, false),
-                        Toggle::new(state.proof, true),
-                        Toggle::new(false, true),
-                    )
+                    .toggles(Toggle::new(false, false), Toggle::new(state.proof, true))
                     .values(Some([142, 128, 113]))
                     .zoom_enabled(true)
                     .steps(state.steps.0, state.steps.1)
@@ -3492,11 +3549,7 @@ fn the_shell_at_full_width() {
                 .saved(SaveState::Saved)
                 .show(ui);
             ViewerBar::new("Image", Zoom::Fit)
-                .toggles(
-                    Toggle::new(false, true),
-                    Toggle::new(true, true),
-                    Toggle::new(false, true),
-                )
+                .toggles(Toggle::new(false, true), Toggle::new(true, true))
                 .layers(true)
                 .values(Some([142, 128, 113]))
                 .zoom_enabled(true)

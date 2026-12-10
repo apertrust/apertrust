@@ -123,31 +123,28 @@ fn a_long_press_on_a_tool_s_header_shows_its_tooltip_and_no_menu() {
 }
 
 /// A long press on a control with neither a menu nor a gesture of its own, the viewer
-/// bar's Before and after, shows its tooltip above the finger, kept after lifting until
+/// bar's Proof margin, shows its tooltip above the finger, kept after lifting until
 /// the next touch.
 #[test]
 fn a_long_press_on_a_control_with_neither_holds_its_tooltip_above_the_finger() {
     let mut harness = touch_bench();
-    let button = harness.get_by_role_and_label(Role::Button, "Before and after");
+    let button = harness.get_by_role_and_label(Role::Button, "Proof margin");
     let at = button.rect().center();
     long_press(&mut harness, at);
-    let tip = tip_at(&harness, "Before and after").expect("shown on the long press");
+    let tip = tip_at(&harness, "Proof margin").expect("shown on the long press");
     assert!(tip_shown(&harness));
     assert!(tip.bottom() < at.y, "above the finger: {tip:?} {at:?}");
     touch(&mut harness, TouchPhase::End, at);
     harness.run();
     assert!(
-        tip_at(&harness, "Before and after").is_some(),
+        tip_at(&harness, "Proof margin").is_some(),
         "kept after lifting"
     );
     assert!(harness.query_by_role(Role::Menu).is_none());
     let away = egui::pos2(at.x, at.y + 200.0);
     touch(&mut harness, TouchPhase::Start, away);
     harness.run();
-    assert!(
-        tip_at(&harness, "Before and after").is_none(),
-        "the next touch"
-    );
+    assert!(tip_at(&harness, "Proof margin").is_none(), "the next touch");
     touch(&mut harness, TouchPhase::End, away);
     harness.run();
 }

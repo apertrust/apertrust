@@ -45,6 +45,8 @@ pub enum MenuEntry {
     /// A submenu, its words and its lines.
     Submenu {
         title: String,
+        /// How many levels its title is indented (`NSMenuItem.indentationLevel`).
+        indent: u8,
         entries: Vec<MenuEntry>,
     },
 }
@@ -68,6 +70,8 @@ pub struct MenuItem {
     /// (`NSMenuItem.alternate`), answering with its own id; its own `keys` and alternate
     /// are not used: it takes the item's keys with Option added.
     pub alternate: Option<Box<MenuItem>>,
+    /// How many levels its title is indented (`NSMenuItem.indentationLevel`).
+    pub indent: u8,
 }
 
 /// A key equivalent as AppKit takes one.
@@ -326,10 +330,15 @@ mod macos {
                         line
                     }
                 }
-                MenuEntry::Submenu { title, entries } => {
+                MenuEntry::Submenu {
+                    title,
+                    indent,
+                    entries,
+                } => {
                     let title = NSString::from_str(title);
                     let line = NSMenuItem::new(mtm);
                     line.setTitle(&title);
+                    line.setIndentationLevel(isize::from(*indent));
                     let submenu = build(mtm, entries, target, ids, look);
                     submenu.setTitle(&title);
                     line.setSubmenu(Some(&submenu));
@@ -358,6 +367,7 @@ mod macos {
         unsafe { line.setTarget(Some(action)) };
         unsafe { line.setAction(Some(sel!(chosen:))) };
         line.setEnabled(item.enabled);
+        line.setIndentationLevel(isize::from(item.indent));
         line.setState(if item.on {
             NSControlStateValueOn
         } else {
@@ -416,6 +426,7 @@ mod tests {
                 tip: None,
                 keys: None,
                 alternate: alternate.map(Box::new),
+                indent: 0,
             })
         };
         let other = || match item("b", None) {

@@ -16,9 +16,9 @@
 
 //! Edit's thin bar over the photo, and the caption under it (`docs/gui.md`, The shell).
 //!
-//! On the left: the view toggles (every selected photo, the proof margin, before and
-//! after; the guides are the Toolbar's, decision 92), then the layer being edited and +
-//! for a new one. In the middle: the
+//! On the left: the view toggles (every selected photo, the proof margin), the Overlays
+//! split button (decision 133; [`Overlays`]), then the layer being edited and + for a new
+//! one. In the middle: the
 //! values under the cursor, or while a colour picker is on, which picker it is and how to
 //! use it (`docs/pickers.md`, On the photo). On the right: the zoom, one button showing
 //! the scale, which opens darktable's zoom menu (`src/libs/navigation.c`): Small, Fit and
@@ -37,6 +37,10 @@ use crate::Tip as _;
 use crate::i18n::Args;
 use crate::popup::{self, Entry, Item};
 use crate::{Icon, theme, touch, tr, translator};
+
+mod overlays;
+
+pub use overlays::Overlays;
 
 /// A view toggle's state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -81,7 +85,11 @@ pub fn percent_label(percent: f64) -> u32 {
 pub enum ViewerBarAction {
     ShowSelected,
     ProofMargin,
-    BeforeAfter,
+    /// The Overlays button's face: hide every overlay, bring back those hidden, or open the
+    /// list, as the app decides (decision 133).
+    Overlays,
+    /// An item chosen in the Overlays list: the id it was given ([`Overlays::list`]).
+    OverlaysItem(&'static str),
     /// Open the layer menu.
     Layers,
     NewLayer,
@@ -96,7 +104,7 @@ pub enum ViewerBarAction {
 pub struct ViewerBar<'a> {
     show_selected: Toggle,
     proof_margin: Toggle,
-    before_after: Toggle,
+    overlays: Overlays,
     layer: &'a str,
     layers: bool,
     values: Option<[u8; 3]>,
@@ -145,7 +153,7 @@ impl<'a> ViewerBar<'a> {
         ViewerBar {
             show_selected: Toggle::default(),
             proof_margin: Toggle::default(),
-            before_after: Toggle::default(),
+            overlays: Overlays::default(),
             layer,
             layers: false,
             values: None,
@@ -181,15 +189,15 @@ impl<'a> ViewerBar<'a> {
         self
     }
 
-    pub fn toggles(
-        mut self,
-        show_selected: Toggle,
-        proof_margin: Toggle,
-        before_after: Toggle,
-    ) -> Self {
+    pub fn toggles(mut self, show_selected: Toggle, proof_margin: Toggle) -> Self {
         self.show_selected = show_selected;
         self.proof_margin = proof_margin;
-        self.before_after = before_after;
+        self
+    }
+
+    /// The Overlays button after the toggles, its state and list (decision 133).
+    pub fn overlays(mut self, overlays: Overlays) -> Self {
+        self.overlays = overlays;
         self
     }
 
@@ -280,12 +288,6 @@ impl<'a> ViewerBar<'a> {
                             self.proof_margin,
                             ViewerBarAction::ProofMargin,
                         ),
-                        (
-                            Icon::BeforeAfter,
-                            "photo-before-after",
-                            self.before_after,
-                            ViewerBarAction::BeforeAfter,
-                        ),
                     ] {
                         if IconButton::new(icon, &tr(&ctx, id))
                             .toggled(toggle.on)
@@ -296,6 +298,9 @@ impl<'a> ViewerBar<'a> {
                         {
                             action = Some(done);
                         }
+                    }
+                    if let Some(done) = self.overlays.show(ui) {
+                        action = Some(done);
                     }
                     ui.add_space(t.spacing.m);
                     let mut args = Args::new();

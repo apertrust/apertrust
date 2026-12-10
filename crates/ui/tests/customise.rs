@@ -209,7 +209,6 @@ fn screen_readers_meet_a_list_box_of_options_and_done() {
             "Save state",
             "Flexible space",
             "Guides",
-            "Clipping warnings",
             "Space",
             "Copy edit",
             "Apply edit",
@@ -220,7 +219,7 @@ fn screen_readers_meet_a_list_box_of_options_and_done() {
     let undo = option(&harness, "Undo");
     // AccessKit's are zero-based, the size on the list box.
     assert_eq!(undo.accesskit_node().position_in_set(), Some(5));
-    assert_eq!(list.accesskit_node().size_of_set(), Some(19));
+    assert_eq!(list.accesskit_node().size_of_set(), Some(18));
     assert_eq!(undo.accesskit_node().is_selected(), Some(true));
     assert_eq!(
         option(&harness, "Redo").accesskit_node().is_selected(),
@@ -267,7 +266,7 @@ fn each_key_reports_its_edit() {
             None,
             Modifiers::NONE,
             Key::ArrowLeft,
-            ToolbarEdit::Select(18),
+            ToolbarEdit::Select(17),
         ),
         (
             Some(3),
@@ -282,7 +281,7 @@ fn each_key_reports_its_edit() {
             ToolbarEdit::Select(4),
         ),
         (Some(3), Modifiers::NONE, Key::Home, ToolbarEdit::Select(0)),
-        (Some(3), Modifiers::NONE, Key::End, ToolbarEdit::Select(18)),
+        (Some(3), Modifiers::NONE, Key::End, ToolbarEdit::Select(17)),
         (
             Some(3),
             Modifiers::ALT,
@@ -604,7 +603,6 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
         "Undo",
         "Redo",
         "Guides",
-        "Clipping warnings",
     ]
     .iter())
     .chain(&[
@@ -622,7 +620,7 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
     .collect();
     harness.state_mut().customised = true;
     harness.run();
-    assert_eq!(options(&harness).len(), 19);
+    assert_eq!(options(&harness).len(), 18);
     let marked: Vec<String> = (harness.query_all_by_role(Role::ListBoxOption))
         .filter(|node| {
             let description = node.accesskit_node().description();
@@ -643,7 +641,6 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
         "Undo",
         "Redo",
         "Guides",
-        "Clipping warnings",
         "Copy edit",
         "Apply edit",
         "Learn: the Apertrust Guide",

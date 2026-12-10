@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! A Toolbar button with a list beside it (`ToolbarButton::list`; `docs/gui.md`, An
-//! action's own list), as the app draws Clipping warnings: its face a toggle,
+//! action's own list), as the app draws Clipping warnings placed on it: its face a toggle,
 //! pressed while both overlays are on, and its chevron opening its list of each overlay
 //! alone, by the pointer, the keys and a tap in Touch mode; both disabled where the
 //! action cannot run; two focus stops with their names for screen readers; and the end of
@@ -25,8 +25,8 @@
 
 use apertrust_ui::components::{Toolbar, ToolbarAction, ToolbarButton, ToolbarEntry};
 use apertrust_ui::gallery::{clipping, toolbar_entries};
-use apertrust_ui::testing::{harness, tap};
-use apertrust_ui::{Builtin, Icon, Mode, Theme, translator};
+use apertrust_ui::testing::{press_at, tap, themed};
+use apertrust_ui::{Builtin, Icon, Mode, translator};
 use egui::accesskit::{HasPopup, Role, Toggled};
 use egui::{Key, Modifiers, PointerButton};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -54,7 +54,7 @@ impl Bench {
     }
 }
 
-/// The default Toolbar's end, Guides, Clipping warnings, a space, Copy edit and Apply edit,
+/// The default Toolbar's end with Clipping warnings placed after Guides, a space, Copy edit and Apply edit,
 /// with labels, Clipping warnings drawn from `bench`, in theme `which` and `mode`, `width`
 /// points wide, at `scale` pixels a point, on `os`.
 fn bar(
@@ -65,40 +65,29 @@ fn bar(
     scale: f32,
     os: egui::os::OperatingSystem,
 ) -> Harness<'static, Bench> {
-    harness()
-        .with_size(egui::vec2(width, 150.0))
-        .with_pixels_per_point(scale)
-        .with_os(os)
-        .with_context_setup(move |ctx| {
-            apertrust_ui::install(ctx, Theme::builtin(which));
-            apertrust_ui::set_mode(ctx, mode);
-        })
-        .build_ui_state(
-            |ui, bench: &mut Bench| {
-                let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
-                ui.painter()
-                    .rect_filled(ui.ctx().content_rect(), 0.0, panel);
-                let words = translator(ui.ctx());
-                let mut entries = toolbar_entries(ui.ctx(), &[]);
-                let end = (entries.iter())
-                    .rposition(|entry| *entry == ToolbarEntry::FlexibleSpace)
-                    .expect("a flexible space");
-                entries.drain(..=end);
-                for entry in &mut entries {
-                    if let ToolbarEntry::Button(button) = entry
-                        && button.id() == "clipping"
-                    {
-                        let face = ToolbarButton::new("clipping", Icon::ClipWarnings, FACE)
-                            .label(words.attribute("action-clipping", "toolbar").unwrap())
-                            .enabled(bench.enabled);
-                        *button = clipping(face, &words, bench.on);
-                    }
-                }
-                let bar = Toolbar::new().entries(entries).labels(true);
-                bench.reported.extend(bar.show(ui));
-            },
-            bench,
-        )
+    themed(which, mode, egui::vec2(width, 150.0), scale, os).build_ui_state(
+        |ui, bench: &mut Bench| {
+            let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
+            ui.painter()
+                .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+            let words = translator(ui.ctx());
+            let mut entries = toolbar_entries(ui.ctx(), &[]);
+            let end = (entries.iter())
+                .rposition(|entry| *entry == ToolbarEntry::FlexibleSpace)
+                .expect("a flexible space");
+            entries.drain(..=end);
+            // Placed after Guides, as a person may: Clipping warnings is out of the
+            // default list.
+            let face = ToolbarButton::new("clipping", Icon::ClipWarnings, FACE)
+                .label(words.attribute("action-clipping", "toolbar").unwrap())
+                .enabled(bench.enabled);
+            let button = ToolbarEntry::Button(clipping(face, &words, bench.on));
+            entries.insert(1, button);
+            let bar = Toolbar::new().entries(entries).labels(true);
+            bench.reported.extend(bar.show(ui));
+        },
+        bench,
+    )
 }
 
 /// [`bar`] in the dark theme, Standard, as on Linux, 400 points wide.
@@ -111,26 +100,6 @@ fn standard(bench: Bench) -> Harness<'static, Bench> {
         1.0,
         egui::os::OperatingSystem::Nix,
     )
-}
-
-/// A press of the pointer's `button` at `at` with `modifiers` held, and its release.
-fn press_at(
-    harness: &mut Harness<'_, Bench>,
-    at: egui::Pos2,
-    button: PointerButton,
-    modifiers: Modifiers,
-) {
-    harness.run_steps(30);
-    harness.hover_at(at);
-    for pressed in [true, false] {
-        harness.event(egui::Event::PointerButton {
-            pos: at,
-            button,
-            pressed,
-            modifiers,
-        });
-    }
-    harness.run();
 }
 
 fn toggled(harness: &Harness<'_, Bench>, name: &str) -> Option<Toggled> {
@@ -264,6 +233,10 @@ fn with_labels_the_chevron_stands_at_the_icon_s_right() {
             assert!(face.contains_rect(chevron), "{chevron:?}, {face:?}");
         } else {
             assert_eq!(chevron.left(), face.right(), "{chevron:?}, {face:?}");
+            assert!(
+                chevron.width() >= 44.0 && face.height() >= 44.0,
+                "{chevron:?}, {face:?}"
+            );
         }
     }
 }

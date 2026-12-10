@@ -144,6 +144,7 @@ mod touch_mode;
 mod touch_photo;
 mod touch_presses;
 mod undo_redo;
+mod viewer_overlays;
 mod window_frame;
 mod window_layout;
 mod window_place;

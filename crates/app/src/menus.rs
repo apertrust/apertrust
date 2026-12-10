@@ -64,7 +64,8 @@ pub use panel::{
     AddTool, TabItem, add_tool, layout_items, options, tab_bar, tool_added, tools_panel,
 };
 pub use toolbar::{
-    action_list, action_menu, add_words, customise, folded, held, list_entries, toolbar_added,
+    action_list, action_menu, add_words, customise, folded, held, list_entries, overlays_list,
+    toolbar_added,
 };
 
 /// What joins an Add Tool ▸ item's action and its tool in its id ([`add_tool`],

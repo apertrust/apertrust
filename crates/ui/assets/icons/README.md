@@ -32,7 +32,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `settings` | Lucide's `settings` |
 | `photos-selected`, `photos-selected-filled` | Lucide's `layout-grid` |
 | `proof-margin`, `proof-margin-filled` | Drawn for Apertrust: a photo inside a wide margin, the proof margin's |
-| `before-after`, `before-after-filled` | Lucide's `square-split-horizontal` |
+| `overlays`, `overlays-filled` | Lucide's `scan-eye`: the viewer bar's Overlays (decision 133), the filled form the eye filled while an overlay shows, its pupil cut out |
 | `grid`, `grid-filled` | Lucide's `grid-3x3` |
 | `guides` | Lucide's `frame`: the Toolbar's Guides (decision 92) |
 | `browser-left`, `browser-right`, `browser-bottom` and their filled forms | Lucide's `panel-left`, `panel-right` and `panel-bottom`: the Toolbar's Browser, at each Browser Position, three thumbnails in the Browser's strip, the filled forms the strip filled while it is shown, the thumbnails cut out |

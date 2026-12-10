@@ -26,7 +26,8 @@ use apertrust_engine::session::{Command, Frame, PhotoModeKind, PhotoModeRef};
 use apertrust_engine::view::{FramePlace, Placement};
 use apertrust_tools::{AdjustDef, PickerKind};
 use apertrust_ui::components::{
-    Margin, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar, ViewerBarAction,
+    Margin, Overlays, PhotoCaption, PhotoFrame, Placed, Toggle, ViewMarks, ViewerBar,
+    ViewerBarAction,
 };
 use apertrust_ui::overlay::Overlay;
 use apertrust_ui::pointer::{self, Pointer};
@@ -39,21 +40,24 @@ use crate::mirror::{self, PhotoState, Picture};
 use crate::photo_modes::adjust;
 use crate::{
     App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, crop, cursors, exposure, fade,
-    file_name, menus, photo_stop, pickers, rating, same_place, selection, view_only_notice,
-    viewport, zoom,
+    file_name, menus, overlays, photo_stop, pickers, rating, same_place, selection,
+    view_only_notice, viewport, zoom,
 };
 
 impl App {
     /// The viewer bar, the photo and its caption, in egui's order: the bar
     /// ([`App::viewer_bar`]), the photo with its zoom and pan ([`App::viewer_photo`]), then
     /// what is drawn over and round it ([`App::viewer_overlays`]). Returns the viewer bar's
-    /// rectangle, a region for F6, and the action a choice in its right-click menu runs.
-    /// `panel_resized`: the Tools panel's width or the Browser's rows changed this frame.
+    /// rectangle, a region for F6, and the actions to run: a choice in the viewer bar's
+    /// Overlays button or in the photo's right-click menu. `panel_resized`: the Tools
+    /// panel's width or the Browser's rows changed this frame; `state` is what the window's
+    /// controls are drawn from.
     pub fn viewer(
         &mut self,
         ui: &mut egui::Ui,
         panel_resized: bool,
-    ) -> (egui::Rect, Option<egui::Rect>, Option<ActionId>) {
+        state: &State,
+    ) -> (egui::Rect, Option<egui::Rect>, Vec<ActionId>) {
         ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
         // The photo's slot, everything under the viewer bar, first. The photo and its
         // caption are one block in it, inside the margin (`PhotoFrame`, `docs/gui.md`, The
@@ -108,7 +112,8 @@ impl App {
         if let Some(room) = self.shell.zoom.room {
             self.extent_before = Some(room.extent);
         }
-        let viewer_bar = self.viewer_bar(ui, top, open, now);
+        let mut run = Vec::new();
+        let viewer_bar = self.viewer_bar(ui, top, open, now, state, &mut run);
         let at = PhotoSlot {
             slot,
             block,
@@ -143,22 +148,22 @@ impl App {
         let view = self.shell.zoom.zoomed.view();
         self.view_sync.end(view, extent, open, now, send);
         self.carry_out(asked, ui.ctx());
-        (
-            viewer_bar,
-            stop_area,
-            self.background_menu(ui.ctx(), &background, photo_rect),
-        )
+        run.extend(self.background_menu(ui.ctx(), &background, photo_rect));
+        (viewer_bar, stop_area, run)
     }
 
     /// The viewer bar over the photo's slot, from `top`: its zoom, its toggles, the picker
     /// on, and Rendering… while the photo or its view is slow at `now`; the zoom and the
-    /// proof margin only on a photo `open` and live. Returns its rectangle.
+    /// proof margin and Overlays only on a photo `open` and live. Returns its rectangle; what
+    /// Overlays asks to run goes into `run`.
     fn viewer_bar(
         &mut self,
         ui: &mut egui::Ui,
         top: egui::Pos2,
         open: bool,
         now: Instant,
+        state: &State,
+        run: &mut Vec<ActionId>,
     ) -> egui::Rect {
         let layer = tr(ui.ctx(), "layer-image");
         // Rendering…, quietly, only once the photo is still not live a second after it was
@@ -217,8 +222,8 @@ impl App {
         .toggles(
             Toggle::new(false, false),
             Toggle::new(self.shell.proof_margin, open),
-            Toggle::new(false, false),
         )
+        .overlays(self.overlays_button(ui, open, state))
         .zoom_enabled(open)
         .steps(steps[0], steps[1])
         .status(rendering.as_deref());
@@ -240,9 +245,48 @@ impl App {
                 self.shell.choose_zoom(ui.ctx(), chosen);
                 ui.ctx().request_repaint();
             }
+            // The face hides every overlay, brings back those hidden or opens the list; an
+            // item of the list runs its own action (decision 133).
+            Some(ViewerBarAction::Overlays) => {
+                let showing = self.overlays_showing();
+                let words = translator(ui.ctx());
+                run.extend(self.shell.overlays.clicked(showing, &words));
+                ui.ctx().request_repaint();
+            }
+            Some(ViewerBarAction::OverlaysItem(id)) => {
+                run.extend(self.shell.registry.named(id).map(|action| action.id));
+            }
             Some(_) | None => {}
         }
+        // A hide or a bring-back, said politely, naming the overlays.
+        let at = egui::pos2(top.x, ui.cursor().top());
+        let said = self.shell.overlays.said();
+        components::announce(ui, egui::Id::unique("apertrust overlays said"), at, said);
         egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.cursor().top()))
+    }
+
+    /// Which overlays show: Guides and each clipping warning.
+    fn overlays_showing(&self) -> overlays::Shown {
+        overlays::Shown {
+            guides: self.shell.guides,
+            highlights: self.shell.scopes.highlight_clipping,
+            shadows: self.shell.scopes.shadow_clipping,
+        }
+    }
+
+    /// The viewer bar's Overlays button (decision 133): on while any overlay shows, enabled
+    /// while a photo is `open` and live, its list the registry's actions as View runs them,
+    /// opening by itself where a click found nothing to hide or bring back.
+    fn overlays_button(&mut self, ui: &egui::Ui, open: bool, state: &State) -> Overlays {
+        let words = translator(ui.ctx());
+        let bound = self.shell.bound();
+        let (entries, ids) = menus::overlays_list(bound, state, ui.ctx().os(), &words);
+        let on = self.overlays_showing().any();
+        let list = Overlays::new(on, open).list(entries, ids);
+        match self.shell.overlays.take_open_list() {
+            true => list.open_list(),
+            false => list,
+        }
     }
 
     /// The photo in its slot `at`: an opening photo's picture or its name, then the live
