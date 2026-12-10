@@ -489,8 +489,9 @@ fn computed_row(
 /// session reports the controls hold, or Custom, which the list never offers; the options
 /// this photo cannot have are listed disabled. After its own options come those the
 /// session reports the photo lists (decision 27), each by its label ([`listed_words`]),
-/// drawn disabled while the photo takes no edits. Choosing one applies it. It stores
-/// nothing, so it has no marker and no reset of its own.
+/// drawn disabled while the photo takes no edits, under the heading the session reports
+/// for them. Choosing one applies it. It stores nothing, so it has no marker and no reset
+/// of its own.
 ///
 /// An option that turns a picker on (`PresetRow::pickers`), White balance's From image
 /// area, asks for its picker as an area, as a press on its button would, and nothing while
@@ -570,6 +571,12 @@ fn preset_row(
         .enabled(!shown.available.is_empty() || (page.editable && !shown.listed.is_empty()));
     if !row.typed.is_empty() {
         chosen = chosen.typed(refused.as_deref());
+    }
+    // The words over the photo's listed options, as darktable's combobox section: the
+    // camera's maker and model over its presets; with none listed, nothing follows it, so
+    // it is left out.
+    if let Some(heading) = shown.heading.as_deref() {
+        chosen = chosen.heading_before(own, heading);
     }
     // Its end items, as a toggle row's (decision 107): Crop's frame's way up.
     let ends = page.end_words(ui.ctx(), end);

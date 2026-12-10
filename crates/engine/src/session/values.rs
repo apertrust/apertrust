@@ -508,6 +508,10 @@ impl Open {
                 .map(|row| {
                     let matching = tool.matching(row.id, &values, &image);
                     let listed = row.listed.then(|| tool.listed(row.id, &values, &image));
+                    let heading = (row.listed)
+                        .then(|| tool.listed_heading(row.id, &image))
+                        .flatten()
+                        .filter(|_| listed.as_ref().is_some_and(|listed| !listed.is_empty()));
                     // A row that says its own Custom, where no option matches.
                     let custom = (row.custom && matching.is_none())
                         .then(|| tool.custom(row.id, &values, &image))
@@ -521,6 +525,7 @@ impl Open {
                         preset: row.id,
                         matching,
                         listed: listed.unwrap_or_default(),
+                        heading,
                         custom,
                         available: row
                             .options
@@ -559,6 +564,7 @@ impl Open {
                         matching: None,
                         available: Vec::new(),
                         listed: Vec::new(),
+                        heading: None,
                         custom: None,
                     })
                     .collect()

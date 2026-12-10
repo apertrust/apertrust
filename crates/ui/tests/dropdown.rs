@@ -45,6 +45,8 @@ struct State {
     disabled: Vec<usize>,
     /// The option a separator comes before, if any.
     separator: Option<usize>,
+    /// The option a heading comes before, if any, and its words.
+    heading: Option<(usize, &'static str)>,
     /// Whether the list takes typed text, and the refusal of the text last typed.
     typed: Option<Option<&'static str>>,
 }
@@ -70,6 +72,9 @@ fn row_in(theme: Theme, style: ChoiceStyle) -> Harness<'static, State> {
                 if let Some(at) = state.separator {
                     choice = choice.separator_before(at);
                 }
+                if let Some((at, text)) = state.heading {
+                    choice = choice.heading_before(at, text);
+                }
                 if let Some(refused) = state.typed {
                     choice = choice.typed(refused);
                 }
@@ -87,6 +92,7 @@ fn row_in(theme: Theme, style: ChoiceStyle) -> Harness<'static, State> {
                 style,
                 disabled: vec![2],
                 separator: None,
+                heading: None,
                 typed: None,
             },
         );
@@ -607,6 +613,72 @@ fn the_arrows_pass_over_a_separator() {
     key(&mut harness, Key::ArrowDown);
     key(&mut harness, Key::Enter);
     assert_eq!(harness.state().reported, [ChoiceAction::Set(3)]);
+}
+
+/// A heading names the options after it, as darktable's combobox section: the arrows pass
+/// over it, both ways, a click on it chooses nothing and leaves the list open, and screen
+/// readers read it as a label, never focused.
+#[test]
+fn a_heading_is_skipped_by_the_keys_and_the_pointer() {
+    let mut harness = row(ChoiceStyle::Blended);
+    harness.state_mut().disabled.clear();
+    harness.state_mut().heading = Some((2, "Fujifilm X-T5"));
+    harness.run();
+    open(&mut harness);
+    let heading = harness.get_by_label("Fujifilm X-T5");
+    assert_eq!(heading.accesskit_node().role(), Role::Label);
+    assert!(!heading.accesskit_node().is_focused());
+    for expected in ["Black body", OPTIONS[2], "Custom", "Daylight"] {
+        key(&mut harness, Key::ArrowDown);
+        assert_eq!(focused(&harness), expected);
+    }
+    // Back up from the first option after it, over the heading to the one before.
+    key(&mut harness, Key::ArrowDown);
+    key(&mut harness, Key::ArrowDown);
+    assert_eq!(focused(&harness), OPTIONS[2]);
+    key(&mut harness, Key::ArrowUp);
+    assert_eq!(focused(&harness), "Black body");
+    // The pointer chooses nothing there, and the list stays open.
+    harness.get_by_label("Fujifilm X-T5").click();
+    harness.run();
+    assert!(is_open(&harness));
+    assert!(harness.state().reported.is_empty());
+    // The options keep their own indices: the one after the heading is the third.
+    harness.get_by_label(OPTIONS[2]).click();
+    harness.run();
+    assert_eq!(harness.state().reported, [ChoiceAction::Set(2)]);
+}
+
+/// A heading at an option with a separator goes after it, and a heading before an option
+/// the row does not have draws nothing.
+#[test]
+fn a_heading_follows_a_separator_at_its_option_and_needs_its_option() {
+    let mut harness = row(ChoiceStyle::Blended);
+    harness.state_mut().separator = Some(2);
+    harness.state_mut().heading = Some((2, "Fujifilm X-T5"));
+    harness.run();
+    open(&mut harness);
+    let separator = harness.get_by_role(Role::Splitter).rect();
+    let heading = harness.get_by_label("Fujifilm X-T5").rect();
+    let option = harness.get_by_label(OPTIONS[2]).rect();
+    assert!(separator.bottom() <= heading.top() + 0.5 && heading.bottom() <= option.top() + 0.5);
+    key(&mut harness, Key::Escape);
+    harness.state_mut().heading = Some((9, "Elsewhere"));
+    harness.run();
+    open(&mut harness);
+    assert!(harness.query_by_label("Elsewhere").is_none());
+}
+
+/// How a list with a heading looks: the words in the caption's size and the secondary text
+/// over the options they name. Reviewed by eye like the gallery's.
+#[test]
+fn a_list_with_a_heading_looks_as_darktable_s_combobox_section_does() {
+    let mut harness = row(ChoiceStyle::Blended);
+    harness.state_mut().disabled.clear();
+    harness.state_mut().heading = Some((2, "Fujifilm X-T5"));
+    harness.run();
+    open(&mut harness);
+    harness.snapshot("dropdown-heading");
 }
 
 /// A list of `Alpha`, whose alternate is `Beta`, and `Gamma`, opened at once, and its

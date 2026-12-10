@@ -1010,6 +1010,55 @@ fn a_preset_row_draws_its_listed_entries_after_its_own() {
     assert!(!harness.get_by_label(FINE).accesskit_node().is_disabled());
 }
 
+/// The photo's listed entries come under the heading the session reports for them, the
+/// camera's maker and model, after the row's own options: it is no option, and choosing
+/// an entry under it sends the entry's id as ever.
+#[test]
+fn a_preset_row_draws_the_heading_over_its_listed_entries() {
+    let mut harness = panel(&Sample, untouched(&Sample));
+    let camera = harness.state_mut().image.camera.as_mut().expect("a raw's");
+    camera.iso = 12800.0;
+    camera.make = "Fujifilm".to_owned();
+    camera.model = "X-T5".to_owned();
+    apertrust_ui::testing::set_messages(&harness.ctx, Locale::EnGb, FOUND_ISO);
+    harness.run();
+    open_look(&mut harness);
+    let heading = harness.get_by_label("Fujifilm X-T5");
+    assert_eq!(heading.accesskit_node().role(), Role::Label);
+    let own = harness.get_by_label(CAMERA).rect();
+    let first = harness.get_by_label("Found ISO 12,800").rect();
+    let heading = harness.get_by_label("Fujifilm X-T5").rect();
+    assert!(own.bottom() <= heading.top() + 0.5);
+    assert!(heading.bottom() <= first.top() + 0.5);
+    // A click on it chooses nothing; an entry under it applies as ever.
+    harness.get_by_label("Fujifilm X-T5").click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
+    harness.get_by_label(COARSE).click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::ApplyPreset {
+            tool: "sample",
+            preset: "look",
+            option: "profile-1".to_owned()
+        }]
+    );
+}
+
+/// A photo that lists nothing has no heading either, whatever its camera.
+#[test]
+fn a_row_that_lists_nothing_draws_no_heading() {
+    let mut harness = panel(&Sample, untouched(&Sample));
+    let camera = harness.state_mut().image.camera.as_mut().expect("a raw's");
+    camera.make = "Fujifilm".to_owned();
+    camera.model = "X-T5".to_owned();
+    harness.run();
+    open_look(&mut harness);
+    harness.get_by_label(GRAINY);
+    assert!(harness.query_by_label("Fujifilm X-T5").is_none());
+}
+
 #[test]
 fn a_message_label_takes_its_number_in_the_languages_format() {
     for (locale, words) in [

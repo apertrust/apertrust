@@ -372,7 +372,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 7 built, task 8 planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
 
 ```mermaid
 flowchart LR
@@ -412,11 +412,11 @@ flowchart LR
    - Deliver `PresetState::listed`, computed as the photo opens and after every change and guarded as `matching` is; `ApplyPreset` with a listed id, refusing one the photo does not list (`EditError::NotListed`).
    - Tests with `testing::Sample`.
    - Out of scope: the app, the CLI's `--preset`, White balance.
-7. **The panel.**
+7. **The panel.** Built.
    - Deliver:
      - built: the renderer drawing a preset row's own options, then `PresetState::listed`, a text label as given and a message label in the client's numbers;
      - built: `mirror::pending::Pending::show` following `listed` and `matching` on the values shown;
-     - `apertrust_ui::components::Choice`'s heading entry (darktable's combobox section: drawn left-aligned in the list, not selectable, skipped by the keys and the pointer, to AccessKit the label of the options after it), in the gallery and its snapshots, and the heading with the camera's maker and model from the `Photo`'s image context before the listed options.
+     - built: `apertrust_ui::components::Choice`'s heading entry (`heading_before`; darktable's combobox section: drawn left-aligned in the list, not selectable, skipped by the keys and the pointer, a label to AccessKit), in the gallery and its snapshots (`dropdown-heading`), and the heading with the camera's maker and model before the listed options, from `ProcessingTool::listed_heading` on the photo's image context, reported as `PresetState::heading` and drawn by the preset row.
    - Out of scope: White balance's data.
 8. **White balance's camera presets.**
    - Deliver `CAMERA_PRESETS`, the `preset` control's options, the operation's `preset` gaining `camera` with the binding writing it, Settings' `camera`, `options("preset")`, `listed`, `preset` for a camera preset, `matching` as [above](#the-cameras-presets), the words in three languages.

@@ -60,6 +60,13 @@ fn preset_state_lists_the_photos_entries_as_it_opens() {
     let opened = driven.open(&path);
     let look = look(values(&opened));
     assert_eq!(look.listed, sample_listed(1600, 0.0));
+    // Over them, the heading the tool gives, which the photo's camera decides.
+    let camera = &driven.engine.open.as_ref().expect("open").image.camera;
+    let camera = camera.as_ref().expect("a raw's");
+    assert_eq!(
+        look.heading,
+        Some(format!("{} {}", camera.make, camera.model))
+    );
     // Its own options first, as ever.
     assert_eq!(look.available, ["untouched", "grainy"]);
     assert_eq!(look.matching.as_deref(), Some("untouched"));
@@ -68,6 +75,7 @@ fn preset_state_lists_the_photos_entries_as_it_opens() {
     let path = scratch("listed-none");
     let opened = driven.open(&path);
     assert!(self::look(values(&opened)).listed.is_empty());
+    assert_eq!(self::look(values(&opened)).heading, None);
     remove(&path);
 }
 
@@ -221,6 +229,7 @@ fn a_panicking_listed_lists_nothing_with_a_warning() {
         available: Vec::new(),
         listed: Vec::new(),
         custom: None,
+        heading: None,
     };
     assert_eq!(*look(values(&opened)), state);
     let events = driven.run([

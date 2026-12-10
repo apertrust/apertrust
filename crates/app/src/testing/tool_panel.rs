@@ -225,6 +225,9 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState, image: &ImageContext) -
                 Vec::new()
             },
             custom: None,
+            heading: (row.listed)
+                .then(|| tool.listed_heading(row.id, &image))
+                .flatten(),
         })
         .collect()
 }

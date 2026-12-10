@@ -493,6 +493,14 @@ impl ProcessingTool for Sample {
             .collect()
     }
 
+    /// Over what the look lists, the camera's maker and model, as darktable's combobox
+    /// section names the camera's presets: given for any raw, even one whose look lists
+    /// nothing, so the tests see the session and the panel leave it out there.
+    fn listed_heading(&self, preset: &str, image: &ImageContext) -> Option<String> {
+        let camera = image.camera.as_ref()?;
+        (preset == "look").then(|| format!("{} {}", camera.make, camera.model))
+    }
+
     fn view(&self, view: &str, values: &Controls, _: &ImageContext) -> Option<Vec<f32>> {
         (view == "pair").then(|| {
             let (grain, bias) = (values.number("grain"), values.number("bias"));

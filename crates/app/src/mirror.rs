@@ -1074,10 +1074,13 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             .preset_rows
             .iter()
             .map(|row| {
-                let (matching, listed) = catch_unwind(AssertUnwindSafe(|| {
+                let (matching, listed, heading) = catch_unwind(AssertUnwindSafe(|| {
                     let listed = row.listed.then(|| tool.listed(row.id, &defaults, &image));
                     let matching = tool.matching(row.id, &defaults, &image);
-                    (matching, listed.unwrap_or_default())
+                    let heading = (listed.as_ref())
+                        .filter(|listed| !listed.is_empty())
+                        .and_then(|_| tool.listed_heading(row.id, &image));
+                    (matching, listed.unwrap_or_default(), heading)
                 }))
                 .unwrap_or_default();
                 PresetState {
@@ -1086,6 +1089,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
                     available: Vec::new(),
                     listed,
                     custom: None,
+                    heading,
                 }
             })
             .collect();

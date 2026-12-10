@@ -396,6 +396,16 @@ pub trait ProcessingTool: Send + Sync {
         Vec::new()
     }
 
+    /// The words that head the options the preset row `preset` lists on this photo
+    /// ([`Self::listed`]), over them in the row's list, as darktable's combobox section
+    /// names the camera's presets `camera_maker camera_model`: shown as given, never
+    /// translated, and only where the row lists some. Pure, as [`Self::listed`] is, and
+    /// the same whatever the tool's values. `None`, as provided, for a list with no
+    /// heading.
+    fn listed_heading(&self, _preset: &str, _image: &ImageContext) -> Option<String> {
+        None
+    }
+
     /// The coordinates of the lossless view `view` while the tool's controls hold
     /// `values`, every control, the edit's over the defaults: one for each of the view's
     /// coordinates, in the definition's order, and `None` for a view the tool lacks

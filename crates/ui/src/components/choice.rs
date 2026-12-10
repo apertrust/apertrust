@@ -63,6 +63,9 @@
 //!   chosen, that tooltip is a line of the row's own and describes it to screen readers.
 //! - A separator may set the options after it apart, as Settings' CPU after the graphics
 //!   cards; the keys and the filter pass over it.
+//! - A heading may name the options after it, as darktable's combobox section does the
+//!   camera's presets: its words in the caption's size at the list's start, never chosen,
+//!   skipped by the keys and the pointer, read as a label by screen readers.
 //! - With no option chosen, the row shows a text of its own the list never offers: a
 //!   preset row's Custom while its controls hold none of its options (decision 2). It
 //!   counts towards the option's width, so the row keeps its layout whether it shows or
@@ -81,7 +84,7 @@ use super::{
     paint_keep_marker, truncated, under_pointer,
 };
 use crate::Tip as _;
-use crate::popup::{self, Answer, Item, Request};
+use crate::popup::{self, Answer, Entry, Item, Request};
 use crate::touch;
 use crate::{Icon, Theme, theme, translator};
 
@@ -138,6 +141,8 @@ pub struct Choice<'a> {
     unlisted: Option<(usize, &'a str)>,
     /// The option the list draws a separator before, by index.
     separator: Option<usize>,
+    /// The option the list draws a heading before, by index, and its words.
+    heading: Option<(usize, &'a str)>,
     /// What screen readers hear of the row besides its name and value.
     description: Option<&'a str>,
     /// The Boxed box's least width, so boxes in a column share one.
@@ -172,6 +177,7 @@ impl<'a> Choice<'a> {
             option_tips: &[],
             unlisted: None,
             separator: None,
+            heading: None,
             description: None,
             min_box: 0.0,
             wheel: Wheel::Off,
@@ -274,6 +280,16 @@ impl<'a> Choice<'a> {
     /// after it apart: Settings' CPU after the graphics cards.
     pub fn separator_before(mut self, option: usize) -> Self {
         self.separator = Some(option);
+        self
+    }
+
+    /// A heading in the list before the option `option`, by index, over the options after
+    /// it, as darktable's combobox section: White balance's Settings puts the camera's
+    /// maker and model over the camera's presets. `text` is shown as given. It is never
+    /// chosen, the keys and the pointer skip it, and screen readers read it as a label
+    /// ([`popup::Entry::Heading`]). One a row; before a separator's option it follows it.
+    pub fn heading_before(mut self, option: usize, text: &'a str) -> Self {
+        self.heading = Some((option, text));
         self
     }
 
@@ -385,8 +401,20 @@ impl<'a> Choice<'a> {
         if self.typed {
             request = request.typed();
         }
-        if let Some(at) = self.separator.filter(|at| *at < request.entries.len()) {
-            request.entries.insert(at, crate::popup::Entry::Separator);
+        // Each goes in before its option's own line, found by its id, so one at an option
+        // after the other's keeps its place: at one option, the separator then the heading.
+        let place = |request: &Request, option: usize| {
+            let id = option.to_string();
+            (request.entries.iter())
+                .position(|entry| matches!(entry, Entry::Item(item) if item.id == id))
+        };
+        if let Some(at) = self.separator.and_then(|option| place(&request, option)) {
+            request.entries.insert(at, Entry::Separator);
+        }
+        if let Some((at, text)) = self.heading
+            && let Some(at) = place(&request, at)
+        {
+            request.entries.insert(at, Entry::Heading(text.to_owned()));
         }
         request
     }

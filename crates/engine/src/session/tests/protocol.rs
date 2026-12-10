@@ -765,6 +765,7 @@ fn every_event() -> Vec<Event> {
                         },
                     }],
                     custom: None,
+                    heading: None,
                 }],
                 views: vec![CoordinateState {
                     view: "temperature",
