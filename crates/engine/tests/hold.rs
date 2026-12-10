@@ -358,7 +358,8 @@ fn detail_plan(
 ) -> Plan {
     let (source, _) = fitted.detail_source().expect("the viewport's source");
     let after = pipeline::detail_instances(instances, fitted.plan());
-    let (image, pipe) = (raw.image(), Pipe::Detail { region, scale });
+    let image = pipeline::detail_image(&raw.image(), fitted.plan());
+    let pipe = Pipe::Detail { region, scale };
     let desc = source.desc();
     match hold {
         Some(hold) => pipeline::plan_held(&after, &image, desc, pipe, &Limits::NONE, hold),

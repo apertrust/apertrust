@@ -248,9 +248,11 @@ async fn render_export(
     };
     let whole = pipeline::plan(instances, image, input.desc(), pipe, &limits)?;
     // The parts before the tiles and the first rounds' tiles leave colorout out, so every
-    // part is planned with the whole export's output profile (decision 26).
+    // part is planned with the whole export's output profile (decision 26), and those
+    // after temperature with what it applied (decision 27).
     let image = &ImageContext {
         output_profile: whole.image.output_profile,
+        applied_white_balance: whole.image.applied_white_balance,
         ..image.clone()
     };
     let (split, resampled) = split_at_size(&whole);

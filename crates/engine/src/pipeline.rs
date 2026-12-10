@@ -61,8 +61,8 @@ use plan::resolve;
 pub(crate) use plan::{AsRegion, from_source, geometries, geometries_from, input_profile, plan_as};
 pub use plan::{
     BUDGET, Buffer, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map, Pipe, Plan,
-    PlanError, PlannedOperation, Resample, WholeImage, Window, detail_instances, extent, plan,
-    plan_held,
+    PlanError, PlannedOperation, Resample, WholeImage, Window, detail_image, detail_instances,
+    extent, plan, plan_held,
 };
 #[cfg(test)]
 use regions::ViewportTile;

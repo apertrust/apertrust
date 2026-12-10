@@ -129,10 +129,6 @@ impl Operation for Highlights {
 
     /// darktable's `commit_params` and `_process_opposed` set-up: the clipping level of
     /// each colour, the late correction, and the masks' grid.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "darktable's commit_params and _process_opposed set-up, in their order"
-    )]
     fn prepare(
         &self,
         params: &ParamValues,
@@ -180,17 +176,10 @@ impl Operation for Highlights {
         let clip = params.float("clip") * OPPOSED_CLIP;
         let clips = [0, 1, 2].map(|c| clip * input.white_balance[c]);
         // The opposing averages weigh each colour by the late correction until colorin
-        // applies it.
-        let correction = camera
-            .filter(|_| input.late_correction)
-            .and_then(|camera| {
-                let matrix = camera.xyz_to_camera.as_ref()?;
-                Some(apertrust_color::late_correction(
-                    camera.white_balance.as_deref(),
-                    matrix,
-                ))
-            })
-            .unwrap_or([1.0; 3]);
+        // completes it: the camera's D65 coefficients over those temperature applied,
+        // where it ran (`dt_dev_wb_late_correction`, darktable's master at the commit
+        // decision 27 names).
+        let correction = image.applied_white_balance.late_correction_ratios();
 
         // `HighlightsParams` in the kernel.
         let mut bytes = Vec::with_capacity(208);
@@ -315,7 +304,7 @@ impl Operation for Highlights {
 
 #[cfg(test)]
 mod tests {
-    use apertrust_plugin::Camera;
+    use apertrust_plugin::{AppliedWhiteBalance, Camera};
 
     use super::*;
 
@@ -459,24 +448,37 @@ mod tests {
         );
     }
 
+    /// The late correction weighs the averages, the camera's D65 coefficients over those
+    /// temperature applied, whatever they are, and only where temperature ran and asks
+    /// for it (darktable's master, decision 27).
     #[test]
     fn the_late_correction_weighs_the_averages() {
-        let input = ImageDesc {
-            late_correction: true,
-            ..mosaic(62, 47)
-        };
-        let image = bayer();
-        let prepared = Highlights
-            .prepare(&SCHEMA.defaults(), &image, &input)
-            .unwrap();
-        let bytes = &prepared.passes[0].params;
+        let input = mosaic(62, 47);
+        let mut image = bayer();
         let camera = image.camera.as_ref().unwrap();
-        let expected = apertrust_color::late_correction(
-            camera.white_balance.as_deref(),
-            camera.xyz_to_camera.as_ref().unwrap(),
-        );
-        assert_eq!([12, 13, 14].map(|i| float(bytes, i)), expected);
+        let d65 = apertrust_color::daylight_multipliers(camera.xyz_to_camera.as_ref().unwrap());
+        image.applied_white_balance = AppliedWhiteBalance {
+            coefficients: [2.5, 1.0, 1.25],
+            d65,
+            late_correction: true,
+            camera_reference: false,
+            ran: true,
+        };
+        let correction = |image: &ImageContext| {
+            let prepared = Highlights
+                .prepare(&SCHEMA.defaults(), image, &input)
+                .unwrap();
+            [12, 13, 14].map(|i| float(&prepared.passes[0].params, i))
+        };
+        let expected = [d65[0] / 2.5, 1.0, d65[2] / 1.25].map(|v| v as f32);
+        assert_eq!(correction(&image), expected);
         assert_ne!(expected, [1.0; 3]);
+        for (late_correction, ran) in [(false, true), (true, false)] {
+            let mut image = image.clone();
+            image.applied_white_balance.late_correction = late_correction;
+            image.applied_white_balance.ran = ran;
+            assert_eq!(correction(&image), [1.0; 3]);
+        }
     }
 
     #[test]

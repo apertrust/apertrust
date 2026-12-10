@@ -23,8 +23,8 @@ use std::ops::Range;
 
 use apertrust_base::wire::Id;
 use apertrust_plugin::{
-    Format, ImageContext, ImageDesc, Kernel, NotPorted, Operation, OutputProfile, ParamError,
-    ParamValues, Pass, PipeKind, Resource, Slot, Stage,
+    AppliedWhiteBalance, Format, ImageContext, ImageDesc, Kernel, NotPorted, Operation,
+    OutputProfile, ParamError, ParamValues, Pass, PipeKind, Resource, Slot, Stage,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -918,6 +918,9 @@ fn planned(
             .slot
             .pipeline_order(&b.operation.manifest().slot)
     });
+    // What White balance applied, from every instance, those of the raw stage a detail
+    // leaves out too, as darktable's pipe keeps it (decision 27).
+    let applied_white_balance = applied_white_balance(&ordered, image)?;
     if let Pipe::Detail { scale, .. } = pipe {
         ordered = after_demosaic(ordered, &input, scale)?;
     }
@@ -949,6 +952,7 @@ fn planned(
     }
     let image = &ImageContext {
         output_profile,
+        applied_white_balance,
         ..bare
     };
     let at = Planning {
@@ -1144,6 +1148,16 @@ pub fn detail_instances<'a>(instances: &[Instance<'a>], fitted: &Plan) -> Vec<In
         .collect()
 }
 
+/// The context a detail over the source `fitted` keeps is planned with (decision 99),
+/// `image` the photo's: what White balance applied, the fitted plan's, since the
+/// detail's instances ([`detail_instances`]) start after temperature (decision 27).
+pub fn detail_image(image: &ImageContext, fitted: &Plan) -> ImageContext {
+    ImageContext {
+        applied_white_balance: fitted.image.applied_white_balance,
+        ..image.clone()
+    }
+}
+
 /// The pipe's output profile (decision 26): the last answer of the instances in
 /// pipeline order, each asked with its parameters, colorout from its `type`; `None`, the
 /// working profile, when none answers, as in a plan without colorout.
@@ -1157,6 +1171,24 @@ fn output_profile(
         profile = instance.operation.output_profile(&params).or(profile);
     }
     Ok(profile)
+}
+
+/// What White balance applied (decision 27), darktable's `pipe->wb`: the last answer of
+/// the instances in pipeline order, each asked with its parameters, temperature's; where
+/// none answers the context's own, neutral for a photo's and its whole plan's for a part
+/// of it planned after temperature, an export's tile or a detail's round.
+fn applied_white_balance(
+    ordered: &[&Instance],
+    image: &ImageContext,
+) -> Result<AppliedWhiteBalance, PlanError> {
+    let mut applied = image.applied_white_balance;
+    for instance in ordered {
+        let params = resolve(instance, image)?;
+        if let Some(answer) = instance.operation.applied_white_balance(&params, image) {
+            applied = answer;
+        }
+    }
+    Ok(applied)
 }
 
 /// The pipe's input profile (decision 26), darktable's `pipe->input_profile_info`: the
@@ -1225,12 +1257,14 @@ pub(crate) fn geometries_from(
 }
 
 /// An instance's parameters over its defaults for the image. The defaults never see the
-/// pipe's output profile, which is `prepare`'s alone (decision 26), so they are the
-/// same when the planner asks for the profile and when it prepares the instance.
+/// pipe's output profile (decision 26) or what White balance applied (decision 27), which
+/// are `prepare`'s alone, so they are the same when the planner asks for either and when
+/// it prepares the instance.
 pub(super) fn resolve(instance: &Instance, image: &ImageContext) -> Result<ParamValues, PlanError> {
     let operation = instance.operation;
     let image = ImageContext {
         output_profile: None,
+        applied_white_balance: AppliedWhiteBalance::NEUTRAL,
         ..image.clone()
     };
     operation

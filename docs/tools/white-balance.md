@@ -376,7 +376,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check, and task 9. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check, and tasks 9 and 10. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
 
 ```mermaid
 flowchart LR
@@ -432,7 +432,7 @@ flowchart LR
    - Tests: the version check refuses each darktable-cli as the other; a case's cache key differs between the two references; the harness's end-to-end check (`--ignored`) with both.
    - Files: `crates/golden/src/darktable.rs`, the case table, `raw-run`, `docs/testing.md`, AGENTS.md.
    - Out of scope: any case on master, the equivalences, the operations. Then a pull request to the agent kit: the `golden-tests` skill's second darktable-cli, and the `port-module` skill's source step for a port from a master commit.
-10. **The applied white balance in the image context** (decision 21).
+10. **The applied white balance in the image context** (built; decision 21).
     - Deliver: what White balance applied, carried past colorin as darktable's `pipe->wb`: the coefficients, the D65 ones, the late correction, Camera reference and whether White balance ran, computed from `temperature`'s parameters as `_wb_from_params` computes it. colorin completes the late correction as D65 over the applied coefficients, and only where White balance ran (`dt_dev_wb_late_correction`); highlight reconstruction's inpaint opposed correction the same. At `temperature` version 4 every state the tools reach renders as now; "as shot to reference" with coefficients other than the as-shot ones, which no tool's control writes but `Command::Set` and `SetTool` can, renders as master does.
     - Tests: for each version 4 preset at the as-shot coefficients, colorin's and highlight reconstruction's corrections exactly as now; one with other coefficients taking D65 over them; `raw-run` and `pipeline` unchanged on the corpus.
     - Files: `crates/plugin/src/image.rs` (the type), the engine's image context, `crates/op/temperature`, `crates/op/colorin`, `crates/op/highlights`, `docs/plugins.md`, the three port specs.

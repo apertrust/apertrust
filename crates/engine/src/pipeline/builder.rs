@@ -560,13 +560,10 @@ impl Builder {
             return Ok(());
         }
         // So does one that runs no pass and moves no pixel but changes only what later
-        // operations read of the image, handing that on: `temperature` at unit
-        // coefficients, as White balance off plans it, still asks colorin for its late
-        // correction, as darktable's disabled module does (decision 115).
+        // operations read of the image, handing that on.
         let published = ImageDesc {
             maximum: prepared.output.maximum,
             white_balance: prepared.output.white_balance,
-            late_correction: prepared.output.late_correction,
             ..input
         };
         if staged.is_none_or(|staged| !staged.geometry)
@@ -1903,14 +1900,7 @@ fn hash_desc(desc: &ImageDesc, hasher: &mut DefaultHasher) {
         Format::Mosaic => 1,
         Format::Rgba => 2,
     };
-    (
-        desc.width,
-        desc.height,
-        format,
-        desc.sensor_origin,
-        desc.late_correction,
-    )
-        .hash(hasher);
+    (desc.width, desc.height, format, desc.sensor_origin).hash(hasher);
     for value in desc.maximum.iter().chain(&desc.white_balance) {
         value.to_bits().hash(hasher);
     }

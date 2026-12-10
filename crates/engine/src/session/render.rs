@@ -610,7 +610,13 @@ impl Engine {
             Some(SessionError::Zoom(why))
         };
         let kept = open.viewport.detail.as_ref();
-        let (image, anticipate, device) = (&live, self.view.anticipate_move, &self.limits);
+        // Told what White balance applied, as the fitted plan is (decision 27).
+        let after_white_balance = pipeline::detail_image(&live, &plan);
+        let (image, anticipate, device) = (
+            &after_white_balance,
+            self.view.anticipate_move,
+            &self.limits,
+        );
         let instances = &bound.instances;
         let plan_detail = |fitted: &Plan| -> Result<Option<([u32; 4], f64, Plan)>, String> {
             let Some(placed) = &placed else {
@@ -705,7 +711,7 @@ impl Engine {
             let detail = Pipe::Detail { region, scale };
             let plan_at = |hold: pipeline::Hold| {
                 let hold = pipeline::Hold { scale, ..hold };
-                pipeline::plan_held(&after, &live, source, detail, &limits, hold)
+                pipeline::plan_held(&after, image, source, detail, &limits, hold)
             };
             let previous = (open.viewport.detail.as_ref()).map(|kept| kept.pipeline.plan());
             let holding = &mut open.viewport.detail_holding;

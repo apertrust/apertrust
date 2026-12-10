@@ -19,8 +19,8 @@
 
 use apertrust_color::{DngCalibration, Mat3, dng_light_source, dng_xyz_to_camera};
 use apertrust_plugin::{
-    Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    Pattern, PipeKind, SonyCorrection, WarpInterpolator, WhiteBalancePreset,
+    AppliedWhiteBalance, Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection,
+    OlympusCorrection, Pattern, PipeKind, SonyCorrection, WarpInterpolator, WhiteBalancePreset,
 };
 use apertrust_raw::{CfaColor, DngColor, Illuminant, Pixels, RawImage};
 
@@ -111,6 +111,8 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         photo_mode: None,
         // A tool's alone, which the session sets for the tool that reads it.
         stage: None,
+        // The planner's, from what the plan's temperature applies (decision 27).
+        applied_white_balance: AppliedWhiteBalance::NEUTRAL,
     }
 }
 

@@ -1540,8 +1540,7 @@ fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
         &mosaic,
     )
     .unwrap();
-    // What the plan of `edit` runs, and whether the image entering colorin asks for the
-    // late correction.
+    // What the plan of `edit` runs, and whether it leaves colorin the late correction.
     let planned = |edit: &Edit| -> (Vec<&'static str>, bool) {
         let instances = edit::instances(edit, OPERATIONS, TOOLS, &image)
             .all()
@@ -1555,8 +1554,8 @@ fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
         )
         .unwrap();
         let ids: Vec<&str> = plan.operations.iter().map(|op| op.id).collect();
-        let before = ids.iter().position(|id| *id == "colorin").unwrap() - 1;
-        (ids, plan.operations[before].output_desc.late_correction)
+        let late = plan.image.applied_white_balance.completes_late_correction();
+        (ids, late)
     };
     let (on, late) = planned(&Edit::default());
     assert!(on.contains(&TOOL) && late, "{on:?}");

@@ -103,14 +103,7 @@ pub fn hash_desc(desc: &ImageDesc, hasher: &mut DefaultHasher) {
         Format::Mosaic => 1,
         Format::Rgba => 2,
     };
-    (
-        desc.width,
-        desc.height,
-        format,
-        desc.sensor_origin,
-        desc.late_correction,
-    )
-        .hash(hasher);
+    (desc.width, desc.height, format, desc.sensor_origin).hash(hasher);
     for value in desc.maximum.iter().chain(&desc.white_balance) {
         value.to_bits().hash(hasher);
     }

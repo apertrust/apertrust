@@ -202,7 +202,7 @@ impl Scene for Raw {
         let (source, key) = fitted.detail_source().expect("the viewport's source, held");
         let instances = &pipeline::detail_instances(instances, fitted.plan());
         let pipe = Pipe::Detail { region, scale };
-        let image = self.image();
+        let image = pipeline::detail_image(&self.image(), fitted.plan());
         let planned = pipeline::plan(instances, &image, source.desc(), pipe, limits)?;
         let (plan, rounds) = results.plan(
             planned,
@@ -603,7 +603,7 @@ fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
         let fitted = scene.fitted(&gpu, &instances);
         let (source, key) = fitted.detail_source().expect("demosaic's image");
         let after = pipeline::detail_instances(&instances, fitted.plan());
-        let image = scene.image();
+        let image = pipeline::detail_image(&scene.image(), fitted.plan());
         let pipe = Pipe::Detail {
             region: [10, 10, 40, 30],
             scale: 1.0,

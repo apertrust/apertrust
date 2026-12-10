@@ -16,7 +16,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_color::daylight_multipliers;
-use apertrust_plugin::{Camera, Pattern};
+use apertrust_plugin::{AppliedWhiteBalance, Camera, Pattern};
 
 use super::*;
 
@@ -27,9 +27,18 @@ const XYZ_TO_SRGB: [[f32; 3]; 3] = [
     [0.055_643_4, -0.204_025_9, 1.057_225_2],
 ];
 
-/// A camera whose matrix is sRGB's.
+/// A camera whose matrix is sRGB's, white balanced at its as-shot coefficients, with
+/// the late correction left to colorin or not.
 fn raw(late_correction: bool) -> (ImageContext, ImageDesc) {
+    let applied_white_balance = AppliedWhiteBalance {
+        coefficients: [2.0, 1.0, 1.5],
+        d65: daylight_multipliers(&XYZ_TO_SRGB),
+        late_correction,
+        camera_reference: false,
+        ran: true,
+    };
     let image = ImageContext {
+        applied_white_balance,
         camera: Some(Camera {
             make: String::new(),
             model: String::new(),
@@ -68,7 +77,6 @@ fn raw(late_correction: bool) -> (ImageContext, ImageDesc) {
     let input = ImageDesc {
         maximum: [2.0, 1.0, 1.5],
         white_balance: [2.0, 1.0, 1.5],
-        late_correction,
         ..ImageDesc::rgba(8, 8)
     };
     (image, input)
@@ -277,11 +285,31 @@ fn the_late_correction_moves_to_the_cameras_d65_reference() {
     let expected = [daylight[0] / 2.0, 1.0, daylight[2] / 1.5].map(|v| v as f32);
     assert_eq!(correction, expected);
     let output = prepared.output;
-    assert!(!output.late_correction);
+    assert_eq!(output.white_balance, daylight.map(|v| v as f32));
     assert_eq!(
         output.maximum,
         [0, 1, 2].map(|c| input.maximum[c] * correction[c])
     );
+}
+
+/// darktable's master (decision 27): the late correction is D65 over the coefficients
+/// temperature applied, whatever they are, and only where temperature ran over the
+/// image (`dt_dev_wb_late_correction`).
+#[test]
+fn the_late_correction_is_d65_over_the_applied_coefficients_where_temperature_ran() {
+    let (mut image, input) = raw(true);
+    image.applied_white_balance.coefficients = [2.5, 1.0, 1.25];
+    let params = SCHEMA
+        .resolve_over(&Colorin.defaults(&image), &ParamValues::new())
+        .unwrap();
+    let (_, correction) = kernel(&Colorin.prepare(&params, &image, &input).unwrap());
+    let daylight = daylight_multipliers(&XYZ_TO_SRGB);
+    let expected = [daylight[0] / 2.5, 1.0, daylight[2] / 1.25].map(|v| v as f32);
+    assert_eq!(correction, expected);
+    image.applied_white_balance.ran = false;
+    let prepared = Colorin.prepare(&params, &image, &input).unwrap();
+    assert_eq!(kernel(&prepared).1, [1.0; 3]);
+    assert_eq!(prepared.output, input);
 }
 
 /// darktable's default is a DNG's embedded matrix where it has one, and the standard

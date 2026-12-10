@@ -16,7 +16,7 @@ Ported, inpaint opposed only. The kernel is `slang/highlights.slang` in `crates/
 - **Ported:** Bayer and X-Trans mosaics. The chrominance offset is a reduction (decision 15).
 - **Not ported:** the other methods, linear raws (sraw), four-colour sensors and monochrome raws, which return `NotPorted`.
 - **Checks:** it matches a restatement of darktable's CPU loops within 2e-6 relative on synthetic mosaics. It matches darktable itself on 29 of the 33 corpus mosaics, every one whose decoders and camera matrices agree (Results). Checked on one GPU, the Apple M4.
-- **Planned with White balance's move from darktable's master** at 19b8bd7bcd (decision 27; `docs/tools/white-balance.md`, Build, task 10): inpaint opposed's late correction and the clip thresholds from what temperature applied (`pipe->wb`), D65 over the applied coefficients and only where temperature ran. The module's other changes on master, version 5 and the inpaint opposed fixes, wait for 5.8.0.
+- **Following darktable's master** at 19b8bd7bcd, ahead of 5.8.0's tag (decision 27; `docs/tools/white-balance.md`, Build, task 10): inpaint opposed's late correction from what temperature applied (`pipe->wb`, the image context's `applied_white_balance`), D65 over the applied coefficients and only where temperature ran; the clip method's thresholds take the same, when it is ported. The module's other changes on master, version 5 and the inpaint opposed fixes, wait for 5.8.0.
 - **Tool:** Highlight reconstruction is built ([../tools/highlight-reconstruction.md](../tools/highlight-reconstruction.md); Tool binding notes).
 
 ## Purpose
@@ -60,7 +60,7 @@ Its default threshold is the lower of 1 and the DNG tag LinearResponseLimit (`re
 ## Setup on the CPU (`commit_params` and `_process_opposed`)
 
 - **Clipping levels:** `0.987 × clip × coefficient`, temperature's coefficient for each colour (`highlights_clip_magics`).
-- **Late correction:** with temperature's preset "as shot to reference", the opposing averages weigh each colour by the camera's D65 multipliers over its as-shot ones (`chr->D65coeffs / chr->as_shot`), the correction colorin applies later. Otherwise 1 (`apertrust-color::late_correction`).
+- **Late correction:** where temperature ran and asks for it, "as shot to reference" at version 4, the opposing averages weigh each colour by the camera's D65 multipliers over the coefficients temperature applied (`dt_dev_wb_get_rgb_correction`, darktable's master), the correction colorin completes later. Otherwise 1 (`AppliedWhiteBalance::late_correction_ratios`). darktable 5.6.2 divided by the as-shot coefficients whenever the preset asked: the same at the as-shot coefficients, but for their f32 rounding.
 - **The masks' grid:** a superpixel per 3×3 photosites, `width / 3` by `height / 3`. darktable allocates each mask with both sides rounded up to 8 and keeps six masks one after another.
 - **The colours:** a 6×6 tile of filter colours from the mosaic's corner, X-Trans's pattern or Bayer's repeated.
 
