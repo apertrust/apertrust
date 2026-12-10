@@ -19,7 +19,7 @@
 //! click or keys, or a hex typed, the warning button while what is typed is no colour, in
 //! Standard and Touch modes, read through AccessKit.
 
-use apertrust_ui::components::settings::{Picked, Swatch, Swatches};
+use apertrust_ui::components::settings::{Picked, SettingRow, Swatch, Swatches};
 use apertrust_ui::testing::harness;
 use apertrust_ui::theme::OFFERED_ACCENTS;
 use apertrust_ui::{Builtin, Locale, Mode, Theme, Translator, install};
@@ -209,6 +209,16 @@ fn each_swatch_is_a_radio_button_a_click_or_space_chooses_it() {
     assert_eq!(harness.state().picked[2], Picked::Default);
     assert_eq!(selected(&harness, "Theme default"), Some(Toggled::True));
     assert_eq!(hex(&harness), "#DC7028");
+    // Tab follows the line: from the field, first on it, to the first swatch.
+    harness.get_by_role_and_label(Role::TextInput, NAME).focus();
+    harness.run();
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(
+        harness
+            .get_by_role_and_label(Role::RadioButton, "Theme default")
+            .is_focused()
+    );
 }
 
 /// A fixed swatch chosen is checked, the default's not; the theme's own colour chosen as
@@ -317,48 +327,149 @@ fn escape_puts_the_colour_s_hex_back() {
     assert!(!warns(&harness));
 }
 
-/// Each swatch a box high and square, 24 points, 44 in Touch mode, `spacing.xs` apart, all
-/// six in the column, 260 points and 320 in Touch mode; the field the column wide under
-/// them.
+/// The hex field first, then the six swatches, a box high (24 points, 44 in Touch mode) and
+/// 4 points apart: on one line in the 260 points of Standard mode, the last at the column's
+/// end; on a second line under the field, from its start, where the column leaves the field
+/// less than its hex needs, as the 320 of Touch mode and a Standard column of 200.
 #[test]
-fn the_swatches_fit_the_column_in_standard_and_touch_modes() {
-    for (mode, column, side) in [(Mode::Standard, 260.0, 24.0), (Mode::Touch, 320.0, 44.0)] {
+fn the_swatches_follow_the_field_on_one_line_or_go_under_it_where_the_column_is_narrow() {
+    for (mode, column, side, wrapped) in [
+        (Mode::Standard, 260.0, 24.0, false),
+        (Mode::Standard, 200.0, 24.0, true),
+        (Mode::Touch, 320.0, 44.0, true),
+    ] {
         let harness = swatches(mode, column);
         let rects: Vec<egui::Rect> = std::iter::once(&DEFAULT)
             .chain(&SWATCHES)
             .map(|swatch| (harness.get_by_role_and_label(Role::RadioButton, swatch.name)).rect())
             .collect();
         let field = harness.get_by_role_and_label(Role::TextInput, NAME).rect();
-        assert_eq!(field.width(), column, "{mode:?}");
+        let case = format!("{mode:?} {column}");
+        assert_eq!(field.height(), side, "{case}");
         for rect in &rects {
-            assert_eq!(rect.size(), vec2(side, side), "{mode:?}");
-            assert!(rect.right() <= field.right(), "{mode:?}: {rect:?}");
-            assert!(rect.bottom() < field.top(), "{mode:?}: {rect:?}");
+            assert_eq!(rect.size(), vec2(side, side), "{case}: {rect:?}");
         }
         for pair in rects.windows(2) {
-            assert_eq!(pair[1].left() - pair[0].right(), 4.0, "{mode:?}");
+            let gap = pair[1].left() - pair[0].right();
+            assert!((gap - 4.0).abs() < 0.01, "{case}: {gap}");
+            assert_eq!(pair[0].top(), pair[1].top(), "{case}");
+        }
+        if wrapped {
+            // Under the field, from its start, which takes the line whole.
+            assert!((field.width() - column).abs() < 0.01, "{case}: {field:?}");
+            assert_eq!(rects[0].left(), field.left(), "{case}");
+            assert!(
+                (rects[0].top() - field.bottom() - 4.0).abs() < 0.01,
+                "{case}"
+            );
+            assert!(rects[5].right() <= field.right(), "{case}");
+        } else {
+            assert_eq!(field.left() + column, rects[5].right(), "{case}");
+            assert!(
+                (rects[0].center().y - field.center().y).abs() < 0.01,
+                "{case}"
+            );
+            assert!(rects[0].left() >= field.right() + 4.0, "{case}");
+            // Room for `#RRGGBB` after its square.
+            assert!(field.width() >= 80.0, "{case}: {field:?}");
         }
     }
 }
 
-/// The swatches with none chosen, the check on the default's, and a hex typed that is no
-/// colour, its warning beside the field, in the dark and light themes.
+/// The row in the dark and light themes and in Touch mode, none chosen with the check on
+/// the default's or a swatch chosen, and a hex typed that is no colour, its warning beside
+/// the field.
 #[test]
 fn the_swatches_look() {
     let mut results = egui_kittest::SnapshotResults::new();
-    for which in [Builtin::Dark, Builtin::Light] {
+    let cases = [
+        (
+            "settings-swatches-dark",
+            Builtin::Dark,
+            Mode::Standard,
+            None,
+            false,
+        ),
+        (
+            "settings-swatches-light",
+            Builtin::Light,
+            Mode::Standard,
+            Some(TEAL),
+            false,
+        ),
+        (
+            "settings-swatches-touch",
+            Builtin::Dark,
+            Mode::Touch,
+            Some(TEAL),
+            false,
+        ),
+        (
+            "settings-swatches-warning-dark",
+            Builtin::Dark,
+            Mode::Standard,
+            None,
+            true,
+        ),
+        (
+            "settings-swatches-warning-touch",
+            Builtin::Dark,
+            Mode::Touch,
+            None,
+            true,
+        ),
+    ];
+    for (name, which, mode, accent, warn) in cases {
+        let (column, height) = match mode {
+            Mode::Touch => (320.0, 200.0),
+            _ => (260.0, 100.0),
+        };
         let mut harness = harness()
-            .with_size(vec2(300.0, 150.0))
-            .with_context_setup(move |ctx| install(ctx, Theme::builtin(which)))
+            .with_size(vec2(column + 40.0, height))
+            .with_context_setup(move |ctx| {
+                install(ctx, Theme::builtin(which));
+                apertrust_ui::set_mode(ctx, mode);
+            })
             .build_ui_state(
-                |ui, state: &mut State| {
+                move |ui, state: &mut State| {
                     let panel = apertrust_ui::theme(ui.ctx()).colors.panel;
                     ui.painter()
                         .rect_filled(ui.ctx().content_rect(), 0.0, panel);
                     egui::Frame::new().inner_margin(20.0).show(ui, |ui| {
-                        ui.set_width(260.0);
+                        ui.set_width(column);
                         show(ui, state);
                     });
+                },
+                State {
+                    accent,
+                    picked: Vec::new(),
+                },
+            );
+        harness.run();
+        if warn {
+            type_and_leave(&mut harness, "#GG");
+        }
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+    results.unwrap();
+}
+
+/// In a settings row, the control keeps the theme's column, 260 points, 320 in Touch mode,
+/// and the swatches are squares as high as the field in either mode: one line in Standard
+/// mode, a second under the field in Touch mode.
+#[test]
+fn in_a_row_the_column_is_the_theme_s_and_the_swatches_are_as_high_as_the_field() {
+    for (mode, column, side) in [(Mode::Standard, 260.0, 24.0), (Mode::Touch, 320.0, 44.0)] {
+        let mut harness = harness()
+            .with_size(vec2(760.0, 220.0))
+            .with_context_setup(move |ctx| {
+                install(ctx, Theme::builtin(Builtin::Dark));
+                apertrust_ui::set_mode(ctx, mode);
+            })
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    SettingRow::new("accent", NAME).show(ui, |ui| show(ui, state));
                 },
                 State {
                     accent: None,
@@ -366,13 +477,28 @@ fn the_swatches_look() {
                 },
             );
         harness.run();
-        type_and_leave(&mut harness, "#GG");
-        let name = match which {
-            Builtin::Light => "settings-swatches-light",
-            _ => "settings-swatches-dark",
-        };
-        harness.snapshot(name);
-        results.extend_harness(&mut harness);
+        let field = harness.get_by_role_and_label(Role::TextInput, NAME).rect();
+        assert_eq!(field.height(), side, "{mode:?}");
+        let rects: Vec<egui::Rect> = std::iter::once(&DEFAULT)
+            .chain(&SWATCHES)
+            .map(|swatch| {
+                harness
+                    .get_by_role_and_label(Role::RadioButton, swatch.name)
+                    .rect()
+            })
+            .collect();
+        for rect in &rects {
+            assert_eq!(rect.size(), vec2(side, side), "{mode:?}: {rect:?}");
+        }
+        if mode == Mode::Touch {
+            // A second line, under the field, which takes the column whole.
+            assert_eq!(field.width(), column, "{mode:?}");
+            assert_eq!(rects[0].left(), field.left(), "{mode:?}");
+            assert!((rects[0].top() - field.bottom() - 4.0).abs() < 0.01);
+        } else {
+            // One line, the swatches ending the column.
+            assert_eq!(field.left() + column, rects[5].right(), "{mode:?}");
+            assert_eq!(rects[0].center().y, field.center().y, "{mode:?}");
+        }
     }
-    results.unwrap();
 }

@@ -15,13 +15,14 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The accent's row on General's Interface group, under Theme (`accent`; `docs/gui.md`,
-//! The accent's family): the design system's [`Swatches`] in place of a text's field,
-//! showing the accent the theme's family is made from, the one chosen or the theme's own.
-//! Its first swatch is the theme's own, Theme default, checked while none is chosen and
-//! choosing it resets the accent; the five of [`OFFERED_ACCENTS`] follow, each checked
-//! only while it is the accent chosen. A swatch, or a hex typed that reads as a colour,
-//! the theme's own too, sets the accent at once as `#RRGGBB`; the row's changed mark,
-//! there whenever an accent is chosen, resets it as Theme default does.
+//! The accent's family): the design system's [`Swatches`] in place of a text's field, on one
+//! line, two in Touch mode, the hex field first, showing the accent the theme's family is
+//! made from, the one chosen or the theme's own. Its first swatch is the theme's own, Theme
+//! default, checked while none is chosen and choosing it resets the accent; the five of
+//! [`OFFERED_ACCENTS`] follow, each checked only while it is the accent chosen. A swatch, or
+//! a hex typed that reads as a colour, the theme's own too, sets the accent at once as
+//! `#RRGGBB`; the row's changed mark, there whenever an accent is chosen, resets it as Theme
+//! default does.
 
 use apertrust_ui::components::settings::{Picked, Swatch, Swatches};
 use apertrust_ui::theme::{OFFERED_ACCENTS, write_rgb};
