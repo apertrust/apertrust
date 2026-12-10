@@ -38,7 +38,9 @@
 //! - **Temperature and Tint,** under the scene illuminant temp label: darktable's model of
 //!   the coefficients through the camera's colour matrix
 //!   (`apertrust_color::white_balance`), a lossless view of the three with two
-//!   coordinates, editing either writing them normalised to green 1.
+//!   coordinates, editing either writing them normalised to green 1. The page shows
+//!   darktable's tint ratio as `−100·ln(tint)`, 0 neutral and a plus towards magenta:
+//!   nothing is stored under it.
 //! - **Channel coefficients,** a collapsible group, closed at first: Red, Green and Blue.
 //!
 //! Each coefficient is its parameter as it is, and `preset` is shown by Settings alone. The
@@ -51,10 +53,10 @@
 //! setting `preset` to as shot, camera reference or as shot to reference writes the
 //! coefficients Settings' option writes, as `_preset_tune_callback` does
 //! ([`ProcessingTool::follow`]), so colorin's late correction runs only with "as shot to
-//! reference" and the as-shot coefficients. The button bar and the camera's presets with
-//! Finetune come later (`docs/tools/white-balance.md`, Gaps).
+//! reference" and the as-shot coefficients. The camera's presets come later, with no
+//! Finetune and no button bar (decision 27, `docs/tools/white-balance.md`).
 
-use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE, TINT_RANGE};
+use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE};
 use apertrust_plugin::{Camera, ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
@@ -117,9 +119,10 @@ static CONTROLS: [Control; 5] = [
     },
 ];
 
-/// Temperature and tint, darktable's `scale_k` and `scale_tint`: 1901 to 25000 K by 1 K,
-/// and 0.135 to 2.326 by 0.01, as `dt_bauhaus_slider_get_step` gives them over their
-/// ranges, a tint below 1 towards magenta and above towards green.
+/// Temperature and tint: darktable's `scale_k`, 1901 to 25000 K by 1 K, and the tint of
+/// Apertrust's page, darktable's `scale_tint` ratio, 0.135 to 2.326, shown as
+/// `−100·ln(tint)` ([`shown_tint`]): −84 to +200 by 1, 0 neutral, a plus towards magenta,
+/// where the ratio's below 1.
 static VIEWS: [View; 1] = [View {
     id: TEMPERATURE_TINT,
     controls: &COEFFICIENTS,
@@ -133,13 +136,18 @@ static VIEWS: [View; 1] = [View {
         },
         Coordinate {
             id: "tint",
-            min: TINT_RANGE.0 as f32,
-            max: TINT_RANGE.1 as f32,
-            step: 0.01,
+            min: TINT_SHOWN_MIN,
+            max: TINT_SHOWN_MAX,
+            step: 1.0,
             unit: None,
         },
     ],
 }];
+
+/// The tint shown at the ends of darktable's ratio, `−100·ln(0.135)` and `−100·ln(2.326)`,
+/// taken to the whole numbers inside: the ratio at either is within its range.
+const TINT_SHOWN_MIN: f32 = -84.0;
+const TINT_SHOWN_MAX: f32 = 200.0;
 
 /// A coefficient's row, with darktable's three digits.
 const fn coefficient_row(control: &'static str) -> Row {
@@ -147,8 +155,8 @@ const fn coefficient_row(control: &'static str) -> Row {
 }
 
 /// darktable's page, `gui_init`'s order: Settings, the scene illuminant temp label with
-/// temperature, no digits, and tint, three, then the channel coefficients' collapsible
-/// group. The button bar above Settings and Finetune after it are planned.
+/// temperature and tint, no digits, then the channel coefficients' collapsible
+/// group. There is no button bar and no Finetune (decision 27).
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "temperature",
@@ -165,7 +173,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     kind: GroupKind::Plain,
                     rows: &[
                         Row::Slider(Slider::new("temperature").decimals(0)),
-                        Row::Slider(Slider::new("tint").decimals(3)),
+                        Row::Slider(Slider::new("tint").decimals(0)),
                     ],
                 }),
                 Row::Group(Group {
@@ -202,7 +210,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         id: SETTINGS_ROW,
         options: &SETTINGS,
         controls: &["red", "green", "blue", "various", "preset"],
-        // From image area turns the picker on, its one place until the button bar comes.
+        // From image area turns the picker on, its one place.
         pickers: &[("spot", PICKER.id)],
         follows: false,
         typed: &[],
@@ -494,26 +502,26 @@ impl ProcessingTool for WhiteBalance {
     }
 
     /// Temperature and tint of the coefficients through the camera's matrix, darktable's
-    /// `_mul2temp` bisected to convergence; sRGB's matrix, darktable's for an image that is
-    /// not a raw, where the photo has none, the coordinates then unavailable.
+    /// `_mul2temp` bisected to convergence, the tint shown as `−100·ln(tint)`
+    /// (`shown_tint`); sRGB's matrix, darktable's for an image that is not a raw, where
+    /// the photo has none, the coordinates then unavailable.
     fn view(&self, view: &str, values: &Controls, image: &ImageContext) -> Option<Vec<f32>> {
         (view == TEMPERATURE_TINT).then(|| {
             let coefficients = COEFFICIENTS.map(|control| f64::from(values.number(control)));
-            matrices(image)
-                .temperature_tint(coefficients)
-                .map(|c| c as f32)
-                .to_vec()
+            let [temperature, tint] = matrices(image).temperature_tint(coefficients);
+            vec![temperature as f32, shown_tint(tint) as f32]
         })
     }
 
-    /// The coefficients a temperature and a tint give, normalised to green 1 as
+    /// The coefficients a temperature and a shown tint give, normalised to green 1 as
     /// `_temp_tint_callback` writes them: the view's inverse, but for the coefficients'
     /// scale, which the model drops.
     fn unview(&self, view: &str, coordinates: &[f32], image: &ImageContext) -> Option<Controls> {
-        let (TEMPERATURE_TINT, &[t, tint]) = (view, coordinates) else {
+        let (TEMPERATURE_TINT, &[t, shown]) = (view, coordinates) else {
             return None;
         };
-        let coefficients = matrices(image).coefficients(f64::from(t), f64::from(tint));
+        let tint = stored_tint(f64::from(shown));
+        let coefficients = matrices(image).coefficients(f64::from(t), tint);
         let mut values = Controls::new();
         for (control, value) in COEFFICIENTS.into_iter().zip(coefficients) {
             values.set(control, ControlValue::Number(value as f32));
@@ -576,6 +584,21 @@ fn label(values: &Controls, image: &ImageContext) -> u32 {
     } else {
         USER
     }
+}
+
+/// The tint the page shows for darktable's `tint` ratio: `−100·ln(tint)`, 0 for neutral,
+/// more magenta above it, a step of 1 about darktable's 0.01. A view of the ratio, which is
+/// all that is stored: [`stored_tint`] is its inverse. A ratio outside darktable's range,
+/// which coefficients the model cannot reach give (a negative one among them), shows at
+/// the range's end, as darktable's slider clamps it.
+fn shown_tint(tint: f64) -> f64 {
+    let (low, high) = apertrust_color::white_balance::TINT_RANGE;
+    -100.0 * tint.clamp(low, high).ln()
+}
+
+/// darktable's `tint` ratio for a tint the page shows ([`shown_tint`]'s inverse).
+fn stored_tint(shown: f64) -> f64 {
+    (-shown / 100.0).exp()
 }
 
 /// The camera of a colour raw, which darktable's white balance acts on.
