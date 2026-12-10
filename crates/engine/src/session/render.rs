@@ -237,9 +237,10 @@ impl Engine {
     /// and the frame is rendered again without it. `dragging` where it answers a batch of
     /// a gesture's changes alone, the gesture still under way: zoomed past Fit, a change
     /// that would rerun a whole-image round of the detail then leaves the detail pending
-    /// and renders the fitted frame alone (decision 99). At Fit, where the frame shown is
-    /// the fitted pipeline's of the plan it would render, as a change its view plans out
-    /// leaves it, nothing is rendered or published ([`Self::shown_current`]).
+    /// and renders the fitted frame alone (decision 99). Where the frame shown is the one it
+    /// would render, the fitted pipeline's of its plan and, zoomed, the detail's of its own,
+    /// as a change its view plans out leaves it, nothing is rendered or published
+    /// ([`Self::shown_current`]).
     ///
     /// Under `-d perf`, a frame's line follows its pipelines': its time, its passes' GPU
     /// time, its submissions and their summed wait for the submit gate (decision 112's
@@ -475,11 +476,11 @@ impl Engine {
     }
 
     /// Where the frame shown is the one a render would publish, the fitted frame of the
-    /// plan its pipeline rendered last (decision 12): what a frame published settles, with
-    /// none. It includes every change so far, which the history's merging times from and
-    /// the scopes count it as again; and it answers a `View` the render did not refuse
-    /// (decision 99). A stale frame is no such frame: [`Self::stale_frame`] renders it
-    /// again whatever (decision 87).
+    /// plan its pipeline rendered last (decision 12) and, zoomed, the detail's of its own
+    /// beside it (decision 99): what a frame published settles, with none. It includes every
+    /// change so far, which the history's merging times from and the scopes count it as
+    /// again; and it answers a `View` the render did not refuse (decision 99). A stale frame is
+    /// no such frame: [`Self::stale_frame`] renders it again whatever (decision 87).
     fn shown_current(&mut self) {
         let published = publish_time(
             #[cfg(test)]
@@ -963,6 +964,32 @@ impl Engine {
             // The detail, rendered where the edit, its region or its scale changed it;
             // else the one published, shown again.
             let detail_due = due(&detail, detail_fresh);
+            // The frame shown is this one already: the detail of this very plan at this region
+            // and scale, not pending, beside the fitted frame of its pipeline's plan, which went
+            // out as its overview, with no round to run and nothing for a tool's picker to
+            // measure, as a change the view plans out leaves it. Nothing is rendered or
+            // published, as at Fit. The fitted pipeline beside the detail never renders a
+            // slider drag's lower scale (decision 132), and a lowered frame shown is a fitted
+            // one, so the zoom shown differs and renders.
+            if !fitted_due
+                && !detail_due
+                && rounds.is_empty()
+                && probing.is_none()
+                && behind.is_none()
+                && shown == (Some((region, scale)), false)
+            {
+                open.viewport.detail = Some(Detail {
+                    pipeline: detail,
+                    results,
+                    display: detail_display,
+                    region,
+                    scale,
+                    shown: true,
+                    pending: false,
+                });
+                self.shown_current();
+                return Ok(None);
+            }
             let detail_next = if detail_due {
                 1 - detail_display.published
             } else {

@@ -20,10 +20,14 @@
 //! drag while Crop is off starting from the whole photo; a frame dragged far in one step
 //! moving whole, where a client's `Step` applies in order; a drag of the frame, or one
 //! given up, rendering nothing, while the photo mode turned off and Exposure's change
-//! render.
+//! render; and zoomed past Fit, a drag of the frame, with a pan inside the detail's margin
+//! too, rendering nothing, while Exposure's change, a pan past the margin, another scale
+//! and Fit render.
 
 use apertrust_tools::processing::crop::Crop;
 use photo_modes::{Mark, Shape, Style};
+
+use crate::view::{View, ViewScale};
 
 use super::*;
 
@@ -395,6 +399,16 @@ fn sides(marks: &[Mark]) -> (f32, f32) {
     (left, across.fold(f32::NEG_INFINITY, f32::max))
 }
 
+/// The frame among `events`.
+fn the_frame(events: &[Event]) -> &Frame {
+    (events.iter())
+        .find_map(|event| match event {
+            Event::Frame(frame) => Some(frame),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("a frame in {events:?}"))
+}
+
 /// A turn of `commands` that renders nothing, the frame shown the plan's already: no frame
 /// published and nothing submitted, its marks and values told all the same.
 fn unrendered(driven: &mut Driven, commands: impl IntoIterator<Item = Command>) -> Vec<Event> {
@@ -475,11 +489,7 @@ fn the_frame_turned_off_renders_the_crop() {
     let uncropped = values(&events).extent;
     let events = driven.run([Command::PhotoMode(PhotoModeCommand::Off)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    let frame = (events.iter()).find_map(|e| match e {
-        Event::Frame(frame) => Some(frame),
-        _ => None,
-    });
-    let frame = frame.unwrap_or_else(|| panic!("the cropped frame: {events:?}"));
+    let frame = the_frame(&events);
     // The left margin at 30% now: the window 70% of the photo's width.
     let cropped = values(&events).extent;
     assert_eq!(frame.place.extent, cropped);
@@ -553,4 +563,108 @@ fn quick_margin_changes_under_the_frame_merge_within_the_review_of_the_frame_sho
     at += REVIEW * 2;
     assert_eq!(left(at, 26.0), before + 2);
     remove(&path);
+}
+
+/// The view at `scale` round `centre`.
+fn view(scale: ViewScale, centre: [f32; 2]) -> Command {
+    Command::View(View { scale, centre })
+}
+
+/// A photo open with Crop, its left margin at 20%, its photo mode on and the view at 100%
+/// round the middle: the detail shown beside the fitted frame, its overview, and the
+/// photo's extent, uncropped.
+fn zoomed(name: &str) -> (PathBuf, Driven, [u32; 2]) {
+    let (path, mut driven, _) = cropped(name);
+    driven.run([frame_on()]);
+    let events = driven.run([view(ViewScale::Factor(1.0), [0.5, 0.5])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let frame = the_frame(&events);
+    assert_eq!(frame.place.scale, 1.0);
+    assert!(frame.overview.is_some(), "{events:?}");
+    (path, driven, frame.place.extent)
+}
+
+/// Zoomed past Fit, a drag of the frame changes neither the detail's plan nor the fitted
+/// one: each step of a move and its release render and publish nothing, the marks told at
+/// once, and the scopes asked with a step count the fitted frame shown.
+#[test]
+fn a_drag_of_the_frame_while_zoomed_renders_nothing() {
+    let (path, mut driven, _) = zoomed("crop-frame-zoomed-unrendered");
+    let before = steps(&driven);
+    for (to, done) in [
+        ([0.55, 0.5], false),
+        ([0.5, 0.5], false),
+        ([0.5, 0.5], true),
+    ] {
+        let events = unrendered(&mut driven, [drag([0.6, 0.5], to, false, done)]);
+        assert!(done || marks(&events).is_some(), "{events:?}");
+    }
+    assert_eq!(steps(&driven), before + 1);
+    // The count itself a submission: no frame came, so the one shown is counted.
+    let scopes = Command::Scopes(Some(Graphs::default()));
+    let events = driven.run([scopes, drag([0.5, 0.5], [0.45, 0.5], false, false)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!framed(&events), "{events:?}");
+    let readings = driven.readings();
+    let [reading] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    assert_eq!(reading.through, driven.engine.applied);
+    remove(&path);
+}
+
+/// Zoomed past Fit, a change that reaches a pass under the frame, Exposure's, after a drag
+/// of the frame that rendered nothing, renders the detail.
+#[test]
+fn an_edit_under_the_frame_while_zoomed_renders_the_detail() {
+    let (path, mut driven, _) = zoomed("crop-frame-zoomed-exposure");
+    unrendered(&mut driven, [drag([0.6, 0.5], [0.55, 0.5], false, true)]);
+    let turns = driven.gpu.gate.turns();
+    let brighter = Command::Set {
+        operation: "exposure".to_owned(),
+        param: "exposure".to_owned(),
+        value: Value::Float(1.0),
+    };
+    let events = driven.run([brighter]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let frame = the_frame(&events);
+    assert_eq!(frame.place.scale, 1.0);
+    assert!(!frame.detail_pending);
+    assert!(driven.gpu.gate.turns() > turns);
+    remove(&path);
+}
+
+/// Zoomed past Fit, a step of the frame's drag with a view in its batch: a pan inside the
+/// detail's margin at its scale publishes nothing, the view told; a pan past the margin,
+/// another scale and Fit render, at the scale each view renders at.
+#[test]
+fn a_pan_inside_the_margin_with_a_drag_step_publishes_nothing() {
+    let cases = [
+        ("inside", ViewScale::Factor(1.0), [0.45, 0.5], false),
+        ("past", ViewScale::Factor(1.0), [1.0, 0.5], true),
+        ("75", ViewScale::Factor(0.75), [0.5, 0.5], true),
+        ("fit", ViewScale::Fit, [0.5, 0.5], true),
+    ];
+    for (name, scale, centre, renders) in cases {
+        let (path, mut driven, extent) = zoomed(&format!("crop-frame-zoomed-pan-{name}"));
+        let commands = [
+            view(scale, centre),
+            drag([0.6, 0.5], [0.55, 0.5], false, false),
+        ];
+        if !renders {
+            let events = unrendered(&mut driven, commands);
+            let told = events.iter().any(|e| matches!(e, Event::View(_)));
+            assert!(told, "{name}: {events:?}");
+            remove(&path);
+            continue;
+        }
+        let turns = driven.gpu.gate.turns();
+        let events = driven.run(commands);
+        assert!(failures(&events).is_empty(), "{name}: {events:?}");
+        let frame = the_frame(&events);
+        let placed = crate::view::place(extent, (40, 40), &View { scale, centre });
+        assert_eq!(frame.place.scale, placed.render, "{name}");
+        assert!(driven.gpu.gate.turns() > turns, "{name}");
+        remove(&path);
+    }
 }
