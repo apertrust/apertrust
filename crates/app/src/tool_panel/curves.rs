@@ -32,7 +32,7 @@ use apertrust_ui::components::{
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
-use crate::mirror::pending::control;
+use crate::mirror::pending::{self, control};
 
 use super::{Change, shown_as};
 
@@ -85,10 +85,7 @@ pub(super) fn curve_row(
         .chain(std::iter::once((1.0, 1.0)))
         .collect();
     let between = |index: usize| (1..=points.len()).contains(&index).then(|| index - 1);
-    let mut values = Controls::new();
-    for shown in &state.controls {
-        values.set(shown.control, shown.value.clone());
-    }
+    let values = pending::values(state);
     let drawn = tool.curve(id, &values);
     let mut curve = Curve::new(&full, &pairs)
         .max_points(MAX_POINTS + 2)
@@ -170,10 +167,7 @@ pub(super) fn equalizer_row(
         .map(|band| words.text(&messages::full(id, band)))
         .collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let mut values = Controls::new();
-    for shown in &state.controls {
-        values.set(shown.control, shown.value.clone());
-    }
+    let values = pending::values(state);
     // The bands lie 1 EV apart up to +0 EV.
     let start = -(bands.len().saturating_sub(1) as f32);
     let drawn = equalizer_curve(tool, first, &values, start);
@@ -287,10 +281,7 @@ pub(super) fn hue_curve_row(
         .map(|node| words.text(&messages::full(id, node)))
         .collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let mut values = Controls::new();
-    for shown in &state.controls {
-        values.set(shown.control, shown.value.clone());
-    }
+    let values = pending::values(state);
     // On or off, the curve its values give, which a tool turned off keeps (decision 115).
     let drawn = catch_unwind(AssertUnwindSafe(|| {
         let curve = tool.curve(first, &values)?;
