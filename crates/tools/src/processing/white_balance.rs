@@ -332,17 +332,15 @@ const PICKED_MAX: f32 = 8.0;
 /// A mean at or below which darktable takes a channel as giving 1.
 const PICKED_FLOOR: f32 = 0.001;
 
-/// Every parameter of `temperature`: the four coefficients, `preset`,
-/// `late_correction`, and `enabled`, darktable's `piece->enabled`, which no control sets
-/// and only [`ProcessingTool::off`] turns false (decision 115).
-static OWNS: [Owned; 7] = [
+/// Every parameter of `temperature`: the four coefficients, `preset` and
+/// `late_correction`.
+static OWNS: [Owned; 6] = [
     Owned::new(OPERATION, "red"),
     Owned::new(OPERATION, "green"),
     Owned::new(OPERATION, "blue"),
     Owned::new(OPERATION, "various"),
     Owned::new(OPERATION, "preset"),
     Owned::new(OPERATION, "late_correction"),
-    Owned::new(OPERATION, "enabled"),
 ];
 
 impl ProcessingTool for WhiteBalance {
@@ -374,11 +372,6 @@ impl ProcessingTool for WhiteBalance {
         &OWNS
     }
 
-    /// `enabled`, which the tool holds at the operation's true while it is on.
-    fn fixed(&self) -> &'static [Owned] {
-        &OWNS[6..]
-    }
-
     /// Each control off its default as its parameter, the value as it is: the operation
     /// runs on every raw, so nothing else is needed, and nothing at all at the defaults.
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
@@ -396,26 +389,10 @@ impl ProcessingTool for WhiteBalance {
             .collect()
     }
 
-    /// darktable 5.6.2's disabled `temperature` (`commit_params`,
-    /// `src/iop/temperature.c:707-725` at the reference release): `enabled` false, so
-    /// `temperature` runs no pass, and the late correction As shot with it asks of
-    /// colorin, as the values hold them, else the photo's defaults, which darktable
-    /// publishes with the module off.
-    fn off(&self, values: &ToolValues, image: &ImageContext) -> Vec<Setting> {
-        let defaults = self.defaults(image);
-        let preset = (values.choice("preset")).unwrap_or_else(|| defaults.choice("preset"));
-        let late =
-            (values.flag("late_correction")).unwrap_or_else(|| defaults.flag("late_correction"));
-        vec![
-            Setting::new(OPERATION, "enabled", Value::Bool(false)),
-            Setting::new(OPERATION, "preset", Value::Choice(operation_preset(preset))),
-            Setting::new(OPERATION, "late_correction", Value::Bool(late)),
-        ]
-    }
-
-    /// `preset` lists its own six, Settings' four and the two not ported, on every photo and the camera's presets it lists,
-    /// the camera's by their place in the definition, not the camera's own order
-    /// ([`ProcessingTool::listed`]); any other choice lists every option.
+    /// `preset` lists its own six, Settings' four and the two not ported, on every photo
+    /// and the camera's presets it lists, the camera's by their place in the definition,
+    /// not the camera's own order ([`ProcessingTool::listed`]); any other choice lists
+    /// every option.
     fn options(&self, control: &str, image: &ImageContext) -> Vec<&'static str> {
         let Some(ControlKind::Choice { options, .. }) =
             self.definition().control(control).map(|found| found.kind)

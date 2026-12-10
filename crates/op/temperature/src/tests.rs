@@ -168,43 +168,6 @@ fn version_4_migrates_as_darktable_s_legacy_params() {
     );
 }
 
-/// Disabled, as White balance off plans it (decision 115), it runs no pass and leaves
-/// the image as it is, but asks colorin for the late correction As shot with it asks
-/// for, over the photo's as-shot coefficients, as darktable 5.6.2's disabled module
-/// does for "as shot to reference". Enabled at unit coefficients, it runs its pass, as
-/// any coefficients do, so it stays planned.
-#[test]
-fn disabled_it_runs_no_pass_and_keeps_the_late_correction() {
-    let image = camera(Some(vec![2.0, 1.0, 1.5]), Some(MATRIX));
-    let input = ImageDesc::new(10, 8, Format::Mosaic);
-    let mut params = resolved(&image);
-    params.set("enabled", Value::Bool(false));
-    for (preset, late_correction, late) in [
-        (AS_SHOT, true, true),
-        (AS_SHOT, false, false),
-        (D65, true, false),
-        (CAMERA, false, false),
-    ] {
-        params.set("preset", Value::Choice(preset));
-        params.set("late_correction", Value::Bool(late_correction));
-        let prepared = Temperature.prepare(&params, &image, &input).unwrap();
-        assert!(prepared.passes.is_empty() && prepared.scratch.is_empty());
-        assert_eq!(prepared.output, input);
-        let applied = Temperature.applied_white_balance(&params, &image).unwrap();
-        assert_eq!(applied.completes_late_correction(), late);
-        if late {
-            assert_eq!(applied.coefficients, [2.0, 1.0, 1.5]);
-        }
-    }
-    let mut unit = resolved(&image);
-    for name in ["red", "green", "blue", "various"] {
-        unit.set(name, Value::Float(1.0));
-    }
-    unit.set("preset", Value::Choice(preset("user")));
-    let prepared = Temperature.prepare(&unit, &image, &input).unwrap();
-    assert_eq!(prepared.passes.len(), 1);
-}
-
 /// Each position of the pattern gets its colour's coefficient: the stored ones for
 /// user modified, the photo's own for As shot, whatever is stored.
 #[test]

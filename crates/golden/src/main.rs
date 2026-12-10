@@ -2009,11 +2009,28 @@ const OFF_CASES: [(&str, &str); 6] = [
     ("agx", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
 ];
 
+/// `temperature` at coefficients 1, user modified, without the late correction: what
+/// White balance off applies, darktable's master's plain skip, as the reference release
+/// takes it.
+fn unit_white_balance(params: &mut ParamValues) {
+    for name in ["red", "green", "blue", "various"] {
+        params.set(name, Value::Float(1.0));
+    }
+    let user = (apertrust_operations::temperature::PRESETS.iter())
+        .position(|&preset| preset == "user")
+        .expect("temperature has user modified");
+    params.set("preset", Value::Choice(user as u32));
+    params.set("late_correction", Value::Bool(false));
+}
+
 /// The whole pipeline at full size with the tool on by default `id` turned off, on
 /// `names`, or its case's sample with none (decision 115): Apertrust's edit with the tool
 /// off, through `edit::instances` as the export plans it, against darktable-cli's render
 /// of the default history with each module the tool owns a parameter of disabled, within
-/// the exit test's bounds (decision 62). Each line also says how far turning the tool off
+/// the exit test's bounds (decision 62). White balance off, darktable's master's plain
+/// skip, is written to the reference release as `temperature` on at coefficients 1, user
+/// modified, whose disabled module would still hand colorin the late correction
+/// (decision 27). Each line also says how far turning the tool off
 /// moves Apertrust's own render, so a sample the module does not act on shows.
 fn off_pipeline(id: &str, names: &[PathBuf]) -> Result<ExitCode> {
     let tool = edit::tool(apertrust_tools::TOOLS, id)?;
@@ -2046,11 +2063,20 @@ fn off_pipeline(id: &str, names: &[PathBuf]) -> Result<ExitCode> {
         off.enable(tool, false)?;
         let instances = instances_of(&off, &context)?;
         let (icc_type, to_lab) = output_profile(params_of(&defaults, "colorout")?)?;
+        let mut disabled = modules.clone();
+        let mut history = defaults.clone();
+        if id == "temperature" {
+            disabled.retain(|module| *module != "temperature");
+            for instance in &mut history {
+                if instance.operation.manifest().id == "temperature" {
+                    unit_white_balance(&mut instance.params);
+                }
+            }
+        }
 
         let theirs = {
-            let mut xmp =
-                darktable_history(image, &metadata, &context, &defaults, None, &[], None)?;
-            for module in &modules {
+            let mut xmp = darktable_history(image, &metadata, &context, &history, None, &[], None)?;
+            for module in &disabled {
                 xmp = golden::xmp::disable_operation(&xmp, module)?;
             }
             let png =

@@ -109,10 +109,6 @@ static SCHEMA: Schema = Schema {
         // darktable's "prepare data for color calibration": colorin completes the late
         // correction towards the camera's D65 reference, never in Camera reference.
         Param::flag("late_correction", false),
-        // darktable's `piece->enabled`, which its `commit_params` reads: false only while
-        // White balance is off (decision 115), when no pass runs but the late correction
-        // As shot asks for is still left to colorin, as darktable 5.6.2 left it.
-        Param::flag("enabled", true),
     ],
 };
 
@@ -242,16 +238,6 @@ impl Operation for Temperature {
         if input.format != Format::Mosaic {
             return Err(not_ported("images other than a prepared mosaic"));
         }
-        // Disabled, as White balance off plans it (decision 115), it moves no pixel and
-        // runs no pass: the planner leaves it out. The late correction As shot asks of
-        // colorin goes there through the image context ([`Self::applied_white_balance`]).
-        if !params.flag("enabled") {
-            return Ok(Prepared {
-                output: *input,
-                passes: Vec::new(),
-                scratch: Vec::new(),
-            });
-        }
         let (camera, cfa) = (image.camera.as_ref())
             .and_then(|camera| Some((camera, camera.cfa.as_ref()?)))
             .ok_or(not_ported("monochrome raws"))?;
@@ -289,12 +275,9 @@ impl Operation for Temperature {
     /// coefficients applied, the photo's own for As shot and Camera reference
     /// (`_own_coeffs`), 1 where none are, on a raw with no colour filters; the camera's
     /// D65 coefficients; Camera reference; and the late correction, as `late_correction`
-    /// asks, never in Camera reference or where nothing is applied.
-    ///
-    /// Disabled, as White balance off plans it (decision 115), it still asks colorin to
-    /// complete the late correction As shot asks for over the photo's as-shot
-    /// coefficients, as darktable 5.6.2's disabled module does for "as shot to
-    /// reference" (`src/iop/temperature.c:707-725` at the reference release).
+    /// asks, never in Camera reference or where nothing is applied. Off, White balance
+    /// leaves `temperature` out of the plan (decision 115), so nothing is applied: master's
+    /// `_wb_from_params` for a disabled piece.
     fn applied_white_balance(
         &self,
         params: &ParamValues,
@@ -304,16 +287,6 @@ impl Operation for Temperature {
         let (mode, coefficients) = applied(params, camera);
         let late = params.flag("late_correction");
         let d65 = d65(camera);
-        if !params.flag("enabled") {
-            let asks = mode == AS_SHOT && late;
-            return Some(AppliedWhiteBalance {
-                coefficients,
-                d65,
-                late_correction: asks,
-                camera_reference: false,
-                ran: asks,
-            });
-        }
         // A raw with no colour filters is white balanced by nothing, whatever the
         // parameters say.
         let applied = camera.cfa.is_some();

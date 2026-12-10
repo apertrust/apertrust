@@ -1551,13 +1551,12 @@ fn off_on_the_corpus() {
     OFF_ROWS.off_on_the_corpus();
 }
 
-/// White balance off (decision 115) leaves `temperature` out of the plan, no pass of it
-/// run, yet colorin still gets the late correction as shot asks for, as darktable 5.6.2's
-/// disabled module still publishes it for "as shot to reference"
-/// (`src/iop/temperature.c:724`): with the late correction, the default, the image
-/// reaching colorin asks for it; without it, not.
+/// White balance off (decision 115) is a plain skip, as darktable's master's disabled
+/// `temperature` is (`_wb_from_params` with `piece->enabled` false): no `temperature` in
+/// the plan, and the image reaching colorin asks for no late correction, whatever the
+/// tool holds, its default late correction or none.
 #[test]
-fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
+fn off_plans_no_temperature_and_no_late_correction() {
     let (mosaic, image) = small_raw(0.0);
     let camera = image.camera.as_ref().unwrap();
     let input = apertrust_engine::compute::GpuImage::upload_mosaic(
@@ -1586,22 +1585,19 @@ fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
     };
     let (on, late) = planned(&Edit::default());
     assert!(on.contains(&TOOL) && late, "{on:?}");
-    let mut off = Edit::default();
-    off.enable(&WhiteBalance, false).unwrap();
-    let (ids, late) = planned(&off);
-    assert!(late, "{ids:?}");
     let without: Vec<&str> = on.iter().copied().filter(|id| *id != TOOL).collect();
-    assert_eq!(ids, without);
-    let mut as_shot = Edit::default();
-    as_shot
-        .set_control(
+    for late_correction in [true, false] {
+        let mut off = Edit::default();
+        off.set_control(
             &WhiteBalance,
             "late_correction",
-            ControlValue::Bool(false),
+            ControlValue::Bool(late_correction),
             &image,
         )
         .unwrap();
-    as_shot.enable(&WhiteBalance, false).unwrap();
-    let (ids, late) = planned(&as_shot);
-    assert!(!ids.contains(&TOOL) && !late, "{ids:?}");
+        off.enable(&WhiteBalance, false).unwrap();
+        let (ids, late) = planned(&off);
+        assert_eq!(ids, without, "{late_correction}");
+        assert!(!late, "{late_correction}");
+    }
 }

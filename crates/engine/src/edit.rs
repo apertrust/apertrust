@@ -1597,9 +1597,7 @@ fn bind(
 /// all when it has none, but a switched tool on, bound with none, so its operations run
 /// at their own defaults; a tool off is never bound. A tool on by default that is off,
 /// turned off or left not applied by the history (decisions 78 and 115), leaves out each
-/// operation it owns a parameter of, as darktable's pipe skips a module off, but one it
-/// still sets while off ([`ProcessingTool::off`]): White balance off plans `temperature`
-/// at unit coefficients, which runs no pass and hands colorin its late correction. So an empty
+/// operation it owns a parameter of, as darktable's pipe skips a module off. So an empty
 /// edit, or one whose tools are all at their defaults, the switched ones off, gives
 /// exactly the default pipeline.
 /// A tool whose binding
@@ -1634,43 +1632,11 @@ pub fn instances<'a>(
         }
     }
     // A tool on by default that is off, or not applied, leaves out each operation it owns
-    // a parameter of (decisions 78 and 115), but one it still sets while off, as
-    // darktable's disabled module still publishes ([`ProcessingTool::off`]), set with that
-    // alone.
+    // a parameter of (decisions 78 and 115).
     let mut skipped: BTreeSet<&str> = BTreeSet::new();
     for &tool in tools {
-        if !tool.definition().on_by_default() || edit.is_on(tool) {
-            continue;
-        }
-        let id = tool.definition().tool.id;
-        let values = edit.tools.get(id).cloned().unwrap_or_default();
-        // A tool's code may panic, or set what it may not: it is then skipped whole and
-        // reported, as a binding that fails is.
-        let off = catch_unwind(AssertUnwindSafe(|| tool.off(&values, image)))
-            .map_err(|panic| ToolError::Panicked(panic_message(panic.as_ref())))
-            .and_then(|off| {
-                for setting in &off {
-                    check::setting(tool, operations, setting)?;
-                }
-                Ok(off)
-            })
-            .unwrap_or_else(|error| {
-                failed.push((id, error));
-                Vec::new()
-            });
-        for owned in tool.owns() {
-            if !off
-                .iter()
-                .any(|setting| setting.operation == owned.operation)
-            {
-                skipped.insert(owned.operation);
-            }
-        }
-        for setting in off {
-            bound
-                .entry(setting.operation)
-                .or_default()
-                .set(setting.param, setting.value);
+        if tool.definition().on_by_default() && !edit.is_on(tool) {
+            skipped.extend(tool.owns().iter().map(|owned| owned.operation));
         }
     }
     let instances = operations.iter().filter_map(|&operation| {

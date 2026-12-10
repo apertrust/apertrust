@@ -918,22 +918,6 @@ fn a_tiled_bayer_viewport_equals_the_untiled_one() {
     }));
 }
 
-/// `temperature` disabled, as White balance off plans it (decision 115), runs no pass and
-/// leaves the plan; the tiles still start where they would with it, so the whole-image
-/// passes run once and the tiles equal the untiled viewport.
-#[test]
-fn a_tiled_bayer_viewport_with_temperature_disabled_equals_the_untiled_one() {
-    let disabled = [("temperature", "enabled", 0.0)];
-    let scene = Scene::large(Pattern {
-        width: 2,
-        height: 2,
-        values: vec![0, 1, 1, 2],
-    });
-    let plan = scene.plan(&default_gpu(), &disabled, SMALL_VIEWPORT);
-    assert!(plan.operations.iter().all(|op| op.id != "temperature"));
-    tiles_equal_the_whole_with(&scene, &disabled);
-}
-
 #[test]
 fn a_tiled_x_trans_viewport_equals_the_untiled_one() {
     tiles_equal_the_whole(&Scene::large(Pattern {

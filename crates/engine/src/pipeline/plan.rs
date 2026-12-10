@@ -976,7 +976,7 @@ fn planned(
                 None => fit((full.width, full.height), (width, height)),
             };
             // The split is an operation of the plan; the tiles count instances, of which
-            // one that runs no pass, as `temperature` at unit coefficients, has none.
+            // one that runs no pass, as orientation at no rotation, has none.
             let id = whole.operations[split].id;
             let split = (ordered.iter())
                 .position(|instance| instance.operation.manifest().id == id)

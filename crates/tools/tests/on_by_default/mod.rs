@@ -16,9 +16,8 @@
 
 //! What the tools on by default share (decision 115; `docs/tools/README.md`, Rows every
 //! table has): their off rows. Off, at its defaults or holding values, the tool renders
-//! byte-identical to the default pipeline without its operations, but what it still sets
-//! while off (`ProcessingTool::off`: White balance's `temperature` at unit coefficients,
-//! which runs no pass), its plan and cache keys too; turned off and on again it renders as
+//! byte-identical to the default pipeline without its operations, its plan and cache
+//! keys too; turned off and on again it renders as
 //! before; its reset when off renders as no edit, the tool on. Each such tool's test file
 //! includes it with `mod on_by_default;` and calls [`OffRows`] under its own names.
 
@@ -59,27 +58,13 @@ pub struct OffRows {
 
 impl OffRows {
     /// The default pipeline on `bench` without the operations the tool owns a parameter
-    /// of, but those it still sets while off with `edit`'s values, each with those
-    /// settings over its defaults.
-    fn without(&self, bench: &Bench, edit: &Edit) -> Vec<Instance<'static>> {
-        let id = self.tool.definition().tool.id;
-        let values = edit.tool(id).cloned().unwrap_or_default();
-        let off = self.tool.off(&values, &bench.image);
+    /// of.
+    fn without(&self, bench: &Bench) -> Vec<Instance<'static>> {
         let owned: Vec<&str> = (self.tool.owns().iter())
             .map(|owned| owned.operation)
             .collect();
         let mut instances = bench.instances(&Edit::default(), Frame);
-        instances.retain(|instance| {
-            let operation = instance.operation.manifest().id;
-            !owned.contains(&operation) || off.iter().any(|s| s.operation == operation)
-        });
-        for instance in &mut instances {
-            for setting in &off {
-                if setting.operation == instance.operation.manifest().id {
-                    instance.params.set(setting.param, setting.value);
-                }
-            }
-        }
+        instances.retain(|instance| !owned.contains(&instance.operation.manifest().id));
         instances
     }
 
@@ -89,7 +74,7 @@ impl OffRows {
     fn holds(&self, bench: &mut Bench) {
         let none = bench.edit(&Edit::default(), Frame);
         for edit in off(self.tool) {
-            let without = self.without(bench, &edit);
+            let without = self.without(bench);
             let without: Rendered = bench.render(&without);
             assert!(
                 exact(&without, &bench.edit(&edit, Frame)),
@@ -144,7 +129,7 @@ impl OffRows {
             for edit in off(self.tool) {
                 assert_eq!(
                     keys(&bench.instances(&edit, Frame)),
-                    keys(&self.without(&bench, &edit)),
+                    keys(&self.without(&bench)),
                     "{} off on {name}",
                     self.letter
                 );

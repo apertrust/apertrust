@@ -559,22 +559,6 @@ impl Builder {
             tracing::debug!(target: "pipe", "{id}: nothing to do, left out of the plan");
             return Ok(());
         }
-        // So does one that runs no pass and moves no pixel but changes only what later
-        // operations read of the image, handing that on.
-        let published = ImageDesc {
-            maximum: prepared.output.maximum,
-            white_balance: prepared.output.white_balance,
-            ..input
-        };
-        if staged.is_none_or(|staged| !staged.geometry)
-            && prepared.passes.is_empty()
-            && prepared.scratch.is_empty()
-            && prepared.output == published
-        {
-            tracing::debug!(target: "pipe", "{id}: no pass, left out of the plan, what it publishes handed on");
-            self.current_desc = prepared.output;
-            return Ok(());
-        }
         for pass in &prepared.passes {
             // Spatial passes cover the whole image until regions arrive (step 5), as
             // reductions always do: their partial results and the statistic stay in

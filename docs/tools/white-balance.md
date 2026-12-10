@@ -232,12 +232,12 @@ These replace darktable 5.6.2's trouble messages, which are not mirrored.
 
 ### The move, from darktable's master
 
-Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27): `temperature` version 5 and what it applied carried in the image context are built (tasks 9 to 11), the rest planned, its processing the reference release's until then. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
+Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27): `temperature` version 5, what it applied carried in the image context and off a plain skip are built (tasks 9 to 12), the rest planned, its processing the reference release's until then. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
 
 - `temperature` version 5 with `late_correction`, and its migration from version 4. "As shot to reference" is gone: As shot and Camera reference apply the image's own coefficients.
 - `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame; the lock.
 - colorin and highlight reconstruction read the coefficients White balance applied, carried in the image context past colorin with White balance's mode, as darktable's `pipe->wb` is (decision 21).
-- White balance off is a plain skip, coefficients 1 and no late correction, which ends `ProcessingTool::off`'s hand-off ([Off](#off-decision-115)).
+- White balance off is a plain skip, coefficients 1 and no late correction ([Off](#off-decision-115)), the reference release's hand-off of the late correction while off gone.
 - Temperature steps by 1 mired, here and in Colour calibration.
 - **Copy and paste:** As shot and Camera reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light.
 
@@ -276,16 +276,16 @@ Where `unview` at a point of the two ranges gives a coefficient outside the oper
 
 A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
 
-White balance is the one tool on by default not quite a no-op while off, as the reference release's disabled `temperature` is not (`commit_params`, `src/iop/temperature.c:707-725` there): off, it still hands colorin the late correction as shot with it asks for, so colorin still corrects towards the camera's D65 reference, as the reference release's "as shot to reference" does. `ProcessingTool::off`, the one way a tool says what it still sets while off, plans `temperature` with its `enabled` parameter false, darktable's `piece->enabled`, with its preset and late correction; `prepare` then runs no pass, and the planner leaves it out of the plan, handing the late correction on. On, at any coefficients, unit ones among them, it runs its pass and stays planned, so From image area still reads the mosaic (`docs/ports/temperature.md`, Setup on the CPU). Its Off row expects that, and `off_plans_no_temperature_but_hands_colorin_its_late_correction` pins it: no `temperature` in the plan, the image reaching colorin asking for the late correction with as shot and the late correction, and not without it. With the move, from darktable's master, off becomes a plain skip, coefficients 1 and no late correction, and the hand-off ends (decision 27, planned).
+White balance off is a plain skip, as every tool on by default off is: `temperature` is left out of the plan, so nothing is applied, coefficients 1 and no late correction, as darktable's master's disabled module applies nothing (`_wb_from_params` with `piece->enabled` false). The reference release's disabled module still handed colorin the late correction for "as shot to reference"; that hand-off is gone. On, at any coefficients, unit ones among them, `temperature` runs its pass and stays planned, so From image area still reads the mosaic. `off_plans_no_temperature_and_no_late_correction` pins it: no `temperature` in the plan and no late correction for colorin, whatever late correction the tool holds. The exit test's `--off temperature` writes White balance off to the reference release as `temperature` on at coefficients 1, user modified, which is what master applies.
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
-| Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations, but for what it still sets while off | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
+| Off | The tool turned off | At its defaults; holding every value it can move | The plan's instances and cache keys; the frame | As the default pipeline without its operations | Exact | The small raw through the export and the viewport; every corpus raw (instances and keys) |
 | Off and on again | The tool turned off, then on | Holding every value it can move | Frame | As before it was turned off | Exact | The small raw through the export and the viewport |
 | Reset when off | The tool's reset while it is off | Holding values | Frame | As no edit, the tool on | Exact | The small raw through the export and the viewport |
-| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `temperature` disabled in its history | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Canon EOS 90D (`apertrust-golden pipeline --off temperature`) |
+| darktable's match off | The tool turned off | At its defaults | Frame, ΔE2000 against darktable-cli with `temperature` at coefficients 1, user modified, in its history, what master applies off | The whole pipeline's bound (decision 62) | Mean ≤ 0.01; ≤ 0.01% over 2.3 | Canon EOS 90D (`apertrust-golden pipeline --off temperature`) |
 
-Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 3.96, 0% over 2.3; turning the tool off moves Apertrust's own render by mean 20.2, every pixel over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
+Results: Off, Off and on again and Reset when off hold exactly on the small raw through the export and the viewport (`off_renders_as_the_default_pipeline_without_its_operations`); their corpus run, `off_on_the_corpus`, waits for the corpus helper to skip the samples rawler cannot decode. darktable's match off holds: mean 0.001, max 3.92, 0% over 2.3, on the Apple M4; turning the tool off moves Apertrust's own render by mean 20.2, every pixel over 2.3 ([testing.md](../testing.md#tools-on-by-default-turned-off)).
 
 ## Results
 
@@ -373,7 +373,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check, and tasks 9 to 11. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check, and tasks 9 to 12. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
 
 ```mermaid
 flowchart LR
@@ -439,7 +439,7 @@ flowchart LR
     - Tests: the migration of every version 4 preset; W1, W5, W6 and W7 updated, W7 against darktable master's migration of test 0174's sidecar; `raw-run --reference master` on the corpus for As shot with and without the late correction, Camera reference and user coefficients with it, highlight reconstruction off on both sides; the exit test on the reference release.
     - Files: `crates/op/temperature`, `crates/tools/src/processing/white_balance.rs`, `crates/tools/tests/white_balance.rs`, the harness's equivalence for `temperature`, `docs/ports/temperature.md`, this file.
     - Out of scope: Off, `channelmixerrgb`, the page's rows, 1-mired steps.
-12. **White balance off a plain skip.**
+12. **White balance off a plain skip** (built).
     - Deliver: off, `temperature` is skipped with coefficients 1 and no late correction; `ProcessingTool::off`, which only White balance implements, removed, with decision 115's and AGENTS.md's mentions of it. The harness writes White balance off to darktable 5.6.2 as `temperature` on at coefficients 1, user modified.
     - Tests: the Off rows; `off_plans_no_temperature_but_hands_colorin_its_late_correction` replaced by one pinning no late correction; `pipeline --off temperature` on the EOS 90D.
     - Files: `crates/tools/src/lib.rs`, `crates/tools/src/processing/white_balance.rs`, the engine's planner tests, the harness, `docs/testing.md`, this file's Off, decision 115, AGENTS.md.
