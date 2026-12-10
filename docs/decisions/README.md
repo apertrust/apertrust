@@ -217,7 +217,7 @@ All major technology choices are made; one waits on a spike to be confirmed, the
 | [0107](0107-packed-lines-one-line-row-with-end-items.md) | Packed lines: one line row with end items |
 | [0126](0126-controls-of-a-tool-alone-and-controls-with-no-row.md) | Controls of a tool alone, and controls with no row |
 | [0134](0134-mask-names-only-a-layers-mask-a-tools-tonal-map-is-zones.md) | "Mask" names only a layer's mask; a tool's tonal map is Zones |
-| [0135](0135-colour-balance-and-filmic-named-without-rgb.md) | Colour balance and Filmic, named without RGB |
+| [0135](0135-colour-balance-and-filmic-named-without-rgb.md) | Colour balance, Filmic and Primaries, named without RGB |
 | [0136](0136-ids-follow-the-interfaces-english-words.md) | Ids follow the interface's English words |
 
 ## Desktop UI

@@ -407,7 +407,7 @@ Tool: `colorequal` → `colour_equalizer`.
 
 #### RGB primaries
 
-Tool: `primaries` → `rgb_primaries`.
+Tool: `primaries`, unchanged (the tool is named Primaries, decision 0135).
 
 | Control or option | Now | Becomes |
 | --- | --- | --- |
