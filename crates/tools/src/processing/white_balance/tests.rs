@@ -146,8 +146,10 @@ const DARKTABLE: [DarktableSlider; 5] = [
     // `scale_k`: `dt_bauhaus_slider_new_with_range_and_feedback(…, 1901, 25000, 0,
     // 5000, 0, …)`, formatted " K".
     DarktableSlider::new("temperature", (1901.0, 25000.0), 0),
-    // `scale_tint`: 0.135 to 2.326, three digits.
-    DarktableSlider::new("tint", (0.135, 2.326), 3),
+    // `scale_tint`, 0.135 to 2.326 with three digits, shown on Apertrust's page as
+    // `−100·ln(tint)` (decision 131, a darktable tool with a page of its own): −84 to +200,
+    // a whole number, stepping by 1.
+    DarktableSlider::whole("tint", (-84.0, 200.0)),
     // `scale_r`, `scale_g`, `scale_b`, from params, `dt_bauhaus_slider_set_digits(…,
     // 3)`.
     DarktableSlider::new("red", (0.0, 8.0), 3),
@@ -492,5 +494,154 @@ fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {
                 "{writes:?}"
             );
         }
+    }
+}
+
+/// The page's tint, `−100·ln(tint)`, and its inverse: 0 at darktable's neutral 1, a plus
+/// below it, and the coordinate's range inside darktable's, its next whole number outside.
+#[test]
+fn the_tint_is_shown_as_minus_100_ln_of_darktable_s_ratio() {
+    assert_eq!(shown_tint(1.0), 0.0);
+    assert!(shown_tint(0.9) > 0.0 && shown_tint(1.1) < 0.0);
+    assert!(
+        (shown_tint(0.99) - 1.005).abs() < 1e-2,
+        "a step of 1 is about 0.01"
+    );
+    let tint = &VIEWS[0].coordinates[1];
+    assert_eq!(
+        (tint.min, tint.max, tint.step, tint.unit),
+        (-84.0, 200.0, 1.0, None)
+    );
+    let (low, high) = apertrust_color::white_balance::TINT_RANGE;
+    for shown in [tint.min, tint.max] {
+        let ratio = stored_tint(f64::from(shown));
+        assert!((low..=high).contains(&ratio), "{shown}");
+    }
+    assert!(stored_tint(f64::from(tint.min) - 1.0) > high);
+    assert!(stored_tint(f64::from(tint.max) + 1.0) < low);
+}
+
+/// The view is lossless: every tint of darktable's range, at temperatures across theirs,
+/// comes back from the coefficients it gives where those are values an edit can store, 0 to
+/// 8, and the coefficients are the same after the view and its inverse within a few `f32`
+/// units, on every camera with a matrix: what an edit stores never moves.
+/// A ratio outside darktable's range, a negative one from coefficients the model cannot
+/// reach among them, shows at the range's end, never as NaN.
+#[test]
+fn a_tint_outside_the_range_shows_at_its_end() {
+    let (low, high) = apertrust_color::white_balance::TINT_RANGE;
+    assert_eq!(shown_tint(-3.43), shown_tint(low));
+    assert_eq!(shown_tint(0.0), shown_tint(low));
+    assert_eq!(shown_tint(5.0), shown_tint(high));
+    assert!(shown_tint(-3.43).is_finite());
+}
+
+#[test]
+fn the_tint_view_round_trips_every_stored_value() {
+    let (low, high) = apertrust_color::white_balance::TINT_RANGE;
+    for image in images().into_iter().filter(|i| matrix(i).is_some()) {
+        let (mut worst, mut kept) = (0.0f64, 0);
+        for t in [2000.0, 3200.0, 5003.0, 6500.0, 9000.0, 24000.0] {
+            for step in 0..=100 {
+                let ratio = low + (high - low) * f64::from(step) / 100.0;
+                let shown = shown_tint(ratio) as f32;
+                let stored = WhiteBalance
+                    .unview(TEMPERATURE_TINT, &[t, shown], &image)
+                    .unwrap();
+                if COEFFICIENTS
+                    .iter()
+                    .any(|control| !(0.0..=8.0).contains(&stored.number(control)))
+                {
+                    continue;
+                }
+                kept += 1;
+                let back = WhiteBalance
+                    .view(TEMPERATURE_TINT, &stored, &image)
+                    .unwrap();
+                worst = worst.max((stored_tint(f64::from(back[1])) - ratio).abs() / ratio.max(1.0));
+                // And once more: the coefficients do not move.
+                let again = WhiteBalance
+                    .unview(TEMPERATURE_TINT, &back, &image)
+                    .unwrap();
+                for control in COEFFICIENTS {
+                    let (a, b) = (stored.number(control), again.number(control));
+                    assert!(
+                        (a - b).abs() <= 1e-4 * a.abs().max(1.0),
+                        "{control}: {a} then {b} at {t} K, tint {ratio}"
+                    );
+                }
+            }
+        }
+        assert!(kept > 200, "{kept} values stored of 606");
+        assert!(worst <= 1e-5, "{worst}");
+    }
+}
+
+/// An edit's coefficients, the as-shot ones and a user's, are the same after the view and
+/// its inverse as they were, normalised to green 1.
+#[test]
+fn an_edit_s_stored_coefficients_are_unchanged_by_the_view_and_its_inverse() {
+    for image in images().into_iter().filter(|i| matrix(i).is_some()) {
+        let mut user = WhiteBalance.defaults(&image);
+        for (control, value) in COEFFICIENTS.into_iter().zip([2.4, 1.0, 1.7]) {
+            user.set(control, ControlValue::Number(value));
+        }
+        for values in [WhiteBalance.defaults(&image), user] {
+            let green = values.number("green");
+            let coordinates = WhiteBalance
+                .view(TEMPERATURE_TINT, &values, &image)
+                .unwrap();
+            let back = WhiteBalance
+                .unview(TEMPERATURE_TINT, &coordinates, &image)
+                .unwrap();
+            for control in COEFFICIENTS {
+                let want = values.number(control) / green;
+                let got = back.number(control);
+                assert!(
+                    (got - want).abs() <= 1e-5 * want.abs().max(1.0),
+                    "{control}: {want} became {got}"
+                );
+            }
+        }
+    }
+}
+
+/// Temperature's track is painted blue to amber and Tint's green to magenta, neither
+/// filled from a value: colour is the point.
+#[test]
+fn temperature_and_tint_are_on_painted_tracks() {
+    let tracks: Vec<_> = DEFINITION
+        .rows()
+        .filter_map(|row| match row {
+            Row::Slider(slider) if ["temperature", "tint"].contains(&slider.control) => {
+                Some((slider.control, slider.track, slider.fill))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        tracks,
+        [
+            ("temperature", Track::Temperature, false),
+            ("tint", Track::Tint, false)
+        ]
+    );
+}
+
+/// Temperature's and Tint's tooltips end with the photo's as-shot value, whose words the
+/// definition implies.
+#[test]
+fn temperature_and_tint_note_the_as_shot_value() {
+    let noted: Vec<_> = DEFINITION
+        .rows()
+        .filter_map(|row| match row {
+            Row::Slider(slider) if slider.default_noted => Some(slider.control),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(noted, ["temperature", "tint"]);
+    let words = crate::messages::of(&DEFINITION);
+    for control in noted {
+        assert!(words.contains(&crate::messages::default_note("temperature", control)));
     }
 }

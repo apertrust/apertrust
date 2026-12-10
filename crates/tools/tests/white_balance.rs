@@ -216,7 +216,7 @@ fn moves() -> Vec<(&'static str, ControlValue)> {
         ("green", number(1.2)),
         ("blue", number(0.9)),
         ("temperature", number(3500.0)),
-        ("tint", number(1.2)),
+        ("tint", number(-18.0)),
     ]
 }
 
@@ -289,8 +289,8 @@ fn w2_temperature_and_tint_give_the_same_coefficients_whichever_came_first() {
         set(&mut edit, &mut held, second.0, number(second.1), &image);
         edit
     };
-    let a = both(("temperature", 4300.0), ("tint", 1.1));
-    let b = both(("tint", 1.1), ("temperature", 4300.0));
+    let a = both(("temperature", 4300.0), ("tint", -10.0));
+    let b = both(("tint", -10.0), ("temperature", 4300.0));
     assert_eq!(a, b);
     let mut other = bench();
     assert!(exact(&one.edit(&a, Frame), &other.edit(&b, Frame)));
@@ -310,20 +310,34 @@ fn grid(steps: usize) -> impl Iterator<Item = [f64; 2]> {
     })
 }
 
-/// Temperature and tint as the tool's view gives them for `coefficients`.
+/// The tint the page shows for darktable's ratio, `−100·ln(tint)`, written here again so
+/// the rows below keep to darktable's ratio and read the page's conversion through the
+/// view alone.
+fn shown_tint(ratio: f32) -> f32 {
+    (-100.0 * f64::from(ratio).ln()) as f32
+}
+
+/// darktable's tint ratio for a tint the page shows.
+fn ratio_of(shown: f32) -> f32 {
+    (-f64::from(shown) / 100.0).exp() as f32
+}
+
+/// Temperature and tint as the tool's view gives them for `coefficients`, the tint as
+/// darktable's ratio.
 fn viewed(coefficients: [f32; 3], image: &ImageContext) -> [f32; 2] {
     let mut values = WhiteBalance.defaults(image);
     for (control, value) in COEFFICIENTS.into_iter().zip(coefficients) {
         values.set(control, number(value));
     }
     let coordinates = WhiteBalance.view(TEMPERATURE_TINT, &values, image).unwrap();
-    [coordinates[0], coordinates[1]]
+    [coordinates[0], ratio_of(coordinates[1])]
 }
 
-/// The coefficients the view's inverse gives for a temperature and a tint.
-fn unviewed(coordinates: [f32; 2], image: &ImageContext) -> [f32; 3] {
+/// The coefficients the view's inverse gives for a temperature and a tint, the tint as
+/// darktable's ratio.
+fn unviewed([temperature, tint]: [f32; 2], image: &ImageContext) -> [f32; 3] {
     let values = WhiteBalance
-        .unview(TEMPERATURE_TINT, &coordinates, image)
+        .unview(TEMPERATURE_TINT, &[temperature, shown_tint(tint)], image)
         .unwrap();
     COEFFICIENTS.map(|control| match values.get(control) {
         Some(ControlValue::Number(value)) => *value,
@@ -691,7 +705,7 @@ fn w6_as_shot_to_reference_holds_only_the_as_shot_coefficients() {
         ],
         &[("preset", d65.clone()), ("preset", d65_late.clone())],
         &[("preset", d65), ("preset", None)],
-        &[("preset", d65_late), ("tint", Some(number(1.2)))],
+        &[("preset", d65_late), ("tint", Some(number(-18.0)))],
     ];
     let mut images = cameras();
     images.extend(cameras().into_iter().map(|mut image| {

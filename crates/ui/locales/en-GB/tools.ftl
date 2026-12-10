@@ -449,7 +449,7 @@ tool-temperature-description = Balances the camera’s red, green and blue so th
 tool-temperature-enable = Turn { tool-temperature-title } on or off
 tool-temperature-preset-settings-label = Settings
 tool-temperature-preset-settings-full = White balance settings
-tool-temperature-preset-settings-promise = Chooses the white balance setting: the coefficients and where they come from.
+tool-temperature-preset-settings-promise = The light the photo was taken under: as shot, the camera's reference, or an area you pick and make neutral.
 tool-temperature-preset-settings-option-as_shot = As shot
 tool-temperature-preset-settings-option-spot = From image area
 tool-temperature-preset-settings-option-user = User modified
@@ -469,7 +469,10 @@ tool-temperature-control-temperature-full = Scene illuminant temperature
 tool-temperature-control-temperature-promise = The colour temperature, in kelvin.
 tool-temperature-control-tint-label = Tint
 tool-temperature-control-tint-full = Scene illuminant tint
-tool-temperature-control-tint-promise = The colour tint of the image, from magenta (below 1) to green (above 1).
+tool-temperature-control-tint-promise = The colour tint of the light, from green (−) to magenta (+). 0 is neutral.
+# The photo's own value, ending the tooltip; $value is it with its unit, "5139 K".
+tool-temperature-control-temperature-default-note = As shot: { $value }
+tool-temperature-control-tint-default-note = As shot: { $value }
 tool-temperature-collapsible-channel_coefficients = Channel coefficients
 tool-temperature-control-red-label = Red
 tool-temperature-control-red-full = Red coefficient
@@ -487,7 +490,7 @@ tool-temperature-control-various-promise = What a four-colour sensor's emerald p
 # name in the viewer bar, and darktable's tooltip.
 tool-temperature-picker-spot-label = From image area
 tool-temperature-picker-spot-full = White balance from an image area
-tool-temperature-picker-spot-promise = Set white balance to detected from area
+tool-temperature-picker-spot-promise = Pick an area that should be neutral grey
 # Its picker cursor on the Toolbar (decision 104): its name, and how to use it.
 tool-temperature-cursor-spot = White balance picker
 tool-temperature-cursor-spot-how = Click a neutral area, or drag one

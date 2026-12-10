@@ -149,6 +149,11 @@ pub struct Slider {
     /// Where a value sits along the track, darktable's slider curve
     /// (`dt_bauhaus_slider_set_curve`): linear unless darktable gives the slider another.
     pub curve: Curve,
+    /// Whether the tooltip ends with the photo's own value, the control's default for it, as
+    /// White balance's "As shot: 5139 K": the words
+    /// `tool-<tool>-control-<control>-default-note` ([`crate::messages::default_note`]),
+    /// `$value` the default written as the row writes its value, unit included.
+    pub default_noted: bool,
 }
 
 impl Slider {
@@ -165,6 +170,7 @@ impl Slider {
             label: None,
             turned: false,
             curve: Curve::Linear,
+            default_noted: false,
         }
     }
 
@@ -214,6 +220,12 @@ impl Slider {
     /// darktable's curve for the track ([`Self::curve`]).
     pub const fn curve(mut self, curve: Curve) -> Self {
         self.curve = curve;
+        self
+    }
+
+    /// The tooltip ends with the photo's default ([`Self::default_noted`]).
+    pub const fn noting_default(mut self) -> Self {
+        self.default_noted = true;
         self
     }
 }

@@ -1687,7 +1687,7 @@ The session runs processing tools alone, the tools that edit the photo; utilitie
 - **tabs,** content tabs only, such as a curve's channels or colour balance rgb's master and 4 ways; a tool without them has one untitled tab. Each tab holds its rows and its groups, each a title and the rows it holds (decision 100): plain groups, darktable's section labels, always open, and collapsible groups, darktable's collapsible sections, whose open state the app's settings keep. A plain group may sit inside a collapsible one; no other group sits inside a group. Rows darktable shows under every tab sit before or after the tabs. There are no Advanced rows in the first pass (decision 29);
 - **rows,** how a tab shows a control. A row may name another control and the values it shows for, as darktable shows a row only for one mode (`Row::When`). A row is one of:
   - a slider, a choice, a toggle, a group, plain or collapsible, holding rows (decision 100), or a custom widget from the closed registry ([gui.md](gui.md), Tool panels from definitions);
-  - a **preset row,** White balance's Settings (decision 27), which shows no control of its own: options that each write several of the tool's controls, applied by the session as one change, its label the option whose values the controls hold; options the photo lists after its own under a heading with the camera's maker and model; and a tuning of its options addressed like a control and never stored (decision 31);
+  - a **preset row,** White balance's Settings (decision 27), which shows no control of its own: options that each write several of the tool's controls, applied by the session as one change, its label the option whose values the controls hold; and options the photo lists after its own under a heading with the camera's maker and model (decision 31);
   - a **view row,** one coordinate of a lossless view of stored controls, White balance's temperature and tint, or a light's hue and chroma over the illuminant's x and y (decision 31);
   - a **computed value,** a number one of its operations' setup computes from the photo, shown read-only, Exposure's computed EC (`Row::Computed`, decision 87; [The raw's histogram](#the-raws-histogram));
 - **options:** a choice holds every option darktable lists on some photo, each with its permanent id, the unported marked and drawn disabled (decision 29). Which a photo lists is the tool's (`ProcessingTool::options`, below; decision 30);
@@ -1723,14 +1723,12 @@ pub trait ProcessingTool: Send + Sync {
         -> Option<f32>;                                      // where a hue curve's first node sits across; None: 0
     fn curve_paint(&self, control: &str, values: &Controls)
         -> Option<CurvePaint>;                               // a hue curve's strip and background colours; None: the ground
-    fn preset(&self, preset: &str, option: &str, tuning: i32, values: &Controls, image: &ImageContext)
-        -> Option<Controls>;                                 // a preset row's option at a tuning, for this photo (decision 27)
+    fn preset(&self, preset: &str, option: &str, image: &ImageContext)
+        -> Option<Controls>;                                 // a preset row's option, for this photo (decision 31)
     fn matching(&self, preset: &str, values: &Controls, image: &ImageContext)
         -> Option<&'static str>;                             // the option the values hold; None: Custom
     fn listed(&self, preset: &str, image: &ImageContext)
         -> Vec<&'static str>;                                // a preset row's options this photo lists after its own, in its order; provided: none (decision 27)
-    fn tuning(&self, preset: &str, values: &Controls, image: &ImageContext)
-        -> Option<Tuning>;                                   // a preset row's tuning: its value and, while shown, its range; provided: None (decision 27)
     fn view(&self, view: &str, values: &Controls, image: &ImageContext)
         -> Option<Vec<f32>>;                                 // a lossless view's coordinates
     fn unview(&self, view: &str, coordinates: &[f32], image: &ImageContext)
@@ -1764,9 +1762,9 @@ pub trait ProcessingTool: Send + Sync {
 - **`visible(control, image)`,** provided as true: whether the photo's metadata leaves the row anything to do. A hidden control keeps its value and its binding; `ControlState::visible` is true where the tool panics, with a warning. Exposure alone overrides it, hiding Compensate camera exposure on a photo with no bias and Highlight preservation mode where the camera held nothing back; another tool overriding it is a decision of its own (decision 30 keeps every other control a photo cannot use drawn disabled).
 - **`label_value(control, image)`,** provided as `None`: a value of the photo's for the row's label, `LabelValue { value, unit, format }`, `ValueFormat::Thirds` or `ValueFormat::Decimals(n)`, reported as `ControlState::label_value`, `None` where the tool panics or the value is not finite. `LabelValue::write` writes the number through the client's number format: thirds as the camera writes them ("−⅔", "+1⅓", "0"), one decimal, signed, where it is no third or half; Exposure gives a value only where its row shows.
 
-**`range`** (decision 30) gives a number control's `Range` for the tool's values: `min` and `max`, darktable's hard range; `soft`, what the track spans at rest, darktable's soft range, inside them; and `step`, what a key moves, darktable's for that span. As provided, the definition's, which is the widest any values give, its soft range and step those at the tool's defaults. A tool overrides it where darktable's `gui_changed` moves a slider's range: AgX's pivot spans black to white relative exposure, its step 0.1 EV at the default 16.5 EV and 0.5 EV past 31.6 EV; crop's margins, each soft bound 0.01 from the opposite margin, when crop comes. It reads the tool's values, never its own control's value, and not the photo: the one darktable range that reads the photo, White balance's Finetune, is a preset row's tuning, whose range `ProcessingTool::tuning` gives. A value a moved range leaves outside is clamped and stored in the same change, and a saved value outside it is clamped with a warning once the photo is known (decision 21); the commands, the clamp and what is built are in [A range that follows other controls](#a-range-that-follows-other-controls).
+**`range`** (decision 30) gives a number control's `Range` for the tool's values: `min` and `max`, darktable's hard range; `soft`, what the track spans at rest, darktable's soft range, inside them; and `step`, what a key moves, darktable's for that span. As provided, the definition's, which is the widest any values give, its soft range and step those at the tool's defaults. A tool overrides it where darktable's `gui_changed` moves a slider's range: AgX's pivot spans black to white relative exposure, its step 0.1 EV at the default 16.5 EV and 0.5 EV past 31.6 EV; crop's margins, each soft bound 0.01 from the opposite margin, when crop comes. It reads the tool's values, never its own control's value, and not the photo. A value a moved range leaves outside is clamped and stored in the same change, and a saved value outside it is clamped with a warning once the photo is known (decision 21); the commands, the clamp and what is built are in [A range that follows other controls](#a-range-that-follows-other-controls).
 
-**`listed` and `tuning`** (decision 27, planned) give a preset row what darktable's white balance list and Finetune show, as `PresetRow::camera` and `PresetRow::tuning` declare them: `listed` the options of the row's `camera` this photo lists, in its order, as darktable's `_generate_preset_combo` makes them from `Camera::white_balance_presets`, drawn after the row's own options under a heading with the camera's maker and model and stored by their permanent ids; `tuning` the value an option applies at and, while the row shows it, its range, as darktable's `gui_update` gives it. `preset` takes the tuning and the tool's values, as darktable's `_preset_tune_callback` reads its slider. Their commands and events are in [Planned: a photo's options and a tuning](#planned-a-photos-options-and-a-tuning).
+**`listed`** (decision 27, planned) gives a preset row what darktable's white balance list shows, as `PresetRow::camera` declares it: the options of the row's `camera` this photo lists, in its order, as darktable's `_generate_preset_combo` makes them from `Camera::white_balance_presets`, drawn after the row's own options under a heading with the camera's maker and model and stored by their permanent ids. A preset row takes no tuning: White balance has no Finetune (decision 27). Its commands and events are in [Planned: a photo's options](#planned-a-photos-options).
 
 **Preset rows and lossless views** (decision 31). A preset row gets each option's values from `preset`, pure as `bind` and `curve` are, so As shot can be the controls' defaults for the photo, and `matching` says which option the values hold; `ApplyPreset` applies an option as one change, and darktable's presets, in each tool's presets menu, go through the same command. A lossless view is `view` and its exact inverse `unview`; `SetControl` addresses a coordinate like a control, and marks and reset belong to the stored controls. Their interface is [Preset rows and lossless views](#preset-rows-and-lossless-views).
 
@@ -1842,7 +1840,6 @@ pub struct PresetRow {
     pub controls: &'static [&'static str],  // the controls every option writes
     pub pickers: &'static [(&'static str, &'static str)], // options that turn a picker on, by option and picker (decision 79)
     pub camera: &'static [&'static str],    // options a photo lists after these, under a heading (decision 27)
-    pub tuning: Option<&'static str>,       // its options' tuning, addressed like a control (decision 27)
 }
 
 /// A lossless view of some stored controls, every one a number.
@@ -1876,15 +1873,12 @@ pub enum Row {
 
 ### In `ProcessingTool`
 
-Provided methods, pure as `bind` and `curve` are, reading only the tool's own values and the image context (`listed` and `tuning` planned with decision 27):
+Provided methods, pure as `bind` and `curve` are, reading only the tool's own values and the image context (`listed` planned with decision 27):
 
 ```rust
-/// The values option `option` of preset row `preset` writes on this photo at `tuning`, one
-/// for each control the row names, each within its range; `None` where this photo cannot
-/// have it. `values` are the module's (every control, the edit's over the defaults), for
-/// an option that leaves a control as it is; a row without a tuning ignores both
-/// (decision 27).
-fn preset(&self, _preset: &str, _option: &str, _tuning: i32, _values: &Controls, _image: &ImageContext) -> Option<Controls> { None }
+/// The values option `option` of preset row `preset` writes on this photo, one for each
+/// control the row names, each within its range; `None` where this photo cannot have it.
+fn preset(&self, _preset: &str, _option: &str, _image: &ImageContext) -> Option<Controls> { None }
 
 /// The option whose values `values` (every control, the edit's over the defaults) hold,
 /// or `None` for Custom. Provided: the first option whose `preset` values equal the row's
@@ -1892,26 +1886,15 @@ fn preset(&self, _preset: &str, _option: &str, _tuning: i32, _values: &Controls,
 /// a rounding reads Custom rather than a light the photo does not have.
 fn matching(&self, preset: &str, values: &Controls, image: &ImageContext) -> Option<&'static str> {
     let row = self.definition().preset(preset)?;
-    let tuning = self.tuning(preset, values, image).map_or(0, |t| t.value);
-    let listed = self.listed(preset, image);
+    let listed = self.listed(preset, image);           // planned; built, the row's own options alone
     row.options.iter().chain(&listed).copied().find(|option| {
-        self.preset(preset, option, tuning, values, image)
+        self.preset(preset, option, image)
             .is_some_and(|set| row.controls.iter().all(|c| set.get(c) == values.get(c)))
     })
 }
 
 /// The options of the row's `camera` this photo lists, in its order. Provided: none.
 fn listed(&self, _preset: &str, _image: &ImageContext) -> Vec<&'static str> { Vec::new() }
-
-/// The row's tuning for `values`: the value an option applies at, its default, and its
-/// range while the row shows it. Provided: `None`, a row without a tuning.
-fn tuning(&self, _preset: &str, _values: &Controls, _image: &ImageContext) -> Option<Tuning> { None }
-
-pub struct Tuning {
-    pub value: i32,              // what an option applies at; 0 where nothing matches
-    pub default: i32,            // what a reset gives, the matched option's untuned entry's
-    pub range: Option<Range>,    // hard, soft and step while shown (decision 30's `Range`); None: hidden
-}
 
 /// View `view`'s coordinates for `values`, in the definition's order.
 fn view(&self, _view: &str, _values: &Controls, _image: &ImageContext) -> Option<Vec<f32>> { None }
@@ -1951,15 +1934,7 @@ pub struct PresetState {
     pub matching: Option<&'static str>,  // None: Custom
     pub available: Vec<&'static str>,    // the options this photo can have
     pub listed: Vec<&'static str>,       // the row's camera options this photo lists, in its order (decision 27)
-    pub tuning: Option<TuningState>,     // while the row shows its tuning (decision 27)
     pub custom: Option<Vec<(String, f32)>>, // a row that says its own Custom: its words' arguments while no option matches
-}
-
-pub struct TuningState {
-    pub id: &'static str,                // the tuning's id, addressed like a control
-    pub value: i32,
-    pub default: i32,
-    pub range: Range,                    // hard, soft and step
 }
 
 pub struct CoordinateState {
@@ -2005,20 +1980,16 @@ In `apertrust-tools`, `apertrust-engine::edit` and `session`.
 - **The row in the panel** ([gui.md](gui.md), Tool panels from definitions): a `Choice` showing the matching option or Custom (`preset-custom` in `ui.ftl`), the options the photo cannot have disabled, a choice sending `ApplyPreset`.
 - **Still to come:** `--preset` with White balance.
 
-### Planned: a photo's options and a tuning
+### Planned: a photo's options
 
-Decision 27, for White balance's camera presets and Finetune. A preset row may list options per photo and take a tuning, as darktable's white balance list and its Finetune slider share one callback, `_preset_tune_callback(pos, tune)`.
+Decision 27, for White balance's camera presets. A preset row may list options per photo, as darktable's white balance list adds the camera's presets after its own. It takes no tuning: White balance has no Finetune, and a preset applies at its untuned entry.
 
-- **In the definition:** `PresetRow::camera`, the options a photo may list after the row's own: every id darktable lists on some camera, each once, none of them among `options`. `PresetRow::tuning`, the tuning's id, unique with the controls, coordinates and preset rows, worded like a control and named by one `Row::Slider`, which the panel draws only while the session reports the tuning.
-- **In `ProcessingTool`:** `listed`, `tuning` and the widened `preset` above. `matching` and `tuning` read the same search, so the label and the tuning shown agree; `listed` reads only the photo, computed once as it opens.
-- **Commands:**
-  - `ApplyPreset` applies an option at `tuning`'s value, 0 where the row has none, and refuses an option of `camera` the photo does not list (`EditError::NotListed`).
-  - `SetControl { tool, control: <the tuning's id>, value, done }` takes a whole number in the range reported and applies the matching option at it as one change, each control kept, merged into one history step by `done` as a slider's drag. It is refused while no tuning is shown, while the matching option is Custom or one `preset` gives `None` for, and for a value that is no whole number or outside the range (`OutOfRange`).
-  - `ResetControl` on it applies the tuning's default; `Keep` keeps or releases the row's controls, as on a coordinate.
-  - A tuning's change runs no follow writes, as darktable's callback writes without `gui_changed`.
-- **Events:** `PresetState::listed`, computed once as the photo opens, and `PresetState::tuning`, recomputed after every change, each guarded as `matching` is: a panic lists nothing or reads no tuning, with a warning once.
-- **The app's pending display** calls `preset`, `matching` and `tuning` on the values shown, with the image context `Photo` carries, so a Finetune drag moves the coefficients, temperature and tint at once.
-- **Tests,** with `testing::Sample` first: a listed option only a photo with white balance presets lists, a tuning over it; `ApplyPreset` at the current tuning; a tuning's drag one history step; its refusals; `PresetState` equal to the tool's own functions.
+- **In the definition:** `PresetRow::camera`, the options a photo may list after the row's own: every id darktable lists on some camera, each once, none of them among `options`.
+- **In `ProcessingTool`:** `listed` above, reading only the photo, computed once as it opens; `preset` given the tool's values too, for an option that leaves the coefficients as they are, as darktable's callback does where a preset has no untuned entry to reach.
+- **Commands:** `ApplyPreset` refuses an option of `camera` the photo does not list (`EditError::NotListed`).
+- **Events:** `PresetState::listed`, computed once as the photo opens, guarded as `matching` is: a panic lists nothing, with a warning once.
+- **The app's pending display** calls `preset` and `matching` on the values shown, with the image context `Photo` carries.
+- **Tests,** with `testing::Sample` first: a listed option only a photo with white balance presets lists; `ApplyPreset` of it and its refusal; `PresetState` equal to the tool's own functions.
 
 ### Follow writes
 

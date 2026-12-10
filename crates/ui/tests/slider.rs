@@ -200,3 +200,22 @@ fn the_slider_curves_in_the_dark_and_the_light_theme() {
         ));
     }
 }
+
+/// The painted tracks White balance's rows use, Temperature's from blue to amber and Tint's
+/// from green to magenta, enabled and disabled, in the dark and the light theme.
+#[test]
+fn the_painted_tracks_in_the_dark_and_the_light_theme() {
+    let size = egui::vec2(330.0, 260.0);
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, name) in [
+        (Builtin::Dark, "slider-tracks-dark"),
+        (Builtin::Light, "slider-tracks-light"),
+    ] {
+        results.extend(common::photograph_section(
+            which,
+            size,
+            name,
+            Gallery::show_slider_tracks,
+        ));
+    }
+}

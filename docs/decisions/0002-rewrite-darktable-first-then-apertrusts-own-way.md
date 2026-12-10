@@ -13,7 +13,7 @@ A major part of Apertrust is built on darktable's trusted colour science. How cl
 - darktable's names, in British spelling.
 - A first-pass tool's id is its operation's (`exposure`, `toneequal`, `colorbalancergb`, `temperature`).
 - The raw tools are darktable's three, Raw black/white point, Highlight reconstruction and Demosaic, not one combined tool.
-- Both of darktable's white balances, as darktable has them ([0027](0027-both-of-darktables-white-balances.md)).
+- Both of darktable's white balances, their processing darktable's, White balance's page Apertrust's own ([0027](0027-both-of-darktables-white-balances.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)).
 - Tools that do another's job are left out: colour zones (the colour equalizer's), monochrome (colour calibration's grey), base curve and the other display-referred legacy tone tools, and every module darktable marks deprecated.
 - darktable's processing as darktable has it: its v5.0 pipeline order ([0022](0022-pipeline-order-and-the-default-pipeline.md)), its parameters and defaults (colour balance rgb's `contrast` as darktable's percentage and `grey_fulcrum` at 18.45 %, darktable UCS its default saturation formula), the tone equalizer's own curve, RGB curve drawn as darktable's graph.
 - Whatever follows from the rule is decided by the rule. Only a deviation, scope darktable does not cover (layers and masks, the library, export, AI) and blockers need the maintainer's decision.
@@ -22,7 +22,7 @@ A major part of Apertrust is built on darktable's trusted colour science. How cl
 
 **Tools of Apertrust's own design join the first pass,** each decided on its own, of two kinds ([0131](0131-tones-a-tool-of-apertrusts-own.md)):
 
-- **A darktable tool with a page of Apertrust's own,** its controls, stored values and processing still darktable's, so it is compared with darktable and counts toward the migration's end as its module: Exposure's page, as the wireframe's board designs it ([0088](0088-exposures-page-as-redesigned.md)).
+- **A darktable tool with a page of Apertrust's own,** its controls, stored values and processing still darktable's, so it is compared with darktable and counts toward the migration's end as its module: Exposure's page, as the wireframe's board designs it ([0088](0088-exposures-page-as-redesigned.md)), and White balance's ([0027](0027-both-of-darktables-white-balances.md)).
 - **A tool over an operation of Apertrust's own,** off on a new photo, tested without darktable and counting neither way toward the migration's end: Tones, four sliders.
 
 An unedited photo still renders as darktable's. Every other tool keeps darktable's page.
