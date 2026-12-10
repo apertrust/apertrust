@@ -964,6 +964,8 @@ impl Theme {
             // The cursors' well: the chosen cursor's icon on its track; and a scope's toggle
             // that is on, on its plate.
             ("accent_text", c.accent_text, "sunken", c.sunken, TEXT),
+            // Settings' page shown, its icon and name on its `raised` plate.
+            ("accent_text", c.accent_text, "raised", c.raised, TEXT),
             ("text_on_accent", c.text_on_accent, "accent", c.accent, TEXT),
             (
                 "text_on_accent",

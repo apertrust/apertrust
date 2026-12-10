@@ -199,7 +199,7 @@ fn a_theme_file_s_rule_replaces_its_base_s_whole() {
 fn a_rule_in_colors_follows_the_theme_s_own_accent() {
     let theme = Theme::from_toml(
         "extends = 'dark'\n[colors]\naccent = '#2A5DB0'\naccent_hover = { lightness = 0.06 }\n\
-         accent_text = { contrast = 4.5, on = ['panel', 'sunken'] }",
+         accent_text = { contrast = 4.5, on = ['panel', 'sunken', 'raised'] }",
     )
     .unwrap();
     let c = &theme.colors;
