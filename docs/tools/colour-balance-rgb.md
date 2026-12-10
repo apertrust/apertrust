@@ -1,6 +1,6 @@
 # Colour balance RGB
 
-Tool `colorbalancergb`, version 2. It works on layers, has no Auto and is switched (decision 32).
+Tool `colorbalancergb`, version 2. Its name is to be Colour balance, without RGB, planned (decision 135). It works on layers, has no Auto and is switched (decision 32).
 
 Its header's tooltip says what it is for (`tool-colorbalancergb-description`, [gui.md](../gui.md#the-headers-tooltip)): "Colour grading: shifts the colour of the shadows, mid-tones and highlights separately, each picked out by a soft mask. Reach for it to give a photo its colour mood."
 

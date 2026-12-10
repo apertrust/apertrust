@@ -1,0 +1,26 @@
+# 0135. Colour balance and Filmic, named without RGB
+
+## Context
+
+A tool takes its darktable module's name in British spelling (`docs/tools/README.md`, rule 1). Two of those names carry "RGB" only to tell darktable's module from an older one darktable keeps beside it: color balance rgb from the Lab-based color balance, and filmic rgb from the first filmic. Apertrust includes neither older module, so the suffix tells a photographer nothing. Other tools carry "RGB" because it says what they edit: RGB curve and RGB levels act on the red, green and blue channels, and RGB primaries moves the RGB primaries.
+
+## Decision
+
+**Colour balance RGB is named Colour balance, and Filmic RGB is named Filmic,** wherever the interface names the tool: its header, its message ids' text, the Tools panel's lists, menus, history items and the workspace editor.
+
+- **Rule 1's exception:** "RGB" is dropped from a darktable module's name when it only tells that module from an older one Apertrust does not include. It stays where it says what the tool edits: RGB curve, RGB levels, RGB primaries.
+- **What does not change:** the ids (`colorbalancergb`, `filmicrgb`), their message ids, action ids and the sidecar's names; the operations' names; darktable's module names in port specs and provenance.
+- **Search still finds them by darktable's words:** the Tools panel's search matches darktable's module name and aliases (`docs/gui.md`, Matching and order), so "color balance rgb", "color grading" or "filmic rgb" finds the tool.
+- **Built:** nothing yet. `tool-colorbalancergb-title` still reads "Colour balance RGB" in `crates/ui/locales/*/tools.ftl`; renaming it is planned, one change. Filmic is named so when its tool is built (Phase 3).
+
+## Options considered
+
+- **Keep darktable's names.** They match darktable, but the suffix names a difference Apertrust never shows, and search already serves darktable's words.
+- **Colour grading for Colour balance.** The word photographers use, and darktable's own alias, but the tool does more than grade (vibrance, chroma, saturation, brilliance, contrast): the name would describe only its 4 ways tab.
+- **Drop "RGB" from every tool's name.** RGB curve, RGB levels and RGB primaries would lose the word that says what they act on.
+
+## Consequences
+
+- `docs/tools/README.md`'s rule 1 states the exception.
+- **The rename is one change, planned:** the Fluent title, the tests that read it, and every place in the docs that names the tool, together, so the docs never name a tool the app does not show. `docs/tools/colour-balance-rgb.md` keeps its file name, which follows the id.
+- The wireframe's boards name the two tools so.
