@@ -308,7 +308,7 @@ The foundation of Phase 6's MCP, laid now so every command added from here on is
 
 - [x] Histogram, waveform, RGB parade and vectorscope, counted on the GPU after each frame, with clipping totals (decision 19).
 - [x] Clipping overlays on the photo: the overlays, the Scopes' toggles, Clipping warnings (J) and its Toolbar button, whose list sets each overlay alone.
-- [ ] The viewer bar's Overlays in Before and after's place (decision 133; [gui.md](gui.md#overlays)): its face hiding every overlay and bringing back those it hid, its list Guides with its type and flip, then Clipping warnings with Highlights and Shadows; Clipping warnings out of the Toolbar's default list.
+- [x] The viewer bar's Overlays in Before and after's place (decision 133; [gui.md](gui.md#overlays)): its face hiding every overlay and bringing back those it hid, its list Guides with its type and flip, then Clipping warnings with Highlights and Shadows; Clipping warnings out of the Toolbar's default list, still placeable.
 
 ### Folder mode
 

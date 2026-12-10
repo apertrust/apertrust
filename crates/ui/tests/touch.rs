@@ -79,7 +79,7 @@ fn the_frame_in_touch_mode_is_photographed() {
 /// The parts measured as Touch mode's table gives them: the Toolbar's labelled buttons 56
 /// high, the bars' buttons 44, the well's faces 44 × 44, Linux's caption buttons 44 × 44 and
 /// the menu's lines 44 high; and every target named here 44 points at least each way: the
-/// labelled buttons however short their word, Clipping warnings' chevron, the jobs spinner,
+/// labelled buttons however short their word, the Overlays button and its chevron, the jobs spinner,
 /// the app's icon's menu button, the well's faces and chevrons, and customise mode's Done.
 #[test]
 fn the_frame_s_targets_in_touch_mode_are_44_points_at_least() {
@@ -107,7 +107,7 @@ fn the_frame_s_targets_in_touch_mode_are_44_points_at_least() {
         .unwrap()
         .rect();
     assert_eq!(menu.height(), 44.0);
-    // The first Toolbar's labelled buttons and its spinner, then the first title bar's
+    // The first Toolbar's labelled buttons, the viewer bar's Overlays and its spinner, then the first title bar's
     // menu button, the app's icon.
     let names = [
         "Import…",
@@ -116,10 +116,10 @@ fn the_frame_s_targets_in_touch_mode_are_44_points_at_least() {
         "Undo",
         "Redo",
         "Guides",
-        "Clipping warnings",
-        "Clipping warnings options",
         "Copy edit",
         "Apply edit",
+        "Overlays",
+        "Overlays options",
         "Jobs",
         "Menu",
     ];

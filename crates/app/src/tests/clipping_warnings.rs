@@ -178,6 +178,18 @@ fn the_overlays_j_turns_on_are_kept_under_scopes() {
     assert_eq!(overlays(&harness), (true, true));
 }
 
+/// Clipping warnings placed after Guides in the Toolbar, as a person may: it is out of the
+/// default list (decision 133), the viewer bar's Overlays list holding it. A frame drawn.
+fn placed(harness: &mut Harness<'_, Bench>) {
+    let toolbar = &mut harness.state_mut().shell.workspace.shown.shown.toolbar;
+    let guides = toolbar
+        .iter()
+        .position(|id| id == "guides")
+        .expect("guides");
+    toolbar.insert(guides + 1, "clipping".to_owned());
+    harness.run();
+}
+
 /// The Toolbar button's face and its chevron, as screen readers name them.
 const FACE: &str = "Clipping warnings";
 const CHEVRON: &str = "Clipping warnings options";
@@ -203,12 +215,16 @@ fn items(harness: &Harness<'_, Bench>) -> Vec<(String, Option<Toggled>)> {
         .collect()
 }
 
-/// The default Toolbar holds Clipping warnings after Guides, with labels its chevron at its
-/// icon's right inside its face, and Copy edit after it.
+/// The default Toolbar leaves Clipping warnings out (decision 133); placed after Guides, with
+/// labels its chevron stands at its icon's right inside its face, and Copy edit after it.
 #[test]
-fn the_default_toolbar_holds_clipping_warnings_after_guides() {
+fn the_default_toolbar_leaves_clipping_warnings_out_but_it_can_be_placed() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
+    let toolbar = harness.state().shell.workspace.shown.toolbar();
+    assert!(!toolbar.iter().any(|id| id == "clipping"), "{toolbar:?}");
+    assert!(on_toolbar(&harness, FACE).is_none());
+    placed(&mut harness);
     let toolbar = harness.state().shell.workspace.shown.toolbar();
     let at = |id: &str| toolbar.iter().position(|item| item == id);
     assert_eq!(at("clipping"), at("guides").map(|guides| guides + 1));
@@ -230,6 +246,7 @@ fn the_default_toolbar_holds_clipping_warnings_after_guides() {
 fn the_toolbar_s_clipping_warnings_is_pressed_only_with_both_overlays_on() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
+    placed(&mut harness);
     assert_eq!(face(&harness), (false, Some(Toggled::False)));
     harness.get_by_label("Show shadow clipping").click();
     harness.run();
@@ -252,6 +269,7 @@ fn the_toolbar_s_clipping_warnings_is_pressed_only_with_both_overlays_on() {
 fn the_chevron_s_list_checks_each_overlay_and_sets_it() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
+    placed(&mut harness);
     let check = |on: bool| Some(if on { Toggled::True } else { Toggled::False });
     for (chosen, after) in [("Highlights", (true, false)), ("Shadows", (true, true))] {
         let before = overlays(&harness);
@@ -283,6 +301,7 @@ fn the_toolbar_s_clipping_warnings_is_disabled_with_no_photo() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.state_mut().no_photo();
     harness.run();
+    placed(&mut harness);
     for name in [FACE, CHEVRON] {
         let node = on_toolbar(&harness, name).expect(name);
         assert!(node.accesskit_node().is_disabled(), "{name}");
@@ -298,6 +317,7 @@ fn the_toolbar_s_clipping_warnings_is_disabled_with_no_photo() {
 fn the_keys_open_the_chevron_s_list() {
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
+    placed(&mut harness);
     harness.get_by_role_and_label(Role::Button, FACE).focus();
     harness.run();
     harness.key_press(Key::Tab);
@@ -321,6 +341,7 @@ fn a_tap_opens_the_chevron_s_list_in_touch_mode() {
     };
     let mut harness = bench_with(OperatingSystem::Nix, &settings);
     harness.run();
+    placed(&mut harness);
     let at = on_toolbar(&harness, CHEVRON)
         .expect("drawn")
         .rect()

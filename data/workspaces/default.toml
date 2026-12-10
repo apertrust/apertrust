@@ -28,7 +28,6 @@ toolbar = [
     "save-state",
     "flexible-space",
     "guides",
-    "clipping",
     "space",
     "copy-edit",
     "apply-edit",

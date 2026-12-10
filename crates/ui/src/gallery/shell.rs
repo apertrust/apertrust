@@ -357,12 +357,12 @@ fn sample_jobs() -> Vec<Job> {
 /// button named in `ctx`'s language with its `.toolbar` word as its label, those
 /// `disabled` names drawn disabled: Browser, on, as the Browser at the left shows it
 /// (decision 37), Grid, off, Import…, Export…, Reset, Undo and Redo, which fold last, the
-/// cursors' well, the jobs and the save state between two flexible spaces, then Guides,
-/// Clipping warnings with its list, both overlays off, a space, Copy edit, Apply edit,
-/// Learn and Tools, on, as the Tools panel at the right shows it: the list
-/// `data/workspaces/default.toml` holds, as a test of the app's checks. Every button but
-/// Browser, Grid, Import…, Guides, Clipping warnings, Learn and Tools, the app's own, is a
-/// tool's item, Export's or History's, which folds first. The gallery and the design
+/// cursors' well, the jobs and the save state between two flexible spaces, then Guides, a
+/// space, Copy edit, Apply edit, Learn and Tools, on, as the Tools panel at the right shows
+/// it: the list `data/workspaces/default.toml` holds, as a test of the app's checks.
+/// Clipping warnings, placeable, is [`clipping`]'s. Every button but Browser, Grid, Import…,
+/// Guides, Learn and Tools, the app's own, is a tool's item, Export's or History's, which
+/// folds first. The gallery and the design
 /// system's tests draw it.
 pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEntry> {
     let words = crate::translator(ctx);
@@ -401,11 +401,6 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         ToolbarEntry::SaveState,
         ToolbarEntry::FlexibleSpace,
         button("guides", Icon::Guides),
-        ToolbarEntry::Button(clipping(
-            made("clipping", Icon::ClipWarnings),
-            &words,
-            [false; 2],
-        )),
         ToolbarEntry::Space,
         button("copy-edit", Icon::Copy),
         button("apply-edit", Icon::Apply),
