@@ -2897,3 +2897,46 @@ fn a_title_taken_back_under_a_later_edit_as_the_session_ends() {
     assert_eq!(saved_title(&other).as_deref(), Some("Tram 28"));
     remove(&active);
 }
+
+/// Three stars on the open photo and one other, then Soften on the open one, so its own Undo
+/// no longer moves over the batch, and `UndoBatch` in a turn while every worker is busy, so
+/// the take-back's job is still queued when the session ends: the open photo's rating taken
+/// back from the record the batch kept, as its job's route would take it live, Soften kept,
+/// and the batch stopped on the other, which keeps its three stars (decision 109).
+#[test]
+fn a_rating_taken_back_by_a_job_still_queued_as_the_session_ends() {
+    let active = scratch("batch-rate-queued-take-back");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "other", 1);
+    let named = [vec![active.clone()], others.clone()].concat();
+    driven.run([three_stars(&named)]);
+    let heard = until_ended(&mut driven);
+    let Some(BatchEvent::Ended { batch, .. }) = ended(&heard) else {
+        unreachable!()
+    };
+    let batch = *batch;
+    driven.run([Command::SetTool {
+        tool: "soften".to_owned(),
+        values: on("amount", 10.0),
+    }]);
+    // Every worker held, so the take-back's job waits behind them.
+    let (told, _heard) = Heard::start();
+    let mut gos = Vec::new();
+    for n in 0..apertrust_base::jobs::workers(64) {
+        let label: &'static str = Box::leak(format!("busy {n}").into_boxed_str());
+        let (job, go) = Synthetic::new(label, Queue::UserForeground, 1, &told).held();
+        driven.run([Command::Test(TestCommand::Synthetic(job))]);
+        gos.push(go);
+    }
+    let events = driven.run([Command::UndoBatch { batch }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.engine.batches.pending[0].job().is_some());
+    drop(gos);
+    let Driven { engine, inbox, .. } = driven;
+    engine.finish(inbox);
+    assert!(saved_log(&active).fold().tool("soften").is_some());
+    assert_eq!(saved_rating(&active), rated(0, false, 0));
+    assert_eq!(saved_rating(&others[0]).stars, 3);
+    remove(&active);
+}

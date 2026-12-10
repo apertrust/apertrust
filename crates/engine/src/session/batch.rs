@@ -712,6 +712,28 @@ impl Engine {
     /// it starts ([`Pending::inherit`]), so a move made while that one's job still wrote the
     /// photo lands before the command too.
     pub(super) fn catch_up(&mut self, but: Option<BatchId>, events: &mut Vec<Event>) -> Effect {
+        self.catch_up_where(|pending| Some(pending.batch.id) != but, events)
+    }
+
+    /// As the session ends, before the open photo is saved and closed: a take-back or
+    /// put-back of fields (a rating or the Metadata tool's) still queued behind another
+    /// job, which the end cancels, taken on the open photo from the record the batch kept,
+    /// as its job's route would take it live. Left to the job, the open photo would keep
+    /// the value the batch moved. Every other batch is carried out by its job, written over
+    /// the file once the photo is closed ([`Self::carry_out_batches`]).
+    pub(super) fn catch_up_field_moves(&mut self, events: &mut Vec<Event>) -> Effect {
+        self.catch_up_where(
+            |pending| pending.action != BatchAction::Applied && pending.change.sets_fields(),
+            events,
+        )
+    }
+
+    /// [`Self::catch_up`] for the batches `wanted` names.
+    fn catch_up_where(
+        &mut self,
+        wanted: impl Fn(&Pending) -> bool,
+        events: &mut Vec<Event>,
+    ) -> Effect {
         let mut effect = Effect::default();
         if self.opening.is_some() {
             return effect;
@@ -720,7 +742,7 @@ impl Engine {
             return effect;
         };
         for pending in self.batches.pending.clone() {
-            if Some(pending.batch.id) == but {
+            if !wanted(&pending) {
                 continue;
             }
             pending.inherit(&active);
