@@ -97,7 +97,7 @@ label_purple = "#A070D0"
 [accent_rules]
 accent_hover = { lightness = 0.045 }
 accent_pressed = { lightness = -0.05 }
-accent_text = { contrast = 5.2, on = ["panel"] }
+accent_text = { contrast = 5.2, on = ["panel", "raised"] }
 accent_subtle = { mix = 0.28, from = "panel" }
 focus_ring = { contrast = 5.2, on = ["panel"] }
 selection = { mix = 0.25, from = "panel" }

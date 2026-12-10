@@ -798,24 +798,20 @@ impl Settings {
             } else if !found {
                 t.colors.text_secondary
             } else if shown {
-                t.colors.text_strong
+                // The page shown, its icon and name in the accent, as the Tools panel's
+                // chosen tab; a dimmed one keeps its dimmed colour.
+                t.colors.accent_text
             } else {
                 t.colors.text
             };
             if shown {
                 painter.rect_filled(rect, t.shape.radius_small, t.colors.raised);
             }
-            // The page shown marks its icon in the accent, unless it is dimmed.
-            let icon_colour = if shown && enabled && found {
-                t.colors.accent_text
-            } else {
-                colour
-            };
             let at = pos2(rect.left() + PAGE_INSET, rect.center().y - icon_side / 2.0);
             page_icon(page).paint(
                 &painter,
                 Rect::from_min_size(at, vec2(icon_side, icon_side)),
-                icon_colour,
+                colour,
             );
             let text = painter.layout_no_wrap(name, font.clone(), colour);
             painter.galley(
