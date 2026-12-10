@@ -614,16 +614,30 @@ pub(crate) fn on_screen(
 
 /// The window's icon, in place of egui's (`assets/icons`): on a Mac eframe makes it the
 /// Dock icon, so it is the macOS plate there, the Windows icon on Windows and the Linux
-/// icon elsewhere.
+/// icon elsewhere; in a development build, which names itself Apertrust Nightly, that app's
+/// icon of the same kind, on its night plate.
 fn icon() -> egui::IconData {
+    let nightly = apertrust_base::program!().dev;
     #[cfg(target_os = "macos")]
-    let png = include_bytes!("../assets/icons/png/macos/AppIcon.iconset/icon_512x512.png");
+    let png: &[u8] = if nightly {
+        include_bytes!("../assets/icons/png/macos/AppIcon-Nightly.iconset/icon_512x512.png")
+    } else {
+        include_bytes!("../assets/icons/png/macos/AppIcon.iconset/icon_512x512.png")
+    };
     #[cfg(windows)]
-    let png = include_bytes!("../assets/icons/png/windows/apertrust-256.png");
+    let png: &[u8] = if nightly {
+        include_bytes!("../assets/icons/png/windows/apertrust-nightly-256.png")
+    } else {
+        include_bytes!("../assets/icons/png/windows/apertrust-256.png")
+    };
     #[cfg(not(any(target_os = "macos", windows)))]
-    let png = include_bytes!(
-        "../assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png"
-    );
+    let png: &[u8] = if nightly {
+        include_bytes!(
+            "../assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.Nightly.png"
+        )
+    } else {
+        include_bytes!("../assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png")
+    };
     eframe::icon_data::from_png_bytes(png).expect("the bundled icon is a valid PNG")
 }
 

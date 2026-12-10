@@ -76,4 +76,4 @@ The packages land in `target/package/<target>/out`. The version comes from the n
 | `linux/org.apertrust.Apertrust.mime.xml` | MIME types for the raw formats shared-mime-info does not name |
 | `linux/rpm.toml` | cargo-generate-rpm's configuration for the `.rpm`, which cargo-packager does not make |
 
-The app icon's PNGs, `.icns` and `.ico` are made from its SVGs by `tools/build-icons.sh`.
+The app icon's PNGs, `.icns` and `.ico`, Apertrust Nightly's too, are made from its SVGs by `tools/build-icons.sh`.

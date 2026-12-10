@@ -813,6 +813,59 @@ fn apertrust_nightly_is_named_by_its_own_id_in_every_package() {
     }
 }
 
+/// Apertrust Nightly's packages take its own icons, the night plate's, never Apertrust's:
+/// the bundle's `.icns`, the installer's `.ico` and the hicolor files under its id; the
+/// executable's `.ico` and the window's icon are chosen in the app's own sources.
+#[test]
+fn apertrust_nightly_packages_take_its_own_icons() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let exists = |path: &str| {
+        let path = root.join(path.replace("@ROOT@/", ""));
+        assert!(path.is_file(), "{}", path.display());
+    };
+    let nightly: toml::Table = as_nightly("packaging/Packager.toml").parse().expect("TOML");
+    let icons: Vec<&str> = nightly["icons"]
+        .as_array()
+        .expect("icons")
+        .iter()
+        .map(|icon| icon.as_str().expect("a path"))
+        .collect();
+    let [icns, hicolor] = icons[..] else {
+        panic!("an .icns and the hicolor files: {icons:?}")
+    };
+    exists(icns);
+    assert!(icns.ends_with("/apertrust-nightly.icns"), "{icns}");
+    // One file under its id in each size's folder, which the glob names.
+    let name = format!("/apps/{APP_ID}.Nightly.png");
+    assert!(hicolor.ends_with(&name), "{hicolor}");
+    let sizes = hicolor.replace("*", "512x512");
+    exists(&sizes);
+    let installer = nightly["nsis"]["installerIcon"].as_str().expect("an icon");
+    assert!(installer.ends_with("/apertrust-nightly.ico"), "{installer}");
+    exists(installer);
+
+    // Apertrust's glob never takes Nightly's files, which sit in the same tree.
+    let release: toml::Table = read("packaging/Packager.toml").parse().expect("TOML");
+    let release = release["icons"][1].as_str().expect("the hicolor files");
+    assert!(
+        release.ends_with(&format!("/apps/{APP_ID}.png")),
+        "{release}"
+    );
+
+    let build = read("crates/app/build.rs");
+    assert!(build.contains(r#""assets/icons/apertrust-nightly.ico""#));
+    let window = read("crates/app/src/window.rs");
+    for png in [
+        "macos/AppIcon-Nightly.iconset/icon_512x512.png",
+        "windows/apertrust-nightly-256.png",
+        "linux/hicolor/256x256/apps/org.apertrust.Apertrust.Nightly.png",
+    ] {
+        assert!(window.contains(png), "{png}");
+        exists(&format!("crates/app/assets/icons/png/{png}"));
+    }
+    exists("crates/app/assets/icons/android-nightly/mipmap-xxxhdpi/ic_launcher_foreground.png");
+}
+
 /// The libraries the app loads at run time on Linux, never linked (decision 5): each
 /// library's file, which the AppImage leaves out and the `.rpm` requires by its capability,
 /// and Debian's package of it, which the `.deb` depends on.

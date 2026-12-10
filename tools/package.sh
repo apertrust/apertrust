@@ -628,12 +628,19 @@ package() {
         cp "$stage/$id.desktop" "$prefix/share/applications/"
         cp "$stage/$id.metainfo.xml" "$prefix/share/metainfo/"
         cp packaging/linux/org.apertrust.Apertrust.mime.xml "$prefix/share/mime/packages/$id.xml"
-        cp -R crates/app/assets/icons/png/linux/hicolor "$prefix/share/icons/"
-        if [[ "$nightly" = true ]]; then
-            for icon in "$prefix"/share/icons/hicolor/*/apps/org.apertrust.Apertrust.*; do
-                mv "$icon" "${icon%/*}/$id.${icon##*.}"
-            done
-        fi
+        # The package's own icons, Apertrust's or Apertrust Nightly's, which the tree holds
+        # side by side under their ids (`$id.png`, never a glob: Apertrust's id begins
+        # Nightly's).
+        for icon in crates/app/assets/icons/png/linux/hicolor/*/apps/"$id".png \
+            crates/app/assets/icons/png/linux/hicolor/*/apps/"$id".svg; do
+            if [[ ! -f "$icon" ]]; then
+                echo "error: no icon $icon: run tools/build-icons.sh" >&2
+                exit 1
+            fi
+            folder=$prefix/share/icons/${icon#crates/app/assets/icons/png/linux/}
+            mkdir -p "${folder%/*}"
+            cp "$icon" "$folder"
+        done
         licences "$prefix/share/doc/$package"
         # The newest glibc the binaries need, which the .deb depends on; the .rpm's
         # requirements cargo-generate-rpm reads from the binaries itself.

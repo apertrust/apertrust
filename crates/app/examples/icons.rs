@@ -17,8 +17,9 @@
 //! Renders the app icon's platform files from its SVG sources in `assets/icons`
 //! (its README lists them): the macOS iconsets and `apertrust.icns`, the Windows sizes and
 //! `apertrust.ico`, the Linux hicolor tree named after the app id, the Android adaptive
-//! icon's foreground at each screen density, and the mark's PNGs; and the `.apxmp` edit's
-//! document icon on Windows, `apertrust-apxmp.ico`.
+//! icon's foreground at each screen density, and the mark's PNGs; the same files again for
+//! Apertrust Nightly, from the `apertrust-nightly-*` SVGs and named after its id; and the
+//! `.apxmp` edit's document icon on Windows, `apertrust-apxmp.ico`.
 //! Each icon at 32 px and below is drawn from its `-small` SVG, the mark's simplified
 //! drawing, but the edit's at 16, 20 and 24 px, each drawn from its own SVG (`-16`,
 //! `-20`, `-24`) on that size's pixel grid.
@@ -34,8 +35,34 @@ use std::path::{Path, PathBuf};
 
 use resvg::{tiny_skia, usvg};
 
-/// The app's id, which names its Linux icons as its desktop file and metadata.
-const APP_ID: &str = "org.apertrust.Apertrust";
+/// What differs between Apertrust's icons and Apertrust Nightly's: the names of their SVGs
+/// and of the files drawn from them.
+struct App {
+    /// The SVGs' name before their suffix (`-macos`, `-square`), which the Windows PNGs,
+    /// the `.icns` and the `.ico` take too.
+    prefix: &'static str,
+    /// The macOS iconset; its dark appearance's is that with `-dark` after it.
+    iconset: &'static str,
+    /// The app's id, which names its Linux icons as its desktop file and metadata.
+    id: &'static str,
+    /// The folder of the Android foregrounds, in `assets/icons`.
+    android: &'static str,
+}
+
+const APERTRUST: App = App {
+    prefix: "apertrust",
+    iconset: "AppIcon",
+    id: "org.apertrust.Apertrust",
+    android: "android",
+};
+/// Apertrust Nightly installs beside Apertrust with a picture of its own: the same
+/// drawings on a night-indigo plate.
+const NIGHTLY: App = App {
+    prefix: "apertrust-nightly",
+    iconset: "AppIcon-Nightly",
+    id: "org.apertrust.Apertrust.Nightly",
+    android: "android-nightly",
+};
 
 /// macOS's iconset: each point size at 1x and 2x, with its `.icns` types.
 const MACOS: [(u32, &[u8; 4], &[u8; 4]); 5] = [
@@ -71,52 +98,15 @@ fn main() {
         || Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons"),
         PathBuf::from,
     );
+    for app in [&APERTRUST, &NIGHTLY] {
+        app_icons(&icons, app);
+    }
+
     let svg = |name: &str| load(&icons.join("svg").join(name));
-    // An icon's drawing at `size` pixels: its `-small` SVG at SMALL and below.
-    let icon = |name: &str| {
-        [
-            svg(&format!("{name}.svg")),
-            svg(&format!("{name}-small.svg")),
-        ]
-    };
-    let at = |[full, small]: &[usvg::Tree; 2], size: u32| {
-        render(if size <= SMALL { small } else { full }, size, size)
-    };
-
-    let light = icon("apertrust-macos");
-    let dark = icon("apertrust-macos-dark");
-    let mut icns = Vec::new();
-    for (size, one, two) in MACOS {
-        for (tree, set) in [(&light, "AppIcon"), (&dark, "AppIcon-dark")] {
-            let folder = icons.join(format!("png/macos/{set}.iconset"));
-            let at_1x = at(tree, size);
-            let at_2x = at(tree, size * 2);
-            write(&folder.join(format!("icon_{size}x{size}.png")), &at_1x);
-            write(&folder.join(format!("icon_{size}x{size}@2x.png")), &at_2x);
-            // An `.icns` holds one appearance: the dark set waits for an asset catalog.
-            if set == "AppIcon" {
-                icns.push((*one, at_1x));
-                icns.push((*two, at_2x));
-            }
-        }
-    }
-    write(&icons.join("apertrust.icns"), &icns_file(&icns));
-
-    let square = icon("apertrust-square");
-    let mut ico = Vec::new();
-    for size in WINDOWS {
-        let png = at(&square, size);
-        write(
-            &icons.join(format!("png/windows/apertrust-{size}.png")),
-            &png,
-        );
-        ico.push((size, png));
-    }
-    write(&icons.join("apertrust.ico"), &ico_file(&ico));
 
     // The edit's document icon on Windows, which has no page of the system's to draw on;
     // at 16, 20 and 24 px each from a drawing of its own, on that size's pixel grid.
-    let document = icon("apertrust-apxmp-windows");
+    let document = drawing(&icons, "apertrust-apxmp-windows");
     let mut ico = Vec::new();
     for size in WINDOWS {
         let png = if PIXEL_GRID.contains(&size) {
@@ -131,26 +121,6 @@ fn main() {
     }
     write(&icons.join("apertrust-apxmp.ico"), &ico_file(&ico));
 
-    let linux = icon("apertrust-linux");
-    let hicolor = icons.join("png/linux/hicolor");
-    for size in LINUX {
-        let path = hicolor.join(format!("{size}x{size}/apps/{APP_ID}.png"));
-        write(&path, &at(&linux, size));
-    }
-    let scalable = hicolor.join(format!("scalable/apps/{APP_ID}.svg"));
-    let source = icons.join("svg/apertrust-linux.svg");
-    write(&scalable, &fs::read(&source).expect("the Linux icon's SVG"));
-
-    // The adaptive icon's foreground, the mark within its safe zone; its background is the
-    // plate's cream, a colour in the Gradle project's resources.
-    let foreground = svg("apertrust-android-foreground.svg");
-    for (density, size) in ANDROID {
-        let path = icons.join(format!(
-            "android/mipmap-{density}/ic_launcher_foreground.png"
-        ));
-        write(&path, &render(&foreground, size, size));
-    }
-
     let mark = svg("apertrust-mark.svg");
     let ratio = mark.size().width() / mark.size().height();
     for height in MARK {
@@ -159,6 +129,79 @@ fn main() {
         let path = icons.join(format!("png/mark/apertrust-mark-{height}.png"));
         write(&path, &render(&mark, width, height));
     }
+}
+
+/// One app's icons: the macOS iconsets and `.icns`, the Windows sizes and `.ico`, the Linux
+/// hicolor files named after its id, and the Android adaptive icon's foregrounds.
+fn app_icons(icons: &Path, app: &App) {
+    let prefix = app.prefix;
+    let icon = |name: &str| drawing(icons, &format!("{prefix}-{name}"));
+
+    let light = icon("macos");
+    let dark = icon("macos-dark");
+    let mut icns = Vec::new();
+    for (size, one, two) in MACOS {
+        for (tree, is_dark) in [(&light, false), (&dark, true)] {
+            let set = if is_dark {
+                format!("{}-dark", app.iconset)
+            } else {
+                app.iconset.to_owned()
+            };
+            let folder = icons.join(format!("png/macos/{set}.iconset"));
+            let at_1x = at(tree, size);
+            let at_2x = at(tree, size * 2);
+            write(&folder.join(format!("icon_{size}x{size}.png")), &at_1x);
+            write(&folder.join(format!("icon_{size}x{size}@2x.png")), &at_2x);
+            // An `.icns` holds one appearance: the dark set waits for an asset catalog.
+            if !is_dark {
+                icns.push((*one, at_1x));
+                icns.push((*two, at_2x));
+            }
+        }
+    }
+    write(&icons.join(format!("{prefix}.icns")), &icns_file(&icns));
+
+    let square = icon("square");
+    let mut ico = Vec::new();
+    for size in WINDOWS {
+        let png = at(&square, size);
+        let path = icons.join(format!("png/windows/{prefix}-{size}.png"));
+        write(&path, &png);
+        ico.push((size, png));
+    }
+    write(&icons.join(format!("{prefix}.ico")), &ico_file(&ico));
+
+    let linux = icon("linux");
+    let hicolor = icons.join("png/linux/hicolor");
+    for size in LINUX {
+        let path = hicolor.join(format!("{size}x{size}/apps/{}.png", app.id));
+        write(&path, &at(&linux, size));
+    }
+    let scalable = hicolor.join(format!("scalable/apps/{}.svg", app.id));
+    let source = icons.join(format!("svg/{prefix}-linux.svg"));
+    write(&scalable, &fs::read(&source).expect("the Linux icon's SVG"));
+
+    // The adaptive icon's foreground, the mark within its safe zone; its background is the
+    // plate's colour, one in the Gradle project's resources.
+    let foreground = load(&icons.join(format!("svg/{prefix}-android-foreground.svg")));
+    for (density, size) in ANDROID {
+        let path = icons.join(format!(
+            "{}/mipmap-{density}/ic_launcher_foreground.png",
+            app.android
+        ));
+        write(&path, &render(&foreground, size, size));
+    }
+}
+
+/// An icon's two drawings, its SVG and its `-small` SVG, for [`at`].
+fn drawing(icons: &Path, name: &str) -> [usvg::Tree; 2] {
+    let svg = |file: String| load(&icons.join("svg").join(file));
+    [svg(format!("{name}.svg")), svg(format!("{name}-small.svg"))]
+}
+
+/// An icon at `size` pixels, as a PNG file: its `-small` drawing at SMALL and below.
+fn at([full, small]: &[usvg::Tree; 2], size: u32) -> Vec<u8> {
+    render(if size <= SMALL { small } else { full }, size, size)
 }
 
 fn load(path: &Path) -> usvg::Tree {
