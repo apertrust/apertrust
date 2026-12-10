@@ -65,6 +65,13 @@ fn a_tree_is_its_pattern_up_to_its_first_other_variable() {
     assert_eq!(root("/Volumes/Photos"), path("/Volumes/Photos"));
     assert_eq!(root("/media/ana/Backup/$(YEAR)"), path("/media/ana/Backup"));
     assert_eq!(root("C:/Photos"), None, "no drive on macOS and Linux");
+    // The root spelled with dot components is the root, and a folder so spelled a folder.
+    for spelled in ["/./", "/.", "/./.", "//", "/..", "/a/..", "/./../$(YEAR)"] {
+        assert_eq!(root(spelled), None, "{spelled}");
+    }
+    assert_eq!(root("/Volumes/./Photos/"), path("/Volumes/./Photos/"));
+    assert_eq!(root("/Volumes/Photos/./"), path("/Volumes/Photos/./"));
+    assert_eq!(root("/a/../Photos"), path("/a/../Photos"));
 }
 
 /// Where the system names no Pictures folder, as Linux without its user folders,
@@ -106,6 +113,19 @@ fn on_windows_only_the_system_drive_s_root_is_refused() {
     assert_eq!(root("C:/Photos/$(YEAR)"), path("C:/Photos"));
     assert_eq!(root("D:/$(YEAR)"), path("D:/"));
     assert_eq!(root("D:/"), path("D:/"));
+    // The system drive spelled with dot components is still it; another drive's is a tree.
+    for spelled in [
+        "C:/./",
+        "c:/.",
+        "C:/./.",
+        "C:/Photos/..",
+        "C:/..",
+        "C:/./$(YEAR)",
+    ] {
+        assert_eq!(root(spelled), None, "{spelled}");
+    }
+    assert_eq!(root("D:/./"), path("D:/./"));
+    assert_eq!(root("D:/.."), path("D:/.."));
     assert_eq!(root("E:/Photos/$(EXIF.YEAR)"), path("E:/Photos"));
     assert_eq!(root("//nas/photos/$(YEAR)"), path("//nas/photos"));
     assert_eq!(root("/Photos"), None, "no drive");
