@@ -2818,11 +2818,7 @@ fn viewer_bar_in(theme: Theme, size: egui::Vec2) -> Harness<'static, Photo> {
                 ui.painter()
                     .rect_filled(ui.ctx().content_rect(), 0.0, panel);
                 if let Some(action) = ViewerBar::new("Image", state.zoom)
-                    .toggles(
-                        Toggle::new(false, false),
-                        Toggle::new(state.proof, true),
-                        Toggle::new(false, true),
-                    )
+                    .toggles(Toggle::new(false, false), Toggle::new(state.proof, true))
                     .values(Some([142, 128, 113]))
                     .zoom_enabled(true)
                     .steps(state.steps.0, state.steps.1)
@@ -3492,11 +3488,7 @@ fn the_shell_at_full_width() {
                 .saved(SaveState::Saved)
                 .show(ui);
             ViewerBar::new("Image", Zoom::Fit)
-                .toggles(
-                    Toggle::new(false, true),
-                    Toggle::new(true, true),
-                    Toggle::new(false, true),
-                )
+                .toggles(Toggle::new(false, true), Toggle::new(true, true))
                 .layers(true)
                 .values(Some([142, 128, 113]))
                 .zoom_enabled(true)

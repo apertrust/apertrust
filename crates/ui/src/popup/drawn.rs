@@ -60,7 +60,7 @@ use egui::{
     Response, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use super::{Answer, Entry, Kind, Request, Service, filter, words};
+use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, words};
 use crate::Tip as _;
 use crate::access_key::underlined;
 use crate::{Icon, Mode, Theme, fonts, theme};
@@ -942,6 +942,12 @@ fn line_id(popup: Id, entry: &Entry) -> Id {
     }
 }
 
+/// The room `levels` levels of indentation take: `spacing.l` a level, as AppKit's menus
+/// indent an item.
+fn indent_width(t: &Theme, levels: u8) -> f32 {
+    f32::from(levels) * t.spacing.l
+}
+
 /// A level's measures, from its widest words: the room a check mark takes when a line can
 /// be checked, and its width, for the words and the keys or a submenu's chevron.
 struct Layout {
@@ -977,7 +983,8 @@ impl Layout {
                         if item.checked.is_some() {
                             check = Icon::Check.size() + t.spacing.s;
                         }
-                        words_width = words_width.max(measure(&item.text, font.clone()));
+                        let words = measure(&item.text, font.clone());
+                        words_width = words_width.max(words + indent_width(t, item.indent));
                         if let Some(detail) = &item.detail {
                             words_width = words_width.max(measure(detail, key_font(t)));
                         }
@@ -986,8 +993,9 @@ impl Layout {
                         }
                     }
                 }
-                Entry::Submenu(_) => {
-                    words_width = words_width.max(measure(&shown(entry, top).0, font.clone()));
+                Entry::Submenu(submenu) => {
+                    let words = measure(&shown(entry, top).0, font.clone());
+                    words_width = words_width.max(words + indent_width(t, submenu.indent));
                     end = end.max(Icon::Chevron.size());
                 }
                 Entry::Heading(text) => {
@@ -1143,7 +1151,13 @@ impl Line<'_> {
                     if self.chosen { colour } else { secondary },
                 );
             }
+            // The check mark stays at the line's edge; the words are indented.
             x += layout.check;
+            if let Entry::Item(Item { indent, .. }) | Entry::Submenu(Submenu { indent, .. }) =
+                self.entry
+            {
+                x += indent_width(t, *indent);
+            }
             let key = access_key.filter(|_| self.underline);
             let job = if self.filter.is_empty() {
                 underlined(&shown, key, t, colour)
@@ -1251,7 +1265,6 @@ fn filtered(text: &str, typed: &str, t: &Theme, colour: Color32, enabled: bool) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::popup::{Item, Submenu};
 
     fn entries() -> Vec<Entry> {
         vec![

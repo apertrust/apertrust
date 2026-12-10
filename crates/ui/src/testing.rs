@@ -180,3 +180,43 @@ pub fn tap<State>(harness: &mut Harness<'_, State>, pos: Pos2) {
     touch(harness, TouchPhase::End, pos);
     harness.run();
 }
+
+/// [`harness`] `size` points at `scale` pixels a point, on `os`, with theme `which` in
+/// `mode` installed: a bar's tests, drawn as each platform and mode draws it.
+pub fn themed<State>(
+    which: crate::Builtin,
+    mode: crate::Mode,
+    size: egui::Vec2,
+    scale: f32,
+    os: egui::os::OperatingSystem,
+) -> HarnessBuilder<State> {
+    harness()
+        .with_size(size)
+        .with_pixels_per_point(scale)
+        .with_os(os)
+        .with_context_setup(move |ctx| {
+            crate::install(ctx, crate::Theme::builtin(which));
+            crate::set_mode(ctx, mode);
+        })
+}
+
+/// A press of the pointer's `button` at `at` with `modifiers` held, and its release, after
+/// the frames that settle what was drawn.
+pub fn press_at<State>(
+    harness: &mut Harness<'_, State>,
+    at: Pos2,
+    button: PointerButton,
+    modifiers: Modifiers,
+) {
+    harness.run_steps(30);
+    harness.hover_at(at);
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: at,
+            button,
+            pressed,
+            modifiers,
+        });
+    }
+    harness.run();
+}

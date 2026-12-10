@@ -722,6 +722,12 @@ fn every_message_formats_without_errors() {
             // The sample photos' release and the server's answer (decision 129).
             args.set("release", 2);
             args.set("status", 503);
+            // The viewer bar's Overlays: the names a hide or a bring-back lists.
+            args.set("overlays", "Guides and highlights");
+            args.set("type", "Rules of thirds");
+            args.set("flip", "None");
+            args.set("second", "highlights");
+            args.set("third", "shadows");
             // Crop's Custom aspect: its terms and their ratio.
             args.set("d", 7071);
             args.set("n", 5000);

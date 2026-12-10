@@ -217,7 +217,6 @@ impl App {
         .toggles(
             Toggle::new(false, false),
             Toggle::new(self.shell.proof_margin, open),
-            Toggle::new(false, false),
         )
         .zoom_enabled(open)
         .steps(steps[0], steps[1])

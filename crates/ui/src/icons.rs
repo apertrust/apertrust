@@ -99,8 +99,8 @@ pub enum Icon {
     PhotosSelected,
     /// The viewer bar: the proof margin.
     ProofMargin,
-    /// The viewer bar: before and after.
-    BeforeAfter,
+    /// The viewer bar's Overlays (decision 133): an eye inside a viewfinder's corners.
+    Overlays,
     /// A grid of thirds in a frame: a tool's guide settings, and a tab of a person's own with
     /// no icon.
     Grid,
@@ -268,7 +268,7 @@ pub enum Icon {
     /// button that is on, a rating's points (`Icon::filled`).
     PhotosSelectedFilled,
     ProofMarginFilled,
-    BeforeAfterFilled,
+    OverlaysFilled,
     GridFilled,
     StarFilled,
     PickFilled,
@@ -319,7 +319,7 @@ impl Icon {
         Icon::Settings,
         Icon::PhotosSelected,
         Icon::ProofMargin,
-        Icon::BeforeAfter,
+        Icon::Overlays,
         Icon::Grid,
         Icon::Guides,
         Icon::BrowserLeft,
@@ -409,7 +409,7 @@ impl Icon {
         Icon::Caret,
         Icon::PhotosSelectedFilled,
         Icon::ProofMarginFilled,
-        Icon::BeforeAfterFilled,
+        Icon::OverlaysFilled,
         Icon::GridFilled,
         Icon::StarFilled,
         Icon::PickFilled,
@@ -437,7 +437,7 @@ impl Icon {
         match self {
             Icon::PhotosSelected => Icon::PhotosSelectedFilled,
             Icon::ProofMargin => Icon::ProofMarginFilled,
-            Icon::BeforeAfter => Icon::BeforeAfterFilled,
+            Icon::Overlays => Icon::OverlaysFilled,
             Icon::Grid => Icon::GridFilled,
             Icon::Star => Icon::StarFilled,
             Icon::Pick => Icon::PickFilled,
@@ -554,7 +554,7 @@ impl Icon {
             Icon::Settings => derived!("settings", "settings", 16.0),
             Icon::PhotosSelected => derived!("photos-selected", "layout-grid", 16.0),
             Icon::ProofMargin => own!("proof-margin", 16.0),
-            Icon::BeforeAfter => derived!("before-after", "square-split-horizontal", 16.0),
+            Icon::Overlays => derived!("overlays", "scan-eye", 16.0),
             Icon::Grid => derived!("grid", "grid-3x3", 16.0),
             Icon::Guides => derived!("guides", "frame", 16.0),
             Icon::BrowserLeft => derived!("browser-left", "panel-left", 16.0),
@@ -653,9 +653,7 @@ impl Icon {
             Icon::Caret => own!("caret", 8.0),
             Icon::PhotosSelectedFilled => derived!("photos-selected-filled", "layout-grid", 16.0),
             Icon::ProofMarginFilled => own!("proof-margin-filled", 16.0),
-            Icon::BeforeAfterFilled => {
-                derived!("before-after-filled", "square-split-horizontal", 16.0)
-            }
+            Icon::OverlaysFilled => derived!("overlays-filled", "scan-eye", 16.0),
             Icon::GridFilled => derived!("grid-filled", "grid-3x3", 16.0),
             Icon::StarFilled => derived!("star-filled", "star", 12.0),
             Icon::PickFilled => derived!("pick-filled", "pipette", 14.0),
