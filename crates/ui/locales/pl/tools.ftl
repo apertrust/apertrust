@@ -1472,7 +1472,7 @@ tool-colorequal-control-param_size-promise = Określ promień zastosowanych para
 tool-colorequal-picker-white_level-full = Poziom bieli: pobierz ze zdjęcia
 tool-colorequal-picker-white_level-promise = Pobierz kolor ze zdjęcia
 
-## Barwy podstawowe RGB (docs/tools/rgb-primaries.md): terminy z polskiego
+## Barwy podstawowe RGB (docs/tools/primaries.md): terminy z polskiego
 ## tłumaczenia darktable.
 
 tool-primaries-title = Barwy podstawowe RGB

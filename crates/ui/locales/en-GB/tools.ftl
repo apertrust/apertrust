@@ -1543,7 +1543,7 @@ tool-colorequal-control-param_size-promise = Set radius of applied parameters fo
 tool-colorequal-picker-white_level-full = White level: pick from the photo
 tool-colorequal-picker-white_level-promise = Pick colour from the photo
 
-## RGB primaries (docs/tools/rgb-primaries.md): darktable's rgb primaries, its labels
+## RGB primaries (docs/tools/primaries.md): darktable's rgb primaries, its labels
 ## and tooltips in British English.
 
 tool-primaries-title = RGB primaries

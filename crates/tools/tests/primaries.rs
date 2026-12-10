@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! RGB primaries' invariants (`docs/tools/rgb-primaries.md`, Invariants), one test per
+//! RGB primaries' invariants (`docs/tools/primaries.md`, Invariants), one test per
 //! row, each named after its row: a switched tool's (decision 32), P0 off, P1 the
 //! first step, on at darktable's defaults, P2 moved and reset, P3 the order, P4 the
 //! darktable match, P7 on at darktable's defaults on the CPU and P8 version 1's edits; P5,
@@ -24,7 +24,7 @@
 //! `APERTRUST_TEST_IMAGES`:
 //!
 //! ```sh
-//! cargo test --release -p apertrust-tools --test rgb_primaries -- --ignored --nocapture
+//! cargo test --release -p apertrust-tools --test primaries -- --ignored --nocapture
 //! ```
 //!
 //! Synthetic images enter after demosaic, already in the working space: their rows plan
@@ -49,7 +49,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::primaries::{PARAMS_SIZE, Primaries};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::processing::rgb_primaries::{PARAMETERS, RgbPrimaries};
+use apertrust_tools::processing::primaries::{PARAMETERS, RgbPrimaries};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 

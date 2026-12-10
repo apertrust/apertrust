@@ -104,7 +104,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::colour_equalizer::ColourEqualizer,
     &processing::tone_curve::ToneCurve,
     &processing::haze_removal::HazeRemoval,
-    &processing::rgb_primaries::RgbPrimaries,
+    &processing::primaries::RgbPrimaries,
     &processing::grain::Grain,
     &processing::soften::Soften,
     &processing::vignetting::Vignetting,

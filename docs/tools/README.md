@@ -55,7 +55,7 @@ Light and colour together, since a scene-referred edit interleaves them. The tab
 | RGB levels | rgb levels | `rgblevels`, working 43 | Yes | Operation ported; tool planned (Phase 3), switched | [port](../ports/rgblevels.md) |
 | Colour balance | color balance rgb | `colorbalancergb`, working 41.5 | Yes | Built, switched (decision 32), with its six pickers; its page Master, Colour grading and Zones (decision 138), Colour grading's colour wheels or its sliders by the Show as switch, opening in Wheels, its tracks painted as darktable paints them, Fit white point, a one-shot picker, the tonal ranges' graph and the Show eyes | [page](colour-balance.md), [port](../ports/colorbalancergb.md) |
 | Colour equalizer | color equalizer | `colorequal`, working 41.2 | Yes | Built, switched (decision 32), darktable's page in its default layout, the graph alone; the mask displays and presets to come | [page](colour-equalizer.md), [port](../ports/colorequal.md) |
-| Primaries | rgb primaries | `primaries`, working 28.9 | Yes | Built, switched (decision 32); the painted tracks to come | [page](rgb-primaries.md), [port](../ports/primaries.md) |
+| Primaries | rgb primaries | `primaries`, working 28.9 | Yes | Built, switched (decision 32); the painted tracks to come | [page](primaries.md), [port](../ports/primaries.md) |
 
 - **Tones** is the simple tool for the four tones a person moves first, the Tone equalizer the depth one level down (decision 131). Neither drives the other's parameters.
 - **Colour calibration's** Black & white group, on its Mixer tab, is darktable's grey tab, black and white: any grey weight off 0 makes the photo grey.

@@ -14,7 +14,7 @@ darktable at the reference release, commit 20891f6c6f. The reference is darktabl
 
 Ported: the whole module, which has one algorithm and no modes, in Slang (`crates/op/primaries`), with its manifest, schema and `prepare` (`Primaries`). Checked on one GPU, the Apple M4.
 
-It is in `OPERATIONS` with `default_enabled` off, as darktable has rgb primaries off until the user turns it on. It is planned while its switched tool is on, from a write of one of its controls to its reset (decision 32). The tool, RGB primaries, is built (`docs/tools/rgb-primaries.md`).
+It is in `OPERATIONS` with `default_enabled` off, as darktable has rgb primaries off until the user turns it on. It is planned while its switched tool is on, from a write of one of its controls to its reset (decision 32). The tool, RGB primaries, is built (`docs/tools/primaries.md`).
 
 ## Results
 
@@ -187,7 +187,7 @@ None in the maths: `process_cl` computes the same matrix on the CPU, transposes 
 
 ## Tool binding notes
 
-In the first pass (decision 2) the RGB primaries tool is darktable's and owns all eight parameters. It is built (`crates/tools/src/processing/rgb_primaries.rs`, `docs/tools/rgb-primaries.md`), each control shown with darktable's slider factor and offset. darktable's page has no tabs, no collapsible groups and no presets: eight sliders in this order (`gui_init`):
+In the first pass (decision 2) the RGB primaries tool is darktable's and owns all eight parameters. It is built (`crates/tools/src/processing/primaries.rs`, `docs/tools/primaries.md`), each control shown with darktable's slider factor and offset. darktable's page has no tabs, no collapsible groups and no presets: eight sliders in this order (`gui_init`):
 
 | Control | Parameter | Shown as | Soft range | Tooltip |
 | --- | --- | --- | --- | --- |

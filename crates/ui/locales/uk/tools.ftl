@@ -1473,7 +1473,7 @@ tool-colorequal-control-param_size-promise = Встановити радіус �
 tool-colorequal-picker-white_level-full = Рівень білого: узяти зі знімка
 tool-colorequal-picker-white_level-promise = Узяти колір зі знімка
 
-## Основні кольори RGB (docs/tools/rgb-primaries.md): терміни з українського
+## Основні кольори RGB (docs/tools/primaries.md): терміни з українського
 ## перекладу darktable.
 
 tool-primaries-title = Основні кольори RGB
