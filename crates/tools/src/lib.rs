@@ -66,12 +66,12 @@ pub use definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Control,
     ControlError, ControlKind, Coordinate, CursorDef, CursorGroup, CursorGroupDef, Curve, Cut,
     DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture,
-    Group, GroupKind, LineStart, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,
-    MenuEntry, MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place, PresetRow,
-    ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite, Row, Section, Separator,
-    SettingRow, SettingWords, ShortcutDef, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition,
-    ToolbarItem, Track, Typed, Unit, View, Widget, Word, check_menus, check_section, check_toolbar,
-    slider_step,
+    Group, GroupKind, LineStart, Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU,
+    MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place,
+    PresetRow, ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite, Row, Section,
+    Separator, SettingRow, SettingWords, ShortcutDef, Slider, Space, Surface, Tab, ToolCursor,
+    ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget, Word, check_menus,
+    check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
@@ -284,12 +284,15 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
-    /// The values option `option` of the preset row `preset` writes on this photo, one
-    /// for each control the row names, each within its range; `None` where this photo
-    /// cannot have it, as As shot on a photo that records no white balance (decision 2).
-    /// Pure, as [`Self::bind`] is: it reads only the image context, so an option may be
-    /// the controls' defaults for the photo. A tool that declares a preset row gives
-    /// its options here. An option takes no follow writes ([`Self::follow`]), as
+    /// The values option `option` of the preset row `preset`, one of the row's own or one
+    /// the photo lists ([`Self::listed`]), writes on this photo, each within its range;
+    /// `None` where this photo cannot have it, as As shot on a photo that records no white
+    /// balance (decision 2). It writes some or all of the controls the row names, at least
+    /// one, and the row's others keep their values, as darktable's `_preset_tune_callback`
+    /// changes only a white balance preset's name where the preset has no untuned entry
+    /// to reach (decision 27). Pure, as [`Self::bind`] is: it reads only the image context,
+    /// so an option may be the controls' defaults for the photo. A tool that declares a
+    /// preset row gives its options here. An option takes no follow writes ([`Self::follow`]), as
     /// darktable's presets write their parameters without `gui_changed`, so it writes
     /// itself every control a follow write would otherwise keep in step, as White
     /// balance's Settings writes `preset` with its coefficients; but on a row that declares
@@ -360,25 +363,37 @@ pub trait ProcessingTool: Send + Sync {
     }
 
     /// The option of the preset row `preset` whose values `values` hold, `values` being
-    /// every control, the edit's over the defaults; `None` for Custom. As provided, the
-    /// first option whose [`Self::preset`] values equal the row's controls exactly, so an
-    /// option given by the defaults matches after a reset, and a value off by a rounding
-    /// reads Custom rather than an option it is not. A tool may compare in a precision
-    /// of its own.
-    fn matching(
-        &self,
-        preset: &str,
-        values: &Controls,
-        image: &ImageContext,
-    ) -> Option<&'static str> {
+    /// every control, the edit's over the defaults: one of the row's own, or one the photo
+    /// lists ([`Self::listed`]); `None` for Custom. As provided, the first, the row's own
+    /// before those listed, whose [`Self::preset`] values equal the controls it writes
+    /// exactly, so an option given by the defaults matches after a reset, and a value off
+    /// by a rounding reads Custom rather than an option it is not; an option that writes
+    /// nothing matches nothing. A tool may compare in a precision of its own.
+    fn matching(&self, preset: &str, values: &Controls, image: &ImageContext) -> Option<String> {
         let row = self.definition().preset(preset)?;
-        row.options.iter().copied().find(|option| {
+        let own = row.options.iter().map(|option| (*option).to_owned());
+        let listed = (row.listed.then(|| self.listed(preset, values, image)))
+            .into_iter()
+            .flatten()
+            .map(|listed| listed.id);
+        own.chain(listed).find(|option| {
             self.preset(preset, option, image).is_some_and(|set| {
-                row.controls
-                    .iter()
-                    .all(|control| set.get(control) == values.get(control))
+                !set.is_empty()
+                    && (set.iter()).all(|(control, value)| values.get(control) == Some(value))
             })
         })
+    }
+
+    /// The options the preset row `preset` lists on this photo after its own, where it
+    /// declares [`PresetRow::listed`], in their order, while the tool's controls hold
+    /// `values`, every control, the edit's over the defaults (decision 27): Denoise
+    /// (profiled)'s automatic entry and the camera's noise profiles, as darktable's
+    /// `reload_defaults` lists them. Pure, as [`Self::matching`] is. A label may follow a
+    /// control, as darktable relabels the automatic entry when Compensate highlight
+    /// preservation changes (`gui_changed`), but the ids never depend on `values`. None, as
+    /// provided.
+    fn listed(&self, _preset: &str, _values: &Controls, _image: &ImageContext) -> Vec<Listed> {
+        Vec::new()
     }
 
     /// The coordinates of the lossless view `view` while the tool's controls hold

@@ -371,7 +371,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, all planned, each one deliverable reviewed before the next that needs it. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 5 and 6 built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
 
 ```mermaid
 flowchart LR
@@ -412,10 +412,10 @@ flowchart LR
    - Tests: W13.
    - Files: the `apertrust-color` file holding `as_shot_multipliers`, `crates/op/temperature/src/lib.rs`, `crates/tools/src/processing/white_balance.rs` (those two functions), `crates/tools/tests/white_balance.rs` (W13), `docs/ports/temperature.md`.
    - Out of scope: the list.
-5. **Preset rows with a photo's options** ([engine.md](../engine.md#a-photos-options)).
+5. **Preset rows with a photo's options** ([engine.md](../engine.md#a-photos-options)). Built.
    - Deliver in `apertrust-tools` `PresetRow::listed`, `ProcessingTool::listed` with its `Listed` entries and their labels, `preset` and the provided `matching` over listed ids, an option writing some of the row's controls, and `ProcessingDefinition::check` taking a row with no options of its own where it lists; `testing::Sample` gaining listed entries, the worked example.
    - Out of scope: the session, the panel, White balance's presets.
-6. **The session's listed options.**
+6. **The session's listed options.** Built.
    - Deliver `PresetState::listed`, computed as the photo opens and after every change and guarded as `matching` is; `ApplyPreset` with a listed id, refusing one the photo does not list (`EditError::NotListed`).
    - Tests with `testing::Sample`.
    - Out of scope: the app, the CLI's `--preset`, White balance.

@@ -218,6 +218,7 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState) -> Vec<PresetState> {
                         || tool.recall(row.id, option, &memory, &image).is_some()
                 })
                 .collect(),
+            listed: Vec::new(),
             custom: None,
         })
         .collect()

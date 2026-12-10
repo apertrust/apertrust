@@ -545,8 +545,7 @@ fn preset_row(
         Some(why) if picker_disabled => why.to_owned(),
         _ => words.text("preset-option-unavailable"),
     };
-    let matching = shown
-        .matching
+    let matching = (shown.matching.as_deref())
         .and_then(|matching| row.options.iter().position(|&option| option == matching));
     // Why the tool refused the text last typed, for a row that takes typed text.
     let refused = (page.panels.refused(tool, id))

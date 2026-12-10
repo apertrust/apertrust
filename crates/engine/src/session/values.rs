@@ -485,10 +485,11 @@ impl Open {
     }
 
     /// Each of the tool's preset rows while its controls hold `controls`: the option
-    /// they match and the options the photo can have, an option that turns a picker on
-    /// among them, none while it is open for viewing only. Should the tool's code panic,
-    /// every row reads Custom, with no option to apply, and a warning says so once for the
-    /// photo.
+    /// they match, the row's own options the photo can have, an option that turns a picker
+    /// on among them, none while it is open for viewing only, and the options the photo
+    /// lists after them, with their labels for these values (decision 27). Should the
+    /// tool's code panic, every row reads Custom, with no option to apply and none listed,
+    /// and a warning says so once for the photo.
     fn presets(
         &mut self,
         tool: &dyn ProcessingTool,
@@ -506,6 +507,7 @@ impl Open {
             rows.iter()
                 .map(|row| {
                     let matching = tool.matching(row.id, &values, &image);
+                    let listed = row.listed.then(|| tool.listed(row.id, &values, &image));
                     // A row that says its own Custom, where no option matches.
                     let custom = (row.custom && matching.is_none())
                         .then(|| tool.custom(row.id, &values, &image))
@@ -518,6 +520,7 @@ impl Open {
                     PresetState {
                         preset: row.id,
                         matching,
+                        listed: listed.unwrap_or_default(),
                         custom,
                         available: row
                             .options
@@ -555,6 +558,7 @@ impl Open {
                         preset: row.id,
                         matching: None,
                         available: Vec::new(),
+                        listed: Vec::new(),
                         custom: None,
                     })
                     .collect()

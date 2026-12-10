@@ -35,7 +35,8 @@ pub(super) const BUILD: &str = "0.4.0+12~g1a2b3c4";
 
 /// `testing::image`'s photo, whatever the path; one called `bias.ARW` records an
 /// exposure bias of −0.7 EV, one called `held.ARW` a bias of −⅔ EV and 1 EV held back
-/// by a highlight-preserving mode, one called `xtrans.ARW` has an X-Trans filter, one
+/// by a highlight-preserving mode, one called `iso.ARW` records ISO 1600, which
+/// [`Sample`]'s look lists options for, one called `xtrans.ARW` has an X-Trans filter, one
 /// called `wide.ARW` is 1100 photosites wide, its image 1088 × 62, and one called
 /// `wide-xtrans.ARW` is both.
 pub(super) fn synthetic(path: &Path) -> Result<(Metadata, Mosaic), SessionError> {
@@ -80,6 +81,9 @@ pub(super) fn synthetic(path: &Path) -> Result<(Metadata, Mosaic), SessionError>
     }
     if let (true, Some(camera)) = (path.ends_with("bias.ARW"), &mut image.camera) {
         camera.exposure_bias = -0.7;
+    }
+    if let (true, Some(camera)) = (path.ends_with("iso.ARW"), &mut image.camera) {
+        camera.iso = 1600.0;
     }
     if let (true, Some(camera)) = (path.ends_with("held.ARW"), &mut image.camera) {
         camera.exposure_bias = -2.0 / 3.0;
@@ -672,6 +676,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
         follows: false,
         typed: &[],
         custom: false,
+        listed: false,
     }],
     views: &[],
     pickers: &[],

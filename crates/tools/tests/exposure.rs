@@ -1221,7 +1221,7 @@ fn e36_a_pasted_automatic_mode_can_be_set_back_to_manual_and_not_again() {
         Err(edit::EditError::NotListed {
             tool: "exposure",
             control: "mode",
-            option: "automatic",
+            option: "automatic".to_owned(),
         })
     );
     assert_eq!(pasted, before);

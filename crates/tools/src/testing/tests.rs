@@ -98,13 +98,13 @@ fn holding(image: &ImageContext, option: &Controls) -> Controls {
 fn the_look_matches_the_option_its_values_hold_and_custom_off_them() {
     let image = image();
     let look = |values: &Controls| Sample.matching("look", values, &image);
-    assert_eq!(look(&Sample.defaults(&image)), Some("untouched"));
+    assert_eq!(look(&Sample.defaults(&image)).as_deref(), Some("untouched"));
     let grainy = Sample.preset("look", "grainy", &image).unwrap();
     let mut values = holding(&image, &grainy);
-    assert_eq!(look(&values), Some("grainy"));
+    assert_eq!(look(&values).as_deref(), Some("grainy"));
     // A control the row does not write leaves the match as it is.
     values.set("method", ControlValue::Choice(BIASED));
-    assert_eq!(look(&values), Some("grainy"));
+    assert_eq!(look(&values).as_deref(), Some("grainy"));
     // One it writes, moved off the option's value by however little, is Custom.
     values.set("grain", ControlValue::Number(50.0_f32.next_up()));
     assert_eq!(look(&values), None);
@@ -254,7 +254,10 @@ fn the_look_s_camera_option_needs_a_photo_that_records_a_bias() {
     let camera = Sample.preset("look", "camera", &biased).unwrap();
     assert_eq!(camera.get("brightness"), Some(&ControlValue::Number(-0.7)));
     let values = holding(&biased, &camera);
-    assert_eq!(Sample.matching("look", &values, &biased), Some("camera"));
+    assert_eq!(
+        Sample.matching("look", &values, &biased).as_deref(),
+        Some("camera")
+    );
 }
 
 #[test]

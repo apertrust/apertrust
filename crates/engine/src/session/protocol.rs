@@ -34,7 +34,7 @@ use apertrust_library::fields::FieldValue;
 use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 use apertrust_plugin::{ImageContext, Value, WarpInterpolator};
 use apertrust_tools::check::ToolError;
-use apertrust_tools::{ControlValue, LabelValue, Mark, Range, Setting, ToolValues};
+use apertrust_tools::{ControlValue, LabelValue, Listed, Mark, Range, Setting, ToolValues};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -177,11 +177,13 @@ pub enum Command {
         control: String,
         kept: bool,
     },
-    /// Apply an option of a tool's preset row (decision 2), as White balance's Mode:
-    /// the controls it writes take its values for the photo as one change, each kept, and
-    /// the tool's other controls stay as they are. An option the photo cannot have
-    /// ([`PresetState::available`]), or one the row lacks, is refused. It completes a
-    /// change, which saves the edit.
+    /// Apply an option of a tool's preset row (decision 2), as White balance's Mode, one
+    /// of its own or one the photo lists ([`PresetState::listed`], decision 27): the
+    /// controls it writes take its values for the photo as one change, each kept, and the
+    /// tool's other controls stay as they are. An option the photo cannot have
+    /// ([`PresetState::available`]), or one the row lacks, is refused, and so is an id the
+    /// photo does not list (`EditError::NotListed`). It completes a change, which saves
+    /// the edit.
     ApplyPreset {
         tool: String,
         preset: String,
@@ -1305,16 +1307,16 @@ pub struct CoordinateState {
     pub available: bool,
 }
 
-/// A preset row's state (decision 2): which of its options the controls hold, and
-/// which the photo can have.
+/// A preset row's state (decision 2): which of its options the controls hold, which of
+/// its own the photo can have, and which the photo lists after them (decision 27).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PresetState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub preset: Id,
-    /// The option whose values the controls hold (`ProcessingTool::matching`); `None` for
-    /// Custom.
-    #[serde(default, deserialize_with = "apertrust_base::wire::id::option")]
-    pub matching: Option<Id>,
+    /// The option whose values the controls hold (`ProcessingTool::matching`), one of the
+    /// row's own or one of [`Self::listed`]; `None` for Custom.
+    #[serde(default)]
+    pub matching: Option<String>,
     /// The options this photo can have, in the row's order, none while it is open for
     /// viewing only; a panel draws the others disabled, and [`Command::ApplyPreset`]
     /// refuses them. An option that turns a picker on (`PresetRow::pickers`) is listed
@@ -1322,6 +1324,13 @@ pub struct PresetState {
     /// `PhotoModeCommand::On` for it, and `ApplyPreset` refuses it.
     #[serde(deserialize_with = "apertrust_base::wire::id::vec")]
     pub available: Vec<&'static str>,
+    /// The options the photo lists after the row's own, for a row that declares
+    /// `PresetRow::listed`, in their order, each with its id and its label
+    /// (`ProcessingTool::listed`), as the tool gives them for the values reported with
+    /// them: none for any other row, or where the tool panics. [`Command::ApplyPreset`]
+    /// takes their ids wherever the photo can be edited.
+    #[serde(default)]
+    pub listed: Vec<Listed>,
     /// For a row that says its own Custom (`PresetRow::custom`), while no option matches:
     /// the arguments of its words, each a name and a number (`ProcessingTool::custom`), as
     /// Crop's Aspect's typed ratio. `None` otherwise, Custom then the shared words.

@@ -295,6 +295,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         follows: true,
         typed: &[frame::PAIR.0, frame::POSITIVE.0],
         custom: true,
+        listed: false,
     }],
     views: &[],
     pickers: &[],
@@ -575,7 +576,7 @@ impl ProcessingTool for Crop {
     /// The option whose terms are `ratio_d`'s magnitude and `ratio_n`, as darktable's
     /// `gui_update` compares them, so the flip shows the same option; −1:−1 freehand, what
     /// the operation renders.
-    fn matching(&self, preset: &str, values: &Controls, _: &ImageContext) -> Option<&'static str> {
+    fn matching(&self, preset: &str, values: &Controls, _: &ImageContext) -> Option<String> {
         if preset != ASPECT {
             return None;
         }
@@ -586,7 +587,7 @@ impl ProcessingTool for Crop {
         ASPECTS
             .iter()
             .find(|(_, terms)| *terms == [d, n])
-            .map(|(id, _)| *id)
+            .map(|(id, _)| (*id).to_owned())
     }
 
     /// Custom's words: the terms' magnitudes, "173:10", where darktable's `%d:%d %2.2f`

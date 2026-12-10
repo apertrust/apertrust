@@ -228,7 +228,7 @@ fn d1_holds(bench: &mut Bench) {
     let mut edit = Edit::default();
     let refused = edit.set_control(&Demosaic, METHOD, method(other), &bench.image);
     assert!(
-        matches!(refused, Err(EditError::NotListed { option, .. }) if option == other),
+        matches!(&refused, Err(EditError::NotListed { option, .. }) if option == other),
         "{refused:?}"
     );
     let from = other_photo(&bench.image);

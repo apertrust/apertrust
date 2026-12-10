@@ -755,8 +755,15 @@ fn every_event() -> Vec<Event> {
                 ],
                 presets: vec![PresetState {
                     preset: "mode",
-                    matching: Some("camera"),
+                    matching: Some("camera".to_owned()),
                     available: vec!["camera", "custom"],
+                    listed: vec![Listed {
+                        id: "iso-3".to_owned(),
+                        label: ListedLabel::Message {
+                            id: "found",
+                            args: vec![("iso", 1600)],
+                        },
+                    }],
                     custom: None,
                 }],
                 views: vec![CoordinateState {

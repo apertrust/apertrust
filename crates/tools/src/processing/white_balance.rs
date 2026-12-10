@@ -229,6 +229,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         follows: false,
         typed: &[],
         custom: false,
+        listed: false,
     }],
     views: &VIEWS,
     pickers: &[PICKER],
@@ -393,19 +394,14 @@ impl ProcessingTool for WhiteBalance {
     /// its `dt_dev_equal_chroma`, 1e-5 on each of the first three coefficients: as shot to
     /// reference with the as-shot coefficients and that setting, as shot with the as-shot
     /// coefficients, camera reference with the D65 ones, user modified otherwise.
-    fn matching(
-        &self,
-        preset: &str,
-        values: &Controls,
-        image: &ImageContext,
-    ) -> Option<&'static str> {
+    fn matching(&self, preset: &str, values: &Controls, image: &ImageContext) -> Option<String> {
         if preset != SETTINGS_ROW {
             return None;
         }
         if values.choice("preset") == SPOT {
-            return Some("spot");
+            return Some("spot".to_owned());
         }
-        Some(SETTINGS[label(values, image) as usize])
+        Some(SETTINGS[label(values, image) as usize].to_owned())
     }
 
     /// darktable's `gui_update` writing the label back into `p->preset`

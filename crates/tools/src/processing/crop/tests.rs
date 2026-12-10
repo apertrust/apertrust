@@ -187,7 +187,8 @@ fn the_aspect_list_is_darktables_in_its_order() {
         let written = Crop.preset(ASPECT, id, &photo(6000, 4000)).unwrap();
         assert_eq!(ratio(&written), [d, n], "{id}");
         assert_eq!(
-            Crop.matching(ASPECT, &written, &photo(6000, 4000)),
+            Crop.matching(ASPECT, &written, &photo(6000, 4000))
+                .as_deref(),
             Some(id)
         );
     }
@@ -200,22 +201,25 @@ fn matching_ignores_the_flip_and_takes_minus_one_as_freehand() {
     let image = photo(6000, 4000);
     let at = |d: f32, n: f32| every(&[(RATIO_D, d), (RATIO_N, n)]);
     assert_eq!(
-        Crop.matching(ASPECT, &at(3.0, 2.0), &image),
+        Crop.matching(ASPECT, &at(3.0, 2.0), &image).as_deref(),
         Some("ratio_3_2")
     );
     assert_eq!(
-        Crop.matching(ASPECT, &at(-3.0, 2.0), &image),
+        Crop.matching(ASPECT, &at(-3.0, 2.0), &image).as_deref(),
         Some("ratio_3_2")
     );
     assert_eq!(
-        Crop.matching(ASPECT, &at(-1.0, 0.0), &image),
+        Crop.matching(ASPECT, &at(-1.0, 0.0), &image).as_deref(),
         Some("original_image")
     );
     assert_eq!(
-        Crop.matching(ASPECT, &at(-1.0, -1.0), &image),
+        Crop.matching(ASPECT, &at(-1.0, -1.0), &image).as_deref(),
         Some("freehand")
     );
-    assert_eq!(Crop.matching(ASPECT, &at(7.0, 3.0), &image), None);
+    assert_eq!(
+        Crop.matching(ASPECT, &at(7.0, 3.0), &image).as_deref(),
+        None
+    );
     assert_eq!(
         Crop.custom(ASPECT, &at(-7.0, 3.0), &image),
         Some(vec![("d", 7.0), ("n", 3.0)])

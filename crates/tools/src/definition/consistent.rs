@@ -55,7 +55,7 @@ impl ProcessingDefinition {
     /// a fallback an option of its choice), each action it follows another tool's
     /// ([`Self::follows_actions`]),
     /// besides, for a number, in one equalizer's row at most, the one widget allowed
-    /// beside a control's own rows, each preset row with options,
+    /// beside a control's own rows, each preset row with options of its own or listed,
     /// writing controls the tool has, in one row at most and a list, each view
     /// covering number controls of the tool, each once, with a coordinate for each or
     /// fewer,
@@ -705,11 +705,12 @@ impl ProcessingDefinition {
         }
     }
 
-    /// Whether a preset row holds together: options that are ids, each once, and controls
-    /// of the tool, each once.
+    /// Whether a preset row holds together: options that are ids, each once, some of its
+    /// own or those the photo lists ([`PresetRow::listed`]), and controls of the tool,
+    /// each once.
     fn check_preset(&self, preset: &PresetRow) -> Result<(), DefinitionError> {
         let options: BTreeSet<_> = preset.options.iter().collect();
-        let options_hold = !preset.options.is_empty()
+        let options_hold = (!preset.options.is_empty() || preset.listed)
             && options.len() == preset.options.len()
             && preset.options.iter().all(|option| is_id(option));
         if !options_hold {

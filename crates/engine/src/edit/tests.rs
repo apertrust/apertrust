@@ -362,7 +362,8 @@ fn keeping_marks_a_control_and_releasing_leaves_its_value() {
 }
 
 /// [`Sample`] with a look its tool gets wrong, as a bug may: `grainy` gives a
-/// brightness in range, then a grain past its own, and `untouched` gives no size.
+/// brightness in range, then a grain past its own; `untouched` writes `method`, which the
+/// row does not name; and `camera` writes nothing.
 struct Wrong;
 
 impl ProcessingTool for Wrong {
@@ -381,6 +382,12 @@ impl ProcessingTool for Wrong {
     fn preset(&self, _: &str, option: &str, _: &ImageContext) -> Option<Controls> {
         let grainy = option == "grainy";
         let mut values = Controls::new();
+        if option == "camera" {
+            return Some(values);
+        }
+        if option == "untouched" {
+            values.set("method", ControlValue::Choice(0));
+        }
         values.set("brightness", ControlValue::Number(0.5));
         values.set(
             "grain",
@@ -413,8 +420,9 @@ fn an_option_its_tool_gets_wrong_changes_nothing_and_is_the_tool_s_fault() {
         ),
         (
             "untouched",
-            "sample.look: untouched failed: no value for size",
+            "sample.look: untouched failed: it writes method, which the row does not",
         ),
+        ("camera", "sample.look: camera failed: it writes nothing"),
     ] {
         let error = edit
             .apply_preset(&Wrong, "look", option, &image)
@@ -428,11 +436,32 @@ fn an_option_its_tool_gets_wrong_changes_nothing_and_is_the_tool_s_fault() {
         else {
             panic!("{error:?}");
         };
-        assert_eq!((*tool, *preset, *named), ("sample", "look", option));
+        assert_eq!((*tool, *preset, named.as_str()), ("sample", "look", option));
         assert_eq!(error.to_string(), says);
         // Not even the brightness that held: all or nothing.
         assert_eq!(edit, before, "{option}");
     }
+}
+
+/// An option a row lacks is unknown where the row lists none of the photo's, and not
+/// listed where it does (decision 27), Sample's look listing per photo and Following's
+/// not.
+#[test]
+fn an_option_the_row_lacks_is_unknown_or_not_listed_by_whether_the_row_lists() {
+    use apertrust_tools::testing::{Follow, Following};
+    let image = testing::image();
+    let mut edit = Edit::default();
+    let lacks = edit.apply_preset(&Following(Follow::Look), "look", "film", &image);
+    assert!(
+        matches!(&lacks, Err(EditError::UnknownOption { option, .. }) if option == "film"),
+        "{lacks:?}"
+    );
+    let lacks = edit.apply_preset(&Sample, "look", "film", &image);
+    assert!(
+        matches!(&lacks, Err(EditError::NotListed { option, .. }) if option == "film"),
+        "{lacks:?}"
+    );
+    assert!(edit.is_empty());
 }
 
 /// [`Sample`] with a pair whose inverse overflows, as a bug may make it: grain comes
@@ -861,7 +890,7 @@ fn an_option_the_photo_does_not_list_is_refused_and_one_it_lists_set() {
         Err(EditError::NotListed {
             tool: "sample",
             control: "method",
-            option: "camera",
+            option: "camera".to_owned(),
         })
     );
     assert!(edit.is_empty());
@@ -895,8 +924,8 @@ fn a_preset_or_a_follow_write_of_an_option_the_photo_does_not_list_is_the_tool_s
     assert!(
         matches!(
             &error,
-            EditError::PresetFailed { option: "grainy", message, .. }
-                if message == "size coarse, which this photo does not list"
+            EditError::PresetFailed { option, message, .. }
+                if option == "grainy" && message == "size coarse, which this photo does not list"
         ),
         "{error:?}"
     );
