@@ -118,9 +118,9 @@ White balance, darktable's white balance module, owns every parameter (decision 
 - **Temperature and tint** are darktable's model of the coefficients through the camera's matrix, a view of them.
 - **`various`** is a control not ported, in no row. Settings writes it with the other three coefficients, as darktable's `_temp_params_from_array` does: the fourth as-shot coefficient or 1, this operation's default.
 
-Planned (decision 27; `docs/tools/white-balance.md`, The camera's presets and Finetune):
+Planned (decision 27; `docs/tools/white-balance.md`, The camera's presets):
 
-- the camera's white balance presets from darktable's `wb_presets.json`, carried verbatim at `data/wb_presets.json` (decision 45), with Finetune;
+- the camera's white balance presets from darktable's `wb_presets.json`, carried verbatim at `data/wb_presets.json` (decision 45), with no Finetune;
 - `apertrust-raw` parses the file and carries the camera's presets in the image context, which this operation's `defaults` read for `_find_coeffs`' fallback;
 - the tool stores a camera preset by darktable's name where darktable stores its position in the list, and binds `preset` as `camera`.
 

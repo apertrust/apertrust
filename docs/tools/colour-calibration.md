@@ -4,7 +4,7 @@ Tool `channelmixerrgb`, version 1. Background only, with no Auto.
 
 Its header's tooltip says what it is for (`tool-channelmixerrgb-description`, [gui.md](../gui.md#the-headers-tooltip)): "Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast."
 
-It is darktable's color calibration as its page has it, every tab, the CAT tab first (decision 27: "keep both tools the same as in darktable"; [README.md](README.md), Colour calibration). It owns every parameter of its operation, `channelmixerrgb` (working 28.5, `docs/ports/channelmixerrgb.md`). It covers the light the photo is adapted for, a channel mix, a camera calibration's matrix and a black and white conversion. The raw-stage white balance is White balance's ([white-balance.md](white-balance.md)), as in darktable.
+It is darktable's color calibration as its page has it at the reference release, every tab, the CAT tab first (decision 27; [README.md](README.md), Colour calibration). With the move to darktable 5.8 it follows White balance's light unless a light is chosen here, its CAT tab's page Apertrust's own ([The page over darktable 5.8](#the-page-over-darktable-58), planned). It owns every parameter of its operation, `channelmixerrgb` (working 28.5, `docs/ports/channelmixerrgb.md`). It covers the light the photo is adapted for, a channel mix, a camera calibration's matrix and a black and white conversion. The raw-stage white balance is White balance's ([white-balance.md](white-balance.md)), as in darktable.
 
 Every colour raw runs the operation (decision 27), so the tool adds none. It has no first step, and at its defaults it sets nothing and leaves the plan, the cache keys and the frame as they were.
 
@@ -123,6 +123,33 @@ Audited against darktable's `src/iop/channelmixerrgb.c`, its params and `gui_ini
 
 The Colourfulness, Brightness and Grey tabs' tracks span darktable's soft ranges; a value typed or scripted beyond one widens the track to show it until the row is reset. The CAT tab's rows are read from `gui_init`, as the table gives them, and `its_sliders_are_darktable_s` holds them too, with no difference.
 
+## The page over darktable 5.8
+
+Decision 27, planned with the move to darktable 5.8 (decision 3). White balance is where you set the light; Colour calibration follows it, unless you choose a light here yourself. The processing becomes darktable 5.8's: `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame and the lock ([white-balance.md](white-balance.md#at-the-move-to-darktable-58)). Only the page is Apertrust's own (decision 131, its first kind), and an action writes only this tool's parameters, opening White balance where it is needed.
+
+**The CAT tab's order:** Illuminant first, then the readout row, then Adaptation, where darktable puts Adaptation first.
+
+**Illuminant's list,** with separators between the groups:
+
+1. From White balance, darktable 5.8's "from the white balance module", listed only for a colour raw with a matrix;
+2. As shot in camera;
+3. D (daylight), Planckian (black body), A (incandescent), E (equi-energy), F (fluorescent), LED, Custom;
+4. Same as pipeline (D50).
+
+**While following White balance:**
+
+- The readout row reads "Following White balance" with the light's swatch and ◎. There is no kelvin: the CCT moves into its tooltip, so the page never shows a second kelvin beside White balance's Temperature.
+- Adaptation shows CAT16, disabled, as darktable 5.8 forces it.
+- ◎'s tooltip says, before the click, that a pick sets the light here and White balance stops setting it. A pick hands the light over: White balance then shows its handed-over state, Light reading From Colour calibration ([white-balance.md](white-balance.md#the-page-over-darktable-58)).
+
+**While owning a light,** the rows and the CCT readout are darktable's, as now. Choosing Illuminant › From White balance hands the light back; White balance never writes this tool's illuminant.
+
+**The doubled state's warning:** "⚠ White balance applied twice" sits under Illuminant in the doubled state, White balance's Prepare for Colour calibration unchecked ([white-balance.md](white-balance.md#the-page-over-darktable-58)), its end item **Show Tool** opening White balance, whose own warning has Fix. There is no dismiss button; the warning is announced once as the photo opens. It replaces darktable 5.6.2's "white balance module error", which is not mirrored.
+
+**Copy and paste:** at From White balance, the tool follows each photo's White balance; with its own light, a paste carries the light.
+
+**Tests,** through the app's frame (decision 120): a pick handing over and From White balance handing back, the readout and Adaptation while following, and the warning with Show Tool.
+
 ## Invariants
 
 A first-pass table (decision 22): the rows every table has, and darktable's match. The tool adds no operation, so it has no first step, and no control changes a unit, so no row bounds one.
@@ -219,3 +246,4 @@ C6 in detail: all 81 changes of the illuminant from one to another after the def
 - **Built (Phase 2):** the six tabs, and the CAT tab with follow writes and the widened `x` and `y`, with C0 to C7 (decision 27); C7's availability through `ProcessingTool::available` of the values (decision 30); the picker, its readout row and the area colour mapping, with C8 (decision 79's 79.9). The app's pending display applies no follow writes yet: it shows a follow write once the session reports it.
 - **With on-photo controls:** the colour checker: its frame on the photo, the ΔE readout, Validate, Recompute and Accept, its settings kept in settings, and rows for what Accept writes. darktable closes the section on every `gui_update`, and opening it starts profiling (`_start_profiling_callback`: the module takes focus, turns on and frames the chart on the preview). So the group's open state there is the colour checker's, not only the panel's. Open until the colour checker is built: whether opening the group starts it, as in darktable, or a button does, and whether the group then stays closed after every change as darktable's does.
 - **Phase 3:** darktable's presets, the grey where it runs as built ([Design choices](#design-choices), Where the grey runs).
+- **With the move to darktable 5.8:** the processing of `channelmixerrgb` version 4 and the CAT tab's page ([The page over darktable 5.8](#the-page-over-darktable-58); decision 27).
