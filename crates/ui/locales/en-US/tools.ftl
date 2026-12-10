@@ -54,6 +54,12 @@ tool-temperature-control-temperature-promise = The color temperature, in kelvin.
 tool-temperature-control-tint-promise = The color tint of the light, from green (−) to magenta (+). 0 is neutral.
 tool-temperature-picker-spot-promise = Pick an area that should be neutral gray
 tool-temperature-control-various-promise = What a four-color sensor's emerald photosites are multiplied by.
+tool-temperature-control-preset-option-high_temp_mercury_vapor = High temp. mercury-vapor
+tool-temperature-control-preset-option-sodium_vapor_fluorescent = Sodium-vapor fluorescent
+tool-temperature-control-preset-option-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
+tool-temperature-preset-settings-listed-high_temp_mercury_vapor = High temp. mercury-vapor
+tool-temperature-preset-settings-listed-sodium_vapor_fluorescent = Sodium-vapor fluorescent
+tool-temperature-preset-settings-listed-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
 
 ## Rotate and perspective
 

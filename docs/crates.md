@@ -1794,7 +1794,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 | Input colour profile | `input_colour_profile` | input color profile | colorin | I0, I1, I3, I5, I6 (I2 and I4 in its source) |
 | AgX | `agx` | AgX | agx | A0–A7 |
 | Output colour profile | `output_colour_profile` | output color profile | colorout | O0, O1, O3–O5 (O2 in its source) |
-| White balance | `white_balance` | white balance | temperature | W0–W9, W15 |
+| White balance | `white_balance` | white balance | temperature | W0–W13, W15 |
 | Rotate and perspective | `rotate_and_perspective` | rotate and perspective | ashift | J0–J3, J6, J7, J9, J13 |
 | Orientation | `orientation` | orientation | flip | F0–F2, F4, F5 (F3 and F6 in its source) |
 | Exposure | `exposure` | exposure | exposure | its invariant rows |
@@ -1869,7 +1869,7 @@ darktable's AgX, the tone mapper.
 
 darktable's white balance over the raw-stage `temperature` (decision 27).
 
-- **Settings**, a preset row over the coefficients and `preset`: as shot, camera reference, as shot to reference; from image area turning the picker on; user modified writing the coefficients the session remembers for the photo, darktable's `mod_coeff` (`ProcessingTool::remember` and `recall`, decision 27). Its label: the option the coefficients match within darktable's 1e-5, user modified when none, and from image area while `preset` holds it.
+- **Settings**, a preset row over the coefficients and `preset`: as shot, camera reference, as shot to reference; from image area turning the picker on; user modified writing the coefficients the session remembers for the photo, darktable's `mod_coeff` (`ProcessingTool::remember` and `recall`, decision 27). Under its own options it lists the camera's presets (`camera_presets`: `ProcessingTool::listed`, `listed_heading` and `options`), darktable's `_generate_preset_combo` over `Camera::white_balance_presets`, each writing its untuned entry and `preset` as its id, one of `CAMERA_PRESETS`, which the binding writes as the operation's `camera`; there is no Finetune. Its label: the option the coefficients match within darktable's 1e-5, a camera preset where they are its untuned entry's, user modified when none (a finetuned preset reads so), and from image area while `preset` holds it.
 - **The picker**, `spot`, an area of the mosaic at `temperature`'s input: darktable's `color_picker_apply`, the coefficients that make the area neutral, where every channel's mean is above darktable's 0.001 floor and every coefficient inside 0 to 8, and `preset` from image area (`ProcessingTool::pick`); redrawn, as the photo opens and after Undo, Redo or a move through history, from image area becomes what the coefficients match within 1e-5, as shot or camera reference, else user modified (`ProcessingTool::redrawn`).
 - **Temperature and Tint**, a view of the three coefficients through darktable's model, unavailable without the camera's matrix; Tint shown as −100·ln(tint), + magenta, −84 to +200; their tracks painted, Temperature's blue to amber and Tint's green to magenta, and their tooltips ending with the photo's As shot value (decision 27).
 - **The closed Channel coefficients group.** `various` is a control not ported, in no row, which Settings writes with the other three.
@@ -2006,7 +2006,7 @@ Apertrust's own tool over its operation `tones` (decision 131; [docs/tools/tones
 
 ### Planned
 
-- **A photo's options with their tools** (decision 27; [engine.md](engine.md#a-photos-options)): Denoise (profiled)'s automatic entry and profiles, and White balance's camera presets, under a heading, stored in `preset` by darktable's name, with no Finetune ([docs/tools/white-balance.md](tools/white-balance.md), Build).
+- **A photo's options with their tools** (decision 27; [engine.md](engine.md#a-photos-options)): Denoise (profiled)'s automatic entry and profiles, under a heading as White balance's camera presets are.
 - **Colour pickers** (decision 79; [pickers.md](pickers.md)): each built tool's `pick`; White balance's ◎ at Light's end, with its page over darktable 5.8 (decision 27).
 - **Packed lines** (decision 107; [gui.md](gui.md#line-rows-and-end-items)), after its first three steps, with their tools: an action's variants, each its own id; what a `Compute` runs, `ProcessingTool::apply` (the end item itself declared and drawn disabled, `End::Compute`, built), `View`, an Adjust photo mode's gestures and marks (its end item, `End::Mode`, built and drawn disabled, and its declaration, `ProcessingDefinition::adjust`, built; decision 124), its `ToolCursor` and `CursorGroup::Geometry`, a tab strip's end items, `Picker::once` with RGB levels.
 

@@ -27,7 +27,8 @@
 use std::collections::BTreeSet;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{Camera, ImageContext, Pattern};
+use apertrust_plugin::{Camera, ImageContext, Pattern, WhiteBalancePreset};
+use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
     Base, Control, ControlKind, ControlValue, Controls, End, Face, LineStart, Owned,
@@ -37,8 +38,10 @@ use apertrust_tools::{
 use apertrust_ui::icons::Icon;
 
 /// Image contexts the bindings are swept over: an image that is not a raw, a Bayer raw,
-/// an X-Trans raw with an exposure bias, a Bayer4 raw, a monochrome one and a DNG with
-/// its own matrix.
+/// an X-Trans raw with an exposure bias, a Bayer4 raw, a monochrome one, a DNG with
+/// its own matrix and two Bayer raws whose cameras list darktable's white balance presets,
+/// the first half of the names on one and the rest on the other, since a camera lists 50
+/// at most.
 fn images() -> Vec<ImageContext> {
     let camera = |cfa: Pattern<u32>, exposure_bias| Camera {
         make: String::new(),
@@ -107,9 +110,28 @@ fn images() -> Vec<ImageContext> {
         // which Input colour profile lists in the camera table's place (decision 30).
         raw(Camera {
             embedded_matrix: true,
+            ..camera(bayer.clone(), 0.0)
+        }),
+        raw(Camera {
+            white_balance_presets: camera_presets(&CAMERA_PRESET_NAMES[..45]),
+            ..camera(bayer.clone(), 0.0)
+        }),
+        raw(Camera {
+            white_balance_presets: camera_presets(&CAMERA_PRESET_NAMES[45..]),
             ..camera(bayer, 0.0)
         }),
     ]
+}
+
+/// A camera's white balance presets, one entry at a tuning of 0 for each name.
+fn camera_presets(names: &[&str]) -> std::sync::Arc<[WhiteBalancePreset]> {
+    (names.iter().enumerate())
+        .map(|(i, name)| WhiteBalancePreset {
+            name: (*name).to_owned(),
+            tuning: 0,
+            channels: [1.5 + i as f64 / 100.0, 1.0, 1.8, 0.0],
+        })
+        .collect()
 }
 
 /// Every fact an action reads is one a built tool publishes (decision 107), and every
