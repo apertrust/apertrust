@@ -60,6 +60,7 @@ pub struct IconButton<'a> {
     open: bool,
     neutral: bool,
     dot: bool,
+    tab_stop: bool,
 }
 
 /// The dot's diameter, in points (decisions 85 and 96).
@@ -120,7 +121,16 @@ impl<'a> IconButton<'a> {
             open: false,
             neutral: false,
             dot: false,
+            tab_stop: true,
         }
+    }
+
+    /// Whether Tab stops on it, as on any button, which it does unless `on` is false: a
+    /// click still presses it and screen readers still find it, but the keys reach what it
+    /// stands for by another way, as Enter on a fact reaches the fact's end item.
+    pub fn tab_stop(mut self, on: bool) -> Self {
+        self.tab_stop = on;
+        self
     }
 
     /// Draws it in `state` whatever the pointer and the keys do, as the gallery shows each
@@ -229,10 +239,10 @@ impl<'a> IconButton<'a> {
         let side = self.side(ui);
         let width = self.width.unwrap_or(side);
         let enabled = self.enabled && ui.is_enabled() && self.state != Some(ButtonState::Disabled);
-        let sense = if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
+        let sense = match (enabled, self.tab_stop) {
+            (false, _) => Sense::hover(),
+            (true, true) => Sense::click(),
+            (true, false) => Sense::CLICK,
         };
         let (rect, response) = ui.allocate_exact_size(vec2(width, side), sense);
         if ui.is_rect_visible(rect) {
