@@ -10,6 +10,8 @@ extend-exclude = [
   "*.xmp",
   # rawler's output for the raw corpus: makes, models and hashes.
   "crates/raw/tests/corpus/",
+  # darktable's white balance presets, its file unchanged (decision 45).
+  "data/wb_presets.json",
   # Written by tools: tools/build-kernels.sh from the Slang, tools/credits.sh from
   # Cargo.lock, with the components' licences as their authors wrote them.
   "crates/**/generated/",

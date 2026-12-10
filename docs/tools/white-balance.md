@@ -133,13 +133,13 @@ Nothing else is written, and no follow write runs after it ([pickers.md](../pick
 
 ### The camera's presets
 
-Designed by decision 27 and planned ([Build](#build)), with no Finetune. The design follows darktable's `src/iop/temperature.c` (`_generate_preset_combo`, `_preset_tune_callback`, `gui_update`, `_find_coeffs`, `reload_defaults`) and `src/common/wb_presets.c` (`dt_wb_presets_init`, `dt_wb_preset_interpolate`), read at the reference release. Build's last task checks the X-T5, a D850 and the X-E4 against darktable's panel.
+Designed by decision 27, with no Finetune: the data built, the rest planned ([Build](#build)). The design follows darktable's `src/iop/temperature.c` (`_generate_preset_combo`, `_preset_tune_callback`, `gui_update`, `_find_coeffs`, `reload_defaults`) and `src/common/wb_presets.c` (`dt_wb_presets_init`, `dt_wb_preset_interpolate`), read at the reference release. Build's last task checks the X-T5, a D850 and the X-E4 against darktable's panel.
 
 **No Finetune** (decision 27). darktable's Finetune slider tunes a camera preset by whole steps of a mired; Temperature gives the same steps in kelvin, and the row would appear and disappear with the preset. A preset applies at its untuned entry, and an edit whose coefficients are a preset's at another tuning, as a darktable edit finetuned in its panel, reads as plain coefficients, user modified (Custom), its render unchanged.
 
-**The data.** darktable's `data/wb_presets.json`, carried verbatim at `data/wb_presets.json` (decision 45) and parsed once by `apertrust-raw` as darktable's reader reads it: each preset's name lowercased (`g_utf8_strdown`), a missing `tuning` read as 0, the four channels as the file gives them, in the file's order. `apertrust-raw` looks the decoded camera up by darktable's names, its `make` and `alias`, then its `make` and `model`, exactly, as darktable matches `camera_maker` and `camera_model` with `strcmp`, the names already in darktable's spelling where it differs from rawler's (Nikon's `Z 6_2`, `OM System`, Fujifilm's `GFX100S`; decision 27, [plugins.md](../plugins.md#the-cameras-names)). It puts the camera's entries in the image context, `Camera::white_balance_presets`.
+**The data** (built). darktable's `data/wb_presets.json`, carried verbatim at `data/wb_presets.json` (decision 45) and parsed once by `apertrust-raw` as darktable's reader reads it: each preset's name lowercased (`g_utf8_strdown`), a missing `tuning` read as 0, the four channels as the file gives them, in the file's order. `apertrust-raw` looks the decoded camera up by darktable's names, its `make` and `alias`, then its `make` and `model`, exactly, as darktable matches `camera_maker` and `camera_model` with `strcmp`. Where darktable's spelling differs from rawler's (Nikon's `Z 6_2`, `OM System`, Fujifilm's `GFX100S`; decision 27, [plugins.md](../plugins.md#the-cameras-names)), the names are to be darktable's, planned. It gives the camera's entries with the decode (`RawImage::white_balance_presets`); the image context is to carry them (`Camera::white_balance_presets`).
 
-The file lists 485 models; rawler's names reach 450 of them, 21 of them corpus cameras.
+The file lists 485 models of 16 makers, 20,284 entries and 90 names. rawler's names reach 438 of the models, 20 of them corpus cameras (22 samples); darktable's spellings bring 12 more, the OM-1 Mark II of the corpus among them, and rawler knows none of the other 35.
 
 **The ids.** The `preset` control's options are darktable's five, then darktable's 90 names, each a permanent id (`CAMERA_PRESETS`), in the order the file first gives them.
 
@@ -153,7 +153,7 @@ darktable stores the list's position (6 on, after the five and the camera's head
 
 **The list** (`ProcessingTool::listed`, darktable's `_generate_preset_combo`, on a raw): one listed option per name, its id the name's and its label the name's words, in the order the camera's entries give the names, each name's entries contiguous in the file (a test holds it), at most 50, which no camera reaches (the Coolpix P1000 has 44). After the five, the panel draws a heading with the camera's maker and model, darktable's combobox section `camera_maker camera_model`, then the options; nothing when the camera has no presets. `ProcessingTool::options("preset")` gives the five and these.
 
-**A preset's untuned entry.** A preset's entries run from its lowest tuning to its highest; 1,280 of the file's presets have tunings, in 176 models, and 380 of them have gaps between their tunings. A preset whose first entry's tuning is 0 has no tunings, whatever follows: the EOS 77D's Flash, from 0 down to −9, and the DMC-G2's Cloudy, at 0 twice.
+**A preset's untuned entry.** A preset's entries run from its lowest tuning to its highest; 1,280 of the file's presets have tunings, in 177 models, and 381 of them have gaps between their tunings. A preset whose first entry's tuning is 0 has no tunings, whatever follows: the DiMAGE A1's Shade, at 0 then 2. Two runs are odd: the EOS 77D's Flash, from −9 up to 0 and back down to −9, and the DMC-G2's Cloudy, at 0 twice.
 
 **Applying preset P** (`ProcessingTool::preset`, darktable's `_preset_tune_callback` at a tuning of 0) writes `red`, `green`, `blue`, `various` and `preset`:
 
@@ -161,7 +161,7 @@ darktable stores the list's position (6 on, after the five and the camera's head
 2. else two consecutive entries of P with tunings a < 0 < b: darktable's `dt_wb_preset_interpolate` in `f64`, c = 1 / ((1 − s) / c_a + s / c_b) with s = clamp((0 − a) / (b − a), 0, 1), for each of the three, then `f32`;
 3. else the coefficients as they are, so only `preset` changes, as darktable's callback leaves them (its `break`, commented "hysteresis"; reported upstream): the option writes `preset` alone, and the row's other controls keep their values ([engine.md](../engine.md#a-photos-options)).
 
-Green is the file's, not normalised: 207 presets have green other than 1. `various` is 1, Emerald being a control not ported that takes only its default, where darktable writes the fourth channel, 0, which nothing reads on a three-colour sensor. `preset` is P. Where a coefficient falls outside 0 to 8 the option gives `None`, as the session refuses temperature and tint there ([Gaps](#gaps), the reach). It runs no follow writes, as `_preset_tune_callback` runs without `gui_changed`.
+Green is the file's, not normalised: 207 entries, of 135 presets, have green other than 1. `various` is 1, Emerald being a control not ported that takes only its default, where darktable writes the fourth channel, 0, which nothing reads on a three-colour sensor. `preset` is P. Where a coefficient falls outside 0 to 8 the option gives `None`, as the session refuses temperature and tint there ([Gaps](#gaps), the reach). It runs no follow writes, as `_preset_tune_callback` runs without `gui_changed`.
 
 **The label** (`ProcessingTool::matching`, darktable's `gui_update` at a tuning of 0, comparing the first three coefficients as `f32` within 1e-5, `dt_dev_equal_chroma`):
 
@@ -171,7 +171,7 @@ Green is the file's, not normalised: 207 presets have green other than 1. `vario
 4. for each of the camera's presets in the list's order, what applying it writes, above: equal, found;
 5. found, the label is the stored `preset`, whichever option it holds, as darktable's combobox ends on `p->preset`; else user modified.
 
-On 107 of the file's 485 models two presets reach the same coefficients (the X100S's Daylight and Underwater), so the stored name tells them apart, as darktable's stored position does, and the coefficients alone could not. darktable writes `preset` back in `gui_update` (as shot, camera reference, user modified); Apertrust's label only names it. darktable's scan of the list starts at the camera's heading, whose data it dereferences for the file's first camera, the PowerShot A630; Apertrust's starts at the camera's first preset.
+On 55 of the file's 485 models two presets write the same coefficients (the X100S's Daylight and Underwater), and on 107 two presets' entries meet at some tuning, so the stored name tells them apart, as darktable's stored position does, and the coefficients alone could not. darktable writes `preset` back in `gui_update` (as shot, camera reference, user modified); Apertrust's label only names it. darktable's scan of the list starts at the camera's heading, whose data it dereferences for the file's first camera, the PowerShot A630; Apertrust's starts at the camera's first preset.
 
 **The operation's fallback** (`_find_coeffs`). A raw with no usable as-shot multipliers and no colour matrix takes the camera's first entry, whatever its name and tuning (an EOS R5's Daylight at −9), its first three channels over green's, before darktable's 2, 1, 1.5: `apertrust_color::as_shot_multipliers` takes `white_balance_presets`' first entry, so the operation's defaults and the tool's agree. No corpus raw lacks a matrix.
 
@@ -371,7 +371,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1, 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
 
 ```mermaid
 flowchart LR
@@ -383,16 +383,9 @@ flowchart LR
     T7 --> T8
 ```
 
-1. **The file and its reader.**
-   - Deliver:
-     - `data/wb_presets.json`, darktable's file verbatim (`git show $DT_TAG:data/wb_presets.json` in a darktable checkout).
-     - Its row in `data/README.md`: provenance "darktable's `data/wb_presets.json` (the reference release, blob e2f522db6b, 4,569,039 bytes, SHA-256 10df2f7c469832b7d00417c321bcf6df1eda6a9d339ad6494da7f7f48d86702d): the cameras' white balance presets, which began as UFRaw's table by Udi Fuchs and moved to JSON in darktable in 2022", licence "GPL-3.0-or-later, as darktable carries it (UFRaw's table GPL-2.0-or-later)", read by "`apertrust-raw`, into the image context (decision 27)".
-     - A sentence in CREDITS.md's darktable paragraph saying Apertrust carries darktable's white balance presets, `data/wb_presets.json`, unchanged under the same licence, their values begun as UFRaw's by Udi Fuchs.
-     - `apertrust_plugin::WhiteBalancePreset { name: String, tuning: i32, channels: [f64; 4] }`.
-     - `apertrust-raw`'s reader: `include_str!` of the file, parsed once on first use with serde_json (a workspace dependency, after `cargo deny check`, then `tools/credits.sh`) by darktable's rules (version at most 1, names lowercased, a missing `tuning` 0), with a lookup by exact make and model giving the entries in the file's order.
-   - Tests: the SHA-256 and the size (sha2, a dev-dependency); 16 makers, 485 models, 20,284 presets, 90 names; each name's entries contiguous; at most 44 names a model; the X-T5's Daylight entries by hand, its untuned one with no `tuning` read as 0; the parse's time logged under `-d perf` and reported for release and dev builds on the M4 (past 50 ms in release, a build script is weighed).
-   - Files: `data/wb_presets.json`, `data/README.md`, `CREDITS.md`, the root `Cargo.toml`, `crates/raw/Cargo.toml`, a new `crates/raw/src/white_balance_presets.rs`, `crates/raw/src/lib.rs`, `crates/plugin/src/image.rs` (the type alone).
-   - Out of scope: the image context's field, aliases and darktable's spellings, the operation, the tool.
+1. **The file and its reader** (built): `data/wb_presets.json`, its row in `data/README.md` and a sentence in CREDITS.md's darktable paragraph; `apertrust-raw`'s `white_balance_presets.rs`, with `apertrust_raw::WhiteBalancePreset { name, tuning, channels }` and `RawImage::white_balance_presets`, the camera's entries found as [The data](#the-cameras-presets) says.
+   - Tests: the SHA-256 and the size; 16 makers, 485 models, 20,284 entries and 90 names, counted by the reader and in the text; at most 44 names a model; each name's entries contiguous; the X-T5's entries by hand, its untuned ones with no `tuning` read as 0; darktable's reading rules on a file of its shape; a camera found by its alias, then its model, exactly; every corpus camera by the names rawler decodes it to, and rawler's whole camera list (438 models reached, four by the alias: the FinePix S6000fd, D800E, DC-TZ96 and DMC-GX85); on the corpus (`--ignored`), its 22 samples of 20 cameras with presets and no other.
+   - The parse, logged under `-d perf`: 10 to 13 ms in release on the M4 and 110 to 140 ms in a debug build, so no build script.
 2. **darktable's spellings.**
    - Deliver, in `apertrust-raw`'s identity, darktable's spellings where they differ from rawler's, applied to `make`, `model` and `alias`, keyed by rawler's clean make and name:
      - Fujifilm `GFX 100S` and `GFX 100 II` as `GFX100S` and `GFX100 II`;

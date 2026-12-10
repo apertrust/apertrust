@@ -49,6 +49,7 @@ mod lens;
 mod masked;
 mod preview;
 mod tags;
+mod white_balance_presets;
 
 pub use exif::{DateTime, Direction, Exif, Resolution, Speed};
 pub use lens::{
@@ -58,6 +59,7 @@ pub use preview::{
     Embedded, PREVIEW_VERSION, Preview, read_embedded_file, read_jpeg, read_preview,
     read_preview_file,
 };
+pub use white_balance_presets::WhiteBalancePreset;
 
 #[derive(Debug, thiserror::Error, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
@@ -139,6 +141,10 @@ pub struct RawImage {
     /// The crop factor of the camera's sensor, as darktable works it out (its
     /// `exif_crop`, [`Exif::crop_factor`]); 0 where it finds none.
     pub crop_factor: f32,
+    /// darktable's white balance presets for the camera, found by its names (decision 24),
+    /// in the order of darktable's `data/wb_presets.json`; empty for a camera the file does
+    /// not list.
+    pub white_balance_presets: &'static [WhiteBalancePreset],
 }
 
 /// The camera's names, meaning what darktable's do (decision 24).
@@ -584,6 +590,7 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
     let alias = raw.clean_model.clone();
     let model = identity::main_model(&raw.camera.make, &raw.camera.model)
         .map_or_else(|| alias.clone(), str::to_owned);
+    let presets = white_balance_presets::of(&raw.clean_make, &alias, &model);
 
     let rect = |r: rawler::imgop::Rect| Rect {
         x: r.p.x as u32,
@@ -659,6 +666,7 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         highlight_preservation,
         focal_length: (shooting.as_ref()).map_or(0.0, |exif| exif.focal_length.unwrap_or(0.0)),
         crop_factor: (shooting.as_ref()).map_or(0.0, |exif| exif.crop_factor.unwrap_or(0.0)),
+        white_balance_presets: presets,
         // A dummy decode's buffer holds no values, only its room, which is let go.
         pixels: match raw.data {
             RawImageData::Integer(_) if dummy => Pixels::U16(Vec::new()),
