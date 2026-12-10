@@ -303,6 +303,7 @@ The foundation of Phase 6's MCP, laid now so every command added from here on is
 
 - [x] Histogram, waveform, RGB parade and vectorscope, counted on the GPU after each frame, with clipping totals (decision 19).
 - [x] Clipping overlays on the photo: the overlays, the Scopes' toggles, Clipping warnings (J) and its Toolbar button, whose list sets each overlay alone.
+- [ ] The viewer bar's Overlays in Before and after's place (decision 133; [gui.md](gui.md#overlays)): its face hiding every overlay and bringing back those it hid, its list Guides with its type and flip, then Clipping warnings with Highlights and Shadows; Clipping warnings out of the Toolbar's default list.
 
 ### Folder mode
 
@@ -375,7 +376,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
     - [x] styles on every selected photo, as one batch with one Undo, the photos not open changed with no decode or GPU (#373, decision 109; [history.md](history.md#a-batch-on-several-photos));
   - [ ] phase 2 (#364): the hover preview; darktable's built-in presets for each ported tool; Copy or Apply Parts…; a tool's Copy Settings and Paste Settings; Favourites, editing and duplicating a style; a preset's and a style's actions, with their ids; styles on export and import; `.appreset` and `.apstyle` files opened from outside; importing darktable's `.dtstyle` and `.dtpreset`; presets applied automatically; `--preset` and `--style` for processing tools on the CLI.
 - [x] Copy Edit and Apply Edit, on the active photo and on every selected photo as one batch with one Undo (#372, decisions 106 and 109; [gui.md](gui.md#selection-and-the-active-photo)).
-- [ ] Before and after, and warnings.
+- [ ] Before and after, on the Toolbar (decision 133), and warnings.
 - [ ] Colour calibration's colour checker, darktable's, with its chart data and fit.
 - [ ] Show mask: one way to see a tool's mask on the photo, for every tool with a mask button, never saved in the edit.
 - [ ] Every tool's values stored as darktable's sliders round them, so the processing gets darktable's parameters bit for bit.

@@ -2,7 +2,7 @@
 
 ## Context
 
-The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Browser, Grid, Import…, Export…, Reset, Undo, Redo, the cursors' well, the jobs spinner and the save state, Guides, Clipping warnings, Copy edit, Apply edit, Learn and Tools. As it narrows it folds the actions into » one at a time.
+The Toolbar is each main window's title bar ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is drawn from the workspace's list of item ids, after the menu button on Windows and Linux, by default Browser, Grid, Import…, Export…, Reset, Undo, Redo, the cursors' well, the jobs spinner and the save state, Guides, Copy edit, Apply edit, Learn and Tools. As it narrows it folds the actions into » one at a time.
 
 People want the actions they use on every photo within reach, and tools want buttons of their own there, such as Orientation's rotations. Several things constrain how:
 
@@ -22,13 +22,13 @@ There is one ordered list of item ids for each workspace. The menu button, the c
 
 | Platform | The default list, today's order |
 | --- | --- |
-| macOS | (the traffic lights) `browser`, `browser-grid`, `import`, `export`, `cull` (Phase 3), `reset`, `undo`, `redo`, `flexible-space`, `cursors`, `jobs`, `assistant` (Phase 6), `save-state`, `flexible-space`, `guides`, `clipping`, `space`, `copy-edit`, `apply-edit`, `learn`, `tools-panel` |
+| macOS | (the traffic lights) `browser`, `browser-grid`, `import`, `export`, `cull` (Phase 3), `reset`, `undo`, `redo`, `flexible-space`, `cursors`, `jobs`, `assistant` (Phase 6), `save-state`, `flexible-space`, `guides`, `space`, `copy-edit`, `apply-edit`, `learn`, `tools-panel` |
 | Windows, Linux | (the menu button) the same, then 16 points (`spacing.xl`) before minimise, maximise and close |
 
 - There is one list for every platform.
 - **The menu button** stands first on Windows and Linux, before every item, whatever the list holds, drawn as the app's icon or ☰ as the setting Menu button, `toolbar.menu_button`, says ([0039](0039-one-top-bar-native-menus-on-the-mac-one-menu-button-elsewhere.md)). It is the one way to the menus by the pointer there, so nothing moves, removes or adds it, the workspace's file and the customise mode alike; the Mac draws none. A file's `menu-button`, written by an older build, is an id this build does not know: skipped where it stands, and kept in the file.
-- Before and After and Zoom to 100% are offered but not in the default, since the viewer bar has them. So is Settings….
-- **The cursors' well,** `cursors`, stands between two flexible spaces at the start of the middle group, the jobs spinner and the save state after it, which they centre in the room between the actions at the start and Guides, Clipping warnings, Copy edit, Apply edit, Learn and Tools at the end ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md), [cursors.md](../cursors.md#the-well)). Hidden, it leaves every cursor with a key reachable by it, and every cursor's work by its tool's own button, so a cursor with no key, as Exposure's, waits for the well or a key the person gives it: Select on Esc, Pan on A held, a picker's work by its tool's picker button, a mask's by the Layers section's buttons, Copy and apply's by Copy edit and Apply edit.
+- Zoom to 100% is offered but not in the default, since the viewer bar has it. So are Settings… and Clipping warnings, which the viewer bar's Overlays list, J and View › Clipping Warnings reach ([0133](0133-the-viewer-bars-overlays-button.md), planned). Before and After moves to the Toolbar (planned).
+- **The cursors' well,** `cursors`, stands between two flexible spaces at the start of the middle group, the jobs spinner and the save state after it, which they centre in the room between the actions at the start and Guides, Copy edit, Apply edit, Learn and Tools at the end ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md), [cursors.md](../cursors.md#the-well)). Hidden, it leaves every cursor with a key reachable by it, and every cursor's work by its tool's own button, so a cursor with no key, as Exposure's, waits for the well or a key the person gives it: Select on Esc, Pan on A held, a picker's work by its tool's picker button, a mask's by the Layers section's buttons, Copy and apply's by Copy edit and Apply edit.
 
 **What can be placed:**
 
@@ -111,7 +111,7 @@ The overflow always keeps 24 points of them. On Windows the hit map's `HTCAPTION
 - **Every item is reachable elsewhere,** as decision 91 asks: Guides' in View › Guides ▸, which holds the action, a separator, its types, a separator and Flip ▸.
 - **No badge** marks the item. Its tooltip names the menu on a line of its own after its words and keys: "Guides (G)", then "Right-click for the guide type".
 
-**Guides' menu:** the ten guide types of darktable's reference release (`src/gui/guides.c`), the one in use checked: Grid, Rules of thirds, Metering, Perspective, Diagonal method, Harmonious triangles, Golden sections, Golden spiral, Golden spiral sections and Golden mean (all guides); a separator; Flip ▸, None, Horizontally, Vertically and Both, drawn disabled while the type is one darktable never flips. Choosing a type turns the guides on. The type and the flip are the settings `guides.type` and `guides.flip`, at darktable's defaults, Rules of thirds and None. `guides` is one of the app's own actions, placeable with an icon of its own and checked while on, by default right of the cursors' well, before Clipping warnings and a space before Copy edit, and not on the viewer bar.
+**Guides' menu:** the ten guide types of darktable's reference release (`src/gui/guides.c`), the one in use checked: Grid, Rules of thirds, Metering, Perspective, Diagonal method, Harmonious triangles, Golden sections, Golden spiral, Golden spiral sections and Golden mean (all guides); a separator; Flip ▸, None, Horizontally, Vertically and Both, drawn disabled while the type is one darktable never flips. Choosing a type turns the guides on. The type and the flip are the settings `guides.type` and `guides.flip`, at darktable's defaults, Rules of thirds and None. `guides` is one of the app's own actions, placeable with an icon of its own and checked while on, by default right of the cursors' well, a space before Copy edit, and not on the viewer bar; the viewer bar's Overlays list holds it too, one state (133).
 
 ### An action's own list
 
@@ -132,7 +132,7 @@ The overflow always keeps 24 points of them. On Windows the hit map's `HTCAPTION
   version = 1
   toolbar = ["browser", "browser-grid", "import", "export", "reset", "undo", "redo",
              "flexible-space", "cursors", "jobs", "save-state", "flexible-space", "guides",
-             "clipping", "space", "copy-edit", "apply-edit", "learn", "tools-panel"]
+             "space", "copy-edit", "apply-edit", "learn", "tools-panel"]
 
   [[tabs]]
   id = "photos"
@@ -278,7 +278,7 @@ The toolbar is measured every frame at the current scale and language, and gives
   - the tests: of the overflow at 500 points, of the parts' ids, of the declared actions and the icon names, and of the words' width.
 - **`apertrust-tools`:** `ToolbarItem` and `ToolDefinition::toolbar`, with their checks.
 - **An action's own menu** (built): in the app, `menus::ActionMenu` in `ACTION_MENUS`, its own menu and the one » shows, built with the toolbar menu's entries after it, with a test that every item is reachable elsewhere; the `guides` action, an action for each guide type and flip, View › Guides ▸, and `guides.type` and `guides.flip` in the settings schema. In `apertrust-ui`, `ToolbarButton::menu`, shown as a submenu in », its tooltip with the menu's line (`IconButton::tip_line`). Decision 91's Toolbar place holds it.
-- **An action's own list** (built): in the app, `menus::ActionList` in `ACTION_LISTS`, its items built with their checks (`menus::list_entries`), and `clipping` after `guides` in both default lists. In `apertrust-ui`, `ToolbarButton::list`, its chevron drawn by the well's painter, and the icon `clip-warnings`.
+- **An action's own list** (built): in the app, `menus::ActionList` in `ACTION_LISTS`, its items built with their checks (`menus::list_entries`); `clipping` placeable, out of both default lists (planned, 133; built after `guides` in them). In `apertrust-ui`, `ToolbarButton::list`, its chevron drawn by the well's painter, and the icon `clip-warnings`.
 - **The cursors' well** ([0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)) is a part of the list, `cursors`, by default between two flexible spaces; the built narrowing folds the actions before it.
 - **Windows' native hit testing** (built, `apertrust-display`): it takes a right-click on an `HTCAPTION` rectangle itself (`WM_NCRBUTTONUP`) and reports it, so Windows does not open its menu there.
 - **The customise mode** (built): in `apertrust-ui`, the Toolbar's edit state, reporting what was done as data, with the motion token `wiggle_ms` and Lucide's `move-horizontal`; in the app, the draft beside `toolbar.rs`, the scrim as its own `Area`, the customise menu as menu data, its registry actions, and `customise-toolbar` enabled; the toolbar menu's Hide and its action `toolbar-hide` gone.
