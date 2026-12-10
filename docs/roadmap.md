@@ -193,7 +193,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [ ] Denoise (profiled), ported, with darktable's noise profiles.
 - [x] Exposure's page as redesigned, a darktable tool with a page of Apertrust's own in the first pass (decision 131), its edits and renders unchanged (decision 88; [tools/exposure.md](tools/exposure.md#the-page-as-redesigned)), one pull request each:
   - [x] 1. The camera's rows: hidden where the photo gives them nothing to do, their labels with the camera's value.
-  - [x] 2. Automatic mode's page: Manual | Automatic, Automatic disabled on an image that is not a raw; Measure at, Place it at and This photo; Auto dropped from Exposure.
+  - [x] 2. Automatic mode's page: Manual | Automatic, Automatic disabled on an image that is not a raw; Meter at, Place at and Exposure applied; Auto dropped from Exposure.
   - [x] 3. Picker target, Middle grey or Lightness, in place of Area exposure mapping; measure mode gone.
   - [x] 4. The reference: Picker target's Reference, kept across photos, with its own picker.
   - [x] 5. The two warnings.

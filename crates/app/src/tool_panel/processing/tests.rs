@@ -334,8 +334,8 @@ fn exposure_is_the_board_s_page_on_one_tab() {
     // The camera's rows, with their values on the photo, heard after their names
     // (decision 88).
     for name in [
-        "Compensate camera exposure −⅔ EV",
-        "Highlight preservation mode +1.0 EV",
+        "Undo exposure compensation −⅔ EV",
+        "Undo highlight protection +1.0 EV",
     ] {
         harness.get_by_role_and_label(Role::Switch, name);
     }
@@ -355,16 +355,18 @@ fn exposure_is_the_board_s_page_on_one_tab() {
     // The camera's rows first, as darktable's stack has them, then Exposure and
     // Picker target right under it.
     let top = |role, name| harness.get_by_role_and_label(role, name).rect().top();
-    assert!(
-        top(Role::Switch, "Highlight preservation mode +1.0 EV") < top(Role::Slider, "Exposure")
-    );
+    assert!(top(Role::Switch, "Undo highlight protection +1.0 EV") < top(Role::Slider, "Exposure"));
     assert!(top(Role::Slider, "Exposure") < top(Role::ComboBox, "Picker target"));
     // Automatic's rows, which manual hides, and Contrast and its pivot, which left
     // Exposure for Colour balance RGB (decision 2).
-    for hidden in ["Measure at", "Place it at", "Contrast", "Contrast pivot"] {
+    for hidden in ["Meter at", "Place at", "Contrast", "Contrast pivot"] {
         assert!(harness.query_by_label(hidden).is_none(), "{hidden}");
     }
-    assert!(harness.query_by_label_contains("This photo").is_none());
+    assert!(
+        harness
+            .query_by_label_contains("Exposure applied")
+            .is_none()
+    );
 }
 
 #[test]
@@ -382,21 +384,21 @@ fn automatic_mode_shows_its_rows_and_the_computed_exposure() {
     let mut harness = panel(&Exposure, state);
     harness.run();
     // Percentile and Target level under the redesign's labels (decision 88).
-    for name in ["Measure at", "Place it at", "Black level correction"] {
+    for name in ["Meter at", "Place at", "Black level correction"] {
         harness.get_by_role_and_label(Role::Slider, name);
     }
-    // Manual's rows hidden, the computed value after Place it at, darktable's
-    // "computed EC: −1.23 EV" as This photo.
+    // Manual's rows hidden, the computed value after Place at, darktable's
+    // "computed EC: −1.23 EV" as Exposure applied.
     assert!(
         harness
             .query_by_role_and_label(Role::Slider, "Exposure")
             .is_none()
     );
-    harness.get_by_role_and_label(Role::Label, "This photo −1.23 EV");
+    harness.get_by_role_and_label(Role::Label, "Exposure applied −1.23 EV");
     // None yet: the label alone.
     harness.state_mut().state.computed[0].value = None;
     harness.run();
-    harness.get_by_role_and_label(Role::Label, "This photo");
+    harness.get_by_role_and_label(Role::Label, "Exposure applied");
 }
 
 /// Exposure as the session reports it on an image that is not a raw, its Mode
@@ -464,7 +466,7 @@ fn mode_s_automatic_is_disabled_on_an_image_that_is_not_a_raw() {
 fn rows_the_photo_hides_are_not_drawn() {
     let mut harness = panel(&Exposure, untouched(&Exposure));
     harness.run();
-    for name in ["Compensate camera exposure", "Highlight preservation mode"] {
+    for name in ["Undo exposure compensation", "Undo highlight protection"] {
         assert!(harness.query_by_label_contains(name).is_none(), "{name}");
     }
     harness.get_by_role_and_label(Role::Slider, "Exposure");
@@ -473,10 +475,10 @@ fn rows_the_photo_hides_are_not_drawn() {
     image.camera.as_mut().unwrap().exposure_bias = 4.0 / 3.0;
     on_photo(&Exposure, &mut harness.state_mut().state, &image);
     harness.run();
-    harness.get_by_role_and_label(Role::Switch, "Compensate camera exposure +1⅓ EV");
+    harness.get_by_role_and_label(Role::Switch, "Undo exposure compensation +1⅓ EV");
     assert!(
         harness
-            .query_by_label_contains("Highlight preservation mode")
+            .query_by_label_contains("Undo highlight protection")
             .is_none()
     );
 }
@@ -510,7 +512,7 @@ fn a_control_that_cannot_change_the_photo_is_disabled() {
     }
     let mut harness = panel(&Exposure, state);
     harness.run();
-    let name = "Compensate camera exposure −⅔ EV";
+    let name = "Undo exposure compensation −⅔ EV";
     let toggle = harness.get_by_role_and_label(Role::Switch, name);
     assert!(toggle.accesskit_node().is_disabled());
     toggle.click();

@@ -327,9 +327,9 @@ fn compensate_camera_exposure_is_off_by_default_only_for_an_image_that_is_not_a_
 }
 
 /// Its effective exposure is darktable's `commit_params` restated in f64: the exposure,
-/// less the camera's bias, within ±5 EV, where Compensate camera exposure is on, plus
-/// the held-back exposure, above 0 and within −1 to +4 EV, where Highlight
-/// preservation mode is; on Exposure's values shown, its defaults included, in
+/// less the camera's bias, within ±5 EV, where Undo exposure compensation is on, plus
+/// the held-back exposure, above 0 and within −1 to +4 EV, where Undo highlight
+/// protection is; on Exposure's values shown, its defaults included, in
 /// Automatic mode too.
 #[test]
 fn it_publishes_darktable_s_effective_exposure() {
@@ -517,7 +517,7 @@ fn only_the_two_camera_rows_hide_or_carry_a_value() {
         }
     }
     // Hidden or not, the controls keep their values and bindings: a bias of 0 binds
-    // Compensate camera exposure off as it did.
+    // Undo exposure compensation off as it did.
     assert_eq!(
         bind(&[("camera_bias", ControlValue::Bool(false))], &raw(0.0)),
         [Setting::new(
@@ -1163,7 +1163,7 @@ fn the_reference_picker_measures_the_area_s_lightness_and_writes_nothing() {
             ("exposure", number(exposure)),
             ("camera_bias", ControlValue::Bool(compensated)),
         ];
-        // Highlight preservation mode is on, by default: what it gives back adds.
+        // Undo highlight protection is on, by default: what it gives back adds.
         let bias = if compensated {
             f64::from(camera_bias(&image))
         } else {

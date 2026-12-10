@@ -48,7 +48,7 @@
 //!   holds one of their values; a choice's options its operation does not port listed
 //!   disabled. A row the session reports hidden on the photo is not drawn, Exposure's
 //!   two camera rows where the photo gives them nothing to do, and a toggle the photo
-//!   gives a value shows it after its label, "Compensate camera exposure −⅔ EV"
+//!   gives a value shows it after its label, "Undo exposure compensation −⅔ EV"
 //!   (decision 88). A collapsible group's open state is the app's, kept in settings,
 //!   and its "N set" counts the controls it shows that are off their defaults.
 //!   darktable's own settings for a tool, which no edit stores, are drawn disabled until
