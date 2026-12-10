@@ -650,13 +650,18 @@ fn matrices(image: &ImageContext) -> Matrices {
 
 /// darktable's `_find_coeffs` normalised to green, as `reload_defaults` keeps it in
 /// `chr->as_shot`, held as the operation's defaults hold it: the camera's as-shot
-/// multipliers, else daylight's from its matrix, else 2, 1, 1.5, the fourth the fourth
-/// recorded or green's; each within the range, and 1 for one that is no number, as
-/// darktable's fourth on a three-colour sensor, so a strange camera cannot stop planning.
+/// multipliers, else daylight's from its matrix, else its first white balance preset
+/// entry, else 2, 1, 1.5, the fourth the fourth recorded or green's; each within the
+/// range, and 1 for one that is no number, as darktable's fourth on a three-colour
+/// sensor, so a strange camera cannot stop planning.
 fn as_shot_coefficients(camera: &Camera) -> [f32; 4] {
     let multipliers = apertrust_color::as_shot_multipliers(
         camera.white_balance.as_deref(),
         camera.xyz_to_camera.as_ref(),
+        camera
+            .white_balance_presets
+            .first()
+            .map(|preset| &preset.channels),
     );
     multipliers.map(|c| {
         if c.is_finite() {
@@ -676,8 +681,8 @@ fn as_shot(image: &ImageContext) -> [f32; 4] {
 /// The camera's D65 coefficients, darktable's `chr->D65coeffs`, as
 /// `_temp_params_from_array` stores them: from the colour matrix, the fourth 1, which
 /// darktable's is not a number on a three-colour sensor; without a matrix every one 1,
-/// `_calculate_bogus_daylight_wb`'s, darktable's camera Daylight preset being the one
-/// fallback Apertrust lacks (`docs/tools/white-balance.md`, Gaps).
+/// darktable's own, since its lookup of the camera's Daylight preset there compares the
+/// reader's lowercased names with "Daylight" and never matches.
 fn daylight(image: &ImageContext) -> [f32; 4] {
     match matrix(image) {
         Some(matrix) => {

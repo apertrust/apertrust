@@ -586,22 +586,25 @@ pub fn daylight_multipliers(xyz_to_camera: &Mat3) -> [f64; 3] {
 
 /// darktable `_find_coeffs`, normalised as `reload_defaults` normalises it: the as-shot
 /// multipliers when the camera recorded three normal ones, else daylight's from the
-/// camera's matrix, else darktable's last resort, 2, 1, 1.5; green 1. The fourth is the
-/// fourth recorded, or green's. darktable also looks up its camera presets before the
-/// last resort; Apertrust has no such table.
+/// camera's matrix, else the first three channels of `first_preset`, the camera's first
+/// entry in darktable's white balance presets whatever its name and tuning, else
+/// darktable's last resort, 2, 1, 1.5; green 1. The fourth is the fourth recorded, or
+/// green's.
 pub fn as_shot_multipliers(
     white_balance: Option<&[f32]>,
     xyz_to_camera: Option<&Mat3>,
+    first_preset: Option<&[f64; 4]>,
 ) -> [f64; 4] {
     let recorded = white_balance
         .filter(|wb| wb.len() >= 3 && wb[..3].iter().all(|v| v.is_normal() && *v > 0.0));
-    let raw: [f64; 4] = match (recorded, xyz_to_camera) {
-        (Some(wb), _) => [0, 1, 2, 3].map(|i| f64::from(wb.get(i).copied().unwrap_or(wb[1]))),
-        (None, Some(matrix)) => {
+    let raw: [f64; 4] = match (recorded, xyz_to_camera, first_preset) {
+        (Some(wb), _, _) => [0, 1, 2, 3].map(|i| f64::from(wb.get(i).copied().unwrap_or(wb[1]))),
+        (None, Some(matrix), _) => {
             let [r, g, b] = daylight_multipliers(matrix);
             [r, g, b, g]
         }
-        (None, None) => [2.0, 1.0, 1.5, 1.0],
+        (None, None, Some(&[r, g, b, _])) => [r, g, b, g],
+        (None, None, None) => [2.0, 1.0, 1.5, 1.0],
     };
     raw.map(|v| v / raw[1])
 }
@@ -612,7 +615,7 @@ pub fn as_shot_multipliers(
 /// it meanwhile.
 pub fn late_correction(white_balance: Option<&[f32]>, xyz_to_camera: &Mat3) -> [f32; 3] {
     let daylight = daylight_multipliers(xyz_to_camera);
-    let as_shot = as_shot_multipliers(white_balance, Some(xyz_to_camera));
+    let as_shot = as_shot_multipliers(white_balance, Some(xyz_to_camera), None);
     [0, 1, 2].map(|c| (daylight[c] / as_shot[c]) as f32)
 }
 

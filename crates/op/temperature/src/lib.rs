@@ -98,11 +98,16 @@ static SCHEMA: Schema = Schema {
 const MAX_PATTERN: usize = 36;
 
 /// darktable `_find_coeffs`, normalised: the as-shot multipliers, else daylight's from
-/// the camera's matrix, else darktable's last resort (`apertrust-color`).
+/// the camera's matrix, else the camera's first white balance preset entry, else
+/// darktable's last resort (`apertrust-color`).
 fn as_shot(camera: &Camera) -> [f64; 4] {
     apertrust_color::as_shot_multipliers(
         camera.white_balance.as_deref(),
         camera.xyz_to_camera.as_ref(),
+        camera
+            .white_balance_presets
+            .first()
+            .map(|preset| &preset.channels),
     )
 }
 
@@ -217,7 +222,7 @@ impl Operation for Temperature {
 
 #[cfg(test)]
 mod tests {
-    use apertrust_plugin::Pattern;
+    use apertrust_plugin::{Pattern, WhiteBalancePreset};
 
     use super::*;
 
@@ -305,6 +310,31 @@ mod tests {
         }
         // Nothing at all: darktable's last resort.
         assert_eq!(rgb(&resolved(&camera(None, None))), [2.0, 1.0, 1.5]);
+    }
+
+    /// darktable's `_find_coeffs` without as-shot coefficients or a matrix: the camera's
+    /// first preset entry, whatever its name and tuning, over green's; a matrix comes first.
+    #[test]
+    fn without_a_matrix_the_camera_s_first_preset_entry_comes_next() {
+        let with_presets = |matrix| {
+            let mut image = camera(None, matrix);
+            let entry = |name: &str, tuning, channels| WhiteBalancePreset {
+                name: name.to_owned(),
+                tuning,
+                channels,
+            };
+            image.camera.as_mut().unwrap().white_balance_presets = [
+                entry("cloudy", -3, [2.5, 1.25, 2.0, 0.0]),
+                entry("cloudy", 0, [1.5, 1.0, 1.25, 0.0]),
+            ]
+            .into();
+            image
+        };
+        assert_eq!(rgb(&resolved(&with_presets(None))), [2.0, 1.0, 1.6]);
+        assert_eq!(
+            rgb(&resolved(&with_presets(Some(MATRIX)))),
+            rgb(&resolved(&camera(None, Some(MATRIX))))
+        );
     }
 
     #[test]

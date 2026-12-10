@@ -133,7 +133,7 @@ Nothing else is written, and no follow write runs after it ([pickers.md](../pick
 
 ### The camera's presets
 
-Designed by decision 27, with no Finetune: the data built, the rest planned ([Build](#build)). The design follows darktable's `src/iop/temperature.c` (`_generate_preset_combo`, `_preset_tune_callback`, `gui_update`, `_find_coeffs`, `reload_defaults`) and `src/common/wb_presets.c` (`dt_wb_presets_init`, `dt_wb_preset_interpolate`), read at the reference release. Build's last task checks the X-T5, a D850 and the X-E4 against darktable's panel.
+Designed by decision 27, with no Finetune: the data and the operation's fallback built, the rest planned ([Build](#build)). The design follows darktable's `src/iop/temperature.c` (`_generate_preset_combo`, `_preset_tune_callback`, `gui_update`, `_find_coeffs`, `reload_defaults`) and `src/common/wb_presets.c` (`dt_wb_presets_init`, `dt_wb_preset_interpolate`), read at the reference release. Build's last task checks the X-T5, a D850 and the X-E4 against darktable's panel.
 
 **No Finetune** (decision 27). darktable's Finetune slider tunes a camera preset by whole steps of a mired; Temperature gives the same steps in kelvin, and the row would appear and disappear with the preset. A preset applies at its untuned entry, and an edit whose coefficients are a preset's at another tuning, as a darktable edit finetuned in its panel, reads as plain coefficients, user modified (Custom), its render unchanged.
 
@@ -173,7 +173,7 @@ Green is the file's, not normalised: 207 entries, of 135 presets, have green oth
 
 On 55 of the file's 485 models two presets write the same coefficients (the X100S's Daylight and Underwater), and on 107 two presets' entries meet at some tuning, so the stored name tells them apart, as darktable's stored position does, and the coefficients alone could not. darktable writes `preset` back in `gui_update` (as shot, camera reference, user modified); Apertrust's label only names it. darktable's scan of the list starts at the camera's heading, whose data it dereferences for the file's first camera, the PowerShot A630; Apertrust's starts at the camera's first preset.
 
-**The operation's fallback** (`_find_coeffs`). A raw with no usable as-shot multipliers and no colour matrix takes the camera's first entry, whatever its name and tuning (an EOS R5's Daylight at −9), its first three channels over green's, before darktable's 2, 1, 1.5: `apertrust_color::as_shot_multipliers` takes `white_balance_presets`' first entry, so the operation's defaults and the tool's agree. No corpus raw lacks a matrix.
+**The operation's fallback** (`_find_coeffs`, built). A raw with no usable as-shot multipliers and no colour matrix takes the camera's first entry, whatever its name and tuning (an EOS R5's Daylight at −9), its first three channels over green's, the fourth green's, before darktable's 2, 1, 1.5: `apertrust_color::as_shot_multipliers` takes `white_balance_presets`' first entry, so the operation's defaults and the tool's agree (W13). No corpus raw lacks a matrix.
 
 A script sends `ApplyPreset { tool: "temperature", preset: "settings", option: "cloudy" }` for the camera's Cloudy.
 
@@ -260,17 +260,17 @@ A first-pass table (decision 22): the rows every table has, and darktable's matc
 | W7 | darktable's match | The temperature parameters of darktable's golden sidecars at version 4 with a known `preset` (test 0174's "as shot to reference", and the coefficients the integration tests store), set as the tool's controls | The parameters the edit binds | darktable's own for the sidecar, so the raw stage's `raw-run` against darktable is the tool's | Exact | CPU; the golden sidecars |
 | W8 | On a layer | | The definition | Background only: never offered on a layer, as the raw stage | Exact | CPU |
 | W9 | Availability | A photo without a colour matrix; a three-colour sensor | `available`; the session's coordinates; Settings' options | Temperature and tint unavailable without a matrix (decision 30), the coefficients and Settings available, Settings offering as shot, camera reference and as shot to reference with a matrix or without, as darktable; Emerald not ported, in no row | Exact | CPU, session |
+| W13 | The fallback | A colour raw with no as-shot multipliers and no matrix, with and without presets | The defaults; Settings' camera reference | The camera's first entry over green's, then 2, 1, 1.5 without presets, the tool's defaults the operation's; camera reference 1, 1, 1, darktable's, whose daylight lookup never matches | Exact | CPU |
 | W15 | The picker | A pick on a grey patch, flat in each CFA colour at its own level under the light, in a gradient the area leaves out, from the patch's reading at `temperature`'s input; every channel's mean above darktable's 0.001 floor and every coefficient it gives inside 0 to 8 | `temperature`'s output over the patch, the mosaic | Neutral: R = G = B, where those hold | 1e-5 relative | GPU: a synthetic 32 × 32 raw through `rawprepare` and `temperature` |
 | W16 | Tint as shown | 101 tints across 0.135 to 2.326 at six temperatures, on each of the tests' image contexts with a colour matrix, those whose coefficients fall outside 0 to 8 left out; a tint outside the range | The shown value, −100·ln(tint), and the tint it reads back as | Each stored tint back as itself; 0 at a tint of 1, + where the tint is below 1; one outside the range, a negative one among them, at the range's end | The tint within 1e-5 of itself, relative; the coefficients within 1e-4 after a second round trip | CPU |
 
-Proposed with the camera's presets (decision 27), planned; each is a test against a restatement of darktable's functions in the test, over the file as `apertrust-raw` reads it:
+Proposed with the camera's presets (decision 27), planned (W13, the fallback, is built, above); each is a test against a restatement of darktable's functions in the test, over the file as `apertrust-raw` reads it:
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
 | W10 | Settings' camera presets | Each preset the camera lists; then written into an edit and read back | The values written; `matching` | darktable's `_preset_tune_callback` at tuning 0: the untuned entry's three channels as `f32`, else its interpolation, `various` 1, `preset` the preset; `matching` the preset, read back the same | Exact | CPU: every model the file lists, as an image context of its own; the corpus raws the file lists; synthetic runs with a gap, the EOS 77D's descending Flash and the DMC-G2's twin Cloudy |
 | W11 | A finetuned preset | The temperature parameters of a darktable edit whose preset is finetuned, set as the tool's controls | `matching`; the frame | user modified (Custom), the coefficients as darktable stored them, so the render is darktable's | Exact | CPU; a darktable sidecar of a corpus raw with a tuned preset |
 | W12 | The list | | `listed`; `options("preset")` | darktable's `_generate_preset_combo` on every model: one option per name in the file's order, at most 50; the five and those for `preset`; nothing on a camera the file lacks; every name an id of `CAMERA_PRESETS`, one to one | Exact | CPU: every model the file lists |
-| W13 | The fallback | A colour raw with no as-shot multipliers and no matrix, with and without presets | The defaults; Settings' camera reference | The camera's first entry over green's, then 2, 1, 1.5 without presets, the tool's defaults the operation's; camera reference 1, 1, 1, darktable's, whose daylight lookup never matches | Exact | CPU |
 | W14 | darktable's panel | The X-T5, a D850 and the X-E4, copied out of the corpus | The list and its heading; the coefficients after Daylight, then Cloudy | Apertrust's list and coefficients as darktable's panel shows them at Finetune 0 | Screenshots, recorded in Results | darktable with a configuration folder of its own (`--configdir`), one instance |
 
 Where `unview` at a point of the two ranges gives a coefficient outside the operation's 0 to 8, the session refuses the coordinates (`EditError::Coordinate`), as it refuses any coordinate that puts a control outside its own; darktable's ranges do so on every camera (Results, the reach).
@@ -306,6 +306,7 @@ Run on the M4: `cargo test -p apertrust-tools --test white_balance`, and on the 
 | W7 | Holds, exactly, on the six golden sidecars whose `temperature` is at version 4: the tool's controls bind darktable's parameters. Older versions, which darktable migrates with `preset` unknown, and a version 4 sidecar whose `preset` darktable stores as unknown, `crop-turned`'s, are left out |
 | W8 | Holds: background only |
 | W9 | Holds, exactly: without a colour matrix temperature and tint are unavailable, through `available` and in the session's report, the coefficients and Settings available, Settings offering its three options with a matrix or without; Emerald is a control not ported, in no row, which Settings writes |
+| W13 | Holds, exactly: without as-shot multipliers or a matrix the defaults are the first preset entry over green's, an entry at tuning −9 among them, and 2, 1, 1.5 without presets; the multipliers and the matrix come first; the tool's defaults are the operation's; camera reference 1, 1, 1 (`w13_without_multipliers_or_a_matrix_the_first_preset_entry_is_as_shot`) |
 | W15 | Holds: R, G and B over the patch within 9.9e-8 of each other on the M4 (`w15_a_pick_on_a_grey_patch_makes_it_neutral`), against the bound of 1e-5 |
 | W16 | Holds: every stored tint shows and reads back as itself. The painted tracks are snapshots in the dark and the light theme, and the tooltips name the photo's As shot value (`the_tint_view_round_trips_every_stored_value`, `a_tint_outside_the_range_shows_at_its_end` and `an_edit_s_stored_coefficients_are_unchanged_by_the_view_and_its_inverse` in `crates/tools/src/processing/white_balance/tests.rs`; `slider-tracks-dark` and `slider-tracks-light` in `crates/ui/tests/slider.rs`; `white_balance_s_temperature_and_tint_tooltips_end_with_the_as_shot_value` in the app) |
 
@@ -371,7 +372,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1, 3, 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1, 3, 4, 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
 
 ```mermaid
 flowchart LR
@@ -396,11 +397,7 @@ flowchart LR
    - Files: `crates/raw/src/identity.rs`, `crates/raw/src/lib.rs`, `crates/raw/tests/corpus/expected.txt`.
    - Out of scope: the presets in the image context, the denoise crate.
 3. **The presets in the image context** (built): `apertrust_plugin::WhiteBalancePreset` and `Camera::white_balance_presets: Arc<[WhiteBalancePreset]>`, empty by default and where serde finds none, copied entry for entry by `apertrust-engine::raw::image_context`, every `Camera` built in tests given it; a test holds the copy.
-4. **The operation's fallback.**
-   - Deliver `apertrust_color::as_shot_multipliers` taking the camera's first preset entry, used for a raw with no usable as-shot multipliers and no colour matrix before 2, 1, 1.5 (`_find_coeffs`), the operation's `defaults` and the tool's `as_shot_coefficients` passing `white_balance_presets`' first entry. Also: the tool's `daylight` doc comment corrected (darktable's own 1, 1, 1); `docs/ports/temperature.md`'s deliberate difference "No camera white balance presets" removed and its Defaults step 1 made exact.
-   - Tests: W13.
-   - Files: the `apertrust-color` file holding `as_shot_multipliers`, `crates/op/temperature/src/lib.rs`, `crates/tools/src/processing/white_balance.rs` (those two functions), `crates/tools/tests/white_balance.rs` (W13), `docs/ports/temperature.md`.
-   - Out of scope: the list.
+4. **The operation's fallback** (built): `apertrust_color::as_shot_multipliers` taking the camera's first preset entry, the operation's `defaults` and the tool's `as_shot_coefficients` passing it; the tool's `daylight` doc comment corrected; `docs/ports/temperature.md` exact. Tests: W13, and the operation's own.
 5. **Preset rows with a photo's options** ([engine.md](../engine.md#a-photos-options)). Built.
    - Deliver in `apertrust-tools` `PresetRow::listed`, `ProcessingTool::listed` with its `Listed` entries and their labels, `preset` and the provided `matching` over listed ids, an option writing some of the row's controls, and `ProcessingDefinition::check` taking a row with no options of its own where it lists; `testing::Sample` gaining listed entries, the worked example.
    - Out of scope: the session, the panel, White balance's presets.

@@ -44,7 +44,7 @@ use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE, TINT_RANGE, te
 use apertrust_engine::edit::{self, Edit, Held};
 use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{ImageContext, ParamValues, Value};
+use apertrust_plugin::{ImageContext, ParamValues, Value, WhiteBalancePreset};
 use apertrust_tools::processing::white_balance::{
     COEFFICIENTS, SETTINGS, SETTINGS_ROW, TEMPERATURE_TINT, WhiteBalance,
 };
@@ -858,6 +858,65 @@ fn w9_temperature_and_tint_need_the_camera_s_matrix() {
             ..
         }))
     ));
+}
+
+// W13: the fallback.
+
+/// W13: a colour raw with no as-shot multipliers and no colour matrix takes the camera's
+/// first white balance preset entry, whatever its name and tuning, its first three
+/// channels over green's, the fourth green's, as darktable's `_find_coeffs`; without
+/// presets darktable's 2, 1, 1.5. The presets are not read where the raw records its
+/// as-shot multipliers or has a matrix. The tool's defaults are the operation's on each,
+/// and camera reference without a matrix is darktable's 1, 1, 1.
+#[test]
+fn w13_without_multipliers_or_a_matrix_the_first_preset_entry_is_as_shot() {
+    let entry = |name: &str, tuning, channels| WhiteBalancePreset {
+        name: name.to_owned(),
+        tuning,
+        channels,
+    };
+    let presets = [
+        entry("daylight", -9, [3.0, 1.2, 2.4, 0.0]),
+        entry("daylight", 0, [2.0, 1.0, 1.5, 0.0]),
+        entry("cloudy", 0, [2.25, 1.0, 1.25, 0.0]),
+    ];
+    let camera = |white_balance: Option<Vec<f32>>, matrix: bool, listed: bool| {
+        let mut image = raw_context(8, 8, 0.0);
+        let camera = image.camera.as_mut().unwrap();
+        camera.white_balance = white_balance;
+        if !matrix {
+            camera.xyz_to_camera = None;
+        }
+        if listed {
+            camera.white_balance_presets = presets.clone().into();
+        }
+        image
+    };
+    let as_shot = |image: &ImageContext| {
+        defaults_are_the_operation_s(image);
+        let defaults = WhiteBalance.defaults(image);
+        (coefficients(&defaults), defaults.number("various"))
+    };
+    let first = [(3.0f64 / 1.2) as f32, 1.0, (2.4f64 / 1.2) as f32];
+    assert_eq!(as_shot(&camera(None, false, true)), (first, 1.0));
+    assert_eq!(as_shot(&camera(None, false, false)), ([2.0, 1.0, 1.5], 1.0));
+    // The as-shot multipliers, and daylight's from the matrix, come first.
+    let recorded = Some(vec![1.8, 1.0, 1.6]);
+    assert_eq!(
+        as_shot(&camera(recorded.clone(), false, true)),
+        as_shot(&camera(recorded, false, false))
+    );
+    assert_eq!(
+        as_shot(&camera(None, true, true)),
+        as_shot(&camera(None, true, false))
+    );
+    assert_ne!(as_shot(&camera(None, true, true)).0, first);
+    // Camera reference without a matrix: 1, 1, 1, presets or none.
+    for listed in [true, false] {
+        let image = camera(None, false, listed);
+        let reference = WhiteBalance.preset(SETTINGS_ROW, "d65", &image).unwrap();
+        assert_eq!(coefficients(&reference), [1.0; 3]);
+    }
 }
 
 // W15: the picker.
