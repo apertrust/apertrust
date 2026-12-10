@@ -28,7 +28,7 @@ darktable's page, top to bottom: the button bar, Settings, Finetune, the SCENE I
 
 | Control | Row | Kind and range | Default | Parameter |
 | --- | --- | --- | --- | --- |
-| `settings` | Settings, a preset row (`Row::Preset`), first | Not stored: options `as_shot` (as shot), `spot` (from image area), `user` (user modified), `d65` (camera reference) and `d65_late` (as shot to reference), each writing `red`, `green`, `blue`, `various` and `preset`; then, under a heading with the camera's maker and model, the camera's presets (`PresetRow::camera`, darktable's 90 names, the photo's listed by `ProcessingTool::listed`), each writing the same five (decision 27, designed) | Shows "as shot to reference", or "as shot" without a colour matrix | — |
+| `settings` | Settings, a preset row (`Row::Preset`), first | Not stored: options `as_shot` (as shot), `spot` (from image area), `user` (user modified), `d65` (camera reference) and `d65_late` (as shot to reference), each writing `red`, `green`, `blue`, `various` and `preset`; then, under a heading with the camera's maker and model, the camera's presets (`PresetRow::listed`, the photo's listed by `ProcessingTool::listed`, each id one of darktable's 90 names'), each writing the same five, or `preset` alone (decision 27, designed) | Shows "as shot to reference", or "as shot" without a colour matrix | — |
 | `temperature` | In the SCENE ILLUMINANT TEMP plain group: a coordinate of the view `temperature_tint` of `red`, `green` and `blue` | 1901 to 25000 K, no soft range, 0 decimals, step 1; its track painted blue at the left to amber at the right; its tooltip ending with the photo's As shot value ("As shot: 5139 K"); unavailable without a colour matrix | As shot's | — |
 | `tint` | In the same group: the view's other coordinate | Shown as −100·ln(tint) of darktable's tint (0.135 to 2.326, below 1 magenta): −84 to +200, 0 neutral, + more magenta, no soft range, 0 decimals, step 1, about darktable's 0.01; a lossless view, nothing stored under it; its track painted green to magenta; its tooltip ending with the photo's As shot value; unavailable without a colour matrix | As shot's | — |
 | `red`, `green`, `blue` | The Channel coefficients collapsible group, closed at first | Number, 0 to 8, no soft range, 3 decimals, step 0.1 | The as-shot coefficient over green, held to 0 to 8 | `red`, `green`, `blue` |
@@ -149,9 +149,9 @@ The file lists 485 models; rawler's names reach 450 of them, 21 of them corpus c
 
 darktable stores the list's position (6 on, after the five and the camera's heading), which names another preset on another camera or with another file. The id means the camera's Daylight on every photo, as decision 30 has a choice's options. The binding writes the operation's `preset` as `camera`, a sixth option standing for darktable's positions 6 on, under which colorin applies no late correction, as darktable's `commit_params` reads `preset` only as as shot to reference or not. An id the photo's camera does not list is kept, as decision 30 keeps a choice's option.
 
-**Their words.** Each id's label in sentence case and British spelling (Daylight, Cool white fluorescent, High temp. mercury-vapour fluorescent, Flash (auto mode)); a kelvin preset its temperature with the kelvin sign (2500 K). They are `tool-temperature-preset-settings-option-<id>` and `tool-temperature-control-preset-option-<id>`, in en-GB, uk and pl, darktable's own Ukrainian and Polish translations of its standard names a reference for the drafts.
+**Their words.** Each id's label in sentence case and British spelling (Daylight, Cool white fluorescent, High temp. mercury-vapour fluorescent, Flash (auto mode)); a kelvin preset its temperature with the kelvin sign (2500 K). They are `tool-temperature-preset-settings-listed-<id>`, the listed option's label (`ListedLabel::Message`), and `tool-temperature-control-preset-option-<id>`, in en-GB, uk and pl, darktable's own Ukrainian and Polish translations of its standard names a reference for the drafts.
 
-**The list** (`ProcessingTool::listed`, darktable's `_generate_preset_combo`, on a raw): one option per name, in the order the camera's entries give the names, each name's entries contiguous in the file (a test holds it), at most 50, which no camera reaches (the Coolpix P1000 has 44). After the five, the panel draws a heading with the camera's maker and model, darktable's combobox section `camera_maker camera_model`, then the options; nothing when the camera has no presets. `ProcessingTool::options("preset")` gives the five and these.
+**The list** (`ProcessingTool::listed`, darktable's `_generate_preset_combo`, on a raw): one listed option per name, its id the name's and its label the name's words, in the order the camera's entries give the names, each name's entries contiguous in the file (a test holds it), at most 50, which no camera reaches (the Coolpix P1000 has 44). After the five, the panel draws a heading with the camera's maker and model, darktable's combobox section `camera_maker camera_model`, then the options; nothing when the camera has no presets. `ProcessingTool::options("preset")` gives the five and these.
 
 **A preset's untuned entry.** A preset's entries run from its lowest tuning to its highest; 1,280 of the file's presets have tunings, in 176 models, and 380 of them have gaps between their tunings. A preset whose first entry's tuning is 0 has no tunings, whatever follows: the EOS 77D's Flash, from 0 down to −9, and the DMC-G2's Cloudy, at 0 twice.
 
@@ -159,7 +159,7 @@ darktable stores the list's position (6 on, after the five and the camera's head
 
 1. among P's entries from its lowest to its highest, the first whose tuning is 0: its first three channels, each as `f32`;
 2. else two consecutive entries of P with tunings a < 0 < b: darktable's `dt_wb_preset_interpolate` in `f64`, c = 1 / ((1 − s) / c_a + s / c_b) with s = clamp((0 − a) / (b − a), 0, 1), for each of the three, then `f32`;
-3. else the coefficients as they are, so only `preset` changes, as darktable's callback leaves them (its `break`, commented "hysteresis"; reported upstream).
+3. else the coefficients as they are, so only `preset` changes, as darktable's callback leaves them (its `break`, commented "hysteresis"; reported upstream): the option writes `preset` alone, and the row's other controls keep their values ([engine.md](../engine.md#a-photos-options)).
 
 Green is the file's, not normalised: 207 presets have green other than 1. `various` is 1, Emerald being a control not ported that takes only its default, where darktable writes the fourth channel, 0, which nothing reads on a three-colour sensor. `preset` is P. Where a coefficient falls outside 0 to 8 the option gives `None`, as the session refuses temperature and tint there ([Gaps](#gaps), the reach). It runs no follow writes, as `_preset_tune_callback` runs without `gui_changed`.
 
@@ -412,26 +412,18 @@ flowchart LR
    - Tests: W13.
    - Files: the `apertrust-color` file holding `as_shot_multipliers`, `crates/op/temperature/src/lib.rs`, `crates/tools/src/processing/white_balance.rs` (those two functions), `crates/tools/tests/white_balance.rs` (W13), `docs/ports/temperature.md`.
    - Out of scope: the list.
-5. **Preset rows with a photo's options.**
-   - Deliver in `apertrust-tools`:
-     - `PresetRow::camera` and `ProcessingTool::listed`, and the provided `matching` over the listed options too (`docs/engine.md`, Planned: a photo's options);
-     - `ProcessingDefinition::check`: the camera options' ids, each once, none of the row's own;
-     - `messages::of` with the camera options' words;
-     - `crates/tools/tests/builtin.rs` holding listed options to the row's `camera`, and every listed option within its controls' ranges or `None`;
-     - `testing::Sample` gaining a listed option, the worked example.
-   - Files: `crates/tools/src/definition/preset.rs` and `consistent.rs`, `lib.rs`, `messages.rs`, `check.rs`, `testing.rs`, `crates/tools/tests/builtin.rs`.
+5. **Preset rows with a photo's options** ([engine.md](../engine.md#a-photos-options)).
+   - Deliver in `apertrust-tools` `PresetRow::listed`, `ProcessingTool::listed` with its `Listed` entries and their labels, `preset` and the provided `matching` over listed ids, an option writing some of the row's controls, and `ProcessingDefinition::check` taking a row with no options of its own where it lists; `testing::Sample` gaining listed entries, the worked example.
    - Out of scope: the session, the panel, White balance's presets.
 6. **The session's listed options.**
-   - Deliver `PresetState::listed`, computed once as the photo opens and guarded as `matching` is; `ApplyPreset` refusing a camera option the photo does not list (`EditError::NotListed`).
+   - Deliver `PresetState::listed`, computed as the photo opens and after every change and guarded as `matching` is; `ApplyPreset` with a listed id, refusing one the photo does not list (`EditError::NotListed`).
    - Tests with `testing::Sample`.
-   - Files: `crates/engine/src/edit.rs`, `crates/engine/src/session.rs`, the engine's session tests.
    - Out of scope: the app, the CLI's `--preset`, White balance.
 7. **The panel.**
    - Deliver:
-     - `apertrust_ui::components::Choice`'s heading entry (darktable's combobox section: drawn left-aligned in the list, not selectable, skipped by the keys and the pointer, to AccessKit the label of the options after it), in the gallery and its snapshots;
-     - the renderer drawing a preset row's own options, the heading with the camera's maker and model from the `Photo`'s image context, then `PresetState::listed`;
-     - `mirror::pending::Pending::show` following a pending listed option through `preset` and `matching`.
-   - Files: `crates/ui/src/components/` (the choice), the gallery, `crates/app/src/tool_panel/processing.rs`, the app's tests.
+     - the renderer drawing a preset row's own options, then `PresetState::listed`, a text label as given and a message label in the client's numbers;
+     - `mirror::pending::Pending::show` following `listed` and `matching` on the values shown;
+     - `apertrust_ui::components::Choice`'s heading entry (darktable's combobox section: drawn left-aligned in the list, not selectable, skipped by the keys and the pointer, to AccessKit the label of the options after it), in the gallery and its snapshots, and the heading with the camera's maker and model from the `Photo`'s image context before the listed options.
    - Out of scope: White balance's data.
 8. **White balance's camera presets.**
    - Deliver `CAMERA_PRESETS`, the `preset` control's options, the operation's `preset` gaining `camera` with the binding writing it, Settings' `camera`, `options("preset")`, `listed`, `preset` for a camera preset, `matching` as [above](#the-cameras-presets), the words in three languages.
