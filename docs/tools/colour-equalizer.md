@@ -109,6 +109,6 @@ Measured on the Radeon 780M (RADV):
 ## To come
 
 - **Node placement's picker,** which only marks the picked hue on the graph (`_draw_color_picker`).
-- **The show-mask quads** of Saturation threshold and Effect radius, with Show mask (Phase 3).
+- **The show-mask quads** of Saturation threshold and Effect radius, `View` end items named Show weighting and Show changes (decision 134), with the views on the photo (Phase 3).
 - **darktable's presets,** with the presets API.
 - **The viewport's target** on four corpus renders, which `docs/engine.md` puts before the tool ships ([Pipes](../engine.md)).

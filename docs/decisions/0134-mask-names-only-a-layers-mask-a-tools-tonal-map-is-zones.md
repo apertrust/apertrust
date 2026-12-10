@@ -1,0 +1,64 @@
+# 0134. "Mask" names only a layer's mask; a tool's tonal map is Zones
+
+## Context
+
+In Apertrust a mask is a layer's mask: it decides where a layer applies, and the Mask photo mode edits it ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md), [0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)). darktable also uses "mask" inside its modules, for three other things:
+
+- **A tonal map,** a smoothed picture of how bright each area is, which decides how much of the tool's effect each area gets: the tone equalizer's exposure mask (its Masking tab, Mask exposure compensation, Mask contrast compensation, Mask quantisation, Display exposure mask and the "mask blending" presets), colour balance rgb's luminance masks (its Masks tab, "isolate luminances", Mask middle-grey fulcrum and the show-mask buttons on its three weights) and diffuse or sharpen's "luminance masking threshold".
+- **Another weighting map:** the colour equalizer's weighting by saturation, shown by the show-mask buttons on its saturation threshold and effect radius.
+- **A view of what a control acts on,** under the same show-mask icon: highlight reconstruction's clipped highlights, segments, candidates and added effect; demosaic's dual-demosaic split, sharpened areas and overall radius; filmic rgb's highlight reconstruction mask; lens correction's applied vignette correction.
+
+None of these is a selection: each is computed by the tool, and none is drawn or edited by the person. Calling them masks beside a layer's mask gives one word two meanings, and a tool's "Show mask" reads as the layer mask overlay. One word cannot name all three of darktable's uses: "Zones" fits the tonal map but not the saturation weighting or the clipping view.
+
+## Decision
+
+**One rule for every tool's page,** darktable's page ([0029](0029-a-tool-is-darktables-page.md)) and a page of Apertrust's own ([0131](0131-tones-a-tool-of-apertrusts-own.md)) alike:
+
+1. **"Mask" names only a layer's mask** and the Mask photo mode. No tool's label, tab, group, tooltip, preset name, warning or button name says "mask". The rule is the interface's words: docs and code may still call darktable's feature its show-mask quads or mask display, and port specs keep the word where it names darktable's own code, as "module" names darktable's things.
+2. **A tool's tonal map is Zones:** the tone equalizer's, colour balance rgb's luminance ranges and, if it is ever shown, the guide Tones places its sliders by. A tab or group darktable names for that map is named Zones. A page holds one thing named Zones: the tone equalizer's page of Apertrust's own design has two tabs, Tones (the bands and Curve smoothing) and Zones (every control of the zones, the compensations first), and no Zones group.
+3. **Every show-mask button is the same eye button,** a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), named "Show" and what it shows. Its tooltip says what it shows on the photo.
+4. **Any other label names what it measures,** with no shared noun.
+
+The names:
+
+| Tool | darktable | Apertrust |
+| --- | --- | --- |
+| Tone equalizer | Masking (tab) | Zones (rule 2) |
+| Tone equalizer | Display exposure mask | Show zones |
+| Tone equalizer | Mask exposure compensation, Mask contrast compensation, Mask quantisation | Zone exposure, Zone contrast, Zone quantisation |
+| Tone equalizer | The wands (auto-adjust exposure and contrast) | Fit zones, on the page of Apertrust's own design |
+| Tone equalizer | The "mask blending" presets | Named by their result, chosen when presets come |
+| Colour balance RGB | Masks (tab) | Zones |
+| Colour balance RGB | Mask middle-grey fulcrum | Mid-tones fulcrum |
+| Colour balance RGB | The show-mask buttons on the shadows, mid-tones and highlights weights | Show shadows, Show mid-tones, Show highlights |
+| Colour equalizer | The show-mask buttons on Saturation threshold and Effect radius | Show weighting, Show changes |
+| Highlight reconstruction | The show-mask buttons on Clipping threshold, Combine, Candidating and Strength | Show clipping, Show segments, Show candidates, Show added detail |
+| Demosaic | The show-mask buttons on Dual threshold, Contrast sensitivity and Corner boost | Show demosaic split, Show sharpened areas, Show radius |
+| Filmic RGB | Display highlight reconstruction mask | Show reconstructed areas |
+| Lens correction | Show applied optical vignette correction mask | Show vignette correction |
+| Diffuse or sharpen | Luminance masking threshold | Luminance threshold |
+
+Tooltips, header tooltips and the band graph's warnings follow the same rule: the tone equalizer's bands act on "the tones in the −3 EV zone", not "in the mask", and colour balance rgb's header says each tonal range is picked out by its zone, not "by a soft mask".
+
+**What does not change:** control ids, stored values and action ids, which come from the parameters' names ([0098](0098-actions-and-shortcuts-after-darktable.md)); darktable's label paths in its shortcut files, mapped to the ids through each port's table; the meaning of `View` (one view across the edit, view state, never stored).
+
+**Built:** nothing yet. The tone equalizer's and colour balance rgb's labels still say "mask" in `crates/ui/locales/*/tools.ftl`, and the band graph's warnings in `ui.ftl`; renaming them is planned, one change. The `View` end items are named so as they are built.
+
+## Options considered
+
+- **Keep darktable's "mask" in tools.** It matches darktable's labels, but gives one word two meanings beside layers, and a tool's "Show mask" reads as the layer mask overlay.
+- **Zones for every one of them.** It is wrong for the colour equalizer's saturation weighting and for the views of clipping, segments or sharpened areas, which are not zones of tone.
+- **Tone map.** Taken by the tone mappers.
+- **Map,** alone. Taken by the planned map of where photos were taken.
+- **Brightness map or luminance map.** Exact, but too long in compound labels in a 320-point panel ("Brightness map contrast compensation").
+- **Guide.** The guided filter's word, which means nothing to a photographer.
+- **One shared noun for every show button,** such as "Show affected areas". It hides what each one shows; naming the thing shown says it in two words.
+
+## Consequences
+
+- **Decision 29:** darktable's labels stay, but for the words this decision changes.
+- **Decision 107:** a `View` shows on the photo what a control acts on, named by rule 3.
+- **AGENTS.md** says "mask" names only a layer's mask, beside the rule on "module".
+- **The tools' docs** (`docs/tools/tone-equalizer.md`, `colour-balance-rgb.md`, `colour-equalizer.md`, `highlight-reconstruction.md`), `docs/tools/README.md`'s rule on quads, `docs/gui.md`'s `View` and planned rows, and the roadmap's Show mask item say what is decided.
+- **The wireframe's** Simple tools frames use these words.
+- **The agent kit's** `ui-conventions` and `tool-bindings` skills follow, once this lands.

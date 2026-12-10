@@ -172,6 +172,7 @@ What darktable's page has that the panel does not draw yet. A row the definition
 3. **Mask preview settings,** darktable's last section label with its two checkerboard colours and size: darktable's settings. The size becomes the mask preview's app setting when it comes (rule 12), and could be drawn disabled as a `Row::Setting` (`docs/gui.md`, Tool panels from definitions). The two colours are not settings: the mask view draws a fixed checkerboard from the theme, and a colour kind of setting is planned for later (decision 107).
 4. **Tooltips with no message:** darktable's tabs' ("global grading", "selective color grading", "isolate luminances"), and a tool tooltip mentioning the first step's shift, which [README.md](README.md) asks for: a definition implies no message for either, so this document says it (B1).
 5. **Tracks:** darktable paints a wheel's chroma track in that wheel's hue, which a track following another control's value would need; the luminance and saturation bands are drawn plain meanwhile.
+6. **Its words for the mask** (decision 134): "mask" names only a layer's mask, so the Masks tab becomes Zones, Mask middle-grey fulcrum Mid-tones fulcrum, the three mask displays Show shadows, Show mid-tones and Show highlights, and the header's tooltip says each tonal range is picked out by its zone. Their ids stay. Planned, one change to the Fluent files.
 
 darktable changes no row's range by mode in this module, so the renderer's missing per-mode ranges (`docs/gui.md`, What the renderer still lacks) do not touch it.
 
