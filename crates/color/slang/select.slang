@@ -143,14 +143,16 @@ public bool scan_digit<S : ISelectState>(S state, uint digit, uint t, out uint p
     uint per = (1u << digit_bits(digit)) / WORKGROUP;
     uint first = t * per;
     // Read before the barriers, so the invocation that finds the bin cannot change them
-    // under another.
+    // under another. The first barrier is a device memory one as well: WGSL's workgroup
+    // barrier orders workgroup memory alone, so without it a compiler or driver could move
+    // these loads of storage past the finder's store of the state below.
     rank = state.rank();
     prefix = state.prefix();
     uint sum = 0u;
     for (uint k = 0u; k < per; k++)
         sum += state.bin(first + k);
     shared_sums[t] = sum;
-    GroupMemoryBarrierWithGroupSync();
+    DeviceMemoryBarrierWithGroupSync();
     for (uint offset = 1u; offset < WORKGROUP; offset *= 2u)
     {
         uint add = t >= offset ? shared_sums[t - offset] : 0u;
