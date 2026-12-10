@@ -1064,6 +1064,56 @@ fn white_balance_s_tint_track_runs_as_wide_as_temperature_s() {
     assert_eq!(tint.rect().x_range(), temperature.rect().x_range());
 }
 
+/// The tooltip of the widget `name`, the description its accessibility node carries.
+fn tooltip_of(harness: &Harness<'static, Panel>, role: Role, name: &str) -> String {
+    let node = harness.get_by_role_and_label(role, name);
+    node.accesskit_node().description().unwrap_or_default()
+}
+
+/// Temperature's and Tint's tooltips end with the photo's own value, As shot, as the row
+/// writes its value: "As shot: 5139 K", and the tint in the shown scale, signed.
+#[test]
+fn white_balance_s_temperature_and_tint_tooltips_end_with_the_as_shot_value() {
+    let state = untouched(&WhiteBalance);
+    let default = |id: &str| {
+        let shown = state.views.iter().find(|c| c.coordinate == id);
+        shown.unwrap().default
+    };
+    let (kelvin, tint) = (default("temperature"), default("tint"));
+    let mut harness = panel(&WhiteBalance, state.clone());
+    harness.set_size(egui::vec2(400.0, 700.0));
+    harness.run();
+    let name = "Scene illuminant temperature";
+    let tip = tooltip_of(&harness, Role::Slider, name);
+    let want = format!("As shot: {} K", kelvin.round());
+    assert!(tip.trim_end().ends_with(&want), "{tip:?} for {want:?}");
+    let tip = tooltip_of(&harness, Role::Slider, "Scene illuminant tint");
+    let sign = if tint < 0.0 { "−" } else { "+" };
+    let want = format!("As shot: {sign}{}", tint.abs().round());
+    assert!(tip.trim_end().ends_with(&want), "{tip:?} for {want:?}");
+}
+
+/// Settings says it is where the photo's light is set, and the picker's promise, the
+/// tooltip of its button and its cursor, says a pick makes the area neutral: each one
+/// tooltip, in the tool's words.
+#[test]
+fn white_balance_s_settings_tooltip_and_picker_promise_say_what_they_do() {
+    let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
+    harness.set_size(egui::vec2(400.0, 700.0));
+    harness.run();
+    let tip = tooltip_of(&harness, Role::ComboBox, WHITE_BALANCE_SETTINGS);
+    assert!(
+        tip.starts_with("The light the photo was taken under") && tip.contains("make neutral"),
+        "{tip:?}"
+    );
+    let words = Translator::new(apertrust_ui::i18n::Locale::EnGb);
+    let promise = messages::picker(WhiteBalance.definition().tool.id, "spot")[2].clone();
+    assert_eq!(
+        words.text(&promise),
+        "Pick an area that should be neutral grey"
+    );
+}
+
 /// Sample's pair's rows and grain's and bias's own, by their full names. Sample has no
 /// messages, so its words are its message ids.
 const SUM: &str = "tool-sample-control-sum-full";

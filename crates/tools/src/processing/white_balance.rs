@@ -41,7 +41,8 @@
 //!   coordinates, editing either writing them normalised to green 1. The page shows
 //!   darktable's tint ratio as `−100·ln(tint)`, 0 neutral and a plus towards magenta:
 //!   nothing is stored under it. Their tracks are painted with the effect, Temperature's
-//!   blue to amber and Tint's green to magenta.
+//!   blue to amber and Tint's green to magenta, and their tooltips end with the photo's
+//!   as-shot value.
 //! - **Channel coefficients,** a collapsible group, closed at first: Red, Green and Blue.
 //!
 //! Each coefficient is its parameter as it is, and `preset` is shown by Settings alone. The
@@ -177,9 +178,16 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             Slider::new("temperature")
                                 .decimals(0)
                                 .track(Track::Temperature)
-                                .no_fill(),
+                                .no_fill()
+                                .noting_default(),
                         ),
-                        Row::Slider(Slider::new("tint").decimals(0).track(Track::Tint).no_fill()),
+                        Row::Slider(
+                            Slider::new("tint")
+                                .decimals(0)
+                                .track(Track::Tint)
+                                .no_fill()
+                                .noting_default(),
+                        ),
                     ],
                 }),
                 Row::Group(Group {

@@ -617,6 +617,31 @@ pub(super) fn words_of(
     .map(|id| words.text(&id))
 }
 
+/// What a tooltip ends with of the photo's value (`Slider::default_noted`):
+/// `tool-<tool>-control-<control>-default-note`, its `$value` the row's default as the row
+/// writes its value, in the language's numbers, with its unit.
+fn default_note(
+    words: &Translator,
+    tool: &str,
+    control: &str,
+    shown: &Shown,
+    decimals: u8,
+) -> String {
+    let signed = shown.min < 0.0 && shown.max > 0.0;
+    let number = words.format_number(f64::from(shown.default), usize::from(decimals), signed);
+    let value = match shown.unit {
+        Some(unit) => {
+            let mut args = Args::new();
+            args.set("value", number);
+            words.text_with(&messages::unit_value(unit), Some(&args))
+        }
+        None => number,
+    };
+    let mut args = Args::new();
+    args.set("value", value);
+    words.text_with(&messages::default_note(tool, control), Some(&args))
+}
+
 /// What a slider row shows: a number control as the mirror shows it, or a lossless view's
 /// coordinate as the session reports it (decision 2), with its range, step and unit.
 struct Shown {
@@ -629,6 +654,8 @@ struct Shown {
     unit: Option<Unit>,
     value: f32,
     mark: Option<Mark>,
+    /// The value at the tool's defaults for the photo, which a reset goes back to.
+    default: f32,
     available: bool,
 }
 
@@ -660,6 +687,10 @@ impl Shown {
                 unit: found.unit,
                 value: *value,
                 mark: shown.mark,
+                default: match shown.default {
+                    ControlValue::Number(default) => default,
+                    _ => *value,
+                },
                 available: shown.available,
             });
         }
@@ -674,6 +705,7 @@ impl Shown {
             unit: found.unit,
             value: shown.value,
             mark: shown.mark,
+            default: shown.default,
             // The session's answer for the coordinate itself, while a control it moves is
             // shown available, as a pending change may make one.
             available: shown.available
@@ -706,6 +738,13 @@ pub(super) fn slider_row(
         [label, full] = messages::turned(tool, id).map(|id| words.text(&id));
     }
     let unit = shown.unit.map(messages::unit_value);
+    // The photo's value, as White balance's "As shot: 5139 K", ends the tooltip.
+    let promise = if slider.default_noted {
+        let note = default_note(words, tool, id, &shown, slider.decimals);
+        format!("{promise}\n{note}")
+    } else {
+        promise
+    };
     // A value outside the range, where a view's controls put it, shows as the value, the
     // track at its end.
     let mut row = SliderRow::new(&label, widen(shown.value), widen(min)..=widen(max))

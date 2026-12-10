@@ -115,6 +115,13 @@ pub fn label_value(tool: &str, control: &str) -> String {
     format!("tool-{tool}-control-{control}-label-value")
 }
 
+/// The photo's default a slider's tooltip ends with ([`crate::Slider::default_noted`]),
+/// `$value` the default with its unit: `tool-<tool>-control-<control>-default-note`, as
+/// White balance's "As shot: 5139 K".
+pub fn default_note(tool: &str, control: &str) -> String {
+    format!("tool-{tool}-control-{control}-default-note")
+}
+
 /// A choice's option: `tool-<tool>-control-<control>-option-<option>`.
 pub fn option(tool: &str, control: &str, option: &str) -> String {
     format!("tool-{tool}-control-{control}-option-{option}")
@@ -534,8 +541,8 @@ pub fn unit_value(unit: Unit) -> String {
 /// of pickers' label among the plain ones', or its readout's texts with their tooltips and
 /// its swatch's, the words of each row that has its own, each
 /// setting's words and options, with each option's promise where a picker's words follow
-/// the setting, each action's words, each control's label, full name and promise, each
-/// option, each view's coordinate's label, full name and promise, as a control's, each
+/// the setting, each action's words, each control's label, full name and promise, the
+/// default note of each slider that ends its tooltip with one, each option, each view's coordinate's label, full name and promise, as a control's, each
 /// preset row's label, full name, promise and options, each line of fields' words and
 /// each of its worked fields' name, promise and refusals, each unit it uses, Custom if it
 /// has a preset row, the patches' words if it has patches, a reference row's if it has
@@ -578,6 +585,11 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         }
         for found in row.end().iter().filter_map(End::mode) {
             ids.extend([cursor(tool, found.id), cursor_how(tool, found.id)]);
+        }
+        if let Row::Slider(slider) = row
+            && slider.default_noted
+        {
+            ids.push(default_note(tool, slider.control));
         }
         match row {
             Row::Group(found) => ids.push(group_title(tool, found.id, found.kind)),

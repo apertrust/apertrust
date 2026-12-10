@@ -52,6 +52,7 @@ tool-colorout-control-type-promise = The color profile the image is exported in.
 
 tool-temperature-control-temperature-promise = The color temperature, in kelvin.
 tool-temperature-control-tint-promise = The color tint of the light, from green (−) to magenta (+). 0 is neutral.
+tool-temperature-picker-spot-promise = Pick an area that should be neutral gray
 tool-temperature-control-various-promise = What a four-color sensor's emerald photosites are multiplied by.
 
 ## Rotate and perspective

@@ -627,3 +627,21 @@ fn temperature_and_tint_are_on_painted_tracks() {
         ]
     );
 }
+
+/// Temperature's and Tint's tooltips end with the photo's as-shot value, whose words the
+/// definition implies.
+#[test]
+fn temperature_and_tint_note_the_as_shot_value() {
+    let noted: Vec<_> = DEFINITION
+        .rows()
+        .filter_map(|row| match row {
+            Row::Slider(slider) if slider.default_noted => Some(slider.control),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(noted, ["temperature", "tint"]);
+    let words = crate::messages::of(&DEFINITION);
+    for control in noted {
+        assert!(words.contains(&crate::messages::default_note("temperature", control)));
+    }
+}
