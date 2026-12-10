@@ -102,7 +102,7 @@ Decision 21. The image context carries:
 
 - the developed image's size and the processing scale, so spatial operations scale their radii as darktable does with `roi->scale`;
 - for a raw, the camera's metadata: sensor size, CFA, black levels, white point, as-shot white balance, D65 matrix, crop, exposure bias and a DNG's linear response limit (highlights' default threshold);
-- the camera's identity as darktable's (decision 24): `make`, `model` (the main name, an alias resolved), `alias` (the name the file's camera has) and `iso`, each in darktable's spelling, planned (decision 27), by which denoise finds its noise profile;
+- the camera's identity as darktable's (decision 24): `make`, `model` (the main name, an alias resolved), `alias` (the name the file's camera has) and `iso`, each in darktable's spelling (decision 27), by which denoise finds its noise profile;
 - the camera's white balance presets from darktable's `wb_presets.json`, `white_balance_presets`, in the file's order, which temperature's defaults and the White balance tool read (decision 27);
 - planned with the move of White balance's processing from darktable's master (decisions 21 and 27): what White balance applied, its coefficients, the D65 ones, the late correction and Camera reference, and whether it ran, carried past colorin as darktable's `pipe->wb`, which colorin and highlight reconstruction read;
 - the lens corrections the raw carries, `lens_correction`, as darktable's `exif_correction_type` and `exif_correction_data` hold them (decision 25);
@@ -124,7 +124,7 @@ The camera's identification comes from rawler's camera definitions (decision 23)
 - `alias`, the name the file's camera has;
 - `iso`, darktable's `exif_iso`, read from rawler's EXIF by darktable's rule. Maker-note ISOs wait for a maker-note reader.
 
-Where darktable spells a camera differently from rawler (Nikon's `Z 6_2` for rawler's `Z 6 2`, `OM System` for `OM Digital Solutions`, Fujifilm's `GFX100S`), `apertrust-raw` is to write darktable's spelling into all three names from a short hand-written list, held by tests to rawler's cameras and darktable's data (planned). So every consumer of darktable's data looks a camera up by `alias`, then `model` (decision 27).
+Where darktable spells a camera differently from rawler (Nikon's `Z 6_2` for rawler's `Z 6 2`, `OM System` for `OM Digital Solutions`, Fujifilm's `GFX100S`), `apertrust-raw` writes darktable's spelling into all three names from a short hand-written list, held by tests to rawler's cameras and darktable's data. So every consumer of darktable's data looks a camera up by `alias`, then `model` (decision 27).
 
 `defaults(image)` uses the context for defaults that come from the file, as darktable's `reload_defaults` does.
 

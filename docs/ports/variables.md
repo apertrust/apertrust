@@ -298,7 +298,7 @@ darktable-cli exported no file for six of the 40 (the iPhone 12 Pro's DNG, the X
 | Variables | As darktable, of 32 | Where not |
 | --- | --- | --- |
 | The time taken, `$(EXIF.MSEC)` (`000`), the ISO, exposure, bias, exposure program, aperture, focal length, flash, metering mode, location, elevation (`nan` without one, as darktable), `$(MODEL)` and `$(IMAGE.EXIF)` | 32 each | |
-| `$(MAKER)` | 31 | the OM-1 Mark II: rawler's clean maker, "OM Digital Solutions", where darktable's is "OM System"; `RawImage::camera`'s, where darktable's spelling is planned (decision 24), not this port's |
+| `$(MAKER)` | 31 | the OM-1 Mark II: `RawImage::camera`'s, darktable's "OM System" where rawler's clean maker is "OM Digital Solutions" (decisions 24 and 27) |
 | `$(EXIF.WHITEBALANCE)` | 19 | 13 from maker notes, which Exiv2 prefers: Canon's "Auto (ambience priority)" and "Manual Temperature (Kelvin)", Nikon's "AUTO", "AUTO1" and "SUNNY", Olympus's, Sony's "Cloudy", and the Panasonics', which record no EXIF white balance |
 | `$(EXIF.FOCUS.DISTANCE)` | 18 | 14 from Canon's, Nikon's, Olympus's and Sony's maker notes, where rawler's EXIF has no SubjectDistance, so 0.00 |
 | `$(LENS)` | 16 | Exiv2's lens tables: the maker's name before Canon's, Nikon F's, Olympus's and Sigma's lenses ("Canon EF 50mm f/1.4 USM", rawler's "EF 50mm f/1.4 USM"), but not before Nikon Z's or Sony's; its "Unknown Lens (169)", "Unknown (0x0821)" (rawler names the Sigma) and the 5D Mark IV's "Sigma 24-70mm … *OR* Tamron SP 24-70mm …" (rawler's EXIF has "24-70mm"); Panasonic's and Pentax's lens types, which rawler does not read; Samsung's shorter name |

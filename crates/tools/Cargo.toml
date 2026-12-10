@@ -43,6 +43,8 @@ apertrust-operations.workspace = true
 apertrust-raw.workspace = true
 apertrust-ui.workspace = true
 pollster.workspace = true
+# darktable's `data/wb_presets.json`, which White balance's camera presets tests read.
+serde_json.workspace = true
 
 [lints]
 workspace = true

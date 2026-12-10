@@ -23,7 +23,8 @@
 //! The preset is kept for the operations after demosaic: "as shot to reference",
 //! darktable's scene-referred default, tells input colour to correct towards the
 //! camera's D65 reference later. darktable's temperature and tint controls, its
-//! colour picker and its camera presets belong to tools, not to this operation.
+//! colour picker and its camera presets belong to tools, not to this operation, which
+//! keeps only that one was applied, `camera`.
 
 use apertrust_plugin::{
     Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation,
@@ -64,10 +65,14 @@ const fn coefficient(name: &'static str) -> Param {
     Param::float(name, 1.0, 0.0, 8.0)
 }
 
-/// darktable's presets, in its order.
-pub const PRESETS: &[&str] = &["as_shot", "spot", "user", "d65", "d65_late"];
+/// darktable's presets, in its order, then `camera`: one of the camera's white balance
+/// presets, darktable's positions 6 on, which colorin treats as any but as shot to
+/// reference, with no late correction.
+pub const PRESETS: &[&str] = &["as_shot", "spot", "user", "d65", "d65_late", "camera"];
 const AS_SHOT: u32 = 0;
 const D65_LATE: u32 = 4;
+#[cfg(test)]
+const CAMERA: u32 = 5;
 
 /// darktable `dt_iop_temperature_params_t`, with its ranges. Without a camera, the
 /// defaults are darktable's for an image that is not a raw: every coefficient 1, as
@@ -354,7 +359,7 @@ mod tests {
         let input = ImageDesc::new(10, 8, Format::Mosaic);
         let mut params = resolved(&image);
         params.set("enabled", Value::Bool(false));
-        for (preset, late) in [(D65_LATE, true), (AS_SHOT, false)] {
+        for (preset, late) in [(D65_LATE, true), (AS_SHOT, false), (CAMERA, false)] {
             params.set("preset", Value::Choice(preset));
             let prepared = Temperature.prepare(&params, &image, &input).unwrap();
             assert!(prepared.passes.is_empty() && prepared.scratch.is_empty());

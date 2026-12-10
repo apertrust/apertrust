@@ -330,7 +330,7 @@ Operations whose maths depends on position (the CFA pattern, vignetting, lens co
 
 - The developed image's size and the pipe's scale.
 - For a raw, the camera's metadata: sensor size, CFA pattern, black levels, white point, as-shot white balance, D65 matrix, crop, exposure bias and a DNG's linear response limit.
-- The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is to be in darktable's spelling where darktable's differs from rawler's (decision 27, planned).
+- The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is in darktable's spelling where darktable's differs from rawler's (decision 27).
 - The camera's white balance presets from darktable's `wb_presets.json` (`white_balance_presets`, darktable's `dt_wb_data` for the camera in the file's order, looked up by `apertrust-raw`, decision 27).
 - The lens corrections the raw carries (`lens_correction`, darktable's four types as darktable stores them, decision 25).
 - A DNG's default user crop (`user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right), from which crop's defaults start (decision 24).
@@ -1729,6 +1729,8 @@ pub trait ProcessingTool: Send + Sync {
         -> Option<String>;                                   // the option the values hold, own or listed; None: Custom
     fn listed(&self, preset: &str, values: &Controls, image: &ImageContext)
         -> Vec<Listed>;                                      // a preset row's options this photo lists after its own, in its order, with their labels; provided: none (decision 27)
+    fn listed_heading(&self, preset: &str, image: &ImageContext)
+        -> Option<String>;                                   // the words over those options in the row's list, as given; provided: none
     fn view(&self, view: &str, values: &Controls, image: &ImageContext)
         -> Option<Vec<f32>>;                                 // a lossless view's coordinates
     fn unview(&self, view: &str, coordinates: &[f32], image: &ImageContext)
@@ -1764,7 +1766,7 @@ pub trait ProcessingTool: Send + Sync {
 
 **`range`** (decision 30) gives a number control's `Range` for the tool's values: `min` and `max`, darktable's hard range; `soft`, what the track spans at rest, darktable's soft range, inside them; and `step`, what a key moves, darktable's for that span. As provided, the definition's, which is the widest any values give, its soft range and step those at the tool's defaults. A tool overrides it where darktable's `gui_changed` moves a slider's range: AgX's pivot spans black to white relative exposure, its step 0.1 EV at the default 16.5 EV and 0.5 EV past 31.6 EV; crop's margins, each soft bound 0.01 from the opposite margin, when crop comes. It reads the tool's values, never its own control's value, and not the photo. A value a moved range leaves outside is clamped and stored in the same change, and a saved value outside it is clamped with a warning once the photo is known (decision 21); the commands, the clamp and what is built are in [A range that follows other controls](#a-range-that-follows-other-controls).
 
-**`listed`** (decision 27) gives the options a row declaring `PresetRow::listed` lists for this photo after its own, each with its id and its label (`Listed`); no tool uses it yet. To come: Denoise (profiled)'s automatic entry, "found ISO 1600", and the camera's noise profiles by their names, as darktable's `reload_defaults` lists them; White balance's camera presets, as darktable's `_generate_preset_combo` makes them from `Camera::white_balance_presets`. A listed id names an option on this photo alone and is never stored: the controls it writes are. Its commands and events are in [A photo's options](#a-photos-options).
+**`listed`** (decision 27) gives the options a row declaring `PresetRow::listed` lists for this photo after its own, each with its id and its label (`Listed`), and `listed_heading` the words over them in the row's list, shown as given: the camera's maker and model, as darktable's combobox section names the camera's presets. The session reports them as `PresetState::listed` and `PresetState::heading`, the heading only where the row lists some; White balance's Settings uses them for the camera's presets, as darktable's `_generate_preset_combo` makes them from `Camera::white_balance_presets`. To come: Denoise (profiled)'s automatic entry, "found ISO 1600", and the camera's noise profiles by their names, as darktable's `reload_defaults` lists them. A listed id names an option on this photo alone and is never stored: the controls it writes are. Its commands and events are in [A photo's options](#a-photos-options).
 
 **Preset rows and lossless views** (decision 31). A preset row gets each option's values from `preset`, pure as `bind` and `curve` are, so As shot can be the controls' defaults for the photo, and `matching` says which option the values hold; `ApplyPreset` applies an option as one change, and darktable's presets, in each tool's presets menu, go through the same command. A lossless view is `view` and its exact inverse `unview`; `SetControl` addresses a coordinate like a control, and marks and reset belong to the stored controls. Their interface is [Preset rows and lossless views](#preset-rows-and-lossless-views).
 
@@ -1903,6 +1905,10 @@ fn matching(&self, preset: &str, values: &Controls, image: &ImageContext) -> Opt
 /// each with its id and label, while the tool's controls hold `values`. Provided: none.
 fn listed(&self, _preset: &str, _values: &Controls, _image: &ImageContext) -> Vec<Listed> { Vec::new() }
 
+/// The words over the options the row lists on this photo, in its list, shown as given.
+/// Provided: none.
+fn listed_heading(&self, _preset: &str, _image: &ImageContext) -> Option<String> { None }
+
 /// View `view`'s coordinates for `values`, in the definition's order.
 fn view(&self, _view: &str, _values: &Controls, _image: &ImageContext) -> Option<Vec<f32>> { None }
 
@@ -1941,6 +1947,7 @@ pub struct PresetState {
     pub matching: Option<String>,        // own or listed; None: Custom
     pub available: Vec<&'static str>,    // the row's own options this photo can have
     pub listed: Vec<Listed>,             // the options this photo lists after the row's own, in its order, with their labels (decision 27)
+    pub heading: Option<String>,         // the words over them in the row's list (`ProcessingTool::listed_heading`)
     pub custom: Option<Vec<(String, f32)>>, // a row that says its own Custom: its words' arguments while no option matches
 }
 
@@ -1990,7 +1997,7 @@ In `apertrust-tools`, `apertrust-engine::edit` and `session`.
 
 ### A photo's options
 
-Decision 27. A preset row may list options per photo after its own, as darktable's denoise (profiled) lists its automatic entry and the camera's noise profiles (`reload_defaults`), and its white balance the camera's presets after its own (`_generate_preset_combo`). Built, with no tool of the first pass using it yet: Denoise (profiled) and White balance's camera presets are to come.
+Decision 27. A preset row may list options per photo after its own, as darktable's denoise (profiled) lists its automatic entry and the camera's noise profiles (`reload_defaults`), and its white balance the camera's presets after its own (`_generate_preset_combo`). Built, White balance's camera presets using it; Denoise (profiled) is to come.
 
 - **In the definition:** `PresetRow::listed: bool`: the photo lists options after the row's own, from `ProcessingTool::listed`. `ProcessingDefinition::check` refuses a preset row with neither options of its own nor `listed` (`DefinitionError::PresetOptions`). A control a preset row writes may have no row of its own, as Denoise's `profile_a` and `profile_b`, which darktable shows only through its list; `check` allows it for a control a placed preset row names.
 - **In `ProcessingTool`:** `listed(preset, values, image) -> Vec<Listed>`, pure as `matching` is, reading the photo and the tool's values: a label may follow a control, as darktable relabels its automatic entry when Compensate highlight preservation changes (`gui_changed`), but the entries' ids must not depend on the values. None by default.

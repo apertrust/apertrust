@@ -940,6 +940,7 @@ fn a_preset_row_whose_tool_panics_reads_custom_and_refuses_its_options() {
         available: Vec::new(),
         listed: Vec::new(),
         custom: None,
+        heading: None,
     };
     assert_eq!(brittle.presets, [state]);
     let events = driven.run([

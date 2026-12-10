@@ -46,7 +46,8 @@ use apertrust_engine::pipeline::{self, Instance, Limits, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_plugin::{ImageContext, ParamValues, Value, WhiteBalancePreset};
 use apertrust_tools::processing::white_balance::{
-    COEFFICIENTS, SETTINGS, SETTINGS_ROW, TEMPERATURE_TINT, WhiteBalance,
+    CAMERA_PRESET_NAMES, CAMERA_PRESETS, COEFFICIENTS, SETTINGS, SETTINGS_ROW, TEMPERATURE_TINT,
+    WhiteBalance,
 };
 use apertrust_tools::{Base, ControlValue, Controls, Mark, Moment, ProcessingTool, Row, TOOLS};
 use golden::cases::CASES;
@@ -1117,6 +1118,392 @@ fn w_rows_on_the_corpus() {
         raws += 1;
     });
     println!("W0, W3, W4, W5 and the as-shot tint's temperatures hold on {raws} raws");
+}
+
+// W10 to W12: the camera's presets.
+
+/// darktable's file, as `dt_wb_presets_init` reads it: each camera's make, model and
+/// entries, names lowercased, a missing tuning 0.
+fn file_cameras() -> Vec<(String, String, Vec<WhiteBalancePreset>)> {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("../../../data/wb_presets.json")).unwrap();
+    let mut cameras = Vec::new();
+    for maker in file["wb_presets"].as_array().unwrap() {
+        for model in maker["models"].as_array().unwrap() {
+            let entries = model["presets"].as_array().unwrap().iter().map(|entry| {
+                let channels = entry["channels"].as_array().unwrap();
+                WhiteBalancePreset {
+                    name: entry["name"].as_str().unwrap().to_lowercase(),
+                    tuning: entry["tuning"].as_i64().unwrap_or(0) as i32,
+                    channels: std::array::from_fn(|c| channels[c].as_f64().unwrap()),
+                }
+            });
+            cameras.push((
+                maker["maker"].as_str().unwrap().to_owned(),
+                model["model"].as_str().unwrap().to_owned(),
+                entries.collect(),
+            ));
+        }
+    }
+    cameras
+}
+
+/// A raw whose camera is `make` `model` with `entries` as its presets.
+fn with_presets(make: &str, model: &str, entries: &[WhiteBalancePreset]) -> ImageContext {
+    let mut image = raw_context(8, 8, 0.0);
+    let camera = image.camera.as_mut().unwrap();
+    camera.make = make.to_owned();
+    camera.model = model.to_owned();
+    camera.white_balance_presets = entries.to_vec().into();
+    image
+}
+
+/// The position of the first entry of each preset `_generate_preset_combo` lists: an
+/// entry whose name is not the previous one's, 50 at most.
+fn darktable_list(entries: &[WhiteBalancePreset]) -> Vec<usize> {
+    let mut found = Vec::new();
+    let mut name: Option<&str> = None;
+    for (i, entry) in entries.iter().enumerate() {
+        if found.len() >= 50 {
+            break;
+        }
+        if name != Some(entry.name.as_str()) {
+            name = Some(&entry.name);
+            found.push(i);
+        }
+    }
+    found
+}
+
+/// What `_preset_tune_callback` writes into the parameters at a tuning of 0 for the preset
+/// whose first entry is at `first`, `_temp_params_from_array`'s four floats, or none where
+/// it finds neither an entry at 0 nor two around it and leaves the coefficients as they
+/// are.
+fn darktable_at_zero(entries: &[WhiteBalancePreset], first: usize) -> Option<[f32; 4]> {
+    let name = &entries[first].name;
+    let (min, mut max) = (first, first);
+    if entries[first].tuning != 0 {
+        let mut last = entries[first].tuning;
+        let mut i = first + 1;
+        while i < entries.len() && entries[i].name == *name {
+            if entries[i].tuning > last {
+                max = i;
+                last = entries[i].tuning;
+            }
+            i += 1;
+        }
+    }
+    let same = |i: usize| i < entries.len() && entries[i].name == *name;
+    let mut i = min;
+    while i <= max && same(i) {
+        if entries[i].tuning == 0 {
+            return Some(entries[i].channels.map(|c| c as f32));
+        }
+        i += 1;
+    }
+    let mut i = min + 1;
+    while i <= max && same(i) {
+        let (a, b) = (&entries[i - 1], &entries[i]);
+        if a.tuning < 0 && b.tuning > 0 {
+            // `dt_wb_preset_interpolate` at the tuning 0, the fourth left 0.
+            let t = (f64::from(-a.tuning) / f64::from(b.tuning - a.tuning)).clamp(0.0, 1.0);
+            let at = |k: usize| (1.0 / ((1.0 - t) / a.channels[k] + t / b.channels[k])) as f32;
+            return Some([at(0), at(1), at(2), 0.0]);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// `preset` as the tool's choice for the camera preset `id`.
+fn camera_option(id: &str) -> ControlValue {
+    let options = match WhiteBalance.definition().control("preset").unwrap().kind {
+        apertrust_tools::ControlKind::Choice { options, .. } => options,
+        _ => unreachable!(),
+    };
+    ControlValue::Choice(options.iter().position(|&o| o == id).unwrap() as u32)
+}
+
+/// The id of the camera preset called `name`.
+fn id_of(name: &str) -> &'static str {
+    let at = CAMERA_PRESET_NAMES.iter().position(|&n| n == name).unwrap();
+    CAMERA_PRESETS[at]
+}
+
+/// W12: every name in darktable's file is an id of `CAMERA_PRESETS`, one to one; on every
+/// model the file lists the camera lists one option per name in the file's order, 50 at
+/// most, under its maker and model, and the five Settings options with them for `preset`;
+/// a camera the file lacks, and an image that is not a raw, list none.
+#[test]
+fn w12_the_list_is_darktable_s_on_every_model() {
+    assert_eq!(CAMERA_PRESET_NAMES.len(), CAMERA_PRESETS.len());
+    let distinct = |names: &[&str]| {
+        names
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    };
+    assert_eq!(distinct(&CAMERA_PRESET_NAMES), CAMERA_PRESET_NAMES.len());
+    assert_eq!(distinct(&CAMERA_PRESETS), CAMERA_PRESETS.len());
+    let cameras = file_cameras();
+    let mut in_file = std::collections::BTreeSet::new();
+    for (make, model, entries) in &cameras {
+        in_file.extend(entries.iter().map(|entry| entry.name.as_str()));
+        let image = with_presets(make, model, entries);
+        let listed = WhiteBalance.listed(SETTINGS_ROW, &Controls::new(), &image);
+        let expected: Vec<&str> = (darktable_list(entries).into_iter())
+            .map(|i| id_of(&entries[i].name))
+            .collect();
+        let ids: Vec<&str> = listed.iter().map(|listed| listed.id.as_str()).collect();
+        assert_eq!(ids, expected, "{make} {model}");
+        for listed in &listed {
+            assert_eq!(
+                listed.label,
+                apertrust_tools::ListedLabel::Message {
+                    id: CAMERA_PRESETS.iter().find(|id| **id == listed.id).unwrap(),
+                    args: Vec::new(),
+                },
+                "{make} {model}"
+            );
+        }
+        assert_eq!(
+            WhiteBalance.listed_heading(SETTINGS_ROW, &image),
+            Some(format!("{make} {model}"))
+        );
+        // `preset` lists the five and these, by their place in the tool's options.
+        let options = WhiteBalance.options("preset", &image);
+        assert_eq!(options[..SETTINGS.len()], SETTINGS, "{make} {model}");
+        let mut listed_options: Vec<&str> = options[SETTINGS.len()..].to_vec();
+        listed_options.sort_unstable_by_key(|o| CAMERA_PRESETS.iter().position(|id| id == o));
+        let mut sorted: Vec<&str> = expected.clone();
+        sorted.sort_unstable_by_key(|o| CAMERA_PRESETS.iter().position(|id| id == o));
+        assert_eq!(listed_options, sorted, "{make} {model}");
+        assert!(expected.len() <= 50, "{make} {model}");
+        assert!(expected.len() <= CAMERA_PRESETS.len());
+    }
+    // Every name darktable's file gives is one of the 90.
+    let names: std::collections::BTreeSet<&str> = CAMERA_PRESET_NAMES.into_iter().collect();
+    assert_eq!(in_file, names);
+    // No camera, a camera the file lacks, an image that is not a raw.
+    for image in [
+        raw_context(8, 8, 0.0),
+        with_presets("Nowhere", "Nothing", &[]),
+        ImageContext::full(8, 8),
+    ] {
+        assert!(
+            WhiteBalance
+                .listed(SETTINGS_ROW, &Controls::new(), &image)
+                .is_empty()
+        );
+        assert_eq!(WhiteBalance.listed_heading(SETTINGS_ROW, &image), None);
+        assert_eq!(WhiteBalance.options("preset", &image), SETTINGS);
+    }
+}
+
+/// W10: each preset a camera lists writes what `_preset_tune_callback` writes at a tuning
+/// of 0 (the untuned entry's three channels as `f32`, else its interpolation, `various` 1,
+/// and `preset` the preset; `preset` alone where darktable leaves the coefficients, and
+/// nothing where a coefficient is outside the operation's 0 to 8), written into an edit
+/// the operation binds to its `camera` preset and read back as that preset, and setting
+/// `preset` by itself writes the same coefficients.
+#[test]
+fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
+    let (mut checked, mut left, mut interpolated, mut outside) = (0, 0, 0, 0);
+    for (n, (make, model, entries)) in file_cameras().iter().enumerate() {
+        let image = with_presets(make, model, entries);
+        let as_shot = coefficients(&WhiteBalance.defaults(&image));
+        let daylight = coefficients(&WhiteBalance.preset(SETTINGS_ROW, "d65", &image).unwrap());
+        for first in darktable_list(entries) {
+            let preset = id_of(&entries[first].name);
+            let option = camera_option(preset);
+            let expected = darktable_at_zero(entries, first);
+            let in_range = |c: [f32; 4]| c[..3].iter().all(|c| (0.0..=8.0).contains(c));
+            let given = WhiteBalance.preset(SETTINGS_ROW, preset, &image);
+            let label = format!("{make} {model}: {preset}");
+            match expected {
+                Some(c) if !in_range(c) => {
+                    outside += 1;
+                    assert_eq!(given, None, "{label}");
+                    continue;
+                }
+                Some(c) => {
+                    let values = given.clone().expect(&label);
+                    assert_eq!(coefficients(&values), [c[0], c[1], c[2]], "{label}");
+                    assert_eq!(values.get("various"), Some(&number(1.0)), "{label}");
+                    assert_eq!(values.get("preset"), Some(&option), "{label}");
+                    assert_eq!(values.iter().count(), 5, "{label}");
+                    interpolated += usize::from(entries[first].tuning != 0);
+                }
+                None => {
+                    left += 1;
+                    let values = given.clone().expect(&label);
+                    assert_eq!(values.iter().count(), 1, "{label}");
+                    assert_eq!(values.get("preset"), Some(&option), "{label}");
+                }
+            }
+            checked += 1;
+            // Setting `preset` by itself writes the coefficients, as the callback does.
+            let (mut edit, mut held) = (Edit::default(), Held::default());
+            set(&mut edit, &mut held, "preset", option.clone(), &image);
+            let stored = every(&edit, &image);
+            assert_eq!(stored.get("preset"), Some(&option), "{label}");
+            assert_eq!(
+                coefficients(&stored),
+                expected.map_or(as_shot, |c| [c[0], c[1], c[2]]),
+                "{label}"
+            );
+            // Written whole, read back as the preset, unless its coefficients are one of
+            // the standard options' too, which `gui_update` names first.
+            let mut values = WhiteBalance.defaults(&image);
+            for (control, value) in given.unwrap().iter() {
+                values.set(control, value.clone());
+            }
+            let matching = WhiteBalance.matching(SETTINGS_ROW, &values, &image);
+            let standard = |other: [f32; 3]| {
+                coefficients(&values)
+                    .into_iter()
+                    .zip(other)
+                    .all(|(a, b)| (a - b).abs() < 1e-5)
+            };
+            if expected.is_some() && !standard(as_shot) && !standard(daylight) {
+                assert_eq!(matching.as_deref(), Some(preset), "{label}");
+            }
+            // Only the first model of each ten goes through the operation's parameters.
+            if n % 10 != 0 {
+                continue;
+            }
+            let mut edit = Edit::default();
+            edit.apply_preset(&WhiteBalance, SETTINGS_ROW, preset, &image)
+                .unwrap();
+            let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
+                .all()
+                .unwrap();
+            let temperature = instances.iter().find(|i| id(i) == TOOL);
+            let params = &temperature.unwrap().params;
+            assert_eq!(params.get("preset"), Some(Value::Choice(5)), "{label}");
+        }
+    }
+    println!(
+        "W10: {checked} presets, {interpolated} of them starting at another tuning, {left} leaving the coefficients, {outside} outside 0 to 8"
+    );
+    assert!(
+        checked > 4000 && interpolated > 0,
+        "{checked} {interpolated}"
+    );
+}
+
+/// W10 on the cases darktable's file has none of: a preset whose entries leave the tuning of
+/// 0 out and lie on one side of it, where the callback finds no two around 0 and leaves the
+/// coefficients, so only `preset` is written, as the option and as `preset` set alone; one
+/// that has two around 0, interpolated in `f64`; and one outside the operation's 0 to 8,
+/// which the option refuses.
+#[test]
+fn w10_a_preset_darktable_leaves_the_coefficients_for_writes_preset_alone() {
+    let entry = |name: &str, tuning, red: f64| WhiteBalancePreset {
+        name: name.to_owned(),
+        tuning,
+        channels: [red, 1.0, 1.5, 0.0],
+    };
+    let entries = [
+        entry("daylight", -3, 2.0),
+        entry("daylight", -1, 2.2),
+        entry("cloudy", -4, 1.5),
+        entry("cloudy", 2, 3.0),
+        entry("shade", 0, 9.0),
+        entry("flash", -2, 2.0),
+        entry("flash", 2, 3.0),
+    ];
+    let image = with_presets("Maker", "Model", &entries);
+    let as_shot = coefficients(&WhiteBalance.defaults(&image));
+    // Daylight: -3 and -1, none at 0 and none around it.
+    let values = WhiteBalance
+        .preset(SETTINGS_ROW, "daylight", &image)
+        .unwrap();
+    assert_eq!(values.iter().count(), 1);
+    assert_eq!(values.get("preset"), Some(&camera_option("daylight")));
+    let (mut edit, mut held) = (Edit::default(), Held::default());
+    set(
+        &mut edit,
+        &mut held,
+        "preset",
+        camera_option("daylight"),
+        &image,
+    );
+    assert_eq!(coefficients(&every(&edit, &image)), as_shot);
+    // Cloudy: -4 and 2, 1/((1 - t)/a + t/b) at t = 2/3.
+    let values = WhiteBalance.preset(SETTINGS_ROW, "cloudy", &image).unwrap();
+    let t = 4.0f64 / 6.0;
+    let red = (1.0 / ((1.0 - t) / 1.5 + t / 3.0)) as f32;
+    assert_eq!(values.number("red"), red);
+    assert_eq!(
+        values.number("blue"),
+        (1.0 / ((1.0 - t) / 1.5 + t / 1.5)) as f32
+    );
+    // Flash: -2 and 2, halfway.
+    let values = WhiteBalance.preset(SETTINGS_ROW, "flash", &image).unwrap();
+    assert_eq!(values.number("red"), (1.0 / (0.5 / 2.0 + 0.5 / 3.0)) as f32);
+    // Shade is at 0 but outside 0 to 8.
+    assert_eq!(WhiteBalance.preset(SETTINGS_ROW, "shade", &image), None);
+}
+
+/// W11: a preset darktable's edit holds at a tuning other than 0 (the coefficients of an
+/// entry at another tuning, `preset` the preset), set as the tool's controls, reads user
+/// modified, as Custom, keeps the coefficients as darktable stored them, and binds the
+/// operation's own, so the render is darktable's; no late correction runs.
+#[test]
+fn w11_a_finetuned_preset_reads_user_modified_and_binds_darktable_s_coefficients() {
+    let mut tried = 0;
+    for (make, model, entries) in file_cameras().iter() {
+        let image = with_presets(make, model, entries);
+        let untuned: Vec<[f32; 3]> = (darktable_list(entries).into_iter())
+            .filter_map(|first| darktable_at_zero(entries, first))
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let as_shot = coefficients(&WhiteBalance.defaults(&image));
+        for entry in entries.iter().filter(|entry| entry.tuning != 0) {
+            let stored = [0, 1, 2].map(|c| entry.channels[c] as f32);
+            let near = |other: &[f32; 3]| (0..3).all(|c| (other[c] - stored[c]).abs() < 1e-5);
+            if !stored.iter().all(|c| (0.0..=8.0).contains(c))
+                || untuned.iter().any(near)
+                || near(&as_shot)
+            {
+                continue;
+            }
+            let preset = id_of(&entry.name);
+            let mut values = WhiteBalance.defaults(&image);
+            for (control, value) in COEFFICIENTS.iter().zip(stored) {
+                values.set(control, number(value));
+            }
+            values.set("preset", camera_option(preset));
+            let matching = WhiteBalance.matching(SETTINGS_ROW, &values, &image);
+            assert_eq!(
+                matching.as_deref(),
+                Some("user"),
+                "{make} {model}: {preset}"
+            );
+            assert_eq!(coefficients(&values), stored);
+            let mut edit = Edit::default();
+            for (control, value) in values.iter() {
+                edit.set_control(&WhiteBalance, control, value.clone(), &image)
+                    .unwrap();
+            }
+            let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
+                .all()
+                .unwrap();
+            let set = &instances.iter().find(|i| id(i) == TOOL).unwrap().params;
+            let operation = apertrust_operations::operation(TOOL).unwrap();
+            let params = (operation.schema())
+                .resolve_over(&operation.defaults(&image), set)
+                .unwrap();
+            let bound = COEFFICIENTS.map(|control| params.get(control).unwrap());
+            assert_eq!(bound, stored.map(Value::Float), "{make} {model}: {preset}");
+            assert_eq!(params.get("preset"), Some(Value::Choice(5)));
+            tried += 1;
+            break;
+        }
+    }
+    println!("W11: {tried} finetuned presets");
+    assert!(tried > 50, "{tried}");
 }
 
 // Off (decision 115): the tool on by default turned off.

@@ -118,6 +118,22 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                     default: its,
                     choices,
                 },
+            ) if control.id == "preset" => {
+                // Settings' five are the operation's, and every camera preset is its
+                // `camera`, one option after them.
+                let own = SETTINGS.len();
+                assert_eq!((&options[..own], default), (&choices[..own], its));
+                assert_eq!(&choices[own..], ["camera"]);
+                assert_eq!(options[own..], CAMERA_PRESETS);
+            }
+            (
+                ControlKind::Choice {
+                    options, default, ..
+                },
+                apertrust_plugin::Kind::Choice {
+                    default: its,
+                    choices,
+                },
             ) => assert_eq!((options, default), (choices, its), "{}", control.id),
             other => panic!("{}: {other:?}", control.id),
         }
@@ -650,4 +666,28 @@ fn temperature_and_tint_note_the_as_shot_value() {
     for control in noted {
         assert!(words.contains(&crate::messages::default_note("temperature", control)));
     }
+}
+
+/// Each camera preset's id is its name with each run of characters other than a to z and
+/// 0 to 9 made one underscore, none at the ends, a kelvin preset `kelvin_` and its number
+/// (`CAMERA_PRESETS`), and each is one option of `preset` after Settings' five, in the
+/// names' order.
+#[test]
+fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
+    for (name, id) in CAMERA_PRESET_NAMES.iter().zip(CAMERA_PRESETS) {
+        let derived = match name.strip_suffix('k').filter(|n| n.parse::<u32>().is_ok()) {
+            Some(kelvin) => format!("kelvin_{kelvin}"),
+            None => name
+                .split(|c: char| !c.is_ascii_lowercase() && !c.is_ascii_digit())
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join("_"),
+        };
+        assert_eq!(derived, id, "{name}");
+    }
+    let ControlKind::Choice { options, .. } = DEFINITION.control("preset").unwrap().kind else {
+        panic!("preset is a choice");
+    };
+    assert_eq!(options[..SETTINGS.len()], SETTINGS);
+    assert_eq!(options[SETTINGS.len()..], CAMERA_PRESETS);
 }

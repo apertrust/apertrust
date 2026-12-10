@@ -1346,8 +1346,9 @@ fn darktable_stage(
     })
 }
 
-/// darktable's temperature presets' values, in the order of Apertrust's choices.
-const METHODS_PRESET: [i32; 5] = [0, 1, 2, 3, 4];
+/// darktable's temperature presets' values, in the order of Apertrust's choices: the
+/// camera's presets at 6, darktable's first.
+const METHODS_PRESET: [i32; 6] = [0, 1, 2, 3, 4, 6];
 
 /// Temperature's coefficients for red, green and blue.
 fn coefficients(params: &ParamValues) -> [f32; 3] {

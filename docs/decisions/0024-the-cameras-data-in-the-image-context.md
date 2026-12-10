@@ -17,7 +17,7 @@ Operations need facts about the camera beyond the mosaic: a DNG's colour matrix,
 **The camera's identity, as darktable's names:** `make`, `model`, `alias` and `iso`, meaning darktable's `camera_maker`, `camera_model` (the main name, an alias resolved), `camera_alias` (the name the file's camera has) and `exif_iso` (0 if unrecorded).
 
 - Aliases are resolved from rawler's own embedded camera files (`rawler::decoders::CAMERAS_TOML`), parsed once with `toml`.
-- darktable's spellings where they differ from rawler's (`Z 6_2`, `OM System`, `GFX100S`) are applied to the names in `apertrust-raw` (planned), so every user of darktable's data looks up by alias, then model.
+- darktable's spellings where they differ from rawler's (`Z 6_2`, `OM System`, `GFX100S`) are applied to the names in `apertrust-raw`, so every user of darktable's data looks up by alias, then model.
 - ISO by darktable's rule as far as rawler's EXIF reaches: ISOSpeedRatings above 0 (its second value where it holds two); at 65535 or missing, the tag SensitivityType names, in Exiv2's order; then, at 0 or 65535, RecommendedExposureIndex for Sony and Canon only. Maker-note ISOs stay a recorded difference.
 
 **Lens corrections** the raw carries, as darktable stores them (`Camera::lens_correction`, an enum of darktable's Sony, Fujifilm, DNG and Olympus types holding `dt_image_correction_data_t`'s values after darktable's checks), read over rawler's public parsers ([0025](0025-lens-correction.md)). Every table and the automatic scale stay in the operation.

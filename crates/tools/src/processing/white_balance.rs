@@ -28,6 +28,11 @@
 //!   the coefficients hold, as
 //!   `gui_update` names it within darktable's 1e-5, or from image area while `preset`
 //!   holds it after a pick.
+//! - **The camera's presets,** darktable's, listed after Settings' own options under a
+//!   heading with the camera's maker and model (`camera_presets`): each writes the four
+//!   coefficients at its untuned entry and `preset` as its id, as `_preset_tune_callback`
+//!   does at a tuning of 0. There is no Finetune: coefficients that are a preset's at
+//!   another tuning read as user modified.
 //! - **The picker,** `spot`, darktable's "from image area": an area of the mosaic at the
 //!   operation's input, its pick setting the coefficients that make the area neutral and
 //!   `preset` from image area ([`ProcessingTool::pick`]). Where darktable redraws the tool, as the
@@ -55,8 +60,10 @@
 //! setting `preset` to as shot, camera reference or as shot to reference writes the
 //! coefficients Settings' option writes, as `_preset_tune_callback` does
 //! ([`ProcessingTool::follow`]), so colorin's late correction runs only with "as shot to
-//! reference" and the as-shot coefficients. The camera's presets come later, with no
-//! Finetune and no button bar (decision 27, `docs/tools/white-balance.md`).
+//! reference" and the as-shot coefficients. There is no button bar (decision 27,
+//! `docs/tools/white-balance.md`).
+
+mod camera_presets;
 
 use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE};
 use apertrust_plugin::{Camera, ImageContext, Value};
@@ -68,7 +75,12 @@ use crate::definition::{
     ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
-use crate::{Base, ControlValue, Controls, Moment, Owned, ProcessingTool, Setting, ToolValues};
+use crate::{
+    Base, ControlValue, Controls, Listed, Moment, Owned, ProcessingTool, Setting, ToolValues,
+};
+use camera_presets::OPTIONS;
+
+pub use camera_presets::{CAMERA_PRESETS, NAMES as CAMERA_PRESET_NAMES};
 
 pub struct WhiteBalance;
 
@@ -86,6 +98,11 @@ const SPOT: u32 = 1;
 const USER: u32 = 2;
 const D65: u32 = 3;
 const D65_LATE: u32 = 4;
+
+/// The operation's `preset` for every camera preset: `camera`, a sixth option standing for
+/// darktable's positions 6 on, under which colorin applies no late correction, as
+/// darktable's `commit_params` reads `preset` only as as shot to reference or not.
+const OPERATION_CAMERA: u32 = SETTINGS.len() as u32;
 
 /// The preset row and the view.
 pub const SETTINGS_ROW: &str = "settings";
@@ -112,7 +129,7 @@ static CONTROLS: [Control; 5] = [
     Control {
         id: "preset",
         kind: ControlKind::Choice {
-            options: &SETTINGS,
+            options: &camera_presets::OPTIONS,
             default: AS_SHOT,
             unported: &[],
         },
@@ -229,7 +246,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         follows: false,
         typed: &[],
         custom: false,
-        listed: false,
+        // The camera's presets, after these five.
+        listed: true,
     }],
     views: &VIEWS,
     pickers: &[PICKER],
@@ -344,7 +362,7 @@ impl ProcessingTool for WhiteBalance {
             .filter_map(|control| {
                 let value = match values.get(control.id)? {
                     ControlValue::Number(value) => Value::Float(*value),
-                    ControlValue::Choice(index) => Value::Choice(*index),
+                    ControlValue::Choice(index) => Value::Choice(operation_preset(*index)),
                     ControlValue::Bool(_) | ControlValue::Points(_) => return None,
                 };
                 Some(Setting::new(OPERATION, control.id, value))
@@ -361,8 +379,48 @@ impl ProcessingTool for WhiteBalance {
             (values.choice("preset")).unwrap_or_else(|| self.defaults(image).choice("preset"));
         vec![
             Setting::new(OPERATION, "enabled", Value::Bool(false)),
-            Setting::new(OPERATION, "preset", Value::Choice(preset)),
+            Setting::new(OPERATION, "preset", Value::Choice(operation_preset(preset))),
         ]
+    }
+
+    /// `preset` lists Settings' five on every photo and the camera's presets it lists,
+    /// the camera's by their place in the definition, not the camera's own order
+    /// ([`ProcessingTool::listed`]); any other choice lists every option.
+    fn options(&self, control: &str, image: &ImageContext) -> Vec<&'static str> {
+        let Some(ControlKind::Choice { options, .. }) =
+            self.definition().control(control).map(|found| found.kind)
+        else {
+            return Vec::new();
+        };
+        if control != "preset" {
+            return options.to_vec();
+        }
+        let listed: Vec<Listed> = camera_presets::listed(image);
+        let mut ids: Vec<usize> = (listed.iter())
+            .filter_map(|listed| CAMERA_PRESETS.iter().position(|id| *id == listed.id))
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let own = SETTINGS.len();
+        (options.iter().take(own).copied())
+            .chain(ids.into_iter().map(|id| options[own + id]))
+            .collect()
+    }
+
+    /// The camera's presets, darktable's `_generate_preset_combo`.
+    fn listed(&self, preset: &str, _: &Controls, image: &ImageContext) -> Vec<Listed> {
+        if preset == SETTINGS_ROW {
+            camera_presets::listed(image)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// The camera's maker and model over its presets.
+    fn listed_heading(&self, preset: &str, image: &ImageContext) -> Option<String> {
+        (preset == SETTINGS_ROW)
+            .then(|| camera_presets::heading(image))
+            .flatten()
     }
 
     /// Temperature and tint can change nothing without the camera's colour matrix, which
@@ -383,6 +441,9 @@ impl ProcessingTool for WhiteBalance {
         if preset != SETTINGS_ROW {
             return None;
         }
+        if let Some(id) = CAMERA_PRESETS.iter().position(|id| *id == option) {
+            return camera_presets::writes(id, image);
+        }
         let setting = SETTINGS.iter().position(|o| *o == option)? as u32;
         let mut values = coefficients_for(setting, image)?;
         values.set("preset", ControlValue::Choice(setting));
@@ -393,7 +454,9 @@ impl ProcessingTool for WhiteBalance {
     /// after a pick (`temperature.c:1967`); otherwise darktable's `gui_update` label, within
     /// its `dt_dev_equal_chroma`, 1e-5 on each of the first three coefficients: as shot to
     /// reference with the as-shot coefficients and that setting, as shot with the as-shot
-    /// coefficients, camera reference with the D65 ones, user modified otherwise.
+    /// coefficients, camera reference with the D65 ones; where they are one of the camera's
+    /// presets at a tuning of 0, whatever `preset` holds, as darktable's combobox ends on
+    /// `p->preset`; user modified otherwise.
     fn matching(&self, preset: &str, values: &Controls, image: &ImageContext) -> Option<String> {
         if preset != SETTINGS_ROW {
             return None;
@@ -401,7 +464,11 @@ impl ProcessingTool for WhiteBalance {
         if values.choice("preset") == SPOT {
             return Some("spot".to_owned());
         }
-        Some(SETTINGS[label(values, image) as usize].to_owned())
+        let setting = label(values, image);
+        if setting != USER || !camera_found(values, image) {
+            return Some(SETTINGS[setting as usize].to_owned());
+        }
+        Some(OPTIONS[values.choice("preset") as usize].to_owned())
     }
 
     /// darktable's `gui_update` writing the label back into `p->preset`
@@ -437,7 +504,7 @@ impl ProcessingTool for WhiteBalance {
         let set = memory.get(SET).is_some();
         match moment {
             Moment::Opened => four(&self.defaults(image), false),
-            Moment::Redrawn if set || label(values, image) == USER => four(values, true),
+            Moment::Redrawn if set || !found(values, image) => four(values, true),
             Moment::Moved(control)
                 if FOUR.contains(&control) || matches!(control, "temperature" | "tint") =>
             {
@@ -547,7 +614,10 @@ impl ProcessingTool for WhiteBalance {
     /// user modified write none, darktable's picker and memory being the session's.
     fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
         match control {
-            "preset" => coefficients_for(values.choice("preset"), image).unwrap_or_default(),
+            "preset" => match camera_presets::id_of(values.choice("preset")) {
+                Some(id) => camera_presets::coefficients(id, image),
+                None => coefficients_for(values.choice("preset"), image).unwrap_or_default(),
+            },
             _ if COEFFICIENTS.contains(&control) => {
                 let mut writes = Controls::new();
                 writes.set("preset", ControlValue::Choice(USER));
@@ -594,6 +664,27 @@ fn label(values: &Controls, image: &ImageContext) -> u32 {
     } else {
         USER
     }
+}
+
+/// Whether the coefficients `values` holds are one of the camera's presets at a tuning of
+/// 0, within `dt_dev_equal_chroma`'s 1e-5.
+fn camera_found(values: &Controls, image: &ImageContext) -> bool {
+    let coefficients = COEFFICIENTS.map(|control| values.number(control));
+    camera_presets::found(image, |other| {
+        (0..3).all(|c| (coefficients[c] - other[c]).abs() < 1e-5)
+    })
+}
+
+/// Whether darktable's `gui_update` finds the coefficients among the options it knows:
+/// Settings' standard ones or the camera's presets.
+fn found(values: &Controls, image: &ImageContext) -> bool {
+    label(values, image) != USER || camera_found(values, image)
+}
+
+/// The operation's `preset` for a value of the tool's: Settings' five as they are, every
+/// camera preset `camera`.
+fn operation_preset(preset: u32) -> u32 {
+    preset.min(OPERATION_CAMERA)
 }
 
 /// The tint the page shows for darktable's `tint` ratio: `−100·ln(tint)`, 0 for neutral,

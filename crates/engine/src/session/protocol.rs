@@ -1331,6 +1331,11 @@ pub struct PresetState {
     /// takes their ids wherever the photo can be edited.
     #[serde(default)]
     pub listed: Vec<Listed>,
+    /// The words over the listed options in the row's list (`ProcessingTool::listed_heading`),
+    /// shown as given: the camera's maker and model over its white balance presets. `None`
+    /// where the row lists none, the tool gives none, or it panics.
+    #[serde(default)]
+    pub heading: Option<String>,
     /// For a row that says its own Custom (`PresetRow::custom`), while no option matches:
     /// the arguments of its words, each a name and a number (`ProcessingTool::custom`), as
     /// Crop's Aspect's typed ratio. `None` otherwise, Custom then the shared words.

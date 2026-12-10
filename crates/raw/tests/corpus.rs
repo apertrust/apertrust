@@ -128,9 +128,9 @@ fn the_metadata_read_equals_the_decode_but_for_the_pixels() {
     );
 }
 
-/// darktable's white balance presets reach the 22 samples of the 20 corpus cameras
-/// darktable's file lists under the names rawler decodes them to (decision 24), the
-/// OM-1 Mark II's waiting for darktable's spelling of its maker, and no other sample.
+/// darktable's white balance presets reach the 23 samples of the 21 corpus cameras
+/// darktable's file lists under its spellings of the names rawler decodes them to
+/// (decision 24), the OM-1 Mark II's among them, and no other sample.
 #[test]
 #[ignore = "needs the raw corpus: tools/fetch-raw-corpus.sh"]
 fn the_corpus_cameras_the_presets_list_get_them() {
@@ -170,6 +170,7 @@ fn the_corpus_cameras_the_presets_list_get_them() {
             "Nikon D850",
             "Nikon Z 6",
             "Nikon Z 9",
+            "OM System OM-1 Mark II",
             "Olympus E-M1MarkIII",
             "Pentax K-1 Mark II",
             "Samsung NX1",

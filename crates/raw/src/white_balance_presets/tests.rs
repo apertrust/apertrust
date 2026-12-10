@@ -213,8 +213,8 @@ fn a_camera_is_found_by_its_alias_then_its_model() {
 }
 
 /// Each camera of the raw.pixls.us corpus rawler decodes, by the names it decodes to
-/// (`tests/corpus/expected.txt`), with the entries the file lists for it. The OM-1 Mark
-/// II's maker is darktable's `OM System`, which `apertrust-raw` does not spell yet.
+/// (`tests/corpus/expected.txt`), with the entries the file lists for it, the OM-1 Mark
+/// II's maker darktable's `OM System`.
 const CORPUS: [(&str, &str, usize); 32] = [
     ("Apple", "iPhone 12 Pro", 0),
     ("Canon", "EOS 5D Mark II", 114),
@@ -237,7 +237,7 @@ const CORPUS: [(&str, &str, usize); 32] = [
     ("Nikon", "D850", 300),
     ("Nikon", "Z 6", 156),
     ("Nikon", "Z 9", 200),
-    ("OM Digital Solutions", "OM-1 Mark II", 0),
+    ("OM System", "OM-1 Mark II", 105),
     ("Olympus", "E-M1MarkIII", 7),
     ("Panasonic", "DC-GH6", 0),
     ("Panasonic", "DC-S5M2", 0),
@@ -256,16 +256,14 @@ fn every_corpus_camera_the_file_lists_is_found() {
         assert_eq!(listed(make, model).len(), entries, "{make} {model}");
     }
     let found = CORPUS.iter().filter(|(.., entries)| *entries > 0).count();
-    assert_eq!(found, 20);
-    // The OM-1 Mark II by darktable's spelling of its maker.
-    assert_eq!(listed("OM System", "OM-1 Mark II").len(), 105);
+    assert_eq!(found, 21);
 }
 
 /// Over rawler's whole camera list, by the names it decodes a camera to: its clean make,
 /// the alias's clean name and the camera's clean model. Four aliases the file lists as
-/// cameras of their own are found by the alias, and rawler's names reach 438 of the
-/// file's 485 models; darktable's spellings of 12 more (`docs/plugins.md`, The camera's
-/// names) are not applied yet, and rawler knows none of the other 35.
+/// cameras of their own are found by the alias, and rawler's names, spelled as darktable
+/// spells them (`docs/plugins.md`, The camera's names), reach 450 of the file's 485
+/// models, rawler knowing none of the other 35.
 #[test]
 fn rawler_s_cameras_are_found_by_their_names() {
     let cameras: toml::Table = rawler::decoders::CAMERAS_TOML.parse().unwrap();
@@ -285,7 +283,11 @@ fn rawler_s_cameras_are_found_by_their_names() {
             .flatten()
             .filter_map(|alias| alias.as_array()?.get(1)?.as_str());
         for alias in std::iter::once(model).chain(aliases) {
-            let found = of(make, alias, model);
+            let found = of(
+                crate::identity::darktable_make(make),
+                crate::identity::darktable_model(make, alias),
+                crate::identity::darktable_model(make, model),
+            );
             let entry = models()
                 .iter()
                 .find(|entry| std::ptr::eq(entry.presets.as_slice(), found));
@@ -297,7 +299,7 @@ fn rawler_s_cameras_are_found_by_their_names() {
             }
         }
     }
-    assert_eq!(reached.len(), 438);
+    assert_eq!(reached.len(), 450);
     let by_alias: Vec<&str> = by_alias.iter().map(String::as_str).collect();
     assert_eq!(
         by_alias,
