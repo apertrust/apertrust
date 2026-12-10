@@ -586,11 +586,16 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
         .as_ref()
         .map(|exif| identity::iso(exif, second_iso_rating, raw.camera.make.trim_end()))
         .filter(|&iso| iso > 0.0);
-    // rawler names an alias by its own clean name; darktable's model is the camera's.
-    let alias = raw.clean_model.clone();
-    let model = identity::main_model(&raw.camera.make, &raw.camera.model)
-        .map_or_else(|| alias.clone(), str::to_owned);
-    let presets = white_balance_presets::of(&raw.clean_make, &alias, &model);
+    // rawler names an alias by its own clean name; darktable's model is the camera's. The
+    // names are darktable's spellings where rawler's differ (`identity::MODELS`).
+    let clean_make = raw.clean_make.as_str();
+    let alias = identity::darktable_model(clean_make, &raw.clean_model).to_owned();
+    let model = identity::main_model(&raw.camera.make, &raw.camera.model).map_or_else(
+        || alias.clone(),
+        |model| identity::darktable_model(clean_make, model).to_owned(),
+    );
+    let make = identity::darktable_make(clean_make).to_owned();
+    let presets = white_balance_presets::of(&make, &alias, &model);
 
     let rect = |r: rawler::imgop::Rect| Rect {
         x: r.p.x as u32,
@@ -631,11 +636,7 @@ fn decode_raw(source: &RawSource, dummy: bool) -> Result<(RawImage, Option<Exif>
 
     let raw = RawImage {
         format: format.map_or("UNKNOWN", format_name),
-        camera: Camera {
-            make: raw.clean_make.clone(),
-            model,
-            alias,
-        },
+        camera: Camera { make, model, alias },
         width,
         height,
         components: raw.cpp as u32,

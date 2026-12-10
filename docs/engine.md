@@ -330,7 +330,7 @@ Operations whose maths depends on position (the CFA pattern, vignetting, lens co
 
 - The developed image's size and the pipe's scale.
 - For a raw, the camera's metadata: sensor size, CFA pattern, black levels, white point, as-shot white balance, D65 matrix, crop, exposure bias and a DNG's linear response limit.
-- The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is to be in darktable's spelling where darktable's differs from rawler's (decision 27, planned).
+- The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is in darktable's spelling where darktable's differs from rawler's (decision 27).
 - The camera's white balance presets from darktable's `wb_presets.json` (`white_balance_presets`, darktable's `dt_wb_data` for the camera in the file's order, looked up by `apertrust-raw`, decision 27).
 - The lens corrections the raw carries (`lens_correction`, darktable's four types as darktable stores them, decision 25).
 - A DNG's default user crop (`user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right), from which crop's defaults start (decision 24).

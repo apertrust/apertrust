@@ -87,6 +87,40 @@ fn main_models(cameras: &str) -> HashMap<(String, String), String> {
     models
 }
 
+/// darktable's spellings of the makers rawler spells otherwise, by rawler's clean make.
+const MAKES: [(&str, &str); 1] = [("OM Digital Solutions", "OM System")];
+
+/// darktable's spellings of the models rawler spells otherwise, by rawler's clean make
+/// and clean name: its white balance data and its camera files for the same cameras
+/// differ (`docs/plugins.md`, The camera's names).
+const MODELS: [(&str, &str, &str); 8] = [
+    ("Fujifilm", "GFX 100S", "GFX100S"),
+    ("Fujifilm", "GFX 100 II", "GFX100 II"),
+    ("Nikon", "Z 5 II", "Z5_2"),
+    ("Nikon", "Z 50 II", "Z50_2"),
+    ("Nikon", "Z 6 2", "Z 6_2"),
+    ("Nikon", "Z 6 3", "Z6_3"),
+    ("Nikon", "Z 7 2", "Z 7_2"),
+    ("Minolta", "DYNAX 7D", "Dynax 7D"),
+];
+
+/// The maker as darktable spells it, given rawler's clean make.
+pub(crate) fn darktable_make(make: &str) -> &str {
+    MAKES
+        .iter()
+        .find(|(rawler, _)| *rawler == make)
+        .map_or(make, |(_, darktable)| darktable)
+}
+
+/// The model as darktable spells it, given rawler's clean make and clean name (a camera's
+/// or an alias's).
+pub(crate) fn darktable_model<'a>(make: &str, model: &'a str) -> &'a str {
+    MODELS
+        .iter()
+        .find(|(maker, rawler, _)| *maker == make && *rawler == model)
+        .map_or(model, |(.., darktable)| darktable)
+}
+
 /// The ISO darktable reads into `exif_iso` (`src/common/exif.cc`), as far as rawler's
 /// EXIF reaches; 0 where it finds none. `second_rating` is ISOSpeedRatings' second value
 /// where the file holds two, and `make` the maker as the file's EXIF spells it.
@@ -177,6 +211,61 @@ mod tests {
         // A DNG's make and model can end in spaces.
         assert_eq!(main_model("Canon ", "Canon EOS 100D  "), Some("EOS 100D"));
         assert_eq!(main_model("Apple", "iPhone 12 Pro"), None);
+    }
+
+    /// Each spelling's source is a clean name rawler's camera files give, so the entry is
+    /// reached, and its target a camera darktable's white balance data lists, so it is
+    /// not a dead entry.
+    #[test]
+    fn darktable_s_spellings_map_rawler_s_names_to_the_white_balance_data() {
+        let cameras: toml::Table = rawler::decoders::CAMERAS_TOML.parse().unwrap();
+        let mut given = std::collections::BTreeSet::new();
+        let list = cameras["cameras"].as_array().unwrap();
+        for camera in list.iter().filter_map(toml::Value::as_table) {
+            let text = |key: &str| camera.get(key).and_then(toml::Value::as_str);
+            let (Some(make), Some(model)) = (text("clean_make"), text("clean_model")) else {
+                continue;
+            };
+            given.insert((make.to_owned(), model.to_owned()));
+            let aliases = camera
+                .get("model_aliases")
+                .and_then(toml::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|alias| alias.as_array()?.get(1)?.as_str());
+            for alias in aliases {
+                given.insert((make.to_owned(), alias.to_owned()));
+            }
+        }
+        let listed = |make: &str, model: &str| {
+            crate::white_balance_presets::models()
+                .iter()
+                .any(|entry| entry.make == make && entry.model == model)
+        };
+        for (make, rawler, darktable) in MODELS {
+            assert!(
+                given.contains(&(make.to_owned(), rawler.to_owned())),
+                "{make} {rawler} is not a name rawler gives"
+            );
+            assert_eq!(darktable_model(make, rawler), darktable);
+            assert!(
+                listed(darktable_make(make), darktable),
+                "{make} {darktable} is not in darktable's data"
+            );
+        }
+        for (rawler, darktable) in MAKES {
+            assert!(given.iter().any(|(make, _)| make == rawler));
+            assert_eq!(darktable_make(rawler), darktable);
+            assert!(
+                crate::white_balance_presets::models()
+                    .iter()
+                    .any(|entry| entry.make == darktable)
+            );
+        }
+        // Another camera, or the same name of another maker, keeps rawler's spelling.
+        assert_eq!(darktable_model("Nikon", "Z 6"), "Z 6");
+        assert_eq!(darktable_model("Canon", "Z 6 2"), "Z 6 2");
+        assert_eq!(darktable_make("Nikon"), "Nikon");
     }
 
     fn exif(ratings: Option<u16>) -> Exif {
