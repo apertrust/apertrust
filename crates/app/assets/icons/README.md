@@ -5,6 +5,20 @@ Apertrust's app icon, the Slider A: a serif A, a hairline and a heavy stem on br
 - **The drawing** is on a 64-unit grid: the apex at 6, the baseline at 58.5, the track straight from 3 to 61 with round ends beyond, reaching 1.5 and 62.5 (1 and 63 in the simplified drawing); in the logo its right end is straight to 57, reaching 58.5. At 32 px and below each icon is drawn from its `-small` SVG, the simplified drawing: a heavier hairline, plain slab feet, a thicker track and a larger marker; the edit's Windows icon at 16, 20 and 24 px each from its own SVG.
 - **The colours:** the A ink #1E1A16 on light grounds and cream #F4EEE2 on dark ones; the marker #D66A20 on light, #DC7028 on dark. The single-colour files draw the marker in the A's colour, the cut keeping it apart.
 
+## Apertrust Nightly's icon
+
+Apertrust Nightly installs beside Apertrust, so its icon is the same Slider A, unchanged, on a night-indigo plate: it never reads as Apertrust's in the Dock, the taskbar or a launcher. Each app-icon source has a twin, `apertrust-nightly-<suffix>.svg`, the same drawing with only these colours changed, the light macOS icon taking the dark one's white rim, which holds on the indigo plate:
+
+| | Plate | Edge | A | Marker |
+| --- | --- | --- | --- | --- |
+| macOS, light | #26304F | rim, white at 0.12 opacity | cream #F4EEE2 | #E8823A |
+| macOS, dark | #171D33 | rim, white at 0.12 opacity | cream #F4EEE2 | #E8823A |
+| Windows | #26304F | edge #3C4870 | cream #F4EEE2 | #E8823A |
+| Linux | #26304F | lip #161C30 | cream #F4EEE2 | #E8823A |
+| Android | background #26304F, a colour in the Gradle project | none | cream #F4EEE2 | #E8823A |
+
+The twins are `apertrust-nightly-macos.svg`, `-macos-dark.svg`, `-macos-small.svg`, `-macos-dark-small.svg`, `-square.svg`, `-square-small.svg`, `-linux.svg`, `-linux-small.svg` and `-android-foreground.svg`. The edit's document icon, the plates, the mark and the logos have none: the edit is Apertrust's own file type, and Nightly's packages never take its icon.
+
 ## SVG sources (`svg/`)
 
 | File | Use |
@@ -41,15 +55,17 @@ Every file below is rendered from the SVGs by `tools/build-icons.sh` (the app's 
 - `png/windows/apertrust-apxmp-*.png` and `apertrust-apxmp.ico`: the edit's document icon at the same sizes, from `apertrust-apxmp-windows.svg`, its `-small` drawing at 32 px and its `-16`, `-20` and `-24` drawings at those sizes.
 - `android/mipmap-<density>/ic_launcher_foreground.png`: the adaptive icon's foreground at 108, 162, 216, 324 and 432 px, mdpi to xxxhdpi, from `apertrust-android-foreground.svg`, in a resource folder's layout, which the Android Gradle project adds to its resources (decision 122).
 - `png/linux/hicolor/`: the freedesktop icon theme's layout, 16 to 512 px from `apertrust-linux.svg` and its `-small` drawing, and `scalable/apps/` (a copy of `apertrust-linux.svg`), each file named after the app id, `org.apertrust.Apertrust`, as the desktop file's `Icon=` names it.
+- **Apertrust Nightly's** are rendered beside them, from its twins: `png/macos/AppIcon-Nightly.iconset/` and `AppIcon-Nightly-dark.iconset/`, `apertrust-nightly.icns`, `png/windows/apertrust-nightly-<size>.png` and `apertrust-nightly.ico`, in `png/linux/hicolor/` the files named `org.apertrust.Apertrust.Nightly.png` and, in `scalable/apps/`, `.svg`, and `android-nightly/mipmap-<density>/ic_launcher_foreground.png`.
 - `png/mark/`: the mark alone, 256, 512 and 1024 px high, transparent.
 
 ## In the app
 
-- **The window's icon** is compiled into the binary (`src/main.rs`):
+- **The window's icon** is compiled into the binary (`src/window.rs`):
   - on a Mac, the macOS iconset's 512 px plate, which eframe makes the Dock icon of an unbundled run;
   - on Windows, the Windows icon at 256 px;
-  - elsewhere, the Linux icon at 256 px.
-- **Packages** use the platform files here instead ([docs/packaging.md](../../../../docs/packaging.md)): the `.icns` in the app bundle, the `.ico` in the Windows executable and its installer, the hicolor tree on Linux, the adaptive icon's foregrounds in the Android APK. The Windows executable also holds `apertrust-apxmp.ico`, as its icon resource 2, which the installer names as the edit's icon (`apertrust.exe,-2`).
+  - elsewhere, the Linux icon at 256 px;
+  - in a development build, the one that names itself Apertrust Nightly (`APERTRUST_NIGHTLY=1`, or a build past a release tag), Nightly's of the same kind.
+- **Packages** use the platform files here instead ([docs/packaging.md](../../../../docs/packaging.md)): the `.icns` in the app bundle, the `.ico` in the Windows executable and its installer, the hicolor tree on Linux, the adaptive icon's foregrounds in the Android APK; Apertrust Nightly's (`--nightly`) take Nightly's files. The Windows executable also holds `apertrust-apxmp.ico`, as its icon resource 2, which the installer names as the edit's icon (`apertrust.exe,-2`), Nightly's too.
 
 ## Metadata
 
