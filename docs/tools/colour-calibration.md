@@ -12,7 +12,7 @@ Every colour raw runs the operation (decision 27), so the tool adds none. It has
 
 - As shot is darktable's `reload_defaults`, snapped to daylight or Planckian where darktable snaps ([As shot](#as-shot)).
 - The adaptation is unavailable while as shot in camera is chosen, through `ProcessingTool::available` of the values (decision 30).
-- Its picker, `illuminant`, on the CAT tab's readout row beside the CCT and the light's colour, is darktable's `_auto_set_illuminant` in both area modes, with the area colour mapping live and kept in settings ([The picker](#the-picker); decision 79's 79.9).
+- Its picker, `illuminant`, on the CAT tab's readout row beside the CCT and the light's colour, is darktable's `_auto_set_illuminant` in both area modes, with the area colour mapping live and kept in settings ([The picker](#the-picker); decision 79's 79.9). The Picker group replaces the area colour mapping at the page over darktable 5.8 ([The Picker group](#the-picker-group), planned).
 - Every row below is a test in `crates/tools/tests/colour_calibration.rs`; [Results](#results) gives what they measured.
 - Every row is exact or darktable's own match. Two proposed bounds are open (decision 30): C5's on the hue, which fails at low chroma, and C1's on an illuminant reset control by control.
 - The [design choices](#design-choices) are settled. Measures and test images are in [README.md](README.md).
@@ -38,7 +38,7 @@ Each control is darktable's parameter as it is:
 | CAT | `x`, `y`: no rows of their own, the view shows them | `x`, `y` | Number: x −0.1 to 1.2 and y 0.0001 to 2, the operation's, widened to hold every hue and chroma (decision 27) | The camera's own light |
 | CAT | `gamut`: Gamut compression | `gamut` | Number, 0 to 12, the track over 0 to 4, 2 decimals, step 0.05 | 1 |
 | CAT | `clip`: Clip negative RGB from gamut | `clip` | Toggle | On |
-| CAT: Area colour mapping, a collapsible group, closed at first | `area_mode`: Area mode, `channel_mixing`: Take channel mixing into account; the input and target patches side by side, the input's L, h and c under it ("N/A" before a pick); then `target_lightness`, `target_hue` and `target_chroma`: Lightness, Hue and Chroma | None: darktable's settings for its picker (`darkroom/modules/channelmixerrgb/use_mixing`, `lightness`, `hue`, `chroma`), never in an edit (rule 12), kept in `settings.toml` as `tools.channelmixerrgb.<setting>` and sent with the picker's `On` and `Settings`; darktable resets the area mode to correction on every `gui_update`, Apertrust keeps it; titled "Area colour mapping (active)" in correction mode with the target off L 50 or chroma 0 (`ProcessingTool::group_active`, darktable's `_area_mapping_active`) | Correction, measure; toggle; lightness 0 to 100, hue 0 to 360° with no fill, chroma 0 to 128, each 1 decimal | Correction, on, 50, 0°, 0 |
+| CAT: Area colour mapping, a collapsible group, closed at first, as built; the Picker group replaces it at the page over darktable 5.8 ([The Picker group](#the-picker-group), planned) | `area_mode`: Area mode, `channel_mixing`: Take channel mixing into account; the input and target patches side by side, the input's L, h and c under it ("N/A" before a pick); then `target_lightness`, `target_hue` and `target_chroma`: Lightness, Hue and Chroma | None: darktable's settings for its picker (`darkroom/modules/channelmixerrgb/use_mixing`, `lightness`, `hue`, `chroma`), never in an edit (rule 12), kept in `settings.toml` as `tools.channelmixerrgb.<setting>` and sent with the picker's `On` and `Settings`; darktable resets the area mode to correction on every `gui_update`, Apertrust keeps it; titled "Area colour mapping (active)" in correction mode with the target off L 50 or chroma 0 (`ProcessingTool::group_active`, darktable's `_area_mapping_active`) | Correction, measure; toggle; lightness 0 to 100, hue 0 to 360° with no fill, chroma 0 to 128, each 1 decimal | Correction, on, 50, 0°, 0 |
 | R | `red_r`, `red_g`, `red_b`: Input R, Input G, Input B | `red_0`, `red_1`, `red_2` | Number, −2 to 2 (darktable's `COLOR_MIN` to `COLOR_MAX`), step 0.01, three decimals | 1, 0, 0 |
 | R | `red_normalise`: Normalise channels | `normalize_R` | Toggle | Off |
 | G | `green_r`, `green_g`, `green_b`; `green_normalise` | `green_0` to `green_2`; `normalize_G` | As R | 0, 1, 0; off |
@@ -96,6 +96,8 @@ It also decides what a reset of the illuminant gives (C1). Where As shot is cust
 
 ### The picker
 
+The picker as built over the reference release. At the page over darktable 5.8 its arithmetic stays, and the Picker group replaces the area mode, the patches and the area colour mapping's group ([The Picker group](#the-picker-group), planned).
+
 `illuminant`, darktable's `dt_color_picker_new(self, DT_COLOR_PICKER_AREA, NULL)` (`channelmixerrgb.c:4486`): an area of `channelmixerrgb`'s input, working RGB, its button at the end of the readout row, its tooltip darktable's "Set white balance to detected from area". It writes `illuminant`, `x`, `y` and `temperature` and reads the five settings of the area colour mapping. Its pick is darktable's `_auto_set_illuminant` (`:4161-4412`) on the area's mean, through the working profile to XYZ D50:
 
 - **The input patch:** that XYZ as sRGB, clamped, with its L, h and c of Lab D50, darktable's three lines, "L: 45.2%", "h: 120.0 °" and "c: 12.3" as the app shows them.
@@ -119,7 +121,7 @@ Audited against darktable's `src/iop/channelmixerrgb.c`, its params and `gui_ini
 | CAT: Hue | 0 to 360°; none | 1 | 1° | 0 to 360°; the range | 1; 1 | No |
 | CAT: Chroma | 0 to 300 % (`set_hard_max`); 0 to 100 | 1 | 1 % | 0 to 300 %; 0 to 100 | 1; 1 | No |
 | CAT: Gamut compression | 0 to 12; 0 to 4 | 2 | 0.05 | 0 to 12; 0 to 4 | 2; 0.05 | No |
-| CAT: Area colour mapping's lightness, hue and chroma, the tool's settings | 0 to 100 %, 0 to 360°, 0 to 128; none | 1 | 1 | the same | 1; 1 | No |
+| CAT: Area colour mapping's lightness, hue and chroma, the tool's settings; the Picker group's Lightness, Hue and Chroma at the page over darktable 5.8 | 0 to 100 %, 0 to 360°, 0 to 128; none | 1 | 1 | the same | 1; 1 | No |
 
 The Colourfulness, Brightness and Grey tabs' tracks span darktable's soft ranges; a value typed or scripted beyond one widens the track to show it until the row is reset. The CAT tab's rows are read from `gui_init`, as the table gives them, and `its_sliders_are_darktable_s` holds them too, with no difference.
 
@@ -148,7 +150,28 @@ Decision 27, planned after the move of its processing from darktable's master at
 
 **Copy and paste:** at From White balance, the tool follows each photo's White balance; with its own light, a paste carries the light.
 
-**Tests,** through the app's frame (decision 120): a pick handing over and From White balance handing back, the readout and Adaptation while following, and the warning with Show Tool.
+### The Picker group
+
+darktable's area colour mapping becomes a collapsible **Picker** group, as Exposure's picker settings ([exposure.md](exposure.md#the-page-as-redesigned); decision 88). The processing is darktable's `_auto_set_illuminant`, unchanged ([The picker](#the-picker)), so C8 and the golden cases stand as they are.
+
+- **The group's place:** closed at first, at the end of the CAT tab, after Clip negative RGB from gamut and before Calibrate with a colour checker, where darktable draws its section.
+- **No area mode, no patches,** and no input L, h and c lines. The picker ◎ on the readout row always corrects toward the group's Target.
+- **Target,** the group's first row, a choice, each option with a tooltip, the closed row's the chosen option's:
+  - **Neutral**, the default: darktable's default target, L 50 % and chroma 0.
+  - **Colour**, showing darktable's three sliders under it (`Row::WhenSetting`): **Lightness** (0 to 100 %), **Hue** (0 to 360°, no fill) and **Chroma** (0 to 128), each one decimal, darktable's ranges and defaults (50, 0, 0), all three kept whichever option is chosen. Inside the group they need no "Target" in their names; the light's own Hue and Chroma sit above, outside it.
+  - **Reference**, a reference row under it (`Row::Reference`) with its own picker, `reference`: an area of the operation's input, writing no control, measured as darktable's measure mode measures (the light the values describe, the area adapted from it and, with channel mixing, mixed), its L, h and c handed back in `Shown::settings`. The app keeps them with the open photo's name across photos, folders and restarts; the row shows its patch, its values and the name, and its ⋯ clears it, as Exposure's Reference row does.
+- **With Reference chosen and none set,** the readout row's picker is disabled, "Set a reference first, with the picker on the Reference row" (`ProcessingTool::picker_ready`), and the session refuses its `On` (`NotReady`). Clearing the reference while it is on turns it off, as Exposure's does.
+- **Take channel mixing into account** is the group's last row, for every target.
+- **The closed group is marked while Target is not Neutral,** as darktable's "(active)" title (`ProcessingTool::group_active`), its tooltip naming the target.
+- **The picker's tooltip says what a pick does,** by the target (`Picker::words_by`): "Make an area neutral", "Give an area hue 40°, chroma 20", "Match an area's hue and chroma to IMG_2041": a light changes an area's chromaticity, not its lightness, so the words promise hue and chroma alone, the target's Lightness still entering the correction as darktable's does. While following White balance it adds that Colour calibration then holds the light.
+- **A change of the target** or of its sliders picks the last area again toward it, through `Settings`, as darktable's `_spot_settings_changed_callback` does in correction mode.
+- **Kept in settings, never in an edit,** each `owner = "tool:colour_calibration"`, named by decision 136's rule: `tools.colour_calibration.picker_target` (`neutral`, the default, `colour`, `reference`); `target_lightness`, `target_hue`, `target_chroma`; `channel_mixing` (on by default); `reference_lightness`, `reference_hue`, `reference_chroma` and `reference_photo`, set and cleared together, none until set. `area_mode` goes; an old key in a settings file stays an unknown key.
+- **Calibrate with a colour checker** stays last, closed and drawn disabled, until the colour checker is built.
+- **What goes:** `Row::Patches` and `pick::AreaMode`, which no other tool uses; `Row::Reference` names the reference's settings, L alone for Exposure, L, h and c here.
+
+The page's order on the CAT tab: Illuminant and its rows, the readout row with ◎, Adaptation, Gamut compression, Clip negative RGB from gamut, the Picker group, then Calibrate with a colour checker.
+
+**Tests,** through the app's frame (decision 120): a pick handing over and From White balance handing back, the readout and Adaptation while following, and the warning with Show Tool; each Target, its pick against darktable's correction toward that target, the Reference row's measure against measure mode's arithmetic, the picker disabled with no reference, the closed group marked, and the tooltip's words.
 
 ## Invariants
 
@@ -229,10 +252,10 @@ C6 in detail: all 81 changes of the illuminant from one to another after the def
 ## Design choices
 
 - **The saturation algorithm:** not shown, `version` owned at 3. darktable hides the combobox at version 3 (`gui_update`), and rule 12 leaves out a control darktable shows only for an older edit.
-- **The colour checker's settings:** drawn disabled at darktable's defaults by a row of the definition format, `Row::Setting`: no control, nothing an edit stores, words of its own (`tool-<tool>-setting-<setting>-…`), the kind giving the widget. The CAT tab's Area colour mapping uses it too, its settings kept in settings since its picker came.
+- **The colour checker's settings:** drawn disabled at darktable's defaults by a row of the definition format, `Row::Setting`: no control, nothing an edit stores, words of its own (`tool-<tool>-setting-<setting>-…`), the kind giving the widget. The CAT tab's Area colour mapping uses it too, its settings kept in settings since its picker came, until the Picker group replaces it ([The Picker group](#the-picker-group), planned).
 - **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, `<tab>_r`, `_g`, `_b` and `<tab>_normalise`, by the tab's English name (`colourfulness_r` for `saturation_0`), so a script reads as the panel does. darktable's `normalize_R` is no snake_case id.
 - **Row ids:** C, for Colour calibration.
-- **The CAT tab's ids:** the controls take darktable's parameter names, `illum_fluo` and `illum_led` among them. The options take short ids of darktable's labels (`pipeline`, `planckian`, `camera`, `non_linear_bradford`, `none`), the illuminant bound by darktable's value. The tool's settings are `area_mode`, `channel_mixing` and `target_lightness`, `target_hue`, `target_chroma`, apart from the view's `hue` and `chroma`.
+- **The CAT tab's ids:** the controls take darktable's parameter names, `illum_fluo` and `illum_led` among them. The options take short ids of darktable's labels (`pipeline`, `planckian`, `camera`, `non_linear_bradford`, `none`), the illuminant bound by darktable's value. The tool's settings are `area_mode`, `channel_mixing` and `target_lightness`, `target_hue`, `target_chroma`, apart from the view's `hue` and `chroma`; at the page over darktable 5.8, `picker_target` replaces `area_mode` and the reference's settings join them ([The Picker group](#the-picker-group)).
 - **Leaving as shot in camera:** the camera's light is not read again. `ProcessingTool::follow` is given the values after the change (decision 27), and choosing as shot in camera already wrote the camera's light and CAT16, so leaving it gives darktable's light in every state the features Apertrust has reach ([Follow writes](#controls), above). Mirroring darktable where a script moved `x`, `y` or the adaptation would need `follow` to be given the control's previous value, as darktable's `gui_changed(self, w, previous)` is: an interface change.
 - **Hue or chroma's temperature:** written whenever `x` or `y` moves, as `_illum_xy_callback` writes it whenever the view is edited, whatever the illuminant. darktable's GUI shows the view for custom only, so a script moving `x` under daylight moves the temperature daylight reads.
 - **A temperature out of the control's range:** held to 1667 to 25000 K, as the operation's defaults hold one, so a follow write is always one the control takes.
@@ -246,4 +269,4 @@ C6 in detail: all 81 changes of the illuminant from one to another after the def
 - **Built (Phase 2):** the six tabs, and the CAT tab with follow writes and the widened `x` and `y`, with C0 to C7 (decision 27); C7's availability through `ProcessingTool::available` of the values (decision 30); the picker, its readout row and the area colour mapping, with C8 (decision 79's 79.9). The app's pending display applies no follow writes yet: it shows a follow write once the session reports it.
 - **With on-photo controls:** the colour checker: its frame on the photo, the ΔE readout, Validate, Recompute and Accept, its settings kept in settings, and rows for what Accept writes. darktable closes the section on every `gui_update`, and opening it starts profiling (`_start_profiling_callback`: the module takes focus, turns on and frames the chart on the preview). So the group's open state there is the colour checker's, not only the panel's. Open until the colour checker is built: whether opening the group starts it, as in darktable, or a button does, and whether the group then stays closed after every change as darktable's does.
 - **Phase 3:** darktable's presets, the grey where it runs as built ([Design choices](#design-choices), Where the grey runs).
-- **With the move from darktable's master,** ahead of 5.8.0's tag: the processing of `channelmixerrgb` version 4 and 1-mired steps (White balance's [Build](white-balance.md#build), tasks 13 and 14), then the CAT tab's page ([The page over darktable 5.8](#the-page-over-darktable-58); decision 27).
+- **With the move from darktable's master,** ahead of 5.8.0's tag: the processing of `channelmixerrgb` version 4 and 1-mired steps (White balance's [Build](white-balance.md#build), tasks 13 and 14), then the CAT tab's page with the Picker group in place of the area colour mapping ([The page over darktable 5.8](#the-page-over-darktable-58), [The Picker group](#the-picker-group); decision 27).
