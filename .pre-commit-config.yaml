@@ -30,9 +30,11 @@ repos:
     rev: v6.0.0
     hooks:
       # Raws and models are never committed (AGENTS.md); the interface's snapshots reach
-      # 1.1 MB.
+      # 1.1 MB. darktable's white balance presets, 4.4 MB, are its file unchanged
+      # (decision 45).
       - id: check-added-large-files
         args: [--maxkb=2048]
+        exclude: ^data/wb_presets\.json$
       - id: check-ast
       - id: check-case-conflict
       - id: check-executables-have-shebangs
@@ -50,9 +52,10 @@ repos:
       # The fixers leave alone what must stay byte for byte: the generated WGSL, as
       # tools/build-kernels.sh writes it; the fonts' licence, shipped unchanged with its
       # CR LF (.gitattributes); the library's fixtures, darktable's sidecars among them;
-      # and the Windows edit icons, drawn on one line with no newline at its end.
+      # the Windows edit icons, drawn on one line with no newline at its end; and
+      # darktable's data files, as darktable has them (decision 45).
       - id: end-of-file-fixer
-        exclude: &verbatim ^(crates/.+/generated/[^/]+\.wgsl|crates/ui/assets/fonts/OFL\.txt|crates/library/tests/fixtures/.+|crates/raw/tests/corpus/exif-tags\.txt|crates/app/assets/icons/svg/apertrust-apxmp-windows(-small)?\.svg)$
+        exclude: &verbatim ^(crates/.+/generated/[^/]+\.wgsl|crates/ui/assets/fonts/OFL\.txt|crates/library/tests/fixtures/.+|crates/raw/tests/corpus/exif-tags\.txt|crates/app/assets/icons/svg/apertrust-apxmp-windows(-small)?\.svg|data/wb_presets\.json)$
       - id: fix-byte-order-marker
         exclude: *verbatim
       # LF everywhere, as .gitattributes checks text out.

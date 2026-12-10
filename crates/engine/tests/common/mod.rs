@@ -83,6 +83,7 @@ pub fn image(
             highlight_preservation: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            white_balance_presets: [].into(),
             orientation: 0,
         }),
         ..ImageContext::full(declared[2], declared[3])

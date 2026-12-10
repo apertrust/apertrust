@@ -20,7 +20,7 @@
 use apertrust_color::{DngCalibration, Mat3, dng_light_source, dng_xyz_to_camera};
 use apertrust_plugin::{
     Camera, DngCorrection, FujifilmCorrection, ImageContext, LensCorrection, OlympusCorrection,
-    Pattern, PipeKind, SonyCorrection, WarpInterpolator,
+    Pattern, PipeKind, SonyCorrection, WarpInterpolator, WhiteBalancePreset,
 };
 use apertrust_raw::{CfaColor, DngColor, Illuminant, Pixels, RawImage};
 
@@ -88,6 +88,15 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
             orientation: flip_bits(raw.orientation),
             focal_length: raw.focal_length,
             crop_factor: raw.crop_factor,
+            white_balance_presets: raw
+                .white_balance_presets
+                .iter()
+                .map(|preset| WhiteBalancePreset {
+                    name: preset.name.clone(),
+                    tuning: preset.tuning,
+                    channels: preset.channels,
+                })
+                .collect(),
         }),
         // The planner's, from the plan's colorout (decision 26).
         output_profile: None,
@@ -309,6 +318,7 @@ mod tests {
             highlight_preservation: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            white_balance_presets: &[],
         }
     }
 
@@ -403,6 +413,30 @@ mod tests {
             let copied = image_context(&raw).camera.unwrap().lens_correction;
             assert_eq!(format!("{copied:?}"), format!("{correction:?}"));
         }
+    }
+
+    /// The camera's white balance presets reach the image context entry for entry, in
+    /// their order; none where the decode found none.
+    #[test]
+    fn the_white_balance_presets_are_copied_in_order() {
+        let entry = |name: &str, tuning, first| apertrust_raw::WhiteBalancePreset {
+            name: name.to_owned(),
+            tuning,
+            channels: [first, 1.0, first + 0.5, 0.0],
+        };
+        let mut raw = raw(&[], None);
+        let presets = |raw: &RawImage| image_context(raw).camera.unwrap().white_balance_presets;
+        assert!(presets(&raw).is_empty());
+        raw.white_balance_presets = Box::leak(Box::new([
+            entry("daylight", -9, 1.5),
+            entry("daylight", 0, 2.0),
+            entry("cloudy", 0, 2.25),
+        ]));
+        let copied = presets(&raw);
+        assert_eq!(
+            format!("{copied:?}"),
+            format!("{:?}", raw.white_balance_presets)
+        );
     }
 
     #[test]

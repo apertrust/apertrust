@@ -18,6 +18,7 @@
 //! camera's metadata.
 
 use std::fmt;
+use std::sync::Arc;
 
 use apertrust_base::settings::Choice;
 use serde::{Deserialize, Serialize};
@@ -441,6 +442,26 @@ pub struct Camera {
     /// diagonal or darktable's table by model (`src/common/exif.cc`); 0 where none is
     /// found.
     pub crop_factor: f32,
+    /// darktable's white balance presets for the camera (decisions 24 and 27), its entries
+    /// in the order of darktable's `data/wb_presets.json`; empty for a camera the file does
+    /// not list, and for an image that is not a raw.
+    #[serde(default)]
+    pub white_balance_presets: Arc<[WhiteBalancePreset]>,
+}
+
+/// One entry of the camera's white balance presets, darktable's `dt_wb_data` without its
+/// make and model. A preset is the run of entries of one name, one per fine tuning the file
+/// gives.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WhiteBalancePreset {
+    /// The preset's name, lowercased as darktable's reader lowercases it: "daylight",
+    /// "5000k".
+    pub name: String,
+    /// The fine tuning the entry is at, in darktable's steps; 0 where the file gives none.
+    pub tuning: i32,
+    /// The multipliers of red, green, blue and the fourth colour, as the file gives them:
+    /// green not normalised, the fourth 0 on a three-colour sensor.
+    pub channels: [f64; 4],
 }
 
 /// A lens's corrections as the raw records them: darktable's `dt_image_correction_data_t`
@@ -568,6 +589,7 @@ mod tests {
             orientation: 0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            white_balance_presets: Arc::default(),
         };
         let mut json = serde_json::to_value(&camera).unwrap();
         let read: Camera = serde_json::from_value(json.clone()).unwrap();

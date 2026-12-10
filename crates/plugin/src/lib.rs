@@ -68,7 +68,7 @@ mod raw_histogram;
 pub use image::{
     Camera, DngCorrection, Extent, Format, FujifilmCorrection, ImageContext, ImageDesc,
     LensCorrection, OlympusCorrection, OutputProfile, Pattern, PhotoModeView, PipeKind,
-    SonyCorrection, WarpInterpolator,
+    SonyCorrection, WarpInterpolator, WhiteBalancePreset,
 };
 pub use manifest::{Domain, Manifest, Provenance, Slot, Stage};
 pub use operation::{

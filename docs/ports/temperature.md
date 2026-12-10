@@ -61,10 +61,12 @@ In the scene-referred workflow, for a raw with colour filters:
 1. **`_find_coeffs`**, the first of these that applies:
    - the as-shot multipliers, when the first three are normal numbers above zero;
    - daylight's from the camera's colour matrix (`_calculate_bogus_daylight_wb`): one over each row sum of `XYZ_to_CAM · sRGB_to_XYZ`, darktable's sRGB matrix. For a DNG, `XYZ_to_CAM` is the embedded matrix darktable derives from the file's calibration tags (`docs/ports/colorin.md`);
-   - the camera's first entry in darktable's white balance presets (`data/wb_presets.json`), whatever its name and tuning, its first three channels (planned, decision 27: the image context's `white_balance_presets`);
+   - the camera's first entry in darktable's white balance presets (`data/wb_presets.json`), whatever its name and tuning, its first three channels, the fourth green's (the image context's `white_balance_presets`, decision 27);
    - 2, 1, 1.5.
 2. **Divided by green's.**
 3. **The preset:** darktable's is `d65_late` when the camera has a valid colour matrix, `as_shot` when it has none. Apertrust's too, since color calibration runs by default (decision 27).
+
+darktable's other use of its presets in `reload_defaults`, a camera's Daylight preset as camera reference without a matrix, compares the reader's lowercased names with "Daylight" and "DirectSunlight" and never matches. So camera reference is 1, 1, 1 there in darktable and in Apertrust.
 
 The coefficients are the same either way. "As shot to reference" applies the as-shot coefficients here, and colorin multiplies by the D65 coefficients over the as-shot ones later. So the image reaches color calibration at the camera's D65 reference, with as-shot balance for demosaic and highlight reconstruction.
 
@@ -104,9 +106,7 @@ None in the result: `whitebalance_1f` and `whitebalance_1f_xtrans` multiply by `
 
 ## Deliberate differences
 
-- **No camera white balance presets yet:** darktable takes the camera's first preset entry when a raw has neither as-shot coefficients nor a colour matrix. Apertrust goes straight to 2, 1, 1.5 until that fallback comes (planned, decision 27). Every raw in the corpus has as-shot coefficients and a matrix.
-  - darktable's other use of its presets in `reload_defaults`, a camera's Daylight preset as camera reference without a matrix, compares the reader's lowercased names with "Daylight" and "DirectSunlight" and never matches. So camera reference is 1, 1, 1 there in darktable and in Apertrust.
-- **The fourth coefficient** defaults to 1 when the camera records three. darktable keeps whatever the decoder reports, unused on red, green and blue sensors.
+- **The fourth coefficient** defaults to 1 when the camera records three, and when the defaults come from a preset entry. darktable keeps whatever the decoder reports; from a preset entry it keeps 0 in the defaults and 1 over green in the as-shot coefficients, unused on red, green and blue sensors.
 - **Four-colour and monochrome sensors are not ported.**
 
 ## Tool binding notes
@@ -120,8 +120,7 @@ White balance, darktable's white balance module, owns every parameter (decision 
 
 Planned (decision 27; `docs/tools/white-balance.md`, The camera's presets):
 
-- the camera's white balance presets from darktable's `wb_presets.json`, carried verbatim at `data/wb_presets.json` (decision 45), with no Finetune;
-- `apertrust-raw` parses the file and carries the camera's presets in the image context, which this operation's `defaults` read for `_find_coeffs`' fallback;
+- the camera's presets in Settings' list, with no Finetune, from darktable's `wb_presets.json`, which `apertrust-raw` reads into the image context and this operation's `defaults` already read for `_find_coeffs`' fallback;
 - the tool stores a camera preset by darktable's name where darktable stores its position in the list, and binds `preset` as `camera`.
 
 The picker (from image area) is White balance's, designed in [pickers.md](../pickers.md) (decision 79): the means of the mosaic's CFA colours over the area, at temperature's input.

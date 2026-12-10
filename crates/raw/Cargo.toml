@@ -15,9 +15,15 @@ apertrust-base.workspace = true
 rawler.workspace = true
 # The EXIF and the errors the session protocol carries (decision 108).
 serde.workspace = true
+# darktable's white balance presets, read once (decision 24).
+serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+# The SHA-256 of darktable's white balance presets (decision 45).
+sha2.workspace = true
 
 [lints]
 workspace = true

@@ -128,6 +128,56 @@ fn the_metadata_read_equals_the_decode_but_for_the_pixels() {
     );
 }
 
+/// darktable's white balance presets reach the 22 samples of the 20 corpus cameras
+/// darktable's file lists under the names rawler decodes them to (decision 24), the
+/// OM-1 Mark II's waiting for darktable's spelling of its maker, and no other sample.
+#[test]
+#[ignore = "needs the raw corpus: tools/fetch-raw-corpus.sh"]
+fn the_corpus_cameras_the_presets_list_get_them() {
+    let dir = corpus_dir();
+    let mut with_presets = Vec::new();
+    for name in LIST
+        .lines()
+        .filter_map(|line| line.split_once("  "))
+        .map(|(_, name)| name)
+    {
+        let file = apertrust_raw::RawFile::open(dir.join(name))
+            .unwrap_or_else(|e| panic!("{e}: run tools/fetch-raw-corpus.sh"));
+        if let Ok((raw, _)) = file.metadata()
+            && !raw.white_balance_presets.is_empty()
+        {
+            with_presets.push(format!("{} {}", raw.camera.make, raw.camera.alias));
+        }
+    }
+    assert_eq!(
+        with_presets,
+        [
+            "Canon EOS 5D Mark III",
+            "Canon EOS 5D Mark III",
+            "Canon EOS 5D Mark II",
+            "Canon EOS 5D Mark IV",
+            "Canon EOS 7D Mark II",
+            "Canon EOS 90D",
+            "Canon EOS M50",
+            "Canon EOS R5",
+            "Canon EOS R6 Mark II",
+            "Fujifilm X-E4",
+            "Fujifilm X-H2S",
+            "Fujifilm X-T5",
+            "Leica Q2",
+            "Nikon D5100",
+            "Nikon D850",
+            "Nikon D850",
+            "Nikon Z 6",
+            "Nikon Z 9",
+            "Olympus E-M1MarkIII",
+            "Pentax K-1 Mark II",
+            "Samsung NX1",
+            "Sony ILCE-6400",
+        ]
+    );
+}
+
 /// Everything the decoder reports, on one line, with the pixels as a hash.
 fn fingerprint(raw: &RawImage) -> String {
     let rect = |r: Rect| format!("{}x{}+{}+{}", r.width, r.height, r.x, r.y);

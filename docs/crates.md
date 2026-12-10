@@ -621,10 +621,9 @@ Raw decoding with rawler (decision 23), and, planned, the decoders of the images
 
 **The exposure a highlight-preserving mode held back** (`RawImage::highlight_preservation`, in EV, 0 where none), as darktable estimates it from the maker notes through Exiv2 0.28 (`_check_highlight_preservation`; decision 24, [ports/exposure.md](ports/exposure.md)): Canon's Auto Lighting Optimizer from a CR2's maker note or a CR3's CMT3 box, Fujifilm's dynamic range from a RAF's, Nikon's ColorSpace (HLG) or else Active D-Lighting, Olympus's and OM System's gradation, over rawler's public TIFF, maker-note and BMFF parsers with no change to rawler (`src/highlight.rs`). Pentax's, which darktable reads as none through Exiv2 0.28, and Sony's, left to do in darktable, are not read. Its tests hold the corpus to Exiv2 0.28.9's reading of every tag, with `--ignored`.
 
-**Planned** (decision 27):
+**The camera's white balance presets** (`RawImage::white_balance_presets`, decisions 24 and 27; `src/white_balance_presets.rs`): darktable's `data/wb_presets.json` (decision 45), embedded with `include_str!` and parsed once, on first use, with serde_json as darktable's `dt_wb_presets_init` reads it: a version at most 1, each name lowercased, a missing `tuning` 0, the four channels as given, in the file's order. The decode looks the camera up by `make` and `alias`, then `make` and `model`, exactly, and carries its entries, none for a camera the file does not list, which the engine copies into the image context's `Camera`. Its tests hold the file's SHA-256 and size, its 16 makers, 485 models, 20,284 entries and 90 names, each name's entries contiguous within a model, and the corpus cameras the file lists found: 20 by rawler's names, of 438 of the file's models rawler's names reach. The parse takes 10 to 13 ms in release on the M4 and 110 to 140 ms in a debug build, logged under `-d perf`.
 
-- darktable's spellings where they differ from rawler's (`Z 6_2`, `OM System`, `GFX100S`), applied to `make`, `model` and `alias`;
-- darktable's `data/wb_presets.json`, embedded and parsed once with serde_json as darktable reads it, the camera's presets looked up by alias then model and carried in the image context.
+**Planned** (decision 27): darktable's spellings where they differ from rawler's (`Z 6_2`, `OM System`, `GFX100S`), applied to `make`, `model` and `alias`, which bring 12 more of the file's models, the OM-1 Mark II of the corpus among them.
 
 ## apertrust (the desktop app)
 
@@ -1660,7 +1659,7 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 The operation interface. Its one dependency of ours is `apertrust-base`, no feature, for `wire`, which reads its errors' ids, and `settings::Choice`, which the warp interpolator's options implement (decision 123): the image context and the errors the session protocol carries derive serde (decision 108).
 
 - **The `Operation` trait**, its manifest, parameter schema and values (numbers, whole numbers, choices, booleans), and image formats.
-- **Camera metadata**, with the camera's identity (`make`, `model`, `alias` and `iso`, as darktable's, decision 24), `lens_correction`, darktable's four lens correction types as darktable stores them (decision 25), and `embedded_matrix`, whether the camera's matrix is a DNG's own, darktable's embedded matrix, rather than the decoder's camera table's, its standard matrix.
+- **Camera metadata**, with the camera's identity (`make`, `model`, `alias` and `iso`, as darktable's, decision 24), `lens_correction`, darktable's four lens correction types as darktable stores them (decision 25), `white_balance_presets`, the camera's entries of darktable's white balance presets in the file's order (`WhiteBalancePreset`, decision 27), and `embedded_matrix`, whether the camera's matrix is a DNG's own, darktable's embedded matrix, rather than the decoder's camera table's, its standard matrix.
 - **The pipe's kind**, `PipeKind` (an export or the viewport), as `ImageContext::pipe`, set by the planner (decision 16).
 - **The pipe's output profile**, as matrices to and from XYZ D50 (`OutputProfile`, `ImageContext::output_profile`, `None` the working profile), which colorout reports through `Operation::output_profile` (decision 26).
 - **The pipe's input profile**, its RGB to XYZ D50, which colorin reports through `Operation::input_profile(params, image)` and the session hands to a tool's pick in `Reading::input_profile` (decision 26).
@@ -1680,7 +1679,6 @@ The operation interface. Its one dependency of ours is `apertrust-base`, no feat
 **Planned:**
 
 - Readouts (decision 19): `Manifest::readouts`, `Prepared::readouts` (`ReadoutPass`, its counts buffer bound as `Resource::Readout`, outside `Prepared::passes`), `Operation::readout`, and the counts decoded on the CPU into `ReadoutValue::Histogram`.
-- White balance presets (decision 27): `WhiteBalancePreset` and `Camera::white_balance_presets`, the camera's entries of darktable's white balance presets in the file's order.
 
 ## apertrust-color
 

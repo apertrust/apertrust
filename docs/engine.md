@@ -330,7 +330,7 @@ Operations whose maths depends on position (the CFA pattern, vignetting, lens co
 
 - The developed image's size and the pipe's scale.
 - For a raw, the camera's metadata: sensor size, CFA pattern, black levels, white point, as-shot white balance, D65 matrix, crop, exposure bias and a DNG's linear response limit.
-- The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is in darktable's spelling where darktable's differs from rawler's (decision 27).
+- The camera's identity as darktable's: `make`, `model` (the main name, an alias resolved from rawler's embedded camera files), `alias` (the name the file's camera has) and `iso` (darktable's `exif_iso`, 0 if unrecorded), by which denoise finds its noise profile (decision 24). Each is to be in darktable's spelling where darktable's differs from rawler's (decision 27, planned).
 - The camera's white balance presets from darktable's `wb_presets.json` (`white_balance_presets`, darktable's `dt_wb_data` for the camera in the file's order, looked up by `apertrust-raw`, decision 27).
 - The lens corrections the raw carries (`lens_correction`, darktable's four types as darktable stores them, decision 25).
 - A DNG's default user crop (`user_crop`, its DefaultUserCrop after darktable's checks, top, left, bottom and right), from which crop's defaults start (decision 24).
@@ -2695,10 +2695,10 @@ A Phase 2 spike decides, measuring both against the unfused Phase 1 pipeline.
 
 ## Data files
 
-A top-level `data/` folder, as darktable's, holds darktable's data files verbatim under darktable's names, and the data files several crates or readers outside Rust read (decision 45). The settings schema, `data/settings.schema.toml`, was the first. darktable's `wb_presets.json` comes with White balance's camera presets (decision 27), and `noiseprofiles.json` with Denoise (profiled), each added with its first consumer.
+A top-level `data/` folder, as darktable's, holds darktable's data files verbatim under darktable's names, and the data files several crates or readers outside Rust read (decision 45). The settings schema, `data/settings.schema.toml`, was the first. darktable's `wb_presets.json` came with White balance's camera presets (decision 27), and `noiseprofiles.json` comes with Denoise (profiled), each added with its first consumer.
 
 - **Provenance:** `data/README.md` gives each file's provenance and licence (for darktable's: the tag, the blob, the size and the SHA-256) and what reads it. A test in the crate that embeds a darktable file holds its SHA-256, so a later release's file is a deliberate change.
-- **Embedded once:** each file is embedded at build time, with `include_str!` or by a build script, by the crate that parses it. Other crates reach what it parsed through that crate or the image context. `wb_presets.json` is to be parsed by `apertrust-raw`, which puts the decoded camera's presets in the image context (`Camera::white_balance_presets`), where the temperature operation's defaults and the White balance tool read them (decision 27).
+- **Embedded once:** each file is embedded at build time, with `include_str!` or by a build script, by the crate that parses it. Other crates reach what it parsed through that crate or the image context. `wb_presets.json` is parsed by `apertrust-raw`, which gives the decoded camera's presets with the decode (`RawImage::white_balance_presets`), and the image context carries them (`Camera::white_balance_presets`), where the temperature operation's defaults and the White balance tool read them (decision 27).
 - **Never read from an installed folder,** unlike darktable's `share/darktable`: a binary's results depend on its build alone (principle 2). darktable's `--noiseprofiles FILE`, for profiling a camera, may become a flag later.
 - **The themes** are in `data/themes`, embedded by `apertrust-ui` (decision 36).
 - **Elsewhere:** icons, fonts and locales stay in `apertrust-ui`, the design system that owns them (decision 36); kernels stay in their operation crates (decision 20).
