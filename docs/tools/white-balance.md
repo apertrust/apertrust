@@ -137,7 +137,7 @@ Designed by decision 27, with no Finetune: the data built, the rest planned ([Bu
 
 **No Finetune** (decision 27). darktable's Finetune slider tunes a camera preset by whole steps of a mired; Temperature gives the same steps in kelvin, and the row would appear and disappear with the preset. A preset applies at its untuned entry, and an edit whose coefficients are a preset's at another tuning, as a darktable edit finetuned in its panel, reads as plain coefficients, user modified (Custom), its render unchanged.
 
-**The data** (built). darktable's `data/wb_presets.json`, carried verbatim at `data/wb_presets.json` (decision 45) and parsed once by `apertrust-raw` as darktable's reader reads it: each preset's name lowercased (`g_utf8_strdown`), a missing `tuning` read as 0, the four channels as the file gives them, in the file's order. `apertrust-raw` looks the decoded camera up by darktable's names, its `make` and `alias`, then its `make` and `model`, exactly, as darktable matches `camera_maker` and `camera_model` with `strcmp`. Where darktable's spelling differs from rawler's (Nikon's `Z 6_2`, `OM System`, Fujifilm's `GFX100S`; decision 27, [plugins.md](../plugins.md#the-cameras-names)), the names are to be darktable's, planned. It gives the camera's entries with the decode (`RawImage::white_balance_presets`); the image context is to carry them (`Camera::white_balance_presets`).
+**The data** (built). darktable's `data/wb_presets.json`, carried verbatim at `data/wb_presets.json` (decision 45) and parsed once by `apertrust-raw` as darktable's reader reads it: each preset's name lowercased (`g_utf8_strdown`), a missing `tuning` read as 0, the four channels as the file gives them, in the file's order. `apertrust-raw` looks the decoded camera up by darktable's names, its `make` and `alias`, then its `make` and `model`, exactly, as darktable matches `camera_maker` and `camera_model` with `strcmp`. Where darktable's spelling differs from rawler's (Nikon's `Z 6_2`, `OM System`, Fujifilm's `GFX100S`; decision 27, [plugins.md](../plugins.md#the-cameras-names)), the names are to be darktable's, planned. It gives the camera's entries with the decode (`RawImage::white_balance_presets`), and the engine copies them into the image context, `Camera::white_balance_presets`.
 
 The file lists 485 models of 16 makers, 20,284 entries and 90 names. rawler's names reach 438 of the models, 20 of them corpus cameras (22 samples); darktable's spellings bring 12 more, the OM-1 Mark II of the corpus among them, and rawler knows none of the other 35.
 
@@ -371,7 +371,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1, 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1, 3, 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
 
 ```mermaid
 flowchart LR
@@ -392,14 +392,10 @@ flowchart LR
      - Nikon `Z 5 II`, `Z 50 II`, `Z 6 2`, `Z 6 3` and `Z 7 2` as `Z5_2`, `Z50_2`, `Z 6_2`, `Z6_3` and `Z 7_2`;
      - maker `OM Digital Solutions` as `OM System`;
      - Minolta `DYNAX 7D` as `Dynax 7D`.
-   - Tests: each entry's source is a name rawler's camera files give (`CAMERAS_TOML`) and its target a make and model task 1's reader finds; `crates/raw/tests/corpus/expected.txt` blessed again, its diff the OM-1 Mark II's line alone.
+   - Tests: each entry's source is a name rawler's camera files give (`CAMERAS_TOML`) and its target a make and model task 1's reader finds; `crates/raw/tests/corpus/expected.txt` blessed again, its diff the OM-1 Mark II's line alone; the corpus's samples with presets 23 of 21 cameras, the OM-1 Mark II's among them, in `tests/corpus.rs` and `white_balance_presets/tests.rs`, and rawler's names reaching 450 of the file's models.
    - Files: `crates/raw/src/identity.rs`, `crates/raw/src/lib.rs`, `crates/raw/tests/corpus/expected.txt`.
    - Out of scope: the presets in the image context, the denoise crate.
-3. **The presets in the image context.**
-   - Deliver `Camera::white_balance_presets: Arc<[WhiteBalancePreset]>`, empty by default, filled at decode by `apertrust-raw` (by `make` and `alias`, then `make` and `model`) and copied by `apertrust-engine::raw::image_context`, every `Camera` built in tests given it.
-   - Tests: over rawler's whole camera list, the lookups that succeed only by the alias are the FinePix S6000fd, D800E, DC-TZ96 and DMC-GX85; on the corpus (`--ignored`), the 23 files of the 21 corpus cameras the file lists get their presets (the 5D Mark III's DNG and the OM-1 Mark II's ORF among them) and the others none.
-   - Files: `crates/plugin/src/image.rs`, `crates/raw/src/lib.rs`, `crates/raw/src/white_balance_presets.rs`, `crates/engine/src/raw.rs`, the tests that build a `Camera`.
-   - Out of scope: the operation's fallback, the tool.
+3. **The presets in the image context** (built): `apertrust_plugin::WhiteBalancePreset` and `Camera::white_balance_presets: Arc<[WhiteBalancePreset]>`, empty by default and where serde finds none, copied entry for entry by `apertrust-engine::raw::image_context`, every `Camera` built in tests given it; a test holds the copy.
 4. **The operation's fallback.**
    - Deliver `apertrust_color::as_shot_multipliers` taking the camera's first preset entry, used for a raw with no usable as-shot multipliers and no colour matrix before 2, 1, 1.5 (`_find_coeffs`), the operation's `defaults` and the tool's `as_shot_coefficients` passing `white_balance_presets`' first entry. Also: the tool's `daylight` doc comment corrected (darktable's own 1, 1, 1); `docs/ports/temperature.md`'s deliberate difference "No camera white balance presets" removed and its Defaults step 1 made exact.
    - Tests: W13.

@@ -148,6 +148,7 @@ fn it_is_counted_over_the_declared_image_only_where_an_instance_reads_it() {
             highlight_preservation: 0.0,
             focal_length: 0.0,
             crop_factor: 0.0,
+            white_balance_presets: [].into(),
             orientation: 0,
         }),
         ..ImageContext::full(1990, 390)

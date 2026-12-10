@@ -66,6 +66,7 @@ fn images() -> Vec<ImageContext> {
         highlight_preservation: 0.0,
         focal_length: 0.0,
         crop_factor: 0.0,
+        white_balance_presets: [].into(),
         orientation: 0,
     };
     let bayer = Pattern {
