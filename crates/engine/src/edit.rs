@@ -75,15 +75,16 @@ pub enum EditError {
         source: ControlError,
     },
     /// An option of the choice that this photo does not list (decision 30), as
-    /// demosaic's other sensor's methods: only an edit from another photo holds one.
+    /// demosaic's other sensor's methods: only an edit from another photo holds one. Or,
+    /// `control` a preset row's id, an option of a row whose photo lists options that this
+    /// photo does not list (decision 27).
     #[error("{tool}.{control}: this photo does not list {option}")]
     NotListed {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         tool: Id,
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         control: Id,
-        #[serde(deserialize_with = "apertrust_base::wire::id")]
-        option: Id,
+        option: String,
     },
     #[error("{tool} has no preset row {preset}")]
     UnknownPreset {
@@ -105,19 +106,18 @@ pub enum EditError {
         tool: Id,
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         preset: Id,
-        #[serde(deserialize_with = "apertrust_base::wire::id")]
-        option: Id,
+        option: String,
     },
-    /// The tool's own fault, never the user's: its preset panicked for `option`, gave a
-    /// value its control cannot take, or gave none for a control the row writes.
+    /// The tool's own fault, never the user's: its preset or its listing panicked for
+    /// `option`, or it gave a value its control cannot take, wrote nothing, or wrote a
+    /// control the row does not name.
     #[error("{tool}.{preset}: {option} failed: {message}")]
     PresetFailed {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         tool: Id,
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         preset: Id,
-        #[serde(deserialize_with = "apertrust_base::wire::id")]
-        option: Id,
+        option: String,
         message: String,
     },
     /// A tool's colour picker's pick (decision 79) the tool got wrong: a write of a
@@ -389,14 +389,16 @@ impl Edit {
         Ok(())
     }
 
-    /// Applies `option` of the tool's preset row `preset` on `image` (decision 2): each
-    /// control the row writes takes the option's value for the photo and is kept, since
-    /// choosing an option is the user's own action, and the tool's other controls stay
-    /// as they are. An option the photo cannot have, or the row lacks, is refused, and so
-    /// is one whose tool fails, giving values its controls refuse, a choice's option the
-    /// photo does not list (decision 30), or panicking: every value is checked before any
-    /// is set, so a refused option changes nothing. Applied, it turns a tool that is off
-    /// on (decisions 32 and 115). A row that declares it
+    /// Applies `option` of the tool's preset row `preset` on `image` (decision 2), one of
+    /// the row's own or one the photo lists (decision 27): each control the option writes,
+    /// some or all of the row's, takes its value for the photo and is kept, since choosing
+    /// an option is the user's own action, and the tool's other controls stay as they are.
+    /// An option the photo cannot have, or the row lacks, is refused, a listing row's
+    /// [`EditError::NotListed`] for an id the photo does not list, and so is one whose tool
+    /// fails, writing nothing, a control the row does not name or a value its control
+    /// refuses, a choice's option the photo does not list (decision 30), or panicking:
+    /// every value is checked before any is set, so a refused option changes nothing.
+    /// Applied, it turns a tool that is off on (decisions 32 and 115). A row that declares it
     /// ([`PresetRow::follows`](apertrust_tools::PresetRow::follows)) then takes the tool's
     /// follow writes for each control whose value the option changed, in the same change,
     /// as after a control is set ([`Self::follow`]); one that fails refuses the option
@@ -431,39 +433,54 @@ impl Edit {
                 tool: id,
                 preset: preset.to_owned(),
             })?;
-        let option = row
-            .options
-            .iter()
-            .copied()
-            .find(|candidate| *candidate == option)
-            .ok_or_else(|| EditError::UnknownOption {
-                tool: id,
-                preset: row.id,
-                option: option.to_owned(),
-            })?;
         let failed = |message: String| EditError::PresetFailed {
             tool: id,
             preset: row.id,
-            option,
+            option: option.to_owned(),
             message,
         };
-        // A tool's code may panic, as its binding is guarded against: the option is
-        // refused, never the photo.
+        if !row.options.contains(&option) {
+            if !row.listed {
+                return Err(EditError::UnknownOption {
+                    tool: id,
+                    preset: row.id,
+                    option: option.to_owned(),
+                });
+            }
+            // A tool's code may panic, as its binding is guarded against: the option is
+            // refused, never the photo.
+            let listed = catch_unwind(AssertUnwindSafe(|| {
+                tool.listed(row.id, &self.every(tool, image), image)
+            }))
+            .map_err(|panic| failed(panic_message(panic.as_ref())))?;
+            if !listed.iter().any(|listed| listed.id == option) {
+                return Err(EditError::NotListed {
+                    tool: id,
+                    control: row.id,
+                    option: option.to_owned(),
+                });
+            }
+        }
         let given = catch_unwind(AssertUnwindSafe(|| {
             (tool.preset(row.id, option, image))
                 .or_else(|| tool.recall(row.id, option, memory, image))
         }))
         .map_err(|panic| failed(panic_message(panic.as_ref())))?
-        .ok_or(EditError::Unavailable {
+        .ok_or_else(|| EditError::Unavailable {
             tool: id,
             preset: row.id,
-            option,
+            option: option.to_owned(),
         })?;
+        if given.is_empty() {
+            return Err(failed("it writes nothing".to_owned()));
+        }
         let mut checked = Vec::with_capacity(row.controls.len());
-        for &control in row.controls {
-            let value = given
-                .get(control)
-                .ok_or_else(|| failed(format!("no value for {control}")))?;
+        for (control, value) in given.iter() {
+            if !row.controls.contains(&control) {
+                return Err(failed(format!(
+                    "it writes {control}, which the row does not"
+                )));
+            }
             let (_, found) = find_control(tool, control)?;
             found
                 .check(value)
@@ -476,6 +493,7 @@ impl Edit {
             checked.push((control, value.clone()));
         }
         let before = row.follows.then(|| self.clone());
+        let written: Vec<&str> = checked.iter().map(|&(control, _)| control).collect();
         let values = self.tools.entry(id.to_owned()).or_default();
         for (control, value) in checked {
             values.set(control, value);
@@ -483,7 +501,7 @@ impl Edit {
         }
         self.switch_on(tool);
         match before {
-            Some(before) => self.follow(&before, tool, row.controls, image),
+            Some(before) => self.follow(&before, tool, &written, image),
             None => Ok(()),
         }
     }
@@ -1069,7 +1087,7 @@ impl Edit {
                 return Err(EditError::NotListed {
                     tool: id,
                     control: control.id,
-                    option,
+                    option: option.to_owned(),
                 });
             }
             set.set(control.id, value);
@@ -1293,7 +1311,7 @@ fn checked(
         Some(option) => Err(EditError::NotListed {
             tool: id,
             control: control.id,
-            option,
+            option: option.to_owned(),
         }),
         None => Ok(()),
     }

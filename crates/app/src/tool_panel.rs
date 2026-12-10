@@ -137,11 +137,12 @@ pub enum Change {
         action: &'static str,
         values: Controls,
     },
-    /// An option of a preset row, setting the controls it writes: `ApplyPreset`.
+    /// An option of a preset row, its own or one the photo lists, setting the controls it
+    /// writes: `ApplyPreset`.
     ApplyPreset {
         tool: &'static str,
         preset: &'static str,
-        option: &'static str,
+        option: String,
     },
     /// Text typed in a preset row that takes it ([`apertrust_tools::PresetRow::typed`]),
     /// that is no enabled option's words: the app sends what the tool parses it into as one

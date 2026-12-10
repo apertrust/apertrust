@@ -507,6 +507,13 @@ pub fn preset_option(tool: &str, preset: &str, option: &str) -> String {
     format!("tool-{tool}-preset-{preset}-option-{option}")
 }
 
+/// A label of an option the photo lists in a preset row, one of the tool's messages
+/// ([`crate::ListedLabel::Message`]): `tool-<tool>-preset-<preset>-listed-<id>`. The tool
+/// gives the ids as it lists the options, so [`of`] cannot name them.
+pub fn preset_listed(tool: &str, preset: &str, id: &str) -> String {
+    format!("tool-{tool}-preset-{preset}-listed-{id}")
+}
+
 /// Why a preset row refused the text typed in it, one of its refusals
 /// ([`crate::PresetRow::typed`]): `tool-<tool>-preset-<preset>-refused-<refusal>`.
 pub fn preset_refusal(tool: &str, preset: &str, refusal: &str) -> String {

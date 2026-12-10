@@ -28,9 +28,10 @@ use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
 use crate::definition::{
     ActionEnd, AdjustDef, ButtonIcon, ChoiceStyle, Control, ControlKind, Coordinate, Curve, End,
-    Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, LineStart, Picker,
-    PickerKind, PresetRow, ProcessingDefinition, Range, Rewrite, Row, Separator, SettingRow,
-    ShortcutDef, Slider, Space, Tab, ToolDefinition, Typed, Unit, View, slider_step,
+    Face, Field, FieldOf, Fields, Followed, Gesture, Group, GroupKind, LineStart, Listed,
+    ListedLabel, Picker, PickerKind, PresetRow, ProcessingDefinition, Range, Rewrite, Row,
+    Separator, SettingRow, ShortcutDef, Slider, Space, Tab, ToolDefinition, Typed, Unit, View,
+    slider_step,
 };
 use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
@@ -69,7 +70,12 @@ use crate::{
 ///   writes its light (decision 2): `untouched`, their defaults for the photo, so it
 ///   matches after a reset; `grainy`, coarse grain at 50 %; and `camera`, the brightness
 ///   the camera's exposure bias asks for, without grain, which only a photo that records
-///   a bias can have;
+///   a bias can have. A photo that records its ISO lists three more after them, as
+///   darktable's denoise (profiled) lists its automatic entry and the camera's profiles
+///   (decision 27): `auto`, labelled with the tool's message `iso` and the ISO the
+///   brightness makes of the photo's, which writes grain alone, the ISO over 100, the
+///   others keeping their values; and `profile-0` and `profile-1`, labelled as given, "Fine
+///   (ISO 400)" and "Coarse (ISO 3200)", writing fine grain at 10 % and coarse at 40 %;
 /// - `pair`, a lossless view of grain and bias, as White balance's hue and chroma are a
 ///   second view of its light (decision 2): their `sum`, from 0 to 200 %, and their
 ///   `difference`, grain less bias, from −100 to 100 %. Its inverse halves their sum and
@@ -213,6 +219,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         follows: false,
         typed: &[],
         custom: false,
+        listed: true,
     }],
     views: &[View {
         id: "pair",
@@ -293,6 +300,14 @@ const BIASED: u32 = 1;
 
 /// `size`'s coarse option.
 const COARSE: u32 = 2;
+
+/// `look`'s options a photo that records its ISO lists, after its own: each id, and what
+/// it writes, grain and size, or grain alone where `None`.
+const LISTED: [(&str, f32, Option<u32>); 3] = [
+    ("auto", 0.0, None),
+    ("profile-0", 10.0, Some(0)),
+    ("profile-1", 40.0, Some(COARSE)),
+];
 
 impl ProcessingTool for Sample {
     fn definition(&self) -> &'static ProcessingDefinition {
@@ -417,6 +432,19 @@ impl ProcessingTool for Sample {
 
     fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
         let row = DEFINITION.preset(preset)?;
+        if let Some(&(_, grain, size)) = LISTED.iter().find(|(id, ..)| *id == option) {
+            let iso = image.camera.as_ref()?.iso;
+            if iso <= 0.0 {
+                return None;
+            }
+            let mut values = Controls::new();
+            let grain = size.map_or((iso / 100.0).min(100.0), |_| grain);
+            values.set("grain", ControlValue::Number(grain));
+            if let Some(size) = size {
+                values.set("size", ControlValue::Choice(size));
+            }
+            return Some(values);
+        }
         let defaults = self.defaults(image);
         let mut values = Controls::new();
         for &control in row.controls {
@@ -438,6 +466,31 @@ impl ProcessingTool for Sample {
             _ => return None,
         }
         Some(values)
+    }
+
+    /// On a photo that records its ISO, `auto`, labelled with the ISO the brightness makes
+    /// of it, as darktable's automatic entry names the ISO its compensation raises, and
+    /// the two profiles by their names.
+    fn listed(&self, preset: &str, values: &Controls, image: &ImageContext) -> Vec<Listed> {
+        let iso = image.camera.as_ref().map_or(0.0, |camera| camera.iso);
+        if preset != "look" || iso <= 0.0 {
+            return Vec::new();
+        }
+        let made = (iso * values.number("brightness").exp2()).round() as i64;
+        let label = |id: &str| match id {
+            "auto" => ListedLabel::Message {
+                id: "iso",
+                args: vec![("iso", made)],
+            },
+            "profile-0" => ListedLabel::Text("Fine (ISO 400)".to_owned()),
+            _ => ListedLabel::Text("Coarse (ISO 3200)".to_owned()),
+        };
+        (LISTED.iter())
+            .map(|&(id, ..)| Listed {
+                id: id.to_owned(),
+                label: label(id),
+            })
+            .collect()
     }
 
     fn view(&self, view: &str, values: &Controls, _: &ImageContext) -> Option<Vec<f32>> {
@@ -575,6 +628,7 @@ static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
         follows: true,
         typed: &["number"],
         custom: true,
+        listed: false,
     }],
     ..DEFINITION
 };

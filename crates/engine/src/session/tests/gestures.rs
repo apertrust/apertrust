@@ -45,8 +45,10 @@ fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() 
     let settings = |values: &Values| {
         let tool = &values.tools[0];
         let row = tool.presets.iter().find(|p| p.preset == "settings");
+        // White balance's matches are its own options, `SETTINGS`'.
+        let matching = row.unwrap().matching.as_deref();
         (
-            row.unwrap().matching,
+            matching.and_then(|m| white_balance::SETTINGS.iter().copied().find(|o| *o == m)),
             control(values, "temperature", "preset").value.clone(),
             control(values, "temperature", "preset").mark,
         )
@@ -154,7 +156,7 @@ fn white_balance_s_user_modified_writes_back_the_coefficients_the_session_rememb
         control(values(&events), "temperature", "preset").value,
         user
     );
-    assert_eq!(settings(values(&events)).matching, Some("user"));
+    assert_eq!(settings(values(&events)).matching.as_deref(), Some("user"));
 
     // Reopened with those coefficients, user modified gives them, the photo's own.
     driven.open(&scratch("white-balance-user-other"));
@@ -739,7 +741,7 @@ fn another_change_ends_a_gesture_as_completed_but_a_resize_does_not() {
 /// reports the cancel saved.
 #[test]
 fn a_cancelled_drag_of_white_balance_s_temperature_leaves_the_photo_untouched() {
-    use apertrust_tools::processing::white_balance::WhiteBalance;
+    use apertrust_tools::processing::white_balance::{self, WhiteBalance};
     let path = scratch("cancel-white-balance");
     let sidecar = sidecar::path_for(&path);
     let mut driven = Driven::new(&[&WhiteBalance]);
@@ -753,8 +755,9 @@ fn a_cancelled_drag_of_white_balance_s_temperature_leaves_the_photo_untouched() 
     let settings = |values: &Values| {
         let tool = &values.tools[0];
         let row = tool.presets.iter().find(|p| p.preset == "settings");
+        let matching = row.unwrap().matching.as_deref();
         (
-            row.unwrap().matching,
+            matching.and_then(|m| white_balance::SETTINGS.iter().copied().find(|o| *o == m)),
             control(values, "temperature", "preset").mark,
         )
     };

@@ -598,7 +598,7 @@ fn w5_holds(image: &ImageContext) {
             every.set(control, value.clone());
         }
         let matching = WhiteBalance.matching(SETTINGS_ROW, &every, image);
-        assert_eq!(matching, Some(option), "{option}");
+        assert_eq!(matching.as_deref(), Some(option), "{option}");
     }
     for option in ["spot", "user"] {
         assert_eq!(WhiteBalance.preset(SETTINGS_ROW, option, image), None);
@@ -632,19 +632,25 @@ fn w5_holds(image: &ImageContext) {
         "as_shot"
     };
     assert_eq!(
-        WhiteBalance.matching(SETTINGS_ROW, &defaults, image),
+        WhiteBalance
+            .matching(SETTINGS_ROW, &defaults, image)
+            .as_deref(),
         Some(untouched)
     );
     let mut moved = defaults.clone();
     moved.set("red", number(as_shot[0] + 0.01));
     assert_eq!(
-        WhiteBalance.matching(SETTINGS_ROW, &moved, image),
+        WhiteBalance
+            .matching(SETTINGS_ROW, &moved, image)
+            .as_deref(),
         Some("user")
     );
     // Within darktable's 1e-5 the as-shot coefficients still read as such.
     moved.set("red", number(as_shot[0] + 5e-6));
     assert_eq!(
-        WhiteBalance.matching(SETTINGS_ROW, &moved, image),
+        WhiteBalance
+            .matching(SETTINGS_ROW, &moved, image)
+            .as_deref(),
         Some(untouched)
     );
 }

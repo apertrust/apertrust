@@ -257,8 +257,8 @@ fn a_choice_reports_the_options_its_photo_lists_and_refuses_any_other() {
             [SessionError::Edit(EditError::NotListed {
                 tool: "sample",
                 control: "method",
-                option: "camera",
-            })]
+                option,
+            })] if option == "camera"
         ),
         "{events:?}"
     );
@@ -339,10 +339,7 @@ fn a_choice_whose_photo_lists_only_the_option_it_holds_is_unavailable() {
     assert!(
         matches!(
             failures(&events)[..],
-            [SessionError::Edit(EditError::NotListed {
-                option: "two",
-                ..
-            })]
+            [SessionError::Edit(EditError::NotListed { option, .. })] if option == "two"
         ),
         "{events:?}"
     );
@@ -868,7 +865,7 @@ fn an_availability_that_panics_keeps_the_photo_s_defaults_and_shows_the_controls
         let level = state("level");
         assert_eq!(level.value, ControlValue::Number(84.0));
         assert_eq!(level.default, ControlValue::Number(84.0));
-        assert_eq!(tool.presets[0].matching, Some("photo"));
+        assert_eq!(tool.presets[0].matching.as_deref(), Some("photo"));
         assert!(tool.edited);
         let edited: Vec<&str> = tool
             .controls
@@ -1281,7 +1278,7 @@ fn a_preset_row_reports_its_own_custom_where_no_option_matches() {
         option: "coarse".to_owned(),
     }]);
     let row = look(&events);
-    assert_eq!(row.matching, Some("coarse"));
+    assert_eq!(row.matching.as_deref(), Some("coarse"));
     assert_eq!(row.custom, None);
     remove(&path);
 }

@@ -1041,8 +1041,9 @@ impl Mirror {
 /// Every tool's controls at its definition's defaults, as the Tools panel draws them with
 /// no photo open: none can change anything, none is marked, no preset row's option can be
 /// applied, and a choice lists every option. A preset row reads the option the defaults
-/// match and a view's coordinates are the tool's view of them, both on the no-photo
-/// image ([`PhotoState::image`]); a row whose tool cannot say reads Custom, and a view
+/// match, and lists what the tool lists for them, and a view's coordinates are the tool's
+/// view of them, all on the no-photo image ([`PhotoState::image`]); a row whose tool
+/// cannot say reads Custom, listing nothing, and a view
 /// whose tool cannot is left out, as the session leaves it out; a readout is the tool's
 /// for the defaults on that image, none where it cannot say. Whether each control's
 /// row shows, and a value after its label, are the tool's on that image too (decision
@@ -1072,14 +1073,20 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
         let presets = definition
             .preset_rows
             .iter()
-            .map(|row| PresetState {
-                preset: row.id,
-                matching: catch_unwind(AssertUnwindSafe(|| {
-                    tool.matching(row.id, &defaults, &image)
+            .map(|row| {
+                let (matching, listed) = catch_unwind(AssertUnwindSafe(|| {
+                    let listed = row.listed.then(|| tool.listed(row.id, &defaults, &image));
+                    let matching = tool.matching(row.id, &defaults, &image);
+                    (matching, listed.unwrap_or_default())
                 }))
-                .unwrap_or_default(),
-                available: Vec::new(),
-                custom: None,
+                .unwrap_or_default();
+                PresetState {
+                    preset: row.id,
+                    matching,
+                    available: Vec::new(),
+                    listed,
+                    custom: None,
+                }
             })
             .collect();
         let mut views = Vec::new();

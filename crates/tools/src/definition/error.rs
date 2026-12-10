@@ -165,7 +165,9 @@ pub enum DefinitionError {
     SettingCondition(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a preset row is called {0}, as a control or another preset row is")]
     DuplicatePreset(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("the preset row {0}: its options are missing, repeated or not snake_case")]
+    #[error(
+        "the preset row {0}: its options are missing, with none listed, repeated or not snake_case"
+    )]
     PresetOptions(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the preset row {0} writes no control, one twice or one the tool lacks")]
     PresetControls(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),

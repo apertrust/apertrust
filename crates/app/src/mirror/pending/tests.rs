@@ -235,3 +235,42 @@ fn a_controls_pending_shows_its_values_together() {
     let shown = values(&state);
     assert_eq!((shown.number("cx"), shown.number("cw")), (60.0, 10.0));
 }
+
+/// A pending change shows the preset rows as the session will report them (decision 27):
+/// Sample's look on a photo of ISO 1600, its automatic entry relabelled with the ISO a
+/// brightness of 1 EV makes, its ids as they were, and matched once the grain is the
+/// entry's.
+#[test]
+fn a_pending_change_shows_a_preset_row_s_listed_options_and_match_for_the_values_shown() {
+    use apertrust_engine::session::{Listed, ListedLabel};
+    use apertrust_tools::testing::Sample;
+    let mut image = testing::image();
+    image.camera.as_mut().expect("a raw's").iso = 1600.0;
+    let mut state = untouched(&Sample);
+    state.presets[0].listed = Sample.listed("look", &values(&state), &image);
+    let brighter = Pending::Control {
+        tool: "sample",
+        control: "brightness",
+        value: ControlValue::Number(1.0),
+    };
+    brighter.show(&Sample, &mut state, &image);
+    let look = &state.presets[0];
+    let auto = Listed {
+        id: "auto".to_owned(),
+        label: ListedLabel::Message {
+            id: "iso",
+            args: vec![("iso", 3200)],
+        },
+    };
+    assert_eq!(look.listed[0], auto);
+    let ids: Vec<&str> = look.listed.iter().map(|l| l.id.as_str()).collect();
+    assert_eq!(ids, ["auto", "profile-0", "profile-1"]);
+    assert_eq!(look.matching, None);
+    let grain = Pending::Control {
+        tool: "sample",
+        control: "grain",
+        value: ControlValue::Number(16.0),
+    };
+    grain.show(&Sample, &mut state, &image);
+    assert_eq!(state.presets[0].matching.as_deref(), Some("auto"));
+}

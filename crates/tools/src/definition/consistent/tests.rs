@@ -1160,6 +1160,7 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
                 follows: false,
                 typed: &[],
                 custom: false,
+                listed: false,
             }])),
             ..page(with_mode(&all))
         }
@@ -1510,6 +1511,7 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
             follows: false,
             typed: &[],
             custom: false,
+            listed: false,
         }],
         ..PAGE
     };
@@ -1547,6 +1549,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
             follows: false,
             typed: &[],
             custom: false,
+            listed: false,
         };
         with(Box::leak(Box::new([preset])), &[LOOK, AMOUNT])
     };
@@ -1563,6 +1566,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         follows: false,
         typed: &[],
         custom: false,
+        listed: false,
     }];
     assert_eq!(with(presets, &[AMOUNT]), Ok(()));
     // A control in no row of its own shows through a preset row that writes it, once
@@ -1620,6 +1624,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         follows: false,
         typed: &[],
         custom: false,
+        listed: false,
     };
     let twice = Box::leak(Box::new([named("look"), named("look")]));
     assert_eq!(
@@ -1633,6 +1638,42 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
     );
     let words = Box::leak(Box::new([named("Look")]));
     assert_eq!(with(words, &[AMOUNT]), Err(DefinitionError::Id("Look")));
+}
+
+/// A preset row has options of its own or lists the photo's (decision 27), and the
+/// controls it writes need no row of their own, as Denoise's `profile_a` and `profile_b`
+/// show only through its list.
+#[test]
+fn a_preset_row_needs_options_of_its_own_or_listed() {
+    const LOOK: Row = Row::Preset {
+        preset: "look",
+        style: ChoiceStyle::List,
+        end: &[],
+    };
+    let check = |listed: bool| {
+        let preset = PresetRow {
+            id: "look",
+            options: &[],
+            controls: &["amount"],
+            pickers: &[],
+            follows: false,
+            typed: &[],
+            custom: false,
+            listed,
+        };
+        ProcessingDefinition {
+            tool: ToolDefinition {
+                before: &[LOOK],
+                ..PAGE.tool
+            },
+            preset_rows: Box::leak(Box::new([preset])),
+            ..PAGE
+        }
+        .check()
+    };
+    assert_eq!(check(false), Err(DefinitionError::PresetOptions("look")));
+    // `amount` has no row of its own: the listing row writes it.
+    assert_eq!(check(true), Ok(()));
 }
 
 /// A view of detail and contrast, as their total and their balance.
@@ -1752,6 +1793,7 @@ fn a_coordinate_has_an_id_of_its_own_a_range_and_one_slider_row_at_most() {
                 follows: false,
                 typed: &[],
                 custom: false,
+                listed: false,
             }],
             ..PAGE
         }

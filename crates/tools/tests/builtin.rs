@@ -725,9 +725,9 @@ const LABELLED_WITHOUT: &[(&str, &str)] = &[("temperature.settings", "preset")];
 /// What is wrong with the tool's preset rows on `image` (`docs/engine.md`, Preset rows
 /// and lossless views, Tests): a row with no option a colour raw can have, which a tool
 /// that declares the row and leaves `ProcessingTool::preset` as provided has; an option
-/// missing a value for a control its row writes, or giving one the control cannot take; and
-/// an option `ProcessingTool::matching` does not give back, or one with the same values,
-/// but for the control a row in [`LABELLED_WITHOUT`] names.
+/// that writes nothing, writes a control its row does not name, or gives a value the
+/// control cannot take; and an option `ProcessingTool::matching` does not give back, or
+/// one with the same values, but for the control a row in [`LABELLED_WITHOUT`] names.
 fn preset_problems(tool: &dyn ProcessingTool, image: &ImageContext) -> Vec<String> {
     let definition = tool.definition();
     let colour_raw = image.camera.as_ref().is_some_and(|c| c.cfa.is_some());
@@ -754,11 +754,15 @@ fn preset_problems(tool: &dyn ProcessingTool, image: &ImageContext) -> Vec<Strin
                     .all(|c| other.get(c) == values.get(c))
             };
             let mut holding = tool.defaults(image);
-            for &control in row.controls {
-                let Some(value) = values.get(control) else {
-                    problems.push(format!("{name}: {option} gives no {control}"));
+            if values.is_empty() {
+                problems.push(format!("{name}: {option} writes nothing"));
+            }
+            // Some or all of the row's controls, the others keeping their values.
+            for (control, value) in values.iter() {
+                if !row.controls.contains(&control) {
+                    problems.push(format!("{name}: {option} writes {control}"));
                     continue;
-                };
+                }
                 if let Some(Err(error)) = definition.control(control).map(|c| c.check(value)) {
                     problems.push(format!("{name}: {option}: {error}"));
                 }
@@ -767,7 +771,7 @@ fn preset_problems(tool: &dyn ProcessingTool, image: &ImageContext) -> Vec<Strin
             let matching = tool.matching(row.id, &holding, image);
             let back = given
                 .iter()
-                .any(|(other, its)| Some(*other) == matching && same(its));
+                .any(|(other, its)| matching.as_deref() == Some(*other) && same(its));
             if !back {
                 problems.push(format!("{name}: {option} reads as {matching:?}"));
             }
@@ -958,6 +962,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
         follows: false,
         typed: &[],
         custom: false,
+        listed: false,
     }],
     views: &[],
     pickers: &[],

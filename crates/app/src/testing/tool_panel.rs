@@ -90,7 +90,7 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         stage: None,
         worked: Vec::new(),
     };
-    state.presets = presets(tool, &state);
+    state.presets = presets(tool, &state, &testing::image());
     report_availability(tool, &mut state);
     report_readouts(tool, &mut state);
     report_worked(tool, &mut state);
@@ -195,9 +195,10 @@ fn pending(change: &Change) -> Option<Pending> {
 }
 
 /// The tool's preset rows while its controls hold what `state` shows, as the
-/// session reports them for the sample photo, which records no exposure bias.
-fn presets(tool: &dyn ProcessingTool, state: &ToolState) -> Vec<PresetState> {
-    let image = testing::image();
+/// session reports them for `image`, by default the sample photo, which records no
+/// exposure bias and no ISO.
+fn presets(tool: &dyn ProcessingTool, state: &ToolState, image: &ImageContext) -> Vec<PresetState> {
+    let image = image.clone();
     let values = values(state);
     tool.definition()
         .preset_rows
@@ -218,6 +219,11 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState) -> Vec<PresetState> {
                         || tool.recall(row.id, option, &memory, &image).is_some()
                 })
                 .collect(),
+            listed: if row.listed {
+                tool.listed(row.id, &values, &image)
+            } else {
+                Vec::new()
+            },
             custom: None,
         })
         .collect()
@@ -274,6 +280,9 @@ pub(crate) struct Panel {
     pub(crate) options: Vec<popup::Entry>,
     /// Whether the photo takes edits; true by default.
     pub(crate) editable: bool,
+    /// The photo's image context, which the session reports the preset rows on and the
+    /// pending display reads; the sample photo by default.
+    pub(crate) image: ImageContext,
 }
 
 pub(crate) fn panel(
@@ -287,7 +296,7 @@ pub(crate) fn panel(
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
             |ui, panel: &mut Panel| {
-                panel.state.presets = presets(panel.tool, &panel.state);
+                panel.state.presets = presets(panel.tool, &panel.state, &panel.image);
                 let groups = |group: &str| panel.groups.get(group).copied().unwrap_or(GROUP_OPEN);
                 // Sample's pickers, and White balance's, which Settings turns on.
                 let pickers = Pickers {
@@ -324,7 +333,7 @@ pub(crate) fn panel(
                         change => pending(change).into_iter().collect(),
                     };
                     for pending in shown {
-                        pending.show(panel.tool, &mut panel.state, &testing::image());
+                        pending.show(panel.tool, &mut panel.state, &panel.image);
                     }
                     match change {
                         Change::Group { group, .. } => {
@@ -332,7 +341,7 @@ pub(crate) fn panel(
                             *open = !*open;
                         }
                         Change::ApplyPreset { preset, option, .. } => {
-                            let image = testing::image();
+                            let image = panel.image.clone();
                             let tool = panel.tool;
                             let memory = tool.remember(
                                 Moment::Opened,
@@ -343,10 +352,9 @@ pub(crate) fn panel(
                             let values = (tool.preset(preset, option, &image))
                                 .or_else(|| tool.recall(preset, option, &memory, &image))
                                 .unwrap();
-                            let row = panel.tool.definition().preset(preset).unwrap();
-                            for control in row.controls {
-                                let value = values.get(control).unwrap().clone();
-                                set(&mut panel.state, control, value, Some(Mark::Kept));
+                            // The controls the option writes, some or all of the row's.
+                            for (control, value) in values.iter() {
+                                set(&mut panel.state, control, value.clone(), Some(Mark::Kept));
                             }
                         }
                         _ => {}
@@ -367,6 +375,7 @@ pub(crate) fn panel(
                 why: None,
                 options: Vec::new(),
                 editable: true,
+                image: testing::image(),
             },
         )
 }
@@ -684,7 +693,7 @@ pub(crate) fn crop(set: &[(&str, f32)]) -> ToolState {
     for control in &mut state.controls {
         control.range = Crop.range(control.control, &values);
     }
-    state.presets = presets(&Crop, &state);
+    state.presets = presets(&Crop, &state, &image);
     let aspect = (state.presets.iter_mut()).find(|preset| preset.preset == ASPECT);
     let aspect = aspect.expect("Crop's Aspect row");
     aspect.matching = Crop.matching(ASPECT, &values, &image);

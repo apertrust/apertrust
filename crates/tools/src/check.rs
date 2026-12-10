@@ -532,7 +532,8 @@ pub fn sweep(
 /// and step must be the definition's; in every state its range must hold inside the
 /// definition's, hold its default, stay where it is whatever its own value, and stay the
 /// definition's for a control a lossless view covers; one [`clamp`] pass must bring every
-/// number inside; and no preset option written over the defaults may need one.
+/// number inside; and no preset option, its own or one the photo lists, written over the
+/// defaults may need one.
 fn range_problems(
     tool: &dyn ProcessingTool,
     image: &ImageContext,
@@ -615,8 +616,12 @@ fn range_problems(
         }
     }
     for row in definition.preset_rows {
-        for &option in row.options {
-            let Some(written) = tool.preset(row.id, option, image) else {
+        let listed = (row.listed.then(|| tool.listed(row.id, defaults, image)))
+            .into_iter()
+            .flatten()
+            .map(|listed| listed.id);
+        for option in row.options.iter().map(|&own| own.to_owned()).chain(listed) {
+            let Some(written) = tool.preset(row.id, &option, image) else {
                 continue;
             };
             let mut every = defaults.clone();

@@ -2592,7 +2592,10 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     };
     let settings = |values: &Values| {
         let value = control(values, "temperature", "preset").value.clone();
-        (row(values).matching, value)
+        // White balance's matches are its own options, `SETTINGS`'.
+        let matching = row(values).matching;
+        let matching = matching.and_then(|m| SETTINGS.iter().copied().find(|o| *o == m));
+        (matching, value)
     };
     // What the file holds of `preset`, once the writer is done.
     let saved = |driven: &Driven| {

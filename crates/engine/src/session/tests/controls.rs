@@ -327,7 +327,7 @@ fn a_preset_s_option_sets_its_controls_as_one_change_each_kept_and_leaves_the_re
     let untouched = frame(&driven.gpu, &opened);
     // The synthetic raw records no exposure bias, so it cannot have the camera's look.
     let state = look(values(&opened));
-    assert_eq!(state.matching, Some("untouched"));
+    assert_eq!(state.matching.as_deref(), Some("untouched"));
     assert_eq!(state.available, ["untouched", "grainy"]);
 
     // Controls the look does not write: one set, one released.
@@ -365,7 +365,7 @@ fn a_preset_s_option_sets_its_controls_as_one_change_each_kept_and_leaves_the_re
         (&bias.value, bias.mark),
         (&ControlValue::Number(30.0), None)
     );
-    assert_eq!(look(applied).matching, Some("grainy"));
+    assert_eq!(look(applied).matching.as_deref(), Some("grainy"));
     // One change: it renders what its bindings derive, and saves once.
     let scale = Base::new(OPERATIONS, &testing::image()).float("grain", "scale");
     let grain = [
@@ -389,7 +389,7 @@ fn a_preset_s_option_sets_its_controls_as_one_change_each_kept_and_leaves_the_re
     // Back to the defaults, kept: the photo as first shown.
     let events = driven.run([apply("untouched")]);
     assert!(frame(&driven.gpu, &events) == untouched);
-    assert_eq!(look(values(&events)).matching, Some("untouched"));
+    assert_eq!(look(values(&events)).matching.as_deref(), Some("untouched"));
     remove(&path);
 }
 
@@ -416,14 +416,12 @@ fn a_preset_s_option_the_photo_cannot_have_or_the_row_lacks_is_refused() {
         matches!(
             failures[..],
             [
-                SessionError::Edit(EditError::Unavailable {
-                    option: "camera",
-                    ..
-                }),
-                SessionError::Edit(EditError::UnknownOption { .. }),
+                SessionError::Edit(EditError::Unavailable { option, .. }),
+                // The look lists options per photo: one neither its own nor listed.
+                SessionError::Edit(EditError::NotListed { option: film, .. }),
                 SessionError::Edit(EditError::UnknownPreset { .. }),
                 SessionError::Edit(EditError::UnknownTool(_)),
-            ]
+            ] if option == "camera" && film == "film"
         ),
         "{failures:?}"
     );
@@ -891,6 +889,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
         follows: false,
         typed: &[],
         custom: false,
+        listed: false,
     }],
     views: &[View {
         id: "scaled",
@@ -939,6 +938,7 @@ fn a_preset_row_whose_tool_panics_reads_custom_and_refuses_its_options() {
         preset: "look",
         matching: None,
         available: Vec::new(),
+        listed: Vec::new(),
         custom: None,
     };
     assert_eq!(brittle.presets, [state]);
@@ -956,9 +956,9 @@ fn a_preset_row_whose_tool_panics_reads_custom_and_refuses_its_options() {
             [SessionError::Edit(EditError::PresetFailed {
                 tool: "brittle",
                 preset: "look",
-                option: "full",
+                option,
                 message,
-            })] if message == "a bug in the look"
+            })] if option == "full" && message == "a bug in the look"
         ),
         "{events:?}"
     );

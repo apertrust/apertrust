@@ -214,7 +214,9 @@ fn the_label_reads_the_coefficients_as_written() {
     let defaults = WhiteBalance.defaults(&image);
     assert_eq!(defaults.get("red"), Some(&ControlValue::Number(8.0)));
     assert_eq!(
-        WhiteBalance.matching(SETTINGS_ROW, &defaults, &image),
+        WhiteBalance
+            .matching(SETTINGS_ROW, &defaults, &image)
+            .as_deref(),
         Some("d65_late")
     );
     let as_shot = WhiteBalance
@@ -365,14 +367,18 @@ fn settings_reads_from_image_area_while_preset_holds_it_whatever_the_coefficient
     let image = crate::testing::image();
     let picked = picked_values(&image, [0.2, 0.4, 0.3]);
     assert_eq!(
-        WhiteBalance.matching(SETTINGS_ROW, &picked, &image),
+        WhiteBalance
+            .matching(SETTINGS_ROW, &picked, &image)
+            .as_deref(),
         Some("spot")
     );
     // The as-shot coefficients under from image area still read from image area.
     let mut as_shot = WhiteBalance.defaults(&image);
     as_shot.set("preset", ControlValue::Choice(SPOT));
     assert_eq!(
-        WhiteBalance.matching(SETTINGS_ROW, &as_shot, &image),
+        WhiteBalance
+            .matching(SETTINGS_ROW, &as_shot, &image)
+            .as_deref(),
         Some("spot")
     );
 }

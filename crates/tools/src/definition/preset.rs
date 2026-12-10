@@ -16,6 +16,7 @@
 
 //! Rows that store nothing: preset rows and a lossless view's coordinates.
 
+use apertrust_base::wire::Id;
 use serde::{Deserialize, Serialize};
 
 #[cfg(doc)]
@@ -53,16 +54,22 @@ pub enum Space {
 /// writes its light (decision 2). Nothing is stored under it: the tool gives each
 /// option's values for a photo ([`crate::ProcessingTool::preset`]) and says which option
 /// the values hold ([`crate::ProcessingTool::matching`]), and the session applies one as
-/// one change.
+/// one change. Its options are its own, the same on every photo, then, where it declares
+/// [`Self::listed`], those the photo lists after them (decision 27).
 #[derive(Debug)]
 pub struct PresetRow {
     /// snake_case ASCII and permanent, as a control's, and unique among the tool's
     /// controls and preset rows.
     pub id: &'static str,
-    /// Option ids, snake_case, in the row's order.
+    /// Option ids, snake_case, in the row's order; none for a row whose options the photo
+    /// lists alone.
     pub options: &'static [&'static str],
-    /// The controls every option writes.
+    /// The controls its options write, each option some or all of them.
     pub controls: &'static [&'static str],
+    /// Whether the photo lists options after its own ([`crate::ProcessingTool::listed`]),
+    /// as darktable's denoise (profiled) lists its automatic entry and the camera's noise
+    /// profiles, and its white balance the camera's presets (decision 27).
+    pub listed: bool,
     /// The options that turn a picker of [`ProcessingDefinition::pickers`] on instead of writing
     /// values, each an option of the row and a picker's id, as White balance's Settings'
     /// from image area turns its `spot` picker on, as darktable's `_preset_tune_callback`
@@ -88,6 +95,36 @@ pub struct PresetRow {
     /// the values ([`crate::ProcessingTool::custom`], `tool-<tool>-preset-<preset>-custom`)
     /// in place of the shared "Custom", as Crop's Aspect shows a typed ratio, "7:5  1.40".
     pub custom: bool,
+}
+
+/// An option a photo lists in a preset row after the row's own
+/// ([`crate::ProcessingTool::listed`], decision 27): Denoise (profiled)'s automatic
+/// entry, "found ISO 1600", or one of the camera's noise profiles by its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Listed {
+    /// The option on this photo alone, which [`crate::ProcessingTool::preset`] takes and
+    /// [`crate::ProcessingTool::matching`] may give: never stored in an edit, where the
+    /// controls it writes are, so it may be the entry's position or its name. The same
+    /// whatever the tool's values, which only its label may follow.
+    pub id: String,
+    pub label: ListedLabel,
+}
+
+/// What a listed option shows ([`Listed::label`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ListedLabel {
+    /// Shown as given and never translated, as darktable shows a noise profile's name
+    /// from its data.
+    Text(String),
+    /// One of the tool's messages, `tool-<tool>-preset-<preset>-listed-<id>`
+    /// ([`crate::messages::preset_listed`]), translated, its arguments whole numbers each
+    /// named in it and written in the language's numbers, as "found ISO { $iso }".
+    Message {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        id: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id::pairs")]
+        args: Vec<(Id, i64)>,
+    },
 }
 
 /// Why a tool refused the text typed in a preset row ([`crate::ProcessingTool::typed`]):

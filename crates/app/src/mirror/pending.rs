@@ -23,7 +23,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_engine::session::{ControlState, ControlValue, CoordinateState, Mark, ToolState};
 use apertrust_plugin::ImageContext;
-use apertrust_tools::{Controls, ProcessingDefinition, ProcessingTool, View, check};
+use apertrust_tools::{Controls, PresetRow, ProcessingDefinition, ProcessingTool, View, check};
 
 /// A change the app has sent the session and no values report includes yet, which the app
 /// shows in its mirror until one does, so a slider never jumps back (decision 17).
@@ -99,7 +99,9 @@ impl Pending {
     /// is drawn disabled at once, its value kept ([`follow_availability`]); and so does a
     /// number's range, through the tool's pure `range`, a value the moved range leaves
     /// outside shown clamped, as the session will store it (decision 30,
-    /// [`follow_ranges`]).
+    /// [`follow_ranges`]); and so do each preset row's matching option and the options the
+    /// photo lists, with their labels, through the tool's pure `matching` and `listed`
+    /// (decision 27, [`follow_presets`]).
     pub fn show(&self, tool: &dyn ProcessingTool, state: &mut ToolState, image: &ImageContext) {
         // The stage the session reports for a tool that reads one, as it hands it.
         let image = &*image.with_stage(state.stage);
@@ -160,6 +162,7 @@ impl Pending {
         coordinate_marks(definition, state);
         follow_availability(tool, state, &before, image);
         follow_warnings(tool, state, &before, image);
+        follow_presets(tool, state, &before, image);
         state.edited = edited(state);
     }
 }
@@ -300,6 +303,68 @@ fn follow_warnings(
             if let Some(shown) = state.warnings.iter_mut().find(|shown| shown.id == id) {
                 shown.on = on;
             }
+        }
+    }
+}
+
+/// Shows each preset row's matching option and the options the photo lists, with their
+/// labels, as the session will report them now that the values `state` shows have moved
+/// from `before` (decision 27): where the tool's `matching` or `listed` answers otherwise
+/// for them than for `before`, the new answer, as a label following a control does, a
+/// match that moves taking its row's own Custom words with it (`custom`), and Custom's
+/// words following the values while no option matches; every other as the session
+/// reported it. A tool whose `matching`, `listed` or `custom` panics leaves
+/// its rows as reported.
+fn follow_presets(
+    tool: &dyn ProcessingTool,
+    state: &mut ToolState,
+    before: &Controls,
+    image: &ImageContext,
+) {
+    let after = values(state);
+    if after == *before {
+        return;
+    }
+    let listed = |row: &PresetRow, values: &Controls| {
+        if row.listed {
+            tool.listed(row.id, values, image)
+        } else {
+            Vec::new()
+        }
+    };
+    let moved = catch_unwind(AssertUnwindSafe(|| {
+        let rows = tool.definition().preset_rows.iter();
+        let moved = rows.map(|row| {
+            let matching = tool.matching(row.id, &after, image);
+            let moved = matching != tool.matching(row.id, before, image);
+            // A row that says its own Custom, where no option matches, as the session does.
+            let custom = (row.custom && matching.is_none())
+                .then(|| tool.custom(row.id, &after, image))
+                .flatten()
+                .map(|args| (args.into_iter()).map(|(name, value)| (name.to_owned(), value)));
+            let custom = custom.map(Iterator::collect);
+            let now = listed(row, &after);
+            let relabelled = now != listed(row, before);
+            // Custom's words follow the values while no option matches, though the match
+            // stays Custom.
+            let matched = (moved || matching.is_none()).then_some((matching, custom));
+            (row.id, matched, relabelled.then_some(now))
+        });
+        moved.collect::<Vec<_>>()
+    }));
+    let Ok(moved) = moved else {
+        return;
+    };
+    for (id, matching, listed) in moved {
+        let Some(shown) = state.presets.iter_mut().find(|shown| shown.preset == id) else {
+            continue;
+        };
+        if let Some((matching, custom)) = matching {
+            shown.matching = matching;
+            shown.custom = custom;
+        }
+        if let Some(listed) = listed {
+            shown.listed = listed;
         }
     }
 }
