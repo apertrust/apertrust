@@ -16,8 +16,8 @@
 
 //! What the design system's tests and the app's share: [`harness`], with
 //! [`harness_installing`] the one way a test makes an egui_kittest harness, whose snapshots
-//! draw on the one GPU device its test binary opens, and a finger's touches ([`touch`],
-//! [`long_press`], [`tap`]).
+//! draw on the one GPU device its test binary opens, a finger's touches ([`touch`],
+//! [`long_press`], [`tap`]), and a test tool's words ([`set_messages`]).
 //!
 //! egui_kittest's own harness opens a wgpu instance and device for each harness that
 //! renders. Tests run in parallel, and a new Vulkan instance listing its adapters has the
@@ -125,6 +125,14 @@ fn opened(mut setup: WgpuSetup) -> RenderState {
             .remove(wgpu::InstanceFlags::DEBUG);
     }
     egui_kittest::wgpu::create_render_state(setup, RendererOptions::PREDICTABLE)
+}
+
+/// Makes `ctx`'s language `locale`, with `ftl`'s messages over its own: words a test's own
+/// tool has that no locale file holds, as a message with a number in the language's
+/// format.
+pub fn set_messages(ctx: &egui::Context, locale: crate::Locale, ftl: &str) {
+    let translator = Arc::new(crate::Translator::with_messages(locale, ftl));
+    ctx.data_mut(|data| data.insert_temp(crate::translator_id(), translator));
 }
 
 /// A finger's touch at `pos` in `phase`, with the pointer's events egui-winit makes of the

@@ -166,14 +166,14 @@ impl App {
                 option,
             } => {
                 if (tool, preset) == (crop::CROP, crop::ASPECT)
-                    && let Some(terms) = crop::option(option)
+                    && let Some(terms) = crop::option(&option)
                 {
                     crop::remember(&mut self.shell.tool_settings, terms);
                 }
                 let command = Command::ApplyPreset {
                     tool: tool.to_owned(),
                     preset: preset.to_owned(),
-                    option: option.to_owned(),
+                    option,
                 };
                 self.send_edit(command, ctx);
             }

@@ -212,6 +212,16 @@ impl Translator {
         self.locale
     }
 
+    /// `locale`'s translator with `ftl`'s messages over its own, for a test of words no
+    /// locale file holds ([`crate::testing::set_messages`]).
+    #[cfg(feature = "testing")]
+    pub(crate) fn with_messages(locale: Locale, ftl: &str) -> Translator {
+        let mut translator = Translator::new(locale);
+        let resource = FluentResource::try_new(ftl.to_owned()).expect("the test's messages parse");
+        translator.bundle.add_resource_overriding(resource);
+        translator
+    }
+
     /// Whether this locale's own messages have `id`, without falling back to English.
     /// American English's own are British English's with its overlay.
     pub fn has(&self, id: &str) -> bool {

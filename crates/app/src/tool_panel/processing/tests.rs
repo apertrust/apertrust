@@ -936,7 +936,7 @@ fn choosing_an_option_of_a_preset_row_applies_it() {
         [Change::ApplyPreset {
             tool: "sample",
             preset: "look",
-            option: "grainy"
+            option: "grainy".to_owned()
         }]
     );
     // Once the session reports the controls it wrote, the box shows it.
@@ -965,9 +965,116 @@ fn an_option_the_photo_cannot_have_is_drawn_disabled_and_cannot_be_chosen() {
         [Change::ApplyPreset {
             tool: "sample",
             preset: "look",
-            option: "untouched"
+            option: "untouched".to_owned()
         }]
     );
+}
+
+/// The look's automatic entry's words, which no locale file holds, as the panel's
+/// translator is given them: a message with a number.
+const FOUND_ISO: &str = "tool-sample-preset-look-listed-iso = Found ISO { $iso }\n";
+
+/// The look's two profiles, by the names Sample gives them.
+const FINE: &str = "Fine (ISO 400)";
+
+const COARSE: &str = "Coarse (ISO 3200)";
+
+/// Sample's section with its controls holding `state`, on a photo of ISO 12800, which
+/// lists the look's automatic entry and two profiles after its own options (decision 27),
+/// its words in `locale` with the automatic entry's.
+fn listing(state: ToolState, locale: Locale) -> Harness<'static, Panel> {
+    let mut harness = panel(&Sample, state);
+    let camera = harness.state_mut().image.camera.as_mut();
+    camera.expect("a raw's").iso = 12800.0;
+    apertrust_ui::testing::set_messages(&harness.ctx, locale, FOUND_ISO);
+    harness.run();
+    harness
+}
+
+/// The look's list, opened.
+fn open_look(harness: &mut Harness<'static, Panel>) {
+    harness.get_by_role_and_label(Role::ComboBox, LOOK).click();
+    harness.run();
+}
+
+#[test]
+fn a_preset_row_draws_its_listed_entries_after_its_own() {
+    let mut harness = listing(untouched(&Sample), Locale::EnGb);
+    open_look(&mut harness);
+    let order = [UNTOUCHED, GRAINY, CAMERA, "Found ISO 12,800", FINE, COARSE];
+    let tops: Vec<f32> = (order.iter())
+        .map(|words| harness.get_by_label(words).rect().top())
+        .collect();
+    assert!(tops.is_sorted_by(|a, b| a < b), "{order:?} at {tops:?}");
+    // Each listed entry can be chosen, the photo taking edits.
+    assert!(!harness.get_by_label(FINE).accesskit_node().is_disabled());
+}
+
+#[test]
+fn a_message_label_takes_its_number_in_the_languages_format() {
+    for (locale, words) in [
+        (Locale::EnGb, "Found ISO 12,800"),
+        (Locale::Uk, "Found ISO 12\u{a0}800"),
+        (Locale::Pl, "Found ISO 12\u{a0}800"),
+    ] {
+        let mut harness = listing(untouched(&Sample), locale);
+        open_look(&mut harness);
+        assert!(harness.query_by_label(words).is_some(), "{locale:?}");
+    }
+}
+
+#[test]
+fn a_text_label_is_drawn_as_given() {
+    let mut harness = listing(untouched(&Sample), Locale::Uk);
+    open_look(&mut harness);
+    harness.get_by_label(FINE);
+    harness.get_by_label(COARSE);
+}
+
+#[test]
+fn choosing_a_listed_entry_sends_apply_preset_with_its_id() {
+    let mut harness = listing(untouched(&Sample), Locale::EnGb);
+    open_look(&mut harness);
+    harness.get_by_label(COARSE).click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::ApplyPreset {
+            tool: "sample",
+            preset: "look",
+            option: "profile-1".to_owned()
+        }]
+    );
+    // Once the session reports the controls it wrote, the box shows the entry.
+    harness.run();
+    assert_eq!(look(&harness).as_deref(), Some(COARSE));
+}
+
+#[test]
+fn values_matching_no_option_show_custom() {
+    // Grain at 100 is what the automatic entry writes on this photo, the ISO over 100
+    // held to the grain's range.
+    let mut state = untouched(&Sample);
+    set(
+        &mut state,
+        "grain",
+        ControlValue::Number(100.0),
+        Some(Mark::Kept),
+    );
+    let mut harness = listing(state, Locale::EnGb);
+    assert_eq!(look(&harness).as_deref(), Some("Found ISO 12,800"));
+    set(
+        &mut harness.state_mut().state,
+        "grain",
+        ControlValue::Number(99.0),
+        Some(Mark::Kept),
+    );
+    harness.run();
+    assert_eq!(look(&harness).as_deref(), Some("Custom"));
+    // Custom is what the box shows, never an entry of the list.
+    open_look(&mut harness);
+    harness.get_by_label(COARSE);
+    assert!(harness.query_by_label("Custom").is_none());
 }
 
 /// White balance's Settings and its From image area, by their words.
@@ -1021,7 +1128,7 @@ fn user_modified_is_offered_and_applied() {
         harness.state().changes.contains(&Change::ApplyPreset {
             tool: "temperature",
             preset: "settings",
-            option: "user",
+            option: "user".to_owned(),
         }),
         "{:?}",
         harness.state().changes

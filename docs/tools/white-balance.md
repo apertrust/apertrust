@@ -371,7 +371,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 5 and 6 built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 5 and 6 and task 7's first two items built, the rest planned. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7.
 
 ```mermaid
 flowchart LR
@@ -421,8 +421,8 @@ flowchart LR
    - Out of scope: the app, the CLI's `--preset`, White balance.
 7. **The panel.**
    - Deliver:
-     - the renderer drawing a preset row's own options, then `PresetState::listed`, a text label as given and a message label in the client's numbers;
-     - `mirror::pending::Pending::show` following `listed` and `matching` on the values shown;
+     - built: the renderer drawing a preset row's own options, then `PresetState::listed`, a text label as given and a message label in the client's numbers;
+     - built: `mirror::pending::Pending::show` following `listed` and `matching` on the values shown;
      - `apertrust_ui::components::Choice`'s heading entry (darktable's combobox section: drawn left-aligned in the list, not selectable, skipped by the keys and the pointer, to AccessKit the label of the options after it), in the gallery and its snapshots, and the heading with the camera's maker and model from the `Photo`'s image context before the listed options.
    - Out of scope: White balance's data.
 8. **White balance's camera presets.**

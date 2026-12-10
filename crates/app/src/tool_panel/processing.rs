@@ -21,7 +21,9 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_engine::session::{ControlValue, LabelValue, Mark, PhotoModeRef, ToolState};
+use apertrust_engine::session::{
+    ControlValue, LabelValue, Listed, ListedLabel, Mark, PhotoModeRef, ToolState,
+};
 use apertrust_tools::{
     ActionEnd, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, GroupKind, LineStart,
     ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
@@ -485,8 +487,10 @@ fn computed_row(
 
 /// A preset row (decision 2), Blended as a tool's choice: it shows the option the
 /// session reports the controls hold, or Custom, which the list never offers; the options
-/// this photo cannot have are listed disabled. Choosing one applies it. It stores nothing,
-/// so it has no marker and no reset of its own.
+/// this photo cannot have are listed disabled. After its own options come those the
+/// session reports the photo lists (decision 27), each by its label ([`listed_words`]),
+/// drawn disabled while the photo takes no edits. Choosing one applies it. It stores
+/// nothing, so it has no marker and no reset of its own.
 ///
 /// An option that turns a picker on (`PresetRow::pickers`), White balance's From image
 /// area, asks for its picker as an area, as a press on its button would, and nothing while
@@ -506,10 +510,10 @@ fn preset_row(
         return;
     };
     let [label, full, promise] = messages::preset(tool, id).map(|message| words.text(&message));
-    let names: Vec<String> = row
-        .options
-        .iter()
+    let own = row.options.len();
+    let names: Vec<String> = (row.options.iter())
         .map(|option| words.text(&messages::preset_option(tool, id, option)))
+        .chain((shown.listed.iter()).map(|listed| listed_words(words, tool, id, listed)))
         .collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     // Custom, in the tool's words for the values where the row says its own, each number
@@ -531,11 +535,12 @@ fn preset_row(
     };
     let pickers = page.pickers;
     let can_pick = pickers.enabled && pickers.drawn.contains(&tool);
-    let unavailable: Vec<usize> = (0..row.options.len())
+    let unavailable: Vec<usize> = (0..own)
         .filter(|&i| {
             let option = row.options[i];
             !shown.available.contains(&option) || (picker_of(option).is_some() && !can_pick)
         })
+        .chain((own..names.len()).filter(|_| !page.editable))
         .collect();
     // An option that turns a picker on, disabled as its picker is, says why as its button
     // would: the photo opening, or open for viewing only.
@@ -545,8 +550,11 @@ fn preset_row(
         Some(why) if picker_disabled => why.to_owned(),
         _ => words.text("preset-option-unavailable"),
     };
-    let matching = (shown.matching.as_deref())
-        .and_then(|matching| row.options.iter().position(|&option| option == matching));
+    let matching = shown.matching.as_deref().and_then(|matching| {
+        let listed = || (shown.listed.iter()).position(|listed| listed.id == matching);
+        (row.options.iter().position(|&option| option == matching))
+            .or_else(|| listed().map(|at| own + at))
+    });
     // Why the tool refused the text last typed, for a row that takes typed text.
     let refused = (page.panels.refused(tool, id))
         .filter(|why| !why.0.is_empty())
@@ -559,7 +567,7 @@ fn preset_row(
         .none_chosen(&custom)
         .disabled_options(&unavailable, &unavailable_tip)
         // A row with no option the photo can have can't run, so it is drawn disabled.
-        .enabled(!shown.available.is_empty());
+        .enabled(!shown.available.is_empty() || (page.editable && !shown.listed.is_empty()));
     if !row.typed.is_empty() {
         chosen = chosen.typed(refused.as_deref());
     }
@@ -577,7 +585,16 @@ fn preset_row(
         });
     }
     if let Some(ChoiceAction::Set(chosen)) = chosen {
-        let option = row.options[chosen];
+        let Some(&option) = row.options.get(chosen) else {
+            if let Some(listed) = shown.listed.get(chosen - own) {
+                changes.push(Change::ApplyPreset {
+                    tool,
+                    preset: id,
+                    option: listed.id.clone(),
+                });
+            }
+            return;
+        };
         match picker_of(option) {
             Some(picker) => {
                 let this = PhotoModeRef::Tool { tool, mode: picker };
@@ -591,8 +608,24 @@ fn preset_row(
             None => changes.push(Change::ApplyPreset {
                 tool,
                 preset: id,
-                option,
+                option: option.to_owned(),
             }),
+        }
+    }
+}
+
+/// The words of an option the photo lists in the preset row `preset` of `tool` (decision
+/// 27): a text as the tool gives it, never translated, or the tool's message with its
+/// whole numbers in the language's.
+fn listed_words(words: &Translator, tool: &str, preset: &str, listed: &Listed) -> String {
+    match &listed.label {
+        ListedLabel::Text(text) => text.clone(),
+        ListedLabel::Message { id, args } => {
+            let mut numbers = Args::new();
+            for &(name, value) in args {
+                numbers.set(name, value);
+            }
+            words.text_with(&messages::preset_listed(tool, preset, id), Some(&numbers))
         }
     }
 }
