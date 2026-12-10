@@ -18,7 +18,7 @@ None of these is a selection: each is computed by the tool, and none is drawn or
 2. **A tool's tonal map is Zones:** the tone equalizer's, colour balance rgb's luminance ranges and, if it is ever shown, the guide Tones places its sliders by. A tab or group darktable names for that map is named Zones. A page holds one thing named Zones: the tone equalizer's page of Apertrust's own design has two tabs, Tones (the bands and Curve smoothing) and Zones (every control of the zones, the compensations first), and no Zones group.
 3. **Every show-mask button is the same eye button,** a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), named "Show" and what it shows. Its tooltip says what it shows on the photo.
 4. **Any other label names what it measures,** with no shared noun.
-5. **The tone equalizer's page of Apertrust's own design speaks photographers' words** ([0131](0131-tones-a-tool-of-apertrusts-own.md)): a label that names darktable's maths, a filter, an estimator or a filter's parameter, names its effect, and darktable's word stays in its tooltip. darktable's page keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
+5. **Two tools speak photographers' words** ([0131](0131-tones-a-tool-of-apertrusts-own.md)): the tone equalizer's page of Apertrust's own design, and colour balance rgb's labels on whichever page shows them. A label that names darktable's maths, a filter, an estimator, a filter's parameter or a fulcrum names its effect, and darktable's word stays in its tooltip. Every other tool keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
 
 The names:
 
@@ -32,8 +32,13 @@ The names:
 | Tone equalizer, its own page (rule 5) | Preserve details: no, averaged EIGF, EIGF, averaged guided filter, guided filter | Preserve details: Off, Half, Full, Half, guided, Full, guided (an averaged filter is the geometric mean of no filter and the filter, so half its effect) |
 | Tone equalizer, its own page (rule 5) | Smoothing diameter, Edges refinement/feathering, Luminance estimator, Filter diffusion | Smoothing size, Follow edges, Brightness from (its options keep their names, each explained in its tooltip), Smoothing passes |
 | Colour balance RGB | Masks (tab) | Zones |
-| Colour balance RGB | Mask middle-grey fulcrum | Mid-tones fulcrum |
+| Colour balance RGB | Mask middle-grey fulcrum | Mid-tones centre |
 | Colour balance RGB | The show-mask buttons on the shadows, mid-tones and highlights weights | Show shadows, Show mid-tones, Show highlights |
+| Colour balance RGB (rule 5) | Luminance ranges, Threshold (sections) | Tonal ranges, White and pivot |
+| Colour balance RGB (rule 5) | White fulcrum, Contrast grey fulcrum | White point, Contrast pivot, the word AgX's Pivot target output uses |
+| Colour balance RGB (rule 5) | Brilliance, in Global brilliance, the Perceptual brilliance grading section and its rows' full names | Brightness: it brightens or darkens each pixel, greys too, at constant saturation, "close to changing exposure" as darktable's manual says |
+| Colour balance RGB (rule 5) | Saturation formula: darktable UCS (2022) | UCS 22; JzAzBz (2021) keeps its name |
+| Colour balance RGB (rule 5) | The presets basic colorfulness: standard, natural skin, vibrant colors | Standard colour, Natural colour, Vibrant colour, the last two the names [0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)'s built-in styles give them |
 | Colour equalizer | The show-mask buttons on Saturation threshold and Effect radius | Show weighting, Show changes |
 | Highlight reconstruction | The show-mask buttons on Clipping threshold, Combine, Candidating and Strength | Show clipping, Show segments, Show candidates, Show added detail |
 | Demosaic | The show-mask buttons on Dual threshold, Contrast sensitivity and Corner boost | Show demosaic split, Show sharpened areas, Show radius |
@@ -45,7 +50,7 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 
 **What does not change:** control ids, stored values and action ids, which come from the parameters' names ([0098](0098-actions-and-shortcuts-after-darktable.md)); darktable's label paths in its shortcut files, mapped to the ids through each port's table; the meaning of `View` (one view across the edit, view state, never stored).
 
-**Built:** nothing yet. The tone equalizer's and colour balance rgb's labels still say "mask" in `crates/ui/locales/*/tools.ftl`, and the band graph's warnings in `ui.ftl`; renaming them is planned, one change. The `View` end items are named so as they are built.
+**Built:** nothing yet. The tone equalizer's and colour balance rgb's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`, and the band graph's warnings in `ui.ftl`; renaming them is planned, one change. The `View` end items are named so as they are built.
 
 ## Options considered
 
@@ -57,6 +62,8 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 - **darktable's maths names on the tone equalizer's own page,** explained in tooltips: the page is the one a photographer new to the tool meets, and a filter's name says nothing of its effect.
 - **Brightness map or luminance map.** Exact, but too long in compound labels in a 320-point panel ("Brightness map contrast compensation").
 - **Guide.** The guided filter's word, which means nothing to a photographer.
+- **Fulcrum** for colour balance rgb's white point, contrast pivot and mid-tones centre: darktable's maths word, which a photographer does not use.
+- **Brilliance kept,** or **Colour brightness:** brilliance is an everyday word but not a photographer's, and a tone control elsewhere carries the same name with another meaning; colour brightness says greys stay put, which they do not.
 - **One shared noun for every show button,** such as "Show affected areas". It hides what each one shows; naming the thing shown says it in two words.
 
 ## Consequences

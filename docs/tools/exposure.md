@@ -6,7 +6,7 @@ Its header's tooltip says what it is for (`tool-exposure-description`, [gui.md](
 
 It is darktable's exposure module in the first pass (decision 2: rewrite first, improve later), every control `gui_init` shows on one untitled tab, its page the board's in place of darktable's (decisions 29 and 88): Mode; in manual mode Exposure with its picker, Picker target, with Lightness under it while chosen, Compensate camera exposure and Highlight preservation mode; in automatic mode Percentile and Target level with darktable's computed EC readout; then Black level correction ([Controls](#controls); [README.md](README.md)). Every control is ported.
 
-Exposure is darktable's slider, `exposure.exposure` itself, its default the photo's: +0.7 EV on a colour raw, 0 otherwise (decision 30). Black level correction is darktable's offset over the photo's black (decision 22). Contrast and Pivot, colour balance rgb's `contrast` and `grey_fulcrum`, and Brightness, `midtones_Y`, belong to the Colour balance RGB tool ([colour-balance-rgb.md](colour-balance-rgb.md); decision 2), whose table holds their rows.
+Exposure is darktable's slider, `exposure.exposure` itself, its default the photo's: +0.7 EV on a colour raw, 0 otherwise (decision 30). Black level correction is darktable's offset over the photo's black (decision 22). Contrast and Pivot, colour balance rgb's `contrast` and `grey_fulcrum`, and a mid-tones lift, its Power luminance `midtones_Y`, belong to the Colour balance RGB tool ([colour-balance-rgb.md](colour-balance-rgb.md); decision 2), whose table holds their rows.
 
 **Edits version 1 saved.** Version 1's Exposure solved for exact stops through the photo's black, so its value means another exposure on every photo. Version 2's migration leaves it out with a warning, its mark with it, and Exposure renders at the photo's default; no release wrote such an edit. Black level correction and Compensate camera exposure keep their values. Contrast and Pivot, which an older version 1 had, are left out with a warning each, the photo editable.
 
@@ -104,7 +104,7 @@ In the first pass Exposure has every control of darktable's page, on one untitle
 
 **What is not ported.** Nothing: Mode, Percentile and Target level are ported with automatic mode, and every value of their ranges is taken (E32).
 
-**Owners.** Exposure owns every `exposure` parameter, darktable's `mode`, `black`, `exposure`, `deflicker_percentile`, `deflicker_target_level`, `compensate_exposure_bias` and `compensate_hilite_pres`. Contrast, Pivot and Brightness are the Colour balance RGB tool's `contrast`, `grey_fulcrum` and `midtones_y`, darktable's parameters, and Colour balance RGB owns every `colorbalancergb` parameter (decisions 28 and 32).
+**Owners.** Exposure owns every `exposure` parameter, darktable's `mode`, `black`, `exposure`, `deflicker_percentile`, `deflicker_target_level`, `compensate_exposure_bias` and `compensate_hilite_pres`. Contrast, Pivot and a mid-tones lift are the Colour balance RGB tool's `contrast`, `grey_fulcrum` and `midtones_y`, darktable's parameters, and Colour balance RGB owns every `colorbalancergb` parameter (decisions 28 and 32).
 
 The control `exposure` is the operation parameter of the same name, which the tool owns. So `apertrust-cli edit --set exposure.exposure=1.7` sets +1.7 EV, 1 EV over a colour raw's default, while `--param exposure.exposure` is refused. A script sends `SetControl { tool: "exposure", control: "exposure", value: 1.0, done: true }`, which is the same command a drag ends with.
 
