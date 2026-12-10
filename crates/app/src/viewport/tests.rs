@@ -970,7 +970,8 @@ fn the_shader_converts_as_the_cpu_does() {
 
 /// The shader's cost for a 4K photo area, 3840 × 2160 physical pixels drawn one for one,
 /// with no display transform and with Display P3's: each the median of 30 draws by the
-/// GPU's timestamps, wall clock where it has none. Timed, not checked; run it with
+/// GPU's timestamps, wall clock where it has none, or for a draw whose end timestamp comes
+/// back before its start, as Metal's can, the line saying how many. Timed, not checked; run it with
 /// `--release --ignored --nocapture`, and on lavapipe with `VK_DRIVER_FILES` naming its
 /// ICD (`docs/gui.md`, Display colour).
 #[test]
@@ -1020,6 +1021,9 @@ fn the_shader_s_cost_at_4k() {
     let mut resources = Resources::new(device, format);
     let p3 = Lut::of(crate::testing::display_colour::display_p3_transform());
     let mut medians = Vec::new();
+    // The timed draws, per conversion, whose timestamps ran backwards: timed by the wall
+    // clock instead.
+    let mut backwards = Vec::new();
     for conversion in [None, Some(p3)] {
         let photo = Photo {
             buffer: buffer.clone(),
@@ -1031,6 +1035,7 @@ fn the_shader_s_cost_at_4k() {
             clipping: Clipping::default(),
         };
         let mut times = Vec::new();
+        let mut reversed = 0;
         for run in 0..35 {
             resources.prepare(device, queue, &photo);
             let mut encoder = device.create_command_encoder(&Default::default());
@@ -1075,7 +1080,12 @@ fn the_shader_s_cost_at_4k() {
                     bytemuck::pod_collect_to_vec(&read.get_mapped_range(..).expect("mapped"));
                 read.unmap();
                 let period = f64::from(queue.get_timestamp_period());
-                ms = (ticks[1] - ticks[0]) as f64 * period / 1e6;
+                match ticks[1].checked_sub(ticks[0]) {
+                    Some(elapsed) => ms = elapsed as f64 * period / 1e6,
+                    // The end before the start: the wall clock's, counted below.
+                    None if run >= 5 => reversed += 1,
+                    None => {}
+                }
             }
             // The first draws warm the pipeline and the caches.
             if run >= 5 {
@@ -1084,15 +1094,20 @@ fn the_shader_s_cost_at_4k() {
         }
         times.sort_by(f64::total_cmp);
         medians.push(times[times.len() / 2]);
+        backwards.push(reversed);
     }
+    let by = match (timestamps, backwards.iter().sum::<usize>()) {
+        (false, _) => "wall clock".to_owned(),
+        (true, 0) => "timestamps".to_owned(),
+        (true, _) => format!(
+            "timestamps, the wall clock for the draws whose end came before their start \
+             ({} of 30, {} of 30 with the transform)",
+            backwards[0], backwards[1],
+        ),
+    };
     println!(
-        "viewport at 4K on {}, by {}: {:.3} ms, {:.3} ms with Display P3's transform",
+        "viewport at 4K on {}, by {by}: {:.3} ms, {:.3} ms with Display P3's transform",
         gpu.adapter.get_info().name,
-        if timestamps {
-            "timestamps"
-        } else {
-            "wall clock"
-        },
         medians[0],
         medians[1],
     );
