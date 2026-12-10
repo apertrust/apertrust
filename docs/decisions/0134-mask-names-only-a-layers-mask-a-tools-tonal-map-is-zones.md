@@ -18,6 +18,7 @@ None of these is a selection: each is computed by the tool, and none is drawn or
 2. **A tool's tonal map is Zones:** the tone equalizer's, colour balance rgb's luminance ranges and, if it is ever shown, the guide Tones places its sliders by. A tab or group darktable names for that map is named Zones. A page holds one thing named Zones: the tone equalizer's page of Apertrust's own design has two tabs, Tones (the bands and Curve smoothing) and Zones (every control of the zones, the compensations first), and no Zones group.
 3. **Every show-mask button is the same eye button,** a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), named "Show" and what it shows. Its tooltip says what it shows on the photo.
 4. **Any other label names what it measures,** with no shared noun.
+5. **The tone equalizer's page of Apertrust's own design speaks photographers' words** ([0131](0131-tones-a-tool-of-apertrusts-own.md)): a label that names darktable's maths, a filter, an estimator or a filter's parameter, names its effect, and darktable's word stays in its tooltip. darktable's page keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
 
 The names:
 
@@ -25,9 +26,11 @@ The names:
 | --- | --- | --- |
 | Tone equalizer | Masking (tab) | Zones (rule 2) |
 | Tone equalizer | Display exposure mask | Show zones |
-| Tone equalizer | Mask exposure compensation, Mask contrast compensation, Mask quantisation | Zone exposure, Zone contrast, Zone quantisation |
+| Tone equalizer | Mask exposure compensation, Mask contrast compensation, Mask quantisation | Zone shift, Zone spread, Zone steps |
 | Tone equalizer | The wands (auto-adjust exposure and contrast) | Fit zones, on the page of Apertrust's own design |
 | Tone equalizer | The "mask blending" presets | Named by their result, chosen when presets come |
+| Tone equalizer, its own page (rule 5) | Preserve details: no, averaged EIGF, EIGF, averaged guided filter, guided filter | Preserve details: Off, Half, Full, Half, guided, Full, guided (an averaged filter is the geometric mean of no filter and the filter, so half its effect) |
+| Tone equalizer, its own page (rule 5) | Smoothing diameter, Edges refinement/feathering, Luminance estimator, Filter diffusion | Smoothing size, Follow edges, Brightness from (its options keep their names, each explained in its tooltip), Smoothing passes |
 | Colour balance RGB | Masks (tab) | Zones |
 | Colour balance RGB | Mask middle-grey fulcrum | Mid-tones fulcrum |
 | Colour balance RGB | The show-mask buttons on the shadows, mid-tones and highlights weights | Show shadows, Show mid-tones, Show highlights |
@@ -50,6 +53,8 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 - **Zones for every one of them.** It is wrong for the colour equalizer's saturation weighting and for the views of clipping, segments or sharpened areas, which are not zones of tone.
 - **Tone map.** Taken by the tone mappers.
 - **Map,** alone. Taken by the planned map of where photos were taken.
+- **Zone exposure and Zone contrast** for the compensations: they read as brightening a zone and as the photo's contrast, which the bands and other tools do; shift and spread say what each does to the zones.
+- **darktable's maths names on the tone equalizer's own page,** explained in tooltips: the page is the one a photographer new to the tool meets, and a filter's name says nothing of its effect.
 - **Brightness map or luminance map.** Exact, but too long in compound labels in a 320-point panel ("Brightness map contrast compensation").
 - **Guide.** The guided filter's word, which means nothing to a photographer.
 - **One shared noun for every show button,** such as "Show affected areas". It hides what each one shows; naming the thing shown says it in two words.
