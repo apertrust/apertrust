@@ -14,6 +14,10 @@
 # Files.
 
 [[file]]
+path = "crates/golden/src/main.rs"
+reason = "The harness's commands, a function each, with their arguments: render, run and gradient over the cases, and the raw stage's and the whole pipeline's checks over the raws; the last two, with what they write into darktable's history, to move into modules of their own"
+
+[[file]]
 path = "crates/app/src/actions/registry.rs"
 reason = "A table: ACTIONS declares each of the app's own actions, one entry each, with the predicates their availability shares; each tool's, its on and off, the cursors' and the workspaces' are made from what the app holds as it starts"
 

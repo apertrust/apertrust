@@ -35,7 +35,7 @@ use apertrust_plugin::{Format, ImageContext, ImageDesc, ParamValues, Stage, Valu
 use apertrust_raw::Pixels;
 use clap::{Parser, Subcommand};
 use golden::cases::{self, CASES, Case};
-use golden::darktable::{DarktableCli, Size};
+use golden::darktable::{DarktableCli, Reference, Size};
 use golden::delta_e::{self, Stats, Tolerance};
 use golden::ports::KernelInputs;
 use golden::raw_stage::{Automatic, RawStage, Skip, SkipKind, skip};
@@ -124,6 +124,11 @@ enum Command {
         /// default, "as shot to reference" wherever the camera has a matrix, applies both.
         #[arg(long)]
         as_shot: bool,
+        /// The darktable-cli darktable's side renders with: `release`, the reference
+        /// release's, or `master`, the nightly build of the master commit White balance's
+        /// processing is ported from, which `DARKTABLE_MASTER_CLI` names (decision 27).
+        #[arg(long, default_value = "release")]
+        reference: Reference,
     },
     /// Compare darktable's own raw-stage defaults for each image, recovered from its
     /// renders without the operation in the history, with Apertrust's: rawprepare's
@@ -309,7 +314,11 @@ fn main() -> Result<ExitCode> {
             synthetic,
         } => gradient(&cases, step, explain, synthetic),
         Command::RawPassthrough { images } => raw_passthrough(&images),
-        Command::RawRun { images, as_shot } => raw_run(&images, as_shot),
+        Command::RawRun {
+            images,
+            as_shot,
+            reference,
+        } => raw_run(&images, as_shot, reference),
         Command::RawDefaults { images } => raw_defaults(&images),
         Command::Pipeline {
             images,
@@ -2073,8 +2082,8 @@ fn compared(theirs: &Image, ours: &Image, to_lab: ToLab) -> Result<(Stats, f64)>
     Ok((stats, over))
 }
 
-fn raw_run(names: &[PathBuf], as_shot: bool) -> Result<ExitCode> {
-    let darktable = DarktableCli::locate()?;
+fn raw_run(names: &[PathBuf], as_shot: bool, reference: Reference) -> Result<ExitCode> {
+    let darktable = DarktableCli::locate_for(reference)?;
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))?;
     let tally = each_raw(&test_images(names)?, |image| {
         let raw = raw_stage::decode(image)?;

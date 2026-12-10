@@ -38,7 +38,7 @@ use anyhow::{Context, Result, ensure};
 use apertrust_plugin::ParamValues;
 use apertrust_raw::{CfaColor, Pixels, RawImage};
 
-use crate::darktable::{DarktableCli, LoaderRejected, REFERENCE_VERSION, Size};
+use crate::darktable::{DarktableCli, LoaderRejected, Size};
 use crate::pfm::Image;
 use crate::render::{WorkDir, cache_root, publish};
 use crate::xmp::{
@@ -733,7 +733,7 @@ pub fn render_as(
 ) -> Result<PathBuf> {
     let raw = std::fs::read(image).with_context(|| format!("reading {}", image.display()))?;
     let mut hasher = DefaultHasher::new();
-    (REFERENCE_VERSION, xmp, conf, &raw).hash(&mut hasher);
+    (darktable.reference().version(), xmp, conf, &raw).hash(&mut hasher);
     if (icc_type, extension) != ("LIN_REC2020", "pfm") {
         (icc_type, extension).hash(&mut hasher);
     }
@@ -754,7 +754,7 @@ pub fn render_as(
         tracing::trace!(target: "golden", "{name}: cached, {}", dir.display());
         return Ok(output);
     }
-    darktable.ensure_reference_version()?;
+    darktable.ensure_version()?;
     let working = WorkDir::new(&dir)?;
     let work = working.path();
     let sidecar = work.join("raw-stage.xmp");

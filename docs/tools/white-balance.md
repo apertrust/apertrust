@@ -376,7 +376,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check, and task 9. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
 
 ```mermaid
 flowchart LR
@@ -427,7 +427,7 @@ flowchart LR
    - Tests: W10, W11, W12; W14, darktable's panel on copies of the X-T5, a D850 and the X-E4, a hand check, its results and screenshots to go in Results.
    - Files: `crates/tools/src/processing/white_balance.rs`, `crates/tools/tests/white_balance.rs`, `crates/op/temperature/src/lib.rs` (`PRESETS`), `crates/ui/locales/{en-GB,uk,pl}/tools.ftl`, this file's Results.
    - Out of scope: the picker, the CLI.
-9. **The master darktable-cli in the harness** (decision 27; [testing.md](../testing.md#the-golden-image-harness-during-the-migration)).
+9. **The master darktable-cli in the harness** (built; decision 27; [testing.md](../testing.md#the-golden-image-harness-during-the-migration)).
    - Deliver: `MASTER_VERSION` (`5.7.0+2603~g19b8bd7bcd`, as the nightly's darktable-cli reports it) and `MASTER_COMMIT` beside `REFERENCE_VERSION` in `crates/golden/src/darktable.rs`; `DARKTABLE_MASTER_CLI` naming it, with no default location; a case declaring its reference, the release or master, checked against its constant and hashed into the cache key; a configuration folder of its own for master's darktable-cli, whose library schema differs; `raw-run --reference master`. AGENTS.md's harness paragraph names the variable.
    - Tests: the version check refuses each darktable-cli as the other; a case's cache key differs between the two references; the harness's end-to-end check (`--ignored`) with both.
    - Files: `crates/golden/src/darktable.rs`, the case table, `raw-run`, `docs/testing.md`, AGENTS.md.
