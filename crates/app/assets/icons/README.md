@@ -17,7 +17,7 @@ Apertrust Nightly installs beside Apertrust, so its icon is the same Slider A, u
 | Linux | #26304F | lip #161C30 | cream #F4EEE2 | #E8823A |
 | Android | background #26304F, a colour in the Gradle project | none | cream #F4EEE2 | #E8823A |
 
-The twins are `apertrust-nightly-macos.svg`, `-macos-dark.svg`, `-macos-small.svg`, `-macos-dark-small.svg`, `-square.svg`, `-square-small.svg`, `-linux.svg`, `-linux-small.svg` and `-android-foreground.svg`. The edit's document icon, the plates, the mark and the logos have none: the edit is Apertrust's own file type, and Nightly's packages never take its icon.
+The twins are `apertrust-nightly-macos.svg`, `-macos-dark.svg`, `-macos-small.svg`, `-macos-dark-small.svg`, `-square.svg`, `-square-small.svg`, `-linux.svg`, `-linux-small.svg` and `-android-foreground.svg`. The edit's document icon, the plates, the mark and the logos have none: the edit's icon is the file type's, which Apertrust Nightly's Windows executable carries as it is.
 
 ## SVG sources (`svg/`)
 

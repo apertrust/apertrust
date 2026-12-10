@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher icon: the Slider A on the plate's cream, its foreground rendered by
-     tools/build-icons.sh into crates/app/assets/icons/android. -->
+<!-- The launcher icon: the Slider A on the plate's colour, cream, or night indigo for
+     Apertrust Nightly (src/icon, src/icon-nightly), its foreground rendered by
+     tools/build-icons.sh into crates/app/assets/icons/android and android-nightly. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />

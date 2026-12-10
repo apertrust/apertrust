@@ -34,10 +34,14 @@ android {
     sourceSets {
         getByName("main") {
             // The launcher icon's foreground at each density, rendered by
-            // tools/build-icons.sh from the app icon's SVGs.
+            // tools/build-icons.sh from the app icon's SVGs, and its background colour;
+            // Apertrust Nightly's are its own, on the night plate.
             res.directories.add(
-                rootDir.resolve("../../crates/app/assets/icons/android").path,
+                rootDir.resolve(
+                    "../../crates/app/assets/icons/" + if (nightly) "android-nightly" else "android",
+                ).path,
             )
+            res.directories.add(file(if (nightly) "src/icon-nightly/res" else "src/icon/res").path)
             jniLibs.directories.add(
                 providers.gradleProperty("jniLibs").orNull
                     ?: error("tools/package.sh --android gives the jniLibs folder"),

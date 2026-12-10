@@ -19,6 +19,11 @@ identifier = "org.apertrust.Apertrust" => identifier = "org.apertrust.Apertrust.
 { path = "apertrust-cli" } => { path = "apertrust-nightly-cli" }
 name = "Apertrust.RawImage" => name = "Apertrust.Nightly.RawImage"
 name = "Apertrust.Edit" => name = "Apertrust.Nightly.Edit"
+# Its own picture, the night plate: the bundle's .icns, the installer's .ico and the hicolor
+# files (the Windows executable's .ico is chosen in crates/app/build.rs).
+'@ROOT@/crates/app/assets/icons/apertrust.icns', => '@ROOT@/crates/app/assets/icons/apertrust-nightly.icns',
+'@ROOT@/crates/app/assets/icons/png/linux/hicolor/*/apps/org.apertrust.Apertrust.png', => '@ROOT@/crates/app/assets/icons/png/linux/hicolor/*/apps/org.apertrust.Apertrust.Nightly.png',
+installerIcon = '@ROOT@/crates/app/assets/icons/apertrust.ico' => installerIcon = '@ROOT@/crates/app/assets/icons/apertrust-nightly.ico'
 '@ROOT@/packaging/linux/org.apertrust.Apertrust.desktop' = "usr/share/applications/apertrust.desktop" => '@STAGE@/org.apertrust.Apertrust.Nightly.desktop' = "usr/share/applications/apertrust-nightly.desktop"
 
 # macos/Info.plist: CFBundleName and CFBundleDisplayName; and the edit's rank, Owner,
@@ -26,8 +31,8 @@ name = "Apertrust.Edit" => name = "Apertrust.Nightly.Edit"
 <string>Apertrust</string> => <string>Apertrust Nightly</string>
 <string>Owner</string> => <string>Alternate</string>
 
-# linux/org.apertrust.Apertrust.desktop, with its own icon, the same picture under
-# Apertrust Nightly's id, so that no file is in both packages.
+# linux/org.apertrust.Apertrust.desktop, with its own icon, Apertrust Nightly's picture
+# under its id, so that no file is in both packages.
 Name=Apertrust => Name=Apertrust Nightly
 Icon=org.apertrust.Apertrust => Icon=org.apertrust.Apertrust.Nightly
 Exec=apertrust %F => Exec=apertrust-nightly %F

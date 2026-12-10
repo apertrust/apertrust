@@ -32,8 +32,9 @@
 //! `packaging/macos/Info.plist`, whose keys agree with these (`tests/packaging.rs`).
 //!
 //! On Windows, it compiles the executable's resources with the SDK's resource compiler,
-//! through winresource: the app icon, `assets/icons/apertrust.ico`, which Explorer, the
-//! taskbar and the installer's shortcuts show; the edit's document icon,
+//! through winresource: the app icon, `assets/icons/apertrust.ico`, or Apertrust Nightly's,
+//! `apertrust-nightly.ico`, in a development build, which Explorer, the taskbar and the
+//! installer's shortcuts show; the edit's document icon,
 //! `assets/icons/apertrust-apxmp.ico`, as icon resource 2, which the installer's ProgID for
 //! `.apxmp` names as `apertrust.exe,-2`; and the version resource, the build's version as
 //! File Explorer's Details tab and the installer read it (docs/packaging.md).
@@ -97,9 +98,13 @@ fn android_library() {
 /// The icons and the version resource of `apertrust.exe`: the app's icon 1, the first,
 /// which Explorer shows for the executable, and the edit's 2; the version's four numbers
 /// the release's and the count of commits, its strings the full version, as the banner
-/// gives it, and the name Apertrust Nightly for a development build.
+/// gives it, and the name and the icon of Apertrust Nightly for a development build.
 fn windows_resources(version: &apertrust_base::build::Version) {
-    let icon = "assets/icons/apertrust.ico";
+    let icon = if version.dev {
+        "assets/icons/apertrust-nightly.ico"
+    } else {
+        "assets/icons/apertrust.ico"
+    };
     let edit = "assets/icons/apertrust-apxmp.ico";
     println!("cargo:rerun-if-changed={icon}");
     println!("cargo:rerun-if-changed={edit}");
