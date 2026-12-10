@@ -198,10 +198,7 @@ fn pending(change: &Change) -> Option<Pending> {
 /// session reports them for the sample photo, which records no exposure bias.
 fn presets(tool: &dyn ProcessingTool, state: &ToolState) -> Vec<PresetState> {
     let image = testing::image();
-    let mut values = Controls::new();
-    for shown in &state.controls {
-        values.set(shown.control, shown.value.clone());
-    }
+    let values = values(state);
     tool.definition()
         .preset_rows
         .iter()

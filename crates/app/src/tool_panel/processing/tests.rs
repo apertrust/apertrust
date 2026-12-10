@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::{Page, label_value, section, slider_row};
-use crate::mirror::pending::{Pending, control, control_mut};
+use crate::mirror::pending::{Pending, control, control_mut, values};
 use crate::testing::actions::registry;
 use crate::testing::tool_panel::{
     GRAPH, LOCAL_CONTRAST, LocalContrast, METHOD, MIDTONES, Panel, THEMES, VIGNETTING, along,
@@ -1138,10 +1138,7 @@ fn unviewed(coordinates: [f32; 2]) -> [f32; 2] {
 
 /// The pair's coordinates for the values `state` shows: the tool's view of them.
 fn viewed(state: &ToolState) -> Vec<f32> {
-    let mut values = Controls::new();
-    for shown in &state.controls {
-        values.set(shown.control, shown.value.clone());
-    }
+    let values = values(state);
     Sample.view("pair", &values, &testing::image()).unwrap()
 }
 
@@ -1325,10 +1322,7 @@ fn a_view_s_rows_are_disabled_on_a_photo_open_for_viewing_only() {
 
 /// Twin's view `view` of the values `state` shows: the tool's own.
 fn twin_viewed(state: &ToolState, view: &str) -> [f32; 2] {
-    let mut values = Controls::new();
-    for shown in &state.controls {
-        values.set(shown.control, shown.value.clone());
-    }
+    let values = values(state);
     let viewed = Twin.view(view, &values, &testing::image()).unwrap();
     [viewed[0], viewed[1]]
 }

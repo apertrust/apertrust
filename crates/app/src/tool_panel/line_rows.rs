@@ -78,10 +78,7 @@ pub(super) fn buttons_row(
     match action {
         Some(ButtonsAction::Reset) => changes.push(Change::Reset { tool, control: id }),
         Some(ButtonsAction::Pressed(index)) => {
-            let mut values = Controls::new();
-            for shown in &state.controls {
-                values.set(shown.control, shown.value.clone());
-            }
+            let values = values(state);
             changes.push(Change::Action {
                 tool,
                 action: buttons[index].0,
