@@ -40,7 +40,8 @@
 //!   (`apertrust_color::white_balance`), a lossless view of the three with two
 //!   coordinates, editing either writing them normalised to green 1. The page shows
 //!   darktable's tint ratio as `−100·ln(tint)`, 0 neutral and a plus towards magenta:
-//!   nothing is stored under it.
+//!   nothing is stored under it. Their tracks are painted with the effect, Temperature's
+//!   blue to amber and Tint's green to magenta.
 //! - **Channel coefficients,** a collapsible group, closed at first: Red, Green and Blue.
 //!
 //! Each coefficient is its parameter as it is, and `preset` is shown by Settings alone. The
@@ -63,7 +64,7 @@ use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, Group, GroupKind,
     Picker, PickerKind, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab,
-    ToolCursor, ToolDefinition, Unit, View,
+    ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{Base, ControlValue, Controls, Moment, Owned, ProcessingTool, Setting, ToolValues};
@@ -172,8 +173,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     id: "scene_illuminant_temp",
                     kind: GroupKind::Plain,
                     rows: &[
-                        Row::Slider(Slider::new("temperature").decimals(0)),
-                        Row::Slider(Slider::new("tint").decimals(0)),
+                        Row::Slider(
+                            Slider::new("temperature")
+                                .decimals(0)
+                                .track(Track::Temperature)
+                                .no_fill(),
+                        ),
+                        Row::Slider(Slider::new("tint").decimals(0).track(Track::Tint).no_fill()),
                     ],
                 }),
                 Row::Group(Group {

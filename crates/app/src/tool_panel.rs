@@ -357,7 +357,8 @@ fn mark(mark: Option<Mark>) -> parts::Mark {
 fn track(track: Track, (min, max): (f32, f32)) -> parts::Track {
     match track {
         Track::Temperature => parts::Track::temperature(),
-        Track::Tint => parts::Track::tint(),
+        // Neutral where 0 sits, its green below and its magenta above.
+        Track::Tint => parts::Track::tint(-min / (max - min)),
         Track::Hue => parts::Track::hue(),
         Track::Lightness => lightness_ramp(min, max),
         Track::Plain | Track::Saturation | Track::Luminance => parts::Track::Plain,

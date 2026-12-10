@@ -41,7 +41,7 @@ use crate::{set_locale, set_theme};
 use cells::{SheetDemo, grid_cells, sheet};
 use controls::{
     ControlsDemo, button_states, controls, curve_points, header_slots, slider_curves,
-    slider_markers, slider_warnings,
+    slider_markers, slider_tracks, slider_warnings,
 };
 use curves::CurvesDemo;
 use overlays::{overlays, picker_labels, pickers, view_marks};
@@ -170,6 +170,13 @@ impl Gallery {
     pub fn show_slider_curves(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());
         slider_curves(ui, &t, &mut self.demo.controls);
+    }
+
+    /// Draws the painted tracks alone, as the snapshot tests photograph them: Temperature's
+    /// and Tint's, enabled and disabled.
+    pub fn show_slider_tracks(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        slider_tracks(ui, &t);
     }
 
     /// Draws the slider warnings alone, as the snapshot tests photograph them.

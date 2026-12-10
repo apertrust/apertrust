@@ -605,3 +605,25 @@ fn an_edit_s_stored_coefficients_are_unchanged_by_the_view_and_its_inverse() {
         }
     }
 }
+
+/// Temperature's track is painted blue to amber and Tint's green to magenta, neither
+/// filled from a value: colour is the point.
+#[test]
+fn temperature_and_tint_are_on_painted_tracks() {
+    let tracks: Vec<_> = DEFINITION
+        .rows()
+        .filter_map(|row| match row {
+            Row::Slider(slider) if ["temperature", "tint"].contains(&slider.control) => {
+                Some((slider.control, slider.track, slider.fill))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        tracks,
+        [
+            ("temperature", Track::Temperature, false),
+            ("tint", Track::Tint, false)
+        ]
+    );
+}

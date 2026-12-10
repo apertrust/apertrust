@@ -134,11 +134,12 @@ impl Track {
         ])
     }
 
-    /// Green to magenta, through neutral.
-    pub fn tint() -> Track {
+    /// Green to magenta, through neutral at `neutral`, a fraction of the track's length:
+    /// where 0 sits on a track from a green end to a magenta one.
+    pub fn tint(neutral: f32) -> Track {
         Track::Gradient(vec![
             (0.0, Color32::from_rgb(0x4E, 0x9F, 0x5C)),
-            (0.5, Color32::from_rgb(0xE6, 0xE6, 0xDF)),
+            (neutral.clamp(0.0, 1.0), Color32::from_rgb(0xE6, 0xE6, 0xDF)),
             (1.0, Color32::from_rgb(0xB8, 0x5A, 0xAE)),
         ])
     }

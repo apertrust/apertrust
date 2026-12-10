@@ -401,6 +401,39 @@ pub(super) fn slider_warnings(ui: &mut Ui, t: &Theme) {
     );
 }
 
+/// The painted tracks White balance's rows use: Temperature from blue to amber, and Tint from
+/// green to magenta, neutral where 0 sits on its track, each enabled and disabled.
+pub(super) fn slider_tracks(ui: &mut Ui, t: &Theme) {
+    ui.push_id("slider tracks", |ui| {
+        ui.set_width(296.0);
+        let (low, high) = (-84.0, 200.0);
+        let neutral = (-low / (high - low)) as f32;
+        for enabled in [true, false] {
+            ui.push_id(enabled, |ui| {
+                SliderRow::new("Temperature", 5139.0, 1901.0..=25000.0)
+                    .decimals(0)
+                    .unit(KELVIN)
+                    .track(Track::temperature())
+                    .no_fill()
+                    .enabled(enabled)
+                    .show(ui);
+                SliderRow::new("Tint", 3.0, low..=high)
+                    .decimals(0)
+                    .track(Track::tint(neutral))
+                    .no_fill()
+                    .enabled(enabled)
+                    .show(ui);
+            });
+        }
+    });
+    ui.label(
+        RichText::new(
+            "Colour tracks painted with the effect: blue to amber, and green to magenta.",
+        )
+        .color(t.colors.text_secondary),
+    );
+}
+
 /// A slider's sample state.
 #[derive(Clone, Debug)]
 struct DemoSlider {

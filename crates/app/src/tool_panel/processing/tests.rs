@@ -1052,6 +1052,18 @@ fn from_image_area_turns_white_balance_s_picker_on() {
     assert_eq!(from_image_area(None, Some("Open for viewing only")), []);
 }
 
+/// White balance's Tint track is painted and runs the row's full width, as Temperature's
+/// does: no letters at its ends take any of it.
+#[test]
+fn white_balance_s_tint_track_runs_as_wide_as_temperature_s() {
+    let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
+    harness.set_size(egui::vec2(400.0, 700.0));
+    harness.run();
+    let tint = harness.get_by_role_and_label(Role::Slider, "Scene illuminant tint");
+    let temperature = harness.get_by_role_and_label(Role::Slider, "Scene illuminant temperature");
+    assert_eq!(tint.rect().x_range(), temperature.rect().x_range());
+}
+
 /// Sample's pair's rows and grain's and bias's own, by their full names. Sample has no
 /// messages, so its words are its message ids.
 const SUM: &str = "tool-sample-control-sum-full";
