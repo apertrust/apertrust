@@ -18,6 +18,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::painted::Primary;
+
 #[cfg(doc)]
 use super::Row;
 
@@ -42,6 +44,41 @@ pub enum Track {
     /// darktable's ramp of the greys of each CIE L along the track, as it paints a target
     /// lightness's slider (`_paint_hue`, `exposure.c:1123-1151`), for a number in L.
     Lightness,
+    /// darktable's track of a primary's hue, in degrees: the colours the working profile's
+    /// primary turns through across the control's range (`_paint_hue_slider`), the tint's
+    /// hue anchored at red's. Painted by [`crate::painted`].
+    PrimaryHue(Primary),
+    /// darktable's track of a primary's purity, in a percentage less 100: from white to
+    /// that primary at the hue of the control `hue`, a number of degrees, and where the
+    /// purity reaches 100 % (`_paint_purity_slider`). It follows `hue` as it moves.
+    PrimaryPurity {
+        primary: Primary,
+        hue: &'static str,
+    },
+    /// darktable's track of the tint's purity, in a percentage: from white to red's
+    /// direction at the hue of the control `hue`, reaching it at a fifth of the range.
+    TintPurity {
+        hue: &'static str,
+    },
+}
+
+impl Track {
+    /// The control whose value the track follows, repainted as it moves.
+    pub const fn follows(self) -> Option<&'static str> {
+        match self {
+            Track::PrimaryPurity { hue, .. }
+            | Track::TintPurity { hue }
+            | Track::Chroma { hue } => Some(hue),
+            Track::Plain
+            | Track::Temperature
+            | Track::Tint
+            | Track::Hue
+            | Track::Saturation
+            | Track::Luminance
+            | Track::Lightness
+            | Track::PrimaryHue(_) => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
