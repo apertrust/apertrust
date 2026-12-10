@@ -22,7 +22,7 @@ It drives one operation, `soften` ([../ports/soften.md](../ports/soften.md)), wh
 
 Each control is one `soften` parameter, shown as darktable's slider shows it, as it is, with two decimals: the size, the saturation and the mix as percentages, the brightness in EV. The binding passes each as it is.
 
-Each range is darktable's hard range, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names, the mix's `amount`.
+Each range is darktable's hard range, and each track spans it, as darktable sets no soft range. Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the range, since these sliders set none ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names, the mix's `amount`, until decision 136's rename, planned, gives them the labels' words.
 
 | Control | Parameter | Shown as | Range | Track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** darktable's parameter names, `amount` for the mix among them, so `--set` and scripts name what darktable's history names, as Grain's and RGB primaries' do.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `amount` for the mix among them.
 - **Switched** (decision 32): off until a control is written, every default darktable's.
 - **What binds while the tool is on:** each control only while off its default, which is the operation's own, bit for bit.
 - **Ranges, tracks, steps and decimals:** darktable's: its hard ranges, the tracks over them, as darktable sets no soft range, its computed steps, 1 % and 0.01 EV, and two decimals.

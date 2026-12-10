@@ -146,8 +146,8 @@ Every other tool is in no tab, so hidden: a workspace decides only what is shown
 
 Port specs, tool pages and code cite these by number.
 
-1. **One darktable module, one tool.** Each darktable module Apertrust includes is one tool, under darktable's name in British spelling, but for "RGB" where it only tells darktable's module from an older one Apertrust does not include: Colour balance RGB is named Colour balance, and Filmic RGB Filmic, planned (decision 135); RGB curve, RGB levels and RGB primaries keep it. Its id is its operation's (`exposure`, `toneequal`, `colorbalancergb`). Operations never appear in the UI: a tool is a layer over its operation (decisions 4 and 28).
-   - **A tool over an operation of Apertrust's own** (decision 131) has its own name, id, page and controls, decided on its own with its page here: Tones, id `tones`, over its operation `tones`. It is switched (rule 4), so an unedited photo never runs it. The rules below hold for it as for any tool, but where a rule says darktable's, its own page says what it has instead. A darktable tool with a page of Apertrust's own, as Exposure, keeps darktable's name, id, controls and processing (rule 5).
+1. **One darktable module, one tool.** Each darktable module Apertrust includes is one tool, under darktable's name in British spelling, but for "RGB" where it only tells darktable's module from an older one Apertrust does not include: Colour balance RGB is named Colour balance, and Filmic RGB Filmic, planned (decision 135); RGB curve, RGB levels and RGB primaries keep it. Its id, and each control's and option's, is its English label in snake_case, British spelling, renamed with its label until the first release and permanent from it; the operation and its parameters keep darktable's names (decision 136). Today's ids are still darktable's (`toneequal`, `colorbalancergb`) until the rename, planned: `tone_equalizer`, `colour_balance`. Operations never appear in the UI: a tool is a layer over its operation (decisions 4 and 28).
+   - **A tool over an operation of Apertrust's own** (decision 131) has its own name, id, page and controls, decided on its own with its page here: Tones, id `tones`, over its operation `tones`. It is switched (rule 4), so an unedited photo never runs it. The rules below hold for it as for any tool, but where a rule says darktable's, its own page says what it has instead. A darktable tool with a page of Apertrust's own, as Exposure, keeps darktable's name, controls and processing (rule 5), its ids its own labels' (decision 136).
 2. **Both white balances, with darktable's processing** (decision 27). White balance is darktable's white balance over the raw-stage `temperature`, so a drag reruns demosaic (decision 12). Colour calibration is darktable's color calibration with its CAT tab. Their page is Apertrust's own: White balance is where you set the light, and Colour calibration follows it unless a light is chosen there, with the move of their processing from darktable's master, ahead of 5.8.0's tag (planned).
 3. **Controls are darktable's, every one it shows** (decision 29).
    - In darktable's order, under its labels and ranges, ported or not; a control not ported is drawn disabled.
@@ -174,7 +174,7 @@ Port specs, tool pages and code cite these by number.
    - darktable's auto-applied workflow presets are Apertrust's defaults already.
    - A preset that sets a fixed parameter or a mode not ported is left out, and the tool's page says so.
 8. **A choice lists darktable's options for the photo** (decisions 29 and 30; `ProcessingTool::options`).
-   - The definition holds every option darktable lists on some photo, each with a permanent id; a photo lists those darktable lists for it.
+   - The definition holds every option darktable lists on some photo, each with an id from its label (decision 136); a photo lists those darktable lists for it.
    - An option not ported is drawn disabled, and choosing it is refused. So is an option the photo does not list.
    - An edit from another photo that holds one keeps it, shown last, chosen and disabled, "Not available for this photo".
    - Options darktable lists on no photo, kept only for old darktable edits, are left out until the import of darktable's edits needs them (decision 51, planned).
@@ -239,7 +239,7 @@ Off, it renders as the default pipeline without its operations, with any values 
 
 A parameter with no editing meaning and no darktable widget is fixed at darktable's value, owned by its tool with no control ([Owners by operation](#owners-by-operation)). `--param` and `Command::Set` refuse it: `EditError::Fixed` for an operation an unedited photo runs, `EditError::Optional` for one it does not, as Rotate and perspective's `orthocorr`, refused as every parameter of such an operation is.
 
-**Edits** store each tool's values with its version. Operation parameters are derived from them by the bindings, and old edits keep their look through versioned migrations (decisions 4, 28 and 43).
+**Edits** store each tool's values with its version. Operation parameters are derived from them by the bindings, and old edits keep their look through versioned migrations (decisions 4, 28 and 43). Until the first release a relabelled control renames its id in the same change, with no migration; from it, a rename is a new version with its migration (decision 136).
 
 ### Tone mappers
 
@@ -305,7 +305,7 @@ Each is separate work.
 
 Each tool's page holds its invariants table (decision 28; the `tool-bindings` skill). It says what each control changes, what stays fixed, what zero means, and the control's range and response.
 
-It then lists one row per invariant, and each row is a test in `crates/tools/tests/<file>.rs`, named, as the tool's source `crates/tools/src/processing/<file>.rs` is, after its English name in snake case, not its id: White balance's (`temperature`) in `white_balance.rs`, Vignetting's (`vignette`) in `vignetting.rs`. A control whose rows cannot be tested is not yet defined.
+It then lists one row per invariant, and each row is a test in `crates/tools/tests/<file>.rs`, named, as the tool's source `crates/tools/src/processing/<file>.rs` is, after its English name in snake case, which its id becomes at decision 136's rename: White balance's (`temperature` until then) in `white_balance.rs`, Vignetting's (`vignette`) in `vignetting.rs`. A control whose rows cannot be tested is not yet defined.
 
 The tables come before the bindings. A tolerance or a choice that a page marks as proposed is still open. A page with open questions ends with them and their options.
 

@@ -48,7 +48,7 @@ The names:
 
 Tooltips, header tooltips and the band graph's warnings follow the same rule: the tone equalizer's bands act on "the tones in the −3 EV zone", not "in the mask", and colour balance rgb's header says each tonal range is picked out by its zone, not "by a soft mask".
 
-**What does not change:** control ids, stored values and action ids, which come from the parameters' names ([0098](0098-actions-and-shortcuts-after-darktable.md)); darktable's label paths in its shortcut files, mapped to the ids through each port's table; the meaning of `View` (one view across the edit, view state, never stored).
+**What does not change:** stored values and the operations' parameters; control ids and action ids follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)); darktable's label paths in its shortcut files, mapped to the ids through each port's table; the meaning of `View` (one view across the edit, view state, never stored).
 
 **Built:** nothing yet. The tone equalizer's and colour balance rgb's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`, and the band graph's warnings in `ui.ftl`; renaming them is planned, one change. The `View` end items are named so as they are built.
 

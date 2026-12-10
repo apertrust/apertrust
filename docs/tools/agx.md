@@ -260,7 +260,7 @@ darktable's optional curve tab and its preference to show Look always open are p
 
 ## Design choices
 
-- **Control ids:** the operation's parameter names, as darktable's history names them, `curve_pivot_x` for the pivot in EV among them.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, the operation's parameter names, as darktable's history names them, `curve_pivot_x` for the pivot in EV among them.
 - **The pivot's range:** darktable's, the input range, its track the same and its step darktable's for the width, through `ProcessingTool::range`. A pivot a range's move leaves outside is clamped and stored (decision 30).
 - **Dynamic range scaling:** a control binding no parameter, which only the pickers and Read exposure read. darktable stores it in the edit, so it is no setting, and the operation has no parameter for it; darktable's write into the range is refused by rule 13 ([Gaps](#gaps), 2).
 - **The pickers:** darktable's five, each writing what its `color_picker_apply` writes; the pivot stored in EV, so a pick of the range writes it only where the new range clamps it; Pivot target output from `apertrust-color`'s curve, the operation's own, so a grey picked keeps its brightness in the frame with the look at its defaults ([A9](#invariants)).

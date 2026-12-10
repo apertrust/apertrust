@@ -1682,7 +1682,7 @@ The session runs processing tools alone, the tools that edit the photo; utilitie
 
 **A definition** holds:
 
-- **an id,** snake\_case and permanent, since it is in every saved edit; a version; whether the tool works on layers; whether it has Auto; its controls and its tabs;
+- **an id,** its English label in snake\_case, renamed with its label until the first release and permanent from it, since it is in every saved edit (decision 136); a version; whether the tool works on layers; whether it has Auto; its controls and its tabs;
 - **controls,** what an edit stores: an id, a kind and a unit. A kind is a number with range, step and default; a choice; a boolean; or curve points, only those between the curve's ends, (0, 0) and (1, 1), which the binding adds (decision 31);
 - **tabs,** content tabs only, such as a curve's channels or colour balance rgb's master and 4 ways; a tool without them has one untitled tab. Each tab holds its rows and its groups, each a title and the rows it holds (decision 100): plain groups, darktable's section labels, always open, and collapsible groups, darktable's collapsible sections, whose open state the app's settings keep. A plain group may sit inside a collapsible one; no other group sits inside a group. Rows darktable shows under every tab sit before or after the tabs. There are no Advanced rows in the first pass (decision 29);
 - **rows,** how a tab shows a control. A row may name another control and the values it shows for, as darktable shows a row only for one mode (`Row::When`). A row is one of:
@@ -1690,7 +1690,7 @@ The session runs processing tools alone, the tools that edit the photo; utilitie
   - a **preset row,** White balance's Settings (decision 27), which shows no control of its own: options that each write several of the tool's controls, applied by the session as one change, its label the option whose values the controls hold; and options the photo lists after its own, each with a label of its own (decision 27);
   - a **view row,** one coordinate of a lossless view of stored controls, White balance's temperature and tint, or a light's hue and chroma over the illuminant's x and y (decision 31);
   - a **computed value,** a number one of its operations' setup computes from the photo, shown read-only, Exposure's computed EC (`Row::Computed`, decision 87; [The raw's histogram](#the-raws-histogram));
-- **options:** a choice holds every option darktable lists on some photo, each with its permanent id, the unported marked and drawn disabled (decision 29). Which a photo lists is the tool's (`ProcessingTool::options`, below; decision 30);
+- **options:** a choice holds every option darktable lists on some photo, each with its id from its label (decision 136), the unported marked and drawn disabled (decision 29). Which a photo lists is the tool's (`ProcessingTool::options`, below; decision 30);
 - **readouts** of its operations that it shows (`ProcessingDefinition::readouts`, each an id and an operation; decision 19), such as the tone equalizer's mask histogram, which a custom row draws. The session resolves a client's ask by tool through it, so no client names an operation. A computed value is none: no client asks for it, and the session reports it with the values;
 - **words,** message ids that follow from the ids, in a scheme where an id never collides with a fixed part ([gui.md](gui.md)).
 
@@ -1810,7 +1810,7 @@ pub trait ProcessingTool: Send + Sync {
 **The first pass's tools** (decision 2, [tools/README.md](tools/README.md)). Each darktable tool mirrors one darktable module, so its binding sets one parameter per control, with at most a fixed change of unit and the photo's default as zero. A tool over an operation of Apertrust's own (decision 131) binds one parameter per control too: Tones' four sliders bind `tones`' four parameters unchanged.
 
 - Both of darktable's white balances are tools: White balance over `temperature`, and Colour calibration with its CAT tab (decision 27).
-- A tool's id is its operation's (`exposure`, `toneequal`, `rgbcurve`, White balance's `temperature`).
+- A tool's, control's and option's id is its English label in snake_case, British spelling, renamed with its label until the first release and permanent from it; operations and their parameters keep darktable's names (decision 136). Today's ids are still darktable's (`toneequal`, White balance's `temperature`) until the rename, planned: `tone_equalizer`, `white_balance`.
 - **Follow writes** (decision 27): where darktable's GUI writes other parameters with a control to keep one quantity consistent (an illuminant writing `x` and `y`, a coefficient writing White balance's `preset`), the tool gives those writes, `ProcessingTool::follow`, pure, and the session applies them in the same change and history step ([Follow writes](#follow-writes)); where it writes them after another tool's button, as Crop's margins after Orientation's turns, `ProcessingTool::after_action`, which the client sends with the action ([After another tool's action](#after-another-tools-action)). darktable's session memory is not mirrored, but for White balance's user-modified coefficients, kept by the session for the open photo (`ProcessingTool::remember` and `recall`, decision 27).
 
 **One tone mapper per edit** (decision 33, planned with sigmoid's tool). Tone mappers are tools of their own, and at most one tone mapper operation is planned for the background, while its tool is on, on by default on a raw until turned off (decision 115, planned) and once touched on an image that is not a raw (decision 111): the one the edit names, an edit naming none being AgX's, or for a photo with no edit the one a setting chooses. Switching it is one command and one history step; the old tone mapper's values leave the edit, so none waits unseen, and one undo brings them back. Planned with layers: a layer may choose its own tone mapper, any of the three, which replaces the background's within its mask, never stacked on it, and darktable's masked tone-mapper instances import onto such layers.
@@ -1837,7 +1837,7 @@ pub struct ProcessingDefinition {
 
 /// Options that each write several of the module's controls; nothing is stored under it.
 pub struct PresetRow {
-    pub id: &'static str,                   // permanent, in the controls' namespace
+    pub id: &'static str,                   // from its label, in the controls' namespace
     pub options: &'static [&'static str],   // option ids, in the row's order
     pub controls: &'static [&'static str],  // the controls its options write, each some or all, the rest keeping their values
     pub pickers: &'static [(&'static str, &'static str)], // options that turn a picker on, by option and picker (decision 79)
@@ -1852,7 +1852,7 @@ pub struct View {
 }
 
 pub struct Coordinate {
-    pub id: &'static str,                   // permanent, in the controls' namespace
+    pub id: &'static str,                   // from its label, in the controls' namespace
     pub min: f32, pub max: f32, pub step: f32,
     pub unit: Option<Unit>,
 }
@@ -2004,7 +2004,7 @@ Decision 27. A preset row may list options per photo after its own, as darktable
   - `Listed { id: String, label: ListedLabel }`.
   - `ListedLabel::Text(String)`: shown as given and never translated, as darktable shows a profile's name from its data.
   - `ListedLabel::Message { id, args: Vec<(Id, i64)> }`: one of the tool's messages, `tool-<tool>-preset-<preset>-listed-<id>` (`messages::preset_listed`), with whole-number arguments, translated, as "found ISO { $iso }".
-- **Ids.** A listed id names an option on this photo alone. It is never stored in an edit, only the controls it writes are, so it may be the entry's position or its name: Denoise's automatic entry is to be `auto`, the camera's n-th profile `profile-<n>`; White balance's camera presets their names' permanent ids, which its `preset` control stores.
+- **Ids.** A listed id names an option on this photo alone. It is never stored in an edit, only the controls it writes are, so it may be the entry's position or its name: Denoise's automatic entry is to be `auto`, the camera's n-th profile `profile-<n>`; White balance's camera presets ids from their names (decision 136), which its `preset` control stores.
 - **`preset` and `matching`.** `preset(preset, option, image)` takes a listed id as it takes an option of the row's own, and `matching` gives `Option<String>`, which may be a listed id. An option, listed or the row's own, may write only some of the row's controls, the others keeping their values, as darktable's `_preset_tune_callback` changes only the preset's name where a preset has no untuned entry to reach; the provided `matching` compares only the controls an option writes, and an option that writes none matches nothing.
 - **Commands:** `ApplyPreset { option }` with a listed id applies it as one change and one history step. An id the photo does not list is refused with `EditError::NotListed`, naming the row, the error a choice's option the photo does not list takes (decision 30). `check::range_problems` checks each listed option's writes as it checks the row's own.
 - **Events:** `PresetState::listed: Vec<Listed>`, computed as the photo opens and again after every change, as `matching` is, and guarded with it: a panic lists nothing and reads Custom, with one warning for the photo. `PresetState::matching` is an `Option<String>`.

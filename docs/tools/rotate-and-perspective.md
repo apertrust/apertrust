@@ -236,7 +236,7 @@ Their options are in the [port's](../ports/ashift.md#open-questions):
 
 ## Design choices
 
-- **Control ids:** darktable's params field names, `rotation`, `lensshift_v`, `cropmode`, `f_length` and the rest, so `--set` and scripts name what darktable's history names.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's params field names, `rotation`, `lensshift_v`, `cropmode`, `f_length` and the rest.
 - **Switched** (decision 32): off until a control is written; on, darktable's new instance, the focal length and crop factor the photo's and Automatic cropping Largest area on every new edit, never remembered per computer.
 - **The margins** are controls with no row, written by follow writes and the crop drag, so the edit stores what the export crops, as darktable's history does.
 - **The order:** the structure first, the sliders it sets after, a deliberate departure from `gui_init`'s.

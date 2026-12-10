@@ -50,7 +50,7 @@ The method lists darktable's methods in the order its lists give them:
 | Bayer4, three | VNG4 and the two Bayer passthroughs |
 | Monochrome, one | Monochrome |
 
-Each option's id is the operation's choice of that name, X-Trans's passthroughs `passthrough_monochrome_xtrans` and `photosite_color_xtrans`, and the binding writes the operation's choice by its name. The definition holds all seventeen, so an edit means the same on every photo. The method lists the sensor's alone, as darktable's four comboboxes do, one shown per sensor (`ProcessingTool::options`, decision 30).
+Until decision 136's rename, planned, each option's id is the operation's choice of that name, X-Trans's passthroughs `passthrough_monochrome_xtrans` and `photosite_color_xtrans`, and the binding writes the operation's choice by its name. The definition holds all seventeen, so an edit means the same on every photo. The method lists the sensor's alone, as darktable's four comboboxes do, one shown per sensor (`ProcessingTool::options`, decision 30).
 
 The method is live, its unported methods drawn disabled, as Exposure's Mode lists its automatic option. On a monochrome sensor, listing only the method it holds, it is unavailable (decision 30), though the engine renders no such raw. A raw with no colour filters is taken as darktable's monochrome sraw; a linear raw has none either, and the image context cannot yet tell the two apart (`docs/ports/demosaic.md`, Open questions).
 
@@ -155,7 +155,7 @@ Where the tool's defaults are not darktable's, following the operation's (`docs/
 
 ## Design choices
 
-- **Control ids:** the operation's parameter names, `demosaicing_method`, `color_smoothing`, `green_eq` and `cs_center` among them, so `--set` and scripts name what darktable's history names, as Vignetting's do.
+- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, the operation's parameter names, `demosaicing_method`, `color_smoothing`, `green_eq` and `cs_center` among them.
 - **Option ids:** the operation's choices by name, but LMMSE refine's three that start with a digit, `median_3x`, `refine_medians` and `refine_2x_medians`, each at the operation's place.
 - **The method's list:** the sensor's methods, as darktable's comboboxes list them (decision 30), the method live and unavailable only on a monochrome sensor. Each list holds its default:
   - A raw with no colour filters is taken as darktable's monochrome sraw, so the operation's default for it is darktable's Monochrome, though a linear raw has none either and takes RCD in darktable (`docs/ports/demosaic.md`, Open questions).
