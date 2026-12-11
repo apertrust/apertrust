@@ -55,6 +55,9 @@
 //!   is given: the handle, the fill's end, the Match tick and a drag's or a click's value
 //!   follow it, the fill starting where 0 sits on a linear track, as darktable's; on the
 //!   log curve a key's step is a ratio of the value, rounded to the decimals shown.
+//! - A row given a reciprocal step ([`SliderRow::step_reciprocal`], darktable master's)
+//!   steps `1 / value` by it instead, rounded to the decimals shown: a temperature in kelvin
+//!   by 1 mired.
 //!
 //! Dragging sends a value on every change and once more, marked done, on release, so the
 //! history can merge a drag into one step. In Touch mode a finger drags the whole row
@@ -276,6 +279,7 @@ pub struct SliderRow<'a> {
     range: RangeInclusive<f64>,
     soft: Option<RangeInclusive<f64>>,
     step: f64,
+    step_reciprocal: f64,
     decimals: usize,
     fill: bool,
     track: Track,
@@ -303,6 +307,7 @@ impl<'a> SliderRow<'a> {
             range,
             soft: None,
             step: 0.0,
+            step_reciprocal: 0.0,
             decimals: 0,
             fill: true,
             track: Track::Plain,
@@ -346,6 +351,15 @@ impl<'a> SliderRow<'a> {
     /// rounded to the decimals shown instead.
     pub fn step(mut self, step: f64) -> Self {
         self.step = step;
+        self
+    }
+
+    /// darktable master's reciprocal step (`dt_bauhaus_slider_set_step_reciprocal`): a
+    /// key's step moves `1 / value` by `step_reciprocal` in place of [`Self::step`], as a
+    /// temperature in kelvin steps by 1 mired with 1e-6, so its steps are as large to the
+    /// eye at 2000 K as at 10000 K. 0, the default, for none.
+    pub fn step_reciprocal(mut self, step_reciprocal: f64) -> Self {
+        self.step_reciprocal = step_reciprocal;
         self
     }
 
@@ -499,14 +513,25 @@ impl<'a> SliderRow<'a> {
                 delta
             }
         };
-        // What `steps` key steps move `value` by, on the track's curve.
-        let moved = |value: f64, steps: f64| nudge(self.curve.moved(value, steps, step));
-        // A stepped value on the log curve, rounded to the decimals shown, as darktable's
-        // `_slider_add_step` sets it through `_slider_set_normalized`, so a ratio's step
-        // lands on the values the row shows.
-        let settle = |value: f64| match self.curve {
-            SliderCurve::Log10 => round(value),
-            SliderCurve::Linear | SliderCurve::Custom { .. } => value,
+        // What `steps` key steps move `value` by, on the track's curve, or by its reciprocal
+        // step.
+        let reciprocal = self.step_reciprocal > 0.0;
+        let moved = |value: f64, steps: f64| {
+            nudge(if reciprocal && value > 0.0 {
+                reciprocal_delta(value, steps * self.step_reciprocal, max)
+            } else {
+                self.curve.moved(value, steps, step)
+            })
+        };
+        // A stepped value on the log curve or by a reciprocal step, rounded to the decimals
+        // shown, as darktable's `_slider_add_step` sets it through `_slider_set_normalized`,
+        // so a ratio's step lands on the values the row shows.
+        let settle = |value: f64| {
+            if reciprocal || matches!(self.curve, SliderCurve::Log10) {
+                round(value)
+            } else {
+                value
+            }
         };
 
         let mut actions: Vec<SliderAction> = Vec::new();
@@ -652,15 +677,14 @@ impl<'a> SliderRow<'a> {
                 // Each notch by its own steps and in the order it came, held to the range
                 // after each run, so notches in one frame move it as far as the same notches
                 // in frames of their own.
-                // On the log curve the notches move by darktable's ratio all at once, as
-                // `_widget_scroll` hands `_slider_add_step` them.
+                // On the log curve, and by a reciprocal step, the notches move all at once,
+                // as `_widget_scroll` hands `_slider_add_step` them.
                 let value = (turned.steps.iter()).fold(shown, |value, &(notches, steps)| {
                     let notches = f64::from(notches);
-                    let by = match self.curve {
-                        SliderCurve::Log10 => moved(value, notches * steps),
-                        SliderCurve::Linear | SliderCurve::Custom { .. } => {
-                            notches * moved(value, steps)
-                        }
+                    let by = if reciprocal || matches!(self.curve, SliderCurve::Log10) {
+                        moved(value, notches * steps)
+                    } else {
+                        notches * moved(value, steps)
                     };
                     settle(value + by).clamp(low, high)
                 });
@@ -1408,6 +1432,19 @@ impl Places {
         let bottom = row.bottom() - t.spacing.xxs;
         Rect::from_x_y_ranges(row.x_range(), bottom - t.sizes.track_strip..=bottom)
     }
+}
+
+/// What a reciprocal step of `by` in `1 / value`, signed, moves `value` by, darktable master's
+/// `_slider_reciprocal_delta` in `f64`: a step up past `1 / value = 0` lands on `max`. Its
+/// zoom is always 1 here, as the track never spans less than its rest.
+fn reciprocal_delta(value: f64, by: f64, max: f64) -> f64 {
+    let inverse = 1.0 / value - by;
+    let target = if inverse > 1.0 / max {
+        1.0 / inverse
+    } else {
+        max
+    };
+    target - value
 }
 
 /// darktable's `dt_bauhaus_slider_get_step` for a slider given none, over the span from

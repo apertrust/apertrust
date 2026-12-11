@@ -174,8 +174,11 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
 /// slider table.
 const DARKTABLE: [DarktableSlider; 26] = [
     // The CAT tab. `temperature`, from params, `TEMP_MIN` to `TEMP_MAX`, its soft range
-    // 3000 to 7000 K, no digits.
-    DarktableSlider::new("temperature", (1667.0, 25000.0), 0).soft(3000.0, 7000.0),
+    // 3000 to 7000 K, no digits, stepping by 1 mired
+    // (`dt_bauhaus_slider_set_step_reciprocal(…, 1e-6f)`, darktable's master).
+    DarktableSlider::new("temperature", (1667.0, 25000.0), 0)
+        .soft(3000.0, 7000.0)
+        .mired_steps(),
     // `illum_x`, a hue: `dt_bauhaus_slider_new_with_range_and_feedback(…, 0,
     // ILLUM_X_MAX, 0, 0, 1, 0)`, formatted "°".
     DarktableSlider::new("hue", (0.0, 360.0), 1),

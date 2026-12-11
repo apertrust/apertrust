@@ -213,7 +213,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                 .decimals(0)
                                 .track(Track::Temperature)
                                 .no_fill()
-                                .noting_default(),
+                                .noting_default()
+                                .mired_steps(),
                         ),
                         Row::Slider(
                             Slider::new("tint")

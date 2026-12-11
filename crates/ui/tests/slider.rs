@@ -22,14 +22,17 @@
 
 mod common;
 
-use apertrust_ui::components::{Marker, SliderAction, SliderCurve, SliderRow, set_marker};
+use apertrust_ui::components::{
+    Marker, SliderAction, SliderCurve, SliderRow, Wheel, set_marker, set_wheel_scrolls_panel,
+};
 use apertrust_ui::gallery::Gallery;
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
-use egui::accesskit::Role;
+use egui::accesskit::{Action, ActionRequest, Role};
+use egui::os::OperatingSystem;
 use egui::{Key, Pos2, Rangef, Shape, pos2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 /// A slider from 0 to `top` on darktable's log curve, `decimals` shown, a step of 1, the
 /// circle its marker, holding what it last set.
@@ -180,6 +183,114 @@ fn a_key_steps_a_log_slider_by_darktable_s_ratio_of_its_value() {
             assert_eq!(*harness.state(), darktable, "from {from}");
         }
     }
+}
+
+#[test]
+fn a_key_steps_a_temperature_by_1_mired() {
+    // darktable master's `_slider_reciprocal_delta` with `dt_bauhaus_slider_set_step_reciprocal
+    // (…, 1e-6f)`: `1 / value` moves by 1e-6 a step, 10 with Shift, then the value is rounded
+    // to the slider's whole kelvin, the next step from the rounded value. A step of 1 K would
+    // give 5001 from 5000.
+    for (from, key, shift, steps) in [
+        (5000.0, Key::ArrowRight, false, [5025.0, 5050.0]),
+        (5000.0, Key::ArrowLeft, false, [4975.0, 4950.0]),
+        (2000.0, Key::ArrowRight, false, [2004.0, 2008.0]),
+        (10000.0, Key::ArrowRight, false, [10101.0, 10204.0]),
+        (5000.0, Key::ArrowRight, true, [5263.0, 5555.0]),
+        // Past 25000 K it lands on the range's end, as darktable's clamp does.
+        (24900.0, Key::ArrowRight, false, [25000.0, 25000.0]),
+    ] {
+        let mut harness = temperature(from);
+        harness
+            .get_by_role_and_label(Role::Slider, "Temperature")
+            .focus();
+        harness.run();
+        let modifiers = if shift {
+            egui::Modifiers::SHIFT
+        } else {
+            egui::Modifiers::NONE
+        };
+        for darktable in steps {
+            harness.key_press_modifiers(modifiers, key);
+            harness.run();
+            assert_eq!(*harness.state(), darktable, "from {from} by {key:?}");
+        }
+    }
+}
+
+/// Notches of the wheel in one event move `1 / value` all at once, as `_widget_scroll`
+/// hands `_slider_add_step` them: two from 5000 K are 1/(1/5000 − 2e-6), 5051 K, where two
+/// single steps would make 5050 K; with Shift 1/(1/5000 − 2e-5), 5556 K, not 5526 K.
+#[test]
+fn the_wheel_moves_a_temperature_s_mireds_all_at_once() {
+    for (modifiers, darktable) in [
+        (egui::Modifiers::NONE, 5051.0),
+        (egui::Modifiers::SHIFT, 5556.0),
+    ] {
+        let mut harness = temperature(5000.0);
+        harness
+            .get_by_role_and_label(Role::Slider, "Temperature")
+            .hover();
+        harness.run();
+        let event = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, 2.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers,
+        };
+        harness.event_modifiers(event, modifiers);
+        harness.run_steps(12);
+        assert_eq!(*harness.state(), darktable, "{modifiers:?}");
+    }
+}
+
+/// A screen reader's Increment and Decrement step a temperature by 1 mired too, not 1 K.
+#[test]
+fn a_screen_reader_steps_a_temperature_by_1_mired() {
+    for (action, darktable) in [(Action::Increment, 5025.0), (Action::Decrement, 4975.0)] {
+        let mut harness = temperature(5000.0);
+        let (target_node, target_tree) = harness
+            .get_by_role_and_label(Role::Slider, "Temperature")
+            .accesskit_node()
+            .locate();
+        harness.event(egui::Event::AccessKitActionRequest(ActionRequest {
+            action,
+            target_node,
+            target_tree,
+            data: None,
+        }));
+        harness.run();
+        assert_eq!(*harness.state(), darktable, "{action:?}");
+    }
+}
+
+/// White balance's Temperature from 1901 K to 25000 K by 1 mired, darktable master's
+/// `dt_bauhaus_slider_set_step_reciprocal(…, 1e-6f)`, the wheel over it changing it plain,
+/// at `from`, holding what it last set.
+fn temperature(from: f64) -> Harness<'static, f64> {
+    let mut harness = harness()
+        .with_size(egui::vec2(320.0, 60.0))
+        .with_os(OperatingSystem::Nix)
+        .with_context_setup(|ctx| {
+            apertrust_ui::install(ctx, Theme::default());
+            set_wheel_scrolls_panel(ctx, false);
+        })
+        .build_ui_state(
+            |ui, value: &mut f64| {
+                let action = SliderRow::new("Temperature", *value, 1901.0..=25000.0)
+                    .step(1.0)
+                    .step_reciprocal(f64::from(1e-6f32))
+                    .wheel(Wheel::Pointer)
+                    .show(ui);
+                if let Some(SliderAction::Set { value: set, .. }) = action {
+                    *value = set;
+                }
+            },
+            from,
+        );
+    harness.run();
+    harness
 }
 
 /// The gallery's slider curves, Focal length's log and Aspect adjust's own, in the dark

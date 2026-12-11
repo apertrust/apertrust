@@ -29,7 +29,7 @@ darktable's page, top to bottom: the button bar, Settings, Finetune, the SCENE I
 | Control | Row | Kind and range | Default | Parameter |
 | --- | --- | --- | --- | --- |
 | `settings` | Settings, a preset row (`Row::Preset`), first | Not stored: options `as_shot` (as shot), `spot` (from image area), `user` (user modified) and `d65` (camera reference), each writing `red`, `green`, `blue`, `various` and `preset`, as shot and user modified `late_correction` too; then, under a heading with the camera's maker and model, the camera's presets (`PresetRow::listed`, the photo's listed by `ProcessingTool::listed`, each id one of darktable's 90 names'), each writing the same five, or `preset` alone (decision 27) | Shows "as shot" | — |
-| `temperature` | In the SCENE ILLUMINANT TEMP plain group: a coordinate of the view `temperature_tint` of `red`, `green` and `blue` | 1901 to 25000 K, no soft range, 0 decimals, step 1; its track painted blue at the left to amber at the right; its tooltip ending with the photo's As shot value ("As shot: 5139 K"); unavailable without a colour matrix | As shot's | — |
+| `temperature` | In the SCENE ILLUMINANT TEMP plain group: a coordinate of the view `temperature_tint` of `red`, `green` and `blue` | 1901 to 25000 K, no soft range, 0 decimals, stepping by 1 mired, as darktable master's; its track painted blue at the left to amber at the right; its tooltip ending with the photo's As shot value ("As shot: 5139 K"); unavailable without a colour matrix | As shot's | — |
 | `tint` | In the same group: the view's other coordinate | Shown as −100·ln(tint) of darktable's tint (0.135 to 2.326, below 1 magenta): −84 to +200, 0 neutral, + more magenta, no soft range, 0 decimals, step 1, about darktable's 0.01; a lossless view, nothing stored under it; its track painted green to magenta; its tooltip ending with the photo's As shot value; unavailable without a colour matrix | As shot's | — |
 | `red`, `green`, `blue` | The Channel coefficients collapsible group, closed at first | Number, 0 to 8, no soft range, 3 decimals, step 0.1 | The as-shot coefficient over green, held to 0 to 8 | `red`, `green`, `blue` |
 | `various` | None of its own: Emerald, which darktable shows on a four-colour sensor alone; Settings writes it | Number, 0 to 8, 3 decimals; not ported (`Control::unported`), so it takes only its default, temperature porting no four-colour sensor | The fourth as-shot coefficient, or 1, which it is on every corpus raw | `various` |
@@ -206,7 +206,7 @@ In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once
 
 **Auto** is darktable's "from image area" over its default box, 2 % to 98 % of the frame: one pick, then the picker turns off. It is one history step of source Auto, through the action `tool-temperature-auto` (`tool-white_balance-auto` from decision 136's rename), the processing unchanged. Its tooltip names its limit: it averages the photo to grey, so a sunset loses its glow.
 
-**Temperature** is darktable's coefficient model through the camera matrix (`temperature_tint`), 1901 to 25000 K, the number nearest the camera's own and the only kelvin on screen. It steps by 1 mired, as darktable 5.8's does.
+**Temperature** is darktable's coefficient model through the camera matrix (`temperature_tint`), 1901 to 25000 K, the number nearest the camera's own and the only kelvin on screen. It steps by 1 mired, as darktable master's does (built, task 14).
 
 **Channel coefficients** (closed) holds Red, Green and Blue (0 to 8, 3 decimals) and **Prepare for Colour calibration** (`late_correction`). It moves here from darktable's first view, since only 5.6 edits and the D65-screen workaround turn it off. In Camera reference it is disabled, not hidden, its tooltip "Camera reference needs no preparation".
 
@@ -232,13 +232,13 @@ These replace darktable 5.6.2's trouble messages, which are not mirrored.
 
 ### The move, from darktable's master
 
-Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27): `temperature` version 5, what it applied carried in the image context, off a plain skip and `channelmixerrgb` version 4 are built (tasks 9 to 13), the rest planned. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
+Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27): `temperature` version 5, what it applied carried in the image context, off a plain skip, `channelmixerrgb` version 4 and 1-mired steps are built (tasks 9 to 14); the lock comes with the page. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
 
 - `temperature` version 5 with `late_correction`, and its migration from version 4. "As shot to reference" is gone: As shot and Camera reference apply the image's own coefficients.
 - `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame (built); the lock (planned, with the page).
 - colorin and highlight reconstruction read the coefficients White balance applied, carried in the image context past colorin with White balance's mode, as darktable's `pipe->wb` is (decision 21).
 - White balance off is a plain skip, coefficients 1 and no late correction ([Off](#off-decision-115)), the reference release's hand-off of the late correction while off gone.
-- Temperature steps by 1 mired, here and in Colour calibration.
+- Temperature steps by 1 mired, here and in Colour calibration (built).
 - **Copy and paste:** As shot and Camera reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light.
 
 ## Invariants
@@ -373,7 +373,7 @@ Decision 27's four steps, in [the roadmap](../roadmap.md):
 
 ## Build
 
-Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check, and tasks 9 to 13. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
+Decision 27's tasks, each one deliverable reviewed before the next that needs it: tasks 1 to 8 built, W14 of task 8 left to a hand check, and tasks 9 to 14. Tasks 1 to 4 and 5 to 7 are two independent lines, and 8 needs 3, 4, 6 and 7. Tasks 9 to 14 are the move, from darktable's master ([above](#the-move-from-darktables-master)), a third line independent of the first two; the page needs 8 and the move. Every task leaves the exit test passing on the reference release, darktable's side given the moved operations' parameters as 5.6.2's equivalents (decision 62).
 
 ```mermaid
 flowchart LR
@@ -449,7 +449,7 @@ flowchart LR
     - Tests: the migration; the eleven cases and new ones rendered on master: From White balance at the defaults, after a White balance change and without the late correction; the defaults' check on the 29 exit samples against master; C0 to C8 updated; the exit test on the reference release.
     - Files: `crates/op/channelmixerrgb`, `crates/color` (the light from the coefficients), `crates/tools/src/processing/colour_calibration.rs` and its tests, the golden cases and the harness's equivalence, `docs/ports/channelmixerrgb.md`, `colour-calibration.md`.
     - Out of scope: the page, the lock, the colour checker.
-14. **1-mired steps.**
+14. **1-mired steps** (built).
     - Deliver: Temperature in White balance and in Colour calibration steps by 1 mired, as master's `gui_init` sets them.
     - Tests: `testing::slider_differences` against master's sliders.
     - Files: the two tools' definitions, and the slider's step where it takes no mired step yet.
