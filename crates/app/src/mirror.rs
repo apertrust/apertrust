@@ -290,9 +290,11 @@ pub struct Mirror {
 }
 
 impl Mirror {
-    /// The image context `tool`'s code is handed, as the session hands it: the photo's,
-    /// with the stage the session reports for a tool that reads one
-    /// ([`apertrust_engine::session::ToolState::stage`]).
+    /// The image context `tool`'s code is handed in the app: the photo's, with the stage
+    /// the session reports for a tool that reads one
+    /// ([`apertrust_engine::session::ToolState::stage`]). It leaves out what White balance
+    /// applies, which the session puts in the context it hands the tools (decision 27):
+    /// no app path calls Colour calibration's follow, readout or pick through it.
     pub fn tool_image(&self, tool: &str) -> ImageContext {
         let stage = (self.values.tools.iter())
             .find(|state| state.tool == tool)

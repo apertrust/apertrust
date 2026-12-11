@@ -59,7 +59,7 @@ use apertrust_color::illuminants::{self, D50_XY, Illuminant, TEMPERATURE_RANGE};
 use apertrust_color::{
     Adaptation, Mat3, WorkingProfile, apply, lab_to_xyz_d50, xyz_d50_to_srgb, xyz_to_lab_d50,
 };
-use apertrust_plugin::{ImageContext, Value};
+use apertrust_plugin::{AppliedWhiteBalance, ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -1089,8 +1089,8 @@ fn forces_cat16(values: &Controls) -> bool {
 
 /// The light the values describe, as darktable's `illuminant_to_xy` gives it: a standard
 /// illuminant's, the stored `x` and `y` for custom, for as shot in camera the camera's
-/// light at the reference coefficients, as the follow writes take it ([`camera_light`]),
-/// and from White balance White balance's at its defaults ([`white_balance_light`]).
+/// light as the follow writes take it ([`camera_light`]), and from White balance the
+/// light of what White balance applied ([`white_balance_light`]).
 fn light(values: &Controls, image: &ImageContext) -> [f32; 2] {
     let stored = [values.number("x"), values.number("y")];
     let Some(chosen) = ILLUMINANT_VALUES.get(values.choice("illuminant") as usize) else {
@@ -1181,7 +1181,7 @@ struct AsShot {
 /// bit for bit.
 ///
 /// - A colour raw: in `x` and `y` the light its as-shot multipliers neutralise
-///   ([`camera_light`]), at its correlated colour temperature, under CAT16, from White
+///   ([`as_shot_light`]), at its correlated colour temperature, under CAT16, from White
 ///   balance; where it records no light under a camera matrix, darktable's stored 0.333,
 ///   0.333 described as `_check_if_close_to_daylight` describes it: daylight or Planckian
 ///   at its correlated colour temperature where either lies within 0.005 of it in
@@ -1208,7 +1208,7 @@ fn as_shot(image: &ImageContext) -> AsShot {
         };
     }
     let (min, max) = TEMPERATURE_RANGE;
-    let light = camera_light(image);
+    let light = as_shot_light(image);
     let xy = light.unwrap_or(unedited.xy);
     let (temperature, model) = illuminants::closest_cct_model(xy[0], xy[1]);
     AsShot {
@@ -1223,29 +1223,60 @@ fn as_shot(image: &ImageContext) -> AsShot {
     }
 }
 
-/// The light a colour raw's as-shot white balance neutralises, at the camera's reference,
-/// where the raw stage leaves the image unless White balance moves it (decision 27):
-/// darktable's `find_illuminant_xy_from_as_shot_coeffs` with no correction. None on a
-/// photo without a camera matrix or normal multipliers, whose light is not usable, or
-/// that is no colour raw.
-fn camera_light(image: &ImageContext) -> Option<[f32; 2]> {
+/// What a colour raw's lights need, restating the operation's `camera_white`: its XYZ to
+/// camera matrix, its as-shot multipliers, and what White balance applied, darktable's
+/// `pipe->wb`, which the session puts in the tools' image context (decision 27), with the
+/// camera's D65 coefficients from the matrix. None on a photo without a camera matrix or
+/// as-shot multipliers, or that is no colour raw.
+fn camera_white(image: &ImageContext) -> Option<(Mat3, [f32; 3], AppliedWhiteBalance)> {
     let camera = image.camera.as_ref()?;
     camera.cfa.as_ref()?;
     let matrix = camera.xyz_to_camera?;
     let &[r, g, b, ..] = camera.white_balance.as_deref()? else {
         return None;
     };
-    illuminants::as_shot_illuminant_xy(&matrix, [r, g, b], [1.0; 3])
+    let applied = AppliedWhiteBalance {
+        d65: apertrust_color::daylight_multipliers(&matrix),
+        ..image.applied_white_balance
+    };
+    Some((matrix, [r, g, b], applied))
+}
+
+/// The light a colour raw's as-shot white balance neutralises at the camera's reference,
+/// as colour calibration's defaults take it: darktable's
+/// `find_illuminant_xy_from_as_shot_coeffs` with no correction. None where
+/// [`camera_white`] is, or where its multipliers are not normal or give no usable light.
+fn as_shot_light(image: &ImageContext) -> Option<[f32; 2]> {
+    let (matrix, as_shot, _) = camera_white(image)?;
+    illuminants::as_shot_illuminant_xy(&matrix, as_shot, [1.0; 3])
+}
+
+/// As shot in camera's light, as the follow writes and the readout take it: darktable's
+/// `find_illuminant_xy_from_as_shot_coeffs` with the correction ratios of what White
+/// balance applied (`_get_d65_correction_ratios`). None where [`camera_white`] is, or
+/// where no usable light resolves.
+fn camera_light(image: &ImageContext) -> Option<[f32; 2]> {
+    let (matrix, as_shot, applied) = camera_white(image)?;
+    illuminants::as_shot_illuminant_xy(&matrix, as_shot, applied.d65_correction_ratios())
 }
 
 /// From White balance's light, darktable's `_illuminant_xy_from_wb_or_D50`, as the
-/// readout, the measure pick and the follow writes take it: White balance's at its
-/// defaults, As shot with the late correction, the as-shot light ([`camera_light`]), or
-/// D50 where none resolves. The tool does not see White balance's values, a gap recorded
-/// on both tools' pages (`docs/tools/white-balance.md`, Gaps); the render reads what
-/// White balance applied.
+/// readout, the measure pick and the follow writes take it: the light the coefficients
+/// White balance applied neutralise, or D50 where none resolves.
 fn white_balance_light(image: &ImageContext) -> [f32; 2] {
-    camera_light(image).unwrap_or(D50_XY)
+    camera_white(image)
+        .and_then(|(matrix, as_shot, applied)| {
+            illuminants::white_balance_illuminant_xy(
+                &matrix,
+                as_shot,
+                &illuminants::AppliedCoefficients {
+                    coefficients: applied.coefficients,
+                    d65: applied.d65,
+                    prepared: applied.prepared(),
+                },
+            )
+        })
+        .unwrap_or(D50_XY)
 }
 
 /// `_check_if_close_to_daylight`'s correlated colour temperature of a light, held to the

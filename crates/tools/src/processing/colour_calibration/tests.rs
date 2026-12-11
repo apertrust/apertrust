@@ -267,7 +267,8 @@ fn as_shot_is_the_light_and_adaptation_the_operation_renders_an_unedited_photo_w
                 .map(|c| (&c.white_balance, c.cfa.is_some()))
         );
         // From White balance, the light White balance's defaults give, which the tool
-        // reads at the as-shot coefficients as the operation does through them.
+        // reads from what White balance applied, as the session hands it, as the operation
+        // does.
         let mut applied = image.clone();
         let temperature = apertrust_operations::temperature::Temperature;
         let wb = apertrust_plugin::Operation::defaults(&temperature, &image);
@@ -279,7 +280,7 @@ fn as_shot_is_the_light_and_adaptation_the_operation_renders_an_unedited_photo_w
         let camera = channelmixerrgb::camera_white(&applied);
         let light = channelmixerrgb::illuminant_xy(&settings, camera.as_ref());
         let rendered = match shot.illuminant {
-            Illuminant::FromWhiteBalance => Some(white_balance_light(&image)),
+            Illuminant::FromWhiteBalance => Some(white_balance_light(&applied)),
             other => illuminants::illuminant_to_xy(
                 other,
                 shot.temperature,
@@ -294,7 +295,7 @@ fn as_shot_is_the_light_and_adaptation_the_operation_renders_an_unedited_photo_w
     // White balance: on the Canon EOS 40D of darktable's test 0174 at 3927.06 K, as
     // darktable's defaults stored it there.
     for image in &images()[1..3] {
-        assert_eq!(Some(as_shot(image).xy), camera_light(image));
+        assert_eq!(Some(as_shot(image).xy), as_shot_light(image));
     }
     let shot = as_shot(&images()[2]);
     assert_eq!(shot.illuminant, Illuminant::FromWhiteBalance);

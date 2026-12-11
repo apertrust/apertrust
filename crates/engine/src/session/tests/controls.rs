@@ -1082,6 +1082,55 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     remove(&path);
 }
 
+/// Colour calibration's From White balance follows White balance (decision 27): choosing
+/// it writes the light of what White balance applies, as darktable's `gui_changed` reads
+/// it (`dt_dev_get_gui_wb`, `_illuminant_xy_from_wb_or_D50`), so after a White balance
+/// move it writes another light, the one the render resolves.
+#[test]
+fn from_white_balance_writes_the_light_white_balance_applies() {
+    use apertrust_operations::channelmixerrgb;
+    let path = scratch("follow-white-balance");
+    let mut driven = Driven::new(DEFAULTS);
+    driven.open(&path);
+    let set = |tool: &str, control: &str, value| Command::SetControl {
+        tool: tool.to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    // Custom, then From White balance: the light it writes, and the one the render's
+    // plan resolves from what White balance applied.
+    let chosen = |driven: &mut Driven| {
+        let illuminant = |option| {
+            set(
+                "channelmixerrgb",
+                "illuminant",
+                ControlValue::Choice(option),
+            )
+        };
+        let events = driven.run([illuminant(7), illuminant(9)]);
+        let number = |id| match control(values(&events), "channelmixerrgb", id).value {
+            ControlValue::Number(value) => value,
+            ref other => panic!("{id}: {other:?}"),
+        };
+        let written = [number("x"), number("y")];
+        let open = driven.engine.open.as_ref().expect("a photo open");
+        let plan = open.viewport.pipeline.as_ref().expect("a pipeline").plan();
+        let rendered = channelmixerrgb::camera_white(&plan.image)
+            .and_then(|camera| camera.white_balance_xy())
+            .expect("a light");
+        (written, rendered)
+    };
+    let (before, rendered) = chosen(&mut driven);
+    assert_eq!(before, rendered);
+    driven.run([set("temperature", "red", ControlValue::Number(2.6))]);
+    let (after, rendered) = chosen(&mut driven);
+    assert_eq!(after, rendered);
+    assert!(after != before, "{after:?}");
+    driven.writes();
+    remove(&path);
+}
+
 /// `SetControls` on `sample`, each of `values` by its id.
 fn set_together(values: &[(&str, ControlValue)]) -> Command {
     Command::SetControls {

@@ -3710,14 +3710,17 @@ fn colour_calibration(values: &Values) -> Controls {
 /// and `temperature`, as its pick gives them for the reading, in one step of source Auto;
 /// `Settings` of a new target applies that reading again, one step more; in measure mode
 /// it writes nothing, its `On` handing the target back and its `Settings` none, with no
-/// step.
+/// step. The pick is handed the photo as the session hands the tools, with what White
+/// balance applies: after a White balance move, the target measured at From White
+/// balance is the pick's through the moved light.
 #[test]
 fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     use apertrust_tools::processing::colour_calibration::ColourCalibration;
+    use apertrust_tools::processing::white_balance::WhiteBalance;
 
     use crate::history::StepSource;
     let path = scratch("picker-colour-calibration");
-    let mut driven = Driven::new(&[&ColourCalibration]);
+    let mut driven = Driven::new(&[&WhiteBalance, &ColourCalibration]);
     let steps = |driven: &Driven| {
         let open = driven.engine.open.as_ref().unwrap();
         (open.history.log().steps().iter())
@@ -3734,13 +3737,21 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
             .pickers
             .latest_reading("channelmixerrgb")
             .unwrap();
-        let image = &driven.engine.open.as_ref().unwrap().image;
+        let open = driven.engine.open.as_ref().unwrap();
+        let (tools, operations) = (&driven.engine.tools, driven.engine.operations);
+        let image = crate::session::for_tool(
+            &ColourCalibration,
+            &open.edit,
+            tools,
+            operations,
+            &open.image,
+        );
         ColourCalibration
             .pick(
                 "illuminant",
                 reading,
                 values,
-                image,
+                &image,
                 settings,
                 None,
                 None,
@@ -3810,11 +3821,38 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     let ids: Vec<&str> = shown.settings.iter().map(|(id, _)| *id).collect();
     assert_eq!(ids, ["target_lightness", "target_chroma", "target_hue"]);
     assert_eq!(steps(&driven).len(), counted);
+
+    // After a White balance move, at From White balance, the target measured is the pick's
+    // on the photo as the session hands it, through the light White balance now applies.
+    driven.run([picker(PhotoModeCommand::Off)]);
+    let set = |tool: &str, control: &str, value| Command::SetControl {
+        tool: tool.to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    let events = driven.run([
+        set("temperature", "red", ControlValue::Number(2.6)),
+        set("channelmixerrgb", "illuminant", ControlValue::Choice(9)),
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let following = colour_calibration(values(&events));
+    let mut events = driven.run([on_illuminant(area_mapping(true, 20.0))]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let shown = readings(&events)
+        .into_iter()
+        .rev()
+        .find_map(|reading| reading.as_ref()?.tool.as_ref()?.picked.clone())
+        .unwrap_or_else(|| panic!("a pick shown in {events:?}"));
+    let wanted = expected(&driven, &following, &area_mapping(true, 20.0));
+    assert_eq!(shown.settings, wanted.shown.settings);
     remove(&path);
 }
 
 /// Colour calibration's readout is reported with its state, the tool's own for the values
-/// and the photo, and follows the illuminant as a `SetControl` changes it.
+/// and the photo as the session hands it the photo, with what White balance applies, and
+/// follows the illuminant as a `SetControl` changes it.
 #[test]
 fn colour_calibration_s_readout_follows_the_illuminant() {
     use apertrust_tools::processing::colour_calibration::{ColourCalibration, ILLUMINANTS};
@@ -3835,8 +3873,16 @@ fn colour_calibration_s_readout_follows_the_illuminant() {
         }
     };
     let own = |driven: &Driven, values: &Values| {
-        let image = &driven.engine.open.as_ref().unwrap().image;
-        ColourCalibration.readout("cct", &colour_calibration(values), image)
+        let open = driven.engine.open.as_ref().unwrap();
+        let (tools, operations) = (&driven.engine.tools, driven.engine.operations);
+        let image = crate::session::for_tool(
+            &ColourCalibration,
+            &open.edit,
+            tools,
+            operations,
+            &open.image,
+        );
+        ColourCalibration.readout("cct", &colour_calibration(values), &image)
     };
     let opened = driven.open(&path);
     let first = readout(values(&opened));
