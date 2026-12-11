@@ -975,7 +975,7 @@ tool-colour_calibration-setting-target_chroma-full = Цільова кольор
 tool-colour_calibration-setting-target_chroma-promise = Наскільки кольоровою стає вибрана ділянка; 0 — сірий
 tool-colour_calibration-setting-include_the_mixer-label = Врахувати мікшер
 tool-colour_calibration-setting-include_the_mixer-full = Врахувати мікшер
-tool-colour_calibration-setting-include_the_mixer-promise = Вибирає із застосованим мікшуванням мікшера, тож ділянка досягає цілі.
+tool-colour_calibration-setting-include_the_mixer-promise = Обчислює вибір з урахуванням мікшування мікшера.
 
 tool-colour_calibration-collapsible-red = Червоний
 tool-colour_calibration-collapsible-green = Зелений

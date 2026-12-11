@@ -1041,7 +1041,7 @@ tool-colour_calibration-setting-target_chroma-full = Target chroma
 tool-colour_calibration-setting-target_chroma-promise = How colourful the picked area becomes; 0 is grey
 tool-colour_calibration-setting-include_the_mixer-label = Include the Mixer
 tool-colour_calibration-setting-include_the_mixer-full = Include the Mixer
-tool-colour_calibration-setting-include_the_mixer-promise = Picks with the Mixer's mix applied, so the area reaches the Target.
+tool-colour_calibration-setting-include_the_mixer-promise = Works out the pick with the Mixer's mix taken into account.
 
 tool-colour_calibration-collapsible-red = Red
 tool-colour_calibration-collapsible-green = Green

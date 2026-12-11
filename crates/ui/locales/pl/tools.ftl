@@ -974,7 +974,7 @@ tool-colour_calibration-setting-target_chroma-full = Docelowa chroma
 tool-colour_calibration-setting-target_chroma-promise = Jak barwny staje się wybrany obszar; 0 to szarość
 tool-colour_calibration-setting-include_the_mixer-label = Uwzględnij mikser
 tool-colour_calibration-setting-include_the_mixer-full = Uwzględnij mikser
-tool-colour_calibration-setting-include_the_mixer-promise = Próbkuje z zastosowaną mieszanką miksera, więc obszar osiąga cel.
+tool-colour_calibration-setting-include_the_mixer-promise = Oblicza pobranie z uwzględnieniem mieszanki miksera.
 
 tool-colour_calibration-collapsible-red = Czerwony
 tool-colour_calibration-collapsible-green = Zielony
