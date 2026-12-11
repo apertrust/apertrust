@@ -192,7 +192,7 @@ repos:
         name: cargo clippy
         entry: tools/clippy.sh --all
         language: system
-        exclude: &docs-only ^(docs/.*|(?!CREDITS\.md$)[^/]+\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$
+        exclude: &docs-only ^(docs/(?!tools/darktable-mapping\.md$).*|(?!CREDITS\.md$)[^/]+\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$
         pass_filenames: false
         stages: [manual]
       - id: api-docs

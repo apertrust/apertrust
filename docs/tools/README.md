@@ -4,6 +4,7 @@ The tools users edit with. In the first pass most are darktable's own: one tool 
 
 - A built tool's controls, defaults and invariants are on its page here.
 - What each operation ports, and how, is in its spec in [ports/](../ports/).
+- How each tool's controls map to darktable's module parameters, for the import of darktable's edits, is in [darktable-mapping.md](darktable-mapping.md), generated from the bindings by a test.
 - A darktable tool still to build takes its controls from darktable's source at the reference release: the params struct's `$DESCRIPTION`s, `gui_init`, `gui_changed` and `gui_update` for when a row shows, and `init_presets` for its presets.
 
 ## Processing tools and utilities
