@@ -41,7 +41,7 @@ pub struct ToolDefinition {
     /// Rows darktable draws outside its notebook, shown whichever tab is open: these
     /// before the tab's rows, as the colour equalizer's node placement.
     pub before: &'static [Row],
-    /// And these after them, as the tone equalizer's mask display.
+    /// And these after them.
     pub after: &'static [Row],
     /// What its header's ↺ does, or none for a header with no ↺.
     pub reset: Reset,

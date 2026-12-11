@@ -15,16 +15,16 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Tone equalizer (`docs/tools/tone-equalizer.md`): darktable's tone equalizer as
-//! the user edits with it, in the first pass (decision 2): darktable's page, its tabs
-//! Simple, Advanced and Masking, its controls in `gui_init`'s order under its labels.
+//! the user edits with it, a darktable tool with a page of Apertrust's own (decisions 131
+//! and 137): two tabs, Tones and Zones, in photographers' words.
 //!
-//! - **Simple:** the nine bands, −8 EV to +0 EV of the mask, each its exposure correction.
-//! - **Advanced:** curve smoothing, then the mask's exposure and contrast compensations.
-//! - **Masking:** the luminance estimator and the filter that preserves details, every
-//!   darktable option, the two guided filters not ported; then, while a filter is chosen,
-//!   its diffusion, diameter, edges refinement and quantisation, as darktable shows them.
-//! - **Under every tab:** darktable's display of the exposure mask, a view mode that no
-//!   edit stores, drawn disabled until the mask preview comes.
+//! - **Tones:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of them
+//!   (Show as, `show_as`), then Curve smoothing in both views.
+//! - **Zones:** Fit zones and Show zones, drawn disabled until they are built; Zone shift;
+//!   Zone spread, Preserve details and its filter's settings as darktable's
+//!   `show_guiding_controls` shows them, Brightness from among them.
+//! - **Not drawn:** the zones' histogram strip, Fit zones' wands and Show zones' view, each
+//!   with its step of the page's plan.
 //!
 //! Each control is one `toneequal` parameter as darktable's slider shows it: the bands, the
 //! compensations and the mask settings as they are, and the curve's σ as darktable's
@@ -37,23 +37,24 @@
 //!
 //! Every slider is darktable's: its hard range the control's, its track darktable's soft
 //! range, its decimals and its step darktable's (`docs/tools/tone-equalizer.md`, Sliders
-//! against darktable). The contrast compensation, on the Advanced tab, shows only with
-//! the guided filter or EIGF, chosen on the Masking tab, as darktable shows it.
+//! against darktable). Zone spread shows only with Full and Full, guided, as darktable's
+//! contrast compensation does, and the filter's settings with any filter but Off.
 //!
-//! The Advanced tab opens with darktable's graph of the bands, a second view of them
-//! (decision 2): the design system's equalizer, drawing the curve the operation renders
-//! through them ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color`
-//! holds for the operation's setup and the graph alike (decision 65). Left out until the
-//! renderer can draw them: the wands on the two compensations, which need the mask's
-//! histogram.
+//! The Tones tab's graph of the bands is a second view of them (decision 2): the design
+//! system's equalizer, drawing the curve the operation renders through them
+//! ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color` holds for the
+//! operation's setup and the graph alike (decision 65). Left out until the renderer can
+//! draw them: the zones' histogram behind it and the wands on the two compensations, which
+//! need the zones' histogram.
 
 use apertrust_color::tone_equalizer::Curve;
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Tab,
-    ToolDefinition, Track, Unit, Widget,
+    ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart,
+    MenuEntry, MenuItem, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, Slider,
+    Tab, ToolDefinition, Unit, Widget,
 };
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -207,8 +208,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "tone_equalizer",
         tabs: &[
+            // The bands, as sliders or as darktable's graph of them, a second view of the
+            // same controls (decisions 2 and 137): `show_as` lists the tab, so the page
+            // draws one of them and leaves the other's rows out.
             Tab {
-                id: Some("simple"),
+                id: Some("tones"),
                 rows: &[
                     Row::slider(BANDS[0]),
                     Row::slider(BANDS[1]),
@@ -219,35 +223,45 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     Row::slider(BANDS[6]),
                     Row::slider(BANDS[7]),
                     Row::slider(BANDS[8]),
-                ],
-            },
-            Tab {
-                id: Some("advanced"),
-                rows: &[
-                    // darktable's graph of the bands, a second view of them (decision 2).
                     Row::Custom {
                         widget: Widget::Equalizer,
                         controls: &BANDS,
                     },
                     Row::soft_slider(CURVE_SMOOTHING, -1.0, 1.0),
-                    // darktable's wands on the two compensations come with the mask's
-                    // histogram.
+                ],
+            },
+            // Where the bands sit on the photo and how its tones are told apart: darktable's
+            // `show_guiding_controls`, the filter's rows hidden while Preserve details is
+            // Off, Zone spread also with the Half filters.
+            Tab {
+                id: Some("zones"),
+                rows: &[
+                    // Fit zones, darktable's two wands, and Show zones, darktable's display
+                    // of the exposure mask, drawn disabled until each is built (decision
+                    // 107).
+                    Row::Line {
+                        start: LineStart::None,
+                        readout: None,
+                        end: &[
+                            End::Compute(ComputeEnd {
+                                id: "fit_zones",
+                                face: Face::Text,
+                                unported: true,
+                            }),
+                            End::Action(ActionEnd {
+                                id: "show_zones",
+                                face: Face::Icon(ButtonIcon::Eye),
+                                menu: &[],
+                                reads: &[],
+                                unported: true,
+                            }),
+                        ],
+                    },
                     Row::soft_slider("zone_shift", -4.0, 4.0),
-                    // Following the Masking tab's filter, as darktable's does.
                     Row::When {
                         control: PRESERVE_DETAILS,
                         is: &CONTRASTED,
                         rows: &[Row::soft_slider("zone_spread", -2.0, 2.0)],
-                    },
-                ],
-            },
-            Tab {
-                id: Some("masking"),
-                rows: &[
-                    Row::Choice {
-                        control: BRIGHTNESS_FROM,
-                        style: ChoiceStyle::List,
-                        end: &[],
                     },
                     Row::Choice {
                         control: PRESERVE_DETAILS,
@@ -258,9 +272,20 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         control: PRESERVE_DETAILS,
                         is: &FILTERED,
                         rows: &[
-                            Row::Slider(Slider::new(SMOOTHING_PASSES).decimals(0).soft(1.0, 5.0)),
                             Row::soft_slider("smoothing_size", 1.0, 45.0),
                             Row::soft_slider("follow_edges", 0.1, 50.0),
+                        ],
+                    },
+                    Row::Choice {
+                        control: BRIGHTNESS_FROM,
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                    Row::When {
+                        control: PRESERVE_DETAILS,
+                        is: &FILTERED,
+                        rows: &[
+                            Row::Slider(Slider::new(SMOOTHING_PASSES).decimals(0).soft(1.0, 5.0)),
                             Row::slider("zone_steps"),
                         ],
                     },
@@ -268,21 +293,17 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             },
         ],
         before: &[],
-        // darktable's toggle under its notebook: the mask in place of the photo, a view
-        // mode that no edit stores (`docs/tools/README.md`, rule 10).
-        after: &[Row::Setting(SettingRow {
-            id: "display_exposure_mask",
-            kind: ControlKind::Bool { default: false },
-            decimals: 0,
-            track: Track::Plain,
-            key: None,
-            words: None,
-            end: &[],
-        })],
+        after: &[],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Show as Sliders, checked while the Tones tab shows the sliders (decision 137).
+        menus: &[MenuItem {
+            place: Place::Options,
+            section: Section::EDIT,
+            order: 200,
+            entry: MenuEntry::Action(SHOW_AS_SLIDERS),
+        }],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],
@@ -312,7 +333,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
-    show_as: &[],
+    show_as: &["tones"],
 };
 
 /// Every parameter of `toneequal`, each by its control: the tool is darktable's and owns

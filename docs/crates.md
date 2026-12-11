@@ -1925,13 +1925,13 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 #### Tone equalizer
 
-- Its Simple, Advanced and Masking tabs with every `gui_init` control in darktable's order, each one `toneequal` parameter as darktable's slider shows it, with darktable's soft ranges. Planned: its page as redesigned, two tabs, Tones and Zones, its ids the new labels' (decision 137; `docs/tools/tone-equalizer.md`).
+- Two tabs, Tones and Zones, with every `gui_init` control under a photographer's label and an id from it (decisions 136 and 137; `docs/tools/tone-equalizer.md`), each one `toneequal` parameter as darktable's slider shows it, with darktable's soft ranges.
 - Curve smoothing is its σ as `s`, with σ = √2^(1 + s).
-- Preserve details lists the two guided filters, drawn disabled; the filter's rows follow it (`Row::When`). Mask contrast compensation, on the Advanced tab, follows it too, shown only with EIGF or the guided filters.
-- Display exposure mask, under every tab, is a `Row::Setting` drawn disabled.
+- Preserve details lists the two guided filters, drawn disabled; Zone spread and the filter's rows follow it (`Row::When`), as darktable's `show_guiding_controls` shows them.
+- Fit zones and Show zones, a line row's end items at the Zones tab's start, are drawn disabled until their steps.
 - Switched (decision 32), version 2, at the defaults it had: it plans `toneequal` while it is on.
-- The Advanced tab opens with darktable's graph of the bands, a custom row over them (`Widget::Equalizer`): its curve the operation's, through `ProcessingTool::curve`, its drag's reach `ProcessingTool::curve_width`, its mask histogram waiting for the readouts (decision 19).
-- The wands and the showmask button wait for the renderer and what they run.
+- The Tones tab is the first tab with two views (`ProcessingDefinition::show_as`): its sliders, or darktable's graph of the bands, a custom row over them (`Widget::Equalizer`), chosen by the Show as switch, its ⋯ item Show as Sliders and the setting `edit.show_as_sliders`: the graph's curve the operation's, through `ProcessingTool::curve`, its drag's reach `ProcessingTool::curve_width`, its zones' histogram waiting for the readouts (decision 19).
+- The wands and the show button wait for the renderer and what they run.
 - Q1, the first step, is darktable's ripple. Q4 holds the tool's values to the seven toneequal golden cases' parameters; Q6 and Q7 hold it on at darktable's defaults and version 1's edits.
 
 #### Colour balance RGB

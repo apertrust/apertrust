@@ -143,9 +143,7 @@ tool-colour_calibration-setting-patch_scale-promise = How much of each patch is 
 
 ## Tone equalizer
 
-tool-tone_equalizer-control-zone_steps-label = Mask quantization
-tool-tone_equalizer-control-zone_steps-full = Mask quantization
-tool-tone_equalizer-control-zone_steps-promise = 0 turns quantization off. Higher values posterize the luminance mask, helping the filter produce piecewise smooth areas with high feathering values.
+tool-tone_equalizer-control-zone_steps-promise = 0 turns the steps off. Higher values posterize the zones into steps, helping the filter produce piecewise smooth areas with high Follow edges values (darktable: mask quantization).
 
 ## Color balance RGB
 

@@ -2184,11 +2184,11 @@ equalizer-tip = Double-click to reset the curve.
 equalizer-keys = Page Up and Page Down choose a band, the arrow keys move it, Delete resets it and Shift+Delete resets them all.
 # The same on a Mac, which has no Page Up and Page Down keys of their own.
 equalizer-keys-mac = Page Up and Page Down (Fn+↑ and Fn+↓) choose a band, the arrow keys move it, Delete resets it and Shift+Delete resets them all.
-# Where the mask reaches past the bands, which a warning sign shows on the graph, for
+# Where the photo's tones reach past the bands, which a warning sign shows on the graph, for
 # screen readers.
-equalizer-overflows-shadows = The mask's shadows go past the −8 EV band.
-equalizer-overflows-highlights = The mask's highlights go past the +0 EV band.
-equalizer-overflows-both = The mask's shadows go past the −8 EV band, and its highlights past the +0 EV band.
+equalizer-overflows-shadows = The photo's shadows go past the −8 EV band.
+equalizer-overflows-highlights = The photo's highlights go past the +0 EV band.
+equalizer-overflows-both = The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band.
 
 ## The colour equalizer's graph of a curve's nodes; its name and tooltip are the
 ## equalizer's

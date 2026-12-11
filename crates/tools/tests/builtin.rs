@@ -272,7 +272,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         (
             "tone_equalizer",
             "slider slider slider slider slider slider slider slider slider custom slider \
-             slider when slider choice choice when slider slider slider slider setting",
+             pickers slider when slider choice when slider slider choice when slider slider",
         ),
         (
             "colorbalancergb",

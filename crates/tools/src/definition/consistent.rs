@@ -926,8 +926,8 @@ impl Where {
 
     /// Whether a row here is on a tab other than `other`'s and shows whenever its own tab
     /// is open, outside any group or mode: a control that rows on another tab may follow,
-    /// as darktable's tone equalizer shows its contrast compensation, on the Advanced tab,
-    /// only for some of the filters chosen on the Masking tab.
+    /// as the Tone equalizer shows Zone spread only for some of the filters chosen with
+    /// Preserve details, which it places below it.
     fn shows_on_another_tab(&self, other: &Where) -> bool {
         self.tab.is_some()
             && self.tab != other.tab

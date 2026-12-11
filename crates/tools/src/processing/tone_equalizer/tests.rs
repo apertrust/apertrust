@@ -53,7 +53,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 }
 
 #[test]
-fn its_controls_are_darktable_s_in_gui_init_s_order() {
+fn every_control_has_one_row_in_the_page_s_order() {
     // The graph is a second view of the bands, which their sliders show first.
     let shown: Vec<&str> = DEFINITION
         .rows()
@@ -65,16 +65,92 @@ fn its_controls_are_darktable_s_in_gui_init_s_order() {
         CURVE_SMOOTHING,
         "zone_shift",
         "zone_spread",
-        BRIGHTNESS_FROM,
         PRESERVE_DETAILS,
-        SMOOTHING_PASSES,
         "smoothing_size",
         "follow_edges",
+        BRIGHTNESS_FROM,
+        SMOOTHING_PASSES,
         "zone_steps",
     ]);
     assert_eq!(shown, expected);
-    let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    // The controls stay in darktable's parameters' order, which the page's does not follow.
+    let mut controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    controls.sort_unstable();
+    expected.sort_unstable();
     assert_eq!(controls, expected);
+    let tabs: Vec<_> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
+    assert_eq!(tabs, [Some("tones"), Some("zones")]);
+}
+
+/// What `show_guiding_controls` hides, by Preserve details' option: darktable's rule,
+/// written here from the source, not from the definition.
+const GUIDING: [(&str, &[&str]); 5] = [
+    (
+        "off",
+        &[
+            "zone_spread",
+            "smoothing_size",
+            "follow_edges",
+            SMOOTHING_PASSES,
+            "zone_steps",
+        ],
+    ),
+    ("half", &["zone_spread"]),
+    ("full", &[]),
+    ("half_guided", &["zone_spread"]),
+    ("full_guided", &[]),
+];
+
+/// The controls with a row under `rows` while Preserve details holds `option`.
+fn shown_with(rows: &[Row], option: &str, found: &mut Vec<&'static str>) {
+    for row in rows {
+        match row {
+            Row::When { control, is, rows } => {
+                assert_eq!(*control, PRESERVE_DETAILS);
+                if is.contains(&option) {
+                    shown_with(rows, option, found);
+                }
+            }
+            other => found.extend(other.controls().iter().copied()),
+        }
+    }
+}
+
+#[test]
+fn preserve_details_shows_the_filter_s_rows_as_darktable_s_guiding_controls_do() {
+    let zones = DEFINITION.tool.tabs[1].rows;
+    let mut all = Vec::new();
+    for option in FILTERS {
+        shown_with(zones, option, &mut all);
+    }
+    for (option, hidden) in GUIDING {
+        let mut shown = Vec::new();
+        shown_with(zones, option, &mut shown);
+        for control in &all {
+            assert_eq!(
+                !shown.contains(control),
+                hidden.contains(control),
+                "{option}: {control}"
+            );
+        }
+        // Zone shift and the two choices answer whatever the filter.
+        for control in ["zone_shift", PRESERVE_DETAILS, BRIGHTNESS_FROM] {
+            assert!(shown.contains(&control), "{option}: {control}");
+        }
+    }
+    assert_eq!(GUIDING.map(|(option, _)| option), FILTERS);
+}
+
+#[test]
+fn the_zones_tab_holds_fit_zones_and_show_zones_disabled() {
+    let line = &DEFINITION.tool.tabs[1].rows[0];
+    let ends: Vec<_> = line.end().iter().collect();
+    assert!(matches!(ends[0], End::Compute(c) if c.id == "fit_zones" && c.unported));
+    assert!(matches!(ends[1], End::Action(a) if a.id == "show_zones" && a.unported));
+    // Neither is a control, so neither is stored or written.
+    assert!(DEFINITION.control("fit_zones").is_none());
+    assert!(DEFINITION.control("show_zones").is_none());
+    assert_eq!(DEFINITION.show_as, ["tones"]);
 }
 
 #[test]

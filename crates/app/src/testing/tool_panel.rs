@@ -542,7 +542,7 @@ pub(crate) fn vignetting(state: ToolState) -> Harness<'static, Panel> {
     harness
 }
 
-/// The tone equalizer's graph of its bands, on its Advanced tab.
+/// The tone equalizer's graph of its bands, on its Tones tab, shown as a graph.
 pub(crate) const GRAPH: &str = "Tone equalizer, curve";
 
 /// The themes the board's B states are snapshotted in, with their names' endings.

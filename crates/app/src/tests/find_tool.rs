@@ -558,7 +558,7 @@ fn groups_opened_in_the_search_are_the_search_s() {
     shell.toggle_find();
     assert!(shell.group_open("agx", "look"));
     shell.toggle_group("agx", "look");
-    shell.toggle_group("tone_equalizer", "advanced");
+    shell.toggle_group("tone_equalizer", "zones");
     assert!(!shell.group_open("agx", "look"));
     shell.toggle_find();
     assert!(shell.group_open("agx", "look"));

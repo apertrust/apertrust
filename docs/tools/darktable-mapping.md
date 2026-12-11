@@ -379,9 +379,9 @@ Operations: `toneequal`.
 | −1 EV (`ev_minus_1`) | `toneequal.whites` | same value |
 | +0 EV (`ev_0`) | `toneequal.speculars` | same value |
 | Curve smoothing (`curve_smoothing`) | `toneequal.smoothing` | -1.5 → 0.840896; -0.33 → 1.261377; 0.87 → 1.911891 |
-| Mask exposure compensation (`zone_shift`) | `toneequal.exposure_boost` | same value |
-| Mask contrast compensation (`zone_spread`) | `toneequal.contrast_boost` | same value |
-| Luminance estimator (`brightness_from`) | `toneequal.method` | one of: |
+| Zone shift (`zone_shift`) | `toneequal.exposure_boost` | same value |
+| Zone spread (`zone_spread`) | `toneequal.contrast_boost` | same value |
+| Brightness from (`brightness_from`) | `toneequal.method` | one of: |
 | ↳ RGB average (`rgb_average`) | | `rgb_average` |
 | ↳ HSL lightness (`hsl_lightness`) | | `hsl_lightness` |
 | ↳ HSV value / RGB max (`hsv_value_rgb_max`) | | `hsv_value` |
@@ -390,15 +390,15 @@ Operations: `toneequal`.
 | ↳ RGB power norm (`rgb_power_norm`) | | `rgb_power_norm` |
 | ↳ RGB geometric mean (`rgb_geometric_mean`) | | `rgb_geometric_mean` |
 | Preserve details (`preserve_details`) | `toneequal.details` | one of: |
-| ↳ No (`off`) | | `none` |
-| ↳ Averaged EIGF (`half`) | | `averaged_eigf` |
-| ↳ EIGF (`full`) | | `eigf` |
-| ↳ Averaged guided filter (`half_guided`) | | not ported |
-| ↳ Guided filter (`full_guided`) | | not ported |
-| Filter diffusion (`smoothing_passes`) | `toneequal.iterations` | 4.8 → 5; 11 → 11; 16 → 16 |
-| Smoothing diameter (`smoothing_size`) | `toneequal.blending` | same value |
-| Edges refinement/feathering (`follow_edges`) | `toneequal.feathering` | same value |
-| Mask quantisation (`zone_steps`) | `toneequal.quantization` | same value |
+| ↳ Off (`off`) | | `none` |
+| ↳ Half (`half`) | | `averaged_eigf` |
+| ↳ Full (`full`) | | `eigf` |
+| ↳ Half, guided (`half_guided`) | | not ported |
+| ↳ Full, guided (`full_guided`) | | not ported |
+| Smoothing passes (`smoothing_passes`) | `toneequal.iterations` | 4.8 → 5; 11 → 11; 16 → 16 |
+| Smoothing size (`smoothing_size`) | `toneequal.blending` | same value |
+| Follow edges (`follow_edges`) | `toneequal.feathering` | same value |
+| Zone steps (`zone_steps`) | `toneequal.quantization` | same value |
 
 ### Colour balance RGB (`colorbalancergb`) — darktable's colorbalancergb
 

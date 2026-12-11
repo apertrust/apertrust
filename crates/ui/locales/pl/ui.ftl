@@ -1714,9 +1714,9 @@ equalizer-name = { $tool }, krzywa
 equalizer-tip = Kliknij dwukrotnie, aby zresetować krzywą.
 equalizer-keys = Page Up i Page Down wybierają pasmo, strzałki je przesuwają, Delete je resetuje, a Shift+Delete resetuje wszystkie.
 equalizer-keys-mac = Page Up i Page Down (Fn+↑ i Fn+↓) wybierają pasmo, strzałki je przesuwają, Delete je resetuje, a Shift+Delete resetuje wszystkie.
-equalizer-overflows-shadows = Cienie maski wychodzą poza pasmo −8 EV.
-equalizer-overflows-highlights = Światła maski wychodzą poza pasmo +0 EV.
-equalizer-overflows-both = Cienie maski wychodzą poza pasmo −8 EV, a światła poza pasmo +0 EV.
+equalizer-overflows-shadows = Cienie zdjęcia wychodzą poza pasmo −8 EV.
+equalizer-overflows-highlights = Światła zdjęcia wychodzą poza pasmo +0 EV.
+equalizer-overflows-both = Cienie zdjęcia wychodzą poza pasmo −8 EV, a światła poza pasmo +0 EV.
 hue-curve-keys = Page Up i Page Down wybierają węzeł, strzałki go przesuwają, Delete go resetuje, a Shift+Delete resetuje wszystkie.
 hue-curve-keys-mac = Page Up i Page Down (Fn+↑ i Fn+↓) wybierają węzeł, strzałki go przesuwają, Delete go resetuje, a Shift+Delete resetuje wszystkie.
 
