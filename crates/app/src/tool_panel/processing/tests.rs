@@ -248,7 +248,7 @@ fn a_key_steps_colour_calibration_s_temperature_by_1_mired() {
     let mut harness = panel(&ColourCalibration, state);
     harness.run();
     harness
-        .get_by_role_and_label(Role::Slider, "Illuminant temperature")
+        .get_by_role_and_label(Role::Slider, "Light temperature")
         .focus();
     harness.run();
     harness.key_press(Key::ArrowRight);
@@ -333,7 +333,7 @@ fn switching_tabs_shows_the_other_tab_s_rows() {
     harness.run();
     assert!(
         harness
-            .query_by_role_and_label(Role::Slider, "Green, input R")
+            .query_by_role_and_label(Role::Slider, "Green, from red")
             .is_none()
     );
     harness.get_by_role_and_label(Role::Tab, "G").click();
@@ -349,11 +349,11 @@ fn switching_tabs_shows_the_other_tab_s_rows() {
     harness.run();
     assert!(
         harness
-            .query_by_role_and_label(Role::Slider, "Red, input R")
+            .query_by_role_and_label(Role::Slider, "Red, from red")
             .is_none()
     );
-    harness.get_by_role_and_label(Role::Slider, "Green, input R");
-    harness.get_by_role_and_label(Role::Switch, "Green, normalise channels");
+    harness.get_by_role_and_label(Role::Slider, "Green, from red");
+    harness.get_by_role_and_label(Role::Switch, "Green, balanced");
 }
 
 #[test]
@@ -1166,19 +1166,19 @@ fn values_matching_no_option_show_custom() {
     assert!(harness.query_by_label("Custom").is_none());
 }
 
-/// White balance's Settings and its From image area, by their words.
+/// White balance's Settings and its Pick an area…, by their words.
 const WHITE_BALANCE_SETTINGS: &str = "White balance settings";
 
-const FROM_IMAGE_AREA: &str = "From image area";
+const PICK_AN_AREA: &str = "Pick an area…";
 
 const SPOT: PhotoModeRef = PhotoModeRef::Tool {
     tool: "white_balance",
     mode: "spot",
 };
 
-/// What choosing From image area in White balance's Settings sends, with the picker
+/// What choosing Pick an area… in White balance's Settings sends, with the picker
 /// `on` and the pickers pressable unless `why` says why not.
-fn from_image_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Change> {
+fn pick_an_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Change> {
     let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
     harness.state_mut().on = on;
     harness.state_mut().why = why;
@@ -1187,18 +1187,18 @@ fn from_image_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<C
         .get_by_role_and_label(Role::ComboBox, WHITE_BALANCE_SETTINGS)
         .click();
     harness.run();
-    let option = harness.get_by_label(FROM_IMAGE_AREA);
+    let option = harness.get_by_label(PICK_AN_AREA);
     assert_eq!(option.accesskit_node().is_disabled(), why.is_some());
     option.click();
     harness.run();
     harness.state().changes.clone()
 }
 
-/// White balance's User modified is offered and sent as any option is: the session
+/// White balance's Custom is offered and sent as any option is: the session
 /// writes back the coefficients it remembers (decision 27).
 #[test]
-fn user_modified_is_offered_and_applied() {
-    // The photo's defaults, as shot, so User modified is another option.
+fn custom_is_offered_and_applied() {
+    // The photo's defaults, as shot, so Custom is another option.
     let mut state = untouched(&WhiteBalance);
     for (control, value) in WhiteBalance.defaults(&testing::image()).iter() {
         set(&mut state, control, value.clone(), None);
@@ -1209,7 +1209,7 @@ fn user_modified_is_offered_and_applied() {
         .get_by_role_and_label(Role::ComboBox, WHITE_BALANCE_SETTINGS)
         .click();
     harness.run();
-    let option = harness.get_by_label("User modified");
+    let option = harness.get_by_label("Custom");
     assert!(!option.accesskit_node().is_disabled());
     option.click();
     harness.run();
@@ -1224,14 +1224,14 @@ fn user_modified_is_offered_and_applied() {
     );
 }
 
-/// Settings' From image area turns White balance's picker on as an area, as darktable's
+/// Settings' Pick an area… turns White balance's picker on as an area, as darktable's
 /// `_preset_tune_callback` presses its button (`temperature.c:1816-1822`), never
 /// applying the option; again while the picker is on, nothing, as darktable presses it
 /// only when it is not active; and it is disabled where the pickers cannot be pressed,
 /// as on a photo open for viewing only.
 #[test]
-fn from_image_area_turns_white_balance_s_picker_on() {
-    let changes = from_image_area(None, None);
+fn pick_an_area_turns_white_balance_s_picker_on() {
+    let changes = pick_an_area(None, None);
     assert!(
         matches!(
             changes[..],
@@ -1244,8 +1244,8 @@ fn from_image_area_turns_white_balance_s_picker_on() {
         ),
         "{changes:?}"
     );
-    assert_eq!(from_image_area(Some(SPOT), None), []);
-    assert_eq!(from_image_area(None, Some("Open for viewing only")), []);
+    assert_eq!(pick_an_area(Some(SPOT), None), []);
+    assert_eq!(pick_an_area(None, Some("Open for viewing only")), []);
 }
 
 /// White balance's Tint track is painted and runs the row's full width, as Temperature's
@@ -1255,8 +1255,8 @@ fn white_balance_s_tint_track_runs_as_wide_as_temperature_s() {
     let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
     harness.set_size(egui::vec2(400.0, 700.0));
     harness.run();
-    let tint = harness.get_by_role_and_label(Role::Slider, "Scene illuminant tint");
-    let temperature = harness.get_by_role_and_label(Role::Slider, "Scene illuminant temperature");
+    let tint = harness.get_by_role_and_label(Role::Slider, "Light tint");
+    let temperature = harness.get_by_role_and_label(Role::Slider, "Light temperature");
     assert_eq!(tint.rect().x_range(), temperature.rect().x_range());
 }
 
@@ -1279,11 +1279,11 @@ fn white_balance_s_temperature_and_tint_tooltips_end_with_the_as_shot_value() {
     let mut harness = panel(&WhiteBalance, state.clone());
     harness.set_size(egui::vec2(400.0, 700.0));
     harness.run();
-    let name = "Scene illuminant temperature";
+    let name = "Light temperature";
     let tip = tooltip_of(&harness, Role::Slider, name);
     let want = format!("As shot: {} K", kelvin.round());
     assert!(tip.trim_end().ends_with(&want), "{tip:?} for {want:?}");
-    let tip = tooltip_of(&harness, Role::Slider, "Scene illuminant tint");
+    let tip = tooltip_of(&harness, Role::Slider, "Light tint");
     let sign = if tint < 0.0 { "−" } else { "+" };
     let want = format!("As shot: {sign}{}", tint.abs().round());
     assert!(tip.trim_end().ends_with(&want), "{tip:?} for {want:?}");
@@ -1803,6 +1803,16 @@ fn colour_balance_rgb_draws_darktable_s_three_tabs() {
     );
 }
 
+/// A mixer row's full name: "Red, from red" on the R, G and B tabs, "Colourfulness, red"
+/// on the others.
+fn mixer_row(tab: &str, input: &str) -> String {
+    if ["Red", "Green", "Blue"].contains(&tab) {
+        format!("{tab}, from {input}")
+    } else {
+        format!("{tab}, {input}")
+    }
+}
+
 #[test]
 fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
     let mut harness = panel(&ColourCalibration, untouched(&ColourCalibration));
@@ -1812,18 +1822,15 @@ fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
     // daylight under CAT16: the adaptation, the illuminant, the temperature daylight
     // reads, gamut compression, clipping and the area colour mapping, closed.
     assert_eq!(harness.state().panels.tab("colour_calibration"), 0);
-    let adaptation = harness.get_by_role_and_label(Role::ComboBox, "Adaptation");
+    let adaptation = harness.get_by_role_and_label(Role::ComboBox, "Method");
     assert_eq!(
         adaptation.accesskit_node().value().as_deref(),
-        Some("CAT16 (CIECAM16)")
+        Some("Best (CAT16)")
     );
-    let illuminant = harness.get_by_role_and_label(Role::ComboBox, "Illuminant");
-    assert_eq!(
-        illuminant.accesskit_node().value().as_deref(),
-        Some("D (daylight)")
-    );
-    harness.get_by_role_and_label(Role::Slider, "Illuminant temperature");
-    for hidden in ["Illuminant hue", "Illuminant chroma"] {
+    let light = harness.get_by_role_and_label(Role::ComboBox, "Light");
+    assert_eq!(light.accesskit_node().value().as_deref(), Some("Daylight"));
+    harness.get_by_role_and_label(Role::Slider, "Light temperature");
+    for hidden in ["Light hue", "Light chroma"] {
         assert!(
             harness
                 .query_by_role_and_label(Role::Slider, hidden)
@@ -1832,7 +1839,7 @@ fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
         );
     }
     harness.get_by_role_and_label(Role::Slider, "Gamut compression");
-    harness.get_by_role_and_label(Role::Switch, "Clip negative RGB from gamut");
+    harness.get_by_role_and_label(Role::Switch, "Clip out-of-range colours");
     let mapping = harness.get_by_role_and_label(Role::Button, "Area colour mapping");
     assert_eq!(mapping.accesskit_node().data().is_expanded(), Some(false));
     harness.get_by_role_and_label(Role::Button, CHECKER);
@@ -1842,7 +1849,7 @@ fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
         ("B", "Blue"),
         ("Colourfulness", "Colourfulness"),
         ("Brightness", "Brightness"),
-        ("Grey", "Grey"),
+        ("Grey", "Black & white"),
     ];
     for (i, (tab, rows)) in tabs.into_iter().enumerate() {
         let node = harness.get_by_role_and_label(Role::Tab, tab);
@@ -1857,20 +1864,20 @@ fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
         );
         assert!(
             harness
-                .query_by_role_and_label(Role::ComboBox, "Adaptation")
+                .query_by_role_and_label(Role::ComboBox, "Method")
                 .is_none(),
             "the CAT tab's rows under {tab}"
         );
-        // Its own rows, darktable's page: Input R, G and B, then Normalise channels.
-        for input in ["R", "G", "B"] {
-            let slider = format!("{rows}, input {input}");
+        // Its own rows, darktable's page: three inputs, then Balanced.
+        for input in ["red", "green", "blue"] {
+            let slider = mixer_row(rows, input);
             harness.get_by_role_and_label(Role::Slider, &slider);
         }
-        let normalise = format!("{rows}, normalise channels");
-        harness.get_by_role_and_label(Role::Switch, &normalise);
+        let balanced = format!("{rows}, balanced");
+        harness.get_by_role_and_label(Role::Switch, &balanced);
         // Every other tab's rows are out of sight.
         for (_, other) in tabs.iter().filter(|(_, other)| *other != rows) {
-            let slider = format!("{other}, input R");
+            let slider = mixer_row(other, "red");
             assert!(
                 harness
                     .query_by_role_and_label(Role::Slider, &slider)

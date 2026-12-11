@@ -211,9 +211,9 @@ Operations: `temperature`.
 | Blue (`blue`) | `temperature.blue` | same value |
 | Settings (`light`) | `temperature.preset` | one of: |
 | ↳ As shot (`as_shot`) | | `as_shot` |
-| ↳ From image area (`picked_area`) | | `spot` |
-| ↳ User modified (`custom`) | | `user` |
-| ↳ Camera reference (`calibration_reference`) | | `d65` |
+| ↳ Pick an area… (`picked_area`) | | `spot` |
+| ↳ Custom (`custom`) | | `user` |
+| ↳ Calibration reference (`calibration_reference`) | | `d65` |
 | ↳ Unknown (`unknown`) | | not ported |
 | ↳ As shot to reference (`d65_late`) | | not ported |
 | ↳ Daylight (`daylight`) … 8500 K (`kelvin_8500`) (90 options) | | `camera` |
@@ -289,24 +289,24 @@ Operations: `channelmixerrgb`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Adaptation (`method`) | `channelmixerrgb.adaptation` | one of: |
-| ↳ Linear Bradford (ICC v4) (`classic`) | | `linear_bradford` |
-| ↳ CAT16 (CIECAM16) (`best`) | | `cat16` |
-| ↳ Non-linear Bradford (`original`) | | `full_bradford` |
-| ↳ XYZ (`simple`) | | `xyz` |
-| ↳ None (bypass) (`none`) | | `rgb` |
-| Illuminant (`light`) | `channelmixerrgb.illuminant` | one of: |
-| ↳ Same as pipeline (D50) (`no_correction`) | | `pipe` |
-| ↳ A (incandescent) (`tungsten`) | | `a` |
-| ↳ D (daylight) (`daylight`) | | `d` |
-| ↳ E (equi-energy) (`equal_energy`) | | `e` |
-| ↳ F (fluorescent) (`fluorescent`) | | `f` |
+| Method (`method`) | `channelmixerrgb.adaptation` | one of: |
+| ↳ Classic (Bradford) (`classic`) | | `linear_bradford` |
+| ↳ Best (CAT16) (`best`) | | `cat16` |
+| ↳ Original (Bradford) (`original`) | | `full_bradford` |
+| ↳ Simple (XYZ) (`simple`) | | `xyz` |
+| ↳ None (`none`) | | `rgb` |
+| Light (`light`) | `channelmixerrgb.illuminant` | one of: |
+| ↳ No correction (D50) (`no_correction`) | | `pipe` |
+| ↳ Tungsten (`tungsten`) | | `a` |
+| ↳ Daylight (`daylight`) | | `d` |
+| ↳ Equal energy (`equal_energy`) | | `e` |
+| ↳ Fluorescent (`fluorescent`) | | `f` |
 | ↳ LED (LED light) (`led`) | | `led` |
-| ↳ Planckian (black body) (`black_body`) | | `bb` |
+| ↳ Black body (`black_body`) | | `bb` |
 | ↳ Custom (`custom`) | | `custom` |
-| ↳ As shot in camera (`as_shot`) | | `camera` |
+| ↳ As shot (`as_shot`) | | `camera` |
 | ↳ From White balance (`from_white_balance`) | | `from_wb` |
-| F source (`fluorescent_type`) | `channelmixerrgb.illum_fluo` | one of: |
+| Fluorescent type (`fluorescent_type`) | `channelmixerrgb.illum_fluo` | one of: |
 | ↳ F1 (Daylight 6430 K) – medium CRI (`f1`) | | `f1` |
 | ↳ F2 (Cool White 4230 K) – medium CRI (`f2`) | | `f2` |
 | ↳ F3 (White 3450 K) – medium CRI (`f3`) | | `f3` |
@@ -319,7 +319,7 @@ Operations: `channelmixerrgb`.
 | ↳ F10 (Tuned RGB 5000 K) – low CRI (`f10`) | | `f10` |
 | ↳ F11 (Tuned RGB 4000 K) – low CRI (`f11`) | | `f11` |
 | ↳ F12 (Tuned RGB 3000 K) – low CRI (`f12`) | | `f12` |
-| LED source (`led_type`) | `channelmixerrgb.illum_led` | one of: |
+| LED type (`led_type`) | `channelmixerrgb.illum_led` | one of: |
 | ↳ B1 (Blue 2733 K) (`b1`) | | `b1` |
 | ↳ B2 (Blue 2998 K) (`b2`) | | `b2` |
 | ↳ B3 (Blue 4103 K) (`b3`) | | `b3` |
@@ -333,31 +333,31 @@ Operations: `channelmixerrgb`.
 | x (`x`) | `channelmixerrgb.x` | same value |
 | y (`y`) | `channelmixerrgb.y` | same value |
 | Gamut compression (`gamut_compression`) | `channelmixerrgb.gamut` | same value |
-| Clip negative RGB from gamut (`clip_out_of_range_colours`) | `channelmixerrgb.clip` | same value |
-| Input R (`red_from_red`) | `channelmixerrgb.red_0` | same value |
-| Input G (`red_from_green`) | `channelmixerrgb.red_1` | same value |
-| Input B (`red_from_blue`) | `channelmixerrgb.red_2` | same value |
-| Normalise channels (`red_balanced`) | `channelmixerrgb.normalize_R` | same value |
-| Input R (`green_from_red`) | `channelmixerrgb.green_0` | same value |
-| Input G (`green_from_green`) | `channelmixerrgb.green_1` | same value |
-| Input B (`green_from_blue`) | `channelmixerrgb.green_2` | same value |
-| Normalise channels (`green_balanced`) | `channelmixerrgb.normalize_G` | same value |
-| Input R (`blue_from_red`) | `channelmixerrgb.blue_0` | same value |
-| Input G (`blue_from_green`) | `channelmixerrgb.blue_1` | same value |
-| Input B (`blue_from_blue`) | `channelmixerrgb.blue_2` | same value |
-| Normalise channels (`blue_balanced`) | `channelmixerrgb.normalize_B` | same value |
-| Input R (`colourfulness_red`) | `channelmixerrgb.saturation_0` | same value |
-| Input G (`colourfulness_green`) | `channelmixerrgb.saturation_1` | same value |
-| Input B (`colourfulness_blue`) | `channelmixerrgb.saturation_2` | same value |
-| Normalise channels (`colourfulness_balanced`) | `channelmixerrgb.normalize_sat` | same value |
-| Input R (`brightness_red`) | `channelmixerrgb.lightness_0` | same value |
-| Input G (`brightness_green`) | `channelmixerrgb.lightness_1` | same value |
-| Input B (`brightness_blue`) | `channelmixerrgb.lightness_2` | same value |
-| Normalise channels (`brightness_balanced`) | `channelmixerrgb.normalize_light` | same value |
-| Input R (`black_and_white_red`) | `channelmixerrgb.grey_0` | same value |
-| Input G (`black_and_white_green`) | `channelmixerrgb.grey_1` | same value |
-| Input B (`black_and_white_blue`) | `channelmixerrgb.grey_2` | same value |
-| Normalise channels (`black_and_white_balanced`) | `channelmixerrgb.normalize_grey` | same value |
+| Clip out-of-range colours (`clip_out_of_range_colours`) | `channelmixerrgb.clip` | same value |
+| From red (`red_from_red`) | `channelmixerrgb.red_0` | same value |
+| From green (`red_from_green`) | `channelmixerrgb.red_1` | same value |
+| From blue (`red_from_blue`) | `channelmixerrgb.red_2` | same value |
+| Balanced (`red_balanced`) | `channelmixerrgb.normalize_R` | same value |
+| From red (`green_from_red`) | `channelmixerrgb.green_0` | same value |
+| From green (`green_from_green`) | `channelmixerrgb.green_1` | same value |
+| From blue (`green_from_blue`) | `channelmixerrgb.green_2` | same value |
+| Balanced (`green_balanced`) | `channelmixerrgb.normalize_G` | same value |
+| From red (`blue_from_red`) | `channelmixerrgb.blue_0` | same value |
+| From green (`blue_from_green`) | `channelmixerrgb.blue_1` | same value |
+| From blue (`blue_from_blue`) | `channelmixerrgb.blue_2` | same value |
+| Balanced (`blue_balanced`) | `channelmixerrgb.normalize_B` | same value |
+| Red (`colourfulness_red`) | `channelmixerrgb.saturation_0` | same value |
+| Green (`colourfulness_green`) | `channelmixerrgb.saturation_1` | same value |
+| Blue (`colourfulness_blue`) | `channelmixerrgb.saturation_2` | same value |
+| Balanced (`colourfulness_balanced`) | `channelmixerrgb.normalize_sat` | same value |
+| Red (`brightness_red`) | `channelmixerrgb.lightness_0` | same value |
+| Green (`brightness_green`) | `channelmixerrgb.lightness_1` | same value |
+| Blue (`brightness_blue`) | `channelmixerrgb.lightness_2` | same value |
+| Balanced (`brightness_balanced`) | `channelmixerrgb.normalize_light` | same value |
+| Red (`black_and_white_red`) | `channelmixerrgb.grey_0` | same value |
+| Green (`black_and_white_green`) | `channelmixerrgb.grey_1` | same value |
+| Blue (`black_and_white_blue`) | `channelmixerrgb.grey_2` | same value |
+| Balanced (`black_and_white_balanced`) | `channelmixerrgb.normalize_grey` | same value |
 
 Views, stored as the controls above: Hue, Chroma (over `x`, `y`).
 

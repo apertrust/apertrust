@@ -28,19 +28,19 @@ Each control is darktable's parameter as it is:
 
 | Tab | Control | Parameter | Kind and range | Default |
 | --- | --- | --- | --- | --- |
-| CAT | `method`: Adaptation, first | `adaptation` | Choice: linear Bradford (ICC v4), CAT16 (CIECAM16), non-linear Bradford, XYZ, none (bypass), all ported; unavailable while `light` is as shot in camera or From White balance, which force CAT16, as `gui_changed` makes it insensitive (decision 30); it still takes a value | CAT16 |
-| CAT | The readout row: the CCT, the illuminant's colour and the picker, on one line, after the adaptation | None: computed from the values (`ProcessingTool::readout`, `_update_approx_cct`: "CCT: N K" with daylight, black body or invalid, or "CCT: undefined", each with darktable's tooltip; the swatch `illuminant_xy_to_RGB`, filling the row up to the picker) | A line row (`Row::Line`) with a readout and the `light` picker at its end; hidden with adaptation none | — |
-| CAT | `light`: Illuminant | `illuminant` | Choice: same as pipeline (D50), A (incandescent), D (daylight), E (equi-energy), F (fluorescent), LED (LED light), Planckian (black body), custom, as shot in camera, From White balance (darktable master's "from the white balance module"), darktable's ten (the detection modes, compiled out, are not listed), all ported, bound by darktable's values, as shot in camera's 10 and From White balance's 11; darktable lists the last two on a colour raw only (`reload_defaults`), Apertrust on every photo until a choice's options can follow the photo; hidden with adaptation none | As shot: From White balance where the camera's own light resolves, else custom, D or Planckian as `_check_if_close_to_daylight` describes darktable's stored 0.333, 0.333 |
-| CAT | `fluorescent_type`: F source | `illum_fluo` | Choice: F1 (Daylight 6430 K) – medium CRI to F12 (Tuned RGB 3000 K) – low CRI, darktable's twelve labels; shown for F | F3 |
-| CAT | `led_type`: LED source | `illum_led` | Choice: B1 (Blue 2733 K) to B5, BH1, RGB1, V1 (Violet 2724 K), V2, darktable's nine, with darktable's table (V1's entry, which looks wrong against CIE 015:2018, kept under the mirror rule); shown for LED | B5 |
-| CAT | `temperature`: Temperature | `temperature` | Number, 1667 to 25000 K, the track over 3000 to 7000, 0 decimals, stepping by 1 mired, as darktable master's; shown for D and Planckian | The light's correlated colour temperature |
+| CAT | `method`: Method, first | `adaptation` | Choice: Classic (Bradford), Best (CAT16), Original (Bradford), Simple (XYZ), None (darktable's linear Bradford (ICC v4), CAT16 (CIECAM16), non-linear Bradford, XYZ, none (bypass)), all ported; unavailable while `light` is as shot in camera or From White balance, which force CAT16, as `gui_changed` makes it insensitive (decision 30); it still takes a value | CAT16 |
+| CAT | The readout row: the CCT, the illuminant's colour and the picker, on one line, after the adaptation | None: computed from the values (`ProcessingTool::readout`, `_update_approx_cct`: "≈ N K (daylight)", "≈ N K (black body)" or "≈ N K, no exact match", or "No kelvin fits this light" (darktable's "CCT: N K" with daylight, black body or invalid, or "CCT: undefined"), each with darktable's tooltip, its option names changed; the swatch `illuminant_xy_to_RGB`, filling the row up to the picker) | A line row (`Row::Line`) with a readout and the `light` picker at its end; hidden with adaptation none | — |
+| CAT | `light`: Light | `illuminant` | Choice: No correction (D50), Tungsten, Daylight, Equal energy, Fluorescent, LED (LED light), Black body, Custom, As shot, From White balance (darktable's same as pipeline (D50), A (incandescent), D (daylight), E (equi-energy), F (fluorescent), Planckian (black body), custom, as shot in camera, and master's "from the white balance module"), darktable's ten (the detection modes, compiled out, are not listed), all ported, bound by darktable's values, as shot in camera's 10 and From White balance's 11; darktable lists the last two on a colour raw only (`reload_defaults`), Apertrust on every photo until a choice's options can follow the photo; hidden with adaptation none | As shot: From White balance where the camera's own light resolves, else custom, D or Planckian as `_check_if_close_to_daylight` describes darktable's stored 0.333, 0.333 |
+| CAT | `fluorescent_type`: Fluorescent type | `illum_fluo` | Choice: F1 (Daylight 6430 K) – medium CRI to F12 (Tuned RGB 3000 K) – low CRI, darktable's twelve labels; shown for Fluorescent | F3 |
+| CAT | `led_type`: LED type | `illum_led` | Choice: B1 (Blue 2733 K) to B5, BH1, RGB1, V1 (Violet 2724 K), V2, darktable's nine, with darktable's table (V1's entry, which looks wrong against CIE 015:2018, kept under the mirror rule); shown for LED | B5 |
+| CAT | `temperature`: Temperature | `temperature` | Number, 1667 to 25000 K, the track over 3000 to 7000, 0 decimals, stepping by 1 mired, as darktable master's; shown for Daylight and Black body | The light's correlated colour temperature |
 | CAT | `hue`, `chroma`: Hue, Chroma, coordinates of the view `hue_chroma` of `x` and `y` | — | Hue 0 to 360°, no soft range, 1 decimal, step 1, no fill; chroma 0 to 300 %, the track over 0 to 100, 1 decimal, step 1; shown for custom | As shot's |
 | CAT | `x`, `y`: no rows of their own, the view shows them | `x`, `y` | Number: x −0.1 to 1.2 and y 0.0001 to 2, the operation's, widened to hold every hue and chroma (decision 27) | The camera's own light, at its as-shot coefficients |
 | CAT | `gamut_compression`: Gamut compression | `gamut` | Number, 0 to 12, the track over 0 to 4, 2 decimals, step 0.05 | 1 |
-| CAT | `clip_out_of_range_colours`: Clip negative RGB from gamut | `clip` | Toggle | On |
+| CAT | `clip_out_of_range_colours`: Clip out-of-range colours | `clip` | Toggle | On |
 | CAT: Area colour mapping, a collapsible group, closed at first, as built; the Picker group replaces it at the page over darktable 5.8 ([The Picker group](#the-picker-group), planned) | `area_mode`: Area mode, `channel_mixing`: Take channel mixing into account; the input and target patches side by side, the input's L, h and c under it ("N/A" before a pick); then `target_lightness`, `target_hue` and `target_chroma`: Lightness, Hue and Chroma | None: darktable's settings for its picker (`darkroom/modules/channelmixerrgb/use_mixing`, `lightness`, `hue`, `chroma`), never in an edit (rule 12), kept in `settings.toml` as `tools.colour_calibration.<setting>` and sent with the picker's `On` and `Settings`; darktable resets the area mode to correction on every `gui_update`, Apertrust keeps it; titled "Area colour mapping (active)" in correction mode with the target off L 50 or chroma 0 (`ProcessingTool::group_active`, darktable's `_area_mapping_active`) | Correction, measure; toggle; lightness 0 to 100, hue 0 to 360° with no fill, chroma 0 to 128, each 1 decimal | Correction, on, 50, 0°, 0 |
-| R | `red_from_red`, `red_from_green`, `red_from_blue`: Input R, Input G, Input B | `red_0`, `red_1`, `red_2` | Number, −2 to 2 (darktable's `COLOR_MIN` to `COLOR_MAX`), step 0.01, three decimals | 1, 0, 0 |
-| R | `red_balanced`: Normalise channels | `normalize_R` | Toggle | Off |
+| R | `red_from_red`, `red_from_green`, `red_from_blue`: From red, From green, From blue | `red_0`, `red_1`, `red_2` | Number, −2 to 2 (darktable's `COLOR_MIN` to `COLOR_MAX`), step 0.01, three decimals | 1, 0, 0 |
+| R | `red_balanced`: Balanced | `normalize_R` | Toggle | Off |
 | G | `green_from_red`, `green_from_green`, `green_from_blue`; `green_balanced` | `green_0` to `green_2`; `normalize_G` | As R | 0, 1, 0; off |
 | B | `blue_from_red`, `blue_from_green`, `blue_from_blue`; `blue_balanced` | `blue_0` to `blue_2`; `normalize_B` | As R | 0, 0, 1; off |
 | Colourfulness | `colourfulness_red`, `colourfulness_green`, `colourfulness_blue`; `colourfulness_balanced` | `saturation_0` to `saturation_2`; `normalize_sat` | Number, −2 to 2, its track over −1 to 1, step 0.01, three decimals; toggle | 0; off |
@@ -48,7 +48,7 @@ Each control is darktable's parameter as it is:
 | Grey | `black_and_white_red`, `black_and_white_green`, `black_and_white_blue`; `black_and_white_balanced` | `grey_0` to `grey_2`; `normalize_grey` | As Colourfulness, its track over 0 to 1 | 0; off |
 | Under every tab: Calibrate with a colour checker, a collapsible group, closed at first | Chart, Optimise for, Patch scale | None: darktable's settings for its colour checker, kept in its darktablerc (`darkroom/modules/channelmixerrgb/colorchecker`, `optimization`, `safety`), never in an edit (rule 12). Each is a `Row::Setting`, drawn disabled at darktable's default until the colour checker is built | darktable's seven charts; none, neutral, saturated, skin and soil, foliage, sky and water colours, average ΔE, maximum ΔE; 0 to 1, three decimals | The first chart, none, 0.5 |
 
-"Input R, G and B" are the adaptation space's channels, CAT16's LMS by default, not working RGB's, as in darktable (`docs/ports/channelmixerrgb.md`, Parameters). A script sends `SetControl { tool: "colour_calibration", control: "black_and_white_green", value: 1 }`, and `apertrust-cli edit --set colour_calibration.black_and_white_green=1` makes a photo grey. `--param channelmixerrgb.grey_1` is refused, since the tool owns it.
+"From red, green and blue" and Red, Green and Blue are the adaptation space's channels, CAT16's LMS by default, not working RGB's, as in darktable (`docs/ports/channelmixerrgb.md`, Parameters). A script sends `SetControl { tool: "colour_calibration", control: "black_and_white_green", value: 1 }`, and `apertrust-cli edit --set colour_calibration.black_and_white_green=1` makes a photo grey. `--param channelmixerrgb.grey_1` is refused, since the tool owns it.
 
 **Owned with no control:**
 
@@ -60,7 +60,7 @@ The tool owns them, so no other path sets them.
 **The CAT tab** (decision 27). Its rows show as darktable's `_update_illuminants` shows them:
 
 - with adaptation none, every illuminant row and the readout row, with the picker, hide;
-- F source shows for F, LED source for LED, temperature for D and Planckian, hue and chroma for custom;
+- Fluorescent type shows for Fluorescent, LED type for LED, temperature for Daylight and Black body, hue and chroma for Custom;
 - none of them shows for same as pipeline, A, E, as shot in camera and From White balance.
 
 An edit that holds one of its parameters as an operation parameter, set through the engine's unowned-parameter path (decision 28's `--param`, `Command::Set`), loses it with a warning as the edit is read.
@@ -109,7 +109,7 @@ The picker as built over the reference release. At the page over darktable 5.8 i
 `light`, darktable's `dt_color_picker_new(self, DT_COLOR_PICKER_AREA, NULL)` (`channelmixerrgb.c:4486`): an area of `channelmixerrgb`'s input, working RGB, its button at the end of the readout row, its tooltip darktable's "Set white balance to detected from area". It writes `light`, `x`, `y` and `temperature` and reads the five settings of the area colour mapping. Its pick is darktable's `_auto_set_illuminant` (`:4161-4412`) on the area's mean, through the working profile to XYZ D50:
 
 - **The input patch:** that XYZ as sRGB, clamped, with its L, h and c of Lab D50, darktable's three lines, "L: 45.2%", "h: 120.0 °" and "c: 12.3" as the app shows them.
-- **Correction:** the target's LCh to XYZ at Y 1, with Take channel mixing into account through the pseudo-inverse of the mixer (rows R, G and B, each over `max(NORM_MIN, sum)` with its Normalise channels on); the area's XYZ at Y 1; the illuminant's cone response `D50 · LMS / LMS_target` in the adaptation's cone space, then its `x` and `y`. It writes the illuminant custom, `x`, `y` and the temperature `_check_if_close_to_daylight` gives; darktable sets no bound, and the session holds each to its control's range, as for every pick. A light changes an area's chromaticity, not its luminance, so the area lands on the target only where it has the target's lightness and the mix keeps it. Even then darktable's arithmetic leaves a gap: it brings the target and the area to Y 1 but not the light, whose Y comes out a little off 1 (0.9928 for (60, 20, 40°) under Bradford), and the render rebuilds the light from `x` and `y` at Y 1, scaling the area's luminance by it; Bradford's luminance row weighs the third cone, CAT16's barely does. Non-linear Bradford's power on the third cone is outside the correction, which solves a linear adaptation.
+- **Correction:** the target's LCh to XYZ at Y 1, with Take channel mixing into account through the pseudo-inverse of the mixer (rows R, G and B, each over `max(NORM_MIN, sum)` with its Balanced on); the area's XYZ at Y 1; the illuminant's cone response `D50 · LMS / LMS_target` in the adaptation's cone space, then its `x` and `y`. It writes the illuminant custom, `x`, `y` and the temperature `_check_if_close_to_daylight` gives; darktable sets no bound, and the session holds each to its control's range, as for every pick. A light changes an area's chromaticity, not its luminance, so the area lands on the target only where it has the target's lightness and the mix keeps it. Even then darktable's arithmetic leaves a gap: it brings the target and the area to Y 1 but not the light, whose Y comes out a little off 1 (0.9928 for (60, 20, 40°) under Bradford), and the render rebuilds the light from `x` and `y` at Y 1, scaling the area's luminance by it; Bradford's luminance row weighs the third cone, CAT16's barely does. Non-linear Bradford's power on the third cone is outside the correction, which solves a linear adaptation.
 - **Measure:** no control: the light the values describe (as shot in camera's and From White balance's adapted by CAT16, through what White balance applies), the area adapted from it as `chroma_adapt_pixel` adapts it and, with channel mixing, mixed, handed back as the target's L, C and h (`Shown::settings`), each held to its setting's range as darktable's sliders hold them, which the app keeps as the user's own.
 - **A change of the settings** in correction mode applies the latest reading again, darktable's `_spot_settings_changed_callback` (`:3945-3977`), through `PhotoModeCommand::Settings`, which the app sends as a setting's gesture ends; in measure mode it writes nothing and hands nothing back.
 
@@ -121,9 +121,9 @@ Audited against darktable's `src/iop/channelmixerrgb.c`, its params and `gui_ini
 
 | Sliders | darktable: range, soft range | Digits | darktable's step | Apertrust: range, track | Decimals, step | Differs |
 | --- | --- | --- | --- | --- | --- | --- |
-| R, G and B tabs' Input R, G and B | −2 to 2; none | 3 | 0.01 | −2 to 2; the range | 3; 0.01 | No |
-| Colourfulness and Brightness tabs' Input R, G and B | −2 to 2; −1 to 1 | 3 | 0.01 | −2 to 2; −1 to 1 | 3; 0.01 | No |
-| Grey tab's Input R, G and B | −2 to 2; 0 to 1 | 3 | 0.01 | −2 to 2; 0 to 1 | 3; 0.01 | No |
+| R, G and B tabs' From red, From green and From blue | −2 to 2; none | 3 | 0.01 | −2 to 2; the range | 3; 0.01 | No |
+| Colourfulness and Brightness tabs' Red, Green and Blue | −2 to 2; −1 to 1 | 3 | 0.01 | −2 to 2; −1 to 1 | 3; 0.01 | No |
+| Grey tab's Red, Green and Blue | −2 to 2; 0 to 1 | 3 | 0.01 | −2 to 2; 0 to 1 | 3; 0.01 | No |
 | Patch scale, the colour checker's setting | 0 to 1; none | 3 | 0.01 | 0 to 1; the range | 3; 0.01 | No |
 | CAT: Temperature | 1667 to 25000 K; 3000 to 7000 | 0 | 1 K | 1667 to 25000 K; 3000 to 7000 | 0; 1 | No |
 | CAT: Hue | 0 to 360°; none | 1 | 1° | 0 to 360°; the range | 1; 1 | No |
@@ -137,14 +137,14 @@ The Colourfulness, Brightness and Grey tabs' tracks span darktable's soft ranges
 
 Decision 27, planned over the processing of darktable's master at 19b8bd7bcd, ahead of 5.8.0's tag (decisions 3 and 27). White balance is where you set the light; Colour calibration follows it, unless you choose a light here yourself. The processing is master's, built: `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame ([white-balance.md](white-balance.md#the-move-from-darktables-master), its task 13); the lock is the page's. Temperature steps by 1 mired (task 14, built). Only the page is Apertrust's own (decision 131, its first kind), and an action writes only this tool's parameters, opening White balance where it is needed.
 
-**The CAT tab's order:** Illuminant first, then the readout row, then Adaptation, where darktable puts Adaptation first.
+**The CAT tab's order:** Light first, then the readout row, then Method, where darktable puts its adaptation first.
 
-**Illuminant's list,** with separators between the groups:
+**Light's list,** with separators between the groups:
 
 1. From White balance, darktable 5.8's "from the white balance module", listed only for a colour raw with a matrix;
-2. As shot in camera;
-3. D (daylight), Planckian (black body), A (incandescent), E (equi-energy), F (fluorescent), LED, Custom;
-4. Same as pipeline (D50).
+2. As shot;
+3. Daylight, Black body, Tungsten, Equal energy, Fluorescent, LED, Custom;
+4. No correction (D50).
 
 **While following White balance:**
 
@@ -152,9 +152,9 @@ Decision 27, planned over the processing of darktable's master at 19b8bd7bcd, ah
 - Adaptation shows CAT16, disabled, as darktable 5.8 forces it.
 - ◎'s tooltip says, before the click, that a pick sets the light here and White balance stops setting it. A pick hands the light over: White balance then shows its handed-over state, Light reading From Colour calibration ([white-balance.md](white-balance.md#the-page-over-darktable-58)).
 
-**While owning a light,** the rows and the CCT readout are darktable's, as now. Choosing Illuminant › From White balance hands the light back; White balance never writes this tool's illuminant.
+**While owning a light,** the rows and the CCT readout are darktable's, as now. Choosing Light › From White balance hands the light back; White balance never writes this tool's light.
 
-**The doubled state's warning:** "⚠ White balance applied twice" sits under Illuminant in the doubled state, White balance's Prepare for Colour calibration unchecked ([white-balance.md](white-balance.md#the-page-over-darktable-58)), its end item **Show Tool** opening White balance, whose own warning has Fix. There is no dismiss button; the warning is announced once as the photo opens. It replaces darktable 5.6.2's "white balance module error", which is not mirrored.
+**The doubled state's warning:** "⚠ White balance applied twice" sits under Light in the doubled state, White balance's Prepare for Colour calibration unchecked ([white-balance.md](white-balance.md#the-page-over-darktable-58)), its end item **Show Tool** opening White balance, whose own warning has Fix. There is no dismiss button; the warning is announced once as the photo opens. It replaces darktable 5.6.2's "white balance module error", which is not mirrored.
 
 **Copy and paste:** at From White balance, the tool follows each photo's White balance; with its own light, a paste carries the light.
 
@@ -162,7 +162,7 @@ Decision 27, planned over the processing of darktable's master at 19b8bd7bcd, ah
 
 darktable's area colour mapping becomes a collapsible **Picker** group, as Exposure's picker settings ([exposure.md](exposure.md#the-page-as-redesigned); decision 88). The processing is darktable's `_auto_set_illuminant`, unchanged ([The picker](#the-picker)), so C8 and the golden cases stand as they are.
 
-- **The group's place:** closed at first, at the end of the CAT tab, after Clip negative RGB from gamut and before Calibrate with a colour checker, where darktable draws its section.
+- **The group's place:** closed at first, at the end of the CAT tab, after Clip out-of-range colours and before Calibrate with a colour checker, where darktable draws its section.
 - **No area mode, no patches,** and no input L, h and c lines. The picker ◎ on the readout row always corrects toward the group's Target.
 - **Target,** the group's first row, a choice, each option with a tooltip, the closed row's the chosen option's:
   - **Neutral**, the default: darktable's default target, L 50 % and chroma 0.
@@ -177,9 +177,9 @@ darktable's area colour mapping becomes a collapsible **Picker** group, as Expos
 - **Calibrate with a colour checker** stays last, closed and drawn disabled, until the colour checker is built.
 - **What goes:** `Row::Patches` and `pick::AreaMode`, which no other tool uses; `Row::Reference` names the reference's settings, L alone for Exposure, L, h and c here.
 
-The page's order on the CAT tab: Illuminant and its rows, the readout row with ◎, Adaptation, Gamut compression, Clip negative RGB from gamut, the Picker group, then Calibrate with a colour checker.
+The page's order on the CAT tab: Light and its rows, the readout row with ◎, Method, Gamut compression, Clip out-of-range colours, the Picker group, then Calibrate with a colour checker.
 
-**Tests,** through the app's frame (decision 120): a pick handing over and From White balance handing back, the readout and Adaptation while following, and the warning with Show Tool; each Target, its pick against darktable's correction toward that target, the Reference row's measure against measure mode's arithmetic, the picker disabled with no reference, the closed group marked, and the tooltip's words.
+**Tests,** through the app's frame (decision 120): a pick handing over and From White balance handing back, the readout and Method while following, and the warning with Show Tool; each Target, its pick against darktable's correction toward that target, the Reference row's measure against measure mode's arithmetic, the picker disabled with no reference, the closed group marked, and the tooltip's words.
 
 ## Invariants
 
@@ -188,8 +188,8 @@ A first-pass table (decision 22): the rows every table has, and darktable's matc
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
 | C0 | None: every control at its default, written or kept | | `bind`; the tool's defaults against the operation's for the photo; the plan's instances and cache keys; the frame | `bind` returns nothing; every default is the operation's; instances, keys and frames as with no edit | Exact | Ramp, sweep; the small raw through the export and the viewport; every corpus raw (defaults, instances and keys) |
-| C1 | Each control, moved and reset, as the session does both, with their follow writes | A weight on each tab; a weight with its Normalise channels on the G, Colourfulness, Brightness and Grey tabs; every mixer control at once; on the CAT tab same as pipeline, A, D, D with the adaptation XYZ and with none, E, Planckian at 3200 K, F11, LED B1, gamut compression 4, and 0 with clipping off; each reset by `ResetControl` and by `ResetTool`; and the moves From White balance ignores, the adaptation XYZ and none and a custom light's `x` and `y` | Frame | Changes when moved, but for the moves From White balance ignores, which render as no edit; as C0 once reset | Exact | Sweep (the mixer's), whose synthetic light is D50's; the small raw through the viewport (all) |
-| C2 | Order | Two controls, each set first, as the session sets them, with their follow writes: Input G on R with Input B on Colourfulness, Input R on Grey with its Normalise channels, Input R on Brightness with Input B on G, D with gamut compression, the adaptation XYZ with clipping off, F with Input G on R | Frame | The same whichever came first | Exact | Sweep |
+| C1 | Each control, moved and reset, as the session does both, with their follow writes | A weight on each tab; a weight with its Balanced on the G, Colourfulness, Brightness and Grey tabs; every mixer control at once; on the CAT tab same as pipeline, A, D, D with the adaptation XYZ and with none, E, Planckian at 3200 K, F11, LED B1, gamut compression 4, and 0 with clipping off; each reset by `ResetControl` and by `ResetTool`; and the moves From White balance ignores, the adaptation XYZ and none and a custom light's `x` and `y` | Frame | Changes when moved, but for the moves From White balance ignores, which render as no edit; as C0 once reset | Exact | Sweep (the mixer's), whose synthetic light is D50's; the small raw through the viewport (all) |
+| C2 | Order | Two controls, each set first, as the session sets them, with their follow writes: From green on the R tab with Blue on Colourfulness, Red on Grey with its Balanced, Red on Brightness with From blue on the G tab, D with gamut compression, the adaptation XYZ with clipping off, F with From green on the R tab | Frame | The same whichever came first | Exact | Sweep |
 | C3 | On a layer | | The definition | Background only: never offered on a layer (Phase 4 adds layers) | Exact | CPU |
 | C4 | darktable's match | Each `channelmixerrgb` golden case's parameters, the CAT tab's with the mixer, colourfulness, brightness, grey and normalisations, set as the tool's controls | The parameters the edit renders | darktable's own for the case, `version` included, so the case's render against darktable is the tool's | Exact; the cases' `Tolerance::DARKTABLE` | CPU; the fourteen golden cases |
 | C5 | The CAT tab's view | Hue across 0 to 360° and chroma across 0 to 300 %; the defaults on every corpus raw | `view` of `unview`; `unview` of `view`; the builtin grid | Each back where it was; every grid point gives `x` and `y` within their ranges | 1e-4 % in chroma and in the hue's arc, its error in degrees times the chroma, as radians, and a few `f32` units in `x` and `y` (proposed); a bound of 1e-4° on the hue itself, proposed too, fails below a chroma of 12 % | CPU |
