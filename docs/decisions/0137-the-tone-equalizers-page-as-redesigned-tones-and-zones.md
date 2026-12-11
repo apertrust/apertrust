@@ -1,0 +1,107 @@
+# 0137. The tone equalizer's page as redesigned: Tones and Zones
+
+## Context
+
+darktable's tone equalizer page has three tabs. Simple holds the nine bands as sliders. Advanced holds the same bands as a graph, then Curve smoothing and the two mask compensations with their wands. Masking holds the filter, the estimator and the mask's settings, and a Display exposure mask toggle sits under every tab. So the bands are split across two tabs by how they are drawn, the compensations sit apart from the settings of the map they compensate, and every label past the bands names darktable's maths: EIGF, the guided filter, a luminance estimator, filter diffusion.
+
+The tool's own tonal map is named Zones and its page speaks photographers' words ([0134](0134-mask-names-only-a-layers-mask-a-tools-tonal-map-is-zones.md)), and its ids follow its labels ([0136](0136-ids-follow-the-interfaces-english-words.md)). The wireframe's board for the Tone equalizer draws the page those decisions lead to. Taking it gives the tone equalizer a page of Apertrust's own in the first pass, as Exposure's ([0088](0088-exposures-page-as-redesigned.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)), in place of darktable's ([0029](0029-a-tool-is-darktables-page.md)). Its processing, its parameters and every stored value stay darktable's, so imported darktable edits render as now and the migration's comparisons are untouched.
+
+## Decision
+
+**The tone equalizer's page is the board's: two tabs, Tones and Zones, in place of darktable's Simple, Advanced and Masking.** The tone equalizer is a darktable tool with a page of Apertrust's own in the first pass ([0131](0131-tones-a-tool-of-apertrusts-own.md)). Its operation `toneequal`, its parameters, their ranges, defaults and bindings, and its processing stay darktable's: no operation, edit's values or golden case changes. Only the page is Apertrust's: names, tabs, row order, what shows where, tooltips and the zones' histogram strip.
+
+**The mental model:** Tones moves the bands; Zones decides which band each part of the photo answers to. The bands are what a person edits. Zones is an occasional set-up, best done before the bands move, and the tool works without it.
+
+**Tones,** top to bottom:
+
+- **The nine bands,** −8 EV to +0 EV, with nothing above them. A band's tooltip says what it does: "Raises or lowers the tones in the −3 EV zone".
+- **Two views of the bands,** sliders or the graph with the zones' histogram and its warnings ([0031](0031-views-and-curves-of-the-same-stored-values.md)), chosen by the Show as switch (below). Sliders by default, as darktable opens on Simple.
+- **Curve smoothing,** under the bands in both views.
+
+**Zones,** top to bottom:
+
+1. **Fit zones,** with **Show zones** at the end of its line: one `Row::Line`, its start the Fit zones button, and Show zones an eye ([0107](0107-packed-lines-one-line-row-with-end-items.md)).
+2. **The zones' histogram,** a read-only strip over the nine bands, −8 to 0 EV: the Tones graph's histogram drawn alone, with no curve or nodes, the same readout and the same warning signs.
+3. **Zone shift** (`exposure_boost`) and **Zone spread** (`contrast_boost`), right under the strip, so a manual fit can be watched as it moves.
+4. **Preserve details** (`details`): Off, Half, Full, then Half, guided and Full, guided, darktable's no, averaged EIGF, EIGF, averaged guided filter and guided filter. The two guided ones are not ported: drawn disabled and refused, as now.
+5. **Smoothing size** (`blending`), **Follow edges** (`feathering`), **Brightness from** (`method`, its options keeping their names, each explained in its tooltip), **Smoothing passes** (`iterations`) and **Zone steps** (`quantization`).
+
+**Rows follow darktable's `show_guiding_controls`:** Off hides Zone spread, Smoothing size, Follow edges, Smoothing passes and Zone steps; Half and Half, guided hide Zone spread; Full and Full, guided show every row. So the Simple tone curve and Contrast tone curve presets, which set Off, leave a short Zones tab, as darktable's do.
+
+**Fit zones** is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread from the shifted zones. Where Zone spread is hidden (Off and Half), it sets Zone shift alone, since darktable's contrast wand can be pressed only where its row shows. It is a `Compute` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), worked out from the zones' histogram, planned.
+
+**Show zones** is a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), an eye: it shows the zones on the photo in place of the render, darktable's display exposure mask. It is view state: never stored, no history step, one view across the edit. Planned.
+
+**The zones' histogram** is the operation's `mask_histogram` readout ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): 256 bins over −8 to 0 EV and the 5th and 95th percentiles. The Tones graph and the Zones strip draw the same reading. Planned.
+
+**The warning,** where the zones run past −8 or 0 EV, shows on the graph and on the strip with darktable's sign. Its tooltip names the fix: "The photo's shadows go past the −8 EV band; Fit zones, on the Zones tab, spreads them across the bands", and the same for the highlights past the +0 EV band.
+
+**Tooltips** give darktable's own word after the effect, as "Slides the zones along the bands (darktable: mask exposure compensation)". Only the warning sits inline; every other explanation is a tooltip.
+
+**Show as.** A tool whose tab draws the same stored values two ways, as rows of sliders or as a view of its own, declares it; it never draws the switch. The tone equalizer is its first user, then the colour equalizer and colour balance.
+
+- **One component,** at the right end of the tab strip: two small icon buttons, Sliders and the second view, which the tool names (Graph for the tone equalizer). The tab strip's line stops before it.
+- **The definition** says which tab has two views and which it opens in. The sliders view is the controls' rows, the second view one custom row naming the same controls, and `ProcessingDefinition::check` proves each control shown in each view.
+- **On every tab.** On a tab with one view, as Zones, it stays in place, disabled, still showing the other tab's view, its tooltip "This tab has one view", so the strip does not jump when the tab changes.
+- **In the tool's ⋯** as a checked item, Show as Sliders, the action `tool-<tool>-show_as_sliders` ([0098](0098-actions-and-shortcuts-after-darktable.md)).
+- **A view preference,** kept per tool in the settings ([0043](0043-settings-and-apertrusts-folders.md)), never in the edit: no history step, and presets and Copy and Paste Settings ignore it.
+- **Screen readers** hear a radio group named Show as, with Sliders and Graph, and disabled with its reason on a one-view tab.
+
+**Scrolling on the photo** raises or lowers the tone under the pointer in both views, darktable's on-photo editing with the module focused, and the pointer reads out its zone: an Adjust photo mode of the tool's ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)), planned with those modes.
+
+**The ids** follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)), renamed with the page:
+
+- the tool `toneequal` becomes `tone_equalizer`; the tabs `simple`, `advanced` and `masking` become `tones` and `zones`;
+- the bands `noise` to `speculars` become `ev_minus_8` to `ev_0`;
+- `smoothing` becomes `curve_smoothing`, `exposure_boost` `zone_shift`, `contrast_boost` `zone_spread`, `blending` `smoothing_size`, `feathering` `follow_edges`, `iterations` `smoothing_passes` and `quantization` `zone_steps`;
+- `method` becomes `brightness_from`, its option `hsv_value` `hsv_value_rgb_max`, the others as they are;
+- `details` becomes `preserve_details`, its options `none`, `averaged_eigf`, `eigf`, `averaged_guided_filter` and `guided_filter` `off`, `half`, `full`, `half_guided` and `full_guided`;
+- Fit zones is the action `fit_zones`, and Show zones the view `zones`, named by what it shows.
+
+The operation and its parameters keep darktable's names (`--param toneequal.exposure_boost`).
+
+**The names:**
+
+| darktable | Apertrust |
+| --- | --- |
+| simple, advanced (tabs) | Tones |
+| masking (tab) | Zones |
+| display exposure mask | Show zones |
+| the mask exposure and contrast wands | Fit zones |
+| mask exposure compensation | Zone shift |
+| mask contrast compensation | Zone spread |
+| preserve details: no, averaged EIGF, EIGF, averaged guided filter, guided filter | Off, Half, Full, Half, guided, Full, guided |
+| smoothing diameter | Smoothing size |
+| edges refinement/feathering | Follow edges |
+| luminance estimator | Brightness from |
+| filter diffusion | Smoothing passes |
+| mask quantization | Zone steps |
+
+**The presets,** when the presets menu comes, are named by their result: Compress shadows and highlights · soft, medium and strong (darktable's EIGF ones), Fill light (relight: fill-in), Simple tone curve and Contrast tone curve · soft, medium and strong. The two "mask blending" presets get names without "mask" then; the three guided filter ones wait for that filter.
+
+**Built:** nothing yet. The steps, one pull request each, each reviewed before the next:
+
+1. This record and the docs.
+2. The page: the two tabs, the rows moved, renamed, ordered and shown as above, the ids renamed, the words in British English, American English, Ukrainian and Polish, the band graph's warnings without "mask", and the Show as switch with the Tones tab its first user. The switch may come first as a pull request of its own.
+3. The zones' histogram: the `mask_histogram` readout, drawn on the Tones graph and the Zones strip with the warnings.
+4. Fit zones, the `Compute` end item over that readout.
+5. Show zones, the `View` end item and the Viewer's view of the zones.
+6. Scrolling on the photo and the pointer's zone, with Adjust photo modes.
+
+## Options considered
+
+- **darktable's page as it is:** the bands split over two tabs by how they are drawn, the compensations apart from the map they compensate, and labels naming filters and estimators a photographer does not know.
+- **Three tabs kept, renamed:** Simple and Advanced differ only in the view of the bands, which a switch says without a tab; Curve smoothing alone would hold Advanced apart.
+- **The compensations on Tones,** where darktable puts them: they move the zones, not the tones, and belong beside the strip that shows them moving.
+- **Fit zones as two buttons,** darktable's two wands: the spread depends on the shift, and a person wants both; one press is one step.
+- **The histogram on Tones only:** fitting the zones then means switching tabs to see the result.
+- **Show zones under every tab,** as darktable's toggle: the zones are set up on Zones, and a toggle under every tab is one more row on Tones.
+- **The view choice per tab or in the edit:** a view stores nothing, and a choice per tab makes the same bands open differently on two tabs.
+- **Explanations inline:** the panel is 320 points wide; tooltips hold them, as on Exposure's page.
+
+## Consequences
+
+- **The docs:** [tools/tone-equalizer.md](../tools/tone-equalizer.md) holds the page as redesigned, its controls under the new names and its steps; [tools/README.md](../tools/README.md) names it among the darktable tools with a page of their own and in its table; [gui.md](../gui.md) describes the Show as switch and the Tone equalizer's planned end items; [roadmap.md](../roadmap.md) lists the steps; [ports/toneequal.md](../ports/toneequal.md) points to the page from its tool binding notes. Decisions 29, 31, 107, 131 and 134 point here.
+- **The code** follows in the steps above; until step 2 the page is darktable's, as built.
+- **Unchanged:** the operation, its parameters and every golden case; edits from darktable render as now. The tool's version stays 2: before the first release the ids are renamed with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
+- **Out of scope:** porting the guided filters, the presets menu itself, the switch on the colour equalizer and colour balance, and colour balance's own renames.
