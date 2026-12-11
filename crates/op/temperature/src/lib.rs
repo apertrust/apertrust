@@ -60,6 +60,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     default_enabled: true,
     photo_mode_views: &[],
+    readouts: &[],
     // darktable's master ahead of 5.8.0's tag (decision 27), as its nightly build names it.
     provenance: Some(Provenance {
         darktable_module: "temperature",

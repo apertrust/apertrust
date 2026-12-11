@@ -55,6 +55,7 @@ static RIVAL: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[Control {
         id: "amount",
         kind: ControlKind::Number {
@@ -186,6 +187,7 @@ static LISTS: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[
         Control {
             id: "mode",

@@ -58,6 +58,7 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while a tool sets one of its parameters (decision 28).
     default_enabled: false,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "vignette",
         release: "5.6.2",

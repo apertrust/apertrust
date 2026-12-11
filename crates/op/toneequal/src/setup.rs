@@ -24,7 +24,9 @@
 use apertrust_color::gaussian::Deriche;
 use apertrust_color::tone_equalizer::{self, Curve};
 pub use apertrust_color::tone_equalizer::{BAND_CENTRES, CURVE_CENTRES, fit};
-use apertrust_plugin::{Binding, NotPorted, Pass, PassKind, Resource, Scratch};
+use apertrust_plugin::{
+    Binding, Histogram, NotPorted, Pass, PassKind, Percentile, ReadoutPass, Resource, Scratch,
+};
 
 /// darktable's `smoothing` slider, σ of the curve's Gaussians in EV: `√2^(1 + s)` for
 /// `s` in -2.33 to 1.67, soft from -1 to 1, so 1 to 2. darktable's introspection gives
@@ -238,6 +240,9 @@ pub struct Mask {
     pub feathering: f32,
     /// The guide's quantisation step, EV; 0 for none.
     pub quantization: f32,
+    /// The part of the image the operation's input holds, [`Geometry::input`], which the
+    /// readout counts.
+    pub input: [u32; 2],
     /// The filter's grid; `None` without a filter.
     pub grid: Option<Grid>,
 }
@@ -290,6 +295,9 @@ pub const PARAMS_SIZE: usize = CURVE_SIZE + MASK_SIZE;
 
 /// The kernels' workgroup side.
 const WORKGROUP: u32 = 16;
+/// The pixels across and down the readout's invocation counts, as `COUNT_BLOCK` in the
+/// kernel.
+const COUNT_BLOCK: u32 = 4;
 
 /// The scratch buffers, in the order of the kernel's bindings 10 to 17.
 const SAMPLES: usize = 0;
@@ -344,7 +352,7 @@ impl Prepared {
         let (across, partials) = grid.map_or((0, 0), |grid| grid.partials());
         let [width, height] = grid.map_or([0; 2], |grid| grid.whole);
         let [grid_width, grid_height] = grid.map_or([0; 2], |grid| grid.size);
-        let [input_width, input_height] = grid.map_or([0; 2], |grid| grid.input);
+        let [input_width, input_height] = mask.input;
         let [window_x, window_y] = grid.map_or([0; 2], |grid| grid.corner);
         let d = grid.map_or(Deriche::new(1.0), |grid| grid.deriche);
         let mut words: Vec<[u8; 4]> = Vec::with_capacity(MASK_SIZE / 4);
@@ -477,6 +485,34 @@ impl Prepared {
         }
         passes.push(main);
         passes
+    }
+
+    /// The readout `mask_histogram`'s pass (decision 19): the mask at each pixel of the
+    /// input as `main` computes it, counted into darktable's 512 bins, 4 × 4 pixels an
+    /// invocation, with the mask's uniforms alone, so a band's change leaves its key alone.
+    pub fn readouts(&self) -> Vec<ReadoutPass> {
+        let [width, height] = self.mask.input;
+        let size = Some([width.div_ceil(COUNT_BLOCK), height.div_ceil(COUNT_BLOCK)]);
+        let pass = self.pass(
+            MASK_HISTOGRAM,
+            PassKind::PerPixel,
+            size,
+            &[
+                (0, Resource::Input),
+                (15, Resource::Scratch(STATISTICS_GUIDE)),
+                (16, Resource::Scratch(STATISTICS_MASK)),
+                (17, Resource::Scratch(MASK)),
+                (18, Resource::Readout),
+            ],
+        );
+        vec![ReadoutPass {
+            id: MASK_HISTOGRAM,
+            pass: Pass {
+                params: self.whole_image_params(),
+                ..pass
+            },
+            words: HISTOGRAM_BINS as u32,
+        }]
     }
 
     /// A pass of `entry_point` binding the uniforms and `bindings`: the output pass's
@@ -628,12 +664,78 @@ fn mask(settings: &Settings, geometry: &Geometry) -> Result<Mask, NotPorted> {
         contrast_boost,
         feathering: 1.0 / settings.feathering,
         quantization: settings.quantization,
+        input: geometry.input,
         grid,
     })
 }
 
 fn to_f32(values: [f64; 8]) -> [f32; 8] {
     values.map(|v| v as f32)
+}
+
+/// The readout of the mask's histogram, by its id: the tone equalizer's graph and its
+/// Zones strip draw it, and Fit zones reads its percentiles (decisions 19 and 137).
+pub const MASK_HISTOGRAM: &str = "mask_histogram";
+/// darktable's extended histogram, `2 * UI_SAMPLES` bins over -10 to +6 EV, which the
+/// readout counts.
+pub const HISTOGRAM_BINS: usize = 512;
+/// darktable's `UI_SAMPLES`: the graph's bins over -8 to 0 EV.
+pub const GRAPH_BINS: usize = 256;
+/// The graph's range, darktable's bands' ends.
+pub const GRAPH_RANGE: [f32; 2] = [-8.0, 0.0];
+/// The percentiles darktable's wands and warnings read, its "deciles".
+pub const FIRST_PERCENTILE: f32 = 0.05;
+pub const LAST_PERCENTILE: f32 = 0.95;
+
+/// darktable's `compute_log_histogram_and_stats` on the counts of its extended histogram:
+/// the 5th and 95th percentiles, the first bin from each end where the population reaches
+/// `(int)(N · 0.05f)` and `(int)(N · (1 − 0.95f))`, as EV by `16 k / 511 − 10`; and the
+/// 512 bins remapped into the graph's 256 over -8 to 0 EV, each bin's EV from the same
+/// formula, so the end bins hold what lies beyond. `None` for counts of another size.
+pub fn mask_histogram(counts: &[u32]) -> Option<Histogram> {
+    if counts.len() != HISTOGRAM_BINS {
+        return None;
+    }
+    let pixels: u64 = counts.iter().map(|&count| u64::from(count)).sum();
+    // darktable's int arithmetic, in i64 so no photo's pixels overflow it.
+    let n = pixels as f32;
+    let first = (n * FIRST_PERCENTILE) as i64;
+    let last = (n * (1.0 - LAST_PERCENTILE)) as i64;
+    let reaches = |bins: &mut dyn Iterator<Item = usize>, target: i64| {
+        let mut population = 0i64;
+        for k in bins {
+            let before = population;
+            population += i64::from(counts[k]);
+            if before < target && target <= population {
+                return k;
+            }
+        }
+        0
+    };
+    // darktable's EV of a bin, in double, stored as a float.
+    let ev = |k: usize| (16.0 * k as f64 / (HISTOGRAM_BINS - 1) as f64 - 10.0) as f32;
+    let first_at = reaches(&mut (0..HISTOGRAM_BINS), first);
+    let last_at = reaches(&mut (0..HISTOGRAM_BINS).rev(), last);
+    let mut graph = vec![0u32; GRAPH_BINS];
+    for (k, &count) in counts.iter().enumerate() {
+        let at = ((ev(k) + 8.0) / 8.0 * GRAPH_BINS as f32) as i32;
+        graph[at.clamp(0, GRAPH_BINS as i32 - 1) as usize] += count;
+    }
+    Some(Histogram {
+        range: GRAPH_RANGE,
+        channels: vec![graph],
+        pixels,
+        percentiles: vec![
+            Percentile {
+                share: FIRST_PERCENTILE,
+                value: ev(first_at),
+            },
+            Percentile {
+                share: LAST_PERCENTILE,
+                value: ev(last_at),
+            },
+        ],
+    })
 }
 
 #[cfg(test)]

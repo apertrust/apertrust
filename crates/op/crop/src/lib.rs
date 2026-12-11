@@ -58,6 +58,7 @@ static MANIFEST: Manifest = Manifest {
     default_enabled: false,
     // Crop's (decision 124): the photo uncropped ([`Crop::geometry`]).
     photo_mode_views: &[UNCROPPED],
+    readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "crop",
         release: "5.6.2",
@@ -247,6 +248,7 @@ impl Operation for Crop {
             output: *input,
             passes: Vec::new(),
             scratch: Vec::new(),
+            readouts: Vec::new(),
         })
     }
 

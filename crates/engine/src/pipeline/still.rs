@@ -374,6 +374,7 @@ impl Pipeline {
                         .iter()
                         .map(|&i| scratch[i].as_ref().unwrap_or(&unused_scratch))
                         .collect(),
+                    readout: None,
                 };
                 let read: Vec<u64> = [Some(op.input), full]
                     .into_iter()

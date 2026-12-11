@@ -197,6 +197,7 @@ fn manifest(id: &'static str, order: f32) -> &'static Manifest {
         radius: 0,
         default_enabled: true,
         photo_mode_views: &[],
+        readouts: &[],
         provenance: None,
     }))
 }
@@ -288,6 +289,7 @@ impl Operation for Spread {
                 ),
             ],
             scratch: vec![Scratch::per_pixel(input, 4)],
+            readouts: Vec::new(),
         })
     }
 }
@@ -561,6 +563,7 @@ static WITNESS_MANIFEST: Manifest = Manifest {
     radius: 0,
     default_enabled: true,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: None,
 };
 

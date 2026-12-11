@@ -423,6 +423,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)

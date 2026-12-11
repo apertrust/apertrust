@@ -419,6 +419,7 @@ pub fn prepare(
         output: *input,
         passes,
         scratch,
+        readouts: Vec::new(),
     })
 }
 

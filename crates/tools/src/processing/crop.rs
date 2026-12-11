@@ -345,6 +345,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     ],
     follows_actions: &TURNS,
     show_as: &[],
+    readouts: &[],
 };
 
 /// Every parameter of `crop`.

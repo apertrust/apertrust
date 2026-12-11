@@ -174,6 +174,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
 };
 
 /// RGB curve's node parameters, `curve_nodes_<curve>_<node>_x` and `_y`, by curve and

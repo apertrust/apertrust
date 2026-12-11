@@ -214,6 +214,7 @@ pub fn prepare(
         output: *input,
         passes,
         scratch: vec![lights; 2],
+        readouts: Vec::new(),
     })
 }
 

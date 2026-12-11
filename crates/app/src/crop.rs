@@ -345,6 +345,7 @@ fn writes(command: &Command) -> bool {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)

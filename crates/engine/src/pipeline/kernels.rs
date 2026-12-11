@@ -105,6 +105,24 @@ pub(super) fn uniform_block(op: &PlannedOperation, index: usize, dispatch: &Disp
     header.uniform_block(&pass.params)
 }
 
+/// The uniform block of a readout's pass of `op` (decision 19): the header for its
+/// operation's region of its stage and scale, its size the pass's invocations, then the
+/// pass's parameters.
+pub(super) fn readout_block(op: &PlannedOperation, readout: &PlannedReadout) -> Vec<u8> {
+    let pass = &readout.pass;
+    let [width, height] = pass
+        .size
+        .unwrap_or([op.output_desc.width, op.output_desc.height]);
+    let header = PassHeader {
+        origin: op.origin,
+        full_width: op.extent[0],
+        full_height: op.extent[1],
+        scale: op.scale,
+        ..PassHeader::whole(width, height)
+    };
+    header.uniform_block(&pass.params)
+}
+
 /// Workgroups covering a dispatch of a pass: one invocation per pixel of the pass's
 /// width and the dispatch's rows.
 pub(super) fn workgroups(op: &PlannedOperation, pass: &Pass, dispatch: &Dispatch) -> (u32, u32) {
@@ -139,6 +157,8 @@ pub(super) struct Resources<'a> {
     pub(super) tables: &'a [wgpu::Buffer],
     /// The operation's scratch buffers, in its own order.
     pub(super) scratch: Vec<&'a wgpu::Buffer>,
+    /// A readout's counts, for its pass alone (decision 19).
+    pub(super) readout: Option<&'a wgpu::Buffer>,
 }
 
 /// The bind group of one dispatch of a pass: exactly the resources the pass lists, its
@@ -166,6 +186,10 @@ pub(super) fn bind_group(
                 Resource::FullResolution => resources
                     .full_resolution
                     .expect("planned with the full-resolution image")
+                    .as_entire_binding(),
+                Resource::Readout => resources
+                    .readout
+                    .expect("a readout's pass, given its counts")
                     .as_entire_binding(),
             },
         })
@@ -260,6 +284,12 @@ pub(crate) async fn compile(
                 pass.entry_point
             };
             kernels.get(gpu, op.kernel, pass.entry_point, label).await?;
+        }
+        for readout in &op.readouts {
+            let entry_point = readout.pass.entry_point;
+            kernels
+                .get(gpu, op.kernel, entry_point, entry_point)
+                .await?;
         }
     }
     Ok(kernels.len() - had)

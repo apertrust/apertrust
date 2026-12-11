@@ -33,6 +33,7 @@ mod drag_scale;
 mod hold;
 mod kernels;
 mod plan;
+mod readouts;
 mod regions;
 mod still;
 mod trim;
@@ -64,9 +65,10 @@ pub(crate) use plan::{
 };
 pub use plan::{
     BUDGET, Buffer, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map, Pipe, Plan,
-    PlanError, PlannedOperation, Resample, WholeImage, Window, detail_image, detail_instances,
-    extent, plan, plan_held,
+    PlanError, PlannedOperation, PlannedReadout, Resample, WholeImage, Window, detail_image,
+    detail_instances, extent, plan, plan_held,
 };
+use readouts::{CompiledReadout, CountedKeys};
 #[cfg(test)]
 use regions::ViewportTile;
 use regions::{
@@ -154,6 +156,8 @@ struct Kept {
     /// buffers hold already.
     results: Vec<Results>,
     edit: Option<EditCache>,
+    /// The keys the old pipeline's readouts were counted at (decision 19).
+    counted: CountedKeys,
 }
 
 impl Kept {
@@ -167,6 +171,7 @@ impl Kept {
             held: vec![None; plan.cached.len()],
             results: vec![Results::default(); plan.operations.len()],
             edit: None,
+            counted: Vec::new(),
         }
     }
 
@@ -270,6 +275,8 @@ pub struct Pipeline {
     /// input.
     kernels: Kernels,
     passes: Vec<CompiledPass>,
+    /// Its readouts' passes, in the fitted viewport alone (decision 19).
+    readouts: Vec<CompiledReadout>,
     timer: Option<GpuTimer>,
     /// The key each cache point's buffer holds, in [`Plan::cached`]'s order; `None`
     /// until it is first written.
@@ -495,6 +502,7 @@ impl Pipeline {
             held,
             results,
             edit: kept_edit,
+            counted,
         } = kept;
         assert_eq!(input.desc(), plan.input, "the input the plan was made for");
         let unused = Unused {
@@ -657,6 +665,7 @@ impl Pipeline {
                     full_resolution: op.full_resolution.map(|buffer| image(buffer).buffer()),
                     tables: &tables,
                     scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
+                    readout: None,
                 };
                 let dispatches = dispatches
                     .iter()
@@ -695,6 +704,15 @@ impl Pipeline {
                 });
             }
         }
+        let readouts = readouts::compile(
+            gpu,
+            &plan,
+            &mut kernels,
+            |buffer| image(buffer).buffer().clone(),
+            &scratch,
+            &counted,
+        )
+        .await?;
         let timer = GpuTimer::new(gpu, passes.len() as u32)
             .filter(|timer| timer.slots() as usize >= passes.len());
         // The plan's kernels that an earlier plan compiled.
@@ -735,6 +753,7 @@ impl Pipeline {
             scratch,
             kernels,
             passes,
+            readouts,
             timer,
             edit,
             rendered: Vec::new(),
@@ -759,6 +778,7 @@ impl Pipeline {
         reason = "what a new plan keeps of the old, kernel by kernel and cache point by cache point (decision 28)"
     )]
     fn keep(self, plan: &Plan) -> Kept {
+        let counted = self.counted_keys();
         let Self {
             plan: old,
             input,
@@ -766,6 +786,7 @@ impl Pipeline {
             scratch,
             kernels,
             passes,
+            readouts,
             timer,
             held,
             results,
@@ -931,7 +952,7 @@ impl Pipeline {
             }
         }
         // The old buffers, freed before the new pipeline makes its own.
-        drop((work, scratch, passes, timer, old));
+        drop((work, scratch, passes, readouts, timer, old));
         Kept {
             input,
             kernels,
@@ -940,6 +961,7 @@ impl Pipeline {
             held: kept_held,
             results: kept_results,
             edit,
+            counted,
         }
     }
 
@@ -1027,6 +1049,7 @@ impl Pipeline {
                 full_resolution: op.full_resolution.map(|buffer| image(buffer).buffer()),
                 tables: &compiled.tables,
                 scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
+                readout: None,
             };
             for ((target, previous), dispatch) in compiled
                 .dispatches
@@ -1058,6 +1081,7 @@ impl Pipeline {
         if let (Some(edit), Some(desc)) = (&mut self.edit, plan.edit_cache_used()) {
             edit.buffer.set_desc(desc);
         }
+        self.update_readouts(gpu, &plan);
         self.plan = plan;
         Ok(self)
     }
@@ -1185,6 +1209,8 @@ impl Pipeline {
             }
         }
         self.chunks = chunks.len();
+        let ops: Vec<usize> = run.iter().map(|&pass| self.passes[pass].op).collect();
+        self.readouts_recorded(|op| ops.contains(&op));
         let Submitted {
             first, runs, names, ..
         } = submitted;
@@ -1562,6 +1588,7 @@ impl Pipeline {
             drop(compute);
             if at + 1 == run.len() || op(at + 1) != pass.op {
                 probed |= self.measure(encoder, pass.op, probe);
+                self.record_readouts(encoder, pass.op);
             }
         }
         probed
@@ -1663,6 +1690,7 @@ impl Pipeline {
         };
         let run = ran(&runs);
         self.record_passes(&mut encoder, &run, 0..run.len(), copies, false, &mut None);
+        let ops: Vec<usize> = run.iter().map(|&pass| self.passes[pass].op).collect();
         let planned = &self.plan.operations[op];
         let input = self.image(planned.input).buffer();
         if !output && let (Some(edit), Some(_)) = (&self.edit, sampling.capture()) {
@@ -1674,6 +1702,7 @@ impl Pipeline {
             output.then(|| self.image(planned.output).buffer()),
         );
         gpu.submit([encoder.finish()]);
+        self.readouts_recorded(|op| ops.contains(&op));
         // Only what it ran is taken as it leaves it; the cache points after the last
         // operation it ran hold what they held, which no key change has touched.
         let end = if output { op + 1 } else { op };
@@ -2071,8 +2100,9 @@ impl Pipeline {
                     Resource::Uniforms => uniform.as_entire_binding(),
                     Resource::Table(i) => compiled.tables[i].as_entire_binding(),
                     Resource::Scratch(i) => self.scratch[op.scratch[i]].as_entire_binding(),
-                    // The derivative entry points read what the forward render left.
-                    Resource::FullResolution => return None,
+                    // The derivative entry points read what the forward render left; no
+                    // pass among an operation's binds a readout's counts.
+                    Resource::FullResolution | Resource::Readout => return None,
                 };
                 Some(wgpu::BindGroupEntry {
                     binding: binding.binding,

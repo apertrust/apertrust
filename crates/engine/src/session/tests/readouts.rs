@@ -1,0 +1,235 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The readouts through the session (decision 19): counted only while asked and their key
+//! changes, read back never waited for, `None` while their operation is not planned.
+
+use apertrust_plugin::ReadoutValue;
+use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+
+use super::*;
+
+static TOOLS: [&dyn ProcessingTool; 2] = [&Sample, &ToneEqualizer];
+
+/// The tone equalizer's mask histogram.
+fn mask_histogram() -> Command {
+    Command::Readouts(vec![ReadoutId {
+        tool: "tone_equalizer".to_owned(),
+        readout: "mask_histogram".to_owned(),
+    }])
+}
+
+/// A tone equalizer's control set, done or a drag's step.
+fn equalize(control: &str, value: ControlValue, done: bool) -> Command {
+    Command::SetControl {
+        tool: "tone_equalizer".into(),
+        control: control.into(),
+        value,
+        done,
+    }
+}
+
+/// The readouts' readings in `events`.
+fn read(events: &[Event]) -> Vec<&ReadoutReading> {
+    (events.iter())
+        .filter_map(|event| match event {
+            Event::Readout(reading) => Some(reading),
+            _ => None,
+        })
+        .collect()
+}
+
+impl Driven {
+    /// The readouts' readings still on their way, picked up as the thread picks them up.
+    fn readout_readings(&mut self) -> Vec<ReadoutReading> {
+        let start = Instant::now();
+        let mut readings = Vec::new();
+        loop {
+            for event in self.engine.readout_readings() {
+                match event {
+                    Event::Readout(reading) => readings.push(reading),
+                    event => panic!("{event:?}"),
+                }
+            }
+            if !self.engine.readouts.reading() {
+                return readings;
+            }
+            assert!(start.elapsed() < TEST_WAIT, "no reading");
+            std::thread::sleep(POLL_INTERVAL);
+        }
+    }
+}
+
+/// The frame's pixels in `events`, as the histogram counts the tone equalizer's input at
+/// the viewport's size, which its output keeps.
+fn frame_size(events: &[Event]) -> u64 {
+    let frame = last_frame(events);
+    u64::from(frame.width) * u64::from(frame.height)
+}
+
+#[test]
+fn none_while_its_tool_is_untouched_and_nothing_counted_until_asked() {
+    let path = scratch("readouts-untouched");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    // The tool untouched: its operation is not planned, so the reading is none, at once.
+    let events = driven.run([mask_histogram()]);
+    let [reading] = &read(&events)[..] else {
+        panic!("{events:?}");
+    };
+    assert_eq!(reading.value, None);
+    assert!(!driven.engine.readouts.reading() && !framed(&events));
+    // Turned on while not asked: nothing counted.
+    driven.run([Command::Readouts(Vec::new())]);
+    let events = driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+    assert!(framed(&events) && read(&events).is_empty(), "{events:?}");
+    assert!(!driven.engine.readouts.reading());
+    remove(&path);
+}
+
+const BAND: &str = "ev_minus_4";
+
+#[test]
+fn asked_it_counts_the_mask_once_and_again_only_as_its_key_changes() {
+    let path = scratch("readouts-counted");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    let events = driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+    let pixels = frame_size(&events);
+    let through = frame_through(&events);
+    // Asked with no count at its key: a render from the cache point before it, no frame.
+    let events = driven.run([mask_histogram()]);
+    assert!(
+        !framed(&events) && failures(&events).is_empty(),
+        "{events:?}"
+    );
+    let readings = driven.readout_readings();
+    let [reading] = &readings[..] else {
+        panic!("{readings:?}");
+    };
+    assert_eq!(reading.through, through);
+    let Some(ReadoutValue::Histogram(histogram)) = &reading.value else {
+        panic!("{reading:?}");
+    };
+    assert_eq!(histogram.pixels, pixels);
+    let graph = &histogram.channels[0];
+    assert_eq!(graph.len(), 256);
+    assert_eq!(
+        graph.iter().map(|&count| u64::from(count)).sum::<u64>(),
+        pixels
+    );
+    let [first, last] = [0.05, 0.95].map(|share| histogram.percentile(share).unwrap());
+    assert!(
+        (-10.0..=6.0).contains(&first) && first <= last,
+        "{first}, {last}"
+    );
+
+    // A band drag leaves its key: nothing counted.
+    for value in [1.5, 2.0] {
+        let events = driven.run([equalize(BAND, ControlValue::Number(value), false)]);
+        assert!(framed(&events), "{events:?}");
+        assert!(!driven.engine.readouts.reading());
+    }
+    driven.run([equalize(BAND, ControlValue::Number(2.0), true)]);
+    assert!(driven.readout_readings().is_empty());
+
+    // Asked again while current: its reading again, with no count.
+    driven.run([Command::Readouts(Vec::new())]);
+    let events = driven.run([mask_histogram()]);
+    assert!(!driven.engine.readouts.reading());
+    assert!(
+        matches!(&read(&events)[..], [again] if again.value == reading.value),
+        "{events:?}"
+    );
+
+    // A zones setting moves the mask: it counts again, with its frame.
+    let events = driven.run([equalize("zone_shift", ControlValue::Number(1.0), true)]);
+    let through = frame_through(&events);
+    let shifted = driven.readout_readings();
+    let [shifted] = &shifted[..] else {
+        panic!("{shifted:?}");
+    };
+    assert!(
+        shifted.through == through && shifted.value != reading.value,
+        "{shifted:?}"
+    );
+
+    // A change upstream counts again, with its frame.
+    let events = driven.run([set("brightness", ControlValue::Number(0.5), true)]);
+    let through = frame_through(&events);
+    let readings = driven.readout_readings();
+    assert!(
+        matches!(&readings[..], [r] if r.through == through && r.value != shifted.value),
+        "{readings:?}"
+    );
+
+    // Its reset leaves it out of the plan: none.
+    let events = driven.run([Command::ResetTool {
+        tool: "tone_equalizer".into(),
+    }]);
+    assert!(
+        matches!(&read(&events)[..], [r] if r.value.is_none()),
+        "{events:?}"
+    );
+    remove(&path);
+}
+
+/// Counting changes no pixel of the frame: the same edit with the readout asked and not.
+#[test]
+fn the_frame_is_the_same_with_the_readout_asked() {
+    let frames = [false, true].map(|asked| {
+        let path = scratch(if asked {
+            "readouts-asked"
+        } else {
+            "readouts-not"
+        });
+        let mut driven = Driven::new(&TOOLS);
+        driven.open(&path);
+        if asked {
+            driven.run([mask_histogram()]);
+        }
+        driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+        let events = driven.run([set("brightness", ControlValue::Number(0.4), true)]);
+        assert_eq!(driven.engine.readouts.reading(), asked);
+        let frame = frame(&driven.gpu, &events);
+        remove(&path);
+        frame
+    });
+    assert!(frames[0] == frames[1], "the frames differ");
+}
+
+/// A readout no tool declares is refused, the others counted.
+#[test]
+fn a_readout_no_tool_declares_is_refused() {
+    let path = scratch("readouts-unknown");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    let events = driven.run([Command::Readouts(vec![ReadoutId {
+        tool: "tone_equalizer".to_owned(),
+        readout: "input_histogram".to_owned(),
+    }])]);
+    let refused = |event: &Event| match event {
+        Event::Failed(SessionError::Refused { error, .. }) => {
+            matches!(**error, SessionError::UnknownReadout { .. })
+        }
+        _ => false,
+    };
+    assert!(
+        matches!(&events[..], [event] if refused(event)),
+        "{events:?}"
+    );
+    remove(&path);
+}

@@ -32,7 +32,7 @@ use apertrust_export::{ExportSettings, Places};
 use apertrust_library::Rating;
 use apertrust_library::fields::FieldValue;
 use apertrust_library::ops::{LibraryCommand, LibraryEvent};
-use apertrust_plugin::{ImageContext, Value, WarpInterpolator};
+use apertrust_plugin::{ImageContext, ReadoutValue, Value, WarpInterpolator};
 use apertrust_tools::check::ToolError;
 use apertrust_tools::{ControlValue, LabelValue, Listed, Mark, Range, Setting, ToolValues};
 use serde::{Deserialize, Serialize};
@@ -429,6 +429,14 @@ pub enum Command {
     /// until a client first asks, count nothing. Asking for what the frame shown was not
     /// counted for counts that frame again, without rendering.
     Scopes(Option<Graphs>),
+    /// The readouts the client shows now (decision 19; `docs/engine.md`, Readouts), by tool,
+    /// replacing the last set: each counted while its tool's operation is planned and its
+    /// key changes, its reading sent as [`Event::Readout`]; empty, as until a client first
+    /// asks, counts nothing. One asked whose reading is current is sent again with no
+    /// render, one with none counted by a render from the newest cache point before its
+    /// operation, the frame unchanged. One no tool declares is refused and reported, the
+    /// others counted. Never a command on the edit.
+    Readouts(Vec<ReadoutId>),
     /// The interpolator every warp samples with, as `processing.warp_interpolator` now
     /// gives it (decision 123), for a setting that applies at once: every plan's image
     /// context takes it from then on, the viewport's, an export's asked for after it, a
@@ -635,6 +643,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::View(_)
         | Command::FreeMemory
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::Hide { .. }
@@ -736,7 +745,7 @@ impl Command {
                 .map(Command::access)
                 .fold(Access::EditOpenPhoto, Access::max),
             Command::UndoBatch { .. } => Access::Photos,
-            Command::Hide { .. } | Command::Scopes(_) => Access::Person,
+            Command::Hide { .. } | Command::Scopes(_) | Command::Readouts(_) => Access::Person,
             Command::PhotoMode(picker) => match picker {
                 PhotoModeCommand::On {
                     mode: PhotoModeRef::ColourPicker | PhotoModeRef::Tool { .. },
@@ -835,6 +844,8 @@ pub enum Event {
     /// What a frame holds, counted for the scopes, about a frame after it; `through`
     /// names the frame by the commands it includes.
     Scopes(Reading),
+    /// A readout's reading (decision 19), after the frame it was counted for.
+    Readout(ReadoutReading),
     /// The active colour picker's reading (decision 79), after the frame it measured, as
     /// it turns on and whenever its region or the frame's colour under it changes; `None`
     /// as it turns off. `through` is the reading's, or with none every command the session
@@ -942,6 +953,25 @@ pub struct RatingState {
     pub rating: Rating,
 }
 
+/// A readout a client asks for ([`Command::Readouts`]): one of a tool's
+/// `ProcessingDefinition::readouts`, by the tool's id and its own.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ReadoutId {
+    pub tool: String,
+    pub readout: String,
+}
+
+/// A readout's reading ([`Event::Readout`]): its value decoded by its operation, `None`
+/// while the tool's operation is not planned, as while the tool is untouched or after its
+/// reset; `through` names the frame it was counted for, as [`Frame::through`] does.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadoutReading {
+    pub tool: String,
+    pub readout: String,
+    pub through: u64,
+    pub value: Option<ReadoutValue>,
+}
+
 /// What an event is about (decision 59, `docs/engine.md`, Events): a fact, the whole
 /// current state of its topic, which supersedes the last fact of the same topic, so the
 /// latest is enough; or a notice, something that happened once, which a client takes in
@@ -1026,8 +1056,10 @@ impl Event {
             // The library's events are about one open, and each comes once: a folder's
             // opening and closing, its subfolders as they were read, a chunk of its
             // photos, which is part of them, its failure, its photos' capture times, and a
-            // photo's thumbnail, which answers one ask.
+            // photo's thumbnail, which answers one ask. A readout's reading answers a count,
+            // each of its own, taken in every time.
             Event::Opened(_)
+            | Event::Readout(_)
             | Event::Saved { .. }
             | Event::Export { .. }
             | Event::Library(_)
@@ -1595,6 +1627,13 @@ pub enum SessionError {
     /// the rest of the session.
     #[error("the scopes are off: {0}")]
     Scopes(String),
+    /// The readouts could not be counted or read back (decision 19); the frames go on
+    /// without them for the rest of the session.
+    #[error("the readouts are off: {0}")]
+    Readouts(String),
+    /// A readout asked for that no tool declares; the others are counted.
+    #[error("no tool declares the readout {tool}.{readout}")]
+    UnknownReadout { tool: String, readout: String },
     /// A [`Command::View`] past Fit that the session cannot render yet, as the reason
     /// says: an operation or a region the detail's plan refuses, a
     /// visible rectangle larger than the GPU binds, or a detail pipeline the GPU cannot

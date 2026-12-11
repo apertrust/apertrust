@@ -341,6 +341,7 @@ pub fn prepare(shifts: &Shifts, input: &ImageDesc, whole: [u32; 2]) -> Prepared 
                 bytes: STATE_WORDS * 4,
             },
         ],
+        readouts: Vec::new(),
     }
 }
 

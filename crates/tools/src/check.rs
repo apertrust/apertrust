@@ -201,6 +201,15 @@ pub enum ToolError {
     /// darktable's 4-channel conversions and B-spline cannot (decision 79).
     #[error("its picker {0} reads a mosaic, which it can only in its own space and not denoised")]
     PickerMosaic(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A readout of an operation the tool owns no parameter of, or that the operation's
+    /// manifest does not declare, or declared twice (decision 19).
+    #[error("its readout {readout} is no readout of {operation}'s it may declare")]
+    ReadoutOperation {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        readout: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+    },
 }
 
 /// A tool left out, and why.
@@ -298,6 +307,21 @@ fn admit(
         let mosaic = found.manifest().slot.stage == Stage::Raw;
         if mosaic && (picker.space != Space::Operation || picker.denoise) {
             return Err(ToolError::PickerMosaic(picker.id));
+        }
+    }
+    for (i, readout) in definition.readouts.iter().enumerate() {
+        let operation = readout.operation;
+        let declared = operations
+            .iter()
+            .find(|candidate| candidate.manifest().id == operation)
+            .is_some_and(|found| found.manifest().readouts.contains(&readout.id));
+        let owned = owns.iter().any(|owned| owned.operation == operation);
+        let twice = definition.readouts[..i].iter().any(|r| r.id == readout.id);
+        if !declared || !owned || twice {
+            return Err(ToolError::ReadoutOperation {
+                readout: readout.id,
+                operation,
+            });
         }
     }
     for adjust in definition.adjust {

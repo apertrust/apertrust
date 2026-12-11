@@ -126,6 +126,7 @@ mod outbox;
 mod photo_mode;
 mod pickers;
 mod protocol;
+mod readouts;
 mod render;
 mod samples;
 mod save;
@@ -260,6 +261,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -323,6 +325,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -401,6 +404,8 @@ struct Engine {
     writer: Writer,
     /// The scopes (decision 19): what they count of each frame, and their count.
     scopes: scopes::Scopes,
+    /// The readouts asked for (decision 19), their counts and readings.
+    readouts: readouts::Readouts,
     /// The colour pickers (decision 79): view state, never in the edit.
     pickers: pickers::Pickers,
     /// The photo mode on beyond the pickers', an Adjust one, and the one last told
@@ -973,6 +978,7 @@ impl Engine {
             pickers: Default::default(),
             photo_modes: Default::default(),
             scopes: scopes::Scopes::default(),
+            readouts: readouts::Readouts::default(),
             jobs,
             cache: None,
             preview: None,
@@ -1034,6 +1040,7 @@ impl Engine {
         events.extend(self.start_batches());
         // What arrived meanwhile, during the batch's render included.
         events.extend(self.scopes());
+        events.extend(self.readout_readings());
         events.extend(self.picked());
         self.thumbnail_tick(false);
         // A histogram counted after a failure, by a batch, a newer sidecar or the tick: the
@@ -1102,6 +1109,7 @@ impl Engine {
                 meter.discard();
             }
             self.pickers.discard();
+            self.readouts.forget();
             events.push(Event::Failed(SessionError::Gpu(error)));
         }
         // The photo is shown from its first frame published.
@@ -1164,6 +1172,7 @@ impl Engine {
             meter.discard();
         }
         self.pickers.clear();
+        self.readouts.forget();
     }
 
     /// After a turn that panicked: whatever it was doing may be half done, so the session
@@ -1348,6 +1357,7 @@ impl Engine {
                 }
                 // Freed at the turn's end, after its frames (`Engine::turn`).
                 Command::FreeMemory => Ok(()),
+                Command::Readouts(asked) => self.ask_readouts(asked),
                 Command::Scopes(graphs) => {
                     turn.recount |= match (graphs, self.scopes.graphs) {
                         (Some(asked), Some(counted)) => asked.adds_to(counted),
@@ -1697,6 +1707,8 @@ impl Engine {
         // A tool's picker at its operation, where the batch's render did not measure it:
         // a sample-only render after the frame.
         self.probe_alone(&mut events);
+        // A readout asked at its operation, where no render counted it.
+        self.read_out_alone(&mut events);
         events
     }
 
@@ -1707,6 +1719,7 @@ impl Engine {
         self.picker_off(events);
         self.forget_drag();
         self.pickers.forget_photo();
+        self.readouts.forget();
         events.extend(self.rated_closing(&turn.rating));
         turn.photo_changed();
     }
@@ -1882,6 +1895,7 @@ impl Engine {
                 | Command::Hide { .. }
                 | Command::RetrySave
                 | Command::Scopes(_)
+                | Command::Readouts(_)
                 | Command::WarpInterpolator(_)
                 | Command::LowerSlowDrags(_)
                 | Command::PhotoMode(_)
@@ -2136,6 +2150,7 @@ impl Engine {
             | Command::View(_)
             | Command::FreeMemory
             | Command::Scopes(_)
+            | Command::Readouts(_)
             | Command::WarpInterpolator(_)
             | Command::LowerSlowDrags(_)
             | Command::Hide { .. }

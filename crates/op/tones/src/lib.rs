@@ -61,6 +61,7 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while its tool is on (decisions 28 and 131).
     default_enabled: false,
     photo_mode_views: &[],
+    readouts: &[],
     // No darktable module is behind it.
     provenance: None,
 };

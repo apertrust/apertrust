@@ -193,6 +193,7 @@ fn kind(event: &Event) -> &'static str {
         Event::Values(_) => "Values",
         Event::Frame(_) => "Frame",
         Event::Scopes(_) => "Scopes",
+        Event::Readout(_) => "Readout",
         Event::Picker { .. } => "Picker",
         Event::PhotoMode { .. } => "PhotoMode",
         Event::Saved { .. } => "Saved",
@@ -281,6 +282,7 @@ impl fmt::Display for Line<'_> {
             Event::Rating(state) => write!(f, ", through {}", state.through)?,
             Event::Metadata(state) => write!(f, ", through {}", state.through)?,
             Event::Scopes(reading) => write!(f, ", through {}", reading.through)?,
+            Event::Readout(reading) => write!(f, ", through {}", reading.through)?,
             Event::Picker {
                 reading: Some(_),
                 through,

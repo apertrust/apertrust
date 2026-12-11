@@ -254,6 +254,10 @@ impl Engine {
         let timed = tracing::enabled!(target: "perf", tracing::Level::DEBUG)
             .then(|| (Instant::now(), Submissions::so_far()));
         let rendered = self.render_retrying(since, dragging, events);
+        // The readouts it counted, read back after it (decision 19).
+        if let Ok(Some(frame)) = &rendered {
+            self.read_back_readouts(frame.through, events);
+        }
         // A frame published shows no longer the detail's that memory was freed from, nor
         // owes its render.
         if let (Ok(Some(_)), Some(open)) = (&rendered, &mut self.open) {
@@ -277,7 +281,8 @@ impl Engine {
     }
 
     /// [`Self::render`]'s frame: rendered again without the reduction where a tool's picker
-    /// in its submission failed it.
+    /// in its submission failed it, and without the readouts where a count in it did
+    /// (decision 19).
     fn render_retrying(
         &mut self,
         since: Instant,
@@ -286,14 +291,17 @@ impl Engine {
     ) -> Result<Option<Frame>, SessionError> {
         let mut reduced = false;
         // A tool's picker measures nothing while `Hide` hides a tool (decision 78).
-        if !self.pickers.probing() || self.hiding() {
+        let probe = self.pickers.probing() && !self.hiding();
+        if !probe && self.readouts.counting().is_empty() {
             return self.render_frame(since, dragging, events, false, &mut reduced);
         }
+        self.readouts.recording = false;
         let (rendered, error) =
-            self.caught(|engine| engine.render_frame(since, dragging, events, true, &mut reduced));
+            self.caught(|engine| engine.render_frame(since, dragging, events, probe, &mut reduced));
         let Some(error) = error else {
             return rendered;
         };
+        let (counted, probed) = (std::mem::take(&mut self.readouts.recording), reduced);
         // What the failed submission left is not to be trusted: the frame from scratch, as
         // after any GPU error.
         let start_over = |engine: &mut Self| {
@@ -306,23 +314,30 @@ impl Engine {
                 meter.discard();
             }
             engine.pickers.discard();
+            engine.readouts.forget();
         };
         start_over(self);
-        // With no reduction in the submission, the error is the frame's.
-        if !reduced {
+        // With no reduction and no count in the submission, the error is the frame's.
+        if !probed && !counted {
             return Err(SessionError::Gpu(error));
         }
-        // Without the reduction: only where that one renders was the reduction to blame,
-        // and the pickers go off; where it fails too, or errs of its own, the error is the
-        // frame's.
-        let (again, retry_error) =
-            self.caught(|engine| engine.render_frame(since, dragging, events, false, &mut reduced));
+        // Without them: only where that one renders were they to blame, and they go off;
+        // where it fails too, or errs of its own, the error is the frame's.
+        let (again, retry_error) = self.without_readouts(|engine| {
+            engine
+                .caught(|engine| engine.render_frame(since, dragging, events, false, &mut reduced))
+        });
         if let Some(retry_error) = retry_error {
             start_over(self);
             return Err(SessionError::Gpu(retry_error));
         }
         let frame = again?;
-        self.pickers_fail(error, events);
+        if counted {
+            self.readouts.fail(error.clone(), events);
+        }
+        if probed {
+            self.pickers_fail(error, events);
+        }
         Ok(frame)
     }
 
@@ -793,6 +808,8 @@ impl Engine {
             }
         };
         let pipeline = open.viewport.pipeline.insert(pipeline);
+        // The readouts asked, counted after their operation's last pass (decision 19).
+        self.readouts.ask_pipeline(pipeline, lowered);
         #[cfg(test)]
         if let Some(chunking) = self.seams.chunking {
             pipeline.set_chunking(chunking);

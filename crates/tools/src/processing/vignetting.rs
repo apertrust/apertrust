@@ -163,6 +163,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
 };
 
 /// Every parameter of `vignette`: the tool is darktable's and owns them all, `unbound`

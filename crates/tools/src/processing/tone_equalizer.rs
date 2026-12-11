@@ -53,8 +53,8 @@ use apertrust_plugin::{ImageContext, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart,
-    MenuEntry, MenuItem, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, Slider,
-    Tab, ToolDefinition, Unit, Widget,
+    MenuEntry, MenuItem, OperationReadout, Place, ProcessingDefinition, Reset, Row,
+    SHOW_AS_SLIDERS, Section, Slider, Tab, ToolDefinition, Unit, Widget,
 };
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -64,6 +64,8 @@ pub struct ToneEqualizer;
 
 /// The operation it drives.
 const TONE_EQUALIZER: &str = "toneequal";
+/// Its operation's readout, the mask's histogram (decision 19).
+pub const MASK_HISTOGRAM: &str = "mask_histogram";
 
 /// The nine bands, −8 EV to 0 EV of the zones, by their ids, each its label.
 pub const BANDS: [&str; 9] = [
@@ -334,6 +336,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &["tones"],
+    // The mask's histogram behind the Tones graph and in the Zones strip, and what Fit
+    // zones reads (decision 19).
+    readouts: &[OperationReadout {
+        id: MASK_HISTOGRAM,
+        operation: TONE_EQUALIZER,
+    }],
 };
 
 /// Every parameter of `toneequal`, each by its control: the tool is darktable's and owns

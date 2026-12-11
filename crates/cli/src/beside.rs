@@ -356,6 +356,7 @@ pub(crate) fn told(event: &Event) -> u64 {
         Event::OpenPreview(_)
         | Event::Opened(_)
         | Event::Scopes(_)
+        | Event::Readout(_)
         | Event::Picker { .. }
         | Event::PhotoMode { .. }
         | Event::Saved { .. }

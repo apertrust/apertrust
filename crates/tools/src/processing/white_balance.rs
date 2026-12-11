@@ -370,6 +370,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
 };
 
 /// darktable's picker, "from image area": `dt_color_picker_new_with_cst(self,

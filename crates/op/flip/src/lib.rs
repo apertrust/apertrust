@@ -56,6 +56,7 @@ static MANIFEST: Manifest = Manifest {
     // darktable's `reload_defaults` enables it on every image, at auto.
     default_enabled: true,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "flip",
         release: "5.6.2",
@@ -246,6 +247,7 @@ impl Operation for Flip {
                 output: *input,
                 passes: Vec::new(),
                 scratch: Vec::new(),
+                readouts: Vec::new(),
             });
         }
         let [width, height] = FlipGeometry(orientation).extent([input.width, input.height]);
@@ -260,6 +262,7 @@ impl Operation for Flip {
                 Vec::new(),
             )],
             scratch: Vec::new(),
+            readouts: Vec::new(),
         })
     }
 

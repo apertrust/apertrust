@@ -252,6 +252,26 @@ pub struct PlannedOperation {
     /// output needs, where a geometry after it keeps part of its stage (decision 16),
     /// which an export's first round of its whole-image passes covers; `None` otherwise.
     pub window: Option<[u32; 4]>,
+    /// In the fitted viewport pipe, outside its tiles, its readouts' passes (decision 19),
+    /// which a render dispatches after its last pass while a client asks for them and their
+    /// key has changed; none in every other pipe.
+    pub readouts: Vec<PlannedReadout>,
+}
+
+/// A readout's pass in the fitted viewport (decision 19; `docs/engine.md`, Readouts), with
+/// its counts buffer's size and its key.
+#[derive(Debug, Clone)]
+pub struct PlannedReadout {
+    /// One of its operation's `Manifest::readouts`.
+    pub id: &'static str,
+    pub pass: Pass,
+    /// Its counts buffer's size, in 32-bit words.
+    pub words: u32,
+    /// What its counts depend on, a whole-image result's (decision 15): its operation's
+    /// input's key, the operation's ID, version, scale and origin, its whole-image result's
+    /// key, and the pass's own bytes. A band of the tone equalizer leaves it, a mask setting
+    /// or a change upstream moves it.
+    pub key: u64,
 }
 
 impl PlannedOperation {
@@ -523,7 +543,8 @@ impl Plan {
                             Resource::Table(index) => pass.tables[index].len() as u64,
                             Resource::Scratch(index) => self.scratch[op.scratch[index]],
                             Resource::FullResolution => op.full_resolution.map_or(0, whole),
-                            Resource::Uniforms => 0,
+                            // A readout's counts, which its own pass alone binds.
+                            Resource::Uniforms | Resource::Readout => 0,
                         })
                     })
                     .max()
@@ -658,6 +679,22 @@ impl Plan {
                 == (b.id, b.input, b.output, &b.scratch, b.full_resolution)
                 && a.output_desc.format == b.output_desc.format
                 && a.passes.len() == b.passes.len()
+                && a.readouts.len() == b.readouts.len()
+                && a.readouts.iter().zip(&b.readouts).all(|(p, q)| {
+                    (
+                        p.id,
+                        p.words,
+                        p.pass.entry_point,
+                        &p.pass.bindings,
+                        p.pass.params.len(),
+                    ) == (
+                        q.id,
+                        q.words,
+                        q.pass.entry_point,
+                        &q.pass.bindings,
+                        q.pass.params.len(),
+                    )
+                })
                 && a.dispatches
                     .iter()
                     .zip(&b.dispatches)
@@ -734,6 +771,13 @@ pub enum PlanError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
         resource: Resource,
+    },
+    #[error("{operation} prepares a readout {readout} its manifest does not declare")]
+    Readout {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        readout: Id,
     },
     #[error("{operation} leaves an empty image, {desc}")]
     Empty {

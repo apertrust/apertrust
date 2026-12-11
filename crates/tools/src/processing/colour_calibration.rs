@@ -841,6 +841,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
 };
 
 /// Every parameter of `channelmixerrgb`: the Adaptation tab's, the mixer's, then those with no

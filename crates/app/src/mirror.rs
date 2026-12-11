@@ -794,6 +794,8 @@ impl Mirror {
                 }
             }
             Event::Scopes(reading) => self.scopes.receive(&reading),
+            // The app asks for no readout yet.
+            Event::Readout(_) => {}
             // The active picker's reading, or `None` as it turns off.
             Event::Picker { through, reading } => {
                 if let Some((tool, settings)) = self.picked.apply(reading.as_ref()) {
@@ -1187,6 +1189,7 @@ fn of_a_photo(event: &Event) -> bool {
                 | Event::History(_)
                 | Event::Frame(_)
                 | Event::Scopes(_)
+                | Event::Readout(_)
                 | Event::Picker { .. }
                 | Event::Failed(SessionError::Open { .. })
         )
@@ -1291,6 +1294,7 @@ impl PhotoState {
             | Event::History(_)
             | Event::Frame(_)
             | Event::Scopes(_)
+            | Event::Readout(_)
             | Event::Picker { .. } => true,
             event => picker_on(event),
         }

@@ -109,6 +109,7 @@ mod tests {
         radius: 0,
         default_enabled: false,
         photo_mode_views: &[],
+        readouts: &[],
         provenance: None,
     };
 

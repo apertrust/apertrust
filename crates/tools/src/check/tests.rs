@@ -19,8 +19,8 @@ use apertrust_plugin::Value;
 
 use super::*;
 use crate::definition::{
-    AdjustDef, End, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider, Tab,
-    ToolDefinition,
+    AdjustDef, End, OperationReadout, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider,
+    Tab, ToolDefinition,
 };
 use crate::testing::{self, Sample};
 
@@ -85,6 +85,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             followed: &[],
             follows_actions: &[],
             show_as: &[],
+            readouts: &[],
             controls: CONTROLS,
             preset_rows: &[],
             views: &[],
@@ -276,6 +277,53 @@ fn an_adjust_photo_mode_is_of_an_operation_its_tool_drives() {
             mode: "level",
             operation: "grain"
         }]
+    );
+}
+
+/// A readout is one its operation's manifest declares, of an operation its tool owns a
+/// parameter of, declared once (decision 19).
+#[test]
+fn a_readout_is_its_operations_and_declared_once() {
+    let reading = |operation: &'static str, readouts: &'static [OperationReadout]| {
+        let param = if operation == "grain" {
+            "strength"
+        } else {
+            "noise"
+        };
+        let mut tool = fake("reading", &[Owned::new(operation, param)], Vec::new());
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            readouts,
+            ..*tool.definition
+        }));
+        let (_, rejected) = accept(&[&tool], OPERATIONS);
+        rejected.into_iter().map(|r| r.error).collect::<Vec<_>>()
+    };
+    const MASK: OperationReadout = OperationReadout {
+        id: "mask_histogram",
+        operation: "toneequal",
+    };
+    assert_eq!(reading("toneequal", &[MASK]), []);
+    let refused = |readout: &'static str, operation: &'static str| ToolError::ReadoutOperation {
+        readout,
+        operation,
+    };
+    let unknown = OperationReadout {
+        id: "input_histogram",
+        ..MASK
+    };
+    let unknown: &'static [OperationReadout] = Box::leak(Box::new([unknown]));
+    assert_eq!(
+        reading("toneequal", unknown),
+        [refused("input_histogram", "toneequal")]
+    );
+    assert_eq!(
+        reading("toneequal", &[MASK, MASK]),
+        [refused("mask_histogram", "toneequal")]
+    );
+    // Another operation's, which the tool owns nothing of.
+    assert_eq!(
+        reading("grain", &[MASK]),
+        [refused("mask_histogram", "toneequal")]
     );
 }
 

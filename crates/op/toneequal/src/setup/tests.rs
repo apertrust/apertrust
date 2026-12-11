@@ -647,3 +647,64 @@ fn darktable_enums_round_trip() {
     assert_eq!(Estimator::from_darktable(7), None);
     assert_eq!(Estimator::from_darktable(-1), None);
 }
+
+/// darktable's EV of an extended bin, `16 k / 511 − 10`, and its graph bin,
+/// `CLAMP((int)(((EV + 8) / 8) · 256), 0, 255)`.
+fn darktable_ev(k: usize) -> f32 {
+    (16.0 * k as f64 / 511.0 - 10.0) as f32
+}
+
+fn darktable_graph_bin(k: usize) -> usize {
+    (((darktable_ev(k) + 8.0) / 8.0 * 256.0) as i32).clamp(0, 255) as usize
+}
+
+/// The decode restates darktable's `compute_log_histogram_and_stats`: every pixel in one
+/// bin gives both percentiles there, and the graph's bin by darktable's remap, over a table
+/// of bins from the extended range's ends through the graph's.
+#[test]
+fn the_mask_histogram_of_one_bin_is_darktables() {
+    for k in [
+        0, 1, 63, 64, 65, 200, 255, 256, 383, 384, 385, 447, 448, 449, 510, 511,
+    ] {
+        let mut counts = vec![0u32; HISTOGRAM_BINS];
+        counts[k] = 1000;
+        let histogram = mask_histogram(&counts).unwrap();
+        assert_eq!(histogram.pixels, 1000);
+        assert_eq!(histogram.range, [-8.0, 0.0]);
+        let ev = darktable_ev(k);
+        assert_eq!(histogram.percentile(0.05), Some(ev), "bin {k}");
+        assert_eq!(histogram.percentile(0.95), Some(ev), "bin {k}");
+        let mut graph = vec![0u32; GRAPH_BINS];
+        graph[darktable_graph_bin(k)] = 1000;
+        assert_eq!(histogram.channels, [graph], "bin {k}");
+    }
+    // Below −8 EV and above 0 EV, the graph's end bins hold it.
+    assert_eq!(darktable_graph_bin(0), 0);
+    assert_eq!(darktable_graph_bin(511), 255);
+}
+
+/// The percentiles are the first bin from each end where the population reaches
+/// `(int)(N · 0.05f)` and `(int)(N · (1 − 0.95f))`, darktable's scan.
+#[test]
+fn the_mask_histograms_percentiles_scan_from_each_end() {
+    // 100 pixels, one a bin from bin 100: 5 from either end is the fifth bin in.
+    let mut counts = vec![0u32; HISTOGRAM_BINS];
+    counts[100..200].fill(1);
+    let histogram = mask_histogram(&counts).unwrap();
+    assert_eq!(histogram.percentile(0.05), Some(darktable_ev(104)));
+    assert_eq!(histogram.percentile(0.95), Some(darktable_ev(195)));
+    // 1000 pixels, 49 dark, 951 in one bin: the 50th is in that bin, from below; from
+    // above (int)(1000 · 0.05f) is 49 or 50 as darktable's float rounds, in the same bin.
+    let mut counts = vec![0u32; HISTOGRAM_BINS];
+    counts[10] = 49;
+    counts[300] = 951;
+    let histogram = mask_histogram(&counts).unwrap();
+    assert_eq!(histogram.percentile(0.05), Some(darktable_ev(300)));
+    assert_eq!(histogram.percentile(0.95), Some(darktable_ev(300)));
+    // Of another size, or of no pixel: none, or both at the first bin, as darktable leaves
+    // them.
+    assert_eq!(mask_histogram(&[0; 256]), None);
+    let none = mask_histogram(&[0; HISTOGRAM_BINS]).unwrap();
+    assert_eq!(none.pixels, 0);
+    assert_eq!(none.percentile(0.05), Some(-10.0));
+}
