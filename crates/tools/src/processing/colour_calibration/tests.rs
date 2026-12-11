@@ -97,6 +97,9 @@ fn as_param(control: &str, value: &ControlValue) -> Value {
         ControlValue::Choice(index) if control == "light" => {
             Value::Choice(ILLUMINANT_VALUES[*index as usize].to_darktable() as u32)
         }
+        ControlValue::Choice(index) if control == "method" => {
+            Value::Choice(ADAPTATION_VALUES[*index as usize].to_darktable() as u32)
+        }
         ControlValue::Choice(index) => Value::Choice(*index),
         other => panic!("{control}: {other:?}"),
     }
@@ -147,15 +150,22 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
             ) => {
                 let default = as_param(id, &ControlValue::Choice(default));
                 assert_eq!(default, Value::Choice(its), "{id}");
-                // Every option is one of the operation's, in its order: an illuminant
-                // by its darktable value, every other choice by its place.
+                // Every option is one of the operation's, each once: an illuminant and
+                // an adaptation by their darktable values, in darktable's order but for
+                // the adaptations, Best (CAT16) first; every other choice by its place.
                 let values: Vec<u32> = (0..options.len() as u32)
                     .map(|i| match as_param(id, &ControlValue::Choice(i)) {
                         Value::Choice(value) => value,
                         other => panic!("{other:?}"),
                     })
                     .collect();
-                assert!(values.windows(2).all(|pair| pair[0] < pair[1]), "{id}");
+                let mut sorted = values.clone();
+                sorted.sort_unstable();
+                sorted.dedup();
+                assert_eq!(sorted.len(), values.len(), "{id}");
+                if id != "method" {
+                    assert_eq!(sorted, values, "{id}");
+                }
                 assert!(values.iter().all(|&v| (v as usize) < choices.len()), "{id}");
                 if id != "light" {
                     assert_eq!(options.len(), choices.len(), "{id}");
@@ -167,6 +177,25 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
     // The illuminants darktable's master lists: all but the detection modes.
     let listed: Vec<i32> = ILLUMINANT_VALUES.iter().map(|i| i.to_darktable()).collect();
     assert_eq!(listed, [0, 1, 2, 3, 4, 5, 6, 7, 10, 11]);
+}
+
+/// Each of Method's options is darktable's `dt_adaptation_t` value of its name, pinned
+/// apart from the table that binds it: linear Bradford 0, CAT16 1, non-linear Bradford 2,
+/// XYZ 3, none 4.
+#[test]
+fn each_method_option_is_darktable_s_adaptation() {
+    let expected = [
+        ("best", 1),
+        ("classic", 0),
+        ("original", 2),
+        ("simple", 3),
+        ("none", 4),
+    ];
+    assert_eq!(ADAPTATIONS.len(), expected.len());
+    for (index, (id, value)) in expected.into_iter().enumerate() {
+        assert_eq!(ADAPTATIONS[index], id);
+        assert_eq!(ADAPTATION_VALUES[index].to_darktable(), value, "{id}");
+    }
 }
 
 /// darktable's color calibration sliders (`src/iop/channelmixerrgb.c`, the params
@@ -636,7 +665,7 @@ fn darktable_correction(
     mixing: bool,
 ) -> [f64; 2] {
     let norm_min = f64::from(NORM_MIN);
-    let adaptation = Adaptation::from_darktable(values.choice("method") as i32).unwrap();
+    let adaptation = ADAPTATION_VALUES[values.choice("method") as usize];
     let (to_lms, to_xyz) = (
         wide(&adaptation.xyz_to_lms()),
         wide(&adaptation.lms_to_xyz()),

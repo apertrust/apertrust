@@ -51,7 +51,7 @@ use apertrust_operations::{OPERATIONS, channelmixerrgb};
 use apertrust_plugin::{ImageContext, ParamValues, Value};
 use apertrust_tools::pick::{PickKeys, Picked, Reading, Stats};
 use apertrust_tools::processing::colour_calibration::{
-    CAT, ColourCalibration, HUE_CHROMA, ILLUMINANT_VALUES, ILLUMINANTS, PARAMS,
+    ADAPTATION_VALUES, CAT, ColourCalibration, HUE_CHROMA, ILLUMINANT_VALUES, ILLUMINANTS, PARAMS,
 };
 use apertrust_tools::{Base, ControlKind, ControlValue, Controls, ProcessingTool, Row, TOOLS};
 use golden::cases::CASES;
@@ -180,6 +180,9 @@ fn as_param(control: &str, value: &ControlValue) -> Value {
         ControlValue::Choice(index) if control == "light" => {
             Value::Choice(ILLUMINANT_VALUES[*index as usize].to_darktable() as u32)
         }
+        ControlValue::Choice(index) if control == "method" => {
+            Value::Choice(ADAPTATION_VALUES[*index as usize].to_darktable() as u32)
+        }
         ControlValue::Choice(index) => Value::Choice(*index),
         other => panic!("no Colour calibration control holds {other:?}"),
     }
@@ -194,6 +197,13 @@ fn as_control(control: &str, value: Value) -> ControlValue {
             let listed = ILLUMINANT_VALUES
                 .iter()
                 .position(|i| i.to_darktable() as u32 == value)
+                .unwrap();
+            ControlValue::Choice(listed as u32)
+        }
+        Value::Choice(value) if control == "method" => {
+            let listed = ADAPTATION_VALUES
+                .iter()
+                .position(|a| a.to_darktable() as u32 == value)
                 .unwrap();
             ControlValue::Choice(listed as u32)
         }
@@ -646,7 +656,7 @@ impl Light {
             illuminant: ILLUMINANT_VALUES[values.choice("light") as usize],
             fluorescent: values.choice("fluorescent_type") as usize,
             led: values.choice("led_type") as usize,
-            adaptation: Adaptation::from_darktable(values.choice("method") as i32).unwrap(),
+            adaptation: ADAPTATION_VALUES[values.choice("method") as usize],
             x: values.number("x"),
             y: values.number("y"),
             temperature: values.number("temperature"),

@@ -143,8 +143,19 @@ const FIXED: [&str; 10] = [
 /// The lossless view of a custom light: its hue and chroma.
 pub const HUE_CHROMA: &str = "hue_chroma";
 
-/// darktable's adaptations (`dt_adaptation_t`), by their values.
-pub const ADAPTATIONS: [&str; 5] = ["classic", "best", "original", "simple", "none"];
+/// darktable's adaptations (`dt_adaptation_t`) as the page lists them, the wireframe's
+/// order: Best (CAT16), the default, first, then darktable's.
+pub const ADAPTATIONS: [&str; 5] = ["best", "classic", "original", "simple", "none"];
+
+/// Each of [`ADAPTATIONS`] as darktable's `dt_adaptation_t`, the operation's choice by its
+/// value.
+pub const ADAPTATION_VALUES: [Adaptation; 5] = [
+    Adaptation::Cat16,
+    Adaptation::LinearBradford,
+    Adaptation::FullBradford,
+    Adaptation::Xyz,
+    Adaptation::Rgb,
+];
 
 /// Every adaptation but none, with which darktable hides the illuminant and everything
 /// that describes it (`_update_illuminants`).
@@ -220,7 +231,7 @@ const fn normalise(id: &'static str) -> Control {
 /// darktable's hue and chroma (decision 27). The steps are darktable's sliders'; `x` and
 /// `y`, which no row shows, step by a ten-thousandth.
 static CONTROLS: [Control; 33] = [
-    choice("method", &ADAPTATIONS, 1),
+    choice("method", &ADAPTATIONS, 0),
     choice("light", &ILLUMINANTS, 2),
     choice("fluorescent_type", &FLUORESCENT, 2),
     choice("led_type", &LED, 4),
@@ -814,8 +825,8 @@ impl ProcessingTool for ColourCalibration {
         control != "method" || !forces_cat16(values)
     }
 
-    /// Each control off its default as its parameter, the value as it is, an illuminant by
-    /// its darktable value: the operation already runs, so nothing else is needed, and
+    /// Each control off its default as its parameter, the value as it is, an illuminant and
+    /// an adaptation by their darktable values: the operation already runs, so nothing else is needed, and
     /// nothing at all at the defaults.
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
         CAT.into_iter()
@@ -827,6 +838,10 @@ impl ProcessingTool for ColourCalibration {
                     ControlValue::Choice(index) if control == "light" => {
                         let illuminant = ILLUMINANT_VALUES.get(*index as usize)?;
                         Value::Choice(illuminant.to_darktable() as u32)
+                    }
+                    ControlValue::Choice(index) if control == "method" => {
+                        let adaptation = ADAPTATION_VALUES.get(*index as usize)?;
+                        Value::Choice(adaptation.to_darktable() as u32)
                     }
                     ControlValue::Choice(index) => Value::Choice(*index),
                     ControlValue::Points(_) => return None,
@@ -1027,7 +1042,7 @@ impl ProcessingTool for ColourCalibration {
         };
         let target = Target::of(settings);
         let mix = mixer(values);
-        let adaptation = Adaptation::from_darktable(values.choice("method") as i32)?;
+        let adaptation = *ADAPTATION_VALUES.get(values.choice("method") as usize)?;
         let mut writes = Controls::new();
         match target.mode {
             AreaMode::Measure => {
@@ -1198,9 +1213,12 @@ fn lab_of([l, c, h]: [f32; 3]) -> [f32; 3] {
     [l, angle.cos() * c, angle.sin() * c]
 }
 
-/// An adaptation as its control's option, its darktable value.
+/// An adaptation as its control's option.
 fn adaptation(adaptation: Adaptation) -> u32 {
-    adaptation.to_darktable() as u32
+    ADAPTATION_VALUES
+        .iter()
+        .position(|&listed| listed == adaptation)
+        .expect("every adaptation is listed") as u32
 }
 
 /// An illuminant as its control's option. The defaults and the follow writes give only
