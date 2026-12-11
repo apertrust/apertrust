@@ -232,6 +232,45 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState, image: &ImageContext) -
         .collect()
 }
 
+/// The sample photo of a camera whose list of white balance presets holds a Daylight and a
+/// Cloudy, each with an entry at the tuning 0.
+pub(crate) fn preset_photo() -> ImageContext {
+    use apertrust_plugin::WhiteBalancePreset;
+    let mut image = testing::image();
+    let camera = image.camera.as_mut().expect("a raw's");
+    camera.make = "Sony".to_owned();
+    camera.model = "ILCE-7RM5".to_owned();
+    let preset = |name: &str, channels| WhiteBalancePreset {
+        name: name.to_owned(),
+        tuning: 0,
+        channels,
+    };
+    camera.white_balance_presets = vec![
+        preset("daylight", [2.1, 1.0, 1.6, 0.0]),
+        preset("cloudy", [2.3, 1.0, 1.4, 0.0]),
+    ]
+    .into();
+    image
+}
+
+/// White balance as the session reports it on [`preset_photo`], as shot, its coefficients
+/// the photo's own, its Light listing the camera's two presets, with the controls of
+/// `set` changed.
+pub(crate) fn white_balance(set: &[(&str, ControlValue)]) -> ToolState {
+    use apertrust_tools::processing::white_balance::WhiteBalance;
+    let image = preset_photo();
+    let mut state = untouched(&WhiteBalance);
+    for (control, value) in WhiteBalance.defaults(&image).iter() {
+        self::set(&mut state, control, value.clone(), None);
+    }
+    for (control, value) in set {
+        self::set(&mut state, control, value.clone(), None);
+    }
+    on_photo(&WhiteBalance, &mut state, &image);
+    state.presets = presets(&WhiteBalance, &state, &image);
+    state
+}
+
 /// The sample photo with a camera bias of −⅔ EV and 1 EV held back by a
 /// highlight-preserving mode, which Exposure's camera rows act on (decision 88).
 pub(crate) fn camera_photo() -> ImageContext {
@@ -301,7 +340,7 @@ pub(crate) fn panel(
             |ui, panel: &mut Panel| {
                 panel.state.presets = presets(panel.tool, &panel.state, &panel.image);
                 let groups = |group: &str| panel.groups.get(group).copied().unwrap_or(GROUP_OPEN);
-                // Sample's pickers, and White balance's, which Settings turns on.
+                // Sample's pickers, and White balance's, at the end of Light.
                 let pickers = Pickers {
                     drawn: &["sample", "white_balance"],
                     on: panel.on,

@@ -220,6 +220,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         typed: &[],
         custom: false,
         listed: true,
+        layout: crate::PresetLayout::PLAIN,
     }],
     views: &[View {
         id: "pair",
@@ -637,6 +638,7 @@ static LOOK_FOLLOWS: ProcessingDefinition = ProcessingDefinition {
         typed: &["number"],
         custom: true,
         listed: false,
+        layout: crate::PresetLayout::PLAIN,
     }],
     ..DEFINITION
 };

@@ -16,7 +16,7 @@ pub enum GroupKind { Plain, Collapsible }
 
 | Kind | Is | darktable's | Drawn |
 | --- | --- | --- | --- |
-| **Plain group** | A title over its rows, always open, with no chevron: Export's Storage options and Format options, White balance's Scene illuminant temp, Colour calibration's Target | section label | `PlainGroup` |
+| **Plain group** | A title over its rows, always open, with no chevron: Export's Storage options and Format options, Colour calibration's Target | section label | `PlainGroup` |
 | **Collapsible group** | A title with a chevron, closed at first but where a utility declares it open, as the Export tool's Global options ([0090](0090-export-as-a-photos-tab-tool.md)), its open state the app's, never the edit's ([0029](0029-a-tool-is-darktables-page.md)) | collapsible section | `CollapsibleGroup` |
 
 - **Both kinds hold their rows,** so changing a group's kind is a one-word change to its `kind`, its title's message then the new kind's (below). There is no label row: the rows under a section label, up to the next group or the end of its container, are its plain group's, and rows before a container's first group stay outside any group, as in darktable.

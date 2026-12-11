@@ -124,7 +124,7 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                 // which the migration turns into as shot with the late correction; every
                 // camera preset is the operation's `camera`, its last option, after them.
                 let own = PRESETS.len();
-                // By position: the tool's ids are Settings' labels', darktable's the
+                // By position: the tool's ids are Light's labels', darktable's the
                 // operation's.
                 assert_eq!(
                     (&choices[..own - 1], its),
@@ -239,7 +239,7 @@ fn it_owns_every_parameter_of_the_operation() {
     assert_eq!(owned.len(), operation().schema().params.len());
 }
 
-/// Settings' label is the mode, as darktable's master's `gui_update` names it, whatever
+/// Light's label is the mode, as darktable's master's `gui_update` names it, whatever
 /// the coefficients: as shot and camera reference their own, which apply the photo's own
 /// coefficients, every other mode user modified. The as-shot coefficients are held to the
 /// range: a camera recording a red of 9 reads as shot at its defaults, its red written
@@ -272,7 +272,7 @@ fn the_label_is_the_mode() {
 /// darktable's picker, `dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL,
 /// IOP_CS_NONE)` (`temperature.c:2088`): an area, not denoised, the operation's input
 /// alone in no space of its own, so the mosaic, writing the coefficients and `preset`
-/// (`:1948-1969`) and reading no setting; Settings' from image area its one place.
+/// (`:1948-1969`) and reading no setting; Light's ◎ its place, Pick an area… a second door.
 #[test]
 fn its_picker_is_darktable_s() {
     let darktable = [DarktablePicker {
@@ -291,7 +291,18 @@ fn its_picker_is_darktable_s() {
     assert!(!picker.keep);
     let row = DEFINITION.preset(SETTINGS_ROW).unwrap();
     assert_eq!(row.pickers, [("picked_area", "spot")]);
-    assert!(DEFINITION.rows().all(|row| row.pickers().next().is_none()));
+    // Its place is the button at Light's end; Pick an area… in the list is a second door.
+    let at_end: Vec<_> = (DEFINITION.rows())
+        .filter(|row| row.pickers().next().is_some())
+        .collect();
+    assert!(matches!(
+        at_end[..],
+        [Row::Preset {
+            preset: SETTINGS_ROW,
+            end: [End::Picker("spot")],
+            ..
+        }]
+    ));
 }
 
 // The pick: darktable's `color_picker_apply` (`temperature.c:1948-1969`) restated on
@@ -525,7 +536,7 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
 
 /// darktable's `gui_changed` and `_preset_tune_callback`: a coefficient writes user
 /// modified alone; the setting, taking each option from coefficients no option writes,
-/// writes the four coefficients Settings' option writes, never itself, and from image area
+/// writes the four coefficients Light's option writes, never itself, and Pick an area…
 /// and user modified none, on every photo.
 #[test]
 fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {

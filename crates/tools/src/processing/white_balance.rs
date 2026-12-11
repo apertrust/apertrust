@@ -19,10 +19,10 @@
 //! as its page has it, over the raw-stage `temperature` operation (decision 27), on one
 //! untitled tab:
 //!
-//! - **Settings,** a preset row: as shot, from image area, user modified and camera
-//!   reference, named here by darktable's words, which the page shows as As shot, Pick an
-//!   area…, Custom and Calibration reference; darktable's master's at the commit decision
-//!   27 names, each writing the
+//! - **Light,** a preset row, darktable's Settings: as shot, from image area, user
+//!   modified and camera reference, named here by darktable's words, which the page shows
+//!   as As shot, Pick an area…, Custom and Calibration reference; darktable's master's at
+//!   the commit decision 27 names, each writing the
 //!   coefficients and where they came from, `light`, as darktable's
 //!   `_preset_tune_callback` does, as shot and user modified the late correction too, on
 //!   where the photo's defaults have it: a deliberate difference from master's
@@ -33,9 +33,11 @@
 //!   which the session keeps for the open photo ([`ProcessingTool::remember`] and
 //!   [`ProcessingTool::recall`]). Its label is the mode, as master's `gui_update` names
 //!   it: as shot and camera reference their own, any other user modified, or from image
-//!   area while `light` holds it after a pick.
-//! - **The camera's presets,** darktable's, listed after Settings' own options under a
-//!   heading with the camera's maker and model (`camera_presets`): each writes the four
+//!   area while `light` holds it after a pick. The picker's button ◎ ends its row, and Pick
+//!   an area… stays in the list; the list runs As shot, Pick an area…, the camera's
+//!   presets, Custom, a separator, Calibration reference.
+//! - **The camera's presets,** darktable's, listed after Light's As shot and Pick an area…
+//!   under a heading with the camera's maker and model (`camera_presets`): each writes the four
 //!   coefficients at its untuned entry and `light` as its id, as `_preset_tune_callback`
 //!   does at a tuning of 0. There is no Finetune: coefficients that are a preset's at
 //!   another tuning read as user modified.
@@ -46,7 +48,7 @@
 //!   what the coefficients match, user modified for a picked balance ([`ProcessingTool::redrawn`]).
 //!   Its cursor, `spot` on K, picks with it from a click or a drag on the photo
 //!   (decision 104).
-//! - **Temperature and Tint,** under the scene illuminant temp label: darktable's model of
+//! - **Temperature and Tint,** under Light, with no label of their own: darktable's model of
 //!   the coefficients through the camera's colour matrix
 //!   (`apertrust_color::white_balance`), a lossless view of the three with two
 //!   coordinates, editing either writing them normalised to green 1. The page shows
@@ -57,9 +59,9 @@
 //! - **Raw multipliers,** darktable's channel coefficients, a collapsible group, closed
 //!   at first: Red, Green and Blue.
 //!
-//! Each coefficient is its parameter as it is, and `light` and `prepare_for_colour_calibration` are
-//! shown by Settings alone, `prepare_for_colour_calibration` with no control of its own until the page
-//! (decision 27). The fourth coefficient, `emerald`, a four-colour sensor's Emerald, which
+//! Each coefficient is its parameter as it is, and `light` is shown by Light alone,
+//! `prepare_for_colour_calibration` with no control of its own until the page (decision
+//! 27). The fourth coefficient, `emerald`, a four-colour sensor's Emerald, which
 //! darktable shows on such a sensor alone, is a control not ported, in no row: Settings
 //! writes it with the other three, as darktable's `_temp_params_from_array` writes all
 //! four. The defaults are the operation's for the photo: the as-shot coefficients, as
@@ -77,9 +79,9 @@ use apertrust_plugin::{Camera, ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, Group, GroupKind,
-    Picker, PickerKind, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab,
-    ToolCursor, ToolDefinition, Track, Unit, View,
+    ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End, Group, GroupKind,
+    Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space,
+    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -212,9 +214,9 @@ const fn coefficient_row(control: &'static str) -> Row {
     Row::Slider(Slider::new(control).decimals(3))
 }
 
-/// darktable's page, `gui_init`'s order: Settings, the scene illuminant temp label with
-/// temperature and tint, no digits, then the channel coefficients' collapsible
-/// group, Raw multipliers. There is no button bar and no Finetune (decision 27).
+/// The page over darktable 5.8 (decision 27): Light with its picker ◎, temperature and
+/// tint, no digits, then the channel coefficients' collapsible group, Raw multipliers.
+/// There is no button bar, no label above the two sliders and no Finetune.
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "white_balance",
@@ -224,29 +226,25 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 Row::Preset {
                     preset: SETTINGS_ROW,
                     style: ChoiceStyle::List,
-                    end: &[],
+                    // The picker ◎ at the end of Light, as Colour calibration's readout row
+                    // ends in its own; Pick an area… in the list is a second door to it.
+                    end: &[End::Picker(PICKER.id)],
                 },
-                Row::Group(Group {
-                    id: "scene_illuminant_temp",
-                    kind: GroupKind::Plain,
-                    rows: &[
-                        Row::Slider(
-                            Slider::new("temperature")
-                                .decimals(0)
-                                .track(Track::Temperature)
-                                .no_fill()
-                                .noting_default()
-                                .mired_steps(),
-                        ),
-                        Row::Slider(
-                            Slider::new("tint")
-                                .decimals(0)
-                                .track(Track::Tint)
-                                .no_fill()
-                                .noting_default(),
-                        ),
-                    ],
-                }),
+                Row::Slider(
+                    Slider::new("temperature")
+                        .decimals(0)
+                        .track(Track::Temperature)
+                        .no_fill()
+                        .noting_default()
+                        .mired_steps(),
+                ),
+                Row::Slider(
+                    Slider::new("tint")
+                        .decimals(0)
+                        .track(Track::Tint)
+                        .no_fill()
+                        .noting_default(),
+                ),
                 Row::Group(Group {
                     id: "raw_multipliers",
                     kind: GroupKind::Collapsible,
@@ -290,13 +288,18 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             "light",
             "prepare_for_colour_calibration",
         ],
-        // From image area turns the picker on, its one place.
+        // From image area turns the picker on, as the button ◎ at the row's end does.
         pickers: &[("picked_area", PICKER.id)],
         follows: false,
         typed: &[],
         custom: false,
-        // The camera's presets, after these five.
+        // The camera's presets, before Custom; Calibration reference set apart.
         listed: true,
+        layout: PresetLayout {
+            listed_before: Some("custom"),
+            separator_before: Some("calibration_reference"),
+            tips: true,
+        },
     }],
     views: &VIEWS,
     pickers: &[PICKER],

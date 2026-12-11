@@ -235,6 +235,10 @@ pub enum DefinitionError {
         "the preset row {0}: an option turning a picker on is none of its options, is named twice, or names a picker the tool lacks"
     )]
     PresetPickers(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A preset row's layout names an option the row lacks, or a place for the photo's
+    /// listed options where it lists none.
+    #[error("preset row {0} lays its list out with an option it lacks")]
+    PresetLayout(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a context menu item names {0}, none of the tool's actions")]
     UnknownMenuAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the context menu item {0} is listed twice in its place")]

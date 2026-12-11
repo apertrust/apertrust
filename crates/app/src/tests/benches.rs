@@ -1560,7 +1560,7 @@ pub(super) const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
     mode: "spot",
 };
 
-/// The picker turned on as its button or Settings' from image area turns it on
+/// The picker turned on as its button or Light's Pick an area… turns it on
 /// ([`App::send_picker`]), shown at once, then a frame drawn.
 pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
     let ctx = harness.ctx.clone();

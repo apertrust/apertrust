@@ -516,7 +516,39 @@ fn preset_row(
         .map(|option| words.text(&messages::preset_option(tool, id, option)))
         .chain((shown.listed.iter()).map(|listed| listed_words(words, tool, id, listed)))
         .collect();
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    // The list's order: the row's own options and the photo's listed ones, which come after
+    // them unless the row's layout puts them before one of its own. `order[i]` is what the
+    // list's option `i` is among them, an own option by its place, a listed one after
+    // those.
+    let layout = row.layout;
+    let position = |option: Option<&str>| {
+        option.and_then(|option| row.options.iter().position(|o| *o == option))
+    };
+    let first_listed = position(layout.listed_before).unwrap_or(own);
+    let order: Vec<usize> = (0..first_listed)
+        .chain(own..names.len())
+        .chain(first_listed..own)
+        .collect();
+    let listed_at = |chosen: usize| order.get(chosen).copied();
+    let shown_at = |at: usize| order.iter().position(|&listed| listed == at);
+    // Each option's tooltip, for a row whose options have them.
+    let tips: Vec<String> = match layout.tips {
+        true => order
+            .iter()
+            .map(|&at| match row.options.get(at) {
+                Some(option) => words.text(&messages::preset_option_promise(tool, id, option)),
+                None => {
+                    let mut args = Args::new();
+                    args.set("name", names[at].as_str());
+                    let promise = messages::preset_listed_promise(tool, id);
+                    words.text_with(&promise, Some(&args))
+                }
+            })
+            .collect(),
+        false => Vec::new(),
+    };
+    let tips: Vec<&str> = tips.iter().map(String::as_str).collect();
+    let names: Vec<&str> = order.iter().map(|&at| names[at].as_str()).collect();
     // Custom, in the tool's words for the values where the row says its own, each number
     // the decimal the tool gave, Crop's 17.3, not the f32's 17.299999 its bits make.
     let custom = match shown.custom.as_ref().filter(|_| row.custom) {
@@ -536,12 +568,13 @@ fn preset_row(
     };
     let pickers = page.pickers;
     let can_pick = pickers.enabled && pickers.drawn.contains(&tool);
-    let unavailable: Vec<usize> = (0..own)
-        .filter(|&i| {
-            let option = row.options[i];
-            !shown.available.contains(&option) || (picker_of(option).is_some() && !can_pick)
+    let unavailable: Vec<usize> = (0..order.len())
+        .filter(|&i| match row.options.get(order[i]) {
+            Some(option) => {
+                !shown.available.contains(option) || (picker_of(option).is_some() && !can_pick)
+            }
+            None => !page.editable,
         })
-        .chain((own..names.len()).filter(|_| !page.editable))
         .collect();
     // An option that turns a picker on, disabled as its picker is, says why as its button
     // would: the photo opening, or open for viewing only.
@@ -555,6 +588,7 @@ fn preset_row(
         let listed = || (shown.listed.iter()).position(|listed| listed.id == matching);
         (row.options.iter().position(|&option| option == matching))
             .or_else(|| listed().map(|at| own + at))
+            .and_then(shown_at)
     });
     // Why the tool refused the text last typed, for a row that takes typed text.
     let refused = (page.panels.refused(tool, id))
@@ -566,6 +600,7 @@ fn preset_row(
         .style(parts::ChoiceStyle::Blended)
         .wheel(page.wheel())
         .none_chosen(&custom)
+        .option_tips(&tips)
         .disabled_options(&unavailable, &unavailable_tip)
         // A row with no option the photo can have can't run, so it is drawn disabled.
         .enabled(!shown.available.is_empty() || (page.editable && !shown.listed.is_empty()));
@@ -576,7 +611,10 @@ fn preset_row(
     // camera's maker and model over its presets; with none listed, nothing follows it, so
     // it is left out.
     if let Some(heading) = shown.heading.as_deref() {
-        chosen = chosen.heading_before(own, heading);
+        chosen = chosen.heading_before(first_listed, heading);
+    }
+    if let Some(at) = position(layout.separator_before).and_then(shown_at) {
+        chosen = chosen.separator_before(at);
     }
     // Its end items, as a toggle row's (decision 107): Crop's frame's way up.
     let ends = page.end_words(ui.ctx(), end);
@@ -592,6 +630,9 @@ fn preset_row(
         });
     }
     if let Some(ChoiceAction::Set(chosen)) = chosen {
+        let Some(chosen) = listed_at(chosen) else {
+            return;
+        };
         let Some(&option) = row.options.get(chosen) else {
             if let Some(listed) = shown.listed.get(chosen - own) {
                 changes.push(Change::ApplyPreset {

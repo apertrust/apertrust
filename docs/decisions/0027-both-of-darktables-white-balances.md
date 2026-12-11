@@ -14,7 +14,7 @@ darktable 5.8 makes its white balance module the place to set the light, color c
 
 **The processing is darktable's.** It is 5.6.2's now, as built, below, but for `temperature` version 5 and `channelmixerrgb` version 4, built from master. The two tools' processing moves first, ported from darktable's master at commit 19b8bd7bcd, ahead of 5.8.0's tag and of the rest of the project (the rest planned, [The move, from darktable's master](#the-move-from-darktables-master)); at 5.8.0's tag it is checked against the release with everything else ([0003](0003-the-reference-is-darktables-latest-stable-release.md)).
 
-**Only the page is Apertrust's own:** names, row order, what shows where, readouts, tooltips, Tint's sign and scale, and painted tracks. Tools stay compact: explanations go in tooltips, results are one-line readouts, and only important warnings sit inline. Three pieces of the page are built over 5.6.2; the rest is planned for the move ([The page](#the-page)).
+**Only the page is Apertrust's own:** names, row order, what shows where, readouts, tooltips, Tint's sign and scale, and painted tracks. Tools stay compact: explanations go in tooltips, results are one-line readouts, and only important warnings sit inline. Three pieces of the page are built over 5.6.2, and the first view and Light's list with them; the rest is planned for the move ([The page](#the-page)).
 
 ### The processing now, darktable 5.6.2's
 

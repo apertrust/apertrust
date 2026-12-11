@@ -1873,6 +1873,7 @@ fn quad_and_preset_row() -> &'static ProcessingDefinition {
         typed: &[],
         custom: false,
         listed: false,
+        layout: apertrust_tools::PresetLayout::PLAIN,
     }]));
     let pickers = (sample.pickers.iter())
         .filter(|picker| ["brightness", "spread"].contains(&picker.id))

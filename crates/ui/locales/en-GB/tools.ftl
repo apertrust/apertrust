@@ -445,16 +445,21 @@ tool-colorout-control-type-option-brg = BRG (for testing)
 
 tool-white_balance-title = White balance
     .search = white balance
-tool-white_balance-description = The colour of the light the photo was taken in, so white comes out white.
+tool-white_balance-description = The colour of the light the photo was taken in, so white comes out white. Colour calibration follows it unless you set the light there.
 tool-white_balance-enable = Turn { tool-white_balance-title } on or off
-tool-white_balance-preset-light_presets-label = Settings
-tool-white_balance-preset-light_presets-full = White balance settings
-tool-white_balance-preset-light_presets-promise = The light the photo was taken under: as shot, the calibration reference, or an area you pick and make neutral.
+tool-white_balance-preset-light_presets-label = Light
+tool-white_balance-preset-light_presets-full = Light
+tool-white_balance-preset-light_presets-promise = The light the photo was taken in. Pick an area that should be neutral, or drag Temperature and Tint.
 tool-white_balance-preset-light_presets-option-as_shot = As shot
 tool-white_balance-preset-light_presets-option-picked_area = Pick an area…
 tool-white_balance-preset-light_presets-option-custom = Custom
 tool-white_balance-preset-light_presets-option-calibration_reference = Calibration reference
 tool-white_balance-preset-light_presets-option-d65_late = As shot to reference
+tool-white_balance-preset-light_presets-option-as_shot-promise = The camera's white balance for this photo. Pasted onto another photo, it uses that photo's own.
+tool-white_balance-preset-light_presets-option-picked_area-promise = Drag over something that should be white or grey.
+tool-white_balance-preset-light_presets-option-custom-promise = Your own balance; brings back your last values for this photo.
+tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Colour calibration.
+tool-white_balance-preset-light_presets-listed-promise = The camera's own { $name } setting.
 tool-white_balance-preset-light_presets-listed-daylight = Daylight
 tool-white_balance-preset-light_presets-listed-cloudy = Cloudy
 tool-white_balance-preset-light_presets-listed-tungsten = Tungsten
@@ -545,9 +550,9 @@ tool-white_balance-preset-light_presets-listed-shadow = Shadow
 tool-white_balance-preset-light_presets-listed-flash_wb = Flash WB
 tool-white_balance-preset-light_presets-listed-d55 = D55
 tool-white_balance-preset-light_presets-listed-kelvin_8500 = 8500 K
-tool-white_balance-control-light-label = Settings
-tool-white_balance-control-light-full = White balance settings
-tool-white_balance-control-light-promise = Where the multipliers come from.
+tool-white_balance-control-light-label = Light
+tool-white_balance-control-light-full = Light
+tool-white_balance-control-light-promise = The light the photo was taken in. Pick an area that should be neutral, or drag Temperature and Tint.
 tool-white_balance-control-light-option-as_shot = As shot
 tool-white_balance-control-light-option-picked_area = Pick an area…
 tool-white_balance-control-light-option-custom = Custom
@@ -648,7 +653,6 @@ tool-white_balance-control-light-option-unknown = Unknown
 tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-promise = Later corrects the white balance to the camera's reference, so Colour calibration sets the light.
-tool-white_balance-group-scene_illuminant_temp = Scene illuminant temp
 tool-white_balance-control-temperature-label = Temperature
 tool-white_balance-control-temperature-full = Light temperature
 tool-white_balance-control-temperature-promise = The colour temperature, in kelvin.
@@ -671,11 +675,11 @@ tool-white_balance-control-blue-promise = What the raw's blue photosites are mul
 tool-white_balance-control-emerald-label = Emerald
 tool-white_balance-control-emerald-full = Emerald multiplier
 tool-white_balance-control-emerald-promise = What a four-colour sensor's emerald photosites are multiplied by.
-# The picker, darktable's "from image area", which Settings' Pick an area… turns on: its
-# name in the viewer bar, and darktable's tooltip.
+# The picker, darktable's "from image area", which Light's ◎ and Pick an area… turn on:
+# its name in the viewer bar, and its tooltip.
 tool-white_balance-picker-spot-label = Pick an area
 tool-white_balance-picker-spot-full = White balance from an area
-tool-white_balance-picker-spot-promise = Pick an area that should be neutral grey
+tool-white_balance-picker-spot-promise = Make an area neutral: drag over something white or grey
 # Its picker cursor on the Toolbar (decision 104): its name, and how to use it.
 tool-white_balance-cursor-spot = White balance picker
 tool-white_balance-cursor-spot-how = Click a neutral area, or drag one

@@ -1173,8 +1173,8 @@ fn values_matching_no_option_show_custom() {
     assert!(harness.query_by_label("Custom").is_none());
 }
 
-/// White balance's Settings and its Pick an area…, by their words.
-const WHITE_BALANCE_SETTINGS: &str = "White balance settings";
+/// White balance's Light and its Pick an area…, by their words.
+const WHITE_BALANCE_SETTINGS: &str = "Light";
 
 const PICK_AN_AREA: &str = "Pick an area…";
 
@@ -1183,7 +1183,7 @@ const SPOT: PhotoModeRef = PhotoModeRef::Tool {
     mode: "spot",
 };
 
-/// What choosing Pick an area… in White balance's Settings sends, with the picker
+/// What choosing Pick an area… in White balance's Light sends, with the picker
 /// `on` and the pickers pressable unless `why` says why not.
 fn pick_an_area(on: Option<PhotoModeRef>, why: Option<&'static str>) -> Vec<Change> {
     let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
@@ -1231,7 +1231,7 @@ fn custom_is_offered_and_applied() {
     );
 }
 
-/// Settings' Pick an area… turns White balance's picker on as an area, as darktable's
+/// Light's Pick an area… turns White balance's picker on as an area, as darktable's
 /// `_preset_tune_callback` presses its button (`temperature.c:1816-1822`), never
 /// applying the option; again while the picker is on, nothing, as darktable presses it
 /// only when it is not active; and it is disabled where the pickers cannot be pressed,
@@ -1296,24 +1296,24 @@ fn white_balance_s_temperature_and_tint_tooltips_end_with_the_as_shot_value() {
     assert!(tip.trim_end().ends_with(&want), "{tip:?} for {want:?}");
 }
 
-/// Settings says it is where the photo's light is set, and the picker's promise, the
+/// Light says what it is for, with its option's tooltips, and the picker's promise, the
 /// tooltip of its button and its cursor, says a pick makes the area neutral: each one
 /// tooltip, in the tool's words.
 #[test]
-fn white_balance_s_settings_tooltip_and_picker_promise_say_what_they_do() {
+fn white_balance_s_light_tooltip_and_picker_promise_say_what_they_do() {
     let mut harness = panel(&WhiteBalance, untouched(&WhiteBalance));
     harness.set_size(egui::vec2(400.0, 700.0));
     harness.run();
     let tip = tooltip_of(&harness, Role::ComboBox, WHITE_BALANCE_SETTINGS);
-    assert!(
-        tip.starts_with("The light the photo was taken under") && tip.contains("make neutral"),
-        "{tip:?}"
+    assert_eq!(
+        tip,
+        "The light the photo was taken in. Pick an area that should be neutral, or drag Temperature and Tint."
     );
     let words = Translator::new(apertrust_ui::i18n::Locale::EnGb);
     let promise = messages::picker(WhiteBalance.definition().tool.id, "spot")[2].clone();
     assert_eq!(
         words.text(&promise),
-        "Pick an area that should be neutral grey"
+        "Make an area neutral: drag over something white or grey"
     );
 }
 
