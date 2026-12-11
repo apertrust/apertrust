@@ -120,12 +120,12 @@ None in the result: `whitebalance_1f` and `whitebalance_1f_xtrans` multiply by `
 
 White balance, darktable's white balance module, owns every parameter (decision 27; `docs/tools/white-balance.md`, `docs/tools/README.md`). It is built (`crates/tools/src/processing/white_balance.rs`).
 
-- **Light's options** write the four coefficients and `preset` together, as darktable's `_preset_tune_callback` does.
+- **Light's options** write the four coefficients and `preset` together, as darktable's `_preset_tune_callback` does, but for Pick an area…, which turns the picker on and writes nothing; a pick writes red, green, blue and `preset`, keeping the fourth, as darktable's `color_picker_apply` does.
 - **Moving a coefficient, temperature or tint** writes `preset` user modified, keeping the late correction, as darktable's `gui_changed` and `_update_preset` do; **setting `preset`** to as shot or camera reference writes the coefficients Light's option writes, as its `_preset_tune_callback` does, as shot with the late correction too (Deliberate differences). As shot and Camera reference apply the photo's own coefficients whatever is stored, so the stored ones only show what they are.
 - **The label** is the mode, as master's `gui_update` names it: As shot or Camera reference by `preset` alone, whatever the coefficients; User modified otherwise, From image area while its picker holds it.
 - **`late_correction`** is owned, its control Prepare for Colour calibration; White balance's version 1 values migrate as `from_version_4`: "as shot to reference" to As shot with it, every other option without it.
 - **Temperature and tint** are darktable's model of the coefficients through the camera's matrix, a view of them.
-- **`various`** is a control not ported, in no row. Light's options write it with the other three coefficients, as darktable's `_temp_params_from_array` does: the fourth as-shot coefficient or 1, this operation's default.
+- **`various`** is a control not ported, in no row. Light's options, but for Pick an area…, write it with the other three coefficients, as darktable's `_temp_params_from_array` does: the fourth as-shot coefficient or 1, this operation's default.
 
 - **The camera's presets** (decision 27; `docs/tools/white-balance.md`, The camera's presets) are in Light's list, with no Finetune, from darktable's `wb_presets.json`, which `apertrust-raw` reads into the image context and this operation's `defaults` read for `_find_coeffs`' fallback. The tool stores a camera preset by darktable's name where darktable stores its position in the list, and binds `preset` as `camera`, which applies the stored coefficients, the late correction as stored.
 

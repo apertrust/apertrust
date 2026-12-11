@@ -14,7 +14,7 @@ darktable 5.8 makes its white balance module the place to set the light, color c
 
 **The processing is darktable's.** It is 5.6.2's now, as built, below, but for `temperature` version 5 and `channelmixerrgb` version 4, built from master. The two tools' processing moves first, ported from darktable's master at commit 19b8bd7bcd, ahead of 5.8.0's tag and of the rest of the project (the rest planned, [The move, from darktable's master](#the-move-from-darktables-master)); at 5.8.0's tag it is checked against the release with everything else ([0003](0003-the-reference-is-darktables-latest-stable-release.md)).
 
-**Only the page is Apertrust's own:** names, row order, what shows where, readouts, tooltips, Tint's sign and scale, and painted tracks. Tools stay compact: explanations go in tooltips, results are one-line readouts, and only important warnings sit inline. Three pieces of the page are built over 5.6.2, and the first view, Light's list and Prepare for Colour calibration with them; the rest is planned for the move ([The page](#the-page)).
+**Only the page is Apertrust's own:** names, row order, what shows where, readouts, tooltips, Tint's sign and scale, and painted tracks. Tools stay compact: explanations go in tooltips, results are one-line readouts, and only important warnings sit inline. Three pieces of the page are built over 5.6.2, and the first view, Light's list and Prepare for Colour calibration with them; Auto and the handed-over and doubled states are planned ([The page](#the-page)).
 
 ### The processing now, darktable 5.6.2's
 
@@ -65,7 +65,7 @@ What the move ports:
 - **Painted tracks:** Temperature's blue at the left to amber at the right, Tint's green to magenta, the colour alone saying which way, with no letters at the ends.
 - **As shot named:** Temperature's and Tint's tooltips end with the photo's As shot value ("As shot: 5139 K"). As shot is their default, and a double-click returns there.
 
-**Planned with the move:**
+**With the move,** built but for Auto (3), the handed-over state (9), the doubled state (11) and Light's list without a colour matrix (14), which are planned:
 
 1. **White balance's first view** is Light, Temperature, Tint and a closed Raw multipliers group. The layout never jumps: there is no readout row and no Finetune. Light is darktable's Settings (`preset`), renamed, with the picker ◎ at its end making an area neutral. darktable's button bar goes: its buttons are Light's options and ◎.
 2. **Light's list:** As shot; Auto; Pick an area…; under a heading with the camera's model, the camera's presets; Custom (darktable's user modified); a separator; Camera reference. From Colour calibration is listed first, only in the handed-over state. In the session that made it, a pick reads "Picked area" and an Auto "Auto"; once history is read again both read Custom, as darktable relabels `spot`.
