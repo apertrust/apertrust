@@ -303,7 +303,7 @@ pub(crate) fn panel(
                 let groups = |group: &str| panel.groups.get(group).copied().unwrap_or(GROUP_OPEN);
                 // Sample's pickers, and White balance's, which Settings turns on.
                 let pickers = Pickers {
-                    drawn: &["sample", "temperature"],
+                    drawn: &["sample", "white_balance"],
                     on: panel.on,
                     enabled: panel.why.is_none(),
                     why: panel.why,

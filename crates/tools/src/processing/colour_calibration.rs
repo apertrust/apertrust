@@ -75,48 +75,48 @@ pub struct ColourCalibration;
 /// The operation it drives.
 const CHANNEL_MIXER: &str = "channelmixerrgb";
 
-/// The CAT tab's controls, in `gui_init`'s order, each the `channelmixerrgb` parameter of
-/// its name. `x` and `y`, the stored light, have no rows of their own: hue and chroma show
-/// them.
-pub const CAT: [&str; 9] = [
-    "adaptation",
-    "illuminant",
-    "illum_fluo",
-    "illum_led",
-    "temperature",
-    "x",
-    "y",
-    "gamut",
-    "clip",
+/// Each of the CAT tab's controls and the `channelmixerrgb` parameter it sets, in
+/// `gui_init`'s order. `x` and `y`, the stored light, have no rows of their own: hue and
+/// chroma show them.
+pub const CAT: [(&str, &str); 9] = [
+    ("method", "adaptation"),
+    ("light", "illuminant"),
+    ("fluorescent_type", "illum_fluo"),
+    ("led_type", "illum_led"),
+    ("temperature", "temperature"),
+    ("x", "x"),
+    ("y", "y"),
+    ("gamut_compression", "gamut"),
+    ("clip_out_of_range_colours", "clip"),
 ];
 
 /// Each mixer control and the `channelmixerrgb` parameter it sets, tab by tab: the three
 /// input channels of a row, darktable's `<row>[0..2]`, then its Normalise channels.
 pub const PARAMS: [(&str, &str); 24] = [
-    ("red_r", "red_0"),
-    ("red_g", "red_1"),
-    ("red_b", "red_2"),
-    ("red_normalise", "normalize_R"),
-    ("green_r", "green_0"),
-    ("green_g", "green_1"),
-    ("green_b", "green_2"),
-    ("green_normalise", "normalize_G"),
-    ("blue_r", "blue_0"),
-    ("blue_g", "blue_1"),
-    ("blue_b", "blue_2"),
-    ("blue_normalise", "normalize_B"),
-    ("colourfulness_r", "saturation_0"),
-    ("colourfulness_g", "saturation_1"),
-    ("colourfulness_b", "saturation_2"),
-    ("colourfulness_normalise", "normalize_sat"),
-    ("brightness_r", "lightness_0"),
-    ("brightness_g", "lightness_1"),
-    ("brightness_b", "lightness_2"),
-    ("brightness_normalise", "normalize_light"),
-    ("grey_r", "grey_0"),
-    ("grey_g", "grey_1"),
-    ("grey_b", "grey_2"),
-    ("grey_normalise", "normalize_grey"),
+    ("red_from_red", "red_0"),
+    ("red_from_green", "red_1"),
+    ("red_from_blue", "red_2"),
+    ("red_balanced", "normalize_R"),
+    ("green_from_red", "green_0"),
+    ("green_from_green", "green_1"),
+    ("green_from_blue", "green_2"),
+    ("green_balanced", "normalize_G"),
+    ("blue_from_red", "blue_0"),
+    ("blue_from_green", "blue_1"),
+    ("blue_from_blue", "blue_2"),
+    ("blue_balanced", "normalize_B"),
+    ("colourfulness_red", "saturation_0"),
+    ("colourfulness_green", "saturation_1"),
+    ("colourfulness_blue", "saturation_2"),
+    ("colourfulness_balanced", "normalize_sat"),
+    ("brightness_red", "lightness_0"),
+    ("brightness_green", "lightness_1"),
+    ("brightness_blue", "lightness_2"),
+    ("brightness_balanced", "normalize_light"),
+    ("black_and_white_red", "grey_0"),
+    ("black_and_white_green", "grey_1"),
+    ("black_and_white_blue", "grey_2"),
+    ("black_and_white_balanced", "normalize_grey"),
 ];
 
 /// The parameters owned with no control: the colourfulness algorithm, left at
@@ -139,32 +139,26 @@ const FIXED: [&str; 10] = [
 pub const HUE_CHROMA: &str = "hue_chroma";
 
 /// darktable's adaptations (`dt_adaptation_t`), by their values.
-pub const ADAPTATIONS: [&str; 5] = [
-    "linear_bradford",
-    "cat16",
-    "non_linear_bradford",
-    "xyz",
-    "none",
-];
+pub const ADAPTATIONS: [&str; 5] = ["classic", "best", "original", "simple", "none"];
 
 /// Every adaptation but none, with which darktable hides the illuminant and everything
 /// that describes it (`_update_illuminants`).
-const ADAPTING: [&str; 4] = ["linear_bradford", "cat16", "non_linear_bradford", "xyz"];
+const ADAPTING: [&str; 4] = ["classic", "best", "original", "simple"];
 
 /// darktable's illuminants as its combobox lists them, those `dt_illuminant_t` describes:
 /// the detection modes, which darktable compiles out, are not among them. From White
 /// balance, master's "from the white balance module", is last, so version 1's indices
 /// stand.
 pub const ILLUMINANTS: [&str; 10] = [
-    "pipeline",
-    "a",
-    "d",
-    "e",
-    "f",
+    "no_correction",
+    "tungsten",
+    "daylight",
+    "equal_energy",
+    "fluorescent",
     "led",
-    "planckian",
+    "black_body",
     "custom",
-    "camera",
+    "as_shot",
     "from_white_balance",
 ];
 
@@ -221,10 +215,10 @@ const fn normalise(id: &'static str) -> Control {
 /// darktable's hue and chroma (decision 27). The steps are darktable's sliders'; `x` and
 /// `y`, which no row shows, step by a ten-thousandth.
 static CONTROLS: [Control; 33] = [
-    choice("adaptation", &ADAPTATIONS, 1),
-    choice("illuminant", &ILLUMINANTS, 2),
-    choice("illum_fluo", &FLUORESCENT, 2),
-    choice("illum_led", &LED, 4),
+    choice("method", &ADAPTATIONS, 1),
+    choice("light", &ILLUMINANTS, 2),
+    choice("fluorescent_type", &FLUORESCENT, 2),
+    choice("led_type", &LED, 4),
     Control::number(
         "temperature",
         TEMPERATURE_RANGE,
@@ -234,32 +228,32 @@ static CONTROLS: [Control; 33] = [
     ),
     Control::number("x", (-0.1, 1.2), 0.0001, 0.333, None),
     Control::number("y", (0.0001, 2.0), 0.0001, 0.333, None),
-    Control::number("gamut", (0.0, 12.0), 0.05, 1.0, None),
-    Control::flag("clip", true),
-    weight("red_r", 1.0),
-    weight("red_g", 0.0),
-    weight("red_b", 0.0),
-    normalise("red_normalise"),
-    weight("green_r", 0.0),
-    weight("green_g", 1.0),
-    weight("green_b", 0.0),
-    normalise("green_normalise"),
-    weight("blue_r", 0.0),
-    weight("blue_g", 0.0),
-    weight("blue_b", 1.0),
-    normalise("blue_normalise"),
-    weight("colourfulness_r", 0.0),
-    weight("colourfulness_g", 0.0),
-    weight("colourfulness_b", 0.0),
-    normalise("colourfulness_normalise"),
-    weight("brightness_r", 0.0),
-    weight("brightness_g", 0.0),
-    weight("brightness_b", 0.0),
-    normalise("brightness_normalise"),
-    weight("grey_r", 0.0),
-    weight("grey_g", 0.0),
-    weight("grey_b", 0.0),
-    normalise("grey_normalise"),
+    Control::number("gamut_compression", (0.0, 12.0), 0.05, 1.0, None),
+    Control::flag("clip_out_of_range_colours", true),
+    weight("red_from_red", 1.0),
+    weight("red_from_green", 0.0),
+    weight("red_from_blue", 0.0),
+    normalise("red_balanced"),
+    weight("green_from_red", 0.0),
+    weight("green_from_green", 1.0),
+    weight("green_from_blue", 0.0),
+    normalise("green_balanced"),
+    weight("blue_from_red", 0.0),
+    weight("blue_from_green", 0.0),
+    weight("blue_from_blue", 1.0),
+    normalise("blue_balanced"),
+    weight("colourfulness_red", 0.0),
+    weight("colourfulness_green", 0.0),
+    weight("colourfulness_blue", 0.0),
+    normalise("colourfulness_balanced"),
+    weight("brightness_red", 0.0),
+    weight("brightness_green", 0.0),
+    weight("brightness_blue", 0.0),
+    normalise("brightness_balanced"),
+    weight("black_and_white_red", 0.0),
+    weight("black_and_white_green", 0.0),
+    weight("black_and_white_blue", 0.0),
+    normalise("black_and_white_balanced"),
 ];
 
 /// A custom light's hue and chroma, as darktable's `illum_x` and `illum_y` show it: a hue
@@ -301,7 +295,7 @@ const fn list(control: &'static str) -> Row {
 /// target's lightness, hue and chroma, darktable's settings
 /// (`darkroom/modules/channelmixerrgb/use_mixing`, `lightness`, `hue` and `chroma` in its
 /// darktablerc, and an area mode `gui_update` resets to correction, which Apertrust keeps),
-/// kept in settings as `tools.channelmixerrgb.<setting>`. Its title says "(active)" while a
+/// kept in settings as `tools.colour_calibration.<setting>`. Its title says "(active)" while a
 /// pick would move the light off the area's own ([`ProcessingTool::group_active`]).
 const MAPPING: Row = Row::Group(Group {
     id: MAPPING_GROUP,
@@ -394,14 +388,14 @@ const TARGET_GREY: [f32; 3] = [50.0, 0.0, 0.0];
 /// pick sets the custom illuminant that maps it to the target in correction mode, writing
 /// the light and its temperature, and in measure mode writes nothing.
 const PICKER: Picker = Picker {
-    id: "illuminant",
+    id: "light",
     operation: CHANNEL_MIXER,
     kind: PickerKind::Area,
     denoise: false,
     output: false,
     space: Space::Operation,
     keep: false,
-    writes: &["illuminant", "x", "y", "temperature"],
+    writes: &["light", "x", "y", "temperature"],
     settings: &[
         AREA_MODE,
         CHANNEL_MIXING,
@@ -416,7 +410,7 @@ const PICKER: Picker = Picker {
 /// turns it on as its button does. No key: darktable's picker has none.
 const CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
-        id: "illuminant",
+        id: "light",
         group: CursorGroup::Pick,
         icon: "pick-colour-calibration",
         key: None,
@@ -456,26 +450,26 @@ const CCT_TEXTS: [&str; 4] = ["daylight", "black_body", "invalid", "undefined"];
 /// the CCT, the illuminant's colour and the picker, comes first among the rows the
 /// adaptation shows, as darktable's `_update_illuminants` hides all three with none.
 static CAT_TAB: [Row; 5] = [
-    list("adaptation"),
+    list("method"),
     Row::When {
-        control: "adaptation",
+        control: "method",
         is: &ADAPTING,
         rows: &[
             READOUT,
-            list("illuminant"),
+            list("light"),
             Row::When {
-                control: "illuminant",
-                is: &["f"],
-                rows: &[list("illum_fluo")],
+                control: "light",
+                is: &["fluorescent"],
+                rows: &[list("fluorescent_type")],
             },
             Row::When {
-                control: "illuminant",
+                control: "light",
                 is: &["led"],
-                rows: &[list("illum_led")],
+                rows: &[list("led_type")],
             },
             Row::When {
-                control: "illuminant",
-                is: &["d", "planckian"],
+                control: "light",
+                is: &["daylight", "black_body"],
                 rows: &[Row::Slider(
                     Slider::new("temperature")
                         .decimals(0)
@@ -484,7 +478,7 @@ static CAT_TAB: [Row; 5] = [
                 )],
             },
             Row::When {
-                control: "illuminant",
+                control: "light",
                 is: &["custom"],
                 rows: &[
                     Row::Slider(Slider::new("hue").decimals(1).no_fill()),
@@ -493,9 +487,9 @@ static CAT_TAB: [Row; 5] = [
             },
         ],
     },
-    Row::Slider(Slider::new("gamut").decimals(2).soft(0.0, 4.0)),
+    Row::Slider(Slider::new("gamut_compression").decimals(2).soft(0.0, 4.0)),
     Row::Toggle {
-        control: "clip",
+        control: "clip_out_of_range_colours",
         end: &[],
     },
     MAPPING,
@@ -525,29 +519,58 @@ const fn input(control: &'static str, soft: Option<(f32, f32)>) -> Row {
 
 /// darktable's soft ranges: none on the R, G and B pages, −1 to 1 on colourfulness and
 /// brightness, 0 to 1 on grey.
-static RED: [Row; 4] = page(["red_r", "red_g", "red_b", "red_normalise"], None);
-static GREEN: [Row; 4] = page(["green_r", "green_g", "green_b", "green_normalise"], None);
-static BLUE: [Row; 4] = page(["blue_r", "blue_g", "blue_b", "blue_normalise"], None);
+static RED: [Row; 4] = page(
+    [
+        "red_from_red",
+        "red_from_green",
+        "red_from_blue",
+        "red_balanced",
+    ],
+    None,
+);
+static GREEN: [Row; 4] = page(
+    [
+        "green_from_red",
+        "green_from_green",
+        "green_from_blue",
+        "green_balanced",
+    ],
+    None,
+);
+static BLUE: [Row; 4] = page(
+    [
+        "blue_from_red",
+        "blue_from_green",
+        "blue_from_blue",
+        "blue_balanced",
+    ],
+    None,
+);
 static COLOURFULNESS: [Row; 4] = page(
     [
-        "colourfulness_r",
-        "colourfulness_g",
-        "colourfulness_b",
-        "colourfulness_normalise",
+        "colourfulness_red",
+        "colourfulness_green",
+        "colourfulness_blue",
+        "colourfulness_balanced",
     ],
     Some((-1.0, 1.0)),
 );
 static BRIGHTNESS: [Row; 4] = page(
     [
-        "brightness_r",
-        "brightness_g",
-        "brightness_b",
-        "brightness_normalise",
+        "brightness_red",
+        "brightness_green",
+        "brightness_blue",
+        "brightness_balanced",
     ],
     Some((-1.0, 1.0)),
 );
 static GREY: [Row; 4] = page(
-    ["grey_r", "grey_g", "grey_b", "grey_normalise"],
+    [
+        "black_and_white_red",
+        "black_and_white_green",
+        "black_and_white_blue",
+        "black_and_white_balanced",
+    ],
     Some((0.0, 1.0)),
 );
 
@@ -580,7 +603,7 @@ const OPTIMISATIONS: [&str; 8] = [
 /// `safety`), at their defaults there. Its ΔE readout and its Validate, Recompute and Accept
 /// buttons, with the chart's frame on the photo, come with the colour checker.
 static CHECKER: [Row; 1] = [Row::Group(Group {
-    id: "colour_checker",
+    id: "calibrate_with_colour_checker",
     kind: GroupKind::Collapsible,
     rows: &[
         Row::Setting(SettingRow {
@@ -628,10 +651,10 @@ static CHECKER: [Row; 1] = [Row::Group(Group {
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "channelmixerrgb",
+        id: "colour_calibration",
         tabs: &[
             Tab {
-                id: Some("cat"),
+                id: Some("adaptation"),
                 rows: &CAT_TAB,
             },
             Tab {
@@ -655,7 +678,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 rows: &BRIGHTNESS,
             },
             Tab {
-                id: Some("grey"),
+                id: Some("black_and_white"),
                 rows: &GREY,
             },
         ],
@@ -707,7 +730,7 @@ const fn owns() -> [Owned; CAT.len() + PARAMS.len() + FIXED.len()] {
     let mut owns = [Owned::new(CHANNEL_MIXER, FIXED[0]); CAT.len() + PARAMS.len() + FIXED.len()];
     let mut i = 0;
     while i < CAT.len() {
-        owns[i] = Owned::new(CHANNEL_MIXER, CAT[i]);
+        owns[i] = Owned::new(CHANNEL_MIXER, CAT[i].1);
         i += 1;
     }
     while i < CAT.len() + PARAMS.len() {
@@ -731,14 +754,8 @@ impl ProcessingTool for ColourCalibration {
         let mut defaults = DEFINITION.defaults();
         let shot = as_shot(image);
         let [x, y] = shot.xy;
-        defaults.set(
-            "adaptation",
-            ControlValue::Choice(adaptation(shot.adaptation)),
-        );
-        defaults.set(
-            "illuminant",
-            ControlValue::Choice(illuminant(shot.illuminant)),
-        );
+        defaults.set("method", ControlValue::Choice(adaptation(shot.adaptation)));
+        defaults.set("light", ControlValue::Choice(illuminant(shot.illuminant)));
         defaults.set("temperature", ControlValue::Number(shot.temperature));
         defaults.set("x", ControlValue::Number(x));
         defaults.set("y", ControlValue::Number(y));
@@ -756,13 +773,13 @@ impl ProcessingTool for ColourCalibration {
     /// version 2's As shot, From White balance, would ignore it and force CAT16.
     fn migrate(&self, from: u32, mut values: ToolValues) -> ToolValues {
         if from < 2
-            && values.get("illuminant").is_none()
-            && ["x", "y", "adaptation"]
+            && values.get("light").is_none()
+            && ["x", "y", "method"]
                 .iter()
                 .any(|control| values.get(control).is_some())
         {
             values.set(
-                "illuminant",
+                "light",
                 ControlValue::Choice(illuminant(Illuminant::Custom)),
             );
         }
@@ -780,20 +797,20 @@ impl ProcessingTool for ColourCalibration {
     /// (`gui_update`'s `gtk_widget_set_sensitive(g->adaptation, …)`, decision 30); it
     /// still takes a value, which those lights ignore.
     fn available(&self, control: &str, values: &Controls, _: &ImageContext) -> bool {
-        control != "adaptation" || !forces_cat16(values)
+        control != "method" || !forces_cat16(values)
     }
 
     /// Each control off its default as its parameter, the value as it is, an illuminant by
     /// its darktable value: the operation already runs, so nothing else is needed, and
     /// nothing at all at the defaults.
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
-        let cat = CAT.iter().map(|&control| (control, control));
-        cat.chain(PARAMS)
+        CAT.into_iter()
+            .chain(PARAMS)
             .filter_map(|(control, param)| {
                 let value = match values.get(control)? {
                     ControlValue::Number(value) => Value::Float(*value),
                     ControlValue::Bool(on) => Value::Bool(*on),
-                    ControlValue::Choice(index) if control == "illuminant" => {
+                    ControlValue::Choice(index) if control == "light" => {
                         let illuminant = ILLUMINANT_VALUES.get(*index as usize)?;
                         Value::Choice(illuminant.to_darktable() as u32)
                     }
@@ -852,7 +869,7 @@ impl ProcessingTool for ColourCalibration {
     /// as the operation's defaults hold one, where darktable stores the correlated colour
     /// temperature whatever it is.
     fn follow(&self, control: &str, values: &Controls, image: &ImageContext) -> Controls {
-        let Some(chosen) = ILLUMINANT_VALUES.get(values.choice("illuminant") as usize) else {
+        let Some(chosen) = ILLUMINANT_VALUES.get(values.choice("light") as usize) else {
             return Controls::new();
         };
         let mut xy = [values.number("x"), values.number("y")];
@@ -864,13 +881,13 @@ impl ProcessingTool for ColourCalibration {
             }
         };
         match control {
-            "illuminant" | "illum_fluo" | "illum_led" | "temperature" => {
+            "light" | "fluorescent_type" | "led_type" | "temperature" => {
                 let derived = match chosen {
                     Illuminant::Camera => camera_light(image),
                     Illuminant::FromWhiteBalance => Some(white_balance_light(image)),
                     _ => None,
                 };
-                if control == "illuminant" && forces_cat16(values) {
+                if control == "light" && forces_cat16(values) {
                     if let Some(light) = derived {
                         xy = light;
                         write("x", ControlValue::Number(xy[0]));
@@ -879,7 +896,7 @@ impl ProcessingTool for ColourCalibration {
                     temperature = daylight_temperature(xy).unwrap_or(temperature);
                     write("temperature", ControlValue::Number(temperature));
                     write(
-                        "adaptation",
+                        "method",
                         ControlValue::Choice(adaptation(Adaptation::Cat16)),
                     );
                 }
@@ -887,8 +904,8 @@ impl ProcessingTool for ColourCalibration {
                     chosen,
                     Illuminant::Custom | Illuminant::Camera | Illuminant::FromWhiteBalance
                 ) {
-                    let fluorescent = values.choice("illum_fluo") as usize;
-                    let led = values.choice("illum_led") as usize;
+                    let fluorescent = values.choice("fluorescent_type") as usize;
+                    let led = values.choice("led_type") as usize;
                     if let Some(light) =
                         illuminants::illuminant_to_xy(*chosen, temperature, fluorescent, led, None)
                     {
@@ -996,7 +1013,7 @@ impl ProcessingTool for ColourCalibration {
         };
         let target = Target::of(settings);
         let mix = mixer(values);
-        let adaptation = Adaptation::from_darktable(values.choice("adaptation") as i32)?;
+        let adaptation = Adaptation::from_darktable(values.choice("method") as i32)?;
         let mut writes = Controls::new();
         match target.mode {
             AreaMode::Measure => {
@@ -1038,7 +1055,7 @@ impl ProcessingTool for ColourCalibration {
                 let (x, y) = (cx / sum, cy / sum);
                 let (temperature, _) = illuminants::closest_cct_model(x, y);
                 writes.set(
-                    "illuminant",
+                    "light",
                     ControlValue::Choice(illuminant(Illuminant::Custom)),
                 );
                 writes.set("x", ControlValue::Number(x));
@@ -1082,7 +1099,7 @@ impl Target {
 /// camera or from White balance, for which it forces CAT16.
 fn forces_cat16(values: &Controls) -> bool {
     matches!(
-        ILLUMINANT_VALUES.get(values.choice("illuminant") as usize),
+        ILLUMINANT_VALUES.get(values.choice("light") as usize),
         Some(Illuminant::Camera | Illuminant::FromWhiteBalance)
     )
 }
@@ -1093,7 +1110,7 @@ fn forces_cat16(values: &Controls) -> bool {
 /// light of what White balance applied ([`white_balance_light`]).
 fn light(values: &Controls, image: &ImageContext) -> [f32; 2] {
     let stored = [values.number("x"), values.number("y")];
-    let Some(chosen) = ILLUMINANT_VALUES.get(values.choice("illuminant") as usize) else {
+    let Some(chosen) = ILLUMINANT_VALUES.get(values.choice("light") as usize) else {
         return stored;
     };
     if *chosen == Illuminant::FromWhiteBalance {
@@ -1102,8 +1119,8 @@ fn light(values: &Controls, image: &ImageContext) -> [f32; 2] {
     illuminants::illuminant_to_xy(
         *chosen,
         values.number("temperature"),
-        values.choice("illum_fluo") as usize,
-        values.choice("illum_led") as usize,
+        values.choice("fluorescent_type") as usize,
+        values.choice("led_type") as usize,
         camera_light(image),
     )
     .unwrap_or(stored)
@@ -1123,9 +1140,24 @@ fn mixer(values: &Controls) -> Mat3 {
         weights.map(|w| w / norm)
     };
     [
-        row(["red_r", "red_g", "red_b", "red_normalise"]),
-        row(["green_r", "green_g", "green_b", "green_normalise"]),
-        row(["blue_r", "blue_g", "blue_b", "blue_normalise"]),
+        row([
+            "red_from_red",
+            "red_from_green",
+            "red_from_blue",
+            "red_balanced",
+        ]),
+        row([
+            "green_from_red",
+            "green_from_green",
+            "green_from_blue",
+            "green_balanced",
+        ]),
+        row([
+            "blue_from_red",
+            "blue_from_green",
+            "blue_from_blue",
+            "blue_balanced",
+        ]),
     ]
 }
 

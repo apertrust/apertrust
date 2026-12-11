@@ -511,12 +511,7 @@ fn calibrated(
                 };
                 let mut state = untouched(&ColourCalibration);
                 if let Some(adaptation) = calibrated.adaptation {
-                    set(
-                        &mut state,
-                        "adaptation",
-                        ControlValue::Choice(adaptation),
-                        None,
-                    );
+                    set(&mut state, "method", ControlValue::Choice(adaptation), None);
                 }
                 report_readouts(&ColourCalibration, &mut state);
                 let groups = |_: &str| true;
@@ -581,8 +576,8 @@ fn illuminant_reading(measured: bool) -> apertrust_engine::session::PickerReadin
     apertrust_engine::session::PickerReading {
         through: 3,
         mode: PhotoModeRef::Tool {
-            tool: "channelmixerrgb",
-            mode: "illuminant",
+            tool: "colour_calibration",
+            mode: "light",
         },
         region: apertrust_engine::session::Region::Area([0.2, 0.2, 0.4, 0.4]),
         tool: Some(apertrust_engine::session::ToolReading {
@@ -615,7 +610,7 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
     let mut args = Args::new();
     let value = f64::from(readout.value.unwrap());
     args.set("value", words.format_number(value, 0, false));
-    let text = words.text_with("tool-channelmixerrgb-readout-cct-daylight", Some(&args));
+    let text = words.text_with("tool-colour_calibration-readout-cct-daylight", Some(&args));
     let cct = harness.get_by_label(&text);
     let swatch = "This is the colour of the scene illuminant before chromatic adaptation. \
                   This colour will be turned into pure white by the adaptation.";
@@ -634,7 +629,7 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
         .global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
     harness.get_by_label(&text).hover();
     harness.run();
-    harness.get_by_label(&words.text("tool-channelmixerrgb-readout-cct-daylight-promise"));
+    harness.get_by_label(&words.text("tool-colour_calibration-readout-cct-daylight-promise"));
     // With no adaptation, none of it.
     harness.state_mut().adaptation = Some(4);
     harness.run();
@@ -676,7 +671,7 @@ fn colour_calibration_s_area_colour_mapping_is_live() {
     assert_eq!(
         harness.state().changes.last(),
         Some(&Change::Setting {
-            tool: "channelmixerrgb",
+            tool: "colour_calibration",
             setting: "area_mode",
             value: ControlValue::Choice(1),
             done: true,
@@ -689,7 +684,7 @@ fn colour_calibration_s_area_colour_mapping_is_live() {
     assert_eq!(
         handed,
         Some((
-            "channelmixerrgb",
+            "colour_calibration",
             vec![
                 ("target_lightness", ControlValue::Number(45.2)),
                 ("target_chroma", ControlValue::Number(18.4)),
@@ -708,13 +703,13 @@ fn colour_calibration_s_area_colour_mapping_is_live() {
     let harness = calibrated(Picked::default(), Builtin::Dark, settings.clone());
     assert!(!title(&harness));
     settings.set(
-        "channelmixerrgb",
+        "colour_calibration",
         "target_chroma",
         ControlValue::Number(18.4),
     );
     let harness = calibrated(Picked::default(), Builtin::Dark, settings.clone());
     assert!(title(&harness));
-    settings.set("channelmixerrgb", "area_mode", ControlValue::Choice(1));
+    settings.set("colour_calibration", "area_mode", ControlValue::Choice(1));
     let harness = calibrated(Picked::default(), Builtin::Dark, settings);
     assert!(!title(&harness));
     // After a pick, the input's L, h and c.
@@ -734,16 +729,20 @@ fn colour_calibration_s_area_colour_mapping_is_live() {
 fn colour_calibration_s_cat_tab_after_a_pick() {
     let mut settings = ToolSettings::default();
     settings.set(
-        "channelmixerrgb",
+        "colour_calibration",
         "target_lightness",
         ControlValue::Number(60.0),
     );
     settings.set(
-        "channelmixerrgb",
+        "colour_calibration",
         "target_chroma",
         ControlValue::Number(20.0),
     );
-    settings.set("channelmixerrgb", "target_hue", ControlValue::Number(40.0));
+    settings.set(
+        "colour_calibration",
+        "target_hue",
+        ControlValue::Number(40.0),
+    );
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
         let mut picked = Picked::default();

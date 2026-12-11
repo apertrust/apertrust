@@ -21,7 +21,7 @@ use apertrust_engine::session::{
 use super::{Mirror, On, adjusts, kind};
 
 const SPOT: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "temperature",
+    tool: "white_balance",
     mode: "spot",
 };
 const STRAIGHTEN: PhotoModeRef = PhotoModeRef::Tool {

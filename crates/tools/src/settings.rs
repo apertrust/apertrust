@@ -180,8 +180,8 @@ mod tests {
             Owner::Tool("exposure")
         ));
         assert!(matches!(
-            registry::TOOLS_CHANNELMIXERRGB_AREA_MODE.owner,
-            Owner::Tool("channelmixerrgb")
+            registry::TOOLS_COLOUR_CALIBRATION_AREA_MODE.owner,
+            Owner::Tool("colour_calibration")
         ));
         assert!(matches!(
             registry::METADATA_OPEN.owner,
@@ -205,11 +205,11 @@ mod tests {
                 "tools.exposure.lightness",
                 "tools.exposure.reference_lightness",
                 "tools.exposure.reference_photo",
-                "tools.channelmixerrgb.area_mode",
-                "tools.channelmixerrgb.channel_mixing",
-                "tools.channelmixerrgb.target_lightness",
-                "tools.channelmixerrgb.target_hue",
-                "tools.channelmixerrgb.target_chroma",
+                "tools.colour_calibration.area_mode",
+                "tools.colour_calibration.channel_mixing",
+                "tools.colour_calibration.target_lightness",
+                "tools.colour_calibration.target_hue",
+                "tools.colour_calibration.target_chroma",
                 "tools.crop.ratio_d",
                 "tools.crop.ratio_n",
                 "tools.crop.show_guides",
@@ -230,6 +230,6 @@ mod tests {
             }
         }
         // The colour checker's still drawn disabled, its tool to come.
-        assert!(setting("channelmixerrgb", "chart").is_none());
+        assert!(setting("colour_calibration", "chart").is_none());
     }
 }

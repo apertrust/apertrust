@@ -1115,7 +1115,7 @@ fn resetting_a_coordinate_of_a_tool_off_keeps_it_off() {
     edit.reset_coordinate(&mut held, &WhiteBalance, "temperature", &image)
         .unwrap();
     assert!(!edit.is_on(&WhiteBalance));
-    let values = edit.tool("temperature").unwrap();
+    let values = edit.tool("white_balance").unwrap();
     assert!(values.disabled());
     let view = &WhiteBalance.definition().views[0];
     let tint = edit

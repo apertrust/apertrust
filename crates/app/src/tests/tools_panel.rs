@@ -114,7 +114,7 @@ fn a_section_starts_as_declared_and_a_kept_state_wins_both_ways() {
 /// Whether White balance, Exposure, Grain and Scopes are open, in that order.
 fn four_open(shell: &Shell) -> [bool; 4] {
     let tools = [
-        processing("temperature"),
+        processing("white_balance"),
         processing("exposure"),
         processing("grain"),
         &scopes::declared().tool,
@@ -147,7 +147,7 @@ fn one_tool_at_a_time_closes_the_tab_s_other_processing_tools_and_shift_inverts_
     shell
         .workspace
         .sections
-        .insert("temperature".to_owned(), true);
+        .insert("white_balance".to_owned(), true);
     let scopes = &scopes::declared().tool;
     shell.toggle_section(scopes, true);
     shell.toggle_section(scopes, false);
@@ -169,7 +169,7 @@ fn a_picker_turns_off_as_one_tool_at_a_time_closes_its_tool() {
     shell.toggle_section(exposure, false);
     assert_eq!(
         shell.closed_picker(Some(SPOT_PICKER)),
-        Some(cursors::Ended::Closed("temperature".to_owned()))
+        Some(cursors::Ended::Closed("white_balance".to_owned()))
     );
     // Taken once.
     assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);

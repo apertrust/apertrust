@@ -1021,7 +1021,7 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     let opened = driven.open(&path);
     let untouched = frame(&driven.gpu, &opened);
     let shown = |values: &Values, id: &str| {
-        let state = control(values, "channelmixerrgb", id);
+        let state = control(values, "colour_calibration", id);
         (state.value.clone(), state.mark)
     };
     let number = |values: &Values, id: &str| match shown(values, id).0 {
@@ -1030,8 +1030,8 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     };
     let temperature = number(values(&opened), "temperature");
     let events = driven.run([Command::SetControl {
-        tool: "channelmixerrgb".to_owned(),
-        control: "illuminant".to_owned(),
+        tool: "colour_calibration".to_owned(),
+        control: "light".to_owned(),
         value: ControlValue::Choice(2),
         done: true,
     }]);
@@ -1067,17 +1067,17 @@ fn a_control_s_follow_writes_are_one_change_with_it() {
     assert_eq!(written(&driven.writes()), [(sidecar.as_path(), true)]);
     // As shot in camera forces CAT16: the adaptation is reported unavailable while it is
     // chosen (decision 30), and available again once it is left.
-    assert!(control(daylight, "channelmixerrgb", "adaptation").available);
+    assert!(control(daylight, "colour_calibration", "method").available);
     let choose = |option| Command::SetControl {
-        tool: "channelmixerrgb".to_owned(),
-        control: "illuminant".to_owned(),
+        tool: "colour_calibration".to_owned(),
+        control: "light".to_owned(),
         value: ControlValue::Choice(option),
         done: true,
     };
     let events = driven.run([choose(8)]);
-    assert!(!control(values(&events), "channelmixerrgb", "adaptation").available);
+    assert!(!control(values(&events), "colour_calibration", "method").available);
     let events = driven.run([choose(7)]);
-    assert!(control(values(&events), "channelmixerrgb", "adaptation").available);
+    assert!(control(values(&events), "colour_calibration", "method").available);
     driven.writes();
     remove(&path);
 }
@@ -1101,15 +1101,9 @@ fn from_white_balance_writes_the_light_white_balance_applies() {
     // Custom, then From White balance: the light it writes, and the one the render's
     // plan resolves from what White balance applied.
     let chosen = |driven: &mut Driven| {
-        let illuminant = |option| {
-            set(
-                "channelmixerrgb",
-                "illuminant",
-                ControlValue::Choice(option),
-            )
-        };
+        let illuminant = |option| set("colour_calibration", "light", ControlValue::Choice(option));
         let events = driven.run([illuminant(7), illuminant(9)]);
-        let number = |id| match control(values(&events), "channelmixerrgb", id).value {
+        let number = |id| match control(values(&events), "colour_calibration", id).value {
             ControlValue::Number(value) => value,
             ref other => panic!("{id}: {other:?}"),
         };
@@ -1123,7 +1117,7 @@ fn from_white_balance_writes_the_light_white_balance_applies() {
     };
     let (before, rendered) = chosen(&mut driven);
     assert_eq!(before, rendered);
-    driven.run([set("temperature", "red", ControlValue::Number(2.6))]);
+    driven.run([set("white_balance", "red", ControlValue::Number(2.6))]);
     let (after, rendered) = chosen(&mut driven);
     assert_eq!(after, rendered);
     assert!(after != before, "{after:?}");

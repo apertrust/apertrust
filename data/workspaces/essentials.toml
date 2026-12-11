@@ -59,7 +59,7 @@ adjust = ["scopes"]
 [order]
 photos = ["collections", "export"]
 adjust = [
-    "temperature",
+    "white_balance",
     "exposure",
     "agx",
     "tones",

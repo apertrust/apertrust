@@ -61,7 +61,9 @@ use common::{
 };
 use corpus::each_corpus_raw;
 
-const TOOL: &str = "channelmixerrgb";
+const TOOL: &str = "colour_calibration";
+/// The operation it drives.
+const OPERATION: &str = "channelmixerrgb";
 
 /// What every rendering row reads: the frame, colorout's output, from exposure on for a
 /// synthetic image.
@@ -98,13 +100,13 @@ fn choice(control: &str, option: &str) -> ControlValue {
 }
 
 fn illuminant(option: &str) -> ControlValue {
-    choice("illuminant", option)
+    choice("light", option)
 }
 
 /// Every control and the `channelmixerrgb` parameter it sets: the CAT tab's, each the
 /// parameter of its name, then the mixer's.
 fn params() -> impl Iterator<Item = (&'static str, &'static str)> {
-    CAT.iter().map(|&control| (control, control)).chain(PARAMS)
+    CAT.into_iter().chain(PARAMS)
 }
 
 /// An edit with these Colour calibration controls set, in this order, each value as it is.
@@ -162,7 +164,7 @@ fn ramp() -> (Picture, ImageContext) {
 
 /// What the operation renders an unedited `image` with, every parameter resolved.
 fn operation_defaults(image: &ImageContext) -> ParamValues {
-    let operation = apertrust_operations::operation(TOOL).unwrap();
+    let operation = apertrust_operations::operation(OPERATION).unwrap();
     operation
         .schema()
         .resolve_over(&operation.defaults(image), &ParamValues::new())
@@ -175,7 +177,7 @@ fn as_param(control: &str, value: &ControlValue) -> Value {
     match value {
         ControlValue::Number(value) => Value::Float(*value),
         ControlValue::Bool(on) => Value::Bool(*on),
-        ControlValue::Choice(index) if control == "illuminant" => {
+        ControlValue::Choice(index) if control == "light" => {
             Value::Choice(ILLUMINANT_VALUES[*index as usize].to_darktable() as u32)
         }
         ControlValue::Choice(index) => Value::Choice(*index),
@@ -188,7 +190,7 @@ fn as_control(control: &str, value: Value) -> ControlValue {
     match value {
         Value::Float(value) => number(value),
         Value::Bool(on) => ControlValue::Bool(on),
-        Value::Choice(value) if control == "illuminant" => {
+        Value::Choice(value) if control == "light" => {
             let listed = ILLUMINANT_VALUES
                 .iter()
                 .position(|i| i.to_darktable() as u32 == value)
@@ -236,7 +238,7 @@ fn defaults_are_the_operation_s(image: &ImageContext) {
 fn c0_holds(bench: &mut Bench) {
     defaults_are_the_operation_s(&bench.image);
     let none = bench.edit(&Edit::default(), Frame);
-    bench.edit(&edit_of(&[("red_g", number(0.3))]), Frame);
+    bench.edit(&edit_of(&[("red_from_green", number(0.3))]), Frame);
     for edit in untouched(&bench.image) {
         let values = edit.tool(TOOL).unwrap();
         let base = Base::new(OPERATIONS, &bench.image);
@@ -272,31 +274,31 @@ fn c0_every_control_at_its_default_renders_as_no_edit() {
 /// control at once.
 fn moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     let mut moves = vec![
-        vec![("red_g", number(0.3))],
-        vec![("green_r", number(0.5)), ("green_normalise", ON)],
-        vec![("blue_b", number(0.8))],
+        vec![("red_from_green", number(0.3))],
+        vec![("green_from_red", number(0.5)), ("green_balanced", ON)],
+        vec![("blue_from_blue", number(0.8))],
         vec![
-            ("colourfulness_r", number(0.5)),
-            ("colourfulness_b", number(-0.4)),
+            ("colourfulness_red", number(0.5)),
+            ("colourfulness_blue", number(-0.4)),
         ],
         vec![
-            ("colourfulness_g", number(0.6)),
-            ("colourfulness_normalise", ON),
+            ("colourfulness_green", number(0.6)),
+            ("colourfulness_balanced", ON),
         ],
-        vec![("brightness_g", number(-0.3))],
-        vec![("brightness_r", number(0.4)), ("brightness_normalise", ON)],
-        vec![("grey_g", number(1.0))],
+        vec![("brightness_green", number(-0.3))],
+        vec![("brightness_red", number(0.4)), ("brightness_balanced", ON)],
+        vec![("black_and_white_green", number(1.0))],
         vec![
-            ("grey_r", number(0.3)),
-            ("grey_b", number(0.3)),
-            ("grey_normalise", ON),
+            ("black_and_white_red", number(0.3)),
+            ("black_and_white_blue", number(0.3)),
+            ("black_and_white_balanced", ON),
         ],
     ];
     moves.push(
         PARAMS
             .iter()
             .map(|&(control, _)| match control {
-                normalise if normalise.ends_with("_normalise") => (control, ON),
+                normalise if normalise.ends_with("_balanced") => (control, ON),
                 _ => (control, number(0.2)),
             })
             .collect(),
@@ -308,8 +310,11 @@ fn moves() -> Vec<Vec<(&'static str, ControlValue)>> {
 /// White balance: gamut compression and clipping.
 fn cat_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
-        vec![("gamut", number(4.0))],
-        vec![("gamut", number(0.0)), ("clip", OFF)],
+        vec![("gamut_compression", number(4.0))],
+        vec![
+            ("gamut_compression", number(0.0)),
+            ("clip_out_of_range_colours", OFF),
+        ],
     ]
 }
 
@@ -318,8 +323,8 @@ fn cat_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
 /// from White balance.
 fn ignored_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
-        vec![("adaptation", choice("adaptation", "xyz"))],
-        vec![("adaptation", choice("adaptation", "none"))],
+        vec![("method", choice("method", "simple"))],
+        vec![("method", choice("method", "none"))],
         vec![("x", number(0.36)), ("y", number(0.37))],
     ]
 }
@@ -331,29 +336,29 @@ fn ignored_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
 /// through CAT16, so it changes nothing on its own (C6 follows it).
 fn light_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![
-        vec![("illuminant", illuminant("pipeline"))],
-        vec![("illuminant", illuminant("a"))],
-        vec![("illuminant", illuminant("d"))],
+        vec![("light", illuminant("no_correction"))],
+        vec![("light", illuminant("tungsten"))],
+        vec![("light", illuminant("daylight"))],
         vec![
-            ("illuminant", illuminant("d")),
-            ("adaptation", choice("adaptation", "xyz")),
+            ("light", illuminant("daylight")),
+            ("method", choice("method", "simple")),
         ],
         vec![
-            ("illuminant", illuminant("d")),
-            ("adaptation", choice("adaptation", "none")),
+            ("light", illuminant("daylight")),
+            ("method", choice("method", "none")),
         ],
-        vec![("illuminant", illuminant("e"))],
+        vec![("light", illuminant("equal_energy"))],
         vec![
-            ("illuminant", illuminant("planckian")),
+            ("light", illuminant("black_body")),
             ("temperature", number(3200.0)),
         ],
         vec![
-            ("illuminant", illuminant("f")),
-            ("illum_fluo", choice("illum_fluo", "f11")),
+            ("light", illuminant("fluorescent")),
+            ("fluorescent_type", choice("fluorescent_type", "f11")),
         ],
         vec![
-            ("illuminant", illuminant("led")),
-            ("illum_led", choice("illum_led", "b1")),
+            ("light", illuminant("led")),
+            ("led_type", choice("led_type", "b1")),
         ],
     ]
 }
@@ -453,17 +458,35 @@ fn c2_holds(first: (&str, ControlValue), second: (&str, ControlValue)) {
 
 #[test]
 fn c2_two_controls_render_the_same_whichever_came_first() {
-    c2_holds(("red_g", number(0.3)), ("colourfulness_b", number(0.5)));
-    c2_holds(("grey_r", number(0.3)), ("grey_normalise", ON));
-    c2_holds(("brightness_r", number(0.2)), ("green_b", number(-0.4)));
-    // The CAT tab's controls of other quantities than the light, and the light with them.
-    c2_holds(("illuminant", illuminant("d")), ("gamut", number(2.0)));
     c2_holds(
-        ("illuminant", illuminant("a")),
-        ("adaptation", choice("adaptation", "xyz")),
+        ("red_from_green", number(0.3)),
+        ("colourfulness_blue", number(0.5)),
     );
-    c2_holds(("adaptation", choice("adaptation", "xyz")), ("clip", OFF));
-    c2_holds(("illuminant", illuminant("f")), ("red_g", number(0.3)));
+    c2_holds(
+        ("black_and_white_red", number(0.3)),
+        ("black_and_white_balanced", ON),
+    );
+    c2_holds(
+        ("brightness_red", number(0.2)),
+        ("green_from_blue", number(-0.4)),
+    );
+    // The CAT tab's controls of other quantities than the light, and the light with them.
+    c2_holds(
+        ("light", illuminant("daylight")),
+        ("gamut_compression", number(2.0)),
+    );
+    c2_holds(
+        ("light", illuminant("tungsten")),
+        ("method", choice("method", "simple")),
+    );
+    c2_holds(
+        ("method", choice("method", "simple")),
+        ("clip_out_of_range_colours", OFF),
+    );
+    c2_holds(
+        ("light", illuminant("fluorescent")),
+        ("red_from_green", number(0.3)),
+    );
 }
 
 /// C3: background only: the tool never offers itself on a layer (Phase 4 adds
@@ -484,7 +507,10 @@ fn c3_it_works_on_the_background_only() {
 #[test]
 fn c4_each_golden_case_s_values_bind_darktable_s_parameters() {
     let image = raw_context(8, 8, 0.0);
-    let cases: Vec<_> = CASES.iter().filter(|case| case.operation == TOOL).collect();
+    let cases: Vec<_> = CASES
+        .iter()
+        .filter(|case| case.operation == OPERATION)
+        .collect();
     assert_eq!(cases.len(), 14);
     for case in cases {
         let theirs =
@@ -497,7 +523,7 @@ fn c4_each_golden_case_s_values_bind_darktable_s_parameters() {
         let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
             .all()
             .unwrap();
-        let instance = instances.iter().find(|i| id(i) == TOOL).unwrap();
+        let instance = instances.iter().find(|i| id(i) == OPERATION).unwrap();
         let operation = instance.operation;
         let ours = operation
             .schema()
@@ -617,10 +643,10 @@ struct Light {
 impl Light {
     fn of(values: &Controls) -> Light {
         Light {
-            illuminant: ILLUMINANT_VALUES[values.choice("illuminant") as usize],
-            fluorescent: values.choice("illum_fluo") as usize,
-            led: values.choice("illum_led") as usize,
-            adaptation: Adaptation::from_darktable(values.choice("adaptation") as i32).unwrap(),
+            illuminant: ILLUMINANT_VALUES[values.choice("light") as usize],
+            fluorescent: values.choice("fluorescent_type") as usize,
+            led: values.choice("led_type") as usize,
+            adaptation: Adaptation::from_darktable(values.choice("method") as i32).unwrap(),
             x: values.number("x"),
             y: values.number("y"),
             temperature: values.number("temperature"),
@@ -750,7 +776,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
             let mut edit = Edit::default();
             let mut theirs = defaults;
             for option in [from, to] {
-                set_following(&mut edit, "illuminant", illuminant(option), &image);
+                set_following(&mut edit, "light", illuminant(option), &image);
                 // darktable's combobox calls `gui_changed` only for another illuminant.
                 let chosen =
                     ILLUMINANT_VALUES[ILLUMINANTS.iter().position(|&o| o == option).unwrap()];
@@ -768,26 +794,31 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     // An F source, an LED source, and a temperature on daylight and on Planckian.
     for (mode, control, value, widget) in [
         (
-            "f",
-            "illum_fluo",
-            choice("illum_fluo", "f7"),
+            "fluorescent",
+            "fluorescent_type",
+            choice("fluorescent_type", "f7"),
             Widget::Fluorescent,
         ),
-        ("led", "illum_led", choice("illum_led", "v1"), Widget::Led),
-        ("d", "temperature", number(6500.0), Widget::Temperature),
+        ("led", "led_type", choice("led_type", "v1"), Widget::Led),
         (
-            "planckian",
+            "daylight",
+            "temperature",
+            number(6500.0),
+            Widget::Temperature,
+        ),
+        (
+            "black_body",
             "temperature",
             number(2700.0),
             Widget::Temperature,
         ),
     ] {
-        let mut edit = followed(&[("illuminant", illuminant(mode))], &image);
+        let mut edit = followed(&[("light", illuminant(mode))], &image);
         let mut theirs = ours(&edit);
         set_following(&mut edit, control, value.clone(), &image);
         match (control, &value) {
-            ("illum_fluo", ControlValue::Choice(i)) => theirs.fluorescent = *i as usize,
-            ("illum_led", ControlValue::Choice(i)) => theirs.led = *i as usize,
+            ("fluorescent_type", ControlValue::Choice(i)) => theirs.fluorescent = *i as usize,
+            ("led_type", ControlValue::Choice(i)) => theirs.led = *i as usize,
             (_, ControlValue::Number(t)) => theirs.temperature = *t,
             other => panic!("{other:?}"),
         }
@@ -799,7 +830,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     // temperature `_illum_xy_callback` computes from them, by `xy_to_CCT` from 3000 K and
     // by `CCT_reverse_lookup` below: at hue 40° and chroma 80 % the fit gives 2758 K, and
     // at hue 0° and chroma 150 % 1249 K, below 1667 K, where the lookup gives 2794 K.
-    let mut edit = followed(&[("illuminant", illuminant("d"))], &image);
+    let mut edit = followed(&[("light", illuminant("daylight"))], &image);
     let mut held = Held::default();
     for (coordinate, value) in [
         ("hue", 200.0),
@@ -839,7 +870,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     // The same light, a script's x and y under daylight, then chosen as custom: choosing
     // takes `_check_if_close_to_daylight`'s temperature, which keeps the fit below 1667 K,
     // held to the range, where `_illum_xy_callback` looked it up.
-    let mut script = followed(&[("illuminant", illuminant("d"))], &image);
+    let mut script = followed(&[("light", illuminant("daylight"))], &image);
     let mut theirs = ours(&script);
     for (control, value) in [("x", far.x), ("y", far.y)] {
         set_following(&mut script, control, number(value), &image);
@@ -851,7 +882,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
         gui_changed(&mut theirs, Widget::HueChroma, &gui);
         assert_eq!(ours(&script), theirs, "{control}");
     }
-    set_following(&mut script, "illuminant", illuminant("custom"), &image);
+    set_following(&mut script, "light", illuminant("custom"), &image);
     theirs.illuminant = Illuminant::Custom;
     let previous = Illuminant::D;
     gui_changed(&mut theirs, Widget::Illuminant { previous }, &gui);
@@ -862,9 +893,9 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     // leaving it for custom keeps that light, as darktable's does.
     let edit = followed(
         &[
-            ("adaptation", choice("adaptation", "xyz")),
-            ("illuminant", illuminant("d")),
-            ("illuminant", illuminant("camera")),
+            ("method", choice("method", "simple")),
+            ("light", illuminant("daylight")),
+            ("light", illuminant("as_shot")),
         ],
         &image,
     );
@@ -872,21 +903,21 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     assert_eq!(shot.adaptation, Adaptation::Cat16);
     assert_eq!(Some([shot.x, shot.y]), camera(&gui));
     let mut left = edit.clone();
-    set_following(&mut left, "illuminant", illuminant("custom"), &image);
+    set_following(&mut left, "light", illuminant("custom"), &image);
     assert_eq!([ours(&left).x, ours(&left).y], [shot.x, shot.y]);
 
     // The control a change set is never rewritten: a temperature on a custom light, which
     // only a script reaches, stays as set, where darktable's `gui_changed` would put the
     // light's own back.
-    let mut edit = followed(&[("illuminant", illuminant("custom"))], &image);
+    let mut edit = followed(&[("light", illuminant("custom"))], &image);
     set_following(&mut edit, "temperature", number(6000.0), &image);
     assert_eq!(ours(&edit).temperature, 6000.0);
     assert_eq!(ours(&edit).illuminant, Illuminant::Custom);
 
     // Every write is kept, as the change's own: choosing daylight keeps x and y.
-    let edit = followed(&[("illuminant", illuminant("d"))], &image);
+    let edit = followed(&[("light", illuminant("daylight"))], &image);
     let values = edit.tool(TOOL).unwrap();
-    for control in ["illuminant", "x", "y"] {
+    for control in ["light", "x", "y"] {
         assert_eq!(
             values.mark(control),
             Some(apertrust_tools::Mark::Kept),
@@ -961,7 +992,7 @@ fn shown(values: &Controls) -> Vec<&'static str> {
 #[test]
 fn c7_the_cat_tab_shows_its_rows_as_darktable_does() {
     let definition = ColourCalibration.definition();
-    assert_eq!(definition.tool.tabs[0].id, Some("cat"));
+    assert_eq!(definition.tool.tabs[0].id, Some("adaptation"));
     assert!(matches!(
         definition.tool.tabs[0].rows.last(),
         Some(Row::Group(apertrust_tools::Group {
@@ -971,34 +1002,28 @@ fn c7_the_cat_tab_shows_its_rows_as_darktable_does() {
         }))
     ));
     let image = raw_context(8, 8, 0.0);
-    for adaptation in [
-        "linear_bradford",
-        "cat16",
-        "non_linear_bradford",
-        "xyz",
-        "none",
-    ] {
+    for adaptation in ["classic", "best", "original", "simple", "none"] {
         for option in ILLUMINANTS {
             let mut values = ColourCalibration.defaults(&image);
-            values.set("adaptation", choice("adaptation", adaptation));
-            values.set("illuminant", illuminant(option));
-            let mut expected = vec!["adaptation"];
+            values.set("method", choice("method", adaptation));
+            values.set("light", illuminant(option));
+            let mut expected = vec!["method"];
             if adaptation != "none" {
-                expected.extend(["readout", "illuminant"]);
+                expected.extend(["readout", "light"]);
                 expected.extend(match option {
-                    "f" => &["illum_fluo"][..],
-                    "led" => &["illum_led"],
-                    "d" | "planckian" => &["temperature"],
+                    "fluorescent" => &["fluorescent_type"][..],
+                    "led" => &["led_type"],
+                    "daylight" | "black_body" => &["temperature"],
                     "custom" => &["hue", "chroma"],
                     _ => &[],
                 });
             }
-            expected.extend(["gamut", "clip"]);
+            expected.extend(["gamut_compression", "clip_out_of_range_colours"]);
             assert_eq!(shown(&values), expected, "{adaptation}, {option}");
             for control in definition.controls {
                 let available = ColourCalibration.available(control.id, &values, &image);
                 let insensitive =
-                    control.id == "adaptation" && matches!(option, "camera" | "from_white_balance");
+                    control.id == "method" && matches!(option, "as_shot" | "from_white_balance");
                 assert_eq!(
                     available, !insensitive,
                     "{}: {adaptation}, {option}",
@@ -1018,19 +1043,19 @@ fn c7_the_cat_tab_shows_its_rows_as_darktable_does() {
 fn c7_the_adaptation_is_unavailable_while_as_shot_in_camera_is_chosen() {
     let image = raw_context(8, 8, 0.0);
     let available =
-        |edit: &Edit| ColourCalibration.available("adaptation", &every(edit, &image), &image);
+        |edit: &Edit| ColourCalibration.available("method", &every(edit, &image), &image);
     // From White balance, the default, forces CAT16 too.
     let mut edit = Edit::default();
     assert!(!available(&edit));
-    set_following(&mut edit, "illuminant", illuminant("custom"), &image);
+    set_following(&mut edit, "light", illuminant("custom"), &image);
     assert!(available(&edit));
-    set_following(&mut edit, "illuminant", illuminant("camera"), &image);
+    set_following(&mut edit, "light", illuminant("as_shot"), &image);
     assert!(!available(&edit));
     // A script may still set it: it takes the value, which the camera's light ignores.
-    set_following(&mut edit, "adaptation", choice("adaptation", "xyz"), &image);
-    assert_eq!(every(&edit, &image).choice("adaptation"), 3);
+    set_following(&mut edit, "method", choice("method", "simple"), &image);
+    assert_eq!(every(&edit, &image).choice("method"), 3);
     assert!(!available(&edit));
-    set_following(&mut edit, "illuminant", illuminant("d"), &image);
+    set_following(&mut edit, "light", illuminant("daylight"), &image);
     assert!(available(&edit));
 }
 
@@ -1043,7 +1068,7 @@ struct Mixer;
 
 impl common::Measure for Mixer {
     fn keep(self, instances: &mut Vec<Instance<'static>>, _: bool) {
-        instances.retain(|i| id(i) == TOOL);
+        instances.retain(|i| id(i) == OPERATION);
     }
 }
 
@@ -1084,7 +1109,7 @@ fn pick(
 ) -> Picked {
     ColourCalibration
         .pick(
-            "illuminant",
+            "light",
             &flat(rgb),
             values,
             image,
@@ -1127,11 +1152,11 @@ fn target(mode: &str, [l, c, h]: [f32; 3]) -> Vec<(&'static str, ControlValue)> 
 /// C8's mix: a little of each channel into its neighbour, rows that do not sum to 1.
 fn c8_mix() -> Vec<(&'static str, ControlValue)> {
     vec![
-        ("red_r", number(1.1)),
-        ("red_g", number(-0.05)),
-        ("green_b", number(0.1)),
-        ("blue_r", number(0.05)),
-        ("blue_b", number(0.95)),
+        ("red_from_red", number(1.1)),
+        ("red_from_green", number(-0.05)),
+        ("green_from_blue", number(0.1)),
+        ("blue_from_red", number(0.05)),
+        ("blue_from_blue", number(0.95)),
     ]
 }
 
@@ -1163,9 +1188,9 @@ fn c8_picks(mix: &[(&'static str, ControlValue)]) -> Vec<C8> {
         let rgb = base.map(|c| c * scale);
         let (picture, _) = Picture::row(vec![[rgb[0], rgb[1], rgb[2], 1.0]; 4], 0.0);
         let mut bench = Bench::picture(&picture, image.clone(), Pipe::Export);
-        for adaptation in ["linear_bradford", "cat16", "non_linear_bradford", "xyz"] {
+        for adaptation in ["classic", "best", "original", "simple"] {
             let mut set = mix.to_vec();
-            set.push(("adaptation", choice("adaptation", adaptation)));
+            set.push(("method", choice("method", adaptation)));
             let mut values = ColourCalibration.defaults(&image);
             for (control, value) in &set {
                 values.set(control, value.clone());
@@ -1173,7 +1198,7 @@ fn c8_picks(mix: &[(&'static str, ControlValue)]) -> Vec<C8> {
             let picked = pick(rgb, &values, &image, &target("correction", target_lch));
             let mut written: Vec<&str> = picked.writes.iter().map(|(c, _)| c).collect();
             written.sort_unstable();
-            assert_eq!(written, ["illuminant", "temperature", "x", "y"]);
+            assert_eq!(written, ["light", "temperature", "x", "y"]);
             for (control, value) in picked.writes.iter() {
                 set.push((control, value.clone()));
                 values.set(control, value.clone());
@@ -1218,7 +1243,7 @@ fn lch_apart(a: [f32; 3], b: [f32; 3]) -> f32 {
 /// C8's normalised mix: [`c8_mix`] with Normalise channels on each row, so each sums to 1.
 fn c8_normalised() -> Vec<(&'static str, ControlValue)> {
     let mut normalised = c8_mix();
-    for row in ["red_normalise", "green_normalise", "blue_normalise"] {
+    for row in ["red_balanced", "green_balanced", "blue_balanced"] {
         normalised.push((row, ON));
     }
     normalised
@@ -1323,19 +1348,19 @@ fn c8_chroma_adapt_pixel_is_the_kernel_s_adaptation() {
     let to_xyz = common::profile().rgb_to_xyz_d50;
     let mut worst = 0.0_f32;
     for (option, adaptation) in [
-        ("linear_bradford", Adaptation::LinearBradford),
-        ("cat16", Adaptation::Cat16),
-        ("non_linear_bradford", Adaptation::FullBradford),
-        ("xyz", Adaptation::Xyz),
+        ("classic", Adaptation::LinearBradford),
+        ("best", Adaptation::Cat16),
+        ("original", Adaptation::FullBradford),
+        ("simple", Adaptation::Xyz),
     ] {
         for xy in [[0.44757, 0.40745], [0.3127, 0.329], [0.32, 0.36]] {
             let set = [
-                ("adaptation", choice("adaptation", option)),
-                ("illuminant", illuminant("custom")),
+                ("method", choice("method", option)),
+                ("light", illuminant("custom")),
                 ("x", number(xy[0])),
                 ("y", number(xy[1])),
-                ("gamut", number(0.0)),
-                ("clip", OFF),
+                ("gamut_compression", number(0.0)),
+                ("clip_out_of_range_colours", OFF),
             ];
             let output = custom(&mut bench, &set);
             let white = illuminants::illuminant_xy_to_xyz(xy);

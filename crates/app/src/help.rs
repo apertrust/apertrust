@@ -269,7 +269,7 @@ mod tests {
     /// end of `help.url` dropped.
     #[test]
     fn the_url_joins_the_address_the_version_the_language_and_the_topic() {
-        let topic = Topic::new("tools/processing/temperature");
+        let topic = Topic::new("tools/processing/white_balance");
         for (base, version, locale, topic, url) in [
             (
                 BASE,
@@ -283,7 +283,7 @@ mod tests {
                 "1.0.0",
                 Locale::Uk,
                 Some(&topic),
-                "https://guide.apertrust.org/1.0/uk/tools/processing/temperature/",
+                "https://guide.apertrust.org/1.0/uk/tools/processing/white_balance/",
             ),
             (
                 BASE,
@@ -318,14 +318,14 @@ mod tests {
                 "1.0.0+3~g9201df0",
                 Locale::EnGb,
                 Some(&topic),
-                "https://guide.apertrust.org/development/en/tools/processing/temperature/",
+                "https://guide.apertrust.org/development/en/tools/processing/white_balance/",
             ),
             (
                 "http://localhost:4321/",
                 "0.0.0+197~g9201df0",
                 Locale::Pl,
                 Some(&topic),
-                "http://localhost:4321/development/pl/tools/processing/temperature/",
+                "http://localhost:4321/development/pl/tools/processing/white_balance/",
             ),
             (
                 "https://example.org/guide//",

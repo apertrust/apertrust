@@ -93,7 +93,7 @@ fn open_place(harness: &mut Harness<'_, Bench>, place: &str) {
 #[test]
 fn a_tool_s_options_end_with_help_opening_its_page() {
     for (opener, topic) in [
-        ("White balance options", "tools/processing/temperature"),
+        ("White balance options", "tools/processing/white_balance"),
         ("Scopes options", "tools/utility/scopes"),
     ] {
         let mut harness = helped(agreed());
@@ -384,7 +384,7 @@ fn help_opens_the_page_of_the_tool_whose_header_has_the_focus() {
         .focus();
     harness.run();
     press_help(&mut harness);
-    let urls = [page("tools/processing/temperature")];
+    let urls = [page("tools/processing/white_balance")];
     assert_eq!(harness.state().stand.urls(), urls);
 }
 

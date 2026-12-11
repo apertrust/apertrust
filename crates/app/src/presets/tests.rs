@@ -177,13 +177,13 @@ fn the_preset_chosen_last_is_each_tool_s() {
     let mut presets = Presets::default();
     assert_eq!(presets.menu("exposure", true), None);
     presets.choose("exposure", "Bright");
-    presets.choose("temperature", "Tungsten");
+    presets.choose("white_balance", "Tungsten");
     assert_eq!(presets.chosen("exposure"), Some("Bright"));
     presets.forget("exposure", "Other");
     assert_eq!(presets.chosen("exposure"), Some("Bright"));
     presets.forget("exposure", "Bright");
     assert_eq!(presets.chosen("exposure"), None);
-    assert_eq!(presets.chosen("temperature"), Some("Tungsten"));
+    assert_eq!(presets.chosen("white_balance"), Some("Tungsten"));
 }
 
 #[test]

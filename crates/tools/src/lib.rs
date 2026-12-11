@@ -452,8 +452,8 @@ pub trait ProcessingTool: Send + Sync {
     /// The other controls darktable's GUI writes when `control` takes the value `values`
     /// now holds, `values` being every control, the edit's over the defaults (decision
     /// 27; `docs/tools/README.md`, rule 13): Colour calibration's `x`, `y` and
-    /// `temperature` when its illuminant changes, so every control describing the light
-    /// describes the same one; White balance's `preset` user modified when a coefficient
+    /// `temperature` when its `light` changes, so every control describing the light
+    /// describes the same one; White balance's `light` custom when a coefficient
     /// moves. Each within its range, and never `control` itself, but as the definition
     /// declares its rewrite ([`crate::Followed::rewrite`]; decision 126), nor another
     /// control the same command set. Pure, as [`Self::bind`] is: the session writes them in the same
@@ -484,7 +484,7 @@ pub trait ProcessingTool: Send + Sync {
     }
 
     /// The controls darktable's `gui_update` writes as it redraws the tool, while they hold
-    /// `values`, every control, the edit's over the defaults: White balance's `preset` from
+    /// `values`, every control, the edit's over the defaults: White balance's `light` from
     /// image area turned into what its coefficients match, as `gui_update` writes
     /// `p->preset`. Each within its range. Pure, as [`Self::bind`] is: the session writes
     /// them into its edit wherever history's saved state is read again, as darktable

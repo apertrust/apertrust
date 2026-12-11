@@ -42,8 +42,8 @@ use crate::settings::ToolSettings;
 /// and a preset option that turns its picker on is drawn disabled.
 pub const PICKING: &[&str] = &[
     "exposure",
-    "temperature",
-    "channelmixerrgb",
+    "white_balance",
+    "colour_calibration",
     "colorbalancergb",
     "agx",
 ];

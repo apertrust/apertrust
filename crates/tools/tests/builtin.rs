@@ -234,7 +234,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         ("colorout", "choice"),
         (
-            "temperature",
+            "white_balance",
             "preset group slider slider group slider slider slider",
         ),
         (
@@ -248,7 +248,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
              when_setting reference pick_warnings when slider slider computed slider",
         ),
         (
-            "channelmixerrgb",
+            "colour_calibration",
             "choice when pickers choice when choice when choice when slider when slider \
              slider slider toggle group setting setting patches setting setting setting \
              slider slider slider toggle slider slider slider toggle slider slider slider \
@@ -363,9 +363,9 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
                 "agx",
                 vec!["white", "black", "range", "pivot", "pivot_output"]
             ),
-            ("temperature", vec!["spot"]),
+            ("white_balance", vec!["spot"]),
             ("exposure", vec!["exposure", "reference"]),
-            ("channelmixerrgb", vec!["illuminant"]),
+            ("colour_calibration", vec!["light"]),
             (
                 "colorbalancergb",
                 vec![
@@ -387,7 +387,7 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
 
 /// The built tools' photo modes' cursors (decisions 104 and 124; `docs/cursors.md`, The
 /// API): White balance's `spot` on K, and Exposure's `exposure` and `reference`, Colour
-/// calibration's `illuminant` and Colour balance RGB's four hue pickers' with no key, its
+/// calibration's `light` and Colour balance RGB's four hue pickers' with no key, its
 /// advanced fulcrum pickers having none, and Rotate and perspective's Straighten with no
 /// key, each turning on its tool's photo mode of the same id, declaring no gestures, each
 /// icon one `apertrust-ui` has, Colour balance RGB's four sharing one, and no key on two.
@@ -406,11 +406,11 @@ fn the_built_in_tools_declare_their_picker_cursors() {
     assert_eq!(
         cursors,
         [
-            ("temperature", "spot", "spot", Some("K")),
+            ("white_balance", "spot", "spot", Some("K")),
             ("ashift", "straighten", "straighten", None),
             ("exposure", "exposure", "exposure", None),
             ("exposure", "reference", "reference", None),
-            ("channelmixerrgb", "illuminant", "illuminant", None),
+            ("colour_calibration", "light", "light", None),
             ("colorbalancergb", "global_hue", "global_hue", None),
             ("colorbalancergb", "shadows_hue", "shadows_hue", None),
             ("colorbalancergb", "highlights_hue", "highlights_hue", None),
@@ -512,10 +512,10 @@ fn the_built_in_tools_offer_their_toolbar_items() {
 /// copy-safe and not in styles (`docs/tools/tones.md`).
 #[test]
 fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
-    let unsafe_to_copy = ["flip", "rawprepare", "temperature"];
+    let unsafe_to_copy = ["flip", "rawprepare", "white_balance"];
     let in_styles = [
         "agx",
-        "channelmixerrgb",
+        "colour_calibration",
         "colorbalancergb",
         "colorequal",
         "toneequal",
@@ -604,11 +604,11 @@ const ALWAYS_ON: [&str; 4] = ["rawprepare", "demosaic", "colorin", "colorout"];
 /// a raw, temperature, highlights and flip, and those its scene-referred workflow's
 /// auto-applied presets turn on, exposure, channelmixerrgb and the tone mapper.
 const ON_BY_DEFAULT: [&str; 6] = [
-    "temperature",
+    "white_balance",
     "highlights",
     "flip",
     "exposure",
-    "channelmixerrgb",
+    "colour_calibration",
     "agx",
 ];
 
@@ -743,7 +743,7 @@ fn every_built_in_binding_sets_only_what_it_owns_within_the_schema() {
 /// they came from: White balance's Settings, labelled by its coefficients alone as
 /// darktable's `gui_update` labels it, so on an image whose as-shot and D65 coefficients
 /// coincide, one that is not a raw, camera reference reads as shot, darktable's label.
-const LABELLED_WITHOUT: &[(&str, &str)] = &[("temperature.settings", "preset")];
+const LABELLED_WITHOUT: &[(&str, &str)] = &[("white_balance.light_presets", "light")];
 
 /// What is wrong with the tool's preset rows on `image` (`docs/engine.md`, Preset rows
 /// and lossless views, Tests): a row with no option a colour raw can have, which a tool
@@ -1107,7 +1107,7 @@ fn view_problems(tool: &dyn ProcessingTool, image: &ImageContext, exempt: bool) 
 /// so every temperature is held in range at a colour raw's as-shot tint instead, which
 /// holds on the corpus. The whole grid is an ignored test until the architect decides what the
 /// coefficients' range should hold (decision 30).
-const GRID_EXEMPT: &[(&str, &str)] = &[("temperature.temperature_tint", "temperature")];
+const GRID_EXEMPT: &[(&str, &str)] = &[("white_balance.temperature_tint", "temperature")];
 
 /// What is wrong with `tool`'s exempt views on `image`, a colour raw: a value of the
 /// exempt coordinate over its range, ends included, by 1 % of it, the others at their

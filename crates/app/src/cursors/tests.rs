@@ -36,10 +36,10 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
             (
                 CursorGroup::Pick,
                 vec![
-                    tool("temperature", "spot"),
+                    tool("white_balance", "spot"),
                     tool("exposure", "exposure"),
                     tool("exposure", "reference"),
-                    tool("channelmixerrgb", "illuminant"),
+                    tool("colour_calibration", "light"),
                     tool("colorbalancergb", "global_hue"),
                     tool("colorbalancergb", "shadows_hue"),
                     tool("colorbalancergb", "highlights_hue"),
@@ -243,11 +243,11 @@ fn a_picker_cursor_says_why_it_cannot_act() {
         Err("Opening IMG_2041…".to_owned())
     );
     assert_eq!(
-        ready(&spot, &cx(None, Some("temperature"), &settings)),
+        ready(&spot, &cx(None, Some("white_balance"), &settings)),
         Err("White balance hidden".to_owned())
     );
     assert_eq!(
-        ready(&exposure, &cx(None, Some("temperature"), &settings)),
+        ready(&exposure, &cx(None, Some("white_balance"), &settings)),
         Ok(())
     );
     let mut reference = ToolSettings::new();
@@ -289,7 +289,7 @@ fn a_picker_cursor_says_why_it_cannot_act() {
 }
 
 const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "temperature",
+    tool: "white_balance",
     mode: "spot",
 };
 const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
@@ -307,7 +307,7 @@ const REFERENCE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
 
 fn spot() -> Cursor {
     Cursor {
-        owner: Owner::Tool("temperature"),
+        owner: Owner::Tool("white_balance"),
         id: "spot",
     }
 }
@@ -428,7 +428,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     };
     let said = |why, open, values: &Values| turned_words(&words, tools, &off(why), open, values);
     let control = Ended::Control {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: "temperature".to_owned(),
     };
     let cases = [
@@ -451,7 +451,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
             "White balance picker off: Exposure changed",
         ),
         (
-            Some(Ended::Closed("temperature".to_owned())),
+            Some(Ended::Closed("white_balance".to_owned())),
             Some(1),
             "White balance picker off: White balance closed",
         ),
@@ -470,7 +470,7 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
         assert_eq!(said(why.clone(), open, &values), text, "{why:?}, {open:?}");
     }
     for state in &mut values.tools {
-        state.enabled &= state.tool != "temperature";
+        state.enabled &= state.tool != "white_balance";
     }
     assert_eq!(
         said(Some(Ended::History), Some(1), &values),
@@ -602,7 +602,7 @@ fn a_keep_active_picker_ended_by_undo_after_its_control_says_undo() {
     let mut mode = Mode::new();
     mode.follow(Some(SPOT_PICKER), Some(1), Some(2));
     let control = Ended::Control {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: "temperature".to_owned(),
     };
     mode.ending(3, control);
@@ -679,7 +679,7 @@ fn what_ends_a_picker_is_named() {
             control: "exposure".to_owned()
         })
     );
-    assert_eq!(ending_of(&set("temperature"), "exposure"), None);
+    assert_eq!(ending_of(&set("white_balance"), "exposure"), None);
     assert_eq!(ending_of(&Command::Undo, "exposure"), Some(Ended::History));
     assert_eq!(ending_of(&Command::Reset, "exposure"), Some(Ended::Reset));
     let step = Command::Step {
@@ -697,7 +697,7 @@ fn what_ends_a_picker_is_named() {
         ending_of(&preset, "exposure"),
         Some(Ended::Tool("exposure".to_owned()))
     );
-    assert_eq!(ending_of(&preset, "temperature"), None);
+    assert_eq!(ending_of(&preset, "white_balance"), None);
 
     use crate::tool_panel::Change;
     let change = |tool| Change::Reset {
@@ -710,7 +710,7 @@ fn what_ends_a_picker_is_named() {
         Some(Ended::Tool("exposure".to_owned()))
     );
     assert_eq!(
-        ended_by(&change("temperature"), Some(SPOT_PICKER), open),
+        ended_by(&change("white_balance"), Some(SPOT_PICKER), open),
         None
     );
     assert_eq!(
@@ -720,11 +720,11 @@ fn what_ends_a_picker_is_named() {
     assert_eq!(ended_by(&change("exposure"), None, open), None);
     let toggle = |tool| Change::Toggle { tool, shift: false };
     assert_eq!(
-        ended_by(&toggle("temperature"), Some(SPOT_PICKER), open),
-        Some(Ended::Closed("temperature".to_owned()))
+        ended_by(&toggle("white_balance"), Some(SPOT_PICKER), open),
+        Some(Ended::Closed("white_balance".to_owned()))
     );
     assert_eq!(
-        ended_by(&toggle("temperature"), Some(SPOT_PICKER), |_| false),
+        ended_by(&toggle("white_balance"), Some(SPOT_PICKER), |_| false),
         None
     );
     assert_eq!(ended_by(&toggle("exposure"), Some(SPOT_PICKER), open), None);

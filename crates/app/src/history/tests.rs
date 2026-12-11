@@ -1835,7 +1835,10 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     harness.state_mut().actions.clear();
     harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
     harness.run();
-    assert_eq!(harness.state().actions, [Pressed::Open("channelmixerrgb")]);
+    assert_eq!(
+        harness.state().actions,
+        [Pressed::Open("colour_calibration")]
+    );
     harness.key_press(egui::Key::ArrowLeft);
     harness.run();
     assert!(focused(&harness, group));

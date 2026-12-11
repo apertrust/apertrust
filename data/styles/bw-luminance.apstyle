@@ -10,18 +10,18 @@
     <rdf:Seq>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="channelmixerrgb"
+        apertrust:tool="colour_calibration"
         apertrust:toolVersion="1"
-        control:adaptation="xyz"
-        control:illuminant="pipeline"
+        control:method="simple"
+        control:light="no_correction"
         control:temperature="5003"
         control:x="0.34567"
         control:y="0.3585"
-        control:gamut="0"
-        control:grey_r="0"
-        control:grey_g="1"
-        control:grey_b="0"
-        control:grey_normalise="true"/>
+        control:gamut_compression="0"
+        control:black_and_white_red="0"
+        control:black_and_white_green="1"
+        control:black_and_white_blue="0"
+        control:black_and_white_balanced="true"/>
      </rdf:li>
     </rdf:Seq>
    </apertrust:tools>

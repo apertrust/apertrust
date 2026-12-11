@@ -49,10 +49,10 @@ fn monochrome(id: &'static str, grey: [f32; 3]) -> Preset {
     use Dt::{Choice, Flag, Number};
     Preset {
         id,
-        tool: "channelmixerrgb",
+        tool: "colour_calibration",
         params: vec![
-            ("adaptation", Choice("xyz")),
-            ("illuminant", Choice("pipeline")),
+            ("adaptation", Choice("simple")),
+            ("illuminant", Choice("no_correction")),
             ("temperature", Number(5003.0)),
             // `illuminant_to_xy(DT_ILLUMINANT_PIPE, …)`: `D50xyY`.
             ("x", Number(0.34567)),
@@ -168,14 +168,15 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 }
 
 /// darktable's parameter `param` of the tool `tool` as the tool's control shows it, by the
-/// tool's own tables: Colour calibration's mixer by `PARAMS`, its light by name; Colour
+/// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour
 /// balance RGB's and AgX's numbers by their `PARAMETERS`' scale; the tone equalizer's and
 /// vignetting's by name, as they are.
 pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlValue) {
     let definition = tool(tool_id).definition();
     let (control, factor) = match tool_id {
-        "channelmixerrgb" => {
-            let mixer = (apertrust_tools::processing::colour_calibration::PARAMS.iter())
+        "colour_calibration" => {
+            use apertrust_tools::processing::colour_calibration::{CAT, PARAMS};
+            let mixer = (CAT.iter().chain(PARAMS.iter()))
                 .find(|(_, p)| *p == param)
                 .map(|(control, _)| *control);
             (mixer.unwrap_or(param), 1.0)

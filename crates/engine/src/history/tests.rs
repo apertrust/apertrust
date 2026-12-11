@@ -216,7 +216,7 @@ fn the_fallback_moves_over_a_whole_batch() {
 fn the_fallback_s_ends_stop_above_the_default_steps() {
     let mut log = Log::default();
     log.add_defaults(
-        &["temperature", "exposure"],
+        &["white_balance", "exposure"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     let one = brightened(0.5);
@@ -623,7 +623,7 @@ fn the_default_tools_are_darktable_s_for_a_new_raw_in_its_history_order() {
             "demosaic",
             "colorin",
             "colorout",
-            "temperature",
+            "white_balance",
             "highlights",
             "flip"
         ]
@@ -631,7 +631,7 @@ fn the_default_tools_are_darktable_s_for_a_new_raw_in_its_history_order() {
     // Then those darktable's workflow auto-applies, in the pipe's order; Tone curve, which
     // no preset applies, has none, nor has any switched tool.
     let rest = &lines[7..];
-    assert_eq!(rest, ["exposure", "channelmixerrgb", "agx"], "{lines:?}");
+    assert_eq!(rest, ["exposure", "colour_calibration", "agx"], "{lines:?}");
     let switched = |id: &&str| {
         apertrust_tools::TOOLS
             .iter()
@@ -730,7 +730,7 @@ fn the_end_within_the_default_steps_applies_the_first_k() {
         "demosaic",
         "colorin",
         "colorout",
-        "temperature",
+        "white_balance",
         "highlights",
         "flip",
     ];
@@ -741,7 +741,7 @@ fn the_end_within_the_default_steps_applies_the_first_k() {
             .collect();
         assert_eq!(log.fold_to(end).unapplied, expected, "{end}");
     }
-    let original: BTreeSet<String> = ["agx", "channelmixerrgb", "exposure"]
+    let original: BTreeSet<String> = ["agx", "colour_calibration", "exposure"]
         .map(str::to_owned)
         .into();
     assert_eq!(log.fold_to(0).unapplied, original);
@@ -751,7 +751,7 @@ fn the_end_within_the_default_steps_applies_the_first_k() {
 /// The three tools darktable's workflow applies, which a log holding a default step leaves
 /// not applied while no step up to the end holds them.
 fn auto_applied() -> BTreeSet<String> {
-    ["agx", "channelmixerrgb", "exposure"]
+    ["agx", "colour_calibration", "exposure"]
         .map(str::to_owned)
         .into()
 }
@@ -765,7 +765,7 @@ fn auto_applied() -> BTreeSet<String> {
 fn a_change_within_the_default_steps_drops_the_later_ones() {
     let mut log = Log::default();
     log.add_defaults(
-        &["temperature", "highlights", "exposure", "agx"],
+        &["white_balance", "highlights", "exposure", "agx"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     // The person's change of Highlight reconstruction, which no step up to the end holds.
@@ -789,19 +789,19 @@ fn a_change_within_the_default_steps_drops_the_later_ones() {
     // Exposure's, AgX's and Sample's dropped.
     assert_eq!(
         tools_of(&log),
-        ["temperature", "highlights", "highlights", "grain"]
+        ["white_balance", "highlights", "highlights", "grain"]
     );
     assert_eq!((log.end(), log.defaults()), (4, 2));
     assert_eq!(log.fold().unapplied, auto_applied());
     // At Original, Temperature's default step is kept too, having no step up to the end.
     let mut log = Log::default();
     log.add_defaults(
-        &["temperature", "exposure", "agx"],
+        &["white_balance", "exposure", "agx"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     log.set_end(0);
     log.add(step(13, changed(&Edit::default(), &brightened(0.5))));
-    assert_eq!(tools_of(&log), ["temperature", "sample"]);
+    assert_eq!(tools_of(&log), ["white_balance", "sample"]);
     assert_eq!(log.fold().unapplied, auto_applied());
     // A change of Exposure there applies it alone.
     log.set_end(0);
@@ -813,8 +813,8 @@ fn a_change_within_the_default_steps_drops_the_later_ones() {
         ..step(14, Change::None)
     };
     log.add(exposure);
-    assert_eq!(tools_of(&log), ["temperature", "exposure"]);
-    let rest: BTreeSet<String> = ["agx", "channelmixerrgb"].map(str::to_owned).into();
+    assert_eq!(tools_of(&log), ["white_balance", "exposure"]);
+    let rest: BTreeSet<String> = ["agx", "colour_calibration"].map(str::to_owned).into();
     assert_eq!(log.fold().unapplied, rest);
 }
 
@@ -825,7 +825,7 @@ fn a_change_within_the_default_steps_drops_the_later_ones() {
 fn a_change_keeps_an_on_by_default_module_s_parameters_after_the_end() {
     let mut log = Log::default();
     log.add_defaults(
-        &["temperature", "exposure"],
+        &["highlights", "exposure"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     let params = |id: u64, operation: &str| Step {
@@ -836,15 +836,15 @@ fn a_change_keeps_an_on_by_default_module_s_parameters_after_the_end() {
         ..step(id, Change::None)
     };
     log.add(params(10, "flip"));
-    log.add(params(11, "temperature"));
+    log.add(params(11, "highlights"));
     log.set_end(0);
     assert_eq!(log.kept_after_end().count(), 3);
     log.add(step(12, changed(&Edit::default(), &brightened(0.5))));
     assert_eq!(
         tools_of(&log),
-        ["temperature", "flip", "temperature", "sample"]
+        ["highlights", "flip", "highlights", "sample"]
     );
-    // With White balance's default step up to the end, its parameters' step goes.
+    // With Highlight reconstruction's default step up to the end, its parameters' step goes.
     log.set_end(1);
     assert_eq!(log.kept_after_end().count(), 1);
 }
@@ -948,7 +948,7 @@ fn compress_keeps_a_default_step_where_the_tools_not_applied_need_one() {
     applied.add_defaults(&["sample"], Clock::at(1, None, MachineId::UNKNOWN));
     applied.add(step(2, changed(&Edit::default(), &brightened(0.5))));
     let mut exposed = applied.clone();
-    for tool in ["exposure", "channelmixerrgb", "agx"] {
+    for tool in ["exposure", "colour_calibration", "agx"] {
         exposed.add(Step {
             change: Change::Entry(Entry::Tool {
                 tool: tool.to_owned(),
@@ -969,12 +969,12 @@ fn compress_keeps_a_default_step_where_the_tools_not_applied_need_one() {
 fn a_reset_below_the_end_resets_the_steps_it_keeps() {
     let mut log = Log::default();
     log.add_defaults(
-        &["temperature", "exposure"],
+        &["white_balance", "exposure"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     let off = Step {
         change: Change::Entry(Entry::Tool {
-            tool: "temperature".to_owned(),
+            tool: "white_balance".to_owned(),
             values: brightened(0.2).tools["sample"].clone(),
         }),
         ..step(10, Change::None)
@@ -988,9 +988,9 @@ fn a_reset_below_the_end_resets_the_steps_it_keeps() {
     log.add(reset);
     assert_eq!(
         tools_of(&log),
-        ["temperature", "temperature", "temperature"]
+        ["white_balance", "white_balance", "white_balance"]
     );
-    assert!(log.fold().tool("temperature").is_none());
+    assert!(log.fold().tool("white_balance").is_none());
 }
 
 /// The last step of a tool darktable's workflow applies is kept, empty or not, as it is
@@ -999,7 +999,7 @@ fn a_reset_below_the_end_resets_the_steps_it_keeps() {
 fn compress_keeps_the_last_step_of_a_tool_the_workflow_applies() {
     let mut log = Log::default();
     log.add_defaults(
-        &["temperature", "exposure"],
+        &["white_balance", "exposure"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     let reset = Step {
@@ -1012,7 +1012,7 @@ fn compress_keeps_the_last_step_of_a_tool_the_workflow_applies() {
     log.add(reset);
     let compressed = log.compressed(compressing());
     assert_eq!(ids_and_end(&compressed).0[1], 1);
-    assert_eq!(tools_of(&compressed), ["temperature", "exposure"]);
+    assert_eq!(tools_of(&compressed), ["white_balance", "exposure"]);
     assert_eq!(compressed.fold(), log.fold());
     assert!(!compressed.fold().unapplied.contains("exposure"));
 }
@@ -1022,7 +1022,7 @@ fn compress_keeps_the_last_step_of_a_tool_the_workflow_applies() {
 fn defaults_then_steps() -> Log {
     let mut log = Log::default();
     log.add_defaults(
-        &["temperature", "exposure", "agx"],
+        &["white_balance", "exposure", "agx"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     let one = brightened(0.5);
@@ -1100,7 +1100,7 @@ fn an_edit_started_afresh_is_the_default_steps_and_a_step_of_each_tool_it_holds(
         .or_default()
         .set("p", param);
     let clock = Clock::at(5, None, MachineId::UNKNOWN);
-    let defaults = ["temperature", "exposure", "channelmixerrgb", "agx"];
+    let defaults = ["white_balance", "exposure", "colour_calibration", "agx"];
     let log = Log::afresh(&edit, &defaults, clock);
     assert_eq!(
         tools_of(&log),
@@ -1140,8 +1140,11 @@ fn undo_s_fallback_stops_above_a_default_step_after_the_person_s() {
         ..brightened(0.5)
     };
     let clock = Clock::at(5, None, MachineId::UNKNOWN);
-    let mut log = Log::afresh(&unapplied, &["temperature", "exposure", "agx"], clock);
-    assert_eq!(tools_of(&log), ["temperature", "sample", "exposure", "agx"]);
+    let mut log = Log::afresh(&unapplied, &["white_balance", "exposure", "agx"], clock);
+    assert_eq!(
+        tools_of(&log),
+        ["white_balance", "sample", "exposure", "agx"]
+    );
     assert_eq!((log.end(), log.defaults()), (2, 1));
     // Redo applies Exposure's default step, which Undo never takes back.
     log.set_end(log.redo_end().unwrap());
@@ -1152,7 +1155,7 @@ fn undo_s_fallback_stops_above_a_default_step_after_the_person_s() {
     log.add(step(9, changed(&log.fold(), &brightened(1.0))));
     assert_eq!(
         tools_of(&log),
-        ["temperature", "sample", "exposure", "sample"]
+        ["white_balance", "sample", "exposure", "sample"]
     );
     assert_eq!(log.undo_end(), Some(3));
     log.set_end(3);

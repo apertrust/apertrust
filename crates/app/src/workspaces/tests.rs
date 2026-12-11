@@ -34,8 +34,8 @@ const DECISION_38: [(&str, &[&str]); 7] = [
     (
         "adjust",
         &[
-            "temperature",
-            "channelmixerrgb",
+            "white_balance",
+            "colour_calibration",
             "exposure",
             "tones",
             "agx",
@@ -318,26 +318,26 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
         format!("seen = [{seen}]\n[[tabs]]\nid = \"adjust\"\n[order]\nadjust = [{adjust}]\n")
     };
     let default =
-        saved("\"temperature\", \"channelmixerrgb\", \"exposure\", \"agx\", \"toneequal\"");
+        saved("\"white_balance\", \"colour_calibration\", \"exposure\", \"agx\", \"toneequal\"");
     let (shown, _) = resolve(&parsed(&default), &[&default_layout()], &known);
     assert_eq!(
         tab(&shown, "adjust").order[..6],
         [
-            "temperature",
-            "channelmixerrgb",
+            "white_balance",
+            "colour_calibration",
             "exposure",
             "tones",
             "agx",
             "toneequal"
         ]
     );
-    let essentials = saved("\"temperature\", \"exposure\", \"agx\", \"toneequal\"");
+    let essentials = saved("\"white_balance\", \"exposure\", \"agx\", \"toneequal\"");
     let defaults = Layout::defaults(ESSENTIALS).expect("built in");
     let (shown, _) = resolve(&parsed(&essentials), &[&defaults], &known);
     holds_the_invariants(&shown, &known);
     assert_eq!(
         tab(&shown, "adjust").order[..5],
-        ["temperature", "exposure", "agx", "tones", "toneequal"]
+        ["white_balance", "exposure", "agx", "tones", "toneequal"]
     );
 }
 
@@ -368,7 +368,7 @@ fn the_essentials_workspace_shows_the_tools_most_edits_need() {
         (
             "adjust",
             &[
-                "temperature",
+                "white_balance",
                 "exposure",
                 "agx",
                 "tones",
@@ -433,7 +433,7 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         "ashift",
         "toneequal",
         "colorin",
-        "channelmixerrgb",
+        "colour_calibration",
         "primaries",
         "colorequal",
         "tone_curve",
@@ -549,7 +549,7 @@ fn a_person_s_own_new_tools_go_by_default_s_tabs_alone() {
     assert!(base.pinned.is_empty());
     assert_eq!(base.order, ["exposure"]);
     assert_eq!(base.title, Title::Own("base".to_owned()));
-    for tool in ["temperature", "agx", "demosaic", "scopes"] {
+    for tool in ["white_balance", "agx", "demosaic", "scopes"] {
         assert!(workspace.shown.hidden.contains(&tool), "{tool}");
     }
 }
@@ -586,12 +586,12 @@ fn each_tab_takes_its_lists_once_each() {
         "[[tabs]]\nid = \"photos\"\n[[tabs]]\nid = \"skin\"\n\
          [pinned]\nskin = [\"scopes\", \"exposure\"]\n\
          [order]\nphotos = [\"collections\", \"export\"]\n\
-         skin = [\"exposure\", \"temperature\", \"vignette\", \"temperature\", \"ingest\"]\n\
+         skin = [\"exposure\", \"white_balance\", \"vignette\", \"white_balance\", \"ingest\"]\n\
          seen = []\n",
     );
     let skin = tab(&shown, "skin");
     assert_eq!(skin.pinned, ["scopes", "exposure"]);
-    assert_eq!(skin.order, ["temperature", "vignette"]);
+    assert_eq!(skin.order, ["white_balance", "vignette"]);
     assert_eq!(skin.title, Title::Own("skin".to_owned()));
     assert_eq!(skin.icon, OWN_TAB_ICON);
 }
@@ -634,14 +634,14 @@ fn a_new_tool_joins_its_default_tabs_after_its_neighbour() {
     let (shown, _) = layout_of(&format!(
         "seen = [{seen}]\n\
          [[tabs]]\nid = \"adjust\"\n[[tabs]]\nid = \"raw\"\n[[tabs]]\nid = \"skin\"\n\
-         [order]\nadjust = [\"agx\", \"channelmixerrgb\"]\nraw = [\"demosaic\"]\n\
+         [order]\nadjust = [\"agx\", \"colour_calibration\"]\nraw = [\"demosaic\"]\n\
          skin = [\"collections\", \"export\"]\n"
     ));
     // After its nearest preceding neighbour in Adjust's defaults that the tab holds,
     // Colour calibration, though the tab lists that after AgX.
     assert_eq!(
         tab(&shown, "adjust").order,
-        ["agx", "channelmixerrgb", "exposure"]
+        ["agx", "colour_calibration", "exposure"]
     );
     assert_eq!(tab(&shown, "adjust").pinned, ["scopes"]);
     assert_eq!(tab(&shown, "raw").pinned, ["scopes"]);
@@ -664,8 +664,8 @@ fn a_new_tool_with_no_neighbour_goes_to_the_top() {
         tab(&shown, "effects").order,
         ["soften", "vignette", "grain", EXPORT]
     );
-    let (shown, _) = shown_with_seen_but(&["temperature"], "adjust", &["exposure"]);
-    assert_eq!(tab(&shown, "adjust").order[0], "temperature");
+    let (shown, _) = shown_with_seen_but(&["white_balance"], "adjust", &["exposure"]);
+    assert_eq!(tab(&shown, "adjust").order[0], "white_balance");
 }
 
 /// The layout of a workspace of one tab, `tab`, listing `order`, whose `seen` names every
@@ -690,7 +690,7 @@ fn shown_with_seen_but(new: &[&str], tab: &str, order: &[&str]) -> (Shown, Vec<S
 fn a_seen_tool_in_no_tab_is_hidden() {
     let (shown, _) = shown_with_seen_but(&[], "adjust", &["exposure"]);
     assert_eq!(tab(&shown, "adjust").order, ["exposure", EXPORT]);
-    assert!(shown.hidden.contains(&"temperature"));
+    assert!(shown.hidden.contains(&"white_balance"));
     assert!(shown.hidden.contains(&"collections"));
     assert!(shown.beyond.is_empty());
 }
@@ -884,8 +884,8 @@ fn a_person_s_own_workspace_opens_from_its_file() {
     assert_eq!(
         adjust.order[..5],
         [
-            "temperature",
-            "channelmixerrgb",
+            "white_balance",
+            "colour_calibration",
             "tones",
             "agx",
             "toneequal"
@@ -1096,7 +1096,7 @@ fn settling_keeps_unknown_ids_in_their_places() {
         "hidden = [\"future-hidden\"]\n\
          [[tabs]]\nid = \"photos\"\n[[tabs]]\nid = \"adjust\"\n\
          [order]\nphotos = [\"collections\", \"export\"]\n\
-         adjust = [\"future-first\", \"exposure\", \"future-after\", \"temperature\"]\n\
+         adjust = [\"future-first\", \"exposure\", \"future-after\", \"white_balance\"]\n\
          elsewhere = [\"grain\"]\n",
     );
     let defaults = default_layout();
@@ -1106,7 +1106,7 @@ fn settling_keeps_unknown_ids_in_their_places() {
     // Adjust's tools the file names nowhere join it as new, after their neighbours.
     let adjust = &settled.order["adjust"];
     assert_eq!(adjust[..3], ["future-first", "exposure", "future-after"]);
-    assert!(adjust[3..].iter().any(|t| t == "temperature"));
+    assert!(adjust[3..].iter().any(|t| t == "white_balance"));
     assert_eq!(settled.order["elsewhere"], ["grain"]);
     assert_eq!(
         settled.hidden.first().map(String::as_str),
@@ -1386,7 +1386,7 @@ fn a_write_keeps_a_hand_edit() {
                   [[tabs]]\nid = \"photos\"\nicon = \"folder\"\n\
                   [[tabs]]\nid = \"adjust\"\nicon = \"adjust\"\n\
                   [order]\nphotos = [\"export\", \"collections\"]\n\
-                  adjust = [\"future-tool\", \"exposure\", \"temperature\"]\n";
+                  adjust = [\"future-tool\", \"exposure\", \"white_balance\"]\n";
     std::fs::write(folder.0.join("default.toml"), edited).unwrap();
     let pin = Move::Pin {
         tool: "exposure",
@@ -1708,25 +1708,25 @@ fn a_newer_build_s_workspace_stays_newer_through_a_move() {
 fn up_and_down_keep_unknown_ids_by_their_neighbours() {
     let mut layout = parsed(
         "[[tabs]]\nid = \"adjust\"\n\
-         [order]\nadjust = [\"exposure\", \"future-tool\", \"temperature\"]\n",
+         [order]\nadjust = [\"exposure\", \"future-tool\", \"white_balance\"]\n",
     );
     let up = Move::Up {
-        tool: "temperature",
+        tool: "white_balance",
         tab: "adjust".to_owned(),
     };
     assert!(layout.apply(&up, &known()));
     assert_eq!(
         layout.order["adjust"],
-        ["temperature", "exposure", "future-tool"]
+        ["white_balance", "exposure", "future-tool"]
     );
     let down = Move::Down {
-        tool: "temperature",
+        tool: "white_balance",
         tab: "adjust".to_owned(),
     };
     assert!(layout.apply(&down, &known()));
     assert_eq!(
         layout.order["adjust"],
-        ["exposure", "future-tool", "temperature"]
+        ["exposure", "future-tool", "white_balance"]
     );
 }
 

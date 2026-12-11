@@ -1360,7 +1360,7 @@ macOS only: the menu AppKit fills once it is the app's Windows menu.
 
 Decision 97. Help opens the Apertrust Guide, a website of its own at `guide.apertrust.org`, built from `apertrust/apertrust-guide`, in the system's browser. Built: Help › Apertrust Guide, asking first, with the API every place uses, Help in every Tools panel tool's ⋯, in the browser bar's options and the Browser's own menu, the Tools panel's ⋮, the toolbar menu, the Import sheet's footer, Settings' footer on Windows and Linux and its page list on the Mac, `help::Place`, `--list-help-topics`, the `help` action on a Tools panel tool's header and Learn's panel ([Learn](#learn)); planned, the `help` action on the Viewer and the Browser.
 
-- **Topics.** The app names a topic, the path of the Guide's page that answers it: a tool's is `tools/processing/<id>` for a processing tool and `tools/utility/<id>` for a utility tool, from its kind and id, with nothing declared, as `tools/processing/exposure` and `tools/utility/export` (built; planned, `ToolDefinition::help` overriding it); every other place names its own, `browser`, `viewer`, `toolbar`, `tools-panel`, `import`, `settings/<page>`, `dialogs/<id>`. Help always opens a reference page, the one for the place it is in; in the Guide a tool's page sits at its title and claims its id's topic, so `tools/processing/temperature` lands on White balance's page. A topic in a release is never renamed: a page that moves keeps its old path among its front matter's `topics`, and the Guide leaves a redirect there, so the app needs no change.
+- **Topics.** The app names a topic, the path of the Guide's page that answers it: a tool's is `tools/processing/<id>` for a processing tool and `tools/utility/<id>` for a utility tool, from its kind and id, with nothing declared, as `tools/processing/exposure` and `tools/utility/export` (built; planned, `ToolDefinition::help` overriding it); every other place names its own, `browser`, `viewer`, `toolbar`, `tools-panel`, `import`, `settings/<page>`, `dialogs/<id>`. Help always opens a reference page, the one for the place it is in; in the Guide a tool's page sits at its title and claims its id's topic, so `tools/processing/white_balance` lands on White balance's page. A topic in a release is never renamed: a page that moves keeps its old path among its front matter's `topics`, and the Guide leaves a redirect there, so the app needs no change.
 - **The URL:** `{help.url}/{version}/{language}/{topic}/` for a topic, as `https://guide.apertrust.org/1.0/uk/tools/processing/exposure/`, and `{help.url}/{version}/{language}/` for the start page, the version `X.Y` for a release build and `development` for any other, the language the interface's, `en` for both Englishes. `help.url` is a hidden setting, on no page of Settings, changed only in `settings.toml`.
 - **Where:**
   - Help, last in every Tools panel tool's ⋯, after the layout's items, a line before it (`section-help`), drawn disabled, saying why, where Help › Apertrust Guide is (built); the Import tool's ⋯ takes none, the sheet's Help being the button at its footer's start ([Sheets](#the-footer));
@@ -3333,7 +3333,7 @@ A workspace is its tabs, each tab's tools, the tools it hides and the toolbar's 
   version = 1
   name = "Portraits"                  # a person's own; a built-in's is its message
   hidden = ["vignette", "grain"]
-  seen = ["collections", "export", "scopes", "history", "temperature", "exposure", "…"]
+  seen = ["collections", "export", "scopes", "history", "white_balance", "exposure", "…"]
   toolbar = ["import", "export", "undo", "redo"]
   second_panel = { on = true, tabs = ["photos"] }   # decision 121, planned
 
@@ -3350,7 +3350,7 @@ A workspace is its tabs, each tab's tools, the tools it hides and the toolbar's 
 
   [order]
   photos = ["collections", "export"]
-  skin = ["temperature", "exposure", "colorbalancergb"]
+  skin = ["white_balance", "exposure", "colorbalancergb"]
   ```
 
   - `version` is the format's own, apart from `settings.toml`'s; a newer one is read for what the build knows and never overwritten, and one that is not TOML is set aside as `<id>.toml.bak`.
@@ -5514,7 +5514,7 @@ Nothing new but the cancel. The client evaluates what is typed and sends numbers
 - **What ends a gesture:** any other command on the edit, refused or not, ends it as completed but for a change that goes on with it; a resize, the scopes, a cancel naming another tool, `RetrySave` and a `Step` refused as `DefaultSource` or `EmptyStep` do not.
 - **Until a report includes it,** the app shows the tool as reported when the gesture began.
 - A script that sends `done: false` changes cancels the same way.
-- **Tests:** a cancelled drag of White balance's coefficient putting `preset` back; `testing::Sample`'s clamp undone; a view's held coordinates restored; no write and `Saved` reported; a cancel after `done: true` or another command changing nothing; a photo open for viewing only refusing it; and a switched tool the gesture turned on off again (decision 32).
+- **Tests:** a cancelled drag of White balance's coefficient putting `light` back; `testing::Sample`'s clamp undone; a view's held coordinates restored; no write and `Saved` reported; a cancel after `done: true` or another command changing nothing; a photo open for viewing only refusing it; and a switched tool the gesture turned on off again (decision 32).
 
 ### The sliders' deviations from darktable
 
@@ -5843,7 +5843,7 @@ Ctrl means Cmd on macOS.
 | View | Next and previous photo | Space and →, Backspace and ← | Built for a folder and for photos opened alone: with several selected, through the selection in the Browser's sort; else through the folder or album, or the photos opened alone in the order opened, the photo reached selected alone; with no active photo, the first or the last. Disabled at the end, so with one photo once it is active |
 | View | Select (`cursor-select`): the cursor that selects and moves marks on the photo, the default | Esc, where no focused widget keeps it; while a picker is on, wherever the focus is but a field being typed in or an open list, turning the picker off | Built, decision 104 ([cursors.md](cursors.md#keys)): an Esc after a focused control, a field or an open list is theirs, and Find Tool…'s search, open, closes first; Esc over a picker from any focus, 104.5 |
 | View | Pan (`cursor-pan`), while held: drag a zoomed photo with any cursor | A, held, darktable's own key to force panning | Built, decision 104; a plain hold, as H's peek |
-| View | White balance picker (`tool-temperature-cursor-spot`): turn White balance's picker on, neutral from the area it holds, then following the area live | K | Built, decision 104; the Exposure pickers' cursors have no key, E being darktable's Exposure slider |
+| View | White balance picker (`tool-white_balance-cursor-spot`): turn White balance's picker on, neutral from the area it holds, then following the area live | K | Built, decision 104; the Exposure pickers' cursors have no key, E being darktable's Exposure slider |
 | View | Crop's way up (`tool-crop-flip`): turn the frame between landscape and portrait, as the button at the end of Crop's Aspect row | X | Built, decision 98: Crop's own default key; available where the button is |
 | View | Colour picker (`cursor-colour`): turn the Colour picker's own picker on, as a point or an area as Start as says, at that kind's place the picker holds, then following it live | Shift+K | Planned with the Colour picker tool (decision 104's 104.8); darktable's color picker has no default key, and I is its lighttable hold for the photos' information |
 | View | Extend the selection | Shift with the arrows, in the Browser | Phase 3, with selecting several photos |

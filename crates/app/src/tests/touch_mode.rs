@@ -267,7 +267,7 @@ fn in_touch_mode_a_line_of_pickers_stays_inside_the_tools_panel() {
     };
     let mut harness = bench_with(OperatingSystem::Nix, &settings);
     let ctx = harness.ctx.clone();
-    harness.state_mut().shell.reveal("channelmixerrgb", &ctx);
+    harness.state_mut().shell.reveal("colour_calibration", &ctx);
     harness.run();
     let panel = harness
         .get_by_role_and_label(Role::TabList, "Tools panel tabs")

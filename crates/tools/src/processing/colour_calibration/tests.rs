@@ -94,7 +94,7 @@ fn as_param(control: &str, value: &ControlValue) -> Value {
     match value {
         ControlValue::Number(value) => Value::Float(*value),
         ControlValue::Bool(on) => Value::Bool(*on),
-        ControlValue::Choice(index) if control == "illuminant" => {
+        ControlValue::Choice(index) if control == "light" => {
             Value::Choice(ILLUMINANT_VALUES[*index as usize].to_darktable() as u32)
         }
         ControlValue::Choice(index) => Value::Choice(*index),
@@ -117,7 +117,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 #[test]
 fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
     let schema = operation().schema();
-    let params = CAT.iter().map(|&control| (control, control)).chain(PARAMS);
+    let params = CAT.into_iter().chain(PARAMS);
     assert_eq!(CONTROLS.len(), CAT.len() + PARAMS.len());
     for (control, (id, param)) in CONTROLS.iter().zip(params) {
         assert_eq!(control.id, id);
@@ -157,7 +157,7 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                     .collect();
                 assert!(values.windows(2).all(|pair| pair[0] < pair[1]), "{id}");
                 assert!(values.iter().all(|&v| (v as usize) < choices.len()), "{id}");
-                if id != "illuminant" {
+                if id != "light" {
                     assert_eq!(options.len(), choices.len(), "{id}");
                 }
             }
@@ -186,31 +186,31 @@ const DARKTABLE: [DarktableSlider; 26] = [
     // formatted "%" with no factor, its hard maximum then raised to `ILLUM_Y_MAX`.
     DarktableSlider::new("chroma", (0.0, 300.0), 1).soft(0.0, 100.0),
     // `gamut`, from params, its soft maximum 4.
-    DarktableSlider::new("gamut", (0.0, 12.0), 2).soft(0.0, 4.0),
+    DarktableSlider::new("gamut_compression", (0.0, 12.0), 2).soft(0.0, 4.0),
     // The area colour mapping's target, `dt_bauhaus_slider_new_with_range`:
     // `LIGHTNESS_MAX`, `HUE_MAX` and `CHROMA_MAX`.
     DarktableSlider::new("target_lightness", (0.0, 100.0), 1),
     DarktableSlider::new("target_hue", (0.0, 360.0), 1),
     DarktableSlider::new("target_chroma", (0.0, 128.0), 1),
     // The mixer's tabs, `NOTEBOOK_PAGE`'s three digits.
-    weight("red_r"),
-    weight("red_g"),
-    weight("red_b"),
-    weight("green_r"),
-    weight("green_g"),
-    weight("green_b"),
-    weight("blue_r"),
-    weight("blue_g"),
-    weight("blue_b"),
-    weight("colourfulness_r").soft(-1.0, 1.0),
-    weight("colourfulness_g").soft(-1.0, 1.0),
-    weight("colourfulness_b").soft(-1.0, 1.0),
-    weight("brightness_r").soft(-1.0, 1.0),
-    weight("brightness_g").soft(-1.0, 1.0),
-    weight("brightness_b").soft(-1.0, 1.0),
-    weight("grey_r").soft(0.0, 1.0),
-    weight("grey_g").soft(0.0, 1.0),
-    weight("grey_b").soft(0.0, 1.0),
+    weight("red_from_red"),
+    weight("red_from_green"),
+    weight("red_from_blue"),
+    weight("green_from_red"),
+    weight("green_from_green"),
+    weight("green_from_blue"),
+    weight("blue_from_red"),
+    weight("blue_from_green"),
+    weight("blue_from_blue"),
+    weight("colourfulness_red").soft(-1.0, 1.0),
+    weight("colourfulness_green").soft(-1.0, 1.0),
+    weight("colourfulness_blue").soft(-1.0, 1.0),
+    weight("brightness_red").soft(-1.0, 1.0),
+    weight("brightness_green").soft(-1.0, 1.0),
+    weight("brightness_blue").soft(-1.0, 1.0),
+    weight("black_and_white_red").soft(0.0, 1.0),
+    weight("black_and_white_green").soft(0.0, 1.0),
+    weight("black_and_white_blue").soft(0.0, 1.0),
     // The colour checker's patch scale, `dt_bauhaus_slider_new_with_range`.
     DarktableSlider::new("patch_scale", (0.0, 1.0), 3),
 ];
@@ -236,7 +236,7 @@ fn its_defaults_are_the_operation_s_on_every_photo() {
     for image in images() {
         let resolved = resolved(&image);
         let controls = ColourCalibration.defaults(&image);
-        let params = CAT.iter().map(|&control| (control, control)).chain(PARAMS);
+        let params = CAT.into_iter().chain(PARAMS);
         for (control, param) in params {
             let default = as_param(control, controls.get(control).unwrap());
             assert_eq!(resolved.get(param), Some(default), "{control}");
@@ -325,7 +325,7 @@ fn at_its_defaults_it_sets_nothing() {
 fn each_control_off_its_default_sets_its_parameter_alone() {
     let image = crate::testing::image();
     let defaults = ColourCalibration.defaults(&image);
-    let params = CAT.iter().map(|&control| (control, control)).chain(PARAMS);
+    let params = CAT.into_iter().chain(PARAMS);
     for (control, param) in params {
         let value = match (control, defaults.get(control).unwrap()) {
             (_, ControlValue::Number(_)) if control == "temperature" => {
@@ -348,7 +348,7 @@ fn each_control_off_its_default_sets_its_parameter_alone() {
     }
     // As shot in camera, the last listed, is darktable's value 10.
     assert_eq!(
-        bind(&[("illuminant", ControlValue::Choice(8))], &image),
+        bind(&[("light", ControlValue::Choice(8))], &image),
         [Setting::new(CHANNEL_MIXER, "illuminant", Value::Choice(10))]
     );
 }
@@ -369,18 +369,18 @@ fn it_owns_every_parameter_of_the_operation() {
 /// to its default.
 #[test]
 fn version_1_migrates_as_darktable_s_legacy_params() {
-    let control = DEFINITION.control("illuminant").unwrap();
+    let control = DEFINITION.control("light").unwrap();
     let ControlKind::Choice { options, .. } = control.kind else {
         panic!("illuminant is a choice");
     };
     assert_eq!(options.last(), Some(&"from_white_balance"));
     for (index, id) in options[..options.len() - 1].iter().enumerate() {
         let mut values = ToolValues::new();
-        values.set("illuminant", control.parse(id).unwrap());
-        values.set("gamut", ControlValue::Number(2.0));
+        values.set("light", control.parse(id).unwrap());
+        values.set("gamut_compression", ControlValue::Number(2.0));
         let migrated = ColourCalibration.migrate(1, values.clone());
         assert_eq!(migrated, values, "{id}");
-        assert_eq!(migrated.choice("illuminant"), Some(index as u32), "{id}");
+        assert_eq!(migrated.choice("light"), Some(index as u32), "{id}");
     }
     assert_eq!(DEFINITION.version, 2);
 }
@@ -390,21 +390,16 @@ fn version_1_keeps_a_moved_light_without_an_illuminant_as_custom() {
     // A temperature, hue or chroma moved at version 1's As shot stored `x` and `y` with no
     // illuminant: version 2's As shot, From White balance, would ignore them.
     let custom = DEFINITION
-        .control("illuminant")
+        .control("light")
         .unwrap()
         .parse("custom")
         .unwrap();
     // An adaptation changed alone stored no light: version 2's As shot would force CAT16
     // over it.
-    for stored in [
-        &["x", "y", "temperature"][..],
-        &["x"],
-        &["y"],
-        &["adaptation"],
-    ] {
+    for stored in [&["x", "y", "temperature"][..], &["x"], &["y"], &["method"]] {
         let mut values = ToolValues::new();
         for &control in stored {
-            let value = if control == "adaptation" {
+            let value = if control == "method" {
                 ControlValue::Choice(0)
             } else {
                 ControlValue::Number(0.4)
@@ -413,13 +408,13 @@ fn version_1_keeps_a_moved_light_without_an_illuminant_as_custom() {
         }
         let migrated = ColourCalibration.migrate(1, values.clone());
         let mut expected = values;
-        expected.set("illuminant", custom.clone());
+        expected.set("light", custom.clone());
         assert_eq!(migrated, expected, "{stored:?}");
     }
     // An untouched light, or one stored with its illuminant, is kept as it is, as is any
     // version 2 edit.
     let mut untouched = ToolValues::new();
-    untouched.set("gamut", ControlValue::Number(2.0));
+    untouched.set("gamut_compression", ControlValue::Number(2.0));
     assert_eq!(ColourCalibration.migrate(1, untouched.clone()), untouched);
     let mut light = ToolValues::new();
     light.set("x", ControlValue::Number(0.4));
@@ -479,7 +474,7 @@ fn cct(set: &[(&'static str, ControlValue)]) -> Readout {
 fn the_readout_is_darktable_s_cct_and_the_light_s_colour() {
     let custom = |x: f32, y: f32| {
         cct(&[
-            ("illuminant", option("illuminant", "custom")),
+            ("light", option("light", "custom")),
             ("x", ControlValue::Number(x)),
             ("y", ControlValue::Number(y)),
         ])
@@ -489,7 +484,7 @@ fn the_readout_is_darktable_s_cct_and_the_light_s_colour() {
     assert!((d65.value.unwrap() - 6504.0).abs() < 10.0, "{d65:?}");
     let planckian = |temperature: f32| {
         cct(&[
-            ("illuminant", option("illuminant", "planckian")),
+            ("light", option("light", "black_body")),
             ("temperature", ControlValue::Number(temperature)),
         ])
     };
@@ -515,7 +510,7 @@ fn the_readout_is_darktable_s_cct_and_the_light_s_colour() {
     );
     // As shot in camera reads the camera's light at its reference, as follow does.
     let image = crate::testing::image();
-    let values = values_of(&[("illuminant", option("illuminant", "camera"))], &image);
+    let values = values_of(&[("light", option("light", "as_shot"))], &image);
     let shot = ColourCalibration.readout(CCT, &values, &image).unwrap();
     let xy = camera_light(&image).unwrap();
     assert_eq!(shot.swatch, Some(illuminants::illuminant_xy_to_rgb(xy)));
@@ -540,7 +535,7 @@ fn the_mapping_s_title_is_active_as_darktable_s() {
         (TARGET_CHROMA, ControlValue::Number(20.0))
     ]));
     let chroma = [(TARGET_CHROMA, ControlValue::Number(20.0))];
-    assert!(!ColourCalibration.group_active("colour_checker", &chroma));
+    assert!(!ColourCalibration.group_active("calibrate_with_colour_checker", &chroma));
 }
 
 /// A reading of a flat area of working RGB `rgb`.
@@ -610,9 +605,24 @@ fn mixer_d(values: &Controls) -> Mat3d {
         w.map(|v| v / norm)
     };
     [
-        row(["red_r", "red_g", "red_b", "red_normalise"]),
-        row(["green_r", "green_g", "green_b", "green_normalise"]),
-        row(["blue_r", "blue_g", "blue_b", "blue_normalise"]),
+        row([
+            "red_from_red",
+            "red_from_green",
+            "red_from_blue",
+            "red_balanced",
+        ]),
+        row([
+            "green_from_red",
+            "green_from_green",
+            "green_from_blue",
+            "green_balanced",
+        ]),
+        row([
+            "blue_from_red",
+            "blue_from_green",
+            "blue_from_blue",
+            "blue_balanced",
+        ]),
     ]
 }
 
@@ -626,7 +636,7 @@ fn darktable_correction(
     mixing: bool,
 ) -> [f64; 2] {
     let norm_min = f64::from(NORM_MIN);
-    let adaptation = Adaptation::from_darktable(values.choice("adaptation") as i32).unwrap();
+    let adaptation = Adaptation::from_darktable(values.choice("method") as i32).unwrap();
     let (to_lms, to_xyz) = (
         wide(&adaptation.xyz_to_lms()),
         wide(&adaptation.lms_to_xyz()),
@@ -652,15 +662,15 @@ fn darktable_correction(
 /// same mix with Normalise channels on each row.
 fn mixes() -> Vec<Vec<(&'static str, ControlValue)>> {
     let mix = vec![
-        ("red_r", ControlValue::Number(1.2)),
-        ("red_g", ControlValue::Number(-0.1)),
-        ("green_g", ControlValue::Number(0.9)),
-        ("green_b", ControlValue::Number(0.15)),
-        ("blue_r", ControlValue::Number(0.05)),
-        ("blue_b", ControlValue::Number(1.1)),
+        ("red_from_red", ControlValue::Number(1.2)),
+        ("red_from_green", ControlValue::Number(-0.1)),
+        ("green_from_green", ControlValue::Number(0.9)),
+        ("green_from_blue", ControlValue::Number(0.15)),
+        ("blue_from_red", ControlValue::Number(0.05)),
+        ("blue_from_blue", ControlValue::Number(1.1)),
     ];
     let mut normalised = mix.clone();
-    for row in ["red_normalise", "green_normalise", "blue_normalise"] {
+    for row in ["red_balanced", "green_balanced", "blue_balanced"] {
         normalised.push((row, ControlValue::Bool(true)));
     }
     vec![Vec::new(), mix, normalised]
@@ -678,7 +688,7 @@ fn a_correction_pick_is_darktable_s_illuminant() {
     for adaptation in ADAPTING {
         for mix in mixes() {
             let mut set = mix.clone();
-            set.push(("adaptation", option("adaptation", adaptation)));
+            set.push(("method", option("method", adaptation)));
             let values = values_of(&set, &ImageContext::full(8, 8));
             for mixing in [true, false] {
                 for target in targets {
@@ -701,10 +711,7 @@ fn a_correction_pick_is_darktable_s_illuminant() {
                                 "{adaptation} {set:?} {mixing} {target:?} {area:?}: {got:?} {want:?}"
                             );
                         }
-                        assert_eq!(
-                            picked.writes.get("illuminant"),
-                            Some(&option("illuminant", "custom"))
-                        );
+                        assert_eq!(picked.writes.get("light"), Some(&option("light", "custom")));
                         let (temperature, _) = illuminants::closest_cct_model(got[0], got[1]);
                         assert_eq!(picked.writes.number("temperature"), temperature);
                         assert!(picked.shown.settings.is_empty());
@@ -724,7 +731,7 @@ fn a_neutral_target_gives_the_area_s_own_light() {
     let profile = WorkingProfile::linear_rec2020();
     let mut worst = 0.0_f32;
     for adaptation in ADAPTING {
-        let set = [("adaptation", option("adaptation", adaptation))];
+        let set = [("method", option("method", adaptation))];
         let values = values_of(&set, &ImageContext::full(8, 8));
         for area in [[0.18, 0.18, 0.18], [0.3, 0.2, 0.1], [0.08, 0.12, 0.25]] {
             let picked = picked(area, &values, &[]);
@@ -750,7 +757,7 @@ fn a_neutral_target_gives_the_area_s_own_light() {
 fn a_measure_pick_hands_back_the_target_the_area_renders_at() {
     let measure = (AREA_MODE, ControlValue::Choice(1));
     let image = ImageContext::full(8, 8);
-    let pipeline = values_of(&[("illuminant", option("illuminant", "pipeline"))], &image);
+    let pipeline = values_of(&[("light", option("light", "no_correction"))], &image);
     let area = [0.3, 0.2, 0.1];
     let own = picked(area, &pipeline, std::slice::from_ref(&measure));
     assert!(own.writes.is_empty());

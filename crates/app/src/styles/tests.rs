@@ -81,7 +81,7 @@ fn touched_edit() -> Vec<ToolState> {
     edit(vec![
         moved("grain", "strength", 40.0),
         moved("exposure", "exposure", 1.2),
-        moved("temperature", "red", 1.5),
+        moved("white_balance", "red", 1.5),
         moved("agx", "curve_pivot_y_linear_output", 0.25),
         vignette_off(),
     ])
@@ -97,7 +97,7 @@ fn the_dialog_lists_the_touched_tools_in_pipeline_order_the_look_s_checked() {
     assert_eq!(
         listed,
         [
-            ("temperature", "White balance", false),
+            ("white_balance", "White balance", false),
             ("exposure", "Exposure", false),
             ("agx", "AgX", true),
             ("grain", "Grain", true),
@@ -454,7 +454,7 @@ fn switched_on(id: &str) -> ToolState {
 fn copied_edit() -> Vec<ToolState> {
     edit(vec![
         marked("flip"),
-        moved("temperature", "red", 1.5),
+        moved("white_balance", "red", 1.5),
         marked("rawprepare"),
         moved("exposure", "exposure", 1.2),
         moved("agx", "curve_pivot_y_linear_output", 0.25),
@@ -479,7 +479,7 @@ fn copy_leaves_out_the_tools_unsafe_to_copy() {
     let mut expected = vec!["exposure", "agx", "grain", "vignette"];
     expected.sort_by_key(|id| crate::workspaces::hidden_order(id));
     assert_eq!(copied_ids(&copied), expected);
-    for unsafe_to_copy in ["flip", "temperature", "rawprepare"] {
+    for unsafe_to_copy in ["flip", "white_balance", "rawprepare"] {
         assert!(
             !tool(unsafe_to_copy).definition().copy_safe,
             "{unsafe_to_copy}"
@@ -517,7 +517,7 @@ fn copy_at_original_takes_no_tool_the_history_leaves_not_applied() {
     };
     let states = edit(vec![
         not_applied("exposure"),
-        not_applied("channelmixerrgb"),
+        not_applied("colour_calibration"),
         not_applied("agx"),
     ]);
     let copied = Copied::new(Path::new("/photos/a.ARW"), TOOLS, &states);
@@ -596,7 +596,7 @@ fn copy_edit_is_enabled_exactly_when_it_can_run() {
     // Orientation, White balance and Raw black/white point alone.
     let unsafe_only = vec![
         marked("flip"),
-        moved("temperature", "red", 1.5),
+        moved("white_balance", "red", 1.5),
         marked("rawprepare"),
     ];
     m.apply(Event::Values(holding(unsafe_only, 4)));

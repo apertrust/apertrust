@@ -89,7 +89,7 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
             "frequential-rgb",
             "linear-rgb-scene-referred",
         ),
-        "channelmixerrgb" => scene_tool(
+        "colour_calibration" => scene_tool(
             tr,
             id,
             "corrective-or-creative",
@@ -104,7 +104,7 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
             "linear-rgb-scene-referred",
         ),
         "highlights" => raw(id, "reconstruction-raw", "linear-raw-scene-referred"),
-        "temperature" => raw(id, "linear-raw", "linear-raw-scene-referred"),
+        "white_balance" => raw(id, "linear-raw", "linear-raw-scene-referred"),
         "rawprepare" => tool(
             tr,
             id,
@@ -129,10 +129,10 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
         "exposure",
         "flip",
         "hazeremoval",
-        "channelmixerrgb",
+        "colour_calibration",
         "primaries",
         "highlights",
-        "temperature",
+        "white_balance",
         "rawprepare",
         "scopes",
     ]
@@ -563,7 +563,7 @@ fn frame_of<State>(harness: &Harness<'_, State>, text: &str) -> Rect {
 #[test]
 fn beside_the_panel_it_moves_up_to_stay_in_the_window() {
     let tr = english();
-    let description = tr.text("tool-temperature-description");
+    let description = tr.text("tool-white_balance-description");
     let mut harness = scene(
         Builtin::Dark,
         vec2(900.0, 300.0),
@@ -574,10 +574,10 @@ fn beside_the_panel_it_moves_up_to_stay_in_the_window() {
             "exposure",
             "flip",
             "hazeremoval",
-            "channelmixerrgb",
+            "colour_calibration",
             "primaries",
             "highlights",
-            "temperature",
+            "white_balance",
         ],
     );
     harness.run();
@@ -592,7 +592,7 @@ fn beside_the_panel_it_moves_up_to_stay_in_the_window() {
 #[test]
 fn in_a_narrow_window_it_flips_above_a_header_near_the_foot() {
     let tr = english();
-    let description = tr.text("tool-temperature-description");
+    let description = tr.text("tool-white_balance-description");
     let mut harness = scene(
         Builtin::Dark,
         vec2(500.0, 360.0),
@@ -603,10 +603,10 @@ fn in_a_narrow_window_it_flips_above_a_header_near_the_foot() {
             "exposure",
             "flip",
             "hazeremoval",
-            "channelmixerrgb",
+            "colour_calibration",
             "primaries",
             "highlights",
-            "temperature",
+            "white_balance",
         ],
     );
     harness.run();
@@ -746,7 +746,7 @@ fn the_tooltip_in_the_light_theme() {
         vec2(720.0, 300.0),
         280.0,
         false,
-        &["primaries", "channelmixerrgb", "exposure"],
+        &["primaries", "colour_calibration", "exposure"],
     );
     harness.run();
     rest_on(&mut harness, "Colour calibration", 1.0);
@@ -760,7 +760,7 @@ fn the_tooltip_in_the_high_contrast_theme() {
         vec2(720.0, 300.0),
         280.0,
         false,
-        &["highlights", "temperature", "rawprepare"],
+        &["highlights", "white_balance", "rawprepare"],
     );
     harness.run();
     rest_on(&mut harness, "White balance", 1.0);
@@ -776,7 +776,7 @@ fn a_name_the_header_cuts_comes_first_whole() {
         vec2(680.0, 300.0),
         240.0,
         false,
-        &["temperature", "highlights", "rawprepare"],
+        &["white_balance", "highlights", "rawprepare"],
     );
     harness.run();
     harness.key_press(Key::Tab);

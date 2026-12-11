@@ -233,8 +233,8 @@ mod tests {
         assert_eq!(found(Locale::EnGb, "dehaze"), ["hazeremoval"]);
         assert_eq!(found(Locale::EnGb, "rotation"), ["ashift", "flip"]);
         // American English: its own spelling, and British English's.
-        assert_eq!(found(Locale::EnUs, "color cal"), ["channelmixerrgb"]);
-        assert_eq!(found(Locale::EnUs, "colour cal"), ["channelmixerrgb"]);
+        assert_eq!(found(Locale::EnUs, "color cal"), ["colour_calibration"]);
+        assert_eq!(found(Locale::EnUs, "colour cal"), ["colour_calibration"]);
         // Ukrainian: the name, the English name, darktable's name and an untranslated
         // alias.
         assert_eq!(found(Locale::Uk, "експоз"), ["exposure"]);
@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(
             colour,
             [
-                "channelmixerrgb",
+                "colour_calibration",
                 "colorequal",
                 "colorbalancergb",
                 "colorin",
@@ -275,7 +275,7 @@ mod tests {
         // White balance by its name, Colour calibration by darktable's alias after it.
         assert_eq!(
             found(Locale::EnGb, "white balance"),
-            ["temperature", "channelmixerrgb"]
+            ["white_balance", "colour_calibration"]
         );
         // Utilities after the processing tools: "history" finds History alone.
         assert_eq!(found(Locale::EnGb, "hist"), ["history"]);

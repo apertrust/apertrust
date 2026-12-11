@@ -518,7 +518,7 @@ fn revealing_collections_collapses_every_other_section_of_its_tab() {
 fn a_reveal_never_touches_other_tabs() {
     let mut shell = opened_on("adjust");
     shell.workspace.single_tool = false;
-    let open = ["temperature", "channelmixerrgb", "exposure"];
+    let open = ["white_balance", "colour_calibration", "exposure"];
     for tool in open {
         shell.set_section_open(tool, true);
     }
@@ -561,10 +561,10 @@ fn a_click_on_a_header_never_collapses_another_section() {
 fn a_reveal_turns_off_a_collapsed_tool_s_picker() {
     let mut shell = one_tool_at_a_time(false);
     shell.reveal("exposure", &egui::Context::default());
-    assert!(!shell.section_open(processing("temperature")));
+    assert!(!shell.section_open(processing("white_balance")));
     assert_eq!(
         shell.closed_picker(Some(SPOT_PICKER)),
-        Some(cursors::Ended::Closed("temperature".to_owned()))
+        Some(cursors::Ended::Closed("white_balance".to_owned()))
     );
     assert_eq!(shell.closed_picker(Some(SPOT_PICKER)), None);
     let exposure_picker = PhotoModeRef::Tool {

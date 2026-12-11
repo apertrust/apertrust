@@ -44,13 +44,13 @@ fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() 
     );
     let settings = |values: &Values| {
         let tool = &values.tools[0];
-        let row = tool.presets.iter().find(|p| p.preset == "settings");
+        let row = tool.presets.iter().find(|p| p.preset == "light_presets");
         // White balance's matches are its own options, `SETTINGS`'.
         let matching = row.unwrap().matching.as_deref();
         (
             matching.and_then(|m| white_balance::SETTINGS.iter().copied().find(|o| *o == m)),
-            control(values, "temperature", "preset").value.clone(),
-            control(values, "temperature", "preset").mark,
+            control(values, "white_balance", "light").value.clone(),
+            control(values, "white_balance", "light").mark,
         )
     };
     let preset = |option| {
@@ -68,27 +68,31 @@ fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() 
     );
 
     let events = driven.run([Command::SetControl {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: "red".to_owned(),
         value: ControlValue::Number(2.5),
         done: true,
     }]);
     assert_eq!(
         settings(values(&events)),
-        (Some("user"), preset("user"), Some(Mark::Kept))
+        (Some("custom"), preset("custom"), Some(Mark::Kept))
     );
     assert_eq!(written(&driven.writes()), [(sidecar.as_path(), true)]);
 
     // Camera reference writes the camera's D65 coefficients, which a follow write
     // would have turned into user modified.
     let events = driven.run([Command::ApplyPreset {
-        tool: "temperature".to_owned(),
-        preset: "settings".to_owned(),
-        option: "d65".to_owned(),
+        tool: "white_balance".to_owned(),
+        preset: "light_presets".to_owned(),
+        option: "calibration_reference".to_owned(),
     }]);
     assert_eq!(
         settings(values(&events)),
-        (Some("d65"), preset("d65"), Some(Mark::Kept))
+        (
+            Some("calibration_reference"),
+            preset("calibration_reference"),
+            Some(Mark::Kept)
+        )
     );
     driven.writes();
     remove(&path);
@@ -103,7 +107,7 @@ fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() 
         views.len() == 2 && views.iter().all(|c| !c.available),
         "{views:?}"
     );
-    assert!(control(values, "temperature", "red").available);
+    assert!(control(values, "white_balance", "red").available);
     driven.writes();
     remove(&path);
 }
@@ -120,50 +124,53 @@ fn white_balance_s_user_modified_writes_back_the_coefficients_the_session_rememb
     let mut driven = Driven::new(&[&WhiteBalance]);
     let opened = driven.open(&path);
     let as_shot =
-        ["red", "blue"].map(|id| control(values(&opened), "temperature", id).value.clone());
-    let user = ControlValue::Choice(SETTINGS.iter().position(|o| *o == "user").unwrap() as u32);
+        ["red", "blue"].map(|id| control(values(&opened), "white_balance", id).value.clone());
+    let user = ControlValue::Choice(SETTINGS.iter().position(|o| *o == "custom").unwrap() as u32);
     let settings = |values: &Values| {
         let row = values.tools[0]
             .presets
             .iter()
-            .find(|p| p.preset == "settings");
+            .find(|p| p.preset == "light_presets");
         row.unwrap().clone()
     };
-    assert!(settings(values(&opened)).available.contains(&"user"));
+    assert!(settings(values(&opened)).available.contains(&"custom"));
     let set = |id: &str, value: f32| Command::SetControl {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: id.to_owned(),
         value: ControlValue::Number(value),
         done: true,
     };
     let apply = |option: &str| Command::ApplyPreset {
-        tool: "temperature".to_owned(),
-        preset: "settings".to_owned(),
+        tool: "white_balance".to_owned(),
+        preset: "light_presets".to_owned(),
         option: option.to_owned(),
     };
     let coefficients = |events: &[Event]| {
-        ["red", "blue"].map(|id| control(values(events), "temperature", id).value.clone())
+        ["red", "blue"].map(|id| control(values(events), "white_balance", id).value.clone())
     };
     let number = ControlValue::Number;
 
     // A move, then as shot, then user modified: the move's coefficients back.
     driven.run([set("red", 2.5)]);
     driven.run([apply("as_shot")]);
-    let events = driven.run([apply("user")]);
+    let events = driven.run([apply("custom")]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(coefficients(&events), [number(2.5), as_shot[1].clone()]);
     assert_eq!(
-        control(values(&events), "temperature", "preset").value,
+        control(values(&events), "white_balance", "light").value,
         user
     );
-    assert_eq!(settings(values(&events)).matching.as_deref(), Some("user"));
+    assert_eq!(
+        settings(values(&events)).matching.as_deref(),
+        Some("custom")
+    );
 
     // Reopened with those coefficients, user modified gives them, the photo's own.
     driven.open(&scratch("white-balance-user-other"));
     driven.writes();
     driven.open(&path);
     driven.run([apply("as_shot")]);
-    let events = driven.run([apply("user")]);
+    let events = driven.run([apply("custom")]);
     assert_eq!(coefficients(&events), [number(2.5), as_shot[1].clone()]);
 
     // Undo past a move: the redraw sets the memory to what the edit holds then.
@@ -171,7 +178,7 @@ fn white_balance_s_user_modified_writes_back_the_coefficients_the_session_rememb
     let undone = driven.run([Command::Undo]);
     assert_eq!(coefficients(&undone), [number(2.5), as_shot[1].clone()]);
     driven.run([apply("as_shot")]);
-    let events = driven.run([apply("user")]);
+    let events = driven.run([apply("custom")]);
     assert_eq!(coefficients(&events), [number(2.5), as_shot[1].clone()]);
 
     // A refused `Step` and a cancelled gesture leave the memory as it was.
@@ -182,16 +189,16 @@ fn white_balance_s_user_modified_writes_back_the_coefficients_the_session_rememb
     }]);
     assert_eq!(failures(&refused).len(), 1, "{refused:?}");
     driven.run([Command::SetControl {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: "red".to_owned(),
         value: number(4.0),
         done: false,
     }]);
     driven.run([Command::CancelGesture {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
     }]);
     driven.run([apply("as_shot")]);
-    let events = driven.run([apply("user")]);
+    let events = driven.run([apply("custom")]);
     assert_eq!(coefficients(&events), [number(2.5), as_shot[1].clone()]);
     driven.writes();
     remove(&path);
@@ -206,22 +213,26 @@ fn a_reset_sets_white_balance_s_memory_to_what_it_leaves() {
     let path = scratch("white-balance-user-reset");
     let mut driven = Driven::new(&[&WhiteBalance]);
     let opened = driven.open(&path);
-    let red = |events: &[Event]| control(values(events), "temperature", "red").value.clone();
+    let red = |events: &[Event]| {
+        control(values(events), "white_balance", "red")
+            .value
+            .clone()
+    };
     let as_shot = red(&opened);
     let user = || Command::ApplyPreset {
-        tool: "temperature".to_owned(),
-        preset: "settings".to_owned(),
-        option: "user".to_owned(),
+        tool: "white_balance".to_owned(),
+        preset: "light_presets".to_owned(),
+        option: "custom".to_owned(),
     };
     let resets = [
         Command::ResetTool {
-            tool: "temperature".to_owned(),
+            tool: "white_balance".to_owned(),
         },
         Command::Reset,
     ];
     for reset in resets {
         driven.run([Command::SetControl {
-            tool: "temperature".to_owned(),
+            tool: "white_balance".to_owned(),
             control: "red".to_owned(),
             value: ControlValue::Number(2.5),
             done: true,
@@ -254,7 +265,7 @@ fn a_cancel_after_a_take_in_puts_back_the_memory_of_the_rebased_edit() {
     driven.open(&path);
     // A first change, so the file holds the history the newer one extends.
     let blue = |value: f32| Command::SetControl {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: "blue".to_owned(),
         value: ControlValue::Number(value),
         done: true,
@@ -289,7 +300,7 @@ fn a_cancel_after_a_take_in_puts_back_the_memory_of_the_rebased_edit() {
         done: true,
     }]);
     driven.run([Command::SetControl {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: "red".to_owned(),
         value: ControlValue::Number(3.0),
         done: false,
@@ -301,18 +312,18 @@ fn a_cancel_after_a_take_in_puts_back_the_memory_of_the_rebased_edit() {
 
     // The drag cancelled: the newer red, and user modified gives it back.
     let events = driven.run([Command::CancelGesture {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
     }]);
-    assert_eq!(control(values(&events), "temperature", "red").value, red);
+    assert_eq!(control(values(&events), "white_balance", "red").value, red);
     let apply = |option: &str| Command::ApplyPreset {
-        tool: "temperature".to_owned(),
-        preset: "settings".to_owned(),
+        tool: "white_balance".to_owned(),
+        preset: "light_presets".to_owned(),
         option: option.to_owned(),
     };
     driven.run([apply("as_shot")]);
-    let events = driven.run([apply("user")]);
+    let events = driven.run([apply("custom")]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(control(values(&events), "temperature", "red").value, red);
+    assert_eq!(control(values(&events), "white_balance", "red").value, red);
     driven.writes();
     remove(&path);
 }
@@ -754,11 +765,11 @@ fn a_cancelled_drag_of_white_balance_s_temperature_leaves_the_photo_untouched() 
     };
     let settings = |values: &Values| {
         let tool = &values.tools[0];
-        let row = tool.presets.iter().find(|p| p.preset == "settings");
+        let row = tool.presets.iter().find(|p| p.preset == "light_presets");
         let matching = row.unwrap().matching.as_deref();
         (
             matching.and_then(|m| white_balance::SETTINGS.iter().copied().find(|o| *o == m)),
-            control(values, "temperature", "preset").mark,
+            control(values, "white_balance", "light").mark,
         )
     };
     assert_eq!(settings(&before), (Some("as_shot"), None));
@@ -766,7 +777,7 @@ fn a_cancelled_drag_of_white_balance_s_temperature_leaves_the_photo_untouched() 
     let mut events = Vec::new();
     for step in [300.0, 600.0, 900.0] {
         events = driven.run([Command::SetControl {
-            tool: "temperature".to_owned(),
+            tool: "white_balance".to_owned(),
             control: "temperature".to_owned(),
             value: ControlValue::Number(temperature - step),
             done: false,
@@ -774,11 +785,11 @@ fn a_cancelled_drag_of_white_balance_s_temperature_leaves_the_photo_untouched() 
         assert!(failures(&events).is_empty(), "{events:?}");
     }
     let dragged = values(&events);
-    assert_eq!(settings(dragged), (Some("user"), Some(Mark::Kept)));
+    assert_eq!(settings(dragged), (Some("custom"), Some(Mark::Kept)));
     assert_eq!(coordinate(dragged, "tint"), coordinate(&before, "tint"));
 
     let events = driven.run([Command::CancelGesture {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
     }]);
     let through = driven.engine.applied;
     assert!(failures(&events).is_empty(), "{events:?}");

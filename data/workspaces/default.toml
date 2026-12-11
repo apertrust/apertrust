@@ -79,8 +79,8 @@ raw = ["scopes"]
 [order]
 photos = ["collections", "metadata", "styles", "export"]
 adjust = [
-    "temperature",
-    "channelmixerrgb",
+    "white_balance",
+    "colour_calibration",
     "exposure",
     "tones",
     "agx",

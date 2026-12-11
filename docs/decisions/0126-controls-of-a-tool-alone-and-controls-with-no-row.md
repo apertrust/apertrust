@@ -2,7 +2,7 @@
 
 ## Context
 
-A tool's controls are what an edit stores, and its binding turns them into operation parameters ([0028](0028-tools-bound-to-operations.md)); `ProcessingDefinition::check` refuses a control shown in no row, but for one a view covers or a placed preset row writes, as White balance's `preset` ([0027](0027-both-of-darktables-white-balances.md)).
+A tool's controls are what an edit stores, and its binding turns them into operation parameters ([0028](0028-tools-bound-to-operations.md)); `ProcessingDefinition::check` refuses a control shown in no row, but for one a view covers or a placed preset row writes, as White balance's `light` ([0027](0027-both-of-darktables-white-balances.md)).
 
 darktable's rotate and perspective keeps in its params values the render never reads: the automatic crop's mode, the lines drawn on the photo (`last_drawn_lines`, `last_drawn_lines_count`) and the quad (`last_quad_lines`). It also stores the crop's four margins, which the render reads but no widget shows: `gui_changed` writes them through the crop fit on every change, a failed fit setting the crop mode off, and the crop drag moves them ([docs/ports/ashift.md](../ports/ashift.md#the-automatic-crop)). How does a tool hold such values?
 
