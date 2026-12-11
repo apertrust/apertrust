@@ -19,7 +19,8 @@
 //! `apertrust.ico`, the Linux hicolor tree named after the app id, the Android adaptive
 //! icon's foreground at each screen density, and the mark's PNGs; the same files again for
 //! Apertrust Nightly, from the `apertrust-nightly-*` SVGs and named after its id; and the
-//! `.apxmp` edit's document icon on Windows, `apertrust-apxmp.ico`.
+//! `.apxmp` edit's document icon on Windows, `apertrust-apxmp.ico`, and the badge that
+//! macOS draws on the edit's document page, an icon set of an asset catalog.
 //! Each icon at 32 px and below is drawn from its `-small` SVG, the mark's simplified
 //! drawing, but the edit's at 16, 20 and 24 px, each drawn from its own SVG (`-16`,
 //! `-20`, `-24`) on that size's pixel grid.
@@ -89,6 +90,10 @@ const ANDROID: [(&str, u32); 5] = [
 const MARK: [u32; 3] = [256, 512, 1024];
 /// The largest size, in pixels, drawn from an icon's `-small` SVG.
 const SMALL: u32 = 32;
+/// The edit's badge on macOS, an icon set of an asset catalog that `tools/package.sh`
+/// compiles (`UTTypeIconBadgeName` in `packaging/macos/Info.plist`), in the folder of the
+/// catalog that holds its `Contents.json`. Apertrust Nightly's bundle names the same one.
+const EDIT_BADGE: &str = "png/macos/Assets.xcassets/EditBadge.iconset";
 /// The sizes of the edit's Windows icon drawn on their own pixel grids, each from its
 /// `-<size>` SVG.
 const PIXEL_GRID: [u32; 3] = [16, 20, 24];
@@ -120,6 +125,21 @@ fn main() {
         ico.push((size, png));
     }
     write(&icons.join("apertrust-apxmp.ico"), &ico_file(&ico));
+
+    // The edit's badge on macOS, which draws the page and the word itself: the mark alone,
+    // transparent, at each size of an icon set.
+    let badge = drawing(&icons, "apertrust-apxmp-macos-badge");
+    for (size, _, _) in MACOS {
+        let folder = icons.join(EDIT_BADGE);
+        write(
+            &folder.join(format!("icon_{size}x{size}.png")),
+            &at(&badge, size),
+        );
+        write(
+            &folder.join(format!("icon_{size}x{size}@2x.png")),
+            &at(&badge, size * 2),
+        );
+    }
 
     let mark = svg("apertrust-mark.svg");
     let ratio = mark.size().width() / mark.size().height();

@@ -18,8 +18,10 @@
 
 	Apertrust's own type, its edit beside a photo (IMG.ARW.apxmp), is exported as
 	org.apertrust.edit, an XML file, and Apertrust its owner, so a double-click opens the
-	photo. Its icon is the system's document page with the word APXMP on it
-	(UTTypeIconText), which macOS draws once the bundle is signed, as tools/package.sh
+	photo. Its icon is the system's document page with the mark on it (UTTypeIconBadgeName,
+	the icon set EditBadge in the asset catalog tools/package.sh compiles into
+	Contents/Resources/Assets.car, the same in Apertrust Nightly) and the word APXMP under
+	it (UTTypeIconText), which macOS draws once the bundle is signed, as tools/package.sh
 	signs it. Apertrust Nightly's rank is Alternate (packaging/nightly-identity.txt).
 -->
 <plist version="1.0">
@@ -130,6 +132,8 @@
 			</array>
 			<key>UTTypeIcons</key>
 			<dict>
+				<key>UTTypeIconBadgeName</key>
+				<string>EditBadge</string>
 				<key>UTTypeIconText</key>
 				<string>APXMP</string>
 			</dict>

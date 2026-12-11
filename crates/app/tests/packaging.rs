@@ -34,6 +34,8 @@ const APP_ID: &str = "org.apertrust.Apertrust";
 
 /// The edit's type on macOS, which the bundle exports.
 const EDIT_TYPE: &str = "org.apertrust.edit";
+/// The icon set of the edit's badge on macOS, named in `UTTypeIconBadgeName`.
+const EDIT_BADGE: &str = "EditBadge";
 /// The edit's ProgID on Windows, Apertrust's, and Apertrust Nightly's.
 const EDIT_PROGID: &str = "Apertrust.Edit";
 const NIGHTLY_EDIT_PROGID: &str = "Apertrust.Nightly.Edit";
@@ -241,9 +243,10 @@ fn documents(plist: &str) -> Vec<&str> {
 }
 
 /// The bundle owns the edit's type, which it exports: an XML file named `.apxmp`, whose
-/// icon is the system's document page with the word APXMP, no file or badge of ours.
+/// icon is the system's document page with the mark on it, the badge `EditBadge` of an
+/// asset catalog, and the word APXMP under it; no icon file of ours.
 #[test]
-fn the_bundle_owns_the_edit_and_draws_it_as_text() {
+fn the_bundle_owns_the_edit_and_draws_it_on_the_systems_page() {
     let plist = read("packaging/macos/Info.plist");
     let edit = between(documents(&plist)[1], "<string>", "</string>");
     assert_eq!(edit, ["Apertrust edit", "Editor", "Owner", EDIT_TYPE]);
@@ -261,6 +264,7 @@ fn the_bundle_owns_the_edit_and_draws_it_as_text() {
             "UTTypeDescription",
             "UTTypeConformsTo",
             "UTTypeIcons",
+            "UTTypeIconBadgeName",
             "UTTypeIconText",
             "UTTypeTagSpecification",
             "public.filename-extension"
@@ -274,16 +278,42 @@ fn the_bundle_owns_the_edit_and_draws_it_as_text() {
             "Apertrust edit",
             "public.xml",
             "public.data",
+            EDIT_BADGE,
             "APXMP",
             "apxmp"
         ]
     );
-    for icon in ["IconFile", "IconName", "Badge"] {
+    for icon in [
+        "UTTypeIconFile",
+        "UTTypeIconName",
+        "UTTypeIconBackgroundName",
+    ] {
         assert!(
             !plist.contains(icon),
-            "{icon}: the system draws the edit's icon"
+            "{icon}: the system draws the edit's page"
         );
     }
+}
+
+/// The badge's icon set, in the asset catalog `tools/package.sh` compiles, names and holds
+/// every size of an icon set, and the same badge serves Apertrust Nightly's bundle.
+#[test]
+fn the_edit_badge_is_an_icon_set_with_every_size() {
+    let catalog = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("assets/icons/png/macos/Assets.xcassets")
+        .join(format!("{EDIT_BADGE}.iconset"));
+    let contents = fs::read_to_string(catalog.join("Contents.json")).expect("Contents.json");
+    for size in [16, 32, 128, 256, 512] {
+        for file in [
+            format!("icon_{size}x{size}.png"),
+            format!("icon_{size}x{size}@2x.png"),
+        ] {
+            assert!(contents.contains(&format!("\"{file}\"")), "{file} named");
+            assert!(catalog.join(&file).is_file(), "{file} in the set");
+        }
+    }
+    let nightly = as_nightly("packaging/macos/Info.plist");
+    assert!(nightly.contains(&format!("<string>{EDIT_BADGE}</string>")));
 }
 
 #[test]
