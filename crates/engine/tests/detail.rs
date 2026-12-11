@@ -36,6 +36,7 @@ use apertrust_engine::pipeline::{
 };
 use apertrust_operations::{bilat, bloom, colorequal, crop, hazeremoval, soften, toneequal, tones};
 use apertrust_plugin::{Format, ImageDesc, Operation, ParamValues, Value};
+use common::CAMERA_REFERENCE;
 use common::fingerprint::{fnv, keys_before_geometry, structure};
 use common::raw::Raw;
 
@@ -202,7 +203,7 @@ impl Scene for Raw {
         let (source, key) = fitted.detail_source().expect("the viewport's source, held");
         let instances = &pipeline::detail_instances(instances, fitted.plan());
         let pipe = Pipe::Detail { region, scale };
-        let image = self.image();
+        let image = pipeline::detail_image(&self.image(), fitted.plan());
         let planned = pipeline::plan(instances, &image, source.desc(), pipe, limits)?;
         let (plan, rounds) = results.plan(
             planned,
@@ -603,7 +604,7 @@ fn a_rounds_tiles_take_what_the_fitted_pipeline_leaves_first() {
         let fitted = scene.fitted(&gpu, &instances);
         let (source, key) = fitted.detail_source().expect("demosaic's image");
         let after = pipeline::detail_instances(&instances, fitted.plan());
-        let image = scene.image();
+        let image = pipeline::detail_image(&scene.image(), fitted.plan());
         let pipe = Pipe::Detail {
             region: [10, 10, 40, 30],
             scale: 1.0,
@@ -1763,7 +1764,7 @@ fn a_tiled_viewports_white_balance_change_runs_the_raw_stage_once() {
     let region = [64, 64, 128, 96];
     let fitted = tiled_fitted(&small, &scene, &scene.with(&[]));
     let detail = tiled_detail(&small, &scene, &fitted, None, &scene.with(&[]), region);
-    let red = scene.with(&[("temperature", "red", 2.2)]);
+    let red = scene.with(&[("temperature", "preset", CAMERA_REFERENCE)]);
     let limits = Limits::of(&small);
     let plan = pipeline::plan(&red, &scene.image(), scene.sensor(), VIEWPORT, &limits).unwrap();
     let mut fitted = pollster::block_on(fitted.update(&small, plan)).unwrap();

@@ -193,18 +193,6 @@ fn input_profile(name: &str, image: &ImageContext) -> Result<Mat3d, NotPorted> {
     }
 }
 
-/// darktable's late correction: the camera's D65 multipliers over its as-shot ones,
-/// `chr->D65coeffs / chr->as_shot`, as temperature's `reload_defaults` finds them.
-fn late_correction(image: &ImageContext) -> [f32; 3] {
-    let Some(camera) = &image.camera else {
-        return [1.0; 3];
-    };
-    let Some(matrix) = &camera.xyz_to_camera else {
-        return [1.0; 3];
-    };
-    apertrust_color::late_correction(camera.white_balance.as_deref(), matrix)
-}
-
 impl Operation for Colorin {
     fn manifest(&self) -> &'static Manifest {
         &MANIFEST
@@ -265,13 +253,14 @@ impl Operation for Colorin {
         };
         // darktable `process_cmatrix`: blue mapping only on a raw that is not monochrome.
         let blue_mapping = params.flag("blue_mapping") && matrix_correction_supported(image);
-        // darktable's `process` takes the late correction for every input profile but
-        // Lab; its blue-mapping path, `_process_cmatrix_bm`, leaves it out of the pixels.
-        let correction = if input.late_correction {
-            late_correction(image)
-        } else {
-            [1.0; 3]
-        };
+        // darktable's `process` completes the late correction for every input profile
+        // but Lab, from the coefficients temperature applied to the camera's D65 ones,
+        // where temperature ran and asks for it (`dt_dev_wb_late_correction`, darktable's
+        // master at the commit decision 27 names); its blue-mapping path,
+        // `_process_cmatrix_bm`, leaves it out of the pixels.
+        let white_balance = &image.applied_white_balance;
+        let corrected = white_balance.completes_late_correction();
+        let correction = white_balance.late_correction_ratios();
         let applied = if blue_mapping { [1.0; 3] } else { correction };
         // `ColorinParams` in the kernel.
         let mut bytes = Vec::with_capacity(128);
@@ -287,14 +276,13 @@ impl Operation for Colorin {
             bytes.extend_from_slice(&u32::from(flag).to_le_bytes());
         }
         let mut prepared = Prepared::per_pixel(input, bytes, Vec::new());
-        // darktable `process`: after the correction, the image is at the camera's D65
-        // reference, and its saturation level moves with it, whether or not the pixels
-        // took it, as on its blue-mapping path.
-        if input.late_correction {
+        // darktable `process`: after the correction, the image carries the camera's D65
+        // coefficients, and its saturation level moves with it, whether or not the
+        // pixels took it, as on its blue-mapping path.
+        if corrected {
             let output = &mut prepared.output;
             output.maximum = [0, 1, 2].map(|c| input.maximum[c] * correction[c]);
-            output.white_balance = [0, 1, 2].map(|c| input.white_balance[c] * correction[c]);
-            output.late_correction = false;
+            output.white_balance = white_balance.d65.map(|d65| d65 as f32);
         }
         Ok(prepared)
     }

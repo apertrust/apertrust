@@ -73,6 +73,7 @@ fn as_param(value: &ControlValue) -> Value {
     match value {
         ControlValue::Number(value) => Value::Float(*value),
         ControlValue::Choice(index) => Value::Choice(*index),
+        ControlValue::Bool(on) => Value::Bool(*on),
         other => panic!("{other:?}"),
     }
 }
@@ -119,11 +120,13 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                     choices,
                 },
             ) if control.id == "preset" => {
-                // Settings' five are the operation's, and every camera preset is its
-                // `camera`, one option after them.
-                let own = SETTINGS.len();
-                assert_eq!((&options[..own], default), (&choices[..own], its));
-                assert_eq!(&choices[own..], ["camera"]);
+                // The operation's but `camera`, then version 1's "as shot to reference",
+                // which the migration turns into as shot with the late correction; every
+                // camera preset is the operation's `camera`, its last option, after them.
+                let own = PRESETS.len();
+                assert_eq!((&options[..own - 1], default), (&choices[..own - 1], its));
+                assert_eq!(options[own - 1], "d65_late");
+                assert_eq!(&choices[own - 1..], ["camera"]);
                 assert_eq!(options[own..], CAMERA_PRESETS);
             }
             (
@@ -135,6 +138,9 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                     choices,
                 },
             ) => assert_eq!((options, default), (choices, its), "{}", control.id),
+            (ControlKind::Bool { default }, apertrust_plugin::Kind::Bool { default: its }) => {
+                assert_eq!(default, its, "{}", control.id)
+            }
             other => panic!("{}: {other:?}", control.id),
         }
     }
@@ -201,6 +207,8 @@ fn each_control_off_its_default_sets_its_parameter_alone() {
         ("green", ControlValue::Number(1.1)),
         ("blue", ControlValue::Number(0.5)),
         ("preset", ControlValue::Choice(USER)),
+        // The sample photo has a colour matrix, so the late correction is on by default.
+        ("late_correction", ControlValue::Bool(false)),
     ] {
         assert_eq!(
             bind(&[(control, value.clone())], &image),
@@ -219,26 +227,34 @@ fn it_owns_every_parameter_of_the_operation() {
     assert_eq!(owned.len(), operation().schema().params.len());
 }
 
-/// Settings' label compares with what the options and the defaults write, the as-shot
-/// coefficients held to the range, as darktable compares the parameters with the
-/// `as_shot` it wrote: a camera recording a red of 9 reads as shot to reference at its
-/// defaults, its red written as 8.
+/// Settings' label is the mode, as darktable's master's `gui_update` names it, whatever
+/// the coefficients: as shot and camera reference their own, which apply the photo's own
+/// coefficients, every other mode user modified. The as-shot coefficients are held to the
+/// range: a camera recording a red of 9 reads as shot at its defaults, its red written
+/// as 8.
 #[test]
-fn the_label_reads_the_coefficients_as_written() {
+fn the_label_is_the_mode() {
     let mut image = crate::testing::image();
     image.camera.as_mut().unwrap().white_balance = Some(vec![9.0, 1.0, 1.5]);
     let defaults = WhiteBalance.defaults(&image);
     assert_eq!(defaults.get("red"), Some(&ControlValue::Number(8.0)));
-    assert_eq!(
-        WhiteBalance
-            .matching(SETTINGS_ROW, &defaults, &image)
-            .as_deref(),
-        Some("d65_late")
-    );
+    let label = |values: &Controls| WhiteBalance.matching(SETTINGS_ROW, values, &image);
+    assert_eq!(label(&defaults).as_deref(), Some("as_shot"));
     let as_shot = WhiteBalance
         .preset(SETTINGS_ROW, "as_shot", &image)
         .unwrap();
     assert_eq!(as_shot.get("red"), Some(&ControlValue::Number(8.0)));
+    for (preset, coefficients, expected) in [
+        (USER, defaults.number("red"), "user"),
+        (AS_SHOT, 2.5, "as_shot"),
+        (D65, 2.5, "d65"),
+        (USER, 2.5, "user"),
+    ] {
+        let mut values = defaults.clone();
+        values.set("preset", ControlValue::Choice(preset));
+        values.set("red", ControlValue::Number(coefficients));
+        assert_eq!(label(&values).as_deref(), Some(expected), "{preset}");
+    }
 }
 
 /// darktable's picker, `dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL,
@@ -399,11 +415,11 @@ fn settings_reads_from_image_area_while_preset_holds_it_whatever_the_coefficient
     );
 }
 
-/// Redrawn, from image area becomes what the coefficients match: user modified for a
-/// picked balance, as shot for the as-shot coefficients, camera reference for the D65
-/// ones; any other setting is left as it is.
+/// Redrawn, from image area becomes user modified, as darktable's master's `gui_update`
+/// writes it, whatever the coefficients, the as-shot and D65 ones too; any other setting
+/// is left as it is.
 #[test]
-fn redrawn_from_image_area_becomes_what_the_coefficients_match() {
+fn redrawn_from_image_area_becomes_user_modified() {
     let image = crate::testing::image();
     let preset = |values: &Controls| WhiteBalance.redrawn(values, &image);
     let only = |option: u32| {
@@ -414,7 +430,7 @@ fn redrawn_from_image_area_becomes_what_the_coefficients_match() {
     assert_eq!(preset(&picked_values(&image, [0.2, 0.4, 0.3])), only(USER));
     let mut as_shot = WhiteBalance.defaults(&image);
     as_shot.set("preset", ControlValue::Choice(SPOT));
-    assert_eq!(preset(&as_shot), only(AS_SHOT));
+    assert_eq!(preset(&as_shot), only(USER));
     let mut daylight = as_shot.clone();
     for (control, value) in WhiteBalance
         .preset(SETTINGS_ROW, "d65", &image)
@@ -425,8 +441,8 @@ fn redrawn_from_image_area_becomes_what_the_coefficients_match() {
             daylight.set(control, value.clone());
         }
     }
-    assert_eq!(preset(&daylight), only(D65));
-    for setting in [AS_SHOT, USER, D65, D65_LATE] {
+    assert_eq!(preset(&daylight), only(USER));
+    for setting in [AS_SHOT, USER, D65] {
         let mut values = picked_values(&image, [0.2, 0.4, 0.3]);
         values.set("preset", ControlValue::Choice(setting));
         assert!(preset(&values).is_empty(), "{setting}");
@@ -444,7 +460,7 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
     let defaults = WhiteBalance.defaults(&image);
     let opened = WhiteBalance.remember(Moment::Opened, &Controls::new(), &defaults, &image);
     assert_eq!(opened, four(&defaults, false));
-    // Redrawn at the defaults, as shot to reference: not set, so left.
+    // Redrawn at the defaults, as shot: not set, so left.
     let redrawn = WhiteBalance.remember(Moment::Redrawn, &opened, &defaults, &image);
     assert_eq!(redrawn, opened);
     // Red moved: the four, set.
@@ -477,8 +493,13 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
         assert_eq!(recalled.get(control), moved.get(control), "{control}");
     }
     assert_eq!(recalled.get("preset"), Some(&ControlValue::Choice(USER)));
+    // With the late correction, as as shot writes it on a photo with a colour matrix.
+    assert_eq!(
+        recalled.get("late_correction"),
+        Some(&ControlValue::Bool(true))
+    );
     assert_eq!(recalled.get(SET), None);
-    for option in ["as_shot", "spot", "d65", "d65_late"] {
+    for option in ["as_shot", "spot", "d65"] {
         assert_eq!(
             WhiteBalance.recall(SETTINGS_ROW, option, &set, &image),
             None
@@ -670,8 +691,8 @@ fn temperature_and_tint_note_the_as_shot_value() {
 
 /// Each camera preset's id is its name with each run of characters other than a to z and
 /// 0 to 9 made one underscore, none at the ends, a kelvin preset `kelvin_` and its number
-/// (`CAMERA_PRESETS`), and each is one option of `preset` after Settings' five, in the
-/// names' order.
+/// (`CAMERA_PRESETS`), and each is one option of `preset` after the tool's own six, in
+/// the names' order.
 #[test]
 fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
     for (name, id) in CAMERA_PRESET_NAMES.iter().zip(CAMERA_PRESETS) {
@@ -688,6 +709,50 @@ fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
     let ControlKind::Choice { options, .. } = DEFINITION.control("preset").unwrap().kind else {
         panic!("preset is a choice");
     };
-    assert_eq!(options[..SETTINGS.len()], SETTINGS);
-    assert_eq!(options[SETTINGS.len()..], CAMERA_PRESETS);
+    assert_eq!(options[..PRESETS.len()], PRESETS);
+    assert_eq!(options[PRESETS.len()..], CAMERA_PRESETS);
+}
+
+/// Version 1's settings migrate as darktable's `legacy_params` from version 4 does, as
+/// the operation's `from_version_4` restates it: "as shot to reference", read by its id,
+/// as shot with the late correction; every other setting kept, without it; an edit that
+/// wrote none left to the photo's defaults.
+#[test]
+fn version_1_migrates_as_darktable_s_legacy_params() {
+    let control = DEFINITION.control("preset").unwrap();
+    for (v1, id) in ["as_shot", "spot", "user", "d65", "d65_late"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut values = ToolValues::new();
+        values.set("preset", control.parse(id).unwrap());
+        values.set("red", ControlValue::Number(2.5));
+        let migrated = WhiteBalance.migrate(1, values);
+        let (v5, late) = apertrust_operations::temperature::from_version_4(v1 as i32);
+        let index = (apertrust_operations::temperature::DARKTABLE_PRESETS.iter())
+            .position(|value| *value == v5)
+            .unwrap();
+        assert_eq!(migrated.choice("preset"), Some(index as u32), "{id}");
+        assert_eq!(migrated.flag("late_correction"), Some(late), "{id}");
+        assert_eq!(migrated.number("red"), Some(2.5), "{id}");
+        // Version 4's value, as an older edit might write it, the same.
+        assert_eq!(from_version_4(v1 as u32), (index as u32, late), "{id}");
+    }
+    // A camera preset, by its id after the tool's own options: darktable's camera presets
+    // one lower at version 5, kept without the late correction.
+    let (id, v4) = (CAMERA_PRESETS[3], 6 + 3);
+    let mut values = ToolValues::new();
+    values.set("preset", control.parse(id).unwrap());
+    let migrated = WhiteBalance.migrate(1, values);
+    assert_eq!(migrated.choice("preset"), Some(camera_presets::value(3)));
+    assert_eq!(migrated.flag("late_correction"), Some(false));
+    let (v5, late) = apertrust_operations::temperature::from_version_4(v4);
+    assert_eq!((v5, late), (5 + 3, false));
+    let mut untouched = ToolValues::new();
+    untouched.set("red", ControlValue::Number(2.5));
+    assert_eq!(WhiteBalance.migrate(1, untouched.clone()), untouched);
+    // Version 2's are as they are.
+    let mut user = ToolValues::new();
+    user.set("preset", ControlValue::Choice(USER));
+    assert_eq!(WhiteBalance.migrate(2, user.clone()), user);
 }

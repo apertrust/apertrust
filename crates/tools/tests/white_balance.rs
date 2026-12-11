@@ -147,6 +147,7 @@ fn as_param(value: &ControlValue) -> Value {
     match value {
         ControlValue::Number(value) => Value::Float(*value),
         ControlValue::Choice(index) => Value::Choice(*index),
+        ControlValue::Bool(on) => Value::Bool(*on),
         other => panic!("no White balance control holds {other:?}"),
     }
 }
@@ -221,25 +222,17 @@ fn moves() -> Vec<(&'static str, ControlValue)> {
     ]
 }
 
-/// W1 as far as it holds. Each control moved as the session moves it changes the frame,
-/// and each Settings option but as shot to reference, which the defaults hold; each
-/// renders as no edit once the tool is reset, and each option once the controls it
-/// wrote are reset, control by control. A coefficient, temperature or tint reset control
-/// by control leaves its follow write, `preset` user modified, so the photo renders as
-/// shot, darktable's own state then (its `gui_update` names the as-shot coefficients as
-/// shot), the frame Settings' as shot gives.
+/// W1: each control moved as the session moves it changes the frame, and Settings'
+/// camera reference; as shot, which the defaults hold, does not. Each renders as no edit
+/// once the tool is reset, and once the controls it wrote are reset, control by control:
+/// a coefficient, temperature or tint reset that way leaves its follow write, `preset`
+/// user modified with the as-shot coefficients and the late correction it kept, which
+/// darktable's master renders as the defaults.
 #[test]
-fn w1_a_control_moved_and_reset_renders_as_no_edit_or_as_shot() {
+fn w1_a_control_moved_and_reset_renders_as_no_edit() {
     let mut bench = bench();
     let image = bench.image.clone();
     let none = bench.edit(&Edit::default(), Frame);
-    let mut as_shot = Edit::default();
-    apply(&mut as_shot, "as_shot", &image);
-    let as_shot = bench.edit(&as_shot, Frame);
-    assert_ne!(
-        none.pixels, as_shot.pixels,
-        "as shot keeps no late correction"
-    );
     for (control, value) in moves() {
         let (mut edit, mut held) = (Edit::default(), Held::default());
         set(&mut edit, &mut held, control, value, &image);
@@ -255,17 +248,13 @@ fn w1_a_control_moved_and_reset_renders_as_no_edit_or_as_shot() {
             coefficients(&WhiteBalance.defaults(&image))
         );
         assert_eq!(left.get("preset"), Some(&setting("user")), "{control}");
-        assert!(exact(&as_shot, &bench.edit(&edit, Frame)), "{control}");
+        assert!(exact(&none, &bench.edit(&edit, Frame)), "{control}");
     }
-    for option in ["as_shot", "d65", "d65_late"] {
+    for option in ["as_shot", "d65"] {
         let mut edit = Edit::default();
         apply(&mut edit, option, &image);
         let moved = bench.edit(&edit, Frame);
-        assert_eq!(
-            none.pixels == moved.pixels,
-            option == "d65_late",
-            "{option}"
-        );
+        assert_eq!(none.pixels == moved.pixels, option == "as_shot", "{option}");
         let mut held = Held::default();
         let row = WhiteBalance.definition().preset(SETTINGS_ROW).unwrap();
         for control in row.controls {
@@ -572,10 +561,10 @@ fn w4_the_x_t50_s_as_shot_reads_as_darktable_s_panel() {
 
 // W5: Settings.
 
-/// W5 on `image`: each option writes darktable's values and reads back; a moved
-/// coefficient reads user modified; from image area is never given, an option that turns
-/// the picker on; user modified writes back the memory the session keeps, darktable's
-/// `mod_coeff`.
+/// W5 on `image`: each option writes darktable's values and reads back; the label is the
+/// mode, as darktable's master's `gui_update` names it; from image area is never given,
+/// an option that turns the picker on; user modified writes back the memory the session
+/// keeps, darktable's `mod_coeff`.
 fn w5_holds(image: &ImageContext) {
     let camera = image.camera.as_ref().unwrap();
     let as_shot = coefficients(&WhiteBalance.defaults(image));
@@ -583,17 +572,21 @@ fn w5_holds(image: &ImageContext) {
     let daylight = camera.xyz_to_camera.map_or([1.0; 3], |matrix| {
         apertrust_color::daylight_multipliers(&matrix).map(|v| v as f32)
     });
-    let fourth = WhiteBalance.defaults(image).get("various").cloned();
-    for (option, expected, various) in [
-        ("as_shot", as_shot, fourth.clone()),
-        ("d65", daylight, Some(number(1.0))),
-        ("d65_late", as_shot, fourth),
+    let defaults = WhiteBalance.defaults(image);
+    let fourth = defaults.get("various").cloned();
+    // The late correction as shot writes, on where the camera has a colour matrix.
+    let late = Some(ControlValue::Bool(camera.xyz_to_camera.is_some()));
+    assert_eq!(defaults.get("late_correction").cloned(), late);
+    for (option, expected, various, late) in [
+        ("as_shot", as_shot, fourth, late.clone()),
+        ("d65", daylight, Some(number(1.0)), None),
     ] {
         let values = WhiteBalance.preset(SETTINGS_ROW, option, image).unwrap();
         assert_eq!(coefficients(&values), expected, "{option}");
         // All four, as `_temp_params_from_array` writes them.
         assert_eq!(values.get("various").cloned(), various, "{option}");
         assert_eq!(values.get("preset"), Some(&setting(option)), "{option}");
+        assert_eq!(values.get("late_correction").cloned(), late, "{option}");
         let mut every = WhiteBalance.defaults(image);
         for (control, value) in values.iter() {
             every.set(control, value.clone());
@@ -610,8 +603,8 @@ fn w5_holds(image: &ImageContext) {
     assert_eq!(row.pickers, [("spot", "spot")]);
     assert!(WhiteBalance.definition().picker("spot").is_some());
     // User modified writes the session's memory back, darktable's `mod_coeff`: as the photo
-    // opens, the defaults' four coefficients; after a move, the four it leaves.
-    let defaults = WhiteBalance.defaults(image);
+    // opens, the defaults' four coefficients; after a move, the four it leaves; with the
+    // late correction as as shot writes it.
     let opened = WhiteBalance.remember(Moment::Opened, &Controls::new(), &defaults, image);
     let user = WhiteBalance
         .recall(SETTINGS_ROW, "user", &opened, image)
@@ -619,6 +612,7 @@ fn w5_holds(image: &ImageContext) {
     assert_eq!(coefficients(&user), coefficients(&defaults));
     assert_eq!(user.get("various"), defaults.get("various"));
     assert_eq!(user.get("preset"), Some(&setting("user")));
+    assert_eq!(user.get("late_correction").cloned(), late);
     let mut moved = defaults.clone();
     moved.set("blue", number(coefficients(&defaults)[2] + 0.25));
     let remembered = WhiteBalance.remember(Moment::Moved("blue"), &opened, &moved, image);
@@ -626,34 +620,16 @@ fn w5_holds(image: &ImageContext) {
         .recall(SETTINGS_ROW, "user", &remembered, image)
         .unwrap();
     assert_eq!(coefficients(&user), coefficients(&moved));
-    let defaults = WhiteBalance.defaults(image);
-    let untouched = if camera.xyz_to_camera.is_some() {
-        "d65_late"
-    } else {
-        "as_shot"
-    };
-    assert_eq!(
-        WhiteBalance
-            .matching(SETTINGS_ROW, &defaults, image)
-            .as_deref(),
-        Some(untouched)
-    );
+    // The label is the mode, whatever the coefficients: as shot at the defaults and with
+    // red moved, user modified once `preset` says so, at the as-shot coefficients too.
+    let label = |values: &Controls| WhiteBalance.matching(SETTINGS_ROW, values, image);
+    assert_eq!(label(&defaults).as_deref(), Some("as_shot"));
     let mut moved = defaults.clone();
     moved.set("red", number(as_shot[0] + 0.01));
-    assert_eq!(
-        WhiteBalance
-            .matching(SETTINGS_ROW, &moved, image)
-            .as_deref(),
-        Some("user")
-    );
-    // Within darktable's 1e-5 the as-shot coefficients still read as such.
-    moved.set("red", number(as_shot[0] + 5e-6));
-    assert_eq!(
-        WhiteBalance
-            .matching(SETTINGS_ROW, &moved, image)
-            .as_deref(),
-        Some(untouched)
-    );
+    assert_eq!(label(&moved).as_deref(), Some("as_shot"));
+    let mut user = defaults.clone();
+    user.set("preset", setting("user"));
+    assert_eq!(label(&user).as_deref(), Some("user"));
 }
 
 #[test]
@@ -668,9 +644,9 @@ fn w5_settings_writes_darktable_s_values_and_names_them() {
 
 // W6: follow writes.
 
-/// W6: a coefficient, temperature and tint, each moved from as shot to reference, write
-/// `preset` user modified, kept, in the same change, so the operation renders no late
-/// correction. The session's own test is
+/// W6: a coefficient, temperature and tint, each moved from as shot, write `preset`
+/// user modified, kept, in the same change, the late correction left as it was. The
+/// session's own test is
 /// `a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none` in
 /// `crates/engine/src/session/tests/gestures.rs`.
 #[test]
@@ -691,28 +667,29 @@ fn w6_a_coefficient_temperature_or_tint_writes_user_modified() {
             Some(Value::Choice(2)),
             "{control}"
         );
+        assert_eq!(values.get("late_correction"), None, "{control}");
     }
 }
 
 /// W6: `preset` set or reset by itself writes the coefficients Settings' option writes, as
-/// darktable's `_preset_tune_callback` does, so no command reaches the late correction
-/// with other coefficients: after each step of each sequence set as the session sets it,
-/// red at 2.1 then as shot to reference first, on each camera with its matrix and
-/// without, the operation's parameters hold as shot to reference only with the as-shot
-/// coefficients.
+/// darktable's `_preset_tune_callback` does, so the stored coefficients are the ones as
+/// shot and camera reference apply: after each step of each sequence set as the session
+/// sets it, red at 2.1 then as shot first, on each camera with its matrix and without,
+/// the operation's parameters hold as shot only with the as-shot coefficients and the
+/// late correction as shot writes, and camera reference only with the D65 ones.
 #[test]
-fn w6_as_shot_to_reference_holds_only_the_as_shot_coefficients() {
-    let (d65_late, d65) = (Some(setting("d65_late")), Some(setting("d65")));
+fn w6_as_shot_and_camera_reference_hold_their_own_coefficients() {
+    let (as_shot, d65) = (Some(setting("as_shot")), Some(setting("d65")));
     let sequences: [&[(&str, Option<ControlValue>)]; 6] = [
-        &[("red", Some(number(2.1))), ("preset", d65_late.clone())],
+        &[("red", Some(number(2.1))), ("preset", as_shot.clone())],
         &[("blue", Some(number(0.9))), ("preset", None)],
         &[
             ("temperature", Some(number(3500.0))),
-            ("preset", d65_late.clone()),
+            ("preset", as_shot.clone()),
         ],
-        &[("preset", d65.clone()), ("preset", d65_late.clone())],
+        &[("preset", d65.clone()), ("preset", as_shot.clone())],
         &[("preset", d65), ("preset", None)],
-        &[("preset", d65_late), ("tint", Some(number(-18.0)))],
+        &[("preset", as_shot), ("tint", Some(number(-18.0)))],
     ];
     let mut images = cameras();
     images.extend(cameras().into_iter().map(|mut image| {
@@ -720,8 +697,15 @@ fn w6_as_shot_to_reference_holds_only_the_as_shot_coefficients() {
         image
     }));
     for image in images {
-        let as_shot = WhiteBalance.preset(SETTINGS_ROW, "as_shot", &image);
-        let as_shot = coefficients(&as_shot.unwrap()).map(Value::Float);
+        let own = |option| {
+            let values = WhiteBalance.preset(SETTINGS_ROW, option, &image).unwrap();
+            (
+                coefficients(&values).map(Value::Float),
+                values.get("late_correction").map(as_param),
+            )
+        };
+        let (as_shot, late) = own("as_shot");
+        let (daylight, _) = own("d65");
         for sequence in sequences {
             let (mut edit, mut held) = (Edit::default(), Held::default());
             for (control, value) in sequence {
@@ -737,9 +721,15 @@ fn w6_as_shot_to_reference_holds_only_the_as_shot_coefficients() {
                 let params = (operation.schema())
                     .resolve_over(&operation.defaults(&image), set)
                     .unwrap();
-                let late = params.get("preset") == Some(Value::Choice(4));
                 let bound = COEFFICIENTS.map(|control| params.get(control).unwrap());
-                assert!(!late || bound == as_shot, "{sequence:?}: {bound:?}");
+                match params.get("preset") {
+                    Some(Value::Choice(0)) => {
+                        assert_eq!(bound, as_shot, "{sequence:?}");
+                        assert_eq!(params.get("late_correction"), late, "{sequence:?}");
+                    }
+                    Some(Value::Choice(3)) => assert_eq!(bound, daylight, "{sequence:?}"),
+                    _ => {}
+                }
             }
         }
     }
@@ -747,12 +737,30 @@ fn w6_as_shot_to_reference_holds_only_the_as_shot_coefficients() {
 
 // W7: darktable's match.
 
+/// darktable's master `legacy_params` from version 4 (`temperature.c:190-211` at the
+/// commit decision 27 names), restated on the params' bytes: the 20 bytes of version 4,
+/// then `late_correction`, "as shot to reference" (4) as shot (0) with it, every other
+/// preset as it was, those after it one lower, without it.
+fn darktable_v4_to_v5(v4: &[u8]) -> Vec<u8> {
+    let preset = i32::from_le_bytes(v4[16..20].try_into().unwrap());
+    let (preset, late) = match preset {
+        4 => (0, 1i32),
+        later if later > 4 => (later - 1, 0),
+        other => (other, 0),
+    };
+    [&v4[..16], &preset.to_le_bytes(), &late.to_le_bytes()].concat()
+}
+
 /// W7: the temperature parameters of every golden sidecar that has them, version 4 with
-/// a `preset` darktable knows, set as the tool's controls, bind exactly darktable's, so the raw stage's checks against
-/// darktable are the tool's.
+/// a `preset` darktable knows, migrated to version 5 as darktable's master migrates them,
+/// set as the tool's controls, bind exactly darktable's; and read as version 1's tool
+/// values, the tool's own migration gives the same. Test 0174's, darktable's
+/// scene-referred default, "as shot to reference", becomes as shot with the late
+/// correction.
 #[test]
 fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
     let image = raw_context(8, 8, 0.0);
+    let control = WhiteBalance.definition().control("preset").unwrap();
     let mut sidecars = 0;
     for case in CASES {
         // darktable migrates an older sidecar's with `preset` unknown, which no control
@@ -764,26 +772,41 @@ fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
             continue;
         }
         assert_eq!(params.bytes.len(), 20, "{}", case.name);
-        let word = |i: usize| <[u8; 4]>::try_from(&params.bytes[4 * i..4 * i + 4]).unwrap();
         // darktable's own buttons may store version 4's `preset` as unknown too,
         // `DT_IOP_TEMP_UNKNOWN`, −1, which no control holds either.
-        if i32::from_le_bytes(word(4)) == -1 {
+        let v4 = i32::from_le_bytes(params.bytes[16..20].try_into().unwrap());
+        if v4 == -1 {
             continue;
         }
-        let theirs: Vec<(&str, Value)> = vec![
-            ("red", Value::Float(f32::from_le_bytes(word(0)))),
-            ("green", Value::Float(f32::from_le_bytes(word(1)))),
-            ("blue", Value::Float(f32::from_le_bytes(word(2)))),
-            ("preset", Value::Choice(i32::from_le_bytes(word(4)) as u32)),
+        let v5 = darktable_v4_to_v5(&params.bytes);
+        let word = |i: usize| <[u8; 4]>::try_from(&v5[4 * i..4 * i + 4]).unwrap();
+        let preset = i32::from_le_bytes(word(4));
+        let preset = (apertrust_operations::temperature::DARKTABLE_PRESETS.iter())
+            .position(|value| *value == preset)
+            .unwrap() as u32;
+        let late = i32::from_le_bytes(word(5)) != 0;
+        if case.name == "channelmixerrgb-default" {
+            assert_eq!((v4, preset, late), (4, 0, true), "test 0174");
+        }
+        let theirs: Vec<(&str, ControlValue)> = vec![
+            ("red", number(f32::from_le_bytes(word(0)))),
+            ("green", number(f32::from_le_bytes(word(1)))),
+            ("blue", number(f32::from_le_bytes(word(2)))),
+            ("preset", ControlValue::Choice(preset)),
+            ("late_correction", ControlValue::Bool(late)),
         ];
+        // Version 1's tool values, as version 1 wrote `preset`, by its id.
+        let v1_id = ["as_shot", "spot", "user", "d65", "d65_late"][v4 as usize];
+        let mut v1 = apertrust_tools::ToolValues::new();
+        for (name, value) in &theirs[..3] {
+            v1.set(name, value.clone());
+        }
+        v1.set("preset", control.parse(v1_id).unwrap());
+        let migrated = WhiteBalance.migrate(1, v1);
         let mut edit = Edit::default();
-        for (control, value) in &theirs {
-            let value = match value {
-                Value::Float(v) => number(*v),
-                Value::Choice(i) => ControlValue::Choice(*i),
-                other => panic!("{other:?}"),
-            };
-            edit.set_control(&WhiteBalance, control, value, &image)
+        for (name, value) in &theirs {
+            assert_eq!(migrated.get(name), Some(value), "{}: {name}", case.name);
+            edit.set_control(&WhiteBalance, name, value.clone(), &image)
                 .unwrap();
         }
         let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
@@ -795,8 +818,13 @@ fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
             .schema()
             .resolve_over(&operation.defaults(&image), &instance.params)
             .unwrap();
-        for (param, value) in theirs {
-            assert_eq!(ours.get(param), Some(value), "{}: {param}", case.name);
+        for (param, value) in &theirs {
+            assert_eq!(
+                ours.get(param),
+                Some(as_param(value)),
+                "{}: {param}",
+                case.name
+            );
         }
         sidecars += 1;
     }
@@ -835,7 +863,7 @@ fn w9_temperature_and_tint_need_the_camera_s_matrix() {
             .into_iter()
             .filter(|option| WhiteBalance.preset(SETTINGS_ROW, option, image).is_some())
             .collect();
-        assert_eq!(offered, ["as_shot", "d65", "d65_late"]);
+        assert_eq!(offered, ["as_shot", "d65"]);
     }
     let various = definition.control("various").unwrap();
     assert!(various.unported);
@@ -1122,6 +1150,10 @@ fn w_rows_on_the_corpus() {
 
 // W10 to W12: the camera's presets.
 
+/// The `preset` control's own options, before the camera's presets: Settings' four, then
+/// the two not ported, the operation's `unknown` and version 1's `d65_late`.
+const OWN: [&str; 6] = ["as_shot", "spot", "user", "d65", "unknown", "d65_late"];
+
 /// darktable's file, as `dt_wb_presets_init` reads it: each camera's make, model and
 /// entries, names lowercased, a missing tuning 0.
 fn file_cameras() -> Vec<(String, String, Vec<WhiteBalancePreset>)> {
@@ -1270,10 +1302,10 @@ fn w12_the_list_is_darktable_s_on_every_model() {
             WhiteBalance.listed_heading(SETTINGS_ROW, &image),
             Some(format!("{make} {model}"))
         );
-        // `preset` lists the five and these, by their place in the tool's options.
+        // `preset` lists the tool's own six and these, by their place in its options.
         let options = WhiteBalance.options("preset", &image);
-        assert_eq!(options[..SETTINGS.len()], SETTINGS, "{make} {model}");
-        let mut listed_options: Vec<&str> = options[SETTINGS.len()..].to_vec();
+        assert_eq!(options[..OWN.len()], OWN, "{make} {model}");
+        let mut listed_options: Vec<&str> = options[OWN.len()..].to_vec();
         listed_options.sort_unstable_by_key(|o| CAMERA_PRESETS.iter().position(|id| id == o));
         let mut sorted: Vec<&str> = expected.clone();
         sorted.sort_unstable_by_key(|o| CAMERA_PRESETS.iter().position(|id| id == o));
@@ -1296,7 +1328,7 @@ fn w12_the_list_is_darktable_s_on_every_model() {
                 .is_empty()
         );
         assert_eq!(WhiteBalance.listed_heading(SETTINGS_ROW, &image), None);
-        assert_eq!(WhiteBalance.options("preset", &image), SETTINGS);
+        assert_eq!(WhiteBalance.options("preset", &image), OWN);
     }
 }
 
@@ -1312,7 +1344,6 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
     for (n, (make, model, entries)) in file_cameras().iter().enumerate() {
         let image = with_presets(make, model, entries);
         let as_shot = coefficients(&WhiteBalance.defaults(&image));
-        let daylight = coefficients(&WhiteBalance.preset(SETTINGS_ROW, "d65", &image).unwrap());
         for first in darktable_list(entries) {
             let preset = id_of(&entries[first].name);
             let option = camera_option(preset);
@@ -1352,20 +1383,15 @@ fn w10_each_camera_preset_writes_darktable_s_values_and_reads_back() {
                 expected.map_or(as_shot, |c| [c[0], c[1], c[2]]),
                 "{label}"
             );
-            // Written whole, read back as the preset, unless its coefficients are one of
-            // the standard options' too, which `gui_update` names first.
+            // Written whole, read back as the preset, even where its coefficients are as
+            // shot's or camera reference's: master's `gui_update` labels as shot and
+            // camera reference by their mode alone and matches a saved camera preset.
             let mut values = WhiteBalance.defaults(&image);
             for (control, value) in given.unwrap().iter() {
                 values.set(control, value.clone());
             }
             let matching = WhiteBalance.matching(SETTINGS_ROW, &values, &image);
-            let standard = |other: [f32; 3]| {
-                coefficients(&values)
-                    .into_iter()
-                    .zip(other)
-                    .all(|(a, b)| (a - b).abs() < 1e-5)
-            };
-            if expected.is_some() && !standard(as_shot) && !standard(daylight) {
+            if expected.is_some() {
                 assert_eq!(matching.as_deref(), Some(preset), "{label}");
             }
             // Only the first model of each ten goes through the operation's parameters.
@@ -1525,12 +1551,12 @@ fn off_on_the_corpus() {
     OFF_ROWS.off_on_the_corpus();
 }
 
-/// White balance off (decision 115) leaves `temperature` out of the plan, no pass of it
-/// run, yet colorin still gets the late correction its preset asks for, as darktable's
-/// disabled module still publishes it (`src/iop/temperature.c:724`): with "as shot to
-/// reference", the default, the image reaching colorin asks for it; with "as shot", not.
+/// White balance off (decision 115) is a plain skip, as darktable's master's disabled
+/// `temperature` is (`_wb_from_params` with `piece->enabled` false): no `temperature` in
+/// the plan, and the image reaching colorin asks for no late correction, whatever the
+/// tool holds, its default late correction or none.
 #[test]
-fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
+fn off_plans_no_temperature_and_no_late_correction() {
     let (mosaic, image) = small_raw(0.0);
     let camera = image.camera.as_ref().unwrap();
     let input = apertrust_engine::compute::GpuImage::upload_mosaic(
@@ -1540,8 +1566,7 @@ fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
         &mosaic,
     )
     .unwrap();
-    // What the plan of `edit` runs, and whether the image entering colorin asks for the
-    // late correction.
+    // What the plan of `edit` runs, and whether it leaves colorin the late correction.
     let planned = |edit: &Edit| -> (Vec<&'static str>, bool) {
         let instances = edit::instances(edit, OPERATIONS, TOOLS, &image)
             .all()
@@ -1555,28 +1580,24 @@ fn off_plans_no_temperature_but_hands_colorin_its_late_correction() {
         )
         .unwrap();
         let ids: Vec<&str> = plan.operations.iter().map(|op| op.id).collect();
-        let before = ids.iter().position(|id| *id == "colorin").unwrap() - 1;
-        (ids, plan.operations[before].output_desc.late_correction)
+        let late = plan.image.applied_white_balance.completes_late_correction();
+        (ids, late)
     };
     let (on, late) = planned(&Edit::default());
     assert!(on.contains(&TOOL) && late, "{on:?}");
-    let mut off = Edit::default();
-    off.enable(&WhiteBalance, false).unwrap();
-    let (ids, late) = planned(&off);
-    assert!(late, "{ids:?}");
     let without: Vec<&str> = on.iter().copied().filter(|id| *id != TOOL).collect();
-    assert_eq!(ids, without);
-    let mut as_shot = Edit::default();
-    let option = SETTINGS.iter().position(|o| *o == "as_shot").unwrap() as u32;
-    as_shot
-        .set_control(
+    for late_correction in [true, false] {
+        let mut off = Edit::default();
+        off.set_control(
             &WhiteBalance,
-            "preset",
-            ControlValue::Choice(option),
+            "late_correction",
+            ControlValue::Bool(late_correction),
             &image,
         )
         .unwrap();
-    as_shot.enable(&WhiteBalance, false).unwrap();
-    let (ids, late) = planned(&as_shot);
-    assert!(!ids.contains(&TOOL) && !late, "{ids:?}");
+        off.enable(&WhiteBalance, false).unwrap();
+        let (ids, late) = planned(&off);
+        assert_eq!(ids, without, "{late_correction}");
+        assert!(!late, "{late_correction}");
+    }
 }

@@ -78,13 +78,11 @@ pub struct ImageDesc {
     /// darktable's `processed_maximum`, 1 after rawprepare, times the white balance
     /// coefficients after temperature.
     pub maximum: [f32; 3],
-    /// The white balance coefficients applied so far, 1 before temperature: darktable's
-    /// `dsc.temperature.coeffs`.
+    /// The white balance coefficients this image carries, 1 before temperature, the
+    /// camera's D65 ones once colorin completes the late correction: darktable's
+    /// `dsc.temperature.coeffs`. What White balance applied stays in the image context
+    /// ([`ImageContext::applied_white_balance`]).
     pub white_balance: [f32; 3],
-    /// Whether input colour must still correct the white balance towards the camera's
-    /// D65 reference, as temperature's preset "as shot to reference" asks: darktable's
-    /// `dev->chroma.late_correction`.
-    pub late_correction: bool,
     /// rawprepare's black, its four levels averaged and rounded, and its white point, in
     /// raw units, as its parameters set them: darktable's `dsc.rawprepare`, which
     /// exposure's automatic mode turns a raw value into EV with (decision 87). 0 before
@@ -140,7 +138,6 @@ impl ImageDesc {
             sensor_origin: [0, 0],
             maximum: [1.0; 3],
             white_balance: [1.0; 3],
-            late_correction: false,
             raw_black: 0,
             raw_white: 0,
             extent,
@@ -277,6 +274,86 @@ pub struct ImageContext {
     /// and `geometry` never read it.
     #[serde(default)]
     pub stage: Option<[u32; 2]>,
+    /// What White balance applied, for `prepare` alone: darktable's `pipe->wb`, which
+    /// temperature's `commit_params` sets for the whole pipe and the operations after it
+    /// read, past colorin too (decisions 21 and 27). The planner asks every instance
+    /// ([`Operation::applied_white_balance`](crate::Operation::applied_white_balance))
+    /// before any `prepare`, and hands the answer on; neutral, as darktable's
+    /// `dt_dev_wb_set_neutral`, where none answers. `defaults` never sees it.
+    #[serde(default)]
+    pub applied_white_balance: AppliedWhiteBalance,
+}
+
+/// What White balance applied to the image, as darktable's `dt_dev_wb_t` holds it
+/// (`src/develop/format.h`, darktable's master at the commit decision 27 names): the
+/// coefficients temperature multiplied the mosaic by, the camera's D65 ones it is
+/// measured against, and the two modes the operations after it read.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct AppliedWhiteBalance {
+    /// The coefficients of red, green and blue temperature applied, 1 where it applied
+    /// none: darktable's `coeffs`.
+    pub coefficients: [f32; 3],
+    /// The camera's D65 coefficients, an image constant, as temperature's
+    /// `reload_defaults` finds them: darktable's `D65coeffs`, in f64 as darktable keeps
+    /// them.
+    pub d65: [f64; 3],
+    /// Whether colorin is to complete the late correction, from the applied coefficients
+    /// to the D65 ones: darktable's `late_correction`.
+    pub late_correction: bool,
+    /// Whether temperature is in its Camera reference mode: darktable's
+    /// `camera_reference`.
+    pub camera_reference: bool,
+    /// Whether temperature ran over the image: darktable's `dsc.temperature.enabled`,
+    /// which `dt_dev_wb_late_correction` reads with `late_correction`.
+    pub ran: bool,
+}
+
+impl AppliedWhiteBalance {
+    /// darktable's `dt_dev_wb_set_neutral`: nothing applied, nothing to complete.
+    pub const NEUTRAL: Self = Self {
+        coefficients: [1.0; 3],
+        d65: [1.0; 3],
+        late_correction: false,
+        camera_reference: false,
+        ran: false,
+    };
+
+    /// darktable's `dt_dev_wb_late_correction`: whether an operation after temperature
+    /// completes the late correction, only where temperature ran.
+    pub fn completes_late_correction(&self) -> bool {
+        self.ran && self.late_correction
+    }
+
+    /// darktable's `dt_dev_wb_get_rgb_correction` with `apply` set: the ratios that take
+    /// the image balanced with the applied coefficients to the D65 ones, each D65
+    /// coefficient over the applied one in f64, then rounded to f32, as darktable's, or 1
+    /// where the applied one is not above 1e-6.
+    pub fn correction(&self) -> [f32; 3] {
+        [0, 1, 2].map(|c| {
+            let coefficient = self.coefficients[c];
+            if coefficient > 1e-6 {
+                (self.d65[c] / f64::from(coefficient)) as f32
+            } else {
+                1.0
+            }
+        })
+    }
+
+    /// [`Self::correction`] where the late correction is to be completed
+    /// ([`Self::completes_late_correction`]), else 1 in every channel.
+    pub fn late_correction_ratios(&self) -> [f32; 3] {
+        if self.completes_late_correction() {
+            self.correction()
+        } else {
+            [1.0; 3]
+        }
+    }
+}
+
+impl Default for AppliedWhiteBalance {
+    fn default() -> Self {
+        Self::NEUTRAL
+    }
 }
 
 /// An Adjust photo mode's operation and view in a plan ([`ImageContext::photo_mode`]).
@@ -329,6 +406,7 @@ impl ImageContext {
             window: None,
             photo_mode: None,
             stage: None,
+            applied_white_balance: AppliedWhiteBalance::NEUTRAL,
         }
     }
 

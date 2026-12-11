@@ -38,7 +38,7 @@ use anyhow::{Context, Result, ensure};
 use apertrust_plugin::ParamValues;
 use apertrust_raw::{CfaColor, Pixels, RawImage};
 
-use crate::darktable::{DarktableCli, LoaderRejected, REFERENCE_VERSION, Size};
+use crate::darktable::{DarktableCli, LoaderRejected, Size};
 use crate::pfm::Image;
 use crate::render::{WorkDir, cache_root, publish};
 use crate::xmp::{
@@ -245,8 +245,13 @@ pub struct RawStage {
     pub demosaic: Option<u32>,
     /// Temperature's preset, darktable's value: "user modified" for the passthrough, so
     /// colorin applies no late correction; Apertrust's own for `raw-run` and the
-    /// pipeline, "as shot to reference" by default (decision 27), so colorin corrects.
+    /// pipeline, as shot with the late correction by default (decision 27), written to
+    /// the reference release as "as shot to reference", so colorin corrects.
     pub temperature_preset: i32,
+    /// Temperature's `late_correction`, for darktable's master: `Some` writes version 5,
+    /// `temperature_preset` then master's value; `None` writes the reference release's
+    /// version 4, which has none.
+    pub temperature_late_correction: Option<bool>,
     /// colorin's input profile, darktable's value; `None` for linear Rec2020, an
     /// identity.
     pub colorin: Option<i32>,
@@ -269,6 +274,7 @@ impl RawStage {
             xtrans,
             demosaic: None,
             temperature_preset: TEMPERATURE_USER,
+            temperature_late_correction: None,
             colorin: None,
             highlights: None,
         }
@@ -344,7 +350,8 @@ pub fn finalscale_before_colorout(xmp: &str) -> Result<String> {
 /// snapped to the daylight or Planckian locus where darktable's `reload_defaults` snaps
 /// it. It replaces the params of the base history's entry, darktable's scene-referred
 /// preset, which stays on. The camera's illuminant is only right with temperature at
-/// "as shot to reference", which `stage` carries from Apertrust's defaults.
+/// "as shot to reference", which `stage` writes for Apertrust's defaults, as shot with
+/// the late correction.
 ///
 /// `agx` is AgX's version 7 params ([`crate::ports::agx_params_v7`]), replacing the base
 /// history's version 4 entry, which darktable turns into its defaults whatever it holds.
@@ -426,15 +433,21 @@ fn history(stage: &RawStage, also: &[&str]) -> Result<String> {
     // temperature v4: red, green, blue and a fourth coefficient, then the preset:
     // "user modified" for the passthrough, so colorin applies no late correction, or
     // Apertrust's for `raw-run` and the pipeline, "as shot to reference" by default, so
-    // colorin corrects.
+    // colorin corrects. darktable's master's v5 adds `late_correction` after the preset.
     xmp = match stage.temperature {
         Some(coefficients) => {
-            let mut temperature = Vec::with_capacity(20);
+            let mut temperature = Vec::with_capacity(24);
             for coefficient in coefficients.into_iter().chain([0.0]) {
                 temperature.extend_from_slice(&coefficient.to_le_bytes());
             }
             temperature.extend_from_slice(&stage.temperature_preset.to_le_bytes());
-            set_versioned(&xmp, "temperature", 4, temperature)?
+            match stage.temperature_late_correction {
+                Some(late) => {
+                    temperature.extend_from_slice(&i32::from(late).to_le_bytes());
+                    set_params_and_version(&xmp, "temperature", 5, &temperature)?
+                }
+                None => set_versioned(&xmp, "temperature", 4, temperature)?,
+            }
         }
         None => remove_operation(&xmp, "temperature")?,
     };
@@ -733,7 +746,7 @@ pub fn render_as(
 ) -> Result<PathBuf> {
     let raw = std::fs::read(image).with_context(|| format!("reading {}", image.display()))?;
     let mut hasher = DefaultHasher::new();
-    (REFERENCE_VERSION, xmp, conf, &raw).hash(&mut hasher);
+    (darktable.reference().version(), xmp, conf, &raw).hash(&mut hasher);
     if (icc_type, extension) != ("LIN_REC2020", "pfm") {
         (icc_type, extension).hash(&mut hasher);
     }
@@ -754,7 +767,7 @@ pub fn render_as(
         tracing::trace!(target: "golden", "{name}: cached, {}", dir.display());
         return Ok(output);
     }
-    darktable.ensure_reference_version()?;
+    darktable.ensure_version()?;
     let working = WorkDir::new(&dir)?;
     let work = working.path();
     let sidecar = work.join("raw-stage.xmp");

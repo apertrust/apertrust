@@ -481,7 +481,8 @@ mod tests {
     fn camera_illuminants_are_darktables() {
         // darktable's own results, the x and y its defaults stored in the
         // integration tests' sidecars from these cameras' as-shot multipliers (the
-        // temperature entries, at "as shot to reference"): test 0174 on mire1.cr2, a
+        // temperature entries, at version 4's "as shot to reference", as shot with the
+        // late correction): test 0174 on mire1.cr2, a
         // Canon EOS 40D, and test 0165 on mire1-xtrans.raf, a Fujifilm X-T4.
         let canon = matrix([
             [6071.0, -747.0, -856.0],

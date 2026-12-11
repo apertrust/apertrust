@@ -35,7 +35,7 @@ use apertrust_plugin::{Format, ImageContext, ImageDesc, ParamValues, Stage, Valu
 use apertrust_raw::Pixels;
 use clap::{Parser, Subcommand};
 use golden::cases::{self, CASES, Case};
-use golden::darktable::{DarktableCli, Size};
+use golden::darktable::{DarktableCli, Reference, Size};
 use golden::delta_e::{self, Stats, Tolerance};
 use golden::ports::KernelInputs;
 use golden::raw_stage::{Automatic, RawStage, Skip, SkipKind, skip};
@@ -119,11 +119,22 @@ enum Command {
     /// parameters over the declared crop. Images as for raw-passthrough.
     RawRun {
         images: Vec<PathBuf>,
-        /// Set temperature's preset to "as shot" on both sides, so colorin applies no
-        /// late correction and highlight reconstruction does not weigh by it. The
-        /// default, "as shot to reference" wherever the camera has a matrix, applies both.
-        #[arg(long)]
-        as_shot: bool,
+        /// White balance's state on both sides: `defaults`, as shot with the late
+        /// correction wherever the camera has a matrix; `as-shot`, without it, so colorin
+        /// applies none and highlight reconstruction does not weigh by it;
+        /// `camera-reference`, the D65 coefficients; `user`, the as-shot coefficients
+        /// tinted, user modified, with the late correction. Both of the last run on master
+        /// alone: the reference release has no `user` with the late correction, and
+        /// applies the stored coefficients in Camera reference.
+        #[arg(long, value_enum, default_value = "defaults")]
+        white_balance: WhiteBalanceState,
+        /// The darktable-cli darktable's side renders with: `release`, the reference
+        /// release's, or `master`, the nightly build of the master commit White balance's
+        /// processing is ported from, which `DARKTABLE_MASTER_CLI` names (decision 27).
+        /// With `master`, highlight reconstruction is off on both sides, as its other
+        /// changes on master are not ported.
+        #[arg(long, default_value = "release")]
+        reference: Reference,
     },
     /// Compare darktable's own raw-stage defaults for each image, recovered from its
     /// renders without the operation in the history, with Apertrust's: rawprepare's
@@ -309,7 +320,11 @@ fn main() -> Result<ExitCode> {
             synthetic,
         } => gradient(&cases, step, explain, synthetic),
         Command::RawPassthrough { images } => raw_passthrough(&images),
-        Command::RawRun { images, as_shot } => raw_run(&images, as_shot),
+        Command::RawRun {
+            images,
+            white_balance,
+            reference,
+        } => raw_run(&images, white_balance, reference),
         Command::RawDefaults { images } => raw_defaults(&images),
         Command::Pipeline {
             images,
@@ -1301,6 +1316,7 @@ fn darktable_stage(
     image: &Path,
     metadata: &raw_stage::Metadata,
     instances: &[Instance],
+    reference: Reference,
 ) -> Result<RawStage> {
     let rawprepare = params_of(instances, "rawprepare")?;
     // darktable's demosaic method, as darktable numbers it, when demosaic is ported.
@@ -1331,11 +1347,15 @@ fn darktable_stage(
                 instance.params.float("clip"),
             )
         });
+    let (temperature_preset, temperature_late_correction) = temperature_preset(
+        temperature.choice("preset"),
+        temperature.flag("late_correction"),
+        reference,
+    )?;
     Ok(RawStage {
         demosaic,
-        // Temperature's preset as Apertrust has it, so "as shot to reference" asks
-        // colorin for the late correction on both sides.
-        temperature_preset: METHODS_PRESET[temperature.choice("preset") as usize],
+        temperature_preset,
+        temperature_late_correction,
         colorin,
         highlights,
         ..RawStage::passthrough(
@@ -1346,9 +1366,76 @@ fn darktable_stage(
     })
 }
 
-/// darktable's temperature presets' values, in the order of Apertrust's choices: the
-/// camera's presets at 6, darktable's first.
-const METHODS_PRESET: [i32; 6] = [0, 1, 2, 3, 4, 6];
+/// Temperature's preset and late correction as `reference` stores them, so colorin and
+/// highlight reconstruction take the same late correction on both sides. darktable's
+/// master stores both as Apertrust does; the reference release's version 4 has as shot
+/// with the late correction as "as shot to reference", the camera's presets one higher
+/// after it, and Camera reference never takes it, but has no other preset with it.
+fn temperature_preset(
+    preset: u32,
+    late_correction: bool,
+    reference: Reference,
+) -> Result<(i32, Option<bool>)> {
+    use apertrust_operations::temperature::{AS_SHOT, D65, DARKTABLE_PRESETS};
+    let value = DARKTABLE_PRESETS[preset as usize];
+    Ok(match reference {
+        Reference::Master => (value, Some(late_correction)),
+        Reference::Release => match (preset, late_correction) {
+            (AS_SHOT, true) => (AS_SHOT_TO_REFERENCE, None),
+            (D65, _) | (_, false) if value >= AS_SHOT_TO_REFERENCE => (value + 1, None),
+            (D65, _) | (_, false) => (value, None),
+            _ => anyhow::bail!(
+                "darktable {} has no temperature preset {} with the late correction",
+                Reference::Release.version(),
+                apertrust_operations::temperature::PRESETS[preset as usize]
+            ),
+        },
+    })
+}
+
+/// The reference release's `DT_IOP_TEMP_D65_LATE`, "as shot to reference".
+const AS_SHOT_TO_REFERENCE: i32 = 4;
+
+/// White balance's state in `raw-run`, on both sides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum WhiteBalanceState {
+    /// The defaults: as shot, with the late correction wherever the camera has a matrix.
+    Defaults,
+    /// As shot without the late correction.
+    AsShot,
+    /// Camera reference, the D65 coefficients.
+    CameraReference,
+    /// The as-shot coefficients tinted, user modified, with the late correction.
+    User,
+}
+
+impl WhiteBalanceState {
+    /// Sets `temperature`'s parameters, `params` at their defaults, to this state.
+    fn set(self, params: &mut ParamValues) -> Result<()> {
+        use apertrust_operations::temperature::{AS_SHOT, D65, PRESETS};
+        let choice = |preset: u32| Value::Choice(preset);
+        match self {
+            WhiteBalanceState::Defaults => {}
+            WhiteBalanceState::AsShot => {
+                params.set("preset", choice(AS_SHOT));
+                params.set("late_correction", Value::Bool(false));
+            }
+            WhiteBalanceState::CameraReference => params.set("preset", choice(D65)),
+            WhiteBalanceState::User => {
+                let user = PRESETS
+                    .iter()
+                    .position(|&p| p == "user")
+                    .context("no user")?;
+                for (name, factor) in [("red", 1.1), ("green", 1.0), ("blue", 0.9)] {
+                    params.set(name, Value::Float(params.float(name) * factor));
+                }
+                params.set("preset", choice(user as u32));
+                params.set("late_correction", Value::Bool(true));
+            }
+        }
+        Ok(())
+    }
+}
 
 /// Temperature's coefficients for red, green and blue.
 fn coefficients(params: &ParamValues) -> [f32; 3] {
@@ -1619,7 +1706,7 @@ fn darktable_history(
 ) -> Result<String> {
     // Exposure at Apertrust's effective value, color calibration with Apertrust's
     // illuminant and AgX at Apertrust's parameters.
-    let stage = darktable_stage(image, metadata, instances)?;
+    let stage = darktable_stage(image, metadata, instances, Reference::Release)?;
     let exposure_params = params_of(instances, "exposure")?;
     let channel_mixer = channelmixerrgb::settings(params_of(instances, "channelmixerrgb")?);
     let agx_params = ports::agx_params_v7(&agx::settings(params_of(instances, "agx")?));
@@ -1922,11 +2009,28 @@ const OFF_CASES: [(&str, &str); 6] = [
     ("agx", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
 ];
 
+/// `temperature` at coefficients 1, user modified, without the late correction: what
+/// White balance off applies, darktable's master's plain skip, as the reference release
+/// takes it.
+fn unit_white_balance(params: &mut ParamValues) {
+    for name in ["red", "green", "blue", "various"] {
+        params.set(name, Value::Float(1.0));
+    }
+    let user = (apertrust_operations::temperature::PRESETS.iter())
+        .position(|&preset| preset == "user")
+        .expect("temperature has user modified");
+    params.set("preset", Value::Choice(user as u32));
+    params.set("late_correction", Value::Bool(false));
+}
+
 /// The whole pipeline at full size with the tool on by default `id` turned off, on
 /// `names`, or its case's sample with none (decision 115): Apertrust's edit with the tool
 /// off, through `edit::instances` as the export plans it, against darktable-cli's render
 /// of the default history with each module the tool owns a parameter of disabled, within
-/// the exit test's bounds (decision 62). Each line also says how far turning the tool off
+/// the exit test's bounds (decision 62). White balance off, darktable's master's plain
+/// skip, is written to the reference release as `temperature` on at coefficients 1, user
+/// modified, whose disabled module would still hand colorin the late correction
+/// (decision 27). Each line also says how far turning the tool off
 /// moves Apertrust's own render, so a sample the module does not act on shows.
 fn off_pipeline(id: &str, names: &[PathBuf]) -> Result<ExitCode> {
     let tool = edit::tool(apertrust_tools::TOOLS, id)?;
@@ -1959,11 +2063,20 @@ fn off_pipeline(id: &str, names: &[PathBuf]) -> Result<ExitCode> {
         off.enable(tool, false)?;
         let instances = instances_of(&off, &context)?;
         let (icc_type, to_lab) = output_profile(params_of(&defaults, "colorout")?)?;
+        let mut disabled = modules.clone();
+        let mut history = defaults.clone();
+        if id == "temperature" {
+            disabled.retain(|module| *module != "temperature");
+            for instance in &mut history {
+                if instance.operation.manifest().id == "temperature" {
+                    unit_white_balance(&mut instance.params);
+                }
+            }
+        }
 
         let theirs = {
-            let mut xmp =
-                darktable_history(image, &metadata, &context, &defaults, None, &[], None)?;
-            for module in &modules {
+            let mut xmp = darktable_history(image, &metadata, &context, &history, None, &[], None)?;
+            for module in &disabled {
                 xmp = golden::xmp::disable_operation(&xmp, module)?;
             }
             let png =
@@ -2073,22 +2186,32 @@ fn compared(theirs: &Image, ours: &Image, to_lab: ToLab) -> Result<(Stats, f64)>
     Ok((stats, over))
 }
 
-fn raw_run(names: &[PathBuf], as_shot: bool) -> Result<ExitCode> {
-    let darktable = DarktableCli::locate()?;
+fn raw_run(
+    names: &[PathBuf],
+    white_balance: WhiteBalanceState,
+    reference: Reference,
+) -> Result<ExitCode> {
+    // The reference release applies the stored coefficients whatever the preset, where
+    // master's Camera reference applies the camera's D65 ones.
+    if white_balance == WhiteBalanceState::CameraReference && reference == Reference::Release {
+        bail!(
+            "--white-balance camera-reference needs --reference master: darktable {} applies \
+             the stored coefficients in Camera reference",
+            Reference::Release.version()
+        );
+    }
+    let darktable = DarktableCli::locate_for(reference)?;
     let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))?;
     let tally = each_raw(&test_images(names)?, |image| {
         let raw = raw_stage::decode(image)?;
         let metadata = raw_stage::Metadata::of(&raw)?;
         let mut instances = raw_stage_defaults(&raw)?;
-        if as_shot {
-            let preset = apertrust_operations::temperature::PRESETS
-                .iter()
-                .position(|&p| p == "as_shot")
-                .context("temperature has no \"as shot\" preset")?;
-            for instance in &mut instances {
-                if instance.operation.manifest().id == "temperature" {
-                    instance.params.set("preset", Value::Choice(preset as u32));
-                }
+        if reference == Reference::Master {
+            instances.retain(|instance| instance.operation.manifest().id != "highlights");
+        }
+        for instance in &mut instances {
+            if instance.operation.manifest().id == "temperature" {
+                white_balance.set(&mut instance.params)?;
             }
         }
         let input = apertrust_engine::raw::upload(&gpu, &raw)
@@ -2101,7 +2224,7 @@ fn raw_run(names: &[PathBuf], as_shot: bool) -> Result<ExitCode> {
         let output = pipeline.output();
         let desc = output.desc();
         let rawprepare = params_of(&instances, "rawprepare")?;
-        let stage = darktable_stage(image, &metadata, &instances)?;
+        let stage = darktable_stage(image, &metadata, &instances, reference)?;
         let xmp = raw_stage::passthrough_xmp(&stage)?;
         let rendered = Image::read(&raw_stage::render(&darktable, image, &xmp, &[])?)?;
         let [x0, y0] = desc.sensor_origin;

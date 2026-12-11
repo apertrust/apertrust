@@ -20,7 +20,8 @@ use apertrust_base::wire::Id;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Extent, ImageContext, ImageDesc, Kernel, Manifest, OutputProfile, ParamValues, Schema,
+    AppliedWhiteBalance, Extent, ImageContext, ImageDesc, Kernel, Manifest, OutputProfile,
+    ParamValues, Schema,
 };
 
 /// The contract between the engine and an operation (architecture decisions 20 and 21). The engine plans and runs the pipeline through it alone.
@@ -66,6 +67,19 @@ pub trait Operation: Send + Sync {
     /// area through it. `None`, the default, for an operation that does not read the
     /// input, and where `params` give no profile the operation renders.
     fn input_profile(&self, _params: &ParamValues, _image: &ImageContext) -> Option<[[f32; 3]; 3]> {
+        None
+    }
+
+    /// What `params` have temperature apply to `image`, darktable's `pipe->wb`, which
+    /// its `commit_params` sets (`_wb_from_params`, decision 27): the planner asks every
+    /// instance before any `prepare`, whether it runs a pass or not, and hands the last
+    /// answer to every `prepare` as [`ImageContext::applied_white_balance`]. `None`, the
+    /// default, for an operation that does not white balance.
+    fn applied_white_balance(
+        &self,
+        _params: &ParamValues,
+        _image: &ImageContext,
+    ) -> Option<AppliedWhiteBalance> {
         None
     }
 

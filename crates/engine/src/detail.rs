@@ -307,9 +307,11 @@ impl Results {
             return Ok((plan, Rounds::default()));
         };
         // Every part planned with the detail's output profile, as an export's parts are
-        // with the whole export's (decision 26).
+        // with the whole export's (decision 26), and with what White balance applied, which
+        // a detail planned from demosaic's image no longer runs (decision 27).
         let image = &ImageContext {
             output_profile: plan.image.output_profile,
+            applied_white_balance: plan.image.applied_white_balance,
             ..image.clone()
         };
         let after: Vec<Instance> = (pipeline::from_source(instances, &plan.input).into_iter())

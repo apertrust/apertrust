@@ -22,8 +22,8 @@
 //! APERTRUST_TEST_IMAGES=… cargo test -p apertrust-golden -- --ignored
 //! ```
 
-use golden::cases;
-use golden::darktable::DarktableCli;
+use golden::cases::{self, Case};
+use golden::darktable::{DarktableCli, Reference};
 use golden::delta_e::compare;
 use golden::pfm::Image;
 use golden::render::{images_dir, render_case};
@@ -31,8 +31,23 @@ use golden::render::{images_dir, render_case};
 #[test]
 #[ignore = "needs darktable-cli and APERTRUST_TEST_IMAGES"]
 fn cpu_exposure_reproduces_darktable() {
+    cpu_exposure_reproduces(cases::find("exposure").unwrap());
+}
+
+/// The same check with the case's references rendered by the nightly build of the
+/// master commit (decision 27), which `DARKTABLE_MASTER_CLI` names: its exposure is the
+/// release's.
+#[test]
+#[ignore = "needs darktable-cli, DARKTABLE_MASTER_CLI and APERTRUST_TEST_IMAGES"]
+fn cpu_exposure_reproduces_darktable_master() {
+    cpu_exposure_reproduces(&Case {
+        reference: Reference::Master,
+        ..*cases::find("exposure").unwrap()
+    });
+}
+
+fn cpu_exposure_reproduces(case: &Case) {
     let darktable = DarktableCli::locate().unwrap();
-    let case = cases::find("exposure").unwrap();
     let references = render_case(&darktable, case, &images_dir().unwrap()).unwrap();
     let input = Image::read(&references.input).unwrap();
     let expected = Image::read(&references.expected).unwrap();

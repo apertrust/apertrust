@@ -31,6 +31,7 @@
 
 use anyhow::{Result, bail};
 
+use crate::darktable::Reference;
 use crate::delta_e::Tolerance;
 
 #[derive(Debug, Clone, Copy)]
@@ -53,6 +54,10 @@ pub struct Case {
     /// context's.
     pub conf: &'static [&'static str],
     pub tolerance: Tolerance,
+    /// The darktable-cli its references render with: the reference release's, or for an
+    /// operation ported from a commit of darktable's master, that commit's nightly build
+    /// (decision 27), checked against its version and hashed into the case's cache key.
+    pub reference: Reference,
 }
 
 pub const CASES: &[Case] = &[
@@ -68,6 +73,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0152-rgb-primaries: every setting off its default, the tint hue 33.2° at
@@ -81,6 +87,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0083-colorbalancergb.
@@ -92,6 +99,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0093-colorbalancergb-ucs: params version 5 with the darktable UCS
@@ -104,6 +112,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0159-coloreq-guided-filter: params version 1, which darktable
@@ -119,6 +128,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0158-coloreq-no-guided-filter: params version 1 without the guided
@@ -132,6 +142,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0089-blurs, which blurs through drawn masks; here it covers the whole image.
@@ -144,6 +155,7 @@ pub const CASES: &[Case] = &[
         unmask_like: Some("channelmixerrgb"),
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0175-agx: every look control, hue restoration, Adobe RGB base primaries
@@ -158,6 +170,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0174-agx-default: params version 4, which darktable migrates to its
@@ -170,6 +183,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0186-agx-sdr-legacy: the version 7 defaults on a raw with clipped
@@ -184,6 +198,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0174-agx-default, edited: its AgX entry is replaced by version 7 params,
@@ -200,6 +215,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // Sigmoid (docs/ports/sigmoid.md, Test plan). No later tone mapper is on in these
     // sidecars, so none is disabled.
@@ -214,6 +230,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0151-sigmoid-no-hue-preservation: test 0097's settings with hue
@@ -226,6 +243,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0182-sigmoid-sdr-legacy: params version 3 at darktable's defaults, on a raw
@@ -240,6 +258,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0097, edited: its sigmoid entry is params version 3, RGB ratio, contrast
@@ -254,6 +273,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0097, edited: its sigmoid entry is params version 3, per channel, contrast
@@ -268,6 +288,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0060-rgbcurve-indep: independent channels, a monotone Hermite curve each
@@ -280,6 +301,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // The other modes, each test 0060's sidecar with the rgbcurve entry's curve types,
     // mode, middle grey compensation and preserve colours edited and its nodes kept;
@@ -295,6 +317,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by luminance, cubic spline, compensated.
@@ -306,6 +329,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, no colour preservation (the curve on each channel), Catmull-Rom,
@@ -318,6 +342,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by max RGB, monotone Hermite, compensated.
@@ -329,6 +354,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by average RGB, cubic spline, uncompensated.
@@ -340,6 +366,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by sum RGB, Catmull-Rom, compensated.
@@ -351,6 +378,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by norm RGB, monotone Hermite, uncompensated.
@@ -362,6 +390,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by basic power, cubic spline, compensated.
@@ -373,6 +402,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0054-rgblevels-linked: linked, preserve colours by luminance, levels
@@ -385,6 +415,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0055-rgblevels-indep: test 0054's levels on independent channels (powers
@@ -398,6 +429,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // The other ways of preserving colours, each test 0054's sidecar with the rgblevels
     // entry's preserve colours and red (linked) levels edited, green's and blue's kept:
@@ -415,6 +447,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by max RGB, levels 0.02, 0.45 and 0.95 (power 0.84).
@@ -426,6 +459,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by average RGB, levels 0, 0.35 and 0.9 (power 0.60).
@@ -437,6 +471,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by sum RGB, levels 0.05, 0.6 and 1 (power 1.44); a
@@ -449,6 +484,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by norm RGB, levels 0.008, 0.25 and 0.7 (power 0.50).
@@ -460,6 +496,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Linked, preserve colours by basic power, levels 0.03, 0.55 and 0.85 (power
@@ -472,6 +509,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0045-vignetting with dithering off, its only edit: a fixed ratio of 1.172,
@@ -487,6 +525,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // The other modes, each test 0045's sidecar with the vignette entry's params edited,
     // dithering off. No band edge or centre falls exactly on a pixel of the test image
@@ -503,6 +542,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // A fixed ratio of 0.63 (narrower than tall), shape 0.37 (a rounded rectangle),
@@ -516,6 +556,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Shape 3.7 (a four-pointed star), a fixed ratio of 1.61, fall-off from 31.7% over
@@ -528,6 +569,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Clipped (unbound off), a white vignette: brightness +0.413, saturation +0.372, a
@@ -541,6 +583,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // A white vignette, unclipped: brightness +0.37 (added to every channel),
@@ -554,6 +597,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // Local contrast (docs/ports/bilat.md, Test plan).
     Case {
@@ -568,6 +612,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0002, edited: the bilat entry's mode is the bilateral grid, with the
@@ -582,6 +627,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // Filmic rgb (docs/ports/filmicrgb.md, Test plan): darktable's own tests, unchanged,
     // each run as a one-instance plan. No later module changes the image in them.
@@ -597,6 +643,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0037-filmic-reconstruction: params version 4 (spline 2020, converted), v4
@@ -611,6 +658,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0092-filmicrgb-v6: params version 5, v6 (2022) without chrominance
@@ -624,6 +672,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0138-filmic-v7: v7 (2023), safe curves, balance 5.08 %, reconstruction at
@@ -636,6 +685,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0139-filmicrgb-v3-nochroma, its second entry: v3 (2019) without
@@ -648,6 +698,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0140-filmicrgb-v4-nochroma, its second entry: v4 (2020) without
@@ -660,6 +711,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0141-filmicrgb-v5-nochroma, its third entry: v5 (2021) without chrominance
@@ -672,6 +724,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0142-filmicrgb-v6-euclidean: v6 (2022) on the euclidean norm, safe curves,
@@ -684,6 +737,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0050-bloom (docs/ports/bloom.md, Test plan): size 40%, threshold 85%,
@@ -697,6 +751,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0051-soften (docs/ports/soften.md, Test plan): size 33%, saturation 100%,
@@ -710,6 +765,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0059-grain: lightness, the coarsest grain (6400 ISO), strength 100%,
@@ -722,6 +778,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0059, edited: the grain entry's params are 100 ISO, near darktable's finest
@@ -735,6 +792,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0059, edited: the hue channel, which darktable's process() ignores like
@@ -747,6 +805,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0059, edited: params version 1 (channel, scale, strength), which darktable
@@ -759,6 +818,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0186-agx-sdr-legacy's sidecar with a grain entry added after AgX, as
@@ -772,6 +832,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // Color calibration (docs/ports/channelmixerrgb.md, Test plan). A sidecar's
     // channelmixerrgb entries are one instance; the last before the history's end is
@@ -789,6 +850,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0126-CAT-linear-Bradford: test 0085's settings with linear Bradford. No
@@ -801,6 +863,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0127-CAT-nonlinear-Bradford: the same with non-linear Bradford.
@@ -812,6 +875,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0128-CAT-adapt-XYZ: the same in XYZ.
@@ -823,6 +887,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0174-agx-default: darktable's scene-referred default chain, "as shot to
@@ -836,6 +901,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0146-lens-metadata-xtransIV-modversion-7: the daylight model at 4422 K, on
@@ -848,6 +914,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0095-highlight-opposed: the Planckian model at 4555 K on bright clipped
@@ -860,6 +927,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0085, edited: the active channelmixerrgb entry is darktable's "monochrome
@@ -874,6 +942,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0085, edited: the active entry with adaptation none, so the mixer,
@@ -886,6 +955,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0085, edited: the active entry with clipping off and gamut compression 4.
@@ -897,6 +967,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0165-demosaic-markesteijn-vng, edited: the illuminant is the camera's,
@@ -911,6 +982,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     // The tone equalizer, first its per-pixel path, "preserve details: no". darktable's
     // tests run it in camera RGB, before colorin, where Apertrust runs it too (decision
@@ -930,6 +1002,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: TONEEQUAL,
+        reference: Reference::Release,
     },
     Case {
         // Test 0134-toneeq-geomean: RGB geometric mean, mask exposure +0.15 EV,
@@ -942,6 +1015,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: TONEEQUAL,
+        reference: Reference::Release,
     },
     Case {
         // Test 0131, edited: the rendering (third) toneequal entry's smoothing is 1.2
@@ -955,6 +1029,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: TONEEQUAL,
+        reference: Reference::Release,
     },
     // The mask filters, EIGF and averaged EIGF, with the same colorin edit. The harness
     // runs the operation as a one-instance engine plan: its mask's whole-image passes,
@@ -972,6 +1047,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: TONEEQUAL,
+        reference: Reference::Release,
     },
     Case {
         // Test 0129-toneeq-RGB-average: averaged EIGF on the RGB average, blending 3%
@@ -984,6 +1060,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: TONEEQUAL,
+        reference: Reference::Release,
     },
     Case {
         // Test 0133-toneeq-power: EIGF on the power norm, blending 8% (radius 157),
@@ -996,6 +1073,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: TONEEQUAL,
+        reference: Reference::Release,
     },
     Case {
         // Test 0080, edited: the rendering (second) toneequal entry takes darktable's
@@ -1013,6 +1091,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: TONEEQUAL,
+        reference: Reference::Release,
     },
     // Haze removal runs in camera RGB, after demosaic, in darktable's orders and in
     // Apertrust's, and does not commute with colorin's matrix, so each sidecar's colorin
@@ -1030,6 +1109,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0166-haze-removal-v2: params version 2, strength 0.9, distance 0.8,
@@ -1046,6 +1126,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     },
     Case {
         // Test 0005-orientation-minus-90: rotate 90° anticlockwise, darktable's
@@ -1059,6 +1140,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: FLIP,
+        reference: Reference::Release,
     },
     Case {
         // Test 0006-orientation-plus-90: rotate 90° clockwise, darktable's
@@ -1071,6 +1153,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: FLIP,
+        reference: Reference::Release,
     },
     Case {
         // Test 0007-orientation-180: rotate 180° (3), the last of three entries, after
@@ -1083,6 +1166,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: FLIP,
+        reference: Reference::Release,
     },
     Case {
         // Test 0005-orientation-minus-90, edited: its quarter turn replaced by flip
@@ -1095,6 +1179,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: FLIP,
+        reference: Reference::Release,
     },
     Case {
         // Test 0005-orientation-minus-90, edited: its quarter turn replaced by flip
@@ -1107,6 +1192,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: FLIP,
+        reference: Reference::Release,
     },
     Case {
         // Test 0005-orientation-minus-90, edited: its quarter turn replaced by transpose
@@ -1119,6 +1205,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: FLIP,
+        reference: Reference::Release,
     },
     Case {
         // Test 0005-orientation-minus-90, edited: its quarter turn replaced by
@@ -1131,6 +1218,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: FLIP,
+        reference: Reference::Release,
     },
     // Crop: darktable's integration tests have none for crop alone. Test 0000-nop's
     // history with a crop entry at params version 3 added: a 3:2 window whose export
@@ -1145,6 +1233,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: CROP,
+        reference: Reference::Release,
     },
     // The whole frame at 3:2, which only the export's alignment trims: 3908 by 2602 to
     // 3906 by 2602, darktable's `modify_roi_out`, read from x 0, `modify_roi_in`'s
@@ -1158,6 +1247,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: CROP,
+        reference: Reference::Release,
     },
     Case {
         name: "crop-freehand",
@@ -1168,6 +1258,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: CROP,
+        reference: Reference::Release,
     },
     Case {
         // crop-freehand's frame after Orientation's rotate 90 degrees CW then flip
@@ -1181,6 +1272,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: CROP,
+        reference: Reference::Release,
     },
     Case {
         // Test 0094-highlight-segmentation: its crop entry darktable's own, params
@@ -1195,6 +1287,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: CROP,
+        reference: Reference::Release,
     },
     // Rotate and perspective: darktable's tests 0018 and 0110 to 0112, the same history
     // with each warp interpolator, version 4 params: rotation 1.14°, lens shifts 0.087
@@ -1304,6 +1397,7 @@ const fn colorin(name: &'static str, xmp: &'static str) -> Case {
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     }
 }
 
@@ -1324,6 +1418,7 @@ const fn ashift(
         unmask_like: None,
         conf,
         tolerance: ASHIFT,
+        reference: Reference::Release,
     }
 }
 
@@ -1384,6 +1479,7 @@ const fn own(name: &'static str, operation: &'static str) -> Case {
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
     }
 }
 

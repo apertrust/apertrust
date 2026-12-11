@@ -559,25 +559,6 @@ impl Builder {
             tracing::debug!(target: "pipe", "{id}: nothing to do, left out of the plan");
             return Ok(());
         }
-        // So does one that runs no pass and moves no pixel but changes only what later
-        // operations read of the image, handing that on: `temperature` at unit
-        // coefficients, as White balance off plans it, still asks colorin for its late
-        // correction, as darktable's disabled module does (decision 115).
-        let published = ImageDesc {
-            maximum: prepared.output.maximum,
-            white_balance: prepared.output.white_balance,
-            late_correction: prepared.output.late_correction,
-            ..input
-        };
-        if staged.is_none_or(|staged| !staged.geometry)
-            && prepared.passes.is_empty()
-            && prepared.scratch.is_empty()
-            && prepared.output == published
-        {
-            tracing::debug!(target: "pipe", "{id}: no pass, left out of the plan, what it publishes handed on");
-            self.current_desc = prepared.output;
-            return Ok(());
-        }
         for pass in &prepared.passes {
             // Spatial passes cover the whole image until regions arrive (step 5), as
             // reductions always do: their partial results and the statistic stay in
@@ -1903,14 +1884,7 @@ fn hash_desc(desc: &ImageDesc, hasher: &mut DefaultHasher) {
         Format::Mosaic => 1,
         Format::Rgba => 2,
     };
-    (
-        desc.width,
-        desc.height,
-        format,
-        desc.sensor_origin,
-        desc.late_correction,
-    )
-        .hash(hasher);
+    (desc.width, desc.height, format, desc.sensor_origin).hash(hasher);
     for value in desc.maximum.iter().chain(&desc.white_balance) {
         value.to_bits().hash(hasher);
     }

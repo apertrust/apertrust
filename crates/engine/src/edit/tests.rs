@@ -1091,39 +1091,6 @@ fn a_tool_on_by_default_is_on_until_turned_off_and_its_reset_turns_it_on() {
     assert!(off.is_empty());
 }
 
-/// A tool on by default whose [`ProcessingTool::off`] panics while it is off leaves its
-/// operations out and is reported, as a binding that fails is.
-#[test]
-fn an_off_that_panics_leaves_its_operations_out_and_is_reported() {
-    struct Panicking;
-    impl ProcessingTool for Panicking {
-        fn definition(&self) -> &'static ProcessingDefinition {
-            Sample.definition()
-        }
-        fn owns(&self) -> &'static [Owned] {
-            Sample.owns()
-        }
-        fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
-            Sample.bind(values, image, base)
-        }
-        fn off(&self, _: &ToolValues, _: &ImageContext) -> Vec<Setting> {
-            panic!("off failed")
-        }
-    }
-    let image = testing::image();
-    let mut edit = Edit::default();
-    edit.enable(&Panicking, false).unwrap();
-    let bound = instances(&edit, OPERATIONS, &[&Panicking], &image);
-    assert!(
-        matches!(&bound.failed[..], [("sample", ToolError::Panicked(message))] if message == "off failed"),
-        "{:?}",
-        bound.failed
-    );
-    assert!(
-        (bound.instances.iter()).all(|instance| instance.operation.manifest().id != "exposure")
-    );
-}
-
 /// Resetting one coordinate of White balance's view while it is off, the other still
 /// off its default, keeps it off, as resetting a control does (decision 115): the
 /// other coordinate is kept.

@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 
 use crate::cases::Case;
-use crate::darktable::{DarktableCli, REFERENCE_VERSION};
+use crate::darktable::{DarktableCli, Reference};
 use crate::xmp::{copy_blend_params, disable_operation, switch_off};
 
 /// Bump when the darktable-cli options in `DarktableCli::render` change.
@@ -128,9 +128,30 @@ pub fn images_dir() -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// The key of a case's renders of `raw` from its two sidecars: the version of the
+/// darktable its reference names, the render options, the sidecars, the raw and the
+/// case's settings, so a case on master never shares the release's renders.
+fn case_key(case: &Case, xmp_on: &str, xmp_off: &str, raw: &[u8]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    (
+        case.reference.version(),
+        RENDER_OPTIONS_VERSION,
+        xmp_on,
+        xmp_off,
+        raw,
+    )
+        .hash(&mut hasher);
+    // Only where it has some, so a case without settings keeps its renders.
+    if !case.conf.is_empty() {
+        case.conf.hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
 /// Renders the case's input and expected output, with its darktable settings, or returns
 /// them from the cache when the darktable version, sidecars, raw and settings are
-/// unchanged.
+/// unchanged. `darktable` is the reference release's; a case on master renders with the
+/// master build `DARKTABLE_MASTER_CLI` names (decision 27).
 pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Result<References> {
     let image = images.join(case.image);
     let raw = std::fs::read(&image).with_context(|| format!("reading {}", image.display()))?;
@@ -144,22 +165,8 @@ pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Resu
     }
     let xmp_off = switch_off(&xmp_on, case.operation)?;
 
-    let mut hasher = DefaultHasher::new();
-    (
-        REFERENCE_VERSION,
-        RENDER_OPTIONS_VERSION,
-        &xmp_on,
-        &xmp_off,
-        &raw,
-    )
-        .hash(&mut hasher);
-    // Only where it has some, so a case without settings keeps its renders.
-    if !case.conf.is_empty() {
-        case.conf.hash(&mut hasher);
-    }
-    let dir = cache_root()
-        .join(case.name)
-        .join(format!("{:016x}", hasher.finish()));
+    let key = case_key(case, &xmp_on, &xmp_off, &raw);
+    let dir = cache_root().join(case.name).join(format!("{key:016x}"));
     let references = References {
         input: dir.join("input.pfm"),
         expected: dir.join("expected.pfm"),
@@ -169,7 +176,15 @@ pub fn render_case(darktable: &DarktableCli, case: &Case, images: &Path) -> Resu
         return Ok(references);
     }
 
-    darktable.ensure_reference_version()?;
+    let master;
+    let darktable = match case.reference {
+        Reference::Release => darktable,
+        Reference::Master => {
+            master = DarktableCli::locate_master()?;
+            &master
+        }
+    };
+    darktable.ensure_version()?;
     let working = WorkDir::new(&dir)?;
     let work = working.path();
     for (xmp, name, target) in [
@@ -242,6 +257,29 @@ pub(crate) fn publish(source: &Path, target: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod work_tests {
     use super::*;
+
+    /// A case's renders on master never share the release's: its reference's version is
+    /// in its key, and the release's keys are what they were before master's came.
+    #[test]
+    fn a_case_s_key_differs_between_the_two_references() {
+        let release = *crate::cases::find("exposure").unwrap();
+        let master = Case {
+            reference: Reference::Master,
+            ..release
+        };
+        let key = |case: &Case| case_key(case, "on", "off", b"raw");
+        assert_ne!(key(&release), key(&master));
+        let mut hasher = DefaultHasher::new();
+        (
+            crate::darktable::REFERENCE_VERSION,
+            RENDER_OPTIONS_VERSION,
+            "on",
+            "off",
+            &b"raw"[..],
+        )
+            .hash(&mut hasher);
+        assert_eq!(key(&release), hasher.finish());
+    }
 
     #[test]
     fn overlapping_renderers_own_separate_work_and_publish_complete_files() {

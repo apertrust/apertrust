@@ -459,7 +459,7 @@ mod tests {
 
     #[test]
     fn the_camera_illuminant_reads_the_image_description() {
-        // After "as shot to reference", colorin leaves the image at the camera's D65
+        // After As shot with the late correction, colorin leaves the image at the camera's D65
         // multipliers, where the camera's illuminant is the as-shot one.
         let image = raw(true);
         let mut params = SCHEMA.defaults();

@@ -1704,14 +1704,17 @@ fn the_edit_cache_holds_the_largest_image_after_its_start() {
 /// The synthetic photo's operations from the raw stage to the display, exposure at `ev`
 /// EV, planned for `pipe` over `input`.
 fn synthetic_plan(gpu: &GpuContext, input: &ImageDesc, ev: f32, pipe: Pipe) -> Plan {
-    synthetic_plan_with(gpu, input, ("exposure", "exposure", ev), pipe)
+    synthetic_plan_with(gpu, input, ("exposure", "exposure", Value::Float(ev)), pipe)
 }
 
 /// [`synthetic_plan`] with one operation's parameter set, `(operation, param, value)`.
+/// `temperature`'s Camera reference.
+const CAMERA_REFERENCE: Value = Value::Choice(apertrust_operations::temperature::D65);
+
 fn synthetic_plan_with(
     gpu: &GpuContext,
     input: &ImageDesc,
-    (set, param, value): (&str, &str, f32),
+    (set, param, value): (&str, &str, Value),
     pipe: Pipe,
 ) -> Plan {
     let ids = [
@@ -1728,7 +1731,7 @@ fn synthetic_plan_with(
             let operation = apertrust_operations::operation(id).expect("an operation");
             let mut params = ParamValues::new();
             if *id == set {
-                params.set(param, Value::Float(value));
+                params.set(param, value);
             }
             Instance { operation, params }
         })
@@ -1836,8 +1839,14 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
         .collect();
     let mut pipeline = pollster::block_on(Pipeline::new(&gpu, plan, input)).expect("it builds");
     let exposure_step = synthetic_plan(&gpu, &desc, 0.5, viewport(40));
-    let white_balance_step =
-        synthetic_plan_with(&gpu, &desc, ("temperature", "red", 1.5), viewport(40));
+    // Camera reference, the D65 coefficients: As shot applies the photo's own whatever
+    // the stored ones, so a coefficient alone would change nothing.
+    let white_balance_step = synthetic_plan_with(
+        &gpu,
+        &desc,
+        ("temperature", "preset", CAMERA_REFERENCE),
+        viewport(40),
+    );
     assert_eq!(
         pipeline.drag_cost(&exposure_step, exposure),
         None,
