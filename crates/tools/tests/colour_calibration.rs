@@ -1112,8 +1112,10 @@ fn flat(rgb: [f32; 3]) -> Reading {
     }
 }
 
-/// Colour calibration's pick of `rgb` with `values` and `settings`.
+/// Colour calibration's pick of `rgb` by the picker `picker`, `light` or `reference`, with
+/// `values` and `settings`.
 fn pick(
+    picker: &str,
     rgb: [f32; 3],
     values: &Controls,
     image: &ImageContext,
@@ -1121,7 +1123,7 @@ fn pick(
 ) -> Picked {
     ColourCalibration
         .pick(
-            "light",
+            picker,
             &flat(rgb),
             values,
             image,
@@ -1147,14 +1149,12 @@ fn lch([l, a, b]: [f32; 3]) -> [f32; 3] {
     [l, a.hypot(b), b.atan2(a).to_degrees().rem_euclid(360.0)]
 }
 
-/// The area colour mapping's target settings, L, C and h.
-fn target(mode: &str, [l, c, h]: [f32; 3]) -> Vec<(&'static str, ControlValue)> {
+/// The Picker group's settings aiming at the target L, C and h: Target Colour, the Mixer
+/// included.
+fn target([l, c, h]: [f32; 3]) -> Vec<(&'static str, ControlValue)> {
     vec![
-        (
-            "area_mode",
-            ControlValue::Choice(u32::from(mode == "measure")),
-        ),
-        ("channel_mixing", ON),
+        ("picker_target", ControlValue::Choice(1)),
+        ("include_the_mixer", ON),
         ("target_lightness", number(l)),
         ("target_chroma", number(c)),
         ("target_hue", number(h)),
@@ -1184,10 +1184,10 @@ struct C8 {
 }
 
 /// C8's targets, (50, 0, 0°) and (60, 20, 40°), each picked on a flat patch of a brown at
-/// its lightness under each adaptation with the mixer `mix`, with Take channel mixing into
-/// account, gamut compression and clipping at their defaults: the correction pick
-/// rendered by colour calibration alone, then a measure pick of the same patch with the
-/// light it wrote.
+/// its lightness under each adaptation with the mixer `mix`, with Include the Mixer on,
+/// gamut compression and clipping at their defaults: the correction pick rendered by
+/// colour calibration alone, then the reference picker's measure of the same patch with
+/// the light it wrote.
 fn c8_picks(mix: &[(&'static str, ControlValue)]) -> Vec<C8> {
     let image = raw_context(4, 1, 0.0);
     let mut picks = Vec::new();
@@ -1207,7 +1207,7 @@ fn c8_picks(mix: &[(&'static str, ControlValue)]) -> Vec<C8> {
             for (control, value) in &set {
                 values.set(control, value.clone());
             }
-            let picked = pick(rgb, &values, &image, &target("correction", target_lch));
+            let picked = pick("light", rgb, &values, &image, &target(target_lch));
             let mut written: Vec<&str> = picked.writes.iter().map(|(c, _)| c).collect();
             written.sort_unstable();
             assert_eq!(written, ["light", "temperature", "x", "y"]);
@@ -1219,14 +1219,15 @@ fn c8_picks(mix: &[(&'static str, ControlValue)]) -> Vec<C8> {
             let got = lab(output.pixels[0]);
             let want = lab_to_xyz_lab(target_lch);
             let off = golden::delta_e::ciede2000(want.map(f64::from), got.map(f64::from));
-            let measured = pick(rgb, &values, &image, &target("measure", target_lch));
+            let measured = pick("reference", rgb, &values, &image, &target(target_lch));
             assert!(measured.writes.is_empty());
-            let measured = ["target_lightness", "target_chroma", "target_hue"].map(|id| {
-                match measured.shown.settings.iter().find(|(s, _)| *s == id) {
-                    Some((_, ControlValue::Number(n))) => *n,
-                    other => panic!("{id}: {other:?}"),
-                }
-            });
+            let measured =
+                ["reference_lightness", "reference_chroma", "reference_hue"].map(
+                    |id| match measured.shown.settings.iter().find(|(s, _)| *s == id) {
+                        Some((_, ControlValue::Number(n))) => *n,
+                        other => panic!("{id}: {other:?}"),
+                    },
+                );
             picks.push(C8 {
                 target: target_lch,
                 adaptation,

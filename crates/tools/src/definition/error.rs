@@ -125,10 +125,6 @@ pub enum DefinitionError {
     EmptyGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two settings are called {0}")]
     DuplicateSetting(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error(
-        "the patches of the picker {0}: their target is not one to three numbers among the tool's settings"
-    )]
-    UnknownSetting(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two actions are called {0}")]
     DuplicateAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// `tabs` is the tool's tabs' action, `tool-<tool>-tabs` (decision 98), so no

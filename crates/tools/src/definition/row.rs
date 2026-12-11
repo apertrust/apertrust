@@ -104,7 +104,7 @@ pub enum Row {
         end: &'static [End],
     },
     /// One of darktable's own settings for the tool, which darktable keeps in its
-    /// darktablerc and never in an edit: the colour checker's chart, an area mode
+    /// darktablerc and never in an edit: the colour checker's chart
     /// (decision 29; `docs/tools/README.md`, rule 12). It is no control: an app setting
     /// that comes with what uses it, never stored with the photo. Until that is built the
     /// panel draws it disabled at darktable's default, so the page reads as darktable's and
@@ -142,18 +142,6 @@ pub enum Row {
         /// to the end items in any other.
         readout: Option<ReadoutDef>,
         end: &'static [End],
-    },
-    /// darktable's input and target patches of a picker's area mapping, side by side
-    /// under their headings, as darktable's area mappings show them: the input,
-    /// the area as the picker's last pick showed it ([`crate::pick::Shown::patch`]), with
-    /// its L readout, and the target, the colour of the settings `target` names, its
-    /// L, then its C and h where given, as darktable's `_target_color_draw` paints it
-    /// ([`crate::pick::Patch::of_lch`]). It is no control; its words are shared
-    /// ([`crate::messages::PATCHES`]), the target patch's tooltip its first setting's
-    /// promise. Until its picker is drawn the panel draws it disabled, with no input.
-    Patches {
-        picker: &'static str,
-        target: &'static [&'static str],
     },
     /// A computed value: a number the tool's operation computes from the photo for the
     /// panel, darktable's label beside a value it fills in as the image renders, as
@@ -534,7 +522,6 @@ impl Row {
             | Row::Fields(_)
             | Row::Preset { .. }
             | Row::Line { .. }
-            | Row::Patches { .. }
             | Row::Computed(_)
             | Row::Reference { .. }
             | Row::PickWarnings { .. }

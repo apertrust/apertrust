@@ -20,7 +20,7 @@
 //! and target patches.
 
 use apertrust_engine::session::{ControlValue, PhotoModeRef};
-use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, SettingRow, messages};
+use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, messages};
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     self as parts, ButtonState, PickerAction, PickerButton, Reference, ReferenceAction,
@@ -269,85 +269,6 @@ pub fn reference_of(
         }
         _ => None,
     })
-}
-
-/// A picker's input and target patches (`Row::Patches`), darktable's: the input the area
-/// its tool's last pick showed on the photo, with its L readout, or for a target of L, C
-/// and h its L, h and c, "N/A" before one; the target the colour of its settings, L then
-/// C and h, as the app keeps them or at their defaults. Drawn disabled while the tool's
-/// pickers are not drawn.
-pub(super) fn patches_row(ui: &mut egui::Ui, page: &Page, picker: &str, target: &[&'static str]) {
-    let (words, definition) = (page.words, page.tool.definition());
-    let tool = definition.tool.id;
-    let enabled = page.pickers.drawn.contains(&tool) && definition.picker(picker).is_some();
-    let lch: Vec<f32> = target
-        .iter()
-        .map(|id| {
-            let row = definition.rows().find_map(|row| match row {
-                Row::Setting(setting) if setting.id == *id => Some(setting),
-                _ => None,
-            });
-            let value = page.pickers.settings.get(tool, id).cloned();
-            match value.or_else(|| row.map(SettingRow::default)) {
-                Some(ControlValue::Number(value)) => value,
-                _ => 0.0,
-            }
-        })
-        .collect();
-    let target_colour = apertrust_tools::pick::Patch::of_lch([
-        lch.first().copied().unwrap_or_default(),
-        lch.get(1).copied().unwrap_or_default(),
-        lch.get(2).copied().unwrap_or_default(),
-    ]);
-    let input = page.pickers.picked.patch(tool).filter(|_| enabled);
-    // darktable's readout: L, then with a target of L, C and h, h and c, a line each
-    // (`channelmixerrgb.c:4182-4191`), "N/A" for each before a pick.
-    let lines: &[(usize, &str, &str)] = if target.len() == 3 {
-        &[
-            (0, "picker-patch-lightness", "picker-patch-none"),
-            (2, "picker-patch-hue", "picker-patch-hue-none"),
-            (1, "picker-patch-chroma", "picker-patch-chroma-none"),
-        ]
-    } else {
-        &[(0, "picker-patch-lightness", "picker-patch-none")]
-    };
-    let readout: Vec<String> = lines
-        .iter()
-        .map(|&(at, value, none)| match input {
-            Some(patch) => {
-                let mut args = Args::new();
-                args.set(
-                    "value",
-                    words.format_number(f64::from(patch.lch[at]), 1, false),
-                );
-                words.text_with(value, Some(&args))
-            }
-            None => words.text(none),
-        })
-        .collect();
-    let readout = readout.join("\n");
-    let [input_heading, input_tip, target_heading, lch_tip, ..] =
-        messages::PATCHES.map(|id| words.text(id));
-    let target_tip = target
-        .first()
-        .map(|id| words.text(&messages::setting(tool, id)[2]))
-        .unwrap_or_default();
-    parts::Patches::new(
-        parts::Patch {
-            heading: &input_heading,
-            colour: input.map(|patch| colour(patch.srgb)),
-            tip: &input_tip,
-            readout: Some((&readout, &lch_tip)),
-        },
-        parts::Patch {
-            heading: &target_heading,
-            colour: Some(colour(target_colour.srgb)),
-            tip: &target_tip,
-            readout: None,
-        },
-    )
-    .enabled(enabled)
-    .show(ui);
 }
 
 /// A picker's button as the panel draws it: its words and its state.

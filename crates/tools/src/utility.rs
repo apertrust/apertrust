@@ -237,9 +237,7 @@ fn edits(row: &Row) -> Option<&'static str> {
         Row::Line { end, .. } if end.is_empty() || end.iter().any(|e| e.picker().is_some()) => {
             Some("pickers")
         }
-        Row::Patches { picker, .. }
-        | Row::Reference { picker, .. }
-        | Row::PickWarnings { picker } => Some(picker),
+        Row::Reference { picker, .. } | Row::PickWarnings { picker } => Some(picker),
         Row::Computed(computed) => Some(computed.id),
         Row::Guides => Some("guides"),
         Row::Group(_)

@@ -307,7 +307,6 @@ pub(super) fn draw_row(
                 start: LineStart::None | LineStart::Label(_),
                 ..
             }
-            | Row::Patches { .. }
             | Row::Computed(_)
             | Row::Reference { .. }
             | Row::PickWarnings { .. }

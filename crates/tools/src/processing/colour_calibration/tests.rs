@@ -549,22 +549,60 @@ fn the_readout_is_darktable_s_cct_and_the_light_s_colour() {
     assert_eq!(ColourCalibration.readout("other", &values, &image), None);
 }
 
-/// darktable's `_area_mapping_active`: correction with the target off L 50 or off
-/// chroma 0; never in measure mode, nor for another group.
+/// The closed Picker group shows its dot while Target is not Neutral, whatever the
+/// sliders hold, never for another group (decision 27).
 #[test]
-fn the_mapping_s_title_is_active_as_darktable_s() {
-    let active = |set: &[(&str, ControlValue)]| ColourCalibration.group_active(MAPPING_GROUP, set);
+fn the_picker_group_is_active_while_target_is_not_neutral() {
+    let target = |at: u32| [(PICKER_TARGET, ControlValue::Choice(at))];
+    let active = |set: &[(&str, ControlValue)]| ColourCalibration.group_active(PICKER_GROUP, set);
     assert!(!active(&[]));
-    assert!(!active(&[(TARGET_HUE, ControlValue::Number(120.0))]));
-    assert!(active(&[(TARGET_LIGHTNESS, ControlValue::Number(60.0))]));
-    assert!(active(&[(TARGET_CHROMA, ControlValue::Number(20.0))]));
-    let measure = (AREA_MODE, ControlValue::Choice(1));
-    assert!(!active(&[
-        measure.clone(),
-        (TARGET_CHROMA, ControlValue::Number(20.0))
-    ]));
-    let chroma = [(TARGET_CHROMA, ControlValue::Number(20.0))];
-    assert!(!ColourCalibration.group_active("calibrate_with_colour_checker", &chroma));
+    assert!(!active(&target(0)));
+    // The sliders alone mark nothing: Neutral ignores them.
+    let sliders = [
+        (TARGET_LIGHTNESS, ControlValue::Number(60.0)),
+        (TARGET_CHROMA, ControlValue::Number(20.0)),
+    ];
+    assert!(!active(&sliders));
+    let mut neutral = sliders.to_vec();
+    neutral.extend(target(0));
+    assert!(!active(&neutral));
+    assert!(active(&target(1)));
+    assert!(active(&target(2)));
+    // An option the setting lacks is Neutral.
+    assert!(!active(&target(9)));
+    assert!(!ColourCalibration.group_active("calibrate_with_colour_checker", &target(1)));
+}
+
+/// The readout row's picker is ready unless Target holds Reference with no reference set,
+/// the reference's L, h and c together; the reference's own picker always is (decision 27).
+#[test]
+fn the_picker_waits_for_a_reference_only_toward_one() {
+    let target = |at: u32| (PICKER_TARGET, ControlValue::Choice(at));
+    let number = |id, value| (id, ControlValue::Number(value));
+    let whole = [
+        number(REFERENCE_LIGHTNESS, 62.0),
+        number(REFERENCE_HUE, 48.0),
+        number(REFERENCE_CHROMA, 18.0),
+    ];
+    let ready = |picker: &str, settings: &[(&str, ControlValue)]| {
+        ColourCalibration.picker_ready(picker, settings)
+    };
+    for picker in [PICKER.id, REFERENCE_PICKER.id] {
+        assert!(ready(picker, &[]), "{picker}");
+        assert!(ready(picker, &[target(0)]), "{picker}");
+        assert!(ready(picker, &[target(1)]), "{picker}");
+    }
+    // Reference with none set: the readout row's picker waits, the reference's does not.
+    assert!(!ready(PICKER.id, &[target(2)]));
+    assert!(ready(REFERENCE_PICKER.id, &[target(2)]));
+    // Part of one is none.
+    assert!(!ready(
+        PICKER.id,
+        &[target(2), whole[0].clone(), whole[1].clone()]
+    ));
+    let mut set = whole.to_vec();
+    set.push(target(2));
+    assert!(ready(PICKER.id, &set));
 }
 
 /// A reading of a flat area of working RGB `rgb`.
@@ -583,9 +621,19 @@ fn flat(rgb: [f32; 3]) -> Reading {
 }
 
 fn picked(rgb: [f32; 3], values: &Controls, settings: &[(&str, ControlValue)]) -> Picked {
+    picked_by(PICKER.id, rgb, values, settings)
+}
+
+/// `picked`, by the picker `picker`.
+fn picked_by(
+    picker: &str,
+    rgb: [f32; 3],
+    values: &Controls,
+    settings: &[(&str, ControlValue)],
+) -> Picked {
     ColourCalibration
         .pick(
-            PICKER.id,
+            picker,
             &flat(rgb),
             values,
             &ImageContext::full(8, 8),
@@ -705,14 +753,44 @@ fn mixes() -> Vec<Vec<(&'static str, ControlValue)>> {
     vec![Vec::new(), mix, normalised]
 }
 
+/// The Picker group's settings aiming the readout row's picker at the target `[l, c, h]`
+/// by Target's option `option`, the settings the other options read holding something
+/// else, which the pick must leave alone.
+fn aiming(option: &str, [l, c, h]: [f32; 3], mixing: bool) -> Vec<(&'static str, ControlValue)> {
+    let number = |id, value: f32| (id, ControlValue::Number(value));
+    let at = TARGETS.iter().position(|id| *id == option).unwrap() as u32;
+    let (colour, reference) = match option {
+        "neutral" => ([80.0, 30.0, 200.0], [20.0, 10.0, 100.0]),
+        "colour" => ([l, c, h], [20.0, 10.0, 100.0]),
+        _ => ([80.0, 30.0, 200.0], [l, c, h]),
+    };
+    vec![
+        (PICKER_TARGET, ControlValue::Choice(at)),
+        (INCLUDE_THE_MIXER, ControlValue::Bool(mixing)),
+        number(TARGET_LIGHTNESS, colour[0]),
+        number(TARGET_CHROMA, colour[1]),
+        number(TARGET_HUE, colour[2]),
+        number(REFERENCE_LIGHTNESS, reference[0]),
+        number(REFERENCE_CHROMA, reference[1]),
+        number(REFERENCE_HUE, reference[2]),
+    ]
+}
+
 /// Correction against `_auto_set_illuminant` restated in f64, within 1e-5 in `x` and
-/// `y`: three areas, two targets, three mixers, with channel mixing on and off, under
-/// each adaptation; it writes the custom illuminant and its temperature, and nothing
-/// to the settings.
+/// `y`: three areas, each of Target's options with its target (Neutral's L 50, chroma 0,
+/// Colour's sliders, the reference's L, h and c), three mixers, with Include the Mixer on
+/// and off, under each adaptation; it writes the custom illuminant and its temperature,
+/// and nothing to the settings.
 #[test]
 fn a_correction_pick_is_darktable_s_illuminant() {
     let areas = [[0.18, 0.18, 0.18], [0.3, 0.2, 0.1], [0.08, 0.12, 0.25]];
-    let targets = [[50.0, 0.0, 0.0], [60.0, 20.0, 40.0]];
+    let targets = [
+        ("neutral", [50.0, 0.0, 0.0]),
+        ("colour", [60.0, 20.0, 40.0]),
+        ("colour", [50.0, 0.0, 0.0]),
+        ("reference", [60.0, 20.0, 40.0]),
+        ("reference", [35.0, 12.0, 300.0]),
+    ];
     let mut worst = 0.0_f64;
     for adaptation in ADAPTING {
         for mix in mixes() {
@@ -720,13 +798,8 @@ fn a_correction_pick_is_darktable_s_illuminant() {
             set.push(("method", option("method", adaptation)));
             let values = values_of(&set, &ImageContext::full(8, 8));
             for mixing in [true, false] {
-                for target in targets {
-                    let settings = [
-                        (CHANNEL_MIXING, ControlValue::Bool(mixing)),
-                        (TARGET_LIGHTNESS, ControlValue::Number(target[0])),
-                        (TARGET_CHROMA, ControlValue::Number(target[1])),
-                        (TARGET_HUE, ControlValue::Number(target[2])),
-                    ];
+                for (chosen, target) in targets {
+                    let settings = aiming(chosen, target, mixing);
                     for area in areas {
                         let picked = picked(area, &values, &settings);
                         let want =
@@ -737,7 +810,8 @@ fn a_correction_pick_is_darktable_s_illuminant() {
                             worst = worst.max(off);
                             assert!(
                                 off < 1e-5,
-                                "{adaptation} {set:?} {mixing} {target:?} {area:?}: {got:?} {want:?}"
+                                "{adaptation} {set:?} {mixing} {chosen} {target:?} {area:?}: \
+                                 {got:?} {want:?}"
                             );
                         }
                         assert_eq!(picked.writes.get("light"), Some(&option("light", "custom")));
@@ -750,6 +824,25 @@ fn a_correction_pick_is_darktable_s_illuminant() {
         }
     }
     println!("correction: at most {worst:.2e} off darktable's x and y");
+}
+
+/// Toward a Reference with none set, or only part of one, the pick shows the area's patch
+/// and writes nothing: the picker is not ready ([`ProcessingTool::picker_ready`]).
+#[test]
+fn a_pick_toward_a_missing_reference_writes_nothing() {
+    let values = ColourCalibration.defaults(&ImageContext::full(8, 8));
+    let reference = (PICKER_TARGET, ControlValue::Choice(2));
+    let part = [
+        reference.clone(),
+        (REFERENCE_LIGHTNESS, ControlValue::Number(62.0)),
+        (REFERENCE_HUE, ControlValue::Number(48.0)),
+    ];
+    for settings in [vec![reference], part.to_vec()] {
+        let picked = picked([0.3, 0.2, 0.1], &values, &settings);
+        assert!(picked.writes.is_empty(), "{settings:?}");
+        assert!(picked.shown.settings.is_empty());
+        assert!(picked.shown.patch.is_some());
+    }
 }
 
 /// A neutral area with the default target gives a custom illuminant at the area's own
@@ -778,56 +871,66 @@ fn a_neutral_target_gives_the_area_s_own_light() {
     assert!(worst < 1e-4, "{worst}");
 }
 
-/// Measure writes no control and hands back the target the area renders at, its
-/// L, C and h held to their settings' ranges: under the pipeline's own illuminant,
-/// D50, the area's own LCh but for darktable's constants; under another light, the
-/// correction's target back; an area past chroma 128 held there.
+/// The reference's picker writes no control and hands back the L, h and c the area renders
+/// at, each held to its setting's range: under the pipeline's own illuminant, D50, the
+/// area's own LCh but for darktable's constants; under another light, the correction's
+/// target back, with the Mixer included or not; an area past chroma 128 held there.
 #[test]
-fn a_measure_pick_hands_back_the_target_the_area_renders_at() {
-    let measure = (AREA_MODE, ControlValue::Choice(1));
+fn the_reference_picker_hands_back_the_target_the_area_renders_at() {
     let image = ImageContext::full(8, 8);
     let pipeline = values_of(&[("light", option("light", "no_correction"))], &image);
     let area = [0.3, 0.2, 0.1];
-    let own = picked(area, &pipeline, std::slice::from_ref(&measure));
+    let measure = |values: &Controls, rgb, settings: &[(&str, ControlValue)]| {
+        picked_by(REFERENCE_PICKER.id, rgb, values, settings)
+    };
+    let own = measure(&pipeline, area, &[]);
     assert!(own.writes.is_empty());
     let lch = own.shown.patch.unwrap().lch;
-    let got: Vec<f32> = (own.shown.settings.iter())
-        .map(|(_, value)| match value {
-            ControlValue::Number(n) => *n,
-            other => panic!("{other:?}"),
-        })
-        .collect();
+    let numbers = |settings: &[(&str, ControlValue)]| -> Vec<f32> {
+        (settings.iter())
+            .map(|(_, value)| match value {
+                ControlValue::Number(n) => *n,
+                other => panic!("{other:?}"),
+            })
+            .collect()
+    };
     let ids: Vec<&str> = own.shown.settings.iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, [TARGET_LIGHTNESS, TARGET_CHROMA, TARGET_HUE]);
-    for (got, want) in got.iter().zip(lch) {
+    assert_eq!(ids, [REFERENCE_LIGHTNESS, REFERENCE_HUE, REFERENCE_CHROMA]);
+    // The patch's L, C and h, the setting's L, h and c.
+    let got = numbers(&own.shown.settings);
+    for (got, want) in got.iter().zip([lch[0], lch[2], lch[1]]) {
         assert!((got - want).abs() < 0.1, "{got:?} {lch:?}");
     }
-    // The correction's light, then measured with it: the target back.
-    let target = [60.0, 20.0, 40.0];
-    let settings = [
-        (TARGET_LIGHTNESS, ControlValue::Number(target[0])),
-        (TARGET_CHROMA, ControlValue::Number(target[1])),
-        (TARGET_HUE, ControlValue::Number(target[2])),
-    ];
-    let corrected = picked_at_lightness(target[0], &pipeline, &settings);
-    let mut set = Vec::new();
-    for (control, value) in corrected.0.writes.iter() {
-        set.push((control, value.clone()));
-    }
-    let lit = values_of(&set, &image);
-    let measured = picked(corrected.1, &lit, std::slice::from_ref(&measure));
-    for ((_, value), want) in measured.shown.settings.iter().zip(target) {
-        let ControlValue::Number(got) = value else {
-            panic!("{value:?}");
-        };
-        assert!((got - want).abs() < 0.05, "{:?}", measured.shown.settings);
+    // The correction's light, then measured with it: the target back, the Mixer included
+    // or not.
+    for mixing in [true, false] {
+        for target in [[60.0, 20.0, 40.0], [45.0, 8.0, 250.0]] {
+            let settings = aiming("colour", target, mixing);
+            let corrected = picked_at_lightness(target[0], &pipeline, &settings);
+            let mut set = Vec::new();
+            for (control, value) in corrected.0.writes.iter() {
+                set.push((control, value.clone()));
+            }
+            let lit = values_of(&set, &image);
+            let measured = measure(&lit, corrected.1, &settings);
+            let got = numbers(&measured.shown.settings);
+            for (got, want) in got.iter().zip([target[0], target[2], target[1]]) {
+                assert!(
+                    (got - want).abs() < 0.05,
+                    "{mixing} {target:?}: {:?}",
+                    measured.shown.settings
+                );
+            }
+        }
     }
     // Past chroma 128, held there, as darktable's slider holds it.
-    let vivid = picked([1.0, 0.0, 0.0], &pipeline, std::slice::from_ref(&measure));
+    let vivid = measure(&pipeline, [1.0, 0.0, 0.0], &[]);
     assert_eq!(
-        vivid.shown.settings[1],
-        (TARGET_CHROMA, ControlValue::Number(128.0))
+        vivid.shown.settings[2],
+        (REFERENCE_CHROMA, ControlValue::Number(128.0))
     );
+    // The readout row's picker hands none back.
+    assert!(picked(area, &pipeline, &[]).shown.settings.is_empty());
 }
 
 /// A correction pick toward `settings` of a colourful area of the target's lightness,

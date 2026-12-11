@@ -2343,20 +2343,6 @@ cursor-group-geometry = Geometry
 # The well's tooltip while no photo is shown.
 cursor-well-no-photo = Open a photo to choose a cursor
 
-## A picker's patches (docs/pickers.md, Declaring pickers): darktable's input and target
-## patches under an area mapping. $value is the input's L, in the language's number format
-## with one decimal.
-picker-patch-input = Input
-picker-patch-input-tip = The input colour that should be mapped to the target.
-picker-patch-target = Target
-picker-patch-lch-tip = These LCh coordinates are computed from CIE Lab 1976 coordinates.
-picker-patch-lightness = L: { $value }%
-picker-patch-none = L: N/A
-picker-patch-hue = h: { $value } °
-picker-patch-hue-none = h: N/A
-picker-patch-chroma = c: { $value }
-picker-patch-chroma-none = c: N/A
-
 ## A reference row (docs/pickers.md, Declaring pickers; decision 88): an area's L, or its L, h
 ## and c, kept across photos: its L, $lightness in the language's numbers, and with h and c
 ## $hue and $chroma, then the photo it was measured on,

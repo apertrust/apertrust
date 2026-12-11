@@ -250,7 +250,7 @@ fn a_utility_offers_any_number_of_toolbar_items_each_once() {
 /// Every row that edits is refused, by what edits in it, inside a group too.
 #[test]
 fn a_row_that_edits_is_refused() {
-    let refused: [(&'static [Row], &str); 15] = [
+    let refused: [(&'static [Row], &str); 14] = [
         (&[Row::Slider(SLIDER)], "brightness"),
         (
             &[Row::Choice {
@@ -314,13 +314,6 @@ fn a_row_that_edits_is_refused() {
                 end: &[],
             }],
             "pickers",
-        ),
-        (
-            &[Row::Patches {
-                picker: "area",
-                target: &[],
-            }],
-            "area",
         ),
         (
             &[Row::Reference {

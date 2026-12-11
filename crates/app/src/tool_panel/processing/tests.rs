@@ -1827,7 +1827,7 @@ fn colour_calibration_draws_its_two_tabs_and_the_colour_checker_on_adaptation_on
     const CHECKER: &str = "Calibrate with a colour checker";
     // Two tabs, Adaptation first and open: darktable's CAT page at the definition's
     // defaults, daylight under CAT16: the method, the light, the temperature daylight
-    // reads, gamut compression, clipping, the area colour mapping, closed, and the colour
+    // reads, gamut compression, clipping, the Picker group, closed, and the colour
     // checker last.
     assert_eq!(harness.state().panels.tab("colour_calibration"), 0);
     assert_eq!(harness.query_all_by_role(Role::Tab).count(), 2);
@@ -1851,7 +1851,7 @@ fn colour_calibration_draws_its_two_tabs_and_the_colour_checker_on_adaptation_on
     }
     harness.get_by_role_and_label(Role::Slider, "Gamut compression");
     harness.get_by_role_and_label(Role::Switch, "Clip out-of-range colours");
-    let mapping = harness.get_by_role_and_label(Role::Button, "Area colour mapping");
+    let mapping = harness.get_by_role_and_label(Role::Button, "Picker");
     assert_eq!(mapping.accesskit_node().data().is_expanded(), Some(false));
     harness.get_by_role_and_label(Role::Button, CHECKER);
     // The Mixer tab: darktable's six mixer tabs as groups, in its order, closed at first,

@@ -185,7 +185,7 @@ mod tests {
             Owner::Tool("exposure")
         ));
         assert!(matches!(
-            registry::TOOLS_COLOUR_CALIBRATION_AREA_MODE.owner,
+            registry::TOOLS_COLOUR_CALIBRATION_PICKER_TARGET.owner,
             Owner::Tool("colour_calibration")
         ));
         assert!(matches!(
@@ -195,7 +195,7 @@ mod tests {
     }
 
     /// Every setting a tool's built pick reads is kept: Exposure's, Picker target,
-    /// Lightness and the reference, and Colour calibration's area colour mapping's; and
+    /// Lightness and the reference, and Colour calibration's Picker group's; and
     /// Crop's, its last aspect and Show guides.
     #[test]
     fn the_pickers_settings_are_kept() {
@@ -210,11 +210,15 @@ mod tests {
                 "tools.exposure.lightness",
                 "tools.exposure.reference_lightness",
                 "tools.exposure.reference_photo",
-                "tools.colour_calibration.area_mode",
-                "tools.colour_calibration.channel_mixing",
+                "tools.colour_calibration.picker_target",
+                "tools.colour_calibration.include_the_mixer",
                 "tools.colour_calibration.target_lightness",
                 "tools.colour_calibration.target_hue",
                 "tools.colour_calibration.target_chroma",
+                "tools.colour_calibration.reference_lightness",
+                "tools.colour_calibration.reference_hue",
+                "tools.colour_calibration.reference_chroma",
+                "tools.colour_calibration.reference_photo",
                 "tools.crop.ratio_d",
                 "tools.crop.ratio_n",
                 "tools.crop.show_guides",

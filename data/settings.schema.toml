@@ -1346,31 +1346,33 @@ kind = "text"
 optional = true
 applies = "at-once"
 
-# Colour calibration's area colour mapping (docs/tools/colour-calibration.md; decision 29),
-# the settings its picker reads, darktable's darkroom/modules/channelmixerrgb/use_mixing,
-# lightness, hue and chroma, kept here as darktable keeps them in its darktablerc, never
-# in an edit, and sent with the picker's On and Settings commands (docs/pickers.md, A
-# tool's settings). darktable sets the area mode back to correction each time it redraws
-# the tool; Apertrust keeps it.
+# Colour calibration's Picker group (docs/tools/colour-calibration.md; decisions 27 and 29),
+# the settings its pickers read, kept here as darktable keeps its area colour mapping's
+# in its darktablerc (darkroom/modules/channelmixerrgb/use_mixing, lightness, hue and
+# chroma), never in an edit, and sent with the pickers' On and Settings commands
+# (docs/pickers.md, A tool's settings). An old area_mode or channel_mixing key stays in a
+# settings file as an unknown key.
 
-# Area mode: correction sets the illuminant that maps the area picked to the target,
-# measure hands back the target the area renders at.
-[tools.colour_calibration.area_mode]
+# Target: what the readout row's picker makes of the area picked. Neutral gives it
+# darktable's default target, L 50 % and chroma 0, Colour the Lightness, Hue and Chroma
+# below, Reference the L, h and c of the reference below.
+[tools.colour_calibration.picker_target]
 owner = "tool:colour_calibration"
 kind = "choice"
-type = "apertrust_tools::pick::AreaMode"
-default = "correction"
+type = "apertrust_tools::processing::colour_calibration::PickerTarget"
+default = "neutral"
 applies = "at-once"
 
-# Take channel mixing into account: whether the target allows for the Mixer's Red, Green
-# and Blue groups' mixing.
-[tools.colour_calibration.channel_mixing]
+# Include the Mixer: whether the pick allows for the Mixer's Red, Green and Blue groups'
+# mixing.
+[tools.colour_calibration.include_the_mixer]
 owner = "tool:colour_calibration"
 kind = "boolean"
 default = true
 applies = "at-once"
 
-# The target's lightness, CIE L, its slider's range and one decimal.
+# The target's lightness while Target holds Colour, CIE L, its slider's range and one
+# decimal.
 [tools.colour_calibration.target_lightness]
 owner = "tool:colour_calibration"
 kind = "number"
@@ -1378,10 +1380,11 @@ min = 0.0
 max = 100.0
 step = 1.0
 decimals = 1
+unit = "percent"
 default = 50.0
 applies = "at-once"
 
-# The target's hue, CIE LCh's h in degrees.
+# The target's hue while Target holds Colour, CIE LCh's h in degrees.
 [tools.colour_calibration.target_hue]
 owner = "tool:colour_calibration"
 kind = "number"
@@ -1392,7 +1395,7 @@ decimals = 1
 default = 0.0
 applies = "at-once"
 
-# The target's chroma, CIE LCh's C.
+# The target's chroma while Target holds Colour, CIE LCh's C.
 [tools.colour_calibration.target_chroma]
 owner = "tool:colour_calibration"
 kind = "number"
@@ -1401,6 +1404,47 @@ max = 128.0
 step = 1.0
 decimals = 1
 default = 0.0
+applies = "at-once"
+
+# The reference, the target while Target holds Reference: the L, h and c of an area its
+# picker measured, and the path of the photo it was measured on. None until one is set;
+# the four are set and cleared together, and kept across photos, folders and restarts.
+[tools.colour_calibration.reference_lightness]
+owner = "tool:colour_calibration"
+kind = "number"
+min = 0.0
+max = 100.0
+step = 1.0
+decimals = 1
+unit = "percent"
+optional = true
+applies = "at-once"
+
+[tools.colour_calibration.reference_hue]
+owner = "tool:colour_calibration"
+kind = "number"
+min = 0.0
+max = 360.0
+step = 1.0
+decimals = 1
+optional = true
+applies = "at-once"
+
+[tools.colour_calibration.reference_chroma]
+owner = "tool:colour_calibration"
+kind = "number"
+min = 0.0
+max = 128.0
+step = 1.0
+decimals = 1
+optional = true
+applies = "at-once"
+
+# The path of the photo the reference was measured on, set and cleared with its values.
+[tools.colour_calibration.reference_photo]
+owner = "tool:colour_calibration"
+kind = "text"
+optional = true
 applies = "at-once"
 
 # Crop's settings (docs/tools/crop.md), kept here as darktable keeps them in its

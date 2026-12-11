@@ -1819,18 +1819,6 @@ cursor-group-pick = Піпетки
 cursor-group-geometry = Геометрія
 cursor-well-no-photo = Відкрийте фото, щоб вибрати курсор
 
-## Плашки піпетки (docs/pickers.md, Declaring pickers).
-picker-patch-input = Вхід
-picker-patch-input-tip = Вхідний колір, який має відобразитися на ціль.
-picker-patch-target = Ціль
-picker-patch-lch-tip = Ці координати LCh обчислено з координат CIE Lab 1976.
-picker-patch-lightness = L: { $value }%
-picker-patch-none = L: н/д
-picker-patch-hue = h: { $value } °
-picker-patch-hue-none = h: н/д
-picker-patch-chroma = c: { $value }
-picker-patch-chroma-none = c: н/д
-
 reference-value = L { $lightness } %
 reference-value-lch = L { $lightness } % · h { $hue }° · c { $chroma }
 reference-photo = · { $photo }

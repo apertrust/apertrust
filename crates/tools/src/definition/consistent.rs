@@ -462,22 +462,6 @@ impl ProcessingDefinition {
                     return Err(DefinitionError::Readout(id));
                 }
             }
-            if let Row::Patches { picker, target } = row {
-                if self.picker(picker).is_none() {
-                    return Err(DefinitionError::UnknownPicker(picker));
-                }
-                // Its target's L, then C and h, each a number among the settings.
-                let number = |id: &&str| {
-                    placed.iter().any(|its| {
-                        matches!(its.row, Row::Setting(setting)
-                            if setting.id == *id
-                                && matches!(setting.kind, ControlKind::Number { .. }))
-                    })
-                };
-                if target.is_empty() || target.len() > 3 || !target.iter().all(number) {
-                    return Err(DefinitionError::UnknownSetting(picker));
-                }
-            }
             if let Some(picker) = row.pickers().find(|id| self.picker(id).is_none()) {
                 return Err(DefinitionError::UnknownPicker(picker));
             }

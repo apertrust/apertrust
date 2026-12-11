@@ -92,7 +92,7 @@ fn the_schema_is_read_and_its_ids_are_unique() {
     let schema = parse(SCHEMA, SCHEMA_PATH).unwrap_or_else(|errors| panic!("{errors:?}"));
     let owned = |owner: &str| schema.settings.iter().filter(|s| s.owner == owner).count();
     // Four tools have settings, generated together as the tools' crate generates them:
-    // Exposure's Picker target, Lightness and reference, Colour calibration's area colour
+    // Exposure's Picker target, Lightness and reference, Colour calibration's Picker group,
     // mapping, the Metadata tool's rows shown and groups open, and Crop's last aspect and
     // Show guides.
     let tools = [
@@ -122,11 +122,15 @@ fn the_schema_is_read_and_its_ids_are_unique() {
             "tools.exposure.lightness",
             "tools.exposure.reference_lightness",
             "tools.exposure.reference_photo",
-            "tools.colour_calibration.area_mode",
-            "tools.colour_calibration.channel_mixing",
+            "tools.colour_calibration.picker_target",
+            "tools.colour_calibration.include_the_mixer",
             "tools.colour_calibration.target_lightness",
             "tools.colour_calibration.target_hue",
             "tools.colour_calibration.target_chroma",
+            "tools.colour_calibration.reference_lightness",
+            "tools.colour_calibration.reference_hue",
+            "tools.colour_calibration.reference_chroma",
+            "tools.colour_calibration.reference_photo",
             "tools.crop.ratio_d",
             "tools.crop.ratio_n",
             "tools.crop.show_guides",

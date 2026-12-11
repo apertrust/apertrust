@@ -46,7 +46,7 @@ use super::curves::{curve_row, equalizer_row, hue_curve_row};
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{action_row, buttons_row, end_items, line_row, runs_with_icon};
 use super::page::{Rows, follows_setting, page};
-use super::picker_rows::{Pickers, patches_row, pick_warnings_row, pickers_row, reference_row};
+use super::picker_rows::{Pickers, pick_warnings_row, pickers_row, reference_row};
 use super::{Change, Panels, curve, mark, shown_as, track, widen};
 
 /// Draws `tool`'s section from its definition, with the values `state` mirrors, its header
@@ -365,7 +365,6 @@ impl Rows for Page<'_> {
             // A list whatever its style: `ProcessingDefinition::check` refuses segments,
             // which cannot draw Custom or an option disabled yet.
             Row::Preset { preset, end, .. } => preset_row(ui, self, preset, end, changes),
-            Row::Patches { picker, target } => patches_row(ui, self, picker, target),
             Row::Computed(computed) => {
                 computed_row(ui, words, definition.tool.id, computed, state);
             }

@@ -913,30 +913,50 @@ tool-colour_calibration-readout-cct-undefined = Żaden kelwin nie pasuje do tego
 tool-colour_calibration-readout-cct-undefined-promise = Przybliżona skorelowana temperatura barw nie może zostać obliczona, więc konieczne będzie użycie własnego światła.
 tool-colour_calibration-readout-cct-swatch = To jest kolor światła sceny przed adaptacją chromatyczną. Stanie się on czystą bielą po wykonaniu adaptacji.
 tool-colour_calibration-picker-light-label = Światło z obszaru
-tool-colour_calibration-picker-light-full = Światło z obszaru zdjęcia
+# Nazwa kursora próbnika na pasku narzędzi (decyzja 104); jak go użyć, mówią słowa próbnika.
 tool-colour_calibration-cursor-light = Próbnik kalibracji kolorów
-tool-colour_calibration-cursor-light-how = Kliknij obszar lub zaznacz go przeciągnięciem
-tool-colour_calibration-picker-light-promise = Ustaw balans bieli na wykryty z obszaru
-# Ustawienia miejscowego mapowania kolorów, własne ustawienia darktable, zachowane w
-# ustawieniach i nigdy w edycji, które odczytuje próbnik.
-tool-colour_calibration-collapsible-area_colour_mapping = Miejscowe mapowanie kolorów
-tool-colour_calibration-setting-area_mode-label = Tryb miejscowy
-tool-colour_calibration-setting-area_mode-full = Tryb miejscowy
-tool-colour_calibration-setting-area_mode-promise = „Korekcja” ustawia oświetlenie tak, aby zmapować wejściowy kolor na cel. „Pomiar” wskazuje tylko, jak wejściowy kolor jest mapowany przez CAT, i może być użyty do pobrania celu.
-tool-colour_calibration-setting-area_mode-option-correction = Korekcja
-tool-colour_calibration-setting-area_mode-option-measure = Pomiar
-tool-colour_calibration-setting-channel_mixing-label = Uwzględnij miksowanie kanałów
-tool-colour_calibration-setting-channel_mixing-full = Uwzględnij miksowanie kanałów
-tool-colour_calibration-setting-channel_mixing-promise = Oblicza cel, biorąc pod uwagę miksowanie kanałów. Wyłączone: uwzględniany jest tylko CAT.
+# Co próbnik robi z obszarem, zależnie od celu (decyzja 27).
+tool-colour_calibration-picker-light-promise-neutral = Ustaw obszar na neutralny
+tool-colour_calibration-picker-light-hint-neutral = Ustaw obszar na neutralny
+tool-colour_calibration-picker-light-promise-colour = Nadaj obszarowi h { $target_hue }°, c { $target_chroma }
+tool-colour_calibration-picker-light-hint-colour = Nadaj obszarowi h { $target_hue }°, c { $target_chroma }
+tool-colour_calibration-picker-light-promise-reference = Dopasuj obszar do { $reference_photo }
+tool-colour_calibration-picker-light-hint-reference = Dopasuj obszar do { $reference_photo }
+tool-colour_calibration-picker-light-promise-reference-no-photo = Dopasuj obszar do h { $reference_hue }°, c { $reference_chroma }
+tool-colour_calibration-picker-light-hint-reference-no-photo = Dopasuj obszar do h { $reference_hue }°, c { $reference_chroma }
+tool-colour_calibration-picker-light-promise-reference-this-photo = Dopasuj obszar do tego zdjęcia
+tool-colour_calibration-picker-light-hint-reference-this-photo = Dopasuj obszar do tego zdjęcia
+tool-colour_calibration-picker-light-unavailable = Najpierw ustaw wzorzec próbnikiem w wierszu „Wzorzec”
+tool-colour_calibration-picker-reference-label = Wzorzec
+tool-colour_calibration-picker-reference-full = Ustaw wzorzec z obszaru
+tool-colour_calibration-picker-reference-promise = Ustaw wzorzec z obszaru
+tool-colour_calibration-picker-reference-hint = Przeciągnij po obszarze, który ma zostać wzorcem
+
+# Ustawienia grupy Próbnik (decyzja 27): miejscowe mapowanie kolorów darktable, narysowane
+# jak ustawienia próbnika ekspozycji; zachowane w ustawieniach i nigdy w edycji, odczytują je próbniki.
+tool-colour_calibration-collapsible-picker = Próbnik
+tool-colour_calibration-setting-picker_target-label = Cel
+tool-colour_calibration-setting-picker_target-full = Cel próbnika
+tool-colour_calibration-setting-picker_target-promise = Co próbnik robi z wybranym obszarem.
+tool-colour_calibration-setting-picker_target-option-neutral = Neutralny
+tool-colour_calibration-setting-picker_target-option-colour = Kolor
+tool-colour_calibration-setting-picker_target-option-reference = Wzorzec
+tool-colour_calibration-setting-picker_target-option-neutral-promise = Wybrany obszar staje się neutralnie szary
+tool-colour_calibration-setting-picker_target-option-colour-promise = Wybrany obszar otrzymuje ustawiony przez ciebie odcień i nasycenie
+tool-colour_calibration-setting-picker_target-option-reference-promise = Wybrany obszar dopasowuje się do zmierzonego na innym zdjęciu
 tool-colour_calibration-setting-target_lightness-label = Jasność
 tool-colour_calibration-setting-target_lightness-full = Docelowa jasność
-tool-colour_calibration-setting-target_lightness-promise = Jasność oczekiwanego koloru docelowego po mapowaniu.
+tool-colour_calibration-setting-target_lightness-promise = Jasność koloru docelowego, CIE L*; próbka zmienia kolor obszaru, nie jego jasność
 tool-colour_calibration-setting-target_hue-label = Odcień
 tool-colour_calibration-setting-target_hue-full = Docelowy odcień
-tool-colour_calibration-setting-target_hue-promise = Odcień oczekiwanego koloru docelowego po mapowaniu.
+tool-colour_calibration-setting-target_hue-promise = Odcień, jaki otrzymuje wybrany obszar
 tool-colour_calibration-setting-target_chroma-label = Chroma
 tool-colour_calibration-setting-target_chroma-full = Docelowa chroma
-tool-colour_calibration-setting-target_chroma-promise = Chroma oczekiwanego koloru docelowego po mapowaniu.
+tool-colour_calibration-setting-target_chroma-promise = Jak barwny staje się wybrany obszar; 0 to szarość
+tool-colour_calibration-setting-include_the_mixer-label = Uwzględnij mikser
+tool-colour_calibration-setting-include_the_mixer-full = Uwzględnij mikser
+tool-colour_calibration-setting-include_the_mixer-promise = Próbkuje z zastosowaną mieszanką miksera, więc obszar osiąga cel.
+
 tool-colour_calibration-collapsible-red = Czerwony
 tool-colour_calibration-collapsible-green = Zielony
 tool-colour_calibration-collapsible-blue = Niebieski
