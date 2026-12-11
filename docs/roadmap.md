@@ -396,6 +396,33 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [ ] Every tool's values stored as darktable's sliders round them, so the processing gets darktable's parameters bit for bit.
 - [ ] Software GPUs: large images' scratch bound in windows (decision 15), lifting the size limits of Local contrast, Bloom, Soften, Colour equalizer, Filmic RGB and Haze removal.
 
+### Importing darktable's edits
+
+darktable's edits imported one edit at a time, as much of each as Apertrust can take (decision 51): each module an edit has on is imported into its tool or left out with its reason, and the rest imports, so the share of each edit that imports grows with each port. Each step is one pull request, in this order.
+
+- [ ] 51.1 The decoders' interface, with Exposure's decoder:
+  - `Operation::darktable_params` in `apertrust-plugin`, with `DarktableParams` and `DarktableParamsError` in its `darktable` module;
+  - `apertrust-op-exposure`'s `src/darktable.rs`, reading every version 5.6.2 can store through darktable's `legacy_params` chain into `ParamValues`;
+  - the golden harness's `ports/exposure.rs` reading its cases through that decoder.
+
+  Tested by a fixture of each version, holding the values darktable 5.6.2 migrates it to, and by every golden case's sidecar decoding to the parameters the case renders today.
+- [ ] 51.2 The other operations' decoders, one pull request per operation or a few small ones, with the same tests:
+  - the raw stage first: `temperature` at 5.6.2's versions and master's 5, and `channelmixerrgb` at 5.6.2's and master's 4 (decision 27);
+  - then every other ported operation.
+
+  Each `ports/*.rs` of the golden harness then reads its case through its operation's decoder.
+- [ ] 51.3 The mapping table and the pattern tool, Grain, whose binding is a table alone, its decoder landing first among 51.2's: `Mapping`, `Map` (`Same`, `View`, `Choice`), `mapping::bind`, `mapping::unbind` and `Unbound` in `apertrust-tools`' `mapping` module, with `ProcessingDefinition::mapping`. Grain's `bind` and its provided `ProcessingTool::unbind` are both derived from its table. Tested by `check::round_trip`, darktable's values to Apertrust's and back, `bind(unbind(p)) == p`, over each row's range and choices and every decoded fixture; and by Grain's invariants, unchanged.
+- [ ] 51.4 Every other tool's table, a few tools a pull request, each `bind` derived from its table but for its hand-written parts (follow writes, values from the photo, a parameter relative to `base`), with each tool's `check::round_trip`. Tested by an ignored test in `apertrust-golden` over every golden sidecar's parameters.
+- [ ] 51.5 `docs/tools/darktable-mapping.md`, the import's contract, generated from every tool's table in place of probing its binding (the probing generator and the file built), the test still failing when the file is stale.
+- [ ] 51.6 Reading darktable's history: `apertrust_library::darktable::history`, giving a `DarktableHistory` of its entries up to `history_end`. Each entry is a `DarktableEntry` with `operation`, `version`, `params`, `enabled`, `multi_priority`, `multi_name` and `blend` (`Blend`, from `blendop_params`' `mask_mode`), and the history has its `order` (`ModuleOrder`, from `iop_order_version` and `iop_order_list`). `DarktableHistory::end_state` keeps the last entry of each instance. Tested by fixtures: an end before the last entry, a module off, two instances, a mask, a custom order, compressed and plain parameters. An ignored test reads every `.xmp` of darktable's integration tests.
+- [ ] 51.7 The gate: `apertrust_engine::darktable_edit::read`, pure, giving an `ImportedEdit`: each tool, on or off, with its controls from its `unbind`; every `LeftOut { operation, reason }`, the reasons `NoTool` (`NotYet`, or `Never` with the tool darktable names instead), `Instance`, `Blend`, `Version`, `NotPorted`, `ToneMapper` and `Unreadable`; and the modules `reordered`; with the table of modules Apertrust never ports. A left-out module's tool set as a history without it would. Tested by a table of edits, one per reason, each importing the rest of its edit, and several whole (a module off, a module missing, a module off with no tool, an older order that keeps the modules in use in Apertrust's order), the first unblended instance and the first tone mapper kept, the fewest modules named as reordered; and over darktable's integration tests, reporting how many import whole, how many in part, and why.
+- [ ] 51.8 The session's command: `Command::ImportDarktableEdit` in `session/darktable_edit.rs`, `StepSource::Darktable`, and `Photo::darktable_edit` reporting the result as the photo opens: none, `Imported`, `Offered` or `Unreadable`. A photo with a darktable history and no `.apxmp` imports it by itself as it opens, one batch after the default steps, noted "Imported from darktable", its note carrying what was left out or reordered, and Undo takes it back whole. Tested in the session's tests: imported whole and in part as the photo opens, undone, the left-out list kept in the log across a reopen, offered and not imported with an `.apxmp` or while open for viewing only, an unreadable history importing nothing, the ratings and labels copied in as before.
+- [ ] 51.9 `apertrust-cli darktable import FILE... [--check]`: writes each photo's `.apxmp` with the imported batch, skipping one that has an `.apxmp`, and lists for each photo the tools imported and every left-out or reordered module with its reason; `--check` writes nothing and lists the same. Tested by the CLI's tests on fixtures, `history` then listing the batch.
+- [ ] 51.10 The app: the Viewer's line as a photo opens with something left out, closable, with Details listing each module and its reason, and the standing note on the import's line in the History tab, its tooltip the same list; the wording and the look from the wireframe. Tested through the app's real frame (decision 120).
+- [ ] 51.11 The comparison: `apertrust-golden darktable-edits [TEST...]`. Every darktable integration-test edit that imports whole, nothing left out or reordered, is rendered by darktable-cli at the reference release from its own `.xmp`, and by Apertrust from the imported `.apxmp`, within the whole-pipeline tolerance (decision 62). An edit imported in part is not rendered: it is counted, with its reasons. `--corpus` applies each edit imported whole to each of the corpus's 29 raws. Each run reports how many edits import whole, how many in part, and every left-out module's reason.
+
+Later, not one of these steps: the Browser's mark on a photo whose import left something out (decision 51; [gui.md](gui.md#the-photos-tabs-marks)).
+
 ### Tones
 
 For 0.1: Tones, a tool over an operation of Apertrust's own, Highlights, Shadows, Whites and Blacks, off on a new photo (decision 131; [tools/tones.md](tools/tones.md)). One pull request each, each reviewed before the next:
@@ -724,7 +751,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | diffuse or sharpen | [ ] | [ ] | 3 |
 | sharpen | [ ] | [ ] | 3 |
 
-Left out on purpose: darktable's deprecated modules, and modules that do another's job (colour zones, monochrome, base curve). darktable's edits are imported once every module they use is ported; darktable's ratings, labels and keywords are read from the start.
+Left out on purpose: darktable's deprecated modules, and modules that do another's job (colour zones, monochrome, base curve). A darktable edit imports one edit at a time, each module it has on that is not ported yet left out with its reason ([Importing darktable's edits](#importing-darktables-edits)); darktable's ratings, labels and keywords are read from the start.
 
 ## Not planned
 

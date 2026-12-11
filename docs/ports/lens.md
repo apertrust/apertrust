@@ -424,7 +424,7 @@ A tile's input region holds the taps of its pixels' positions clamped to the bou
 
 From decision 25:
 
-1. **Version 1 of the embedded algorithm is not ported:** `prepare` returns `NotPorted` for it, with a test. darktable gives every new instance version 2 and shows "use latest algorithm" only for an edit made with version 1, which Apertrust does not import (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
+1. **Version 1 of the embedded algorithm is not ported:** `prepare` returns `NotPorted` for it, with a test. darktable gives every new instance version 2 and shows "use latest algorithm" only for an edit made with version 1, whose module the import of darktable's edits leaves out while version 1 is not ported (decision 51; `docs/tools/README.md`, rule 12). `ports/lens.rs` migrates versions 6 and 7 to it as darktable does, and the cases' `has_been_set` false then renders version 2.
 2. **The Lensfun method is not in this part:** `NotPorted`, with a test, until lensfun's port (decision 5). So is embedded metadata on an image without corrections, which darktable sends to Lensfun. The tool does not list it there (decision 30). An edit pasted from another photo that holds it keeps it, shown "Not available for this photo", and the session leaves the tool out of the render and reports it, as for any setting not ported (decision 28).
 3. **Divisions guarded** where darktable divides by zero (Precision): a zero-width spline segment, Sony `nc ≤ 1`, a zero denominator read as 0.
 4. **Bounds-checked metadata:** a malformed opcode list or tag gives no correction, or what was read before it, where darktable can read past its buffer.
