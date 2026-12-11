@@ -48,6 +48,8 @@ pub trait Operation: Send + Sync {
 }
 ```
 
+**darktable's parameters** (decision 51, planned): `Operation::darktable_params(version, bytes, image) -> Result<ParamValues, DarktableParamsError>`, `apertrust_plugin::darktable`, decodes a darktable blob of the operation's module at any version darktable can store, through darktable's `legacy_params` chain, into the schema's values. Each operation implements it in its crate's `src/darktable.rs`. It refuses a version it has no decoder for and a value whose processing is not ported (`NotPorted`), and the import of darktable's edits then leaves that module out with the reason. The import and the golden harness read darktable's sidecars through it.
+
 ## Parameters
 
 Parameters cross the interface as data (decision 21): names mapped to numbers, whole numbers, choices or booleans, checked against the schema.

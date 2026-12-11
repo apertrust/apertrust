@@ -52,7 +52,7 @@ Each control is darktable's parameter as it is:
 
 **Owned with no control:**
 
-- `version`, darktable's saturation algorithm, at version 3. darktable shows its combobox only for an edit made with an older algorithm (`gui_update` hides it at version 3). No Apertrust edit is one, since no darktable edit is imported (decision 51) and versions 1 and 2 are not ported. Rule 12 leaves such a control out, its parameter at darktable's current value.
+- `version`, darktable's saturation algorithm, at version 3. darktable shows its combobox only for an edit made with an older algorithm (`gui_update` hides it at version 3). No Apertrust edit is one: versions 1 and 2 are not ported, so the import of darktable's edits leaves out a module holding one (`NotPorted`, decision 51). Rule 12 leaves such a control out, its parameter at darktable's current value.
 - `checker_box_set` and `checker_box_0` to `checker_box_7`, the colour checker's frame that darktable master's version 4 keeps in the edit, at darktable's defaults, unset and zeros, until the colour checker is built; it changes nothing the operation renders.
 
 The tool owns them, so no other path sets them.

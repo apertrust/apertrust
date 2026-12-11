@@ -3729,7 +3729,8 @@ Decided with the library (decisions 46, 52, 53 and 101; [library.md](library.md#
 - **View only:** a photo whose edit a newer Apertrust wrote (decision 43, built); an album, smart album or Library of a newer format opens view-only, saying which version wrote it; a camera card, or a folder inside one, opened as a folder, its photos with the card's name (decision 85, built), its banner offering Import… planned ([A card opened as a folder](#a-card-opened-as-a-folder)).
 - **A diverged photo:** where two computers changed one edit, the second virtual copy's name says where it came from, "From another computer, 5 Nov 14:02", and a result notice says so (decision 118, [Notices and states](#notices-and-states)).
 - **A slow share:** the folder says "Waiting for Main-Storage…" after 2 s and "Not responding" after 30 s, and the interface never waits (decision 53).
-- **For screen readers** each mark is in the thumbnail's or the folder's description: "away", "in the cloud", "missing", "view only".
+- **Imported in part from darktable** (planned later, decision 51): a photo whose darktable edit was imported with a module left out or reordered. Its list is the Viewer's line's Details and the History line's tooltip.
+- **For screen readers** each mark is in the thumbnail's or the folder's description: "away", "in the cloud", "missing", "view only", and the darktable import's with its mark, its words the UX design's.
 
 #### The tabs, by editing stage
 
