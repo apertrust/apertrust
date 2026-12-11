@@ -2,7 +2,7 @@
 
 Tool `white_balance`, version 2. Background only, with no Auto until Light's Auto comes with the page over darktable 5.8.
 
-Its header's tooltip says what it is for (`tool-white_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Balances the camera’s red, green and blue so that white comes out white, and helps demosaic. Usually left as it is: set the colour of the light in Colour calibration."
+Its header's tooltip says what it is for (`tool-white_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "The colour of the light the photo was taken in, so white comes out white."
 
 It is darktable's white balance module as its page has it, over the raw-stage `temperature` operation (raw 3, `docs/ports/temperature.md`; decision 27). Every raw runs the operation, so the tool adds none. It has no first step, and at its defaults it sets nothing and leaves the plan, the cache keys and the frame as they were.
 
@@ -15,7 +15,7 @@ Its page is Apertrust's own over darktable's processing (decision 27; decision 1
 - A first-pass table (decision 22): the rows every table has, and darktable's match.
 - Every row is a test in `crates/tools/tests/white_balance.rs`, the corpus's in `w_rows_on_the_corpus`; [Results](#results) gives what they measured.
 - One proposed bound fails where darktable's own model does: W3's 0.01 K, kept as an ignored test (decision 30). A coefficient reset control by control leaves darktable's own state, as built, which renders as no edit (W1).
-- Its picker is built (decision 79, [The picker](#the-picker)): Settings' from image area turns it on, and its pick sets the coefficients that make the area neutral, where every channel's mean is above darktable's 0.001 floor and every coefficient inside 0 to 8 (W15); its button ◎ at Light's end comes with the page over darktable 5.8.
+- Its picker is built (decision 79, [The picker](#the-picker)): Settings' Pick an area… turns it on, and its pick sets the coefficients that make the area neutral, where every channel's mean is above darktable's 0.001 floor and every coefficient inside 0 to 8 (W15); its button ◎ at Light's end comes with the page over darktable 5.8.
 - Temperature and tint reach coefficients outside the operation's 0 to 8 on every corpus camera. The tool reports this rather than narrowing the ranges, and the session refuses such coordinates; the operation taking them, as darktable's does, is planned ([Gaps](#gaps)).
 - The [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
@@ -24,14 +24,16 @@ Its page is Apertrust's own over darktable's processing (decision 27; decision 1
 
 Each control is darktable's parameter as it is, its default the operation's for the photo (`Operation::defaults`, darktable's scene-referred `reload_defaults` at the master commit decision 27 names): the as-shot coefficients over green, as shot, with the late correction where the camera has a colour matrix and without it otherwise; every coefficient 1, as shot, no late correction on an image that is not a raw, which Apertrust does not open yet.
 
-darktable's page, top to bottom: the button bar, Settings, Finetune, the SCENE ILLUMINANT TEMP label with Temperature and Tint, and the closed Channel coefficients group. As built: Settings with the camera's presets under its own options ([below](#the-cameras-presets), decision 27), the label with Temperature and Tint, and the group. There is no Finetune, and no button bar: Light's options and ◎ take its place with the page over darktable 5.8 (decision 27).
+darktable's page, top to bottom: the button bar, Settings, Finetune, the SCENE ILLUMINANT TEMP label with Temperature and Tint, and the closed Channel coefficients group, which Apertrust calls Raw multipliers. As built: Settings with the camera's presets under its own options ([below](#the-cameras-presets), decision 27), the label with Temperature and Tint, and the group. There is no Finetune, and no button bar: Light's options and ◎ take its place with the page over darktable 5.8 (decision 27).
+
+The sections below name Light's options by darktable's words where they describe its code: from image area, user modified and camera reference, which the page shows as Pick an area…, Custom and Calibration reference.
 
 | Control | Row | Kind and range | Default | Parameter |
 | --- | --- | --- | --- | --- |
-| `light_presets` | Settings, a preset row (`Row::Preset`), first | Not stored: options `as_shot` (as shot), `picked_area` (from image area), `custom` (user modified) and `calibration_reference` (camera reference), each writing `red`, `green`, `blue`, `emerald` and `light`, as shot and user modified `prepare_for_colour_calibration` too; then, under a heading with the camera's maker and model, the camera's presets (`PresetRow::listed`, the photo's listed by `ProcessingTool::listed`, each id one of darktable's 90 names'), each writing the same five, or `light` alone (decision 27) | Shows "as shot" | — |
+| `light_presets` | Settings, a preset row (`Row::Preset`), first | Not stored: options `as_shot` (as shot), `picked_area` (Pick an area…, darktable's from image area), `custom` (Custom, user modified) and `calibration_reference` (Calibration reference, camera reference), each writing `red`, `green`, `blue`, `emerald` and `light`, as shot and user modified `prepare_for_colour_calibration` too; then, under a heading with the camera's maker and model, the camera's presets (`PresetRow::listed`, the photo's listed by `ProcessingTool::listed`, each id one of darktable's 90 names'), each writing the same five, or `light` alone (decision 27) | Shows "as shot" | — |
 | `temperature` | In the SCENE ILLUMINANT TEMP plain group: a coordinate of the view `temperature_tint` of `red`, `green` and `blue` | 1901 to 25000 K, no soft range, 0 decimals, stepping by 1 mired, as darktable master's; its track painted blue at the left to amber at the right; its tooltip ending with the photo's As shot value ("As shot: 5139 K"); unavailable without a colour matrix | As shot's | — |
 | `tint` | In the same group: the view's other coordinate | Shown as −100·ln(tint) of darktable's tint (0.135 to 2.326, below 1 magenta): −84 to +200, 0 neutral, + more magenta, no soft range, 0 decimals, step 1, about darktable's 0.01; a lossless view, nothing stored under it; its track painted green to magenta; its tooltip ending with the photo's As shot value; unavailable without a colour matrix | As shot's | — |
-| `red`, `green`, `blue` | The Channel coefficients collapsible group, closed at first | Number, 0 to 8, no soft range, 3 decimals, step 0.1 | The as-shot coefficient over green, held to 0 to 8 | `red`, `green`, `blue` |
+| `red`, `green`, `blue` | The Raw multipliers collapsible group, closed at first | Number, 0 to 8, no soft range, 3 decimals, step 0.1 | The as-shot coefficient over green, held to 0 to 8 | `red`, `green`, `blue` |
 | `emerald` | None of its own: Emerald, which darktable shows on a four-colour sensor alone; Settings writes it | Number, 0 to 8, 3 decimals; not ported (`Control::unported`), so it takes only its default, temperature porting no four-colour sensor | The fourth as-shot coefficient, or 1, which it is on every corpus raw | `various` |
 | `light` | None of its own: Settings shows it with the coefficients | Choice: darktable's four, `as_shot`, `picked_area`, `custom`, `calibration_reference`, then darktable's camera presets by name, 90 ids from darktable's names (`CAMERA_PRESETS`, decisions 27 and 136), the photo listing its camera's (`ProcessingTool::options`); darktable stores a camera preset's position in its list instead. Two more are not ported (`Control::unported`), never offered or written: the operation's `unknown`, darktable's stored coefficients with no mode, and version 1's `d65_late`, which only its migration reads | `as_shot` | `preset`, a camera preset written as the operation's `camera` |
 | `prepare_for_colour_calibration` | None until the page: Prepare for Colour calibration's checkbox comes with it | Bool; Settings' as shot and user modified write it on where the camera has a colour matrix | On with a colour matrix, off without | `late_correction` |
@@ -53,7 +55,7 @@ As shot, camera reference and user modified are offered on every photo, as darkt
 
 darktable's stored coefficients with no mode, `preset` unknown, take as shot or camera reference where they equal the photo's within `dt_dev_equal_chroma`'s 1e-5; the tool never holds them (`light` above), and the operation applies them so.
 
-**After a pick** (decision 79, [pickers.md](../pickers.md#the-first-passs-pickers)), Settings shows "from image area", the `light` the pick stored, as darktable's combobox shows it at once (`temperature.c:1967`): `matching` names `picked_area` while the stored `light` is `picked_area`, before its other checks. That lasts only in the session it was picked. Whenever darktable redraws the module, which it does when history is read again, not when the module is expanded, its `gui_update` labels it by the rules above: from image area is no mode of its own there, so a pick reads "user modified" (`DT_IOP_TEMP_USER`, `:1447`), whatever its coefficients:
+**After a pick** (decision 79, [pickers.md](../pickers.md#the-first-passs-pickers)), Settings shows "Pick an area…", the `light` the pick stored, as darktable's combobox shows it at once (`temperature.c:1967`): `matching` names `picked_area` while the stored `light` is `picked_area`, before its other checks. That lasts only in the session it was picked. Whenever darktable redraws the module, which it does when history is read again, not when the module is expanded, its `gui_update` labels it by the rules above: from image area is no mode of its own there, so a pick reads "Custom" (`DT_IOP_TEMP_USER`, `:1447`), whatever its coefficients:
 
 - **When:** whenever history's saved state is read again, as darktable redraws the module then: as the photo opens, after Undo, Redo or a `GoTo`, after Compress, Truncate and Discard History, and as a newer file is taken in; never right after a pick or a Settings change. A photo open for viewing only is redrawn too, in the session alone, which never writes it.
 - **The stored setting** from image area becomes user modified, as darktable sets `p->preset` (`:1447`; `ProcessingTool::redrawn`, applied by the session's `Edit::redraw`). It goes into the session's edit and is saved only with White balance's own next change, as darktable's parameters reach its history only with the module's next history item: another tool's change is measured from the fold as read and leaves White balance's step alone. It is never a history step of its own, and nothing is written on open (decision 77). Any other stored setting is left as it is, as the label only names it.
@@ -110,13 +112,13 @@ A pick and another option move no memory, as darktable's callbacks for them leav
 
 ### The picker
 
-`spot`, darktable's "from image area" (`dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)`, `temperature.c:2088`): an area, never switched to a point on the photo, which would read one photosite, a Ctrl-click there a plain click (decision 105), not denoised, read at `temperature`'s input in no space of its own, so the mosaic per CFA colour (`Space::Operation`), not keep-active, writing `red`, `green`, `blue` and `light`, reading no setting. Until Light's ◎ comes with the page over darktable 5.8 (decision 27), Settings' from image area is its one place (`PresetRow::pickers`). Its words: `tool-white_balance-picker-spot-label` "From image area", which the viewer bar shows as "White balance · From image area" with the area sentence, and `-promise` "Pick an area that should be neutral grey".
+`spot`, darktable's "from image area" (`dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL, IOP_CS_NONE)`, `temperature.c:2088`): an area, never switched to a point on the photo, which would read one photosite, a Ctrl-click there a plain click (decision 105), not denoised, read at `temperature`'s input in no space of its own, so the mosaic per CFA colour (`Space::Operation`), not keep-active, writing `red`, `green`, `blue` and `light`, reading no setting. Until Light's ◎ comes with the page over darktable 5.8 (decision 27), Settings' Pick an area… is its one place (`PresetRow::pickers`). Its words: `tool-white_balance-picker-spot-label` "Pick an area", which the viewer bar shows as "White balance · Pick an area" with the area sentence, and `-promise` "Pick an area that should be neutral grey".
 
 **Its pick** (`ProcessingTool::pick`, darktable's `color_picker_apply`, `temperature.c:1948-1969`), on the reading's input mean `m`, one channel per CFA colour:
 
 - `g = m[1] > 0.001 ? 1 / m[1] : 1`;
 - each of red, green and blue `clamp(((m[c] > 0.001) ? 1 / m[c] : 1) / g, 0, 8)`, darktable's own bound;
-- then green 1, and `light` from image area, so Settings reads from image area ([After a pick](#controls)).
+- then green 1, and `light` `picked_area`, so Settings reads Pick an area… ([After a pick](#controls)).
 
 **Where neutrality is not reached:** a channel whose mean is 0.001 or below takes 1 in place of its inverse, and a coefficient past 0 to 8 is held at the bound, as darktable's rule does, so such an area does not come out neutral. W15 holds where every mean is above the floor and every coefficient inside the bound.
 
@@ -189,7 +191,7 @@ Read from darktable's `src/iop/temperature.c` (`gui_init`; the params' `$MIN` an
 
 Decision 27, planned after the move from darktable's master, but for the three pieces built over the reference release ([Controls](#controls): Tint as shown, the painted tracks, As shot in the tooltips). White balance is where you set the light; Colour calibration follows it, unless you choose a light there yourself. The page always says which tool sets the light, and the other tool never shows a second, different kelvin. Only the page is Apertrust's own (decision 131, its first kind): the processing is darktable 5.8's, ported from master ahead of its tag, and an action writes only this tool's parameters, opening Colour calibration where it is needed.
 
-**The first view** is Light, Temperature, Tint and the closed Channel coefficients group. The layout never jumps: there is no readout row and no Finetune. Light is darktable's Settings (`light`), renamed, with the picker ◎ at its end, making an area neutral. darktable's button bar goes: its buttons are Light's options and ◎.
+**The first view** is Light, Temperature, Tint and the closed Raw multipliers group. The layout never jumps: there is no readout row and no Finetune. Light is darktable's Settings (`light`), renamed, with the picker ◎ at its end, making an area neutral. darktable's button bar goes: its buttons are Light's options and ◎.
 
 **Light's list**, top to bottom:
 
@@ -200,7 +202,7 @@ Decision 27, planned after the move from darktable's master, but for the three p
 5. under a heading with the camera's model, the camera's presets ([The camera's presets](#the-cameras-presets));
 6. Custom, darktable's user modified;
 7. a separator;
-8. Camera reference.
+8. Calibration reference.
 
 In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once history is read again, both read Custom, as darktable relabels `picked_area`.
 
@@ -208,13 +210,13 @@ In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once
 
 **Temperature** is darktable's coefficient model through the camera matrix (`temperature_tint`), 1901 to 25000 K, the number nearest the camera's own and the only kelvin on screen. It steps by 1 mired, as darktable master's does (built, task 14).
 
-**Channel coefficients** (closed) holds Red, Green and Blue (0 to 8, 3 decimals) and **Prepare for Colour calibration** (`prepare_for_colour_calibration`). It moves here from darktable's first view, since only 5.6 edits and the D65-screen workaround turn it off. In Camera reference it is disabled, not hidden, its tooltip "Camera reference needs no preparation".
+**Raw multipliers** (closed) holds Red, Green and Blue (0 to 8, 3 decimals) and **Prepare for Colour calibration** (`prepare_for_colour_calibration`). It moves here from darktable's first view, since only 5.6 edits and the D65-screen workaround turn it off. In Calibration reference it is disabled, not hidden, its tooltip "Calibration reference needs no preparation".
 
 **The handed-over state**, while Colour calibration adapts from a light of its own and no instance follows White balance (darktable 5.8's `dt_dev_cat_overrides_wb`):
 
 - Light reads From Colour calibration.
 - Temperature, Tint and the coefficients keep their numbers, disabled, their tooltip "The light is set in Colour calibration. These values only prepare the raw for demosaic."
-- As shot, Custom and Camera reference stay enabled; Auto, Pick an area…, the presets and ◎ are disabled.
+- As shot, Custom and Calibration reference stay enabled; Auto, Pick an area…, the presets and ◎ are disabled.
 - Choosing Illuminant › From White balance in Colour calibration hands the light back. White balance never writes Colour calibration's illuminant.
 
 **The doubled state** cannot be reached from the first view: every Light option and slider keeps `prepare_for_colour_calibration` on, as darktable 5.8 sets it when leaving Camera reference. Only unchecking Prepare for Colour calibration reaches it, and older edits, migrated from 5.6 and earlier with it off, render as saved.
@@ -226,7 +228,7 @@ In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once
 
 These replace darktable 5.6.2's trouble messages, which are not mirrored.
 
-**Without a colour matrix**, Temperature and Tint are unavailable ("Needs the camera's colour matrix"), and Light offers As shot, Auto, Pick an area…, Custom and Camera reference. **On a monochrome raw** every row is disabled ("No white balance on a monochrome sensor").
+**Without a colour matrix**, Temperature and Tint are unavailable ("Needs a colour profile for this camera; none is available yet."), and Light offers As shot, Auto, Pick an area…, Custom and Calibration reference. **On a monochrome raw** every row is disabled ("No white balance on a monochrome sensor").
 
 **Tests,** through the app's frame (decision 120): each state of the page; a pick in Colour calibration handing over, and From White balance handing back; Fix in one step, undone at once; Auto as one step of source Auto.
 
@@ -234,13 +236,13 @@ These replace darktable 5.6.2's trouble messages, which are not mirrored.
 
 Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27): `temperature` version 5, what it applied carried in the image context, off a plain skip, `channelmixerrgb` version 4 and 1-mired steps are built (tasks 9 to 14); the lock comes with the page. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
 
-- `temperature` version 5 with `late_correction`, and its migration from version 4. "As shot to reference" is gone: As shot and Camera reference apply the image's own coefficients.
+- `temperature` version 5 with `late_correction`, and its migration from version 4. "As shot to reference" is gone: As shot and Calibration reference apply the image's own coefficients.
 - `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame (built); the lock (planned, with the page).
 - colorin and highlight reconstruction read the coefficients White balance applied, carried in the image context past colorin with White balance's mode, as darktable's `pipe->wb` is (decision 21).
 - Colour calibration's follow writes, readout and measure pick read it too, the session putting it in the image context it hands the tools, as darktable's GUI reads `dt_dev_get_gui_wb` (built).
 - White balance off is a plain skip, coefficients 1 and no late correction ([Off](#off-decision-115)), the reference release's hand-off of the late correction while off gone.
 - Temperature steps by 1 mired, here and in Colour calibration (built).
-- **Copy and paste:** As shot and Camera reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light.
+- **Copy and paste:** As shot and Calibration reference carry the mode, so each photo uses its own coefficients; presets, Custom, Auto and picks carry the numbers. A plain paste carries White balance only between raws of one camera model, or between non-raws. Colour calibration at From White balance follows each photo's White balance; with its own light, it carries the light.
 
 ## Invariants
 
@@ -277,7 +279,7 @@ Where `unview` at a point of the two ranges gives a coefficient outside the oper
 
 A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
 
-White balance off is a plain skip, as every tool on by default off is: `temperature` is left out of the plan, so nothing is applied, coefficients 1 and no late correction, as darktable's master's disabled module applies nothing (`_wb_from_params` with `piece->enabled` false). The reference release's disabled module still handed colorin the late correction for "as shot to reference"; that hand-off is gone. On, at any coefficients, unit ones among them, `temperature` runs its pass and stays planned, so From image area still reads the mosaic. `off_plans_no_temperature_and_no_late_correction` pins it: no `temperature` in the plan and no late correction for colorin, whatever late correction the tool holds. The exit test's `--off white_balance` writes White balance off to the reference release as `temperature` on at coefficients 1, user modified, which is what master applies.
+White balance off is a plain skip, as every tool on by default off is: `temperature` is left out of the plan, so nothing is applied, coefficients 1 and no late correction, as darktable's master's disabled module applies nothing (`_wb_from_params` with `piece->enabled` false). The reference release's disabled module still handed colorin the late correction for "as shot to reference"; that hand-off is gone. On, at any coefficients, unit ones among them, `temperature` runs its pass and stays planned, so Pick an area… still reads the mosaic. `off_plans_no_temperature_and_no_late_correction` pins it: no `temperature` in the plan and no late correction for colorin, whatever late correction the tool holds. The exit test's `--off white_balance` writes White balance off to the reference release as `temperature` on at coefficients 1, user modified, which is what master applies.
 
 | Row | Control | Moved to | Measured | Must | Tolerance | Images |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -312,7 +314,7 @@ Run on the M4: `cargo test -p apertrust-tools --test white_balance`, and on the 
 | W15 | Holds: R, G and B over the patch within 9.9e-8 of each other on the M4 (`w15_a_pick_on_a_grey_patch_makes_it_neutral`), against the bound of 1e-5 |
 | W16 | Holds: every stored tint shows and reads back as itself. The painted tracks are snapshots in the dark and the light theme, and the tooltips name the photo's As shot value (`the_tint_view_round_trips_every_stored_value`, `a_tint_outside_the_range_shows_at_its_end` and `an_edit_s_stored_coefficients_are_unchanged_by_the_view_and_its_inverse` in `crates/tools/src/processing/white_balance/tests.rs`; `slider-tracks-dark` and `slider-tracks-light` in `crates/ui/tests/slider.rs`; `white_balance_s_temperature_and_tint_tooltips_end_with_the_as_shot_value` in the app) |
 
-**The picker in detail.** The pick against darktable's `color_picker_apply` restated, in `white_balance/tests.rs`: means 0.2, 0.4 and 0.3 give 2, 1 and 1.333…; a red mean of 0.0005 with green 0.4 gives red 0.4; a green mean at or below 0.001 normalises by 1; a coefficient above 8 is held at 8; `light` is from image area and Emerald is not written. Through the session (`white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_again`), on the synthetic raw: `On` applies the first reading as one step of source Auto, the coefficients darktable's rule gives for the mosaic's means, Settings reading from image area; Undo then Redo, and the photo reopened, read user modified, the file holding from image area through the close and the reopening, and through a change of Exposure, which is one Exposure step alone, until White balance's own next step saves user modified; as shot applied while the picker is on turns it off. A newer file another program wrote with White balance's red and as shot, taken in while the redraw is not yet saved, keeps its White balance (`a_redraw_not_yet_saved_never_replaces_a_newer_file_s_white_balance`).
+**The picker in detail.** The pick against darktable's `color_picker_apply` restated, in `white_balance/tests.rs`: means 0.2, 0.4 and 0.3 give 2, 1 and 1.333…; a red mean of 0.0005 with green 0.4 gives red 0.4; a green mean at or below 0.001 normalises by 1; a coefficient above 8 is held at 8; `light` is `picked_area` and Emerald is not written. Through the session (`white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_again`), on the synthetic raw: `On` applies the first reading as one step of source Auto, the coefficients darktable's rule gives for the mosaic's means, Settings reading Pick an area…; Undo then Redo, and the photo reopened, read Custom, the file holding `picked_area` through the close and the reopening, and through a change of Exposure, which is one Exposure step alone, until White balance's own next step saves `custom`; As shot applied while the picker is on turns it off. A newer file another program wrote with White balance's red and as shot, taken in while the redraw is not yet saved, keeps its White balance (`a_redraw_not_yet_saved_never_replaces_a_newer_file_s_white_balance`).
 
 **The hand check against darktable** is to come, the maintainer's: in darktable 5.6.2's panel, pick the same areas on the corpus' 7R V and X-T5 and record the coefficients beside Apertrust's here, with no bound, since darktable picks on its downscaled preview and Apertrust on the photo at full resolution ([pickers.md](../pickers.md#the-scale)).
 
@@ -354,7 +356,7 @@ As-shot readings, for instance: the 5D Mark III 3584 K at tint 0.970, the X-T5 5
 What is not built yet, and what brings it:
 
 - **The camera's presets against darktable's panel (W14):** the X-T5, a D850 and the X-E4, copied out of the corpus, in darktable 5.6.2's panel beside Apertrust's list and coefficients: a hand check, not yet made. Camera reference without a colour matrix is not among the presets: its 1, 1, 1 is darktable's own, whose fallback to the camera's Daylight preset never matches.
-- **The page over darktable 5.8:** Light, Auto, the Channel coefficients group with Prepare for Colour calibration, the handed-over state and the doubled state's warning, with the move ([above](#the-page-over-darktable-58)). darktable 5.6.2's trouble messages, "white balance applied twice" here and "white balance module error" on Colour calibration, are not mirrored: the doubled state's warnings replace them.
+- **The page over darktable 5.8:** Light, Auto, the Raw multipliers group with Prepare for Colour calibration, the handed-over state and the doubled state's warning, with the move ([above](#the-page-over-darktable-58)). darktable 5.6.2's trouble messages, "white balance applied twice" here and "white balance module error" on Colour calibration, are not mirrored: the doubled state's warnings replace them.
 - **Painted tracks:** built for Temperature and Tint, always painted. darktable's coloured-sliders preference ("no color" by default; a click on SCENE ILLUMINANT TEMP cycles it) is not offered.
 - **A monochrome raw:** darktable shows "white balance disabled for camera" in place of the controls; the page over darktable 5.8 draws every row disabled, its tooltip "No white balance on a monochrome sensor" (decision 27). The pipeline takes no monochrome raw yet. A four-colour sensor's labels (cyan, yellow, green, magenta, reordered) and Emerald wait with temperature's port of one.
 - **Leaving Colour calibration's as shot in camera or From White balance after a White balance change:** choosing either writes the light of what White balance applies, as darktable's `gui_changed` does, and Colour calibration's readout and measure pick read it (decision 27). Leaving either for custom, D or Planckian keeps the light written when it was chosen, where darktable reads it again through what White balance applies now: `ProcessingTool::follow` sees the illuminant after the change, not the one before (`colour-calibration.md`, Leaving a light). The render agrees either way.

@@ -422,15 +422,15 @@ tool-colorout-control-type-option-brg = BRG (для тестування)
 
 tool-white_balance-title = Баланс білого
     .search = Баланс білого
-tool-white_balance-description = Врівноважує червоний, зелений і синій канали камери, щоб біле виходило білим, і допомагає демозаїкізації. Зазвичай лишається як є: колір освітлення задавайте в «Калібруванні кольору».
+tool-white_balance-description = Колір світла, за якого знято фото, щоб біле виходило білим.
 tool-white_balance-enable = Увімкнути або вимкнути: { tool-white_balance-title }
 tool-white_balance-preset-light_presets-label = Налаштування
 tool-white_balance-preset-light_presets-full = Налаштування балансу білого
-tool-white_balance-preset-light_presets-promise = Світло, за якого знято фото: як знято, референсне значення камери або область, яку ви вибираєте і робите нейтральною.
+tool-white_balance-preset-light_presets-promise = Світло, за якого знято фото: як знято, референс калібрування або область, яку ви вибираєте і робите нейтральною.
 tool-white_balance-preset-light_presets-option-as_shot = Як знято
-tool-white_balance-preset-light_presets-option-picked_area = З області зображення
-tool-white_balance-preset-light_presets-option-custom = Змінені користувачем
-tool-white_balance-preset-light_presets-option-calibration_reference = Референсне значення з камери
+tool-white_balance-preset-light_presets-option-picked_area = Вибрати область…
+tool-white_balance-preset-light_presets-option-custom = Власний
+tool-white_balance-preset-light_presets-option-calibration_reference = Референс калібрування
 tool-white_balance-preset-light_presets-option-d65_late = Від «як знято» до нейтрального
 tool-white_balance-preset-light_presets-listed-daylight = Денне світло
 tool-white_balance-preset-light_presets-listed-cloudy = Хмарно
@@ -524,11 +524,11 @@ tool-white_balance-preset-light_presets-listed-d55 = D55
 tool-white_balance-preset-light_presets-listed-kelvin_8500 = 8500 K
 tool-white_balance-control-light-label = Налаштування
 tool-white_balance-control-light-full = Налаштування балансу білого
-tool-white_balance-control-light-promise = Звідки беруться коефіцієнти.
+tool-white_balance-control-light-promise = Звідки беруться множники.
 tool-white_balance-control-light-option-as_shot = Як знято
-tool-white_balance-control-light-option-picked_area = З області зображення
-tool-white_balance-control-light-option-custom = Змінені користувачем
-tool-white_balance-control-light-option-calibration_reference = Референсне значення з камери
+tool-white_balance-control-light-option-picked_area = Вибрати область…
+tool-white_balance-control-light-option-custom = Власний
+tool-white_balance-control-light-option-calibration_reference = Референс калібрування
 tool-white_balance-control-light-option-d65_late = Від «як знято» до нейтрального
 tool-white_balance-control-light-option-camera = Налаштування камери
 tool-white_balance-control-light-option-daylight = Денне світло
@@ -627,28 +627,28 @@ tool-white_balance-control-prepare_for_colour_calibration-full = Підготу�
 tool-white_balance-control-prepare_for_colour_calibration-promise = Пізніше коригує баланс білого до референсної точки камери, щоб світло встановлювало калібрування кольору.
 tool-white_balance-group-scene_illuminant_temp = Температура джерела світла
 tool-white_balance-control-temperature-label = Температура
-tool-white_balance-control-temperature-full = Температура джерела світла
+tool-white_balance-control-temperature-full = Температура світла
 tool-white_balance-control-temperature-promise = Колірна температура (в Кельвінах).
 tool-white_balance-control-tint-label = Відтінок
-tool-white_balance-control-tint-full = Відтінок джерела світла
+tool-white_balance-control-tint-full = Відтінок світла
 tool-white_balance-control-tint-promise = Відтінок джерела світла: від зеленого (−) до мадженти (+). 0 — нейтральний.
 tool-white_balance-control-temperature-default-note = Як знято: { $value }
 tool-white_balance-control-tint-default-note = Як знято: { $value }
-tool-white_balance-collapsible-raw_multipliers = Коефіцієнти каналів
+tool-white_balance-collapsible-raw_multipliers = Множники raw
 tool-white_balance-control-red-label = Червоний
-tool-white_balance-control-red-full = Коефіцієнт червоного
+tool-white_balance-control-red-full = Множник червоного
 tool-white_balance-control-red-promise = На що множаться червоні фотосайти raw.
 tool-white_balance-control-green-label = Зелений
-tool-white_balance-control-green-full = Коефіцієнт зеленого
+tool-white_balance-control-green-full = Множник зеленого
 tool-white_balance-control-green-promise = На що множаться зелені фотосайти raw.
 tool-white_balance-control-blue-label = Синій
-tool-white_balance-control-blue-full = Коефіцієнт синього
+tool-white_balance-control-blue-full = Множник синього
 tool-white_balance-control-blue-promise = На що множаться сині фотосайти raw.
 tool-white_balance-control-emerald-label = Смарагдовий
-tool-white_balance-control-emerald-full = Коефіцієнт смарагдового
+tool-white_balance-control-emerald-full = Множник смарагдового
 tool-white_balance-control-emerald-promise = На що множаться смарагдові фотосайти чотириколірного сенсора raw.
-tool-white_balance-picker-spot-label = З області зображення
-tool-white_balance-picker-spot-full = Баланс білого з області зображення
+tool-white_balance-picker-spot-label = Вибрати область
+tool-white_balance-picker-spot-full = Баланс білого з області
 tool-white_balance-picker-spot-promise = Виберіть область, яка має бути нейтрального сірого кольору
 tool-white_balance-cursor-spot = Піпетка балансу білого
 tool-white_balance-cursor-spot-how = Клацніть нейтральну область або обведіть її перетягуванням
@@ -827,29 +827,29 @@ tool-colour_calibration-title = Калібрування кольору
 tool-colour_calibration-description = Задає колір освітлення, змішує колірні канали або робить знімок чорно-білим, як плівка. Скористайтеся ним, щоб прибрати колірний відтінок.
 tool-colour_calibration-enable = Увімкнути або вимкнути: { tool-colour_calibration-title }
 tool-colour_calibration-tab-adaptation = CAT
-tool-colour_calibration-control-method-label = Адаптація
-tool-colour_calibration-control-method-full = Адаптація
-tool-colour_calibration-control-method-promise = Метод адаптації джерела світла та кольоровий простір, у якому працює інструмент. Лінійний Бредфорд (1985) відповідає набору інструментів ICC v4. CAT16 (2016) надійніший і точніший. Нелінійний Бредфорд (1985) — оригінальний Бредфорд: він може дати кращі результати, ніж лінійна версія, але ненадійний. XYZ — просте масштабування в просторі XYZ, зазвичай не рекомендується. Немає — вимикає будь-яку адаптацію і використовує робочий RGB конвеєра.
-tool-colour_calibration-control-method-option-classic = Лінійний Бредфорд (ICC v4)
-tool-colour_calibration-control-method-option-best = CAT16 (CIECAM16)
-tool-colour_calibration-control-method-option-original = Нелінійний Бредфорд
-tool-colour_calibration-control-method-option-simple = XYZ
+tool-colour_calibration-control-method-label = Метод
+tool-colour_calibration-control-method-full = Метод
+tool-colour_calibration-control-method-promise = Як світло адаптується до білого, та кольоровий простір, у якому працює інструмент. Найкращий (CAT16, 2016) надійніший і точніший. Класичний (Бредфорд, 1985) відповідає набору інструментів ICC v4. Оригінальний (нелінійний Бредфорд, 1985) може дати кращі результати, ніж класичний, але ненадійний. Простий (XYZ) — просте масштабування в просторі XYZ, зазвичай не рекомендується. «Немає» вимикає будь-яку адаптацію і використовує робочий RGB конвеєра.
+tool-colour_calibration-control-method-option-classic = Класичний (Бредфорд)
+tool-colour_calibration-control-method-option-best = Найкращий (CAT16)
+tool-colour_calibration-control-method-option-original = Оригінальний (Бредфорд)
+tool-colour_calibration-control-method-option-simple = Простий (XYZ)
 tool-colour_calibration-control-method-option-none = Немає
-tool-colour_calibration-control-light-label = Освітлювач
-tool-colour_calibration-control-light-full = Освітлювач
+tool-colour_calibration-control-light-label = Світло
+tool-colour_calibration-control-light-full = Світло
 tool-colour_calibration-control-light-promise = Світло, яким освітлено сцену і яке адаптація робить білим: стандартне світло, світло певної температури, світло камери або власний колір.
-tool-colour_calibration-control-light-option-no_correction = Як в конвеєрі обробки (D50)
-tool-colour_calibration-control-light-option-tungsten = A (лампа розжарювання)
-tool-colour_calibration-control-light-option-daylight = D (денне світло)
-tool-colour_calibration-control-light-option-equal_energy = E (еквіенергетичне)
-tool-colour_calibration-control-light-option-fluorescent = F (флуоресцентна лампа)
+tool-colour_calibration-control-light-option-no_correction = Без корекції (D50)
+tool-colour_calibration-control-light-option-tungsten = Лампа розжарювання
+tool-colour_calibration-control-light-option-daylight = Денне світло
+tool-colour_calibration-control-light-option-equal_energy = Рівна енергія
+tool-colour_calibration-control-light-option-fluorescent = Люмінесцентна лампа
 tool-colour_calibration-control-light-option-led = LED (LED світло)
-tool-colour_calibration-control-light-option-black_body = Планківський (чорне тіло)
+tool-colour_calibration-control-light-option-black_body = Чорне тіло
 tool-colour_calibration-control-light-option-custom = Власний
-tool-colour_calibration-control-light-option-as_shot = Як знято в камері
+tool-colour_calibration-control-light-option-as_shot = Як знято
 tool-colour_calibration-control-light-option-from_white_balance = З Балансу білого
-tool-colour_calibration-control-fluorescent_type-label = F джерело
-tool-colour_calibration-control-fluorescent_type-full = Флуоресцентне джерело
+tool-colour_calibration-control-fluorescent_type-label = Тип люмінесцентної лампи
+tool-colour_calibration-control-fluorescent_type-full = Тип люмінесцентної лампи
 tool-colour_calibration-control-fluorescent_type-promise = Яке флуоресцентне світло CIE освітлювало сцену.
 tool-colour_calibration-control-fluorescent_type-option-f1 = F1 (денне світло 6430 K) – середній CRI
 tool-colour_calibration-control-fluorescent_type-option-f2 = F2 (холодне біле 4230 K) – середній CRI
@@ -863,8 +863,8 @@ tool-colour_calibration-control-fluorescent_type-option-f9 = F9 (холодни�
 tool-colour_calibration-control-fluorescent_type-option-f10 = F10 (Tuned RGB 5000 K) – низький CRI
 tool-colour_calibration-control-fluorescent_type-option-f11 = F11 (Tuned RGB 4000 K) – низький CRI
 tool-colour_calibration-control-fluorescent_type-option-f12 = F12 (Tuned RGB 3000 K) – низький CRI
-tool-colour_calibration-control-led_type-label = LED джерело
-tool-colour_calibration-control-led_type-full = LED джерело
+tool-colour_calibration-control-led_type-label = Тип LED
+tool-colour_calibration-control-led_type-full = Тип LED
 tool-colour_calibration-control-led_type-promise = Яке світлодіодне світло CIE освітлювало сцену.
 tool-colour_calibration-control-led_type-option-b1 = B1 (Blue 2733 K)
 tool-colour_calibration-control-led_type-option-b2 = B2 (Blue 2998 K)
@@ -876,38 +876,38 @@ tool-colour_calibration-control-led_type-option-rgb1 = RGB1 (RGB 2840 K)
 tool-colour_calibration-control-led_type-option-v1 = V1 (Violet 2724 K)
 tool-colour_calibration-control-led_type-option-v2 = V2 (Violet 4070 K)
 tool-colour_calibration-control-temperature-label = Температура
-tool-colour_calibration-control-temperature-full = Температура освітлювача
+tool-colour_calibration-control-temperature-full = Температура світла
 tool-colour_calibration-control-temperature-promise = Температура світла на локусі денного світла або чорного тіла.
 tool-colour_calibration-control-x-label = x
-tool-colour_calibration-control-x-full = x освітлювача
+tool-colour_calibration-control-x-full = x світла
 tool-colour_calibration-control-x-promise = Координата x світла в CIE 1931, як її бачить конвеєр. Її показують відтінок і кольоровість.
 tool-colour_calibration-control-y-label = y
-tool-colour_calibration-control-y-full = y освітлювача
+tool-colour_calibration-control-y-full = y світла
 tool-colour_calibration-control-y-promise = Координата y світла в CIE 1931, як її бачить конвеєр. Її показують відтінок і кольоровість.
 tool-colour_calibration-control-hue-label = Відтінок
-tool-colour_calibration-control-hue-full = Відтінок освітлювача
+tool-colour_calibration-control-hue-full = Відтінок світла
 tool-colour_calibration-control-hue-promise = Колір світла навколо білого конвеєра.
 tool-colour_calibration-control-chroma-label = Кольоровість
-tool-colour_calibration-control-chroma-full = Кольоровість освітлювача
+tool-colour_calibration-control-chroma-full = Кольоровість світла
 tool-colour_calibration-control-chroma-promise = Наскільки світло далеке від білого конвеєра. 0 = білий.
 tool-colour_calibration-control-gamut_compression-label = Стиснення охоплення
 tool-colour_calibration-control-gamut_compression-full = Стиснення охоплення
-tool-colour_calibration-control-gamut_compression-promise = Повертає кольори поза охопленням конвеєра всередину нього, тим більше, чим вище значення. 0 = без стиснення.
-tool-colour_calibration-control-clip_out_of_range_colours-label = Обрізати негативні значення RGB з охоплення
-tool-colour_calibration-control-clip_out_of_range_colours-full = Обрізати негативні значення RGB з охоплення
+tool-colour_calibration-control-gamut_compression-promise = Повертає кольори, надто інтенсивні для показу, як-от неон і сценічне світло.
+tool-colour_calibration-control-clip_out_of_range_colours-label = Обрізати кольори поза діапазоном
+tool-colour_calibration-control-clip_out_of_range_colours-full = Обрізати кольори поза діапазоном
 tool-colour_calibration-control-clip_out_of_range_colours-promise = Обрізає негативні значення RGB, які адаптація залишає поза охопленням.
 # Рядок показів: CCT, колір освітлювача і піпетка.
-tool-colour_calibration-readout-cct-daylight = CCT: { $value } K (денне світло)
-tool-colour_calibration-readout-cct-daylight-promise = Наближена корельована колірна температура. Цей освітлювач можна точно змоделювати за спектром денного світла, тому його температура є релевантною та значущою з D-освітлювачем.
-tool-colour_calibration-readout-cct-black_body = CCT: { $value } K (чорне тіло)
-tool-colour_calibration-readout-cct-black_body-promise = Наближена корельована колірна температура. Цей освітлювач можна точно змоделювати за спектром чорного тіла, тому його температура є релевантною та значущою з планківським випромінювачем.
-tool-colour_calibration-readout-cct-invalid = CCT: { $value } K (недійсна)
-tool-colour_calibration-readout-cct-invalid-promise = Наближена корельована колірна температура. Цей освітлювач не можна точно змоделювати за спектром денного світла чи чорного тіла, тому його температура не є релевантною та значущою, і вам потрібно використовувати спеціальний освітлювач.
-tool-colour_calibration-readout-cct-undefined = CCT: невизначена
-tool-colour_calibration-readout-cct-undefined-promise = Наближену корельовану колірну температуру неможливо обчислити взагалі, тому вам потрібно використовувати спеціальний освітлювач.
-tool-colour_calibration-readout-cct-swatch = Це колір джерела світла до хроматичної адаптації. Цей колір адаптацією перетвориться на чисто білий.
-tool-colour_calibration-picker-light-label = Освітлювач з області
-tool-colour_calibration-picker-light-full = Освітлювач з області зображення
+tool-colour_calibration-readout-cct-daylight = ≈ { $value } K (денне світло)
+tool-colour_calibration-readout-cct-daylight-promise = Наближена корельована колірна температура. Це світло можна точно змоделювати за спектром денного світла, тому його температура є релевантною та значущою для «Денного світла».
+tool-colour_calibration-readout-cct-black_body = ≈ { $value } K (чорне тіло)
+tool-colour_calibration-readout-cct-black_body-promise = Наближена корельована колірна температура. Це світло можна точно змоделювати за спектром чорного тіла, тому його температура є релевантною та значущою для «Чорного тіла».
+tool-colour_calibration-readout-cct-invalid = ≈ { $value } K, точного збігу немає
+tool-colour_calibration-readout-cct-invalid-promise = Наближена корельована колірна температура. Це світло не можна точно змоделювати за спектром денного світла чи чорного тіла, тому його температура не є релевантною та значущою, і вам потрібно використовувати власне світло.
+tool-colour_calibration-readout-cct-undefined = Жодна температура в кельвінах не підходить до цього світла
+tool-colour_calibration-readout-cct-undefined-promise = Наближену корельовану колірну температуру неможливо обчислити взагалі, тому вам потрібно використовувати власне світло.
+tool-colour_calibration-readout-cct-swatch = Це колір світла сцени до хроматичної адаптації. Цей колір адаптацією перетвориться на чисто білий.
+tool-colour_calibration-picker-light-label = Світло з області
+tool-colour_calibration-picker-light-full = Світло з області фото
 tool-colour_calibration-cursor-light = Піпетка калібрування кольору
 tool-colour_calibration-cursor-light-how = Клацніть область або обведіть її перетягуванням
 tool-colour_calibration-picker-light-promise = Встановити баланс білого на виявлений з області зображення
@@ -937,77 +937,77 @@ tool-colour_calibration-tab-blue = B
 tool-colour_calibration-tab-colourfulness = Барвистість
 tool-colour_calibration-tab-brightness = Яскравість
 tool-colour_calibration-tab-black_and_white = Сірий
-tool-colour_calibration-control-red_from_red-label = Вхідний R
-tool-colour_calibration-control-red_from_red-full = Червоний, вхідний R
-tool-colour_calibration-control-red_from_red-promise = Скільки вхідного R бере вихідний R. 1 = без змін.
-tool-colour_calibration-control-red_from_green-label = Вхідний G
-tool-colour_calibration-control-red_from_green-full = Червоний, вхідний G
-tool-colour_calibration-control-red_from_green-promise = Скільки вхідного G бере вихідний R. 0 = без змін.
-tool-colour_calibration-control-red_from_blue-label = Вхідний B
-tool-colour_calibration-control-red_from_blue-full = Червоний, вхідний B
-tool-colour_calibration-control-red_from_blue-promise = Скільки вхідного B бере вихідний R. 0 = без змін.
-tool-colour_calibration-control-red_balanced-label = Нормалізувати канали
-tool-colour_calibration-control-red_balanced-full = Червоний, нормалізувати канали
-tool-colour_calibration-control-red_balanced-promise = Масштабує вихідний R так, щоб три його вхідні складали 1.
-tool-colour_calibration-control-green_from_red-label = Вхідний R
-tool-colour_calibration-control-green_from_red-full = Зелений, вхідний R
-tool-colour_calibration-control-green_from_red-promise = Скільки вхідного R бере вихідний G. 0 = без змін.
-tool-colour_calibration-control-green_from_green-label = Вхідний G
-tool-colour_calibration-control-green_from_green-full = Зелений, вхідний G
-tool-colour_calibration-control-green_from_green-promise = Скільки вхідного G бере вихідний G. 1 = без змін.
-tool-colour_calibration-control-green_from_blue-label = Вхідний B
-tool-colour_calibration-control-green_from_blue-full = Зелений, вхідний B
-tool-colour_calibration-control-green_from_blue-promise = Скільки вхідного B бере вихідний G. 0 = без змін.
-tool-colour_calibration-control-green_balanced-label = Нормалізувати канали
-tool-colour_calibration-control-green_balanced-full = Зелений, нормалізувати канали
-tool-colour_calibration-control-green_balanced-promise = Масштабує вихідний G так, щоб три його вхідні складали 1.
-tool-colour_calibration-control-blue_from_red-label = Вхідний R
-tool-colour_calibration-control-blue_from_red-full = Синій, вхідний R
-tool-colour_calibration-control-blue_from_red-promise = Скільки вхідного R бере вихідний B. 0 = без змін.
-tool-colour_calibration-control-blue_from_green-label = Вхідний G
-tool-colour_calibration-control-blue_from_green-full = Синій, вхідний G
-tool-colour_calibration-control-blue_from_green-promise = Скільки вхідного G бере вихідний B. 0 = без змін.
-tool-colour_calibration-control-blue_from_blue-label = Вхідний B
-tool-colour_calibration-control-blue_from_blue-full = Синій, вхідний B
-tool-colour_calibration-control-blue_from_blue-promise = Скільки вхідного B бере вихідний B. 1 = без змін.
-tool-colour_calibration-control-blue_balanced-label = Нормалізувати канали
-tool-colour_calibration-control-blue_balanced-full = Синій, нормалізувати канали
-tool-colour_calibration-control-blue_balanced-promise = Масштабує вихідний B так, щоб три його вхідні складали 1.
-tool-colour_calibration-control-colourfulness_red-label = Вхідний R
-tool-colour_calibration-control-colourfulness_red-full = Барвистість, вхідний R
-tool-colour_calibration-control-colourfulness_red-promise = Робить кольори барвистішими або блідішими за їхнім R, зберігаючи яскравість. 0 = без змін.
-tool-colour_calibration-control-colourfulness_green-label = Вхідний G
-tool-colour_calibration-control-colourfulness_green-full = Барвистість, вхідний G
-tool-colour_calibration-control-colourfulness_green-promise = Робить кольори барвистішими або блідішими за їхнім G, зберігаючи яскравість. 0 = без змін.
-tool-colour_calibration-control-colourfulness_blue-label = Вхідний B
-tool-colour_calibration-control-colourfulness_blue-full = Барвистість, вхідний B
-tool-colour_calibration-control-colourfulness_blue-promise = Робить кольори барвистішими або блідішими за їхнім B, зберігаючи яскравість. 0 = без змін.
-tool-colour_calibration-control-colourfulness_balanced-label = Нормалізувати канали
-tool-colour_calibration-control-colourfulness_balanced-full = Барвистість, нормалізувати канали
+tool-colour_calibration-control-red_from_red-label = Від червоного
+tool-colour_calibration-control-red_from_red-full = Червоний, від червоного
+tool-colour_calibration-control-red_from_red-promise = Скільки вхідного червоного бере вихідний червоний. 1 = без змін.
+tool-colour_calibration-control-red_from_green-label = Від зеленого
+tool-colour_calibration-control-red_from_green-full = Червоний, від зеленого
+tool-colour_calibration-control-red_from_green-promise = Скільки вхідного зеленого бере вихідний червоний. 0 = без змін.
+tool-colour_calibration-control-red_from_blue-label = Від синього
+tool-colour_calibration-control-red_from_blue-full = Червоний, від синього
+tool-colour_calibration-control-red_from_blue-promise = Скільки вхідного синього бере вихідний червоний. 0 = без змін.
+tool-colour_calibration-control-red_balanced-label = Збалансовано
+tool-colour_calibration-control-red_balanced-full = Червоний, збалансовано
+tool-colour_calibration-control-red_balanced-promise = Тримає суму трьох рівною 1, тож мікс зсуває колір, а не яскравість.
+tool-colour_calibration-control-green_from_red-label = Від червоного
+tool-colour_calibration-control-green_from_red-full = Зелений, від червоного
+tool-colour_calibration-control-green_from_red-promise = Скільки вхідного червоного бере вихідний зелений. 0 = без змін.
+tool-colour_calibration-control-green_from_green-label = Від зеленого
+tool-colour_calibration-control-green_from_green-full = Зелений, від зеленого
+tool-colour_calibration-control-green_from_green-promise = Скільки вхідного зеленого бере вихідний зелений. 1 = без змін.
+tool-colour_calibration-control-green_from_blue-label = Від синього
+tool-colour_calibration-control-green_from_blue-full = Зелений, від синього
+tool-colour_calibration-control-green_from_blue-promise = Скільки вхідного синього бере вихідний зелений. 0 = без змін.
+tool-colour_calibration-control-green_balanced-label = Збалансовано
+tool-colour_calibration-control-green_balanced-full = Зелений, збалансовано
+tool-colour_calibration-control-green_balanced-promise = Тримає суму трьох рівною 1, тож мікс зсуває колір, а не яскравість.
+tool-colour_calibration-control-blue_from_red-label = Від червоного
+tool-colour_calibration-control-blue_from_red-full = Синій, від червоного
+tool-colour_calibration-control-blue_from_red-promise = Скільки вхідного червоного бере вихідний синій. 0 = без змін.
+tool-colour_calibration-control-blue_from_green-label = Від зеленого
+tool-colour_calibration-control-blue_from_green-full = Синій, від зеленого
+tool-colour_calibration-control-blue_from_green-promise = Скільки вхідного зеленого бере вихідний синій. 0 = без змін.
+tool-colour_calibration-control-blue_from_blue-label = Від синього
+tool-colour_calibration-control-blue_from_blue-full = Синій, від синього
+tool-colour_calibration-control-blue_from_blue-promise = Скільки вхідного синього бере вихідний синій. 1 = без змін.
+tool-colour_calibration-control-blue_balanced-label = Збалансовано
+tool-colour_calibration-control-blue_balanced-full = Синій, збалансовано
+tool-colour_calibration-control-blue_balanced-promise = Тримає суму трьох рівною 1, тож мікс зсуває колір, а не яскравість.
+tool-colour_calibration-control-colourfulness_red-label = Червоний
+tool-colour_calibration-control-colourfulness_red-full = Барвистість, червоний
+tool-colour_calibration-control-colourfulness_red-promise = Робить кольори барвистішими або блідішими за їхнім червоним, зберігаючи яскравість. 0 = без змін.
+tool-colour_calibration-control-colourfulness_green-label = Зелений
+tool-colour_calibration-control-colourfulness_green-full = Барвистість, зелений
+tool-colour_calibration-control-colourfulness_green-promise = Робить кольори барвистішими або блідішими за їхнім зеленим, зберігаючи яскравість. 0 = без змін.
+tool-colour_calibration-control-colourfulness_blue-label = Синій
+tool-colour_calibration-control-colourfulness_blue-full = Барвистість, синій
+tool-colour_calibration-control-colourfulness_blue-promise = Робить кольори барвистішими або блідішими за їхнім синім, зберігаючи яскравість. 0 = без змін.
+tool-colour_calibration-control-colourfulness_balanced-label = Збалансовано
+tool-colour_calibration-control-colourfulness_balanced-full = Барвистість, збалансовано
 tool-colour_calibration-control-colourfulness_balanced-promise = Віднімає від кожної ваги середнє трьох, щоб середній колір зберіг барвистість.
-tool-colour_calibration-control-brightness_red-label = Вхідний R
-tool-colour_calibration-control-brightness_red-full = Яскравість, вхідний R
-tool-colour_calibration-control-brightness_red-promise = Робить кожен піксель світлішим або темнішим за його R. 0 = без змін.
-tool-colour_calibration-control-brightness_green-label = Вхідний G
-tool-colour_calibration-control-brightness_green-full = Яскравість, вхідний G
-tool-colour_calibration-control-brightness_green-promise = Робить кожен піксель світлішим або темнішим за його G. 0 = без змін.
-tool-colour_calibration-control-brightness_blue-label = Вхідний B
-tool-colour_calibration-control-brightness_blue-full = Яскравість, вхідний B
-tool-colour_calibration-control-brightness_blue-promise = Робить кожен піксель світлішим або темнішим за його B. 0 = без змін.
-tool-colour_calibration-control-brightness_balanced-label = Нормалізувати канали
-tool-colour_calibration-control-brightness_balanced-full = Яскравість, нормалізувати канали
+tool-colour_calibration-control-brightness_red-label = Червоний
+tool-colour_calibration-control-brightness_red-full = Яскравість, червоний
+tool-colour_calibration-control-brightness_red-promise = Робить кожен піксель світлішим або темнішим за його червоним. 0 = без змін.
+tool-colour_calibration-control-brightness_green-label = Зелений
+tool-colour_calibration-control-brightness_green-full = Яскравість, зелений
+tool-colour_calibration-control-brightness_green-promise = Робить кожен піксель світлішим або темнішим за його зеленим. 0 = без змін.
+tool-colour_calibration-control-brightness_blue-label = Синій
+tool-colour_calibration-control-brightness_blue-full = Яскравість, синій
+tool-colour_calibration-control-brightness_blue-promise = Робить кожен піксель світлішим або темнішим за його синім. 0 = без змін.
+tool-colour_calibration-control-brightness_balanced-label = Збалансовано
+tool-colour_calibration-control-brightness_balanced-full = Яскравість, збалансовано
 tool-colour_calibration-control-brightness_balanced-promise = Віднімає від кожної ваги середнє трьох, щоб середній колір зберіг яскравість.
-tool-colour_calibration-control-black_and_white_red-label = Вхідний R
-tool-colour_calibration-control-black_and_white_red-full = Сірий, вхідний R
-tool-colour_calibration-control-black_and_white_red-promise = Скільки вхідного R бере сірий. Будь-яка вага, відмінна від 0, робить знімок сірим. 0 = без змін.
-tool-colour_calibration-control-black_and_white_green-label = Вхідний G
-tool-colour_calibration-control-black_and_white_green-full = Сірий, вхідний G
-tool-colour_calibration-control-black_and_white_green-promise = Скільки вхідного G бере сірий. Будь-яка вага, відмінна від 0, робить знімок сірим. 0 = без змін.
-tool-colour_calibration-control-black_and_white_blue-label = Вхідний B
-tool-colour_calibration-control-black_and_white_blue-full = Сірий, вхідний B
-tool-colour_calibration-control-black_and_white_blue-promise = Скільки вхідного B бере сірий. Будь-яка вага, відмінна від 0, робить знімок сірим. 0 = без змін.
-tool-colour_calibration-control-black_and_white_balanced-label = Нормалізувати канали
-tool-colour_calibration-control-black_and_white_balanced-full = Сірий, нормалізувати канали
+tool-colour_calibration-control-black_and_white_red-label = Червоний
+tool-colour_calibration-control-black_and_white_red-full = Чорно-біле, червоний
+tool-colour_calibration-control-black_and_white_red-promise = Скільки вхідного червоного бере сірий. Будь-яка вага, відмінна від 0, робить знімок сірим. 0 = без змін.
+tool-colour_calibration-control-black_and_white_green-label = Зелений
+tool-colour_calibration-control-black_and_white_green-full = Чорно-біле, зелений
+tool-colour_calibration-control-black_and_white_green-promise = Скільки вхідного зеленого бере сірий. Будь-яка вага, відмінна від 0, робить знімок сірим. 0 = без змін.
+tool-colour_calibration-control-black_and_white_blue-label = Синій
+tool-colour_calibration-control-black_and_white_blue-full = Чорно-біле, синій
+tool-colour_calibration-control-black_and_white_blue-promise = Скільки вхідного синього бере сірий. Будь-яка вага, відмінна від 0, робить знімок сірим. 0 = без змін.
+tool-colour_calibration-control-black_and_white_balanced-label = Збалансовано
+tool-colour_calibration-control-black_and_white_balanced-full = Чорно-біле, збалансовано
 tool-colour_calibration-control-black_and_white_balanced-promise = Масштабує три ваги сірого так, щоб вони складали 1, зберігаючи яскравість знімка.
 # Налаштування кольорової мішені, власні налаштування darktable, яких немає у правці;
 # неактивні, доки не з'явиться інструмент.

@@ -421,15 +421,15 @@ tool-colorout-control-type-option-brg = BRG (do testów)
 
 tool-white_balance-title = Balans bieli
     .search = balans bieli
-tool-white_balance-description = Równoważy czerwony, zielony i niebieski kanał aparatu, by biel wychodziła biała, i pomaga w demozaikowaniu. Zwykle bez zmian: kolor światła ustaw w Kalibracji koloru.
+tool-white_balance-description = Kolor światła, w którym wykonano zdjęcie, aby biel wychodziła biała.
 tool-white_balance-enable = Włącz lub wyłącz: { tool-white_balance-title }
 tool-white_balance-preset-light_presets-label = Ustawienia
 tool-white_balance-preset-light_presets-full = Ustawienia balansu bieli
-tool-white_balance-preset-light_presets-promise = Światło, w którym wykonano zdjęcie: jak z aparatu, odniesienie aparatu lub obszar, który wskażesz i uczynisz neutralnym.
+tool-white_balance-preset-light_presets-promise = Światło, w którym wykonano zdjęcie: jak z aparatu, referencja kalibracji lub obszar, który wskażesz i uczynisz neutralnym.
 tool-white_balance-preset-light_presets-option-as_shot = Jak z aparatu
-tool-white_balance-preset-light_presets-option-picked_area = Z obszaru obrazu
-tool-white_balance-preset-light_presets-option-custom = Ustawiony przez użytkownika
-tool-white_balance-preset-light_presets-option-calibration_reference = Referencyjny aparatu
+tool-white_balance-preset-light_presets-option-picked_area = Wskaż obszar…
+tool-white_balance-preset-light_presets-option-custom = Własny
+tool-white_balance-preset-light_presets-option-calibration_reference = Referencja kalibracji
 tool-white_balance-preset-light_presets-option-d65_late = Jak z referencji
 tool-white_balance-preset-light_presets-listed-daylight = Światło dzienne
 tool-white_balance-preset-light_presets-listed-cloudy = Pochmurno
@@ -523,11 +523,11 @@ tool-white_balance-preset-light_presets-listed-d55 = D55
 tool-white_balance-preset-light_presets-listed-kelvin_8500 = 8500 K
 tool-white_balance-control-light-label = Ustawienia
 tool-white_balance-control-light-full = Ustawienia balansu bieli
-tool-white_balance-control-light-promise = Skąd pochodzą współczynniki.
+tool-white_balance-control-light-promise = Skąd pochodzą mnożniki.
 tool-white_balance-control-light-option-as_shot = Jak z aparatu
-tool-white_balance-control-light-option-picked_area = Z obszaru obrazu
-tool-white_balance-control-light-option-custom = Ustawiony przez użytkownika
-tool-white_balance-control-light-option-calibration_reference = Referencyjny aparatu
+tool-white_balance-control-light-option-picked_area = Wskaż obszar…
+tool-white_balance-control-light-option-custom = Własny
+tool-white_balance-control-light-option-calibration_reference = Referencja kalibracji
 tool-white_balance-control-light-option-d65_late = Jak z referencji
 tool-white_balance-control-light-option-camera = Ustawienie aparatu
 tool-white_balance-control-light-option-daylight = Światło dzienne
@@ -626,28 +626,28 @@ tool-white_balance-control-prepare_for_colour_calibration-full = Przygotuj zdję
 tool-white_balance-control-prepare_for_colour_calibration-promise = Później koryguje balans bieli do punktu referencyjnego aparatu, aby światło ustawiała kalibracja koloru.
 tool-white_balance-group-scene_illuminant_temp = Temperatura barwowa oświetlenia
 tool-white_balance-control-temperature-label = Temperatura
-tool-white_balance-control-temperature-full = Temperatura barwowa oświetlenia
+tool-white_balance-control-temperature-full = Temperatura światła
 tool-white_balance-control-temperature-promise = Temperatura koloru (w Kelwinach).
 tool-white_balance-control-tint-label = Odcień
-tool-white_balance-control-tint-full = Odcień oświetlenia
+tool-white_balance-control-tint-full = Odcień światła
 tool-white_balance-control-tint-promise = Odcień oświetlenia: od zieleni (−) do magenty (+). 0 oznacza neutralny.
 tool-white_balance-control-temperature-default-note = Jak z aparatu: { $value }
 tool-white_balance-control-tint-default-note = Jak z aparatu: { $value }
-tool-white_balance-collapsible-raw_multipliers = Współczynniki dla kanałów
+tool-white_balance-collapsible-raw_multipliers = Mnożniki raw
 tool-white_balance-control-red-label = Czerwony
-tool-white_balance-control-red-full = Współczynnik czerwonego
+tool-white_balance-control-red-full = Mnożnik czerwonego
 tool-white_balance-control-red-promise = Przez co mnożone są czerwone fotodiody raw.
 tool-white_balance-control-green-label = Zielony
-tool-white_balance-control-green-full = Współczynnik zielonego
+tool-white_balance-control-green-full = Mnożnik zielonego
 tool-white_balance-control-green-promise = Przez co mnożone są zielone fotodiody raw.
 tool-white_balance-control-blue-label = Niebieski
-tool-white_balance-control-blue-full = Współczynnik niebieskiego
+tool-white_balance-control-blue-full = Mnożnik niebieskiego
 tool-white_balance-control-blue-promise = Przez co mnożone są niebieskie fotodiody raw.
 tool-white_balance-control-emerald-label = Szmaragdowy
-tool-white_balance-control-emerald-full = Współczynnik szmaragdowego
+tool-white_balance-control-emerald-full = Mnożnik szmaragdowego
 tool-white_balance-control-emerald-promise = Przez co mnożone są szmaragdowe fotodiody raw czujnika czterokolorowego.
-tool-white_balance-picker-spot-label = Z obszaru obrazu
-tool-white_balance-picker-spot-full = Balans bieli z obszaru obrazu
+tool-white_balance-picker-spot-label = Wskaż obszar
+tool-white_balance-picker-spot-full = Balans bieli z obszaru
 tool-white_balance-picker-spot-promise = Wskaż obszar, który powinien być neutralnie szary
 tool-white_balance-cursor-spot = Próbnik balansu bieli
 tool-white_balance-cursor-spot-how = Kliknij neutralny obszar lub zaznacz go przeciągnięciem
@@ -826,29 +826,29 @@ tool-colour_calibration-title = Kalibracja koloru
 tool-colour_calibration-description = Ustala kolor światła, miesza kanały kolorów lub zamienia zdjęcie w czarno-białe jak film. Sięgnij po nią, by usunąć zafarb.
 tool-colour_calibration-enable = Włącz lub wyłącz: { tool-colour_calibration-title }
 tool-colour_calibration-tab-adaptation = CAT
-tool-colour_calibration-control-method-label = Adaptacja
-tool-colour_calibration-control-method-full = Adaptacja
-tool-colour_calibration-control-method-promise = Metoda adaptacji oświetlenia i przestrzeń kolorów, w której działa narzędzie. Liniowy Bradford (1985) jest zgodny z ICC v4. CAT16 (2016) jest bardziej niezawodny i dokładny. Nieliniowy Bradford (1985) to oryginalny algorytm Bradforda: jego rezultaty bywają lepsze niż wersji liniowej, ale jest zawodny. XYZ to proste skalowanie w przestrzeni XYZ, zwykle niezalecane. Brak wyłącza adaptację i używa przestrzeni RGB potoku przetwarzania.
-tool-colour_calibration-control-method-option-classic = Liniowy Bradford (ICC v4)
-tool-colour_calibration-control-method-option-best = CAT16 (CIECAM16)
-tool-colour_calibration-control-method-option-original = Nieliniowy Bradford
-tool-colour_calibration-control-method-option-simple = XYZ
-tool-colour_calibration-control-method-option-none = Brak (pomiń)
-tool-colour_calibration-control-light-label = Oświetlenie
-tool-colour_calibration-control-light-full = Oświetlenie
+tool-colour_calibration-control-method-label = Metoda
+tool-colour_calibration-control-method-full = Metoda
+tool-colour_calibration-control-method-promise = Jak światło jest adaptowane do bieli i przestrzeń kolorów, w której działa narzędzie. Najlepsza (CAT16, 2016) jest bardziej niezawodna i dokładna. Klasyczna (Bradford, 1985) jest zgodna z ICC v4. Oryginalna (nieliniowy Bradford, 1985) może dać lepsze rezultaty niż klasyczna, ale jest zawodna. Prosta (XYZ) to proste skalowanie w przestrzeni XYZ, zwykle niezalecane. Brak wyłącza adaptację i używa przestrzeni RGB potoku przetwarzania.
+tool-colour_calibration-control-method-option-classic = Klasyczna (Bradford)
+tool-colour_calibration-control-method-option-best = Najlepsza (CAT16)
+tool-colour_calibration-control-method-option-original = Oryginalna (Bradford)
+tool-colour_calibration-control-method-option-simple = Prosta (XYZ)
+tool-colour_calibration-control-method-option-none = Brak
+tool-colour_calibration-control-light-label = Światło
+tool-colour_calibration-control-light-full = Światło
 tool-colour_calibration-control-light-promise = Światło, którym oświetlono scenę i które adaptacja zamienia w biel: standardowe źródło, światło o danej temperaturze, światło z aparatu albo własny kolor.
-tool-colour_calibration-control-light-option-no_correction = Jak potok przetwarzania (D50)
-tool-colour_calibration-control-light-option-tungsten = A (światło żarowe)
-tool-colour_calibration-control-light-option-daylight = D (światło dzienne)
-tool-colour_calibration-control-light-option-equal_energy = E (źródło o równomiernej energii)
-tool-colour_calibration-control-light-option-fluorescent = F (światło jarzeniowe)
+tool-colour_calibration-control-light-option-no_correction = Bez korekcji (D50)
+tool-colour_calibration-control-light-option-tungsten = Światło żarówki
+tool-colour_calibration-control-light-option-daylight = Światło dzienne
+tool-colour_calibration-control-light-option-equal_energy = Równa energia
+tool-colour_calibration-control-light-option-fluorescent = Światło jarzeniowe
 tool-colour_calibration-control-light-option-led = LED (oświetlenie LED)
-tool-colour_calibration-control-light-option-black_body = Plancka (ciało doskonale czarne)
+tool-colour_calibration-control-light-option-black_body = Ciało doskonale czarne
 tool-colour_calibration-control-light-option-custom = Niestandardowy
 tool-colour_calibration-control-light-option-as_shot = Jak z aparatu
 tool-colour_calibration-control-light-option-from_white_balance = Z Balansu bieli
-tool-colour_calibration-control-fluorescent_type-label = Źródło F
-tool-colour_calibration-control-fluorescent_type-full = Źródło jarzeniowe
+tool-colour_calibration-control-fluorescent_type-label = Typ światła jarzeniowego
+tool-colour_calibration-control-fluorescent_type-full = Typ światła jarzeniowego
 tool-colour_calibration-control-fluorescent_type-promise = Które jarzeniowe światło CIE oświetlało scenę.
 tool-colour_calibration-control-fluorescent_type-option-f1 = F1 (Światło dzienne 6430 K) – średnie CRI
 tool-colour_calibration-control-fluorescent_type-option-f2 = F2 (Zimna biel 4230 K) – średnie CRI
@@ -862,8 +862,8 @@ tool-colour_calibration-control-fluorescent_type-option-f9 = F9 (Zimna Biel Delu
 tool-colour_calibration-control-fluorescent_type-option-f10 = F10 (Dostrojone RGB 5000 K) – niskie CRI
 tool-colour_calibration-control-fluorescent_type-option-f11 = F11 (Dostrojone RGB 4000 K) – niskie CRI
 tool-colour_calibration-control-fluorescent_type-option-f12 = F12 (Dostrojone RGB 3000 K) – niskie CRI
-tool-colour_calibration-control-led_type-label = Światło LED
-tool-colour_calibration-control-led_type-full = Źródło LED
+tool-colour_calibration-control-led_type-label = Typ LED
+tool-colour_calibration-control-led_type-full = Typ LED
 tool-colour_calibration-control-led_type-promise = Które światło LED CIE oświetlało scenę.
 tool-colour_calibration-control-led_type-option-b1 = B1 (Niebieski 2733 K)
 tool-colour_calibration-control-led_type-option-b2 = B2 (Niebieski 2998 K)
@@ -875,38 +875,38 @@ tool-colour_calibration-control-led_type-option-rgb1 = RGB1 (RGB 2840 K)
 tool-colour_calibration-control-led_type-option-v1 = V1 (Fioletowy 2724 K)
 tool-colour_calibration-control-led_type-option-v2 = V2 (Fioletowy 4070 K)
 tool-colour_calibration-control-temperature-label = Temperatura
-tool-colour_calibration-control-temperature-full = Temperatura oświetlenia
+tool-colour_calibration-control-temperature-full = Temperatura światła
 tool-colour_calibration-control-temperature-promise = Temperatura światła na krzywej światła dziennego albo ciała doskonale czarnego.
 tool-colour_calibration-control-x-label = x
-tool-colour_calibration-control-x-full = x oświetlenia
+tool-colour_calibration-control-x-full = x światła
 tool-colour_calibration-control-x-promise = Współrzędna x światła w CIE 1931, tak jak widzi ją potok przetwarzania. Pokazują ją odcień i chroma.
 tool-colour_calibration-control-y-label = y
-tool-colour_calibration-control-y-full = y oświetlenia
+tool-colour_calibration-control-y-full = y światła
 tool-colour_calibration-control-y-promise = Współrzędna y światła w CIE 1931, tak jak widzi ją potok przetwarzania. Pokazują ją odcień i chroma.
 tool-colour_calibration-control-hue-label = Odcień
-tool-colour_calibration-control-hue-full = Odcień oświetlenia
+tool-colour_calibration-control-hue-full = Odcień światła
 tool-colour_calibration-control-hue-promise = Kolor światła wokół bieli potoku przetwarzania.
 tool-colour_calibration-control-chroma-label = Chroma
-tool-colour_calibration-control-chroma-full = Chroma oświetlenia
+tool-colour_calibration-control-chroma-full = Chroma światła
 tool-colour_calibration-control-chroma-promise = Jak daleko światło jest od bieli potoku przetwarzania. 0 = biel.
 tool-colour_calibration-control-gamut_compression-label = Kompresja gamutu
 tool-colour_calibration-control-gamut_compression-full = Kompresja gamutu
-tool-colour_calibration-control-gamut_compression-promise = Sprowadza kolory spoza gamutu potoku przetwarzania z powrotem do niego, tym bardziej, im wyższa wartość. 0 = bez kompresji.
-tool-colour_calibration-control-clip_out_of_range_colours-label = Odetnij ujemne wartości RGB z gamutu
-tool-colour_calibration-control-clip_out_of_range_colours-full = Odetnij ujemne wartości RGB z gamutu
+tool-colour_calibration-control-gamut_compression-promise = Cofa kolory zbyt intensywne, by je pokazać, jak neony i światła sceniczne.
+tool-colour_calibration-control-clip_out_of_range_colours-label = Odetnij kolory spoza zakresu
+tool-colour_calibration-control-clip_out_of_range_colours-full = Odetnij kolory spoza zakresu
 tool-colour_calibration-control-clip_out_of_range_colours-promise = Odcina ujemne wartości RGB, które adaptacja zostawia poza gamutem.
 # Wiersz odczytu: CCT, kolor oświetlenia i pipeta.
-tool-colour_calibration-readout-cct-daylight = CCT: { $value } K (światło dzienne)
-tool-colour_calibration-readout-cct-daylight-promise = Przybliżona skorelowana temperatura barw. To oświetlenie może być dokładnie modelowane za pomocą spektrum światła dziennego, więc jego temperatura barwowa ma sens dla oświetlenia typu D.
-tool-colour_calibration-readout-cct-black_body = CCT: { $value } K (ciało doskonale czarne)
-tool-colour_calibration-readout-cct-black_body-promise = Przybliżona skorelowana temperatura barw. To oświetlenie może być dokładnie modelowane za pomocą spektrum ciała doskonale czarnego, więc jego temperatura barwowa ma sens dla oświetlenia typu Plancka.
-tool-colour_calibration-readout-cct-invalid = CCT: { $value } K (niepoprawny)
-tool-colour_calibration-readout-cct-invalid-promise = Przybliżona skorelowana temperatura barw. To oświetlenie nie może być modelowane ani za pomocą spektrum światła dziennego, ani ciała doskonale czarnego, więc temperatura barwowa nie ma dla niego sensu i należy użyć niestandardowego rodzaju oświetlenia.
-tool-colour_calibration-readout-cct-undefined = CCT: niezdefiniowane
-tool-colour_calibration-readout-cct-undefined-promise = Przybliżona skorelowana temperatura barw nie może zostać obliczona, więc konieczne będzie użycie niestandardowego rodzaju oświetlenia.
-tool-colour_calibration-readout-cct-swatch = To jest kolor oświetlenia sceny przed adaptacją chromatyczną. Stanie się on czystą bielą po wykonaniu adaptacji.
-tool-colour_calibration-picker-light-label = Oświetlenie z obszaru
-tool-colour_calibration-picker-light-full = Oświetlenie z obszaru obrazu
+tool-colour_calibration-readout-cct-daylight = ≈ { $value } K (światło dzienne)
+tool-colour_calibration-readout-cct-daylight-promise = Przybliżona skorelowana temperatura barw. To światło może być dokładnie modelowane za pomocą spektrum światła dziennego, więc jego temperatura barwowa ma sens dla opcji Światło dzienne.
+tool-colour_calibration-readout-cct-black_body = ≈ { $value } K (ciało doskonale czarne)
+tool-colour_calibration-readout-cct-black_body-promise = Przybliżona skorelowana temperatura barw. To światło może być dokładnie modelowane za pomocą spektrum ciała doskonale czarnego, więc jego temperatura barwowa ma sens dla opcji Ciało doskonale czarne.
+tool-colour_calibration-readout-cct-invalid = ≈ { $value } K, brak dokładnego dopasowania
+tool-colour_calibration-readout-cct-invalid-promise = Przybliżona skorelowana temperatura barw. To światło nie może być modelowane ani za pomocą spektrum światła dziennego, ani ciała doskonale czarnego, więc temperatura barwowa nie ma dla niego sensu i należy użyć własnego światła.
+tool-colour_calibration-readout-cct-undefined = Żaden kelwin nie pasuje do tego światła
+tool-colour_calibration-readout-cct-undefined-promise = Przybliżona skorelowana temperatura barw nie może zostać obliczona, więc konieczne będzie użycie własnego światła.
+tool-colour_calibration-readout-cct-swatch = To jest kolor światła sceny przed adaptacją chromatyczną. Stanie się on czystą bielą po wykonaniu adaptacji.
+tool-colour_calibration-picker-light-label = Światło z obszaru
+tool-colour_calibration-picker-light-full = Światło z obszaru zdjęcia
 tool-colour_calibration-cursor-light = Próbnik kalibracji kolorów
 tool-colour_calibration-cursor-light-how = Kliknij obszar lub zaznacz go przeciągnięciem
 tool-colour_calibration-picker-light-promise = Ustaw balans bieli na wykryty z obszaru
@@ -936,77 +936,77 @@ tool-colour_calibration-tab-blue = B
 tool-colour_calibration-tab-colourfulness = Nasycenie koloru
 tool-colour_calibration-tab-brightness = Jasność
 tool-colour_calibration-tab-black_and_white = Szarość
-tool-colour_calibration-control-red_from_red-label = Wejście R
-tool-colour_calibration-control-red_from_red-full = Czerwony, wejście R
-tool-colour_calibration-control-red_from_red-promise = Ile wejściowego R bierze wyjściowy R. 1 = bez zmian.
-tool-colour_calibration-control-red_from_green-label = Wejście G
-tool-colour_calibration-control-red_from_green-full = Czerwony, wejście G
-tool-colour_calibration-control-red_from_green-promise = Ile wejściowego G bierze wyjściowy R. 0 = bez zmian.
-tool-colour_calibration-control-red_from_blue-label = Wejście B
-tool-colour_calibration-control-red_from_blue-full = Czerwony, wejście B
-tool-colour_calibration-control-red_from_blue-promise = Ile wejściowego B bierze wyjściowy R. 0 = bez zmian.
-tool-colour_calibration-control-red_balanced-label = Normalizuj kanały
-tool-colour_calibration-control-red_balanced-full = Czerwony, normalizuj kanały
-tool-colour_calibration-control-red_balanced-promise = Skaluje wyjściowy R tak, aby jego trzy wejścia sumowały się do 1.
-tool-colour_calibration-control-green_from_red-label = Wejście R
-tool-colour_calibration-control-green_from_red-full = Zielony, wejście R
-tool-colour_calibration-control-green_from_red-promise = Ile wejściowego R bierze wyjściowy G. 0 = bez zmian.
-tool-colour_calibration-control-green_from_green-label = Wejście G
-tool-colour_calibration-control-green_from_green-full = Zielony, wejście G
-tool-colour_calibration-control-green_from_green-promise = Ile wejściowego G bierze wyjściowy G. 1 = bez zmian.
-tool-colour_calibration-control-green_from_blue-label = Wejście B
-tool-colour_calibration-control-green_from_blue-full = Zielony, wejście B
-tool-colour_calibration-control-green_from_blue-promise = Ile wejściowego B bierze wyjściowy G. 0 = bez zmian.
-tool-colour_calibration-control-green_balanced-label = Normalizuj kanały
-tool-colour_calibration-control-green_balanced-full = Zielony, normalizuj kanały
-tool-colour_calibration-control-green_balanced-promise = Skaluje wyjściowy G tak, aby jego trzy wejścia sumowały się do 1.
-tool-colour_calibration-control-blue_from_red-label = Wejście R
-tool-colour_calibration-control-blue_from_red-full = Niebieski, wejście R
-tool-colour_calibration-control-blue_from_red-promise = Ile wejściowego R bierze wyjściowy B. 0 = bez zmian.
-tool-colour_calibration-control-blue_from_green-label = Wejście G
-tool-colour_calibration-control-blue_from_green-full = Niebieski, wejście G
-tool-colour_calibration-control-blue_from_green-promise = Ile wejściowego G bierze wyjściowy B. 0 = bez zmian.
-tool-colour_calibration-control-blue_from_blue-label = Wejście B
-tool-colour_calibration-control-blue_from_blue-full = Niebieski, wejście B
-tool-colour_calibration-control-blue_from_blue-promise = Ile wejściowego B bierze wyjściowy B. 1 = bez zmian.
-tool-colour_calibration-control-blue_balanced-label = Normalizuj kanały
-tool-colour_calibration-control-blue_balanced-full = Niebieski, normalizuj kanały
-tool-colour_calibration-control-blue_balanced-promise = Skaluje wyjściowy B tak, aby jego trzy wejścia sumowały się do 1.
-tool-colour_calibration-control-colourfulness_red-label = Wejście R
-tool-colour_calibration-control-colourfulness_red-full = Nasycenie koloru, wejście R
-tool-colour_calibration-control-colourfulness_red-promise = Czyni kolory bardziej lub mniej nasyconymi według ich R, zachowując jasność. 0 = bez zmian.
-tool-colour_calibration-control-colourfulness_green-label = Wejście G
-tool-colour_calibration-control-colourfulness_green-full = Nasycenie koloru, wejście G
-tool-colour_calibration-control-colourfulness_green-promise = Czyni kolory bardziej lub mniej nasyconymi według ich G, zachowując jasność. 0 = bez zmian.
-tool-colour_calibration-control-colourfulness_blue-label = Wejście B
-tool-colour_calibration-control-colourfulness_blue-full = Nasycenie koloru, wejście B
-tool-colour_calibration-control-colourfulness_blue-promise = Czyni kolory bardziej lub mniej nasyconymi według ich B, zachowując jasność. 0 = bez zmian.
-tool-colour_calibration-control-colourfulness_balanced-label = Normalizuj kanały
-tool-colour_calibration-control-colourfulness_balanced-full = Nasycenie koloru, normalizuj kanały
+tool-colour_calibration-control-red_from_red-label = Z czerwonego
+tool-colour_calibration-control-red_from_red-full = Czerwony, z czerwonego
+tool-colour_calibration-control-red_from_red-promise = Ile wejściowego czerwonego bierze wyjściowy czerwony. 1 = bez zmian.
+tool-colour_calibration-control-red_from_green-label = Z zielonego
+tool-colour_calibration-control-red_from_green-full = Czerwony, z zielonego
+tool-colour_calibration-control-red_from_green-promise = Ile wejściowego zielonego bierze wyjściowy czerwony. 0 = bez zmian.
+tool-colour_calibration-control-red_from_blue-label = Z niebieskiego
+tool-colour_calibration-control-red_from_blue-full = Czerwony, z niebieskiego
+tool-colour_calibration-control-red_from_blue-promise = Ile wejściowego niebieskiego bierze wyjściowy czerwony. 0 = bez zmian.
+tool-colour_calibration-control-red_balanced-label = Zrównoważone
+tool-colour_calibration-control-red_balanced-full = Czerwony, zrównoważone
+tool-colour_calibration-control-red_balanced-promise = Utrzymuje sumę trzech równą 1, więc mieszanka zmienia kolor, a nie jasność.
+tool-colour_calibration-control-green_from_red-label = Z czerwonego
+tool-colour_calibration-control-green_from_red-full = Zielony, z czerwonego
+tool-colour_calibration-control-green_from_red-promise = Ile wejściowego czerwonego bierze wyjściowy zielony. 0 = bez zmian.
+tool-colour_calibration-control-green_from_green-label = Z zielonego
+tool-colour_calibration-control-green_from_green-full = Zielony, z zielonego
+tool-colour_calibration-control-green_from_green-promise = Ile wejściowego zielonego bierze wyjściowy zielony. 1 = bez zmian.
+tool-colour_calibration-control-green_from_blue-label = Z niebieskiego
+tool-colour_calibration-control-green_from_blue-full = Zielony, z niebieskiego
+tool-colour_calibration-control-green_from_blue-promise = Ile wejściowego niebieskiego bierze wyjściowy zielony. 0 = bez zmian.
+tool-colour_calibration-control-green_balanced-label = Zrównoważone
+tool-colour_calibration-control-green_balanced-full = Zielony, zrównoważone
+tool-colour_calibration-control-green_balanced-promise = Utrzymuje sumę trzech równą 1, więc mieszanka zmienia kolor, a nie jasność.
+tool-colour_calibration-control-blue_from_red-label = Z czerwonego
+tool-colour_calibration-control-blue_from_red-full = Niebieski, z czerwonego
+tool-colour_calibration-control-blue_from_red-promise = Ile wejściowego czerwonego bierze wyjściowy niebieski. 0 = bez zmian.
+tool-colour_calibration-control-blue_from_green-label = Z zielonego
+tool-colour_calibration-control-blue_from_green-full = Niebieski, z zielonego
+tool-colour_calibration-control-blue_from_green-promise = Ile wejściowego zielonego bierze wyjściowy niebieski. 0 = bez zmian.
+tool-colour_calibration-control-blue_from_blue-label = Z niebieskiego
+tool-colour_calibration-control-blue_from_blue-full = Niebieski, z niebieskiego
+tool-colour_calibration-control-blue_from_blue-promise = Ile wejściowego niebieskiego bierze wyjściowy niebieski. 1 = bez zmian.
+tool-colour_calibration-control-blue_balanced-label = Zrównoważone
+tool-colour_calibration-control-blue_balanced-full = Niebieski, zrównoważone
+tool-colour_calibration-control-blue_balanced-promise = Utrzymuje sumę trzech równą 1, więc mieszanka zmienia kolor, a nie jasność.
+tool-colour_calibration-control-colourfulness_red-label = Czerwony
+tool-colour_calibration-control-colourfulness_red-full = Nasycenie koloru, czerwony
+tool-colour_calibration-control-colourfulness_red-promise = Czyni kolory bardziej lub mniej nasyconymi według ich czerwonego, zachowując jasność. 0 = bez zmian.
+tool-colour_calibration-control-colourfulness_green-label = Zielony
+tool-colour_calibration-control-colourfulness_green-full = Nasycenie koloru, zielony
+tool-colour_calibration-control-colourfulness_green-promise = Czyni kolory bardziej lub mniej nasyconymi według ich zielonego, zachowując jasność. 0 = bez zmian.
+tool-colour_calibration-control-colourfulness_blue-label = Niebieski
+tool-colour_calibration-control-colourfulness_blue-full = Nasycenie koloru, niebieski
+tool-colour_calibration-control-colourfulness_blue-promise = Czyni kolory bardziej lub mniej nasyconymi według ich niebieskiego, zachowując jasność. 0 = bez zmian.
+tool-colour_calibration-control-colourfulness_balanced-label = Zrównoważone
+tool-colour_calibration-control-colourfulness_balanced-full = Nasycenie koloru, zrównoważone
 tool-colour_calibration-control-colourfulness_balanced-promise = Odejmuje od każdej wagi średnią z trzech, aby przeciętny kolor zachował nasycenie.
-tool-colour_calibration-control-brightness_red-label = Wejście R
-tool-colour_calibration-control-brightness_red-full = Jasność, wejście R
-tool-colour_calibration-control-brightness_red-promise = Rozjaśnia lub przyciemnia każdy piksel według jego R. 0 = bez zmian.
-tool-colour_calibration-control-brightness_green-label = Wejście G
-tool-colour_calibration-control-brightness_green-full = Jasność, wejście G
-tool-colour_calibration-control-brightness_green-promise = Rozjaśnia lub przyciemnia każdy piksel według jego G. 0 = bez zmian.
-tool-colour_calibration-control-brightness_blue-label = Wejście B
-tool-colour_calibration-control-brightness_blue-full = Jasność, wejście B
-tool-colour_calibration-control-brightness_blue-promise = Rozjaśnia lub przyciemnia każdy piksel według jego B. 0 = bez zmian.
-tool-colour_calibration-control-brightness_balanced-label = Normalizuj kanały
-tool-colour_calibration-control-brightness_balanced-full = Jasność, normalizuj kanały
+tool-colour_calibration-control-brightness_red-label = Czerwony
+tool-colour_calibration-control-brightness_red-full = Jasność, czerwony
+tool-colour_calibration-control-brightness_red-promise = Rozjaśnia lub przyciemnia każdy piksel według jego czerwonego. 0 = bez zmian.
+tool-colour_calibration-control-brightness_green-label = Zielony
+tool-colour_calibration-control-brightness_green-full = Jasność, zielony
+tool-colour_calibration-control-brightness_green-promise = Rozjaśnia lub przyciemnia każdy piksel według jego zielonego. 0 = bez zmian.
+tool-colour_calibration-control-brightness_blue-label = Niebieski
+tool-colour_calibration-control-brightness_blue-full = Jasność, niebieski
+tool-colour_calibration-control-brightness_blue-promise = Rozjaśnia lub przyciemnia każdy piksel według jego niebieskiego. 0 = bez zmian.
+tool-colour_calibration-control-brightness_balanced-label = Zrównoważone
+tool-colour_calibration-control-brightness_balanced-full = Jasność, zrównoważone
 tool-colour_calibration-control-brightness_balanced-promise = Odejmuje od każdej wagi średnią z trzech, aby przeciętny kolor zachował jasność.
-tool-colour_calibration-control-black_and_white_red-label = Wejście R
-tool-colour_calibration-control-black_and_white_red-full = Szarość, wejście R
-tool-colour_calibration-control-black_and_white_red-promise = Ile wejściowego R bierze szarość. Każda waga różna od 0 czyni zdjęcie szarym. 0 = bez zmian.
-tool-colour_calibration-control-black_and_white_green-label = Wejście G
-tool-colour_calibration-control-black_and_white_green-full = Szarość, wejście G
-tool-colour_calibration-control-black_and_white_green-promise = Ile wejściowego G bierze szarość. Każda waga różna od 0 czyni zdjęcie szarym. 0 = bez zmian.
-tool-colour_calibration-control-black_and_white_blue-label = Wejście B
-tool-colour_calibration-control-black_and_white_blue-full = Szarość, wejście B
-tool-colour_calibration-control-black_and_white_blue-promise = Ile wejściowego B bierze szarość. Każda waga różna od 0 czyni zdjęcie szarym. 0 = bez zmian.
-tool-colour_calibration-control-black_and_white_balanced-label = Normalizuj kanały
-tool-colour_calibration-control-black_and_white_balanced-full = Szarość, normalizuj kanały
+tool-colour_calibration-control-black_and_white_red-label = Czerwony
+tool-colour_calibration-control-black_and_white_red-full = Czarno-białe, czerwony
+tool-colour_calibration-control-black_and_white_red-promise = Ile wejściowego czerwonego bierze szarość. Każda waga różna od 0 czyni zdjęcie szarym. 0 = bez zmian.
+tool-colour_calibration-control-black_and_white_green-label = Zielony
+tool-colour_calibration-control-black_and_white_green-full = Czarno-białe, zielony
+tool-colour_calibration-control-black_and_white_green-promise = Ile wejściowego zielonego bierze szarość. Każda waga różna od 0 czyni zdjęcie szarym. 0 = bez zmian.
+tool-colour_calibration-control-black_and_white_blue-label = Niebieski
+tool-colour_calibration-control-black_and_white_blue-full = Czarno-białe, niebieski
+tool-colour_calibration-control-black_and_white_blue-promise = Ile wejściowego niebieskiego bierze szarość. Każda waga różna od 0 czyni zdjęcie szarym. 0 = bez zmian.
+tool-colour_calibration-control-black_and_white_balanced-label = Zrównoważone
+tool-colour_calibration-control-black_and_white_balanced-full = Czarno-białe, zrównoważone
 tool-colour_calibration-control-black_and_white_balanced-promise = Skaluje trzy wagi szarości tak, aby sumowały się do 1, zachowując jasność zdjęcia.
 # Ustawienia wzornika barw, własne ustawienia darktable, których nie ma w edycji;
 # nieaktywne, dopóki nie pojawi się narzędzie.

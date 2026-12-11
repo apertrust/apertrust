@@ -20,7 +20,9 @@
 //! untitled tab:
 //!
 //! - **Settings,** a preset row: as shot, from image area, user modified and camera
-//!   reference, darktable's master's at the commit decision 27 names, each writing the
+//!   reference, named here by darktable's words, which the page shows as As shot, Pick an
+//!   area…, Custom and Calibration reference; darktable's master's at the commit decision
+//!   27 names, each writing the
 //!   coefficients and where they came from, `light`, as darktable's
 //!   `_preset_tune_callback` does, as shot and user modified the late correction too, on
 //!   where the photo's defaults have it: a deliberate difference from master's
@@ -52,7 +54,8 @@
 //!   nothing is stored under it. Their tracks are painted with the effect, Temperature's
 //!   blue to amber and Tint's green to magenta, and their tooltips end with the photo's
 //!   as-shot value.
-//! - **Channel coefficients,** a collapsible group, closed at first: Red, Green and Blue.
+//! - **Raw multipliers,** darktable's channel coefficients, a collapsible group, closed
+//!   at first: Red, Green and Blue.
 //!
 //! Each coefficient is its parameter as it is, and `light` and `prepare_for_colour_calibration` are
 //! shown by Settings alone, `prepare_for_colour_calibration` with no control of its own until the page
@@ -211,7 +214,7 @@ const fn coefficient_row(control: &'static str) -> Row {
 
 /// darktable's page, `gui_init`'s order: Settings, the scene illuminant temp label with
 /// temperature and tint, no digits, then the channel coefficients' collapsible
-/// group. There is no button bar and no Finetune (decision 27).
+/// group, Raw multipliers. There is no button bar and no Finetune (decision 27).
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "white_balance",

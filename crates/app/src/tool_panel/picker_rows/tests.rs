@@ -612,17 +612,17 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
     args.set("value", words.format_number(value, 0, false));
     let text = words.text_with("tool-colour_calibration-readout-cct-daylight", Some(&args));
     let cct = harness.get_by_label(&text);
-    let swatch = "This is the colour of the scene illuminant before chromatic adaptation. \
+    let swatch = "This is the colour of the scene light before chromatic adaptation. \
                   This colour will be turned into pure white by the adaptation.";
     let colour = harness.get_by_role_and_label(Role::Image, swatch);
-    let picker = harness.get_by_role_and_label(Role::Button, "Illuminant from an image area");
+    let picker = harness.get_by_role_and_label(Role::Button, "Light from an area of the photo");
     // One line: the text, the swatch filling the row, the picker at its end, with the
-    // illuminant under them.
+    // light under them.
     let (cct, colour, picker) = (cct.rect(), colour.rect(), picker.rect());
     assert!(cct.right() <= colour.left() && colour.right() <= picker.left());
     assert!(colour.width() >= 2.0 * colour.height(), "{colour:?}");
-    let illuminant = harness.get_by_role_and_label(Role::ComboBox, "Illuminant");
-    assert!(picker.bottom() <= illuminant.rect().top());
+    let light = harness.get_by_role_and_label(Role::ComboBox, "Light");
+    assert!(picker.bottom() <= light.rect().top());
     // Its tooltip, darktable's for daylight.
     harness
         .ctx
@@ -639,7 +639,7 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
             .query_by_role_and_label(Role::Image, swatch)
             .is_none()
     );
-    let picker = "Illuminant from an image area";
+    let picker = "Light from an area of the photo";
     assert!(
         harness
             .query_by_role_and_label(Role::Button, picker)
