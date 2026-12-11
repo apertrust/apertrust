@@ -234,11 +234,11 @@ fn a_key_steps_colour_calibration_s_temperature_by_1_mired() {
     let mut state = untouched(&ColourCalibration);
     let d = ColourCalibration
         .definition()
-        .control("illuminant")
+        .control("light")
         .unwrap()
-        .parse("d")
+        .parse("daylight")
         .unwrap();
-    set(&mut state, "illuminant", d, None);
+    set(&mut state, "light", d, None);
     set(
         &mut state,
         "temperature",
@@ -256,7 +256,7 @@ fn a_key_steps_colour_calibration_s_temperature_by_1_mired() {
     assert_eq!(
         harness.state().changes,
         [Change::Set {
-            tool: "channelmixerrgb",
+            tool: "colour_calibration",
             control: "temperature",
             value: ControlValue::Number(5025.0),
             done: true,
@@ -342,7 +342,7 @@ fn switching_tabs_shows_the_other_tab_s_rows() {
     assert_eq!(
         harness.state().changes,
         [Change::Tab {
-            tool: "channelmixerrgb",
+            tool: "colour_calibration",
             tab: 2
         }]
     );
@@ -1172,7 +1172,7 @@ const WHITE_BALANCE_SETTINGS: &str = "White balance settings";
 const FROM_IMAGE_AREA: &str = "From image area";
 
 const SPOT: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "temperature",
+    tool: "white_balance",
     mode: "spot",
 };
 
@@ -1215,9 +1215,9 @@ fn user_modified_is_offered_and_applied() {
     harness.run();
     assert!(
         harness.state().changes.contains(&Change::ApplyPreset {
-            tool: "temperature",
-            preset: "settings",
-            option: "user".to_owned(),
+            tool: "white_balance",
+            preset: "light_presets",
+            option: "custom".to_owned(),
         }),
         "{:?}",
         harness.state().changes
@@ -1236,7 +1236,7 @@ fn from_image_area_turns_white_balance_s_picker_on() {
         matches!(
             changes[..],
             [Change::PhotoMode {
-                tool: "temperature",
+                tool: "white_balance",
                 picker: "spot",
                 action: PickerAction::On { area: true },
                 ..
@@ -1811,7 +1811,7 @@ fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
     // The CAT tab first and open, darktable's page at the definition's defaults,
     // daylight under CAT16: the adaptation, the illuminant, the temperature daylight
     // reads, gamut compression, clipping and the area colour mapping, closed.
-    assert_eq!(harness.state().panels.tab("channelmixerrgb"), 0);
+    assert_eq!(harness.state().panels.tab("colour_calibration"), 0);
     let adaptation = harness.get_by_role_and_label(Role::ComboBox, "Adaptation");
     assert_eq!(
         adaptation.accesskit_node().value().as_deref(),
@@ -1851,7 +1851,7 @@ fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
         harness.run();
         harness.run();
         assert_eq!(
-            harness.state().panels.tab("channelmixerrgb"),
+            harness.state().panels.tab("colour_calibration"),
             i + 1,
             "{tab}"
         );

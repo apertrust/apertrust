@@ -880,7 +880,7 @@ fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
     }
     assert!(
         registry
-            .named("tool-temperature-cursor-spot")
+            .named("tool-white_balance-cursor-spot")
             .is_some_and(|a| !a.keys.is_empty())
     );
     let street = registry.add_workspace("street");

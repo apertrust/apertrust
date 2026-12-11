@@ -94,7 +94,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
     let schema = operation().schema();
     for control in &CONTROLS {
-        let found = schema.param(control.id).unwrap();
+        let found = schema.param(param(control.id)).unwrap();
         match (control.kind, found.kind) {
             (
                 ControlKind::Number {
@@ -119,12 +119,18 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                     default: its,
                     choices,
                 },
-            ) if control.id == "preset" => {
+            ) if control.id == "light" => {
                 // The operation's but `camera`, then version 1's "as shot to reference",
                 // which the migration turns into as shot with the late correction; every
                 // camera preset is the operation's `camera`, its last option, after them.
                 let own = PRESETS.len();
-                assert_eq!((&options[..own - 1], default), (&choices[..own - 1], its));
+                // By position: the tool's ids are Settings' labels', darktable's the
+                // operation's.
+                assert_eq!(
+                    (&choices[..own - 1], its),
+                    (&["as_shot", "spot", "user", "d65", "unknown"][..], default)
+                );
+                assert_eq!(options[..own - 1], PRESETS[..own - 1]);
                 assert_eq!(options[own - 1], "d65_late");
                 assert_eq!(&choices[own - 1..], ["camera"]);
                 assert_eq!(options[own..], CAMERA_PRESETS);
@@ -156,7 +162,12 @@ fn its_defaults_are_the_operation_s_on_every_photo() {
         let defaults = WhiteBalance.defaults(&image);
         for control in &CONTROLS {
             let default = as_param(defaults.get(control.id).unwrap());
-            assert_eq!(resolved.get(control.id), Some(default), "{}", control.id);
+            assert_eq!(
+                resolved.get(param(control.id)),
+                Some(default),
+                "{}",
+                control.id
+            );
         }
     }
 }
@@ -207,13 +218,13 @@ fn each_control_off_its_default_sets_its_parameter_alone() {
         ("red", ControlValue::Number(2.5)),
         ("green", ControlValue::Number(1.1)),
         ("blue", ControlValue::Number(0.5)),
-        ("preset", ControlValue::Choice(USER)),
+        ("light", ControlValue::Choice(USER)),
         // The sample photo has a colour matrix, so the late correction is on by default.
-        ("late_correction", ControlValue::Bool(false)),
+        ("prepare_for_colour_calibration", ControlValue::Bool(false)),
     ] {
         assert_eq!(
             bind(&[(control, value.clone())], &image),
-            [Setting::new(OPERATION, control, as_param(&value))],
+            [Setting::new(OPERATION, param(control), as_param(&value))],
             "{control}"
         );
     }
@@ -246,13 +257,13 @@ fn the_label_is_the_mode() {
         .unwrap();
     assert_eq!(as_shot.get("red"), Some(&ControlValue::Number(8.0)));
     for (preset, coefficients, expected) in [
-        (USER, defaults.number("red"), "user"),
+        (USER, defaults.number("red"), "custom"),
         (AS_SHOT, 2.5, "as_shot"),
-        (D65, 2.5, "d65"),
-        (USER, 2.5, "user"),
+        (D65, 2.5, "calibration_reference"),
+        (USER, 2.5, "custom"),
     ] {
         let mut values = defaults.clone();
-        values.set("preset", ControlValue::Choice(preset));
+        values.set("light", ControlValue::Choice(preset));
         values.set("red", ControlValue::Number(coefficients));
         assert_eq!(label(&values).as_deref(), Some(expected), "{preset}");
     }
@@ -270,7 +281,7 @@ fn its_picker_is_darktable_s() {
         kind: PickerKind::Area,
         denoise: false,
         output: false,
-        writes: &["red", "green", "blue", "preset"],
+        writes: &["red", "green", "blue", "light"],
         settings: &[],
     }];
     assert_eq!(crate::testing::pickers_on_sliders(&DEFINITION), darktable);
@@ -279,7 +290,7 @@ fn its_picker_is_darktable_s() {
     assert_eq!(picker.space, Space::Operation);
     assert!(!picker.keep);
     let row = DEFINITION.preset(SETTINGS_ROW).unwrap();
-    assert_eq!(row.pickers, [("spot", "spot")]);
+    assert_eq!(row.pickers, [("picked_area", "spot")]);
     assert!(DEFINITION.rows().all(|row| row.pickers().next().is_none()));
 }
 
@@ -321,7 +332,7 @@ fn picked(m: [f32; 3]) -> ([f32; 3], ControlValue) {
     let writes = pick_by("spot", m).unwrap().writes;
     (
         COEFFICIENTS.map(|control| writes.number(control)),
-        writes.get("preset").unwrap().clone(),
+        writes.get("light").unwrap().clone(),
     )
 }
 
@@ -365,7 +376,7 @@ fn a_pick_is_darktable_s_color_picker_apply() {
     // Emerald is not written, and nothing is shown.
     let all = pick_by("spot", [0.2, 0.4, 0.3]).unwrap();
     let written: Vec<&str> = all.writes.iter().map(|(control, _)| control).collect();
-    assert_eq!(written, ["blue", "green", "preset", "red"]);
+    assert_eq!(written, ["blue", "green", "light", "red"]);
     assert_eq!(all.shown, Shown::default());
     // Another picker's id, or an area with no red photosite, gives nothing.
     assert_eq!(pick_by("exposure", [0.2, 0.4, 0.3]), None);
@@ -403,16 +414,16 @@ fn settings_reads_from_image_area_while_preset_holds_it_whatever_the_coefficient
         WhiteBalance
             .matching(SETTINGS_ROW, &picked, &image)
             .as_deref(),
-        Some("spot")
+        Some("picked_area")
     );
     // The as-shot coefficients under from image area still read from image area.
     let mut as_shot = WhiteBalance.defaults(&image);
-    as_shot.set("preset", ControlValue::Choice(SPOT));
+    as_shot.set("light", ControlValue::Choice(SPOT));
     assert_eq!(
         WhiteBalance
             .matching(SETTINGS_ROW, &as_shot, &image)
             .as_deref(),
-        Some("spot")
+        Some("picked_area")
     );
 }
 
@@ -425,27 +436,27 @@ fn redrawn_from_image_area_becomes_user_modified() {
     let preset = |values: &Controls| WhiteBalance.redrawn(values, &image);
     let only = |option: u32| {
         let mut writes = Controls::new();
-        writes.set("preset", ControlValue::Choice(option));
+        writes.set("light", ControlValue::Choice(option));
         writes
     };
     assert_eq!(preset(&picked_values(&image, [0.2, 0.4, 0.3])), only(USER));
     let mut as_shot = WhiteBalance.defaults(&image);
-    as_shot.set("preset", ControlValue::Choice(SPOT));
+    as_shot.set("light", ControlValue::Choice(SPOT));
     assert_eq!(preset(&as_shot), only(USER));
     let mut daylight = as_shot.clone();
     for (control, value) in WhiteBalance
-        .preset(SETTINGS_ROW, "d65", &image)
+        .preset(SETTINGS_ROW, "calibration_reference", &image)
         .unwrap()
         .iter()
     {
-        if control != "preset" {
+        if control != "light" {
             daylight.set(control, value.clone());
         }
     }
     assert_eq!(preset(&daylight), only(USER));
     for setting in [AS_SHOT, USER, D65] {
         let mut values = picked_values(&image, [0.2, 0.4, 0.3]);
-        values.set("preset", ControlValue::Choice(setting));
+        values.set("light", ControlValue::Choice(setting));
         assert!(preset(&values).is_empty(), "{setting}");
     }
 }
@@ -467,12 +478,12 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
     // Red moved: the four, set.
     let mut moved = defaults.clone();
     moved.set("red", ControlValue::Number(2.5));
-    moved.set("preset", ControlValue::Choice(USER));
-    for control in ["red", "green", "blue", "various", "temperature", "tint"] {
+    moved.set("light", ControlValue::Choice(USER));
+    for control in ["red", "green", "blue", "emerald", "temperature", "tint"] {
         let after = WhiteBalance.remember(Moment::Moved(control), &opened, &moved, &image);
         assert_eq!(after, four(&moved, true), "{control}");
     }
-    for control in ["preset", "finetune"] {
+    for control in ["light", "finetune"] {
         let after = WhiteBalance.remember(Moment::Moved(control), &opened, &moved, &image);
         assert_eq!(after, opened, "{control}");
     }
@@ -488,26 +499,26 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
     );
     // User modified writes the four back with its setting.
     let recalled = WhiteBalance
-        .recall(SETTINGS_ROW, "user", &set, &image)
+        .recall(SETTINGS_ROW, "custom", &set, &image)
         .unwrap();
     for control in FOUR {
         assert_eq!(recalled.get(control), moved.get(control), "{control}");
     }
-    assert_eq!(recalled.get("preset"), Some(&ControlValue::Choice(USER)));
+    assert_eq!(recalled.get("light"), Some(&ControlValue::Choice(USER)));
     // With the late correction, as as shot writes it on a photo with a colour matrix.
     assert_eq!(
-        recalled.get("late_correction"),
+        recalled.get("prepare_for_colour_calibration"),
         Some(&ControlValue::Bool(true))
     );
     assert_eq!(recalled.get(SET), None);
-    for option in ["as_shot", "spot", "d65"] {
+    for option in ["as_shot", "picked_area", "calibration_reference"] {
         assert_eq!(
             WhiteBalance.recall(SETTINGS_ROW, option, &set, &image),
             None
         );
     }
     assert_eq!(
-        WhiteBalance.recall(SETTINGS_ROW, "user", &Controls::new(), &image),
+        WhiteBalance.recall(SETTINGS_ROW, "custom", &Controls::new(), &image),
         None
     );
 }
@@ -523,18 +534,18 @@ fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {
         for control in COEFFICIENTS {
             values.set(control, ControlValue::Number(2.1));
             let writes = WhiteBalance.follow(control, &values, &image);
-            assert_eq!(writes.get("preset"), Some(&ControlValue::Choice(USER)));
+            assert_eq!(writes.get("light"), Some(&ControlValue::Choice(USER)));
             assert_eq!(writes.iter().count(), 1);
         }
         for (setting, option) in SETTINGS.iter().enumerate() {
-            values.set("preset", ControlValue::Choice(setting as u32));
-            let writes = WhiteBalance.follow("preset", &values, &image);
+            values.set("light", ControlValue::Choice(setting as u32));
+            let writes = WhiteBalance.follow("light", &values, &image);
             let option = WhiteBalance.preset(SETTINGS_ROW, option, &image);
             let expected = option.iter().flat_map(Controls::iter);
             assert!(
                 writes
                     .iter()
-                    .eq(expected.filter(|(control, _)| *control != "preset")),
+                    .eq(expected.filter(|(control, _)| *control != "light")),
                 "{writes:?}"
             );
         }
@@ -686,7 +697,7 @@ fn temperature_and_tint_note_the_as_shot_value() {
     assert_eq!(noted, ["temperature", "tint"]);
     let words = crate::messages::of(&DEFINITION);
     for control in noted {
-        assert!(words.contains(&crate::messages::default_note("temperature", control)));
+        assert!(words.contains(&crate::messages::default_note("white_balance", control)));
     }
 }
 
@@ -707,7 +718,7 @@ fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
         };
         assert_eq!(derived, id, "{name}");
     }
-    let ControlKind::Choice { options, .. } = DEFINITION.control("preset").unwrap().kind else {
+    let ControlKind::Choice { options, .. } = DEFINITION.control("light").unwrap().kind else {
         panic!("preset is a choice");
     };
     assert_eq!(options[..PRESETS.len()], PRESETS);
@@ -720,21 +731,31 @@ fn a_camera_preset_s_id_is_its_name_and_its_option_follows_settings() {
 /// wrote none left to the photo's defaults.
 #[test]
 fn version_1_migrates_as_darktable_s_legacy_params() {
-    let control = DEFINITION.control("preset").unwrap();
-    for (v1, id) in ["as_shot", "spot", "user", "d65", "d65_late"]
-        .into_iter()
-        .enumerate()
+    let control = DEFINITION.control("light").unwrap();
+    for (v1, id) in [
+        "as_shot",
+        "picked_area",
+        "custom",
+        "calibration_reference",
+        "d65_late",
+    ]
+    .into_iter()
+    .enumerate()
     {
         let mut values = ToolValues::new();
-        values.set("preset", control.parse(id).unwrap());
+        values.set("light", control.parse(id).unwrap());
         values.set("red", ControlValue::Number(2.5));
         let migrated = WhiteBalance.migrate(1, values);
         let (v5, late) = apertrust_operations::temperature::from_version_4(v1 as i32);
         let index = (apertrust_operations::temperature::DARKTABLE_PRESETS.iter())
             .position(|value| *value == v5)
             .unwrap();
-        assert_eq!(migrated.choice("preset"), Some(index as u32), "{id}");
-        assert_eq!(migrated.flag("late_correction"), Some(late), "{id}");
+        assert_eq!(migrated.choice("light"), Some(index as u32), "{id}");
+        assert_eq!(
+            migrated.flag("prepare_for_colour_calibration"),
+            Some(late),
+            "{id}"
+        );
         assert_eq!(migrated.number("red"), Some(2.5), "{id}");
         // Version 4's value, as an older edit might write it, the same.
         assert_eq!(from_version_4(v1 as u32), (index as u32, late), "{id}");
@@ -743,10 +764,10 @@ fn version_1_migrates_as_darktable_s_legacy_params() {
     // one lower at version 5, kept without the late correction.
     let (id, v4) = (CAMERA_PRESETS[3], 6 + 3);
     let mut values = ToolValues::new();
-    values.set("preset", control.parse(id).unwrap());
+    values.set("light", control.parse(id).unwrap());
     let migrated = WhiteBalance.migrate(1, values);
-    assert_eq!(migrated.choice("preset"), Some(camera_presets::value(3)));
-    assert_eq!(migrated.flag("late_correction"), Some(false));
+    assert_eq!(migrated.choice("light"), Some(camera_presets::value(3)));
+    assert_eq!(migrated.flag("prepare_for_colour_calibration"), Some(false));
     let (v5, late) = apertrust_operations::temperature::from_version_4(v4);
     assert_eq!((v5, late), (5 + 3, false));
     let mut untouched = ToolValues::new();
@@ -754,6 +775,6 @@ fn version_1_migrates_as_darktable_s_legacy_params() {
     assert_eq!(WhiteBalance.migrate(1, untouched.clone()), untouched);
     // Version 2's are as they are.
     let mut user = ToolValues::new();
-    user.set("preset", ControlValue::Choice(USER));
+    user.set("light", ControlValue::Choice(USER));
     assert_eq!(WhiteBalance.migrate(2, user.clone()), user);
 }

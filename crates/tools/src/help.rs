@@ -16,7 +16,7 @@
 
 //! Help's topics (decision 97; `docs/gui.md`, Help and the Apertrust Guide): a [`Topic`]
 //! is the path of the Apertrust Guide's page that answers it, under a version and a
-//! language, as `tools/processing/temperature` or `settings/storage`. The app builds the
+//! language, as `tools/processing/white_balance` or `settings/storage`. The app builds the
 //! URL and opens it; this crate only names pages, with no egui and no app types, so the
 //! CLI and the MCP server can name them too. A tool's topic follows from its kind and its
 //! id ([`ProcessingDefinition::topic`], [`UtilityDefinition::topic`], [`tool`]).
@@ -27,7 +27,7 @@ use crate::utility::{UTILITIES, UtilityDefinition};
 use crate::{ProcessingDefinition, TOOLS};
 
 /// A page of the Apertrust Guide: its path under a version and a language, as
-/// `tools/processing/temperature` or `settings/storage`. Lowercase ASCII letters, digits,
+/// `tools/processing/white_balance` or `settings/storage`. Lowercase ASCII letters, digits,
 /// `-`, `_` and `/`; never empty, and no `/` at either end. A topic never holds a `#`: the
 /// Guide's redirects add a heading where one is meant.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -88,7 +88,7 @@ const UTILITY: &str = "tools/utility";
 
 impl ProcessingDefinition {
     /// Its page of the Guide, from its kind and its id with nothing declared (decision 97):
-    /// `tools/processing/<id>`, as White balance's `tools/processing/temperature`.
+    /// `tools/processing/<id>`, as White balance's `tools/processing/white_balance`.
     pub fn topic(&self) -> Topic {
         Topic::under(PROCESSING, self.tool.id)
     }
@@ -122,7 +122,7 @@ mod tests {
         for path in [
             "browser",
             "tools-panel",
-            "tools/processing/temperature",
+            "tools/processing/white_balance",
             "tools/utility/export",
             "settings/storage",
             "dialogs/some_dialog",

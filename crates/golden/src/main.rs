@@ -193,8 +193,8 @@ enum Command {
         )]
         automatic: Option<Vec<f32>>,
         /// A tool on by default turned off on Apertrust's side, its module disabled in
-        /// darktable-cli's history (decision 115): white balance's `temperature`,
-        /// `highlights`, `flip`, `exposure`, `channelmixerrgb` or `agx`. With no image, the
+        /// darktable-cli's history (decision 115): `white_balance`,
+        /// `highlights`, `flip`, `exposure`, `colour_calibration` or `agx`. With no image, the
         /// sample its case names. Not with a size, --add or --automatic.
         #[arg(long, value_name = "TOOL")]
         off: Option<String>,
@@ -2020,11 +2020,14 @@ fn whole_pipeline(
 /// raw.pixls.us sample its module acts on, a photo its camera recorded turned for
 /// Orientation, one with clipped highlights for Highlight reconstruction.
 const OFF_CASES: [(&str, &str); 6] = [
-    ("temperature", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
+    ("white_balance", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
     ("highlights", "Panasonic/DC-S5M2/P1126458_mechanical.RW2"),
     ("flip", "Fujifilm/X100VI/DSCF0074.RAF"),
     ("exposure", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
-    ("channelmixerrgb", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
+    (
+        "colour_calibration",
+        "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3",
+    ),
     ("agx", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
 ];
 
@@ -2084,7 +2087,7 @@ fn off_pipeline(id: &str, names: &[PathBuf]) -> Result<ExitCode> {
         let (icc_type, to_lab) = output_profile(params_of(&defaults, "colorout")?)?;
         let mut disabled = modules.clone();
         let mut history = defaults.clone();
-        if id == "temperature" {
+        if id == "white_balance" {
             disabled.retain(|module| *module != "temperature");
             for instance in &mut history {
                 if instance.operation.manifest().id == "temperature" {

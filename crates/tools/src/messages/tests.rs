@@ -377,8 +377,8 @@ fn an_action_implies_its_words() {
 fn a_cursor_implies_its_words() {
     let balance = of(crate::processing::white_balance::WhiteBalance.definition());
     for id in [
-        "tool-temperature-cursor-spot",
-        "tool-temperature-cursor-spot-how",
+        "tool-white_balance-cursor-spot",
+        "tool-white_balance-cursor-spot-how",
     ] {
         assert!(balance.iter().any(|found| found == id), "{id}");
     }

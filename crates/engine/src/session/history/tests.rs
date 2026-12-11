@@ -530,7 +530,7 @@ fn record(history: &PhotoHistory, edit: &Edit, left: &mut BTreeMap<StepId, (Cloc
 /// The default steps the random sequences above seed 40 begin with: one darktable has on
 /// by default, which a change below the end keeps, one the changes touch, and one its
 /// workflow applies, which a change below the end drops, leaving it not applied.
-const DEFAULTS: &[&str] = &["temperature", "a", "exposure"];
+const DEFAULTS: &[&str] = &["white_balance", "a", "exposure"];
 
 /// An edit with Exposure's exposure at `ev`, kept.
 fn exposed(ev: f32) -> Edit {

@@ -167,9 +167,9 @@ fn go_to_a_default_step_renders_the_first_k_and_undo_stops_above_them() {
     assert_eq!(
         steps,
         [
-            (StepSource::Default, "temperature"),
+            (StepSource::Default, "white_balance"),
             (StepSource::Default, "exposure"),
-            (StepSource::Default, "channelmixerrgb"),
+            (StepSource::Default, "colour_calibration"),
         ]
     );
     assert_eq!((made.end, made.undo, made.redo), (3, None, None));
@@ -188,10 +188,10 @@ fn go_to_a_default_step_renders_the_first_k_and_undo_stops_above_them() {
     let exposed = driven.run([Command::GoTo { step: Some(ids[1]) }]);
     assert_eq!(history(&exposed).end, 2);
     assert_eq!(planned(&driven), without(&["channelmixerrgb"]));
-    assert!(on(&exposed, "exposure") && !on(&exposed, "channelmixerrgb"));
+    assert!(on(&exposed, "exposure") && !on(&exposed, "colour_calibration"));
     let balanced = driven.run([Command::GoTo { step: Some(ids[0]) }]);
     assert_eq!(planned(&driven), without(&["exposure", "channelmixerrgb"]));
-    assert!(on(&balanced, "temperature") && !on(&balanced, "exposure"));
+    assert!(on(&balanced, "white_balance") && !on(&balanced, "exposure"));
     let balanced = frame(&driven.gpu, &balanced);
     assert!(balanced != every);
     // Original renders as White balance's step did, which renders nothing anew.
@@ -229,8 +229,8 @@ fn go_to_a_default_step_renders_the_first_k_and_undo_stops_above_them() {
     assert_eq!(after.steps[1].source, StepSource::You);
     assert_eq!(after.undo, Some(single(edited_ids[1])));
     assert_eq!(planned(&driven), without(&["channelmixerrgb"]));
-    assert!(on(&edited, "exposure") && !on(&edited, "channelmixerrgb"));
-    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert!(on(&edited, "exposure") && !on(&edited, "colour_calibration"));
+    assert_eq!(unapplied(&driven), ["colour_calibration"]);
     assert_eq!(fold(&driven), edit(&driven));
     let edited = frame(&driven.gpu, &edited);
     let undone = driven.run([Command::Undo]);
@@ -291,14 +291,14 @@ fn a_reset_among_the_default_steps_is_one_step_applying_its_tools() {
             .collect()
     };
     driven.run([Command::Undo]);
-    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["exposure", "colour_calibration"]);
     let reset = driven.run([Command::ResetTool {
         tool: "exposure".to_owned(),
     }]);
     let after = history(&reset);
     assert_eq!((after.steps.len(), after.end), (2, 2));
     assert_eq!(after.steps[1].changes[0].tool, "exposure");
-    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["colour_calibration"]);
     assert_eq!(planned(&driven), without(&["channelmixerrgb"]));
     assert_eq!(fold(&driven), edit(&driven));
     // Saved too, though it moved no value.
@@ -309,7 +309,7 @@ fn a_reset_among_the_default_steps_is_one_step_applying_its_tools() {
     assert_eq!(read.edit, edit(&driven));
     // And inside a `Step`, its reset a write of its own though it moves no value.
     driven.run([Command::Undo]);
-    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["exposure", "colour_calibration"]);
     let stepped = driven.run([Command::Step {
         source: StepSource::You,
         note: None,
@@ -325,7 +325,7 @@ fn a_reset_among_the_default_steps_is_one_step_applying_its_tools() {
     // White balance's reset there moves nothing and applies nothing: no step.
     driven.run([Command::Undo]);
     let nothing = driven.run([Command::ResetTool {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
     }]);
     assert!(histories(&nothing).is_empty(), "{nothing:?}");
     remove(&path);
@@ -352,7 +352,7 @@ fn enable_on_a_tool_the_history_leaves_not_applied() {
     let off = driven.run([enable(false)]);
     assert!(failures(&off).is_empty(), "{off:?}");
     assert!(histories(&off).is_empty(), "{off:?}");
-    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["exposure", "colour_calibration"]);
     assert!(edit(&driven).tool("exposure").is_none());
     let on_again = driven.run([enable(true)]);
     assert!(failures(&on_again).is_empty(), "{on_again:?}");
@@ -365,8 +365,8 @@ fn enable_on_a_tool_the_history_leaves_not_applied() {
     // Not applied before it, applied after: the History tooltip's on/off row.
     assert_eq!(step.changes[0].enabled, Some([false, true]));
     assert!(step.changes[0].controls.is_empty());
-    assert!(on(&on_again, "exposure") && !on(&on_again, "channelmixerrgb"));
-    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert!(on(&on_again, "exposure") && !on(&on_again, "colour_calibration"));
+    assert_eq!(unapplied(&driven), ["colour_calibration"]);
     let applied: Vec<&str> = (all.iter().copied())
         .filter(|id| *id != "channelmixerrgb")
         .collect();
@@ -379,11 +379,11 @@ fn enable_on_a_tool_the_history_leaves_not_applied() {
     let back = history(&undone);
     let back_ids: Vec<StepId> = back.steps.iter().map(|step| step.id).collect();
     assert_eq!((back_ids, back.end), (ids.clone(), 0));
-    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["exposure", "colour_calibration"]);
     assert!(frame(&driven.gpu, &undone) == at_original);
     let redone = driven.run([Command::Redo]);
     assert_eq!(history(&redone).steps.len(), 2);
-    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["colour_calibration"]);
     assert!(frame(&driven.gpu, &redone) == exposed);
     // Saved so: reopened, Colour calibration still not applied.
     driven.writes();
@@ -402,12 +402,12 @@ fn a_change_below_the_end_takes_the_kept_step_of_a_tool_on_by_default() {
     let mut driven = Driven::new(DEFAULTS);
     opened_with_defaults(&mut driven, &path);
     let off = driven.run([Command::Enable {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         on: false,
     }]);
-    assert!(!on(&off, "temperature"));
+    assert!(!on(&off, "white_balance"));
     let original = driven.run([Command::GoTo { step: None }]);
-    assert!(on(&original, "temperature"));
+    assert!(on(&original, "white_balance"));
     let changed = driven.run([Command::SetControl {
         tool: "exposure".to_owned(),
         control: "exposure".to_owned(),
@@ -418,10 +418,10 @@ fn a_change_below_the_end_takes_the_kept_step_of_a_tool_on_by_default() {
     let tools: Vec<&str> = (after.steps.iter())
         .map(|step| step.changes[0].tool.as_ref())
         .collect();
-    assert_eq!(tools, ["temperature", "temperature", "exposure"]);
+    assert_eq!(tools, ["white_balance", "white_balance", "exposure"]);
     assert_eq!(fold(&driven), edit(&driven));
-    assert!(edit(&driven).tool("temperature").unwrap().disabled());
-    assert!(!on(&changed, "temperature") && on(&changed, "exposure"));
+    assert!(edit(&driven).tool("white_balance").unwrap().disabled());
+    assert!(!on(&changed, "white_balance") && on(&changed, "exposure"));
     // Saved so, and the live export's edit is the file's.
     driven.writes();
     let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
@@ -431,8 +431,8 @@ fn a_change_below_the_end_takes_the_kept_step_of_a_tool_on_by_default() {
     driven.run([Command::GoTo { step: None }]);
     let reset = driven.run([Command::Reset]);
     assert_eq!(fold(&driven), edit(&driven));
-    assert!(on(&reset, "temperature") && on(&reset, "exposure"));
-    assert!(edit(&driven).tool("temperature").is_none());
+    assert!(on(&reset, "white_balance") && on(&reset, "exposure"));
+    assert!(edit(&driven).tool("white_balance").is_none());
     assert_eq!(fold(&driven), edit(&driven));
     driven.writes();
     let read = sidecar::read(&sidecar::path_for(&path), OPERATIONS, DEFAULTS, &[]).unwrap();
@@ -506,7 +506,7 @@ fn a_picker_turned_on_among_the_default_steps_applies_them() {
         channel: None,
     })]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert!(on(&events, "exposure") && !on(&events, "channelmixerrgb"));
+    assert!(on(&events, "exposure") && !on(&events, "colour_calibration"));
     let applied: Vec<&str> = (all.iter().copied())
         .filter(|id| *id != "channelmixerrgb")
         .collect();
@@ -559,7 +559,7 @@ fn a_one_shot_pick_among_the_default_steps_is_one_step() {
     assert_eq!(after.steps[1].source, StepSource::Auto);
     assert_eq!(after.steps[1].changes[0].tool, "exposure");
     assert_eq!(fold(&driven), edit(&driven));
-    assert_eq!(unapplied(&driven), ["channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["colour_calibration"]);
     assert!(!planned(&driven).contains(&"channelmixerrgb"));
     assert!(all.contains(&"channelmixerrgb"));
     driven.writes();
@@ -670,7 +670,7 @@ fn the_default_steps_are_saved_with_the_first_change_and_read_again() {
     let read = sidecar::read(&sidecar, OPERATIONS, DEFAULTS, &[]).unwrap();
     assert!(read.problems.is_empty(), "{:?}", read.problems);
     assert_eq!(read.edit, edit(&driven));
-    assert_eq!(unapplied(&driven), ["exposure", "channelmixerrgb"]);
+    assert_eq!(unapplied(&driven), ["exposure", "colour_calibration"]);
     let live = driven
         .engine
         .live_among(std::slice::from_ref(&path))
@@ -3494,7 +3494,7 @@ fn compress_and_truncate_among_the_default_steps_change_nothing_shown() {
         let rewritten = driven.run([command]);
         assert_eq!(fold(&driven), edit(&driven));
         assert_eq!(kinds(&rewritten), ["values", "history"], "{rewritten:?}");
-        assert!(!on(&rewritten, "exposure") && !on(&rewritten, "channelmixerrgb"));
+        assert!(!on(&rewritten, "exposure") && !on(&rewritten, "colour_calibration"));
         assert_eq!(shown(history(&rewritten)), (defaults[..1].to_vec(), 1));
         driven.run([Command::Undo]);
     }
@@ -3536,7 +3536,7 @@ fn discard_history_afresh_keeps_the_tools_not_applied() {
     assert!(failures(&discarded).is_empty(), "{discarded:?}");
     // The same edit, the same frame: nothing rendered.
     assert_eq!(kinds(&discarded), ["values", "history"], "{discarded:?}");
-    assert!(!on(&discarded, "exposure") && !on(&discarded, "channelmixerrgb"));
+    assert!(!on(&discarded, "exposure") && !on(&discarded, "colour_calibration"));
     let fresh = history(&discarded);
     assert_eq!((fresh.steps.len(), fresh.end), (3, 1));
     assert!((fresh.steps.iter()).all(|step| step.source == StepSource::Default));

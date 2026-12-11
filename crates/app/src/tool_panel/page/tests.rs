@@ -63,9 +63,9 @@ fn every_collapsible_group_keeps_its_id() {
             ("agx", "look"),
             ("agx", "show_curve"),
             ("ashift", "manual_perspective"),
-            ("channelmixerrgb", "area_colour_mapping"),
-            ("channelmixerrgb", "colour_checker"),
             ("colorequal", "options"),
+            ("colour_calibration", "area_colour_mapping"),
+            ("colour_calibration", "calibrate_with_colour_checker"),
             ("crop", "margins"),
             ("demosaic", "capture_sharpen_controls"),
             ("export", "global"),
@@ -86,7 +86,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("metadata", "location"),
             ("metadata", "rights"),
             ("metadata", "status"),
-            ("temperature", "channel_coefficients"),
+            ("white_balance", "raw_multipliers"),
         ]
     );
 }
@@ -273,8 +273,8 @@ fn the_colour_checker_s_settings_are_drawn_disabled_and_set_nothing() {
     assert_eq!(
         harness.state().changes,
         [Change::Group {
-            tool: "channelmixerrgb",
-            group: "colour_checker"
+            tool: "colour_calibration",
+            group: "calibrate_with_colour_checker"
         }]
     );
     harness.run();

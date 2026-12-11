@@ -1570,7 +1570,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
     }];
     assert_eq!(with(presets, &[AMOUNT]), Ok(()));
     // A control in no row of its own shows through a preset row that writes it, once
-    // the row is placed, as White balance's `preset` shows through Settings.
+    // the row is placed, as White balance's `light` shows through Settings.
     assert_eq!(with(presets, &[LOOK]), Ok(()));
     assert_eq!(
         with(presets, &[]),

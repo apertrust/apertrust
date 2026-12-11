@@ -1177,7 +1177,7 @@ fn tab_meets_no_unnamed_stop_in_the_viewer() {
 #[test]
 fn tab_leaves_the_toolbar_for_the_viewer_bar_past_a_scrolled_tools_panel() {
     let mut harness = bench(OperatingSystem::Windows);
-    for tool in ["temperature", "exposure", "agx", "colorbalancergb"] {
+    for tool in ["white_balance", "exposure", "agx", "colorbalancergb"] {
         harness.state_mut().shell.set_section_open(tool, true);
     }
     harness.run();

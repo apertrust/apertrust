@@ -25,7 +25,7 @@
 fn main() {
     apertrust_base::settings::codegen::build_all(&[
         "tool:exposure",
-        "tool:channelmixerrgb",
+        "tool:colour_calibration",
         "tool:metadata",
         "tool:crop",
     ]);

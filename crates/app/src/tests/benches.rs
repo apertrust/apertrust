@@ -398,7 +398,7 @@ pub(super) fn covered(shown: &viewport::Shown, size: [u32; 2]) -> [std::ops::Ran
 
 /// White balance's cursor (decision 104).
 pub(super) const SPOT: cursors::Cursor = cursors::Cursor {
-    owner: cursors::Owner::Tool("temperature"),
+    owner: cursors::Owner::Tool("white_balance"),
     id: "spot",
 };
 
@@ -562,7 +562,7 @@ pub(super) fn one_tool_at_a_time(on: bool) -> Shell {
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
     shell.open_workspace(workspaces::Workspace::builtin_default());
     shell.choose_tab(ADJUST);
-    for tool in ["temperature", "grain"] {
+    for tool in ["white_balance", "grain"] {
         shell.workspace.sections.insert(tool.to_owned(), true);
     }
     shell
@@ -1556,7 +1556,7 @@ pub(super) fn show_toolbar(
 
 /// White balance's picker, as the mirror shows it on and off.
 pub(super) const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
-    tool: "temperature",
+    tool: "white_balance",
     mode: "spot",
 };
 
@@ -1565,7 +1565,7 @@ pub(super) const SPOT_PICKER: PhotoModeRef = PhotoModeRef::Tool {
 pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
     let ctx = harness.ctx.clone();
     let bench = harness.state_mut();
-    let settings = bench.shell.tool_settings.of("temperature");
+    let settings = bench.shell.tool_settings.of("white_balance");
     let on = PickerAction::On { area: true };
     let command = pickers::pressed(SPOT_PICKER, on, PickKeys::default(), settings);
     bench.send_picker(command, &ctx);

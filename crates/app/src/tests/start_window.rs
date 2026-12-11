@@ -231,7 +231,7 @@ fn a_picker_refused_before_the_next_frame_is_followed_on_and_off() {
     mirror.apply(Event::Opened(crate::testing::mirror::photo(1)));
     let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Mac);
     let picker = PhotoModeRef::Tool {
-        tool: "temperature",
+        tool: "white_balance",
         mode: "spot",
     };
     mirror.pickers.asked(5, Some((picker, true)));

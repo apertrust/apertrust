@@ -2,7 +2,7 @@
 
 ## Context
 
-A tool's, control's and option's id is what a person types and reads outside the panel: `apertrust-cli edit --set TOOL.CONTROL`, the names `.apxmp` stores, action and shortcut ids (`tool-<tool>-control-<control>`, [0098](0098-actions-and-shortcuts-after-darktable.md)), the Fluent message ids translators read, and test and invariant names. The ids built so far are darktable's operation and parameter names ([0028](0028-tools-bound-to-operations.md)): White balance is `temperature`, Global chroma `colorbalancergb.chroma_global`, and the tone equalizer's −4 EV band `toneequal.shadows`, a band darktable calls mid-tones. Every label decided since (decisions 27, 134, 135 and the pages of Apertrust's own design) widens the gap. Nothing is released, so no edit needs keeping. Operations and their parameters never appear in the interface, and their names are what tie each port to darktable's source.
+A tool's, control's and option's id is what a person types and reads outside the panel: `apertrust-cli edit --set TOOL.CONTROL`, the names `.apxmp` stores, action and shortcut ids (`tool-<tool>-control-<control>`, [0098](0098-actions-and-shortcuts-after-darktable.md)), the Fluent message ids translators read, and test and invariant names. The ids built so far are darktable's operation and parameter names ([0028](0028-tools-bound-to-operations.md)): Rotate and perspective is `ashift`, Global chroma `colorbalancergb.chroma_global`, and the tone equalizer's −4 EV band `toneequal.shadows`, a band darktable calls mid-tones. Every label decided since (decisions 27, 134, 135 and the pages of Apertrust's own design) widens the gap. Nothing is released, so no edit needs keeping. Operations and their parameters never appear in the interface, and their names are what tie each port to darktable's source.
 
 ## Decision
 
@@ -28,7 +28,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 - **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
 - **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
 
-**Built:** nothing yet. Today's ids are darktable's; the rename is one mechanical pull request, planned (Consequences).
+**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the tables' Now column giving the ids they replaced. The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
 
 ### The rename
 
@@ -199,11 +199,13 @@ Tool: `temperature` → `white_balance`.
 | Light¹ | `preset` | `light` |
 | ↳ Picked area¹ | `spot` | `picked_area` |
 | ↳ Custom¹ | `user` | `custom` |
-| ↳ Camera reference | `d65` | `camera_reference` |
-| ↳ As shot to reference | `d65_late` | `as_shot_to_reference` |
+| ↳ Calibration reference¹ | `d65` | `calibration_reference` |
+| ↳ As shot to reference | `d65_late` | `as_shot_to_reference`, with the move to darktable's master |
 | Emerald | `various` | `emerald` |
 
-The preset row that shows Light, `settings` today, shares its label with the stored control: it becomes `light_presets`, the control `light`. `as_shot_to_reference` goes with the move to darktable's master (decision 27); the page's new ids are `auto` and `from_colour_calibration` among Light's options and the control `prepare_for_colour_calibration` (`late_correction`). The camera presets' ids (`CAMERA_PRESETS`) already follow darktable's names.
+Groups: `channel_coefficients` → `raw_multipliers`¹.
+
+The preset row that shows Light, `settings` before, shares its label with the stored control: it becomes `light_presets`, the control `light`. `as_shot_to_reference` goes with the move to darktable's master (decision 27); the page's new ids are `auto` and `from_colour_calibration` among Light's options and the control `prepare_for_colour_calibration` (`late_correction`). The camera presets' ids (`CAMERA_PRESETS`) already follow darktable's names.
 
 #### Rotate and perspective
 
@@ -250,42 +252,55 @@ Tool: `exposure`, unchanged.
 
 #### Colour calibration
 
-Tool: `channelmixerrgb` → `colour_calibration`. The page's new Illuminant option is `from_white_balance` (decision 27).
+Tool: `channelmixerrgb` → `colour_calibration`. Light's new option is `from_white_balance` (decision 27).
 
 | Control or option | Now | Becomes |
 | --- | --- | --- |
-| ↳ Same as pipeline (D50) | `pipeline` | `same_as_pipeline` |
-| ↳ As shot in camera | `camera` | `as_shot_in_camera` |
-| F source | `illum_fluo` | `f_source` |
-| LED source | `illum_led` | `led_source` |
+| Method¹ | `adaptation` | `method` |
+| ↳ Best (CAT16)¹ | `cat16` | `best` |
+| ↳ Classic (Bradford)¹ | `linear_bradford` | `classic` |
+| ↳ Original (Bradford)¹ | `non_linear_bradford` | `original` |
+| ↳ Simple (XYZ)¹ | `xyz` | `simple` |
+| Light¹ | `illuminant` | `light` |
+| ↳ No correction (D50)¹ | `pipeline` | `no_correction` |
+| ↳ Tungsten¹ | `a` | `tungsten` |
+| ↳ Daylight¹ | `d` | `daylight` |
+| ↳ Equal energy¹ | `e` | `equal_energy` |
+| ↳ Fluorescent¹ | `f` | `fluorescent` |
+| ↳ Black body¹ | `planckian` | `black_body` |
+| ↳ As shot¹ | `camera` | `as_shot` |
+| Fluorescent type¹ | `illum_fluo` | `fluorescent_type` |
+| LED type¹ | `illum_led` | `led_type` |
 | Gamut compression | `gamut` | `gamut_compression` |
-| Clip negative RGB from gamut | `clip` | `clip_negative_rgb_from_gamut` |
-| Red, input R² | `red_r` | `red_input_r` |
-| Red, input G² | `red_g` | `red_input_g` |
-| Red, input B² | `red_b` | `red_input_b` |
-| Red, normalise channels² | `red_normalise` | `red_normalise_channels` |
-| Green, input R² | `green_r` | `green_input_r` |
-| Green, input G² | `green_g` | `green_input_g` |
-| Green, input B² | `green_b` | `green_input_b` |
-| Green, normalise channels² | `green_normalise` | `green_normalise_channels` |
-| Blue, input R² | `blue_r` | `blue_input_r` |
-| Blue, input G² | `blue_g` | `blue_input_g` |
-| Blue, input B² | `blue_b` | `blue_input_b` |
-| Blue, normalise channels² | `blue_normalise` | `blue_normalise_channels` |
-| Colourfulness, input R² | `colourfulness_r` | `colourfulness_input_r` |
-| Colourfulness, input G² | `colourfulness_g` | `colourfulness_input_g` |
-| Colourfulness, input B² | `colourfulness_b` | `colourfulness_input_b` |
-| Colourfulness, normalise channels² | `colourfulness_normalise` | `colourfulness_normalise_channels` |
-| Brightness, input R² | `brightness_r` | `brightness_input_r` |
-| Brightness, input G² | `brightness_g` | `brightness_input_g` |
-| Brightness, input B² | `brightness_b` | `brightness_input_b` |
-| Brightness, normalise channels² | `brightness_normalise` | `brightness_normalise_channels` |
-| Grey, input R² | `grey_r` | `grey_input_r` |
-| Grey, input G² | `grey_g` | `grey_input_g` |
-| Grey, input B² | `grey_b` | `grey_input_b` |
-| Grey, normalise channels² | `grey_normalise` | `grey_normalise_channels` |
+| Clip out-of-range colours¹ | `clip` | `clip_out_of_range_colours` |
+| Red, from red¹² | `red_r` | `red_from_red` |
+| Red, from green¹² | `red_g` | `red_from_green` |
+| Red, from blue¹² | `red_b` | `red_from_blue` |
+| Red, balanced¹² | `red_normalise` | `red_balanced` |
+| Green, from red¹² | `green_r` | `green_from_red` |
+| Green, from green¹² | `green_g` | `green_from_green` |
+| Green, from blue¹² | `green_b` | `green_from_blue` |
+| Green, balanced¹² | `green_normalise` | `green_balanced` |
+| Blue, from red¹² | `blue_r` | `blue_from_red` |
+| Blue, from green¹² | `blue_g` | `blue_from_green` |
+| Blue, from blue¹² | `blue_b` | `blue_from_blue` |
+| Blue, balanced¹² | `blue_normalise` | `blue_balanced` |
+| Colourfulness, red¹² | `colourfulness_r` | `colourfulness_red` |
+| Colourfulness, green¹² | `colourfulness_g` | `colourfulness_green` |
+| Colourfulness, blue¹² | `colourfulness_b` | `colourfulness_blue` |
+| Colourfulness, balanced¹² | `colourfulness_normalise` | `colourfulness_balanced` |
+| Brightness, red¹² | `brightness_r` | `brightness_red` |
+| Brightness, green¹² | `brightness_g` | `brightness_green` |
+| Brightness, blue¹² | `brightness_b` | `brightness_blue` |
+| Brightness, balanced¹² | `brightness_normalise` | `brightness_balanced` |
+| Black & white, red¹² | `grey_r` | `black_and_white_red` |
+| Black & white, green¹² | `grey_g` | `black_and_white_green` |
+| Black & white, blue¹² | `grey_b` | `black_and_white_blue` |
+| Black & white, balanced¹² | `grey_normalise` | `black_and_white_balanced` |
 
-Tabs and groups: collapsible `colour_checker` → `calibrate_with_colour_checker`.
+The picker: `illuminant` → `light`¹, its cursor with it.
+
+Tabs and groups: the tabs `cat` → `adaptation`¹ and `grey` → `black_and_white`¹, the collapsible `colour_checker` → `calibrate_with_colour_checker`.
 
 #### Tone equalizer
 
@@ -476,7 +491,7 @@ No control or option changes.
 
 ## Consequences
 
-- **Decisions 2, 4, 28, 30, 98, 134 and 135** say ids follow the labels; `docs/engine.md`, `docs/tools/README.md` and each tool page's design choices say today's ids are darktable's until the rename.
+- **Decisions 2, 4, 28, 30, 98, 134 and 135** say ids follow the labels; `docs/engine.md`, `docs/tools/README.md` and each tool page's design choices say which ids are still darktable's until the rename.
 - **A redesign that relabels a tool or a control renames its ids in the same pull request,** until the first release: White balance and Colour calibration's page, the Tone equalizer's, Colour balance's, Primaries, the Colour equalizer's, Curves, AgX's and Tone mapping.
 - **The rename is one mechanical pull request,** after the White balance work in flight (its camera presets and its processing on darktable's master) merges, a commit per piece:
   1. `apertrust-tools`: every definition's ids by the table, the `pub const` names and the bindings' maps from them to the operations' parameters; the tests and invariant tests that name ids; `apertrust_tools::messages` unchanged.

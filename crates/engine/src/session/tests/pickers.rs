@@ -1537,7 +1537,7 @@ fn a_picker_on_an_operation_in_the_viewport_s_tiles_reads_nothing_and_applies_no
         pipeline::plan(&instances, &open.image, open.raw.sensor, pipe, &limits).expect("a plan");
     let temperature = (plan.operations.iter())
         .position(|op| op.id == "temperature")
-        .expect("temperature");
+        .expect("white_balance");
     assert!(
         plan.tiled
             .as_ref()
@@ -2579,10 +2579,10 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     let mut driven = Driven::new(TOOLS);
     let row = |values: &Values| {
         let tool = (values.tools.iter())
-            .find(|tool| tool.tool == "temperature")
+            .find(|tool| tool.tool == "white_balance")
             .unwrap();
         (tool.presets.iter())
-            .find(|row| row.preset == "settings")
+            .find(|row| row.preset == "light_presets")
             .unwrap()
             .clone()
     };
@@ -2591,7 +2591,7 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
         ControlValue::Choice(at as u32)
     };
     let settings = |values: &Values| {
-        let value = control(values, "temperature", "preset").value.clone();
+        let value = control(values, "white_balance", "light").value.clone();
         // White balance's matches are its own options, `SETTINGS`'.
         let matching = row(values).matching;
         let matching = matching.and_then(|m| SETTINGS.iter().copied().find(|o| *o == m));
@@ -2601,8 +2601,8 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     let saved = |driven: &Driven| {
         driven.writes();
         let read = sidecar::read(&sidecar, OPERATIONS, TOOLS, &[]).unwrap();
-        let values = read.edit.tool("temperature").cloned().unwrap_or_default();
-        values.get("preset").cloned()
+        let values = read.edit.tool("white_balance").cloned().unwrap_or_default();
+        values.get("light").cloned()
     };
     let steps = |driven: &Driven| {
         let open = driven.engine.open.as_ref().unwrap();
@@ -2611,14 +2611,17 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
             .collect::<Vec<_>>()
     };
     let opened = driven.open(&path);
-    assert!(row(values(&opened)).available.contains(&"spot"));
+    assert!(row(values(&opened)).available.contains(&"picked_area"));
     let before = steps(&driven);
 
     // The pick: the coefficients that make the area neutral, from image area.
-    let mut events = driven.run([on_picker("temperature", "spot", true)]);
+    let mut events = driven.run([on_picker("white_balance", "spot", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert_eq!(settings(values(&events)), (Some("spot"), preset("spot")));
+    assert_eq!(
+        settings(values(&events)),
+        (Some("picked_area"), preset("picked_area"))
+    );
     let m = latest(&events).input.expect("its input read").mean;
     let inverse = |mean: f32| if mean > 0.001 { 1.0 / mean } else { 1.0 };
     for (c, id) in ["red", "green", "blue"].into_iter().enumerate() {
@@ -2626,7 +2629,7 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
             1 => 1.0,
             _ => (inverse(m[c]) / inverse(m[1])).clamp(0.0, 8.0),
         };
-        let picked = number(values(&events), "temperature", id);
+        let picked = number(values(&events), "white_balance", id);
         assert!(
             (picked - expected).abs() <= 1e-6,
             "{id}: {picked} against {expected}"
@@ -2635,7 +2638,7 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     let after = steps(&driven);
     assert_eq!(after.len(), before.len() + 1, "{after:?}");
     assert_eq!(after.last(), Some(&StepSource::Auto));
-    assert_eq!(saved(&driven), Some(preset("spot")));
+    assert_eq!(saved(&driven), Some(preset("picked_area")));
     driven.run([picker(PhotoModeCommand::Off)]);
 
     // Undo, then Redo: shown again, user modified, the file still holding from image area.
@@ -2643,17 +2646,23 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     assert_eq!(settings(values(&undone)).0, Some("as_shot"));
     let redone = driven.run([Command::Redo]);
     assert!(failures(&redone).is_empty(), "{redone:?}");
-    assert_eq!(settings(values(&redone)), (Some("user"), preset("user")));
-    assert_eq!(saved(&driven), Some(preset("spot")));
+    assert_eq!(
+        settings(values(&redone)),
+        (Some("custom"), preset("custom"))
+    );
+    assert_eq!(saved(&driven), Some(preset("picked_area")));
     assert_eq!(steps(&driven), after);
 
     // Another photo, closing this one, then this one again: user modified, nothing
     // written.
     driven.open(&scratch("picker-white-balance-other"));
-    assert_eq!(saved(&driven), Some(preset("spot")));
+    assert_eq!(saved(&driven), Some(preset("picked_area")));
     let file = std::fs::read(&sidecar).unwrap();
     let reopened = driven.open(&path);
-    assert_eq!(settings(values(&reopened)), (Some("user"), preset("user")));
+    assert_eq!(
+        settings(values(&reopened)),
+        (Some("custom"), preset("custom"))
+    );
     assert!(written(&driven.writes()).is_empty());
     assert_eq!(std::fs::read(&sidecar).unwrap(), file);
     // The next change, of another tool, is one step of its own, the file still holding
@@ -2669,29 +2678,29 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     let after = steps_of(&driven);
     assert_eq!(after[..before.len()], before[..]);
     assert_eq!(after[before.len()..], ["exposure".to_owned()]);
-    assert_eq!(saved(&driven), Some(preset("spot")));
+    assert_eq!(saved(&driven), Some(preset("picked_area")));
     // White balance's own next change, here a coefficient released, saves it.
     let events = driven.run([Command::Keep {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: "blue".to_owned(),
         kept: false,
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert_eq!(
         steps_of(&driven).last().map(String::as_str),
-        Some("temperature")
+        Some("white_balance")
     );
     assert_eq!(steps_of(&driven).len(), after.len() + 1);
-    assert_eq!(saved(&driven), Some(preset("user")));
+    assert_eq!(saved(&driven), Some(preset("custom")));
 
     // A Settings option while the picker is on turns it off.
-    let mut events = driven.run([on_picker("temperature", "spot", true)]);
+    let mut events = driven.run([on_picker("white_balance", "spot", true)]);
     events.extend(driven.picked());
-    assert_eq!(settings(values(&events)).0, Some("spot"));
+    assert_eq!(settings(values(&events)).0, Some("picked_area"));
     assert!(driven.engine.pickers.on());
     let events = driven.run([Command::ApplyPreset {
-        tool: "temperature".to_owned(),
-        preset: "settings".to_owned(),
+        tool: "white_balance".to_owned(),
+        preset: "light_presets".to_owned(),
         option: "as_shot".to_owned(),
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -2703,9 +2712,9 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     );
     // From image area is never applied.
     let refused = driven.run([Command::ApplyPreset {
-        tool: "temperature".to_owned(),
-        preset: "settings".to_owned(),
-        option: "spot".to_owned(),
+        tool: "white_balance".to_owned(),
+        preset: "light_presets".to_owned(),
+        option: "picked_area".to_owned(),
     }]);
     assert_eq!(failures(&refused).len(), 1, "{refused:?}");
     driven.writes();
@@ -2722,7 +2731,7 @@ fn white_balance_s_picker_reads_the_mosaic_at_unit_coefficients() {
     let mut driven = Driven::new(&[&WhiteBalance]);
     driven.open(&path);
     let unit = |id: &str| Command::SetControl {
-        tool: "temperature".to_owned(),
+        tool: "white_balance".to_owned(),
         control: id.to_owned(),
         value: ControlValue::Number(1.0),
         done: true,
@@ -2734,7 +2743,7 @@ fn white_balance_s_picker_reads_the_mosaic_at_unit_coefficients() {
         .expect("its pipeline")
         .plan();
     assert!(plan.operations.iter().any(|op| op.id == "temperature"));
-    let mut events = driven.run([on_picker("temperature", "spot", true)]);
+    let mut events = driven.run([on_picker("white_balance", "spot", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let m = latest(&events).input.expect("its input read").mean;
@@ -2744,13 +2753,13 @@ fn white_balance_s_picker_reads_the_mosaic_at_unit_coefficients() {
             1 => 1.0,
             _ => (inverse(m[c]) / inverse(m[1])).clamp(0.0, 8.0),
         };
-        let picked = number(values(&events), "temperature", id);
+        let picked = number(values(&events), "white_balance", id);
         assert!(
             (picked - expected).abs() <= 1e-6,
             "{id}: {picked} against {expected}"
         );
     }
-    assert_ne!(number(values(&events), "temperature", "red"), 1.0);
+    assert_ne!(number(values(&events), "white_balance", "red"), 1.0);
     driven.run([picker(PhotoModeCommand::Off)]);
     remove(&path);
 }
@@ -2784,7 +2793,7 @@ fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
     let sidecar = sidecar::path_for(&path);
     let mut driven = Driven::new(TOOLS);
     driven.open(&path);
-    let mut events = driven.run([on_picker("temperature", "spot", true)]);
+    let mut events = driven.run([on_picker("white_balance", "spot", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     driven.run([picker(PhotoModeCommand::Off)]);
@@ -2795,7 +2804,7 @@ fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
         let reopened = driven.open(&path);
         let user = ControlValue::Choice(2);
         assert_eq!(
-            control(values(&reopened), "temperature", "preset").value,
+            control(values(&reopened), "white_balance", "light").value,
             user
         );
     }
@@ -2814,7 +2823,7 @@ fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
         .set_control(&WhiteBalance, "red", red.clone(), &image)
         .unwrap();
     let as_shot = ControlValue::Choice(0);
-    (newer.set_control(&WhiteBalance, "preset", as_shot.clone(), &image)).unwrap();
+    (newer.set_control(&WhiteBalance, "light", as_shot.clone(), &image)).unwrap();
     theirs.add_change(
         Change::between(&fold, &newer, &[]),
         StepSource::You,
@@ -2847,13 +2856,13 @@ fn a_newer_file_s_white_balance_stands(name: &str, reopen: bool) {
     assert!(failures(&taken).is_empty(), "{taken:?}");
     driven.writes();
     let shown = values(&taken);
-    assert_eq!(control(shown, "temperature", "red").value, red);
-    assert_eq!(control(shown, "temperature", "preset").value, as_shot);
+    assert_eq!(control(shown, "white_balance", "red").value, red);
+    assert_eq!(control(shown, "white_balance", "light").value, as_shot);
     assert_eq!(number(shown, "exposure", "exposure"), 0.5);
     let read = sidecar::read(&sidecar, OPERATIONS, TOOLS, &[]).unwrap();
-    let saved = read.edit.tool("temperature").unwrap();
+    let saved = read.edit.tool("white_balance").unwrap();
     assert_eq!(
-        (saved.get("red"), saved.get("preset")),
+        (saved.get("red"), saved.get("light")),
         (Some(&red), Some(&as_shot))
     );
     remove(&path);
@@ -3278,13 +3287,13 @@ fn white_balance_s_and_exposure_s_one_shot_picks_are_one_step_each() {
     let before = sources(&driven);
     let at = Region::Point([0.5, 0.5]);
 
-    driven.run([once("temperature", "spot", at)]);
+    driven.run([once("white_balance", "spot", at)]);
     let command = driven.engine.applied;
     let picked = driven.picked();
     assert!(failures(&picked).is_empty(), "{picked:?}");
-    let from_image_area = SETTINGS.iter().position(|o| *o == "spot").unwrap() as u32;
+    let from_image_area = SETTINGS.iter().position(|o| *o == "picked_area").unwrap() as u32;
     assert_eq!(
-        control(values(&picked), "temperature", "preset").value,
+        control(values(&picked), "white_balance", "light").value,
         ControlValue::Choice(from_image_area)
     );
     let m = latest(&picked).input.expect("its input read").mean;
@@ -3294,7 +3303,7 @@ fn white_balance_s_and_exposure_s_one_shot_picks_are_one_step_each() {
             1 => 1.0,
             _ => (inverse(m[c]) / inverse(m[1])).clamp(0.0, 8.0),
         };
-        let picked = number(values(&picked), "temperature", id);
+        let picked = number(values(&picked), "white_balance", id);
         assert!(
             (picked - expected).abs() <= 1e-6,
             "{id}: {picked} against {expected}"
@@ -3313,7 +3322,7 @@ fn white_balance_s_and_exposure_s_one_shot_picks_are_one_step_each() {
     assert_eq!(
         after[before.len()..],
         [
-            (StepSource::Auto, "temperature".to_owned()),
+            (StepSource::Auto, "white_balance".to_owned()),
             (StepSource::Auto, "exposure".to_owned())
         ]
     );
@@ -3674,8 +3683,8 @@ fn the_pickers_failing_send_the_step_a_held_one_shot_made() {
 fn on_illuminant(settings: Vec<(&'static str, ControlValue)>) -> Command {
     picker(PhotoModeCommand::On {
         mode: PhotoModeRef::Tool {
-            tool: "channelmixerrgb",
-            mode: "illuminant",
+            tool: "colour_calibration",
+            mode: "light",
         },
         area: true,
         keys: PickKeys::default(),
@@ -3697,7 +3706,7 @@ fn area_mapping(measure: bool, chroma: f32) -> Vec<(&'static str, ControlValue)>
 /// Every control of Colour calibration as `values` report it.
 fn colour_calibration(values: &Values) -> Controls {
     let tool = (values.tools.iter())
-        .find(|tool| tool.tool == "channelmixerrgb")
+        .find(|tool| tool.tool == "colour_calibration")
         .unwrap();
     let mut controls = Controls::new();
     for control in &tool.controls {
@@ -3735,7 +3744,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
         let reading = driven
             .engine
             .pickers
-            .latest_reading("channelmixerrgb")
+            .latest_reading("colour_calibration")
             .unwrap();
         let open = driven.engine.open.as_ref().unwrap();
         let (tools, operations) = (&driven.engine.tools, driven.engine.operations);
@@ -3748,7 +3757,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
         );
         ColourCalibration
             .pick(
-                "illuminant",
+                "light",
                 reading,
                 values,
                 &image,
@@ -3776,7 +3785,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
 
     // A target of colour: the latest reading applied again toward it, one step more.
     let mut events = driven.run([picker(PhotoModeCommand::Settings {
-        tool: "channelmixerrgb",
+        tool: "colour_calibration",
         settings: area_mapping(false, 20.0),
     })]);
     events.extend(driven.picked());
@@ -3792,7 +3801,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     // Measure mode: settings sent hand none back and write nothing.
     let counted = steps(&driven).len();
     let events = driven.run([picker(PhotoModeCommand::Settings {
-        tool: "channelmixerrgb",
+        tool: "colour_calibration",
         settings: area_mapping(true, 20.0),
     })]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -3832,8 +3841,8 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
         done: true,
     };
     let events = driven.run([
-        set("temperature", "red", ControlValue::Number(2.6)),
-        set("channelmixerrgb", "illuminant", ControlValue::Choice(9)),
+        set("white_balance", "red", ControlValue::Number(2.6)),
+        set("colour_calibration", "light", ControlValue::Choice(9)),
     ]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let following = colour_calibration(values(&events));
@@ -3860,7 +3869,7 @@ fn colour_calibration_s_readout_follows_the_illuminant() {
     let mut driven = Driven::new(&[&ColourCalibration]);
     let readout = |values: &Values| {
         let tool = (values.tools.iter())
-            .find(|tool| tool.tool == "channelmixerrgb")
+            .find(|tool| tool.tool == "colour_calibration")
             .unwrap();
         match &tool.readouts[..] {
             [
@@ -3887,10 +3896,10 @@ fn colour_calibration_s_readout_follows_the_illuminant() {
     let opened = driven.open(&path);
     let first = readout(values(&opened));
     assert_eq!(Some(first), own(&driven, values(&opened)));
-    let at = (ILLUMINANTS.iter()).position(|option| *option == "planckian");
+    let at = (ILLUMINANTS.iter()).position(|option| *option == "black_body");
     let planckian = Command::SetControl {
-        tool: "channelmixerrgb".to_owned(),
-        control: "illuminant".to_owned(),
+        tool: "colour_calibration".to_owned(),
+        control: "light".to_owned(),
         value: ControlValue::Choice(at.unwrap() as u32),
         done: true,
     };

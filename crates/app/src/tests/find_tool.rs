@@ -182,7 +182,7 @@ fn the_keys_move_from_the_field_to_the_tools_found() {
         !harness
             .state()
             .shell
-            .section_open(processing("channelmixerrgb"))
+            .section_open(processing("colour_calibration"))
     );
     harness.key_press(Key::Enter);
     harness.run();
@@ -190,7 +190,7 @@ fn the_keys_move_from_the_field_to_the_tools_found() {
         harness
             .state()
             .shell
-            .section_open(processing("channelmixerrgb"))
+            .section_open(processing("colour_calibration"))
     );
     assert!(find_field(&harness).is_focused());
     // Opened in the search alone: closed, the tab's sections are as they were.
@@ -203,7 +203,7 @@ fn the_keys_move_from_the_field_to_the_tools_found() {
             .shell
             .workspace
             .sections
-            .get("channelmixerrgb"),
+            .get("colour_calibration"),
         None
     );
 }

@@ -139,16 +139,16 @@ fn a_tool_s_section_at_the_largest_font_size() {
 #[test]
 fn colour_calibration_s_tabs_and_rows_at_the_largest_font_size() {
     let say = |id: &str| {
-        apertrust_ui::Translator::new(Locale::EnGb).text(&format!("tool-channelmixerrgb-{id}"))
+        apertrust_ui::Translator::new(Locale::EnGb).text(&format!("tool-colour_calibration-{id}"))
     };
     let names = [
-        "cat",
+        "adaptation",
         "red",
         "green",
         "blue",
         "colourfulness",
         "brightness",
-        "grey",
+        "black_and_white",
     ]
     .map(|tab| say(&format!("tab-{tab}")));
     let tab_names = names.clone();
@@ -163,22 +163,23 @@ fn colour_calibration_s_tabs_and_rows_at_the_largest_font_size() {
             ui.painter()
                 .rect_filled(ui.ctx().content_rect(), 0.0, panel);
             let tabs = tab_names.each_ref().map(String::as_str);
-            let adaptations = [
-                "cat16",
-                "linear_bradford",
-                "non_linear_bradford",
-                "xyz",
-                "none",
-            ]
-            .map(|option| say(&format!("control-adaptation-option-{option}")));
+            let adaptations = ["best", "classic", "original", "simple", "none"]
+                .map(|option| say(&format!("control-method-option-{option}")));
             let adaptations = adaptations.each_ref().map(String::as_str);
-            let illuminants = ["pipeline", "a", "d", "e", "f", "led", "planckian", "custom"]
-                .map(|option| say(&format!("control-illuminant-option-{option}")));
+            let illuminants = [
+                "no_correction",
+                "tungsten",
+                "daylight",
+                "equal_energy",
+                "fluorescent",
+                "led",
+                "black_body",
+                "custom",
+            ]
+            .map(|option| say(&format!("control-light-option-{option}")));
             let illuminants = illuminants.each_ref().map(String::as_str);
-            let (adaptation, illuminant) = (
-                say("control-adaptation-label"),
-                say("control-illuminant-label"),
-            );
+            let (adaptation, illuminant) =
+                (say("control-method-label"), say("control-light-label"));
             egui::Frame::new().inner_margin(12.0).show(ui, |ui| {
                 ui.set_width(360.0);
                 ui.spacing_mut().item_spacing.y = 0.0;

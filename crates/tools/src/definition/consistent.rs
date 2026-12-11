@@ -553,7 +553,7 @@ impl ProcessingDefinition {
                 .enumerate()
                 .all(|(i, a)| rows[i + 1..].iter().all(|b| a.apart(b)));
             // A control in no row of its own shows through the views covering it, or
-            // through a preset row that writes it, as White balance's `preset` does
+            // through a preset row that writes it, as White balance's `light` does
             // through Settings (decision 27).
             let viewed = || {
                 self.views

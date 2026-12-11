@@ -143,7 +143,7 @@ fn edit_gives_a_photo_with_no_history_its_default_steps_first() {
     assert_eq!((log.end(), log.defaults()), (11, 10));
     assert!(log.steps()[9].clock < log.steps()[10].clock);
     let unapplied: Vec<String> = log.unapplied(0).into_iter().collect();
-    assert_eq!(unapplied, ["agx", "channelmixerrgb", "exposure"]);
+    assert_eq!(unapplied, ["agx", "colour_calibration", "exposure"]);
     assert_eq!(mine(&photo.edits()), log.steps()[10].clock);
     photo.edit(&["exposure.exposure=2"], None);
     assert_eq!(photo.log().steps().len(), 12);
@@ -216,7 +216,7 @@ fn clear_at_original_applies_the_tools_not_applied() {
     assert_eq!(reset.note, Some(Note::reset()));
     assert_eq!(
         tools_of(&Log::from_steps(vec![reset.clone()], 1)),
-        ["agx", "channelmixerrgb", "exposure"]
+        ["agx", "colour_calibration", "exposure"]
     );
     assert!(log.unapplied(log.end()).is_empty());
 }
@@ -245,7 +245,7 @@ fn toggling<'a>(
 #[test]
 fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
     let photo = Photo::new("kept");
-    let temperature = ["temperature".to_owned()];
+    let temperature = ["white_balance".to_owned()];
     let none = SetFlags::default();
     let off = toggling(&none, &[], &temperature);
     crate::edit::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
@@ -262,9 +262,9 @@ fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
         .unwrap();
     let log = photo.log();
     assert_eq!(shown, log.fold());
-    assert!(shown.tool("temperature").unwrap().disabled());
+    assert!(shown.tool("white_balance").unwrap().disabled());
     let last = log.steps().len() - 2;
-    assert_eq!(tools_of(&log)[last..], ["temperature", "exposure"]);
+    assert_eq!(tools_of(&log)[last..], ["white_balance", "exposure"]);
 }
 
 /// `edit --clear` at Original resets the step it keeps too: White balance, turned off after
@@ -272,7 +272,7 @@ fn a_change_at_original_shows_the_kept_step_of_a_tool_on_by_default() {
 #[test]
 fn clear_at_original_resets_the_kept_step_of_a_tool_on_by_default() {
     let photo = Photo::new("clear-kept");
-    let temperature = ["temperature".to_owned()];
+    let temperature = ["white_balance".to_owned()];
     let none = SetFlags::default();
     let off = toggling(&none, &[], &temperature);
     crate::edit::edit_once(&photo.path(), &off, OPERATIONS, TOOLS)
@@ -288,7 +288,7 @@ fn clear_at_original_resets_the_kept_step_of_a_tool_on_by_default() {
         .unwrap();
     let log = photo.log();
     assert_eq!(shown, log.fold());
-    assert!(shown.tool("temperature").is_none());
+    assert!(shown.tool("white_balance").is_none());
     assert_eq!(log.steps().last().unwrap().note, Some(Note::reset()));
 }
 
@@ -356,7 +356,7 @@ fn enable_at_original_is_one_step_of_its_tool() {
     );
     assert!(step.change.entries().iter().all(Entry::is_empty));
     let unapplied: Vec<String> = log.unapplied(log.end()).into_iter().collect();
-    assert_eq!(unapplied, ["agx", "channelmixerrgb"]);
+    assert_eq!(unapplied, ["agx", "colour_calibration"]);
     // Listed with its on/off row's change, Exposure off before it, on after.
     let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
     assert_eq!(steps[7].changes[0].enabled, Some([false, true]));
@@ -607,7 +607,7 @@ fn discard_keeps_default_steps_not_applied_in_an_unreadable_history() {
             assert_eq!(written.end(), end);
             assert_eq!(written.fold(), read.edit);
             let unapplied: Vec<String> = written.unapplied(end).into_iter().collect();
-            assert_eq!(unapplied, ["agx", "channelmixerrgb", "exposure"]);
+            assert_eq!(unapplied, ["agx", "colour_calibration", "exposure"]);
         } else {
             assert!(written.steps().is_empty());
         }
@@ -718,7 +718,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
         .chain(batch)
         .chain([
             unknown,
-            told(StepSource::Auto, 4, vec![tool("temperature", &[])]),
+            told(StepSource::Auto, 4, vec![tool("white_balance", &[])]),
             reset,
         ])
         .collect();
@@ -727,7 +727,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
         "IMG.ARW: 9 steps, the end at step 8; times in UTC
     9  Reset                         2026-11-14 10:05
        1 undone: the next edit drops it
->   8  temperature · auto            2026-11-14 10:04
+>   8  white_balance · auto          2026-11-14 10:04
     7  sigmoid contrast              no date
   5–6  2 steps · assistant · \"Warmer look\"
     6    agx curve_pivot_x ↓         2026-11-14 10:02

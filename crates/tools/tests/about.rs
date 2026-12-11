@@ -91,7 +91,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "temperature",
+        "white_balance",
         "temperature.c",
         [
             "corrective",
@@ -131,7 +131,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "channelmixerrgb",
+        "colour_calibration",
         "channelmixerrgb.c",
         [
             "corrective or creative",
@@ -388,11 +388,11 @@ fn every_built_tool_s_facts_are_darktable_s_word_for_word() {
 fn the_plain_words_are_the_designed_ones_for_the_tools_shown() {
     let expected = [
         ("exposure", Kind::FixesAndShapes, WorksOn::Scene),
-        ("temperature", Kind::Fixes, WorksOn::Raw),
+        ("white_balance", Kind::Fixes, WorksOn::Raw),
         ("colorbalancergb", Kind::FixesOrCreates, WorksOn::Scene),
         ("agx", Kind::FixesAndShapes, WorksOn::SceneToDisplay),
         ("toneequal", Kind::FixesAndShapes, WorksOn::Scene),
-        ("channelmixerrgb", Kind::FixesOrCreates, WorksOn::Scene),
+        ("colour_calibration", Kind::FixesOrCreates, WorksOn::Scene),
         ("highlights", Kind::Fixes, WorksOn::Raw),
         ("vignette", Kind::Creates, WorksOn::Display),
         ("grain", Kind::Creates, WorksOn::Display),

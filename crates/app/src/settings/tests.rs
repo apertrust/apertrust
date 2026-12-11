@@ -170,7 +170,7 @@ fn everything() -> Settings {
             settings.set("exposure", "reference_lightness", number);
             let photo = "/photos/IMG_2041.CR3".to_owned();
             settings.set_text("exposure", "reference_photo", photo);
-            let mapping = "channelmixerrgb";
+            let mapping = "colour_calibration";
             settings.set(mapping, "area_mode", ControlValue::Choice(1));
             settings.set(mapping, "channel_mixing", ControlValue::Bool(false));
             settings.set(mapping, "target_lightness", ControlValue::Number(60.5));
@@ -355,18 +355,21 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 values: BTreeMap::from([
                     (("exposure", "target"), ControlValue::Choice(0)),
                     (("exposure", "lightness"), ControlValue::Number(50.0)),
-                    (("channelmixerrgb", "area_mode"), ControlValue::Choice(0)),
+                    (("colour_calibration", "area_mode"), ControlValue::Choice(0)),
                     (
-                        ("channelmixerrgb", "channel_mixing"),
+                        ("colour_calibration", "channel_mixing"),
                         ControlValue::Bool(true)
                     ),
                     (
-                        ("channelmixerrgb", "target_lightness"),
+                        ("colour_calibration", "target_lightness"),
                         ControlValue::Number(50.0),
                     ),
-                    (("channelmixerrgb", "target_hue"), ControlValue::Number(0.0)),
                     (
-                        ("channelmixerrgb", "target_chroma"),
+                        ("colour_calibration", "target_hue"),
+                        ControlValue::Number(0.0)
+                    ),
+                    (
+                        ("colour_calibration", "target_chroma"),
                         ControlValue::Number(0.0)
                     ),
                     (("crop", "ratio_d"), ControlValue::Number(1.0)),
@@ -624,7 +627,7 @@ mode = \"replace\"
 labels = false
 menu_button = \"menu\"
 
-[tools.channelmixerrgb]
+[tools.colour_calibration]
 area_mode = \"measure\"
 channel_mixing = false
 target_chroma = 20.0
@@ -1446,19 +1449,19 @@ fn an_old_show_last_pick_key_is_left_alone() {
 }
 
 /// Colour calibration's area colour mapping survives a restart: read from
-/// `[tools.channelmixerrgb]` by each row's kind, and a change written back leaving every
+/// `[tools.colour_calibration]` by each row's kind, and a change written back leaving every
 /// other line as it was, byte for byte, read back as it was set.
 #[test]
 fn the_area_colour_mapping_is_kept_byte_for_byte() {
     let folder = Folder::new("area-colour-mapping");
     let text = "# Apertrust's settings. Apertrust writes here only what changes, without \
                 comments;\n# keys it does not know stay.\n\nversion = 2\n\
-                [tools.channelmixerrgb]\narea_mode = \"measure\"\nchannel_mixing = false\n\
+                [tools.colour_calibration]\narea_mode = \"measure\"\nchannel_mixing = false\n\
                 target_chroma = 20.0\ntarget_hue = 40.0\ntarget_lightness = 60.5\n";
     std::fs::write(folder.settings(), text).expect("written");
     let (mut keeper, mut settings) = Keeper::open(folder.storage());
     assert_eq!(
-        settings.tool_settings.of("channelmixerrgb"),
+        settings.tool_settings.of("colour_calibration"),
         [
             ("area_mode", ControlValue::Choice(1)),
             ("channel_mixing", ControlValue::Bool(false)),
@@ -1468,9 +1471,11 @@ fn the_area_colour_mapping_is_kept_byte_for_byte() {
         ]
     );
     // One changed, every other line as it was.
-    settings
-        .tool_settings
-        .set("channelmixerrgb", "target_hue", ControlValue::Number(120.0));
+    settings.tool_settings.set(
+        "colour_calibration",
+        "target_hue",
+        ControlValue::Number(120.0),
+    );
     keeper.frame(Instant::now(), &settings);
     keeper.flush();
     assert_eq!(

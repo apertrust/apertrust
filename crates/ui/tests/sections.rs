@@ -790,15 +790,15 @@ fn tab_rects<State>(
 fn calibration_tabs(locale: Locale) -> Vec<String> {
     let words = apertrust_ui::Translator::new(locale);
     [
-        "cat",
+        "adaptation",
         "red",
         "green",
         "blue",
         "colourfulness",
         "brightness",
-        "grey",
+        "black_and_white",
     ]
-    .map(|tab| words.text(&format!("tool-channelmixerrgb-tab-{tab}")))
+    .map(|tab| words.text(&format!("tool-colour_calibration-tab-{tab}")))
     .to_vec()
 }
 

@@ -1355,8 +1355,8 @@ applies = "at-once"
 
 # Area mode: correction sets the illuminant that maps the area picked to the target,
 # measure hands back the target the area renders at.
-[tools.channelmixerrgb.area_mode]
-owner = "tool:channelmixerrgb"
+[tools.colour_calibration.area_mode]
+owner = "tool:colour_calibration"
 kind = "choice"
 type = "apertrust_tools::pick::AreaMode"
 default = "correction"
@@ -1364,15 +1364,15 @@ applies = "at-once"
 
 # Take channel mixing into account: whether the target allows for the R, G and B tabs'
 # mixing.
-[tools.channelmixerrgb.channel_mixing]
-owner = "tool:channelmixerrgb"
+[tools.colour_calibration.channel_mixing]
+owner = "tool:colour_calibration"
 kind = "boolean"
 default = true
 applies = "at-once"
 
 # The target's lightness, CIE L, its slider's range and one decimal.
-[tools.channelmixerrgb.target_lightness]
-owner = "tool:channelmixerrgb"
+[tools.colour_calibration.target_lightness]
+owner = "tool:colour_calibration"
 kind = "number"
 min = 0.0
 max = 100.0
@@ -1382,8 +1382,8 @@ default = 50.0
 applies = "at-once"
 
 # The target's hue, CIE LCh's h in degrees.
-[tools.channelmixerrgb.target_hue]
-owner = "tool:channelmixerrgb"
+[tools.colour_calibration.target_hue]
+owner = "tool:colour_calibration"
 kind = "number"
 min = 0.0
 max = 360.0
@@ -1393,8 +1393,8 @@ default = 0.0
 applies = "at-once"
 
 # The target's chroma, CIE LCh's C.
-[tools.channelmixerrgb.target_chroma]
-owner = "tool:channelmixerrgb"
+[tools.colour_calibration.target_chroma]
+owner = "tool:colour_calibration"
 kind = "number"
 min = 0.0
 max = 128.0

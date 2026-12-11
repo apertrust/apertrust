@@ -201,7 +201,7 @@ pub struct Readout {
 }
 
 /// darktable's area mode (`dt_spot_mode_t`), what an area mapping's picker does with the
-/// area it reads, a tool's setting: Colour calibration's `tools.channelmixerrgb.area_mode`.
+/// area it reads, a tool's setting: Colour calibration's `tools.colour_calibration.area_mode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AreaMode {
     /// darktable's correction, its default: the pick sets what maps the area to the

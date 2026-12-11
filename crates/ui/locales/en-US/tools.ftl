@@ -50,19 +50,19 @@ tool-colorout-control-type-promise = The color profile the image is exported in.
 
 ## White balance
 
-tool-temperature-control-temperature-promise = The color temperature, in kelvin.
-tool-temperature-control-tint-promise = The color tint of the light, from green (−) to magenta (+). 0 is neutral.
-tool-temperature-picker-spot-promise = Pick an area that should be neutral gray
-tool-temperature-control-various-promise = What a four-color sensor's emerald photosites are multiplied by.
-tool-temperature-control-preset-option-high_temp_mercury_vapor = High temp. mercury-vapor
-tool-temperature-control-preset-option-sodium_vapor_fluorescent = Sodium-vapor fluorescent
-tool-temperature-control-preset-option-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
-tool-temperature-preset-settings-listed-high_temp_mercury_vapor = High temp. mercury-vapor
-tool-temperature-preset-settings-listed-sodium_vapor_fluorescent = Sodium-vapor fluorescent
-tool-temperature-preset-settings-listed-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
-tool-temperature-control-late_correction-label = Prepare for Color calibration
-tool-temperature-control-late_correction-full = Prepare the photo for Color calibration
-tool-temperature-control-late_correction-promise = Later corrects the white balance to the camera's reference, so Color calibration sets the light.
+tool-white_balance-control-temperature-promise = The color temperature, in kelvin.
+tool-white_balance-control-tint-promise = The color tint of the light, from green (−) to magenta (+). 0 is neutral.
+tool-white_balance-picker-spot-promise = Pick an area that should be neutral gray
+tool-white_balance-control-emerald-promise = What a four-color sensor's emerald photosites are multiplied by.
+tool-white_balance-control-light-option-high_temp_mercury_vapor = High temp. mercury-vapor
+tool-white_balance-control-light-option-sodium_vapor_fluorescent = Sodium-vapor fluorescent
+tool-white_balance-control-light-option-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
+tool-white_balance-preset-light_presets-listed-high_temp_mercury_vapor = High temp. mercury-vapor
+tool-white_balance-preset-light_presets-listed-sodium_vapor_fluorescent = Sodium-vapor fluorescent
+tool-white_balance-preset-light_presets-listed-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
+tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Color calibration
+tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Color calibration
+tool-white_balance-control-prepare_for_colour_calibration-promise = Later corrects the white balance to the camera's reference, so Color calibration sets the light.
 
 ## Rotate and perspective
 
@@ -83,64 +83,64 @@ tool-exposure-picker-exposure-hint-middle_grey = Make an area middle gray
 
 ## Color calibration
 
-tool-channelmixerrgb-title = Color calibration
+tool-colour_calibration-title = Color calibration
     .search = color calibration|channel mixer|white balance|monochrome
-tool-channelmixerrgb-control-adaptation-promise = How the illuminant is adapted, and the color space the tool works in. Linear Bradford (1985) is consistent with the ICC v4 toolchain. CAT16 (2016) is more robust and accurate. Non-linear Bradford (1985) is the original Bradford: it can give better results than the linear one, but is unreliable. XYZ is a simple scaling in XYZ space, not recommended in general. None disables any adaptation and uses the pipeline's working RGB.
-tool-channelmixerrgb-control-illuminant-promise = The light the scene was lit by, which the adaptation turns into white: a standard light, one at a temperature, the camera's own or a custom color.
-tool-channelmixerrgb-control-hue-promise = The color of the light, around the pipeline's white.
-tool-channelmixerrgb-control-gamut-promise = Brings colors outside the pipeline's gamut back inside it, the more the higher. 0 = none.
-tool-channelmixerrgb-readout-cct-daylight-promise = Approximated correlated color temperature. This illuminant can be accurately modeled by a daylight spectrum, so its temperature is relevant and meaningful with a D illuminant.
-tool-channelmixerrgb-readout-cct-black_body-promise = Approximated correlated color temperature. This illuminant can be accurately modeled by a black body spectrum, so its temperature is relevant and meaningful with a Planckian illuminant.
-tool-channelmixerrgb-readout-cct-invalid-promise = Approximated correlated color temperature. This illuminant cannot be accurately modeled by a daylight or black body spectrum, so its temperature is not relevant and meaningful and you need to use a custom illuminant.
-tool-channelmixerrgb-readout-cct-undefined-promise = The approximated correlated color temperature cannot be computed at all, so you need to use a custom illuminant.
-tool-channelmixerrgb-cursor-illuminant = Color calibration picker
-tool-channelmixerrgb-readout-cct-swatch = This is the color of the scene illuminant before chromatic adaptation. This color will be turned into pure white by the adaptation.
-tool-channelmixerrgb-collapsible-area_colour_mapping = Area color mapping
-tool-channelmixerrgb-setting-area_mode-promise = Correction adjusts the illuminant so the input color is mapped to the target. Measure only shows how an input color is mapped by the CAT, and can be used to sample a target.
-tool-channelmixerrgb-setting-target_lightness-promise = The lightness of the desired target color after mapping.
-tool-channelmixerrgb-setting-target_hue-promise = The hue of the desired target color after mapping.
-tool-channelmixerrgb-setting-target_chroma-promise = The chroma of the desired target color after mapping.
-tool-channelmixerrgb-tab-colourfulness = Colorfulness
-tool-channelmixerrgb-tab-grey = Gray
-tool-channelmixerrgb-control-red_normalise-label = Normalize channels
-tool-channelmixerrgb-control-red_normalise-full = Red, normalize channels
-tool-channelmixerrgb-control-green_normalise-label = Normalize channels
-tool-channelmixerrgb-control-green_normalise-full = Green, normalize channels
-tool-channelmixerrgb-control-blue_normalise-label = Normalize channels
-tool-channelmixerrgb-control-blue_normalise-full = Blue, normalize channels
-tool-channelmixerrgb-control-colourfulness_r-full = Colorfulness, input R
-tool-channelmixerrgb-control-colourfulness_r-promise = Makes colors more or less colorful by their R, keeping their brightness. 0 = untouched.
-tool-channelmixerrgb-control-colourfulness_g-full = Colorfulness, input G
-tool-channelmixerrgb-control-colourfulness_g-promise = Makes colors more or less colorful by their G, keeping their brightness. 0 = untouched.
-tool-channelmixerrgb-control-colourfulness_b-full = Colorfulness, input B
-tool-channelmixerrgb-control-colourfulness_b-promise = Makes colors more or less colorful by their B, keeping their brightness. 0 = untouched.
-tool-channelmixerrgb-control-colourfulness_normalise-label = Normalize channels
-tool-channelmixerrgb-control-colourfulness_normalise-full = Colorfulness, normalize channels
-tool-channelmixerrgb-control-colourfulness_normalise-promise = Takes the three weights' mean from each, so the average color keeps its colorfulness.
-tool-channelmixerrgb-control-brightness_normalise-label = Normalize channels
-tool-channelmixerrgb-control-brightness_normalise-full = Brightness, normalize channels
-tool-channelmixerrgb-control-brightness_normalise-promise = Takes the three weights' mean from each, so the average color keeps its brightness.
-tool-channelmixerrgb-control-grey_r-full = Gray, input R
-tool-channelmixerrgb-control-grey_r-promise = How much of the input's R the gray takes. Any weight off 0 makes the photo gray. 0 = untouched.
-tool-channelmixerrgb-control-grey_g-full = Gray, input G
-tool-channelmixerrgb-control-grey_g-promise = How much of the input's G the gray takes. Any weight off 0 makes the photo gray. 0 = untouched.
-tool-channelmixerrgb-control-grey_b-full = Gray, input B
-tool-channelmixerrgb-control-grey_b-promise = How much of the input's B the gray takes. Any weight off 0 makes the photo gray. 0 = untouched.
-tool-channelmixerrgb-control-grey_normalise-label = Normalize channels
-tool-channelmixerrgb-control-grey_normalise-full = Gray, normalize channels
-tool-channelmixerrgb-control-grey_normalise-promise = Scales the gray's three weights so they add up to 1, keeping the photo's brightness.
-tool-channelmixerrgb-collapsible-colour_checker = Calibrate with a color checker
-tool-channelmixerrgb-setting-chart-full = Color checker chart
-tool-channelmixerrgb-setting-optimise_for-label = Optimize for
-tool-channelmixerrgb-setting-optimise_for-full = Colors the color checker favors
-tool-channelmixerrgb-setting-optimise_for-promise = The colors the fit gets closest. Neutral colors give the lowest average ΔE, saturated colors the lowest maximum.
-tool-channelmixerrgb-setting-optimise_for-option-neutral = Neutral colors
-tool-channelmixerrgb-setting-optimise_for-option-saturated = Saturated colors
-tool-channelmixerrgb-setting-optimise_for-option-skin = Skin and soil colors
-tool-channelmixerrgb-setting-optimise_for-option-foliage = Foliage colors
-tool-channelmixerrgb-setting-optimise_for-option-sky = Sky and water colors
-tool-channelmixerrgb-setting-patch_scale-full = Color checker patch scale
-tool-channelmixerrgb-setting-patch_scale-promise = How much of each patch is read, from its center: less where the chart's frame is loose or casts shadows.
+tool-colour_calibration-control-method-promise = How the illuminant is adapted, and the color space the tool works in. Linear Bradford (1985) is consistent with the ICC v4 toolchain. CAT16 (2016) is more robust and accurate. Non-linear Bradford (1985) is the original Bradford: it can give better results than the linear one, but is unreliable. XYZ is a simple scaling in XYZ space, not recommended in general. None disables any adaptation and uses the pipeline's working RGB.
+tool-colour_calibration-control-light-promise = The light the scene was lit by, which the adaptation turns into white: a standard light, one at a temperature, the camera's own or a custom color.
+tool-colour_calibration-control-hue-promise = The color of the light, around the pipeline's white.
+tool-colour_calibration-control-gamut_compression-promise = Brings colors outside the pipeline's gamut back inside it, the more the higher. 0 = none.
+tool-colour_calibration-readout-cct-daylight-promise = Approximated correlated color temperature. This illuminant can be accurately modeled by a daylight spectrum, so its temperature is relevant and meaningful with a D illuminant.
+tool-colour_calibration-readout-cct-black_body-promise = Approximated correlated color temperature. This illuminant can be accurately modeled by a black body spectrum, so its temperature is relevant and meaningful with a Planckian illuminant.
+tool-colour_calibration-readout-cct-invalid-promise = Approximated correlated color temperature. This illuminant cannot be accurately modeled by a daylight or black body spectrum, so its temperature is not relevant and meaningful and you need to use a custom illuminant.
+tool-colour_calibration-readout-cct-undefined-promise = The approximated correlated color temperature cannot be computed at all, so you need to use a custom illuminant.
+tool-colour_calibration-cursor-light = Color calibration picker
+tool-colour_calibration-readout-cct-swatch = This is the color of the scene illuminant before chromatic adaptation. This color will be turned into pure white by the adaptation.
+tool-colour_calibration-collapsible-area_colour_mapping = Area color mapping
+tool-colour_calibration-setting-area_mode-promise = Correction adjusts the illuminant so the input color is mapped to the target. Measure only shows how an input color is mapped by the CAT, and can be used to sample a target.
+tool-colour_calibration-setting-target_lightness-promise = The lightness of the desired target color after mapping.
+tool-colour_calibration-setting-target_hue-promise = The hue of the desired target color after mapping.
+tool-colour_calibration-setting-target_chroma-promise = The chroma of the desired target color after mapping.
+tool-colour_calibration-tab-colourfulness = Colorfulness
+tool-colour_calibration-tab-black_and_white = Gray
+tool-colour_calibration-control-red_balanced-label = Normalize channels
+tool-colour_calibration-control-red_balanced-full = Red, normalize channels
+tool-colour_calibration-control-green_balanced-label = Normalize channels
+tool-colour_calibration-control-green_balanced-full = Green, normalize channels
+tool-colour_calibration-control-blue_balanced-label = Normalize channels
+tool-colour_calibration-control-blue_balanced-full = Blue, normalize channels
+tool-colour_calibration-control-colourfulness_red-full = Colorfulness, input R
+tool-colour_calibration-control-colourfulness_red-promise = Makes colors more or less colorful by their R, keeping their brightness. 0 = untouched.
+tool-colour_calibration-control-colourfulness_green-full = Colorfulness, input G
+tool-colour_calibration-control-colourfulness_green-promise = Makes colors more or less colorful by their G, keeping their brightness. 0 = untouched.
+tool-colour_calibration-control-colourfulness_blue-full = Colorfulness, input B
+tool-colour_calibration-control-colourfulness_blue-promise = Makes colors more or less colorful by their B, keeping their brightness. 0 = untouched.
+tool-colour_calibration-control-colourfulness_balanced-label = Normalize channels
+tool-colour_calibration-control-colourfulness_balanced-full = Colorfulness, normalize channels
+tool-colour_calibration-control-colourfulness_balanced-promise = Takes the three weights' mean from each, so the average color keeps its colorfulness.
+tool-colour_calibration-control-brightness_balanced-label = Normalize channels
+tool-colour_calibration-control-brightness_balanced-full = Brightness, normalize channels
+tool-colour_calibration-control-brightness_balanced-promise = Takes the three weights' mean from each, so the average color keeps its brightness.
+tool-colour_calibration-control-black_and_white_red-full = Gray, input R
+tool-colour_calibration-control-black_and_white_red-promise = How much of the input's R the gray takes. Any weight off 0 makes the photo gray. 0 = untouched.
+tool-colour_calibration-control-black_and_white_green-full = Gray, input G
+tool-colour_calibration-control-black_and_white_green-promise = How much of the input's G the gray takes. Any weight off 0 makes the photo gray. 0 = untouched.
+tool-colour_calibration-control-black_and_white_blue-full = Gray, input B
+tool-colour_calibration-control-black_and_white_blue-promise = How much of the input's B the gray takes. Any weight off 0 makes the photo gray. 0 = untouched.
+tool-colour_calibration-control-black_and_white_balanced-label = Normalize channels
+tool-colour_calibration-control-black_and_white_balanced-full = Gray, normalize channels
+tool-colour_calibration-control-black_and_white_balanced-promise = Scales the gray's three weights so they add up to 1, keeping the photo's brightness.
+tool-colour_calibration-collapsible-calibrate_with_colour_checker = Calibrate with a color checker
+tool-colour_calibration-setting-chart-full = Color checker chart
+tool-colour_calibration-setting-optimise_for-label = Optimize for
+tool-colour_calibration-setting-optimise_for-full = Colors the color checker favors
+tool-colour_calibration-setting-optimise_for-promise = The colors the fit gets closest. Neutral colors give the lowest average ΔE, saturated colors the lowest maximum.
+tool-colour_calibration-setting-optimise_for-option-neutral = Neutral colors
+tool-colour_calibration-setting-optimise_for-option-saturated = Saturated colors
+tool-colour_calibration-setting-optimise_for-option-skin = Skin and soil colors
+tool-colour_calibration-setting-optimise_for-option-foliage = Foliage colors
+tool-colour_calibration-setting-optimise_for-option-sky = Sky and water colors
+tool-colour_calibration-setting-patch_scale-full = Color checker patch scale
+tool-colour_calibration-setting-patch_scale-promise = How much of each patch is read, from its center: less where the chart's frame is loose or casts shadows.
 
 ## Tone equalizer
 
@@ -219,9 +219,9 @@ tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue i
 tool-agx-description = Fits the light the camera caught into what a screen or a print can show, with natural highlights and colors. The default tone mapper, inspired by Blender’s AgX.
 tool-colorin-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
 tool-colorout-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
-tool-temperature-description = Balances the camera’s red, green and blue so that white comes out white, and helps demosaic. Usually left as it is: set the color of the light in Color calibration.
+tool-white_balance-description = Balances the camera’s red, green and blue so that white comes out white, and helps demosaic. Usually left as it is: set the color of the light in Color calibration.
 tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colors. Usually the first tool to reach for.
-tool-channelmixerrgb-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
+tool-colour_calibration-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
 tool-colorbalancergb-description = Color grading: shifts the color of the shadows, mid-tones and highlights separately, each picked out by a soft mask. Reach for it to give a photo its color mood.
 tool-hazeremoval-description = Removes haze and fog, bringing back contrast and color in distant parts of the scene. Reach for it on landscapes that look washed out.
 tool-primaries-description = Moves the red, green and blue primaries, shifting every color made of them. Reach for it for broad, smooth color grading.

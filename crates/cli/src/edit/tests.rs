@@ -284,13 +284,13 @@ fn set_and_reset_write_the_control_then_its_follows_then_clamp() {
     for (flag, value) in [
         ("ashift.rotation=2", number(2.0)),
         ("ashift.lensshift_v=0.3", number(0.3)),
-        ("temperature.red=1.5", number(1.5)),
-        ("channelmixerrgb.illuminant=a", ControlValue::Choice(1)),
+        ("white_balance.red=1.5", number(1.5)),
+        ("colour_calibration.light=tungsten", ControlValue::Choice(1)),
         (
-            "channelmixerrgb.illuminant=planckian",
+            "colour_calibration.light=black_body",
             ControlValue::Choice(6),
         ),
-        ("channelmixerrgb.x=0.35", number(0.35)),
+        ("colour_calibration.x=0.35", number(0.35)),
     ] {
         let (target, _) = flag.split_once('=').unwrap();
         let (tool, control) = target.split_once('.').unwrap();

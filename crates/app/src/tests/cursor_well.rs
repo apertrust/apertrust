@@ -468,7 +468,7 @@ fn a_picker_cursor_turns_its_picker_on_and_off() {
         mode: SPOT_PICKER,
         area: true,
         keys: PickKeys::default(),
-        settings: harness.state().shell.tool_settings.of("temperature"),
+        settings: harness.state().shell.tool_settings.of("white_balance"),
         channel: None,
     };
     let face = "White balance picker, K";
