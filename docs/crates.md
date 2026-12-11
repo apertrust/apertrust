@@ -1904,17 +1904,18 @@ darktable's exposure module, on one untitled tab, its page the board's (decision
 
 #### Colour calibration
 
-darktable's color calibration with every tab, owning every `channelmixerrgb` parameter (decision 27).
+darktable's color calibration over two tabs, Adaptation and Mixer, owning every `channelmixerrgb` parameter (decision 27).
 
-- **CAT tab:**
-  - the adaptation, unavailable while the illuminant is as shot in camera or From White balance, which force CAT16 (decision 30);
-  - then, unless none, the illuminant (darktable master's ten, as shot in camera and From White balance bound by their values 10 and 11) and what its type reads: an F or LED source, a temperature, or a custom light's hue and chroma, a lossless view of `x` and `y` reaching darktable's chroma of 300 within the operation's widened `x` and `y`;
+- **Adaptation tab,** darktable's CAT tab, as the wireframe orders it:
+  - unless the adaptation is none, the illuminant (darktable master's ten, as shot in camera and From White balance bound by their values 10 and 11);
+  - the readout row: the light's colour as a square, the CCT and its model (`ProcessingTool::readout`) and the picker, `light`, darktable's `_auto_set_illuminant` in correction and measure mode (`ProcessingTool::pick`); C8 lands a flat patch at its target's lightness on the target within ΔE2000 0.5, and with a mix, which changes the patch's luminance, on the target's chroma and hue alone;
+  - what the illuminant's type reads: an F or LED source, a temperature on a temperature track, or a custom light's hue on a hue track and chroma, a lossless view of `x` and `y` reaching darktable's chroma of 300 within the operation's widened `x` and `y`;
+  - the adaptation (Method), unavailable while the illuminant is as shot in camera or From White balance, which force CAT16 (decision 30);
   - gamut compression, clipping, and the area colour mapping, live: its settings kept as `tools.colour_calibration.*`, its patches with the input's L, h and c, its title "(active)" (`ProcessingTool::group_active`);
   - its defaults As shot, the operation's for the photo, From White balance on a colour raw whose as-shot light resolves, restated and held to it bit for bit;
-  - choosing an illuminant, a source or a temperature writes the light's `x`, `y` and temperature, and hue or chroma writes its temperature, as darktable's `gui_changed` does (`ProcessingTool::follow`);
-  - after the adaptation, the readout row: the CCT and its model, the light's colour (`ProcessingTool::readout`) and the picker, `light`, darktable's `_auto_set_illuminant` in correction and measure mode (`ProcessingTool::pick`); C8 lands a flat patch at its target's lightness on the target within ΔE2000 0.5, and with a mix, which changes the patch's luminance, on the target's chroma and hue alone.
-- **R, G, B, Colourfulness, Brightness and Grey tabs:** on the R, G and B tabs From red, From green and From blue, on the others Red, Green and Blue, each tab's Balanced, every control its parameter as it is. `version` is owned at 3, with no control (rule 12).
-- The colour checker's settings, under every tab, are drawn disabled until the colour checker is built.
+  - choosing an illuminant, a source or a temperature writes the light's `x`, `y` and temperature, and hue or chroma writes its temperature, as darktable's `gui_changed` does (`ProcessingTool::follow`).
+- **Mixer tab,** darktable's R, G, B, Colourfulness, Brightness and Grey tabs as six collapsible groups, closed at first, Red, Green, Blue, Colourfulness, Brightness and Black & white: in the Red, Green and Blue groups From red, From green and From blue, in the others Red, Green and Blue, each group's Balanced, every control its parameter as it is. `version` is owned at 3, with no control (rule 12).
+- The colour checker's settings, last on the Adaptation tab, are drawn disabled until the colour checker is built.
 - C4 ties it to the fourteen channelmixerrgb golden cases, and C6 to darktable's `gui_changed` restated. One proposed bound is kept `#[ignore]`d, awaiting a decision (decision 30): C5's on the hue, which fails below a chroma of 12 %.
 
 #### Tone equalizer

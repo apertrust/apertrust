@@ -18,8 +18,9 @@
 //! tooltip, as darktable paints color calibration's illuminant beside its CCT
 //! (`_illuminant_color_draw`, `channelmixerrgb.c:3533-3574` at the reference release). The
 //! colour is data the renderer hands it, never a theme's. It is at least two quads wide and
-//! one high, a field's side, filling what width it is given; it takes no focus, and screen
-//! readers hear it as an image named by its tooltip.
+//! one high, a field's side, filling what width it is given, or [square](ColourSwatch::square),
+//! a field's side each way; it takes no focus, and screen readers hear it as an image named
+//! by its tooltip.
 
 use egui::{Color32, Response, Role, Sense, Ui, WidgetInfo, vec2};
 
@@ -30,6 +31,7 @@ pub struct ColourSwatch<'a> {
     colour: Color32,
     tip: &'a str,
     width: Option<f32>,
+    square: bool,
 }
 
 impl<'a> ColourSwatch<'a> {
@@ -39,6 +41,7 @@ impl<'a> ColourSwatch<'a> {
             colour,
             tip,
             width: None,
+            square: false,
         }
     }
 
@@ -48,13 +51,25 @@ impl<'a> ColourSwatch<'a> {
         self
     }
 
+    /// A square a field's side each way, with its margin all round, in place of the bar.
+    pub fn square(mut self) -> Self {
+        self.square = true;
+        self
+    }
+
     pub fn show(self, ui: &mut Ui) -> Response {
         let t = theme(ui.ctx());
         let side = t.sizes.field;
-        let width = self.width.unwrap_or(ui.available_width()).max(2.0 * side);
+        let width = if self.square {
+            side
+        } else {
+            self.width.unwrap_or(ui.available_width()).max(2.0 * side)
+        };
         let (rect, response) = ui.allocate_exact_size(vec2(width, side), Sense::hover());
-        // darktable's margins inside its drawing area, a little above and below.
-        let fill = rect.shrink2(vec2(0.0, t.spacing.xxs));
+        // darktable's margins inside its drawing area, a little above and below, and at
+        // each side of a square.
+        let margin = vec2(if self.square { t.spacing.xxs } else { 0.0 }, t.spacing.xxs);
+        let fill = rect.shrink2(margin);
         ui.painter()
             .rect_filled(fill, t.shape.radius_small, self.colour);
         let enabled = ui.is_enabled();

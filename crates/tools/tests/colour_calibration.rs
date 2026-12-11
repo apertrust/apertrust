@@ -103,7 +103,7 @@ fn illuminant(option: &str) -> ControlValue {
     choice("light", option)
 }
 
-/// Every control and the `channelmixerrgb` parameter it sets: the CAT tab's, each the
+/// Every control and the `channelmixerrgb` parameter it sets: the Adaptation tab's, each the
 /// parameter of its name, then the mixer's.
 fn params() -> impl Iterator<Item = (&'static str, &'static str)> {
     CAT.into_iter().chain(PARAMS)
@@ -318,7 +318,7 @@ fn cat_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
     ]
 }
 
-/// The CAT tab's moves From White balance, the default, ignores, as darktable's does: the
+/// The Adaptation tab's moves From White balance, the default, ignores, as darktable's does: the
 /// adaptation, which it forces to CAT16, and a custom light's `x` and `y`, which it takes
 /// from White balance.
 fn ignored_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
@@ -405,7 +405,7 @@ fn c1_holds(bench: &mut Bench, moves: Vec<Vec<(&'static str, ControlValue)>>) {
     }
 }
 
-/// The small raw through the viewport, where the CAT tab's moves show.
+/// The small raw through the viewport, where the Adaptation tab's moves show.
 fn small_raw_bench() -> Bench {
     let (mosaic, image) = small_raw(0.0);
     let viewport = Pipe::Viewport {
@@ -470,7 +470,7 @@ fn c2_two_controls_render_the_same_whichever_came_first() {
         ("brightness_red", number(0.2)),
         ("green_from_blue", number(-0.4)),
     );
-    // The CAT tab's controls of other quantities than the light, and the light with them.
+    // The Adaptation tab's controls of other quantities than the light, and the light with them.
     c2_holds(
         ("light", illuminant("daylight")),
         ("gamut_compression", number(2.0)),
@@ -498,7 +498,7 @@ fn c3_it_works_on_the_background_only() {
     assert!(!definition.auto);
 }
 
-/// C4: darktable's match. Every channelmixerrgb golden case's parameters, the CAT tab's
+/// C4: darktable's match. Every channelmixerrgb golden case's parameters, the Adaptation tab's
 /// with the mixer, colourfulness, brightness, grey and normalisations, set as the tool's
 /// controls, bind exactly the parameters darktable rendered the case with, so the cases'
 /// ΔE2000 against darktable (`docs/ports/channelmixerrgb.md`, Results) is the
@@ -535,7 +535,7 @@ fn c4_each_golden_case_s_values_bind_darktable_s_parameters() {
     }
 }
 
-// C5: the CAT tab's view.
+// C5: the Adaptation tab's view.
 
 /// Hue and chroma as the view gives them for `x` and `y`, the rest at `image`'s defaults.
 fn viewed(xy: [f32; 2], image: &ImageContext) -> [f32; 2] {
@@ -950,9 +950,9 @@ fn c6_a_hue_moved_and_reset_leaves_the_edit_untouched() {
     assert_eq!(edit, Edit::default());
 }
 
-// C7: the CAT tab's rows.
+// C7: the Adaptation tab's rows.
 
-/// The controls and coordinates the CAT tab shows while the tool holds `values`, in the
+/// The controls and coordinates the Adaptation tab shows while the tool holds `values`, in the
 /// panel's order: rows following a control shown only for the values they follow.
 fn shown(values: &Controls) -> Vec<&'static str> {
     fn walk(rows: &'static [Row], values: &Controls, out: &mut Vec<&'static str>) {
@@ -966,7 +966,7 @@ fn shown(values: &Controls) -> Vec<&'static str> {
                     }
                 }
                 Row::Group(_) => {}
-                // The readout row, darktable's CCT, the light's colour and the picker.
+                // The readout row, the light's colour, the CCT and the picker.
                 Row::Line { .. } => out.push("readout"),
                 row => out.extend(row.controls()),
             }
@@ -981,35 +981,37 @@ fn shown(values: &Controls) -> Vec<&'static str> {
     out
 }
 
-/// C7: the CAT tab's rows as darktable's `_update_illuminants` shows them, for every
+/// C7: the Adaptation tab's rows as darktable's `_update_illuminants` shows them, for every
 /// adaptation and illuminant: with none, only the adaptation, gamut compression and
-/// clipping; otherwise the readout row and the illuminant too, with the F source for F, the LED source for
-/// LED, the temperature for daylight and Planckian, hue and chroma for custom, and nothing
-/// more for the others. The tab is darktable's first, the area colour mapping its last row.
+/// clipping; otherwise the illuminant and the readout row first, with the F source for F,
+/// the LED source for LED, the temperature for daylight and Planckian, hue and chroma for
+/// custom, and nothing more for the others, then the adaptation. The tab is the first, the
+/// colour checker its last row and the tool's alone, under no other tab.
 /// The adaptation is unavailable while the illuminant is as shot in camera, which forces
 /// CAT16, as `gui_changed` makes it insensitive, and every other control is available with
 /// every illuminant (decision 30).
 #[test]
-fn c7_the_cat_tab_shows_its_rows_as_darktable_does() {
+fn c7_the_adaptation_tab_shows_its_rows_as_darktable_does() {
     let definition = ColourCalibration.definition();
     assert_eq!(definition.tool.tabs[0].id, Some("adaptation"));
     assert!(matches!(
         definition.tool.tabs[0].rows.last(),
         Some(Row::Group(apertrust_tools::Group {
-            id: "area_colour_mapping",
+            id: "calibrate_with_colour_checker",
             kind: apertrust_tools::GroupKind::Collapsible,
             ..
         }))
     ));
+    assert!(definition.tool.after.is_empty());
     let image = raw_context(8, 8, 0.0);
     for adaptation in ["classic", "best", "original", "simple", "none"] {
         for option in ILLUMINANTS {
             let mut values = ColourCalibration.defaults(&image);
             values.set("method", choice("method", adaptation));
             values.set("light", illuminant(option));
-            let mut expected = vec!["method"];
+            let mut expected = vec![];
             if adaptation != "none" {
-                expected.extend(["readout", "light"]);
+                expected.extend(["light", "readout"]);
                 expected.extend(match option {
                     "fluorescent" => &["fluorescent_type"][..],
                     "led" => &["led_type"],
@@ -1018,7 +1020,7 @@ fn c7_the_cat_tab_shows_its_rows_as_darktable_does() {
                     _ => &[],
                 });
             }
-            expected.extend(["gamut_compression", "clip_out_of_range_colours"]);
+            expected.extend(["method", "gamut_compression", "clip_out_of_range_colours"]);
             assert_eq!(shown(&values), expected, "{adaptation}, {option}");
             for control in definition.controls {
                 let available = ColourCalibration.available(control.id, &values, &image);

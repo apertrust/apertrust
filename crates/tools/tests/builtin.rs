@@ -249,11 +249,11 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "colour_calibration",
-            "choice when pickers choice when choice when choice when slider when slider \
-             slider slider toggle group setting setting patches setting setting setting \
-             slider slider slider toggle slider slider slider toggle slider slider slider \
-             toggle slider slider slider toggle slider slider slider toggle slider slider \
-             slider toggle group setting setting setting",
+            "when choice pickers when choice when choice when slider when slider \
+             slider choice slider toggle group setting setting patches setting setting setting \
+             group setting setting setting group slider slider slider toggle group slider \
+             slider slider toggle group slider slider slider toggle group slider slider slider \
+             toggle group slider slider slider toggle group slider slider slider toggle",
         ),
         (
             "toneequal",

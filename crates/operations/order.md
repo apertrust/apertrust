@@ -17,7 +17,7 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | toneequal | camera RGB 24 | no | 24.0, before crop and colorin | Tone equalizer |
 | crop | camera RGB 24.5 | no, as in darktable (decision 32) | 24.5, after the tone equalizer, before colorin; a window keeping the whole input leaves the plan | Crop |
 | colorin | camera RGB 28 | yes | 28 | Input colour profile |
-| channelmixerrgb (colour calibration) | working space 28.5 | yes | 28.5, first of its group | Colour calibration, its CAT tab included (decision 27) |
+| channelmixerrgb (colour calibration) | working space 28.5 | yes | 28.5, first of its group | Colour calibration, its Adaptation and Mixer tabs included (decision 27) |
 | primaries | working space 28.9 | no, as in darktable | 28.5, last of its group | RGB primaries |
 | colorequal | working space 41.2 | no | 41.2, after colorbalance, before color balance rgb | Colour equalizer |
 | colorbalancergb | working space 41.5 | no, as in darktable (decision 32) | 41.5 | Colour balance RGB |

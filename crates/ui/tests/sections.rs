@@ -786,20 +786,54 @@ fn tab_rects<State>(
     (tabs, harness.get_by_role(Role::TabList).rect())
 }
 
-/// Colour calibration's seven tabs in `locale`, CAT first.
+/// Colour calibration's two tabs in `locale`, Adaptation first.
 fn calibration_tabs(locale: Locale) -> Vec<String> {
     let words = apertrust_ui::Translator::new(locale);
-    [
-        "adaptation",
-        "red",
-        "green",
-        "blue",
-        "colourfulness",
-        "brightness",
-        "black_and_white",
-    ]
-    .map(|tab| words.text(&format!("tool-colour_calibration-tab-{tab}")))
-    .to_vec()
+    ["adaptation", "mixer"]
+        .map(|tab| words.text(&format!("tool-colour_calibration-tab-{tab}")))
+        .to_vec()
+}
+
+/// A crowded strip of seven tabs, the names of the seven darktable's color calibration
+/// has, which the strip's rules are tried on: Tone curve's six where the locale is the
+/// pseudo-locale's, whose words come from the translations.
+fn crowded_tabs(locale: Locale) -> Vec<String> {
+    match locale {
+        Locale::Uk => ["CAT", "R", "G", "B", "Барвистість", "Яскравість", "Сірий"]
+            .map(String::from)
+            .to_vec(),
+        Locale::Pseudo => {
+            let words = apertrust_ui::Translator::new(locale);
+            ["luma", "rgb", "red", "green", "blue", "advanced"]
+                .map(|tab| words.text(&format!("tool-tone_curve-tab-{tab}")))
+                .to_vec()
+        }
+        _ => ["CAT", "R", "G", "B", "Colourfulness", "Brightness", "Grey"]
+            .map(String::from)
+            .to_vec(),
+    }
+}
+
+/// Colour calibration's two tabs, Adaptation and Mixer, are whole with their padding at the
+/// Tools panel's narrowest, 240 points, in every language.
+#[test]
+fn colour_calibration_s_two_tabs_fit_whole_at_the_narrowest_tools_panel() {
+    for locale in [Locale::EnGb, Locale::EnUs, Locale::Uk, Locale::Pl] {
+        let names = calibration_tabs(locale);
+        let mut harness = tabbed(names.clone(), 240.0, locale);
+        harness.run();
+        let (tabs, _) = tab_rects(&harness, &names);
+        for (name, tab) in names.iter().zip(&tabs) {
+            let drawn = drawn_name(&harness, name);
+            assert!(!drawn.galley.elided, "{name} is cut in {locale:?}");
+            // The padding kept at 8 points each end, the name measured SemiBold.
+            assert!(
+                tab.width() - 16.0 >= drawn.galley.size().x - 0.01,
+                "{name} has not its whole padding in {locale:?}: {tab:?}"
+            );
+        }
+        on_one_row(&harness, &names);
+    }
 }
 
 #[test]
@@ -844,12 +878,12 @@ fn tone_curve_tabs() -> Vec<String> {
         .to_vec()
 }
 
-/// At the Tools panel's 320 points Colour calibration's and the Tone curve's English tabs
+/// At the Tools panel's 320 points seven crowded tabs and the Tone curve's English tabs
 /// are too wide with 8 points at each end: the padding gives way, all tabs alike, and
 /// every name stays whole.
 #[test]
 fn at_the_tools_panel_s_usual_width_the_padding_gives_way_before_the_names() {
-    for names in [calibration_tabs(Locale::EnGb), tone_curve_tabs()] {
+    for names in [crowded_tabs(Locale::EnGb), tone_curve_tabs()] {
         let mut wide = tabbed(names.clone(), 600.0, Locale::EnGb);
         wide.run();
         let (natural, _) = tab_rects(&wide, &names);
@@ -907,13 +941,13 @@ fn on_one_row<State>(harness: &Harness<'_, State>, names: &[String]) {
     assert!(last.right() <= row.right() + 0.01, "{tabs:?} in {row:?}");
 }
 
-/// Colour calibration's seven Ukrainian tabs at the Tools panel's narrowest, 240 points: 4
+/// Seven crowded Ukrainian tabs at the Tools panel's narrowest, 240 points: 4
 /// points at each end, the names sharing the rest in proportion to their widths, none below
 /// its first two characters and an ellipsis, each cut at its end with one; a single letter,
 /// R, G or B, and CAT, no wider than "CA…", stay whole with their padding.
 #[test]
 fn at_the_narrowest_tools_panel_the_tabs_shrink_in_proportion_down_to_two_characters() {
-    let names = calibration_tabs(Locale::Uk);
+    let names = crowded_tabs(Locale::Uk);
     let mut wide = tabbed(names.clone(), 600.0, Locale::Uk);
     wide.run();
     let (natural, _) = tab_rects(&wide, &names);
@@ -952,7 +986,7 @@ fn at_the_narrowest_tools_panel_the_tabs_shrink_in_proportion_down_to_two_charac
 /// points, they share the row in proportion to them, still on one row inside it.
 #[test]
 fn where_even_the_floors_do_not_fit_the_tabs_stay_on_one_row() {
-    let names = calibration_tabs(Locale::Pseudo);
+    let names = crowded_tabs(Locale::Pseudo);
     let mut harness = tabbed(names.clone(), 240.0, Locale::Pseudo);
     harness.run();
     for name in &names {
@@ -963,10 +997,10 @@ fn where_even_the_floors_do_not_fit_the_tabs_stay_on_one_row() {
 
 #[test]
 fn a_cut_tab_says_its_whole_name_in_its_tooltip_and_to_screen_readers() {
-    let names = calibration_tabs(Locale::Uk);
+    let names = crowded_tabs(Locale::Uk);
     let mut harness = tabbed(names.clone(), 240.0, Locale::Uk);
     harness.run();
-    // Colourfulness, Brightness and Grey, after CAT, R, G and B.
+    // Барвистість, Яскравість and Сірий, after CAT, R, G and B.
     for name in &names[4..] {
         assert!(drawn_name(&harness, name).galley.elided, "{name} is whole");
         // The tab itself carries the whole name for screen readers.
@@ -992,7 +1026,7 @@ fn focused<State>(harness: &Harness<'_, State>) -> String {
 /// however narrow, Tab and Shift+Tab in order, Enter or Space choosing.
 #[test]
 fn the_keys_move_between_tabs_and_choose_one() {
-    let names = calibration_tabs(Locale::Uk);
+    let names = crowded_tabs(Locale::Uk);
     let mut harness = tabbed(names.clone(), 240.0, Locale::Uk);
     harness.run();
     harness.get_by_role_and_label(Role::Tab, &names[0]).focus();

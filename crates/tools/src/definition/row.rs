@@ -138,7 +138,8 @@ pub enum Row {
         start: LineStart,
         /// A text and a swatch the tool computes from its values
         /// ([`crate::ProcessingTool::readout`]), at the row's start in place of a label,
-        /// the swatch filling the row up to the end items.
+        /// the swatch a square before the text in a line of pickers and filling the row up
+        /// to the end items in any other.
         readout: Option<ReadoutDef>,
         end: &'static [End],
     },

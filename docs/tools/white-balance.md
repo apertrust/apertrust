@@ -6,7 +6,7 @@ Its header's tooltip says what it is for (`tool-white_balance-description`, [gui
 
 It is darktable's white balance module as its page has it, over the raw-stage `temperature` operation (raw 3, `docs/ports/temperature.md`; decision 27). Every raw runs the operation, so the tool adds none. It has no first step, and at its defaults it sets nothing and leaves the plan, the cache keys and the frame as they were.
 
-A change runs the raw stage and demosaic again (decision 12; `docs/engine.md`, Pipes). The light the photo is adapted for is Colour calibration's CAT tab's (`colour-calibration.md`), as in darktable's scene-referred workflow: at its default, From White balance, the light of the coefficients this tool applies, so a move here changes the photo, as in darktable's master.
+A change runs the raw stage and demosaic again (decision 12; `docs/engine.md`, Pipes). The light the photo is adapted for is Colour calibration's Adaptation tab's (`colour-calibration.md`), as in darktable's scene-referred workflow: at its default, From White balance, the light of the coefficients this tool applies, so a move here changes the photo, as in darktable's master.
 
 Its page is Apertrust's own over darktable's processing (decision 27; decision 131, its first kind): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. Three pieces are built over the reference release: Tint shown as −100·ln(tint), the painted tracks and As shot in Temperature's and Tint's tooltips. The rest follows the move of its processing from darktable's master, ahead of 5.8.0's tag, which makes White balance the place to set the light ([The page over darktable 5.8](#the-page-over-darktable-58)).
 
@@ -217,7 +217,7 @@ In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once
 - Light reads From Colour calibration.
 - Temperature, Tint and the coefficients keep their numbers, disabled, their tooltip "The light is set in Colour calibration. These values only prepare the raw for demosaic."
 - As shot, Custom and Calibration reference stay enabled; Auto, Pick an area…, the presets and ◎ are disabled.
-- Choosing Illuminant › From White balance in Colour calibration hands the light back. White balance never writes Colour calibration's illuminant.
+- Choosing Light › From White balance in Colour calibration hands the light back. White balance never writes Colour calibration's illuminant.
 
 **The doubled state** cannot be reached from the first view: every Light option and slider keeps `prepare_for_colour_calibration` on, as darktable 5.8 sets it when leaving Camera reference. Only unchecking Prepare for Colour calibration reaches it, and older edits, migrated from 5.6 and earlier with it off, render as saved.
 

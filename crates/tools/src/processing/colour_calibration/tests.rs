@@ -173,7 +173,7 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
 /// and `gui_init`), in its parameters' units: `docs/tools/colour-calibration.md`'s
 /// slider table.
 const DARKTABLE: [DarktableSlider; 26] = [
-    // The CAT tab. `temperature`, from params, `TEMP_MIN` to `TEMP_MAX`, its soft range
+    // darktable's CAT page. `temperature`, from params, `TEMP_MIN` to `TEMP_MAX`, its soft range
     // 3000 to 7000 K, no digits, stepping by 1 mired
     // (`dt_bauhaus_slider_set_step_reciprocal(…, 1e-6f)`, darktable's master).
     DarktableSlider::new("temperature", (1667.0, 25000.0), 0)

@@ -1008,7 +1008,7 @@ fn a_view_whose_tool_panics_is_left_out_and_refuses_its_coordinates() {
     remove(&path);
 }
 
-/// Colour calibration's CAT tab (decision 27): choosing daylight writes the light it
+/// Colour calibration's Adaptation tab (decision 27): choosing daylight writes the light it
 /// describes into `x` and `y`, kept, in the same change, rendered and saved once, and
 /// hue and chroma follow; the temperature it reads is the stored one.
 #[test]

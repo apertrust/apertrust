@@ -133,24 +133,14 @@ fn a_tool_s_section_at_the_largest_font_size() {
 }
 
 /// Colour calibration's section in Touch mode, 360 points wide as on a tablet, its type at
-/// 200%, photographed with its Adaptation and Illuminant rows: its seven tabs too wide for
-/// the line, each name keeping at least its first two characters and its padding, R, G and
-/// B whole.
+/// 200%, photographed with its Method and Light rows: its two tabs, Adaptation and Mixer,
+/// whole with their padding.
 #[test]
 fn colour_calibration_s_tabs_and_rows_at_the_largest_font_size() {
     let say = |id: &str| {
         apertrust_ui::Translator::new(Locale::EnGb).text(&format!("tool-colour_calibration-{id}"))
     };
-    let names = [
-        "adaptation",
-        "red",
-        "green",
-        "blue",
-        "colourfulness",
-        "brightness",
-        "black_and_white",
-    ]
-    .map(|tab| say(&format!("tab-{tab}")));
+    let names = ["adaptation", "mixer"].map(|tab| say(&format!("tab-{tab}")));
     let tab_names = names.clone();
     let mut harness = harness()
         .with_size(egui::vec2(384.0, 240.0))
@@ -212,10 +202,9 @@ fn colour_calibration_s_tabs_and_rows_at_the_largest_font_size() {
     for name in &names {
         let tab = harness.get_by_role_and_label(Role::Tab, name).rect();
         let (shown, drawn) = drawn(&harness, name);
-        let start: String = name.chars().take(2).collect();
-        // Never "…" alone: its first two characters at least, a single letter whole.
-        assert!(shown.starts_with(&start), "{name} shows {shown}");
-        // Its padding kept at each end, R, G and B's included.
+        // Whole, not cut to its first two characters.
+        assert_eq!(shown, *name, "{name} shows {shown}");
+        // Its padding kept at each end.
         assert!(
             drawn.left() >= tab.left() + xs - 0.01 && drawn.right() <= tab.right() - xs + 0.01,
             "{name} drawn over {drawn:?} in {tab:?}"

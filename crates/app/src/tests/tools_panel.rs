@@ -661,3 +661,61 @@ fn a_copy_draft_is_dropped_as_its_photo_leaves() {
     }
     assert_eq!(renames_sent(&mut harness), []);
 }
+
+/// Colour calibration through the app's frame, in the Tools panel as it draws it: two
+/// tabs, Adaptation and Mixer; on Mixer the six groups, closed at first; and Red opened, a
+/// slider of it writing its control as it did on darktable's own tab.
+#[test]
+fn colour_calibration_s_mixer_tab_holds_six_closed_groups_and_a_red_slider_writes() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("colour_calibration", true);
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Adaptation");
+    assert_eq!(harness.query_all_by_label("CAT").count(), 0);
+    harness.get_by_role_and_label(Role::ComboBox, "Method");
+    harness.get_by_role_and_label(Role::Tab, "Mixer").click();
+    harness.run();
+    harness.run();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ComboBox, "Method")
+            .is_none()
+    );
+    let groups = [
+        "Red",
+        "Green",
+        "Blue",
+        "Colourfulness",
+        "Brightness",
+        "Black & white",
+    ];
+    for group in groups {
+        let node = harness.get_by_role_and_label(Role::Button, group);
+        assert_eq!(
+            node.accesskit_node().data().is_expanded(),
+            Some(false),
+            "{group}"
+        );
+    }
+    harness.get_by_role_and_label(Role::Button, "Red").click();
+    harness.run();
+    harness.run();
+    let red = harness.get_by_role_and_label(Role::Button, "Red");
+    assert_eq!(red.accesskit_node().data().is_expanded(), Some(true));
+    let slider = harness.get_by_role_and_label(Role::Slider, "Red, from green");
+    slider.focus();
+    harness.run();
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    let written = harness.state().commands().into_iter().any(|command| {
+        matches!(
+            &command,
+            Command::SetControl { tool, control, .. }
+                if tool == "colour_calibration" && control == "red_from_green"
+        )
+    });
+    assert!(written, "{:?}", harness.state().commands());
+}
