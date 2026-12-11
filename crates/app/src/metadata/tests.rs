@@ -1876,6 +1876,30 @@ fn view_only_photos_among_the_selected_warn_and_select_only_the_editable() {
     assert!(!harness.get_by_label("Title").accesskit_node().is_disabled());
 }
 
+/// Twelve photos of a camera card, which the session never writes (decision 85): the tool
+/// counts every one view-only, so their fields rest and say why, though their listed edits
+/// are as any other's.
+#[test]
+fn the_photos_of_a_camera_card_are_view_only_among_the_selected() {
+    let mut harness = twelve_drawn();
+    let card = |state: &mut Scene| {
+        if let Folder::Open(listing) = &mut state.mirror.folder.folder {
+            listing.card = Some("EOS_DIGITAL".to_owned());
+        }
+    };
+    assert!(view_only(&harness.state().mirror, &twelve_paths()).is_empty());
+    card(harness.state_mut());
+    harness.run();
+    assert_eq!(
+        view_only(&harness.state().mirror, &twelve_paths()),
+        twelve_paths()
+    );
+    let Scene { tool, mirror, .. } = harness.state_mut();
+    assert_eq!(tool.clear_command(mirror), None);
+    harness.run();
+    assert!(harness.get_by_label("Title").accesskit_node().is_disabled());
+}
+
 /// Clear Metadata Fields on 12 Photos… asks first, then clears every field of the IPTC
 /// groups some photo holds, Notes kept.
 #[test]

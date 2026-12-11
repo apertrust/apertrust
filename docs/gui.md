@@ -4171,6 +4171,7 @@ Eleven collapsible groups, after EXIF's directories and IPTC Core's panels, each
 | Every selected photo view-only, the active one alone among them | Every field disabled, the copy's name among them, its tooltip saying why; the facts as usual |
 | Some selected photos view-only | A warning button on Content's title row, "3 of 12 photos are view-only and keep their fields", its menu Select Only Editable Photos; writes skip them, the notice counting what was written |
 | The active photo on a camera card (decision 85), with one photo selected | Every field disabled, as for any view-only photo, its tooltip the caption's view-only words naming the card: "EOS_DIGITAL is a camera card: shown for viewing only. To work on these photos, import them."; the facts as usual |
+| Several photos selected on a camera card (decision 85), none open | Every selected photo counted view-only, as listed: every field disabled with the all-view-only reason, Clear Metadata Fields… disabled, and the rating's actions at rest, which the batch would only skip and name |
 
 #### Presets and Rows Shown
 

@@ -938,6 +938,8 @@ const LABELS: [&str; 5] = ["red", "yellow", "green", "blue", "purple"];
 enum Lookup<'a> {
     Folder {
         folder: Option<PathBuf>,
+        /// Whether the folder is a camera card, whose photos are all view-only.
+        card: bool,
         names: HashMap<&'a std::ffi::OsStr, &'a Listed>,
     },
     Alone(HashMap<&'a Path, &'a Listed>),
@@ -950,6 +952,7 @@ impl<'a> Lookup<'a> {
         match &folder.folder {
             crate::folder::Folder::Open(listing) => Lookup::Folder {
                 folder: std::path::absolute(&listing.path).ok(),
+                card: listing.card.is_some(),
                 names: (photos.iter())
                     .map(|photo| (std::ffi::OsStr::new(photo.name.as_str()), photo))
                     .collect(),
@@ -965,7 +968,7 @@ impl<'a> Lookup<'a> {
     /// The photo at `path`, where the listing holds it.
     fn photo(&self, path: &Path) -> Option<&'a Listed> {
         match self {
-            Lookup::Folder { folder, names } => {
+            Lookup::Folder { folder, names, .. } => {
                 let parent = std::path::absolute(path.parent()?).ok();
                 (parent.is_some() && parent == *folder)
                     .then(|| names.get(path.file_name()?).copied())
@@ -975,6 +978,12 @@ impl<'a> Lookup<'a> {
         }
     }
 
+    /// Whether the photos the listing holds are on a camera card, opened for viewing only
+    /// (decision 85).
+    fn on_card(&self) -> bool {
+        matches!(self, Lookup::Folder { card: true, .. })
+    }
+
     /// The rating of the photo at `path`, where the listing holds it.
     fn rating(&self, path: &Path) -> Option<Rating> {
         self.photo(path).map(|photo| photo.rating)
@@ -982,8 +991,8 @@ impl<'a> Lookup<'a> {
 }
 
 /// Those of `photos` whose edit opens for viewing only, a newer Apertrust's or one whose
-/// sidecar cannot be read, as the listing holds them, the open photo's as it opened: the
-/// fields of several photos skip them (decision 110).
+/// sidecar cannot be read, or which are on a camera card, as the listing holds them, the
+/// open photo's as it opened: the fields of several photos skip them (decision 110).
 pub(crate) fn view_only(mirror: &Mirror, photos: &[PathBuf]) -> Vec<PathBuf> {
     let lookup = Lookup::of(mirror);
     let open = match &mirror.photo {
@@ -994,10 +1003,11 @@ pub(crate) fn view_only(mirror: &Mirror, photos: &[PathBuf]) -> Vec<PathBuf> {
         .filter(|path| match open.filter(|open| open.path == **path) {
             Some(open) => open.view_only.is_some(),
             None => lookup.photo(path).is_some_and(|photo| {
-                matches!(
-                    photo.edit,
-                    EditState::ViewOnly(_) | EditState::Unreadable(_)
-                )
+                lookup.on_card()
+                    || matches!(
+                        photo.edit,
+                        EditState::ViewOnly(_) | EditState::Unreadable(_)
+                    )
             }),
         })
         .cloned()
