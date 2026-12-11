@@ -790,6 +790,7 @@ pub(super) fn slider_row(
         .name(&full)
         .promise(&promise)
         .step(widen(shown.step))
+        .step_reciprocal(slider.step_reciprocal.map_or(0.0, widen))
         .decimals(usize::from(slider.decimals))
         .mark(mark(shown.mark))
         .track(track(

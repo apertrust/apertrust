@@ -477,7 +477,10 @@ static CAT_TAB: [Row; 5] = [
                 control: "illuminant",
                 is: &["d", "planckian"],
                 rows: &[Row::Slider(
-                    Slider::new("temperature").decimals(0).soft(3000.0, 7000.0),
+                    Slider::new("temperature")
+                        .decimals(0)
+                        .soft(3000.0, 7000.0)
+                        .mired_steps(),
                 )],
             },
             Row::When {

@@ -154,6 +154,11 @@ pub struct Slider {
     /// `tool-<tool>-control-<control>-default-note` ([`crate::messages::default_note`]),
     /// `$value` the default written as the row writes its value, unit included.
     pub default_noted: bool,
+    /// darktable's reciprocal step (`dt_bauhaus_slider_set_step_reciprocal`, darktable's
+    /// master): a key's step moves `1 / value` by this much, in place of the control's
+    /// step, as a temperature in kelvin steps by 1 mired with 1e-6. `None`, as darktable
+    /// sets none: the control's step.
+    pub step_reciprocal: Option<f32>,
 }
 
 impl Slider {
@@ -171,6 +176,7 @@ impl Slider {
             turned: false,
             curve: Curve::Linear,
             default_noted: false,
+            step_reciprocal: None,
         }
     }
 
@@ -226,6 +232,13 @@ impl Slider {
     /// The tooltip ends with the photo's default ([`Self::default_noted`]).
     pub const fn noting_default(mut self) -> Self {
         self.default_noted = true;
+        self
+    }
+
+    /// A temperature in kelvin stepping by 1 mired, darktable master's
+    /// `dt_bauhaus_slider_set_step_reciprocal(…, 1e-6f)` ([`Self::step_reciprocal`]).
+    pub const fn mired_steps(mut self) -> Self {
+        self.step_reciprocal = Some(1e-6);
         self
     }
 }

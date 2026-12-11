@@ -1340,6 +1340,9 @@ pub struct DarktableSlider {
     /// Its curve along the track: `dt_bauhaus_slider_set_log_curve`'s, or the module's own
     /// that `dt_bauhaus_slider_set_curve` gives; linear where `gui_init` sets none.
     pub curve: Curve,
+    /// What `dt_bauhaus_slider_set_step_reciprocal` gives (darktable's master), a key's
+    /// step in `1 / value`, or `None` where `gui_init` sets none.
+    pub step_reciprocal: Option<f32>,
 }
 
 impl DarktableSlider {
@@ -1354,6 +1357,7 @@ impl DarktableSlider {
             digits,
             own_step: None,
             curve: Curve::Linear,
+            step_reciprocal: None,
         }
     }
 
@@ -1377,6 +1381,13 @@ impl DarktableSlider {
 
     pub const fn curve(mut self, curve: Curve) -> Self {
         self.curve = curve;
+        self
+    }
+
+    /// A temperature in kelvin stepping by 1 mired,
+    /// `dt_bauhaus_slider_set_step_reciprocal(…, 1e-6f)`.
+    pub const fn mired_steps(mut self) -> Self {
+        self.step_reciprocal = Some(1e-6);
         self
     }
 
@@ -1417,7 +1428,7 @@ impl DarktableSlider {
 /// How a tool's sliders differ from darktable's while its controls hold `values`, a
 /// line each: every slider row and every number setting against its row of
 /// `darktable`, by id, in the units shown: the range a value may hold, what the track
-/// spans at rest, the decimals, the key step and the track's curve; then each of darktable's sliders that no
+/// spans at rest, the decimals, the key step, its reciprocal step and the track's curve; then each of darktable's sliders that no
 /// row shows. A control's range, track and step are the tool's for `values`
 /// ([`ProcessingTool::range`], decision 30), the tool's defaults for every tool's own test,
 /// and other values where its range moves, as AgX's pivot's does with the input range.
@@ -1432,7 +1443,7 @@ pub fn slider_differences(
     let mut differences = Vec::new();
     let mut shown = Vec::new();
     for row in definition.rows() {
-        let (id, range, step, decimals, soft, curve) = match *row {
+        let (id, range, step, decimals, soft, curve, step_reciprocal) = match *row {
             Row::Slider(slider) => {
                 let id = slider.control;
                 // A row's own soft range stands while the tool's range is the
@@ -1448,6 +1459,7 @@ pub fn slider_differences(
                         slider.decimals,
                         soft,
                         slider.curve,
+                        slider.step_reciprocal,
                     )
                 } else {
                     let (range, step) = match definition.control(id).map(|c| c.kind) {
@@ -1460,7 +1472,15 @@ pub fn slider_differences(
                             None => continue,
                         },
                     };
-                    (id, range, step, slider.decimals, slider.soft, slider.curve)
+                    (
+                        id,
+                        range,
+                        step,
+                        slider.decimals,
+                        slider.soft,
+                        slider.curve,
+                        slider.step_reciprocal,
+                    )
                 }
             }
             Row::Setting(SettingRow {
@@ -1468,7 +1488,7 @@ pub fn slider_differences(
                 kind: ControlKind::Number { min, max, step, .. },
                 decimals,
                 ..
-            }) => (id, (min, max), step, decimals, None, Curve::Linear),
+            }) => (id, (min, max), step, decimals, None, Curve::Linear, None),
             _ => continue,
         };
         shown.push(id);
@@ -1502,6 +1522,12 @@ pub fn slider_differences(
             differences.push(format!(
                 "{id}: steps by {step}, darktable's {}",
                 theirs.step()
+            ));
+        }
+        if step_reciprocal != theirs.step_reciprocal {
+            differences.push(format!(
+                "{id}: its reciprocal step is {step_reciprocal:?}, darktable's {:?}",
+                theirs.step_reciprocal
             ));
         }
         if curve != theirs.curve {

@@ -76,6 +76,7 @@ const SLIDER: Slider = Slider {
     turned: false,
     default_noted: false,
     curve: Curve::Linear,
+    step_reciprocal: None,
 };
 
 const COMPUTED: Computed = Computed {

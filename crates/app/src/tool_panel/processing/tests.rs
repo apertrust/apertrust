@@ -226,6 +226,44 @@ fn a_key_step_finer_than_the_row_shows_moves_by_its_last_decimal() {
     assert_eq!(shown_as(9.0, 2, -4.0, 4.0), 4.0);
 }
 
+#[test]
+fn a_key_steps_colour_calibration_s_temperature_by_1_mired() {
+    // darktable master's `dt_bauhaus_slider_set_step_reciprocal(g->temperature, 1e-6f)`:
+    // from 5000 K, 1 / 5000 − 1e-6 is 5025.13 K, then 5025 rounded to the row's whole
+    // kelvin; a step of 1 K would send 5001.
+    let mut state = untouched(&ColourCalibration);
+    let d = ColourCalibration
+        .definition()
+        .control("illuminant")
+        .unwrap()
+        .parse("d")
+        .unwrap();
+    set(&mut state, "illuminant", d, None);
+    set(
+        &mut state,
+        "temperature",
+        ControlValue::Number(5000.0),
+        None,
+    );
+    let mut harness = panel(&ColourCalibration, state);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Slider, "Illuminant temperature")
+        .focus();
+    harness.run();
+    harness.key_press(Key::ArrowRight);
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Set {
+            tool: "channelmixerrgb",
+            control: "temperature",
+            value: ControlValue::Number(5025.0),
+            done: true,
+        }]
+    );
+}
+
 /// A run of notches over a tool's slider, Ctrl with the wheel while it scrolls the Tools
 /// panel, is completed changes of one control, as its keys' are, which the session's
 /// history merges into one step (decision 78; the engine's

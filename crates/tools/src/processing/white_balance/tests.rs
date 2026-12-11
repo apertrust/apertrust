@@ -166,8 +166,9 @@ fn its_defaults_are_the_operation_s_on_every_photo() {
 /// table.
 const DARKTABLE: [DarktableSlider; 5] = [
     // `scale_k`: `dt_bauhaus_slider_new_with_range_and_feedback(…, 1901, 25000, 0,
-    // 5000, 0, …)`, formatted " K".
-    DarktableSlider::new("temperature", (1901.0, 25000.0), 0),
+    // 5000, 0, …)`, formatted " K", stepping by 1 mired
+    // (`dt_bauhaus_slider_set_step_reciprocal(…, 1e-6f)`, darktable's master).
+    DarktableSlider::new("temperature", (1901.0, 25000.0), 0).mired_steps(),
     // `scale_tint`, 0.135 to 2.326 with three digits, shown on Apertrust's page as
     // `−100·ln(tint)` (decision 131, a darktable tool with a page of its own): −84 to +200,
     // a whole number, stepping by 1.
