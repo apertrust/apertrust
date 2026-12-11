@@ -513,7 +513,7 @@ The operation renders darktable's curve, its ripple at zero bands included (deci
 
 ## Tool binding notes
 
-**In the first pass** (decision 2) the tone equalizer is darktable's module, Tone equalizer. Its three tabs are darktable's, Simple, Advanced and Masking, ordinary content tabs with no Advanced controls toggle (decision 29):
+**In the first pass** (decision 2) the tone equalizer is darktable's module, Tone equalizer. Its three tabs are darktable's, Simple, Advanced and Masking, ordinary content tabs with no Advanced controls toggle (decision 29), until its page of Apertrust's own, Tones and Zones, planned, replaces them (decision 137; `docs/tools/tone-equalizer.md`, The page as redesigned):
 
 - the nine bands on Simple;
 - curve smoothing and mask exposure and contrast compensation on Advanced;

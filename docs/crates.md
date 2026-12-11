@@ -1918,7 +1918,7 @@ darktable's color calibration with every tab, owning every `channelmixerrgb` par
 
 #### Tone equalizer
 
-- Its Simple, Advanced and Masking tabs with every `gui_init` control in darktable's order, each one `toneequal` parameter as darktable's slider shows it, with darktable's soft ranges.
+- Its Simple, Advanced and Masking tabs with every `gui_init` control in darktable's order, each one `toneequal` parameter as darktable's slider shows it, with darktable's soft ranges. Planned: its page as redesigned, two tabs, Tones and Zones, its ids the new labels' (decision 137; `docs/tools/tone-equalizer.md`).
 - Curve smoothing is its σ as `s`, with σ = √2^(1 + s).
 - Preserve details lists the two guided filters, drawn disabled; the filter's rows follow it (`Row::When`). Mask contrast compensation, on the Advanced tab, follows it too, shown only with EIGF or the guided filters.
 - Display exposure mask, under every tab, is a `Row::Setting` drawn disabled.

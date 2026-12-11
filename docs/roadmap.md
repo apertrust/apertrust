@@ -198,6 +198,13 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. The reference: Picker target's Reference, kept across photos, with its own picker.
   - [x] 5. The two warnings.
   - [x] 6. Checked against the wireframe's board in every variant.
+- [ ] The Tone equalizer's page as redesigned, Tones and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page-as-redesigned)), one pull request each:
+  - [x] 1. The decision and the docs.
+  - [ ] 2. The page: Tones and Zones, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the Tones tab its first user.
+  - [ ] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the Tones graph and the Zones strip with the warnings.
+  - [ ] 4. Fit zones, the `Compute` end item over that readout.
+  - [ ] 5. Show zones, the `View` end item and the Viewer's view of the zones.
+  - [ ] 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes (decision 124).
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.
