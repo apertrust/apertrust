@@ -23,10 +23,13 @@
 //! histogram, which the engine counts on the GPU and hands over in the image context
 //! (decision 87).
 
+use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
     ParamValues, Prepared, Provenance, Schema, Slot, Stage, Value,
 };
+
+mod darktable;
 
 /// The id of what [`Operation::computed`] gives: the exposure automatic mode applies,
 /// darktable's "computed EC".
@@ -191,6 +194,14 @@ impl Operation for Exposure {
             }
         }
         values
+    }
+
+    /// darktable's parameters at versions 2 to 7, migrated as its `legacy_params` does.
+    fn darktable_params(
+        &self,
+        params: &DarktableParams,
+    ) -> Result<ParamValues, DarktableParamsError> {
+        darktable::params(params)
     }
 
     /// Automatic mode meters the raw's histogram.

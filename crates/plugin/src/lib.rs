@@ -58,6 +58,7 @@
 //! - `<operation>_forward_diff`, forward mode: reads a direction in parameter space and
 //!   writes the output's directional derivative (RGB). It checks the reverse mode.
 
+pub mod darktable;
 mod image;
 mod manifest;
 mod operation;

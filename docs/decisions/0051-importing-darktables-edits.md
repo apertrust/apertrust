@@ -8,7 +8,7 @@ Most others use one or two modules Apertrust cannot yet take: one not ported, a 
 
 ## Decision
 
-**Apertrust imports darktable's edits now, one edit at a time, as much of each as it can.** Each module instance an edit has on is either imported into its tool or left out with its reason, and the rest of the edit imports. Only a history that cannot be read at all imports nothing. The share of each edit that imports grows with each port. Each step is one pull request ([roadmap](../roadmap.md#importing-darktables-edits)). Built: the ratings, labels and metadata fields below. The rest is planned.
+**Apertrust imports darktable's edits now, one edit at a time, as much of each as it can.** Each module instance an edit has on is either imported into its tool or left out with its reason, and the rest of the edit imports. Only a history that cannot be read at all imports nothing. The share of each edit that imports grows with each port. Each step is one pull request ([roadmap](../roadmap.md#importing-darktables-edits)). Built: the ratings, labels and metadata fields below, and the decoders' interface with Exposure's decoder. The rest is planned.
 
 ### What is imported
 

@@ -17,38 +17,92 @@
 //! darktable's `exposure` parameters, as the golden cases' sidecars store them, as the
 //! inputs of Apertrust's kernel or plan.
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Result, ensure};
+use apertrust_operations::exposure::Exposure;
+use apertrust_plugin::darktable::DarktableParams;
+use apertrust_plugin::{Operation, ParamValues};
 
-use super::{KernelInputs, words};
+use super::KernelInputs;
 use crate::xmp::module_params;
 
-/// darktable `dt_iop_exposure_params_t`, versions 5 and 6: mode (i32), black, exposure,
-/// deflicker percentile and target level (f32), then in version 6 a flag to compensate
-/// the camera's exposure bias (i32).
-pub(super) fn exposure(xmp: &str) -> Result<KernelInputs> {
+/// The schema's values of the sidecar's exposure, read through the operation's decoder of
+/// darktable's parameters, at any version darktable reads (decision 51).
+fn exposure_values(xmp: &str) -> Result<ParamValues> {
     let params = module_params(xmp, "exposure")?;
-    let expected = match params.version {
-        5 => 20,
-        6 => 24,
-        v => bail!("exposure params version {v} is not supported"),
-    };
+    Ok(Exposure.darktable_params(&DarktableParams {
+        version: params.version,
+        bytes: params.bytes,
+    })?)
+}
+
+/// The kernel's black and exposure, in manual mode with neither compensation: the kernel
+/// runs alone, with no raw's histogram or camera to compute either from.
+pub(super) fn exposure(xmp: &str) -> Result<KernelInputs> {
+    let values = exposure_values(xmp)?;
     ensure!(
-        params.bytes.len() == expected,
-        "exposure v{} params are {} bytes, expected {expected}",
-        params.version,
-        params.bytes.len()
+        values.choice("mode") == 0,
+        "exposure's automatic mode needs the raw's histogram, which the case's kernel has not"
     );
-    let word = words(&params.bytes);
     ensure!(
-        i32::from_le_bytes(word[0]) == 0,
-        "exposure deflicker mode is not ported"
+        !values.flag("compensate_exposure_bias"),
+        "exposure bias compensation needs the camera's EXIF data, which the case's kernel has not"
     );
-    if params.version == 6 && i32::from_le_bytes(word[5]) != 0 {
-        bail!("exposure bias compensation needs EXIF data and is not ported");
-    }
+    ensure!(
+        !values.flag("compensate_hilite_pres"),
+        "highlight preservation compensation needs the camera's maker notes, which the case's \
+         kernel has not"
+    );
     // Kernel order: black, exposure.
     Ok(KernelInputs {
-        params: [word[1], word[2]].concat(),
+        params: [values.float("black"), values.float("exposure")]
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect(),
         tables: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cases::CASES;
+    use crate::ports::kernel_inputs;
+
+    /// The black and the exposure each exposure case renders: test 0001's +1 EV and black
+    /// 0, stored at version 5.
+    const RENDERED: &[(&str, [f32; 2])] = &[("exposure", [0.0, 1.0])];
+
+    #[test]
+    fn every_exposure_case_reads_through_the_decoder_as_it_renders() {
+        let cases: Vec<_> = CASES
+            .iter()
+            .filter(|case| case.operation == "exposure")
+            .collect();
+        assert_eq!(cases.len(), RENDERED.len());
+        for case in cases {
+            let (_, rendered) = RENDERED
+                .iter()
+                .find(|(name, _)| *name == case.name)
+                .unwrap_or_else(|| panic!("{} renders no listed parameters", case.name));
+            let inputs = kernel_inputs(case).unwrap().unwrap();
+            let expected: Vec<u8> = rendered.iter().flat_map(|v| v.to_le_bytes()).collect();
+            assert_eq!(inputs.params, expected, "{}", case.name);
+            assert!(inputs.tables.is_empty(), "{}", case.name);
+        }
+    }
+
+    /// Every case's sidecar with exposure on holds a version the decoder reads, whatever
+    /// the module under test: darktable's integration tests store versions 5 to 7.
+    #[test]
+    fn every_case_s_exposure_decodes() {
+        let mut decoded = 0;
+        for case in CASES {
+            if module_params(case.xmp, "exposure").is_err() {
+                continue;
+            }
+            exposure_values(case.xmp).unwrap_or_else(|error| panic!("{}: {error}", case.name));
+            decoded += 1;
+        }
+        assert!(decoded > 0);
+    }
 }

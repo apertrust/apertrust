@@ -19,6 +19,7 @@
 use apertrust_base::wire::Id;
 use serde::{Deserialize, Serialize};
 
+use crate::darktable::{DarktableParams, DarktableParamsError};
 use crate::{
     AppliedWhiteBalance, Extent, ImageContext, ImageDesc, Kernel, Manifest, OutputProfile,
     ParamValues, Schema,
@@ -38,6 +39,20 @@ pub trait Operation: Send + Sync {
     /// balance or its CFA do.
     fn defaults(&self, _image: &ImageContext) -> ParamValues {
         self.schema().defaults()
+    }
+
+    /// The schema's values of darktable's parameters for the module the operation ports,
+    /// at any version darktable can store, migrated through darktable's `legacy_params`
+    /// chain as darktable would (decision 51). Each operation decodes them in its crate's
+    /// `src/darktable.rs`; the default, for an operation without a decoder, refuses with
+    /// [`DarktableParamsError::NoDecoder`].
+    fn darktable_params(
+        &self,
+        _params: &DarktableParams,
+    ) -> Result<ParamValues, DarktableParamsError> {
+        Err(DarktableParamsError::NoDecoder {
+            operation: self.manifest().id,
+        })
     }
 
     /// Turns parameter values into the passes to dispatch on `input`, with their
