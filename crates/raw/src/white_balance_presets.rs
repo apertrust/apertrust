@@ -24,7 +24,8 @@ use std::time::Instant;
 
 use serde::Deserialize;
 
-/// darktable's file at the reference release, byte for byte (`data/README.md`).
+/// darktable's file at the master commit White balance follows (decision 27), byte for
+/// byte (`data/README.md`).
 const FILE: &str = include_str!("../../../data/wb_presets.json");
 
 /// The newest version of the file darktable's reader takes, its `DT_WB_PRESETS_VERSION`.

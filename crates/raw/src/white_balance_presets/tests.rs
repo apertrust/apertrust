@@ -36,18 +36,18 @@ fn names(presets: &[WhiteBalancePreset]) -> Vec<&str> {
     names
 }
 
-/// The file is darktable's at the reference release, unchanged (decision 45): a later
-/// release's file is a deliberate change.
+/// The file is darktable's at the commit White balance's processing follows (decision 27),
+/// unchanged (decision 45): another commit's file is a deliberate change.
 #[test]
-fn the_file_is_darktables_at_the_reference_release() {
-    assert_eq!(FILE.len(), 4_569_039);
+fn the_file_is_darktables_at_the_master_commit() {
+    assert_eq!(FILE.len(), 4_582_230);
     let digest: String = Sha256::digest(FILE.as_bytes())
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
     assert_eq!(
         digest,
-        "10df2f7c469832b7d00417c321bcf6df1eda6a9d339ad6494da7f7f48d86702d"
+        "e869cc4369bb7f6d16f9bb7a66f91085395e57272dcb35aa6190e59df7cf9681"
     );
 }
 
@@ -56,7 +56,7 @@ fn the_file_is_darktables_at_the_reference_release() {
 #[test]
 fn the_whole_file_is_read() {
     let models = models();
-    assert_eq!(models.len(), 485);
+    assert_eq!(models.len(), 486);
     assert_eq!(models.len(), FILE.matches("\"model\":").count());
     let makers: Vec<&str> = models.iter().fold(Vec::new(), |mut makers, model| {
         if makers.last() != Some(&model.make.as_str()) {
@@ -68,7 +68,7 @@ fn the_whole_file_is_read() {
     assert_eq!(makers.len(), FILE.matches("\"maker\":").count());
     let entries: Vec<&WhiteBalancePreset> =
         models.iter().flat_map(|model| &model.presets).collect();
-    assert_eq!(entries.len(), 20_284);
+    assert_eq!(entries.len(), 20_345);
     assert_eq!(entries.len(), FILE.matches("\"channels\":").count());
     let every: BTreeSet<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
     assert_eq!(every.len(), 90);
@@ -262,8 +262,8 @@ fn every_corpus_camera_the_file_lists_is_found() {
 /// Over rawler's whole camera list, by the names it decodes a camera to: its clean make,
 /// the alias's clean name and the camera's clean model. Four aliases the file lists as
 /// cameras of their own are found by the alias, and rawler's names, spelled as darktable
-/// spells them (`docs/plugins.md`, The camera's names), reach 450 of the file's 485
-/// models, rawler knowing none of the other 35.
+/// spells them (`docs/plugins.md`, The camera's names), reach 450 of the file's 486
+/// models, rawler knowing none of the other 36.
 #[test]
 fn rawler_s_cameras_are_found_by_their_names() {
     let cameras: toml::Table = rawler::decoders::CAMERAS_TOML.parse().unwrap();
