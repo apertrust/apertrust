@@ -117,9 +117,17 @@ fn edit_of(set: &[(&str, ControlValue)]) -> Edit {
     edit
 }
 
+/// `image` as the session hands it to Colour calibration over `edit`: with what White
+/// balance applies (decision 27).
+fn handed(edit: &Edit, image: &ImageContext) -> ImageContext {
+    apertrust_engine::session::for_tool(&ColourCalibration, edit, TOOLS, OPERATIONS, image)
+        .into_owned()
+}
+
 /// `control` set to `value` on `image` as the session sets it: with its follow writes
 /// (decision 27).
 fn set_following(edit: &mut Edit, control: &str, value: ControlValue, image: &ImageContext) {
+    let image = &handed(edit, image);
     let before = edit.clone();
     edit.set_control(&ColourCalibration, control, value, image)
         .unwrap();
@@ -353,6 +361,7 @@ fn light_moves() -> Vec<Vec<(&'static str, ControlValue)>> {
 /// `control` reset on `image` as the session resets it: to its default, with its follow
 /// writes (decision 27).
 fn reset_following(edit: &mut Edit, control: &str, image: &ImageContext) {
+    let image = &handed(edit, image);
     let before = edit.clone();
     edit.reset_control(&ColourCalibration, control).unwrap();
     let set = edit::written(&ColourCalibration, control);
@@ -633,18 +642,18 @@ enum Widget {
     HueChroma,
 }
 
-/// darktable's `find_illuminant_xy_from_as_shot_coeffs` at the camera's reference, with no
-/// correction, where the raw stage leaves the image.
+/// darktable's `find_illuminant_xy_from_as_shot_coeffs` with `_get_d65_correction_ratios`,
+/// on what White balance applied, the image context's, as the operation resolves it.
 fn camera(image: &ImageContext) -> Option<[f32; 2]> {
-    let camera = image.camera.as_ref()?;
-    let wb = camera.white_balance.as_deref()?;
-    illuminants::camera_illuminant_xy(&camera.xyz_to_camera?, [wb[0], wb[1], wb[2]])
+    channelmixerrgb::camera_white(image)?.illuminant_xy()
 }
 
-/// darktable's `_illuminant_xy_from_wb_or_D50` at White balance's defaults, As shot with
-/// the late correction: the camera's light, or D50.
+/// darktable's `_illuminant_xy_from_wb_or_D50`, on what White balance applied, the image
+/// context's, as the operation resolves it: White balance's light, or D50.
 fn from_white_balance(image: &ImageContext) -> [f32; 2] {
-    camera(image).unwrap_or(illuminants::D50_XY)
+    channelmixerrgb::camera_white(image)
+        .and_then(|camera| camera.white_balance_xy())
+        .unwrap_or(illuminants::D50_XY)
 }
 
 /// The light darktable's `gui_changed` takes for as shot in camera or from White balance,
@@ -730,6 +739,9 @@ fn gui_changed(p: &mut Light, w: Widget, image: &ImageContext) {
 #[test]
 fn c6_follow_writes_are_darktable_s_gui_changed() {
     let image = raw_context(8, 8, 0.0);
+    // What darktable's `gui_changed` reads White balance's light from, `dt_dev_get_gui_wb`:
+    // White balance's defaults, which no Colour calibration edit changes.
+    let gui = handed(&Edit::default(), &image);
     let defaults = Light::of(&ColourCalibration.defaults(&image));
     let ours = |edit: &Edit| Light::of(&every(edit, &image));
     let mut transitions = 0;
@@ -744,7 +756,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
                     ILLUMINANT_VALUES[ILLUMINANTS.iter().position(|&o| o == option).unwrap()];
                 let previous = std::mem::replace(&mut theirs.illuminant, chosen);
                 if previous != chosen {
-                    gui_changed(&mut theirs, Widget::Illuminant { previous }, &image);
+                    gui_changed(&mut theirs, Widget::Illuminant { previous }, &gui);
                 }
                 assert_eq!(ours(&edit), theirs, "{from} then {to}, at {option}");
             }
@@ -779,7 +791,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
             (_, ControlValue::Number(t)) => theirs.temperature = *t,
             other => panic!("{other:?}"),
         }
-        gui_changed(&mut theirs, widget, &image);
+        gui_changed(&mut theirs, widget, &gui);
         assert_eq!(ours(&edit), theirs, "{control} on {mode}");
     }
 
@@ -813,7 +825,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
         let mut theirs = ours(&before);
         let now = ours(&edit);
         (theirs.x, theirs.y) = (now.x, now.y);
-        gui_changed(&mut theirs, Widget::HueChroma, &image);
+        gui_changed(&mut theirs, Widget::HueChroma, &gui);
         assert_eq!(now, theirs, "{coordinate} {value}");
     }
     let far = ours(&edit);
@@ -836,13 +848,13 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
         } else {
             theirs.y = value;
         }
-        gui_changed(&mut theirs, Widget::HueChroma, &image);
+        gui_changed(&mut theirs, Widget::HueChroma, &gui);
         assert_eq!(ours(&script), theirs, "{control}");
     }
     set_following(&mut script, "illuminant", illuminant("custom"), &image);
     theirs.illuminant = Illuminant::Custom;
     let previous = Illuminant::D;
-    gui_changed(&mut theirs, Widget::Illuminant { previous }, &image);
+    gui_changed(&mut theirs, Widget::Illuminant { previous }, &gui);
     assert_eq!(ours(&script), theirs);
     assert_eq!(theirs.temperature, 1667.0);
 
@@ -858,7 +870,7 @@ fn c6_follow_writes_are_darktable_s_gui_changed() {
     );
     let shot = ours(&edit);
     assert_eq!(shot.adaptation, Adaptation::Cat16);
-    assert_eq!(Some([shot.x, shot.y]), camera(&image));
+    assert_eq!(Some([shot.x, shot.y]), camera(&gui));
     let mut left = edit.clone();
     set_following(&mut left, "illuminant", illuminant("custom"), &image);
     assert_eq!([ours(&left).x, ours(&left).y], [shot.x, shot.y]);

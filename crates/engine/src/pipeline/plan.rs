@@ -911,13 +911,7 @@ fn planned(
     hold: Option<Hold>,
 ) -> Result<Plan, PlanError> {
     let hold = hold.filter(|_| matches!(pipe, Pipe::Viewport { .. } | Pipe::Detail { .. }));
-    let mut ordered: Vec<&Instance> = instances.iter().collect();
-    ordered.sort_by(|a, b| {
-        a.operation
-            .manifest()
-            .slot
-            .pipeline_order(&b.operation.manifest().slot)
-    });
+    let mut ordered = in_pipeline_order(instances);
     // What White balance applied, from every instance, those of the raw stage a detail
     // leaves out too, as darktable's pipe keeps it (decision 27).
     let applied_white_balance = applied_white_balance(&ordered, image)?;
@@ -1173,6 +1167,27 @@ fn output_profile(
     Ok(profile)
 }
 
+/// `instances` in pipeline order.
+fn in_pipeline_order<'b, 'a>(instances: &'b [Instance<'a>]) -> Vec<&'b Instance<'a>> {
+    let mut ordered: Vec<&Instance> = instances.iter().collect();
+    ordered.sort_by(|a, b| {
+        a.operation
+            .manifest()
+            .slot
+            .pipeline_order(&b.operation.manifest().slot)
+    });
+    ordered
+}
+
+/// What White balance applies in `instances`, as a plan of them finds it
+/// ([`applied_white_balance`]): what the session hands the tools (decision 27).
+pub(crate) fn applied_white_balance_in(
+    instances: &[Instance],
+    image: &ImageContext,
+) -> Result<AppliedWhiteBalance, PlanError> {
+    applied_white_balance(&in_pipeline_order(instances), image)
+}
+
 /// What White balance applied (decision 27), darktable's `pipe->wb`: the last answer of
 /// the instances in pipeline order, each asked with its parameters, temperature's; where
 /// none answers the context's own, neutral for a photo's and its whole plan's for a part
@@ -1258,8 +1273,8 @@ pub(crate) fn geometries_from(
 
 /// An instance's parameters over its defaults for the image. The defaults never see the
 /// pipe's output profile (decision 26) or what White balance applied (decision 27), which
-/// are `prepare`'s alone, so they are the same when the planner asks for either and when
-/// it prepares the instance.
+/// `prepare` reads, and the tools the second, never the defaults, so they are the same
+/// when the planner asks for either and when it prepares the instance.
 pub(super) fn resolve(instance: &Instance, image: &ImageContext) -> Result<ParamValues, PlanError> {
     let operation = instance.operation;
     let image = ImageContext {

@@ -274,12 +274,15 @@ pub struct ImageContext {
     /// and `geometry` never read it.
     #[serde(default)]
     pub stage: Option<[u32; 2]>,
-    /// What White balance applied, for `prepare` alone: darktable's `pipe->wb`, which
+    /// What White balance applied, for `prepare`: darktable's `pipe->wb`, which
     /// temperature's `commit_params` sets for the whole pipe and the operations after it
     /// read, past colorin too (decisions 21 and 27). The planner asks every instance
     /// ([`Operation::applied_white_balance`](crate::Operation::applied_white_balance))
     /// before any `prepare`, and hands the answer on; neutral, as darktable's
-    /// `dt_dev_wb_set_neutral`, where none answers. `defaults` never sees it.
+    /// `dt_dev_wb_set_neutral`, where none answers. The session finds it the same way
+    /// for the context it hands the tools, whose pure functions read it as darktable's
+    /// GUI reads `dt_dev_get_gui_wb`: Colour calibration's lights. `defaults` never reads
+    /// it.
     #[serde(default)]
     pub applied_white_balance: AppliedWhiteBalance,
 }
@@ -343,6 +346,29 @@ impl AppliedWhiteBalance {
     /// ([`Self::completes_late_correction`]), else 1 in every channel.
     pub fn late_correction_ratios(&self) -> [f32; 3] {
         if self.completes_late_correction() {
+            self.correction()
+        } else {
+            [1.0; 3]
+        }
+    }
+
+    /// Whether the data are prepared for colour calibration: the late correction or
+    /// Camera reference, whose coefficients are the camera's reference, as colour
+    /// calibration's `_illuminant_xy_from_wb_or_D50` asks.
+    pub fn prepared(&self) -> bool {
+        self.late_correction || self.camera_reference
+    }
+
+    /// Colour calibration's `_get_d65_correction_ratios` for a colour raw: 1 where the
+    /// data are at the camera's reference (`_dev_is_D65_chroma`: the late correction, or
+    /// the coefficients within 1e-5 of the D65 ones); otherwise [`Self::correction`], where
+    /// the D65 ones are valid and some coefficient exceeds 1, else 1.
+    pub fn d65_correction_ratios(&self) -> [f32; 3] {
+        let at_reference = self.late_correction
+            || (0..3).all(|c| (self.coefficients[c] - self.d65[c] as f32).abs() < 1e-5);
+        let valid = self.d65.iter().all(|&v| v > 0.0);
+        let changed = self.coefficients.iter().any(|&v| v > 1.0);
+        if !at_reference && valid && changed {
             self.correction()
         } else {
             [1.0; 3]

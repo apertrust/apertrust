@@ -266,16 +266,17 @@ fn set_crop_s_left_margin_writes_it_and_the_export_keeps_the_window() {
 #[test]
 fn set_and_reset_write_the_control_then_its_follows_then_clamp() {
     let image = apertrust_tools::testing::image();
-    // `Engine::apply_command`'s `SetControl` and `ResetControl` arms, with `change_holding`'s
-    // clamp: write, follow, clamp.
+    // `Engine::apply_command`'s `SetControl` and `ResetControl` arms, on the tool's image
+    // as the session hands it, with `change_holding`'s clamp: write, follow, clamp.
     let session = |edit: &mut Edit, set: Option<ControlValue>, tool: &str, control: &str| {
         let tool = edit::tool(TOOLS, tool).unwrap();
+        let staged = &apertrust_engine::session::for_tool(tool, edit, TOOLS, OPERATIONS, &image);
         let before = edit.clone();
         match set {
-            Some(value) => edit.set_control(tool, control, value, &image).unwrap(),
+            Some(value) => edit.set_control(tool, control, value, staged).unwrap(),
             None => edit.reset_control(tool, control).unwrap(),
         }
-        edit.follow(&before, tool, edit::written(tool, control), &image)
+        edit.follow(&before, tool, edit::written(tool, control), staged)
             .unwrap();
         edit.clamp(&before, TOOLS, &image).unwrap();
     };

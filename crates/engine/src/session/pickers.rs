@@ -53,7 +53,7 @@ use crate::picker::{
 };
 use crate::pipeline::{self, Instance, Plan, Probe};
 
-use super::{Engine, Event, SessionError};
+use super::{Engine, Event, SessionError, values};
 
 /// A tool's state in an edit, as [`Engine::picker_tool_state`] compares it: its values and
 /// whether it is left unapplied.
@@ -1587,12 +1587,16 @@ impl Engine {
             .filter(|on| on.tool == id)
             .and_then(|on| on.channel);
         let last = self.pickers.last.get(id).map(|last| last.reading);
+        // With what White balance applies, as Colour calibration's measure reads its light
+        // (decision 27).
+        let instances = edit::instances(&open.edit, self.operations, &self.tools, &open.image);
+        let image = values::with_white_balance(&open.image, &instances.instances);
         let picked = catch_unwind(AssertUnwindSafe(|| {
             tool.pick(
                 picker.id,
                 reading,
                 &values,
-                &open.image,
+                &image,
                 &settings,
                 channel,
                 last.as_ref(),

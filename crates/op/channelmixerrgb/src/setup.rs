@@ -129,21 +129,10 @@ pub struct CameraWhite {
 }
 
 impl CameraWhite {
-    /// darktable `_get_d65_correction_ratios`: 1 where the data are at the camera's
-    /// reference (`_dev_is_D65_chroma`: the late correction, or the applied coefficients
-    /// within 1e-5 of the D65 ones); otherwise the D65 coefficients over the applied ones,
-    /// where the D65 ones are valid and some applied coefficient exceeds 1, else 1.
+    /// darktable `_get_d65_correction_ratios`
+    /// ([`AppliedWhiteBalance::d65_correction_ratios`]).
     pub fn correction_ratios(&self) -> [f32; 3] {
-        let wb = &self.applied;
-        let at_reference = wb.late_correction
-            || (0..3).all(|c| (wb.coefficients[c] - wb.d65[c] as f32).abs() < 1e-5);
-        let valid = wb.d65.iter().all(|&v| v > 0.0);
-        let changed = wb.coefficients.iter().any(|&v| v > 1.0);
-        if !at_reference && valid && changed {
-            wb.correction()
-        } else {
-            [1.0; 3]
-        }
+        self.applied.d65_correction_ratios()
     }
 
     /// As shot in camera's light, darktable `find_illuminant_xy_from_as_shot_coeffs` with
@@ -168,7 +157,7 @@ impl CameraWhite {
             &AppliedCoefficients {
                 coefficients: wb.coefficients,
                 d65: wb.d65,
-                prepared: wb.late_correction || wb.camera_reference,
+                prepared: wb.prepared(),
             },
         )
     }

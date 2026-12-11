@@ -223,8 +223,8 @@ pub(super) fn stage(
 }
 
 /// `image` for `tool`'s pure functions over `edit`, as the session hands them, and the
-/// CLI's `edit` and `export` with it: with the stage it reads, as `edit`'s instances plan
-/// it (`stage`).
+/// CLI's `edit` and `export` with it: with what White balance applies and the stage it
+/// reads, as `edit`'s instances plan them (`with_white_balance`, `stage`).
 pub fn for_tool<'a>(
     tool: &dyn ProcessingTool,
     edit: &Edit,
@@ -232,11 +232,25 @@ pub fn for_tool<'a>(
     operations: &[&dyn Operation],
     image: &'a ImageContext,
 ) -> Cow<'a, ImageContext> {
-    if !tool.definition().reads_stage {
-        return Cow::Borrowed(image);
-    }
     let instances = edit::instances(edit, operations, tools, image).instances;
-    image.with_stage(stage(tool, operations, &instances, image))
+    let image = with_white_balance(image, &instances);
+    let stage = stage(tool, operations, &instances, &image);
+    Cow::Owned(image.with_stage(stage).into_owned())
+}
+
+/// `image` for the tools, with what White balance applies in `instances`, as the
+/// operations after it read it (decision 27): darktable's `pipe->wb`, which Colour
+/// calibration's follow writes, readout and measure pick read. The photo's own where
+/// the instances cannot be planned.
+pub(super) fn with_white_balance(
+    image: &ImageContext,
+    instances: &[pipeline::Instance],
+) -> ImageContext {
+    let applied = pipeline::applied_white_balance_in(instances, image);
+    ImageContext {
+        applied_white_balance: applied.unwrap_or(image.applied_white_balance),
+        ..image.clone()
+    }
 }
 
 /// Whether the photo's own orientation turns it a quarter, clockwise or anticlockwise: what
@@ -269,13 +283,14 @@ impl Open {
             let live = photo_mode::live(&self.image, self.photo_mode.as_ref());
             edit::instances(&self.shown(), operations, tools, &live).instances
         };
-        // A tool's stage is the edit's, as its commands' follow writes read it, `Hide`
-        // hiding nothing of it, in an export, on the photo's own context: the shown
-        // instances unless a tool is hidden.
-        let reads_stage = tools.iter().any(|tool| tool.definition().reads_stage);
-        let unhidden = (reads_stage && !self.hidden.is_empty())
+        // A tool's stage, and what White balance applies, are the edit's, as its commands'
+        // follow writes read them, `Hide` hiding nothing of them, in an export, on the
+        // photo's own context: the shown instances unless a tool is hidden.
+        let unhidden = (!self.hidden.is_empty())
             .then(|| edit::instances(&self.edit, operations, tools, &self.image).instances);
         let staged_from = unhidden.as_deref().unwrap_or(&instances);
+        // What White balance applies in them, for every tool (decision 27).
+        let tools_image = with_white_balance(&self.image, staged_from);
         let mut tools_state: Vec<ToolState> = tools
             .iter()
             .enumerate()
@@ -283,7 +298,7 @@ impl Open {
                 let definition = tool.definition();
                 // The stage it reads, for a tool that reads one, set on its context.
                 let stage = stage(*tool, operations, staged_from, &self.image);
-                let image = self.image.with_stage(stage);
+                let image = tools_image.with_stage(stage);
                 let set = self.edit.tools.get(definition.tool.id);
                 // Every control's value: the edit's over its default for the photo.
                 let over = |defaults: &Controls| {
@@ -391,7 +406,7 @@ impl Open {
                 let toggled = set.is_some_and(|set| set.enabled() || set.disabled());
                 edited |= tool_edited || toggled;
                 let presets = self.presets(*tool, &controls, stage);
-                let readouts = self.readouts(*tool, &values, stage);
+                let readouts = self.readouts(*tool, &values, &image);
                 // An off tool does nothing (decision 32): its fields work out what its
                 // defaults do, Crop's Size a DNG's user crop or else the whole stage.
                 let worked = self.worked(*tool, if enabled { &values } else { &defaults }, stage);
@@ -573,21 +588,21 @@ impl Open {
     }
 
     /// Each readout of the tool's lines of pickers while its controls hold `values`, every
-    /// control, the edit's over the defaults, on the photo's image context. Should the
-    /// tool's code panic, each reads none, and a warning says so once for the photo.
+    /// control, the edit's over the defaults, on `image`, the tools' image context with
+    /// the tool's stage. Should the tool's code panic, each reads none, and a warning says
+    /// so once for the photo.
     fn readouts(
         &mut self,
         tool: &dyn ProcessingTool,
         values: &Controls,
-        stage: Option<[u32; 2]>,
+        image: &ImageContext,
     ) -> Vec<ReadoutState> {
-        let image = self.image.with_stage(stage);
         let definition = tool.definition();
         let read = catch_unwind(AssertUnwindSafe(|| {
             (definition.readouts())
                 .map(|readout| ReadoutState {
                     id: readout.id,
-                    readout: tool.readout(readout.id, values, &image),
+                    readout: tool.readout(readout.id, values, image),
                 })
                 .collect()
         }));
