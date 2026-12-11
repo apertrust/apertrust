@@ -86,7 +86,7 @@ The GUI shows the custom illuminant as hue and chroma (CIE Luv relative to D50 a
 
 Both migrations set `V_1`, never `V_2`. New edits get `V_3`; `V_2` is reachable only from the GUI's "saturation algorithm" combobox, shown for edits not at `V_3`. `commit_params` swaps the two saturation coefficients back for `V_1`, so the migrated edit renders as before.
 
-Every sidecar of darktable's integration tests stores version 3 (Golden cases); `ports/channelmixerrgb.rs` reads version 3 and version 4, version 3's frame unset, as `legacy_params` gives it, and writes version 3 for darktable 5.6.2 and version 4 for master. Apertrust's schema version 1 had version 3's fields; version 2 adds the frame, and `from_wb` among the illuminants' choices.
+The operation's decoder of darktable's parameters (`src/darktable.rs`, decision 51) reads versions 1 to 3, the reference release's, through this chain, and master's version 4, its enums' values the schema's choices as they are. It refuses any colourfulness but `V_3` with `NotPorted`: versions 1 and 2, which migrate to `V_1`, and a version 3 or 4 at `V_1` or `V_2`. Colour calibration fixes `version` at `V_3` and the port has only its processing, so the import leaves such a module out whole. Every sidecar of darktable's integration tests stores version 3 (Golden cases); `ports/channelmixerrgb.rs` reads version 3 and version 4, version 3's frame unset, as `legacy_params` gives it, and writes version 3 for darktable 5.6.2 and version 4 for master. Apertrust's schema version 1 had version 3's fields; version 2 adds the frame, and `from_wb` among the illuminants' choices.
 
 ## Defaults
 
@@ -209,7 +209,7 @@ None of these is per-pixel processing; each produces parameters.
 ## What the port covers
 
 - **Ported:** params version 4 with the `V_3` algorithm; all five adaptations; every illuminant type darktable offers (`pipe`, `A`, `D`, `E`, `F`, `LED`, `BB`, `custom`, `camera`, `from_wb`); the colour checker's frame, kept and never read; the mixer with its normalisations, colourfulness, brightness, grey; gamut compression; clip. The adaptations are one code path with different matrices (only non-linear Bradford adds a power), the illuminant types are CPU tables and formulas, and the continuous parameters cost nothing extra, as the skill's "What to port" asks.
-- **`NotPorted`:** `V_1` and `V_2` (old edits only; decision 51); `detect_surfaces` and `detect_edges` (compiled out in the reference); a working space other than linear Rec2020 (colorin ports only that).
+- **`NotPorted`:** `V_1` and `V_2` (old edits only; decision 51), refused by `prepare` and by the decoder of darktable's parameters; `detect_surfaces` and `detect_edges` (compiled out in the reference); a working space other than linear Rec2020 (colorin ports only that).
 - **`camera` on a four-colour sensor:** darktable does not fall back; it checks four as-shot coefficients and computes from the matrix's three rows (test 0177 stores (0.37107, 0.38091)). In Apertrust temperature's `NotPorted` stops such images earlier, so this operation never sees one.
 - **`camera` without a matrix or valid as-shot coefficients:** the stored `x`, `y`, as in darktable; not an error.
 - **Outside the operation:** the picker's solve (Colour calibration's, with the picker), the colour checker (planned before the end of Phase 3), the CCT readout (computed by the tool from its values, `_update_approx_cct`). The picker's statistic, the picked area's mean, is a readout (decision 19), built with the picker.

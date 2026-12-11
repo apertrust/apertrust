@@ -407,7 +407,7 @@ darktable's edits imported one edit at a time, as much of each as Apertrust can 
 
   Tested by a fixture of each version, holding the values darktable 5.6.2 migrates it to, and by every golden case's sidecar decoding to the parameters the case renders today.
 - [ ] 51.2 The other operations' decoders, one pull request per operation or a few small ones, with the same tests:
-  - the raw stage first: `temperature` at 5.6.2's versions and master's 5 (built), and `channelmixerrgb` at 5.6.2's and master's 4 (decision 27);
+  - the raw stage first: `temperature` at 5.6.2's versions and master's 5, and `channelmixerrgb` at 5.6.2's and master's 4, its colourfulness of versions 1 and 2 refused as `NotPorted` (decision 27), both built;
   - then every other ported operation.
 
   Each `ports/*.rs` of the golden harness then reads its case through its operation's decoder.

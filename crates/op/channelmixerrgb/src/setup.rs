@@ -252,6 +252,11 @@ impl Prepared {
     }
 }
 
+/// What darktable's colourfulness of versions 1 and 2 is, which neither `prepare` nor
+/// the decoder of darktable's parameters takes.
+pub(crate) const OLD_COLOURFULNESS: &str =
+    "the colourfulness of versions 1 and 2, for old darktable edits";
+
 fn not_ported(what: &'static str) -> NotPorted {
     NotPorted {
         operation: "channelmixerrgb",
@@ -320,9 +325,7 @@ pub fn prepare(
 ) -> Result<Prepared, NotPorted> {
     let s = settings;
     if s.version != Version::V3 {
-        return Err(not_ported(
-            "the colourfulness of versions 1 and 2, for old darktable edits",
-        ));
+        return Err(not_ported(OLD_COLOURFULNESS));
     }
     if matches!(
         s.illuminant,
