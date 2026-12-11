@@ -107,17 +107,17 @@ impl Pickers<'static> {
 }
 
 /// A reference row (`Row::Reference`, decision 88), the design system's `ReferenceRow`:
-/// its label the picker's, the reference as the app keeps it, its patch the grey of its L
-/// and the name of the photo it was measured on, "this photo" where that is the photo
-/// open, dimmed once found gone; "measuring…" while its picker is on, "none" with none
-/// set. Its picker's button as the tool's other pickers' are, and ⋯ with Clear Reference,
-/// both settings gone, and Set Reference from an Area, a press of its picker. Drawn only
-/// where its tool draws its pickers.
+/// its label the picker's, the reference as the app keeps it, its patch the grey of its L,
+/// or the colour of its L, h and c, its values, and the name of the photo it was measured
+/// on, "this photo" where that is the photo open, dimmed once found gone; "measuring…"
+/// while its picker is on, "none" with none set. Its picker's button as the tool's other
+/// pickers' are, and ⋯ with Clear Reference, every setting gone, and Set Reference from an
+/// Area, a press of its picker. Drawn only where its tool draws its pickers.
 pub(super) fn reference_row(
     ui: &mut egui::Ui,
     page: &Page,
     picker: &'static str,
-    lightness: &'static str,
+    values: &'static [&'static str],
     photo: &'static str,
     changes: &mut Vec<Change>,
 ) {
@@ -129,6 +129,7 @@ pub(super) fn reference_row(
     let [label, _, promise, _, _] = messages::picker(tool, picker).map(|id| words.text(&id));
     let [
         value_id,
+        value_lch_id,
         photo_id,
         this_id,
         none,
@@ -141,14 +142,27 @@ pub(super) fn reference_row(
     let (none, measuring, gone) = (words.text(none), words.text(measuring), words.text(gone));
     let settings = page.pickers.settings;
     let path = settings.text(tool, photo);
-    let reference = match settings.get(tool, lightness) {
-        Some(ControlValue::Number(l)) => Some(*l),
-        _ => None,
-    };
-    let value = reference.map(|l| {
+    // The reference as set, all its values, L first, then h and c where it keeps them.
+    let numbers: Vec<f32> = (values.iter())
+        .map_while(|id| match settings.get(tool, id) {
+            Some(ControlValue::Number(n)) => Some(*n),
+            _ => None,
+        })
+        .collect();
+    let reference = (numbers.len() == values.len()).then_some(&numbers[..]);
+    let value = reference.map(|numbers| {
+        let one = |n: f32| (f64::from(n) * 10.0).round() / 10.0;
         let mut args = Args::new();
-        args.set("lightness", (f64::from(l) * 10.0).round() / 10.0);
-        words.text_with(value_id, Some(&args))
+        args.set("lightness", one(numbers[0]));
+        let id = match numbers {
+            [_, hue, chroma] => {
+                args.set("hue", one(*hue));
+                args.set("chroma", one(*chroma));
+                value_lch_id
+            }
+            _ => value_id,
+        };
+        words.text_with(id, Some(&args))
     });
     // The photo it was measured on, where one is known: none for one `--conf` gives.
     let named = path.map(|path| {
@@ -164,8 +178,8 @@ pub(super) fn reference_row(
     let measuring_now = page.pickers.on == Some(PhotoModeRef::Tool { tool, mode: picker });
     let shown = match reference {
         _ if measuring_now => Reference::Measuring(&measuring),
-        Some(l) => Reference::Set {
-            patch: colour(apertrust_tools::pick::Patch::of_lch([l, 0.0, 0.0]).srgb),
+        Some(numbers) => Reference::Set {
+            patch: colour(apertrust_tools::pick::Patch::of_lch(colour_of(numbers)).srgb),
             value: value.as_deref().unwrap_or_default(),
             photo: named.as_deref(),
             gone: path
@@ -178,8 +192,10 @@ pub(super) fn reference_row(
     // A reference `--conf` gives, either half, keeps it for the run: the row disabled,
     // its picker and ⋯ with it, saying why, as the Settings dialog says of such a row
     // (decision 43).
-    let given = (page.pickers.settings).overridden(tool, lightness)
-        || (page.pickers.settings).overridden(tool, photo);
+    let given = values
+        .iter()
+        .chain([&photo])
+        .any(|id| (page.pickers.settings).overridden(tool, id));
     let why = given.then(|| {
         let mut args = Args::new();
         args.set("flag", apertrust_base::settings::CONF_FLAG);
@@ -201,10 +217,19 @@ pub(super) fn reference_row(
         }
         Some(ReferenceAction::Clear) => changes.push(Change::ClearReference {
             tool,
-            lightness,
+            values,
             photo,
         }),
         None => {}
+    }
+}
+
+/// The L, C and h a reference's patch is painted from: its L alone grey, or its L, h and c.
+fn colour_of(numbers: &[f32]) -> [f32; 3] {
+    match *numbers {
+        [l, h, c] => [l, c, h],
+        [l, ..] => [l, 0.0, 0.0],
+        [] => [0.0; 3],
     }
 }
 
@@ -229,19 +254,19 @@ pub(super) fn pick_warnings_row(ui: &mut egui::Ui, page: &Page, picker: &str) {
     }
 }
 
-/// The setting holding the photo of the reference whose L is `tool`'s setting `setting`,
-/// if a reference row names it (decision 88): where the app keeps the open photo's path as
-/// a pick hands the L back.
-pub fn reference_photo(
+/// The reference, its values' settings and its photo's, that has `tool`'s setting `setting`
+/// among its values, if a reference row names it (decision 88): where the app keeps the open
+/// photo's path as a pick hands the values back.
+pub fn reference_of(
     tools: &[&dyn ProcessingTool],
     tool: &str,
     setting: &str,
-) -> Option<&'static str> {
+) -> Option<(&'static [&'static str], &'static str)> {
     let found = tools.iter().find(|t| t.definition().tool.id == tool)?;
     found.definition().rows().find_map(|row| match row {
-        Row::Reference {
-            lightness, photo, ..
-        } if *lightness == setting => Some(*photo),
+        Row::Reference { values, photo, .. } if values.contains(&setting) => {
+            Some((*values, *photo))
+        }
         _ => None,
     })
 }

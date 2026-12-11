@@ -2360,10 +2360,12 @@ picker-patch-hue-none = h: N/A
 picker-patch-chroma = c: { $value }
 picker-patch-chroma-none = c: N/A
 
-## A reference row (docs/pickers.md, Declaring pickers; decision 88): an area's L kept across
-## photos: its L, $lightness in the language's numbers, then the photo it was measured on,
+## A reference row (docs/pickers.md, Declaring pickers; decision 88): an area's L, or its L, h
+## and c, kept across photos: its L, $lightness in the language's numbers, and with h and c
+## $hue and $chroma, then the photo it was measured on,
 ## $photo its name, drawn after the L as a part of its own, dimmed once the photo is gone.
 reference-value = L { $lightness } %
+reference-value-lch = L { $lightness } % · h { $hue }° · c { $chroma }
 reference-photo = · { $photo }
 reference-this-photo = · this photo
 reference-none = none

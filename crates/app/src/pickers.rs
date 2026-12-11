@@ -668,12 +668,11 @@ pub fn by_setting(
     let mut named = true;
     let mut this_photo = false;
     for row in definition.rows() {
-        if let Row::Reference {
-            lightness, photo, ..
-        } = row
-        {
-            if let Some(ControlValue::Number(l)) = settings.get(tool, lightness) {
-                args.set(*lightness, (f64::from(*l) * 10.0).round() / 10.0);
+        if let Row::Reference { values, photo, .. } = row {
+            for value in *values {
+                if let Some(ControlValue::Number(n)) = settings.get(tool, value) {
+                    args.set(*value, (f64::from(*n) * 10.0).round() / 10.0);
+                }
             }
             match settings.text(tool, photo) {
                 Some(path) => {

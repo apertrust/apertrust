@@ -402,14 +402,17 @@ impl ProcessingDefinition {
                     }
                     setting.check()?;
                 }
-                // Its two settings are the tool's, each once, and its picker writes no
-                // control.
+                // Its settings are the tool's, each once, an L or an L, h and c with the photo,
+                // and its picker writes no control.
                 Row::Reference {
                     picker,
-                    lightness,
+                    values,
                     photo,
                 } => {
-                    for id in [lightness, photo] {
+                    if !matches!(values.len(), 1 | 3) {
+                        return Err(DefinitionError::ReferenceValues(picker));
+                    }
+                    for id in values.iter().chain([photo]) {
                         if !is_id(id) {
                             return Err(DefinitionError::Id(id));
                         }

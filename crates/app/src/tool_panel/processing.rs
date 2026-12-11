@@ -356,9 +356,9 @@ impl Rows for Page<'_> {
             }
             Row::Reference {
                 picker,
-                lightness,
+                values,
                 photo,
-            } => reference_row(ui, self, picker, lightness, photo, changes),
+            } => reference_row(ui, self, picker, values, photo, changes),
             Row::PickWarnings { picker } => pick_warnings_row(ui, self, picker),
             // The three shapes the rows before decision 107 drew keep their own drawing,
             // and so their pixels: icon actions that run after a control, each allowed by

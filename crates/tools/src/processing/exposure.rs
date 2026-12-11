@@ -174,7 +174,7 @@ const REFERENCE: Row = Row::WhenSetting {
     is: &["reference"],
     rows: &[Row::Reference {
         picker: "reference",
-        lightness: REFERENCE_LIGHTNESS,
+        values: &[REFERENCE_LIGHTNESS],
         photo: "reference_photo",
     }],
 };

@@ -1515,12 +1515,13 @@ fn a_reference_conf_gives_carries_no_photo_from_the_file() {
 /// either of its two settings, neither changes.
 #[test]
 fn a_reference_is_set_and_cleared_whole() {
-    let keys = ("reference_lightness", "reference_photo");
+    let keys = (&["reference_lightness"][..], "reference_photo");
+    let measured = |l| [("reference_lightness", ControlValue::Number(l))];
     let mut kept = ToolSettings::default();
     let photo = "/photos/IMG_2041.CR3".to_owned();
-    kept.set_reference("exposure", keys, ControlValue::Number(62.0), Some(photo));
-    kept.set_reference("exposure", keys, ControlValue::Number(40.0), None);
-    let lightness = kept.get("exposure", keys.0).cloned();
+    kept.set_reference("exposure", keys, &measured(62.0), Some(photo));
+    kept.set_reference("exposure", keys, &measured(40.0), None);
+    let lightness = kept.get("exposure", keys.0[0]).cloned();
     assert_eq!(lightness, Some(ControlValue::Number(40.0)));
     assert_eq!(kept.text("exposure", keys.1), None);
     kept.clear_reference("exposure", keys);
@@ -1531,11 +1532,11 @@ fn a_reference_is_set_and_cleared_whole() {
     let (_, settings) = Keeper::open_with(folder.storage(), &overrides);
     let mut kept = settings.tool_settings;
     let given = Some(ControlValue::Number(60.0));
-    assert_eq!(kept.get("exposure", keys.0).cloned(), given);
+    assert_eq!(kept.get("exposure", keys.0[0]).cloned(), given);
     let photo = "/photos/IMG_2041.CR3".to_owned();
-    kept.set_reference("exposure", keys, ControlValue::Number(62.0), Some(photo));
+    kept.set_reference("exposure", keys, &measured(62.0), Some(photo));
     kept.clear_reference("exposure", keys);
-    assert_eq!(kept.get("exposure", keys.0).cloned(), given);
+    assert_eq!(kept.get("exposure", keys.0[0]).cloned(), given);
     assert_eq!(kept.text("exposure", keys.1), None);
 }
 
@@ -1588,31 +1589,25 @@ fn a_reference_is_kept_across_a_restart_and_cleared_whole() {
 /// L beside the other's photo (decision 88).
 #[test]
 fn two_keepers_changing_a_reference_s_halves_leave_one_pair() {
-    let keys = ("reference_lightness", "reference_photo");
+    let keys = (&["reference_lightness"][..], "reference_photo");
+    let measured = |l| [("reference_lightness", ControlValue::Number(l))];
     let (a, b) = ("/photos/A.CR3", "/photos/B.CR3");
     for one_last in [false, true] {
         let folder = Folder::new(&format!("reference-two-{one_last}"));
         let (mut seed, mut settings) = Keeper::open(folder.storage());
-        let number = ControlValue::Number(40.0);
         settings
             .tool_settings
-            .set_reference("exposure", keys, number, Some(a.to_owned()));
+            .set_reference("exposure", keys, &measured(40.0), Some(a.to_owned()));
         seed.frame(Instant::now(), &settings);
         seed.flush();
         drop(seed);
         let (mut one, mut ones) = Keeper::open(folder.storage());
         let (mut two, mut twos) = Keeper::open(folder.storage());
         // One measures a new L on the same photo; two keeps that L and turns to another.
-        let number = ControlValue::Number(62.0);
         let kept = &mut ones.tool_settings;
-        kept.set_reference("exposure", keys, number, Some(a.to_owned()));
+        kept.set_reference("exposure", keys, &measured(62.0), Some(a.to_owned()));
         let kept = &mut twos.tool_settings;
-        kept.set_reference(
-            "exposure",
-            keys,
-            ControlValue::Number(40.0),
-            Some(b.to_owned()),
-        );
+        kept.set_reference("exposure", keys, &measured(40.0), Some(b.to_owned()));
         one.frame(Instant::now(), &ones);
         two.frame(Instant::now(), &twos);
         let (first, second) = if one_last {
@@ -1625,7 +1620,7 @@ fn two_keepers_changing_a_reference_s_halves_leave_one_pair() {
         let (_, written) = Keeper::open(folder.storage());
         let kept = written.tool_settings;
         let pair = (
-            kept.get("exposure", keys.0).cloned(),
+            kept.get("exposure", keys.0[0]).cloned(),
             kept.text("exposure", keys.1),
         );
         let last = if one_last {

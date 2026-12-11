@@ -198,14 +198,14 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
     let reference = DEFINITION.rows().find_map(|row| match row {
         Row::Reference {
             picker,
-            lightness,
+            values,
             photo,
-        } => Some((*picker, *lightness, *photo)),
+        } => Some((*picker, *values, *photo)),
         _ => None,
     });
     assert_eq!(
         reference,
-        Some(("reference", "reference_lightness", "reference_photo"))
+        Some(("reference", &["reference_lightness"][..], "reference_photo"))
     );
 }
 

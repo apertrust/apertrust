@@ -25,8 +25,8 @@ use apertrust_tools::{ControlKind, Picker, Row, SettingRow, TOOLS};
 /// The tools' settings (decision 29; `docs/pickers.md`, A tool's settings): each kept
 /// setting of [`apertrust_tools::settings::registry`], by its tool and its id there,
 /// as the value its row (`Row::Setting`) shows and the picker's commands carry, a
-/// reference row's two (`Row::Reference`, decision 88), its L and its photo's path, each
-/// optional, none until a pick measures one and none again once cleared, and a whole
+/// reference row's (`Row::Reference`, decision 88), its L, or its L, h and c, and its photo's
+/// path, each optional, none until a pick measures one and none again once cleared, and a whole
 /// number no row shows, which the app keeps for the tool, as Crop's last aspect. Kept by
 /// the app as darktable keeps its darktablerc, never in an edit, and those the tool's
 /// pickers read sent with `PhotoModeCommand::On` and `Settings`, a photo's path never.
@@ -110,10 +110,10 @@ impl ToolSettings {
                 settings.overridden.insert((tool, id));
             }
         }
-        // A reference's L `--conf` gives was measured on no photo the file names: the
+        // A reference's value `--conf` gives was measured on no photo the file names: the
         // photo left out for the run, the file keeping it (decision 88).
-        for (tool, lightness, photo) in references() {
-            if settings.overridden(tool, lightness) {
+        for (tool, values, photo) in references() {
+            if values.iter().any(|value| settings.overridden(tool, value)) {
                 settings.texts.remove(&(tool, photo));
             }
         }
@@ -126,14 +126,18 @@ impl ToolSettings {
     }
 
     /// Sets in `store` each value that differs from `was`, and removes a reference's that
-    /// was cleared. Each reference's two settings are a group the store writes whole
-    /// (`Store::group`), so another running Apertrust never leaves a pair of one's L and
-    /// the other's photo.
+    /// was cleared. Each reference's settings are a group the store writes whole
+    /// (`Store::group`), so another running Apertrust never leaves a reference of one's L
+    /// and the other's photo.
     pub(super) fn write(&self, store: &mut Store, was: &ToolSettings) {
-        for (tool, lightness, photo) in references() {
-            let setting = |id| apertrust_tools::settings::setting(tool, id);
-            if let (Some(lightness), Some(photo)) = (setting(lightness), setting(photo)) {
-                store.group(&[lightness, photo]);
+        for (tool, values, photo) in references() {
+            let found: Vec<_> = values
+                .iter()
+                .chain([&photo])
+                .filter_map(|id| apertrust_tools::settings::setting(tool, id))
+                .collect();
+            if found.len() == values.len() + 1 {
+                store.group(&found);
             }
         }
         for (tool, id, kind, declared) in kept() {
@@ -224,35 +228,45 @@ impl ToolSettings {
         }
     }
 
-    /// Sets `tool`'s reference whole (decision 88): its L in `lightness` and the path of
-    /// the photo it was measured on in `photo`, or no path where none is known, so an L
-    /// never stays beside another photo's path. Both or neither: nothing where `--conf`
-    /// gives either.
+    /// Whether `--conf` gives any of `tool`'s reference's settings, its `values` or its
+    /// `photo`: the reference then keeps what it was for the run, whole.
+    fn reference_overridden(&self, tool: &str, (values, photo): (&[&str], &str)) -> bool {
+        values.iter().any(|value| self.overridden(tool, value)) || self.overridden(tool, photo)
+    }
+
+    /// Sets `tool`'s reference whole (decision 88): the `measured` values, each one of its
+    /// `values`, and the path of the photo it was measured on in `photo`, or no path where
+    /// none is known, so a value never stays beside another photo's path. All or none:
+    /// nothing where `--conf` gives any of its settings.
     pub fn set_reference(
         &mut self,
         tool: &str,
-        (lightness, photo): (&str, &str),
-        value: ControlValue,
+        reference: (&[&str], &str),
+        measured: &[(&str, ControlValue)],
         path: Option<String>,
     ) {
-        if self.overridden(tool, lightness) || self.overridden(tool, photo) {
+        if self.reference_overridden(tool, reference) {
             return;
         }
-        self.set(tool, lightness, value);
+        for (setting, value) in measured {
+            self.set(tool, setting, value.clone());
+        }
         match path {
-            Some(path) => self.set_text(tool, photo, path),
-            None => self.clear(tool, photo),
+            Some(path) => self.set_text(tool, reference.1, path),
+            None => self.clear(tool, reference.1),
         }
     }
 
-    /// Clears `tool`'s reference whole, its L and its photo's path: both or neither,
-    /// nothing where `--conf` gives either.
-    pub fn clear_reference(&mut self, tool: &str, (lightness, photo): (&str, &str)) {
-        if self.overridden(tool, lightness) || self.overridden(tool, photo) {
+    /// Clears `tool`'s reference whole, its values and its photo's path: all or none,
+    /// nothing where `--conf` gives any of them.
+    pub fn clear_reference(&mut self, tool: &str, reference: (&[&str], &str)) {
+        if self.reference_overridden(tool, reference) {
             return;
         }
-        self.clear(tool, lightness);
-        self.clear(tool, photo);
+        for value in reference.0 {
+            self.clear(tool, value);
+        }
+        self.clear(tool, reference.1);
     }
 
     /// Clears `tool`'s optional setting `setting`, a reference's L or its photo, unless
@@ -315,14 +329,13 @@ fn whole(value: &toml::Value) -> Option<ControlValue> {
     Some(ControlValue::Number(number.round() as f32))
 }
 
-/// Each tool's reference (`Row::Reference`): its tool's id, its L's setting and its photo's.
-fn references() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+/// Each tool's reference (`Row::Reference`): its tool's id, its values' settings and its
+/// photo's.
+fn references() -> impl Iterator<Item = (&'static str, &'static [&'static str], &'static str)> {
     TOOLS.iter().flat_map(|tool| {
         let id = tool.definition().tool.id;
         tool.definition().rows().filter_map(move |row| match row {
-            Row::Reference {
-                lightness, photo, ..
-            } => Some((id, *lightness, *photo)),
+            Row::Reference { values, photo, .. } => Some((id, *values, *photo)),
             _ => None,
         })
     })
@@ -340,12 +353,11 @@ fn kept() -> impl Iterator<Item = (&'static str, &'static str, Kept, &'static dy
             .rows()
             .flat_map(move |row| match row {
                 Row::Setting(setting) => vec![declared(setting.id, Kept::Row(setting))],
-                Row::Reference {
-                    lightness, photo, ..
-                } => vec![
-                    declared(lightness, Kept::Optional),
-                    declared(photo, Kept::Text),
-                ],
+                Row::Reference { values, photo, .. } => values
+                    .iter()
+                    .map(|value| declared(value, Kept::Optional))
+                    .chain([declared(photo, Kept::Text)])
+                    .collect(),
                 _ => Vec::new(),
             })
             .flatten()

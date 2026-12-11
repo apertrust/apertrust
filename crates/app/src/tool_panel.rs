@@ -191,12 +191,12 @@ pub enum Change {
         value: ControlValue,
         done: bool,
     },
-    /// A reference cleared, ⋯ › Clear Reference (decision 88): both its settings gone from
+    /// A reference cleared, ⋯ › Clear Reference (decision 88): all its settings gone from
     /// the app's, which sends those of the tool's settings its pickers read as
     /// `PhotoModeCommand::Settings`.
     ClearReference {
         tool: &'static str,
-        lightness: &'static str,
+        values: &'static [&'static str],
         photo: &'static str,
     },
     /// An item of the tool's ⋯ chosen (decision 93): its registry action, which the app

@@ -1409,21 +1409,21 @@ fn a_picker_s_words_follow_a_choice_setting_of_the_tool() {
 }
 
 /// A reference row (decision 88): its picker one that writes no control, shown there
-/// alone, and its two settings the tool's, which a picker may then read.
+/// alone, and its settings the tool's, which a picker may then read.
 #[test]
-fn a_reference_row_names_a_picker_that_writes_nothing_and_two_settings() {
+fn a_reference_row_names_a_picker_that_writes_nothing_and_its_settings() {
     const MEASURE: Picker = Picker {
         id: "measure",
         writes: &[],
         settings: &["reference_l"],
         ..LEVEL
     };
-    let reference = |picker, lightness, photo| Row::Reference {
+    let reference = |picker, values, photo| Row::Reference {
         picker,
-        lightness,
+        values,
         photo,
     };
-    let row = reference("measure", "reference_l", "reference_photo");
+    let row = reference("measure", &["reference_l"], "reference_photo");
     assert!(row.controls().is_empty());
     assert!(row.pickers().eq(["measure"]));
     let contrast = Row::Slider(Slider::new("contrast"));
@@ -1460,16 +1460,35 @@ fn a_reference_row_names_a_picker_that_writes_nothing_and_two_settings() {
         })
     );
     // Its settings are ids of their own among the tool's.
-    let clash = reference("measure", "chart", "reference_photo");
+    let clash = reference("measure", &["chart"], "reference_photo");
     assert_eq!(
         picking(&[MEASURE], &[contrast.clone(), clash]),
         Err(DefinitionError::DuplicateSetting("chart"))
     );
-    let named = reference("measure", "reference_l", "Photo");
+    let named = reference("measure", &["reference_l"], "Photo");
     assert_eq!(
-        picking(&[MEASURE], &[contrast, named]),
+        picking(&[MEASURE], &[contrast.clone(), named]),
         Err(DefinitionError::Id("Photo"))
     );
+    // It keeps an L, or an L, h and c, never other numbers of them.
+    let lch = reference(
+        "measure",
+        &["reference_l", "reference_h", "reference_c"],
+        "reference_photo",
+    );
+    assert_eq!(picking(&[MEASURE], &[contrast.clone(), lch]), Ok(()));
+    for values in [
+        &[][..],
+        &["reference_l", "reference_h"],
+        &["a", "b", "c", "d"],
+    ] {
+        let row = reference("measure", values, "reference_photo");
+        assert_eq!(
+            picking(&[MEASURE], &[contrast.clone(), row]),
+            Err(DefinitionError::ReferenceValues("measure")),
+            "{values:?}"
+        );
+    }
 }
 
 /// A pick warnings row (decision 88) names a picker of the tool that writes controls, once;

@@ -260,10 +260,10 @@ impl App {
             // Both go together (decision 88); a picker toward it turns off in the session.
             Change::ClearReference {
                 tool,
-                lightness,
+                values,
                 photo,
             } => {
-                (self.shell.tool_settings).clear_reference(tool, (lightness, photo));
+                (self.shell.tool_settings).clear_reference(tool, (values, photo));
                 let settings = self.shell.tool_settings.of(tool);
                 let active = self.mirror.pickers.active();
                 let ending = cursors::cleared_by(self.mirror.tools(), tool, &settings, active);

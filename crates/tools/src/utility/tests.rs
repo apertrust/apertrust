@@ -325,7 +325,7 @@ fn a_row_that_edits_is_refused() {
         (
             &[Row::Reference {
                 picker: "measure",
-                lightness: "lightness",
+                values: &["lightness"],
                 photo: "photo",
             }],
             "measure",

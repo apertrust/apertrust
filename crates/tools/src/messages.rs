@@ -249,12 +249,14 @@ pub const PATCHES: [&str; 10] = [
 ];
 
 /// A reference row's words ([`crate::Row::Reference`], decision 88), every tool's: its
-/// value, `$lightness` its L in the language's numbers; the photo it was measured on,
+/// value, `$lightness` its L in the language's numbers, and for a reference of L, h and c
+/// its value with `$lightness`, `$hue` and `$chroma`; the photo it was measured on,
 /// `$photo` its name, or the open photo; none set; while its picker measures;
 /// the tooltip of a photo no longer there; the ⋯ button's name; and its menu's Clear
 /// Reference and Set Reference from an Area.
-pub const REFERENCE: [&str; 9] = [
+pub const REFERENCE: [&str; 10] = [
     "reference-value",
+    "reference-value-lch",
     "reference-photo",
     "reference-this-photo",
     "reference-none",

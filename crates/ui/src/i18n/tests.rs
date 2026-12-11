@@ -606,6 +606,9 @@ fn every_message_formats_without_errors() {
             args.set("reference_photo", "IMG_2041");
             // A reference row's photo.
             args.set("photo", "IMG_2041");
+            // A reference row's colour: its hue and chroma.
+            args.set("hue", 40.0);
+            args.set("chroma", 20.0);
             // A short pick's warning: the L it reached and the L it was to reach.
             args.set("reached", 12);
             args.set("target", 50);

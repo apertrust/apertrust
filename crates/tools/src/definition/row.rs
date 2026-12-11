@@ -162,16 +162,18 @@ pub enum Row {
     /// the tool's state (`ToolState::computed`), none while the operation computes none.
     Computed(Computed),
     /// A reference kept across photos (decision 88), as Exposure's under Picker target's
-    /// Reference: one line, its label the picker's, the reference's patch, its L and the
+    /// Reference: one line, its label the picker's, the reference's patch, its values and the
     /// name of the photo it was measured on, the picker that measures it, and ⋯ with Clear
     /// Reference and Set Reference from an Area; its words are shared
     /// ([`crate::messages::REFERENCE`]). The picker writes no control: its pick hands
-    /// `lightness` back ([`crate::pick::Shown::settings`]), and the client keeps it with
-    /// the open photo's path as `photo`. Both are settings of the tool, set and cleared
-    /// together, optional, a number and a text, which no other row shows. It is no control.
+    /// `values` back ([`crate::pick::Shown::settings`]), and the client keeps them with the
+    /// open photo's path as `photo`. `values` is the area's L alone, as Exposure's, or its L,
+    /// h and c in that order, as Colour calibration's. All are settings of the tool, set and
+    /// cleared together, optional, numbers and a text, which no other row shows. It is no
+    /// control.
     Reference {
         picker: &'static str,
-        lightness: &'static str,
+        values: &'static [&'static str],
         photo: &'static str,
     },
     /// What went wrong with the last pick of a picker that writes controls (decision 88),

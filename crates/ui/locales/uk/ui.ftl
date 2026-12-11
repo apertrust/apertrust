@@ -1833,6 +1833,7 @@ picker-patch-chroma = c: { $value }
 picker-patch-chroma-none = c: н/д
 
 reference-value = L { $lightness } %
+reference-value-lch = L { $lightness } % · h { $hue }° · c { $chroma }
 reference-photo = · { $photo }
 reference-this-photo = · цей знімок
 reference-none = немає

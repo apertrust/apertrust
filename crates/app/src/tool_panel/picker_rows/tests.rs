@@ -278,10 +278,10 @@ fn targeted_with(
                         } => targeted.settings.set(tool, setting, value.clone()),
                         Change::ClearReference {
                             tool,
-                            lightness,
+                            values,
                             photo,
                         } => {
-                            (targeted.settings).clear_reference(tool, (lightness, photo));
+                            (targeted.settings).clear_reference(tool, (values, photo));
                         }
                         _ => {}
                     }
@@ -1296,7 +1296,7 @@ fn a_reference_shows_its_photo_and_is_cleared_whole() {
         harness.state().changes.last(),
         Some(&Change::ClearReference {
             tool: "exposure",
-            lightness: "reference_lightness",
+            values: &["reference_lightness"],
             photo: "reference_photo",
         })
     );
