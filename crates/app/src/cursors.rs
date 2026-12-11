@@ -88,6 +88,10 @@ pub struct Context<'a> {
     /// The tool the session reports hidden from the view (`Command::Hide`, for H's
     /// planned peek), whose picks wait for it.
     pub hidden: Option<&'static str>,
+    /// The pickers their tools refuse on the values shown, as the session reports them,
+    /// each by its tool and id with why in the interface's words: White balance's while
+    /// Colour calibration sets the light (decision 27).
+    pub refused: &'a [(&'static str, &'static str, String)],
     /// The tools' settings as the app keeps them, which a picker's readiness reads.
     pub settings: &'a ToolSettings,
     /// The photo open, which a reference measured on it names as this photo.
@@ -727,7 +731,8 @@ pub enum Press {
 
 /// Whether `entry` can act now, or why not (`docs/cursors.md`, A cursor): the app's own
 /// always; a tool's photo mode's cursor while the photo takes picks and gestures, its tool
-/// is not hidden from the view (`Command::Hide`), a picker ready with the tool's settings,
+/// is not hidden from the view (`Command::Hide`), nor its picker refused on the values
+/// shown, a picker ready with the tool's settings,
 /// as Exposure's
 /// waits for a reference, and a reference row's picker while `--conf` gives none of the
 /// reference, which keeps the row's button disabled for the run (decision 43).
@@ -748,6 +753,10 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
             cx.words.text(&apertrust_tools::messages::title(tool)),
         );
         return Err(cx.words.text_with("section-hidden", Some(&args)));
+    }
+    let refused = (cx.refused.iter()).find(|(of, id, _)| *of == tool && *id == picker);
+    if let Some((_, _, why)) = refused {
+        return Err(why.clone());
     }
     let settings = cx.settings.of(tool);
     if let Some(found) = found

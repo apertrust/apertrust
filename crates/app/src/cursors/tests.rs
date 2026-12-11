@@ -222,7 +222,8 @@ fn a_photo_mode_on_takes_the_photo_then_the_cursor_acting_does() {
 
 /// A picker cursor cannot act, saying why, while the photo takes no pick, while its
 /// tool is hidden from the view, for Exposure's, toward a reference with
-/// none set, and for its reference's, while `--conf` gives the reference; Select and
+/// none set, for its reference's, while `--conf` gives the reference, and for one its tool
+/// refuses on the values shown; Select and
 /// Pan always can.
 #[test]
 fn a_picker_cursor_says_why_it_cannot_act() {
@@ -231,6 +232,7 @@ fn a_picker_cursor_says_why_it_cannot_act() {
     let cx = |why, hidden, settings| Context {
         why,
         hidden,
+        refused: &[],
         settings,
         photo: None,
         words: &words,
@@ -250,6 +252,21 @@ fn a_picker_cursor_says_why_it_cannot_act() {
         ready(&exposure, &cx(None, Some("white_balance"), &settings)),
         Ok(())
     );
+    // A picker its tool refuses on the values shown says why, the others unchanged.
+    let refused = [(
+        "white_balance",
+        "spot",
+        "Set in Colour calibration".to_owned(),
+    )];
+    let refusing = Context {
+        refused: &refused,
+        ..cx(None, None, &settings)
+    };
+    assert_eq!(
+        ready(&spot, &refusing),
+        Err("Set in Colour calibration".to_owned())
+    );
+    assert_eq!(ready(&exposure, &refusing), Ok(()));
     let mut reference = ToolSettings::new();
     let target = apertrust_tools::processing::exposure::PickerTarget::Reference;
     let at =

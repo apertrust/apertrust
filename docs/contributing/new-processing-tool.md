@@ -500,7 +500,7 @@ The control holds what a value may be; the slider row holds how it is shown:
 
 ### 6.4 Rows that follow the photo and the values
 
-- **Disabled, never hidden:** a control that cannot act in the current state is drawn disabled and keeps its value. `ProcessingTool::available` says when, as Vignetting's width/height ratio while automatic ratio is on.
+- **Disabled, never hidden:** a control that cannot act in the current state is drawn disabled and keeps its value. `ProcessingTool::available` says when, as Vignetting's width/height ratio while automatic ratio is on, and `ProcessingTool::unavailable` why, where a tooltip should say it (`tool-<tool>-unavailable-<reason>`), as White balance's rows while Colour calibration sets the light.
 - **Hidden per photo:** `ProcessingTool::visible` hides a row the photo gives nothing to do. Only Exposure overrides it, for its two camera rows; hiding any other row is a design question for the issue.
 - **Options per photo:** `ProcessingTool::options` lists the choice's options this photo has, as Demosaic lists the sensor's methods. An option not ported is listed in `ControlKind::Choice`'s `unported` and drawn disabled.
 

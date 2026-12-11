@@ -728,7 +728,11 @@ impl ProcessingDefinition {
         // The options its layout names are the row's own, and the listed ones need the
         // row to list.
         let layout = preset.layout;
-        let named = [layout.listed_before, layout.separator_before];
+        let named = [
+            layout.listed_before,
+            layout.separator_before,
+            layout.only_matching,
+        ];
         let layout_holds = named.iter().flatten().all(|o| preset.options.contains(o))
             && (layout.listed_before.is_none() || preset.listed);
         if !layout_holds {

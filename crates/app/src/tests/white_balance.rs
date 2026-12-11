@@ -18,8 +18,10 @@
 //! `docs/tools/white-balance.md`, The page over darktable 5.8): Light with its picker ◎ at
 //! its end and no label above Temperature and Tint, its list in order, the camera's
 //! presets under their heading before Custom; Raw multipliers' Prepare for Colour
-//! calibration, disabled while Light is Calibration reference.
+//! calibration, disabled while Light is Calibration reference; the handed-over state,
+//! while Colour calibration sets the light.
 
+use apertrust_plugin::{CatSource, ImageContext};
 use apertrust_tools::processing::white_balance::SETTINGS;
 
 use super::*;
@@ -48,15 +50,42 @@ fn light_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
 
 /// The session's values with White balance holding `set`, through the last command sent.
 fn report(harness: &mut Harness<'static, Bench>, set: &[(&str, ControlValue)]) {
+    report_on(harness, &crate::testing::tool_panel::preset_photo(), set);
+}
+
+/// The session's values with White balance holding `set` on `image`, through the last
+/// command sent.
+fn report_on(
+    harness: &mut Harness<'static, Bench>,
+    image: &ImageContext,
+    set: &[(&str, ControlValue)],
+) {
     let mut values = photo_values(0.0, harness.state().record.count());
     let at = values
         .tools
         .iter()
         .position(|tool| tool.tool == "white_balance");
     values.tools[at.expect("White balance among the tools")] =
-        crate::testing::tool_panel::white_balance(set);
+        crate::testing::tool_panel::white_balance_on(image, set);
     harness.state().queue(Event::Values(values));
     harness.run();
+}
+
+/// The camera's photo of [`light_bench`] while Colour calibration adapts from a light of
+/// its own (decision 27).
+fn handed_over() -> ImageContext {
+    ImageContext {
+        cat_source: CatSource::OwnLight,
+        ..crate::testing::tool_panel::preset_photo()
+    }
+}
+
+/// [`light_bench`] with White balance handed over to Colour calibration.
+fn handed_bench() -> Harness<'static, Bench> {
+    let mut harness = light_bench(&[]);
+    report_on(&mut harness, &handed_over(), &[]);
+    harness.state_mut().forget_sent();
+    harness
 }
 
 /// What Light's open list holds, top to bottom: each option by its words, a separator as
@@ -249,5 +278,136 @@ fn prepare_for_colour_calibration_is_disabled_in_calibration_reference_and_says_
         harness
             .query_by_label_contains("turn off only for coefficients measured on a D65 screen")
             .is_some()
+    );
+}
+
+/// The words the handed-over rows say under the pointer.
+const HANDED_OVER: &str = "The light is set in Colour calibration.";
+
+/// While Colour calibration sets the light, Light reads From Colour calibration, listed
+/// first and only then; Pick an area… and the camera's presets are disabled, As shot,
+/// Custom and Calibration reference not.
+#[test]
+fn handed_over_light_reads_from_colour_calibration_listed_first() {
+    let mut harness = handed_bench();
+    let light = harness.get_by_role_and_label(Role::ComboBox, LIGHT);
+    assert_eq!(
+        light.accesskit_node().value().as_deref(),
+        Some("From Colour calibration")
+    );
+    assert_eq!(
+        list(&mut harness),
+        [
+            "From Colour calibration",
+            "As shot",
+            "Pick an area…",
+            "[Sony ILCE-7RM5]",
+            "Daylight",
+            "Cloudy",
+            "Custom",
+            "-",
+            "Calibration reference",
+        ]
+    );
+    let menu = harness.get_by_role(Role::Menu);
+    for (option, disabled) in [
+        ("As shot", false),
+        ("Pick an area…", true),
+        ("Daylight", true),
+        ("Cloudy", true),
+        ("Custom", false),
+        ("Calibration reference", false),
+    ] {
+        let item = menu.get_by_label(option);
+        assert_eq!(item.accesskit_node().is_disabled(), disabled, "{option}");
+    }
+}
+
+/// While Colour calibration sets the light, Temperature, Tint and the multipliers keep
+/// their numbers but are disabled, saying why under the pointer, and the picker ◎ is
+/// disabled too, a press on it sending nothing.
+#[test]
+fn handed_over_rows_keep_their_numbers_disabled_and_say_why() {
+    let mut harness = handed_bench();
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("white_balance", "raw_multipliers", true);
+    harness.run();
+    for slider in [
+        "Light temperature",
+        "Light tint",
+        "Red multiplier",
+        "Blue multiplier",
+    ] {
+        let node = harness.get_by_role_and_label(Role::Slider, slider);
+        assert!(node.accesskit_node().is_disabled(), "{slider}");
+        assert!(node.accesskit_node().numeric_value().is_some(), "{slider}");
+        node.hover();
+        harness.run();
+        harness.run();
+        assert!(
+            harness.query_by_label_contains(HANDED_OVER).is_some(),
+            "{slider}"
+        );
+        harness.get_by_role_and_label(Role::ComboBox, LIGHT).hover();
+        harness.run();
+    }
+    let picker = harness.get_by_label_contains(PICKER_BUTTON);
+    assert!(picker.accesskit_node().is_disabled());
+    picker.click();
+    harness.run();
+    assert!(picker_commands(&mut harness).is_empty());
+    // Prepare for Colour calibration stays enabled.
+    let prepare = harness.get_by_role_and_label(Role::Switch, PREPARE);
+    assert!(!prepare.accesskit_node().is_disabled());
+}
+
+/// Colour calibration's Light › From White balance hands the light back: the app sends it
+/// as Colour calibration's control, and once the session reports White balance no longer
+/// handed over, Light reads its own setting again, without From Colour calibration, and
+/// its rows are enabled.
+#[test]
+fn from_white_balance_in_colour_calibration_hands_the_light_back() {
+    let mut harness = handed_bench();
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("colour_calibration", true);
+    harness.run();
+    let lights = harness.query_all_by_role_and_label(Role::ComboBox, LIGHT);
+    let calibration_light = lights.last().expect("Colour calibration's Light");
+    calibration_light.click();
+    harness.run();
+    harness.get_by_label("From White balance").click();
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    let from = apertrust_tools::processing::colour_calibration::ILLUMINANTS
+        .iter()
+        .position(|&light| light == "from_white_balance")
+        .expect("From White balance");
+    let wrote = sent.iter().any(|command| {
+        matches!(
+            command,
+            Command::SetControl { tool, control, value: ControlValue::Choice(choice), .. }
+                if tool == "colour_calibration" && control == "light" && *choice as usize == from
+        )
+    });
+    assert!(wrote, "{sent:?}");
+    report(&mut harness, &[]);
+    let mut lights = harness.query_all_by_role_and_label(Role::ComboBox, LIGHT);
+    let light = lights.next().expect("White balance's Light, first");
+    assert_eq!(light.accesskit_node().value().as_deref(), Some("As shot"));
+    let mut temperatures = harness.query_all_by_role_and_label(Role::Slider, "Light temperature");
+    let temperature = temperatures
+        .next()
+        .expect("White balance's Temperature, first");
+    assert!(!temperature.accesskit_node().is_disabled());
+    assert!(
+        !harness
+            .get_by_label_contains(PICKER_BUTTON)
+            .accesskit_node()
+            .is_disabled()
     );
 }

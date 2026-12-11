@@ -59,8 +59,8 @@ pub(crate) use kernels::{Kernels, compile, scratch_buffer, scratch_size};
 use kernels::{Resources, bind_group, uniform_block, workgroups};
 use plan::resolve;
 pub(crate) use plan::{
-    AsRegion, applied_white_balance_in, from_source, geometries, geometries_from, input_profile,
-    plan_as,
+    AsRegion, applied_white_balance_in, cat_source_in, from_source, geometries, geometries_from,
+    input_profile, plan_as,
 };
 pub use plan::{
     BUDGET, Buffer, Dispatch, FINALSCALE, FullResolutionPart, Instance, Limits, Map, Pipe, Plan,

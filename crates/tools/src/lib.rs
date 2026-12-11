@@ -186,6 +186,23 @@ pub trait ProcessingTool: Send + Sync {
         true
     }
 
+    /// Why `id`, a control, a lossless view's coordinate or a picker, can change nothing
+    /// while [`Self::available`] says so for `values` on `image`: a reason's id, its words
+    /// `tool-<tool>-unavailable-<reason>` ([`messages::unavailable`]), which a panel's
+    /// tooltip says in place of the row's promise, as White balance's Temperature while
+    /// Colour calibration sets the light (decision 27). Pure, as
+    /// [`Self::available`] is: the session asks for every one it reports unavailable, and
+    /// reports the answer with the tool's state. `None`, as provided: the row keeps its
+    /// promise.
+    fn unavailable(
+        &self,
+        _id: &str,
+        _values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<&'static str> {
+        None
+    }
+
     /// Whether the row of `control` shows on this photo at all (decision 88): true, as
     /// provided. Pure, and reading only the photo's metadata, never the tool's values,
     /// so a row never comes or goes as the person edits: the session asks once as the

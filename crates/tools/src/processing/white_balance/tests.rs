@@ -835,3 +835,73 @@ fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
     let defaults = WhiteBalance.defaults(&crate::testing::image());
     assert!(defaults.flag("prepare_for_colour_calibration"));
 }
+
+/// While Colour calibration adapts from a light of its own, White balance hands the light
+/// over, as darktable 5.8's `_update_controls_lock`: Light reads From Colour calibration
+/// whatever it holds; Temperature, Tint, the coefficients and the picker can change
+/// nothing, saying why, and keep their values; the camera's presets give none, while As
+/// shot, Custom's memory and Calibration reference still do. Colour calibration following
+/// White balance, or adapting from nothing, hands nothing over. Over every light and
+/// Prepare for Colour calibration on and off.
+#[test]
+fn colour_calibration_s_own_light_hands_the_light_over() {
+    let image = crate::testing::image();
+    let mut camera = image.camera.clone().unwrap();
+    camera.white_balance_presets = vec![apertrust_plugin::WhiteBalancePreset {
+        name: "daylight".to_owned(),
+        tuning: 0,
+        channels: [2.1, 1.0, 1.6, 0.0],
+    }]
+    .into();
+    let locked = ["temperature", "tint", "red", "green", "blue", PICKER.id];
+    for source in [
+        CatSource::None,
+        CatSource::FromWhiteBalance,
+        CatSource::OwnLight,
+    ] {
+        let image = ImageContext {
+            camera: Some(camera.clone()),
+            cat_source: source,
+            ..image.clone()
+        };
+        let handed = source == CatSource::OwnLight;
+        for prepare in [false, true] {
+            for light in [AS_SHOT, USER, D65] {
+                let mut values = WhiteBalance.defaults(&image);
+                values.set("light", ControlValue::Choice(light));
+                values.set(
+                    "prepare_for_colour_calibration",
+                    ControlValue::Bool(prepare),
+                );
+                let case = format!("{source:?}, prepare {prepare}, light {light}");
+                let matching = WhiteBalance.matching(SETTINGS_ROW, &values, &image);
+                assert_eq!(
+                    matching.as_deref() == Some("from_colour_calibration"),
+                    handed,
+                    "{case}"
+                );
+                for id in locked {
+                    assert_eq!(
+                        WhiteBalance.available(id, &values, &image),
+                        !handed,
+                        "{id}, {case}"
+                    );
+                    let why = WhiteBalance.unavailable(id, &values, &image);
+                    assert_eq!(why, handed.then_some("handed_over"), "{id}, {case}");
+                }
+                let daylight = WhiteBalance.preset(SETTINGS_ROW, "daylight", &image);
+                assert_eq!(daylight.is_none(), handed, "{case}");
+                for option in ["as_shot", "calibration_reference"] {
+                    let given = WhiteBalance.preset(SETTINGS_ROW, option, &image);
+                    assert!(given.is_some(), "{option}, {case}");
+                }
+                assert!(
+                    WhiteBalance
+                        .preset(SETTINGS_ROW, "from_colour_calibration", &image)
+                        .is_none(),
+                    "{case}"
+                );
+            }
+        }
+    }
+}

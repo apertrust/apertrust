@@ -21,8 +21,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::darktable::{DarktableParams, DarktableParamsError};
 use crate::{
-    AppliedWhiteBalance, Extent, ImageContext, ImageDesc, Kernel, Manifest, OutputProfile,
-    ParamValues, Schema,
+    AppliedWhiteBalance, CatSource, Extent, ImageContext, ImageDesc, Kernel, Manifest,
+    OutputProfile, ParamValues, Schema,
 };
 
 /// The contract between the engine and an operation (architecture decisions 20 and 21). The engine plans and runs the pipeline through it alone.
@@ -95,6 +95,15 @@ pub trait Operation: Send + Sync {
         _params: &ParamValues,
         _image: &ImageContext,
     ) -> Option<AppliedWhiteBalance> {
+        None
+    }
+
+    /// Where `params` have colour calibration take the light it adapts from on `image`,
+    /// darktable's `_cat_proxy_source` (decision 27): the session asks every instance of
+    /// the edit and hands the most of their answers to the tools as
+    /// [`ImageContext::cat_source`]. `None`, the default, for an operation that does not
+    /// adapt.
+    fn cat_source(&self, _params: &ParamValues, _image: &ImageContext) -> Option<CatSource> {
         None
     }
 

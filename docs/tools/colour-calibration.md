@@ -149,9 +149,9 @@ Decision 27, planned over the processing of darktable's master at 19b8bd7bcd, ah
 
 - The readout row reads "Following White balance" with the light's swatch and ◎. There is no kelvin: the CCT moves into its tooltip, so the page never shows a second kelvin beside White balance's Temperature.
 - Method shows Best (CAT16), disabled, as darktable 5.8 forces CAT16.
-- ◎'s tooltip says, before the click, that a pick sets the light here and White balance stops setting it. A pick hands the light over: White balance then shows its handed-over state, Light reading From Colour calibration ([white-balance.md](white-balance.md#the-page-over-darktable-58)).
+- ◎'s tooltip says what a pick does, by the Picker group's target (below). A pick hands the light over: White balance then shows its handed-over state, Light reading From Colour calibration (built; [white-balance.md](white-balance.md#the-page-over-darktable-58)).
 
-**While owning a light,** the rows and the CCT readout are darktable's, as now. Choosing Light › From White balance hands the light back; White balance never writes this tool's light.
+**While owning a light,** the rows and the CCT readout are darktable's, as now. Choosing Light › From White balance hands the light back (built); White balance never writes this tool's light.
 
 **The doubled state's warning:** "⚠ White balance applied twice" sits under Light in the doubled state, White balance's Prepare for Colour calibration unchecked ([white-balance.md](white-balance.md#the-page-over-darktable-58)), its end item **Show Tool** opening White balance, whose own warning has Fix. There is no dismiss button; the warning is announced once as the photo opens. It replaces darktable 5.6.2's "white balance module error", which is not mirrored.
 

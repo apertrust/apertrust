@@ -27,7 +27,7 @@
 use std::collections::BTreeSet;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{Camera, ImageContext, Pattern, WhiteBalancePreset};
+use apertrust_plugin::{Camera, CatSource, ImageContext, Pattern, WhiteBalancePreset};
 use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
@@ -1319,17 +1319,29 @@ fn every_message_a_utility_s_rows_imply_is_translated() {
     assert!(missing.is_empty(), "no message for {missing:?}");
 }
 
-/// A control the tool gives a reason for while it is disabled has the reason's words
-/// (`messages::control_unavailable`), and is one the tool does disable.
+/// Every reason a tool gives for a disabled row has its words (`messages::unavailable`):
+/// White balance's, each in the state that gives it (decision 27).
 #[test]
-fn every_reason_a_tool_gives_for_a_disabled_control_is_translated() {
+fn every_reason_a_tool_gives_for_a_disabled_row_is_translated() {
     let known: BTreeSet<String> = apertrust_ui::i18n::message_ids().into_iter().collect();
-    // White balance's Prepare for Colour calibration, disabled in Calibration reference.
     let tool = &apertrust_tools::processing::white_balance::WhiteBalance;
-    let image = images().remove(1);
-    let mut values = tool.defaults(&image);
-    values.set("light", ControlValue::Choice(3));
-    assert!(!tool.available("prepare_for_colour_calibration", &values, &image));
-    let why = messages::control_unavailable("white_balance", "prepare_for_colour_calibration");
-    assert!(known.contains(&why), "no message for {why}");
+    let raw = images().remove(1);
+    let handed = ImageContext {
+        cat_source: CatSource::OwnLight,
+        ..raw.clone()
+    };
+    let mut reference = tool.defaults(&raw);
+    reference.set("light", ControlValue::Choice(3));
+    let states = [
+        (&raw, &reference, "prepare_for_colour_calibration"),
+        (&handed, &tool.defaults(&handed), "temperature"),
+        (&handed, &tool.defaults(&handed), "red"),
+        (&handed, &tool.defaults(&handed), "spot"),
+    ];
+    for (image, values, id) in states {
+        assert!(!tool.available(id, values, image), "{id} available");
+        let why = tool.unavailable(id, values, image).expect("a reason");
+        let why = messages::unavailable("white_balance", why);
+        assert!(known.contains(&why), "no message for {why}");
+    }
 }

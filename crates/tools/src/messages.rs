@@ -137,13 +137,14 @@ pub fn option_unavailable(tool: &str, control: &str, option: &str) -> String {
     format!("tool-{tool}-control-{control}-option-{option}-unavailable")
 }
 
-/// What a control's tooltip says while it is drawn disabled, in place of its promise, where
-/// the tool gives one: `tool-<tool>-control-<control>-unavailable`, as White balance's
-/// Prepare for Colour calibration's "Calibration reference needs no preparation." The
-/// definition does not imply it: which controls are unavailable when is the tool's code,
-/// so the tool's tests ask for the ones it gives.
-pub fn control_unavailable(tool: &str, control: &str) -> String {
-    format!("tool-{tool}-control-{control}-unavailable")
+/// What a row's tooltip says while it is drawn disabled, in place of its promise, where
+/// the tool gives a reason ([`crate::ProcessingTool::unavailable`]):
+/// `tool-<tool>-unavailable-<reason>`, as White balance's Prepare for Colour calibration's
+/// "Calibration reference needs no preparation." The definition does not imply it: which
+/// rows are unavailable when, and why, is the tool's code, so the tool's tests ask for the
+/// ones it gives.
+pub fn unavailable(tool: &str, reason: &str) -> String {
+    format!("tool-{tool}-unavailable-{reason}")
 }
 
 /// A slider's label and full name while the photo is turned a quarter after its tool

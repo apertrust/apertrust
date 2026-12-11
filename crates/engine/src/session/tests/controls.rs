@@ -942,6 +942,7 @@ fn a_preset_row_whose_tool_panics_reads_custom_and_refuses_its_options() {
         listed: Vec::new(),
         custom: None,
         heading: None,
+        listed_unavailable: Vec::new(),
     };
     assert_eq!(brittle.presets, [state]);
     let events = driven.run([
@@ -1122,6 +1123,60 @@ fn from_white_balance_writes_the_light_white_balance_applies() {
     let (after, rendered) = chosen(&mut driven);
     assert_eq!(after, rendered);
     assert!(after != before, "{after:?}");
+    driven.writes();
+    remove(&path);
+}
+
+/// Colour calibration adapting from a light of its own hands White balance's light over
+/// (decision 27, darktable 5.8's `dt_dev_cat_overrides_wb`): the session finds it in the
+/// edit's instances and reports White balance's Light as From Colour calibration, its
+/// coefficients, Temperature, Tint and picker unavailable with the reason, and its camera
+/// presets as ones it cannot apply; From White balance there hands it back.
+#[test]
+fn colour_calibration_s_own_light_hands_white_balance_s_light_over() {
+    let path = scratch("handed-over");
+    let mut driven = Driven::new(DEFAULTS);
+    let opened = driven.open(&path);
+    let light = |option| Command::SetControl {
+        tool: "colour_calibration".to_owned(),
+        control: "light".to_owned(),
+        value: ControlValue::Choice(option),
+        done: true,
+    };
+    let white_balance = |values: &Values| {
+        (values.tools.iter())
+            .find(|tool| tool.tool == "white_balance")
+            .cloned()
+            .expect("White balance")
+    };
+    let handed = |state: &ToolState| {
+        let row = (state.presets.iter()).find(|row| row.preset == "light_presets");
+        let matching = row.and_then(|row| row.matching.as_deref());
+        let red = state.controls.iter().find(|c| c.control == "red").unwrap();
+        let spot = state.actions.iter().find(|a| a.id == "spot").unwrap();
+        let reasons: Vec<(&str, &str)> = (state.unavailable.iter())
+            .map(|reason| (reason.id, reason.why))
+            .collect();
+        (
+            matching == Some("from_colour_calibration"),
+            red.available,
+            spot.available,
+            reasons,
+        )
+    };
+    let (from, red, spot, reasons) = handed(&white_balance(values(&opened)));
+    assert!(!from && red && spot, "{reasons:?}");
+    // Daylight, a light of its own.
+    let events = driven.run([light(2)]);
+    let (from, red, spot, reasons) = handed(&white_balance(values(&events)));
+    assert!(from && !red && !spot);
+    for id in ["temperature", "tint", "red", "green", "blue", "spot"] {
+        assert!(reasons.contains(&(id, "handed_over")), "{id}: {reasons:?}");
+    }
+    // From White balance hands it back.
+    let events = driven.run([light(9)]);
+    let (from, red, spot, reasons) = handed(&white_balance(values(&events)));
+    assert!(!from && red && spot && reasons.is_empty(), "{reasons:?}");
     driven.writes();
     remove(&path);
 }

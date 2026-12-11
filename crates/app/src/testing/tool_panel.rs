@@ -27,7 +27,7 @@ use crate::tool_panel::processing::section;
 use crate::tool_panel::{Change, GROUP_OPEN, Panels};
 use apertrust_engine::session::{
     ActionState, ControlState, ControlValue, CoordinateState, Mark, PhotoModeRef, PresetState,
-    ToolState, WarningState,
+    ToolState, UnavailableState, WarningState,
 };
 use apertrust_plugin::ImageContext;
 use apertrust_tools::Controls;
@@ -89,6 +89,7 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         turned: false,
         stage: None,
         worked: Vec::new(),
+        unavailable: Vec::new(),
     };
     state.presets = presets(tool, &state, &testing::image());
     report_availability(tool, &mut state);
@@ -134,13 +135,21 @@ pub(crate) fn report_availability(tool: &dyn ProcessingTool, state: &mut ToolSta
             on: tool.warning(id, &values, &image),
         })
         .collect();
-    state.actions = (tool.definition().action_ids().into_iter())
+    state.actions = actions(tool, &values, &image);
+}
+
+/// Each action at the tool's rows' ends, then each of its pickers, with whether it can run
+/// for `values` on `image`, as the session reports them (decisions 27 and 107).
+fn actions(tool: &dyn ProcessingTool, values: &Controls, image: &ImageContext) -> Vec<ActionState> {
+    let definition = tool.definition();
+    let pickers = definition.pickers.iter().map(|picker| (picker.id, false));
+    (definition.action_ids().into_iter().chain(pickers))
         .map(|(id, unported)| ActionState {
             id,
-            available: !unported && tool.available(id, &values, &image),
+            available: !unported && tool.available(id, values, image),
             on: None,
         })
-        .collect();
+        .collect()
 }
 
 /// The tool's views' coordinates at its defaults, as the session reports them for
@@ -203,31 +212,43 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState, image: &ImageContext) -
     tool.definition()
         .preset_rows
         .iter()
-        .map(|row| PresetState {
-            preset: row.id,
-            matching: tool.matching(row.id, &values, &image),
-            // As the session lists them: an option that turns a picker on among them,
-            // and one the tool's memory as the photo opens gives.
-            available: row
-                .options
-                .iter()
-                .copied()
-                .filter(|option| {
-                    let memory = tool.remember(Moment::Opened, &Controls::new(), &values, &image);
-                    row.pickers.iter().any(|(id, _)| id == option)
-                        || tool.preset(row.id, option, &image).is_some()
-                        || tool.recall(row.id, option, &memory, &image).is_some()
-                })
-                .collect(),
-            listed: if row.listed {
+        .map(|row| {
+            let listed = if row.listed {
                 tool.listed(row.id, &values, &image)
             } else {
                 Vec::new()
-            },
-            custom: None,
-            heading: (row.listed)
-                .then(|| tool.listed_heading(row.id, &image))
-                .flatten(),
+            };
+            PresetState {
+                preset: row.id,
+                matching: tool.matching(row.id, &values, &image),
+                // As the session lists them: an option that turns a picker on among them,
+                // and one the tool's memory as the photo opens gives.
+                available: row
+                    .options
+                    .iter()
+                    .copied()
+                    .filter(|option| {
+                        let memory =
+                            tool.remember(Moment::Opened, &Controls::new(), &values, &image);
+                        let picks = (row.pickers.iter())
+                            .find(|(id, _)| id == option)
+                            .map(|&(_, picker)| tool.available(picker, &values, &image));
+                        picks.unwrap_or_else(|| {
+                            tool.preset(row.id, option, &image).is_some()
+                                || tool.recall(row.id, option, &memory, &image).is_some()
+                        })
+                    })
+                    .collect(),
+                listed: listed.clone(),
+                listed_unavailable: (listed.into_iter())
+                    .filter(|listed| tool.preset(row.id, &listed.id, &image).is_none())
+                    .map(|listed| listed.id)
+                    .collect(),
+                custom: None,
+                heading: (row.listed)
+                    .then(|| tool.listed_heading(row.id, &image))
+                    .flatten(),
+            }
         })
         .collect()
 }
@@ -253,12 +274,13 @@ pub(crate) fn preset_photo() -> ImageContext {
     image
 }
 
-/// White balance as the session reports it on [`preset_photo`], as shot, its coefficients
-/// the photo's own, its Light listing the camera's two presets, with the controls of
-/// `set` changed.
-pub(crate) fn white_balance(set: &[(&str, ControlValue)]) -> ToolState {
+/// White balance as the session reports it on `image`, as shot, its coefficients the
+/// photo's own, with the controls of `set` changed: on [`preset_photo`] its Light lists
+/// the camera's two presets; on a photo whose Colour calibration sets the light, it is
+/// handed over (decision 27).
+pub(crate) fn white_balance_on(image: &ImageContext, set: &[(&str, ControlValue)]) -> ToolState {
     use apertrust_tools::processing::white_balance::WhiteBalance;
-    let image = preset_photo();
+    let image = image.clone();
     let mut state = untouched(&WhiteBalance);
     for (control, value) in WhiteBalance.defaults(&image).iter() {
         self::set(&mut state, control, value.clone(), None);
@@ -295,6 +317,31 @@ pub(crate) fn on_photo(tool: &dyn ProcessingTool, state: &mut ToolState, image: 
             && tool.available(control.control, &values, image)
             && !check::lists_only(definition, &control.options, &control.value);
     }
+    for coordinate in &mut state.views {
+        coordinate.available = tool.available(coordinate.coordinate, &values, image);
+    }
+    state.actions = actions(tool, &values, image);
+    // Why each control, coordinate and picker that can change nothing cannot, where the
+    // tool says (decision 27).
+    let refused = (state.controls.iter())
+        .filter(|shown| !shown.available)
+        .map(|shown| shown.control)
+        .chain(
+            (state.views.iter())
+                .filter(|s| !s.available)
+                .map(|s| s.coordinate),
+        )
+        .chain(
+            (state.actions.iter())
+                .filter(|s| !s.available)
+                .map(|s| s.id),
+        );
+    state.unavailable = refused
+        .filter_map(|id| {
+            let why = tool.unavailable(id, &values, image)?;
+            Some(UnavailableState { id, why })
+        })
+        .collect();
 }
 
 pub(crate) fn set(state: &mut ToolState, id: &str, value: ControlValue, mark: Option<Mark>) {

@@ -77,7 +77,7 @@
 mod camera_presets;
 
 use apertrust_color::white_balance::{Matrices, TEMPERATURE_RANGE};
-use apertrust_plugin::{Camera, ImageContext, Value};
+use apertrust_plugin::{Camera, CatSource, ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -127,6 +127,25 @@ const LEGACY_D65_LATE: u32 = 5;
 /// The operation's `preset` for every camera preset: `camera`, after `unknown`, standing
 /// for darktable's positions 5 on at version 5, which applies its stored coefficients.
 const OPERATION_CAMERA: u32 = 5;
+
+/// Light's own options: From Colour calibration, listed only while Colour calibration
+/// sets the light (decision 27), then the settings by their values.
+const LIGHT: [&str; 5] = [
+    FROM_COLOUR_CALIBRATION,
+    "as_shot",
+    "picked_area",
+    "custom",
+    "calibration_reference",
+];
+
+/// Light's option naming the handed-over state ([`handed_over`]): Colour calibration sets
+/// the light. A state the list shows, never applied.
+const FROM_COLOUR_CALIBRATION: &str = "from_colour_calibration";
+
+/// Why a row can change nothing ([`ProcessingTool::unavailable`]): Colour calibration
+/// sets the light; Calibration reference needs no preparation.
+const HANDED_OVER: &str = "handed_over";
+const CALIBRATION_REFERENCE: &str = "calibration_reference";
 
 /// The preset row and the view.
 pub const SETTINGS_ROW: &str = "light_presets";
@@ -285,7 +304,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     controls: &CONTROLS,
     preset_rows: &[PresetRow {
         id: SETTINGS_ROW,
-        options: &SETTINGS,
+        options: &LIGHT,
         controls: &[
             "red",
             "green",
@@ -299,11 +318,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         follows: false,
         typed: &[],
         custom: false,
-        // The camera's presets, before Custom; Calibration reference set apart.
+        // The camera's presets, before Custom; Calibration reference set apart; From
+        // Colour calibration first, while it holds.
         listed: true,
         layout: PresetLayout {
             listed_before: Some("custom"),
             separator_before: Some("calibration_reference"),
+            only_matching: Some(FROM_COLOUR_CALIBRATION),
             tips: true,
         },
     }],
@@ -463,14 +484,34 @@ impl ProcessingTool for WhiteBalance {
     }
 
     /// Temperature and tint can change nothing without the camera's colour matrix, which
-    /// they read the coefficients through (decision 30); the coefficients still can.
-    /// Prepare for Colour calibration acts on nothing while Light is Calibration
-    /// reference, whose coefficients are the camera's own at D65 (decision 27).
-    fn available(&self, control: &str, values: &Controls, image: &ImageContext) -> bool {
-        match control {
-            "temperature" | "tint" => matrix(image).is_some(),
-            "prepare_for_colour_calibration" => values.choice("light") != D65,
-            _ => true,
+    /// they read the coefficients through (decision 30); the coefficients still can. And
+    /// whatever [`ProcessingTool::unavailable`] gives a reason for.
+    fn available(&self, id: &str, values: &Controls, image: &ImageContext) -> bool {
+        let read = !matches!(id, "temperature" | "tint") || matrix(image).is_some();
+        read && self.unavailable(id, values, image).is_none()
+    }
+
+    /// darktable 5.8's lock, `_update_controls_lock` (`temperature.c:1239-1261` at the
+    /// commit decision 27 names): while Colour calibration sets the light
+    /// (`handed_over`), Temperature, Tint, the coefficients and the picker; the
+    /// coefficients keep their numbers, which only prepare the raw for demosaic. And
+    /// Prepare for Colour calibration while Light is Calibration reference, whose
+    /// coefficients are the camera's own at D65.
+    fn unavailable(
+        &self,
+        id: &str,
+        values: &Controls,
+        image: &ImageContext,
+    ) -> Option<&'static str> {
+        match id {
+            "temperature" | "tint" | "red" | "green" | "blue" if handed_over(image) => {
+                Some(HANDED_OVER)
+            }
+            _ if id == PICKER.id && handed_over(image) => Some(HANDED_OVER),
+            "prepare_for_colour_calibration" if values.choice("light") == D65 => {
+                Some(CALIBRATION_REFERENCE)
+            }
+            _ => None,
         }
     }
 
@@ -479,16 +520,21 @@ impl ProcessingTool for WhiteBalance {
     /// coefficients, with the late correction where the photo's defaults have it
     /// (`_update_preset`); camera reference, the camera's D65 ones
     /// (`_calculate_bogus_daylight_wb`), leaving the late correction, which it ignores; a
-    /// camera preset, its own coefficients, leaving the late correction too. darktable
-    /// offers as shot and camera reference on every photo, so does the row. From image area is never
-    /// applied: it turns the picker on (`PresetRow::pickers`), whose pick writes the
-    /// values; user modified writes the session's memory ([`ProcessingTool::recall`]).
+    /// camera preset, its own coefficients, leaving the late correction too, but none
+    /// while Colour calibration sets the light, as darktable 5.8 makes them insensitive
+    /// then. darktable offers as shot and camera reference on every photo, so does the
+    /// row. From image area is never applied: it turns the picker on
+    /// (`PresetRow::pickers`), whose pick writes the values; user modified writes the
+    /// session's memory ([`ProcessingTool::recall`]); From Colour calibration names a
+    /// state and writes nothing.
     fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
         if preset != SETTINGS_ROW {
             return None;
         }
         if let Some(id) = CAMERA_PRESETS.iter().position(|id| *id == option) {
-            return camera_presets::writes(id, image);
+            return (!handed_over(image))
+                .then(|| camera_presets::writes(id, image))
+                .flatten();
         }
         let setting = SETTINGS.iter().position(|o| *o == option)? as u32;
         let mut values = coefficients_for(setting, image)?;
@@ -496,14 +542,19 @@ impl ProcessingTool for WhiteBalance {
         Some(values)
     }
 
-    /// From image area while `light` holds it, as darktable's combobox shows it right
-    /// after a pick (`temperature.c:2062` at the commit decision 27 names); otherwise
-    /// master's `gui_update` label: a camera preset `light` holds where the coefficients
-    /// are one of the camera's presets at a tuning of 0, as master matches a saved camera
-    /// preset, else `label`.
+    /// From Colour calibration while Colour calibration sets the light (`handed_over`,
+    /// decision 27), whatever `light` holds, which White balance keeps; From image area
+    /// while `light` holds it, as darktable's combobox shows it right after a pick
+    /// (`temperature.c:2062` at the commit decision 27 names); otherwise master's
+    /// `gui_update` label: a camera preset `light` holds where the coefficients are one of
+    /// the camera's presets at a tuning of 0, as master matches a saved camera preset, else
+    /// `label`.
     fn matching(&self, preset: &str, values: &Controls, image: &ImageContext) -> Option<String> {
         if preset != SETTINGS_ROW {
             return None;
+        }
+        if handed_over(image) {
+            return Some(FROM_COLOUR_CALIBRATION.to_owned());
         }
         if values.choice("light") == SPOT {
             return Some("picked_area".to_owned());
@@ -726,6 +777,13 @@ fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
         );
     }
     Some(values)
+}
+
+/// Whether Colour calibration adapts from a light of its own, so White balance no longer
+/// sets the light: darktable 5.8's `dt_dev_cat_overrides_wb`, from the image context the
+/// session hands the tools ([`ImageContext::cat_source`], decision 27).
+fn handed_over(image: &ImageContext) -> bool {
+    image.cat_source == CatSource::OwnLight
 }
 
 /// The late correction Light's as shot and user modified write, and the photo's

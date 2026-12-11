@@ -766,6 +766,7 @@ fn every_event() -> Vec<Event> {
                     }],
                     custom: None,
                     heading: None,
+                    listed_unavailable: Vec::new(),
                 }],
                 views: vec![CoordinateState {
                     view: "temperature",
@@ -814,6 +815,7 @@ fn every_event() -> Vec<Event> {
                         value: None,
                     },
                 ],
+                unavailable: Vec::new(),
             }],
             settings: vec![Setting {
                 operation: "rawprepare",

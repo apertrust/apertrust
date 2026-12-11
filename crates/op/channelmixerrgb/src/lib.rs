@@ -32,8 +32,8 @@ mod setup;
 use apertrust_color::{Adaptation, Illuminant, WorkingProfile, daylight_multipliers};
 use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
-    Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage,
+    CatSource, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted,
+    Operation, Param, ParamValues, Provenance, Schema, Slot, Stage,
 };
 pub use setup::*;
 
@@ -250,6 +250,24 @@ pub fn camera_white(image: &ImageContext) -> Option<CameraWhite> {
     })
 }
 
+/// Where `settings` take the light they adapt from ([`Operation::cat_source`]):
+/// darktable's `_cat_proxy_source` over `_applies_cat` (`channelmixerrgb.c:2161-2174`,
+/// `:4825-4834` at the commit decision 27 names), As shot and From White balance forcing
+/// CAT16 whatever the adaptation.
+pub fn cat_source(settings: &Settings) -> CatSource {
+    let forced = matches!(
+        settings.illuminant,
+        Illuminant::Camera | Illuminant::FromWhiteBalance
+    );
+    let adapts = settings.illuminant != Illuminant::Pipe
+        && (settings.adaptation != Adaptation::Rgb || forced);
+    match settings.illuminant {
+        _ if !adapts => CatSource::None,
+        Illuminant::FromWhiteBalance => CatSource::FromWhiteBalance,
+        _ => CatSource::OwnLight,
+    }
+}
+
 impl Operation for ChannelMixerRgb {
     fn manifest(&self) -> &'static Manifest {
         &MANIFEST
@@ -305,6 +323,15 @@ impl Operation for ChannelMixerRgb {
         ))
     }
 
+    /// darktable's `_cat_proxy_source` (decision 27): none where the parameters adapt
+    /// nothing, darktable's `_applies_cat` false for the pipeline's own light or for no
+    /// adaptation with a light that does not force CAT16; else from White balance for its
+    /// light, and a light of its own for any other. Only an instance that runs is asked,
+    /// as darktable asks only an enabled one.
+    fn cat_source(&self, params: &ParamValues, _image: &ImageContext) -> Option<CatSource> {
+        Some(cat_source(&settings(params)))
+    }
+
     /// darktable's parameters at versions 1 to 3, the reference release's, and master's
     /// 4, migrated as master's `legacy_params` does, refusing any colourfulness but
     /// version 3's.
@@ -320,6 +347,46 @@ impl Operation for ChannelMixerRgb {
 mod tests {
     use super::*;
     use apertrust_plugin::{Camera, Pattern, Value};
+
+    /// darktable's `_cat_proxy_source` over every light and adaptation: none for the
+    /// pipeline's own light, or for no adaptation but with As shot or From White balance,
+    /// which force CAT16; else From White balance's own, or a light of its own.
+    #[test]
+    fn the_cat_source_is_darktables() {
+        for illuminant in Illuminant::ALL {
+            for adaptation in [
+                Adaptation::LinearBradford,
+                Adaptation::Cat16,
+                Adaptation::FullBradford,
+                Adaptation::Xyz,
+                Adaptation::Rgb,
+            ] {
+                let forced = matches!(
+                    illuminant,
+                    Illuminant::Camera | Illuminant::FromWhiteBalance
+                );
+                let applies =
+                    !(illuminant == Illuminant::Pipe || (adaptation == Adaptation::Rgb && !forced));
+                let expected = match (applies, illuminant) {
+                    (false, _) => CatSource::None,
+                    (true, Illuminant::FromWhiteBalance) => CatSource::FromWhiteBalance,
+                    (true, _) => CatSource::OwnLight,
+                };
+                let settings = Settings {
+                    illuminant,
+                    adaptation,
+                    ..Settings::DEFAULT
+                };
+                let params = values(&settings);
+                let image = ImageContext::full(8, 8);
+                assert_eq!(
+                    ChannelMixerRgb.cat_source(&params, &image),
+                    Some(expected),
+                    "{illuminant:?} under {adaptation:?}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn schema_defaults_are_darktables() {

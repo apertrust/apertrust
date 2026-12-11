@@ -455,12 +455,14 @@ tool-white_balance-preset-light_presets-promise = The light the photo was taken 
 tool-white_balance-preset-light_presets-option-as_shot = As shot
 tool-white_balance-preset-light_presets-option-picked_area = Pick an area…
 tool-white_balance-preset-light_presets-option-custom = Custom
+tool-white_balance-preset-light_presets-option-from_colour_calibration = From Colour calibration
 tool-white_balance-preset-light_presets-option-calibration_reference = Calibration reference
 tool-white_balance-preset-light_presets-option-d65_late = As shot to reference
 tool-white_balance-preset-light_presets-option-as_shot-promise = The camera's white balance for this photo. Pasted onto another photo, it uses that photo's own.
 tool-white_balance-preset-light_presets-option-picked_area-promise = Drag over something that should be white or grey.
 tool-white_balance-preset-light_presets-option-custom-promise = Your own balance; brings back your last values for this photo.
 tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Colour calibration.
+tool-white_balance-preset-light_presets-option-from_colour_calibration-promise = The light is set in Colour calibration. To set it here again, choose From White balance there.
 tool-white_balance-preset-light_presets-listed-promise = The camera's own { $name } setting.
 tool-white_balance-preset-light_presets-listed-daylight = Daylight
 tool-white_balance-preset-light_presets-listed-cloudy = Cloudy
@@ -655,8 +657,10 @@ tool-white_balance-control-light-option-unknown = Unknown
 tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Colour calibration. Leave on; turn off only for coefficients measured on a D65 screen.
-# Its tooltip while it is disabled, as Light is Calibration reference.
-tool-white_balance-control-prepare_for_colour_calibration-unavailable = Calibration reference needs no preparation.
+# Why a row is disabled: Light is Calibration reference, with nothing to prepare;
+# Colour calibration sets the light, so these rows only prepare the raw (decision 27).
+tool-white_balance-unavailable-calibration_reference = Calibration reference needs no preparation.
+tool-white_balance-unavailable-handed_over = The light is set in Colour calibration. These values only prepare the raw for demosaic.
 tool-white_balance-control-temperature-label = Temperature
 tool-white_balance-control-temperature-full = Light temperature
 tool-white_balance-control-temperature-promise = The colour temperature, in kelvin.

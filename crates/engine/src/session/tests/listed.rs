@@ -230,6 +230,7 @@ fn a_panicking_listed_lists_nothing_with_a_warning() {
         listed: Vec::new(),
         custom: None,
         heading: None,
+        listed_unavailable: Vec::new(),
     };
     assert_eq!(*look(values(&opened)), state);
     let events = driven.run([

@@ -36,7 +36,7 @@ The sections below name Light's options by darktable's words where they describe
 | `red`, `green`, `blue` | The Raw multipliers collapsible group, closed at first, before Prepare for Colour calibration | Number, 0 to 8, no soft range, 3 decimals, step 0.1 | The as-shot coefficient over green, held to 0 to 8 | `red`, `green`, `blue` |
 | `emerald` | None of its own: Emerald, which darktable shows on a four-colour sensor alone; Light writes it | Number, 0 to 8, 3 decimals; not ported (`Control::unported`), so it takes only its default, temperature porting no four-colour sensor | The fourth as-shot coefficient, or 1, which it is on every corpus raw | `various` |
 | `light` | None of its own: Light shows it with the coefficients | Choice: darktable's four, `as_shot`, `picked_area`, `custom`, `calibration_reference`, then darktable's camera presets by name, 90 ids from darktable's names (`CAMERA_PRESETS`, decisions 27 and 136), the photo listing its camera's (`ProcessingTool::options`); darktable stores a camera preset's position in its list instead. Two more are not ported (`Control::unported`), never offered or written: the operation's `unknown`, darktable's stored coefficients with no mode, and version 1's `d65_late`, which only its migration reads | `as_shot` | `preset`, a camera preset written as the operation's `camera` |
-| `prepare_for_colour_calibration` | Prepare for Colour calibration, a toggle (`Row::Toggle`) ending the Raw multipliers group; disabled, not hidden, while Light is Calibration reference (`ProcessingTool::available`), its tooltip then "Calibration reference needs no preparation." (`messages::control_unavailable`) | Bool; Light's as shot and user modified write it on where the camera has a colour matrix | On with a colour matrix, off without | `late_correction` |
+| `prepare_for_colour_calibration` | Prepare for Colour calibration, a toggle (`Row::Toggle`) ending the Raw multipliers group; disabled, not hidden, while Light is Calibration reference (`ProcessingTool::available`), its tooltip then "Calibration reference needs no preparation." (`ProcessingTool::unavailable`, reported as `ToolState::unavailable`) | Bool; Light's as shot and user modified write it on where the camera has a colour matrix | On with a colour matrix, off without | `late_correction` |
 
 **Light** writes what darktable's `_preset_tune_callback` writes, all four coefficients (`_temp_params_from_array`) and `light`:
 
@@ -189,11 +189,11 @@ Read from darktable's `src/iop/temperature.c` (`gui_init`; the params' `$MIN` an
 
 ## The page over darktable 5.8
 
-Decision 27, after the move from darktable's master. Built: the first view, Light's list and Raw multipliers with Prepare for Colour calibration (below); planned: Auto, the handed-over and doubled states. White balance is where you set the light; Colour calibration follows it, unless you choose a light there yourself. The page always says which tool sets the light, and the other tool never shows a second, different kelvin. Only the page is Apertrust's own (decision 131, its first kind): the processing is darktable 5.8's, ported from master ahead of its tag, and an action writes only this tool's parameters, opening Colour calibration where it is needed.
+Decision 27, after the move from darktable's master. Built: the first view, Light's list, Raw multipliers with Prepare for Colour calibration and the handed-over state (below); planned: Auto and the doubled state. White balance is where you set the light; Colour calibration follows it, unless you choose a light there yourself. The page always says which tool sets the light, and the other tool never shows a second, different kelvin. Only the page is Apertrust's own (decision 131, its first kind): the processing is darktable 5.8's, ported from master ahead of its tag, and an action writes only this tool's parameters, opening Colour calibration where it is needed.
 
 **The first view** (built) is Light, Temperature, Tint and the closed Raw multipliers group. The layout never jumps: there is no readout row and no Finetune, and no label above Temperature and Tint. Light is darktable's Settings (`light`), renamed, with the picker ◎ at its end, making an area neutral. darktable's button bar goes: its buttons are Light's options and ◎.
 
-**Light's list** (built but for From Colour calibration and Auto), top to bottom:
+**Light's list** (built but for Auto), top to bottom:
 
 1. From Colour calibration, only in the handed-over state (below);
 2. As shot;
@@ -212,12 +212,13 @@ In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once
 
 **Raw multipliers** (closed) holds Red, Green and Blue (0 to 8, 3 decimals) and **Prepare for Colour calibration** (`prepare_for_colour_calibration`). It moves here from darktable's first view, since only 5.6 edits and the D65-screen workaround turn it off. It is on by default where the camera has a colour matrix, as the operation's defaults have it. In Calibration reference it is disabled, not hidden, its tooltip "Calibration reference needs no preparation."; its tooltip otherwise says to leave it on and to turn it off only for coefficients measured on a D65 screen.
 
-**The handed-over state**, while Colour calibration adapts from a light of its own and no instance follows White balance (darktable 5.8's `dt_dev_cat_overrides_wb`):
+**The handed-over state** (built but for Auto), while Colour calibration adapts from a light of its own and no instance follows White balance (darktable 5.8's `dt_dev_cat_overrides_wb`):
 
-- Light reads From Colour calibration.
+- Light reads From Colour calibration, listed first and only then (`PresetLayout::only_matching`), applying nothing.
 - Temperature, Tint and the coefficients keep their numbers, disabled, their tooltip "The light is set in Colour calibration. These values only prepare the raw for demosaic."
-- As shot, Custom and Calibration reference stay enabled; Auto, Pick an area…, the presets and ◎ are disabled.
+- As shot, Custom and Calibration reference stay enabled; Auto, Pick an area…, the presets and ◎ are disabled, and ◎'s cursor on the Toolbar cannot be chosen, saying why.
 - Choosing Light › From White balance in Colour calibration hands the light back. White balance never writes Colour calibration's illuminant.
+- How it is known: each `channelmixerrgb` instance says where it takes its light (`Operation::cat_source`, darktable's `_cat_proxy_source`), the session puts the most of them in the image context it hands the tools (`ImageContext::cat_source`, darktable's `_cat_source`), and White balance's `available`, `unavailable`, `matching` and `preset` read it. The session reports each disabled row's reason (`ToolState::unavailable`), a picker's availability with the actions (`ToolState::actions`) and the camera presets it cannot apply (`PresetState::listed_unavailable`).
 
 **The doubled state** cannot be reached from the first view: every Light option and slider keeps `prepare_for_colour_calibration` on, as darktable 5.8 sets it when leaving Camera reference. Only unchecking Prepare for Colour calibration reaches it, and older edits, migrated from 5.6 and earlier with it off, render as saved.
 
@@ -234,10 +235,10 @@ These replace darktable 5.6.2's trouble messages, which are not mirrored.
 
 ### The move, from darktable's master
 
-Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27): `temperature` version 5, what it applied carried in the image context, off a plain skip, `channelmixerrgb` version 4 and 1-mired steps are built (tasks 9 to 14); the lock comes with the page. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
+Ported from darktable's master at commit 19b8bd7bcd (`5.7.0+2603~g19b8bd7bcd`), ahead of 5.8.0's tag and of the rest of the project (decisions 3 and 27): `temperature` version 5, what it applied carried in the image context, off a plain skip, `channelmixerrgb` version 4 and 1-mired steps are built (tasks 9 to 14), and the lock with the page's handed-over state. Its golden cases render with darktable's official nightly build of that commit; every other check, the exit test included, stays on the reference release. At 5.8.0's tag the port is checked against the release with the port-module skill's steps for an upstream change. Its tasks are 9 to 14 in [Build](#build).
 
 - `temperature` version 5 with `late_correction`, and its migration from version 4. "As shot to reference" is gone: As shot and Calibration reference apply the image's own coefficients.
-- `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame (built); the lock (planned, with the page).
+- `channelmixerrgb` version 4, "from the white balance module" its default illuminant, with the colour checker's frame (built); the lock, as the handed-over state (built).
 - colorin and highlight reconstruction read the coefficients White balance applied, carried in the image context past colorin with White balance's mode, as darktable's `pipe->wb` is (decision 21).
 - Colour calibration's follow writes, readout and measure pick read it too, the session putting it in the image context it hands the tools, as darktable's GUI reads `dt_dev_get_gui_wb` (built).
 - White balance off is a plain skip, coefficients 1 and no late correction ([Off](#off-decision-115)), the reference release's hand-off of the late correction while off gone.
@@ -356,7 +357,7 @@ As-shot readings, for instance: the 5D Mark III 3584 K at tint 0.970, the X-T5 5
 What is not built yet, and what brings it:
 
 - **The camera's presets against darktable's panel (W14):** the X-T5, a D850 and the X-E4, copied out of the corpus, in darktable 5.6.2's panel beside Apertrust's list and coefficients: a hand check, not yet made. Camera reference without a colour matrix is not among the presets: its 1, 1, 1 is darktable's own, whose fallback to the camera's Daylight preset never matches.
-- **The page over darktable 5.8:** Light's first view and Raw multipliers with Prepare for Colour calibration are built; Auto, the handed-over state and the doubled state's warning, with the move ([above](#the-page-over-darktable-58)). darktable 5.6.2's trouble messages, "white balance applied twice" here and "white balance module error" on Colour calibration, are not mirrored: the doubled state's warnings replace them.
+- **The page over darktable 5.8:** Light's first view, Raw multipliers with Prepare for Colour calibration and the handed-over state are built; Auto and the doubled state's warning, with the move ([above](#the-page-over-darktable-58)). darktable 5.6.2's trouble messages, "white balance applied twice" here and "white balance module error" on Colour calibration, are not mirrored: the doubled state's warnings replace them.
 - **Painted tracks:** built for Temperature and Tint, always painted. darktable's coloured-sliders preference ("no color" by default; a click on SCENE ILLUMINANT TEMP cycles it) is not offered.
 - **A monochrome raw:** darktable shows "white balance disabled for camera" in place of the controls; the page over darktable 5.8 draws every row disabled, its tooltip "No white balance on a monochrome sensor" (decision 27). The pipeline takes no monochrome raw yet. A four-colour sensor's labels (cyan, yellow, green, magenta, reordered) and Emerald wait with temperature's port of one.
 - **Leaving Colour calibration's as shot in camera or From White balance after a White balance change:** choosing either writes the light of what White balance applies, as darktable's `gui_changed` does, and Colour calibration's readout and measure pick read it (decision 27). Leaving either for custom, D or Planckian keeps the light written when it was chosen, where darktable reads it again through what White balance applies now: `ProcessingTool::follow` sees the illuminant after the change, not the one before (`colour-calibration.md`, Leaving a light). The render agrees either way.
