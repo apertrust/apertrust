@@ -26,12 +26,14 @@
 //! (`ImageContext::applied_white_balance`), as darktable's scene-referred default does
 //! (decision 27).
 
+mod darktable;
 mod setup;
 
 use apertrust_color::{Adaptation, Illuminant, WorkingProfile, daylight_multipliers};
+use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage, Value,
+    ParamValues, Provenance, Schema, Slot, Stage,
 };
 pub use setup::*;
 
@@ -220,59 +222,10 @@ pub fn settings(params: &ParamValues) -> Settings {
     }
 }
 
-/// Parameter values for these settings, the inverse of [`settings`].
+/// Parameter values for these settings, the inverse of [`settings`]: as darktable's
+/// version 4 holds them, written as the darktable decoder writes a stored blob.
 pub fn values(settings: &Settings) -> ParamValues {
-    let mut values = ParamValues::new();
-    let arrays = [
-        ("red", settings.red),
-        ("green", settings.green),
-        ("blue", settings.blue),
-        ("saturation", settings.saturation),
-        ("lightness", settings.lightness),
-        ("grey", settings.grey),
-    ];
-    for (name, array) in arrays {
-        for (i, value) in array.into_iter().enumerate() {
-            values.set(&format!("{name}_{i}"), Value::Float(value));
-        }
-    }
-    for (name, flag) in [
-        ("normalize_R", settings.normalize_r),
-        ("normalize_G", settings.normalize_g),
-        ("normalize_B", settings.normalize_b),
-        ("normalize_sat", settings.normalize_sat),
-        ("normalize_light", settings.normalize_light),
-        ("normalize_grey", settings.normalize_grey),
-        ("clip", settings.clip),
-        ("checker_box_set", settings.checker_box_set),
-    ] {
-        values.set(name, Value::Bool(flag));
-    }
-    for (i, value) in settings.checker_box.into_iter().enumerate() {
-        values.set(&format!("checker_box_{i}"), Value::Float(value));
-    }
-    let version = Version::ALL
-        .iter()
-        .position(|&v| v == settings.version)
-        .unwrap();
-    for (name, choice) in [
-        ("illuminant", settings.illuminant.to_darktable() as u32),
-        ("illum_fluo", settings.illum_fluo),
-        ("illum_led", settings.illum_led),
-        ("adaptation", settings.adaptation.to_darktable() as u32),
-        ("version", version as u32),
-    ] {
-        values.set(name, Value::Choice(choice));
-    }
-    for (name, value) in [
-        ("x", settings.x),
-        ("y", settings.y),
-        ("temperature", settings.temperature),
-        ("gamut", settings.gamut),
-    ] {
-        values.set(name, Value::Float(value));
-    }
-    values
+    darktable::Version4::of(settings).values()
 }
 
 /// What the camera's illuminant and White balance's light need from the image: its
@@ -351,12 +304,22 @@ impl Operation for ChannelMixerRgb {
             Vec::new(),
         ))
     }
+
+    /// darktable's parameters at versions 1 to 3, the reference release's, and master's
+    /// 4, migrated as master's `legacy_params` does, refusing any colourfulness but
+    /// version 3's.
+    fn darktable_params(
+        &self,
+        params: &DarktableParams,
+    ) -> Result<ParamValues, DarktableParamsError> {
+        darktable::params(params)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use apertrust_plugin::{Camera, Pattern};
+    use apertrust_plugin::{Camera, Pattern, Value};
 
     #[test]
     fn schema_defaults_are_darktables() {

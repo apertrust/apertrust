@@ -17,84 +17,32 @@
 //! darktable's `channelmixerrgb` parameters, as the golden cases' sidecars store them, as the
 //! inputs of Apertrust's kernel or plan.
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use apertrust_color::{Adaptation, Illuminant, WorkingProfile};
-use apertrust_operations::channelmixerrgb;
+use apertrust_operations::channelmixerrgb::{self, ChannelMixerRgb};
 use apertrust_operations::temperature::Temperature;
 use apertrust_plugin::darktable::DarktableParams;
 use apertrust_plugin::{AppliedWhiteBalance, ImageContext, Operation, ParamValues};
 
-use super::{KernelInputs, words};
+use super::KernelInputs;
 use crate::cases::Case;
 use crate::xmp::module_params;
 
-/// darktable `dt_iop_channelmixer_rgb_params_t`, version 3, which the reference
-/// release's sidecars hold, or 4, darktable's master's: 160 bytes, the arrays `red`,
-/// `green`, `blue`, `saturation`, `lightness` and `grey` of four f32 each (the fourth
-/// unused), then the six normalisations (gboolean), `illuminant`, `illum_fluo`,
-/// `illum_led` and `adaptation` (enums), `x`, `y`, `temperature` and `gamut` (f32),
-/// `clip` (gboolean) and `version` (enum); version 4 adds `checker_box_set` (gboolean)
-/// and `checker_box` (eight f32), 196 bytes. Version 3 is read as master's
-/// `legacy_params` migrates it, with no colour checker's frame. Versions 1 and 2 would
-/// need `legacy_params`' migration, which no case needs (the spec's Parameter versions).
-/// Public for the Colour calibration tool's darktable match
-/// (`crates/tools/tests/colour_calibration.rs`).
+/// Colour calibration's settings from the sidecar's channelmixerrgb entry, read through
+/// the operation's decoder of darktable's parameters (decision 51): any version darktable
+/// stores, migrated as darktable's master's `legacy_params` migrates it, at version 3's
+/// colourfulness, the only one ported. Public for the Colour calibration tool's darktable
+/// match (`crates/tools/tests/colour_calibration.rs`).
 pub fn channelmixerrgb_settings(xmp: &str) -> Result<channelmixerrgb::Settings> {
     let params = module_params(xmp, "channelmixerrgb")?;
-    let expected = match params.version {
-        3 => V3_SIZE,
-        4 => V4_SIZE,
-        version => bail!("channelmixerrgb params version {version} is not supported"),
-    };
-    ensure!(
-        params.bytes.len() == expected,
-        "channelmixerrgb v{} params are {} bytes, expected {expected}",
-        params.version,
-        params.bytes.len()
-    );
-    let word = words(&params.bytes);
-    let f = |i: usize| f32::from_le_bytes(word[i]);
-    let int = |i: usize| i32::from_le_bytes(word[i]);
-    let flag = |i: usize| match int(i) {
-        0 => Ok(false),
-        1 => Ok(true),
-        v => bail!("channelmixerrgb boolean field {i} is {v}"),
-    };
-    let array = |at: usize| [f(at), f(at + 1), f(at + 2)];
-    Ok(channelmixerrgb::Settings {
-        red: array(0),
-        green: array(4),
-        blue: array(8),
-        saturation: array(12),
-        lightness: array(16),
-        grey: array(20),
-        normalize_r: flag(24)?,
-        normalize_g: flag(25)?,
-        normalize_b: flag(26)?,
-        normalize_sat: flag(27)?,
-        normalize_light: flag(28)?,
-        normalize_grey: flag(29)?,
-        illuminant: Illuminant::from_darktable(int(30))
-            .with_context(|| format!("unknown channelmixerrgb illuminant {}", int(30)))?,
-        illum_fluo: u32::try_from(int(31))?,
-        illum_led: u32::try_from(int(32))?,
-        adaptation: Adaptation::from_darktable(int(33))
-            .with_context(|| format!("unknown channelmixerrgb adaptation {}", int(33)))?,
-        x: f(34),
-        y: f(35),
-        temperature: f(36),
-        gamut: f(37),
-        clip: flag(38)?,
-        version: channelmixerrgb::Version::from_darktable(int(39))
-            .with_context(|| format!("unknown channelmixerrgb version {}", int(39)))?,
-        checker_box_set: params.version == 4 && flag(40)?,
-        checker_box: std::array::from_fn(|i| if params.version == 4 { f(41 + i) } else { 0.0 }),
-    })
+    let values = ChannelMixerRgb.darktable_params(&DarktableParams {
+        version: params.version,
+        bytes: params.bytes,
+    })?;
+    Ok(channelmixerrgb::settings(
+        &ChannelMixerRgb.schema().resolve(&values)?,
+    ))
 }
-
-/// The sizes of version 3's and version 4's params.
-const V3_SIZE: usize = 160;
-const V4_SIZE: usize = 196;
 
 /// darktable `dt_iop_channelmixer_rgb_params_t` version 3 for these settings, the inverse
 /// of `channelmixerrgb_settings`: 40 four-byte fields in the struct's order, each array's
@@ -287,6 +235,10 @@ mod tests {
     use crate::cases;
     use crate::ports::{gradient_parameters, kernel_inputs, perturbed_inputs};
 
+    /// The sizes of version 3's and version 4's params.
+    const V3_SIZE: usize = 160;
+    const V4_SIZE: usize = 196;
+
     #[test]
     fn channelmixerrgb_test_0085_reads_as_darktable_stores_it() {
         let case = cases::find("channelmixerrgb").unwrap();
@@ -392,7 +344,8 @@ mod tests {
             temperature: 4321.0,
             gamut: 2.5,
             clip: false,
-            version: channelmixerrgb::Version::V2,
+            // The only colourfulness the decoder reads.
+            version: channelmixerrgb::Version::V3,
             checker_box_set: true,
             checker_box: std::array::from_fn(|i| i as f32 / 8.0),
         });
@@ -418,6 +371,31 @@ mod tests {
             };
             assert_eq!(channelmixerrgb_settings(&xmp).unwrap(), without_frame);
         }
+    }
+
+    /// Every case's sidecar with a channelmixerrgb entry, whatever the operation under
+    /// test, decodes to the settings it renders, which the harness's own writer of
+    /// darktable's struct turns back into the stored bytes: darktable's integration tests
+    /// store version 3, the From White balance cases version 4, each array's unused
+    /// fourth float 0.
+    #[test]
+    fn every_case_s_channelmixerrgb_decodes_to_its_stored_bytes() {
+        let mut decoded = [0; 2];
+        for case in cases::CASES {
+            let Ok(params) = module_params(case.xmp, "channelmixerrgb") else {
+                continue;
+            };
+            let settings = channelmixerrgb_settings(case.xmp)
+                .unwrap_or_else(|error| panic!("{}: {error}", case.name));
+            let written = match params.version {
+                3 => channel_mixer_params_v3(&settings).unwrap(),
+                4 => channel_mixer_params_v4(&settings),
+                version => panic!("{}: version {version}", case.name),
+            };
+            assert_eq!(written, params.bytes, "{}", case.name);
+            decoded[params.version as usize - 3] += 1;
+        }
+        assert!(decoded.iter().all(|&count| count > 0), "{decoded:?}");
     }
 
     #[test]

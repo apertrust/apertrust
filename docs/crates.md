@@ -1463,7 +1463,7 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 | flip | orientation: every orientation, auto the photo's own from its EXIF; at no rotation it runs no pass and leaves the plan |
 | exposure | its decoder of darktable's parameters, versions 2 to 7 (decision 51) |
 | colorin | |
-| channelmixerrgb | colour calibration, from darktable's master at 19b8bd7bcd: every adaptation and illuminant. As shot by default, as master's `reload_defaults`: From White balance, the light of the coefficients White balance applied, under CAT16, unsnapped (decision 27) |
+| channelmixerrgb | colour calibration, from darktable's master at 19b8bd7bcd: every adaptation and illuminant. As shot by default, as master's `reload_defaults`: From White balance, the light of the coefficients White balance applied, under CAT16, unsnapped (decision 27); its decoder of darktable's parameters, versions 1 to 3 and master's 4, the colourfulness of versions 1 and 2 refused (decision 51) |
 | agx | |
 | colorout | |
 
@@ -1659,7 +1659,7 @@ The cache's `Cache::remove(kind, slot)` removes one limited entry and adjusts th
 The operation interface. Its one dependency of ours is `apertrust-base`, no feature, for `wire`, which reads its errors' ids, and `settings::Choice`, which the warp interpolator's options implement (decision 123): the image context and the errors the session protocol carries derive serde (decision 108).
 
 - **The `Operation` trait**, its manifest, parameter schema and values (numbers, whole numbers, choices, booleans), and image formats.
-- **darktable's parameters** (decision 51): `darktable::DarktableParams`, a history entry's version and bytes, which `Operation::darktable_params` decodes into the schema's values, refusing with a `darktable::DarktableParamsError` (`NoDecoder` by default, `Version`, `Size`). Exposure and temperature have decoders.
+- **darktable's parameters** (decision 51): `darktable::DarktableParams`, a history entry's version and bytes, which `Operation::darktable_params` decodes into the schema's values, refusing with a `darktable::DarktableParamsError` (`NoDecoder` by default, `Version`, `Size`, `NotPorted`, a value whose processing is not ported). Exposure, temperature and channelmixerrgb have decoders.
 - **Camera metadata**, with the camera's identity (`make`, `model`, `alias` and `iso`, as darktable's, decision 24), `lens_correction`, darktable's four lens correction types as darktable stores them (decision 25), `white_balance_presets`, the camera's entries of darktable's white balance presets in the file's order (`WhiteBalancePreset`, decision 27), and `embedded_matrix`, whether the camera's matrix is a DNG's own, darktable's embedded matrix, rather than the decoder's camera table's, its standard matrix.
 - **The pipe's kind**, `PipeKind` (an export or the viewport), as `ImageContext::pipe`, set by the planner (decision 16).
 - **The pipe's output profile**, as matrices to and from XYZ D50 (`OutputProfile`, `ImageContext::output_profile`, `None` the working profile), which colorout reports through `Operation::output_profile` (decision 26).
