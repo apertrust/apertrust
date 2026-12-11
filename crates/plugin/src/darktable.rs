@@ -1,0 +1,126 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! darktable's parameters as its history stores them, which an operation decodes into
+//! its schema's values through [`Operation::darktable_params`](crate::Operation::darktable_params)
+//! (decision 51).
+
+/// A darktable module's parameters as its history entry stores them: the version of its
+/// params struct, darktable's `modversion`, and the struct's bytes, little-endian.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DarktableParams {
+    pub version: u32,
+    pub bytes: Vec<u8>,
+}
+
+/// Why an operation cannot read darktable's parameters.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DarktableParamsError {
+    /// The operation reads no darktable parameters.
+    #[error("{operation}: no decoder of darktable's parameters")]
+    NoDecoder { operation: &'static str },
+    /// A version its decoder does not read, as darktable's `legacy_params` refuses one, or
+    /// a newer darktable's.
+    #[error("{operation}: darktable's parameters version {version} have no decoder")]
+    Version {
+        operation: &'static str,
+        version: u32,
+    },
+    /// Bytes of another size than the version's struct.
+    #[error(
+        "{operation}: darktable's parameters version {version} are {actual} bytes, expected {expected}"
+    )]
+    Size {
+        operation: &'static str,
+        version: u32,
+        expected: usize,
+        actual: usize,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        Domain, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, ParamValues,
+        Prepared, Schema, Slot, Stage,
+    };
+
+    /// An operation that declares nothing beyond what every one must.
+    struct Bare;
+
+    static MANIFEST: Manifest = Manifest {
+        id: "bare",
+        version: 1,
+        slot: Slot {
+            stage: Stage::WorkingSpace,
+            order: 1.0,
+        },
+        domain: Domain::Scene,
+        layers: false,
+        differentiable: false,
+        radius: 0,
+        default_enabled: false,
+        photo_mode_views: &[],
+        provenance: None,
+    };
+
+    static SCHEMA: Schema = Schema {
+        version: 1,
+        params: &[],
+    };
+
+    static KERNEL: Kernel = Kernel {
+        name: "bare",
+        wgsl: "",
+        derivatives: false,
+    };
+
+    impl Operation for Bare {
+        fn manifest(&self) -> &'static Manifest {
+            &MANIFEST
+        }
+
+        fn schema(&self) -> &'static Schema {
+            &SCHEMA
+        }
+
+        fn kernel(&self) -> &'static Kernel {
+            &KERNEL
+        }
+
+        fn prepare(
+            &self,
+            _params: &ParamValues,
+            _image: &ImageContext,
+            input: &ImageDesc,
+        ) -> Result<Prepared, NotPorted> {
+            Ok(Prepared::per_pixel(input, Vec::new(), Vec::new()))
+        }
+    }
+
+    #[test]
+    fn an_operation_without_a_decoder_says_so() {
+        let params = DarktableParams {
+            version: 1,
+            bytes: vec![0; 4],
+        };
+        assert_eq!(
+            Bare.darktable_params(&params),
+            Err(DarktableParamsError::NoDecoder { operation: "bare" })
+        );
+    }
+}

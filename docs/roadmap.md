@@ -400,7 +400,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 darktable's edits imported one edit at a time, as much of each as Apertrust can take (decision 51): each module an edit has on is imported into its tool or left out with its reason, and the rest imports, so the share of each edit that imports grows with each port. Each step is one pull request, in this order.
 
-- [ ] 51.1 The decoders' interface, with Exposure's decoder:
+- [x] 51.1 The decoders' interface, with Exposure's decoder:
   - `Operation::darktable_params` in `apertrust-plugin`, with `DarktableParams` and `DarktableParamsError` in its `darktable` module;
   - `apertrust-op-exposure`'s `src/darktable.rs`, reading every version 5.6.2 can store through darktable's `legacy_params` chain into `ParamValues`;
   - the golden harness's `ports/exposure.rs` reading its cases through that decoder.

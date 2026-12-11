@@ -48,7 +48,7 @@ pub trait Operation: Send + Sync {
 }
 ```
 
-**darktable's parameters** (decision 51, planned): `Operation::darktable_params(version, bytes, image) -> Result<ParamValues, DarktableParamsError>`, `apertrust_plugin::darktable`, decodes a darktable blob of the operation's module at any version darktable can store, through darktable's `legacy_params` chain, into the schema's values. Each operation implements it in its crate's `src/darktable.rs`. It refuses a version it has no decoder for and a value whose processing is not ported (`NotPorted`), and the import of darktable's edits then leaves that module out with the reason. The import and the golden harness read darktable's sidecars through it.
+**darktable's parameters** (decision 51): `Operation::darktable_params(&DarktableParams) -> Result<ParamValues, DarktableParamsError>`, in `apertrust_plugin::darktable`, decodes a darktable blob of the operation's module, its `version` and `bytes` as darktable's history stores them, at any version darktable can store, through darktable's `legacy_params` chain, into the schema's values. Each operation implements it in its crate's `src/darktable.rs`; the default refuses with `NoDecoder`. It refuses a version it has no decoder for (`Version`) and bytes of another size than the version's (`Size`). Built for exposure, whose cases the golden harness reads through it; planned, the other operations' decoders, refusing a value whose processing is not ported (`NotPorted`), and the import of darktable's edits reading darktable's sidecars through it and leaving a refused module out with the reason.
 
 ## Parameters
 
