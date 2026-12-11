@@ -160,6 +160,30 @@ fn the_default_folder_s_tree_is_walked_unless_folder_s_holds_it() {
     assert_eq!(trees("$(YEAR)"), [path("/home/ana/Pictures/Apertrust")]);
 }
 
+/// A tree that lies inside another by its name, through a symlink to a folder, is walked
+/// besides it, as the outer's walk does not follow the symlink; one through plain folders
+/// is walked once, either way round.
+#[cfg(unix)]
+#[test]
+fn a_tree_nested_through_a_symlink_is_walked_besides_the_outer() {
+    let dir = TempDir::new().unwrap();
+    let (outer, elsewhere) = (dir.path().join("Photos"), dir.path().join("Elsewhere"));
+    fs::create_dir_all(outer.join("2026")).unwrap();
+    fs::create_dir_all(elsewhere.join("Apertrust")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, outer.join("Linked")).unwrap();
+    let ana = places(&dir.path().to_string_lossy());
+    let inside = |base: &Path, default: &Path| {
+        trees(&base.to_string_lossy(), &default.to_string_lossy(), &ana)
+    };
+    let through = outer.join("Linked").join("Apertrust");
+    assert_eq!(inside(&outer, &through), [outer.clone(), through.clone()]);
+    assert_eq!(inside(&through, &outer), [through, outer.clone()]);
+    // Plain folders: the inner is the outer's.
+    let plain = outer.join("2026");
+    assert_eq!(inside(&outer, &plain), std::slice::from_ref(&outer));
+    assert_eq!(inside(&plain, &outer), std::slice::from_ref(&outer));
+}
+
 /// Folder at the folder open walks that folder's tree, the default folder's beside it; with
 /// none open, Folder is the default folder, whose tree alone is walked (decision 85).
 #[cfg(unix)]

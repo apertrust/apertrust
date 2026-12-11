@@ -153,16 +153,32 @@ fn folders(text: &str, separator: impl Fn(char) -> bool, drive: impl Fn(&str) ->
 /// The trees the check walks, Folder's first: the trees of Folder's pattern, `base_folder`
 /// or `default_folder` as [`crate::import::destination::folder_pattern`] chooses it, and of
 /// `default_folder` ([`tree_root`]), the default folder's left out where Folder's holds it,
-/// and Folder's where it lies inside the default folder's.
+/// and Folder's where it lies inside the default folder's. A tree inside another by its
+/// name alone, through a symlink to a folder, is kept: the walk of the outer does not
+/// follow the symlink, so it never reaches it.
 pub fn trees(base_folder: &str, default_folder: &str, places: &Places) -> Vec<PathBuf> {
     let folder = crate::import::destination::folder_pattern(base_folder, default_folder, places);
     let base = tree_root(folder, places);
     let default = tree_root(default_folder, places);
     match (base, default) {
-        (Some(base), Some(default)) if default.starts_with(&base) => vec![base],
-        (Some(base), Some(default)) if base.starts_with(&default) => vec![default],
+        (Some(base), Some(default)) if reaches(&base, &default) => vec![base],
+        (Some(base), Some(default)) if reaches(&default, &base) => vec![default],
         (base, default) => base.into_iter().chain(default).collect(),
     }
+}
+
+/// Whether the walk of `outer` reaches `inner`: it lies inside it by name and no folder on
+/// the way is a symlink, which the walk does not follow. A folder that is not there is no
+/// symlink.
+fn reaches(outer: &Path, inner: &Path) -> bool {
+    let Ok(rest) = inner.strip_prefix(outer) else {
+        return false;
+    };
+    let mut at = outer.to_owned();
+    rest.components().all(|part| {
+        at.push(part);
+        !fs::symlink_metadata(&at).is_ok_and(|found| found.file_type().is_symlink())
+    })
 }
 
 /// A file of the trees that may be a source photo's copy.
