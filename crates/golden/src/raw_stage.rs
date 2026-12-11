@@ -346,12 +346,11 @@ pub fn finalscale_before_colorout(xmp: &str) -> Result<String> {
 ///
 /// `channel_mixer` is color calibration's version 3 params
 /// ([`crate::ports::channel_mixer_params_v3`]), which every colour raw runs (decision
-/// 27) from darktable's own defaults restated, the camera's illuminant under CAT16
-/// snapped to the daylight or Planckian locus where darktable's `reload_defaults` snaps
-/// it. It replaces the params of the base history's entry, darktable's scene-referred
-/// preset, which stays on. The camera's illuminant is only right with temperature at
-/// "as shot to reference", which `stage` writes for Apertrust's defaults, as shot with
-/// the late correction.
+/// 27), from Apertrust's parameters: From White balance, darktable master's default,
+/// which the reference release lacks, written as a custom light at White balance's
+/// coordinates under CAT16, which master forces for it ([`crate::ports::for_the_release`]).
+/// It replaces the params of the base history's entry, darktable's scene-referred
+/// preset, which stays on.
 ///
 /// `agx` is AgX's version 7 params ([`crate::ports::agx_params_v7`]), replacing the base
 /// history's version 4 entry, which darktable turns into its defaults whatever it holds.

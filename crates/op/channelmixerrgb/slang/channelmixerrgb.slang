@@ -182,12 +182,15 @@ float3 gamut_mapping(float3 xyz, no_diff ChannelMixerParams p)
     float2 delta = D50_UV - uv;
     float distance = luminance * dot(delta, delta);
 
-    // darktable's powf(distance, compression). A negative distance needs clipping off
-    // and a negative luminance. From 1 on, the correction lands on D50 whatever its
-    // size, so it is held there.
+    // darktable's powf(distance, compression), but the distance itself at compression 1,
+    // the default, which never goes through a power. A negative distance needs clipping
+    // off and a negative luminance; it is held at -2^LOG2_POWER_LIMIT, as an odd power's
+    // is. From 1 on, the correction lands on D50 whatever its size, so it is held there.
     float correction = 0.0;
     bool neutral = false;
-    if (p.compression != 0.0)
+    if (p.compression == 1.0)
+        correction = max(distance, -exp2(LOG2_POWER_LIMIT));
+    else if (p.compression != 0.0)
     {
         if (distance >= 0.0)
             correction = bounded_power(distance, p.compression);

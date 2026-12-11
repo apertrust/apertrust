@@ -14,21 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Color calibration, ported from darktable (`src/iop/channelmixerrgb.c`):
-//! chromatic adaptation from the illuminant to the pipeline's D50 in every adaptation
-//! darktable offers, from every illuminant it offers, then the mixer, gamut
-//! compression, colourfulness, brightness and grey output, with params version 3's
-//! colourfulness. White balance and Black and white drive it (decision 2).
-//! See `docs/ports/channelmixerrgb.md`.
+//! Color calibration, ported from darktable's master at the commit decision 27 names
+//! (`src/iop/channelmixerrgb.c`): chromatic adaptation from the illuminant to the
+//! pipeline's D50 in every adaptation darktable offers, from every illuminant it offers,
+//! White balance's light among them, then the mixer, gamut compression, colourfulness,
+//! brightness and grey output, with params version 3's colourfulness. Colour calibration
+//! and Black and white drive it (decision 2). See `docs/ports/channelmixerrgb.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` on: every colour raw runs it, adapting the
-//! camera's as-shot white to D50 after temperature leaves the image at the camera's
-//! reference, with darktable's defaults, which snap that white to daylight or Planckian
-//! where one lies close, as darktable's scene-referred default does (decision 27).
+//! light White balance's coefficients neutralise to D50, from what White balance applied
+//! (`ImageContext::applied_white_balance`), as darktable's scene-referred default does
+//! (decision 27).
 
 mod setup;
 
-use apertrust_color::{Adaptation, Illuminant, WorkingProfile};
+use apertrust_color::{Adaptation, Illuminant, WorkingProfile, daylight_multipliers};
 use apertrust_plugin::{
     Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
     ParamValues, Provenance, Schema, Slot, Stage, Value,
@@ -62,10 +62,11 @@ static MANIFEST: Manifest = Manifest {
     // On every photo, from darktable's defaults for it (decision 27).
     default_enabled: true,
     photo_mode_views: &[],
+    // darktable's master ahead of 5.8.0's tag (decision 27), as its nightly build names it.
     provenance: Some(Provenance {
         darktable_module: "channelmixerrgb",
-        release: "5.6.2",
-        commit: "20891f6c6f",
+        release: "5.7.0+2603~g19b8bd7bcd",
+        commit: "19b8bd7bcd",
         sources: &[
             "src/iop/channelmixerrgb.c",
             "src/common/chromatic_adaptation.h",
@@ -90,8 +91,9 @@ const fn choice(name: &'static str, default: u32, choices: &'static [&'static st
     }
 }
 
-/// darktable's illuminants, by their values (`dt_illuminant_t`): `detect_surfaces` and
-/// `detect_edges`, compiled out in darktable, are not ported.
+/// darktable's illuminants, by their values (`dt_illuminant_t`), `from_wb` its "from the
+/// white balance module": `detect_surfaces` and `detect_edges`, compiled out in
+/// darktable, are not ported.
 const ILLUMINANTS: &[&str] = &[
     "pipe",
     "a",
@@ -104,16 +106,20 @@ const ILLUMINANTS: &[&str] = &[
     "detect_surfaces",
     "detect_edges",
     "camera",
+    "from_wb",
 ];
 
-/// darktable `dt_iop_channelmixer_rgb_params_t` version 3, by its field names, arrays
+/// darktable `dt_iop_channelmixer_rgb_params_t` version 4, by its field names, arrays
 /// with an `_<index>` suffix, with its ranges and the defaults before it looks at the
-/// image ([`Settings::DEFAULT`]). The illuminant's x runs from −0.1 to 1.2 and its y
+/// image ([`Settings::DEFAULT`]). The colour checker's frame, `checker_box`, is a
+/// fraction of the image's width or height, 0 to 1, which darktable leaves unbounded. The illuminant's x runs from −0.1 to 1.2 and its y
 /// from 0.0001 to 2, which darktable leaves unbounded: they hold every light darktable's
 /// hue and chroma reach, chroma to 300 % giving x −0.050 to 1.096 and y 0.112 to 1.879
 /// (decision 27); `prepare` keeps x + y below 1.
 static SCHEMA: Schema = Schema {
-    version: 1,
+    // 2: darktable's version 4, From White balance and the colour checker's frame
+    // (decision 27).
+    version: 2,
     params: &[
         coefficient("red_0", 1.0),
         coefficient("red_1", 0.0),
@@ -163,8 +169,22 @@ static SCHEMA: Schema = Schema {
         Param::float("gamut", 1.0, 0.0, 12.0),
         Param::flag("clip", true),
         choice("version", 2, &["v1", "v2", "v3"]),
+        Param::flag("checker_box_set", false),
+        checker_corner("checker_box_0"),
+        checker_corner("checker_box_1"),
+        checker_corner("checker_box_2"),
+        checker_corner("checker_box_3"),
+        checker_corner("checker_box_4"),
+        checker_corner("checker_box_5"),
+        checker_corner("checker_box_6"),
+        checker_corner("checker_box_7"),
     ],
 };
+
+/// One coordinate of the colour checker's frame.
+const fn checker_corner(name: &'static str) -> Param {
+    Param::float(name, 0.0, 0.0, 1.0)
+}
 
 /// The settings from resolved parameter values.
 pub fn settings(params: &ParamValues) -> Settings {
@@ -195,6 +215,8 @@ pub fn settings(params: &ParamValues) -> Settings {
         clip: params.flag("clip"),
         version: Version::from_darktable(params.choice("version") as i32)
             .expect("the schema's versions are darktable's"),
+        checker_box_set: params.flag("checker_box_set"),
+        checker_box: std::array::from_fn(|i| params.float(&format!("checker_box_{i}"))),
     }
 }
 
@@ -222,8 +244,12 @@ pub fn values(settings: &Settings) -> ParamValues {
         ("normalize_light", settings.normalize_light),
         ("normalize_grey", settings.normalize_grey),
         ("clip", settings.clip),
+        ("checker_box_set", settings.checker_box_set),
     ] {
         values.set(name, Value::Bool(flag));
+    }
+    for (i, value) in settings.checker_box.into_iter().enumerate() {
+        values.set(&format!("checker_box_{i}"), Value::Float(value));
     }
     let version = Version::ALL
         .iter()
@@ -249,16 +275,25 @@ pub fn values(settings: &Settings) -> ParamValues {
     values
 }
 
-/// What the camera's illuminant needs from the image: its matrix and as-shot
-/// multipliers, and the multipliers the image carries here.
-fn camera_white(image: &ImageContext, applied: [f32; 3]) -> Option<CameraWhite> {
+/// What the camera's illuminant and White balance's light need from the image: its
+/// matrix and as-shot multipliers, and what White balance applied
+/// ([`ImageContext::applied_white_balance`], darktable's `pipe->wb`), with the camera's
+/// D65 coefficients from the matrix, which darktable's `pipe->wb` holds whether White
+/// balance ran or not and the image context only where it ran. `None` on an image that
+/// is no colour raw, as darktable's `dt_image_is_matrix_correction_supported` is false
+/// there, or with no matrix or as-shot multipliers.
+pub fn camera_white(image: &ImageContext) -> Option<CameraWhite> {
     let camera = image.camera.as_ref()?;
+    camera.cfa.as_ref()?;
     let xyz_to_camera = camera.xyz_to_camera?;
     let as_shot = camera.white_balance.as_deref()?;
     Some(CameraWhite {
         xyz_to_camera,
         as_shot: [*as_shot.first()?, *as_shot.get(1)?, *as_shot.get(2)?],
-        applied,
+        applied: apertrust_plugin::AppliedWhiteBalance {
+            d65: daylight_multipliers(&xyz_to_camera),
+            ..image.applied_white_balance
+        },
     })
 }
 
@@ -275,10 +310,10 @@ impl Operation for ChannelMixerRgb {
         &KERNEL
     }
 
-    /// darktable's `reload_defaults` ([`image_defaults`]): on a colour raw, the camera's
-    /// light under CAT16, as daylight or Planckian where one lies within 0.005 of it.
+    /// darktable's `reload_defaults` ([`image_defaults`]): on a colour raw, From White
+    /// balance under CAT16, the as-shot light stored in x and y.
     fn defaults(&self, image: &ImageContext) -> ParamValues {
-        let camera = camera_white(image, [1.0; 3]);
+        let camera = camera_white(image);
         let kind = match &image.camera {
             None => DefaultsFor::NotRaw,
             Some(raw) if raw.cfa.is_none() => DefaultsFor::MonochromeRaw,
@@ -303,7 +338,7 @@ impl Operation for ChannelMixerRgb {
                 what: "images other than RGB",
             });
         }
-        let camera = camera_white(image, input.white_balance);
+        let camera = camera_white(image);
         // Apertrust's working space is fixed: linear Rec2020.
         let prepared = prepare(
             &settings(params),
@@ -419,7 +454,7 @@ mod tests {
     #[test]
     fn a_raw_defaults_to_its_cameras_illuminant() {
         let defaults = settings(&ChannelMixerRgb.defaults(&raw(true)));
-        assert_eq!(defaults.illuminant, Illuminant::Custom);
+        assert_eq!(defaults.illuminant, Illuminant::FromWhiteBalance);
         assert_eq!(defaults.adaptation, Adaptation::Cat16);
         assert!((defaults.x - 0.3892037).abs() < 2e-7);
         let monochrome = settings(&ChannelMixerRgb.defaults(&raw(false)));
@@ -458,29 +493,40 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_illuminant_reads_the_image_description() {
-        // After As shot with the late correction, colorin leaves the image at the camera's D65
-        // multipliers, where the camera's illuminant is the as-shot one.
-        let image = raw(true);
-        let mut params = SCHEMA.defaults();
-        params.set("illuminant", Value::Choice(10));
-        let camera = camera_white(&image, [1.0; 3]).unwrap();
-        let d65 = apertrust_color::daylight_multipliers(&camera.xyz_to_camera).map(|v| v as f32);
-        let mut input = ImageDesc::rgba(4, 4);
-        input.white_balance = d65;
-        let at_reference = ChannelMixerRgb.prepare(&params, &image, &input).unwrap();
-        let expected = prepare(
-            &Settings {
-                illuminant: Illuminant::Custom,
-                x: 0.3892037,
-                y: 0.41662326,
-                ..Settings::DEFAULT
-            },
-            &WorkingProfile::linear_rec2020(),
-            None,
-        )
-        .unwrap();
-        let x = |bytes: &[u8]| f32::from_le_bytes(bytes[352..356].try_into().unwrap());
-        assert!((x(&at_reference.passes[0].params) - x(&expected.params())).abs() < 2e-7);
+    fn the_lights_read_what_white_balance_applied() {
+        // White balance's defaults, As shot with the late correction: as shot in camera
+        // and From White balance both the as-shot light.
+        let mut image = raw(true);
+        let as_shot = [1.9139073, 1.0, 2.1887417];
+        let xyz_to_camera = image.camera.as_ref().unwrap().xyz_to_camera.unwrap();
+        image.applied_white_balance = apertrust_plugin::AppliedWhiteBalance {
+            coefficients: as_shot,
+            d65: daylight_multipliers(&xyz_to_camera),
+            late_correction: true,
+            camera_reference: false,
+            ran: true,
+        };
+        let x_of = |image: &ImageContext, illuminant: u32| {
+            let mut params = SCHEMA.defaults();
+            params.set("illuminant", Value::Choice(illuminant));
+            let prepared = ChannelMixerRgb
+                .prepare(&params, image, &ImageDesc::rgba(4, 4))
+                .unwrap();
+            f32::from_le_bytes(prepared.passes[0].params[352..356].try_into().unwrap())
+        };
+        const CAMERA: u32 = 10;
+        const FROM_WB: u32 = 11;
+        assert!((x_of(&image, CAMERA) - 0.3892037).abs() < 2e-7);
+        assert!((x_of(&image, FROM_WB) - 0.3892037).abs() < 2e-7);
+        // White balance moved: From White balance follows it, as shot in camera stays.
+        image.applied_white_balance.coefficients = [2.2, 1.0, 1.8];
+        assert!((x_of(&image, CAMERA) - 0.3892037).abs() < 2e-7);
+        let moved = x_of(&image, FROM_WB);
+        assert!((moved - 0.3892037).abs() > 1e-3, "{moved}");
+        // The image context's D65 coefficients are 1 where White balance did not run;
+        // the camera's are taken from its matrix, as darktable's pipe->wb holds them.
+        image.applied_white_balance = apertrust_plugin::AppliedWhiteBalance::NEUTRAL;
+        let camera = camera_white(&image).unwrap();
+        assert_eq!(camera.applied.d65, daylight_multipliers(&xyz_to_camera));
     }
 }

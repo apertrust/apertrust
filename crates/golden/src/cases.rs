@@ -834,9 +834,9 @@ pub const CASES: &[Case] = &[
         tolerance: Tolerance::DARKTABLE,
         reference: Reference::Release,
     },
-    // Color calibration (docs/ports/channelmixerrgb.md, Test plan). A sidecar's
-    // channelmixerrgb entries are one instance; the last before the history's end is
-    // the one darktable renders.
+    // Color calibration (docs/ports/channelmixerrgb.md, Test plan), ported from darktable's
+    // master, which renders every case (decision 27). A sidecar's channelmixerrgb entries
+    // are one instance; the last before the history's end is the one darktable renders.
     Case {
         // Test 0085-channelmixerrgb: CAT16, a custom illuminant (0.30981, 0.32762),
         // normalised mixer rows (-0.969, 0.476, 0), (0, -0.479, 0) and (0, 0, 1),
@@ -850,7 +850,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0126-CAT-linear-Bradford: test 0085's settings with linear Bradford. No
@@ -863,7 +863,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0127-CAT-nonlinear-Bradford: the same with non-linear Bradford.
@@ -875,7 +875,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0128-CAT-adapt-XYZ: the same in XYZ.
@@ -887,7 +887,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0174-agx-default: darktable's scene-referred default chain, "as shot to
@@ -901,7 +901,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0146-lens-metadata-xtransIV-modversion-7: the daylight model at 4422 K, on
@@ -914,7 +914,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0095-highlight-opposed: the Planckian model at 4555 K on bright clipped
@@ -927,7 +927,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0085, edited: the active channelmixerrgb entry is darktable's "monochrome
@@ -942,7 +942,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0085, edited: the active entry with adaptation none, so the mixer,
@@ -955,7 +955,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0085, edited: the active entry with clipping off and gamut compression 4.
@@ -967,7 +967,7 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
     },
     Case {
         // Test 0165-demosaic-markesteijn-vng, edited: the illuminant is the camera's,
@@ -982,7 +982,49 @@ pub const CASES: &[Case] = &[
         unmask_like: None,
         conf: &[],
         tolerance: Tolerance::DARKTABLE,
-        reference: Reference::Release,
+        reference: Reference::Master,
+    },
+    // From White balance, darktable's master's default illuminant (decision 27): test
+    // 0174's chain with the channelmixerrgb entry at version 4 and From White balance, its
+    // stored light left as darktable's defaults wrote it.
+    Case {
+        // White balance's defaults: temperature at version 4's "as shot to reference",
+        // which master migrates to As shot with the late correction.
+        name: "channelmixerrgb-from-wb",
+        operation: "channelmixerrgb",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/channelmixerrgb-from-wb.xmp"),
+        disable: &["agx"],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Master,
+    },
+    Case {
+        // After a White balance change: temperature version 5, user modified at red 2.3,
+        // green 1, blue 1.25, with the late correction.
+        name: "channelmixerrgb-from-wb-moved",
+        operation: "channelmixerrgb",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/channelmixerrgb-from-wb-moved.xmp"),
+        disable: &["agx"],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Master,
+    },
+    Case {
+        // Without the late correction: temperature version 5, As shot, its coefficients
+        // left in the data, so the light comes from the as-shot ones rescaled.
+        name: "channelmixerrgb-from-wb-unprepared",
+        operation: "channelmixerrgb",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/channelmixerrgb-from-wb-unprepared.xmp"),
+        disable: &["agx"],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Master,
     },
     // The tone equalizer, first its per-pixel path, "preserve details: no". darktable's
     // tests run it in camera RGB, before colorin, where Apertrust runs it too (decision

@@ -846,6 +846,7 @@ tool-channelmixerrgb-control-illuminant-option-led = LED (oświetlenie LED)
 tool-channelmixerrgb-control-illuminant-option-planckian = Plancka (ciało doskonale czarne)
 tool-channelmixerrgb-control-illuminant-option-custom = Niestandardowy
 tool-channelmixerrgb-control-illuminant-option-camera = Jak z aparatu
+tool-channelmixerrgb-control-illuminant-option-from_white_balance = Z Balansu bieli
 tool-channelmixerrgb-control-illum_fluo-label = Źródło F
 tool-channelmixerrgb-control-illum_fluo-full = Źródło jarzeniowe
 tool-channelmixerrgb-control-illum_fluo-promise = Które jarzeniowe światło CIE oświetlało scenę.

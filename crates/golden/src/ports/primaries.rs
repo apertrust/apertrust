@@ -120,8 +120,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_primaries_hues_and_purities_are_sweep_blind() {
-        // The synthetic sweep skips them; the case checks all four slots.
+    fn the_sweep_blind_parameters_are_the_primaries_and_one_light_s_x() {
+        // The synthetic sweep skips them; the cases check them, the primaries' all four
+        // slots.
         let mut blind = Vec::new();
         for case in cases::CASES {
             for name in gradient_parameters(case) {
@@ -133,7 +134,11 @@ mod tests {
         }
         assert_eq!(
             blind,
-            [("primaries", "red_hue"), ("primaries", "green_purity")]
+            [
+                ("primaries", "red_hue"),
+                ("primaries", "green_purity"),
+                ("channelmixerrgb-from-wb-unprepared", "x"),
+            ]
         );
     }
 }

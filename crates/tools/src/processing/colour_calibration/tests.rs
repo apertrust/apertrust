@@ -31,7 +31,7 @@ fn operation() -> &'static dyn apertrust_plugin::Operation {
 /// The image contexts the operation's defaults tell apart: an image that is not a raw;
 /// colour raws with a white balance, under the sample's matrix, the Canon EOS 40D's of
 /// darktable's test 0174 (darktable's matrix and the as-shot multipliers), whose light
-/// darktable snaps to daylight, and another, with none, and with no matrix; and a
+/// darktable 5.6.2 snapped to daylight, and another, with none, and with no matrix; and a
 /// monochrome raw.
 fn images() -> Vec<ImageContext> {
     let colour = crate::testing::image();
@@ -164,9 +164,9 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
             other => panic!("{id}: {other:?}"),
         }
     }
-    // The illuminants darktable lists: all but the detection modes.
+    // The illuminants darktable's master lists: all but the detection modes.
     let listed: Vec<i32> = ILLUMINANT_VALUES.iter().map(|i| i.to_darktable()).collect();
-    assert_eq!(listed, [0, 1, 2, 3, 4, 5, 6, 7, 10]);
+    assert_eq!(listed, [0, 1, 2, 3, 4, 5, 6, 7, 10, 11]);
 }
 
 /// darktable's color calibration sliders (`src/iop/channelmixerrgb.c`, the params
@@ -238,7 +238,7 @@ fn its_defaults_are_the_operation_s_on_every_photo() {
             let default = as_param(control, controls.get(control).unwrap());
             assert_eq!(resolved.get(param), Some(default), "{control}");
         }
-        assert_eq!(resolved.get(VERSION), Some(Value::Choice(2)));
+        assert_eq!(resolved.get("version"), Some(Value::Choice(2)));
     }
 }
 
@@ -263,24 +263,38 @@ fn as_shot_is_the_light_and_adaptation_the_operation_renders_an_unedited_photo_w
                 .as_ref()
                 .map(|c| (&c.white_balance, c.cfa.is_some()))
         );
-        let light = channelmixerrgb::illuminant_xy(&settings, None);
-        let rendered = illuminants::illuminant_to_xy(
-            shot.illuminant,
-            shot.temperature,
-            FLUORESCENT_DEFAULT,
-            LED_DEFAULT,
-            None,
-        );
+        // From White balance, the light White balance's defaults give, which the tool
+        // reads at the as-shot coefficients as the operation does through them.
+        let mut applied = image.clone();
+        let temperature = apertrust_operations::temperature::Temperature;
+        let wb = apertrust_plugin::Operation::defaults(&temperature, &image);
+        if let Some(wb) =
+            apertrust_plugin::Operation::applied_white_balance(&temperature, &wb, &image)
+        {
+            applied.applied_white_balance = wb;
+        }
+        let camera = channelmixerrgb::camera_white(&applied);
+        let light = channelmixerrgb::illuminant_xy(&settings, camera.as_ref());
+        let rendered = match shot.illuminant {
+            Illuminant::FromWhiteBalance => Some(white_balance_light(&image)),
+            other => illuminants::illuminant_to_xy(
+                other,
+                shot.temperature,
+                FLUORESCENT_DEFAULT,
+                LED_DEFAULT,
+                None,
+            ),
+        };
         assert_eq!(rendered.unwrap_or(shot.xy), light);
     }
-    // On a colour raw with a white balance, the camera's own light in `x` and `y`, and
-    // darktable's description of it: on the Canon EOS 40D of darktable's test 0174,
-    // daylight at 3927.06 K, as darktable's defaults stored it there.
+    // On a colour raw with a white balance, the camera's own light in `x` and `y`, from
+    // White balance: on the Canon EOS 40D of darktable's test 0174 at 3927.06 K, as
+    // darktable's defaults stored it there.
     for image in &images()[1..3] {
         assert_eq!(Some(as_shot(image).xy), camera_light(image));
     }
     let shot = as_shot(&images()[2]);
-    assert_eq!(shot.illuminant, Illuminant::D);
+    assert_eq!(shot.illuminant, Illuminant::FromWhiteBalance);
     assert!((shot.xy[0] - 0.381_967_5).abs() < 2e-7 && (shot.xy[1] - 0.3699879).abs() < 2e-7);
     assert!((shot.temperature - 3927.0596).abs() < 0.01);
 }
@@ -343,6 +357,69 @@ fn it_owns_every_parameter_of_the_operation() {
         assert!(owned.contains(&param.name), "{}", param.name);
     }
     assert_eq!(owned.len(), schema.params.len());
+}
+
+/// Version 1's values are version 2's, as darktable's `legacy_params` from version 3
+/// copies them: From White balance comes after every option an older edit holds, so
+/// each keeps its index, and the colour checker's frame, which no control writes, is left
+/// to its default.
+#[test]
+fn version_1_migrates_as_darktable_s_legacy_params() {
+    let control = DEFINITION.control("illuminant").unwrap();
+    let ControlKind::Choice { options, .. } = control.kind else {
+        panic!("illuminant is a choice");
+    };
+    assert_eq!(options.last(), Some(&"from_white_balance"));
+    for (index, id) in options[..options.len() - 1].iter().enumerate() {
+        let mut values = ToolValues::new();
+        values.set("illuminant", control.parse(id).unwrap());
+        values.set("gamut", ControlValue::Number(2.0));
+        let migrated = ColourCalibration.migrate(1, values.clone());
+        assert_eq!(migrated, values, "{id}");
+        assert_eq!(migrated.choice("illuminant"), Some(index as u32), "{id}");
+    }
+    assert_eq!(DEFINITION.version, 2);
+}
+
+#[test]
+fn version_1_keeps_a_moved_light_without_an_illuminant_as_custom() {
+    // A temperature, hue or chroma moved at version 1's As shot stored `x` and `y` with no
+    // illuminant: version 2's As shot, From White balance, would ignore them.
+    let custom = DEFINITION
+        .control("illuminant")
+        .unwrap()
+        .parse("custom")
+        .unwrap();
+    // An adaptation changed alone stored no light: version 2's As shot would force CAT16
+    // over it.
+    for stored in [
+        &["x", "y", "temperature"][..],
+        &["x"],
+        &["y"],
+        &["adaptation"],
+    ] {
+        let mut values = ToolValues::new();
+        for &control in stored {
+            let value = if control == "adaptation" {
+                ControlValue::Choice(0)
+            } else {
+                ControlValue::Number(0.4)
+            };
+            values.set(control, value);
+        }
+        let migrated = ColourCalibration.migrate(1, values.clone());
+        let mut expected = values;
+        expected.set("illuminant", custom.clone());
+        assert_eq!(migrated, expected, "{stored:?}");
+    }
+    // An untouched light, or one stored with its illuminant, is kept as it is, as is any
+    // version 2 edit.
+    let mut untouched = ToolValues::new();
+    untouched.set("gamut", ControlValue::Number(2.0));
+    assert_eq!(ColourCalibration.migrate(1, untouched.clone()), untouched);
+    let mut light = ToolValues::new();
+    light.set("x", ControlValue::Number(0.4));
+    assert_eq!(ColourCalibration.migrate(2, light.clone()), light);
 }
 
 #[test]

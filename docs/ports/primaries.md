@@ -268,7 +268,7 @@ The tests allow 1e-4 and 1e-5.
   - the matrix is finite and under 1000 at every range end;
   - the uniform's layout.
 - **In `apertrust-color`:** primaries on one point or one line give the zero matrix, and just off the line a finite one.
-- **In `ports/primaries.rs`:** test 0152 reads as darktable stores it, its hues to the tenth of a degree its sliders show; its inputs through the operation equal the setup's, and every gradient slot moves them; of every case's slots, only `red_hue` and `green_purity` here are sweep-blind.
+- **In `ports/primaries.rs`:** test 0152 reads as darktable stores it, its hues to the tenth of a degree its sliders show; its inputs through the operation equal the setup's, and every gradient slot moves them; of every case's slots, only `red_hue` and `green_purity` here, and `channelmixerrgb-from-wb-unprepared`'s `x` (`docs/ports/channelmixerrgb.md`, Gradients), are sweep-blind.
 - **On the GPU** (`crates/golden/tests/primaries.rs`, run in CI):
   - the kernel applies the setup's f64 matrix within 1e-6 of the pixel's size, at the defaults, test 0152's and the second set, alpha kept;
   - at the defaults greys stay grey within 2.5e-7;
