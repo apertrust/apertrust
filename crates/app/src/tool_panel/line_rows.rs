@@ -24,7 +24,7 @@ use apertrust_engine::session::{PhotoModeRef, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
     ActionEnd, ButtonIcon, Controls, End, Face, LineStart, ModeEnd, ProcessingDefinition,
-    ProcessingTool, PublishedValues, ReadoutDef, messages,
+    ProcessingTool, PublishedValues, ReadoutDef, Row, messages,
 };
 use apertrust_ui::components::{
     self as parts, ActionRow, ButtonsAction, ButtonsRow, EndAction, EndItem, LineAction, LineRow,
@@ -274,6 +274,13 @@ pub(super) enum EndWords<'a> {
         states: [String; 2],
         on: Option<bool>,
     },
+    /// Show Tool, showing `tool` (decision 27).
+    Show {
+        tool: &'static str,
+        label: String,
+        full: String,
+        promise: String,
+    },
 }
 
 /// An Adjust photo mode's button at a row's end (decision 124), a slider's quad or a line
@@ -365,6 +372,16 @@ impl<'a> Page<'a> {
                 // A slider's alone, which its row draws in the quad's place.
                 End::Warning(_) => None,
                 End::Mode(mode) => Some(EndWords::Mode(self.mode_words(ctx, mode))),
+                End::Show(shown) => {
+                    let [label, full, promise] =
+                        messages::show(tool, shown).map(|id| self.words.text(&id));
+                    Some(EndWords::Show {
+                        tool: shown,
+                        label,
+                        full,
+                        promise,
+                    })
+                }
                 End::Compute(compute) => {
                     let [label, full, promise] =
                         messages::action(tool, compute.id).map(|id| self.words.text(&id));
@@ -422,6 +439,7 @@ impl<'a> Page<'a> {
             }
             (EndWords::Mode(mode), EndAction::Pressed) => Some(self.mode_pressed(ui, mode)),
             (EndWords::Action { action, .. }, EndAction::Pressed) => Some(self.run(action.id)),
+            (EndWords::Show { tool, .. }, EndAction::Pressed) => Some(Change::Show { tool }),
             // A menu's item, one of its own actions.
             (EndWords::Action { items, .. }, EndAction::Chosen(chosen)) => items
                 .iter()
@@ -438,6 +456,18 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
         .iter()
         .map(|words| match words {
             EndWords::Picker(_, button) => EndItem::Picker(button.button()),
+            // Showing a tool edits nothing, so it shows on a photo open for viewing only.
+            EndWords::Show {
+                label,
+                full,
+                promise,
+                ..
+            } => EndItem::Text {
+                label,
+                name: full,
+                promise: Some(promise),
+                enabled: true,
+            },
             EndWords::Mode(mode) => EndItem::Mode {
                 icon: icon(mode.mode.icon),
                 name: &mode.name,
@@ -526,9 +556,52 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
         .collect()
 }
 
+/// The warning a warning line shows ([`LineStart::Warning`], decision 27): the first of
+/// `ids` the session reports on with the tool's state (`ToolState::warnings`), none while
+/// none is, the line then hidden.
+pub(crate) fn shown_warning(state: &ToolState, ids: &[&'static str]) -> Option<&'static str> {
+    (ids.iter().copied()).find(|id| (state.warnings.iter()).any(|w| w.id == *id && w.on))
+}
+
+/// The words of each warning line on in `states` (decision 27), each said once though
+/// several tools show it, as White balance and Colour calibration both say White balance
+/// is applied twice: what screen readers hear as the photo opens.
+pub(crate) fn warnings_said(
+    tools: &[&dyn ProcessingTool],
+    states: &[ToolState],
+    words: &Translator,
+) -> Vec<String> {
+    let mut said: Vec<String> = Vec::new();
+    for tool in tools {
+        let definition = tool.definition();
+        let id = definition.tool.id;
+        let Some(state) = states.iter().find(|state| state.tool == id) else {
+            continue;
+        };
+        for row in definition.rows() {
+            let Row::Line {
+                start: LineStart::Warning(ids),
+                ..
+            } = row
+            else {
+                continue;
+            };
+            if let Some(on) = shown_warning(state, ids) {
+                let [text, _] = messages::line_warning(id, on);
+                let text = words.text(&text);
+                if !said.contains(&text) {
+                    said.push(text);
+                }
+            }
+        }
+    }
+    said
+}
+
 /// A line of darktable's widgets packed in a box, of any shape the three rows before it
-/// did not draw (decision 107): its start, a plain group's words, a control's reset label
-/// or a readout, and its end items, pickers and actions, as a `LineRow`.
+/// did not draw (decision 107): its start, a plain group's words, a control's reset label,
+/// a readout or a warning, and its end items, pickers, actions and Show Tool, as a
+/// `LineRow`.
 pub(super) fn line_row(
     ui: &mut egui::Ui,
     page: &Page,
@@ -551,16 +624,22 @@ pub(super) fn line_row(
         LineStart::Label(id) => Some(page.words.text(&messages::group(tool, id))),
         _ => None,
     };
+    let warning = match start {
+        LineStart::Warning(ids) => shown_warning(page.state, ids)
+            .map(|id| messages::line_warning(tool, id).map(|id| page.words.text(&id))),
+        _ => None,
+    };
     let shown = readout.and_then(|def| readout_words(page, tool, def));
-    let line_start = match (&control_words, &label, &shown) {
-        (Some(([label, full, promise], enabled, _)), _, _) => parts::LineStart::Control {
+    let line_start = match (&warning, &control_words, &label, &shown) {
+        (Some([text, tip]), ..) => parts::LineStart::Warning { text, tip },
+        (None, Some(([label, full, promise], enabled, _)), _, _) => parts::LineStart::Control {
             label,
             name: full,
             promise: Some(promise),
             enabled: *enabled,
         },
-        (None, Some(label), _) => parts::LineStart::Label(label),
-        (None, None, Some(shown)) => parts::LineStart::Readout {
+        (None, None, Some(label), _) => parts::LineStart::Label(label),
+        (None, None, None, Some(shown)) => parts::LineStart::Readout {
             text: &shown.text,
             promise: &shown.promise,
             swatch: shown
@@ -568,7 +647,7 @@ pub(super) fn line_row(
                 .as_ref()
                 .map(|(colour, tip)| (*colour, tip.as_str())),
         },
-        (None, None, None) => parts::LineStart::None,
+        (None, None, None, None) => parts::LineStart::None,
     };
     let words = page.end_words(ui.ctx(), end);
     match LineRow::new(line_start, end_items(&words)).show(ui) {

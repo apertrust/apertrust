@@ -1000,3 +1000,40 @@ fn the_view_reaches_darktable_s_chroma_of_300_inside_x_and_y_s_ranges() {
     assert!(range("x").0 < x.0 && x.1 < range("x").1);
     assert!(range("y").0 < y.0 && y.1 < range("y").1);
 }
+
+/// The doubled state's warning under Light (decision 27): White balance applied twice
+/// exactly where White balance says so, while this tool adapts from a light of its own and
+/// White balance is not prepared; never "not prepared", which is White balance's alone.
+/// Over the light's source and Prepare for Colour calibration on and off.
+#[test]
+fn white_balance_applied_twice_shows_where_white_balance_shows_it() {
+    let image = crate::testing::image();
+    let values = ColourCalibration.defaults(&image);
+    for source in [
+        apertrust_plugin::CatSource::None,
+        apertrust_plugin::CatSource::FromWhiteBalance,
+        apertrust_plugin::CatSource::OwnLight,
+    ] {
+        for prepare in [false, true] {
+            let image = ImageContext {
+                cat_source: source,
+                applied_white_balance: AppliedWhiteBalance {
+                    coefficients: [2.4, 1.0, 1.3],
+                    d65: [2.0, 1.0, 1.5],
+                    late_correction: prepare,
+                    camera_reference: false,
+                    ran: true,
+                },
+                ..image.clone()
+            };
+            let twice = source == apertrust_plugin::CatSource::OwnLight && !prepare;
+            let warns = |id| ColourCalibration.warning(id, &values, &image);
+            assert_eq!(
+                warns(white_balance::APPLIED_TWICE),
+                twice,
+                "{source:?}, {prepare}"
+            );
+            assert!(!warns(white_balance::NOT_PREPARED), "{source:?}, {prepare}");
+        }
+    }
+}

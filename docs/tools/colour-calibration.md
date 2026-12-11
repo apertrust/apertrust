@@ -153,7 +153,7 @@ Decision 27, planned over the processing of darktable's master at 19b8bd7bcd, ah
 
 **While owning a light,** the rows and the CCT readout are darktable's, as now. Choosing Light › From White balance hands the light back (built); White balance never writes this tool's light.
 
-**The doubled state's warning:** "⚠ White balance applied twice" sits under Light in the doubled state, White balance's Prepare for Colour calibration unchecked ([white-balance.md](white-balance.md#the-page-over-darktable-58)), its end item **Show Tool** opening White balance, whose own warning has Fix. There is no dismiss button; the warning is announced once as the photo opens. It replaces darktable 5.6.2's "white balance module error", which is not mirrored.
+**The doubled state's warning** (built): "⚠ White balance applied twice" sits under Light in the doubled state, White balance's Prepare for Colour calibration unchecked ([white-balance.md](white-balance.md#the-page-over-darktable-58)), its end item **Show Tool** opening White balance, whose own warning has Fix. There is no dismiss button; the warning is announced once as the photo opens. It replaces darktable 5.6.2's "white balance module error", which is not mirrored.
 
 **Copy and paste:** at From White balance, the tool follows each photo's White balance; with its own light, a paste carries the light.
 

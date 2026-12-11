@@ -905,3 +905,64 @@ fn colour_calibration_s_own_light_hands_the_light_over() {
         }
     }
 }
+
+/// The doubled state (decision 27), as darktable 5.8's `wb_applied_twice` and
+/// `wb_unprepared` find it: White balance ran with coefficients off the camera's
+/// reference, neither prepared (the late correction) nor at the D65 ones. Then White
+/// balance is applied twice while Colour calibration adapts from a light of its own, and
+/// not prepared while it follows White balance outside Calibration reference; Fix runs only
+/// then, and checks Prepare for Colour calibration. Over Colour calibration's light, its
+/// own, following or none, Prepare on and off, Calibration reference or not, coefficients
+/// at the D65 ones or not, and White balance run or not.
+#[test]
+fn prepare_unchecked_doubles_the_white_balance_as_darktable_finds_it() {
+    let d65 = [2.0, 1.0, 1.5];
+    let image = crate::testing::image();
+    let values = WhiteBalance.defaults(&image);
+    for source in [
+        CatSource::None,
+        CatSource::FromWhiteBalance,
+        CatSource::OwnLight,
+    ] {
+        for prepare in [false, true] {
+            for camera_reference in [false, true] {
+                for at_d65 in [false, true] {
+                    for ran in [false, true] {
+                        let coefficients = if at_d65 { d65 } else { [2.4, 1.0, 1.3] };
+                        let image = ImageContext {
+                            cat_source: source,
+                            applied_white_balance: apertrust_plugin::AppliedWhiteBalance {
+                                coefficients,
+                                d65: d65.map(f64::from),
+                                late_correction: prepare,
+                                camera_reference,
+                                ran,
+                            },
+                            ..image.clone()
+                        };
+                        let off = ran && !prepare && !at_d65;
+                        let twice = off && source == CatSource::OwnLight;
+                        let unprepared =
+                            off && source == CatSource::FromWhiteBalance && !camera_reference;
+                        let case = format!(
+                            "{source:?}, prepare {prepare}, reference {camera_reference}, \
+                             at D65 {at_d65}, ran {ran}"
+                        );
+                        let warns = |id| WhiteBalance.warning(id, &values, &image);
+                        assert_eq!(warns(APPLIED_TWICE), twice, "{case}");
+                        assert_eq!(warns(NOT_PREPARED), unprepared, "{case}");
+                        let fix = WhiteBalance.available(FIX, &values, &image);
+                        assert_eq!(fix, twice || unprepared, "{case}");
+                    }
+                }
+            }
+        }
+    }
+    let read = crate::PublishedValues::default();
+    let fixed = WhiteBalance
+        .action(FIX, &values, &read, &image)
+        .expect("Fix");
+    let mut prepared = Controls::new();
+    prepared.set("prepare_for_colour_calibration", ControlValue::Bool(true));
+    assert_eq!(fixed, prepared);
+}

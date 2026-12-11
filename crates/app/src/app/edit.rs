@@ -208,6 +208,7 @@ impl App {
             Change::Tab { .. } => self.panels.apply(&change),
             // An item of the tool's ⋯, run where it can run then, as its keys run it.
             Change::Run(id) => self.run_actions([id], ctx, &[]),
+            Change::Show { tool } => self.shell.reveal(tool, ctx),
             Change::Preset { tool, item } => self.preset(tool, item, ctx),
             Change::PhotoMode {
                 tool,

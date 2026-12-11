@@ -385,13 +385,20 @@ impl AppliedWhiteBalance {
         self.late_correction || self.camera_reference
     }
 
+    /// Whether the data are at the camera's reference, colour calibration's
+    /// `_dev_is_D65_chroma`: the late correction, or the coefficients within 1e-5 of the
+    /// D65 ones.
+    pub fn at_reference(&self) -> bool {
+        self.late_correction
+            || (0..3).all(|c| (self.coefficients[c] - self.d65[c] as f32).abs() < 1e-5)
+    }
+
     /// Colour calibration's `_get_d65_correction_ratios` for a colour raw: 1 where the
-    /// data are at the camera's reference (`_dev_is_D65_chroma`: the late correction, or
-    /// the coefficients within 1e-5 of the D65 ones); otherwise [`Self::correction`], where
-    /// the D65 ones are valid and some coefficient exceeds 1, else 1.
+    /// data are at the camera's reference ([`Self::at_reference`]); otherwise
+    /// [`Self::correction`], where the D65 ones are valid and some coefficient exceeds 1,
+    /// else 1.
     pub fn d65_correction_ratios(&self) -> [f32; 3] {
-        let at_reference = self.late_correction
-            || (0..3).all(|c| (self.coefficients[c] - self.d65[c] as f32).abs() < 1e-5);
+        let at_reference = self.at_reference();
         let valid = self.d65.iter().all(|&v| v > 0.0);
         let changed = self.coefficients.iter().any(|&v| v > 1.0);
         if !at_reference && valid && changed {

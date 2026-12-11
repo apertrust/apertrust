@@ -303,8 +303,16 @@ impl Rows for Page<'_> {
     }
 
     /// Whether the photo hides `row` (decision 88): it names controls, and the mirror
-    /// reports every one of them hidden on this photo (`ControlState::visible`).
+    /// reports every one of them hidden on this photo (`ControlState::visible`); or it is a
+    /// warning line none of whose warnings is on (decision 27).
     fn hidden(&self, row: &Row) -> bool {
+        if let Row::Line {
+            start: LineStart::Warning(ids),
+            ..
+        } = row
+        {
+            return super::line_rows::shown_warning(self.state, ids).is_none();
+        }
         let controls = row.controls();
         !controls.is_empty()
             && controls

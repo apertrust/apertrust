@@ -343,6 +343,20 @@ pub fn warning(tool: &str, id: &str) -> String {
     format!("tool-{tool}-warning-{id}")
 }
 
+/// A warning line's words and its tooltip ([`crate::LineStart::Warning`], decision 27):
+/// `tool-<tool>-warning-<id>` and `-promise`.
+pub fn line_warning(tool: &str, id: &str) -> [String; 2] {
+    let words = warning(tool, id);
+    let promise = format!("{words}-promise");
+    [words, promise]
+}
+
+/// A Show Tool's label, its full name and its tooltip ([`crate::End::Show`], decision
+/// 27): `tool-<tool>-show-<shown>-label`, `-full` and `-promise`.
+pub fn show(tool: &str, shown: &str) -> [String; 3] {
+    ["label", "full", "promise"].map(|part| format!("tool-{tool}-show-{shown}-{part}"))
+}
+
 /// A computed value's label and promise ([`crate::Row::Computed`]):
 /// `tool-<tool>-computed-<id>-label` and `-promise`.
 pub fn computed(tool: &str, id: &str) -> [String; 2] {
@@ -613,6 +627,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         for found in row.end().iter().filter_map(End::mode) {
             ids.extend([cursor(tool, found.id), cursor_how(tool, found.id)]);
         }
+        for found in row.end().iter().filter_map(End::show) {
+            ids.extend(show(tool, found));
+        }
         if let Row::Slider(slider) = row
             && slider.default_noted
         {
@@ -627,6 +644,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
             } => {
                 if let LineStart::Label(id) = start {
                     ids.push(group(tool, id));
+                }
+                if let LineStart::Warning(found) = start {
+                    ids.extend(found.iter().flat_map(|id| line_warning(tool, id)));
                 }
                 if let Some(found) = found {
                     for text in found.texts {

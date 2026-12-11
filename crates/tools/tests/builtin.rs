@@ -22,7 +22,7 @@
 //! photo that hold together (decision 30), its lossless views are given and their
 //! coordinates' ranges keep their controls in theirs, its pickers are darktable's, its
 //! picker cursors are the ones `docs/cursors.md` names, every action it follows is one
-//! its tool runs, and every message its definition implies is in `crates/ui/locales`.
+//! its tool runs, every tool it shows is another built one, and every message its definition implies is in `crates/ui/locales`.
 
 use std::collections::BTreeSet;
 
@@ -166,6 +166,19 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
     );
 }
 
+/// Show Tool shows a built tool other than its own (decision 27).
+#[test]
+fn every_tool_a_show_tool_shows_is_another_built_tool() {
+    for tool in TOOLS {
+        let definition = tool.definition();
+        let own = definition.tool.id;
+        for shown in definition.rows().flat_map(Row::end).filter_map(End::show) {
+            let built = TOOLS.iter().any(|t| t.definition().tool.id == shown);
+            assert!(built && shown != own, "{own} shows {shown}");
+        }
+    }
+}
+
 /// Every action a tool follows is one its tool runs (decision 27): Crop's, Orientation's
 /// four turns, the only ones.
 #[test]
@@ -207,7 +220,7 @@ fn every_built_in_tool_is_accepted() {
 
 /// Decision 107's line row changed no page: each built tool's rows, groups' and modes'
 /// included, keep their order and their kinds, as the rows they replaced had them, a
-/// line by its shape (`pickers`, `buttons`, `action`) and a slider by whether a picker
+/// line by its shape (`pickers`, `buttons`, `action`, `warning`) and a slider by whether a picker
 /// ends it.
 #[test]
 fn every_built_in_tool_s_rows_keep_their_kinds() {
@@ -235,7 +248,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ("colorout", "choice"),
         (
             "white_balance",
-            "preset slider slider group slider slider slider toggle",
+            "preset slider slider warning group slider slider slider toggle",
         ),
         (
             "ashift",
@@ -249,7 +262,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "colour_calibration",
-            "when choice pickers when choice when choice when slider when slider \
+            "when choice warning pickers when choice when choice when slider when slider \
              slider choice slider toggle group setting when_setting setting setting setting \
              when_setting reference setting group setting setting setting group slider \
              slider slider toggle group slider \
@@ -311,6 +324,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             start: LineStart::Control(_),
             ..
         } => "buttons",
+        Row::Line {
+            start: LineStart::Warning(_),
+            ..
+        } => "warning",
         Row::Line {
             end: [End::Action(_)],
             ..

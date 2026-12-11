@@ -19,7 +19,9 @@
 //! its end and no label above Temperature and Tint, its list in order, the camera's
 //! presets under their heading before Custom; Raw multipliers' Prepare for Colour
 //! calibration, disabled while Light is Calibration reference; the handed-over state,
-//! while Colour calibration sets the light.
+//! while Colour calibration sets the light; and the doubled state's warnings, White
+//! balance's with Fix and Colour calibration's with Show Tool, said once as the photo
+//! opens.
 
 use apertrust_plugin::{CatSource, ImageContext};
 use apertrust_tools::processing::white_balance::SETTINGS;
@@ -410,4 +412,229 @@ fn from_white_balance_in_colour_calibration_hands_the_light_back() {
             .accesskit_node()
             .is_disabled()
     );
+}
+
+/// White balance's doubled state's warnings, by their words.
+const APPLIED_TWICE: &str = "White balance applied twice";
+const NOT_PREPARED: &str = "Not prepared for Colour calibration";
+
+/// Fix, by its full name.
+const FIX: &str = "Fix white balance";
+
+/// The warning row saying `words`, which screen readers hear with its explanation, apart
+/// from the live region that says it as the photo opens.
+fn warning_row<'h>(
+    harness: &'h Harness<'static, Bench>,
+    words: &'h str,
+) -> Option<egui_kittest::Node<'h>> {
+    (harness.query_all_by_label(words)).find(|node| node.accesskit_node().description().is_some())
+}
+
+/// The camera's photo of [`light_bench`] with White balance run unprepared, its
+/// coefficients off the camera's reference, while Colour calibration takes its light from
+/// `source` (decision 27).
+fn doubled(source: CatSource) -> ImageContext {
+    ImageContext {
+        cat_source: source,
+        applied_white_balance: apertrust_plugin::AppliedWhiteBalance {
+            coefficients: [2.4, 1.0, 1.3],
+            d65: [2.0, 1.0, 1.5],
+            late_correction: false,
+            camera_reference: false,
+            ran: true,
+        },
+        ..crate::testing::tool_panel::preset_photo()
+    }
+}
+
+/// The bench with White balance's section open in the Adjust tab and another photo open
+/// over the bench's, its first live values White balance's and Colour calibration's on the
+/// doubled photo of `source`, Prepare for Colour calibration unchecked, what the app sent
+/// so far looked at.
+fn doubled_bench(source: CatSource) -> Harness<'static, Bench> {
+    let mut harness = bench(OperatingSystem::Nix);
+    let bench = harness.state_mut();
+    bench.shell.choose_tab(ADJUST);
+    bench.shell.set_section_open("white_balance", true);
+    bench.open_folder_at("/photos", &["a.ARW"]);
+    harness.run();
+    let next = Photo {
+        open: 2,
+        ..photo_at(OPEN_PHOTO)
+    };
+    harness.state().queue(Event::Opened(next));
+    report_doubled(&mut harness, &doubled(source));
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The session's values with White balance's Prepare for Colour calibration unchecked and
+/// Colour calibration at its defaults, both on `image`, through the last command sent.
+fn report_doubled(harness: &mut Harness<'static, Bench>, image: &ImageContext) {
+    use crate::testing::tool_panel::{on_photo, untouched, white_balance_on};
+    use apertrust_tools::processing::colour_calibration::ColourCalibration;
+    let mut values = photo_values(0.0, harness.state().record.count());
+    for state in &mut values.tools {
+        match state.tool {
+            "white_balance" => {
+                let unchecked = ("prepare_for_colour_calibration", ControlValue::Bool(false));
+                *state = white_balance_on(image, &[unchecked]);
+            }
+            "colour_calibration" => {
+                *state = untouched(&ColourCalibration);
+                on_photo(&ColourCalibration, state, image);
+            }
+            _ => {}
+        }
+    }
+    harness.state().queue(Event::Values(values));
+    harness.run();
+}
+
+/// While Colour calibration adapts from a light of its own and White balance is not
+/// prepared, one warning row under Tint says White balance is applied twice, explaining
+/// under the pointer; its Fix, saying what it does, checks Prepare for Colour calibration
+/// in one change.
+#[test]
+fn applied_twice_warns_under_tint_and_fix_prepares_in_one_change() {
+    let mut harness = doubled_bench(CatSource::OwnLight);
+    assert!(warning_row(&harness, NOT_PREPARED).is_none());
+    let warning = warning_row(&harness, APPLIED_TWICE).expect("the warning row");
+    let line = warning.rect();
+    let tint = harness.get_by_role_and_label(Role::Slider, "Light tint");
+    // Raw multipliers' header, by every node it names.
+    let group = (harness.query_all_by_label_contains("Raw multipliers"))
+        .filter_map(|node| node.accesskit_node().bounding_box())
+        .map(|bounds| bounds.y0 as f32)
+        .fold(f32::MAX, f32::min);
+    assert!(tint.rect().max.y <= line.min.y);
+    assert!(line.max.y <= group && group < f32::MAX, "{line:?} {group}");
+    warning.hover();
+    harness.run();
+    harness.run();
+    let tip = "Colour calibration adapts from its own light while these coefficients already";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    let fix = harness.get_by_role_and_label(Role::Button, FIX);
+    assert!(fix.rect().min.y < line.max.y, "on the warning's line");
+    fix.hover();
+    harness.run();
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("Applies the light once.")
+            .is_some()
+    );
+    harness.get_by_role_and_label(Role::Button, FIX).click();
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    let prepares = |command: &Command| match command {
+        Command::SetControl {
+            tool,
+            control,
+            value,
+            ..
+        } => {
+            tool == "white_balance"
+                && control == "prepare_for_colour_calibration"
+                && *value == ControlValue::Bool(true)
+        }
+        Command::SetControls { tool, values } => {
+            tool == "white_balance"
+                && values
+                    == &[(
+                        "prepare_for_colour_calibration".to_owned(),
+                        ControlValue::Bool(true),
+                    )]
+        }
+        _ => false,
+    };
+    assert!(
+        matches!(sent.as_slice(), [one] if prepares(one)),
+        "{sent:?}"
+    );
+}
+
+/// While Colour calibration follows White balance and White balance is not prepared, the
+/// row says so, explaining under the pointer, with Fix.
+#[test]
+fn not_prepared_warns_while_colour_calibration_follows() {
+    let mut harness = doubled_bench(CatSource::FromWhiteBalance);
+    assert!(warning_row(&harness, APPLIED_TWICE).is_none());
+    let warning = warning_row(&harness, NOT_PREPARED).expect("the warning row");
+    warning.hover();
+    harness.run();
+    harness.run();
+    let tip = "Colour calibration follows these multipliers, so the colours come out off.";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    let fix = harness.get_by_role_and_label(Role::Button, FIX);
+    assert!(!fix.accesskit_node().is_disabled());
+}
+
+/// Outside the doubled state there is no warning row and no Fix, Prepare unchecked or
+/// not: Colour calibration adapting from nothing, or White balance prepared.
+#[test]
+fn no_warning_row_outside_the_doubled_state() {
+    let mut harness = doubled_bench(CatSource::None);
+    for absent in [APPLIED_TWICE, NOT_PREPARED] {
+        assert!(warning_row(&harness, absent).is_none(), "{absent}");
+    }
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_none());
+    let prepared = ImageContext {
+        applied_white_balance: apertrust_plugin::AppliedWhiteBalance {
+            late_correction: true,
+            ..doubled(CatSource::OwnLight).applied_white_balance
+        },
+        ..doubled(CatSource::OwnLight)
+    };
+    report_doubled(&mut harness, &prepared);
+    for absent in [APPLIED_TWICE, NOT_PREPARED] {
+        assert!(warning_row(&harness, absent).is_none(), "{absent}");
+    }
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_none());
+}
+
+/// Colour calibration shows White balance applied twice under its Light, explaining under
+/// the pointer, and its Show Tool, saying where it goes, shows White balance, where Fix is.
+#[test]
+fn colour_calibration_warns_under_light_and_show_tool_shows_white_balance() {
+    let mut harness = doubled_bench(CatSource::OwnLight);
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    let shell = &mut harness.state_mut().shell;
+    shell.set_section_open("white_balance", false);
+    shell.set_section_open("colour_calibration", true);
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_none());
+    let warning = warning_row(&harness, APPLIED_TWICE).expect("the warning row");
+    let light = harness.get_by_role_and_label(Role::ComboBox, LIGHT);
+    assert!(light.rect().max.y <= warning.rect().min.y);
+    warning.hover();
+    harness.run();
+    harness.run();
+    let tip = "White balance's coefficients already balance the photo, and this light";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    let show = harness.get_by_role_and_label(Role::Button, "Show White balance");
+    show.hover();
+    harness.run();
+    harness.run();
+    let tip = "Shows White balance, where it is fixed.";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    harness
+        .get_by_role_and_label(Role::Button, "Show White balance")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_some());
+}
+
+/// The doubled state is said once as the photo opens, though both tools show it, and not
+/// again as later values arrive.
+#[test]
+fn the_doubled_state_is_said_once_as_the_photo_opens() {
+    let mut harness = doubled_bench(CatSource::OwnLight);
+    let shell = &harness.state().shell;
+    assert_eq!(shell.workspace.announced, APPLIED_TWICE);
+    assert!(shell.workspace.to_say.is_empty());
+    harness.state_mut().shell.workspace.announced.clear();
+    report_doubled(&mut harness, &doubled(CatSource::OwnLight));
+    assert_eq!(harness.state().shell.workspace.announced, "");
 }

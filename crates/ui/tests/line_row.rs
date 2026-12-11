@@ -16,7 +16,8 @@
 
 //! The line row and a toggle's end items (decision 107; `docs/gui.md`, Line rows and end
 //! items): what each end item reports, the Tab order, a menu button's menu, a toggle's
-//! end item that never toggles it, an action's button showing its state, and the gallery's Line rows section photographed at
+//! end item that never toggles it, an action's button showing its state, a warning at its
+//! start, and the gallery's Line rows section photographed at
 //! twice the size in the dark and the light theme, and with its menu open. Accepted with
 //! `UPDATE_SNAPSHOTS=1 cargo test -p apertrust-ui --test line_row`, reviewed like a golden
 //! image.
@@ -427,4 +428,46 @@ fn the_button_is_named_by_its_state() {
         assert!(harness.query_by_label(other).is_none(), "{on:?}");
         assert!(harness.query_by_role(Role::RadioButton).is_none());
     }
+}
+
+/// A warning at a line's start is the warning row's words, its explanation the description
+/// screen readers hear, before its end item, whose press the line reports.
+#[test]
+fn a_warning_start_says_its_words_before_its_end_item() {
+    let mut harness = harness()
+        .with_size(egui::vec2(296.0, 40.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+        .build_ui_state(
+            |ui, pressed: &mut Vec<LineAction>| {
+                let line = LineRow::new(
+                    LineStart::Warning {
+                        text: "White balance applied twice",
+                        tip: "These coefficients already balance the photo.",
+                    },
+                    vec![EndItem::Text {
+                        label: "Fix",
+                        name: "Fix white balance",
+                        promise: None,
+                        enabled: true,
+                    }],
+                )
+                .show(ui);
+                pressed.extend(line);
+            },
+            Vec::new(),
+        );
+    harness.run();
+    let warning = harness.get_by_label("White balance applied twice");
+    assert_eq!(
+        warning.accesskit_node().description().as_deref(),
+        Some("These coefficients already balance the photo.")
+    );
+    let fix = harness.get_by_role_and_label(Role::Button, "Fix white balance");
+    assert!(warning.rect().max.x <= fix.rect().min.x);
+    fix.click();
+    harness.run();
+    assert_eq!(
+        harness.state().as_slice(),
+        [LineAction::End(0, EndAction::Pressed)]
+    );
 }

@@ -202,6 +202,9 @@ pub enum Change {
     /// An item of the tool's ⋯ chosen (decision 93): its registry action, which the app
     /// runs as its keys run it.
     Run(ActionId),
+    /// Show Tool at a row's end ([`apertrust_tools::End::Show`], decision 27): the tool
+    /// `tool` shown, its section opened and scrolled to, the app's own state.
+    Show { tool: &'static str },
     /// An item of the tool's presets chosen (decision 106): a preset or Default settings
     /// applied, or one of the items that manage them.
     Preset {
@@ -226,6 +229,9 @@ pub struct Panels {
     /// the focus as it came, the row: shown as the row's or the field's error state until
     /// another change or the focus leaves that widget.
     refused: Option<(&'static str, Typing, Typed, Option<egui::Id>)>,
+    /// The open whose photo's warning lines were said as its values arrived (decision 27),
+    /// so each photo's are said once.
+    warned: Option<u64>,
 }
 
 /// Where a tool refused what was typed ([`Panels`]).
@@ -304,6 +310,12 @@ impl Panels {
     /// photo opening.
     pub fn forget_refusal(&mut self) {
         self.refused = None;
+    }
+
+    /// Whether the warning lines of the photo the open numbered `open` are still to be said,
+    /// noting them said: true once a photo.
+    pub fn warn_once(&mut self, open: u64) -> bool {
+        self.warned.replace(open) != Some(open)
     }
 }
 

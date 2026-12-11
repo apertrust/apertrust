@@ -670,6 +670,14 @@ tool-white_balance-control-tint-promise = The colour tint of the light, from gre
 # The photo's own value, ending the tooltip; $value is it with its unit, "5139 K".
 tool-white_balance-control-temperature-default-note = As shot: { $value }
 tool-white_balance-control-tint-default-note = As shot: { $value }
+# The doubled state's one warning row under Tint (decision 27), its Fix at its end.
+tool-white_balance-warning-white_balance_applied_twice = White balance applied twice
+tool-white_balance-warning-white_balance_applied_twice-promise = Colour calibration adapts from its own light while these coefficients already balance the photo.
+tool-white_balance-warning-not_prepared_for_colour_calibration = Not prepared for Colour calibration
+tool-white_balance-warning-not_prepared_for_colour_calibration-promise = Colour calibration follows these multipliers, so the colours come out off.
+tool-white_balance-action-fix-label = Fix
+tool-white_balance-action-fix-full = Fix white balance
+tool-white_balance-action-fix-promise = Applies the light once. The photo's colours change; Undo brings them back. Leave it if these coefficients were measured on a D65 screen.
 tool-white_balance-collapsible-raw_multipliers = Raw multipliers
 tool-white_balance-control-red-label = Red
 tool-white_balance-control-red-full = Red multiplier
@@ -1000,6 +1008,12 @@ tool-colour_calibration-picker-reference-label = Reference
 tool-colour_calibration-picker-reference-full = Set the reference from an area
 tool-colour_calibration-picker-reference-promise = Set the reference from an area
 tool-colour_calibration-picker-reference-hint = Drag over the area to keep as the reference
+# The doubled state's warning under Light (decision 27), with Show Tool.
+tool-colour_calibration-warning-white_balance_applied_twice = White balance applied twice
+tool-colour_calibration-warning-white_balance_applied_twice-promise = White balance's coefficients already balance the photo, and this light balances it again.
+tool-colour_calibration-show-white_balance-label = Show Tool
+tool-colour_calibration-show-white_balance-full = Show White balance
+tool-colour_calibration-show-white_balance-promise = Shows White balance, where it is fixed.
 
 # The Picker group's settings (decision 27), darktable's area colour mapping drawn as
 # Exposure's picker settings are, kept in settings and never in an edit, which the pickers read.

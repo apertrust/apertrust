@@ -1181,6 +1181,63 @@ fn colour_calibration_s_own_light_hands_white_balance_s_light_over() {
     remove(&path);
 }
 
+/// The doubled state's warnings (decision 27): with Prepare for Colour calibration
+/// unchecked, White balance applied twice while Colour calibration adapts from a light of
+/// its own, on both tools' warning lines, and not prepared for Colour calibration while it
+/// follows White balance, on White balance's alone; checking it, as Fix does, ends either.
+#[test]
+fn prepare_unchecked_warns_white_balance_applied_twice_or_not_prepared() {
+    let path = scratch("doubled");
+    let mut driven = Driven::new(DEFAULTS);
+    driven.open(&path);
+    let set = |tool: &str, control: &str, value| Command::SetControl {
+        tool: tool.to_owned(),
+        control: control.to_owned(),
+        value,
+        done: true,
+    };
+    let light = |option| set("colour_calibration", "light", ControlValue::Choice(option));
+    let prepare = |on| {
+        set(
+            "white_balance",
+            "prepare_for_colour_calibration",
+            ControlValue::Bool(on),
+        )
+    };
+    // Each tool's warnings on, by tool.
+    let on = |events: &[Event]| {
+        let mut on: Vec<(&str, &str)> = Vec::new();
+        for tool in &values(events).tools {
+            let warned = tool.warnings.iter().filter(|warning| warning.on);
+            on.extend(warned.map(|warning| (tool.tool, warning.id)));
+        }
+        on
+    };
+    // Daylight, a light of its own, then Prepare unchecked.
+    driven.run([light(2)]);
+    let events = driven.run([prepare(false)]);
+    assert_eq!(
+        on(&events),
+        [
+            ("white_balance", "white_balance_applied_twice"),
+            ("colour_calibration", "white_balance_applied_twice"),
+        ]
+    );
+    let events = driven.run([prepare(true)]);
+    assert!(on(&events).is_empty(), "{:?}", on(&events));
+    // From White balance, Prepare unchecked.
+    driven.run([light(9)]);
+    let events = driven.run([prepare(false)]);
+    assert_eq!(
+        on(&events),
+        [("white_balance", "not_prepared_for_colour_calibration")]
+    );
+    let events = driven.run([prepare(true)]);
+    assert!(on(&events).is_empty(), "{:?}", on(&events));
+    driven.writes();
+    remove(&path);
+}
+
 /// `SetControls` on `sample`, each of `values` by its id.
 fn set_together(values: &[(&str, ControlValue)]) -> Command {
     Command::SetControls {

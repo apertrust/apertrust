@@ -36,6 +36,22 @@ use crate::{
 };
 
 impl App {
+    /// Has screen readers hear each warning line on (decision 27), once a photo, as its
+    /// live values arrive: White balance's doubled state, which has no dismiss button.
+    pub(crate) fn say_warnings(&mut self, ctx: &egui::Context) {
+        let PhotoState::Open(photo) = &self.mirror.photo else {
+            return;
+        };
+        if !self.mirror.live() || !self.panels.warn_once(photo.open) {
+            return;
+        }
+        let words = translator(ctx);
+        let tools = self.mirror.tools();
+        for said in tool_panel::line_rows::warnings_said(tools, &self.mirror.values.tools, &words) {
+            self.shell.say(said);
+        }
+    }
+
     /// The utility `id` among those the app holds from frame to frame, the Metadata tool
     /// and Export, whose presets are of their settings and outlive a frame (decision 93);
     /// none for the others, built each frame from the shell's state ([`App::tools_panel`]).

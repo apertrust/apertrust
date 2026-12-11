@@ -81,13 +81,14 @@ use apertrust_plugin::{Camera, CatSource, ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End, Group, GroupKind,
-    Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition, Reset, Row, Slider, Space,
-    Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
+    ActionEnd, ChoiceStyle, Control, ControlKind, Coordinate, CursorDef, CursorGroup, End, Face,
+    Group, GroupKind, LineStart, Picker, PickerKind, PresetLayout, PresetRow, ProcessingDefinition,
+    Reset, Row, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
-    Base, ControlValue, Controls, Listed, Moment, Owned, ProcessingTool, Setting, ToolValues,
+    Base, ControlValue, Controls, Listed, Moment, Owned, ProcessingTool, PublishedValues, Setting,
+    ToolValues,
 };
 use camera_presets::OPTIONS;
 
@@ -146,6 +147,15 @@ const FROM_COLOUR_CALIBRATION: &str = "from_colour_calibration";
 /// sets the light; Calibration reference needs no preparation.
 const HANDED_OVER: &str = "handed_over";
 const CALIBRATION_REFERENCE: &str = "calibration_reference";
+
+/// The doubled state's warnings (decision 27): White balance applied twice, while Colour
+/// calibration adapts from a light of its own; not prepared for Colour calibration, while
+/// it follows White balance ([`doubled`]).
+pub const APPLIED_TWICE: &str = "white_balance_applied_twice";
+pub const NOT_PREPARED: &str = "not_prepared_for_colour_calibration";
+
+/// The warning line's Fix, which checks Prepare for Colour calibration.
+const FIX: &str = "fix";
 
 /// The preset row and the view.
 pub const SETTINGS_ROW: &str = "light_presets";
@@ -266,6 +276,18 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         .no_fill()
                         .noting_default(),
                 ),
+                // The doubled state's one warning row, shown only in that state, with Fix.
+                Row::Line {
+                    start: LineStart::Warning(&[APPLIED_TWICE, NOT_PREPARED]),
+                    readout: None,
+                    end: &[End::Action(ActionEnd {
+                        id: FIX,
+                        face: Face::Text,
+                        menu: &[],
+                        reads: &[],
+                        unported: false,
+                    })],
+                },
                 Row::Group(Group {
                     id: "raw_multipliers",
                     kind: GroupKind::Collapsible,
@@ -485,10 +507,35 @@ impl ProcessingTool for WhiteBalance {
 
     /// Temperature and tint can change nothing without the camera's colour matrix, which
     /// they read the coefficients through (decision 30); the coefficients still can. And
-    /// whatever [`ProcessingTool::unavailable`] gives a reason for.
+    /// whatever [`ProcessingTool::unavailable`] gives a reason for. Fix runs only in the
+    /// doubled state ([`doubled`]).
     fn available(&self, id: &str, values: &Controls, image: &ImageContext) -> bool {
+        if id == FIX {
+            return doubled(image).is_some();
+        }
         let read = !matches!(id, "temperature" | "tint") || matrix(image).is_some();
         read && self.unavailable(id, values, image).is_none()
+    }
+
+    /// The doubled state's warning row (decision 27): the one [`doubled`] gives.
+    fn warning(&self, id: &str, _: &Controls, image: &ImageContext) -> bool {
+        doubled(image) == Some(id)
+    }
+
+    /// Fix, which checks Prepare for Colour calibration: the light then applied once, the
+    /// photo's colours changing.
+    fn action(
+        &self,
+        action: &str,
+        _: &Controls,
+        _: &PublishedValues,
+        _: &ImageContext,
+    ) -> Option<Controls> {
+        (action == FIX).then(|| {
+            let mut writes = Controls::new();
+            writes.set("prepare_for_colour_calibration", ControlValue::Bool(true));
+            writes
+        })
     }
 
     /// darktable 5.8's lock, `_update_controls_lock` (`temperature.c:1239-1261` at the
@@ -784,6 +831,27 @@ fn coefficients_for(setting: u32, image: &ImageContext) -> Option<Controls> {
 /// session hands the tools ([`ImageContext::cat_source`], decision 27).
 fn handed_over(image: &ImageContext) -> bool {
     image.cat_source == CatSource::OwnLight
+}
+
+/// The doubled state's warning on `image`, if any (decision 27): while White balance ran
+/// with coefficients that are not the camera's reference (darktable's
+/// `_dev_is_D65_chroma`, [`AppliedWhiteBalance::at_reference`]), [`APPLIED_TWICE`] where
+/// Colour calibration adapts from a light of its own, and [`NOT_PREPARED`] where it follows
+/// White balance outside Calibration reference: darktable 5.8's `wb_applied_twice` and
+/// `wb_unprepared` (`channelmixerrgb.c`, `_set_trouble_messages`, at the commit decision 27
+/// names). Colour calibration shows the first too.
+///
+/// [`AppliedWhiteBalance::at_reference`]: apertrust_plugin::AppliedWhiteBalance::at_reference
+pub fn doubled(image: &ImageContext) -> Option<&'static str> {
+    let applied = &image.applied_white_balance;
+    if !applied.ran || applied.at_reference() {
+        return None;
+    }
+    match image.cat_source {
+        CatSource::OwnLight => Some(APPLIED_TWICE),
+        CatSource::FromWhiteBalance if !applied.camera_reference => Some(NOT_PREPARED),
+        CatSource::FromWhiteBalance | CatSource::None => None,
+    }
 }
 
 /// The late correction Light's as shot and user modified write, and the photo's

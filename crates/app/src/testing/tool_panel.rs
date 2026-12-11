@@ -129,13 +129,23 @@ pub(crate) fn report_availability(tool: &dyn ProcessingTool, state: &mut ToolSta
     for (control, shown) in tool.definition().controls.iter().zip(&mut state.controls) {
         shown.available = !control.unported && tool.available(control.id, &values, &image);
     }
-    state.warnings = (tool.definition().warnings().into_iter())
+    state.warnings = warnings(tool, &values, &image);
+    state.actions = actions(tool, &values, &image);
+}
+
+/// Each warning of the tool, at a slider's end or on a warning line, with whether it is on
+/// for `values` on `image`, as the session reports them (decisions 27 and 107).
+fn warnings(
+    tool: &dyn ProcessingTool,
+    values: &Controls,
+    image: &ImageContext,
+) -> Vec<WarningState> {
+    (tool.definition().warnings().into_iter())
         .map(|id| WarningState {
             id,
-            on: tool.warning(id, &values, &image),
+            on: tool.warning(id, values, image),
         })
-        .collect();
-    state.actions = actions(tool, &values, &image);
+        .collect()
 }
 
 /// Each action at the tool's rows' ends, then each of its pickers, with whether it can run
@@ -304,7 +314,8 @@ pub(crate) fn camera_photo() -> ImageContext {
 }
 
 /// `state` as the session reports it on `image`: each row shown or hidden, the values
-/// after their labels, and what each can change, as the tool says for that photo.
+/// after their labels, what each can change and the warnings on, as the tool says for
+/// that photo.
 pub(crate) fn on_photo(tool: &dyn ProcessingTool, state: &mut ToolState, image: &ImageContext) {
     let values = values(state);
     for (definition, control) in tool.definition().controls.iter().zip(&mut state.controls) {
@@ -321,6 +332,7 @@ pub(crate) fn on_photo(tool: &dyn ProcessingTool, state: &mut ToolState, image: 
         coordinate.available = tool.available(coordinate.coordinate, &values, image);
     }
     state.actions = actions(tool, &values, image);
+    state.warnings = warnings(tool, &values, image);
     // Why each control, coordinate and picker that can change nothing cannot, where the
     // tool says (decision 27).
     let refused = (state.controls.iter())
