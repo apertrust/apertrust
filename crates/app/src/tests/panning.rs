@@ -631,7 +631,9 @@ fn an_upstream_drag_draws_the_fitted_frame_enlarged_while_the_detail_is_pending(
     };
     let answered =
         |sent: u64| move |m: &Mirror| m.frame.as_ref().is_some_and(|f| f.through >= sent);
-    let on = live.session.send(set("toneequal", "blending", 10.0, true));
+    let on = live
+        .session
+        .send(set("tone_equalizer", "smoothing_size", 10.0, true));
     live.until(answered(on));
     let view = View {
         scale: ViewScale::Factor(1.0),

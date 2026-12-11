@@ -41,16 +41,20 @@ fn the_viewer_s_words_are_a_status_screen_readers_hear() {
 #[test]
 fn changes_of_several_commands_are_sent_as_one_step() {
     let set = |control, value| Change::Set {
-        tool: "toneequal",
+        tool: "tone_equalizer",
         control,
         value: ControlValue::Number(value),
         done: true,
     };
     let reset = |control| Change::Reset {
-        tool: "toneequal",
+        tool: "tone_equalizer",
         control,
     };
-    let changes = vec![set("shadows", 0.5), set("blacks", 0.25), reset("noise")];
+    let changes = vec![
+        set("ev_minus_4", 0.5),
+        set("ev_minus_5", 0.25),
+        reset("ev_minus_8"),
+    ];
     let alone: Vec<_> = changes.iter().cloned().map(|c| sent(c).unwrap()).collect();
     let (command, shown) = sent(Change::Step(changes)).unwrap();
     let (commands, each): (Vec<_>, Vec<_>) = alone.into_iter().unzip();
@@ -69,8 +73,8 @@ fn changes_of_several_commands_are_sent_as_one_step() {
     // changes alone does not, as the engine says.
     assert!(completes(&command));
     let dragged = Change::Set {
-        tool: "toneequal",
-        control: "shadows",
+        tool: "tone_equalizer",
+        control: "ev_minus_4",
         value: ControlValue::Number(0.5),
         done: false,
     };

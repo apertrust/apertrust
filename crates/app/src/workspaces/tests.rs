@@ -41,7 +41,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
             "agx",
             "sigmoid",
             "filmicrgb",
-            "toneequal",
+            "tone_equalizer",
             "bilat",
             "hazeremoval",
             "tone_curve",
@@ -299,8 +299,8 @@ fn essentials_shows_tones_in_the_tone_equalizer_s_place() {
     let (workspace, _) = Workspaces::builtin().open(ESSENTIALS);
     let adjust = tab(&workspace.shown, "adjust");
     assert_eq!(place(adjust, "tones"), place(adjust, "agx") + 1);
-    assert_eq!(workspace.holding("toneequal"), None);
-    assert!(workspace.hides("toneequal"));
+    assert_eq!(workspace.holding("tone_equalizer"), None);
+    assert!(workspace.hides("tone_equalizer"));
 }
 
 /// A person's copy of Default or Essentials saved before Tones was built, its `seen`
@@ -317,8 +317,9 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
     let saved = |adjust: &str| {
         format!("seen = [{seen}]\n[[tabs]]\nid = \"adjust\"\n[order]\nadjust = [{adjust}]\n")
     };
-    let default =
-        saved("\"white_balance\", \"colour_calibration\", \"exposure\", \"agx\", \"toneequal\"");
+    let default = saved(
+        "\"white_balance\", \"colour_calibration\", \"exposure\", \"agx\", \"tone_equalizer\"",
+    );
     let (shown, _) = resolve(&parsed(&default), &[&default_layout()], &known);
     assert_eq!(
         tab(&shown, "adjust").order[..6],
@@ -328,16 +329,22 @@ fn a_saved_workspace_from_before_tones_gets_it_after_its_neighbour() {
             "exposure",
             "tones",
             "agx",
-            "toneequal"
+            "tone_equalizer"
         ]
     );
-    let essentials = saved("\"white_balance\", \"exposure\", \"agx\", \"toneequal\"");
+    let essentials = saved("\"white_balance\", \"exposure\", \"agx\", \"tone_equalizer\"");
     let defaults = Layout::defaults(ESSENTIALS).expect("built in");
     let (shown, _) = resolve(&parsed(&essentials), &[&defaults], &known);
     holds_the_invariants(&shown, &known);
     assert_eq!(
         tab(&shown, "adjust").order[..5],
-        ["white_balance", "exposure", "agx", "tones", "toneequal"]
+        [
+            "white_balance",
+            "exposure",
+            "agx",
+            "tones",
+            "tone_equalizer"
+        ]
     );
 }
 
@@ -431,7 +438,7 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         "demosaic",
         "hazeremoval",
         "ashift",
-        "toneequal",
+        "tone_equalizer",
         "colorin",
         "colour_calibration",
         "primaries",
@@ -888,7 +895,7 @@ fn a_person_s_own_workspace_opens_from_its_file() {
             "colour_calibration",
             "tones",
             "agx",
-            "toneequal"
+            "tone_equalizer"
         ]
     );
     // Raw's, Effects' and Geometry's tools have no tab here; History's neither.

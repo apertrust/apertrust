@@ -233,7 +233,7 @@ fn bands_set(changes: &[Change]) -> Vec<(&'static str, f32, bool)> {
         .iter()
         .map(|change| match change {
             Change::Set {
-                tool: "toneequal",
+                tool: "tone_equalizer",
                 control,
                 value: ControlValue::Number(value),
                 done,
@@ -263,15 +263,15 @@ fn dragging_the_tone_equalizer_s_graph_moves_the_bands_as_darktable_s_does() {
     harness.drop_at(to);
     harness.step();
     let falloff = [
-        ("noise", -0.01),
-        ("ultra_deep_blacks", 0.04),
-        ("deep_blacks", 0.09),
-        ("blacks", 0.65),
-        ("shadows", 0.96),
-        ("midtones", 0.65),
-        ("highlights", 0.09),
-        ("whites", 0.04),
-        ("speculars", -0.01),
+        ("ev_minus_8", -0.01),
+        ("ev_minus_7", 0.04),
+        ("ev_minus_6", 0.09),
+        ("ev_minus_5", 0.65),
+        ("ev_minus_4", 0.96),
+        ("ev_minus_3", 0.65),
+        ("ev_minus_2", 0.09),
+        ("ev_minus_1", 0.04),
+        ("ev_0", -0.01),
     ];
     let moved = |done| -> Vec<(&str, f32, bool)> {
         falloff
@@ -288,7 +288,7 @@ fn dragging_the_tone_equalizer_s_graph_moves_the_bands_as_darktable_s_does() {
     };
     assert_eq!(bands_set(released), moved(true));
     // The mirror shows them at once, the slider rows of the Simple tab as well.
-    let shown = control(&harness.state().state, "shadows").unwrap();
+    let shown = control(&harness.state().state, "ev_minus_4").unwrap();
     assert_eq!(shown.value, ControlValue::Number(0.96));
     let node = harness.get_by_role_and_label(Role::Slider, "−4 EV, mid-tones");
     assert_eq!(
@@ -336,9 +336,9 @@ fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
     assert_eq!(
         bands_set(&harness.state().changes),
         [
-            ("speculars", 0.51, true),
-            ("speculars", 0.61, true),
-            ("speculars", 0.6, true)
+            ("ev_0", 0.51, true),
+            ("ev_0", 0.61, true),
+            ("ev_0", 0.6, true)
         ]
     );
     // Delete resets it, Shift+Delete every band.
@@ -349,8 +349,8 @@ fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
     harness.run();
     let changes = &harness.state().changes;
     let reset = Change::Reset {
-        tool: "toneequal",
-        control: "speculars",
+        tool: "tone_equalizer",
+        control: "ev_0",
     };
     assert_eq!(changes, &[reset, bands_reset()]);
 }
@@ -358,7 +358,7 @@ fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
 /// The nine bands' reset, as one step.
 fn bands_reset() -> Change {
     let resets = tone_equalizer::BANDS.iter().map(|&control| Change::Reset {
-        tool: "toneequal",
+        tool: "tone_equalizer",
         control,
     });
     Change::Step(resets.collect())

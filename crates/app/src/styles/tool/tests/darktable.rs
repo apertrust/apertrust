@@ -112,20 +112,20 @@ fn compress_medium() -> Preset {
     let step = 0.45f32;
     Preset {
         id: "open-shadows-highlights",
-        tool: "toneequal",
+        tool: "tone_equalizer",
         params: vec![
-            ("noise", Number(step)),
-            ("ultra_deep_blacks", Number(5.0 / 3.0 * step)),
-            ("deep_blacks", Number(5.0 / 3.0 * step)),
-            ("blacks", Number(step)),
-            ("midtones", Number(-step)),
-            ("highlights", Number(-5.0 / 3.0 * step)),
-            ("whites", Number(-5.0 / 3.0 * step)),
-            ("speculars", Number(-step)),
-            ("exposure_boost", Number(-1.57)),
-            ("blending", Number(3.0)),
-            ("feathering", Number(7.0)),
-            ("iterations", Number(3.0)),
+            ("ev_minus_8", Number(step)),
+            ("ev_minus_7", Number(5.0 / 3.0 * step)),
+            ("ev_minus_6", Number(5.0 / 3.0 * step)),
+            ("ev_minus_5", Number(step)),
+            ("ev_minus_3", Number(-step)),
+            ("ev_minus_2", Number(-5.0 / 3.0 * step)),
+            ("ev_minus_1", Number(-5.0 / 3.0 * step)),
+            ("ev_0", Number(-step)),
+            ("zone_shift", Number(-1.57)),
+            ("smoothing_size", Number(3.0)),
+            ("follow_edges", Number(7.0)),
+            ("smoothing_passes", Number(3.0)),
         ],
     }
 }

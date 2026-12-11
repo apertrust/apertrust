@@ -10,21 +10,21 @@
     <rdf:Seq>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="toneequal"
+        apertrust:tool="tone_equalizer"
         apertrust:toolVersion="2"
         apertrust:enabled="true"
-        control:noise="0.45"
-        control:ultra_deep_blacks="0.74999994"
-        control:deep_blacks="0.74999994"
-        control:blacks="0.45"
-        control:midtones="-0.45"
-        control:highlights="-0.74999994"
-        control:whites="-0.74999994"
-        control:speculars="-0.45"
-        control:exposure_boost="-1.57"
-        control:iterations="3"
-        control:blending="3"
-        control:feathering="7"/>
+        control:ev_minus_8="0.45"
+        control:ev_minus_7="0.74999994"
+        control:ev_minus_6="0.74999994"
+        control:ev_minus_5="0.45"
+        control:ev_minus_3="-0.45"
+        control:ev_minus_2="-0.74999994"
+        control:ev_minus_1="-0.74999994"
+        control:ev_0="-0.45"
+        control:zone_shift="-1.57"
+        control:smoothing_passes="3"
+        control:smoothing_size="3"
+        control:follow_edges="7"/>
      </rdf:li>
     </rdf:Seq>
    </apertrust:tools>

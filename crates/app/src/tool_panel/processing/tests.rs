@@ -2688,7 +2688,7 @@ fn the_tone_equalizer_draws_darktable_s_three_tabs_and_the_mask_display_under_ea
         node.click();
         harness.run();
         harness.run();
-        assert_eq!(harness.state().panels.tab("toneequal"), i, "{tab}");
+        assert_eq!(harness.state().panels.tab("tone_equalizer"), i, "{tab}");
         // darktable's rows, in its order, and none of the other tabs'; but on Advanced,
         // its graph of the bands first, its nodes the bands.
         let tops = tops(&harness, sliders);
@@ -2814,8 +2814,8 @@ fn the_tone_equalizer_s_filter_rows_follow_preserve_details() {
             .is_none()
     );
     let details = |option| Change::Set {
-        tool: "toneequal",
-        control: "details",
+        tool: "tone_equalizer",
+        control: "preserve_details",
         value: ControlValue::Choice(option),
         done: true,
     };
@@ -2825,7 +2825,7 @@ fn the_tone_equalizer_s_filter_rows_follow_preserve_details() {
         .iter()
         .filter(|change| matches!(change, Change::Set { .. }))
         .collect();
-    assert_eq!(sets, [&details(0), &details(3)]);
+    assert_eq!(sets, [&details(0), &details(1)]);
 }
 
 /// Exposure's section as a photographer meets it, in every theme and the

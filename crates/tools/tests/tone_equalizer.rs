@@ -47,7 +47,7 @@ use apertrust_operations::OPERATIONS;
 use apertrust_operations::toneequal::{self, Geometry, ToneEqual};
 use apertrust_plugin::{ImageContext, Operation, Value};
 use apertrust_tools::processing::tone_equalizer::{
-    BANDS, DETAILS, ITERATIONS, METHOD, SMOOTHING, ToneEqualizer,
+    BANDS, BRIGHTNESS_FROM, CURVE_SMOOTHING, PRESERVE_DETAILS, SMOOTHING_PASSES, ToneEqualizer,
 };
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
@@ -56,7 +56,9 @@ use common::{Bench, Picture, id, jump, sweep};
 use switched::{Frame, Rows};
 use uniforms::{apart, words};
 
+/// The operation, which keeps darktable's name, and the tool's id.
 const TONE_EQUALIZER: &str = "toneequal";
+const TOOL: &str = "tone_equalizer";
 
 /// The ramp (`docs/tools/README.md`, Test images): neutral greys one per 1/16 EV from
 /// 2⁻¹⁶ to 2⁴, then RGB 0.18. One row, over a colour raw's context with an exposure bias
@@ -196,21 +198,20 @@ fn q1_on_the_corpus() {
 /// Moves on every tab, and a write of a band at its default, which turns the tool on:
 /// each changes the frame, as the first step at least does.
 const MOVES: [&[(&str, f32)]; 7] = [
-    &[("midtones", 0.0)],
-    // The −4 EV band.
-    &[("shadows", 1.0)],
-    &[("noise", -0.5), ("speculars", 0.75)],
-    &[(SMOOTHING, 0.5), ("blacks", 0.5)],
-    &[("exposure_boost", -1.0), ("contrast_boost", 0.5)],
-    // No filter, on the power norm.
-    &[(DETAILS, 0.0), (METHOD, 5.0)],
-    // Averaged EIGF, with its settings.
+    &[("ev_minus_3", 0.0)],
+    &[("ev_minus_4", 1.0)],
+    &[("ev_minus_8", -0.5), ("ev_0", 0.75)],
+    &[(CURVE_SMOOTHING, 0.5), ("ev_minus_5", 0.5)],
+    &[("zone_shift", -1.0), ("zone_spread", 0.5)],
+    // Off, on the power norm.
+    &[(PRESERVE_DETAILS, 0.0), (BRIGHTNESS_FROM, 5.0)],
+    // Half (averaged EIGF), with its settings.
     &[
-        (DETAILS, 3.0),
-        (ITERATIONS, 2.0),
-        ("blending", 3.0),
-        ("feathering", 3.0),
-        ("quantization", 0.5),
+        (PRESERVE_DETAILS, 1.0),
+        (SMOOTHING_PASSES, 2.0),
+        ("smoothing_size", 3.0),
+        ("follow_edges", 3.0),
+        ("zone_steps", 0.5),
     ],
 ];
 
@@ -222,8 +223,8 @@ fn q2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 // Q3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("shadows", 1.0), ("exposure_boost", -1.0)],
-    [(DETAILS, 0.0), (METHOD, 5.0)],
+    [("ev_minus_4", 1.0), ("zone_shift", -1.0)],
+    [(PRESERVE_DETAILS, 0.0), (BRIGHTNESS_FROM, 5.0)],
 ];
 
 #[test]
@@ -283,23 +284,39 @@ fn q4_the_golden_cases_values_bind_to_darktable_s_parameters() {
             edit.set_control(&ToneEqualizer, control, value, &common::photo())
                 .unwrap();
         };
-        let floats = BANDS.iter().copied().chain([
-            "exposure_boost",
-            "contrast_boost",
-            "blending",
-            "feathering",
-            "quantization",
-        ]);
-        for param in floats {
-            set(param, ControlValue::Number(float(param)));
+        // Each control with darktable's parameter it shows.
+        let floats = [
+            (BANDS[0], "noise"),
+            (BANDS[1], "ultra_deep_blacks"),
+            (BANDS[2], "deep_blacks"),
+            (BANDS[3], "blacks"),
+            (BANDS[4], "shadows"),
+            (BANDS[5], "midtones"),
+            (BANDS[6], "highlights"),
+            (BANDS[7], "whites"),
+            (BANDS[8], "speculars"),
+            ("zone_shift", "exposure_boost"),
+            ("zone_spread", "contrast_boost"),
+            ("smoothing_size", "blending"),
+            ("follow_edges", "feathering"),
+            ("zone_steps", "quantization"),
+        ];
+        for (control, param) in floats {
+            set(control, ControlValue::Number(float(param)));
         }
         // darktable's slider shows σ as `s`, its `gui_update`'s log over log √2 less 1.
-        let sigma = float(SMOOTHING);
+        let sigma = float("smoothing");
         let s = sigma.ln() / std::f32::consts::SQRT_2.ln() - 1.0;
-        set(SMOOTHING, ControlValue::Number(s));
-        set(ITERATIONS, ControlValue::Number(int(ITERATIONS) as f32));
-        set(METHOD, ControlValue::Choice(int(METHOD) as u32));
-        set(DETAILS, ControlValue::Choice(int(DETAILS) as u32));
+        set(CURVE_SMOOTHING, ControlValue::Number(s));
+        set(
+            SMOOTHING_PASSES,
+            ControlValue::Number(int("iterations") as f32),
+        );
+        set(BRIGHTNESS_FROM, ControlValue::Choice(int("method") as u32));
+        // darktable's no, averaged guided filter, guided filter, averaged EIGF and EIGF,
+        // as the page lists them: Off, Half, Full, Half, guided and Full, guided.
+        let filter = [0, 3, 4, 1, 2][int("details") as usize];
+        set(PRESERVE_DETAILS, ControlValue::Choice(filter));
 
         let instances = edit::instances(&edit, OPERATIONS, TOOLS, &image)
             .all()
@@ -312,7 +329,7 @@ fn q4_the_golden_cases_values_bind_to_darktable_s_parameters() {
         for param in schema.params {
             let (a, b) = (ours.get(param.name), theirs.get(param.name));
             match (a, b) {
-                (Some(Value::Float(a)), Some(Value::Float(b))) if param.name == SMOOTHING => {
+                (Some(Value::Float(a)), Some(Value::Float(b))) if param.name == "smoothing" => {
                     assert!(
                         (a - b).abs() <= 2.0 * f32::EPSILON * b,
                         "{name}: σ is {a}, darktable's {b}"
@@ -369,22 +386,26 @@ fn q6_on_at_darktable_s_defaults_binds_the_operation_s_defaults() {
 fn q7_version_1_s_edits_bind_what_they_bound() {
     let image = common::photo();
     for (saved, values) in [
-        (&[("shadows", "1")][..], &[("shadows", 1.0)][..]),
+        (&[("ev_minus_4", "1")][..], &[("ev_minus_4", 1.0)][..]),
         (
-            &[("noise", "-0.5"), ("speculars", "0.75"), ("midtones", "0")],
-            &[("noise", -0.5), ("speculars", 0.75)],
+            &[
+                ("ev_minus_8", "-0.5"),
+                ("ev_0", "0.75"),
+                ("ev_minus_3", "0"),
+            ],
+            &[("ev_minus_8", -0.5), ("ev_0", 0.75)],
         ),
-        (&[(SMOOTHING, "0.5")], &[(SMOOTHING, 0.5)]),
+        (&[(CURVE_SMOOTHING, "0.5")], &[(CURVE_SMOOTHING, 0.5)]),
     ] {
-        let edit = switched::version_1(TONE_EQUALIZER, saved);
+        let edit = switched::version_1(TOOL, saved);
         assert!(edit.is_on(&ToneEqualizer), "{saved:?}");
         let params = switched::bound(&edit, TONE_EQUALIZER, &image).expect("planned");
         let then = switched::bound(&ROWS.edit_of(values), TONE_EQUALIZER, &image).unwrap();
         assert_eq!(params, then, "{saved:?}");
         assert!(params.iter().next().is_some(), "{saved:?}");
     }
-    for saved in [&[("whites", "0")][..], &[]] {
-        let edit = switched::version_1(TONE_EQUALIZER, saved);
+    for saved in [&[("ev_minus_1", "0")][..], &[]] {
+        let edit = switched::version_1(TOOL, saved);
         assert!(!edit.is_on(&ToneEqualizer), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");
         assert!(

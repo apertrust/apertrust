@@ -312,7 +312,7 @@ Drawn on nine pages, as darktable's preferences: General, Import, Photos, Editin
   show-log = ["Ctrl+Shift+L"]
   undo = [{ keys = "Ctrl+Z", default = true }]   # assigned while loading defaults was off
   tool-exposure-control-exposure = [{ keys = "E", move = "scroll" }, { keys = "Shift+E", effect = "edit" }]
-  tool-toneequal = [{ keys = "T", press = "double", element = "show", effect = "on" }]
+  tool-tone_equalizer = [{ keys = "T", press = "double", element = "show", effect = "on" }]
   fallbacks-value = [{ keys = "Ctrl", speed = 0.1 }, { keys = "Shift", speed = 10 }]   # in place of darktable's value fallbacks
   ```
 

@@ -205,11 +205,11 @@ fn a_reveal_closes_its_tab_s_others_and_find_tool_follows_one_tool_at_a_time() {
     let search = shell.workspace.find.as_mut().expect("open");
     search.text = "e".to_owned();
     search.refresh(&Translator::new(Locale::EnGb));
-    assert!(search.found().holds("exposure") && search.found().holds("toneequal"));
-    search.opened.insert("toneequal".to_owned());
+    assert!(search.found().holds("exposure") && search.found().holds("tone_equalizer"));
+    search.opened.insert("tone_equalizer".to_owned());
     shell.set_section_open("exposure", true);
     let search = shell.workspace.find.as_ref().expect("open");
-    assert!(search.opened.contains("exposure") && !search.opened.contains("toneequal"));
+    assert!(search.opened.contains("exposure") && !search.opened.contains("tone_equalizer"));
     // The tab beneath comes back as it was.
     shell.toggle_find();
     assert_eq!(four_open(&shell), [true, false, true, true]);
