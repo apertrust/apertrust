@@ -85,6 +85,10 @@ Decision 115, built with its step 115.5 (`apertrust-golden pipeline --off TOOL`)
 
 Measured on Linux against darktable-cli at the reference release. Of nine other samples tried for Highlight reconstruction, only the DC-S5M2's clips where the module acts.
 
+## darktable's edits from Play Raw
+
+A set of real photographers' darktable edits, for checking the import of darktable's edits (decision 51) beyond darktable's integration tests: 34 raws from 31 cameras, Bayer and X-Trans, each with the `.xmp` its photographer posted with it in Play Raw on discuss.pixls.us, under CC BY-SA 4.0 or CC BY 4.0. Their edits use AgX, Sigmoid and Filmic, one two tone mappers, others none; masks, second instances, custom and older module orders; and modules not ported yet, darktable master's among them, kept as their photographers made them, so most import in part. `tools/fetch-darktable-edits.sh [DIR]` downloads them, never committed, into `~/Pictures/Samples/darktable-edits` or `DIR`; [tools/darktable-edits/README.md](../tools/darktable-edits/README.md) lists each photo's thread, photographer, licence and what its edit has on. No check reads the set yet.
+
 ## On another GPU or a device
 
 darktable-cli does not run on a tablet, so a GPU the golden harness cannot run beside is checked against one it can: the same build's exports of the same raws on both, held to the whole pipeline's bar, a mean ΔE2000 of at most 0.01 and at most 0.01% of pixels over 2.3. The first was the Adreno 750 against the RTX 5060 ([engine.md](engine.md#a-tablets-gpu)).
