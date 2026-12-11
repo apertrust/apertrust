@@ -143,9 +143,12 @@ const LIGHT: [&str; 5] = [
 /// the light. A state the list shows, never applied.
 const FROM_COLOUR_CALIBRATION: &str = "from_colour_calibration";
 
-/// Why a row can change nothing ([`ProcessingTool::unavailable`]): Colour calibration
-/// sets the light; Calibration reference needs no preparation.
+/// Why a row can change nothing ([`ProcessingTool::unavailable`]): a monochrome sensor
+/// takes no white balance; Colour calibration sets the light; temperature and tint need
+/// the camera's colour matrix; Calibration reference needs no preparation.
+const MONOCHROME: &str = "monochrome";
 const HANDED_OVER: &str = "handed_over";
+const NO_MATRIX: &str = "no_matrix";
 const CALIBRATION_REFERENCE: &str = "calibration_reference";
 
 /// The doubled state's warnings (decision 27): White balance applied twice, while Colour
@@ -489,9 +492,10 @@ impl ProcessingTool for WhiteBalance {
             .collect()
     }
 
-    /// The camera's presets, darktable's `_generate_preset_combo`.
+    /// The camera's presets, darktable's `_generate_preset_combo`, on a colour raw with a
+    /// colour matrix: without one Light offers its own options alone (decision 27).
     fn listed(&self, preset: &str, _: &Controls, image: &ImageContext) -> Vec<Listed> {
-        if preset == SETTINGS_ROW {
+        if preset == SETTINGS_ROW && colour_raw(image).is_some() && matrix(image).is_some() {
             camera_presets::listed(image)
         } else {
             Vec::new()
@@ -505,16 +509,10 @@ impl ProcessingTool for WhiteBalance {
             .flatten()
     }
 
-    /// Temperature and tint can change nothing without the camera's colour matrix, which
-    /// they read the coefficients through (decision 30); the coefficients still can. And
-    /// whatever [`ProcessingTool::unavailable`] gives a reason for. Fix runs only in the
+    /// Whatever [`ProcessingTool::unavailable`] gives a reason for; Fix runs only in the
     /// doubled state ([`doubled`]).
     fn available(&self, id: &str, values: &Controls, image: &ImageContext) -> bool {
-        if id == FIX {
-            return doubled(image).is_some();
-        }
-        let read = !matches!(id, "temperature" | "tint") || matrix(image).is_some();
-        read && self.unavailable(id, values, image).is_none()
+        (id != FIX || doubled(image).is_some()) && self.unavailable(id, values, image).is_none()
     }
 
     /// The doubled state's warning row (decision 27): the one [`doubled`] gives.
@@ -538,12 +536,15 @@ impl ProcessingTool for WhiteBalance {
         })
     }
 
-    /// darktable 5.8's lock, `_update_controls_lock` (`temperature.c:1239-1261` at the
-    /// commit decision 27 names): while Colour calibration sets the light
-    /// (`handed_over`), Temperature, Tint, the coefficients and the picker; the
-    /// coefficients keep their numbers, which only prepare the raw for demosaic. And
-    /// Prepare for Colour calibration while Light is Calibration reference, whose
-    /// coefficients are the camera's own at D65.
+    /// Everything on a monochrome raw (`monochrome`), which darktable gives no white
+    /// balance (`reload_defaults`, `hide_enable_button`). darktable 5.8's lock,
+    /// `_update_controls_lock` (`temperature.c:1239-1261` at the commit decision 27
+    /// names): while Colour calibration sets the light (`handed_over`), Temperature,
+    /// Tint, the coefficients and the picker; the coefficients keep their numbers, which
+    /// only prepare the raw for demosaic. Temperature and Tint without the camera's colour
+    /// matrix, which they read the coefficients through (decision 30); the coefficients
+    /// still can change. And Prepare for Colour calibration while Light is Calibration
+    /// reference, whose coefficients are the camera's own at D65.
     fn unavailable(
         &self,
         id: &str,
@@ -551,10 +552,12 @@ impl ProcessingTool for WhiteBalance {
         image: &ImageContext,
     ) -> Option<&'static str> {
         match id {
+            _ if monochrome(image) => Some(MONOCHROME),
             "temperature" | "tint" | "red" | "green" | "blue" if handed_over(image) => {
                 Some(HANDED_OVER)
             }
             _ if id == PICKER.id && handed_over(image) => Some(HANDED_OVER),
+            "temperature" | "tint" if matrix(image).is_none() => Some(NO_MATRIX),
             "prepare_for_colour_calibration" if values.choice("light") == D65 => {
                 Some(CALIBRATION_REFERENCE)
             }
@@ -573,9 +576,9 @@ impl ProcessingTool for WhiteBalance {
     /// row. From image area is never applied: it turns the picker on
     /// (`PresetRow::pickers`), whose pick writes the values; user modified writes the
     /// session's memory ([`ProcessingTool::recall`]); From Colour calibration names a
-    /// state and writes nothing.
+    /// state and writes nothing. None on a monochrome raw (`monochrome`).
     fn preset(&self, preset: &str, option: &str, image: &ImageContext) -> Option<Controls> {
-        if preset != SETTINGS_ROW {
+        if preset != SETTINGS_ROW || monochrome(image) {
             return None;
         }
         if let Some(id) = CAMERA_PRESETS.iter().position(|id| *id == option) {
@@ -656,7 +659,8 @@ impl ProcessingTool for WhiteBalance {
     /// User modified, darktable's `_preset_tune_callback` (`temperature.c:1824-1827`): the
     /// four coefficients the session remembers ([`ProcessingTool::remember`]), `light`
     /// user modified and the late correction as as shot writes it (`prepare_for_colour_calibration`).
-    /// `None` for a memory that holds no coefficients.
+    /// `None` for a memory that holds no coefficients, or on a monochrome raw
+    /// (`monochrome`).
     fn recall(
         &self,
         preset: &str,
@@ -664,7 +668,7 @@ impl ProcessingTool for WhiteBalance {
         memory: &Controls,
         image: &ImageContext,
     ) -> Option<Controls> {
-        if (preset, option) != (SETTINGS_ROW, "custom") {
+        if (preset, option) != (SETTINGS_ROW, "custom") || monochrome(image) {
             return None;
         }
         let mut values = Controls::new();
@@ -920,6 +924,12 @@ fn stored_tint(shown: f64) -> f64 {
 /// The camera of a colour raw, which darktable's white balance acts on.
 fn colour_raw(image: &ImageContext) -> Option<&Camera> {
     image.camera.as_ref().filter(|camera| camera.cfa.is_some())
+}
+
+/// Whether the photo is a raw with no colour filter array, a monochrome sensor's, on which
+/// every row is disabled.
+fn monochrome(image: &ImageContext) -> bool {
+    image.camera.is_some() && colour_raw(image).is_none()
 }
 
 /// The four coefficients, `emerald` the fourth, as `_temp_params_from_array` writes them.

@@ -1347,6 +1347,17 @@ fn every_reason_a_tool_gives_for_a_disabled_row_is_translated() {
         cat_source: CatSource::OwnLight,
         ..raw.clone()
     };
+    let mut camera = raw.camera.clone().expect("a raw");
+    camera.xyz_to_camera = None;
+    let no_matrix = ImageContext {
+        camera: Some(camera.clone()),
+        ..raw.clone()
+    };
+    camera.cfa = None;
+    let monochrome = ImageContext {
+        camera: Some(camera),
+        ..raw.clone()
+    };
     let mut reference = tool.defaults(&raw);
     reference.set("light", ControlValue::Choice(3));
     let states = [
@@ -1354,6 +1365,8 @@ fn every_reason_a_tool_gives_for_a_disabled_row_is_translated() {
         (&handed, &tool.defaults(&handed), "temperature"),
         (&handed, &tool.defaults(&handed), "red"),
         (&handed, &tool.defaults(&handed), "spot"),
+        (&no_matrix, &tool.defaults(&no_matrix), "tint"),
+        (&monochrome, &tool.defaults(&monochrome), "light"),
     ];
     for (image, values, id) in states {
         assert!(!tool.available(id, values, image), "{id} available");

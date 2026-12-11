@@ -58,6 +58,7 @@ tool-white_balance-preset-light_presets-option-calibration_reference-promise = T
 tool-white_balance-preset-light_presets-option-from_colour_calibration = From Color calibration
 tool-white_balance-preset-light_presets-option-from_colour_calibration-promise = The light is set in Color calibration. To set it here again, choose From White balance there.
 tool-white_balance-unavailable-handed_over = The light is set in Color calibration. These values only prepare the raw for demosaic.
+tool-white_balance-unavailable-no_matrix = Needs a color profile for this camera; none is available yet.
 tool-white_balance-warning-white_balance_applied_twice-promise = Color calibration adapts from its own light while these coefficients already balance the photo.
 tool-white_balance-warning-not_prepared_for_colour_calibration = Not prepared for Color calibration
 tool-white_balance-warning-not_prepared_for_colour_calibration-promise = Color calibration follows these multipliers, so the colors come out off.

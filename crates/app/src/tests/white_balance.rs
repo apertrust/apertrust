@@ -21,7 +21,7 @@
 //! calibration, disabled while Light is Calibration reference; the handed-over state,
 //! while Colour calibration sets the light; and the doubled state's warnings, White
 //! balance's with Fix and Colour calibration's with Show Tool, said once as the photo
-//! opens.
+//! opens; and the page without a colour matrix and on a monochrome raw.
 
 use apertrust_plugin::{CatSource, ImageContext};
 use apertrust_tools::processing::white_balance::SETTINGS;
@@ -637,4 +637,114 @@ fn the_doubled_state_is_said_once_as_the_photo_opens() {
     harness.state_mut().shell.workspace.announced.clear();
     report_doubled(&mut harness, &doubled(CatSource::OwnLight));
     assert_eq!(harness.state().shell.workspace.announced, "");
+}
+
+/// The camera's photo of [`light_bench`] with no colour matrix, its presets kept.
+fn no_matrix() -> ImageContext {
+    let mut image = crate::testing::tool_panel::preset_photo();
+    image.camera.as_mut().expect("a raw's").xyz_to_camera = None;
+    image
+}
+
+/// The camera's photo of [`light_bench`] from a monochrome sensor, with no colour filter
+/// array and no presets.
+fn monochrome() -> ImageContext {
+    let mut image = apertrust_tools::testing::image();
+    image.camera.as_mut().expect("a raw's").cfa = None;
+    image
+}
+
+/// [`light_bench`] on `image`, Raw multipliers open in a window tall enough for it.
+fn bench_on(image: &ImageContext) -> Harness<'static, Bench> {
+    let mut harness = light_bench(&[]);
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    report_on(&mut harness, image, &[]);
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("white_balance", "raw_multipliers", true);
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// Whether the node `role` names by `label` is disabled, and whether it says `why` under
+/// the pointer.
+fn disabled_saying(
+    harness: &mut Harness<'static, Bench>,
+    role: Role,
+    label: &str,
+    why: &str,
+) -> (bool, bool) {
+    let node = harness.get_by_role_and_label(role, label);
+    let disabled = node.accesskit_node().is_disabled();
+    node.hover();
+    harness.run();
+    harness.run();
+    let said = harness.query_by_label_contains(why).is_some();
+    // The pointer moves to another row, so the next one's tooltip is its own.
+    let away = match label {
+        LIGHT => harness.get_by_role_and_label(Role::Slider, "Light temperature"),
+        _ => harness.get_by_role_and_label(Role::ComboBox, LIGHT),
+    };
+    away.hover();
+    harness.run();
+    (disabled, said)
+}
+
+/// The words a row says without the camera's colour matrix.
+const NO_MATRIX: &str = "Needs a colour profile for this camera; none is available yet.";
+
+/// Without the camera's colour matrix, Temperature and Tint are disabled and say why under
+/// the pointer; Light, the multipliers and the picker ◎ stay enabled, and Light offers
+/// As shot, Pick an area…, Custom and Calibration reference, none of the camera's presets.
+#[test]
+fn no_colour_matrix_disables_temperature_and_tint_and_says_why() {
+    let mut harness = bench_on(&no_matrix());
+    for slider in ["Light temperature", "Light tint"] {
+        let said = disabled_saying(&mut harness, Role::Slider, slider, NO_MATRIX);
+        assert_eq!(said, (true, true), "{slider}");
+    }
+    for slider in ["Red multiplier", "Green multiplier", "Blue multiplier"] {
+        let node = harness.get_by_role_and_label(Role::Slider, slider);
+        assert!(!node.accesskit_node().is_disabled(), "{slider}");
+    }
+    let picker = harness.get_by_label_contains(PICKER_BUTTON);
+    assert!(!picker.accesskit_node().is_disabled());
+    assert_eq!(
+        list(&mut harness),
+        [
+            "As shot",
+            "Pick an area…",
+            "Custom",
+            "-",
+            "Calibration reference",
+        ]
+    );
+}
+
+/// On a monochrome raw every row of White balance is disabled, Light among them, each
+/// saying why under the pointer, and the picker ◎ too; a press on it sends nothing.
+#[test]
+fn a_monochrome_sensor_disables_every_row_and_says_why() {
+    const MONOCHROME: &str = "No white balance on a monochrome sensor";
+    let mut harness = bench_on(&monochrome());
+    let rows = [
+        (Role::ComboBox, LIGHT),
+        (Role::Slider, "Light temperature"),
+        (Role::Slider, "Light tint"),
+        (Role::Slider, "Red multiplier"),
+        (Role::Slider, "Green multiplier"),
+        (Role::Slider, "Blue multiplier"),
+        (Role::Switch, PREPARE),
+    ];
+    for (role, label) in rows {
+        let said = disabled_saying(&mut harness, role, label, MONOCHROME);
+        assert_eq!(said, (true, true), "{label}");
+    }
+    let picker = harness.get_by_label_contains(PICKER_BUTTON);
+    assert!(picker.accesskit_node().is_disabled());
+    picker.click();
+    harness.run();
+    assert!(picker_commands(&mut harness).is_empty());
 }

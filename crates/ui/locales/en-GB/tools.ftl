@@ -658,9 +658,12 @@ tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Co
 tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Colour calibration. Leave on; turn off only for coefficients measured on a D65 screen.
 # Why a row is disabled: Light is Calibration reference, with nothing to prepare;
-# Colour calibration sets the light, so these rows only prepare the raw (decision 27).
+# Colour calibration sets the light, so these rows only prepare the raw; the camera has
+# no colour matrix; a monochrome sensor (decision 27).
 tool-white_balance-unavailable-calibration_reference = Calibration reference needs no preparation.
 tool-white_balance-unavailable-handed_over = The light is set in Colour calibration. These values only prepare the raw for demosaic.
+tool-white_balance-unavailable-no_matrix = Needs a colour profile for this camera; none is available yet.
+tool-white_balance-unavailable-monochrome = No white balance on a monochrome sensor.
 tool-white_balance-control-temperature-label = Temperature
 tool-white_balance-control-temperature-full = Light temperature
 tool-white_balance-control-temperature-promise = The colour temperature, in kelvin.

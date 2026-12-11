@@ -632,9 +632,13 @@ tool-white_balance-control-light-option-unknown = Невідомо
 tool-white_balance-control-prepare_for_colour_calibration-label = Підготувати для калібрування кольору
 tool-white_balance-control-prepare_for_colour_calibration-full = Підготувати фото для калібрування кольору
 tool-white_balance-control-prepare_for_colour_calibration-promise = Зберігає ці коефіцієнти як еталон для калібрування кольору. Залиште ввімкненим; вимикайте лише для коефіцієнтів, виміряних на екрані D65.
-# Its tooltip while it is disabled, as Light is Calibration reference.
+# Why a row is disabled: Light is Calibration reference, with nothing to prepare;
+# Colour calibration sets the light, so these rows only prepare the raw; the camera has
+# no colour matrix; a monochrome sensor (decision 27).
 tool-white_balance-unavailable-calibration_reference = Еталон калібрування не потребує підготовки.
 tool-white_balance-unavailable-handed_over = Світло задають у Калібруванні кольору. Ці значення лише готують сирий файл до демозаїкізації.
+tool-white_balance-unavailable-no_matrix = Потрібен колірний профіль для цієї камери; жоден ще не доступний.
+tool-white_balance-unavailable-monochrome = Немає балансу білого на монохромному сенсорі.
 tool-white_balance-control-temperature-label = Температура
 tool-white_balance-control-temperature-full = Температура світла
 tool-white_balance-control-temperature-promise = Колірна температура (в Кельвінах).

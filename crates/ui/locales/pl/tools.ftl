@@ -631,9 +631,13 @@ tool-white_balance-control-light-option-unknown = Nieznane
 tool-white_balance-control-prepare_for_colour_calibration-label = Przygotuj do kalibracji koloru
 tool-white_balance-control-prepare_for_colour_calibration-full = Przygotuj zdjęcie do kalibracji koloru
 tool-white_balance-control-prepare_for_colour_calibration-promise = Zachowuje te współczynniki jako odniesienie dla kalibracji koloru. Zostaw włączone; wyłącz tylko dla współczynników zmierzonych na ekranie D65.
-# Its tooltip while it is disabled, as Light is Calibration reference.
+# Why a row is disabled: Light is Calibration reference, with nothing to prepare;
+# Colour calibration sets the light, so these rows only prepare the raw; the camera has
+# no colour matrix; a monochrome sensor (decision 27).
 tool-white_balance-unavailable-calibration_reference = Odniesienie kalibracji nie wymaga przygotowania.
 tool-white_balance-unavailable-handed_over = Światło ustawia się w Kalibracji koloru. Te wartości tylko przygotowują surowy plik do demozaikowania.
+tool-white_balance-unavailable-no_matrix = Wymaga profilu koloru dla tego aparatu; żaden nie jest jeszcze dostępny.
+tool-white_balance-unavailable-monochrome = Brak balansu bieli na czujniku monochromatycznym.
 tool-white_balance-control-temperature-label = Temperatura
 tool-white_balance-control-temperature-full = Temperatura światła
 tool-white_balance-control-temperature-promise = Temperatura koloru (w Kelwinach).

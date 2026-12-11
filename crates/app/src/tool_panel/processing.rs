@@ -222,6 +222,13 @@ impl Page<'_> {
         Some(self.words.text(&messages::unavailable(tool, reported.why)))
     }
 
+    /// Why a preset row writing `controls` can change nothing, where it is not `enabled`:
+    /// the tool's reason for the first of them it gives one for, as White balance's Light
+    /// says on a monochrome raw.
+    fn why_row_unavailable(&self, controls: &[&str], enabled: bool) -> Option<String> {
+        (controls.iter()).find_map(|control| self.why_unavailable(control, enabled))
+    }
+
     /// The controls `rows` show now, each once, into `into`.
     fn shown(&self, rows: &[Row], into: &mut Vec<&'static str>) {
         for row in rows {
@@ -641,6 +648,12 @@ fn preset_row(
     let refused = (page.panels.refused(tool, id))
         .filter(|why| !why.0.is_empty())
         .map(|why| words.text(&messages::preset_refusal(tool, id, why.0)));
+    // A row with no option the photo can have can't run, so it is drawn disabled, saying
+    // why where the tool gives a reason.
+    let enabled = !shown.available.is_empty() || (page.editable && !shown.listed.is_empty());
+    let promise = page
+        .why_row_unavailable(row.controls, enabled)
+        .unwrap_or(promise);
     let mut chosen = Choice::new(&label, &names, matching)
         .name(&full)
         .promise(&promise)
@@ -649,8 +662,7 @@ fn preset_row(
         .none_chosen(&custom)
         .option_tips(&tips)
         .disabled_options(&unavailable, &unavailable_tip)
-        // A row with no option the photo can have can't run, so it is drawn disabled.
-        .enabled(!shown.available.is_empty() || (page.editable && !shown.listed.is_empty()));
+        .enabled(enabled);
     if !row.typed.is_empty() {
         chosen = chosen.typed(refused.as_deref());
     }

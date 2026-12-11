@@ -228,6 +228,10 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState, image: &ImageContext) -
             } else {
                 Vec::new()
             };
+            // As the session reports it: a heading only over options listed.
+            let heading = (row.listed && !listed.is_empty())
+                .then(|| tool.listed_heading(row.id, &image))
+                .flatten();
             PresetState {
                 preset: row.id,
                 matching: tool.matching(row.id, &values, &image),
@@ -255,9 +259,7 @@ fn presets(tool: &dyn ProcessingTool, state: &ToolState, image: &ImageContext) -
                     .map(|listed| listed.id)
                     .collect(),
                 custom: None,
-                heading: (row.listed)
-                    .then(|| tool.listed_heading(row.id, &image))
-                    .flatten(),
+                heading,
             }
         })
         .collect()
