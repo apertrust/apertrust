@@ -1088,6 +1088,22 @@ fn with_none_open_the_rating_is_the_selection_s_less_its_view_only_photos() {
     assert_eq!(rateable(&f.m), None);
 }
 
+/// The photos of a camera card are never written (decision 85), so with some selected and
+/// none open the rating's actions rest, though a batch still names them.
+#[test]
+fn the_rating_rests_on_the_photos_of_a_camera_card() {
+    let mut f = Folder::new("a");
+    f.listed(&[], false);
+    f.m.closing();
+    f.told(&["a", "b"], None);
+    assert!(rateable(&f.m).is_some());
+    if let folder::Folder::Open(listing) = &mut f.m.folder.folder {
+        listing.card = Some("EOS_DIGITAL".to_owned());
+    }
+    assert_eq!(rateable(&f.m), None);
+    assert_eq!(batched(&f.m), [at("a"), at("b")]);
+}
+
 /// A batch on several photos marks each photo it changed edited as its change lands
 /// (decision 109), and its end is the app's to say, a reaction.
 #[test]

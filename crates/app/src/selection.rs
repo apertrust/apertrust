@@ -581,8 +581,9 @@ fn in_order(mirror: &Mirror) -> Vec<PathBuf> {
 /// The rating the rating's actions act from (decision 110): the open photo's
 /// ([`Mirror::rateable`]); else, with no photo open or opening and the open folder's
 /// photos selected, the rating they share as listed ([`rating::shared`]), which decides
-/// which way a toggle goes on all of them ([`batched`]), those for viewing only left out,
-/// as the batch skips them; none else, and the rating's actions rest.
+/// which way a toggle goes on all of them ([`batched`]), those for viewing only and a
+/// camera card's left out, as the batch skips them; none else, and the rating's actions
+/// rest.
 pub(crate) fn rateable(mirror: &Mirror) -> Option<Rating> {
     if mirror.photo.asked().is_some() || mirror.previous_pending() {
         return mirror.rateable();
@@ -590,7 +591,7 @@ pub(crate) fn rateable(mirror: &Mirror) -> Option<Rating> {
     let listing = listing(mirror).filter(|_| !mirror.selection_pending())?;
     let collection = Collection::Folder(listing);
     let ratings = (0..collection.len())
-        .filter(|&i| !collection.view_only(i) && mirror.is_selected(&collection.path(i)))
+        .filter(|&i| collection.writable(i) && mirror.is_selected(&collection.path(i)))
         .map(|i| listing.photos[i].rating);
     rating::shared(ratings)
 }
@@ -640,6 +641,18 @@ impl Collection<'_> {
                 EditState::ViewOnly(_) | EditState::Unreadable(_)
             ),
             Collection::Alone(_) => false,
+        }
+    }
+
+    /// Whether a write can reach the photo at `i`: not open for viewing only ([`view_only`]),
+    /// and not on a camera card, whose photos the session never writes (decision 85), though
+    /// an export takes them. A rating or a field skips the others.
+    ///
+    /// [`view_only`]: Collection::view_only
+    fn writable(self, i: usize) -> bool {
+        match self {
+            Collection::Folder(listing) => listing.card.is_none() && !self.view_only(i),
+            Collection::Alone(_) => true,
         }
     }
 
