@@ -406,11 +406,6 @@ pub fn readout_swatch(tool: &str, readout: &str) -> String {
     format!("tool-{tool}-readout-{readout}-swatch")
 }
 
-/// A collapsible group's title while its tool's settings make what it holds act
-/// ([`crate::ProcessingTool::group_active`]), as darktable's "area color mapping
-/// (active)": `$group` its title.
-pub const GROUP_ACTIVE: &str = "collapsible-group-active";
-
 /// A colour picker's name, full name, promise and, for one that takes a point, the
 /// viewer bar's sentence and its words in Touch mode, a finger's ([`crate::Picker`]):
 /// `tool-<tool>-picker-<picker>-label`, `-full`, `-promise`, `-what` and `-what-touch`.

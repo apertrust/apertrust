@@ -653,7 +653,7 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
 
 /// The area colour mapping is live: its settings kept and sent as a gesture ends, the
 /// input patch with its L, h and c, "N/A" before a pick; a target measured is kept as the
-/// user's own, once; and its title reads "(active)" as darktable's does, in correction
+/// user's own, once; and its closed group shows a dot, "(active)" in darktable, in correction
 /// mode with the target off L 50 or chroma 0.
 #[test]
 fn colour_calibration_s_area_colour_mapping_is_live() {
@@ -697,11 +697,11 @@ fn colour_calibration_s_area_colour_mapping_is_live() {
         ))
     );
     assert_eq!(picked.apply(Some(&reading)), None);
-    // The title: plain at middle grey, active toward a colour in correction mode only.
+    // The dot, said to screen readers as "1 set": none at middle grey, one toward a colour
+    // in correction mode only.
     let title = |harness: &Harness<'_, Calibrated>| {
-        harness
-            .query_by_role_and_label(Role::Button, "Area colour mapping (active)")
-            .is_some()
+        let group = harness.get_by_role_and_label(Role::Button, "Area colour mapping");
+        group.accesskit_node().description().as_deref() == Some("1 set")
     };
     let mut settings = ToolSettings::default();
     let harness = calibrated(Picked::default(), Builtin::Dark, settings.clone());

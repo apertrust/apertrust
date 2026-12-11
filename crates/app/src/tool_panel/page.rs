@@ -71,6 +71,19 @@ pub trait Rows {
         0
     }
 
+    /// Whether the tool says its settings make what its collapsible group `id` holds act
+    /// (`ProcessingTool::group_active`): a dot after its title while it is closed, as when
+    /// controls in it are set.
+    fn group_active(&self, _id: &str) -> bool {
+        false
+    }
+
+    /// What names why its group `id` is active, after "N set" in the tooltip of the dot:
+    /// the target a picker makes, in the picker's words.
+    fn group_active_note(&self, _id: &str) -> Option<String> {
+        None
+    }
+
     /// Whether rows following its control `control` show: whether its value is one of
     /// `is` (`Row::When`).
     fn follows(&self, _control: &str, _is: &[&str]) -> bool {
@@ -669,7 +682,8 @@ fn setting_row(
 
 /// A collapsible group: its title, closed or open as the app keeps it, and its rows while
 /// open. While closed with controls or settings set, a dot says so, and its tooltip how
-/// many, as the wireframe's "Margins: 1 set".
+/// many, as the wireframe's "Margins: 1 set", and where the tool says its settings make the
+/// group act, what they make it do.
 fn group_row(
     ui: &mut egui::Ui,
     page: &dyn Rows,
@@ -704,7 +718,9 @@ fn group_row(
         return;
     }
     let open = page.group_open(id);
-    let set = page.set_in(rows);
+    // A group the tool says acts shows its dot as one set control does.
+    let active = page.group_active(id);
+    let set = page.set_in(rows).max(usize::from(active));
     // A scope, whose response is the group's row while it is closed, carries the tooltip.
     let warning = page.group_warning(id);
     let group = ui.scope(|ui| {
@@ -724,7 +740,11 @@ fn group_row(
         let mut args = Args::new();
         args.set("group", title.as_str());
         args.set("count", set);
-        let tip = page.words().text_with("collapsible-group-tip", Some(&args));
+        let mut tip = page.words().text_with("collapsible-group-tip", Some(&args));
+        if let Some(note) = page.group_active_note(id).filter(|_| active) {
+            tip.push_str(" · ");
+            tip.push_str(&note);
+        }
         group.response.tip(tip);
     }
     if let Some(chosen) = &group.inner.chosen {
