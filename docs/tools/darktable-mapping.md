@@ -216,7 +216,7 @@ Operations: `temperature`.
 | ↳ Calibration reference (`calibration_reference`) | | `d65` |
 | ↳ Unknown (`unknown`) | | not ported |
 | ↳ As shot to reference (`d65_late`) | | not ported |
-| ↳ Daylight (`daylight`) … 8500 K (`kelvin_8500`) (90 options) | | `camera` |
+| ↳ the camera's presets (darktable's `wb_presets.json`, by the photo's camera) | | `camera`, with the preset's coefficients in `red`, `green`, `blue` |
 | Prepare for Colour calibration (`prepare_for_colour_calibration`) | `temperature.late_correction` | same value |
 
 Views, stored as the controls above: Temperature, Tint (over `red`, `green`, `blue`).
