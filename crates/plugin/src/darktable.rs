@@ -26,7 +26,6 @@ pub struct DarktableParams {
     pub bytes: Vec<u8>,
 }
 
-/// Why an operation cannot read darktable's parameters.
 impl DarktableParams {
     /// The struct's `N` fields of `operation`'s parameters, each four bytes, little-endian,
     /// as darktable stores its `float`, `int` and `gboolean` fields; bytes of another size
@@ -50,6 +49,7 @@ impl DarktableParams {
     }
 }
 
+/// Why an operation cannot read darktable's parameters.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DarktableParamsError {
     /// The operation reads no darktable parameters.
@@ -71,6 +71,17 @@ pub enum DarktableParamsError {
         version: u32,
         expected: usize,
         actual: usize,
+    },
+    /// A value whose processing is not ported, or one the operation's tool fixes at
+    /// another value, as colour calibration's colourfulness of versions 1 and 2: the
+    /// import leaves the whole module out, naming `what` (decision 51).
+    #[error(
+        "{operation}: darktable's parameters version {version} hold {what}, which is not ported"
+    )]
+    NotPorted {
+        operation: &'static str,
+        version: u32,
+        what: &'static str,
     },
 }
 
@@ -144,6 +155,20 @@ mod tests {
         assert_eq!(
             Bare.darktable_params(&params),
             Err(DarktableParamsError::NoDecoder { operation: "bare" })
+        );
+    }
+
+    #[test]
+    fn a_value_not_ported_names_what_and_where() {
+        let error = DarktableParamsError::NotPorted {
+            operation: "channelmixerrgb",
+            version: 2,
+            what: "the colourfulness of versions 1 and 2",
+        };
+        assert_eq!(
+            error.to_string(),
+            "channelmixerrgb: darktable's parameters version 2 hold the colourfulness of \
+             versions 1 and 2, which is not ported"
         );
     }
 }
