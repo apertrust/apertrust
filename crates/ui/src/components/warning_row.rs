@@ -16,7 +16,7 @@
 
 //! The warning row, one line (decision 88): an important warning shown inline in a tool's
 //! panel, the one text a panel shows besides its rows' words, as Exposure's "The area has
-//! clipped pixels" above Last pick. The warning sign at the start, then the words, both
+//! clipped pixels" after a pick. The warning sign at the start, then the words, both
 //! in the theme's `warning` colour, cut with … where too long; the words whole and the
 //! explanation in the tooltip. It takes no focus; screen readers hear the words as a label,
 //! the explanation as its description.

@@ -297,7 +297,7 @@ pub(super) fn draw_row(
             | Row::Patches { .. }
             | Row::Computed(_)
             | Row::Reference { .. }
-            | Row::LastPick { .. }
+            | Row::PickWarnings { .. }
             | Row::Guides
             | Row::Field(_)
     );

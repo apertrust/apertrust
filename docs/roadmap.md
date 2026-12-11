@@ -196,7 +196,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 2. Automatic mode's page: Manual | Automatic, Automatic disabled on an image that is not a raw; Measure at, Place it at and This photo; Auto dropped from Exposure.
   - [x] 3. Picker target, Middle grey or Lightness, in place of Area exposure mapping; measure mode gone.
   - [x] 4. The reference: Picker target's Reference, kept across photos, with its own picker.
-  - [x] 5. Last pick and the two warnings.
+  - [x] 5. The two warnings.
   - [x] 6. Checked against the wireframe's board in every variant.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.

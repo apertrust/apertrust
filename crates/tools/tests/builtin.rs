@@ -245,7 +245,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         (
             "exposure",
             "choice when toggle toggle slider+picker setting when_setting setting \
-             when_setting reference last_pick when slider slider computed slider",
+             when_setting reference pick_warnings when slider slider computed slider",
         ),
         (
             "channelmixerrgb",
@@ -318,7 +318,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         Row::Patches { .. } => "patches",
         Row::Computed(_) => "computed",
         Row::Reference { .. } => "reference",
-        Row::LastPick { .. } => "last_pick",
+        Row::PickWarnings { .. } => "pick_warnings",
         Row::Guides => "guides",
         Row::Fact(_) => "fact",
         Row::Field(_) => "field",

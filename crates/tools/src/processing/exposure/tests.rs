@@ -159,7 +159,7 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
             Row::WhenSetting {
                 setting, is, rows, ..
             } => format!("{setting} is {is:?}: {} rows", rows.len()),
-            Row::LastPick { picker } => format!("last pick of {picker}"),
+            Row::PickWarnings { picker } => format!("pick warnings of {picker}"),
             row => row.controls().join(" "),
         })
         .collect();
@@ -172,7 +172,7 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
             "setting target",
             "target is [\"lightness\"]: 1 rows",
             "target is [\"reference\"]: 1 rows",
-            "last pick of exposure",
+            "pick warnings of exposure",
         ]
     );
     let settings: Vec<&str> = DEFINITION
@@ -1136,7 +1136,7 @@ fn toward_reference_its_pick_takes_the_reference_s_lightness() {
         assert!(none.writes.is_empty());
         let lightness = pick(&image, rgb, &values, &toward(50.0));
         assert_eq!(none.shown.patch, lightness.shown.patch);
-        assert_eq!(none.shown.last, None);
+        assert_eq!(none.shown.warnings, PickWarnings::default());
         assert!(lightness.shown.settings.is_empty());
     }
     let unknown = [("target", ControlValue::Choice(7))];
@@ -1206,51 +1206,20 @@ fn the_reference_picker_measures_the_area_s_lightness_and_writes_nothing() {
     );
 }
 
-/// Last pick (decision 88): before is measure mode's L of the area at the current
-/// exposure, after the target within 0.1 L where no bound holds the exposure, the
-/// exposure the change written; with nothing written, before and after alike, no
-/// change. The patches are greys of the two Ls.
+/// A pick that lands where it was asked, within the exposure's range, gives no warning
+/// (decision 88); picked again where it landed it writes nothing and warns of nothing.
 #[test]
-fn its_last_pick_says_where_the_area_was_and_lands() {
+fn a_pick_that_lands_gives_no_warnings() {
     let images = [ImageContext::full(8, 8), raw(0.0), raw(-0.67)];
     for image in &images {
         for rgb in [[0.18; 3], [0.05; 3], [0.7, 0.4, 0.9], [0.3, 0.2, 0.1]] {
             for target in [30.0, 50.0, 75.0] {
                 let values = values(image, &[]);
                 let picked = pick(image, rgb, &values, &toward(target));
-                let last = picked.shown.last.expect("a last pick");
-                let measured = measure(image, rgb, &values);
-                let [(_, ControlValue::Number(l))] = measured.shown.settings[..] else {
-                    unreachable!()
-                };
-                // The photo's own black, −2⁻¹² on a colour raw, moves it a little.
-                assert!((last.before - l).abs() < 0.1, "{rgb:?}: {last:?} for {l}");
-                assert!(
-                    (last.after - target).abs() < 0.1,
-                    "{rgb:?}: {last:?} to {target}"
-                );
-                let written = picked.writes.number("exposure");
-                let change = written - values.number("exposure");
-                assert!((last.exposure - change).abs() < 1e-6, "{last:?}");
-                assert_eq!(last.patches[0], Patch::of_lch([last.before, 0.0, 0.0]));
-                assert_eq!(last.patches[1], Patch::of_lch([last.after, 0.0, 0.0]));
-                assert_eq!(picked.shown.warnings, PickWarnings::default());
+                assert_eq!(picked.shown.warnings, PickWarnings::default(), "{rgb:?}");
             }
         }
     }
-    // On an image with no black of its own, before is measure mode's exactly.
-    let image = ImageContext::full(8, 8);
-    let set = values(&image, &[("exposure", number(1.0))]);
-    let last = pick(&image, [0.3, 0.2, 0.1], &set, &toward(50.0))
-        .shown
-        .last
-        .unwrap();
-    let measured = measure(&image, [0.3, 0.2, 0.1], &set);
-    assert_eq!(
-        measured.shown.settings,
-        [("reference_lightness", ControlValue::Number(last.before))]
-    );
-    // Picked again where it landed: nothing written, nothing changed.
     let image = raw(-0.67);
     let first = pick(&image, [0.3, 0.2, 0.1], &values(&image, &[]), &toward(60.0));
     let there = values(
@@ -1258,9 +1227,8 @@ fn its_last_pick_says_where_the_area_was_and_lands() {
         &[("exposure", first.writes.get("exposure").unwrap().clone())],
     );
     let again = pick(&image, [0.3, 0.2, 0.1], &there, &toward(60.0));
-    let last = again.shown.last.unwrap();
     assert!(again.writes.is_empty());
-    assert_eq!((last.exposure, last.before), (0.0, last.after));
+    assert_eq!(again.shown.warnings, PickWarnings::default());
 }
 
 /// Short (decision 88): where Exposure is held at an end of its ±18 EV and the area
@@ -1277,10 +1245,7 @@ fn a_pick_held_at_exposure_s_end_is_short() {
         (short.exposure, short.target, short.black),
         (18.0, 50.0, false)
     );
-    let last = dark.shown.last.unwrap();
-    assert_eq!(short.reached, last.after);
     assert!(short.reached < 50.0 - 1.0, "{short:?}");
-    assert!((last.exposure - 18.0).abs() < 1e-6);
     // Too bright for −18 EV.
     let bright = pick(&image, [1e6; 3], &values, &toward(50.0));
     let short = bright.shown.warnings.short.expect("short");

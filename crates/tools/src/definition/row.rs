@@ -173,13 +173,12 @@ pub enum Row {
         lightness: &'static str,
         photo: &'static str,
     },
-    /// What the last pick of a picker that writes controls did (decision 88), one line,
-    /// "L 41 % → L 50 % · +0.55 EV", the area before and after as two patches, from the
-    /// pick's [`crate::pick::Shown::last`], and above it a warning line for each warning
-    /// the pick gave ([`crate::pick::Shown::warnings`]), the clipped one first; nothing
-    /// before a pick. Its words are shared ([`crate::messages::LAST_PICK`]) but for the
-    /// picker's own on a black moved ([`crate::messages::short_black`]). It is no control.
-    LastPick {
+    /// What went wrong with the last pick of a picker that writes controls (decision 88),
+    /// a warning line for each warning the pick gave ([`crate::pick::Shown::warnings`]),
+    /// the clipped one first; nothing before a pick, nor after one that went well. Its
+    /// words are shared ([`crate::messages::PICK_WARNINGS`]) but for the picker's own on a
+    /// black moved ([`crate::messages::short_black`]). It is no control.
+    PickWarnings {
         picker: &'static str,
     },
     /// darktable's guides widget, which it adds to a module with
@@ -535,7 +534,7 @@ impl Row {
             | Row::Patches { .. }
             | Row::Computed(_)
             | Row::Reference { .. }
-            | Row::LastPick { .. }
+            | Row::PickWarnings { .. }
             | Row::Guides
             | Row::Fact(_)
             | Row::Field(_) => &[],

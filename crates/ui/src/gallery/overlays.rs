@@ -22,8 +22,8 @@ use egui::{Align2, Color32, FontId, RichText, Sense, Ui, pos2, vec2};
 
 use crate::Icon;
 use crate::components::{
-    ButtonState, ColourSwatch, Patch, Patches, PickerButton, PickerMarks, PickerPlace, ReadoutRow,
-    Reference, ReferenceRow, ViewMarks, WarningRow,
+    ButtonState, ColourSwatch, Patch, Patches, PickerButton, PickerMarks, PickerPlace, Reference,
+    ReferenceRow, ViewMarks, WarningRow,
 };
 use crate::i18n::Args;
 use crate::overlay::Overlay;
@@ -330,25 +330,19 @@ pub(super) fn pickers(ui: &mut Ui, t: &Theme) {
             });
         }
     });
-    // Exposure's Last pick (decision 88): its warnings, then its readout with the area
-    // before and after the pick.
-    ui.push_id("last pick", |ui| {
+    // Exposure's pick warnings (decision 88).
+    ui.push_id("pick warnings", |ui| {
         WarningRow::new("The area has clipped pixels")
             .tip("Its lightness reads low: pick an area with no clipped highlights")
             .show(ui);
         WarningRow::new("Exposure at +18 EV: the area is L 12 %, not 50 %")
             .tip("Exposure reached its end of +18 EV")
             .show(ui);
-        ReadoutRow::new("Last pick", None)
-            .text("■ L 41 % → ■ L 50 % · +0.55 EV")
-            .patches(&[Color32::from_gray(98), Color32::from_gray(119)])
-            .promise("The area picked, before and after, and the exposure it took")
-            .show(ui);
     });
     ui.label(
         RichText::new(
             "Reference rows: none, measuring, this photo, another photo, a photo gone, dimmed. \
-             Then the warnings and Last pick a pick shows.",
+             Then the warnings a pick gives.",
         )
         .color(t.colors.text_secondary),
     );

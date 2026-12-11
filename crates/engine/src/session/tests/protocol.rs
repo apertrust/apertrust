@@ -49,7 +49,7 @@ use apertrust_library::walk::WalkedFolder;
 use apertrust_plugin::{NotPorted, ParamError, RAW_HISTOGRAM_BINS, RawHistogram};
 use apertrust_raw::DateTime;
 use apertrust_tools::check::ToolError;
-use apertrust_tools::pick::{LastPick, Patch, PickWarnings, Readout, Short};
+use apertrust_tools::pick::{Patch, PickWarnings, Readout, Short};
 use apertrust_tools::{ControlError, DefinitionError, PickerKind, Unit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -877,12 +877,6 @@ fn every_event() -> Vec<Event> {
                     picked: Some(Shown {
                         patch: Some(patch),
                         settings: vec![("target", ControlValue::Number(-0.5))],
-                        last: Some(LastPick {
-                            before: 0.0,
-                            after: 0.5,
-                            exposure: 0.5,
-                            patches: [patch, patch],
-                        }),
                         warnings: PickWarnings {
                             clipped: true,
                             short: Some(Short {

@@ -16,14 +16,14 @@
 
 //! The colour pickers' rows (decision 79; `docs/pickers.md`, The picker button): which
 //! tools' pickers the panel draws ([`PICKING`], [`Pickers`]), a picker's button, a line of
-//! pickers with its readout, a reference row and the last pick's, and a picker's input
+//! pickers with its readout, a reference row and the last pick's warnings, and a picker's input
 //! and target patches.
 
 use apertrust_engine::session::{ControlValue, PhotoModeRef};
 use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, SettingRow, messages};
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
-    self as parts, ButtonState, PickerAction, PickerButton, ReadoutRow, Reference, ReferenceAction,
+    self as parts, ButtonState, PickerAction, PickerButton, Reference, ReferenceAction,
     ReferenceRow, WarningRow,
 };
 use apertrust_ui::i18n::Args;
@@ -208,12 +208,10 @@ pub(super) fn reference_row(
     }
 }
 
-/// What the last pick of `picker` did (`Row::LastPick`, decision 88): its warnings, one
-/// line each in the warning colour, the clipped one first, then the readout with the area
-/// before and after as a patch before each value, "■ L 41 % → ■ L 50 % · +0.55 EV".
-/// Nothing before a pick,
-/// nor where the tool's pickers are not drawn.
-pub(super) fn last_pick_row(ui: &mut egui::Ui, page: &Page, picker: &str) {
+/// What went wrong with the last pick of `picker` (`Row::PickWarnings`, decision 88): a
+/// line each in the warning colour, the clipped one first. Nothing before a pick or after
+/// one that went well, nor where the tool's pickers are not drawn.
+pub(super) fn pick_warnings_row(ui: &mut egui::Ui, page: &Page, picker: &str) {
     let definition = page.tool.definition();
     let tool = definition.tool.id;
     if !page.pickers.drawn.contains(&tool) {
@@ -222,23 +220,13 @@ pub(super) fn last_pick_row(ui: &mut egui::Ui, page: &Page, picker: &str) {
     let Some(declared) = definition.picker(picker) else {
         return;
     };
-    let Some((last, warnings)) = page.pickers.picked.last(tool) else {
+    let Some(warnings) = page.pickers.picked.warnings(tool) else {
         return;
     };
-    let words = page.words;
-    let Some(said) = crate::pickers::last_pick_words(words, definition, declared, last, warnings)
-    else {
-        return;
-    };
-    for (text, tip) in &said.warnings {
+    let lines = crate::pickers::pick_warning_words(page.words, definition, declared, warnings);
+    for (text, tip) in &lines {
         WarningRow::new(text).tip(tip).show(ui);
     }
-    let [before, after] = last.patches.map(|patch| colour(patch.srgb));
-    ReadoutRow::new(&said.label, None)
-        .text(&said.value)
-        .patches(&[before, after])
-        .promise(&said.promise)
-        .show(ui);
 }
 
 /// The setting holding the photo of the reference whose L is `tool`'s setting `setting`,

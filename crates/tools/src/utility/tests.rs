@@ -329,7 +329,7 @@ fn a_row_that_edits_is_refused() {
             }],
             "measure",
         ),
-        (&[Row::LastPick { picker: "spot" }], "spot"),
+        (&[Row::PickWarnings { picker: "spot" }], "spot"),
         (&[Row::Computed(COMPUTED)], "level"),
         (&[Row::Guides], "guides"),
         (

@@ -1628,12 +1628,13 @@ fn a_reference_s_photo_is_found_gone_off_the_interface_s_thread() {
     assert!(repaints.load(std::sync::atomic::Ordering::SeqCst) >= 1);
 }
 
-/// The live region reads Exposure's pick out as its Last pick row says it, its
-/// warnings first, in place of each control the pick changed (decision 88).
+/// The live region reads Exposure's pick out as its warnings first, the clipped one, then
+/// the short one, then the control the pick changed; with no warning, the change alone
+/// (decision 88).
 #[test]
-fn the_live_region_says_the_last_pick_row_s_words() {
+fn the_live_region_says_the_pick_warnings_then_what_changed() {
     use apertrust_engine::session::ToolReading;
-    use apertrust_tools::pick::{LastPick, Patch, Short, Stats};
+    use apertrust_tools::pick::{Short, Stats};
     use apertrust_tools::processing::exposure::Exposure;
     let stats = Stats {
         mean: [0.15; 4],
@@ -1641,15 +1642,6 @@ fn the_live_region_says_the_last_pick_row_s_words() {
         max: [0.15; 4],
     };
     let shown = Shown {
-        last: Some(LastPick {
-            before: 2.0,
-            after: 12.0,
-            exposure: 17.2,
-            patches: [
-                Patch::of_lch([2.0, 0.0, 0.0]),
-                Patch::of_lch([12.0, 0.0, 0.0]),
-            ],
-        }),
         warnings: PickWarnings {
             clipped: true,
             short: Some(Short {
@@ -1661,7 +1653,7 @@ fn the_live_region_says_the_last_pick_row_s_words() {
         },
         ..Shown::default()
     };
-    let reading = PickerReading {
+    let mut reading = PickerReading {
         through: 3,
         mode: PhotoModeRef::Tool {
             tool: "exposure",
@@ -1675,12 +1667,27 @@ fn the_live_region_says_the_last_pick_row_s_words() {
         }),
         frame: None,
     };
+    // Exposure moved from 0 to +1.25 EV.
+    let mut now = values();
+    let mut state = now.tools[0].clone();
+    state.tool = Exposure.definition().tool.id;
+    state.controls.truncate(1);
+    state.controls[0].control = "exposure";
+    state.controls[0].value = ControlValue::Number(1.25);
+    now.tools = vec![state];
+    let before = [("exposure", ControlValue::Number(0.0))];
     let words = Translator::new(Locale::EnGb);
     let tools: &[&dyn ProcessingTool] = &[&Exposure];
     assert_eq!(
-        super::said(&reading, &[], &values(), tools, &words),
+        super::said(&reading, &before, &now, tools, &words),
         "The area has clipped pixels. Exposure at +18 EV: the area is L 12 %, not 50 %. \
-         Last pick L 2 % → L 12 % · +17.20 EV"
+         Exposure +1.250 EV"
+    );
+    let picked = reading.tool.as_mut().unwrap().picked.as_mut().unwrap();
+    picked.warnings = PickWarnings::default();
+    assert_eq!(
+        super::said(&reading, &before, &now, tools, &words),
+        "Exposure +1.250 EV"
     );
 }
 

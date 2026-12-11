@@ -57,7 +57,7 @@ use crate::definition::{
     ProcessingDefinition, Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor,
     ToolDefinition, Track, Unit,
 };
-use crate::pick::{LastPick, Patch, PickKeys, PickWarnings, Picked, Reading, Short, Shown};
+use crate::pick::{Patch, PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
 use crate::{
     Base, ControlValue, Controls, LabelValue, Owned, ProcessingTool, Setting, ToolValues,
@@ -259,8 +259,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         TARGET,
                         LIGHTNESS,
                         REFERENCE,
-                        // What the last pick did, its warnings above it.
-                        Row::LastPick { picker: "exposure" },
+                        // What went wrong with the last pick.
+                        Row::PickWarnings { picker: "exposure" },
                     ],
                 },
                 Row::When {
@@ -610,7 +610,6 @@ impl ProcessingTool for Exposure {
                 lch: [lightness, 0.0, 0.0],
             }),
             settings: Vec::new(),
-            last: None,
             warnings: PickWarnings::default(),
         };
         let exposure = values.number("exposure");
@@ -658,9 +657,8 @@ impl ProcessingTool for Exposure {
                 writes.set("black_level", ControlValue::Number(level));
             }
         }
-        // What the pick did and what went wrong (decision 88): the area's L before and as
-        // the session writes it, Exposure held to its range, the black the operation then
-        // holds included.
+        // What went wrong (decision 88): the area's L as the session writes the pick,
+        // Exposure held to its range, the black the operation then holds included.
         let [r, g, b, _] = reading.input.max;
         shown.warnings.clipped = ([r, g, b].iter())
             .zip(reading.input_maximum)
@@ -672,14 +670,7 @@ impl ProcessingTool for Exposure {
                 Some(&ControlValue::Number(level)) => level,
                 _ => level,
             };
-            let before = rendered_lightness(grey[1], exposure, level, bias, default);
             let after = rendered_lightness(grey[1], after_exposure, after_level, bias, default);
-            shown.last = Some(LastPick {
-                before,
-                after,
-                exposure: after_exposure - exposure,
-                patches: [before, after].map(|l| Patch::of_lch([l, 0.0, 0.0])),
-            });
             // Held at an end of the range, as the session holds it, and missing the target.
             let held = after_exposure == min || after_exposure == max;
             if held && (after - target_l).abs() > SHORT {

@@ -455,22 +455,23 @@ const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
 /// Exposure's manual page on a colour raw with a camera bias and a held-back exposure,
 /// its picker drawn and Picker target holding `target`, in each theme (the board's B1
 /// to B4): Middle grey alone, or Lightness with its slider under it at `lightness`,
-/// on darktable's grey ramp. `on` turns the picker on; `last` shows a Last pick.
-fn photograph_target(target: u32, lightness: f32, on: bool, last: bool, name: &str) {
+/// on darktable's grey ramp. `on` turns the picker on; `after_pick` shows a pick that went
+/// well.
+fn photograph_target(target: u32, lightness: f32, on: bool, after_pick: bool, name: &str) {
     let mut settings = ToolSettings::default();
     settings.set("exposure", "target", ControlValue::Choice(target));
     settings.set("exposure", "lightness", ControlValue::Number(lightness));
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
-        let picked = if last {
-            last_picked(false, false, false)
+        let picked = if after_pick {
+            a_pick(false, false, false)
         } else {
             Picked::default()
         };
         let mut harness = targeted_with(picked, which, settings.clone());
         let state = harness.state_mut();
         state.camera = true;
-        state.exposure = last.then_some(0.55);
+        state.exposure = after_pick.then_some(0.55);
         state.on = on.then_some(EXPOSURE_PICKER);
         harness.run();
         harness.snapshot(format!("{name}-{theme}"));
@@ -979,10 +980,10 @@ fn exposure_s_picker_target_at_lightness() {
     photograph_target(1, 92.0, false, false, "exposure-lightness");
 }
 
-/// The board's B4: Lightness chosen, a Last pick shown, the picker on.
+/// The board's B4: Lightness chosen, a pick made, the picker on: no warning shows.
 #[test]
 fn exposure_s_picker_on_at_lightness_after_a_pick() {
-    photograph_target(1, 92.0, true, true, "exposure-lightness-last-pick");
+    photograph_target(1, 92.0, true, true, "exposure-lightness-picked");
 }
 
 /// The board's B1: Picker target's list open, its three options each with its tooltip.
@@ -1021,19 +1022,12 @@ fn exposure_s_manual_page_with_its_picker_drawn() {
     }
 }
 
-/// Exposure's pick that read L 41 % and lands at 50 %, +0.55 EV, with these warnings.
-fn last_picked(clipped: bool, short: bool, black: bool) -> Picked {
-    use apertrust_tools::pick::{LastPick, Patch, PickWarnings, Short};
+/// Exposure's pick with these warnings.
+fn a_pick(clipped: bool, short: bool, black: bool) -> Picked {
+    use apertrust_tools::pick::{PickWarnings, Short};
     let mut reading = exposure_reading();
     let shown = reading.tool.as_mut().unwrap().picked.as_mut().unwrap();
     shown.settings.clear();
-    let (before, after) = if short { (2.0, 12.0) } else { (41.0, 50.0) };
-    shown.last = Some(LastPick {
-        before,
-        after,
-        exposure: if short { 17.2 } else { 0.55 },
-        patches: [before, after].map(|l| Patch::of_lch([l, 0.0, 0.0])),
-    });
     shown.warnings = PickWarnings {
         clipped,
         short: short.then_some(Short {
@@ -1048,35 +1042,30 @@ fn last_picked(clipped: bool, short: bool, black: bool) -> Picked {
     picked
 }
 
-/// Last pick (decision 88): nothing before a pick; after one, the readout with its
-/// a patch before each value, "L 41 % → L 50 % · +0.55 EV", its tooltip its promise; each warning a
-/// line of its own above it, the clipped one first, its tooltip saying why, the short
-/// one's adding the black moved where the pick moved it.
+/// The pick warnings (decision 88): nothing before a pick nor after one that went well;
+/// each warning a line of its own, the clipped one first, its tooltip saying why, the
+/// short one's adding the black moved where the pick moved it.
 #[test]
-fn exposure_s_last_pick_shows_what_the_pick_did_and_its_warnings() {
+fn exposure_s_pick_shows_its_warnings() {
     let harness = targeted(Picked::default());
-    assert!(harness.query_by_label_contains("Last pick").is_none());
-    let harness = targeted(last_picked(false, false, false));
-    let row = harness.get_by_role_and_label(Role::Label, "Last pick L 41 % → L 50 % · +0.55 EV");
-    assert!(
-        harness
-            .query_by_label("The area has clipped pixels")
-            .is_none()
-    );
+    assert!(harness.query_by_label_contains("clipped").is_none());
+    let harness = targeted(a_pick(false, false, false));
+    assert!(harness.query_by_label_contains("clipped").is_none());
+    assert!(harness.query_by_label_contains("Exposure at").is_none());
+    let only = targeted(a_pick(true, false, false));
+    let row = only.get_by_role_and_label(Role::Label, "The area has clipped pixels");
     // Under Picker target, above the camera's rows and Black level correction.
-    let target = harness.get_by_role_and_label(Role::ComboBox, "Picker target");
-    let black = harness.get_by_role_and_label(Role::Slider, "Black level correction");
+    let target = only.get_by_role_and_label(Role::ComboBox, "Picker target");
+    let black = only.get_by_role_and_label(Role::Slider, "Black level correction");
     assert!(target.rect().bottom() <= row.rect().top());
     assert!(row.rect().bottom() <= black.rect().top());
-    let both = targeted(last_picked(true, true, true));
+    let both = targeted(a_pick(true, true, true));
     let clipped = both.get_by_role_and_label(Role::Label, "The area has clipped pixels");
     let short = both.get_by_role_and_label(
         Role::Label,
         "Exposure at +18 EV: the area is L 12 %, not 50 %",
     );
-    let last = both.get_by_role_and_label(Role::Label, "Last pick L 2 % → L 12 % · +17.20 EV");
     assert!(clipped.rect().top() < short.rect().top());
-    assert!(short.rect().top() < last.rect().top());
     assert_eq!(
         short.accesskit_node().description().as_deref(),
         Some("Exposure reached its end of +18 EV\nBlack level was moved to keep black below white")
@@ -1086,18 +1075,18 @@ fn exposure_s_last_pick_shows_what_the_pick_did_and_its_warnings() {
         Some("Its lightness reads low: pick an area with no clipped highlights")
     );
     // Taken away as its patch is, by an undo.
-    let mut picked = last_picked(false, false, false);
+    let mut picked = a_pick(true, true, false);
     picked.sent(9, Picked::clears(&apertrust_engine::session::Command::Undo));
-    assert!(picked.last("exposure").is_none());
+    assert!(picked.warnings("exposure").is_none());
 }
 
-/// A new pick of the same picker with no Last pick of its own, as one toward L 0 that
-/// writes nothing, takes the shown one and its warnings away; another picker's pick,
-/// the reference's, leaves them (decision 88).
+/// A new pick of the same picker with no warnings, as one toward L 0 that writes nothing,
+/// takes the shown ones away; another picker's pick, the reference's, leaves them
+/// (decision 88).
 #[test]
-fn a_pick_with_no_last_pick_takes_the_shown_one_away() {
-    let mut picked = last_picked(true, true, false);
-    assert!(picked.last("exposure").is_some());
+fn a_pick_with_no_warnings_takes_the_shown_ones_away() {
+    let mut picked = a_pick(true, true, false);
+    assert!(picked.warnings("exposure").is_some());
     let mut reference = exposure_reading();
     reference.mode = PhotoModeRef::Tool {
         tool: "exposure",
@@ -1107,25 +1096,24 @@ fn a_pick_with_no_last_pick_takes_the_shown_one_away() {
     let shown = reference.tool.as_mut().unwrap().picked.as_mut().unwrap();
     shown.settings = vec![("reference_lightness", ControlValue::Number(40.0))];
     picked.apply(Some(&reference));
-    assert!(picked.last("exposure").is_some());
+    assert!(picked.warnings("exposure").is_some());
     let mut none = exposure_reading();
     none.through = 5;
     let shown = none.tool.as_mut().unwrap().picked.as_mut().unwrap();
     shown.settings.clear();
     shown.patch = Some(apertrust_tools::pick::Patch::of_lch([30.0, 0.0, 0.0]));
     picked.apply(Some(&none));
-    assert!(picked.last("exposure").is_none());
+    assert!(picked.warnings("exposure").is_none());
 }
 
-/// Exposure's manual page after a pick, in each theme (the board's Last pick and
-/// warning variants), on a colour raw with a camera bias and a held-back exposure and
-/// the picker on: Last pick alone, with the clipped warning, short with the black
-/// moved, and both.
-fn photograph_last_pick(clipped: bool, short: bool, name: &str) {
+/// Exposure's manual page after a pick, in each theme (the board's warning variants), on a
+/// colour raw with a camera bias and a held-back exposure and the picker on: with the
+/// clipped warning, short with the black moved, and both.
+fn photograph_pick_warnings(clipped: bool, short: bool, name: &str) {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
         let mut harness = targeted_with(
-            last_picked(clipped, short, short),
+            a_pick(clipped, short, short),
             which,
             ToolSettings::default(),
         );
@@ -1141,23 +1129,18 @@ fn photograph_last_pick(clipped: bool, short: bool, name: &str) {
 }
 
 #[test]
-fn exposure_s_last_pick() {
-    photograph_last_pick(false, false, "exposure-last-pick");
+fn exposure_s_pick_warning_of_clipped_pixels() {
+    photograph_pick_warnings(true, false, "exposure-pick-warning-clipped");
 }
 
 #[test]
-fn exposure_s_last_pick_of_clipped_pixels() {
-    photograph_last_pick(true, false, "exposure-last-pick-clipped");
+fn exposure_s_pick_warning_short() {
+    photograph_pick_warnings(false, true, "exposure-pick-warning-short");
 }
 
 #[test]
-fn exposure_s_last_pick_short() {
-    photograph_last_pick(false, true, "exposure-last-pick-short");
-}
-
-#[test]
-fn exposure_s_last_pick_clipped_and_short() {
-    photograph_last_pick(true, true, "exposure-last-pick-both");
+fn exposure_s_pick_warnings_clipped_and_short() {
+    photograph_pick_warnings(true, true, "exposure-pick-warning-both");
 }
 
 /// The settings with Picker target at Reference, and the reference at `lightness`
@@ -1365,13 +1348,13 @@ fn exposure_s_reference_measuring() {
     );
 }
 
-/// The board's B8: Exposure's picker on, matching the reference, a Last pick shown.
+/// The board's B8: Exposure's picker on, matching the reference, a pick made.
 #[test]
 fn exposure_s_picker_matching_a_reference() {
     let settings = referenced(Some((62.0, REFERENCE_PHOTO)));
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
-        let mut harness = targeted_with(last_picked(false, false, false), which, settings.clone());
+        let mut harness = targeted_with(a_pick(false, false, false), which, settings.clone());
         let state = harness.state_mut();
         state.camera = true;
         state.on = Some(EXPOSURE_PICKER);
