@@ -55,7 +55,7 @@ pub(crate) fn params(params: &DarktableParams) -> Result<ParamValues, DarktableP
 
 /// Version 7 as stored.
 fn version_7(params: &DarktableParams) -> Result<Version7, DarktableParamsError> {
-    let [mode, black, exposure, percentile, target, bias, hilite] = words(params)?;
+    let [mode, black, exposure, percentile, target, bias, hilite] = params.words(MANIFEST.id)?;
     Ok(Version7 {
         version6: Version6 {
             mode,
@@ -83,7 +83,7 @@ fn version_6(params: &DarktableParams) -> Result<Version6, DarktableParamsError>
         // Black, exposure and a gain, which darktable drops; manual mode, the deflicker at
         // its defaults.
         2 => {
-            let [black, exposure, _gain] = words(params)?;
+            let [black, exposure, _gain] = params.words(MANIFEST.id)?;
             Ok(Version6 {
                 mode: MANUAL,
                 black: f32::from_bits(black),
@@ -95,21 +95,21 @@ fn version_6(params: &DarktableParams) -> Result<Version6, DarktableParamsError>
         }
         // The deflicker as a flag, automatic mode where it is set.
         3 => {
-            let [black, exposure, deflicker, percentile, target] = words(params)?;
+            let [black, exposure, deflicker, percentile, target] = params.words(MANIFEST.id)?;
             let mode = if deflicker != 0 { AUTOMATIC } else { MANUAL };
             Ok(version6(mode, black, exposure, percentile, target))
         }
         // The deflicker's histogram source, which darktable drops.
         4 => {
-            let [mode, black, exposure, percentile, target, _source] = words(params)?;
+            let [mode, black, exposure, percentile, target, _source] = params.words(MANIFEST.id)?;
             Ok(version6(mode, black, exposure, percentile, target))
         }
         5 => {
-            let [mode, black, exposure, percentile, target] = words(params)?;
+            let [mode, black, exposure, percentile, target] = params.words(MANIFEST.id)?;
             Ok(version6(mode, black, exposure, percentile, target))
         }
         6 => {
-            let [mode, black, exposure, percentile, target, bias] = words(params)?;
+            let [mode, black, exposure, percentile, target, bias] = params.words(MANIFEST.id)?;
             Ok(Version6 {
                 compensate_exposure_bias: bias != 0,
                 ..version6(mode, black, exposure, percentile, target)
@@ -160,23 +160,6 @@ impl Version7 {
         );
         values
     }
-}
-
-/// The struct's `N` fields, each four bytes, little-endian: darktable's enums and
-/// gboolean are `int`, its floats `float`.
-fn words<const N: usize>(params: &DarktableParams) -> Result<[u32; N], DarktableParamsError> {
-    let (words, rest) = params.bytes.as_chunks::<4>();
-    if words.len() != N || !rest.is_empty() {
-        return Err(DarktableParamsError::Size {
-            operation: MANIFEST.id,
-            version: params.version,
-            expected: N * 4,
-            actual: params.bytes.len(),
-        });
-    }
-    Ok(std::array::from_fn(|index| {
-        u32::from_le_bytes(words[index])
-    }))
 }
 
 #[cfg(test)]

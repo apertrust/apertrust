@@ -29,11 +29,14 @@
 //! and its camera presets belong to tools, not to this operation, which keeps only
 //! that one was applied, `camera`.
 
+use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     AppliedWhiteBalance, Camera, Domain, Format, ImageContext, ImageDesc, Kernel, Kind, Manifest,
     NotPorted, Operation, Param, ParamValues, Prepared, Provenance, Schema, Slot, Stage, Strips,
     Value,
 };
+
+mod darktable;
 
 /// Generated from `slang/temperature.slang`.
 pub const KERNEL: Kernel = Kernel {
@@ -78,10 +81,11 @@ const fn coefficient(name: &'static str) -> Param {
 pub const PRESETS: &[&str] = &["as_shot", "spot", "user", "d65", "unknown", "camera"];
 /// As shot's index in [`PRESETS`].
 pub const AS_SHOT: u32 = 0;
+/// User modified's index in [`PRESETS`].
+const USER: u32 = 2;
 /// Camera reference's index in [`PRESETS`].
 pub const D65: u32 = 3;
 const UNKNOWN: u32 = 4;
-#[cfg(test)]
 const CAMERA: u32 = 5;
 
 /// The value darktable's params store for each of [`PRESETS`], `camera` its first camera
@@ -269,6 +273,15 @@ impl Operation for Temperature {
         output.maximum = [0, 1, 2].map(|c| input.maximum[c] * coefficients[c]);
         output.white_balance = coefficients;
         Ok(prepared)
+    }
+
+    /// darktable's parameters at versions 2 to 4, the reference release's, and master's 5,
+    /// migrated as master's `legacy_params` does.
+    fn darktable_params(
+        &self,
+        params: &DarktableParams,
+    ) -> Result<ParamValues, DarktableParamsError> {
+        darktable::params(params)
     }
 
     /// darktable's `_wb_from_params`, what `commit_params` sets as `pipe->wb`: the

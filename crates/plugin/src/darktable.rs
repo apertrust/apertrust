@@ -27,6 +27,29 @@ pub struct DarktableParams {
 }
 
 /// Why an operation cannot read darktable's parameters.
+impl DarktableParams {
+    /// The struct's `N` fields of `operation`'s parameters, each four bytes, little-endian,
+    /// as darktable stores its `float`, `int` and `gboolean` fields; bytes of another size
+    /// are refused with [`DarktableParamsError::Size`].
+    pub fn words<const N: usize>(
+        &self,
+        operation: &'static str,
+    ) -> Result<[u32; N], DarktableParamsError> {
+        let (words, rest) = self.bytes.as_chunks::<4>();
+        if words.len() != N || !rest.is_empty() {
+            return Err(DarktableParamsError::Size {
+                operation,
+                version: self.version,
+                expected: N * 4,
+                actual: self.bytes.len(),
+            });
+        }
+        Ok(std::array::from_fn(|index| {
+            u32::from_le_bytes(words[index])
+        }))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DarktableParamsError {
     /// The operation reads no darktable parameters.
