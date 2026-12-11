@@ -809,7 +809,7 @@ fn choices(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo, style: ChoiceStyle) 
     match Choice::new("Mode", &WHITE_BALANCE_MODES, demo.mode)
         .name("White balance mode")
         .none_chosen("Custom")
-        // The camera's presets under their heading, as White balance's Settings lists them.
+        // The camera's presets under their heading, as White balance's Light lists them.
         .heading_before(2, "Fujifilm X-T5")
         .quad(Quad {
             icon: Icon::Pick,

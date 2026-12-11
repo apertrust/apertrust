@@ -262,7 +262,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | Operation | Slot | Owner | Fixed, or without an owner |
 | --- | --- | --- | --- |
 | rawprepare | raw 1 | Raw black/white point | the crop margins, not shown (rule 12) |
-| temperature | raw 3 | White balance | — (`various` not ported, which Settings writes) |
+| temperature | raw 3 | White balance | — (`various` not ported, which Light writes) |
 | highlights | raw 4 | Highlight reconstruction | — |
 | demosaic | raw 8 | Demosaic | — |
 | ashift | camera RGB 15 | Rotate and perspective | `orthocorr`, at 100, its widget never shown (rule 12) |

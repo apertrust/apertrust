@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The camera's white balance presets in White balance's Settings
+//! The camera's white balance presets in White balance's Light
 //! (`docs/tools/white-balance.md`, The camera's presets; decision 27): darktable's
 //! `_generate_preset_combo` listing them, its `_preset_tune_callback` applying one at a
 //! tuning of 0 and its `gui_update` finding one again, over the entries of

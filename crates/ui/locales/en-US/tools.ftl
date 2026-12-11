@@ -64,7 +64,7 @@ tool-white_balance-preset-light_presets-listed-sodium_vapor_fluorescent = Sodium
 tool-white_balance-preset-light_presets-listed-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
 tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Color calibration
 tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Color calibration
-tool-white_balance-control-prepare_for_colour_calibration-promise = Later corrects the white balance to the camera's reference, so Color calibration sets the light.
+tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Color calibration. Leave on; turn off only for coefficients measured on a D65 screen.
 
 ## Rotate and perspective
 

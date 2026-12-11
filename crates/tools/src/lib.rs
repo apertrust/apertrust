@@ -286,7 +286,7 @@ pub trait ProcessingTool: Send + Sync {
     /// preset row gives its options here. An option takes no follow writes ([`Self::follow`]), as
     /// darktable's presets write their parameters without `gui_changed`, so it writes
     /// itself every control a follow write would otherwise keep in step, as White
-    /// balance's Settings writes `preset` with its coefficients; but on a row that declares
+    /// balance's Light writes `preset` with its coefficients; but on a row that declares
     /// [`PresetRow::follows`], as Crop's Aspect, the controls it changes take
     /// them.
     fn preset(&self, _preset: &str, _option: &str, _image: &ImageContext) -> Option<Controls> {

@@ -789,3 +789,49 @@ fn version_1_migrates_as_darktable_s_legacy_params() {
     user.set("light", ControlValue::Choice(USER));
     assert_eq!(WhiteBalance.migrate(2, user.clone()), user);
 }
+
+/// Prepare for Colour calibration acts on nothing while Light is Calibration reference,
+/// whose coefficients are the camera's own at D65, and on every other light it does, a
+/// camera's preset and Custom included; no other control follows Light.
+#[test]
+fn prepare_for_colour_calibration_is_unavailable_only_in_calibration_reference() {
+    let image = crate::testing::image();
+    let mut values = WhiteBalance.defaults(&image);
+    let available =
+        |values: &Controls, control: &str| WhiteBalance.available(control, values, &image);
+    for light in 0..OPTIONS.len() as u32 {
+        values.set("light", ControlValue::Choice(light));
+        assert_eq!(
+            available(&values, "prepare_for_colour_calibration"),
+            light != D65,
+            "{}",
+            OPTIONS[light as usize]
+        );
+        for control in ["red", "green", "blue", "light", "temperature", "tint"] {
+            assert!(available(&values, control), "{control} with light {light}");
+        }
+    }
+}
+
+/// Raw multipliers ends with Prepare for Colour calibration, its toggle, after the three
+/// multipliers, and the control is on by default on a photo with a colour matrix.
+#[test]
+fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
+    let group = DEFINITION.rows().find_map(|row| match row {
+        Row::Group(group) if group.id == "raw_multipliers" => Some(group),
+        _ => None,
+    });
+    let ids: Vec<&str> = (group.expect("Raw multipliers").rows.iter())
+        .map(|row| match row {
+            Row::Slider(slider) => slider.control,
+            Row::Toggle { control, .. } => *control,
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        ["red", "green", "blue", "prepare_for_colour_calibration"]
+    );
+    let defaults = WhiteBalance.defaults(&crate::testing::image());
+    assert!(defaults.flag("prepare_for_colour_calibration"));
+}

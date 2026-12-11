@@ -629,7 +629,9 @@ tool-white_balance-control-light-option-kelvin_8500 = 8500 K
 tool-white_balance-control-light-option-unknown = Невідомо
 tool-white_balance-control-prepare_for_colour_calibration-label = Підготувати для калібрування кольору
 tool-white_balance-control-prepare_for_colour_calibration-full = Підготувати фото для калібрування кольору
-tool-white_balance-control-prepare_for_colour_calibration-promise = Пізніше коригує баланс білого до референсної точки камери, щоб світло встановлювало калібрування кольору.
+tool-white_balance-control-prepare_for_colour_calibration-promise = Зберігає ці коефіцієнти як еталон для калібрування кольору. Залиште ввімкненим; вимикайте лише для коефіцієнтів, виміряних на екрані D65.
+# Its tooltip while it is disabled, as Light is Calibration reference.
+tool-white_balance-control-prepare_for_colour_calibration-unavailable = Еталон калібрування не потребує підготовки.
 tool-white_balance-control-temperature-label = Температура
 tool-white_balance-control-temperature-full = Температура світла
 tool-white_balance-control-temperature-promise = Колірна температура (в Кельвінах).

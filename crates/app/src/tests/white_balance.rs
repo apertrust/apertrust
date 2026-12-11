@@ -17,7 +17,8 @@
 //! White balance's first view through the app's frame (decision 120;
 //! `docs/tools/white-balance.md`, The page over darktable 5.8): Light with its picker ◎ at
 //! its end and no label above Temperature and Tint, its list in order, the camera's
-//! presets under their heading before Custom.
+//! presets under their heading before Custom; Raw multipliers' Prepare for Colour
+//! calibration, disabled while Light is Calibration reference.
 
 use apertrust_tools::processing::white_balance::SETTINGS;
 
@@ -171,4 +172,82 @@ fn light_s_options_say_what_they_do_under_the_pointer() {
         harness.get_by_label("Daylight").hover();
         harness.run();
     }
+}
+
+/// Prepare for Colour calibration's switch by its full name.
+const PREPARE: &str = "Prepare the photo for Colour calibration";
+
+/// The bench of [`light_bench`] with Raw multipliers open.
+fn multipliers_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
+    let mut harness = light_bench(set);
+    // Tall enough to hold the open group, which the panel would scroll to.
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("white_balance", "raw_multipliers", true);
+    harness.run();
+    harness
+}
+
+/// Raw multipliers holds Prepare for Colour calibration after the three multipliers, on as
+/// the photo's defaults have it, and a press on it sends `late_correction`'s control off.
+#[test]
+fn raw_multipliers_ends_with_prepare_for_colour_calibration_on_by_default() {
+    let harness = light_bench(&[]);
+    assert!(
+        harness.query_by_label(PREPARE).is_none(),
+        "closed with its group"
+    );
+    let mut harness = multipliers_bench(&[]);
+    let prepare = harness.get_by_role_and_label(Role::Switch, PREPARE);
+    let blue = harness.get_by_role_and_label(Role::Slider, "Blue multiplier");
+    assert!(blue.rect().max.y <= prepare.rect().min.y);
+    assert_eq!(prepare.accesskit_node().toggled(), Some(Toggled::True));
+    assert!(!prepare.accesskit_node().is_disabled());
+    prepare.click();
+    harness.run();
+    harness.run();
+    // The taller window brings a view command of its own.
+    let sent: Vec<Command> = (harness.state_mut().take_commands().into_iter())
+        .filter(|command| matches!(command, Command::SetControl { .. }))
+        .collect();
+    assert!(
+        matches!(
+            sent.as_slice(),
+            [Command::SetControl { tool, control, value: ControlValue::Bool(false), .. }]
+                if tool == "white_balance" && control == "prepare_for_colour_calibration"
+        ),
+        "{sent:?}"
+    );
+}
+
+/// While Light is Calibration reference the switch is disabled, not hidden, and says why
+/// under the pointer; with any other Light it is enabled and says what it does.
+#[test]
+fn prepare_for_colour_calibration_is_disabled_in_calibration_reference_and_says_why() {
+    let reference = SETTINGS.iter().position(|o| *o == "calibration_reference");
+    let reference = ControlValue::Choice(reference.unwrap() as u32);
+    let mut harness = multipliers_bench(&[("light", reference)]);
+    let prepare = harness.get_by_role_and_label(Role::Switch, PREPARE);
+    assert!(prepare.accesskit_node().is_disabled());
+    prepare.hover();
+    harness.run();
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("Calibration reference needs no preparation.")
+            .is_some()
+    );
+    let mut harness = multipliers_bench(&[]);
+    let prepare = harness.get_by_role_and_label(Role::Switch, PREPARE);
+    assert!(!prepare.accesskit_node().is_disabled());
+    prepare.hover();
+    harness.run();
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("turn off only for coefficients measured on a D65 screen")
+            .is_some()
+    );
 }

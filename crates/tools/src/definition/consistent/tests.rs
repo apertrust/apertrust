@@ -1135,8 +1135,8 @@ fn a_processing_tool_takes_no_fact() {
     );
 }
 
-/// A preset row's option that turns a picker on, as White balance's Settings' from
-/// image area turns `spot` on, is that picker's one place while the row is drawn: an
+/// A preset row's option that turns a picker on, as White balance's Light's
+/// Pick an area… turns `spot` on, is that picker's one place while the row is drawn: an
 /// option of the row, named once, and a picker of the tool.
 #[test]
 fn a_preset_row_s_option_is_a_picker_s_one_place() {

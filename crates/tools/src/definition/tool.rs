@@ -186,7 +186,7 @@ pub struct ProcessingDefinition {
     /// Its colour pickers (decision 79), each darktable's `dt_color_picker_new` call, shown
     /// by a slider's end item ([`End::Picker`]), a line's ([`Row::Line`]), a reference row
     /// ([`Row::Reference`]) or a preset row's option that turns it on
-    /// ([`PresetRow::pickers`]), as White balance's Settings' from image area.
+    /// ([`PresetRow::pickers`]), as White balance's Light's Pick an area….
     /// Nothing is stored under them: the session measures the photo and the tool's
     /// [`crate::ProcessingTool::pick`] writes its controls.
     pub pickers: &'static [Picker],

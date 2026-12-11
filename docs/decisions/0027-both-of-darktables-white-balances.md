@@ -14,7 +14,7 @@ darktable 5.8 makes its white balance module the place to set the light, color c
 
 **The processing is darktable's.** It is 5.6.2's now, as built, below, but for `temperature` version 5 and `channelmixerrgb` version 4, built from master. The two tools' processing moves first, ported from darktable's master at commit 19b8bd7bcd, ahead of 5.8.0's tag and of the rest of the project (the rest planned, [The move, from darktable's master](#the-move-from-darktables-master)); at 5.8.0's tag it is checked against the release with everything else ([0003](0003-the-reference-is-darktables-latest-stable-release.md)).
 
-**Only the page is Apertrust's own:** names, row order, what shows where, readouts, tooltips, Tint's sign and scale, and painted tracks. Tools stay compact: explanations go in tooltips, results are one-line readouts, and only important warnings sit inline. Three pieces of the page are built over 5.6.2, and the first view and Light's list with them; the rest is planned for the move ([The page](#the-page)).
+**Only the page is Apertrust's own:** names, row order, what shows where, readouts, tooltips, Tint's sign and scale, and painted tracks. Tools stay compact: explanations go in tooltips, results are one-line readouts, and only important warnings sit inline. Three pieces of the page are built over 5.6.2, and the first view, Light's list and Prepare for Colour calibration with them; the rest is planned for the move ([The page](#the-page)).
 
 ### The processing now, darktable 5.6.2's
 
@@ -22,8 +22,8 @@ darktable 5.8 makes its white balance module the place to set the light, color c
 
 **White balance** (id `temperature`):
 
-- Its controls are darktable's parameters: `red`, `green`, `blue`, `various` (emerald, four-colour sensors only, not ported), `preset` and, master's, `late_correction`, with no control until the page.
-- **Settings**, a preset row over the coefficients and `preset`: as shot, writing the late correction too, and camera reference; from image area turning on its picker ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)); user modified writing the coefficients darktable's panel remembers, and the label, master's: the mode, user modified for any but as shot and camera reference.
+- Its controls are darktable's parameters: `red`, `green`, `blue`, `various` (emerald, four-colour sensors only, not ported), `preset` and, master's, `late_correction`, its control Prepare for Colour calibration in the Raw multipliers group.
+- **Light**, a preset row over the coefficients and `preset`, its picker ◎ at its end: As shot, writing the late correction too; Pick an area… turning on its picker ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)); the camera's presets; Custom, writing the coefficients darktable's panel remembers; and Calibration reference after a separator. Its label is master's: the mode.
 - **Temperature** (1901 to 25000 K) and **Tint**, a lossless view of the coefficients through darktable's model: the camera's matrix, black-body or CIE daylight spectra over the CIE 1931 observer, tint dividing Y. Written back normalised to green 1 as darktable's `_temp_tint_callback` does, the inverse bisected to convergence so it round-trips ([0031](0031-views-and-curves-of-the-same-stored-values.md)). Unavailable without the camera's matrix.
 - The closed Raw multipliers group, darktable's channel coefficients. Background only.
 

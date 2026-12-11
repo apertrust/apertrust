@@ -71,10 +71,10 @@ pub struct PresetRow {
     /// profiles, and its white balance the camera's presets (decision 27).
     pub listed: bool,
     /// The options that turn a picker of [`ProcessingDefinition::pickers`] on instead of writing
-    /// values, each an option of the row and a picker's id, as White balance's Settings'
-    /// from image area turns its `spot` picker on, as darktable's `_preset_tune_callback`
+    /// values, each an option of the row and a picker's id, as White balance's Light's
+    /// Pick an area… turns its `spot` picker on, as darktable's `_preset_tune_callback`
     /// presses the picker's button. Such an option is its picker's one place where the
-    /// row is drawn, and its pick writes the values; [`crate::ProcessingTool::preset`] gives `None`
+    /// row is drawn, or its second door where the row's end holds the picker, as Light's ◎ does; its pick writes the values; [`crate::ProcessingTool::preset`] gives `None`
     /// for it, so it is never applied.
     pub pickers: &'static [(&'static str, &'static str)],
     /// Whether an option takes the tool's follow writes for each control whose value it
@@ -82,7 +82,7 @@ pub struct PresetRow {
     /// leaves a value as it was taking none ([`crate::ProcessingTool::follow`], rule 13):
     /// Crop's Aspect's, whose darktable callback sets the frame at the aspect (`crop.c:1035`,
     /// `:1071`). False for a row whose options write every control themselves, as
-    /// darktable's presets do, White balance's Settings among them.
+    /// darktable's presets do, White balance's Light among them.
     pub follows: bool,
     /// The refusals of the text the row takes typed, as darktable's editable combobox
     /// (`dt_bauhaus_combobox_set_editable`), each the id of its words

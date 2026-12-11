@@ -1055,6 +1055,15 @@ fn toggle_row(
         return;
     };
     let [label, full, promise] = words_of(words, tool, id, None);
+    // A control the tool gives a reason for says it while the tool refuses it on an editable
+    // photo, in place of its promise (`messages::control_unavailable`); a photo open for
+    // viewing only refuses every control for its own reason.
+    let why = messages::control_unavailable(tool, id);
+    let promise = if page.editable && !shown.available && words.has(&why) {
+        words.text(&why)
+    } else {
+        promise
+    };
     let after = shown
         .label_value
         .map(|value| label_value(words, tool, id, &value));

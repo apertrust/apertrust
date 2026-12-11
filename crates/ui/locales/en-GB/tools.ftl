@@ -8,6 +8,8 @@
 #   tool-<tool>-control-<control>-label-value where the tool gives a value of the
 #   photo's after the label, tool-<tool>-control-<control>-option-<option>, with
 #   -option-<option>-unavailable for a segmented choice's option a photo does not list,
+#   tool-<tool>-control-<control>-unavailable for what a disabled control's tooltip says
+#   in place of its promise, where the tool gives one,
 #   a tool's setting's
 #   tool-<tool>-setting-<setting>-label, -full, -promise and -option-<option>, and a
 #   preset row's tool-<tool>-preset-<preset>-label, -full, -promise and
@@ -652,7 +654,9 @@ tool-white_balance-control-light-option-kelvin_8500 = 8500 K
 tool-white_balance-control-light-option-unknown = Unknown
 tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Colour calibration
-tool-white_balance-control-prepare_for_colour_calibration-promise = Later corrects the white balance to the camera's reference, so Colour calibration sets the light.
+tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Colour calibration. Leave on; turn off only for coefficients measured on a D65 screen.
+# Its tooltip while it is disabled, as Light is Calibration reference.
+tool-white_balance-control-prepare_for_colour_calibration-unavailable = Calibration reference needs no preparation.
 tool-white_balance-control-temperature-label = Temperature
 tool-white_balance-control-temperature-full = Light temperature
 tool-white_balance-control-temperature-promise = The colour temperature, in kelvin.
