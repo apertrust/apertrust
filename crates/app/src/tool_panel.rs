@@ -166,6 +166,12 @@ pub enum Change {
     Toggle { tool: &'static str, shift: bool },
     /// Another of the section's tabs: the app's own state.
     Tab { tool: &'static str, tab: usize },
+    /// The tool's tabs shown as sliders or as their second view (`docs/gui.md`, Show as):
+    /// the app's own state, kept in settings by tool, never in the edit.
+    ShowAs {
+        tool: &'static str,
+        shown: apertrust_ui::components::ShownAs,
+    },
     /// One of its collapsible groups opened or closed: the app's own state, kept in
     /// settings by tool and group, never in the edit.
     Group {

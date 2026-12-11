@@ -42,6 +42,7 @@ impl Shell {
             waiting: false,
             editable: false,
             tool_actions: 0,
+            shown_as_sliders: self.shown_as_bits(),
             // The shell's own; the app adds the mirror's ([`App::shell_state`]).
             can: actions::ActionSet::of([
                 (ActionId::RESET, edited),

@@ -73,6 +73,7 @@ mod segmented;
 mod setting_rows;
 pub mod settings;
 mod sheet;
+mod show_as;
 mod shrink;
 mod slider;
 mod steps;
@@ -155,6 +156,7 @@ pub use sheet::{
     COLUMN_LEAST, COLUMN_MOST, COLUMN_WIDTH, FOOTER, GridMessage, ImportWindow, Returned,
     SelectButton, Sheet, SheetCell, SheetOutput, Summary, grid_whole,
 };
+pub use show_as::{ShowAs, ShownAs};
 pub use slider::{Mark, Quad, SliderAction, SliderCurve, SliderRow, Track, takes_digits};
 pub use swatches::{Swatch, SwatchFill, Swatches};
 pub use switch::Switch;

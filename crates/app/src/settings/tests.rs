@@ -114,6 +114,7 @@ fn everything() -> Settings {
                     ("deflicker".to_owned(), false),
                 ]),
             )]),
+            show_as_sliders: BTreeMap::from([("tone_equalizer".to_owned(), false)]),
         },
         scopes: ScopeView {
             scope: Scope::Parade,
@@ -334,6 +335,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             edit: ViewState {
                 sections: BTreeMap::new(),
                 groups: BTreeMap::new(),
+                show_as_sliders: BTreeMap::new(),
             },
             scopes: ScopeView::default(),
             browser: BrowserSettings {
@@ -516,6 +518,9 @@ deflicker = false
 [edit.sections]
 exposure = false
 tone_curve = true
+
+[edit.show_as_sliders]
+tone_equalizer = false
 
 [export]
 ask_before_overwrite = false

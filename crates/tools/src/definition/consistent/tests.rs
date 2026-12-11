@@ -17,9 +17,9 @@
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
     Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
-    GroupKind, LineStart, Lives, ModeEnd, Picker, PresetLayout, PresetRow, ProcessingDefinition,
-    ReadoutDef, Reset, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider, Tab,
-    ToolDefinition, Track, View, Widget, is_id,
+    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, Picker, Place, PresetLayout,
+    PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section,
+    Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -2052,6 +2052,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         adjust: &[],
         followed: &[],
         follows_actions: &[],
+        show_as: &[],
         controls: &CONTROLS[..1],
         preset_rows: &[],
         views: &[],
@@ -2074,6 +2075,134 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
     );
     assert_eq!(with(WRONG).check(), Err(DefinitionError::Row("exposure")));
     assert_eq!(with(&ROWS[..1]).check(), Ok(()), "one control, one slider");
+}
+
+#[test]
+fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
+    // As the tone equalizer's Tones tab: its bands' sliders and the graph over them.
+    static BANDS: &[Row] = &[
+        Row::Slider(Slider::new("exposure")),
+        Row::Custom {
+            widget: Widget::Equalizer,
+            controls: &["exposure"],
+        },
+    ];
+    static CHOICE: &[Row] = &[Row::Choice {
+        control: "mode",
+        style: ChoiceStyle::List,
+        end: &[],
+    }];
+    // The graph with its slider on the other tab.
+    static GRAPH_ONLY: &[Row] = &[Row::Custom {
+        widget: Widget::Equalizer,
+        controls: &["exposure"],
+    }];
+    static SLIDER_AND_CHOICE: &[Row] = &[
+        Row::Slider(Slider::new("exposure")),
+        Row::Choice {
+            control: "mode",
+            style: ChoiceStyle::List,
+            end: &[],
+        },
+    ];
+    static MENU: &[MenuItem] = &[MenuItem {
+        place: Place::Options,
+        section: Section::EDIT,
+        order: 200,
+        entry: MenuEntry::Action(SHOW_AS_SLIDERS),
+    }];
+    let with = |tabs: &'static [Tab],
+                show_as: &'static [&'static str],
+                menus: &'static [MenuItem]| ProcessingDefinition {
+        tool: ToolDefinition {
+            id: "look",
+            tabs,
+            before: &[],
+            after: &[],
+            reset: Reset::Tool,
+            presets: true,
+            open_at_first: false,
+            menus,
+            toolbar: &[],
+            cursors: &[],
+            shortcuts: &[],
+            lives: Lives::ToolsPanel,
+        },
+        version: 1,
+        layers: true,
+        auto: false,
+        switched: false,
+        always_on: false,
+        reads_stage: false,
+        copy_safe: true,
+        in_styles: false,
+        publishes: &[],
+        adjust: &[],
+        followed: &[],
+        follows_actions: &[],
+        show_as,
+        controls: &CONTROLS[..2],
+        preset_rows: &[],
+        views: &[],
+        pickers: &[],
+        facts: None,
+    };
+    static TWO: &[Tab] = &[
+        Tab {
+            id: Some("bands"),
+            rows: BANDS,
+        },
+        Tab {
+            id: Some("other"),
+            rows: CHOICE,
+        },
+    ];
+    static GRAPH_ON_ANOTHER_TAB: &[Tab] = &[
+        Tab {
+            id: Some("graph"),
+            rows: GRAPH_ONLY,
+        },
+        Tab {
+            id: Some("sliders"),
+            rows: SLIDER_AND_CHOICE,
+        },
+    ];
+    static ONE: &[Tab] = &[Tab {
+        id: Some("bands"),
+        rows: &[
+            Row::Slider(Slider::new("exposure")),
+            Row::Custom {
+                widget: Widget::Equalizer,
+                controls: &["exposure"],
+            },
+            Row::Choice {
+                control: "mode",
+                style: ChoiceStyle::List,
+                end: &[],
+            },
+        ],
+    }];
+    assert_eq!(with(TWO, &["bands"], MENU).check(), Ok(()));
+    // The tab with no graph, a tab that is not there, one named twice, a graph whose slider
+    // is on another tab, and a tool with no tab strip.
+    for (tabs, show_as, tab) in [
+        (TWO, &["other"][..], "other"),
+        (TWO, &["missing"], "missing"),
+        (TWO, &["bands", "bands"], "bands"),
+        (GRAPH_ON_ANOTHER_TAB, &["graph"], "graph"),
+        (ONE, &["bands"], "bands"),
+    ] {
+        assert_eq!(
+            with(tabs, show_as, &[]).check(),
+            Err(DefinitionError::ShowAs(tab)),
+            "{show_as:?}"
+        );
+    }
+    // Its menu names the action only where a tab offers it.
+    assert_eq!(
+        with(TWO, &[], MENU).check(),
+        Err(DefinitionError::UnknownMenuAction(SHOW_AS_SLIDERS))
+    );
 }
 
 #[test]
@@ -2141,6 +2270,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         adjust: &[],
         followed: &[],
         follows_actions: &[],
+        show_as: &[],
         controls,
         preset_rows: &[],
         views: &[],

@@ -488,6 +488,17 @@ of = "boolean"
 default = {}
 applies = "at-once"
 
+# Each tool's tabs shown as sliders (true) or as their second view, a graph (false), by
+# tool, the same for every photo; the others show sliders (decision 137; docs/gui.md,
+# Show as). Never part of the edit.
+[edit.show_as_sliders]
+owner = "app"
+kind = "table"
+by = "tools"
+of = "boolean"
+default = {}
+applies = "at-once"
+
 # The collapsible groups the user opened or closed, by tool and group, the same for
 # every photo; the others start closed (decision 29), but Collections' Folders and Export's
 # Global options, open (decision 90).

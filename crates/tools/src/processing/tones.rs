@@ -93,6 +93,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
 };
 
 /// Every parameter of `tones`, each with its control: none is fixed.

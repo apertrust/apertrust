@@ -655,6 +655,9 @@ struct Shell {
     cursors: shell::CursorsView,
     /// The collapsible groups the user opened or closed, by tool and group.
     groups: BTreeMap<String, BTreeMap<String, bool>>,
+    /// Whether each tool's tabs show as sliders or as their second view, by tool
+    /// (`docs/gui.md`, Show as); a tool not listed shows sliders.
+    show_as_sliders: BTreeMap<String, bool>,
     /// What the Scopes section shows, as the user left it.
     scopes: ScopeView,
     /// How the Browser shows the folder: its sort and its thumbnails' size.
@@ -790,6 +793,7 @@ impl Shell {
             keymap,
             cursors: shell::CursorsView::default(),
             groups: settings.edit.groups.clone(),
+            show_as_sliders: settings.edit.show_as_sliders.clone(),
             scopes: settings.scopes,
             browser: settings.browser,
             grid: shell::GridView::default(),

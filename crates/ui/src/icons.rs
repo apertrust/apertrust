@@ -178,6 +178,8 @@ pub enum Icon {
     Portrait,
     /// Two crossing corners: Crop's cursor and its photo mode's button (decision 124).
     Crop,
+    /// A graph of values, a line over its axes: the second view of Show as (`ShowAs`).
+    Graph,
     /// A swatch book: the mark of each style applied to the active photo, in the Styles
     /// tool.
     SwatchBook,
@@ -286,7 +288,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 139] = [
+    pub const ALL: [Icon; 140] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -360,6 +362,7 @@ impl Icon {
         Icon::Portrait,
         Icon::Crop,
         Icon::SwatchBook,
+        Icon::Graph,
         Icon::Photos,
         Icon::Sliders,
         Icon::Adjust,
@@ -606,6 +609,7 @@ impl Icon {
             Icon::SwatchBook => derived!("swatch-book", "swatch-book", 12.0),
             Icon::Photos => derived!("photos", "images", 22.0),
             Icon::Sliders => derived!("sliders", "sliders-horizontal", 22.0),
+            Icon::Graph => derived!("graph", "chart-spline", 14.0),
             Icon::Adjust => derived!("adjust", "settings-2", 22.0),
             Icon::Detail => derived!("detail", "focus", 22.0),
             Icon::Compass => derived!("compass", "drafting-compass", 22.0),

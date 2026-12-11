@@ -532,6 +532,7 @@ fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
                         },
                         panels,
                         &groups,
+                        apertrust_ui::components::ShownAs::Sliders,
                         true,
                         None,
                         &Pickers::NONE,

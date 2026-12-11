@@ -56,6 +56,7 @@ pub(crate) fn everything() -> State {
         waiting: false,
         editable: true,
         tool_actions: u64::MAX,
+        shown_as_sliders: 0,
         // Every declared action's own fact holding, but Reset Toolbar's: no list kept to
         // take out.
         can: (ACTIONS.iter().map(|action| action.id))

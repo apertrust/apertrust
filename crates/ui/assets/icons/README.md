@@ -67,6 +67,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `metadata`, `kind` | Lucide's `tag` |
 | `works-on` | Lucide's `sun` |
 | `measures` | Lucide's `chart-column` |
+| `graph` | Lucide's `chart-spline`: Show as's second view, a graph |
 | `input` | Lucide's `arrow-right-to-line` |
 | `process` | Lucide's `circle-dot` |
 | `output` | Lucide's `arrow-right-from-line` |

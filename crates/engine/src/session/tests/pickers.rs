@@ -1100,6 +1100,7 @@ static SPOT: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
     controls: &[Control {
         id: "red",
         kind: ControlKind::Number {
@@ -1635,6 +1636,7 @@ static CONFIGURED: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
     controls: &[
         Control {
             id: "level",
@@ -3471,6 +3473,7 @@ static SWITCHED: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
     controls: &[Control {
         id: "level",
         kind: ControlKind::Number {

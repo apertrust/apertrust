@@ -4973,14 +4973,14 @@ Each tool is darktable's page as darktable has it, with no Advanced controls tog
 
 #### Show as
 
-Planned (decision 137), its first user the Tone equalizer's Tones tab, then the colour equalizer's three tabs and Colour balance's Colour grading. A tab that draws the same stored values two ways, as rows of sliders or as a view of the tool's own, a graph or colour wheels (decision 31), offers one switch between them.
+Built (decision 137), its first user the Tone equalizer's Tones tab, then the colour equalizer's three tabs and Colour balance's Colour grading, planned. A tab that draws the same stored values two ways, as rows of sliders or as a view of the tool's own, a graph or colour wheels (decision 31), offers one switch between them.
 
-- **One component** at the right end of the tab strip, two small icon buttons, Sliders and the second view, which the tool names, Graph or Wheels, its icon and name following. The tab strip's line stops before it. The tool header is unchanged.
-- **The tool declares it,** never draws it: its definition says which tab has two views and which view it opens in. The sliders view is the controls' rows, the second view one custom row naming the same controls (the colour wheels with the selected wheel's rows below them), and `ProcessingDefinition::check` proves each control shown in each view.
+- **One component** (`ShowAs`, `crates/ui/src/components/show_as.rs`) at the right end of the tab strip, two small icon buttons, Sliders and the second view, Graph (`Icon::Graph`, Lucide's `chart-spline`), the one shown lit in the accent colour with no plate. The tab strip's line stops before it (`Section::show_as`, reported as `SectionOutput::show_as`). The tool header is unchanged. Wheels, for the colour tools, come with them.
+- **The tool declares it,** never draws it: `ProcessingDefinition::show_as` lists the tabs, by id, that have two views; Sliders is the view a tool opens in. The sliders view is the tab's slider rows, the second view its one band graph row (`Widget::Equalizer`, `Widget::HueCurve`) over the same controls, and every other row of the tab shows in both. `ProcessingDefinition::check` proves the tab has a strip beside it, one graph row, and a slider on the tab for every control the graph names. The page draws one of them: `Rows::hidden` leaves out the graph row in the sliders view and the sliders it names in the graph view, so "N set" counts what is shown.
 - **On every tab of the tool.** On a tab with one view, as the Tone equalizer's Zones, it stays in place, disabled, still showing the other tab's view, its tooltip "This tab has one view", so it does not jump when the tab changes.
-- **In the tool's ⋯** as a checked item, Show as Sliders, the action `tool-<tool>-show_as_sliders`, so the keyboard reaches it (decision 98).
-- **A view preference,** kept per tool in the settings, never in the edit: no history step, and presets and Copy and Paste Settings ignore it.
-- **Screen readers** hear a radio group named Show as, with Sliders and the tool's second view, and on a one-view tab its reason with it disabled.
+- **In the tool's ⋯** as a checked item, Show as Sliders, the action `tool-<tool>-show_as_sliders` (`Intent::ShowAs`, made for each tool whose definition lists a tab, reserved among its action ids), so the keyboard reaches it (decision 98). It runs while a photo is shown, on a photo open for viewing only too: a view, never an edit. A tool names it in `ToolDefinition::menus`.
+- **A view preference,** kept per tool in the settings, `edit.show_as_sliders` (true: sliders, the default; false: the second view), never in the edit: no history step, and presets and Copy and Paste Settings ignore it.
+- **Screen readers** hear a radio group named Show as, with Sliders and the tool's second view, each a radio button, and on a one-view tab its reason with it disabled.
 
 ### The rows
 

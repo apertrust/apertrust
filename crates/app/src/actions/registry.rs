@@ -91,6 +91,11 @@ impl Action {
             | Intent::ShowHiddenTools
             | Intent::Guides
             | Intent::Clipping(_) => Some(state.checked.contains(self.id)),
+            Intent::ShowAs(tool) => Some(
+                show_as_tools()
+                    .position(|shown| shown == tool)
+                    .is_some_and(|at| state.shown_as_sliders & (1 << at) != 0),
+            ),
             Intent::Browser => Some(state.browser.shown),
             Intent::BrowserGrid => Some(state.grid),
             // A bottom sheet is always shown, hidden or not before.
@@ -2207,6 +2212,7 @@ impl Registry {
         }
         let made = (tool_actions().into_iter())
             .chain(enable_actions())
+            .chain(show_as_actions())
             .chain(cursor_actions())
             .chain(crate::workspaces::builtin_ids().map(made_for));
         for action in made {
@@ -2448,6 +2454,36 @@ fn enable_actions() -> Vec<Action> {
                 available: tool_action_available,
                 emits: Emit::Intent(Intent::Enable(definition.tool.id)),
             }
+        })
+        .collect()
+}
+
+/// The tools with a tab that shows as sliders or as a graph, in the tools' order
+/// ([`ProcessingDefinition::show_as`]): a tool's place here is its bit in
+/// [`State::shown_as_sliders`].
+pub fn show_as_tools() -> impl Iterator<Item = &'static str> {
+    (apertrust_tools::TOOLS.iter())
+        .map(|tool| tool.definition())
+        .filter(|definition| !definition.show_as.is_empty())
+        .map(|definition| definition.tool.id)
+}
+
+/// The actions showing each tool with such a tab as sliders, `tool-<tool>-show_as_sliders`,
+/// made once as the app starts ([`show_as_tools`]): checked while its tabs show as sliders,
+/// run, they show the other view, as its switch does ([`Intent::ShowAs`]). Its words are one
+/// message for every tool, "Show as Sliders", no default keys, in the view's scope, while a
+/// photo is shown and no modal dialog is open: a view, which a photo open for viewing only
+/// has too.
+fn show_as_actions() -> Vec<Action> {
+    show_as_tools()
+        .map(|tool| Action {
+            id: tool_action(tool, apertrust_tools::SHOW_AS_SLIDERS),
+            message: "show-as-sliders",
+            keys: Cow::Borrowed(&[]),
+            scope: Scope::View(View::Edit),
+            trigger: Trigger::Press,
+            available: cursor_available,
+            emits: Emit::Intent(Intent::ShowAs(tool)),
         })
         .collect()
 }

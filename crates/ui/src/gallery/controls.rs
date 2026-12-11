@@ -25,8 +25,8 @@ use crate::Icon;
 use crate::components::{
     ActionRow, Button, ButtonState, Checkbox, Choice, ChoiceAction, ChoiceStyle, CollapsibleGroup,
     CurvePoint, EndItem, IconButton, Mark, PlainGroup, Quad, ReadoutRow, Rocker, RockerForm,
-    Section, SectionAction, Segmented, SliderAction, SliderCurve, SliderRow, Slot, Swatch,
-    SwatchFill, Swatches, Switch, ToggleRow, ToolButton, Track,
+    Section, SectionAction, Segmented, ShowAs, ShownAs, SliderAction, SliderCurve, SliderRow, Slot,
+    Swatch, SwatchFill, Swatches, Switch, ToggleRow, ToolButton, Track,
 };
 use crate::popup::{Entry, Item};
 use crate::theme::Theme;
@@ -665,6 +665,17 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         .full_width()
         .disabled_options(&automatic)
         .show(ui);
+    // The Show as switch at a tab strip's end, live, then drawn disabled on a tab with one
+    // view, still showing the view the other tab chose.
+    let column = t.sizes.tools_panel - 2.0 * t.spacing.l;
+    let (strip, _) = ui.allocate_exact_size(vec2(column, t.sizes.row), Sense::hover());
+    if let Some(shown) = ShowAs::new(demo.controls.shown_as).show(ui, strip) {
+        demo.controls.shown_as = shown;
+    }
+    let (strip, _) = ui.allocate_exact_size(vec2(column, t.sizes.row), Sense::hover());
+    ShowAs::new(demo.controls.shown_as)
+        .enabled(false)
+        .show(ui, strip);
     // A boolean's row, live with the photo's value after its label, and disabled off and
     // on, as on a photo that records no camera bias.
     if let Some(on) = ToggleRow::new("Use camera bias", demo.controls.camera_bias)
@@ -1018,6 +1029,8 @@ pub(super) struct ControlsDemo {
     tool: usize,
     /// Exposure's Mode switch, pasted as Automatic onto an image that is not a raw.
     exposure_mode: usize,
+    /// The Show as switch's view.
+    shown_as: ShownAs,
     camera_bias: bool,
     /// The collapsible groups ([`GROUPS`]): which are open, and their sliders' values,
     /// two to a group.
@@ -1059,6 +1072,7 @@ impl Default for ControlsDemo {
             aspect_portrait: false,
             tool: 0,
             exposure_mode: 1,
+            shown_as: ShownAs::Sliders,
             camera_bias: true,
             groups: [false, false, true],
             group_sliders: vec![

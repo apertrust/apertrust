@@ -302,6 +302,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
                     },
                     &panels,
                     &groups,
+                    apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
                     &tool_panel::picker_rows::Pickers::NONE,
@@ -340,6 +341,28 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
     assert!(shell.group_open("sample", "midtones"));
     assert!(!shell.group_open("sample", "grain"));
     assert!(!shell.group_open("exposure", "midtones"));
+}
+
+#[test]
+fn a_tool_s_tabs_shown_as_a_graph_are_kept_in_settings_and_read_back() {
+    use apertrust_ui::components::ShownAs;
+    let ctx = egui::Context::default();
+    let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+    // Sliders until the person chooses the other view, which is kept for the tool alone.
+    assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Sliders);
+    assert!(shell.to_settings(&ctx).edit.show_as_sliders.is_empty());
+    shell.toggle_shown_as("tone_equalizer");
+    assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Graph);
+    let kept = shell.to_settings(&ctx);
+    assert_eq!(
+        kept.edit.show_as_sliders,
+        BTreeMap::from([("tone_equalizer".to_owned(), false)])
+    );
+    let mut shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Nix);
+    assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Graph);
+    assert_eq!(shell.shown_as("colour_equalizer"), ShownAs::Sliders);
+    shell.toggle_shown_as("tone_equalizer");
+    assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Sliders);
 }
 
 #[test]

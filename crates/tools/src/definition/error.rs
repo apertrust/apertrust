@@ -131,6 +131,13 @@ pub enum DefinitionError {
     /// action end item may take it.
     #[error("{0} is reserved for the tool's tabs")]
     ReservedAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A tab named for Show as that cannot show two views: it has no band graph row, or
+    /// more than one, or a control of the graph has no slider on the tab, or the tool has
+    /// no tab strip.
+    #[error(
+        "the tab {0} cannot offer Show as: it needs a tab strip, one band graph row, and a slider on the tab for each control the graph names"
+    )]
+    ShowAs(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the action {0} is called as a control is; one availability rule takes either's id")]
     ActionIsControl(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(

@@ -171,6 +171,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
 };
 
 static OWNS: [Owned; 1] = [Owned::new(FLIP, ORIENTATION)];

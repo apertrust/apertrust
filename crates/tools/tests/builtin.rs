@@ -972,6 +972,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
     controls: &[
         Control {
             id: "tone",
