@@ -18,30 +18,35 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Colour calibration (`docs/tools/colour-calibration.md`): darktable's color
-//! calibration as its page has it, every tab, the CAT tab first (decision 27).
+//! calibration over two tabs, Adaptation and Mixer (decision 27).
 //!
-//! - **CAT:** the adaptation, unavailable while the illuminant is as shot in camera or
-//!   from White balance, which force CAT16 (decision 30), then, unless it is none, the
-//!   illuminant and what its type
-//!   reads, as darktable's `_update_illuminants` shows them: an F or an LED source, a
-//!   temperature, or a custom light's hue and chroma, a lossless view of its `x` and `y`
-//!   ([`hue_chroma`]); then gamut compression, Clip negative RGB from gamut, and the area
-//!   colour mapping, darktable's settings for its picker, which no edit stores
-//!   ([`crate::settings`]). Choosing an illuminant, a source or a temperature writes the
-//!   light's `x`, `y` and temperature, and editing hue or chroma its temperature, as
-//!   darktable's `gui_changed` and `_illum_xy_callback` do ([`ProcessingTool::follow`]).
-//! - **The readout row,** first under the adaptation: the light's correlated colour
-//!   temperature with what models it, its colour, and the picker
+//! - **Adaptation,** darktable's CAT tab: unless the adaptation is none, the illuminant,
+//!   the readout row and what the illuminant's type reads, as darktable's
+//!   `_update_illuminants` shows them: an F or an LED source, a temperature, or a custom
+//!   light's hue and chroma, a lossless view of its `x` and `y` ([`hue_chroma`]); then the
+//!   adaptation, unavailable while the illuminant is as shot in camera or from White
+//!   balance, which force CAT16 (decision 30); then gamut compression, Clip negative RGB
+//!   from gamut, and the area colour mapping,
+//!   darktable's settings for its picker, which no edit stores ([`crate::settings`]).
+//!   Choosing an illuminant, a source or a temperature writes the light's `x`, `y` and
+//!   temperature, and editing hue or chroma its temperature, as darktable's `gui_changed`
+//!   and `_illum_xy_callback` do ([`ProcessingTool::follow`]).
+//! - **The readout row,** under Light: the light's colour, its correlated colour
+//!   temperature with what models it, and the picker
 //!   ([`ProcessingTool::readout`]). In correction mode a pick sets the custom illuminant
 //!   that maps the area to the target; in measure mode it hands back the target the area
 //!   renders at, darktable's `_auto_set_illuminant` ([`ProcessingTool::pick`]).
-//! - **R, G and B:** the mixer's output rows, each from Input R, G and B, −2 to 2, the
-//!   identity by default, and Normalise channels, which divides the row by its sum.
-//! - **Colourfulness, Brightness and Grey:** the same per input channel, 0 by default:
-//!   colourfulness moves colours away from grey or towards it, brightness scales each
+//! - **Mixer,** darktable's R, G, B, Colourfulness, Brightness and Grey tabs as six
+//!   collapsible groups, closed at first.
+//! - **Red, Green and Blue:** the mixer's output rows, each From red, From green and From
+//!   blue (darktable's Input R, G and B), −2 to 2, the identity by default, and Balanced
+//!   (darktable's Normalise channels), which divides the row by its sum.
+//! - **Colourfulness, Brightness and Black & white:** the same per input channel, 0 by
+//!   default: colourfulness moves colours away from grey or towards it, brightness scales each
 //!   pixel by its channels' weights, and any grey weight off 0 makes the photo grey.
-//! - **Calibrate with a colour checker,** under every tab: darktable's settings for its
-//!   colour checker, which no edit stores, drawn disabled until the colour checker is built.
+//! - **Calibrate with a colour checker,** last on the Adaptation tab: darktable's settings
+//!   for its colour checker, which no edit stores, drawn disabled until the colour checker
+//!   is built.
 //!
 //! Each control is its darktable parameter as it is, so the tool has no transfer
 //! function. It drives `channelmixerrgb`, which every colour raw runs (decision 27), and
@@ -75,7 +80,7 @@ pub struct ColourCalibration;
 /// The operation it drives.
 const CHANNEL_MIXER: &str = "channelmixerrgb";
 
-/// Each of the CAT tab's controls and the `channelmixerrgb` parameter it sets, in
+/// Each of the Adaptation tab's controls and the `channelmixerrgb` parameter it sets, in
 /// `gui_init`'s order. `x` and `y`, the stored light, have no rows of their own: hue and
 /// chroma show them.
 pub const CAT: [(&str, &str); 9] = [
@@ -138,8 +143,19 @@ const FIXED: [&str; 10] = [
 /// The lossless view of a custom light: its hue and chroma.
 pub const HUE_CHROMA: &str = "hue_chroma";
 
-/// darktable's adaptations (`dt_adaptation_t`), by their values.
-pub const ADAPTATIONS: [&str; 5] = ["classic", "best", "original", "simple", "none"];
+/// darktable's adaptations (`dt_adaptation_t`) as the page lists them, the wireframe's
+/// order: Best (CAT16), the default, first, then darktable's.
+pub const ADAPTATIONS: [&str; 5] = ["best", "classic", "original", "simple", "none"];
+
+/// Each of [`ADAPTATIONS`] as darktable's `dt_adaptation_t`, the operation's choice by its
+/// value.
+pub const ADAPTATION_VALUES: [Adaptation; 5] = [
+    Adaptation::Cat16,
+    Adaptation::LinearBradford,
+    Adaptation::FullBradford,
+    Adaptation::Xyz,
+    Adaptation::Rgb,
+];
 
 /// Every adaptation but none, with which darktable hides the illuminant and everything
 /// that describes it (`_update_illuminants`).
@@ -208,14 +224,14 @@ const fn normalise(id: &'static str) -> Control {
     Control::flag(id, false)
 }
 
-/// The controls, the CAT tab's then the mixer's. The CAT tab's defaults are darktable's
-/// before it looks at the image, daylight at 5003 K under CAT16; a photo's are the
-/// operation's for it ([`as_shot`]). The ranges are the operation's, darktable's but for
+/// The controls, the Adaptation tab's then the mixer's. The Adaptation tab's defaults are
+/// darktable's before it looks at the image, daylight at 5003 K under CAT16; a photo's are
+/// the operation's for it ([`as_shot`]). The ranges are the operation's, darktable's but for
 /// `x` and `y`, which darktable leaves unbounded and the operation bounds at the reach of
 /// darktable's hue and chroma (decision 27). The steps are darktable's sliders'; `x` and
 /// `y`, which no row shows, step by a ten-thousandth.
 static CONTROLS: [Control; 33] = [
-    choice("method", &ADAPTATIONS, 1),
+    choice("method", &ADAPTATIONS, 0),
     choice("light", &ILLUMINANTS, 2),
     choice("fluorescent_type", &FLUORESCENT, 2),
     choice("led_type", &LED, 4),
@@ -289,7 +305,7 @@ const fn list(control: &'static str) -> Row {
     }
 }
 
-/// darktable's area colour mapping, under the CAT tab, as its `gui_init` lays it out
+/// darktable's area colour mapping, under the Adaptation tab, as its `gui_init` lays it out
 /// (`channelmixerrgb.c:4606-4614`): what its picker does with the area picked, whether the
 /// target allows for the channel mixing, the input's and the target's patches, and the
 /// target's lightness, hue and chroma, darktable's settings
@@ -383,7 +399,7 @@ const TARGET_CHROMA: &str = "target_chroma";
 /// The target at its defaults, darktable's: L 50, C 0, h 0°, a middle grey.
 const TARGET_GREY: [f32; 3] = [50.0, 0.0, 0.0];
 
-/// darktable's picker on the CAT tab (`dt_color_picker_new(self, DT_COLOR_PICKER_AREA,
+/// darktable's picker on the Adaptation tab (`dt_color_picker_new(self, DT_COLOR_PICKER_AREA,
 /// NULL)`, `channelmixerrgb.c:4486`): an area of the operation's input, working RGB, whose
 /// pick sets the custom illuminant that maps it to the target in correction mode, writing
 /// the light and its temperature, and in measure mode writes nothing.
@@ -423,8 +439,9 @@ const CURSOR: ToolCursor = ToolCursor {
 };
 
 /// darktable's readout row, `hbox(approx_cct, expand(illum_color), color_picker)`
-/// (`channelmixerrgb.c:4472-4491`): the light's correlated colour temperature and what
-/// models it, `_update_approx_cct`, its colour, `_illuminant_color_draw`, and the picker.
+/// (`channelmixerrgb.c:4472-4491`), as the wireframe draws it: the light's colour,
+/// `_illuminant_color_draw`, a square before its correlated colour temperature and what
+/// models it, `_update_approx_cct`, and the picker.
 const READOUT: Row = Row::Line {
     start: LineStart::None,
     end: &[End::Picker(PICKER.id)],
@@ -441,22 +458,22 @@ const READOUT: Row = Row::Line {
 const CCT: &str = "cct";
 const CCT_TEXTS: [&str; 4] = ["daylight", "black_body", "invalid", "undefined"];
 
-/// The CAT tab, as darktable's `gui_init` builds it and `_update_illuminants` shows it:
-/// the adaptation; with any but none, the illuminant, then the F source for F, the LED
-/// source for LED, the temperature, its track over 3000 to 7000 K, for daylight and
-/// Planckian, and hue and chroma, chroma's track over 0 to 100 %, for custom; then gamut
-/// compression, its track over 0 to 4, clipping and the area colour mapping. A hue has no
-/// direction, so its track has no fill, as darktable's `illum_x` has none. The readout row,
-/// the CCT, the illuminant's colour and the picker, comes first among the rows the
-/// adaptation shows, as darktable's `_update_illuminants` hides all three with none.
-static CAT_TAB: [Row; 5] = [
-    list("method"),
+/// The Adaptation tab, as the wireframe orders it over darktable's `gui_init` and
+/// `_update_illuminants`: with any adaptation but none, the illuminant (Light), the readout
+/// row, then the F source for F, the LED source for LED, the temperature, its track over
+/// 3000 to 7000 K, for daylight and Planckian, and hue and chroma, chroma's track over 0 to
+/// 100 %, for custom; then the adaptation (Method), gamut compression, its track over 0 to
+/// 4, clipping, the area colour mapping and the colour checker. A hue has no direction, so
+/// its track has no fill, as darktable's `illum_x` has none. Light, the readout row (the
+/// illuminant's colour, the CCT and the picker) and the light's rows are hidden with no
+/// adaptation, as darktable's `_update_illuminants` hides them.
+static CAT_TAB: [Row; 6] = [
     Row::When {
         control: "method",
         is: &ADAPTING,
         rows: &[
-            READOUT,
             list("light"),
+            READOUT,
             Row::When {
                 control: "light",
                 is: &["fluorescent"],
@@ -472,6 +489,7 @@ static CAT_TAB: [Row; 5] = [
                 is: &["daylight", "black_body"],
                 rows: &[Row::Slider(
                     Slider::new("temperature")
+                        .track(Track::Temperature)
                         .decimals(0)
                         .soft(3000.0, 7000.0)
                         .mired_steps(),
@@ -481,21 +499,28 @@ static CAT_TAB: [Row; 5] = [
                 control: "light",
                 is: &["custom"],
                 rows: &[
-                    Row::Slider(Slider::new("hue").decimals(1).no_fill()),
-                    Row::Slider(Slider::new("chroma").decimals(1).soft(0.0, 100.0)),
+                    Row::Slider(Slider::new("hue").track(Track::Hue).decimals(1).no_fill()),
+                    Row::Slider(
+                        Slider::new("chroma")
+                            .track(Track::Saturation)
+                            .decimals(1)
+                            .soft(0.0, 100.0),
+                    ),
                 ],
             },
         ],
     },
+    list("method"),
     Row::Slider(Slider::new("gamut_compression").decimals(2).soft(0.0, 4.0)),
     Row::Toggle {
         control: "clip_out_of_range_colours",
         end: &[],
     },
     MAPPING,
+    CHECKER,
 ];
 
-/// A mixer tab's rows, as darktable's notebook page draws them: Input R, G and B, with
+/// A mixer group's rows, as darktable's notebook page draws them: Input R, G and B, with
 /// darktable's three digits and the page's soft range, then Normalise channels.
 const fn page([r, g, b, n]: [&'static str; 4], soft: Option<(f32, f32)>) -> [Row; 4] {
     [
@@ -574,6 +599,26 @@ static GREY: [Row; 4] = page(
     Some((0.0, 1.0)),
 );
 
+/// A mixer group: darktable's notebook page, a collapsible group closed at first.
+const fn mixer_group(id: &'static str, rows: &'static [Row]) -> Row {
+    Row::Group(Group {
+        id,
+        kind: GroupKind::Collapsible,
+        rows,
+    })
+}
+
+/// The Mixer tab: darktable's R, G, B, Colourfulness, Brightness and Grey tabs, in its
+/// order, as six collapsible groups.
+static MIXER: [Row; 6] = [
+    mixer_group("red", &RED),
+    mixer_group("green", &GREEN),
+    mixer_group("blue", &BLUE),
+    mixer_group("colourfulness", &COLOURFULNESS),
+    mixer_group("brightness", &BRIGHTNESS),
+    mixer_group("black_and_white", &GREY),
+];
+
 /// darktable's colour checker charts (`gui_init`), in its order.
 const CHARTS: [&str; 7] = [
     "xrite_24_2000",
@@ -602,7 +647,7 @@ const OPTIMISATIONS: [&str; 8] = [
 /// its darktablerc (`darkroom/modules/channelmixerrgb/colorchecker`, `optimization` and
 /// `safety`), at their defaults there. Its ΔE readout and its Validate, Recompute and Accept
 /// buttons, with the chart's frame on the photo, come with the colour checker.
-static CHECKER: [Row; 1] = [Row::Group(Group {
+const CHECKER: Row = Row::Group(Group {
     id: "calibrate_with_colour_checker",
     kind: GroupKind::Collapsible,
     rows: &[
@@ -647,7 +692,7 @@ static CHECKER: [Row; 1] = [Row::Group(Group {
             end: &[],
         }),
     ],
-})];
+});
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
@@ -658,32 +703,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 rows: &CAT_TAB,
             },
             Tab {
-                id: Some("red"),
-                rows: &RED,
-            },
-            Tab {
-                id: Some("green"),
-                rows: &GREEN,
-            },
-            Tab {
-                id: Some("blue"),
-                rows: &BLUE,
-            },
-            Tab {
-                id: Some("colourfulness"),
-                rows: &COLOURFULNESS,
-            },
-            Tab {
-                id: Some("brightness"),
-                rows: &BRIGHTNESS,
-            },
-            Tab {
-                id: Some("black_and_white"),
-                rows: &GREY,
+                id: Some("mixer"),
+                rows: &MIXER,
             },
         ],
         before: &[],
-        after: &CHECKER,
+        after: &[],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
@@ -722,7 +747,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     follows_actions: &[],
 };
 
-/// Every parameter of `channelmixerrgb`: the CAT tab's, the mixer's, then those with no
+/// Every parameter of `channelmixerrgb`: the Adaptation tab's, the mixer's, then those with no
 /// control ([`FIXED`]).
 static OWNS: [Owned; CAT.len() + PARAMS.len() + FIXED.len()] = owns();
 
@@ -749,7 +774,7 @@ impl ProcessingTool for ColourCalibration {
         &DEFINITION
     }
 
-    /// The definition's, but the CAT tab's light and adaptation are the photo's: As shot.
+    /// The definition's, but the Adaptation tab's light and adaptation are the photo's: As shot.
     fn defaults(&self, image: &ImageContext) -> Controls {
         let mut defaults = DEFINITION.defaults();
         let shot = as_shot(image);
@@ -800,8 +825,8 @@ impl ProcessingTool for ColourCalibration {
         control != "method" || !forces_cat16(values)
     }
 
-    /// Each control off its default as its parameter, the value as it is, an illuminant by
-    /// its darktable value: the operation already runs, so nothing else is needed, and
+    /// Each control off its default as its parameter, the value as it is, an illuminant and
+    /// an adaptation by their darktable values: the operation already runs, so nothing else is needed, and
     /// nothing at all at the defaults.
     fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
         CAT.into_iter()
@@ -813,6 +838,10 @@ impl ProcessingTool for ColourCalibration {
                     ControlValue::Choice(index) if control == "light" => {
                         let illuminant = ILLUMINANT_VALUES.get(*index as usize)?;
                         Value::Choice(illuminant.to_darktable() as u32)
+                    }
+                    ControlValue::Choice(index) if control == "method" => {
+                        let adaptation = ADAPTATION_VALUES.get(*index as usize)?;
+                        Value::Choice(adaptation.to_darktable() as u32)
                     }
                     ControlValue::Choice(index) => Value::Choice(*index),
                     ControlValue::Points(_) => return None,
@@ -1013,7 +1042,7 @@ impl ProcessingTool for ColourCalibration {
         };
         let target = Target::of(settings);
         let mix = mixer(values);
-        let adaptation = Adaptation::from_darktable(values.choice("method") as i32)?;
+        let adaptation = *ADAPTATION_VALUES.get(values.choice("method") as usize)?;
         let mut writes = Controls::new();
         match target.mode {
             AreaMode::Measure => {
@@ -1184,9 +1213,12 @@ fn lab_of([l, c, h]: [f32; 3]) -> [f32; 3] {
     [l, angle.cos() * c, angle.sin() * c]
 }
 
-/// An adaptation as its control's option, its darktable value.
+/// An adaptation as its control's option.
 fn adaptation(adaptation: Adaptation) -> u32 {
-    adaptation.to_darktable() as u32
+    ADAPTATION_VALUES
+        .iter()
+        .position(|&listed| listed == adaptation)
+        .expect("every adaptation is listed") as u32
 }
 
 /// An illuminant as its control's option. The defaults and the follow writes give only
@@ -1198,7 +1230,7 @@ fn illuminant(illuminant: Illuminant) -> u32 {
         .expect("an illuminant darktable lists") as u32
 }
 
-/// The CAT tab's parameters an unedited photo renders with.
+/// The Adaptation tab's parameters an unedited photo renders with.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct AsShot {
     illuminant: Illuminant,

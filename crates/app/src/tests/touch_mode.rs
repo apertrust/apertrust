@@ -256,7 +256,7 @@ fn settings_open_beside_the_main_window_shows_what_the_view_menu_changes() {
 }
 
 /// Decision 94: in Touch mode a line of pickers leaves its 44-point buttons their room, so
-/// Colour calibration's CAT tab, whose illuminant's swatch fills its line up to its picker,
+/// Colour calibration's Adaptation tab, whose readout line ends in its picker,
 /// is laid inside the Tools panel: nothing past the panel's end, and the Viewer ending
 /// where the panel starts, never over it.
 #[test]

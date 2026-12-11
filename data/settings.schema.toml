@@ -1362,8 +1362,8 @@ type = "apertrust_tools::pick::AreaMode"
 default = "correction"
 applies = "at-once"
 
-# Take channel mixing into account: whether the target allows for the R, G and B tabs'
-# mixing.
+# Take channel mixing into account: whether the target allows for the Mixer's Red, Green
+# and Blue groups' mixing.
 [tools.colour_calibration.channel_mixing]
 owner = "tool:colour_calibration"
 kind = "boolean"

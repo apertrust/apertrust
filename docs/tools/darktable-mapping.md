@@ -290,8 +290,8 @@ Operations: `channelmixerrgb`.
 | Control | darktable parameter | Value |
 | --- | --- | --- |
 | Method (`method`) | `channelmixerrgb.adaptation` | one of: |
-| ↳ Classic (Bradford) (`classic`) | | `linear_bradford` |
 | ↳ Best (CAT16) (`best`) | | `cat16` |
+| ↳ Classic (Bradford) (`classic`) | | `linear_bradford` |
 | ↳ Original (Bradford) (`original`) | | `full_bradford` |
 | ↳ Simple (XYZ) (`simple`) | | `xyz` |
 | ↳ None (`none`) | | `rgb` |

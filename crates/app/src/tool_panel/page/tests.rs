@@ -65,7 +65,13 @@ fn every_collapsible_group_keeps_its_id() {
             ("ashift", "manual_perspective"),
             ("colorequal", "options"),
             ("colour_calibration", "area_colour_mapping"),
+            ("colour_calibration", "black_and_white"),
+            ("colour_calibration", "blue"),
+            ("colour_calibration", "brightness"),
             ("colour_calibration", "calibrate_with_colour_checker"),
+            ("colour_calibration", "colourfulness"),
+            ("colour_calibration", "green"),
+            ("colour_calibration", "red"),
             ("crop", "margins"),
             ("demosaic", "capture_sharpen_controls"),
             ("export", "global"),
@@ -263,7 +269,7 @@ fn a_row_after_every_tab_s_shows_whichever_tab_is_open() {
 #[test]
 fn the_colour_checker_s_settings_are_drawn_disabled_and_set_nothing() {
     let mut harness = panel(&ColourCalibration, untouched(&ColourCalibration));
-    // Tall enough for the CAT tab, its readout row too, with the group under it.
+    // Tall enough for the Adaptation tab, its readout row too, with the group under it.
     harness.set_size(egui::vec2(400.0, 600.0));
     harness.run();
     harness

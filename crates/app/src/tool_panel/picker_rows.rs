@@ -426,9 +426,9 @@ impl<'a> Page<'a> {
 }
 
 /// A line of pickers, darktable's toggle buttons packed in a box: its label at the start,
-/// where it has one, or its readout's text, with its tooltip, and swatch, filling the row
-/// up to the buttons, as the session reports them (`ToolState::readouts`), and the buttons
-/// at the row's end, in order, where its tool draws its pickers.
+/// where it has one, or its readout's swatch, a square, then its text with its tooltip,
+/// filling the row up to the buttons, as the session reports them (`ToolState::readouts`),
+/// and the buttons at the row's end, in order, where its tool draws its pickers.
 pub(super) fn pickers_row(
     ui: &mut egui::Ui,
     page: &Page,
@@ -461,14 +461,13 @@ pub(super) fn pickers_row(
         let width = (count * side + (count - 1.0) * gap).max(0.0);
         let after = if count > 0.0 { gap } else { 0.0 };
         if let Some(shown) = &shown {
-            // The text truncates in what the buttons and the swatch's two quads leave, so
-            // a long language's text never pushes the pickers off the panel.
-            let swatch = if shown.swatch.is_some() {
-                2.0 * t.sizes.field + gap
-            } else {
-                0.0
-            };
-            let room = (ui.available_width() - width - after - swatch).max(0.0);
+            // The light's colour a square before the text, as the wireframe draws it.
+            if let Some((colour, tip)) = &shown.swatch {
+                parts::ColourSwatch::new(*colour, tip).square().show(ui);
+            }
+            // The text truncates in what the swatch has left of the buttons' room, so a
+            // long language's text never pushes the pickers off the panel.
+            let room = (ui.available_width() - width - after).max(0.0);
             ui.scope(|ui| {
                 ui.set_max_width(room);
                 ui.add(
@@ -479,10 +478,6 @@ pub(super) fn pickers_row(
             })
             .inner
             .tip(&shown.promise);
-            if let Some((colour, tip)) = &shown.swatch {
-                let room = ui.available_width() - width - after;
-                parts::ColourSwatch::new(*colour, tip).width(room).show(ui);
-            }
         }
         ui.add_space((ui.available_width() - width).max(0.0));
         for (picker, words) in &buttons {

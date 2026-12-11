@@ -479,7 +479,7 @@ fn photograph_target(target: u32, lightness: f32, on: bool, after_pick: bool, na
     }
 }
 
-/// Colour calibration's CAT tab as a section draws it, its pickers drawn, the area
+/// Colour calibration's Adaptation tab as a section draws it, its pickers drawn, the area
 /// colour mapping open, with the tool settings and picks the app keeps.
 struct Calibrated {
     settings: ToolSettings,
@@ -489,7 +489,7 @@ struct Calibrated {
     adaptation: Option<u32>,
 }
 
-/// The CAT tab in `which` with these tool settings and picks.
+/// The Adaptation tab in `which` with these tool settings and picks.
 fn calibrated(
     picked: Picked,
     which: Builtin,
@@ -596,10 +596,9 @@ fn illuminant_reading(measured: bool) -> apertrust_engine::session::PickerReadin
     }
 }
 
-/// The CAT tab's readout row, darktable's: the CCT the values give, with its tooltip,
-/// the light's colour, and the picker at the row's end; hidden with the adaptation
-/// none, as darktable's
-/// `_update_illuminants` hides all three.
+/// The Adaptation tab's readout row under Light: the light's colour as a square, the CCT the
+/// values give with its tooltip, and the picker at the row's end; hidden with the adaptation
+/// none, as darktable's `_update_illuminants` hides all three.
 #[test]
 fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_picker() {
     let mut harness = calibrated(Picked::default(), Builtin::Dark, ToolSettings::default());
@@ -616,13 +615,18 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
                   This colour will be turned into pure white by the adaptation.";
     let colour = harness.get_by_role_and_label(Role::Image, swatch);
     let picker = harness.get_by_role_and_label(Role::Button, "Light from an area of the photo");
-    // One line: the text, the swatch filling the row, the picker at its end, with the
-    // light under them.
+    // One line: the swatch, a square, then the text, the picker at its end, under Light
+    // and above Method.
     let (cct, colour, picker) = (cct.rect(), colour.rect(), picker.rect());
-    assert!(cct.right() <= colour.left() && colour.right() <= picker.left());
-    assert!(colour.width() >= 2.0 * colour.height(), "{colour:?}");
+    assert!(colour.right() <= cct.left() && cct.right() <= picker.left());
+    assert!(
+        (colour.width() - colour.height()).abs() < 0.01,
+        "{colour:?}"
+    );
     let light = harness.get_by_role_and_label(Role::ComboBox, "Light");
-    assert!(picker.bottom() <= light.rect().top());
+    assert!(light.rect().bottom() <= picker.top());
+    let method = harness.get_by_role_and_label(Role::ComboBox, "Method");
+    assert!(picker.bottom() <= method.rect().top());
     // Its tooltip, darktable's for daylight.
     harness
         .ctx
@@ -724,9 +728,9 @@ fn colour_calibration_s_area_colour_mapping_is_live() {
     }
 }
 
-/// The CAT tab after a pick toward (60, 20, 40°), its title active, in each theme.
+/// The Adaptation tab after a pick toward (60, 20, 40°), its title active, in each theme.
 #[test]
-fn colour_calibration_s_cat_tab_after_a_pick() {
+fn colour_calibration_s_adaptation_tab_after_a_pick() {
     let mut settings = ToolSettings::default();
     settings.set(
         "colour_calibration",

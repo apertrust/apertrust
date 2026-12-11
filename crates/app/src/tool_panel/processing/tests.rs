@@ -331,29 +331,36 @@ fn a_choice_row_s_marker_releases_and_keeps_its_control() {
 fn switching_tabs_shows_the_other_tab_s_rows() {
     let mut harness = panel(&ColourCalibration, untouched(&ColourCalibration));
     harness.run();
+    harness.get_by_role_and_label(Role::ComboBox, "Method");
     assert!(
         harness
-            .query_by_role_and_label(Role::Slider, "Green, from red")
+            .query_by_role_and_label(Role::Button, "Green")
             .is_none()
     );
-    harness.get_by_role_and_label(Role::Tab, "G").click();
+    harness.get_by_role_and_label(Role::Tab, "Mixer").click();
     harness.run();
-    // G is the third of darktable's tabs, after CAT and R.
+    // Mixer is the second of the two tabs, after Adaptation.
     assert_eq!(
         harness.state().changes,
         [Change::Tab {
             tool: "colour_calibration",
-            tab: 2
+            tab: 1
         }]
     );
     harness.run();
     assert!(
         harness
-            .query_by_role_and_label(Role::Slider, "Red, from red")
+            .query_by_role_and_label(Role::ComboBox, "Method")
             .is_none()
     );
-    harness.get_by_role_and_label(Role::Slider, "Green, from red");
-    harness.get_by_role_and_label(Role::Switch, "Green, balanced");
+    harness.get_by_role_and_label(Role::Button, "Green");
+    // Back to Adaptation.
+    harness
+        .get_by_role_and_label(Role::Tab, "Adaptation")
+        .click();
+    harness.run();
+    harness.run();
+    harness.get_by_role_and_label(Role::ComboBox, "Method");
 }
 
 #[test]
@@ -1803,25 +1810,29 @@ fn colour_balance_rgb_draws_darktable_s_three_tabs() {
     );
 }
 
-/// A mixer row's full name: "Red, from red" on the R, G and B tabs, "Colourfulness, red"
-/// on the others.
-fn mixer_row(tab: &str, input: &str) -> String {
-    if ["Red", "Green", "Blue"].contains(&tab) {
-        format!("{tab}, from {input}")
+/// A mixer row's full name: "Red, from red" in the Red, Green and Blue groups,
+/// "Colourfulness, red" in the others.
+fn mixer_row(group: &str, input: &str) -> String {
+    if ["Red", "Green", "Blue"].contains(&group) {
+        format!("{group}, from {input}")
     } else {
-        format!("{tab}, {input}")
+        format!("{group}, {input}")
     }
 }
 
 #[test]
-fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
+fn colour_calibration_draws_its_two_tabs_and_the_colour_checker_on_adaptation_only() {
     let mut harness = panel(&ColourCalibration, untouched(&ColourCalibration));
     harness.run();
     const CHECKER: &str = "Calibrate with a colour checker";
-    // The CAT tab first and open, darktable's page at the definition's defaults,
-    // daylight under CAT16: the adaptation, the illuminant, the temperature daylight
-    // reads, gamut compression, clipping and the area colour mapping, closed.
+    // Two tabs, Adaptation first and open: darktable's CAT page at the definition's
+    // defaults, daylight under CAT16: the method, the light, the temperature daylight
+    // reads, gamut compression, clipping, the area colour mapping, closed, and the colour
+    // checker last.
     assert_eq!(harness.state().panels.tab("colour_calibration"), 0);
+    assert_eq!(harness.query_all_by_role(Role::Tab).count(), 2);
+    harness.get_by_role_and_label(Role::Tab, "Adaptation");
+    harness.get_by_role_and_label(Role::Tab, "Mixer");
     let adaptation = harness.get_by_role_and_label(Role::ComboBox, "Method");
     assert_eq!(
         adaptation.accesskit_node().value().as_deref(),
@@ -1843,58 +1854,78 @@ fn colour_calibration_draws_its_seven_tabs_and_the_colour_checker_under_each() {
     let mapping = harness.get_by_role_and_label(Role::Button, "Area colour mapping");
     assert_eq!(mapping.accesskit_node().data().is_expanded(), Some(false));
     harness.get_by_role_and_label(Role::Button, CHECKER);
-    let tabs = [
-        ("R", "Red"),
-        ("G", "Green"),
-        ("B", "Blue"),
-        ("Colourfulness", "Colourfulness"),
-        ("Brightness", "Brightness"),
-        ("Grey", "Black & white"),
+    // The Mixer tab: darktable's six mixer tabs as groups, in its order, closed at first,
+    // the mixer's rows behind them and the Adaptation's out of sight.
+    harness.get_by_role_and_label(Role::Tab, "Mixer").click();
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state().panels.tab("colour_calibration"), 1);
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ComboBox, "Method")
+            .is_none(),
+        "the Adaptation tab's rows under Mixer"
+    );
+    let groups = [
+        "Red",
+        "Green",
+        "Blue",
+        "Colourfulness",
+        "Brightness",
+        "Black & white",
     ];
-    for (i, (tab, rows)) in tabs.into_iter().enumerate() {
-        let node = harness.get_by_role_and_label(Role::Tab, tab);
-        assert!(!node.accesskit_node().is_disabled(), "{tab}");
-        node.click();
-        harness.run();
-        harness.run();
+    for group in groups {
+        let node = harness.get_by_role_and_label(Role::Button, group);
         assert_eq!(
-            harness.state().panels.tab("colour_calibration"),
-            i + 1,
-            "{tab}"
+            node.accesskit_node().data().is_expanded(),
+            Some(false),
+            "{group}"
         );
-        assert!(
-            harness
-                .query_by_role_and_label(Role::ComboBox, "Method")
-                .is_none(),
-            "the CAT tab's rows under {tab}"
-        );
-        // Its own rows, darktable's page: three inputs, then Balanced.
         for input in ["red", "green", "blue"] {
-            let slider = mixer_row(rows, input);
-            harness.get_by_role_and_label(Role::Slider, &slider);
-        }
-        let balanced = format!("{rows}, balanced");
-        harness.get_by_role_and_label(Role::Switch, &balanced);
-        // Every other tab's rows are out of sight.
-        for (_, other) in tabs.iter().filter(|(_, other)| *other != rows) {
-            let slider = mixer_row(other, "red");
+            let slider = mixer_row(group, input);
             assert!(
                 harness
                     .query_by_role_and_label(Role::Slider, &slider)
                     .is_none(),
-                "{slider} under {tab}"
+                "{slider} while {group} is closed"
             );
         }
-        // The colour checker under it, closed at first, as darktable's section.
-        let group = harness.get_by_role_and_label(Role::Button, CHECKER);
-        assert_eq!(group.accesskit_node().data().is_expanded(), Some(false));
     }
+    // Each opens on its own rows, darktable's page: three inputs, then Balanced, and closes.
+    for group in groups {
+        harness.get_by_role_and_label(Role::Button, group).click();
+        harness.run();
+        harness.run();
+        let node = harness.get_by_role_and_label(Role::Button, group);
+        assert_eq!(
+            node.accesskit_node().data().is_expanded(),
+            Some(true),
+            "{group}"
+        );
+        for input in ["red", "green", "blue"] {
+            let slider = mixer_row(group, input);
+            harness.get_by_role_and_label(Role::Slider, &slider);
+        }
+        harness.get_by_role_and_label(Role::Switch, &format!("{group}, balanced"));
+        // Closed again, so the next one is where it was.
+        harness.get_by_role_and_label(Role::Button, group).click();
+        harness.run();
+        harness.run();
+    }
+    // The colour checker is the Adaptation tab's alone.
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, CHECKER)
+            .is_none(),
+        "the colour checker under Mixer"
+    );
+    // Only a tab chosen and groups opened: no control was written.
     assert!(
         harness
             .state()
             .changes
             .iter()
-            .all(|change| matches!(change, Change::Tab { .. })),
+            .all(|change| matches!(change, Change::Tab { .. } | Change::Group { .. })),
         "{:?}",
         harness.state().changes
     );

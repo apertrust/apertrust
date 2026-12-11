@@ -875,7 +875,7 @@ tool-exposure-cursor-reference = Exposure reference picker
 tool-exposure-cursor-reference-how = Click an area to keep as the reference, or drag one
 
 ## Colour calibration (docs/tools/colour-calibration.md): darktable's color calibration,
-## every tab, the CAT tab first. Its words are darktable's, the adaptation's and the area
+## over two tabs, Adaptation and Mixer. Its words are darktable's, the adaptation's and the area
 ## colour mapping's promises its tooltips; darktable gives its other CAT controls none, so
 ## their promises say what each describes.
 
@@ -883,7 +883,8 @@ tool-colour_calibration-title = Colour calibration
     .search = color calibration|channel mixer|white balance|monochrome
 tool-colour_calibration-description = Sets the colour of the light, mixes the colour channels, or turns the photo black and white as film would. Reach for it to remove a colour cast.
 tool-colour_calibration-enable = Turn { tool-colour_calibration-title } on or off
-tool-colour_calibration-tab-adaptation = CAT
+tool-colour_calibration-tab-adaptation = Adaptation
+tool-colour_calibration-tab-mixer = Mixer
 tool-colour_calibration-control-method-label = Method
 tool-colour_calibration-control-method-full = Method
 tool-colour_calibration-control-method-promise = How the light is adapted to white, and the colour space the tool works in. Best (CAT16, 2016) is more robust and accurate. Classic (Bradford, 1985) is consistent with the ICC v4 toolchain. Original (non-linear Bradford, 1985) can give better results than Classic, but is unreliable. Simple (XYZ) is a simple scaling in XYZ space, not recommended in general. None disables any adaptation and uses the pipeline's working RGB.
@@ -953,7 +954,7 @@ tool-colour_calibration-control-gamut_compression-promise = Pulls back colours t
 tool-colour_calibration-control-clip_out_of_range_colours-label = Clip out-of-range colours
 tool-colour_calibration-control-clip_out_of_range_colours-full = Clip out-of-range colours
 tool-colour_calibration-control-clip_out_of_range_colours-promise = Clips the negative RGB values the adaptation leaves outside the gamut.
-# The readout row, darktable's CCT, the illuminant's colour and its picker, on the CAT tab
+# The readout row, darktable's CCT, the illuminant's colour and its picker, on the Adaptation tab
 # while the adaptation is not none.
 tool-colour_calibration-readout-cct-daylight = ≈ { $value } K (daylight)
 tool-colour_calibration-readout-cct-daylight-promise = Approximated correlated colour temperature. This light can be accurately modelled by a daylight spectrum, so its temperature is relevant and meaningful with Daylight.
@@ -992,12 +993,12 @@ tool-colour_calibration-setting-target_chroma-label = Chroma
 tool-colour_calibration-setting-target_chroma-full = Target chroma
 tool-colour_calibration-setting-target_chroma-promise = The chroma of the desired target colour after mapping.
 
-tool-colour_calibration-tab-red = R
-tool-colour_calibration-tab-green = G
-tool-colour_calibration-tab-blue = B
-tool-colour_calibration-tab-colourfulness = Colourfulness
-tool-colour_calibration-tab-brightness = Brightness
-tool-colour_calibration-tab-black_and_white = Grey
+tool-colour_calibration-collapsible-red = Red
+tool-colour_calibration-collapsible-green = Green
+tool-colour_calibration-collapsible-blue = Blue
+tool-colour_calibration-collapsible-colourfulness = Colourfulness
+tool-colour_calibration-collapsible-brightness = Brightness
+tool-colour_calibration-collapsible-black_and_white = Black & white
 tool-colour_calibration-control-red_from_red-label = From red
 tool-colour_calibration-control-red_from_red-full = Red, from red
 tool-colour_calibration-control-red_from_red-promise = How much of the input's red the output's red takes. 1 = untouched.

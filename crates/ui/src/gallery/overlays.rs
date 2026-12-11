@@ -272,25 +272,25 @@ pub(super) fn pickers(ui: &mut Ui, t: &Theme) {
         )
         .color(t.colors.text_secondary),
     );
-    // Colour calibration's readout row: the CCT, the light's colour filling the row, and
-    // the picker at its end.
+    // Colour calibration's readout row: the light's colour as a square, the CCT, and the
+    // picker at its end.
     ui.push_id("swatch", |ui| {
         ui.horizontal(|ui| {
             ui.set_min_height(t.sizes.panel_line);
-            ui.add(egui::Label::new("CCT: 3200 K (black body)").selectable(false));
-            let gap = ui.spacing().item_spacing.x;
-            let width = ui.available_width() - t.sizes.field - gap;
             let tip = "This is the colour of the scene illuminant before chromatic adaptation.";
             ColourSwatch::new(Color32::from_rgb(255, 190, 120), tip)
-                .width(width)
+                .square()
                 .show(ui);
-            PickerButton::new("Set white balance to detected from area", false).show(ui);
+            ui.add(egui::Label::new("≈ 3200 K (black body)").selectable(false));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                PickerButton::new("Set white balance to detected from area", false).show(ui);
+            });
         });
     });
     ui.label(
         RichText::new(
-            "Colour swatch: a colour the tool computes, at least two quads wide, filling \
-             the row up to its buttons.",
+            "Colour swatch: a colour the tool computes, a square before its text, as \
+             Colour calibration's readout, or a bar at least two quads wide.",
         )
         .color(t.colors.text_secondary),
     );

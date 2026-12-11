@@ -3679,7 +3679,7 @@ fn the_pickers_failing_send_the_step_a_held_one_shot_made() {
     remove(&path);
 }
 
-/// Colour calibration's picker on the CAT tab, with the area colour mapping's settings.
+/// Colour calibration's picker on the Adaptation tab, with the area colour mapping's settings.
 fn on_illuminant(settings: Vec<(&'static str, ControlValue)>) -> Command {
     picker(PhotoModeCommand::On {
         mode: PhotoModeRef::Tool {
