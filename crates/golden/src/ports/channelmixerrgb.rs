@@ -20,7 +20,9 @@
 use anyhow::{Context, Result, bail, ensure};
 use apertrust_color::{Adaptation, Illuminant, WorkingProfile};
 use apertrust_operations::channelmixerrgb;
-use apertrust_plugin::{AppliedWhiteBalance, ImageContext, Value};
+use apertrust_operations::temperature::Temperature;
+use apertrust_plugin::darktable::DarktableParams;
+use apertrust_plugin::{AppliedWhiteBalance, ImageContext, Operation, ParamValues};
 
 use super::{KernelInputs, words};
 use crate::cases::Case;
@@ -215,37 +217,23 @@ fn channelmixerrgb_camera(case: &Case) -> Result<channelmixerrgb::CameraWhite> {
 }
 
 /// What Apertrust's temperature applies to `image` with the parameters of the sidecar's
-/// temperature entry, darktable's `pipe->wb`: version 4's, which the reference release
-/// writes, migrated as darktable's master's `legacy_params` migrates it, or version 5's.
-/// darktable's camera presets, from 5 on, are Apertrust's one `camera`, which applies the
-/// stored coefficients as each does.
+/// temperature entry, darktable's `pipe->wb`, read through the operation's decoder of
+/// darktable's parameters (decision 51): any version darktable stores, migrated as
+/// darktable's master's `legacy_params` migrates it.
 pub fn applied_white_balance(xmp: &str, image: &ImageContext) -> Result<AppliedWhiteBalance> {
-    use apertrust_operations::temperature::{DARKTABLE_PRESETS, from_version_4};
-    let params = module_params(xmp, "temperature")?;
-    let word = words(&params.bytes);
-    let int = |i: usize| i32::from_le_bytes(word[i]);
-    let (preset, late_correction) = match (params.version, params.bytes.len()) {
-        (4, 20) => from_version_4(int(4)),
-        (5, 24) => (int(4), int(5) != 0),
-        (version, size) => bail!("temperature params version {version} of {size} bytes"),
-    };
-    let camera = DARKTABLE_PRESETS.len() - 1;
-    let choice = DARKTABLE_PRESETS
-        .iter()
-        .position(|&value| value == preset)
-        .or((preset > DARKTABLE_PRESETS[camera]).then_some(camera))
-        .with_context(|| format!("no temperature preset {preset}"))?;
-    let temperature =
-        apertrust_operations::operation("temperature").context("no temperature operation")?;
-    let mut values = temperature.defaults(image);
-    for (c, name) in ["red", "green", "blue"].into_iter().enumerate() {
-        values.set(name, Value::Float(f32::from_le_bytes(word[c])));
-    }
-    values.set("preset", Value::Choice(choice as u32));
-    values.set("late_correction", Value::Bool(late_correction));
-    temperature
-        .applied_white_balance(&values, image)
+    Temperature
+        .applied_white_balance(&temperature_values(xmp)?, image)
         .context("temperature applies nothing to the case's image")
+}
+
+/// The schema's values of the sidecar's temperature, read through the operation's
+/// decoder.
+fn temperature_values(xmp: &str) -> Result<ParamValues> {
+    let params = module_params(xmp, "temperature")?;
+    Ok(Temperature.darktable_params(&DarktableParams {
+        version: params.version,
+        bytes: params.bytes,
+    })?)
 }
 
 pub(super) fn channelmixerrgb_prepare(case: &Case) -> Result<channelmixerrgb::Prepared> {
@@ -447,6 +435,49 @@ mod tests {
         assert_eq!([release.x, release.y], apertrust_color::illuminants::D50_XY);
         let daylight = channelmixerrgb::Settings::DEFAULT;
         assert_eq!(for_the_release(&daylight, None), daylight);
+    }
+
+    /// The temperature each From White balance case renders, read through the decoder: its
+    /// red, green and blue, its mode and its late correction.
+    #[test]
+    fn every_from_white_balance_case_reads_its_temperature_as_it_renders() {
+        use apertrust_operations::temperature::{AS_SHOT, PRESETS};
+        let user = PRESETS.iter().position(|&id| id == "user").unwrap() as u32;
+        for (name, rgb, preset, late) in [
+            // Version 4's "as shot to reference", the defaults' coefficients.
+            ("channelmixerrgb-from-wb", None, AS_SHOT, true),
+            (
+                "channelmixerrgb-from-wb-moved",
+                Some([2.3, 1.0, 1.25]),
+                user,
+                true,
+            ),
+            ("channelmixerrgb-from-wb-unprepared", None, AS_SHOT, false),
+        ] {
+            let case = cases::find(name).unwrap();
+            let values = temperature_values(case.xmp).unwrap();
+            assert_eq!(values.choice("preset"), preset, "{name}");
+            assert_eq!(values.flag("late_correction"), late, "{name}");
+            if let Some(rgb) = rgb {
+                let stored = ["red", "green", "blue"].map(|c| values.float(c));
+                assert_eq!(stored, rgb, "{name}");
+            }
+        }
+    }
+
+    /// Every case's sidecar with a temperature entry holds a version the decoder reads,
+    /// whatever the operation under test.
+    #[test]
+    fn every_case_s_temperature_decodes() {
+        let mut decoded = 0;
+        for case in cases::CASES {
+            if module_params(case.xmp, "temperature").is_err() {
+                continue;
+            }
+            temperature_values(case.xmp).unwrap_or_else(|error| panic!("{}: {error}", case.name));
+            decoded += 1;
+        }
+        assert!(decoded > 0);
     }
 
     #[test]

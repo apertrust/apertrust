@@ -51,11 +51,13 @@ Without a camera, the defaults are darktable's for an image that is not a raw: e
 | Version | Change | Migration |
 | --- | --- | --- |
 | 2 | `temp_out` and three coefficients | Version 3 with `various` NaN |
-| 3 | Four coefficients | Version 4 with `preset` unknown (-1) |
+| 3 | Four coefficients | Version 4 with `various` NaN, the stored one dropped, and `preset` unknown (-1) |
 | 4 | Adds `preset` | Version 5: "as shot to reference" (4) becomes `as_shot` with `late_correction` on; every other preset keeps its value with it off, the camera's presets after it (5 on) one lower |
 | 5 | Adds `late_correction`; "as shot to reference" gone | |
 
-Apertrust's schema is version 2 and holds version 5's fields; `from_version_4` restates darktable's migration on its values, which the harness and White balance's version 1 migration follow. Golden sidecars carry version 4. White balance owns every `temperature` parameter, so `--param` and `Command::Set` refuse them and a sidecar's are dropped; an edit's are White balance's values, migrated by its version 1 migration.
+Apertrust's schema is version 2 and holds version 5's fields; `from_version_4` restates darktable's migration on its values, which White balance's version 1 migration follows.
+
+The operation's decoder of darktable's parameters (`src/darktable.rs`, decision 51) reads versions 2 to 4, the reference release's, through this chain, and master's version 5, and refuses version 1, which darktable does not read. Versions 2 and 3 have no mode, so they decode to `unknown` without the late correction; darktable makes their fourth coefficient NaN, even version 3's stored one, and the decoder makes it 1, unused on the sensors ported and no value of the schema. A version 5 mode that is no mode darktable stores, 4 (the header with the camera's name) or below -1, decodes to `user`: darktable applies the stored coefficients as it does user modified's (`_own_coeffs`), and labels it user modified, unless a 4's coefficients match one of the camera's presets. The golden harness reads the From White balance cases' temperature through it (`crates/golden/src/ports/channelmixerrgb.rs`). Golden sidecars carry versions 3 to 5, most of them darktable's integration tests' version 3. White balance owns every `temperature` parameter, so `--param` and `Command::Set` refuse them and a sidecar's are dropped; an edit's are White balance's values, migrated by its version 1 migration.
 
 ## Defaults (`reload_defaults`)
 
@@ -111,6 +113,7 @@ None in the result: `whitebalance_1f` and `whitebalance_1f_xtrans` multiply by `
 
 - **The fourth coefficient** defaults to 1 when the camera records three, and when the defaults come from a preset entry. darktable keeps whatever the decoder reports; from a preset entry it keeps 0 in the defaults and 1 over green in the as-shot coefficients, unused on red, green and blue sensors.
 - **Four-colour and monochrome sensors are not ported.**
+- **darktable's NaN fourth coefficient,** which its migration from versions 2 and 3 writes, decodes as 1 (Parameter versions): no value of the schema is NaN, and the fourth colour is unused on the sensors ported.
 - **The late correction as Settings writes it** (until the page): darktable's `_update_preset` turns it on only coming from Camera reference to As shot or a camera preset, and only while color calibration adapts (`dt_dev_cat_is_active`), and keeps it otherwise; it has a checkbox. White balance has no control for it yet, so As shot and User modified write it on wherever the camera has a colour matrix, as the defaults hold it, color calibration adapting by default (decision 27).
 
 ## Tool binding notes
