@@ -23,7 +23,7 @@
 //! value; its promise is the tooltip.
 //!
 //! The value follows the label a small gap (`spacing.xs`) apart, no brackets, never cut:
-//! "Compensate camera exposure −⅔ EV". The label is cut with … before it, and the words
+//! "Undo exposure compensation −⅔ EV". The label is cut with … before it, and the words
 //! end a group's gap (`spacing.m`) before the switch.
 //!
 //! Without end items the plate is the whole row. With them (decision 107) the boolean and

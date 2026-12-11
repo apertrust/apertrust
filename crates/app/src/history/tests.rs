@@ -705,7 +705,7 @@ fn a_value_reads_as_its_row_writes_it_and_a_tool_this_build_lacks_by_its_name() 
     };
     assert_eq!(
         words(&flag),
-        value("Compensate camera exposure", "On", "Off")
+        value("Undo exposure compensation", "On", "Off")
     );
     let mut kept = number("exposure", 0.7, 0.7);
     assert_eq!(words(&kept), TipRow::Said("Exposure kept".to_owned()));

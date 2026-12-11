@@ -28,14 +28,14 @@
 //!   +18 EV, its default the photo's: +0.7 EV on a colour raw, 0 otherwise (decision 30),
 //!   with its picker; Picker target, what the picker makes of the area, and Lightness
 //!   under it while Lightness is chosen, settings no edit stores ([`crate::settings`]);
-//!   Compensate camera exposure, whether the camera's exposure compensation is undone;
-//!   and Highlight preservation mode, whether the exposure a camera's
+//!   Undo exposure compensation, whether the camera's exposure compensation is undone;
+//!   and Undo highlight protection, whether the exposure a camera's
 //!   highlight-preserving mode held back is given back, on by default. The two camera
 //!   rows are hidden where the photo gives them nothing to do, their labels showing what
 //!   they take off and give back (decision 88).
-//! - **In automatic mode:** Percentile and Target level, labelled Measure at and Place it
+//! - **In automatic mode:** Percentile and Target level, labelled Meter at and Place
 //!   at, and darktable's computed EC, the exposure the operation applies, a computed
-//!   value (`Row::Computed`) labelled This photo (decision 88).
+//!   value (`Row::Computed`) labelled Exposure applied (decision 88).
 //! - **Black level correction,** darktable's offset over the photo's own black.
 //! - **Its picker,** on Exposure's quad: darktable's `_auto_set_exposure`, which sets the
 //!   exposure that maps the area to Picker target's lightness, its tooltip and its hint
@@ -417,7 +417,7 @@ impl ProcessingTool for Exposure {
     }
 
     /// The definition's, but Exposure is the photo's, as the exposure operation's default
-    /// is ([`default_exposure`]), and Compensate camera exposure is off for an image that
+    /// is ([`default_exposure`]), and Undo exposure compensation is off for an image that
     /// is not a raw, as the operation's own default is (`Operation::defaults`).
     fn defaults(&self, image: &ImageContext) -> Controls {
         let mut defaults = DEFINITION.defaults();
@@ -430,8 +430,8 @@ impl ProcessingTool for Exposure {
         &OWNS
     }
 
-    /// Compensate camera exposure does nothing on a photo that records no bias, and
-    /// Highlight preservation mode nothing on one whose camera held no exposure back,
+    /// Undo exposure compensation does nothing on a photo that records no bias, and
+    /// Undo highlight protection nothing on one whose camera held no exposure back,
     /// where darktable hides it (`gui_update`). Neither depends on the tool's values. Mode
     /// stays available everywhere, its options listed per photo ([`Self::options`]), so
     /// an edit pasted onto an image that is not a raw holding automatic can be set back
@@ -459,8 +459,8 @@ impl ProcessingTool for Exposure {
         }
     }
 
-    /// Compensate camera exposure is hidden on a photo that records no bias, and
-    /// Highlight preservation mode on one whose camera held no exposure back, as
+    /// Undo exposure compensation is hidden on a photo that records no bias, and
+    /// Undo highlight protection on one whose camera held no exposure back, as
     /// darktable hides the latter (`gui_update`); the two camera rows are the one
     /// exception to drawing a control that cannot act disabled (decision 88).
     fn visible(&self, control: &str, image: &ImageContext) -> bool {
@@ -539,10 +539,10 @@ impl ProcessingTool for Exposure {
     /// Version 1's Exposure solved for exact stops through the photo's black, so its value
     /// means another exposure on every photo: it moves out of the way and is left out
     /// with a warning, its mark with it, Exposure back at the photo's default. No released
-    /// build wrote it. Black level correction and Compensate camera exposure mean what
+    /// build wrote it. Black level correction and Undo exposure compensation mean what
     /// they meant; Contrast and Pivot, an older version 1's, are left out as before.
     ///
-    /// Before version 3 Highlight preservation mode was not ported and always off, the
+    /// Before version 3 Undo highlight protection was not ported and always off, the
     /// one value an edit could hold; version 3 turns it on by default, as darktable does,
     /// so an older edit gets it off, as it rendered.
     fn migrate(&self, from: u32, mut values: ToolValues) -> ToolValues {
@@ -567,8 +567,8 @@ impl ProcessingTool for Exposure {
     /// or `tools.exposure.lightness` for Lightness.
     ///
     /// - The exposure `−log2(Y / Y_target)`, `Y_target` the grey of the target lightness,
-    ///   plus the camera's bias where Compensate camera exposure is on and less the
-    ///   held-back exposure where Highlight preservation mode is, which the operation takes
+    ///   plus the camera's bias where Undo exposure compensation is on and less the
+    ///   held-back exposure where Undo highlight protection is, which the operation takes
     ///   off and gives back again, so the area renders at the target.
     /// - Nothing is written where it equals Exposure's value, as `_exposure_set_white`
     ///   returns; a black at or above the new white goes 0.01 below it (`:763-779`),
@@ -691,8 +691,8 @@ impl ProcessingTool for Exposure {
     /// (`src/develop/develop.c:3387`), which Exposure's `commit_params` caches
     /// (`src/iop/exposure.c:604-634`), as `effective_exposure` (decision 107): the
     /// exposure shown less what the operation takes off it ([`taken_off`]), the camera's
-    /// bias where Compensate camera exposure is on, the held-back exposure given back where
-    /// Highlight preservation mode is. In Automatic mode too, the stored exposure, as
+    /// bias where Undo exposure compensation is on, the held-back exposure given back where
+    /// Undo highlight protection is. In Automatic mode too, the stored exposure, as
     /// darktable caches it before its automatic exposure is worked out.
     fn publish(&self, id: &str, values: &Controls, image: &ImageContext) -> Option<f32> {
         (id == EFFECTIVE_EXPOSURE).then(|| {
@@ -789,8 +789,8 @@ pub fn highlight_bias(image: &ImageContext) -> f32 {
 }
 
 /// β, what the exposure operation takes off the exposure: the camera's bias where
-/// Compensate camera exposure is on, less the held-back exposure where Highlight
-/// preservation mode is.
+/// Undo exposure compensation is on, less the held-back exposure where Undo highlight
+/// protection is.
 pub fn taken_off(image: &ImageContext, camera: bool, highlights: bool) -> f32 {
     let bias = if camera { camera_bias(image) } else { 0.0 };
     if highlights {

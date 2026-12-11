@@ -271,7 +271,7 @@ fn e3_holds(bench: &mut Bench, moves: &[&[(&str, f32)]]) {
     }
 }
 
-/// E3's moves, on images whose camera held exposure back, so Highlight preservation mode
+/// E3's moves, on images whose camera held exposure back, so Undo highlight protection
 /// off changes the frame.
 const MOVES: [&[(&str, f32)]; 5] = [
     &[("exposure", 1.0)],
@@ -447,7 +447,7 @@ fn e14_exposure_and_black_level_render_the_same_whichever_came_first() {
     e14_holds(("exposure", -1.0), ("camera_bias", 0.0));
 }
 
-// E30 and E31: Black level correction and Compensate camera exposure.
+// E30 and E31: Black level correction and Undo exposure compensation.
 
 #[test]
 fn e30_black_level_sets_black_and_keeps_white() {
@@ -516,7 +516,7 @@ fn e31_use_camera_bias_off_darkens_by_the_bias() {
     );
 }
 
-/// E33: Highlight preservation mode off, on a raw whose camera held 0.5 EV back and one
+/// E33: Undo highlight protection off, on a raw whose camera held 0.5 EV back and one
 /// that held 2 EV, with a bias of −0.67 EV compensated, darkens by what was held back,
 /// one factor for every pixel; on a raw that held none back, nothing changes.
 #[test]
@@ -809,8 +809,8 @@ fn e9_the_golden_case_s_values_bind_to_darktable_s_parameters_bit_for_bit() {
 
 /// A version 1 edit, whose Exposure solved for exact stops: its value is left out with a
 /// warning, its mark with it, so Exposure renders at the photo's default; Black level
-/// correction and Compensate camera exposure keep theirs, and the older Contrast and
-/// Pivot are left out with a warning each, as before. Highlight preservation mode is off,
+/// correction and Undo exposure compensation keep theirs, and the older Contrast and
+/// Pivot are left out with a warning each, as before. Undo highlight protection is off,
 /// as every edit before version 3 rendered.
 #[test]
 fn version_1_s_exposure_is_left_out_and_the_rest_reads() {
@@ -834,7 +834,7 @@ fn version_1_s_exposure_is_left_out_and_the_rest_reads() {
         |xml: &str| sidecar::from_xml(xml, OPERATIONS, TOOLS, apertrust_tools::RETIRED).unwrap();
     let loaded = read(&version_1);
     assert_eq!(loaded.newer, None);
-    // The migration sets Highlight preservation mode, unkept, as no one set it.
+    // The migration sets Undo highlight protection, unkept, as no one set it.
     let mut expected = edit_of(&[
         ("black_level", 0.01),
         ("camera_bias", 0.0),
@@ -872,7 +872,7 @@ fn version_1_s_exposure_is_left_out_and_the_rest_reads() {
     assert_eq!(loaded.edit, saved);
 }
 
-/// A version 2 edit, from before Highlight preservation mode was ported: it was off, the
+/// A version 2 edit, from before Undo highlight protection was ported: it was off, the
 /// one value it could hold, so it reads off and renders as it did, with no warning, on a
 /// photo whose camera held exposure back; version 3's default is on.
 #[test]
@@ -1231,8 +1231,8 @@ fn e36_a_pasted_automatic_mode_can_be_set_back_to_manual_and_not_again() {
     assert_eq!(mode(&pasted), Some(ControlValue::Choice(0)));
 }
 
-/// Automatic mode's page in the board's words (decision 88), the tooltips of Measure at and
-/// Place it at starting with darktable's name for their rows; Mode's Automatic saying why an image that is not a raw
+/// Automatic mode's page in the board's words (decision 88), the tooltips of Meter at and
+/// Place at starting with darktable's name for their rows; Mode's Automatic saying why an image that is not a raw
 /// cannot have it; Black level correction warning what it is not for.
 #[test]
 fn automatic_mode_s_page_has_the_board_s_words() {
@@ -1240,8 +1240,8 @@ fn automatic_mode_s_page_has_the_board_s_words() {
     let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
     let text = |id: String| words.text(&id);
     for (control, label, darktable) in [
-        ("deflicker_percentile", "Measure at", "Percentile"),
-        ("deflicker_target_level", "Place it at", "Target level"),
+        ("deflicker_percentile", "Meter at", "Percentile"),
+        ("deflicker_target_level", "Place at", "Target level"),
     ] {
         assert_eq!(text(messages::label("exposure", control)), label);
         assert_eq!(text(messages::full("exposure", control)), label);
@@ -1257,7 +1257,7 @@ fn automatic_mode_s_page_has_the_board_s_words() {
         "Target level: where that point lands, in EV below white"
     );
     let [label, promise] = messages::computed("exposure", "computed_exposure").map(text);
-    assert_eq!(label, "This photo");
+    assert_eq!(label, "Exposure applied");
     assert_eq!(
         promise,
         "The exposure automatic mode computed for this photo from its histogram"
@@ -1277,8 +1277,8 @@ fn automatic_mode_s_page_has_the_board_s_words() {
 }
 
 /// The tool's defaults agree with the exposure operation's for every kind of image:
-/// Compensate camera exposure as the operation's `compensate_exposure_bias`, Highlight
-/// preservation mode as its `compensate_hilite_pres`, and the camera's bias and the
+/// Undo exposure compensation as the operation's `compensate_exposure_bias`, Undo highlight
+/// protection as its `compensate_hilite_pres`, and the camera's bias and the
 /// held-back exposure as the operation itself bounds them.
 #[test]
 fn its_defaults_and_bias_agree_with_the_exposure_operation() {

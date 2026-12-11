@@ -782,7 +782,7 @@ tool-flip-action-flip_vertically-full = Flip vertically
 tool-flip-action-flip_vertically-promise = Mirror the image top to bottom.
 
 ## Exposure (docs/tools/exposure.md): darktable's exposure, its labels and tooltips in
-## British English. The promises of Exposure and Compensate camera exposure are its
+## British English. The promises of Exposure and Undo exposure compensation are its
 ## invariants table's, Black level correction's the redesign's (decision 88).
 
 tool-exposure-title = Exposure
@@ -796,14 +796,14 @@ tool-exposure-control-mode-option-manual = Manual
 tool-exposure-control-mode-option-automatic = Automatic
 # The switch's Automatic, drawn disabled on an image that is not a raw (decision 88).
 tool-exposure-control-mode-option-automatic-unavailable = Automatic needs a raw photo's histogram
-tool-exposure-control-camera_bias-label = Compensate camera exposure
-tool-exposure-control-camera_bias-full = Compensate camera exposure
-tool-exposure-control-camera_bias-promise = Undoes the exposure compensation set on the camera.
+tool-exposure-control-camera_bias-label = Undo exposure compensation
+tool-exposure-control-camera_bias-full = Undo exposure compensation
+tool-exposure-control-camera_bias-promise = Undoes the exposure compensation set on the camera (darktable's Compensate camera exposure).
 # The camera's bias after the label, no brackets; $value is it with its unit, "−⅔ EV".
 tool-exposure-control-camera_bias-label-value = { $value }
-tool-exposure-control-compensate_hilite_pres-label = Highlight preservation mode
-tool-exposure-control-compensate_hilite_pres-full = Highlight preservation mode
-tool-exposure-control-compensate_hilite_pres-promise = Removes the camera's hidden exposure bias in HDR, highlight preservation, dynamic range or HLG tone mode. On an image with a bias, it needs tone mapping, such as sigmoid, to avoid blown-out highlights.
+tool-exposure-control-compensate_hilite_pres-label = Undo highlight protection
+tool-exposure-control-compensate_hilite_pres-full = Undo highlight protection
+tool-exposure-control-compensate_hilite_pres-promise = Removes the camera's hidden exposure bias in HDR, highlight preservation, dynamic range or HLG tone mode (darktable's Highlight preservation mode). On an image with a bias, it needs tone mapping, such as sigmoid, to avoid blown-out highlights.
 # The exposure the camera held back after the label, no brackets; $value is it with its
 # unit, "+1.0 EV".
 tool-exposure-control-compensate_hilite_pres-label-value = { $value }
@@ -812,13 +812,13 @@ tool-exposure-control-exposure-full = Exposure
 tool-exposure-control-exposure-promise = Adjusts the exposure correction.
 # Automatic mode's rows as redesigned (decision 88), the tooltips of the first two starting
 # with darktable's name for them: Percentile and Target level.
-tool-exposure-control-deflicker_percentile-label = Measure at
-tool-exposure-control-deflicker_percentile-full = Measure at
+tool-exposure-control-deflicker_percentile-label = Meter at
+tool-exposure-control-deflicker_percentile-full = Meter at
 tool-exposure-control-deflicker_percentile-promise = Percentile: the point of the raw histogram measured; 50 % is the median
-tool-exposure-control-deflicker_target_level-label = Place it at
-tool-exposure-control-deflicker_target_level-full = Place it at
+tool-exposure-control-deflicker_target_level-label = Place at
+tool-exposure-control-deflicker_target_level-full = Place at
 tool-exposure-control-deflicker_target_level-promise = Target level: where that point lands, in EV below white
-tool-exposure-computed-computed_exposure-label = This photo
+tool-exposure-computed-computed_exposure-label = Exposure applied
 tool-exposure-computed-computed_exposure-promise = The exposure automatic mode computed for this photo from its histogram
 tool-exposure-control-black_level-label = Black level correction
 tool-exposure-control-black_level-full = Black level correction
