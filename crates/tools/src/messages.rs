@@ -24,8 +24,8 @@
 use std::collections::BTreeSet;
 
 use crate::definition::{
-    ControlKind, End, FieldOf, Fields, GroupKind, LineStart, ProcessingDefinition, Reset, Row,
-    SettingRow, Slider, Unit, Word,
+    ControlKind, End, FieldOf, Fields, GroupKind, LineStart, PresetRow, ProcessingDefinition,
+    Reset, Row, SettingRow, Slider, Unit, Word,
 };
 use crate::utility::UtilityDefinition;
 
@@ -135,6 +135,15 @@ pub fn option(tool: &str, control: &str, option: &str) -> String {
 /// A list leaves such an option out, and needs none.
 pub fn option_unavailable(tool: &str, control: &str, option: &str) -> String {
     format!("tool-{tool}-control-{control}-option-{option}-unavailable")
+}
+
+/// What a control's tooltip says while it is drawn disabled, in place of its promise, where
+/// the tool gives one: `tool-<tool>-control-<control>-unavailable`, as White balance's
+/// Prepare for Colour calibration's "Calibration reference needs no preparation." The
+/// definition does not imply it: which controls are unavailable when is the tool's code,
+/// so the tool's tests ask for the ones it gives.
+pub fn control_unavailable(tool: &str, control: &str) -> String {
+    format!("tool-{tool}-control-{control}-unavailable")
 }
 
 /// A slider's label and full name while the photo is turned a quarter after its tool
@@ -503,6 +512,19 @@ pub fn preset_option(tool: &str, preset: &str, option: &str) -> String {
     format!("tool-{tool}-preset-{preset}-option-{option}")
 }
 
+/// A preset row's option's tooltip, for a row whose options have them
+/// ([`crate::PresetLayout::tips`]): `tool-<tool>-preset-<preset>-option-<option>-promise`.
+pub fn preset_option_promise(tool: &str, preset: &str, option: &str) -> String {
+    format!("{}-promise", preset_option(tool, preset, option))
+}
+
+/// The tooltip of every option the photo lists in a preset row whose options have them
+/// ([`crate::PresetLayout::tips`]), `$name` the option's label:
+/// `tool-<tool>-preset-<preset>-listed-promise`.
+pub fn preset_listed_promise(tool: &str, preset: &str) -> String {
+    format!("tool-{tool}-preset-{preset}-listed-promise")
+}
+
 /// A label of an option the photo lists in a preset row, one of the tool's messages
 /// ([`crate::ListedLabel::Message`]): `tool-<tool>-preset-<preset>-listed-<id>`. The tool
 /// gives the ids as it lists the options, so [`of`] cannot name them.
@@ -536,6 +558,29 @@ pub fn unit(unit: Unit) -> String {
 /// the unit where it writes it, so a panel never joins a number and a unit itself.
 pub fn unit_value(unit: Unit) -> String {
     format!("unit-{}-value", unit.id())
+}
+
+/// The messages a preset row implies: its label, full name and promise, each option's
+/// label and, where the row's layout gives tips, its promise, the listed options' promise,
+/// its typed refusals and its Custom.
+fn preset_row_of(tool: &str, row: &PresetRow) -> Vec<String> {
+    let mut ids = preset(tool, row.id).to_vec();
+    ids.extend(row.options.iter().map(|o| preset_option(tool, row.id, o)));
+    if row.layout.tips {
+        ids.extend(
+            row.options
+                .iter()
+                .map(|o| preset_option_promise(tool, row.id, o)),
+        );
+        if row.listed {
+            ids.push(preset_listed_promise(tool, row.id));
+        }
+    }
+    ids.extend(row.typed.iter().map(|r| preset_refusal(tool, row.id, r)));
+    if row.custom {
+        ids.push(preset_custom(tool, row.id));
+    }
+    ids
 }
 
 /// Every message the definition implies, each once: its title, its description, its
@@ -676,12 +721,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         ids.extend([label(tool, id), full(tool, id), promise(tool, id)]);
     }
     for row in definition.preset_rows {
-        ids.extend(preset(tool, row.id));
-        ids.extend(row.options.iter().map(|o| preset_option(tool, row.id, o)));
-        ids.extend(row.typed.iter().map(|r| preset_refusal(tool, row.id, r)));
-        if row.custom {
-            ids.push(preset_custom(tool, row.id));
-        }
+        ids.extend(preset_row_of(tool, row));
     }
     for used in Unit::ALL {
         let units = definition.controls.iter().map(|c| c.unit);

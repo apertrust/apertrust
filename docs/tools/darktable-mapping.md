@@ -209,7 +209,7 @@ Operations: `temperature`.
 | Red (`red`) | `temperature.red` | same value |
 | Green (`green`) | `temperature.green` | same value |
 | Blue (`blue`) | `temperature.blue` | same value |
-| Settings (`light`) | `temperature.preset` | one of: |
+| Light (`light`) | `temperature.preset` | one of: |
 | ↳ As shot (`as_shot`) | | `as_shot` |
 | ↳ Pick an area… (`picked_area`) | | `spot` |
 | ↳ Custom (`custom`) | | `user` |

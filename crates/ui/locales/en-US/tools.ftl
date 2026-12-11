@@ -52,7 +52,9 @@ tool-colorout-control-type-promise = The color profile the image is exported in.
 
 tool-white_balance-control-temperature-promise = The color temperature, in kelvin.
 tool-white_balance-control-tint-promise = The color tint of the light, from green (−) to magenta (+). 0 is neutral.
-tool-white_balance-picker-spot-promise = Pick an area that should be neutral gray
+tool-white_balance-picker-spot-promise = Make an area neutral: drag over something white or gray
+tool-white_balance-preset-light_presets-option-picked_area-promise = Drag over something that should be white or gray.
+tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Color calibration.
 tool-white_balance-control-emerald-promise = What a four-color sensor's emerald photosites are multiplied by.
 tool-white_balance-control-light-option-high_temp_mercury_vapor = High temp. mercury-vapor
 tool-white_balance-control-light-option-sodium_vapor_fluorescent = Sodium-vapor fluorescent
@@ -62,7 +64,7 @@ tool-white_balance-preset-light_presets-listed-sodium_vapor_fluorescent = Sodium
 tool-white_balance-preset-light_presets-listed-high_temp_mercury_vapor_fluorescent = High temp. mercury-vapor fluorescent
 tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Color calibration
 tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Color calibration
-tool-white_balance-control-prepare_for_colour_calibration-promise = Later corrects the white balance to the camera's reference, so Color calibration sets the light.
+tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Color calibration. Leave on; turn off only for coefficients measured on a D65 screen.
 
 ## Rotate and perspective
 
@@ -209,7 +211,7 @@ tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue i
 tool-agx-description = Fits the light the camera caught into what a screen or a print can show, with natural highlights and colors. The default tone mapper, inspired by Blender’s AgX.
 tool-colorin-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
 tool-colorout-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
-tool-white_balance-description = The color of the light the photo was taken in, so white comes out white.
+tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color calibration follows it unless you set the light there.
 tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colors. Usually the first tool to reach for.
 tool-colour_calibration-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
 tool-colorbalancergb-description = Color grading: shifts the color of the shadows, mid-tones and highlights separately, each picked out by a soft mask. Reach for it to give a photo its color mood.

@@ -700,7 +700,7 @@ fn w6_a_coefficient_temperature_or_tint_writes_user_modified() {
     }
 }
 
-/// W6: `preset` set or reset by itself writes the coefficients Settings' option writes, as
+/// W6: `preset` set or reset by itself writes the coefficients Light's option writes, as
 /// darktable's `_preset_tune_callback` does, so the stored coefficients are the ones as
 /// shot and camera reference apply: after each step of each sequence set as the session
 /// sets it, red at 2.1 then as shot first, on each camera with its matrix and without,

@@ -284,7 +284,7 @@ impl<'a> Choice<'a> {
     }
 
     /// A heading in the list before the option `option`, by index, over the options after
-    /// it, as darktable's combobox section: White balance's Settings puts the camera's
+    /// it, as darktable's combobox section: White balance's Light puts the camera's
     /// maker and model over the camera's presets. `text` is shown as given. It is never
     /// chosen, the keys and the pointer skip it, and screen readers read it as a label
     /// ([`popup::Entry::Heading`]). One a row; before a separator's option it follows it.

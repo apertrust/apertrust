@@ -890,6 +890,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
         typed: &[],
         custom: false,
         listed: false,
+        layout: apertrust_tools::PresetLayout::PLAIN,
     }],
     views: &[View {
         id: "scaled",

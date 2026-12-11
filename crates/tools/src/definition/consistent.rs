@@ -629,8 +629,13 @@ impl ProcessingDefinition {
                 .preset_rows
                 .iter()
                 .filter(|preset| {
-                    placed.iter().any(|placed| {
-                        matches!(placed.row, Row::Preset { preset: id, .. } if *id == preset.id)
+                    placed.iter().any(|placed| match placed.row {
+                        // The row's own end item for the picker is its place already, the
+                        // option another door to it.
+                        Row::Preset {
+                            preset: id, end, ..
+                        } => *id == preset.id && !end.iter().any(|e| e.picker() == Some(picker.id)),
+                        _ => false,
                     })
                 })
                 .flat_map(|preset| preset.pickers)
@@ -732,6 +737,15 @@ impl ProcessingDefinition {
             });
         if !pickers_hold {
             return Err(DefinitionError::PresetPickers(preset.id));
+        }
+        // The options its layout names are the row's own, and the listed ones need the
+        // row to list.
+        let layout = preset.layout;
+        let named = [layout.listed_before, layout.separator_before];
+        let layout_holds = named.iter().flatten().all(|o| preset.options.contains(o))
+            && (layout.listed_before.is_none() || preset.listed);
+        if !layout_holds {
+            return Err(DefinitionError::PresetLayout(preset.id));
         }
         Ok(())
     }

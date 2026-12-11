@@ -17,9 +17,9 @@
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
     Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
-    GroupKind, LineStart, Lives, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef,
-    Reset, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track,
-    View, Widget, is_id,
+    GroupKind, LineStart, Lives, ModeEnd, Picker, PresetLayout, PresetRow, ProcessingDefinition,
+    ReadoutDef, Reset, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider, Tab,
+    ToolDefinition, Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -1135,8 +1135,8 @@ fn a_processing_tool_takes_no_fact() {
     );
 }
 
-/// A preset row's option that turns a picker on, as White balance's Settings' from
-/// image area turns `spot` on, is that picker's one place while the row is drawn: an
+/// A preset row's option that turns a picker on, as White balance's Light's
+/// Pick an area… turns `spot` on, is that picker's one place while the row is drawn: an
 /// option of the row, named once, and a picker of the tool.
 #[test]
 fn a_preset_row_s_option_is_a_picker_s_one_place() {
@@ -1161,6 +1161,7 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
                 typed: &[],
                 custom: false,
                 listed: false,
+                layout: PresetLayout::PLAIN,
             }])),
             ..page(with_mode(&all))
         }
@@ -1176,6 +1177,16 @@ fn a_preset_row_s_option_is_a_picker_s_one_place() {
     // Placed both by an option and in a row, or by an option of a row not drawn.
     assert_eq!(with(&[("spot", "level")], &[LOOK, QUAD]), rows(2));
     assert_eq!(with(&[("spot", "level")], &[CONTRAST]), rows(0));
+    // The row's own end item for the picker is its one place, the option a second door:
+    // White balance's Light, with ◎ at its end and Pick an area… in its list.
+    const LOOK_ENDED: Row = Row::Preset {
+        preset: "look",
+        style: ChoiceStyle::List,
+        end: &[End::Picker("level")],
+    };
+    assert_eq!(with(&[("spot", "level")], &[LOOK_ENDED, CONTRAST]), Ok(()));
+    assert_eq!(with(&[], &[LOOK_ENDED, CONTRAST]), Ok(()));
+    assert_eq!(with(&[("spot", "level")], &[LOOK_ENDED, QUAD]), rows(2));
     // The option is the row's, once, and the picker the tool's.
     for turning in [
         &[("sharp", "level")][..],
@@ -1512,6 +1523,7 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
             typed: &[],
             custom: false,
             listed: false,
+            layout: PresetLayout::PLAIN,
         }],
         ..PAGE
     };
@@ -1519,6 +1531,68 @@ fn rows_that_follow_a_setting_hold_no_preset_row() {
         definition.check(),
         Err(DefinitionError::SettingCondition("chart"))
     );
+}
+
+/// A preset row's layout names options of the row, and places the photo's listed options
+/// only where the row lists them: White balance's Light lists the camera's presets before
+/// Custom, with a separator before Calibration reference.
+#[test]
+fn a_preset_row_s_layout_names_its_own_options() {
+    const LOOK: Row = Row::Preset {
+        preset: "look",
+        style: ChoiceStyle::List,
+        end: &[],
+    };
+    const AMOUNT: Row = Row::Slider(Slider::new("amount"));
+    let with = |listed: bool, layout: PresetLayout| {
+        let preset = PresetRow {
+            id: "look",
+            options: &["soft", "crisp"],
+            controls: &["amount"],
+            pickers: &[],
+            follows: false,
+            typed: &[],
+            custom: false,
+            listed,
+            layout,
+        };
+        ProcessingDefinition {
+            tool: ToolDefinition {
+                before: &[LOOK, AMOUNT],
+                ..PAGE.tool
+            },
+            preset_rows: Box::leak(Box::new([preset])),
+            ..PAGE
+        }
+        .check()
+    };
+    let laid = PresetLayout {
+        listed_before: Some("crisp"),
+        separator_before: Some("crisp"),
+        tips: true,
+    };
+    assert_eq!(with(true, laid), Ok(()));
+    // The options are the row's own; the listed ones' place needs the row to list.
+    let refused = Err(DefinitionError::PresetLayout("look"));
+    assert_eq!(with(false, laid), refused);
+    for layout in [
+        PresetLayout {
+            listed_before: Some("sharp"),
+            ..laid
+        },
+        PresetLayout {
+            separator_before: Some("sharp"),
+            ..laid
+        },
+    ] {
+        assert_eq!(with(true, layout), refused);
+    }
+    // A separator alone holds where the row lists none.
+    let apart = PresetLayout {
+        listed_before: None,
+        ..laid
+    };
+    assert_eq!(with(false, apart), Ok(()));
 }
 
 #[test]
@@ -1550,6 +1624,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
             typed: &[],
             custom: false,
             listed: false,
+            layout: PresetLayout::PLAIN,
         };
         with(Box::leak(Box::new([preset])), &[LOOK, AMOUNT])
     };
@@ -1567,6 +1642,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         typed: &[],
         custom: false,
         listed: false,
+        layout: PresetLayout::PLAIN,
     }];
     assert_eq!(with(presets, &[AMOUNT]), Ok(()));
     // A control in no row of its own shows through a preset row that writes it, once
@@ -1625,6 +1701,7 @@ fn a_preset_row_writes_controls_the_tool_has_and_is_in_one_row_at_most() {
         typed: &[],
         custom: false,
         listed: false,
+        layout: PresetLayout::PLAIN,
     };
     let twice = Box::leak(Box::new([named("look"), named("look")]));
     assert_eq!(
@@ -1660,6 +1737,7 @@ fn a_preset_row_needs_options_of_its_own_or_listed() {
             typed: &[],
             custom: false,
             listed,
+            layout: PresetLayout::PLAIN,
         };
         ProcessingDefinition {
             tool: ToolDefinition {
@@ -1794,6 +1872,7 @@ fn a_coordinate_has_an_id_of_its_own_a_range_and_one_slider_row_at_most() {
                 typed: &[],
                 custom: false,
                 listed: false,
+                layout: PresetLayout::PLAIN,
             }],
             ..PAGE
         }

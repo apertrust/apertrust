@@ -235,7 +235,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ("colorout", "choice"),
         (
             "white_balance",
-            "preset group slider slider group slider slider slider",
+            "preset slider slider group slider slider slider toggle",
         ),
         (
             "ashift",
@@ -341,8 +341,8 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
 /// darktable's pickers on the built tools' sliders, each named by its quad (decision
 /// 79; `docs/pickers.md`, The first pass's pickers). Colour calibration's is on its
 /// readout row, AgX's Auto tune levels' on its line of pickers; Exposure's reference
-/// picker is on its reference row (decision 88), and White balance's turned on by
-/// Settings' from image area until Light's ◎ comes (decision 27).
+/// picker is on its reference row (decision 88), and White balance's at the end of
+/// Light, its ◎ (decision 27).
 #[test]
 fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
     let pickers: Vec<(&str, Vec<&str>)> = TOOLS
@@ -740,7 +740,7 @@ fn every_built_in_binding_sets_only_what_it_owns_within_the_schema() {
 }
 
 /// The preset rows whose label reads the values but for one control, which records where
-/// they came from: White balance's Settings, labelled by its coefficients alone as
+/// they came from: White balance's Light, labelled by its coefficients alone as
 /// darktable's `gui_update` labels it, so on an image whose as-shot and D65 coefficients
 /// coincide, one that is not a raw, camera reference reads as shot, darktable's label.
 const LABELLED_WITHOUT: &[(&str, &str)] = &[("white_balance.light_presets", "light")];
@@ -986,6 +986,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
         typed: &[],
         custom: false,
         listed: false,
+        layout: apertrust_tools::PresetLayout::PLAIN,
     }],
     views: &[],
     pickers: &[],
@@ -1316,4 +1317,19 @@ fn every_message_a_utility_s_rows_imply_is_translated() {
     let wanted = UTILITIES.iter().flat_map(messages::of_utility);
     let missing: Vec<String> = wanted.filter(|id| !known.contains(id)).collect();
     assert!(missing.is_empty(), "no message for {missing:?}");
+}
+
+/// A control the tool gives a reason for while it is disabled has the reason's words
+/// (`messages::control_unavailable`), and is one the tool does disable.
+#[test]
+fn every_reason_a_tool_gives_for_a_disabled_control_is_translated() {
+    let known: BTreeSet<String> = apertrust_ui::i18n::message_ids().into_iter().collect();
+    // White balance's Prepare for Colour calibration, disabled in Calibration reference.
+    let tool = &apertrust_tools::processing::white_balance::WhiteBalance;
+    let image = images().remove(1);
+    let mut values = tool.defaults(&image);
+    values.set("light", ControlValue::Choice(3));
+    assert!(!tool.available("prepare_for_colour_calibration", &values, &image));
+    let why = messages::control_unavailable("white_balance", "prepare_for_colour_calibration");
+    assert!(known.contains(&why), "no message for {why}");
 }

@@ -296,6 +296,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         typed: &[frame::PAIR.0, frame::POSITIVE.0],
         custom: true,
         listed: false,
+        layout: crate::PresetLayout::PLAIN,
     }],
     views: &[],
     pickers: &[],

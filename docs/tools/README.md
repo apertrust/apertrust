@@ -41,7 +41,7 @@ Light and colour together, since a scene-referred edit interleaves them. The tab
 
 | Tool | darktable module | Operation, slot | Layers | Status | Docs |
 | --- | --- | --- | --- | --- | --- |
-| White balance | white balance | `temperature`, raw 3 | Background only | Built, its picker from Settings' Pick an area… (decision 79), Tint shown as −100·ln(tint), painted tracks and As shot in the tooltips; the camera's presets under Settings, with no Finetune (decision 27); the move of its processing from darktable's master, then the page over darktable 5.8, designed (decision 27), to build | [page](white-balance.md), [port](../ports/temperature.md) |
+| White balance | white balance | `temperature`, raw 3 | Background only | Built, its picker from Light's ◎ and Pick an area… (decision 79), Tint shown as −100·ln(tint), painted tracks and As shot in the tooltips; the camera's presets under Light, with no Finetune, and Light's first view (decision 27); the move of its processing from darktable's master, then the rest of the page over darktable 5.8, designed (decision 27), to build | [page](white-balance.md), [port](../ports/temperature.md) |
 | Colour calibration | color calibration | `channelmixerrgb`, working 28.5 | Background only, until layers | Built, two tabs, Adaptation with follow writes and its picker and Mixer with six groups; runs on every colour raw (decision 27) | [page](colour-calibration.md), [port](../ports/channelmixerrgb.md) |
 | Exposure | exposure | `exposure`, camera RGB 21 | Yes | Built, every control ported, automatic mode with its computed EC readout (decision 87); Contrast and Pivot left for Colour balance RGB | [page](exposure.md), [port](../ports/exposure.md) |
 | Tones | none: Apertrust's own (decision 131) | `tones`, working 44.5 | With layers (Phase 4) | Built, switched: Highlights, Shadows, Whites and Blacks | [page](tones.md) |
@@ -262,7 +262,7 @@ Each operation parameter has at most one owning tool, and gets one as its tool i
 | Operation | Slot | Owner | Fixed, or without an owner |
 | --- | --- | --- | --- |
 | rawprepare | raw 1 | Raw black/white point | the crop margins, not shown (rule 12) |
-| temperature | raw 3 | White balance | — (`various` not ported, which Settings writes) |
+| temperature | raw 3 | White balance | — (`various` not ported, which Light writes) |
 | highlights | raw 4 | Highlight reconstruction | — |
 | demosaic | raw 8 | Demosaic | — |
 | ashift | camera RGB 15 | Rotate and perspective | `orthocorr`, at 100, its widget never shown (rule 12) |

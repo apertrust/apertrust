@@ -677,6 +677,7 @@ static TOUCHY: ProcessingDefinition = ProcessingDefinition {
         typed: &[],
         custom: false,
         listed: false,
+        layout: apertrust_tools::PresetLayout::PLAIN,
     }],
     views: &[],
     pickers: &[],

@@ -68,9 +68,9 @@ pub use definition::{
     DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture,
     Group, GroupKind, LineStart, Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU,
     MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place,
-    PresetRow, ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite, Row, Section,
-    Separator, SettingRow, SettingWords, ShortcutDef, Slider, Space, Surface, Tab, ToolCursor,
-    ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget, Word, check_menus,
+    PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite,
+    Row, Section, Separator, SettingRow, SettingWords, ShortcutDef, Slider, Space, Surface, Tab,
+    ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget, Word, check_menus,
     check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, Stage};
@@ -286,7 +286,7 @@ pub trait ProcessingTool: Send + Sync {
     /// preset row gives its options here. An option takes no follow writes ([`Self::follow`]), as
     /// darktable's presets write their parameters without `gui_changed`, so it writes
     /// itself every control a follow write would otherwise keep in step, as White
-    /// balance's Settings writes `preset` with its coefficients; but on a row that declares
+    /// balance's Light writes `preset` with its coefficients; but on a row that declares
     /// [`PresetRow::follows`], as Crop's Aspect, the controls it changes take
     /// them.
     fn preset(&self, _preset: &str, _option: &str, _image: &ImageContext) -> Option<Controls> {

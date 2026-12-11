@@ -124,7 +124,7 @@ fn each_control_is_its_parameter_with_its_range_and_darktable_s_default() {
                 // which the migration turns into as shot with the late correction; every
                 // camera preset is the operation's `camera`, its last option, after them.
                 let own = PRESETS.len();
-                // By position: the tool's ids are Settings' labels', darktable's the
+                // By position: the tool's ids are Light's labels', darktable's the
                 // operation's.
                 assert_eq!(
                     (&choices[..own - 1], its),
@@ -239,7 +239,7 @@ fn it_owns_every_parameter_of_the_operation() {
     assert_eq!(owned.len(), operation().schema().params.len());
 }
 
-/// Settings' label is the mode, as darktable's master's `gui_update` names it, whatever
+/// Light's label is the mode, as darktable's master's `gui_update` names it, whatever
 /// the coefficients: as shot and camera reference their own, which apply the photo's own
 /// coefficients, every other mode user modified. The as-shot coefficients are held to the
 /// range: a camera recording a red of 9 reads as shot at its defaults, its red written
@@ -272,7 +272,7 @@ fn the_label_is_the_mode() {
 /// darktable's picker, `dt_color_picker_new_with_cst(self, DT_COLOR_PICKER_AREA, NULL,
 /// IOP_CS_NONE)` (`temperature.c:2088`): an area, not denoised, the operation's input
 /// alone in no space of its own, so the mosaic, writing the coefficients and `preset`
-/// (`:1948-1969`) and reading no setting; Settings' from image area its one place.
+/// (`:1948-1969`) and reading no setting; Light's ◎ its place, Pick an area… a second door.
 #[test]
 fn its_picker_is_darktable_s() {
     let darktable = [DarktablePicker {
@@ -291,7 +291,18 @@ fn its_picker_is_darktable_s() {
     assert!(!picker.keep);
     let row = DEFINITION.preset(SETTINGS_ROW).unwrap();
     assert_eq!(row.pickers, [("picked_area", "spot")]);
-    assert!(DEFINITION.rows().all(|row| row.pickers().next().is_none()));
+    // Its place is the button at Light's end; Pick an area… in the list is a second door.
+    let at_end: Vec<_> = (DEFINITION.rows())
+        .filter(|row| row.pickers().next().is_some())
+        .collect();
+    assert!(matches!(
+        at_end[..],
+        [Row::Preset {
+            preset: SETTINGS_ROW,
+            end: [End::Picker("spot")],
+            ..
+        }]
+    ));
 }
 
 // The pick: darktable's `color_picker_apply` (`temperature.c:1948-1969`) restated on
@@ -525,7 +536,7 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
 
 /// darktable's `gui_changed` and `_preset_tune_callback`: a coefficient writes user
 /// modified alone; the setting, taking each option from coefficients no option writes,
-/// writes the four coefficients Settings' option writes, never itself, and from image area
+/// writes the four coefficients Light's option writes, never itself, and Pick an area…
 /// and user modified none, on every photo.
 #[test]
 fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {
@@ -777,4 +788,50 @@ fn version_1_migrates_as_darktable_s_legacy_params() {
     let mut user = ToolValues::new();
     user.set("light", ControlValue::Choice(USER));
     assert_eq!(WhiteBalance.migrate(2, user.clone()), user);
+}
+
+/// Prepare for Colour calibration acts on nothing while Light is Calibration reference,
+/// whose coefficients are the camera's own at D65, and on every other light it does, a
+/// camera's preset and Custom included; no other control follows Light.
+#[test]
+fn prepare_for_colour_calibration_is_unavailable_only_in_calibration_reference() {
+    let image = crate::testing::image();
+    let mut values = WhiteBalance.defaults(&image);
+    let available =
+        |values: &Controls, control: &str| WhiteBalance.available(control, values, &image);
+    for light in 0..OPTIONS.len() as u32 {
+        values.set("light", ControlValue::Choice(light));
+        assert_eq!(
+            available(&values, "prepare_for_colour_calibration"),
+            light != D65,
+            "{}",
+            OPTIONS[light as usize]
+        );
+        for control in ["red", "green", "blue", "light", "temperature", "tint"] {
+            assert!(available(&values, control), "{control} with light {light}");
+        }
+    }
+}
+
+/// Raw multipliers ends with Prepare for Colour calibration, its toggle, after the three
+/// multipliers, and the control is on by default on a photo with a colour matrix.
+#[test]
+fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
+    let group = DEFINITION.rows().find_map(|row| match row {
+        Row::Group(group) if group.id == "raw_multipliers" => Some(group),
+        _ => None,
+    });
+    let ids: Vec<&str> = (group.expect("Raw multipliers").rows.iter())
+        .map(|row| match row {
+            Row::Slider(slider) => slider.control,
+            Row::Toggle { control, .. } => *control,
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        ["red", "green", "blue", "prepare_for_colour_calibration"]
+    );
+    let defaults = WhiteBalance.defaults(&crate::testing::image());
+    assert!(defaults.flag("prepare_for_colour_calibration"));
 }
