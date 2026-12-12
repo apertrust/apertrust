@@ -30,17 +30,11 @@ use std::sync::OnceLock;
 
 use apertrust_plugin::NotPorted;
 
+use apertrust_color::colour_balance::{SMALLEST_DIVISOR, Zones};
 use apertrust_color::{
     self as color, Mat3, WorkingProfile, XYZ_D50_TO_D65_CAT16, XYZ_D65_TO_D50_CAT16,
     XYZ_D65_TO_LMS_2006, ucs,
 };
-
-/// The smallest value `prepare` divides by where darktable's ranges reach a division by
-/// zero: a grey fulcrum or mask grey fulcrum of 0, a midtones luminance of -1, and the
-/// midtones wheel, whose `1 + v` crosses 0 from a chroma of about 0.31 at some hues.
-/// darktable divides by zero there; the kernel gets finite uniforms instead, exponents
-/// of at most 10^6, which its `bounded_pow` keeps finite.
-const SMALLEST_DIVISOR: f32 = 1e-6;
 
 /// `d`, or ±[`SMALLEST_DIVISOR`] with its sign where it is closer to 0.
 fn away_from_zero(d: f32) -> f32 {
@@ -308,12 +302,7 @@ pub fn prepare(settings: &Settings, profile: &WorkingProfile) -> Result<Prepared
     let highlights = wheel(s.highlights_c, s.highlights_h).map(|v| 1.0 + v + s.highlights_y);
     let midtones = wheel(s.midtones_c, s.midtones_h).map(|v| 1.0 / away_from_zero(1.0 + v));
 
-    let shadows_weight = 2.0 + s.shadows_weight * 2.0;
-    let highlights_weight = 2.0 + s.highlights_weight * 2.0;
-    let (sw2, hw2) = (
-        shadows_weight * shadows_weight,
-        highlights_weight * highlights_weight,
-    );
+    let zones = Zones::new(s.shadows_weight, s.mask_grey_fulcrum, s.highlights_weight);
     let hue = color::deg_to_rad(s.hue_angle);
 
     let mut uniform = Uniform::default();
@@ -342,12 +331,10 @@ pub fn prepare(settings: &Settings, profile: &WorkingProfile) -> Result<Prepared
         s.brilliance_global,
         hue.cos(),
         hue.sin(),
-        shadows_weight,
-        highlights_weight,
-        sw2 * hw2 / (sw2 + hw2),
-        s.mask_grey_fulcrum
-            .max(SMALLEST_DIVISOR)
-            .powf(0.4101205819200422),
+        zones.shadows,
+        zones.highlights,
+        zones.midtones,
+        zones.fulcrum,
         s.white_fulcrum.exp2(),
         s.grey_fulcrum.max(SMALLEST_DIVISOR),
         1.0 / (1.0 + s.midtones_y).max(SMALLEST_DIVISOR),
