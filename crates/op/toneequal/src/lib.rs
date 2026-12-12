@@ -32,7 +32,8 @@ mod setup;
 
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value, ViewDef,
+    ParamValues, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value,
+    ViewDef,
 };
 pub use setup::*;
 
@@ -69,8 +70,12 @@ static MANIFEST: Manifest = Manifest {
         id: ZONES,
         alone: true,
     }],
-    // Its mask's histogram, for the tool's graph and Zones strip (decision 19).
-    readouts: &[MASK_HISTOGRAM],
+    // Its mask's histogram, for the tool's graph and Zones strip (decision 19), of the
+    // whole image.
+    readouts: &[ReadoutDecl {
+        id: MASK_HISTOGRAM,
+        places: 0,
+    }],
     provenance: Some(Provenance {
         darktable_module: "toneequal",
         release: "5.6.2",

@@ -323,7 +323,7 @@ fn admit(
         let declared = operations
             .iter()
             .find(|candidate| candidate.manifest().id == operation)
-            .is_some_and(|found| found.manifest().readouts.contains(&readout.id));
+            .is_some_and(|found| found.manifest().readout(readout.id).is_some());
         let owned = owns.iter().any(|owned| owned.operation == operation);
         let twice = definition.readouts[..i].iter().any(|r| r.id == readout.id);
         if !declared || !owned || twice {

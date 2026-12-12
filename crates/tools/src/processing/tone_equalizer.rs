@@ -452,7 +452,10 @@ impl ProcessingTool for ToneEqualizer {
             return None;
         }
         let (_, ReadoutValue::Histogram(histogram)) =
-            readings.iter().find(|(id, _)| *id == MASK_HISTOGRAM)?;
+            readings.iter().find(|(id, _)| *id == MASK_HISTOGRAM)?
+        else {
+            return None;
+        };
         let percentiles = [histogram.percentile(0.05)?, histogram.percentile(0.95)?];
         let filter = FILTERS.get(values.choice(PRESERVE_DETAILS) as usize)?;
         let spread_too = CONTRASTED.contains(filter);

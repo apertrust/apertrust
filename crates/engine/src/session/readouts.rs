@@ -25,7 +25,8 @@ use apertrust_tools::{OperationReadout, ProcessingTool};
 
 use super::{Engine, Event, ReadoutId, ReadoutReading, SessionError};
 use crate::compute::ComputeError;
-use crate::pipeline::Pipeline;
+use crate::gpu::GpuContext;
+use crate::pipeline::{Asked, Pipeline};
 use crate::readback::Readback;
 
 /// The readouts asked for, and whether they failed, which turns them off for the session.
@@ -95,13 +96,13 @@ impl Readouts {
 
     /// The readouts a render counts, by operation and readout: those asked, while they
     /// have not failed and the render is not one without them.
-    pub(super) fn counting(&self) -> Vec<(&'static str, &'static str)> {
+    pub(super) fn counting(&self) -> Vec<Asked<'static>> {
         if self.failed || self.suspended {
             return Vec::new();
         }
         (self.readouts.iter())
             .filter(|readout| readout.asked)
-            .map(|readout| (readout.operation, readout.readout))
+            .map(|readout| Asked::whole(readout.operation, readout.readout))
             .collect()
     }
 
@@ -172,9 +173,14 @@ impl Readouts {
     /// Asks `pipeline`, the viewport's, for the readouts a render counts now: none in a
     /// render at a slider drag's lower scale, so no reading is of a lowered plan (decision
     /// 132). Notes whether the render records a count.
-    pub(super) fn ask_pipeline(&mut self, pipeline: &mut Pipeline, lowered: bool) {
+    pub(super) fn ask_pipeline(
+        &mut self,
+        gpu: &GpuContext,
+        pipeline: &mut Pipeline,
+        lowered: bool,
+    ) {
         let counting = if lowered { Vec::new() } else { self.counting() };
-        pipeline.ask_readouts(&counting);
+        pipeline.ask_readouts(gpu, &counting);
         self.recording = pipeline.owed_readout().is_some();
     }
 }
@@ -326,7 +332,7 @@ impl Engine {
                 value,
             }));
         }
-        self.readouts.ask_pipeline(pipeline, false);
+        self.readouts.ask_pipeline(&self.gpu, pipeline, false);
         let Some(op) = pipeline.owed_readout() else {
             return;
         };

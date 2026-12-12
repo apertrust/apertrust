@@ -267,10 +267,14 @@ pub struct PlannedReadout {
     pub pass: Pass,
     /// Its counts buffer's size, in 32-bit words.
     pub words: u32,
+    /// How many places its pass reads, as its manifest declares it (decision 139); 0 for a
+    /// whole-image readout.
+    pub places: u32,
     /// What its counts depend on, a whole-image result's (decision 15): its operation's
     /// input's key, the operation's ID, version, scale and origin, its whole-image result's
     /// key, and the pass's own bytes. A band of the tone equalizer leaves it, a mask setting
-    /// or a change upstream moves it.
+    /// or a change upstream moves it. The places a readout of places is asked at join it
+    /// in the pipeline (decision 139).
     pub key: u64,
 }
 
@@ -543,8 +547,9 @@ impl Plan {
                             Resource::Table(index) => pass.tables[index].len() as u64,
                             Resource::Scratch(index) => self.scratch[op.scratch[index]],
                             Resource::FullResolution => op.full_resolution.map_or(0, whole),
-                            // A readout's counts, which its own pass alone binds.
-                            Resource::Uniforms | Resource::Readout => 0,
+                            // A readout's counts and places, which its own pass alone
+                            // binds.
+                            Resource::Uniforms | Resource::Readout | Resource::ReadoutPlaces => 0,
                         })
                     })
                     .max()
@@ -684,12 +689,14 @@ impl Plan {
                     (
                         p.id,
                         p.words,
+                        p.places,
                         p.pass.entry_point,
                         &p.pass.bindings,
                         p.pass.params.len(),
                     ) == (
                         q.id,
                         q.words,
+                        q.places,
                         q.pass.entry_point,
                         &q.pass.bindings,
                         q.pass.params.len(),

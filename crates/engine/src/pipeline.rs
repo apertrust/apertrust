@@ -68,6 +68,7 @@ pub use plan::{
     PlanError, PlannedOperation, PlannedReadout, Resample, WholeImage, Window, detail_image,
     detail_instances, extent, plan, plan_held,
 };
+pub(crate) use readouts::Asked;
 use readouts::{CompiledReadout, CountedKeys};
 #[cfg(test)]
 use regions::ViewportTile;
@@ -666,6 +667,7 @@ impl Pipeline {
                     tables: &tables,
                     scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
                     readout: None,
+                    places: None,
                 };
                 let dispatches = dispatches
                     .iter()
@@ -1050,6 +1052,7 @@ impl Pipeline {
                 tables: &compiled.tables,
                 scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
                 readout: None,
+                places: None,
             };
             for ((target, previous), dispatch) in compiled
                 .dispatches
@@ -2101,8 +2104,10 @@ impl Pipeline {
                     Resource::Table(i) => compiled.tables[i].as_entire_binding(),
                     Resource::Scratch(i) => self.scratch[op.scratch[i]].as_entire_binding(),
                     // The derivative entry points read what the forward render left; no
-                    // pass among an operation's binds a readout's counts.
-                    Resource::FullResolution | Resource::Readout => return None,
+                    // pass among an operation's binds a readout's counts or places.
+                    Resource::FullResolution | Resource::Readout | Resource::ReadoutPlaces => {
+                        return None;
+                    }
                 };
                 Some(wgpu::BindGroupEntry {
                     binding: binding.binding,
