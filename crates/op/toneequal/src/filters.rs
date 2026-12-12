@@ -1,7 +1,8 @@
 // Apertrust, a free, non-destructive, cross-platform raw photo editor
 // Copyright (C) 2026  Apertrust developers
 // Copyright (C) 2012-2026  darktable developers (ported from src/common/eigf.h,
-// src/common/fast_guided_filter.h, src/common/gaussian.c and src/common/luminance_mask.h)
+// src/common/fast_guided_filter.h, src/common/gaussian.c, src/common/luminance_mask.h and
+// src/iop/toneequal.c)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -19,9 +20,10 @@
 //! darktable's luminance mask restated on the CPU, in f32 and darktable's order of
 //! arithmetic: the estimators of `luminance_mask.h` and `compute_luminance_mask()`, the
 //! references the kernel's whole-image passes are tested against
-//! (`crates/golden/tests/toneequal.rs`). Its EIGF filter is `apertrust_color::eigf`,
-//! which the tone equalizer shares with Tones (decision 65); nothing renders through
-//! them.
+//! (`crates/golden/tests/toneequal.rs`), and the cursor's read of the mask, the reference
+//! of the readout `mask_at` (`crates/engine/src/pipeline/readouts/tests/mask_at.rs`). Its
+//! EIGF filter is `apertrust_color::eigf`, which the tone equalizer shares with Tones
+//! (decision 65); nothing renders through them.
 
 use apertrust_color::eigf::{MIN_FLOAT, fast_eigf_surface_blur};
 
@@ -96,4 +98,40 @@ pub fn compute_luminance_mask(
         );
     }
     mask
+}
+
+/// darktable's `gauss_kernel`, the weights of [`get_luminance_from_buffer`]'s 3 × 3.
+#[expect(
+    clippy::excessive_precision,
+    reason = "copied digit for digit from darktable"
+)]
+const GAUSS_KERNEL: [[f32; 3]; 3] = [
+    [0.076555024, 0.124401914, 0.076555024],
+    [0.124401914, 0.196172249, 0.124401914],
+    [0.076555024, 0.124401914, 0.076555024],
+];
+
+/// darktable `get_luminance_from_buffer()`: the 3 × 3 Gaussian of `mask`, `width` ×
+/// `height`, round `(x, y)`, the rows and columns past its edges clamped to them, added in
+/// darktable's order; `None` off the mask, where darktable gives NaN. darktable's
+/// unclamped path inside the edges reads the same pixels in the same order.
+pub fn get_luminance_from_buffer(
+    mask: &[f32],
+    width: usize,
+    height: usize,
+    x: usize,
+    y: usize,
+) -> Option<f32> {
+    if x >= width || y >= height {
+        return None;
+    }
+    let ys = [y.max(1) - 1, y, (y + 1).min(height - 1)];
+    let xs = [x.max(1) - 1, x, (x + 1).min(width - 1)];
+    let mut luminance = 0.0f32;
+    for (row, weights) in ys.iter().zip(&GAUSS_KERNEL) {
+        for (column, weight) in xs.iter().zip(weights) {
+            luminance += mask[width * row + column] * weight;
+        }
+    }
+    Some(luminance)
 }

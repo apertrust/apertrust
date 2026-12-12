@@ -38,7 +38,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - an area is darktable's picker box, at least one pixel;
   - a place that misses the image is marked so, and reads nothing.
 - **The places' bytes join the readout's key,** a whole-image result's key ([0015](0015-whole-image-passes.md)). So a new place counts again, and a band's change does not.
-- **The pass's size and words** cover its largest place, the whole input, as `prepare` gives them. Its invocations outside every place return at once.
+- **The pass's size and words** cover its largest place, the whole input, as `prepare` gives them. Its invocations outside every place do no work, still reaching the reduction's barriers.
 - **`Operation::readout`** decodes the words into `ReadoutValue::Places(Vec<Option<PlaceStats>>)`, one per place, in order. `PlaceStats { mean, min, max }` is in the readout's unit. The decode adds up the pass's partials in a fixed order and touches no pixel, as the histogram's percentiles do.
 - **`toneequal`'s `mask_at`**, two places, the pointer's and the fixed one: a `mask_at` entry point in `toneequal.slang`. It computes each pixel's mask with `mask_value`, as `main` and `mask_histogram` compute it: after Zone shift, Zone spread and the EIGF smoothing, from the operation's input and its whole-image results.
   - **A point** is darktable's `get_luminance_from_buffer`: the 3 × 3 Gaussian of the mask round the pixel, the edges clamped as darktable clamps them. The decode takes its `log2`.

@@ -15,7 +15,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Readouts of places in a pipeline (decision 139), through an operation of the tests' own
-//! whose kernel counts the pixels in each place.
+//! whose kernel counts the pixels in each place, and the tone equalizer's `mask_at`
+//! ([`mask_at`]).
+
+mod mask_at;
 
 use apertrust_plugin::{
     Binding, Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,

@@ -71,11 +71,18 @@ static MANIFEST: Manifest = Manifest {
         alone: true,
     }],
     // Its mask's histogram, for the tool's graph and Zones strip (decision 19), of the
-    // whole image.
-    readouts: &[ReadoutDecl {
-        id: MASK_HISTOGRAM,
-        places: 0,
-    }],
+    // whole image; and its mask at the pointer's place and a fixed one, for the tool's
+    // Adjust on the photo (decision 139).
+    readouts: &[
+        ReadoutDecl {
+            id: MASK_HISTOGRAM,
+            places: 0,
+        },
+        ReadoutDecl {
+            id: MASK_AT,
+            places: MASK_AT_PLACES,
+        },
+    ],
     provenance: Some(Provenance {
         darktable_module: "toneequal",
         release: "5.6.2",
@@ -249,10 +256,11 @@ impl Operation for ToneEqual {
     }
 
     fn readout(&self, id: &str, words: &[u32]) -> Option<ReadoutValue> {
-        (id == MASK_HISTOGRAM)
-            .then(|| mask_histogram(words))
-            .flatten()
-            .map(ReadoutValue::Histogram)
+        match id {
+            MASK_HISTOGRAM => mask_histogram(words).map(ReadoutValue::Histogram),
+            MASK_AT => mask_at(words).map(ReadoutValue::Places),
+            _ => None,
+        }
     }
 
     /// EIGF's grid samples are each computed by the tile that holds their north-west

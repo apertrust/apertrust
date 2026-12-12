@@ -38,6 +38,8 @@ pub struct ReadoutDecl {
 
 /// A place a readout measures at (decision 139), in its operation's input pixels at the
 /// pipe's scale, as the input buffer holds them, as the engine maps it there.
+/// Its kernels' twin is `ReadoutPlace` in `slang/readout.slang`, the block
+/// `ReadoutPlaces<N>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReadoutPlace {
     /// A point: the pixel it falls in, `[x, y]`.
