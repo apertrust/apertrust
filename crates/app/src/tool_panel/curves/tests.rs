@@ -689,6 +689,8 @@ fn colour_equalizer(
         (state.enabled, state.edited) = (true, true);
     }
     let mut harness = panel(tool, state);
+    // Its tabs open in the graph, as the tool's definition says.
+    harness.state_mut().shown = apertrust_ui::components::ShownAs::Graph;
     harness.run();
     if tab != "Hue" {
         harness.get_by_role_and_label(Role::Tab, tab).click();

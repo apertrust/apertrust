@@ -48,3 +48,115 @@ fn curve_smoothing_shows_on_the_hue_tab_only() {
         [true, false, false]
     );
 }
+
+/// The Colour equalizer's graph, named for a screen reader as the page names it.
+const GRAPH: &str = "Colour equalizer, curve";
+
+/// The app with the Colour equalizer opened, in a window tall enough to show its page, and
+/// `tab` chosen.
+fn opened(tab: &str) -> Harness<'static, Bench> {
+    let size = egui::vec2(1200.0, 3000.0);
+    let mut harness = bench_in(OperatingSystem::Mac, &Settings::default(), size, 1.0);
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("colour_equalizer", true);
+    harness.run();
+    if tab != "Hue" {
+        harness.get_by_role_and_label(Role::Tab, tab).click();
+        harness.run();
+        harness.run();
+    }
+    harness
+}
+
+/// The labels of the sliders drawn.
+fn sliders(harness: &Harness<'_, Bench>) -> Vec<String> {
+    (harness.query_all_by_role(Role::Slider))
+        .filter_map(|node| node.accesskit_node().label())
+        .collect()
+}
+
+/// Whether a `SetControl` of `control` of the tool was sent since the test last looked.
+fn wrote(harness: &Harness<'_, Bench>, control: &str) -> bool {
+    (harness.state().commands().into_iter()).any(|command| {
+        matches!(
+            &command,
+            Command::SetControl { tool, control: written, .. }
+                if tool == "colour_equalizer" && written == control
+        )
+    })
+}
+
+/// Each of the three tabs opens in darktable's graph, with its eight nodes named for a screen
+/// reader and no row of sliders; Show as Sliders swaps the graph for the same eight, red to
+/// magenta, which the choice keeps for the tool; and a node's arrow key writes the same control
+/// in either view (decision 31).
+#[test]
+fn each_tab_opens_in_its_graph_and_show_as_sliders_shows_its_eight_nodes() {
+    let colours = [
+        "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Magenta",
+    ];
+    for (tab, word, control) in [
+        ("Hue", "hue", "red_hue"),
+        ("Saturation", "saturation", "red_saturation"),
+        ("Lightness", "lightness", "red_lightness"),
+    ] {
+        let mut harness = opened(tab);
+        let nodes: Vec<String> = colours.iter().map(|c| format!("{c} {word}")).collect();
+        let drawn = |harness: &Harness<'_, Bench>| {
+            let mut names = sliders(harness);
+            names.retain(|name| name != "Range shift");
+            names
+        };
+        // The graph, at first: the nodes as its sliders, the switch lit on it.
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Group, GRAPH)
+                .is_some()
+        );
+        assert_eq!(drawn(&harness), nodes, "{tab}");
+        let graph = harness.get_by_role_and_label(Role::RadioButton, "Show as Graph");
+        assert_eq!(graph.accesskit_node().toggled(), Some(Toggled::True));
+        harness.state_mut().forget_sent();
+        harness.get_by_role_and_label(Role::Group, GRAPH).focus();
+        harness.run();
+        harness.key_press(Key::ArrowRight);
+        harness.run();
+        assert!(
+            wrote(&harness, control),
+            "{tab} graph: {:?}",
+            harness.state().commands()
+        );
+
+        harness
+            .get_by_role_and_label(Role::RadioButton, "Show as Sliders")
+            .click();
+        harness.run();
+        harness.run();
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Group, GRAPH)
+                .is_none()
+        );
+        assert_eq!(drawn(&harness), nodes, "{tab}");
+        let sliders = harness.get_by_role_and_label(Role::RadioButton, "Show as Sliders");
+        assert_eq!(sliders.accesskit_node().toggled(), Some(Toggled::True));
+        harness.state_mut().forget_sent();
+        harness
+            .get_by_role_and_label(Role::Slider, &nodes[0])
+            .focus();
+        harness.run();
+        harness.key_press(Key::ArrowRight);
+        harness.run();
+        assert!(
+            wrote(&harness, control),
+            "{tab} sliders: {:?}",
+            harness.state().commands()
+        );
+        assert_eq!(
+            harness.state().shell.shown_as("colour_equalizer"),
+            apertrust_ui::components::ShownAs::Sliders
+        );
+    }
+}

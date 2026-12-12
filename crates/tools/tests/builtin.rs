@@ -284,8 +284,8 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "colour_equalizer",
-            "custom custom custom slider group slider+picker when_tab slider toggle when slider \
-             slider slider slider",
+            "slider slider slider slider slider slider slider slider custom slider slider slider slider slider slider slider slider custom slider slider slider slider slider slider slider slider custom slider group slider+picker when_tab slider toggle \
+             when slider slider slider slider",
         ),
         ("tone_curve", "custom choice"),
         ("hazeremoval", "slider slider"),
