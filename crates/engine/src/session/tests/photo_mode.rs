@@ -38,6 +38,7 @@ const STRAIGHTENING: PhotoModeOn = PhotoModeOn {
     mode: STRAIGHTEN,
     kind: PhotoModeKind::Adjust,
     marks: Vec::new(),
+    reading: None,
 };
 
 /// What `Event::PhotoMode` tells while the Colour picker's picker is on.
@@ -45,6 +46,7 @@ const COLOUR_PICKING: PhotoModeOn = PhotoModeOn {
     mode: PhotoModeRef::ColourPicker,
     kind: PhotoModeKind::Pick,
     marks: Vec::new(),
+    reading: None,
 };
 
 /// A photo rotated 2° in a session with `tools`, its largest area cropping it as the

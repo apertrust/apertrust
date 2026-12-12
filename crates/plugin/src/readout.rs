@@ -16,19 +16,89 @@
 
 //! Readouts (decision 19; `docs/engine.md`, Readouts): what an operation measures of the
 //! photo for its tool's panel, a pass of its kernel the engine dispatches in the viewport
-//! alone, its counts decoded by the operation on the CPU into plain data.
+//! alone, its counts decoded by the operation on the CPU into plain data. A readout may
+//! take places, boxes of the operation's input it measures at (decision 139;
+//! `docs/engine.md`, Readouts at places).
 
 use serde::{Deserialize, Serialize};
 
 use crate::Pass;
 
+/// A readout an operation can measure, as its manifest lists it ([`crate::Manifest::readouts`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadoutDecl {
+    /// The id its `prepare` gives a [`ReadoutPass`] of and its
+    /// [`crate::Operation::readout`] decodes.
+    pub id: &'static str,
+    /// How many places one pass reads, the length of the block its pass binds as
+    /// [`crate::Resource::ReadoutPlaces`] (decision 139); 0 for a whole-image readout, as the
+    /// tone equalizer's `mask_histogram`, whose pass binds none.
+    pub places: u32,
+}
+
+/// A place a readout measures at (decision 139), in its operation's input pixels at the
+/// pipe's scale, as the input buffer holds them, as the engine maps it there.
+/// Its kernels' twin is `ReadoutPlace` in `slang/readout.slang`, the block
+/// `ReadoutPlaces<N>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ReadoutPlace {
+    /// A point: the pixel it falls in, `[x, y]`.
+    Point([u32; 2]),
+    /// An area: left, top, right and bottom, right and bottom exclusive, at least a pixel,
+    /// darktable's picker box.
+    Area([u32; 4]),
+    /// A place that misses the image: it reads nothing.
+    Missed,
+}
+
+impl ReadoutPlace {
+    /// Bytes of one place in the block: its box, then its kind, each four 32-bit words,
+    /// so the block is an array of 16-byte vectors as a uniform block's arrays are.
+    pub const SIZE: usize = 32;
+
+    /// Its kind's word in the block.
+    pub const MISSED: u32 = 0;
+    pub const POINT: u32 = 1;
+    pub const AREA: u32 = 2;
+
+    /// Its words in the block: left, top, right and bottom, a point's one pixel, a missed
+    /// place's zeros; then its kind and three zeros.
+    pub fn words(&self) -> [u32; 8] {
+        let ([left, top, right, bottom], kind) = match *self {
+            Self::Point([x, y]) => ([x, y, x + 1, y + 1], Self::POINT),
+            Self::Area(bounds) => (bounds, Self::AREA),
+            Self::Missed => ([0; 4], Self::MISSED),
+        };
+        [left, top, right, bottom, kind, 0, 0, 0]
+    }
+
+    /// The uniform block a readout's pass of `count` places binds as
+    /// [`crate::Resource::ReadoutPlaces`], which the engine writes: `places` in order, each
+    /// [`Self::words`], those `places` lacks [`Self::Missed`]; at least one place's bytes,
+    /// since an empty buffer cannot be bound.
+    pub fn block(places: &[ReadoutPlace], count: u32) -> Vec<u8> {
+        debug_assert!(
+            places.len() <= count as usize,
+            "{} places for a readout of {count}",
+            places.len()
+        );
+        let places = (places.iter().copied()).chain(std::iter::repeat(Self::Missed));
+        (places.take(count.max(1) as usize))
+            .flat_map(|place| place.words())
+            .flat_map(u32::to_le_bytes)
+            .collect()
+    }
+}
+
 /// A readout's pass ([`crate::Prepared::readouts`]): one pass of the operation's kernel
 /// that counts into its counts buffer, bound as [`crate::Resource::Readout`], and writes
 /// nothing else. It is never among [`crate::Prepared::passes`], so no export, tile, golden
-/// case or derivative dispatch sees it, and it has no derivative entry points.
+/// case or derivative dispatch sees it, and it has no derivative entry points. It reads
+/// only its operation's input and its whole-image passes' results, so the engine may count
+/// it with the operation's other passes skipped.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReadoutPass {
-    /// One of [`crate::Manifest::readouts`].
+    /// The id of one of [`crate::Manifest::readouts`].
     pub id: &'static str,
     /// The pass: it binds what the operation's passes bind, and takes uniforms with only
     /// what it reads, so a parameter only the other passes use leaves its key alone.
@@ -43,6 +113,18 @@ pub struct ReadoutPass {
 #[serde(tag = "type", content = "data")]
 pub enum ReadoutValue {
     Histogram(Histogram),
+    /// A readout of places' measure at each place it was asked at, in order (decision
+    /// 139): `None` where the place misses the image.
+    Places(Vec<Option<PlaceStats>>),
+}
+
+/// What a readout measured over one place, in the unit of what it measures: the tone
+/// equalizer's zone in EV. A point's three are its one value.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlaceStats {
+    pub mean: f32,
+    pub min: f32,
+    pub max: f32,
 }
 
 /// A histogram of what an operation counted: the tone equalizer's mask in EV.
@@ -73,5 +155,47 @@ impl Histogram {
         (self.percentiles.iter())
             .find(|percentile| percentile.share == share)
             .map(|percentile| percentile.value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(block: &[u8]) -> Vec<u32> {
+        (block.as_chunks::<4>().0.iter())
+            .map(|word| u32::from_le_bytes(*word))
+            .collect()
+    }
+
+    /// Each place is its box and its kind, a point its one pixel, in the order given, and
+    /// those not given missed, reading nothing.
+    #[test]
+    fn a_block_holds_each_place_s_box_and_kind_in_order() {
+        let places = [
+            ReadoutPlace::Area([2, 3, 9, 7]),
+            ReadoutPlace::Point([5, 6]),
+        ];
+        let block = ReadoutPlace::block(&places, 3);
+        assert_eq!(block.len(), 3 * ReadoutPlace::SIZE);
+        assert_eq!(
+            words(&block),
+            [
+                [2, 3, 9, 7, ReadoutPlace::AREA, 0, 0, 0],
+                [5, 6, 6, 7, ReadoutPlace::POINT, 0, 0, 0],
+                [0, 0, 0, 0, ReadoutPlace::MISSED, 0, 0, 0],
+            ]
+            .concat()
+        );
+        assert_eq!(
+            ReadoutPlace::block(&[ReadoutPlace::Missed], 1),
+            ReadoutPlace::block(&[], 1)
+        );
+    }
+
+    /// A readout of no places still has a block to bind, of one place missed.
+    #[test]
+    fn a_block_of_no_places_is_one_place_missed() {
+        assert_eq!(words(&ReadoutPlace::block(&[], 0)), [0; 8]);
     }
 }

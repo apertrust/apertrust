@@ -36,8 +36,8 @@ const LEVEL_CURSOR: ToolCursor = ToolCursor {
 };
 
 /// [`PAGE`] with `cursors`, [`LEVEL`] on contrast's quad, and a point picker, `dot`,
-/// one that only shows, `shown`, and a one-shot one, `once`, in a line of pickers; and an
-/// Adjust photo mode, `tilt`.
+/// one that only shows, `shown`, and a one-shot one, `once`, in a line of pickers; and two
+/// Adjust photo modes, `tilt`, and `read`, which reads.
 fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
     const DOT: Picker = Picker {
         id: "dot",
@@ -75,14 +75,28 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
             ..page.tool
         },
         pickers: &[LEVEL, DOT, SHOWN, ONCE],
-        adjust: &[AdjustDef {
-            id: "tilt",
-            operation: "exposure",
-            view: None,
-            gestures: &[],
-            secondary: &[],
-            guides: None,
-        }],
+        adjust: &[
+            AdjustDef {
+                id: "tilt",
+                operation: "exposure",
+                view: None,
+                gestures: &[],
+                secondary: &[],
+                guides: None,
+                reads: None,
+                scroll: false,
+            },
+            AdjustDef {
+                id: "read",
+                operation: "exposure",
+                view: None,
+                gestures: &[Gesture::Click, Gesture::Area],
+                secondary: &[],
+                guides: None,
+                reads: Some("mask_at"),
+                scroll: true,
+            },
+        ],
         ..page
     }
     .check()
@@ -239,5 +253,45 @@ fn a_tool_s_cursor_turns_one_of_its_adjust_photo_modes_on() {
     assert_eq!(
         with_cursors(&[tilt, twice]),
         Err(DefinitionError::CursorsOfPicker("tilt"))
+    );
+}
+
+/// An Adjust photo mode that reads the photo under the pointer has its cursor beside the
+/// pickers', in Pick alone (decision 139), with every other rule the same.
+#[test]
+fn a_reading_adjust_photo_mode_s_cursor_is_in_pick() {
+    let read = ToolCursor {
+        cursor: CursorDef {
+            id: "read",
+            key: None,
+            ..LEVEL_CURSOR.cursor
+        },
+        mode: "read",
+    };
+    assert_eq!(with_cursors(&[LEVEL_CURSOR, read]), Ok(()));
+    for group in [CursorGroup::Geometry, CursorGroup::Mask] {
+        let elsewhere = ToolCursor {
+            cursor: CursorDef {
+                group,
+                ..read.cursor
+            },
+            ..read
+        };
+        assert_eq!(
+            with_cursors(&[elsewhere]),
+            Err(DefinitionError::CursorGroup("read")),
+            "{group:?}"
+        );
+    }
+    let gestures = ToolCursor {
+        cursor: CursorDef {
+            gestures: &[Gesture::Click],
+            ..read.cursor
+        },
+        ..read
+    };
+    assert_eq!(
+        with_cursors(&[gestures]),
+        Err(DefinitionError::CursorGestures("read"))
     );
 }

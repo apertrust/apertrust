@@ -114,6 +114,11 @@ impl<T> Readback<T> {
         }
     }
 
+    /// The size of each staging buffer, the most bytes a result may copy.
+    pub(crate) fn size(&self) -> u64 {
+        self.staging[0].0.size()
+    }
+
     /// Has a waiting result that another replaces pass on to it what `keep` takes, so
     /// what only the replaced one carried is not lost.
     pub(crate) fn keeping(&mut self, keep: Keep<T>) {

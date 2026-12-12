@@ -483,7 +483,12 @@ pub enum Command {
     /// the frame rendered again where its operation is in the shown edit; a picker's
     /// commands for it are refused ([`SessionError::NotPick`]). Its gestures write the
     /// edit through its tool, a drag one history step ([`PhotoModeCommand::Gesture`]),
-    /// and its marks, its tool's controls on the photo, ride in the fact.
+    /// and its marks, its tool's controls on the photo, ride in the fact. One that reads
+    /// (decision 139) takes `Pointer`, `Point` and `Area` as its places, view state kept
+    /// in the original image's coordinates, the fixed one dropped as another photo opens;
+    /// its tool's readout is measured there, at most one sample-only render a turn, and
+    /// its readings ride in the fact ([`crate::picker::ModeReading`]). `Pointer` is
+    /// refused with no such mode on ([`SessionError::NoGesture`]).
     ///
     /// The active colour picker (decision 79; `docs/pickers.md`): turned on, its point or
     /// area moved, switched between them, reset or turned off, a tool's or the Colour
@@ -788,6 +793,7 @@ impl Command {
                 | PhotoModeCommand::Settings { .. }
                 | PhotoModeCommand::Channel { .. }
                 | PhotoModeCommand::Off
+                | PhotoModeCommand::Pointer { .. }
                 | PhotoModeCommand::Gesture { .. } => Access::Person,
                 PhotoModeCommand::Once { .. } => Access::EditOpenPhoto,
             },
@@ -1723,7 +1729,8 @@ pub enum SessionError {
     NoPicker,
     /// A [`PhotoModeCommand::Gesture`] with no photo mode on that takes it: none on, a
     /// picker, or an Adjust photo mode whose declaration lists no such gesture
-    /// (`AdjustDef::takes`, decision 124).
+    /// (`AdjustDef::takes`, decision 124), as one that reads (decision 139); or a
+    /// [`PhotoModeCommand::Pointer`] with no Adjust photo mode on that reads.
     #[error("no photo mode on takes that gesture")]
     NoGesture,
     /// A tool's picker that takes one kind, `takes`, was asked for the other (decision

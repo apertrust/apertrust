@@ -38,6 +38,7 @@
 
 import color;
 import pass;
+import readout;
 import eigf;
 
 // darktable dt_iop_luminance_mask_method_t.
@@ -688,6 +689,129 @@ void mask_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint
         uint count = shared_counts[i].load();
         if (count != 0)
             counts[i].add(count);
+    }
+}
+
+// The readout mask_at (decision 139; docs/engine.md, Readouts at places): the mask each
+// pixel of the input gets, as main computes it, read at MASK_AT_PLACES places of the
+// input, the block the engine writes. A point is darktable's get_luminance_from_buffer(),
+// the 3 × 3 Gaussian of the mask round its pixel, which the decode takes the log2 of, as
+// darktable's cursor does; an area its pixels' zones, log2 of each one's mask, as each
+// workgroup's count, sum, least and greatest, which the decode folds in a fixed order.
+// The engine dispatches it in the viewport alone, after the mask's whole-image passes,
+// with the mask's uniforms, over the whole input, as mask_histogram counts it, and
+// clears the counts first. The counts hold for each place its kind and a point's read,
+// then for each place each workgroup's MASK_AT_PARTIAL words; a place missed or a point
+// off the input leaves its kind 0, an area off the input its counts 0.
+static const int MASK_AT_PLACES = 2;
+static const uint MASK_AT_HEADER = 2;
+static const uint MASK_AT_PARTIAL = 4;
+// What a workgroup counts across and down: COUNT_BLOCK x COUNT_BLOCK pixels an invocation.
+static const uint COUNT_SIDE = COUNT_BLOCK * COUNT_STEP;
+static const float FLT_MAX = 3.402823466e38;
+// darktable's gauss_kernel, a row at the edge of the 3 x 3 and the centre's row.
+static const float3 GAUSS_EDGE = float3(0.076555024, 0.124401914, 0.076555024);
+static const float3 GAUSS_CENTRE = float3(0.124401914, 0.196172249, 0.124401914);
+
+[[vk::binding(19, 0)]] ConstantBuffer<ReadoutPlaces<MASK_AT_PLACES>> places;
+
+// Each invocation's sum, least, greatest and count of zones, for the workgroup's sum.
+groupshared float4 shared_zones[256];
+
+// The mask at pixel `at` of the input, as main computes it there.
+float input_mask(uint2 at, MaskParams m)
+{
+    return mask_value(input[at.y * m.input_width + at.x].rgb, corner() + at, m);
+}
+
+// darktable's get_luminance_from_buffer() at pixel `at` of the input: the mask's 3 x 3
+// Gaussian, the rows and columns past the input's edges clamped to them, added in
+// darktable's order.
+float gaussian_read(uint2 at, MaskParams m)
+{
+    uint2 last = uint2(m.input_width, m.input_height) - 1;
+    uint3 xs = uint3(max(at.x, 1) - 1, at.x, min(at.x + 1, last.x));
+    uint3 ys = uint3(max(at.y, 1) - 1, at.y, min(at.y + 1, last.y));
+    float luminance = 0.0;
+    for (uint i = 0; i < 3; i++)
+    {
+        float3 weights = i == 1 ? GAUSS_CENTRE : GAUSS_EDGE;
+        for (uint j = 0; j < 3; j++)
+            luminance += input_mask(uint2(xs[j], ys[i]), m) * weights[j];
+    }
+    return luminance;
+}
+
+// Two counts of zones together: the sums, the least, the greatest and the counts.
+float4 joined(float4 a, float4 b)
+{
+    return float4(a.x + b.x, min(a.y, b.y), max(a.z, b.z), a.w + b.w);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void mask_at(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
+{
+    MaskParams m = params.mask;
+    uint2 size = uint2(m.input_width, m.input_height);
+    uint2 groups = (size + COUNT_SIDE - 1) / COUNT_SIDE;
+    uint partial = group.y * groups.x + group.x;
+    uint2 first = group.xy * COUNT_SIDE + local.xy;
+    for (uint p = 0; p < MASK_AT_PLACES; p++)
+    {
+        ReadoutPlace place = places.places[p];
+        uint kind = place.kind.x;
+        // The area's pixels this invocation holds, within the input.
+        uint2 from = place.bounds.xy;
+        uint2 to = min(place.bounds.zw, size);
+        float4 zones = float4(0.0, FLT_MAX, -FLT_MAX, 0.0);
+        if (kind == PLACE_AREA)
+        {
+            for (uint by = 0; by < COUNT_BLOCK; by++)
+            {
+                for (uint bx = 0; bx < COUNT_BLOCK; bx++)
+                {
+                    uint2 at = first + uint2(bx, by) * COUNT_STEP;
+                    if (all(at >= from) && all(at < to))
+                    {
+                        float zone = log2(input_mask(at, m));
+                        zones = joined(zones, float4(zone, zone, zone, 1.0));
+                    }
+                }
+            }
+        }
+        shared_zones[index] = zones;
+        GroupMemoryBarrierWithGroupSync();
+        for (uint stride = 128; stride > 0; stride /= 2)
+        {
+            if (index < stride)
+                shared_zones[index] = joined(shared_zones[index], shared_zones[index + stride]);
+            GroupMemoryBarrierWithGroupSync();
+        }
+        if (index == 0)
+        {
+            float4 total = shared_zones[0];
+            if (total.w > 0.0)
+            {
+                uint at = MASK_AT_HEADER * MASK_AT_PLACES
+                    + (p * groups.x * groups.y + partial) * MASK_AT_PARTIAL;
+                counts[at].store(uint(total.w));
+                counts[at + 1].store(asuint(total.x));
+                counts[at + 2].store(asuint(total.y));
+                counts[at + 3].store(asuint(total.z));
+            }
+            if (partial == 0)
+            {
+                uint header = p * MASK_AT_HEADER;
+                if (kind == PLACE_AREA)
+                    counts[header].store(PLACE_AREA);
+                if (kind == PLACE_POINT && all(from < size))
+                {
+                    counts[header].store(PLACE_POINT);
+                    counts[header + 1].store(asuint(gaussian_read(from, m)));
+                }
+            }
+        }
     }
 }
 

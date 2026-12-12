@@ -16,9 +16,9 @@
 
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
-    Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
-    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout, Picker,
-    Place, PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
+    Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Gesture,
+    Group, GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout,
+    Picker, Place, PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
     SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, ShowAsTab, Slider, Tab,
     ToolDefinition, Track, Unit, View, ViewEnd, Widget, is_id,
 };
@@ -1297,6 +1297,8 @@ fn photo_modes_ids_are_unique_across_pickers_and_adjust_photo_modes() {
         gestures: &[],
         secondary: &[],
         guides: None,
+        reads: None,
+        scroll: false,
     };
     assert_eq!(adjusting(&[tilt]), Ok(()));
     let named = |id| AdjustDef { id, ..tilt };
@@ -1312,6 +1314,83 @@ fn photo_modes_ids_are_unique_across_pickers_and_adjust_photo_modes() {
         adjusting(&[named("Tilt")]),
         Err(DefinitionError::Id("Tilt"))
     );
+}
+
+/// An Adjust photo mode that reads takes its presses as its places, a click and a drag,
+/// and leaves the secondary press alone (decision 139).
+#[test]
+fn a_reading_adjust_photo_mode_takes_a_click_and_a_drag_alone() {
+    let reading = |gestures: &'static [Gesture], secondary: &'static [Gesture]| {
+        let read = AdjustDef {
+            id: "read",
+            operation: "toneequal",
+            view: None,
+            gestures,
+            secondary,
+            guides: None,
+            reads: Some("mask_at"),
+            scroll: true,
+        };
+        ProcessingDefinition {
+            adjust: Box::leak(Box::new([read])),
+            ..PAGE
+        }
+        .check()
+    };
+    use Gesture::{Area, Click, Shape};
+    assert_eq!(reading(&[Click, Area], &[]), Ok(()));
+    assert_eq!(reading(&[Area, Click], &[]), Ok(()));
+    let refused = Err(DefinitionError::ReadingGestures("read"));
+    for (case, gestures, secondary) in [
+        ("secondary gestures", &[Click, Area][..], &[Shape][..]),
+        ("a secondary click", &[Click, Area], &[Click]),
+        ("no press", &[], &[]),
+        ("a click alone", &[Click], &[]),
+        ("a drag alone", &[Area], &[]),
+        ("a shape too", &[Click, Area, Shape], &[]),
+        ("a click twice", &[Click, Click], &[]),
+    ] {
+        assert_eq!(reading(gestures, secondary), refused, "{case}");
+    }
+}
+
+/// A scroll acts on the reading at its place, so only an Adjust photo mode that reads
+/// takes it (decision 139).
+#[test]
+fn an_adjust_photo_mode_that_takes_the_scroll_reads() {
+    let checked = |reads, scroll, gestures: &'static [Gesture]| {
+        let mode = AdjustDef {
+            id: "read",
+            operation: "toneequal",
+            view: None,
+            gestures,
+            secondary: &[],
+            guides: None,
+            reads,
+            scroll,
+        };
+        ProcessingDefinition {
+            adjust: Box::leak(Box::new([mode])),
+            ..PAGE
+        }
+        .check()
+    };
+    use Gesture::{Area, Click};
+    let places = &[Click, Area][..];
+    for (case, reads, scroll, gestures, expected) in [
+        ("reads and scrolls", Some("mask_at"), true, places, Ok(())),
+        ("reads alone", Some("mask_at"), false, places, Ok(())),
+        ("neither", None, false, &[][..], Ok(())),
+        (
+            "scrolls with no reading",
+            None,
+            true,
+            &[][..],
+            Err(DefinitionError::ScrollReads("read")),
+        ),
+    ] {
+        assert_eq!(checked(reads, scroll, gestures), expected, "{case}");
+    }
 }
 
 #[test]
@@ -2834,6 +2913,8 @@ fn a_built_mode_turns_on_one_of_the_tool_s_adjust_photo_modes() {
         gestures: &[],
         secondary: &[],
         guides: None,
+        reads: None,
+        scroll: false,
     };
     let cursor = |id: &'static str, mode: &'static str| ToolCursor {
         cursor: CursorDef {

@@ -368,6 +368,12 @@ impl Finite for Vec<[f32; 2]> {
     }
 }
 
+impl<T: Finite> Finite for Option<T> {
+    fn finite(&self) -> bool {
+        self.as_ref().is_none_or(Finite::finite)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io;

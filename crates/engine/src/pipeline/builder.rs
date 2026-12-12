@@ -569,8 +569,9 @@ impl Builder {
                     Resource::Scratch(index) => index < prepared.scratch.len(),
                     Resource::FullResolution => full_resolution.is_some(),
                     Resource::Input | Resource::Output | Resource::Uniforms => true,
-                    // A readout's counts, bound by its own pass alone (decision 19).
-                    Resource::Readout => false,
+                    // A readout's counts and places, bound by its own pass alone
+                    // (decisions 19 and 139).
+                    Resource::Readout | Resource::ReadoutPlaces => false,
                 };
                 if !valid {
                     return Err(PlanError::Binding {
@@ -1771,8 +1772,9 @@ fn key(
 
 /// A readout of the operation `planned`, whose input has the key `input`, planned in the
 /// fitted viewport (decision 19): one of its manifest's, its pass binding what its passes
-/// bind and its counts, never the output or the full-resolution image, and its key, a
-/// whole-image result's.
+/// bind, its counts and, for a readout of places, its places (decision 139), never the
+/// output or the full-resolution image, and its key, a whole-image result's, which its
+/// places join as it is asked.
 fn planned_readout(
     input: u64,
     manifest: &Manifest,
@@ -1780,18 +1782,20 @@ fn planned_readout(
     readout: ReadoutPass,
 ) -> Result<PlannedReadout, PlanError> {
     let id = manifest.id;
-    if !manifest.readouts.contains(&readout.id) {
+    let Some(declared) = manifest.readout(readout.id) else {
         return Err(PlanError::Readout {
             operation: id,
             readout: readout.id,
         });
-    }
+    };
     let pass = &readout.pass;
     for binding in &pass.bindings {
         let valid = match binding.resource {
             Resource::Table(index) => index < pass.tables.len(),
             Resource::Scratch(index) => index < planned.scratch.len(),
             Resource::Input | Resource::Uniforms | Resource::Readout => true,
+            // Its places, where it reads any (decision 139).
+            Resource::ReadoutPlaces => declared.places > 0,
             Resource::Output | Resource::FullResolution => false,
         };
         if !valid {
@@ -1818,6 +1822,7 @@ fn planned_readout(
         id: readout.id,
         pass: readout.pass,
         words: readout.words,
+        places: declared.places,
         key: hasher.finish(),
     })
 }

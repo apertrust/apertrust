@@ -340,6 +340,10 @@ pub(super) fn every_command() -> Vec<Command> {
         }),
         Command::PhotoMode(PhotoModeCommand::Channel { channel: None }),
         Command::PhotoMode(PhotoModeCommand::Off),
+        Command::PhotoMode(PhotoModeCommand::Pointer {
+            at: Some([0.25, 0.75]),
+        }),
+        Command::PhotoMode(PhotoModeCommand::Pointer { at: None }),
         Command::PhotoMode(PhotoModeCommand::Gesture {
             gesture: PhotoGesture::Drag {
                 from: [0.25, 0.5],
@@ -519,7 +523,7 @@ fn command_variant(command: &Command) -> Option<usize> {
     })
 }
 
-const PICKER_VARIANTS: usize = 10;
+const PICKER_VARIANTS: usize = 11;
 
 /// Each picker command's variant; a new one takes the next index and raises the count.
 fn picker_variant(command: &PhotoModeCommand) -> usize {
@@ -534,6 +538,7 @@ fn picker_variant(command: &PhotoModeCommand) -> usize {
         PhotoModeCommand::Off => 7,
         PhotoModeCommand::Once { .. } => 8,
         PhotoModeCommand::Gesture { .. } => 9,
+        PhotoModeCommand::Pointer { .. } => 10,
     }
 }
 
@@ -973,6 +978,33 @@ fn every_event() -> Vec<Event> {
                         label: None,
                     },
                 ],
+                reading: None,
+            }),
+        },
+        Event::PhotoMode {
+            through: 11,
+            on: Some(PhotoModeOn {
+                mode: PhotoModeRef::Tool {
+                    tool: "tone_equalizer",
+                    mode: "adjust_on_the_photo",
+                },
+                kind: PhotoModeKind::Adjust,
+                marks: Vec::new(),
+                reading: Some(ModeReading {
+                    through: 10,
+                    pointer: Some(PlaceReading {
+                        region: Region::Point([0.25, 0.5]),
+                        stats: Some(PlaceStats {
+                            mean: -3.5,
+                            min: -3.5,
+                            max: -3.5,
+                        }),
+                    }),
+                    fixed: Some(PlaceReading {
+                        region: Region::Area([0.125, 0.25, 0.5, 0.75]),
+                        stats: None,
+                    }),
+                }),
             }),
         },
         Event::PhotoMode {
@@ -981,6 +1013,7 @@ fn every_event() -> Vec<Event> {
                 mode: PhotoModeRef::ColourPicker,
                 kind: PhotoModeKind::Pick,
                 marks: Vec::new(),
+                reading: None,
             }),
         },
         Event::PhotoMode {
@@ -2338,6 +2371,10 @@ fn every_command_states_its_access() {
         ),
         (Command::PhotoMode(PhotoModeCommand::Off), Access::Person),
         (
+            Command::PhotoMode(PhotoModeCommand::Pointer { at: None }),
+            Access::Person,
+        ),
+        (
             Command::PhotoMode(PhotoModeCommand::Gesture {
                 gesture: PhotoGesture::Drag {
                     from: [0.25, 0.5],
@@ -2832,6 +2869,7 @@ fn a_number_past_an_f32_is_refused() {
         r#"{"type":"View","data":{"scale":{"type":"Factor","data":1e39},"centre":[0.5,0.5]}}"#.to_owned(),
         r#"{"type":"View","data":{"scale":{"type":"Fit"},"centre":[1e39,0.5]}}"#.to_owned(),
         r#"{"type":"PhotoMode","data":{"type":"Point","data":{"at":[0.5,1e39],"done":true,"keys":{"command":false,"shift":false}}}}"#.to_owned(),
+        r#"{"type":"PhotoMode","data":{"type":"Pointer","data":{"at":[0.5,1e39]}}}"#.to_owned(),
     ] {
         let error = read(&json).unwrap_err();
         assert!(

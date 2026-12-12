@@ -162,8 +162,8 @@ pub use apertrust_library::ops::{LibraryCommand, LibraryEvent};
 /// The Metadata tool's summary of several photos (decision 110), as
 /// [`Event::Summary`] carries it.
 pub use apertrust_library::summary as facts;
-pub use apertrust_plugin::Value;
 use apertrust_plugin::{ImageContext, Operation, PhotoModeView, WarpInterpolator};
+pub use apertrust_plugin::{PlaceStats, Value};
 use apertrust_tools::check;
 pub use apertrust_tools::{
     ControlValue, LabelValue, Listed, ListedLabel, Mark, Range, Setting, ToolValues, ValueFormat,
@@ -188,8 +188,8 @@ use crate::jobs::{self, Background, Queue, Tasks};
 pub use crate::jobs::{JobEvent, JobId};
 use crate::names::Shot;
 pub use crate::picker::{
-    FrameReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef,
-    PickKeys, PickerReading, Region, Shown, Stats, ToolReading,
+    FrameReading, ModeReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn,
+    PhotoModeRef, PickKeys, PickerReading, PlaceReading, Region, Shown, Stats, ToolReading,
 };
 use crate::pipeline;
 use crate::pipeline::{Kernels, Limits, Pipeline};
@@ -1751,6 +1751,7 @@ impl Engine {
     fn leave_photo(&mut self, turn: &mut Turn, events: &mut Vec<Event>) {
         self.picker_off(events);
         self.forget_drag();
+        self.forget_places();
         self.pickers.forget_photo();
         self.readouts.forget();
         events.extend(self.rated_closing(&turn.rating));

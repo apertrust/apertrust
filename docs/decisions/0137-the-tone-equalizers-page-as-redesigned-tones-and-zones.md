@@ -47,7 +47,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 - **A view preference,** kept per tool in the settings ([0043](0043-settings-and-apertrusts-folders.md)), never in the edit: no history step, and presets and Copy and Paste Settings ignore it.
 - **Screen readers** hear a radio group named Show as, with Sliders and Graph, and disabled with its reason on a one-view tab.
 
-**Scrolling on the photo** raises or lowers the tone under the pointer in both views, darktable's on-photo editing with the module focused, and the pointer reads out its zone: an Adjust photo mode of the tool's ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)), planned with those modes.
+**Scrolling on the photo** raises or lowers the tone under the pointer in both views, darktable's on-photo editing with the module focused, and the pointer reads out its zone: an Adjust photo mode of the tool's ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)), Adjust on the photo, which reads the zones at the pointer and at a place a click or a drag fixes ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)); planned.
 
 **The ids** follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)), renamed with the page:
 
@@ -86,7 +86,7 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 3. Built: the zones' histogram: the `mask_histogram` readout, drawn on the Tones graph and the Zones strip with the warnings.
 4. Built: Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
 5. Built: Show zones, the `View` end item and the Viewer's view of the zones.
-6. Scrolling on the photo and the pointer's zone, with Adjust photo modes.
+6. Adjust on the photo: the pointer's zone, scrolling on the photo, a fixed tone or range and ↑ ↓ ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
 
 ## Options considered
 

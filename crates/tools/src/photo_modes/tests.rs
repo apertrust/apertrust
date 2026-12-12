@@ -23,6 +23,8 @@ const NONE: AdjustDef = AdjustDef {
     gestures: &[],
     secondary: &[],
     guides: None,
+    reads: None,
+    scroll: false,
 };
 
 fn drag(secondary: bool) -> PhotoGesture {
@@ -37,7 +39,8 @@ fn drag(secondary: bool) -> PhotoGesture {
 
 /// A drag is taken where its press's list holds a drag, an area or a shape, and nowhere
 /// else: a mode that takes no press takes neither drag, and one that takes a secondary
-/// drag alone refuses the primary one, and the other way round.
+/// drag alone refuses the primary one, and the other way round; a mode that reads takes
+/// none, its presses its places (decision 139).
 #[test]
 fn a_drag_is_taken_where_its_press_lists_a_drag() {
     let primary = AdjustDef {
@@ -53,11 +56,17 @@ fn a_drag_is_taken_where_its_press_lists_a_drag() {
         secondary: &[Gesture::Click],
         ..NONE
     };
+    let reading = AdjustDef {
+        gestures: &[Gesture::Click, Gesture::Area],
+        reads: Some("mask_at"),
+        ..NONE
+    };
     for (mode, takes) in [
         (NONE, [false, false]),
         (primary, [true, false]),
         (secondary, [false, true]),
         (clicks, [false, false]),
+        (reading, [false, false]),
     ] {
         assert_eq!(
             [false, true].map(|on| mode.takes(&drag(on))),

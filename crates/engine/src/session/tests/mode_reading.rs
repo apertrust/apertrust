@@ -1,0 +1,585 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! A reading Adjust photo mode through the session (decision 139), the Tone equalizer's
+//! Adjust on the photo: its places, the pointer's and the fixed one, kept in the original
+//! image's coordinates through a rotation and mapped into a cropped photo's window; its
+//! reading after a move with no frame, one sample-only render a turn; none while its
+//! tool is off; a moved place unread until its own reading, a move within a pixel still
+//! read; reading on as the viewport grows; the places cleared as the mode turns off; the fixed place dropped with its photo;
+//! `Pointer` refused with no such mode on.
+
+use apertrust_plugin::ReadoutPlace;
+use apertrust_tools::processing::crop::Crop;
+use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
+use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+
+use super::*;
+use crate::picker::Place;
+
+static EQUALIZING: &[&dyn ProcessingTool] = &[&ToneEqualizer];
+static ROTATING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &ToneEqualizer];
+static CROPPING: &[&dyn ProcessingTool] = &[&Crop, &ToneEqualizer];
+
+/// The Tone equalizer's Adjust on the photo.
+const ADJUST: PhotoModeRef = PhotoModeRef::Tool {
+    tool: "tone_equalizer",
+    mode: "adjust_on_the_photo",
+};
+
+fn photo_mode(command: PhotoModeCommand) -> Command {
+    Command::PhotoMode(command)
+}
+
+fn on(mode: PhotoModeRef) -> Command {
+    photo_mode(PhotoModeCommand::On {
+        mode,
+        area: false,
+        keys: PickKeys::default(),
+        settings: Vec::new(),
+        channel: None,
+    })
+}
+
+fn pointer(at: Option<[f32; 2]>) -> Command {
+    photo_mode(PhotoModeCommand::Pointer { at })
+}
+
+fn point(at: [f32; 2]) -> Command {
+    photo_mode(PhotoModeCommand::Point {
+        at,
+        done: true,
+        keys: PickKeys::default(),
+    })
+}
+
+fn area(from: [f32; 2], to: [f32; 2]) -> Command {
+    photo_mode(PhotoModeCommand::Area {
+        from,
+        to,
+        done: true,
+        keys: PickKeys::default(),
+    })
+}
+
+/// The Tone equalizer turned on, a band raised.
+fn equalize() -> Command {
+    Command::SetControl {
+        tool: "tone_equalizer".into(),
+        control: "ev_minus_4".into(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    }
+}
+
+/// A photo open in a session with `tools`, the Tone equalizer on and its Adjust on the
+/// photo on.
+fn adjusting(name: &str, tools: &'static [&'static dyn ProcessingTool]) -> (PathBuf, Driven) {
+    let path = scratch(name);
+    let mut driven = Driven::new(tools);
+    driven.open(&path);
+    let events = driven.run([equalize(), on(ADJUST)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    (path, driven)
+}
+
+impl Driven {
+    /// The readings on their way picked up as the thread picks them up, and the
+    /// `PhotoMode` facts they bring.
+    fn mode_readings(&mut self) -> Vec<Event> {
+        let start = Instant::now();
+        let mut events = Vec::new();
+        loop {
+            events.extend(self.engine.readout_readings());
+            self.engine.tell_photo_mode(&mut events);
+            if !self.engine.readouts.reading() {
+                return events;
+            }
+            assert!(start.elapsed() < TEST_WAIT, "no reading");
+            std::thread::sleep(POLL_INTERVAL);
+        }
+    }
+
+    /// The mode's places as boxes in the tone equalizer's input, as last asked.
+    fn boxes(&self) -> [ReadoutPlace; 2] {
+        self.engine.readouts.mode_boxes().expect("asked")
+    }
+}
+
+/// The reading the last `PhotoMode` fact in `events` tells.
+fn told(events: &[Event]) -> Option<&ModeReading> {
+    events.iter().rev().find_map(|e| match e {
+        Event::PhotoMode { on, .. } => Some(on.as_ref()?.reading.as_ref()),
+        _ => None,
+    })?
+}
+
+/// What the last fact in `events` read at `place`, the pointer's or the fixed one.
+fn stats(place: Option<&PlaceReading>) -> Option<PlaceStats> {
+    place?.stats
+}
+
+/// Whether `a` and `b` are the same region within a ten-thousandth.
+fn near(a: Region, b: Region) -> bool {
+    let bounds = |region| match region {
+        Region::Point([x, y]) => vec![x, y],
+        Region::Area(area) => area.to_vec(),
+    };
+    let (a, b) = (bounds(a), bounds(b));
+    a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-4)
+}
+
+/// A pointer's move renders no frame and makes one sample-only render: the fact first
+/// tells its place unread, then its reading, a point's one value, counted through its
+/// command, the place shown.
+#[test]
+fn a_pointer_s_move_is_read_with_no_frame_rendered() {
+    let (path, mut driven) = adjusting("mode-reading-pointer", EQUALIZING);
+    let samples = driven.engine.seams.readout_samples;
+    let events = driven.run([pointer(Some([0.5, 0.5]))]);
+    let through = driven.engine.applied;
+    assert!(
+        !framed(&events) && failures(&events).is_empty(),
+        "{events:?}"
+    );
+    assert_eq!(driven.engine.seams.readout_samples, samples + 1);
+    let unread = told(&events).expect("told").clone();
+    let place = unread.pointer.expect("the pointer's place");
+    assert!(near(place.region, Region::Point([0.5, 0.5])), "{place:?}");
+    assert_eq!((place.stats, unread.fixed), (None, None));
+
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading");
+    assert_eq!(read.through, through);
+    let Some(zone) = stats(read.pointer.as_ref()) else {
+        panic!("{read:?}");
+    };
+    assert!(
+        zone.mean.is_finite() && (-14.0..=4.0).contains(&zone.mean),
+        "{zone:?}"
+    );
+    assert_eq!([zone.min, zone.max], [zone.mean; 2]);
+    assert_eq!(read.shown(), read.pointer.as_ref());
+
+    // Off the photo: no place, nothing measured, the fact saying so.
+    let events = driven.run([pointer(None)]);
+    let left = told(&events).expect("told");
+    assert_eq!((left.pointer, left.shown()), (None, None));
+    assert_eq!(driven.engine.seams.readout_samples, samples + 1);
+    remove(&path);
+}
+
+/// Moves within one turn coalesce: one sample-only render, of the last place; a move back
+/// to where the last count was made counts nothing again, its reading still shown.
+#[test]
+fn pointer_moves_within_one_turn_make_one_sample() {
+    let (path, mut driven) = adjusting("mode-reading-coalesced", EQUALIZING);
+    let samples = driven.engine.seams.readout_samples;
+    driven.run([0.2, 0.4, 0.6].map(|at| pointer(Some([at, 0.5]))));
+    assert_eq!(driven.engine.seams.readout_samples, samples + 1);
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading").clone();
+    let place = read.pointer.expect("the pointer's place");
+    assert!(near(place.region, Region::Point([0.6, 0.5])), "{place:?}");
+    assert!(place.stats.is_some(), "{read:?}");
+
+    let events = driven.run([pointer(Some([0.6, 0.5]))]);
+    assert_eq!(driven.engine.seams.readout_samples, samples + 1);
+    assert!(!driven.engine.readouts.reading());
+    assert!(told(&events).is_none_or(|told| *told == read), "{events:?}");
+    remove(&path);
+}
+
+/// A click fixes a point and a drag an area, each read, shown while the pointer is off
+/// the photo; the fixed point reads what the pointer reads at the same place, and an
+/// area its least, mean and greatest zones.
+#[test]
+fn a_click_and_a_drag_fix_a_place_that_is_read() {
+    let (path, mut driven) = adjusting("mode-reading-fixed", EQUALIZING);
+    driven.run([point([0.3, 0.6])]);
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading").clone();
+    let fixed = read.fixed.expect("the fixed place");
+    assert!(near(fixed.region, Region::Point([0.3, 0.6])), "{fixed:?}");
+    assert_eq!(read.shown(), Some(&fixed));
+    let Some(zone) = fixed.stats else {
+        panic!("{read:?}");
+    };
+
+    driven.run([pointer(Some([0.3, 0.6]))]);
+    let events = driven.mode_readings();
+    let both = told(&events).expect("its reading");
+    assert_eq!(stats(both.pointer.as_ref()), Some(zone));
+    assert_eq!(both.shown(), both.pointer.as_ref());
+
+    driven.run([pointer(None), area([0.75, 0.8], [0.1, 0.2])]);
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading");
+    let fixed = read.fixed.expect("the fixed place");
+    assert!(
+        near(fixed.region, Region::Area([0.1, 0.2, 0.75, 0.8])),
+        "{fixed:?}"
+    );
+    let Some(zones) = fixed.stats else {
+        panic!("{read:?}");
+    };
+    assert!(
+        zones.min <= zones.mean && zones.mean <= zones.max,
+        "{zones:?}"
+    );
+    assert_eq!(read.shown(), Some(&fixed));
+    remove(&path);
+}
+
+/// A fixed place stays on its part of the scene as the photo is rotated: its region in
+/// the photo's coordinates moves as the rotation maps the original image's point, and it
+/// is read there again.
+#[test]
+fn a_fixed_place_is_kept_through_a_rotation() {
+    let (path, mut driven) = adjusting("mode-reading-rotated", ROTATING);
+    let at = Region::Point([0.3, 0.4]);
+    driven.run([point([0.3, 0.4])]);
+    driven.mode_readings();
+    let before = driven.engine.geometries().expect("geometries");
+    let boxes = driven.boxes();
+
+    let events = driven.run([Command::SetControl {
+        tool: "ashift".to_owned(),
+        control: "rotation".to_owned(),
+        value: ControlValue::Number(5.0),
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let mut events = driven.settle();
+    events.extend(driven.mode_readings());
+    let after = driven.engine.geometries().expect("geometries");
+    let kept = Place::of(at, &before).region(&after);
+    assert!(!near(kept, at), "the rotation moves it: {kept:?}");
+    let read = told(&events).expect("its reading");
+    let fixed = read.fixed.expect("the fixed place");
+    assert!(near(fixed.region, kept), "{fixed:?}, {kept:?}");
+    assert!(fixed.stats.is_some(), "{read:?}");
+    assert_ne!(driven.boxes(), boxes);
+    remove(&path);
+}
+
+/// On a cropped photo the tone equalizer's input is crop's window, at its corner (decision
+/// 16): places near the photo's corners are read near the window's.
+#[test]
+fn a_cropped_photo_s_places_are_read_in_crop_s_window() {
+    let (path, mut driven) = adjusting("mode-reading-cropped", CROPPING);
+    for (control, value) in [("cx", 20.0), ("cy", 15.0)] {
+        let events = driven.run([Command::SetControl {
+            tool: "crop".to_owned(),
+            control: control.to_owned(),
+            value: ControlValue::Number(value),
+            done: true,
+        }]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+    }
+    driven.run([pointer(Some([0.05, 0.05])), point([0.95, 0.95])]);
+    let events = driven.mode_readings();
+    let pipeline = (driven.engine.open.as_ref())
+        .and_then(|open| open.viewport.pipeline.as_ref())
+        .expect("a pipeline");
+    let plan = pipeline.plan();
+    let op = (plan.operations.iter())
+        .position(|op| op.id == "toneequal")
+        .expect("planned");
+    let input = plan.operations[op - 1].output_desc;
+    assert!(input.origin != [0, 0], "a window: {input:?}");
+    let [ReadoutPlace::Point(corner), ReadoutPlace::Point(far)] = driven.boxes() else {
+        panic!("{:?}", driven.boxes());
+    };
+    // Within two pixels of the window's own, crop's edges rounded at full resolution.
+    let within = |at: [u32; 2], share: f32| {
+        let want = [input.width, input.height].map(|side| share * side as f32);
+        (0..2).all(|a| (at[a] as f32 - want[a]).abs() <= 2.0)
+    };
+    assert!(within(corner, 0.05), "{corner:?} in {input:?}");
+    assert!(within(far, 0.95), "{far:?} in {input:?}");
+    let read = told(&events).expect("its reading");
+    assert!(
+        stats(read.pointer.as_ref()).is_some() && stats(read.fixed.as_ref()).is_some(),
+        "{read:?}"
+    );
+    remove(&path);
+}
+
+/// While the tool is off its operation is not planned: nothing is counted and the fact
+/// reads nothing; turned on, the frame counts it at the place; reset, it reads nothing
+/// again.
+#[test]
+fn nothing_is_read_while_the_tool_is_off() {
+    let path = scratch("mode-reading-off");
+    let mut driven = Driven::new(EQUALIZING);
+    driven.open(&path);
+    driven.run([on(ADJUST)]);
+    let samples = driven.engine.seams.readout_samples;
+    let events = driven.run([pointer(Some([0.5, 0.5]))]);
+    assert_eq!(driven.engine.seams.readout_samples, samples);
+    assert!(!driven.engine.readouts.reading());
+    let read = told(&events).expect("told");
+    assert!(
+        read.pointer.is_some_and(|place| place.stats.is_none()),
+        "{read:?}"
+    );
+
+    let events = driven.run([equalize()]);
+    assert!(framed(&events), "{events:?}");
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading");
+    assert!(stats(read.pointer.as_ref()).is_some(), "{read:?}");
+
+    let mut events = driven.run([Command::ResetTool {
+        tool: "tone_equalizer".into(),
+    }]);
+    // Told as the turn ends, after its frame.
+    driven.engine.tell_photo_mode(&mut events);
+    let read = told(&events).expect("told");
+    assert!(
+        read.pointer.is_some_and(|place| place.stats.is_none()),
+        "{read:?}"
+    );
+    remove(&path);
+}
+
+/// Another photo opening drops the fixed place, which names a tone of the one before; the
+/// mode stays on.
+#[test]
+fn the_fixed_place_is_dropped_as_another_photo_opens() {
+    let (path, mut driven) = adjusting("mode-reading-first", EQUALIZING);
+    driven.run([point([0.3, 0.6])]);
+    driven.mode_readings();
+    let other = scratch("mode-reading-second");
+    let events = driven.open(&other);
+    let on = (events.iter().rev())
+        .find_map(|e| match e {
+            Event::PhotoMode { on, .. } => Some(on.clone()),
+            _ => None,
+        })
+        .flatten()
+        .expect("still on");
+    assert_eq!(on.mode, ADJUST);
+    let read = on.reading.expect("a reading mode's");
+    assert_eq!((read.pointer, read.fixed), (None, None));
+    remove(&path);
+    remove(&other);
+}
+
+/// A moved place hides the reading of the place before it: the same turn's fact tells
+/// the new place unread, never the old place's zone under the new place.
+#[test]
+fn a_moved_place_shows_no_reading_until_its_own() {
+    let (path, mut driven) = adjusting("mode-reading-moved", EQUALIZING);
+    driven.run([pointer(Some([0.2, 0.5]))]);
+    let events = driven.mode_readings();
+    assert!(
+        stats(told(&events).expect("its reading").pointer.as_ref()).is_some(),
+        "{events:?}"
+    );
+
+    let events = driven.run([pointer(Some([0.7, 0.5]))]);
+    let moved = told(&events).expect("told");
+    let place = moved.pointer.expect("the pointer's place");
+    assert!(near(place.region, Region::Point([0.7, 0.5])), "{place:?}");
+    assert_eq!(place.stats, None);
+    let events = driven.mode_readings();
+    assert!(
+        stats(told(&events).expect("its reading").pointer.as_ref()).is_some(),
+        "{events:?}"
+    );
+    remove(&path);
+}
+
+/// A move within one pixel of the operation's input keeps the reading shown and counts
+/// nothing again: the reading is of the box the place falls in.
+#[test]
+fn a_move_within_a_pixel_keeps_its_reading() {
+    let (path, mut driven) = adjusting("mode-reading-subpixel", EQUALIZING);
+    driven.run([pointer(Some([0.43, 0.47]))]);
+    let events = driven.mode_readings();
+    let zone = stats(told(&events).expect("its reading").pointer.as_ref()).expect("read");
+    let samples = driven.engine.seams.readout_samples;
+
+    // As the turn's end tells it, after the frame's readouts placed the move.
+    let mut events = driven.run([pointer(Some([0.430_01, 0.47]))]);
+    driven.engine.tell_photo_mode(&mut events);
+    let place = told(&events)
+        .expect("told")
+        .pointer
+        .expect("the pointer's place");
+    assert!(
+        near(place.region, Region::Point([0.430_01, 0.47])),
+        "{place:?}"
+    );
+    assert_eq!(place.stats, Some(zone));
+    assert_eq!(driven.engine.seams.readout_samples, samples);
+    remove(&path);
+}
+
+/// The viewport growing while the mode reads grows its readout's count with the
+/// operation's input: the readout reads on, its readings arriving with no failure.
+#[test]
+fn a_larger_viewport_reads_on() {
+    let (path, mut driven) = adjusting("mode-reading-resized", EQUALIZING);
+    driven.run([pointer(Some([0.5, 0.5]))]);
+    driven.mode_readings();
+    let events = driven.run([
+        Command::Resize {
+            width: 160,
+            height: 160,
+        },
+        pointer(Some([0.3, 0.4])),
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let events = driven.mode_readings();
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.run([pointer(Some([0.6, 0.4]))]);
+    let events = driven.mode_readings();
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let read = told(&events).expect("its reading");
+    assert!(stats(read.pointer.as_ref()).is_some(), "{read:?}");
+    remove(&path);
+}
+
+/// Turning the mode off clears its places: on again, it holds no fixed place and reads
+/// nothing until it is given one.
+#[test]
+fn turning_the_mode_off_clears_its_places() {
+    let (path, mut driven) = adjusting("mode-reading-turned-off", EQUALIZING);
+    driven.run([point([0.3, 0.6])]);
+    driven.mode_readings();
+    let samples = driven.engine.seams.readout_samples;
+    let events = driven.run([photo_mode(PhotoModeCommand::Off), on(ADJUST)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let read = told(&events).expect("a reading mode's");
+    assert_eq!((read.pointer, read.fixed), (None, None));
+    assert_eq!(driven.engine.seams.readout_samples, samples);
+    remove(&path);
+}
+
+/// `Pointer` is refused with no photo mode on that reads: none on, or one that reads
+/// nothing.
+#[test]
+fn a_pointer_is_refused_with_no_reading_mode_on() {
+    let path = scratch("mode-reading-refused");
+    let mut driven = Driven::new(ROTATING);
+    driven.open(&path);
+    let straighten = PhotoModeRef::Tool {
+        tool: "ashift",
+        mode: "straighten",
+    };
+    for before in [None, Some(on(straighten))] {
+        driven.run(before);
+        let events = driven.run([pointer(Some([0.5, 0.5]))]);
+        let refused = refusal(&events, driven.engine.applied);
+        assert!(
+            matches!(refused, Some(SessionError::NoGesture)),
+            "{events:?}"
+        );
+    }
+    remove(&path);
+}
+
+/// Counts another sample-only render made of the mode's readout, as a tool picker's
+/// without its output, are read back in the next turn though nothing is owed then.
+#[test]
+fn counts_another_sample_made_are_read_back() {
+    let (path, mut driven) = adjusting("mode-reading-other-sample", EQUALIZING);
+    let at = [0.7, 0.3];
+    let geometries = driven.engine.geometries().expect("geometries");
+    let moved = [Some(Place::of(Region::Point(at), &geometries)), None];
+    let engine = &mut driven.engine;
+    let open = engine.open.as_mut().expect("open");
+    let live =
+        crate::session::photo_mode::live(&open.image, open.photo_mode.as_ref(), open.view.as_ref());
+    let bound = crate::edit::instances(&open.shown(), engine.operations, &engine.tools, &live);
+    let pipeline = open.viewport.pipeline.as_mut().expect("a pipeline");
+    (engine.readouts).place_mode(moved, pipeline.plan(), &bound.instances, &live);
+    engine.readouts.ask_pipeline(&engine.gpu, pipeline, false);
+    let op = pipeline.owed_readout().expect("owed");
+    assert!(pipeline.sample(&engine.gpu, op, false, |_, _, _| {}));
+
+    let samples = driven.engine.seams.readout_samples;
+    driven.run([pointer(Some(at))]);
+    assert_eq!(driven.engine.seams.readout_samples, samples, "nothing owed");
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading");
+    assert!(stats(read.pointer.as_ref()).is_some(), "{read:?}");
+    remove(&path);
+}
+
+/// A pointer's reading through the session on the 7R V at 2400 × 1600, the tone equalizer
+/// on with darktable's defaults (EIGF): the median wall clock from the `Pointer` command to
+/// the fact with its reading, polling as the thread does, of 50 moves after 10 to warm up.
+#[test]
+#[ignore = "a measurement with the raw.pixls.us corpus: cargo test --release -p \
+            apertrust-engine --lib -- pointer_s_reading_on --ignored --nocapture"]
+fn a_pointer_s_reading_on_the_7r_v() {
+    let corpus = std::env::var_os("APERTRUST_RAW_CORPUS").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test-images/raw.pixls.us"),
+        PathBuf::from,
+    );
+    let raw = corpus.join("Sony/ILCE-7RM5/7RM5-LosslessCompressedLarge.ARW");
+    let path = scratch("mode-reading-budget").with_extension("ARW");
+    std::fs::hard_link(&raw, &path)
+        .or_else(|_| std::fs::copy(&raw, &path).map(|_| ()))
+        .expect("the corpus raw");
+    let mut driven = Driven::new(EQUALIZING);
+    driven.engine.load = open::files();
+    let mut opened = driven.run([
+        Command::Open(path.clone()),
+        Command::Resize {
+            width: 2400,
+            height: 1600,
+        },
+    ]);
+    opened.extend(driven.settle());
+    let photo = opened.iter().find_map(|e| match e {
+        Event::Opened(photo) => Some((photo.width, photo.height)),
+        _ => None,
+    });
+    assert_eq!(photo, Some((9504, 6336)), "{opened:?}");
+    driven.run([equalize(), on(ADJUST)]);
+    driven.mode_readings();
+    let mut latencies = Vec::new();
+    for run in 0..60u32 {
+        let at = [0.2 + 0.01 * run as f32, 0.3 + 0.005 * run as f32];
+        let start = Instant::now();
+        driven.run([pointer(Some(at))]);
+        let read = loop {
+            let mut events = driven.engine.readout_readings();
+            driven.engine.tell_photo_mode(&mut events);
+            if told(&events).is_some_and(|read| stats(read.pointer.as_ref()).is_some()) {
+                break start.elapsed();
+            }
+            std::thread::sleep(POLL_INTERVAL);
+        };
+        if run >= 10 {
+            latencies.push(read.as_secs_f64() * 1e3);
+        }
+    }
+    latencies.sort_by(f64::total_cmp);
+    println!(
+        "a pointer's reading {:.2} ms after its command (median of {}; min {:.2}, max {:.2})",
+        latencies[latencies.len() / 2],
+        latencies.len(),
+        latencies[0],
+        latencies[latencies.len() - 1],
+    );
+    remove(&path);
+}

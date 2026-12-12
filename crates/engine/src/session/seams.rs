@@ -117,6 +117,8 @@ pub(super) struct Seams {
     pub(super) uploaded: Vec<u64>,
     /// How many kernels the session has compiled.
     pub(super) compiled: usize,
+    /// How many sample-only renders the readouts asked with no render have made.
+    pub(super) readout_samples: usize,
     /// How many edits the session has handed the writer: the writer writes only the latest
     /// of those still waiting, so its saves count fewer.
     pub(super) handed: usize,

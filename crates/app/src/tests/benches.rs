@@ -1594,7 +1594,12 @@ pub(super) fn told_marks(
     marks: Vec<apertrust_engine::session::photo_modes::Mark>,
 ) {
     let through = harness.state().record.count();
-    let on = on.map(|(mode, kind)| PhotoModeOn { mode, kind, marks });
+    let on = on.map(|(mode, kind)| PhotoModeOn {
+        mode,
+        kind,
+        marks,
+        reading: None,
+    });
     harness.state().queue(Event::PhotoMode { through, on });
     harness.run();
 }

@@ -23,12 +23,12 @@ use super::control::points_hold;
 use super::shortcut::check_shortcuts;
 use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
-    Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
-    ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider,
+    Gesture, Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker,
+    PresetRow, ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider,
     ToolDefinition, Track, Unit, View, ViewEnd, Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
-use super::{FieldOf, ShortcutDef, ToolCursor};
+use super::{AdjustDef, FieldOf, ShortcutDef, ToolCursor};
 
 /// snake_case ASCII: a lowercase letter, then lowercase letters, digits and single
 /// underscores, not ending in one. Message ids join ids with hyphens, so none can
@@ -87,8 +87,12 @@ impl ProcessingDefinition {
     /// Each default shortcut names one of its actions, as a menu item does, on a key
     /// ([`ShortcutDef`]).
     /// Each cursor has an id of its own and turns
-    /// on a picker of the tool, in Pick, no picker with two and no one-shot one, on the
-    /// Viewer alone, with no gestures and no amounts ([`ToolCursor`]).
+    /// on a photo mode of the tool, a picker's or a reading Adjust photo mode's in Pick and
+    /// another Adjust photo mode's in Geometry, no photo mode with two and no one-shot
+    /// picker, on the Viewer alone, with no gestures and no amounts ([`ToolCursor`]).
+    /// An Adjust photo mode that reads takes a click and a drag, its places, and no
+    /// secondary press ([`AdjustDef::reads`]); one that takes the scroll reads
+    /// ([`AdjustDef::scroll`]).
     #[expect(
         clippy::too_many_lines,
         reason = "one check per rule of a definition, each a few lines, its helpers beside it"
@@ -705,6 +709,21 @@ impl ProcessingDefinition {
             if !modes.insert(mode.id()) {
                 return Err(DefinitionError::DuplicatePhotoMode(mode.id()));
             }
+        }
+        // A mode that reads takes its presses as its places, a click fixing a point and a
+        // drag an area, never as gestures of its tool, and leaves the secondary press to
+        // the photo's menu (decision 139).
+        for adjust in self.adjust.iter().filter(|adjust| adjust.reads.is_some()) {
+            let places = adjust.gestures.len() == 2
+                && adjust.gestures.contains(&Gesture::Click)
+                && adjust.gestures.contains(&Gesture::Area);
+            if !places || !adjust.secondary.is_empty() {
+                return Err(DefinitionError::ReadingGestures(adjust.id));
+            }
+        }
+        // A scroll acts on the reading at its place, so a mode that takes it reads.
+        if let Some(adjust) = (self.adjust.iter()).find(|a| a.scroll && a.reads.is_none()) {
+            return Err(DefinitionError::ScrollReads(adjust.id));
         }
         for picker in self.pickers {
             self.check_picker(picker, &settings)?;

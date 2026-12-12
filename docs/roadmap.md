@@ -204,7 +204,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the Tones graph and the Zones strip with the warnings.
   - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [x] 5. Show zones, the `View` end item and the Viewer's view of the zones.
-  - [ ] 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes (decision 124).
+  - [ ] 6. Adjust on the photo: the pointer's zone, a scroll raising or lowering the tones under it, a fixed tone or range and ↑ ↓, an Adjust photo mode that reads (decisions 124 and 139).
 - [ ] Colour balance's page as redesigned, Master, Colour grading and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance.md](tools/colour-balance.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the three tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.

@@ -25,7 +25,8 @@ use apertrust_color::gaussian::Deriche;
 use apertrust_color::tone_equalizer::{self, Curve};
 pub use apertrust_color::tone_equalizer::{BAND_CENTRES, CURVE_CENTRES, fit};
 use apertrust_plugin::{
-    Binding, Histogram, NotPorted, Pass, PassKind, Percentile, ReadoutPass, Resource, Scratch,
+    Binding, Histogram, NotPorted, Pass, PassKind, Percentile, PlaceStats, ReadoutPass,
+    ReadoutPlace, Resource, Scratch,
 };
 
 /// darktable's `smoothing` slider, σ of the curve's Gaussians in EV: `√2^(1 + s)` for
@@ -299,9 +300,12 @@ pub const PARAMS_SIZE: usize = CURVE_SIZE + MASK_SIZE;
 
 /// The kernels' workgroup side.
 const WORKGROUP: u32 = 16;
-/// The pixels across and down the readout's invocation counts, as `COUNT_BLOCK` in the
-/// kernel.
+/// The pixels across and down one invocation of the readouts counts, as `COUNT_BLOCK` in
+/// the kernel.
 const COUNT_BLOCK: u32 = 4;
+/// The pixels across and down one workgroup of the readouts counts, as `COUNT_SIDE` in the
+/// kernel.
+const COUNT_SIDE: u32 = COUNT_BLOCK * WORKGROUP;
 
 /// The scratch buffers, in the order of the kernel's bindings 10 to 17.
 const SAMPLES: usize = 0;
@@ -492,32 +496,41 @@ impl Prepared {
         passes
     }
 
-    /// The readout `mask_histogram`'s pass (decision 19): the mask at each pixel of the
-    /// input as `main` computes it, counted into darktable's 512 bins, 4 × 4 pixels an
-    /// invocation, with the mask's uniforms alone, so a band's change leaves its key alone.
+    /// The readouts' passes: `mask_histogram` (decision 19), the mask at each pixel of the
+    /// input as `main` computes it, counted into darktable's 512 bins; and `mask_at`
+    /// (decision 139), the mask read at [`MASK_AT_PLACES`] places, a point's 3 × 3 read and
+    /// each workgroup's count, sum, least and greatest of an area's zones. Both take 4 × 4
+    /// pixels an invocation over the whole input, with the mask's uniforms alone, so a
+    /// band's change leaves their keys alone.
     pub fn readouts(&self) -> Vec<ReadoutPass> {
         let [width, height] = self.mask.input;
         let size = Some([width.div_ceil(COUNT_BLOCK), height.div_ceil(COUNT_BLOCK)]);
-        let pass = self.pass(
-            MASK_HISTOGRAM,
-            PassKind::PerPixel,
-            size,
-            &[
-                (0, Resource::Input),
-                (15, Resource::Scratch(STATISTICS_GUIDE)),
-                (16, Resource::Scratch(STATISTICS_MASK)),
-                (17, Resource::Scratch(MASK)),
-                (18, Resource::Readout),
-            ],
-        );
-        vec![ReadoutPass {
-            id: MASK_HISTOGRAM,
+        let bindings = [
+            (0, Resource::Input),
+            (15, Resource::Scratch(STATISTICS_GUIDE)),
+            (16, Resource::Scratch(STATISTICS_MASK)),
+            (17, Resource::Scratch(MASK)),
+            (18, Resource::Readout),
+        ];
+        let readout = |id, bindings: &[(u32, Resource)], words| ReadoutPass {
+            id,
             pass: Pass {
                 params: self.whole_image_params(),
-                ..pass
+                ..self.pass(id, PassKind::PerPixel, size, bindings)
             },
-            words: HISTOGRAM_BINS as u32,
-        }]
+            words,
+        };
+        let groups = width.div_ceil(COUNT_SIDE) * height.div_ceil(COUNT_SIDE);
+        let (header, partial) = (MASK_AT_HEADER as u32, MASK_AT_PARTIAL as u32);
+        let mask_at = [bindings.as_slice(), &[(19, Resource::ReadoutPlaces)]].concat();
+        vec![
+            readout(MASK_HISTOGRAM, &bindings, HISTOGRAM_BINS as u32),
+            readout(
+                MASK_AT,
+                &mask_at,
+                MASK_AT_PLACES * (header + groups * partial),
+            ),
+        ]
     }
 
     /// A pass of `entry_point` binding the uniforms and `bindings`: the output pass's
@@ -682,6 +695,17 @@ fn to_f32(values: [f64; 8]) -> [f32; 8] {
 /// The readout of the mask's histogram, by its id: the tone equalizer's graph and its
 /// Zones strip draw it, and Fit zones reads its percentiles (decisions 19 and 137).
 pub const MASK_HISTOGRAM: &str = "mask_histogram";
+/// The readout of the mask at places, by its id: the zone at the pointer and at a place a
+/// click or a drag fixes, for the tool's Adjust on the photo (decision 139).
+pub const MASK_AT: &str = "mask_at";
+/// The places one pass of `mask_at` reads, the pointer's and the fixed one, as
+/// `MASK_AT_PLACES` in the kernel.
+pub const MASK_AT_PLACES: u32 = 2;
+/// `mask_at`'s words for each place's kind and a point's read, as in the kernel.
+const MASK_AT_HEADER: usize = 2;
+/// `mask_at`'s words for each workgroup's count, sum, least and greatest of an area's
+/// zones, as in the kernel.
+const MASK_AT_PARTIAL: usize = 4;
 /// The view of the mask, by its id: the Viewer shows darktable's display of the exposure
 /// mask in grey while the tool's Show zones is on (decision 107; docs/ports/toneequal.md,
 /// Mask display).
@@ -746,6 +770,57 @@ pub fn mask_histogram(counts: &[u32]) -> Option<Histogram> {
             },
         ],
     })
+}
+
+/// `mask_at`'s counts decoded (decision 139): for each place, in order, a point's zone,
+/// the `log2` of darktable's 3 × 3 read as its cursor takes it (`toneequal.c`,
+/// `_luminance_from_module_buffer`), its three stats that one value; an area's pixels'
+/// least, mean and greatest zone, its workgroups' partials folded in their order, the sum
+/// in f64; `None` for a place missed, a point off the input, or an area with no pixel in
+/// it. `None` for counts of a size no pass gives.
+pub fn mask_at(words: &[u32]) -> Option<Vec<Option<PlaceStats>>> {
+    let places = MASK_AT_PLACES as usize;
+    let (header, partials) = words.split_at_checked(places * MASK_AT_HEADER)?;
+    let (partials, []) = partials.as_chunks::<MASK_AT_PARTIAL>() else {
+        return None;
+    };
+    if partials.is_empty() || !partials.len().is_multiple_of(places) {
+        return None;
+    }
+    let groups = partials.len() / places;
+    let read = |(place, &[kind, point]): (usize, &[u32; MASK_AT_HEADER])| match kind {
+        ReadoutPlace::POINT => {
+            let zone = f32::from_bits(point).log2();
+            Some(PlaceStats {
+                mean: zone,
+                min: zone,
+                max: zone,
+            })
+        }
+        ReadoutPlace::AREA => {
+            let mut count = 0u64;
+            let (mut sum, mut min, mut max) = (0.0f64, f32::INFINITY, f32::NEG_INFINITY);
+            for &[n, total, least, greatest] in &partials[place * groups..(place + 1) * groups] {
+                if n == 0 {
+                    continue;
+                }
+                count += u64::from(n);
+                sum += f64::from(f32::from_bits(total));
+                min = min.min(f32::from_bits(least));
+                max = max.max(f32::from_bits(greatest));
+            }
+            (count > 0).then(|| PlaceStats {
+                mean: (sum / count as f64) as f32,
+                min,
+                max,
+            })
+        }
+        _ => None,
+    };
+    let (header, []) = header.as_chunks::<MASK_AT_HEADER>() else {
+        unreachable!("split at a whole number of places");
+    };
+    Some(header.iter().enumerate().map(read).collect())
 }
 
 #[cfg(test)]

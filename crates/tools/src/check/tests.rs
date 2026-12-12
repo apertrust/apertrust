@@ -19,8 +19,8 @@ use apertrust_plugin::Value;
 
 use super::*;
 use crate::definition::{
-    AdjustDef, End, LineStart, OperationReadout, Picker, PickerKind, ProcessingDefinition, Reset,
-    Row, Slider, Tab, ToolDefinition, ViewEnd,
+    AdjustDef, End, Gesture, LineStart, OperationReadout, Picker, PickerKind, ProcessingDefinition,
+    Reset, Row, Slider, Tab, ToolDefinition, ViewEnd,
 };
 use crate::testing::{self, Sample};
 
@@ -265,6 +265,8 @@ fn an_adjust_photo_mode_is_of_an_operation_its_tool_drives() {
                 gestures: &[],
                 secondary: &[],
                 guides: None,
+                reads: None,
+                scroll: false,
             }])),
             ..*tool.definition
         }));
@@ -278,6 +280,55 @@ fn an_adjust_photo_mode_is_of_an_operation_its_tool_drives() {
             mode: "level",
             operation: "grain"
         }]
+    );
+}
+
+/// An Adjust photo mode that reads measures its own operation at places: a readout its
+/// operation's manifest lists as taking them, never a whole-image one or another
+/// operation's (decision 139).
+#[test]
+fn a_reading_mode_reads_its_operation_at_places() {
+    let reading = |operation: &'static str, readout: &'static str| {
+        let owns = [
+            Owned::new("toneequal", "noise"),
+            Owned::new("exposure", "exposure"),
+        ];
+        let mut tool = fake("reading", &owns, Vec::new());
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            adjust: Box::leak(Box::new([AdjustDef {
+                id: "adjust_on_the_photo",
+                operation,
+                view: None,
+                gestures: &[Gesture::Click, Gesture::Area],
+                secondary: &[],
+                guides: None,
+                reads: Some(readout),
+                scroll: true,
+            }])),
+            ..*tool.definition
+        }));
+        let (_, rejected) = accept(&[&tool], OPERATIONS);
+        rejected.into_iter().map(|r| r.error).collect::<Vec<_>>()
+    };
+    let refused = |readout, operation| ToolError::ModeReadout {
+        mode: "adjust_on_the_photo",
+        readout,
+        operation,
+    };
+    assert_eq!(reading("toneequal", "mask_at"), []);
+    // A whole-image readout, of no places.
+    assert_eq!(
+        reading("toneequal", "mask_histogram"),
+        [refused("mask_histogram", "toneequal")]
+    );
+    // Another operation's, though the tool owns both.
+    assert_eq!(
+        reading("exposure", "mask_at"),
+        [refused("mask_at", "exposure")]
+    );
+    assert_eq!(
+        reading("toneequal", "zone_at"),
+        [refused("zone_at", "toneequal")]
     );
 }
 

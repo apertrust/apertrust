@@ -34,6 +34,7 @@ fn told(mode: PhotoModeRef, kind: PhotoModeKind) -> Option<PhotoModeOn> {
         mode,
         kind,
         marks: Vec::new(),
+        reading: None,
     })
 }
 
@@ -130,6 +131,7 @@ fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
         mode: STRAIGHTEN,
         kind: PhotoModeKind::Adjust,
         marks: vec![crop.clone()],
+        reading: None,
     });
     mirror.apply(1, with.clone());
     assert_eq!(mirror.marks(), std::slice::from_ref(&crop));

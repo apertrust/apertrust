@@ -44,15 +44,22 @@
 //! ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color` holds for the
 //! operation's setup and the graph alike (decision 65). Behind it, and alone on the Zones
 //! tab, the zones' histogram: the operation's `mask_histogram` readout (decision 19).
+//!
+//! Its one photo mode, Adjust on the photo (decision 139), an Adjust photo mode that reads
+//! the operation's `mask_at` at the pointer's place and a fixed one and takes the scroll,
+//! is declared with its cursor, and the session reads it at its places; the scroll's write
+//! and the app's part are to come with #1474 (`docs/tools/tone-equalizer.md`, Adjust on
+//! the photo).
 
 use apertrust_color::tone_equalizer::Curve;
 use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart, MenuEntry, MenuItem,
-    OpensIn, OperationReadout, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section,
-    ShowAsTab, Slider, Tab, ToolDefinition, Unit, ViewEnd, Widget,
+    AdjustDef, ChoiceStyle, ComputeEnd, Control, ControlKind, CursorDef, CursorGroup, End, Face,
+    Gesture, LineStart, MenuEntry, MenuItem, OpensIn, OperationReadout, Place,
+    ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Surface, Tab,
+    ToolCursor, ToolDefinition, Unit, ViewEnd, Widget,
 };
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -68,6 +75,12 @@ pub const MASK_HISTOGRAM: &str = "mask_histogram";
 pub const FIT_ZONES: &str = "fit_zones";
 /// Show zones, its `View` end item: its operation's view of the mask in grey (decision 107).
 pub const ZONES: &str = "zones";
+/// Its operation's readout of the zones at places, the pointer's and a fixed one, which
+/// Adjust on the photo reads (decision 139).
+pub const MASK_AT: &str = "mask_at";
+/// Adjust on the photo, its one photo mode (decision 139): the zone under the pointer read,
+/// and the tones there raised or lowered with the scroll, darktable's on-photo editing.
+pub const ADJUST_ON_THE_PHOTO: &str = "adjust_on_the_photo";
 const ZONE_SHIFT: &str = "zone_shift";
 const ZONE_SPREAD: &str = "zone_spread";
 const FOLLOW_EDGES: &str = "follow_edges";
@@ -211,6 +224,24 @@ static CONTROLS: [Control; 18] = [
     Control::number("zone_steps", (0.0, 2.0), 0.01, 0.0, Some(Unit::Ev)),
 ];
 
+/// Adjust on the photo's cursor (decisions 104 and 139): its photo mode's second door, in
+/// the well's Pick group beside the pickers since it reads the photo under the pointer,
+/// after Colour balance's, with no key, as darktable's on-photo editing has none. Its icon
+/// is the Adjust tab's until its own is drawn with the app's part of #1474.
+const ADJUST_ON_THE_PHOTO_CURSOR: ToolCursor = ToolCursor {
+    cursor: CursorDef {
+        id: ADJUST_ON_THE_PHOTO,
+        group: CursorGroup::Pick,
+        icon: "adjust",
+        key: None,
+        order: 800,
+        gestures: &[],
+        surfaces: &[Surface::Viewer],
+        options: &[],
+    },
+    mode: ADJUST_ON_THE_PHOTO,
+};
+
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "tone_equalizer",
@@ -314,7 +345,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             entry: MenuEntry::Action(SHOW_AS_SLIDERS),
         }],
         toolbar: &[],
-        cursors: &[],
+        cursors: &[ADJUST_ON_THE_PHOTO_CURSOR],
         shortcuts: &[],
         lives: crate::Lives::ToolsPanel,
     },
@@ -339,7 +370,19 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     copy_safe: true,
     in_styles: true,
     publishes: &[],
-    adjust: &[],
+    // Adjust on the photo (decision 139): the zones read at the pointer's place and a
+    // fixed one, a click fixing a point and a drag an area, and the scroll raising or
+    // lowering the tones there, darktable's on-photo editing with the module focused.
+    adjust: &[AdjustDef {
+        id: ADJUST_ON_THE_PHOTO,
+        operation: TONE_EQUALIZER,
+        view: None,
+        gestures: &[Gesture::Click, Gesture::Area],
+        secondary: &[],
+        guides: None,
+        reads: Some(MASK_AT),
+        scroll: true,
+    }],
     followed: &[],
     follows_actions: &[],
     show_as: &[ShowAsTab {
@@ -452,7 +495,10 @@ impl ProcessingTool for ToneEqualizer {
             return None;
         }
         let (_, ReadoutValue::Histogram(histogram)) =
-            readings.iter().find(|(id, _)| *id == MASK_HISTOGRAM)?;
+            readings.iter().find(|(id, _)| *id == MASK_HISTOGRAM)?
+        else {
+            return None;
+        };
         let percentiles = [histogram.percentile(0.05)?, histogram.percentile(0.95)?];
         let filter = FILTERS.get(values.choice(PRESERVE_DETAILS) as usize)?;
         let spread_too = CONTRASTED.contains(filter);

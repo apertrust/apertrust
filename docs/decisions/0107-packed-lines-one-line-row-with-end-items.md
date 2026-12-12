@@ -24,7 +24,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 
 1. **The line row.** `Row::Line { start, readout, end }`:
    - `start` is nothing, a label (a plain group's words, as `Row::Pickers`' label is), or a control (its label being darktable's reset label, double-clicked to reset it, as `Row::Buttons`' is).
-   - `readout` is a text and a swatch the tool computes from its values, in the label's place, as Colour calibration's CCT is (`ReadoutDef`).
+   - `readout` is a text and a swatch the tool computes from its values, in the label's place, as Colour calibration's CCT is (`ReadoutDef`). Planned with the Tone equalizer's Adjust on the photo: `readouts`, a list, each at a fixed place, and a readout of a photo mode's reading, Zone and Change, sent with the photo mode (`ReadoutDef::mode`; [0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
    - `end` is the row's end items.
 
    A slider's `Quad` becomes its `end`: one item, since darktable's quad is one. A choice, a toggle or a setting may take a few. The end items are drawn where a slider's quad goes, before its value, and after a choice's option or a toggle's switch, at the row's end. A line with no start and no readout whose first item is a text `Action` or `Compute`, or the text button of a one-shot `Picker`, draws it at the start, where `Row::Action`'s button is today, and the rest at the line's end, as the tone equalizer's Fit zones line ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)) and Colour balance's Fit white point ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)).
