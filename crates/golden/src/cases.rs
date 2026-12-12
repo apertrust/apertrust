@@ -405,6 +405,20 @@ pub const CASES: &[Case] = &[
         reference: Reference::Release,
     },
     Case {
+        // Two instances (decision 140): rgbcurve-luminance's curve as the first, then test
+        // 0060's independent curves as a second instance, `multi_priority` 1, which the
+        // sidecar's `iop_order_list`, darktable's v3.0 order, runs right after it.
+        name: "rgbcurve-instances",
+        operation: "rgbcurve",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/rgbcurve-instances.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
+    Case {
         // Test 0054-rgblevels-linked: linked, preserve colours by luminance, levels
         // 0.0116, 0.355 and 0.621 (power 1.34). No later module to disable.
         name: "rgblevels",
