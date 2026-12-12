@@ -183,7 +183,7 @@ pub use viewer_bar::{
     Overlays, Toggle, ViewerBar, ViewerBarAction, Zoom, percent_label, zoom_label,
 };
 pub use warning_row::WarningRow;
-pub use wheel::{Wheel, set_wheel_scrolls_panel, wheel_scrolls_panel};
+pub use wheel::{Wheel, in_notches, key_scale, set_wheel_scrolls_panel, wheel_scrolls_panel};
 
 use egui::accesskit::HasPopup;
 use egui::text::LayoutJob;

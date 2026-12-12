@@ -74,6 +74,7 @@ fn every_pointer_names_its_system_shape() {
         (Pointer::NoDrop, CursorIcon::NoDrop),
         (Pointer::Hand { closed: false }, CursorIcon::Grab),
         (Pointer::Hand { closed: true }, CursorIcon::Grabbing),
+        (Pointer::Hidden, CursorIcon::None),
         (Pointer::Precise { badge: None }, CursorIcon::Crosshair),
         (
             Pointer::Precise { badge: Some(badge) },
