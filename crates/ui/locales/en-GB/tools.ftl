@@ -852,15 +852,15 @@ tool-exposure-control-black_level-full = Black level correction
 tool-exposure-control-black_level-promise = For lifting clipped blacks, not for deeper blacks: use AgX's black relative exposure
 # Picker target, under Exposure, in place of darktable's area exposure mapping (decision
 # 88): what the picker makes of the area picked, each option's tooltip saying what it does.
-tool-exposure-setting-target-label = Picker target
-tool-exposure-setting-target-full = Picker target
-tool-exposure-setting-target-promise = What Exposure's picker makes of the area you pick.
-tool-exposure-setting-target-option-middle_grey = Middle grey
-tool-exposure-setting-target-option-lightness = Lightness
-tool-exposure-setting-target-option-reference = Reference
-tool-exposure-setting-target-option-middle_grey-promise = The picked area becomes a normal mid-tone (L 50 %)
-tool-exposure-setting-target-option-lightness-promise = The picked area becomes the brightness you set
-tool-exposure-setting-target-option-reference-promise = The picked area matches the one measured on another photo
+tool-exposure-setting-picker_target-label = Picker target
+tool-exposure-setting-picker_target-full = Picker target
+tool-exposure-setting-picker_target-promise = What Exposure's picker makes of the area you pick.
+tool-exposure-setting-picker_target-option-middle_grey = Middle grey
+tool-exposure-setting-picker_target-option-lightness = Lightness
+tool-exposure-setting-picker_target-option-reference = Reference
+tool-exposure-setting-picker_target-option-middle_grey-promise = The picked area becomes a normal mid-tone (L 50 %)
+tool-exposure-setting-picker_target-option-lightness-promise = The picked area becomes the brightness you set
+tool-exposure-setting-picker_target-option-reference-promise = The picked area matches the one measured on another photo
 # Lightness, under Picker target while Lightness is chosen.
 tool-exposure-setting-lightness-label = Lightness
 tool-exposure-setting-lightness-full = Target lightness

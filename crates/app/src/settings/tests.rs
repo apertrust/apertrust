@@ -165,7 +165,7 @@ fn everything() -> Settings {
         },
         tool_settings: {
             let mut settings = ToolSettings::default();
-            settings.set("exposure", "target", ControlValue::Choice(1));
+            settings.set("exposure", "picker_target", ControlValue::Choice(1));
             settings.set("exposure", "lightness", ControlValue::Number(42.5));
             let number = ControlValue::Number(62.5);
             settings.set("exposure", "reference_lightness", number);
@@ -360,7 +360,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             // aspect Freehand, as darktable's unset keys, and its guides not shown.
             tool_settings: ToolSettings {
                 values: BTreeMap::from([
-                    (("exposure", "target"), ControlValue::Choice(0)),
+                    (("exposure", "picker_target"), ControlValue::Choice(0)),
                     (("exposure", "lightness"), ControlValue::Number(50.0)),
                     (
                         ("colour_calibration", "picker_target"),
@@ -658,9 +658,9 @@ show_guides = true
 
 [tools.exposure]
 lightness = 42.5
+picker_target = \"lightness\"
 reference_lightness = 62.5
 reference_photo = \"/photos/IMG_2041.CR3\"
-target = \"lightness\"
 
 [tools_panel]
 position = \"left\"
@@ -1328,19 +1328,19 @@ fn a_tool_setting_conf_gives_keeps_its_value_for_the_run() {
     let folder = Folder::new("tool-settings-conf");
     let text = "version = 1\n[tools.exposure]\nlightness = 30.0\n";
     std::fs::write(folder.settings(), text).expect("written");
-    let overrides = conf(&["tools.exposure.target=lightness"]).expect("read");
+    let overrides = conf(&["tools.exposure.picker_target=lightness"]).expect("read");
     let (mut keeper, mut settings) = Keeper::open_with(folder.storage(), &overrides);
     let kept = &mut settings.tool_settings;
-    assert!(kept.overridden("exposure", "target"));
+    assert!(kept.overridden("exposure", "picker_target"));
     assert!(!kept.overridden("exposure", "lightness"));
     // Middle grey asked for from the row, and a lightness set.
-    kept.set("exposure", "target", ControlValue::Choice(0));
+    kept.set("exposure", "picker_target", ControlValue::Choice(0));
     kept.set("exposure", "lightness", ControlValue::Number(42.0));
     assert_eq!(
         kept.of("exposure"),
         [
             ("lightness", ControlValue::Number(42.0)),
-            ("target", ControlValue::Choice(1)),
+            ("picker_target", ControlValue::Choice(1)),
         ]
     );
     keeper.frame(Instant::now(), &settings);
@@ -1428,17 +1428,20 @@ fn picker_target_is_kept_and_an_old_area_mode_key_left_alone() {
         kept.of("exposure"),
         [
             ("lightness", ControlValue::Number(30.0)),
-            ("target", ControlValue::Choice(0)),
+            ("picker_target", ControlValue::Choice(0)),
         ]
     );
     settings
         .tool_settings
-        .set("exposure", "target", ControlValue::Choice(1));
+        .set("exposure", "picker_target", ControlValue::Choice(1));
     keeper.frame(Instant::now(), &settings);
     keeper.flush();
     let written = folder.text();
     assert!(written.contains("area_mode = \"measure\""), "{written}");
-    assert!(written.contains("target = \"lightness\""), "{written}");
+    assert!(
+        written.contains("picker_target = \"lightness\""),
+        "{written}"
+    );
     drop(keeper);
     let (_, again) = Keeper::open(folder.storage());
     assert_eq!(again.tool_settings, settings.tool_settings);

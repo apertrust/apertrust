@@ -169,9 +169,9 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
             "camera_bias",
             "compensate_hilite_pres",
             "exposure",
-            "setting target",
-            "target is [\"lightness\"]: 1 rows",
-            "target is [\"reference\"]: 1 rows",
+            "setting picker_target",
+            "picker_target is [\"lightness\"]: 1 rows",
+            "picker_target is [\"reference\"]: 1 rows",
             "pick warnings of exposure",
         ]
     );
@@ -182,7 +182,7 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
             _ => None,
         })
         .collect();
-    assert_eq!(settings, ["target", "lightness"]);
+    assert_eq!(settings, ["picker_target", "lightness"]);
     assert!(!DEFINITION.rows().any(|row| matches!(row, Row::Group(_))));
     // Lightness on darktable's ramp of greys.
     let lightness = DEFINITION.rows().find_map(|row| match row {
@@ -214,7 +214,7 @@ fn picker_target_lists_middle_grey_lightness_and_reference() {
         default,
         unported,
     }) = DEFINITION.rows().find_map(|row| match row {
-        Row::Setting(setting) if setting.id == "target" => Some(setting.kind),
+        Row::Setting(setting) if setting.id == "picker_target" => Some(setting.kind),
         _ => None,
     })
     else {
@@ -229,8 +229,11 @@ fn picker_target_lists_middle_grey_lightness_and_reference() {
     );
     assert_eq!(PickerTarget::default(), PickerTarget::MiddleGrey);
     assert!(unported.is_empty());
-    assert_eq!(DEFINITION.choice_setting("target"), Some(&TARGETS[..]));
-    assert_eq!(PICKER.words_by, Some("target"));
+    assert_eq!(
+        DEFINITION.choice_setting("picker_target"),
+        Some(&TARGETS[..])
+    );
+    assert_eq!(PICKER.words_by, Some("picker_target"));
 }
 
 /// Automatic mode's page as redesigned (decision 88): Mode a Manual | Automatic switch,
@@ -659,7 +662,7 @@ fn its_picker_is_darktable_s() {
             denoise: false,
             output: false,
             writes: &["exposure", "black_level"],
-            settings: &["target", "lightness", "reference_lightness"],
+            settings: &["picker_target", "lightness", "reference_lightness"],
         },
         // On the reference row, no slider's.
         DarktablePicker {
@@ -861,7 +864,7 @@ fn values(image: &ImageContext, set: &[(&'static str, ControlValue)]) -> Control
 fn target(target: &str, lightness: f32) -> [(&'static str, ControlValue); 2] {
     let at = TARGETS.iter().position(|id| *id == target).unwrap();
     [
-        ("target", ControlValue::Choice(at as u32)),
+        ("picker_target", ControlValue::Choice(at as u32)),
         ("lightness", number(lightness)),
     ]
 }
@@ -1135,7 +1138,7 @@ fn toward_reference_its_pick_takes_the_reference_s_lightness() {
         assert_eq!(none.shown.warnings, PickWarnings::default());
         assert!(lightness.shown.settings.is_empty());
     }
-    let unknown = [("target", ControlValue::Choice(7))];
+    let unknown = [("picker_target", ControlValue::Choice(7))];
     let rgb = [0.18, 0.12, 0.1];
     assert_eq!(
         pick(&image, rgb, &values, &unknown),

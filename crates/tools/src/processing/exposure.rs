@@ -128,9 +128,9 @@ static CONTROLS: [Control; 7] = [
 
 /// Picker target, under Exposure in manual mode, in place of darktable's area exposure
 /// mapping (decision 88): what Exposure's picker makes of the area picked, a setting no
-/// edit stores, kept in settings as `tools.exposure.target`.
+/// edit stores, kept in settings as `tools.exposure.picker_target`.
 const TARGET: Row = Row::Setting(SettingRow {
-    id: "target",
+    id: PICKER_TARGET,
     kind: ControlKind::Choice {
         options: &TARGETS,
         default: 0,
@@ -148,7 +148,7 @@ const TARGET: Row = Row::Setting(SettingRow {
 /// default, its track the ramp of greys darktable paints, kept in settings as
 /// `tools.exposure.lightness`.
 const LIGHTNESS: Row = Row::WhenSetting {
-    setting: "target",
+    setting: PICKER_TARGET,
     is: &["lightness"],
     rows: &[Row::Setting(SettingRow {
         id: "lightness",
@@ -170,7 +170,7 @@ const LIGHTNESS: Row = Row::WhenSetting {
 /// its own picker on any photo, kept in settings with the photo's path, across photos,
 /// folders and restarts, until set again or cleared (decision 88).
 const REFERENCE: Row = Row::WhenSetting {
-    setting: "target",
+    setting: PICKER_TARGET,
     is: &["reference"],
     rows: &[Row::Reference {
         picker: "reference",
@@ -178,6 +178,9 @@ const REFERENCE: Row = Row::WhenSetting {
         photo: "reference_photo",
     }],
 };
+
+/// The setting holding Picker target, `tools.exposure.picker_target`.
+const PICKER_TARGET: &str = "picker_target";
 
 /// The setting holding the reference's L, `tools.exposure.reference_lightness`.
 const REFERENCE_LIGHTNESS: &str = "reference_lightness";
@@ -188,7 +191,7 @@ const TARGETS: [&str; 3] = ["middle_grey", "lightness", "reference"];
 /// Middle grey's L, darktable's default target lightness.
 const MIDDLE_GREY: f32 = 50.0;
 
-/// What Exposure's picker makes of the area picked, the setting `tools.exposure.target`
+/// What Exposure's picker makes of the area picked, the setting `tools.exposure.picker_target`
 /// (decision 88).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PickerTarget {
@@ -335,8 +338,8 @@ const PICKER: Picker = Picker {
     space: Space::Operation,
     keep: false,
     writes: &["exposure", "black_level"],
-    settings: &["target", "lightness", REFERENCE_LIGHTNESS],
-    words_by: Some("target"),
+    settings: &[PICKER_TARGET, "lightness", REFERENCE_LIGHTNESS],
+    words_by: Some(PICKER_TARGET),
     once: None,
 };
 
@@ -567,7 +570,7 @@ impl ProcessingTool for Exposure {
     /// XYZ D50, darktable's `matrix_in`, the profile the edit chose
     /// ([`Reading::input_profile`]), and made grey of its lightness: the input patch and its
     /// L, then darktable's correction toward Picker target's lightness,
-    /// `tools.exposure.target` (decision 88): L 50 for Middle grey, darktable's default,
+    /// `tools.exposure.picker_target` (decision 88): L 50 for Middle grey, darktable's default,
     /// or `tools.exposure.lightness` for Lightness.
     ///
     /// - The exposure `−log2(Y / Y_target)`, `Y_target` the grey of the target lightness,
@@ -633,7 +636,7 @@ impl ProcessingTool for Exposure {
             return Some(Picked { writes, shown });
         }
         let setting = |id: &str| settings.iter().find(|(s, _)| *s == id).map(|(_, v)| v);
-        let target = match PickerTarget::of(setting("target")) {
+        let target = match PickerTarget::of(setting(PICKER_TARGET)) {
             PickerTarget::MiddleGrey => MIDDLE_GREY,
             PickerTarget::Lightness => match setting("lightness") {
                 Some(&ControlValue::Number(target)) => target,
@@ -709,7 +712,7 @@ impl ProcessingTool for Exposure {
     fn picker_ready(&self, picker: &str, settings: &[(&str, ControlValue)]) -> bool {
         let setting = |id: &str| settings.iter().find(|(s, _)| *s == id).map(|(_, v)| v);
         picker != PICKER.id
-            || PickerTarget::of(setting("target")) != PickerTarget::Reference
+            || PickerTarget::of(setting(PICKER_TARGET)) != PickerTarget::Reference
             || matches!(setting(REFERENCE_LIGHTNESS), Some(ControlValue::Number(_)))
     }
 }

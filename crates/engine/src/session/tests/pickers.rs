@@ -2119,7 +2119,7 @@ fn replacing_a_picker_never_answers_the_new_one_early() {
 /// Exposure's Picker target at Lightness, at this target lightness (decision 88).
 fn mapping(lightness: f32) -> Vec<(&'static str, ControlValue)> {
     vec![
-        ("target", ControlValue::Choice(1)),
+        ("picker_target", ControlValue::Choice(1)),
         ("lightness", ControlValue::Number(lightness)),
     ]
 }
@@ -2175,7 +2175,7 @@ fn a_value_a_pick_gives_that_is_not_finite_is_left_out_and_what_it_shows_kept() 
 
 /// Exposure's Picker target at Reference, with the reference at `lightness`, or none.
 fn toward_reference(lightness: Option<f32>) -> Vec<(&'static str, ControlValue)> {
-    let mut settings = vec![("target", ControlValue::Choice(2))];
+    let mut settings = vec![("picker_target", ControlValue::Choice(2))];
     if let Some(lightness) = lightness {
         settings.push(("reference_lightness", ControlValue::Number(lightness)));
     }

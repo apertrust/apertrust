@@ -572,7 +572,7 @@ fn picker_target(
         .position(|(option, _)| *option == target)
         .unwrap();
     [
-        ("target", ControlValue::Choice(at as u32)),
+        ("picker_target", ControlValue::Choice(at as u32)),
         ("lightness", ControlValue::Number(lightness)),
     ]
 }
