@@ -141,7 +141,7 @@ moxcms = "0.8.1"
 # The Mac's native menu bar, the app's on macOS only; without GTK, its Linux backend
 # (docs/gui.md, The menus; decision 39).
 muda = { version = "0.22.0", default-features = false }
-naga = { version = "30.0.1", features = ["wgsl-in"] }
+naga = { version = "31.0.1", features = ["wgsl-in"] }
 png = "0.18.1"
 pollster = "1.0.1"
 quick-xml = "0.42.0"
