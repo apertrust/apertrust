@@ -461,8 +461,12 @@ fn track(
 ) -> parts::Track {
     match track {
         // darktable's stops across the range, a purity's from white to its primary at the
-        // hue it follows, plain while that has none.
-        Track::PrimaryHue(_) | Track::PrimaryPurity { .. } | Track::TintPurity { .. } => {
+        // hue it follows, a Colour equalizer node's in its hue turned by Range shift, plain
+        // while that has none.
+        Track::PrimaryHue(_)
+        | Track::PrimaryPurity { .. }
+        | Track::TintPurity { .. }
+        | Track::Node { .. } => {
             let hue = track.follows().map_or(Some(0.0), value_of);
             hue.and_then(|hue| apertrust_tools::painted::stops(track, range, hue))
                 .map_or(parts::Track::Plain, |stops| {

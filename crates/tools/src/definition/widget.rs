@@ -60,6 +60,24 @@ pub enum Track {
     TintPurity {
         hue: &'static str,
     },
+    /// darktable's track of one of the Colour equalizer's nodes on its sliders view
+    /// (`_draw_sliders_saturation_gradient` and its siblings, `colorequal.c`), the colours
+    /// of the node's range: a node's `channel` and place, 0 for red to 7 for magenta. It
+    /// follows the control `shift`, Range shift, in degrees, which moves the node's hue
+    /// (`_get_hue_node`). Painted by [`crate::painted`].
+    Node {
+        channel: NodeChannel,
+        node: usize,
+        shift: &'static str,
+    },
+}
+
+/// Which of the Colour equalizer's three curves a node is on ([`Track::Node`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeChannel {
+    Hue,
+    Saturation,
+    Lightness,
 }
 
 impl Track {
@@ -69,6 +87,7 @@ impl Track {
             Track::PrimaryPurity { hue, .. }
             | Track::TintPurity { hue }
             | Track::Chroma { hue } => Some(hue),
+            Track::Node { shift, .. } => Some(shift),
             Track::Plain
             | Track::Temperature
             | Track::Tint

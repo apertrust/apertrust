@@ -22,13 +22,22 @@
 //! (`_draw_baseline`), as it does for Colour balance's chroma track. Plain functions of the
 //! track's definition and numbers, so the app, which draws them, needs no more.
 //!
+//! The Colour equalizer's node tracks are here too (`_draw_sliders_saturation_gradient`
+//! and its siblings in `src/iop/colorequal.c`), painted in its own colours
+//! ([`apertrust_color::colour_equalizer::Gradients`]).
+//!
 //! The working profile is linear Rec2020, the one every tool works in, and the display is
 //! taken as sRGB, as the pickers' patches and the lightness ramp are painted: a wide-gamut
 //! display's own profile is not used.
 
+use std::f32::consts::PI;
+use std::sync::OnceLock;
+
+use apertrust_color::colour_equalizer::{Gradients, SLIDER_BRIGHTNESS, hue_node};
 use apertrust_color::{self as color, RgbSpace};
 
 use crate::Track;
+use crate::definition::NodeChannel;
 
 /// darktable's number of stops of a painted slider, `DT_BAUHAUS_SLIDER_MAX_STOPS`.
 pub const STOPS: usize = 20;
@@ -60,7 +69,8 @@ impl Primary {
 
 /// The colours of `track`, a painted one, for a control shown over `hard` in the units it
 /// shows, each as encoded sRGB, 0 to 1, at [`STOPS`] places evenly across the range. `hue`
-/// is the current value of the hue control a purity track follows, in degrees. `None` where
+/// is the current value of the control a track follows, in degrees: the hue a purity track
+/// follows, a node's Range shift. `None` where
 /// `track` is not one of these.
 pub fn stops(track: Track, hard: (f32, f32), hue: f32) -> Option<[[f32; 3]; STOPS]> {
     let range = hard.1 - hard.0;
@@ -81,7 +91,27 @@ pub fn stops(track: Track, hard: (f32, f32), hue: f32) -> Option<[[f32; 3]; STOP
             let (low, range) = (hard.0 / 100.0, range / 100.0);
             painted(|stop| from_white(end, (low + stop * TINT_REACH * range).min(1.0)))
         }
+        Track::Node { channel, node, .. } => node_stops(channel, node, hue),
         _ => return None,
+    })
+}
+
+/// The colours of a Colour equalizer node's track at [`STOPS`] places, darktable's, for the
+/// node `node` with Range shift `shift`, in degrees: from grey to the node's hue on
+/// Saturation (`_draw_sliders_saturation_gradient`), the hues round the node's, from half a
+/// turn before it, on Hue (`_draw_sliders_hue_gradient`), and from dark to light in the
+/// node's hue on Lightness (`_draw_sliders_brightness_gradient`, whose brightness starts at
+/// 0.001 and ends at 1).
+fn node_stops(channel: NodeChannel, node: usize, shift: f32) -> [[f32; 3]; STOPS] {
+    static GRADIENTS: OnceLock<Gradients> = OnceLock::new();
+    let gradients = GRADIENTS.get_or_init(Gradients::srgb);
+    let (hue, s) = (hue_node(node, shift), gradients.max_saturation);
+    painted(|stop| {
+        gradients.colour(match channel {
+            NodeChannel::Saturation => [hue, stop * s, SLIDER_BRIGHTNESS],
+            NodeChannel::Hue => [hue - PI + stop * 2.0 * PI, s, SLIDER_BRIGHTNESS],
+            NodeChannel::Lightness => [hue, s, stop * (1.0 - 0.001) + 0.001],
+        })
     })
 }
 
@@ -220,6 +250,64 @@ mod tests {
         assert!(!near(at(120.0), at(0.0), 0.2));
         // 360° is the same direction again.
         assert!(near(at(360.0), at(0.0), 1e-3));
+    }
+
+    /// A Colour equalizer node's track is darktable's (`_draw_sliders_*_gradient`, `_init_sliders`
+    /// in `colorequal.c`): at the green node, with Range shift 0° and 12°, each stop is
+    /// `_build_dt_UCS_HSB_gradients` of the hue `_get_hue_node` gives (`(k · 45° + shift + 20°)`
+    /// in radians), written out here from the C: Saturation from 0 to the maximum at
+    /// brightness 0.65, Hue from half a turn before the node's across a whole turn, Lightness
+    /// from 0.001 to 1 at the maximum saturation.
+    #[test]
+    fn a_colour_equalizer_node_s_track_is_darktable_s_and_follows_range_shift() {
+        let gradients = Gradients::srgb();
+        let max = gradients.max_saturation;
+        let k = 3;
+        for shift in [0.0_f32, 12.0] {
+            let node = (k as f32 * 360.0 / 8.0 + shift + 20.0).to_radians();
+            let stop = |i: usize| i as f32 / (STOPS - 1) as f32;
+            for channel in [
+                NodeChannel::Saturation,
+                NodeChannel::Hue,
+                NodeChannel::Lightness,
+            ] {
+                let track = Track::Node {
+                    channel,
+                    node: k,
+                    shift: "range_shift",
+                };
+                let painted = stops(track, (0.0, 1.0), shift).unwrap();
+                for (i, colour) in painted.iter().enumerate() {
+                    let t = stop(i);
+                    let hsb = match channel {
+                        NodeChannel::Saturation => [node, t * max, 0.65],
+                        NodeChannel::Hue => [node - PI + t * 2.0 * PI, max, 0.65],
+                        NodeChannel::Lightness => [node, max, t * (1.0 - 0.001) + 0.001],
+                    };
+                    // The hue's radians differ in the last bits between two routes.
+                    let expected = gradients.colour(hsb);
+                    assert!(near(*colour, expected, 1e-4), "{channel:?} {shift} {i}");
+                }
+            }
+        }
+        // Range shift moves the colours: the saturation track's end is another hue at 12°.
+        let end = |shift: f32| {
+            let track = Track::Node {
+                channel: NodeChannel::Saturation,
+                node: k,
+                shift: "range_shift",
+            };
+            stops(track, (0.0, 2.0), shift).unwrap()[STOPS - 1]
+        };
+        assert!(!near(end(0.0), end(12.0), 0.02));
+        // Its start is grey, whatever the hue.
+        let track = Track::Node {
+            channel: NodeChannel::Saturation,
+            node: k,
+            shift: "range_shift",
+        };
+        let [r, g, b] = stops(track, (0.0, 2.0), 12.0).unwrap()[0];
+        assert!((r - g).abs() < 2e-3 && (g - b).abs() < 2e-3);
     }
 
     /// Only these tracks are painted here.

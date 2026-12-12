@@ -72,4 +72,4 @@ pub use tool::{
     ActionRef, AdjustDef, Followed, Lives, OpensIn, OperationReadout, PhotoModeDef, Picker,
     ProcessingDefinition, Published, Reset, Rewrite, SHOW_AS_SLIDERS, ShowAsTab, ToolDefinition,
 };
-pub use widget::{ChoiceStyle, Track, Widget};
+pub use widget::{ChoiceStyle, NodeChannel, Track, Widget};
