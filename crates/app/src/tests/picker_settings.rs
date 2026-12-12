@@ -54,6 +54,10 @@ fn a_setting_no_picker_reads_is_kept_and_sent_nowhere() {
 fn a_setting_a_picker_reads_is_sent_with_the_pickers_settings_alone() {
     let mut harness = bench(OperatingSystem::Nix);
     harness.state_mut().shell.set_section_open("exposure", true);
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("exposure", "picker", true);
     harness.run();
     harness.state_mut().forget_sent();
     harness
@@ -64,7 +68,7 @@ fn a_setting_a_picker_reads_is_sent_with_the_pickers_settings_alone() {
     harness.run();
     let settings = vec![
         ("lightness", ControlValue::Number(50.0)),
-        ("target", ControlValue::Choice(1)),
+        ("picker_target", ControlValue::Choice(1)),
     ];
     let read: Vec<&str> = (Exposure.definition().pickers.iter())
         .flat_map(|picker| picker.settings.iter().copied())

@@ -852,7 +852,8 @@ tool-exposure-control-black_level-full = Black level correction
 tool-exposure-control-black_level-promise = For lifting clipped blacks, not for deeper blacks: use AgX's black relative exposure
 # Picker target, under Exposure, in place of darktable's area exposure mapping (decision
 # 88): what the picker makes of the area picked, each option's tooltip saying what it does.
-tool-exposure-setting-picker_target-label = Picker target
+tool-exposure-collapsible-picker = Picker
+tool-exposure-setting-picker_target-label = Target
 tool-exposure-setting-picker_target-full = Picker target
 tool-exposure-setting-picker_target-promise = What Exposure's picker makes of the area you pick.
 tool-exposure-setting-picker_target-option-middle_grey = Middle grey

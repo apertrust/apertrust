@@ -26,9 +26,7 @@
 //!   there as manual. Exposure has no Auto: automatic mode is its one automatic way.
 //! - **In manual mode:** Exposure, darktable's slider, `exposure.exposure` itself, −18 to
 //!   +18 EV, its default the photo's: +0.7 EV on a colour raw, 0 otherwise (decision 30),
-//!   with its picker; Picker target, what the picker makes of the area, and Lightness
-//!   under it while Lightness is chosen, settings no edit stores ([`crate::settings`]);
-//!   Undo exposure compensation, whether the camera's exposure compensation is undone;
+//!   with its picker; Undo exposure compensation, whether the camera's exposure compensation is undone;
 //!   and Undo highlight protection, whether the exposure a camera's
 //!   highlight-preserving mode held back is given back, on by default. The two camera
 //!   rows are hidden where the photo gives them nothing to do, their labels showing what
@@ -37,9 +35,13 @@
 //!   at, and darktable's computed EC, the exposure the operation applies, a computed
 //!   value (`Row::Computed`) labelled Exposure applied (decision 88).
 //! - **Black level correction,** darktable's offset over the photo's own black.
+//! - **The Picker group,** last on the manual page and closed at first: Target, what the
+//!   picker makes of the area, with Lightness under it while Lightness is chosen and the
+//!   reference row while Reference is, settings no edit stores ([`crate::settings`]). Its
+//!   dot shows while Target is not Middle grey ([`ProcessingTool::group_active`]).
 //! - **Its picker,** on Exposure's quad: darktable's `_auto_set_exposure`, which sets the
-//!   exposure that maps the area to Picker target's lightness, its tooltip and its hint
-//!   over the photo following Picker target (decision 88). Its cursor, `exposure`, with
+//!   exposure that maps the area to Target's lightness, its tooltip and its hint
+//!   over the photo following Target (decision 88). Its cursor, `exposure`, with
 //!   no key, picks with it from a click or a drag on the photo (decision 104).
 //!
 //! It drives `exposure`, which every photo runs, and owns every parameter of it. Contrast
@@ -53,9 +55,9 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Computed, Control, ControlKind, CursorDef, CursorGroup, End, Picker, PickerKind,
-    ProcessingDefinition, Reset, Row, SettingRow, Slider, Space, Surface, Tab, ToolCursor,
-    ToolDefinition, Track, Unit,
+    ChoiceStyle, Computed, Control, ControlKind, CursorDef, CursorGroup, End, Group, GroupKind,
+    Picker, PickerKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Space, Surface, Tab,
+    ToolCursor, ToolDefinition, Track, Unit,
 };
 use crate::pick::{Patch, PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
@@ -126,9 +128,19 @@ static CONTROLS: [Control; 7] = [
     Control::number("black_level", (-1.0, 1.0), 0.001, 0.0, None),
 ];
 
-/// Picker target, under Exposure in manual mode, in place of darktable's area exposure
-/// mapping (decision 88): what Exposure's picker makes of the area picked, a setting no
-/// edit stores, kept in settings as `tools.exposure.picker_target`.
+/// The Picker group, last on the manual page, darktable's area exposure mapping section
+/// (decision 88): Target, Lightness while it holds Lightness and the reference row while
+/// it holds Reference. Closed at first; its dot shows while Target is not Middle grey
+/// ([`ProcessingTool::group_active`]).
+const PICKER_GROUP: Row = Row::Group(Group {
+    id: PICKER_GROUP_ID,
+    kind: GroupKind::Collapsible,
+    rows: &[TARGET, LIGHTNESS, REFERENCE],
+});
+
+/// Target, in the Picker group in place of darktable's area exposure mapping (decision
+/// 88): what Exposure's picker makes of the area picked, a setting no edit stores, kept
+/// in settings as `tools.exposure.picker_target`.
 const TARGET: Row = Row::Setting(SettingRow {
     id: PICKER_TARGET,
     kind: ControlKind::Choice {
@@ -143,7 +155,7 @@ const TARGET: Row = Row::Setting(SettingRow {
     end: &[],
 });
 
-/// Lightness, under Picker target while it holds Lightness: the L the picked area is
+/// Lightness, under Target while it holds Lightness: the L the picked area is
 /// given, darktable's `darkroom/modules/exposure/lightness` with its range, decimal and
 /// default, its track the ramp of greys darktable paints, kept in settings as
 /// `tools.exposure.lightness`.
@@ -166,7 +178,7 @@ const LIGHTNESS: Row = Row::WhenSetting {
     })],
 };
 
-/// The reference, under Picker target while it holds Reference: an area's L measured by
+/// The reference, under Target while it holds Reference: an area's L measured by
 /// its own picker on any photo, kept in settings with the photo's path, across photos,
 /// folders and restarts, until set again or cleared (decision 88).
 const REFERENCE: Row = Row::WhenSetting {
@@ -179,7 +191,10 @@ const REFERENCE: Row = Row::WhenSetting {
     }],
 };
 
-/// The setting holding Picker target, `tools.exposure.picker_target`.
+/// The Picker group's id.
+const PICKER_GROUP_ID: &str = "picker";
+
+/// The setting holding Target, `tools.exposure.picker_target`.
 const PICKER_TARGET: &str = "picker_target";
 
 /// The setting holding the reference's L, `tools.exposure.reference_lightness`.
@@ -259,9 +274,6 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                 .soft(-3.0, 4.0)
                                 .end(End::Picker("exposure")),
                         ),
-                        TARGET,
-                        LIGHTNESS,
-                        REFERENCE,
                         // What went wrong with the last pick.
                         Row::PickWarnings { picker: "exposure" },
                     ],
@@ -282,6 +294,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     ],
                 },
                 Row::Slider(Slider::new("black_level").decimals(4).soft(-0.1, 0.1)),
+                // The picker's settings, last on the manual page and closed (decision 88).
+                Row::When {
+                    control: "mode",
+                    is: &["manual"],
+                    rows: &[PICKER_GROUP],
+                },
             ],
         }],
         before: &[],
@@ -707,6 +725,13 @@ impl ProcessingTool for Exposure {
             let highlights = values.flag("compensate_hilite_pres");
             values.number("exposure") - taken_off(image, camera, highlights)
         })
+    }
+
+    /// The closed Picker group shows its dot while Target is not Middle grey (decision 88).
+    fn group_active(&self, group: &str, settings: &[(&str, ControlValue)]) -> bool {
+        let target = settings.iter().find(|(id, _)| *id == PICKER_TARGET);
+        group == PICKER_GROUP_ID
+            && PickerTarget::of(target.map(|(_, value)| value)) != PickerTarget::MiddleGrey
     }
 
     fn picker_ready(&self, picker: &str, settings: &[(&str, ControlValue)]) -> bool {

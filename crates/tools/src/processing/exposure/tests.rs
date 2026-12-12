@@ -140,9 +140,9 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
     controls.sort_unstable();
     shown.sort_unstable();
     assert_eq!(controls, shown);
-    // The camera's rows first, as darktable's stack has them; Picker target and
-    // Lightness, the picker's settings, which no edit stores, right under Exposure; no
-    // area exposure mapping or area mode.
+    // The camera's rows first, as darktable's stack has them, the pick's warnings under
+    // Exposure; the picker's settings, which no edit stores, in the Picker group last, closed
+    // at first; no area exposure mapping or area mode.
     let manual: Vec<String> = DEFINITION
         .rows()
         .filter_map(|row| match row {
@@ -154,6 +154,7 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
             _ => None,
         })
         .flatten()
+        .filter(|row| !matches!(row, Row::Group(_)))
         .map(|row| match row {
             Row::Setting(setting) => format!("setting {}", setting.id),
             Row::WhenSetting {
@@ -169,10 +170,36 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
             "camera_bias",
             "compensate_hilite_pres",
             "exposure",
+            "pick warnings of exposure",
+        ]
+    );
+    let last = DEFINITION.tool.tabs[0].rows.last();
+    let Some(Row::When {
+        is: ["manual"],
+        rows: [Row::Group(group)],
+        ..
+    }) = last
+    else {
+        panic!("the manual page ends with the Picker group, got {last:?}");
+    };
+    assert_eq!((group.id, group.kind), ("picker", GroupKind::Collapsible));
+    let held: Vec<String> = group
+        .rows
+        .iter()
+        .map(|row| match row {
+            Row::Setting(setting) => format!("setting {}", setting.id),
+            Row::WhenSetting {
+                setting, is, rows, ..
+            } => format!("{setting} is {is:?}: {} rows", rows.len()),
+            row => format!("{row:?}"),
+        })
+        .collect();
+    assert_eq!(
+        held,
+        [
             "setting picker_target",
             "picker_target is [\"lightness\"]: 1 rows",
             "picker_target is [\"reference\"]: 1 rows",
-            "pick warnings of exposure",
         ]
     );
     let settings: Vec<&str> = DEFINITION
@@ -183,7 +210,6 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
         })
         .collect();
     assert_eq!(settings, ["picker_target", "lightness"]);
-    assert!(!DEFINITION.rows().any(|row| matches!(row, Row::Group(_))));
     // Lightness on darktable's ramp of greys.
     let lightness = DEFINITION.rows().find_map(|row| match row {
         Row::Setting(setting) if setting.id == "lightness" => Some(setting.track),
@@ -203,6 +229,23 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
         reference,
         Some(("reference", &["reference_lightness"][..], "reference_photo"))
     );
+}
+
+/// The closed Picker group shows its dot while Target is not Middle grey, whatever
+/// Lightness holds, never for another group (decision 88).
+#[test]
+fn the_picker_group_is_active_while_target_is_not_middle_grey() {
+    let target = |at: u32| [(PICKER_TARGET, ControlValue::Choice(at))];
+    let active = |set: &[(&str, ControlValue)]| Exposure.group_active(PICKER_GROUP_ID, set);
+    assert!(!active(&[]));
+    assert!(!active(&target(0)));
+    // Lightness alone marks nothing: Middle grey ignores it.
+    assert!(!active(&[("lightness", ControlValue::Number(92.0))]));
+    assert!(active(&target(1)));
+    assert!(active(&target(2)));
+    // An option the setting lacks is Middle grey.
+    assert!(!active(&target(9)));
+    assert!(!Exposure.group_active("other", &target(1)));
 }
 
 /// Picker target's options, the board's, `PickerTarget`'s, Middle grey the default,
