@@ -52,6 +52,7 @@ fn plan_for(settings: Option<&Settings>, input: &GpuImage, pipe: Pipe) -> Plan {
         .map(|settings| Instance {
             operation: &Bilat,
             params: Bilat.schema().resolve(&bilat::values(settings)).unwrap(),
+            number: 0,
         })
         .into_iter()
         .collect();

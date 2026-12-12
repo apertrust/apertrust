@@ -265,6 +265,7 @@ impl ProcessingTool for Look {
         &[Owned {
             operation: "fake",
             param: "owned",
+            instance: 0,
         }]
     }
 
@@ -334,7 +335,7 @@ fn edited() -> Edit {
         ("mode", Value::Choice(1)),
         ("on", Value::Bool(false)),
     ] {
-        edit.set_param(OPERATIONS, TOOLS, "fake", name, value)
+        edit.set_param(OPERATIONS, TOOLS, ("fake", 0), name, value)
             .unwrap();
     }
     edit
@@ -634,6 +635,7 @@ fn a_tool_entry_becomes_its_values_migrated_or_is_parked() {
     assert_eq!(tool_values(&lens, TOOLS, &["lens"]), Err(Parked::Retired));
     let operation = Entry::Operation {
         operation: "fake".to_owned(),
+        instance: None,
         schema: Some(2),
         params: vec![("amount".to_owned(), "1".to_owned())],
     };
@@ -737,6 +739,37 @@ fn unsupported_operation_schemas_and_parameters_are_view_only() {
         assert!(matches!(read.newer, Some(Newer::Parameter { .. })));
         assert!(read.view_only().is_some());
     }
+}
+
+/// An operation parameter's entry names its instance where it is not the first (decision
+/// 140): an edit's, all of the first, name none and read back exactly, as they do naming
+/// 0; one naming another instance, which no edit of this build sets, is left out, the file
+/// a newer Apertrust's, opened for viewing only.
+#[test]
+fn an_instance_s_values_read_back_and_another_instance_is_a_newer_build_s() {
+    let xml = to_xml(&edited(), OPERATIONS, TOOLS, BUILD);
+    assert!(!xml.contains("apertrust:instance"), "{xml}");
+    let naming = |instance: &str| {
+        let named = xml.replace(
+            r#"apertrust:operation="fake""#,
+            &format!(r#"apertrust:operation="fake" apertrust:instance="{instance}""#),
+        );
+        assert_ne!(named, xml);
+        from_xml(&named, OPERATIONS, TOOLS, &[]).unwrap()
+    };
+    let first = naming("0");
+    assert!(first.warnings.is_empty(), "{:?}", first.warnings);
+    assert_eq!(first.edit, edited());
+    assert_eq!(first.newer, None);
+    let second = naming("1");
+    let instance = Newer::Instance {
+        operation: "fake".to_owned(),
+        instance: "1".to_owned(),
+    };
+    assert_eq!(second.newer, Some(instance));
+    assert!(second.view_only().is_some());
+    assert_eq!(second.edit.params("fake"), None);
+    assert_eq!(second.edit.tool("look"), edited().tool("look"));
 }
 
 /// The file round trip through the text layer, which `apertrust_library::sidecar` tests alone.

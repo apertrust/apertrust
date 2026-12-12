@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_operations::OPERATIONS;
-use apertrust_tools::testing::{self, Defaultless, Pushing, Sample};
+use apertrust_tools::testing::{self, Defaultless, Pushing, Sample, Stacked};
 use apertrust_tools::{Controls, Owned, ProcessingDefinition, Setting};
 
 use super::*;
@@ -113,8 +113,14 @@ fn tool_values_become_the_parameters_their_binding_derives() {
     .unwrap();
     edit.set_control(&Sample, "size", ControlValue::Choice(2), &testing::image())
         .unwrap();
-    edit.set_param(OPERATIONS, TOOLS, "exposure", "black", Value::Float(0.01))
-        .unwrap();
+    edit.set_param(
+        OPERATIONS,
+        TOOLS,
+        ("exposure", 0),
+        "black",
+        Value::Float(0.01),
+    )
+    .unwrap();
     let planned = planned(&edit);
     let ids: Vec<_> = planned.iter().map(|(id, _)| *id).collect();
     // Grain joins at its place, before colorout.
@@ -202,7 +208,7 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
     let mut set =
         |operation, param, value| edit.set_param(OPERATIONS, TOOLS, operation, param, value);
     assert_eq!(
-        set("exposure", "exposure", Value::Float(1.0)),
+        set(("exposure", 0), "exposure", Value::Float(1.0)),
         Err(EditError::Owned {
             operation: "exposure",
             param: "exposure",
@@ -210,25 +216,38 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
         })
     );
     assert_eq!(
-        set("vignette", "unbound", Value::Bool(false)),
+        set(("vignette", 0), "unbound", Value::Bool(false)),
         Err(EditError::Optional {
             operation: "vignette"
         })
     );
     assert!(matches!(
-        set("exposure", "black", Value::Float(2.0)),
+        set(("exposure", 0), "black", Value::Float(2.0)),
         Err(EditError::Param { .. })
     ));
     assert!(matches!(
-        set("lens", "distortion", Value::Float(0.0)),
+        set(("lens", 0), "distortion", Value::Float(0.0)),
         Err(EditError::UnknownOperation(_))
     ));
-    assert_eq!(set("exposure", "black", Value::Float(0.02)), Ok(()));
+    assert_eq!(set(("exposure", 0), "black", Value::Float(0.02)), Ok(()));
+    // An operation an unedited photo runs has one instance, 0: no tool binds another
+    // (decision 140).
+    assert_eq!(
+        set(("exposure", 1), "black", Value::Float(0.03)),
+        Err(EditError::Instance {
+            operation: "exposure",
+            instance: 1
+        })
+    );
+    assert_eq!(
+        edit.params("exposure").unwrap().get("black"),
+        Some(Value::Float(0.02))
+    );
     // A parameter its tool fixes, with no control, is refused as such; one of its
     // controls' as one it sets.
     let tools = apertrust_tools::TOOLS;
     assert_eq!(
-        edit.set_param(OPERATIONS, tools, "rawprepare", "left", Value::Int(4)),
+        edit.set_param(OPERATIONS, tools, ("rawprepare", 0), "left", Value::Int(4)),
         Err(EditError::Fixed {
             operation: "rawprepare",
             param: "left",
@@ -248,7 +267,7 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
         edit.set_param(
             OPERATIONS,
             tools,
-            "rawprepare",
+            ("rawprepare", 0),
             "raw_white_point",
             Value::Int(16000)
         ),
@@ -262,7 +281,7 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
         edit.set_param(
             OPERATIONS,
             tools,
-            "channelmixerrgb",
+            ("channelmixerrgb", 0),
             "version",
             Value::Choice(2)
         ),
@@ -270,7 +289,13 @@ fn only_unowned_parameters_of_base_operations_are_set_at_operation_level() {
     ));
     // Without tools nothing is owned.
     assert_eq!(
-        edit.set_param(OPERATIONS, &[], "exposure", "exposure", Value::Float(1.0)),
+        edit.set_param(
+            OPERATIONS,
+            &[],
+            ("exposure", 0),
+            "exposure",
+            Value::Float(1.0)
+        ),
         Ok(())
     );
 }
@@ -1167,4 +1192,75 @@ fn a_preset_row_that_follows_takes_the_follow_writes_and_another_none() {
     edit.apply_preset(&Following(Follow::Look), "look", "untouched", &image)
         .unwrap();
     assert_eq!(size(&edit), None);
+}
+
+/// An instance's number and the parameters it sets.
+type Numbered = (u32, Vec<(String, Value)>);
+
+/// Each rgb curve instance planned for `edit` with Stacked alone, two instances of one
+/// operation (decision 140): its number and the parameters it sets; and the passes a plan
+/// of them runs.
+fn planned_curves(edit: &Edit) -> (Vec<Numbered>, usize) {
+    let tools: &[&dyn ProcessingTool] = &[&Stacked];
+    let curves: Vec<Instance> = instances(edit, OPERATIONS, tools, &testing::image())
+        .all()
+        .unwrap()
+        .into_iter()
+        .filter(|instance| instance.operation.manifest().id == "rgbcurve")
+        .collect();
+    let planned = (curves.iter())
+        .map(|instance| {
+            let params = (instance.params.iter())
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect();
+            (instance.number, params)
+        })
+        .collect();
+    let (image, input) = (
+        ImageContext::full(4, 4),
+        apertrust_plugin::ImageDesc::rgba(4, 4),
+    );
+    let limits = crate::pipeline::Limits::NONE;
+    let pipe = crate::pipeline::Pipe::Export;
+    let plan = crate::pipeline::plan(&curves, &image, input, pipe, &limits).unwrap();
+    (planned, plan.passes().count())
+}
+
+/// An instance past an operation's first (decision 140) runs only while its tool's
+/// binding sets one of its parameters, after the first: at its defaults it adds no pass,
+/// while the switched tool on runs the first at the operation's defaults.
+#[test]
+fn an_instance_at_its_defaults_adds_no_pass() {
+    let image = testing::image();
+    let mut edit = Edit::default();
+    assert_eq!(planned_curves(&edit), (Vec::new(), 0));
+    // On at every default: the first instance alone, at the operation's defaults.
+    for control in ["luma", "rgb"] {
+        edit.set_control(&Stacked, control, ControlValue::Number(1.0), &image)
+            .unwrap();
+        assert_eq!(planned_curves(&edit), (vec![(0, Vec::new())], 1));
+    }
+    // The second instance off its defaults runs after the first, with its own values.
+    edit.set_control(&Stacked, "rgb", ControlValue::Number(0.8), &image)
+        .unwrap();
+    let top = |y: f32| ("curve_nodes_0_1_y".to_owned(), Value::Float(y));
+    let second = (
+        1,
+        vec![top(0.8), ("preserve_colors".to_owned(), Value::Choice(0))],
+    );
+    assert_eq!(
+        planned_curves(&edit),
+        (vec![(0, Vec::new()), second.clone()], 2)
+    );
+    edit.set_control(&Stacked, "luma", ControlValue::Number(0.9), &image)
+        .unwrap();
+    assert_eq!(
+        planned_curves(&edit),
+        (vec![(0, vec![top(0.9)]), second], 2)
+    );
+    // Back at its default, the second adds no pass again.
+    edit.reset_control(&Stacked, "rgb").unwrap();
+    assert_eq!(planned_curves(&edit), (vec![(0, vec![top(0.9)])], 1));
+    edit.reset_tool(&Stacked);
+    assert_eq!(planned_curves(&edit), (Vec::new(), 0));
 }

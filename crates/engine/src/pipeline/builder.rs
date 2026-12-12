@@ -524,7 +524,7 @@ impl Builder {
             });
         }
         let params = resolve(instance, &self.context)?;
-        let head = format!("{id} params:");
+        let head = format!("{} params:", named(id, instance.number));
         let lines = pack(&head, &describe(operation.schema(), &params));
         self.lines.extend(lines);
         let full_resolution = self.full_resolution_for(id, operation, &params);
@@ -612,7 +612,7 @@ impl Builder {
         let scratch: Vec<u64> = prepared.scratch.iter().map(|s| s.bytes).collect();
         let input_key = self.key;
         self.push(
-            id,
+            (id, instance.number),
             manifest.version,
             operation.kernel(),
             &manifest.slot.to_string(),
@@ -799,7 +799,7 @@ impl Builder {
     )]
     fn push(
         &mut self,
-        id: &'static str,
+        (id, instance): (&'static str, u32),
         version: u32,
         kernel: &'static Kernel,
         slot: &str,
@@ -833,7 +833,8 @@ impl Builder {
         };
         let plan = &mut self.plan;
         let line = format!(
-            "{id} at {slot}: {} → {output_desc}, {}{}",
+            "{} at {slot}: {} → {output_desc}, {}{}",
+            named(id, instance),
             self.current_desc,
             count(passes.len(), "pass", "passes"),
             if scratch.is_empty() {
@@ -844,7 +845,14 @@ impl Builder {
         );
         self.lines.push(line);
         let scale = self.context.scale;
-        let key = key(self.key, id, version, scale, origin, &output_desc, &passes);
+        let key = key(
+            self.key,
+            (id, version, instance),
+            scale,
+            origin,
+            &output_desc,
+            &passes,
+        );
         // Kept by key in the viewport, outside its tiles, whose operations share buffers.
         let keeps =
             matches!(plan.pipe, Pipe::Viewport { .. } | Pipe::Detail { .. }) && self.slot.is_none();
@@ -906,6 +914,7 @@ impl Builder {
         };
         plan.operations.push(PlannedOperation {
             id,
+            instance,
             kernel,
             input: self.current,
             output,
@@ -1070,7 +1079,7 @@ impl Builder {
                 None => Place::Region,
             };
             self.push(
-                DOWNSCALE.name,
+                (DOWNSCALE.name, 0),
                 1,
                 &DOWNSCALE,
                 "viewport scale",
@@ -1153,7 +1162,7 @@ impl Builder {
             };
             // The copy's header origin is its first row, 0.
             return self.push(
-                REGION.name,
+                (REGION.name, 0),
                 1,
                 &REGION,
                 "the export's size",
@@ -1222,7 +1231,7 @@ impl Builder {
         };
         let scratch = u64::from(width) * u64::from(rows) * 16;
         self.push(
-            RESAMPLE.name,
+            (RESAMPLE.name, 0),
             1,
             &RESAMPLE,
             "the export's size",
@@ -1273,7 +1282,7 @@ impl Builder {
         };
         // The copy's header origin is its first row, 0.
         self.push(
-            REGION.name,
+            (REGION.name, 0),
             1,
             &REGION,
             "the first operation's region",
@@ -1409,7 +1418,7 @@ impl Builder {
             self.context.scale = scale;
             self.scaled = Some(tiling.output);
             self.push(
-                DOWNSCALE.name,
+                (DOWNSCALE.name, 0),
                 1,
                 &DOWNSCALE,
                 "viewport scale",
@@ -1505,7 +1514,7 @@ impl Builder {
             ..Pass::per_pixel(params, Vec::new())
         };
         self.push(
-            REGION.name,
+            (REGION.name, 0),
             1,
             &REGION,
             "the tile's input",
@@ -1569,7 +1578,7 @@ impl Builder {
             ..full
         };
         self.push(
-            DOWNSCALE.name,
+            (DOWNSCALE.name, 0),
             1,
             &DOWNSCALE,
             "detail scale",
@@ -1750,12 +1759,13 @@ fn window(image: &ImageDesc, rows: [i64; 2], alignment: u64) -> Window {
     }
 }
 
-/// An operation's key: the previous key and everything the operation's output depends
-/// on that `prepare` decided.
+/// An operation's key: the previous key, the operation's ID, version and instance number
+/// (decision 140), and everything its output depends on that `prepare` decided. The first
+/// instance's number is left out, so a plan of first instances keeps the keys it had
+/// before instances.
 fn key(
     previous: u64,
-    id: &str,
-    version: u32,
+    (id, version, instance): (&str, u32, u32),
     scale: f32,
     origin: [u32; 2],
     output: &ImageDesc,
@@ -1763,11 +1773,23 @@ fn key(
 ) -> u64 {
     let mut hasher = DefaultHasher::new();
     (previous, id, version, scale.to_bits(), origin).hash(&mut hasher);
+    if instance > 0 {
+        instance.hash(&mut hasher);
+    }
     hash_desc(output, &mut hasher);
     for pass in passes {
         (pass.entry_point, pass.size, &pass.params, &pass.tables).hash(&mut hasher);
     }
     hasher.finish()
+}
+
+/// An operation's name in the plan's lines: its ID, and its instance number past 0
+/// (decision 140).
+fn named(id: &str, instance: u32) -> String {
+    match instance {
+        0 => id.to_owned(),
+        _ => format!("{id} instance {instance}"),
+    }
 }
 
 /// A readout of the operation `planned`, whose input has the key `input`, planned in the

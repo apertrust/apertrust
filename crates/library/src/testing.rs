@@ -114,6 +114,7 @@ mod fixtures {
             operation: "exposure".to_owned(),
             schema: Some(1),
             params: vec![("exposure".to_owned(), "1".to_owned())],
+            instance: None,
         });
         document
     }

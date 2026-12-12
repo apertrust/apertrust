@@ -123,6 +123,7 @@ fn every_edit() -> Vec<Command> {
             operation: "exposure".to_owned(),
             param: "black".to_owned(),
             value: Value::Float(0.01),
+            instance: 0,
         },
         Command::Enable {
             tool: "sample".to_owned(),
@@ -319,6 +320,7 @@ fn a_change_never_done_is_saved_when_another_photo_opens_or_the_session_ends() {
         operation: "exposure".to_owned(),
         param: "black".to_owned(),
         value: Value::Float(0.01),
+        instance: 0,
     }]);
     assert!(driven.writes().is_empty());
     let Driven {

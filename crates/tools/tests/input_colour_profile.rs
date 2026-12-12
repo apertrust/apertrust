@@ -393,7 +393,7 @@ fn i3_every_option_not_ported_is_refused() {
     }
     let set = |param, value| {
         edit.clone()
-            .set_param(OPERATIONS, TOOLS, COLORIN, param, value)
+            .set_param(OPERATIONS, TOOLS, (COLORIN, 0), param, value)
     };
     for param in [TYPE, TYPE_WORK, NORMALIZE] {
         assert!(

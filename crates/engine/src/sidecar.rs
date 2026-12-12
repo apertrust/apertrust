@@ -500,9 +500,22 @@ fn read_entry(
         }
         Entry::Operation {
             operation,
+            instance,
             schema,
             params,
         } => {
+            // An edit sets parameters of an operation's first instance alone (decision
+            // 140): another is a newer Apertrust's, which a save would lose.
+            if let Some(instance) = instance.filter(|instance| instance.trim() != "0") {
+                warnings.push(format!("{operation}: instance {instance}; left out"));
+                return (
+                    None,
+                    Some(Newer::Instance {
+                        operation,
+                        instance,
+                    }),
+                );
+            }
             let kept = operations
                 .iter()
                 .any(|op| op.manifest().id == operation && op.manifest().default_enabled);
@@ -672,6 +685,7 @@ fn entry_text(
                 Some(found) => operation_entry(*found, params),
                 None => Entry::Operation {
                     operation: operation.clone(),
+                    instance: None,
                     schema: None,
                     params: Vec::new(),
                 },
@@ -735,11 +749,13 @@ fn enabled(definition: &ProcessingDefinition, values: &ToolValues) -> Option<&'s
     (definition.switched && holds()).then_some("false")
 }
 
-/// An operation's unowned parameters as its entry, with its schema's version.
+/// An operation's unowned parameters as its entry, with its schema's version, of its
+/// first instance, which an entry names by naming none (decision 140).
 fn operation_entry(operation: &dyn Operation, params: &ParamValues) -> Entry {
     let schema = operation.schema();
     Entry::Operation {
         operation: operation.manifest().id.to_owned(),
+        instance: None,
         schema: Some(schema.version),
         params: params
             .iter()
@@ -1037,7 +1053,7 @@ fn read_operation(
             warnings.push(format!("{id} has no parameter {name}; left out"));
             continue;
         };
-        if let Some(owner) = check::owner(tools, manifest.id, param.name) {
+        if let Some(owner) = check::owner(tools, manifest.id, param.name, 0) {
             warnings.push(format!(
                 "{id}.{name}: the tool {} owns it now; left out",
                 owner.definition().tool.id

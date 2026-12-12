@@ -256,6 +256,7 @@ fn instance(operation: &dyn Operation) -> Instance<'_> {
     Instance {
         operation,
         params: ParamValues::new(),
+        number: 0,
     }
 }
 
@@ -497,6 +498,7 @@ fn a_plan_with_geometry_refuses_what_it_cannot_place() {
     let uncovered = Instance {
         operation: &Uncovered,
         params: tone_equalizer(),
+        number: 0,
     };
     assert_eq!(
         refused(&[uncovered, instance(&window)], ImageDesc::rgba(37, 23)),
@@ -741,6 +743,7 @@ fn a_tiled_export_through_a_turn_and_the_tone_equalizer_equals_the_whole_one() {
     let tone = Instance {
         operation: &ToneEqual,
         params: tone_equalizer(),
+        number: 0,
     };
     let cases = [
         (vec![instance(&Turn), tone.clone()], [76, 98], 2),
@@ -935,6 +938,7 @@ fn whole_image_passes_after_a_turn_or_a_window_see_that_image() {
         Instance {
             operation: &ToneEqual,
             params: tone_equalizer(),
+            number: 0,
         },
     ];
     for operation in &operations {
@@ -1020,6 +1024,7 @@ fn haze_removal(strength: f32) -> Instance<'static> {
             strength,
             distance: 0.5,
         }),
+        number: 0,
     }
 }
 
@@ -1126,6 +1131,7 @@ fn the_tone_equalizers_mask_follows_the_window() {
             Instance {
                 operation: &ToneEqual,
                 params: toneequal::values(&tone),
+                number: 0,
             },
             instance(window),
         ];
@@ -1414,6 +1420,7 @@ fn haze_removal_before_orientation_tiles_as_it_runs_whole() {
                 strength: 0.6,
                 distance: 0.5,
             }),
+            number: 0,
         });
         instances.sort_by(|a, b| {
             let (a, b) = (a.operation.manifest(), b.operation.manifest());
@@ -1491,6 +1498,7 @@ fn whole_image_passes_after_a_turn_cover_their_stage_before_finalscale() {
             instances.push(Instance {
                 operation: &ToneEqual,
                 params: tone_equalizer(),
+                number: 0,
             });
             instances.retain(|instance| {
                 let slot = instance.operation.manifest().slot;
@@ -1610,6 +1618,7 @@ fn a_vignette_after_orientation_frames_the_turned_image() {
     let vignette = Instance {
         operation: &Vignette,
         params,
+        number: 0,
     };
     let flip = |bits: u32| {
         let mut params = ParamValues::new();
@@ -1617,6 +1626,7 @@ fn a_vignette_after_orientation_frames_the_turned_image() {
         Instance {
             operation: &Flip,
             params,
+            number: 0,
         }
     };
     let alone = exported(
@@ -1928,6 +1938,7 @@ fn a_plan_without_a_resample_is_planned_as_before() {
         let whole_image = |old: bool| Instance {
             operation: if old { &by_kind } else { operation },
             params: params.clone(),
+            number: 0,
         };
         let plan = |instances: &[Instance], image: &ImageContext, input, pipe, limits| {
             pipeline::plan(instances, image, input, pipe, limits)
@@ -2022,10 +2033,12 @@ fn plans_at_a_size() -> Vec<(&'static str, Plan)> {
         Instance {
             operation: &ToneEqual,
             params: tone_equalizer(),
+            number: 0,
         },
         Instance {
             operation: &Bloom,
             params: ParamValues::new(),
+            number: 0,
         },
     ]);
     let plan = |instances: &[Instance], input: ImageDesc, pipe: Pipe| {
@@ -2040,6 +2053,7 @@ fn plans_at_a_size() -> Vec<(&'static str, Plan)> {
             strength: 0.9,
             distance: 0.8,
         }),
+        number: 0,
     });
     let half = at(0.5, false);
     let exported = export(&instances, half);
@@ -2702,6 +2716,7 @@ fn the_output_region_is_told_to_a_geometry_alone() {
             .map(|(i, told)| Instance {
                 operation: told,
                 params: i.params.clone(),
+                number: 0,
             })
             .collect();
         let viewport = Pipe::Viewport {
@@ -2801,6 +2816,7 @@ fn with_ashift(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'static>> 
     instances.push(Instance {
         operation: &Ashift,
         params: ashift_values(),
+        number: 0,
     });
     instances
 }
@@ -2815,6 +2831,7 @@ fn with_ashift_middle(mut instances: Vec<Instance<'static>>) -> Vec<Instance<'st
     instances.push(Instance {
         operation: &Ashift,
         params: middle,
+        number: 0,
     });
     instances
 }
@@ -2886,6 +2903,7 @@ fn a_window_wholly_off_the_warped_photo_is_the_exports_corner() {
     instances.push(Instance {
         operation: &Ashift,
         params: rotated,
+        number: 0,
     });
     let whole = raw.export(&gpu, &instances, Tiling::Whole);
     let [width, height] = [whole.desc.width, whole.desc.height];
@@ -3031,6 +3049,7 @@ fn haze_removal_before_a_cropping_ashift_tiles_at_a_size_as_it_runs_whole() {
             strength: 0.6,
             distance: 0.5,
         }),
+        number: 0,
     });
     let extent = pipeline::extent(&instances, &image).unwrap();
     let at = |scale: f64, finalscale| pipeline::Resample {
@@ -3197,6 +3216,7 @@ fn cropped(frame: [f32; 4], ratio: [i64; 2]) -> Instance<'static> {
     Instance {
         operation: &Crop,
         params: crop_values(frame, ratio),
+        number: 0,
     }
 }
 
@@ -3374,6 +3394,7 @@ fn crops_kernel_is_its_backward_map() {
             [Instance {
                 operation,
                 params: params.clone(),
+                number: 0,
             }]
         };
         for tiling in [Tiling::Whole, Tiling::Tiles([24, 20])] {

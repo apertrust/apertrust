@@ -541,8 +541,14 @@ fn rendered(gpu: &GpuContext, path: &Path, exposure: Option<f32>) -> Vec<u8> {
     let image = raw::image_context(&decoded);
     let mut edit = Edit::default();
     if let Some(ev) = exposure {
-        edit.set_param(OPERATIONS, &[], "exposure", "exposure", Value::Float(ev))
-            .unwrap();
+        edit.set_param(
+            OPERATIONS,
+            &[],
+            ("exposure", 0),
+            "exposure",
+            Value::Float(ev),
+        )
+        .unwrap();
     }
     let instances = edit::instances(&edit, OPERATIONS, &[], &image)
         .all()
@@ -605,6 +611,7 @@ fn a_session_renders_what_the_pipe_does_and_coalesces_a_drag() {
             operation: "exposure".to_owned(),
             param: "exposure".to_owned(),
             value: Value::Float(ev),
+            instance: 0,
         });
     }
     let last = *drag.last().expect("a drag");
@@ -641,6 +648,7 @@ fn a_session_renders_what_the_pipe_does_and_coalesces_a_drag() {
         operation: "exposure".to_owned(),
         param: "exposure".to_owned(),
         value: Value::Float(99.0),
+        instance: 0,
     });
     let events = until(&session, &wakes, |e| matches!(e, Event::Values(_)));
     assert!(matches!(

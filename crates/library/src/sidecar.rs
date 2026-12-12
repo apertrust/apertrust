@@ -50,8 +50,9 @@
 //! ```
 //!
 //! A switched tool that is on (decision 32) has `apertrust:enabled="true"`; absent, it
-//! is off. The text layer keeps whatever the attribute holds, so the engine can tell a
-//! value it does not know.
+//! is off. An operation's entry may name the instance its parameters are of,
+//! `apertrust:instance`, absent its first, 0 (decision 140). The text layer keeps whatever
+//! these attributes hold, so the engine can tell a value it does not know.
 //!
 //! Version 2 (decisions 47 and 78) is [`Edits`]: the photo's name and [`fingerprint`], and
 //! its virtual copies, each with its clock vector, its history of steps, each step's
@@ -165,6 +166,9 @@ pub enum Newer {
         operation: String,
         parameter: String,
     },
+    /// An operation's entry of an instance other than its first, 0, as written, whose
+    /// parameters no edit of this build sets (decision 140).
+    Instance { operation: String, instance: String },
 }
 
 impl fmt::Display for Newer {
@@ -218,6 +222,13 @@ impl fmt::Display for Newer {
             } => write!(
                 f,
                 "holds {operation}.{parameter}, which this build cannot keep"
+            ),
+            Newer::Instance {
+                operation,
+                instance,
+            } => write!(
+                f,
+                "holds {operation}'s instance {instance}, which this build cannot keep"
             ),
         }
     }
@@ -392,6 +403,9 @@ pub enum Entry {
     },
     Operation {
         operation: String,
+        /// Its `apertrust:instance` as written, `None` where absent: the operation's
+        /// instance its parameters are of, absent its first, 0 (decision 140).
+        instance: Option<String>,
         /// Its `apertrust:schema`, `None` where absent or no whole number.
         schema: Option<u32>,
         /// The `param:` attributes, by parameter name and text, in the file's order.
@@ -416,11 +430,15 @@ impl Entry {
     }
 
     /// What it is of, which orders a version 1 file's entries as steps and folds a log as
-    /// text: tools first, then operations, each by its id.
-    fn key(&self) -> (u8, &str) {
+    /// text: tools first, then operations, each by its id, then its instance as written.
+    fn key(&self) -> (u8, &str, Option<&str>) {
         match self {
-            Entry::Tool { tool, .. } => (0, tool),
-            Entry::Operation { operation, .. } => (1, operation),
+            Entry::Tool { tool, .. } => (0, tool, None),
+            Entry::Operation {
+                operation,
+                instance,
+                ..
+            } => (1, operation, instance.as_deref()),
         }
     }
 }
@@ -618,10 +636,14 @@ fn entry_node(entry: &Entry) -> Node {
         }
         Entry::Operation {
             operation,
+            instance,
             schema,
             params,
         } => {
             let mut fields = vec![own("operation", operation)];
+            if let Some(instance) = instance {
+                fields.push(own("instance", instance));
+            }
             if let Some(schema) = schema {
                 fields.push(own("schema", &schema.to_string()));
             }
@@ -637,7 +659,7 @@ fn entry_node(entry: &Entry) -> Node {
 /// neither.
 fn entry(fields: &[Property]) -> Option<Entry> {
     let (mut tool, mut operation) = (String::new(), String::new());
-    let (mut version, mut schema) = (None, None);
+    let (mut version, mut schema, mut instance) = (None, None, None);
     let (mut kept, mut auto) = (Vec::new(), Vec::new());
     let mut enabled = None;
     let (mut controls, mut params) = (Vec::new(), Vec::new());
@@ -656,6 +678,7 @@ fn entry(fields: &[Property]) -> Option<Entry> {
                 "auto" => auto = list(&value),
                 "enabled" => enabled = Some(value),
                 "operation" => operation = value,
+                "instance" => instance = Some(value),
                 "schema" => schema = value.trim().parse().ok(),
                 _ => {}
             }
@@ -677,6 +700,7 @@ fn entry(fields: &[Property]) -> Option<Entry> {
     } else if !operation.is_empty() {
         Some(Entry::Operation {
             operation,
+            instance,
             schema,
             params,
         })

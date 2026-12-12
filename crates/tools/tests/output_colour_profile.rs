@@ -284,7 +284,7 @@ fn o3_every_profile_but_srgb_is_refused() {
     let lin_rec2020 = PROFILE_TYPES.iter().position(|&p| p == "lin_rec2020");
     let set = |param, value| {
         edit.clone()
-            .set_param(OPERATIONS, TOOLS, COLOROUT, param, value)
+            .set_param(OPERATIONS, TOOLS, (COLOROUT, 0), param, value)
     };
     assert!(matches!(
         set(TYPE, Value::Choice(lin_rec2020.unwrap() as u32)),

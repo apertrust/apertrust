@@ -71,6 +71,7 @@ fn instances(raw: &Raw, rotation: f32, middle: bool, shift: f32) -> Vec<Instance
     instances.push(Instance {
         operation: &Ashift,
         params,
+        number: 0,
     });
     instances
 }

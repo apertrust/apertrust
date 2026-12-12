@@ -79,6 +79,7 @@ fn plan_in(
                 .schema()
                 .resolve(&colorequal::values(settings))
                 .unwrap(),
+            number: 0,
         })
         .into_iter()
         .collect();
@@ -554,6 +555,7 @@ fn exported(settings: &Settings, input: &GpuImage) -> Vec<[f32; 4]> {
             .schema()
             .resolve(&colorequal::values(settings))
             .unwrap(),
+        number: 0,
     }];
     let image = ImageContext::full(desc.width, desc.height);
     let tiling = Tiling::Auto { budget: BUDGET };

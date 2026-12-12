@@ -191,6 +191,7 @@ pub(super) fn every_command() -> Vec<Command> {
         operation: "rawprepare".to_owned(),
         param: "flat_field".to_owned(),
         value: Value::Choice(1),
+        instance: 0,
     };
     let tool_picker = PhotoModeRef::Tool {
         tool: "exposure",
@@ -847,6 +848,7 @@ fn every_event() -> Vec<Event> {
                 operation: "rawprepare",
                 param: "flat_field",
                 value: Value::Int(3),
+                instance: 0,
             }],
             edited: true,
             through: 9,
@@ -2258,6 +2260,7 @@ fn every_command_states_its_access() {
                 operation: "rawprepare".to_owned(),
                 param: "flat_field".to_owned(),
                 value: Value::Choice(1),
+                instance: 0,
             },
             Access::EditOpenPhoto,
         ),
@@ -2837,6 +2840,17 @@ fn an_optional_id_left_out_reads_as_none() {
             channel: None,
         })
     );
+    // An instance left out is the operation's first (decision 140).
+    let command: Command = serde_json::from_str(
+        r#"{"type":"Set","data":{"operation":"rawprepare","param":"flat_field","value":{"type":"Choice","data":1}}}"#,
+    )
+    .unwrap();
+    assert!(matches!(command, Command::Set { instance: 0, .. }));
+    let setting: Setting = serde_json::from_str(
+        r#"{"operation":"rawprepare","param":"flat_field","value":{"type":"Int","data":3}}"#,
+    )
+    .unwrap();
+    assert_eq!(setting.instance, 0);
     let preset: PresetState =
         serde_json::from_str(r#"{"preset":"mode","available":["camera"]}"#).unwrap();
     assert_eq!(preset.matching, None);

@@ -169,7 +169,11 @@ impl Scene for Raw {
         params: ParamValues,
     ) -> Vec<Instance<'static>> {
         let mut instances = self.with(settings);
-        instances.push(Instance { operation, params });
+        instances.push(Instance {
+            operation,
+            params,
+            number: 0,
+        });
         instances
     }
 
@@ -481,6 +485,7 @@ fn crop_off_the_corner() -> Instance<'static> {
     Instance {
         operation: &crop::Crop,
         params,
+        number: 0,
     }
 }
 
@@ -555,6 +560,7 @@ fn a_detail_whose_rounds_take_tiles_equals_the_exports_region() {
     instances.push(Instance {
         operation: &bloom::Bloom,
         params: bloom::values(&bloom::Settings::default()),
+        number: 0,
     });
     let fitted = scene.fitted(&gpu, &instances);
     let region = [10, 10, 40, 30];
@@ -794,6 +800,7 @@ fn a_fitted_view_at_scale_1_lends_its_whole_image_results() {
     instances.push(Instance {
         operation: &hazeremoval::HazeRemoval,
         params: haze_removal(),
+        number: 0,
     });
     let bounds = Pipe::Viewport {
         width: 200,

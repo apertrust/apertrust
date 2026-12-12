@@ -104,6 +104,7 @@ fn plan_for(
         .map(|settings| Instance {
             operation: &Soften,
             params: Soften.schema().resolve(&soften::values(settings)).unwrap(),
+            number: 0,
         })
         .into_iter()
         .collect();

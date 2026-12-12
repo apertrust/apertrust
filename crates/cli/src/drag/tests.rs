@@ -98,6 +98,7 @@ fn each_step_sets_its_values_on_one_instance() {
     let with = vec![Instance {
         operation: &Ashift,
         params: ParamValues::new(),
+        number: 0,
     }];
     for base in [&without, &with] {
         let sent: Vec<(f32, f32)> = (steps(4).iter())

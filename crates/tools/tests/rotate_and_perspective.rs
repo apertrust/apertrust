@@ -329,7 +329,13 @@ fn j9_the_lens_model_s_rows_follow_the_lens_model() {
 fn j13_lens_dependence_is_fixed() {
     let mut edit = Edit::default();
     let error = edit
-        .set_param(OPERATIONS, TOOLS, ASHIFT, "orthocorr", Value::Float(50.0))
+        .set_param(
+            OPERATIONS,
+            TOOLS,
+            (ASHIFT, 0),
+            "orthocorr",
+            Value::Float(50.0),
+        )
         .unwrap_err();
     assert!(
         matches!(

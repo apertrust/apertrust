@@ -2139,9 +2139,10 @@ impl Engine {
                 operation,
                 param,
                 value,
+                instance,
             } => {
                 let changed = self.change(|edit, tools, operations, _| {
-                    edit.set_param(operations, tools, &operation, &param, value)
+                    edit.set_param(operations, tools, (&operation, instance), &param, value)
                 })?;
                 (changed, false)
             }

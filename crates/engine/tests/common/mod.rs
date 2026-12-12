@@ -122,7 +122,8 @@ pub fn instances(image: &ImageContext, settings: &[(&str, &str, f32)]) -> Vec<In
             _ => Value::Float(value),
         };
         let Some(operation) = optional(id) else {
-            edit.set_param(OPERATIONS, &[], id, param, value).unwrap();
+            edit.set_param(OPERATIONS, &[], (id, 0), param, value)
+                .unwrap();
             continue;
         };
         let at = match joined.iter().position(|i| i.operation.manifest().id == id) {
@@ -131,6 +132,7 @@ pub fn instances(image: &ImageContext, settings: &[(&str, &str, f32)]) -> Vec<In
                 joined.push(Instance {
                     operation,
                     params: ParamValues::new(),
+                    number: 0,
                 });
                 joined.len() - 1
             }

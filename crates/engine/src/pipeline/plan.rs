@@ -90,6 +90,10 @@ impl Limits {
 pub struct Instance<'a> {
     pub operation: &'a dyn Operation,
     pub params: ParamValues,
+    /// Which of the operation's instances it is (decision 140): 0 its first, the only one
+    /// but where a tool binds several, which run one after another at the operation's
+    /// slot in their numbers' order.
+    pub number: u32,
 }
 
 /// An export at a size other than full resolution (decision 56;
@@ -208,6 +212,9 @@ impl Window {
 #[derive(Debug, Clone)]
 pub struct PlannedOperation {
     pub id: &'static str,
+    /// Its instance's number (decision 140): 0 for an operation's first instance and the
+    /// engine's own passes, more for a later instance of one a tool binds several of.
+    pub instance: u32,
     pub kernel: &'static Kernel,
     pub input: Buffer,
     pub output: Buffer,
@@ -230,8 +237,9 @@ pub struct PlannedOperation {
     /// developed image, or after an operation that moves pixels, that operation's output,
     /// its own included (decision 16).
     pub extent: [u32; 2],
-    /// What its output depends on: its own prepared bytes and every earlier
-    /// operation's. A cache point holds valid data while its key matches (decision 12).
+    /// What its output depends on: its own prepared bytes, its instance's number and
+    /// every earlier operation's. A cache point holds valid data while its key matches
+    /// (decision 12).
     pub key: u64,
     /// Whether the operation said an export may run its whole-image passes in a first
     /// round of tiles ([`Operation::tiles_whole_image_passes`]; decision 15).
@@ -1250,7 +1258,8 @@ fn output_profile(
     Ok(profile)
 }
 
-/// `instances` in pipeline order.
+/// `instances` in pipeline order, the instances of one operation in their numbers' order
+/// at its slot (decision 140).
 fn in_pipeline_order<'b, 'a>(instances: &'b [Instance<'a>]) -> Vec<&'b Instance<'a>> {
     let mut ordered: Vec<&Instance> = instances.iter().collect();
     ordered.sort_by(|a, b| {
@@ -1258,6 +1267,7 @@ fn in_pipeline_order<'b, 'a>(instances: &'b [Instance<'a>]) -> Vec<&'b Instance<
             .manifest()
             .slot
             .pipeline_order(&b.operation.manifest().slot)
+            .then(a.number.cmp(&b.number))
     });
     ordered
 }

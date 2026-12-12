@@ -692,6 +692,7 @@ fn explicit_defaults_keep_the_render_of_the_defaults() {
             operation: "colorout".into(),
             param: "intent".into(),
             value: Value::Choice(0),
+            instance: 0,
         },
         Command::RetrySave,
     ]);
@@ -1109,6 +1110,7 @@ fn a_still_reading_the_live_pipe_stops_only_for_a_frame_that_writes_it() {
             operation: "temperature".into(),
             param: "preset".into(),
             value: Value::Choice(apertrust_operations::temperature::D65),
+            instance: 0,
         },
         set("brightness", ControlValue::Number(0.7), false),
     ]);

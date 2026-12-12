@@ -34,6 +34,7 @@ fn document(exposure: &str) -> Document {
         operation: "exposure".to_owned(),
         schema: Some(1),
         params: vec![("exposure".to_owned(), exposure.to_owned())],
+        instance: None,
     });
     document
 }

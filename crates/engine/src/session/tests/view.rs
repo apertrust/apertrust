@@ -829,7 +829,11 @@ fn default_instances(settings: &[(&str, &str, Value)]) -> Vec<Instance<'static>>
                     params.set(name, value);
                 }
             }
-            Instance { operation, params }
+            Instance {
+                operation,
+                params,
+                number: 0,
+            }
         })
         .collect()
 }
@@ -1129,6 +1133,7 @@ fn a_white_balance_change_at_100_runs_the_raw_stage_once() {
         operation: red.0.to_owned(),
         param: red.1.to_owned(),
         value: red.2,
+        instance: 0,
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let frame = the_frame(&events);
@@ -1190,6 +1195,7 @@ fn a_change_at_100_renders_the_detail_first_where_the_fitted_passes_write_nothin
         operation: "temperature".to_owned(),
         param: "preset".to_owned(),
         value: camera_reference(),
+        instance: 0,
     };
     let cases = [
         // What changes, the command, whether the detail goes first.

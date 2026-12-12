@@ -278,7 +278,15 @@ fn admit(
         return Err(ToolError::Duplicate(definition.tool.id));
     }
     let owns = tool.owns();
-    for (i, &Owned { operation, param }) in owns.iter().enumerate() {
+    for (
+        i,
+        &Owned {
+            operation,
+            param,
+            instance,
+        },
+    ) in owns.iter().enumerate()
+    {
         let found = operations
             .iter()
             .find(|candidate| candidate.manifest().id == operation)
@@ -292,7 +300,7 @@ fn admit(
         let owner = if owns[..i].contains(&owns[i]) {
             Some(definition.tool.id)
         } else {
-            owner(accepted, operation, param).map(|other| other.definition().tool.id)
+            owner(accepted, operation, param, instance).map(|other| other.definition().tool.id)
         };
         if let Some(owner) = owner {
             return Err(ToolError::OwnedTwice {
@@ -386,30 +394,40 @@ fn admit(
     Ok(())
 }
 
-/// The tool among `tools` that owns `operation.param`.
+/// The tool among `tools` that owns `operation.param` of the operation's instance
+/// `instance` (decision 140).
 pub fn owner<'m>(
     tools: &[&'m dyn ProcessingTool],
     operation: &str,
     param: &str,
+    instance: u32,
 ) -> Option<&'m dyn ProcessingTool> {
     tools.iter().copied().find(|tool| {
-        tool.owns()
-            .iter()
-            .any(|owned| owned.operation == operation && owned.param == param)
+        tool.owns().iter().any(|owned| {
+            owned.operation == operation && owned.param == param && owned.instance == instance
+        })
     })
 }
 
-/// Whether `tool` may set what `setting` sets: a parameter it owns, of one of
-/// `operations`, with a value its schema takes.
+/// Whether `tool` may set what `setting` sets: a parameter it owns, of the instance it
+/// owns it of, of one of `operations`, with a value its schema takes.
 pub fn setting(
     tool: &dyn ProcessingTool,
     operations: &[&dyn Operation],
     setting: &Setting,
 ) -> Result<(), ToolError> {
     let &Setting {
-        operation, param, ..
+        operation,
+        param,
+        instance,
+        ..
     } = setting;
-    if !tool.owns().contains(&Owned { operation, param }) {
+    let owned = Owned {
+        operation,
+        param,
+        instance,
+    };
+    if !tool.owns().contains(&owned) {
         return Err(ToolError::NotOwned { operation, param });
     }
     let schema = operations

@@ -725,7 +725,11 @@ fn case_plan(
 ) -> Result<pipeline::Plan> {
     let operation = apertrust_operations::operation(case.operation)
         .with_context(|| format!("no operation {}", case.operation))?;
-    let instances = [Instance { operation, params }];
+    let instances = [Instance {
+        operation,
+        params,
+        number: 0,
+    }];
     let limits = pipeline::Limits::of(gpu);
     Ok(pipeline::plan(
         &instances,
@@ -1474,12 +1478,22 @@ fn instances_of(edit: &Edit, image: &ImageContext) -> Result<Vec<Instance<'stati
     )
     .all()?
     .into_iter()
-    .map(|Instance { operation, params }| {
-        let params = operation
-            .schema()
-            .resolve_over(&operation.defaults(image), &params)?;
-        Ok(Instance { operation, params })
-    })
+    .map(
+        |Instance {
+             operation,
+             params,
+             number,
+         }| {
+            let params = operation
+                .schema()
+                .resolve_over(&operation.defaults(image), &params)?;
+            Ok(Instance {
+                operation,
+                params,
+                number,
+            })
+        },
+    )
     .collect()
 }
 
@@ -1687,6 +1701,7 @@ fn add_cases<'a>(
         instances.push(Instance {
             operation,
             params: ports::pipeline_values(case)?,
+            number: 0,
         });
     }
     Ok(())

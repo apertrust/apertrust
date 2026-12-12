@@ -960,6 +960,62 @@ impl ProcessingTool for Faulty {
     }
 }
 
+/// A switched tool over two instances of rgb curve (decision 140), as Curves runs its
+/// tabs: `luma` and `rgb`, numbers from 0 to 1 at 1, each the height of its curve's top
+/// node, `luma` instance 0's and `rgb` instance 1's, which it binds with its own setup,
+/// no colour preservation, only while `rgb` is off its default. For the tests that each
+/// instance is planned, keyed and rendered apart, and that one at its defaults adds no
+/// pass.
+pub struct Stacked;
+
+static STACKED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition::processing(
+        "stacked",
+        &[Tab {
+            id: None,
+            rows: &[
+                Row::Slider(Slider::new("luma")),
+                Row::Slider(Slider::new("rgb")),
+            ],
+        }],
+    ),
+    switched: true,
+    controls: &[
+        Control::number("luma", (0.0, 1.0), 0.01, 1.0, None),
+        Control::number("rgb", (0.0, 1.0), 0.01, 1.0, None),
+    ],
+    ..FAULTY
+};
+
+static STACKED_OWNS: [Owned; 3] = [
+    Owned::new("rgbcurve", "curve_nodes_0_1_y"),
+    Owned::new("rgbcurve", "curve_nodes_0_1_y").at_instance(1),
+    Owned::new("rgbcurve", "preserve_colors").at_instance(1),
+];
+
+impl ProcessingTool for Stacked {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &STACKED
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &STACKED_OWNS
+    }
+
+    fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        let top = |y| Setting::new("rgbcurve", "curve_nodes_0_1_y", Value::Float(y));
+        let mut settings = Vec::new();
+        if let Some(luma) = values.number("luma") {
+            settings.push(top(luma));
+        }
+        if let Some(rgb) = values.number("rgb") {
+            let none = Setting::new("rgbcurve", "preserve_colors", Value::Choice(0));
+            settings.extend([top(rgb).at_instance(1), none.at_instance(1)]);
+        }
+        settings
+    }
+}
+
 /// A tool with one button, `boost`, on its default shortcut X (decision 98), for the tests
 /// that the app's registry makes the key its action's and refuses one another action
 /// takes. Its one control, `boosted`, a flag, binds nothing; it owns nothing.

@@ -118,6 +118,7 @@ impl Bench {
         instances.push(Instance {
             operation: apertrust_operations::operation(RGB_CURVE).unwrap(),
             params,
+            number: 0,
         });
         self.keep(instances, measure)
     }

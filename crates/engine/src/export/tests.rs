@@ -39,6 +39,7 @@ fn a_handed_export_equals_one_rendered_where_it_runs() {
     instances.push(Instance {
         operation: &bloom::Bloom,
         params: bloom::values(&settings),
+        number: 0,
     });
     let input = || GpuImage::upload_mosaic(&gpu, 96, 72, &tools::mosaic()).unwrap();
     // The synthetic photo is 84 × 62.
@@ -57,6 +58,7 @@ fn a_handed_export_equals_one_rendered_where_it_runs() {
             strength: 0.9,
             distance: 0.8,
         }),
+        number: 0,
     });
     // A job's tiling, which tiles where the budget would not: two tiles across.
     let job = Tiling::AtMost {
@@ -318,6 +320,7 @@ fn a_runs_side_of_the_resample_is_its_place_in_the_plan() {
         [&ToneEqual as &dyn apertrust_plugin::Operation, &HazeRemoval].map(|operation| Instance {
             operation,
             params: ParamValues::new(),
+            number: 0,
         });
     let resample = Resample {
         output: [width, height],

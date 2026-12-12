@@ -349,6 +349,7 @@ fn instance(operation: &dyn Operation) -> Instance<'_> {
     Instance {
         operation,
         params: ParamValues::new(),
+        number: 0,
     }
 }
 
@@ -782,6 +783,43 @@ fn keys_change_from_the_changed_operation_on() {
     assert!(keys(&before)[1] != keys(&after)[1] && keys(&before)[2] != keys(&after)[2]);
     // A changed value keeps the structure, so a pipeline only rewrites uniforms.
     assert!(before.same_shape(&after));
+}
+
+/// Two instances of one operation (decision 140) run one after the other at its slot, in
+/// their numbers' order whatever the order given, and an instance's key holds its
+/// number, so the same parameters at another instance never share a cache entry.
+#[test]
+fn instances_of_one_operation_run_in_number_order_each_keyed_by_its_number() {
+    let [a, b, c] = [
+        fake("a", Stage::CameraRgb, 21.0),
+        fake("b", Stage::WorkingSpace, 30.0),
+        fake("c", Stage::WorkingSpace, 45.0),
+    ];
+    let b_at = |number, amount| {
+        let mut b = instance(&b);
+        b.params.set("amount", Value::Float(amount));
+        Instance { number, ..b }
+    };
+    let both = plan(
+        &[instance(&c), b_at(1, 0.5), instance(&a), b_at(0, 0.25)],
+        &image(),
+        RGBA,
+        Pipe::Export,
+    )
+    .unwrap();
+    let planned: Vec<_> = (both.operations.iter())
+        .map(|op| (op.id, op.instance))
+        .collect();
+    assert_eq!(planned, [("a", 0), ("b", 0), ("b", 1), ("c", 0)]);
+    let keys: Vec<u64> = both.operations.iter().map(|op| op.key).collect();
+    assert!(keys[1] != keys[2]);
+    // Alone, the same parameters at instance 0 and 1 keep different keys.
+    let alone = |number| {
+        let plan = plan(&[b_at(number, 0.25)], &image(), RGBA, Pipe::Export).unwrap();
+        plan.operations[0].key
+    };
+    assert_eq!(alone(0), alone(0));
+    assert_ne!(alone(0), alone(1));
 }
 
 #[test]
@@ -1787,7 +1825,11 @@ fn synthetic_plan_with(
             if *id == set {
                 params.set(param, value);
             }
-            Instance { operation, params }
+            Instance {
+                operation,
+                params,
+                number: 0,
+            }
         })
         .collect();
     let image = apertrust_tools::testing::image();

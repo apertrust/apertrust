@@ -897,19 +897,22 @@ fn an_availability_that_panics_keeps_the_photo_s_defaults_and_shows_the_controls
 }
 
 #[test]
-fn set_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs() {
+fn set_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs_at_instance_0() {
     let path = scratch("set");
     let mut driven = Driven::new(&[&Sample]);
     driven.open(&path);
-    let set_param = |operation: &str, param: &str, value| Command::Set {
+    let set_param = |(operation, instance): (&str, u32), param: &str, value| Command::Set {
         operation: operation.to_owned(),
         param: param.to_owned(),
         value,
+        instance,
     };
     let events = driven.run([
-        set_param("exposure", "exposure", Value::Float(1.0)),
-        set_param("grain", "strength", Value::Float(10.0)),
-        set_param("exposure", "black", Value::Float(0.01)),
+        set_param(("exposure", 0), "exposure", Value::Float(1.0)),
+        set_param(("grain", 0), "strength", Value::Float(10.0)),
+        set_param(("exposure", 0), "black", Value::Float(0.01)),
+        // An instance no tool binds (decision 140).
+        set_param(("exposure", 1), "black", Value::Float(0.02)),
     ]);
     let failures = failures(&events);
     assert!(
@@ -918,6 +921,10 @@ fn set_takes_only_unowned_parameters_of_operations_an_unedited_photo_runs() {
             [
                 SessionError::Edit(EditError::Owned { tool: "sample", .. }),
                 SessionError::Edit(EditError::Optional { operation: "grain" }),
+                SessionError::Edit(EditError::Instance {
+                    operation: "exposure",
+                    instance: 1
+                }),
             ]
         ),
         "{failures:?}"
