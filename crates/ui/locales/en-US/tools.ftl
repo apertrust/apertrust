@@ -87,7 +87,7 @@ tool-flip-action-rotate_ccw-promise = Rotate the image 90° counterclockwise.
 
 ## Exposure
 
-tool-exposure-setting-target-option-middle_grey = Middle gray
+tool-exposure-setting-picker_target-option-middle_grey = Middle gray
 tool-exposure-picker-exposure-promise-middle_grey = Make an area middle gray
 tool-exposure-picker-exposure-hint-middle_grey = Make an area middle gray
 

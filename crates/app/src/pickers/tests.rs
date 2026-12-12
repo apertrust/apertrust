@@ -1507,7 +1507,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
         bar(&settings, Locale::EnUs),
         "Exposure · Make an area middle gray"
     );
-    settings.set("exposure", "target", ControlValue::Choice(1));
+    settings.set("exposure", "picker_target", ControlValue::Choice(1));
     settings.set("exposure", "lightness", ControlValue::Number(92.0));
     assert_eq!(
         bar(&settings, Locale::EnGb),
@@ -1524,7 +1524,7 @@ fn the_viewer_bar_says_what_exposure_s_pick_will_do_by_its_target() {
     );
     // Toward a reference, the photo it was measured on by its name; the reference's
     // own picker says what it keeps.
-    settings.set("exposure", "target", ControlValue::Choice(2));
+    settings.set("exposure", "picker_target", ControlValue::Choice(2));
     settings.set(
         "exposure",
         "reference_lightness",

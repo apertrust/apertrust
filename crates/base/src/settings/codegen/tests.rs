@@ -118,7 +118,7 @@ fn the_schema_is_read_and_its_ids_are_unique() {
             "metadata.shown",
             "metadata.hidden",
             "metadata.open",
-            "tools.exposure.target",
+            "tools.exposure.picker_target",
             "tools.exposure.lightness",
             "tools.exposure.reference_lightness",
             "tools.exposure.reference_photo",

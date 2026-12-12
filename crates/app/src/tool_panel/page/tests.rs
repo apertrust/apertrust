@@ -78,6 +78,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("demosaic", "capture_sharpen_controls"),
             ("export", "global"),
             ("export", "metadata"),
+            ("exposure", "picker"),
             ("import", "after_import"),
             ("import", "destination"),
             ("import", "filters"),

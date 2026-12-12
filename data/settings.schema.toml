@@ -1316,7 +1316,7 @@ applies = "at-once"
 
 # Picker target: what Exposure's picker makes of the area picked. Middle grey gives it
 # L 50 %, Lightness the lightness below, Reference that of the reference below.
-[tools.exposure.target]
+[tools.exposure.picker_target]
 owner = "tool:exposure"
 kind = "choice"
 type = "apertrust_tools::processing::exposure::PickerTarget"
