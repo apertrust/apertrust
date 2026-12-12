@@ -230,31 +230,15 @@ pub const GUIDES: [&str; 5] = [
     "guides-settings-promise",
 ];
 
-/// A picker's patches' words ([`crate::Row::Patches`]), every tool's, darktable's: the
-/// input's heading and tooltip, the target's heading, the readout's tooltip, and the
-/// readout's L, `$value` in the language's number format, or none before a pick, then, for
-/// a target of L, C and h, its h and c lines the same way. The target patch's tooltip is
-/// its first setting's promise.
-pub const PATCHES: [&str; 10] = [
-    "picker-patch-input",
-    "picker-patch-input-tip",
-    "picker-patch-target",
-    "picker-patch-lch-tip",
-    "picker-patch-lightness",
-    "picker-patch-none",
-    "picker-patch-hue",
-    "picker-patch-hue-none",
-    "picker-patch-chroma",
-    "picker-patch-chroma-none",
-];
-
 /// A reference row's words ([`crate::Row::Reference`], decision 88), every tool's: its
-/// value, `$lightness` its L in the language's numbers; the photo it was measured on,
+/// value, `$lightness` its L in the language's numbers, and for a reference of L, h and c
+/// its value with `$lightness`, `$hue` and `$chroma`; the photo it was measured on,
 /// `$photo` its name, or the open photo; none set; while its picker measures;
 /// the tooltip of a photo no longer there; the ⋯ button's name; and its menu's Clear
 /// Reference and Set Reference from an Area.
-pub const REFERENCE: [&str; 9] = [
+pub const REFERENCE: [&str; 10] = [
     "reference-value",
+    "reference-value-lch",
     "reference-photo",
     "reference-this-photo",
     "reference-none",
@@ -403,11 +387,6 @@ pub fn readout(tool: &str, readout: &str, text: &str) -> [String; 2] {
 pub fn readout_swatch(tool: &str, readout: &str) -> String {
     format!("tool-{tool}-readout-{readout}-swatch")
 }
-
-/// A collapsible group's title while its tool's settings make what it holds act
-/// ([`crate::ProcessingTool::group_active`]), as darktable's "area color mapping
-/// (active)": `$group` its title.
-pub const GROUP_ACTIVE: &str = "collapsible-group-active";
 
 /// A colour picker's name, full name, promise and, for one that takes a point, the
 /// viewer bar's sentence and its words in Touch mode, a finger's ([`crate::Picker`]):
@@ -593,8 +572,7 @@ fn preset_row_of(tool: &str, row: &PresetRow) -> Vec<String> {
 /// default note of each slider that ends its tooltip with one, each option, each view's coordinate's label, full name and promise, as a control's, each
 /// preset row's label, full name, promise and options, each line of fields' words and
 /// each of its worked fields' name, promise and refusals, each unit it uses, Custom if it
-/// has a preset row, the patches' words if it has patches, a reference row's if it has
-/// one, each picker's words its button and the viewer bar use ([`picker_words`]), and
+/// has a preset row, a reference row's if it has one, each picker's words its button and the viewer bar use ([`picker_words`]), and
 /// each cursor's name and, unless its picker's words follow a setting, how to use it,
 /// then, where it has darktable's facts, its kind's and what it works on, and each of
 /// darktable's lines.
@@ -682,7 +660,6 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
             Row::Computed(computed) => ids.extend(self::computed(tool, computed.id)),
             Row::Fields(fields) => ids.extend(line_of_fields(tool, fields)),
             Row::Guides => ids.extend(GUIDES.map(str::to_owned)),
-            Row::Patches { .. } => ids.extend(PATCHES.map(str::to_owned)),
             Row::Reference { .. } => ids.extend(REFERENCE.map(str::to_owned)),
             Row::PickWarnings { picker } => {
                 ids.extend(PICK_WARNINGS.map(str::to_owned));

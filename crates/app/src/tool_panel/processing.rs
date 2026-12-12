@@ -25,7 +25,7 @@ use apertrust_engine::session::{
     ControlValue, LabelValue, Listed, ListedLabel, Mark, PhotoModeRef, ToolState,
 };
 use apertrust_tools::{
-    ActionEnd, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, GroupKind, LineStart,
+    ActionEnd, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, LineStart,
     ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
     messages,
 };
@@ -46,7 +46,7 @@ use super::curves::{curve_row, equalizer_row, hue_curve_row};
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{action_row, buttons_row, end_items, line_row, runs_with_icon};
 use super::page::{Rows, follows_setting, page};
-use super::picker_rows::{Pickers, patches_row, pick_warnings_row, pickers_row, reference_row};
+use super::picker_rows::{Pickers, pick_warnings_row, pickers_row, reference_row};
 use super::{Change, Panels, curve, mark, shown_as, track, widen};
 
 /// Draws `tool`'s section from its definition, with the values `state` mirrors, its header
@@ -251,22 +251,37 @@ impl Rows for Page<'_> {
         self.pickers.settings
     }
 
-    /// Its title, with "(active)" after it while the tool says its settings, as the app
-    /// keeps them, make what the group holds act (`ProcessingTool::group_active`), as
-    /// darktable's "area colour mapping (active)".
-    fn title(&self, id: &str, kind: GroupKind) -> String {
-        let tool = self.tool.definition().tool.id;
-        let title = self.words.text(&messages::group_title(tool, id, kind));
-        let settings = self.pickers.settings.of(tool);
-        let active = kind == GroupKind::Collapsible
-            && catch_unwind(AssertUnwindSafe(|| self.tool.group_active(id, &settings)))
-                .unwrap_or(false);
-        if !active {
-            return title;
-        }
-        let mut args = Args::new();
-        args.set("group", title);
-        self.words.text_with(messages::GROUP_ACTIVE, Some(&args))
+    /// Whether the tool says its settings, as the app keeps them, make what the group holds
+    /// act (`ProcessingTool::group_active`), as darktable's "area colour mapping (active)".
+    fn group_active(&self, id: &str) -> bool {
+        let settings = self.pickers.settings.of(self.tool.definition().tool.id);
+        catch_unwind(AssertUnwindSafe(|| self.tool.group_active(id, &settings))).unwrap_or(false)
+    }
+
+    /// What the group's settings make a pick do, in the words of the picker that follows
+    /// the group's choice setting (`Picker::words_by`), as "Make an area neutral".
+    fn group_active_note(&self, id: &str) -> Option<String> {
+        let definition = self.tool.definition();
+        let group = definition.rows().find_map(|row| match row {
+            Row::Group(group) if group.id == id => Some(group),
+            _ => None,
+        })?;
+        let holds = |setting: &str| {
+            let mut rows = vec![group.rows];
+            while let Some(here) = rows.pop() {
+                for row in here {
+                    if matches!(row, Row::Setting(found) if found.id == setting) {
+                        return true;
+                    }
+                    rows.push(row.rows());
+                }
+            }
+            false
+        };
+        let picker =
+            (definition.pickers.iter()).find(|picker| picker.words_by.is_some_and(holds))?;
+        let (settings, open) = (self.pickers.settings, self.pickers.photo);
+        crate::pickers::by_setting(self.words, definition, picker, settings, open, "promise")
     }
 
     fn words_by(&self, setting: &str) -> bool {
@@ -350,15 +365,14 @@ impl Rows for Page<'_> {
             // A list whatever its style: `ProcessingDefinition::check` refuses segments,
             // which cannot draw Custom or an option disabled yet.
             Row::Preset { preset, end, .. } => preset_row(ui, self, preset, end, changes),
-            Row::Patches { picker, target } => patches_row(ui, self, picker, target),
             Row::Computed(computed) => {
                 computed_row(ui, words, definition.tool.id, computed, state);
             }
             Row::Reference {
                 picker,
-                lightness,
+                values,
                 photo,
-            } => reference_row(ui, self, picker, lightness, photo, changes),
+            } => reference_row(ui, self, picker, values, photo, changes),
             Row::PickWarnings { picker } => pick_warnings_row(ui, self, picker),
             // The three shapes the rows before decision 107 drew keep their own drawing,
             // and so their pixels: icon actions that run after a control, each allowed by

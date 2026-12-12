@@ -250,8 +250,9 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         (
             "colour_calibration",
             "when choice pickers when choice when choice when slider when slider \
-             slider choice slider toggle group setting setting patches setting setting setting \
-             group setting setting setting group slider slider slider toggle group slider \
+             slider choice slider toggle group setting when_setting setting setting setting \
+             when_setting reference setting group setting setting setting group slider \
+             slider slider toggle group slider \
              slider slider toggle group slider slider slider toggle group slider slider slider \
              toggle group slider slider slider toggle group slider slider slider toggle",
         ),
@@ -315,7 +316,6 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             ..
         } => "action",
         Row::Line { .. } => "pickers",
-        Row::Patches { .. } => "patches",
         Row::Computed(_) => "computed",
         Row::Reference { .. } => "reference",
         Row::PickWarnings { .. } => "pick_warnings",
@@ -340,9 +340,9 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
 
 /// darktable's pickers on the built tools' sliders, each named by its quad (decision
 /// 79; `docs/pickers.md`, The first pass's pickers). Colour calibration's is on its
-/// readout row, AgX's Auto tune levels' on its line of pickers; Exposure's reference
-/// picker is on its reference row (decision 88), and White balance's at the end of
-/// Light, its ◎ (decision 27).
+/// readout row, AgX's Auto tune levels' on its line of pickers; Exposure's and Colour
+/// calibration's reference pickers are on their reference rows (decision 88), and White
+/// balance's at the end of Light, its ◎ (decision 27).
 #[test]
 fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
     let pickers: Vec<(&str, Vec<&str>)> = TOOLS
@@ -365,7 +365,7 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
             ),
             ("white_balance", vec!["spot"]),
             ("exposure", vec!["exposure", "reference"]),
-            ("colour_calibration", vec!["light"]),
+            ("colour_calibration", vec!["light", "reference"]),
             (
                 "colorbalancergb",
                 vec![

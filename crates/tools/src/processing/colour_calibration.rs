@@ -26,16 +26,19 @@
 //!   light's hue and chroma, a lossless view of its `x` and `y` ([`hue_chroma`]); then the
 //!   adaptation, unavailable while the illuminant is as shot in camera or from White
 //!   balance, which force CAT16 (decision 30); then gamut compression, Clip negative RGB
-//!   from gamut, and the area colour mapping,
-//!   darktable's settings for its picker, which no edit stores ([`crate::settings`]).
+//!   from gamut, and the Picker group, closed at first: darktable's area colour mapping
+//!   drawn as Exposure's picker settings are, its settings kept apart from the edit
+//!   ([`crate::settings`]) and its closed title marked while Target is not Neutral
+//!   ([`ProcessingTool::group_active`]).
 //!   Choosing an illuminant, a source or a temperature writes the light's `x`, `y` and
 //!   temperature, and editing hue or chroma its temperature, as darktable's `gui_changed`
 //!   and `_illum_xy_callback` do ([`ProcessingTool::follow`]).
 //! - **The readout row,** under Light: the light's colour, its correlated colour
 //!   temperature with what models it, and the picker
-//!   ([`ProcessingTool::readout`]). In correction mode a pick sets the custom illuminant
-//!   that maps the area to the target; in measure mode it hands back the target the area
-//!   renders at, darktable's `_auto_set_illuminant` ([`ProcessingTool::pick`]).
+//!   ([`ProcessingTool::readout`]). A pick sets the custom illuminant that maps the area
+//!   to the Picker group's Target, darktable's `_auto_set_illuminant` in correction mode
+//!   ([`ProcessingTool::pick`]); the group's Reference row has a picker of its own,
+//!   darktable's measure mode, that hands back the L, h and c the area renders at.
 //! - **Mixer,** darktable's R, G, B, Colourfulness, Brightness and Grey tabs as six
 //!   collapsible groups, closed at first.
 //! - **Red, Green and Blue:** the mixer's output rows, each From red, From green and From
@@ -59,6 +62,7 @@
 //! it at version 3 (`docs/tools/README.md`, rule 12), and the colour checker's frame, which
 //! the colour checker will set, unset.
 
+use apertrust_base::settings::Choice;
 use apertrust_color::adaptation::{NORM_MIN, chroma_adapt_pixel};
 use apertrust_color::illuminants::{self, D50_XY, Illuminant, TEMPERATURE_RANGE};
 use apertrust_color::{
@@ -72,7 +76,7 @@ use crate::definition::{
     LineStart, Picker, PickerKind, ProcessingDefinition, ReadoutDef, Reset, Row, SettingRow,
     Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
 };
-use crate::pick::{AreaMode, Patch, PickKeys, Picked, Reading, Readout, Shown};
+use crate::pick::{Patch, PickKeys, Picked, Reading, Readout, Shown};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct ColourCalibration;
@@ -305,22 +309,22 @@ const fn list(control: &'static str) -> Row {
     }
 }
 
-/// darktable's area colour mapping, under the Adaptation tab, as its `gui_init` lays it out
-/// (`channelmixerrgb.c:4606-4614`): what its picker does with the area picked, whether the
-/// target allows for the channel mixing, the input's and the target's patches, and the
-/// target's lightness, hue and chroma, darktable's settings
+/// The Picker group (decision 27; `docs/tools/colour-calibration.md`, The Picker group),
+/// darktable's area colour mapping drawn as Exposure's picker settings are (decision 88):
+/// Target, what the readout row's picker makes of the area, the three sliders under it
+/// while Colour is chosen, the reference row while Reference is, and whether the pick
+/// allows for the Mixer, darktable's settings
 /// (`darkroom/modules/channelmixerrgb/use_mixing`, `lightness`, `hue` and `chroma` in its
-/// darktablerc, and an area mode `gui_update` resets to correction, which Apertrust keeps),
-/// kept in settings as `tools.colour_calibration.<setting>`. Its title says "(active)" while a
-/// pick would move the light off the area's own ([`ProcessingTool::group_active`]).
-const MAPPING: Row = Row::Group(Group {
-    id: MAPPING_GROUP,
+/// darktablerc) kept in settings as `tools.colour_calibration.<setting>`. Closed at first;
+/// its dot shows while Target is not Neutral ([`ProcessingTool::group_active`]).
+const PICKER_ROWS: Row = Row::Group(Group {
+    id: PICKER_GROUP,
     kind: GroupKind::Collapsible,
     rows: &[
         Row::Setting(SettingRow {
-            id: AREA_MODE,
+            id: PICKER_TARGET,
             kind: ControlKind::Choice {
-                options: &["correction", "measure"],
+                options: &TARGETS,
                 default: 0,
                 unported: &[],
             },
@@ -330,56 +334,69 @@ const MAPPING: Row = Row::Group(Group {
             words: None,
             end: &[],
         }),
-        Row::Setting(SettingRow {
-            id: CHANNEL_MIXING,
-            kind: ControlKind::Bool { default: true },
-            decimals: 0,
-            track: Track::Plain,
-            key: None,
-            words: None,
-            end: &[],
-        }),
-        Row::Patches {
-            picker: PICKER.id,
-            target: &[TARGET_LIGHTNESS, TARGET_CHROMA, TARGET_HUE],
+        // darktable's three sliders, with its ranges, decimals and defaults, under Colour.
+        Row::WhenSetting {
+            setting: PICKER_TARGET,
+            is: &["colour"],
+            rows: &[
+                Row::Setting(SettingRow {
+                    id: TARGET_LIGHTNESS,
+                    kind: ControlKind::Number {
+                        min: 0.0,
+                        max: 100.0,
+                        step: 1.0,
+                        default: TARGET_GREY[0],
+                    },
+                    decimals: 1,
+                    track: Track::Lightness,
+                    key: None,
+                    words: None,
+                    end: &[],
+                }),
+                Row::Setting(SettingRow {
+                    id: TARGET_HUE,
+                    kind: ControlKind::Number {
+                        min: 0.0,
+                        max: 360.0,
+                        step: 1.0,
+                        default: TARGET_GREY[2],
+                    },
+                    decimals: 1,
+                    track: Track::Plain,
+                    key: None,
+                    words: None,
+                    end: &[],
+                }),
+                Row::Setting(SettingRow {
+                    id: TARGET_CHROMA,
+                    kind: ControlKind::Number {
+                        min: 0.0,
+                        max: 128.0,
+                        step: 1.0,
+                        default: TARGET_GREY[1],
+                    },
+                    decimals: 1,
+                    track: Track::Plain,
+                    key: None,
+                    words: None,
+                    end: &[],
+                }),
+            ],
+        },
+        // An area measured by its own picker on any photo, kept with the photo's name.
+        Row::WhenSetting {
+            setting: PICKER_TARGET,
+            is: &["reference"],
+            rows: &[Row::Reference {
+                picker: REFERENCE_PICKER.id,
+                values: &[REFERENCE_LIGHTNESS, REFERENCE_HUE, REFERENCE_CHROMA],
+                photo: REFERENCE_PHOTO,
+            }],
         },
         Row::Setting(SettingRow {
-            id: TARGET_LIGHTNESS,
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 100.0,
-                step: 1.0,
-                default: TARGET_GREY[0],
-            },
-            decimals: 1,
-            track: Track::Plain,
-            key: None,
-            words: None,
-            end: &[],
-        }),
-        Row::Setting(SettingRow {
-            id: TARGET_HUE,
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 360.0,
-                step: 1.0,
-                default: TARGET_GREY[2],
-            },
-            decimals: 1,
-            track: Track::Plain,
-            key: None,
-            words: None,
-            end: &[],
-        }),
-        Row::Setting(SettingRow {
-            id: TARGET_CHROMA,
-            kind: ControlKind::Number {
-                min: 0.0,
-                max: 128.0,
-                step: 1.0,
-                default: TARGET_GREY[1],
-            },
-            decimals: 1,
+            id: INCLUDE_THE_MIXER,
+            kind: ControlKind::Bool { default: true },
+            decimals: 0,
             track: Track::Plain,
             key: None,
             words: None,
@@ -388,21 +405,65 @@ const MAPPING: Row = Row::Group(Group {
     ],
 });
 
-/// The area colour mapping's group and its settings, which the picker reads.
-const MAPPING_GROUP: &str = "area_colour_mapping";
-const AREA_MODE: &str = "area_mode";
-const CHANNEL_MIXING: &str = "channel_mixing";
+/// The Picker group and its settings, which the pickers read.
+const PICKER_GROUP: &str = "picker";
+const PICKER_TARGET: &str = "picker_target";
+const INCLUDE_THE_MIXER: &str = "include_the_mixer";
 const TARGET_LIGHTNESS: &str = "target_lightness";
 const TARGET_HUE: &str = "target_hue";
 const TARGET_CHROMA: &str = "target_chroma";
+/// The reference's L, h and c, and the photo it was measured on: none until one is set.
+const REFERENCE_LIGHTNESS: &str = "reference_lightness";
+const REFERENCE_HUE: &str = "reference_hue";
+const REFERENCE_CHROMA: &str = "reference_chroma";
+const REFERENCE_PHOTO: &str = "reference_photo";
 
 /// The target at its defaults, darktable's: L 50, C 0, h 0°, a middle grey.
 const TARGET_GREY: [f32; 3] = [50.0, 0.0, 0.0];
 
+/// Target's options, in the board's order.
+const TARGETS: [&str; 3] = ["neutral", "colour", "reference"];
+
+/// What the readout row's picker makes of the area picked, the setting
+/// `tools.colour_calibration.picker_target` (decision 27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PickerTarget {
+    /// darktable's default target, L 50 % and chroma 0.
+    #[default]
+    Neutral,
+    /// The L, h and c the settings `target_lightness`, `target_hue` and `target_chroma`
+    /// hold.
+    Colour,
+    /// The L, h and c of an area measured by the reference's picker, on this photo or
+    /// another, `reference_lightness`, `reference_hue` and `reference_chroma`.
+    Reference,
+}
+
+impl PickerTarget {
+    /// The option a setting's value names, Neutral where it names none.
+    fn of(value: Option<&ControlValue>) -> Self {
+        match value {
+            Some(&ControlValue::Choice(at)) => Self::OPTIONS
+                .get(at as usize)
+                .map_or(Self::Neutral, |(target, _)| *target),
+            _ => Self::Neutral,
+        }
+    }
+}
+
+impl Choice for PickerTarget {
+    const OPTIONS: &'static [(Self, &'static str)] = &[
+        (Self::Neutral, TARGETS[0]),
+        (Self::Colour, TARGETS[1]),
+        (Self::Reference, TARGETS[2]),
+    ];
+}
+
 /// darktable's picker on the Adaptation tab (`dt_color_picker_new(self, DT_COLOR_PICKER_AREA,
 /// NULL)`, `channelmixerrgb.c:4486`): an area of the operation's input, working RGB, whose
-/// pick sets the custom illuminant that maps it to the target in correction mode, writing
-/// the light and its temperature, and in measure mode writes nothing.
+/// pick sets the custom illuminant that maps it to the Picker group's target, writing the
+/// light and its temperature (darktable's correction mode; its measure mode is the
+/// reference picker's). Its tooltip and its hint over the photo follow Target.
 const PICKER: Picker = Picker {
     id: "light",
     operation: CHANNEL_MIXER,
@@ -413,12 +474,34 @@ const PICKER: Picker = Picker {
     keep: false,
     writes: &["light", "x", "y", "temperature"],
     settings: &[
-        AREA_MODE,
-        CHANNEL_MIXING,
+        PICKER_TARGET,
         TARGET_LIGHTNESS,
         TARGET_HUE,
         TARGET_CHROMA,
+        INCLUDE_THE_MIXER,
+        REFERENCE_LIGHTNESS,
+        REFERENCE_HUE,
+        REFERENCE_CHROMA,
     ],
+    words_by: Some(PICKER_TARGET),
+};
+
+/// The reference row's picker (decision 27): an area of the operation's input, as the
+/// readout row's, that writes no control. Its pick is darktable's measure mode's
+/// arithmetic, and hands the target the area renders at back as the reference. It reads
+/// whether the Mixer is included, as the correction toward the reference does; the
+/// reference it hands back is never its input, so a change of the reference never picks
+/// again.
+const REFERENCE_PICKER: Picker = Picker {
+    id: "reference",
+    operation: CHANNEL_MIXER,
+    kind: PickerKind::Area,
+    denoise: false,
+    output: false,
+    space: Space::Operation,
+    keep: false,
+    writes: &[],
+    settings: &[INCLUDE_THE_MIXER],
     words_by: None,
 };
 
@@ -463,7 +546,7 @@ const CCT_TEXTS: [&str; 4] = ["daylight", "black_body", "invalid", "undefined"];
 /// row, then the F source for F, the LED source for LED, the temperature, its track over
 /// 3000 to 7000 K, for daylight and Planckian, and hue and chroma, chroma's track over 0 to
 /// 100 %, for custom; then the adaptation (Method), gamut compression, its track over 0 to
-/// 4, clipping, the area colour mapping and the colour checker. A hue has no direction, so
+/// 4, clipping, the Picker group and the colour checker. A hue has no direction, so
 /// its track has no fill, as darktable's `illum_x` has none. Light, the readout row (the
 /// illuminant's colour, the CCT and the picker) and the light's rows are hidden with no
 /// adaptation, as darktable's `_update_illuminants` hides them.
@@ -516,7 +599,7 @@ static CAT_TAB: [Row; 6] = [
         control: "clip_out_of_range_colours",
         end: &[],
     },
-    MAPPING,
+    PICKER_ROWS,
     CHECKER,
 ];
 
@@ -730,7 +813,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     controls: &CONTROLS,
     preset_rows: &[],
     views: &VIEWS,
-    pickers: &[PICKER],
+    pickers: &[PICKER, REFERENCE_PICKER],
     // darktable's `description()` in src/iop/channelmixerrgb.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveOrCreative,
@@ -993,30 +1076,40 @@ impl ProcessingTool for ColourCalibration {
         })
     }
 
-    /// The area colour mapping's title says "(active)" in correction mode while the
-    /// target is off L 50 or its chroma off 0, darktable's `_area_mapping_active`
-    /// (`channelmixerrgb.c:601-612`).
+    /// The closed Picker group shows its dot while Target is not Neutral, darktable's
+    /// "(active)" (decision 27).
     fn group_active(&self, group: &str, settings: &[(&str, ControlValue)]) -> bool {
+        let setting = settings.iter().find(|(id, _)| *id == PICKER_TARGET);
+        group == PICKER_GROUP
+            && PickerTarget::of(setting.map(|(_, value)| value)) != PickerTarget::Neutral
+    }
+
+    /// The readout row's picker is not ready while Target holds Reference and no reference
+    /// is set; the reference's own picker always is (decision 27).
+    fn picker_ready(&self, picker: &str, settings: &[(&str, ControlValue)]) -> bool {
         let target = Target::of(settings);
-        group == MAPPING_GROUP
-            && target.mode == AreaMode::Correction
-            && (target.lch[0] != TARGET_GREY[0] || target.lch[1] != TARGET_GREY[1])
+        picker != PICKER.id || target.kind != PickerTarget::Reference || target.lch.is_some()
     }
 
     /// darktable's `_auto_set_illuminant` (`channelmixerrgb.c:4161-4412`), on the area's
     /// mean at the operation's input, working RGB, through the working profile to XYZ D50:
     /// the input patch, the area as sRGB, clamped, with its LCh, and
     ///
-    /// - **in correction mode,** the custom illuminant whose adaptation maps the area to
-    ///   the target's chromaticity, keeping its luminance: the target's LCh to XYZ at
-    ///   Y 1, through the mixer's pseudo-inverse with Take channel mixing into account,
-    ///   then the illuminant's cone response `D50 · LMS / LMS_target`, written as `x`, `y`
-    ///   and `temperature` as `_check_if_close_to_daylight` gives it, unbounded by
-    ///   darktable, which the session holds to the controls' ranges;
-    /// - **in measure mode,** no control: the target L, C and h the area renders at
-    ///   ([`Shown::settings`]), through the light the values describe, adapted as the
-    ///   operation adapts it ([`chroma_adapt_pixel`]) and, with channel mixing, mixed, each
-    ///   held to its setting's range as darktable's sliders hold them.
+    /// - **the readout row's picker,** darktable's correction mode: the custom illuminant
+    ///   whose adaptation maps the area to the target's chromaticity, keeping its
+    ///   luminance: the target's LCh to XYZ at Y 1, through the mixer's pseudo-inverse
+    ///   with Include the Mixer on, then the illuminant's cone response
+    ///   `D50 · LMS / LMS_target`, written as `x`, `y` and `temperature` as
+    ///   `_check_if_close_to_daylight` gives it, unbounded by darktable, which the session
+    ///   holds to the controls' ranges. The target is Neutral's (50, 0, 0°), Colour's
+    ///   Lightness, Hue and Chroma, or the reference's L, h and c; with none set, the patch
+    ///   alone and nothing written, the picker not being ready
+    ///   ([`ProcessingTool::picker_ready`]);
+    /// - **the reference row's picker,** `reference`, darktable's measure mode: no control,
+    ///   and the L, h and c the area renders at ([`Shown::settings`]), through the light
+    ///   the values describe, adapted as the operation adapts it ([`chroma_adapt_pixel`])
+    ///   and, with Include the Mixer, mixed, each held to its setting's range as darktable's
+    ///   sliders hold them, handed back as the reference.
     fn pick(
         &self,
         picker: &str,
@@ -1028,7 +1121,7 @@ impl ProcessingTool for ColourCalibration {
         _last: Option<&Reading>,
         _keys: PickKeys,
     ) -> Option<Picked> {
-        if picker != PICKER.id {
+        if picker != PICKER.id && picker != REFERENCE_PICKER.id {
             return None;
         }
         let [r, g, b, _] = reading.input.mean;
@@ -1044,82 +1137,100 @@ impl ProcessingTool for ColourCalibration {
         let mix = mixer(values);
         let adaptation = *ADAPTATION_VALUES.get(values.choice("method") as usize)?;
         let mut writes = Controls::new();
-        match target.mode {
-            AreaMode::Measure => {
-                // As shot in camera and from White balance adapt by CAT16
-                // (`_check_if_close_to_daylight`).
-                let adaptation = if forces_cat16(values) {
-                    Adaptation::Cat16
-                } else {
-                    adaptation
-                };
-                let white = illuminants::illuminant_xy_to_xyz(light(values, image));
-                let cone = apply(&adaptation.xyz_to_lms(), white);
-                let p = (0.818155 / cone[2].max(NORM_MIN)).powf(0.0834);
-                let mut out = chroma_adapt_pixel(xyz, cone, adaptation, p);
-                if target.mixing {
-                    let lms = apply(&mix, apply(&adaptation.xyz_to_lms(), out));
-                    out = apply(&adaptation.lms_to_xyz(), lms);
-                }
-                let [l, c, h] = lch_of(xyz_to_lab_d50(out));
-                shown.settings = vec![
-                    (TARGET_LIGHTNESS, ControlValue::Number(l.clamp(0.0, 100.0))),
-                    (TARGET_CHROMA, ControlValue::Number(c.clamp(0.0, 128.0))),
-                    (TARGET_HUE, ControlValue::Number(h.clamp(0.0, 360.0))),
-                ];
+        if picker == REFERENCE_PICKER.id {
+            // As shot in camera and from White balance adapt by CAT16
+            // (`_check_if_close_to_daylight`).
+            let adaptation = if forces_cat16(values) {
+                Adaptation::Cat16
+            } else {
+                adaptation
+            };
+            let white = illuminants::illuminant_xy_to_xyz(light(values, image));
+            let cone = apply(&adaptation.xyz_to_lms(), white);
+            let p = (0.818155 / cone[2].max(NORM_MIN)).powf(0.0834);
+            let mut out = chroma_adapt_pixel(xyz, cone, adaptation, p);
+            if target.mixing {
+                let lms = apply(&mix, apply(&adaptation.xyz_to_lms(), out));
+                out = apply(&adaptation.lms_to_xyz(), lms);
             }
-            AreaMode::Correction => {
-                let (to_lms, to_xyz) = (adaptation.xyz_to_lms(), adaptation.lms_to_xyz());
-                let unit = |xyz: [f32; 3]| xyz.map(|c| c / xyz[1].max(NORM_MIN));
-                let mut wanted = apply(&to_lms, unit(lab_to_xyz_d50(lab_of(target.lch))));
-                if target.mixing {
-                    let inverse = transpose(&illuminants::pseudoinverse(&mix));
-                    wanted = apply(&to_lms, unit(apply(&to_xyz, apply(&inverse, wanted))));
-                }
-                let input = apply(&to_lms, unit(xyz));
-                let d50 = adaptation.d50();
-                let cone: [f32; 3] = std::array::from_fn(|c| d50[c] * input[c] / wanted[c]);
-                let [cx, cy, cz] = apply(&to_xyz, cone);
-                let sum = (cx + cy + cz).max(NORM_MIN);
-                let (x, y) = (cx / sum, cy / sum);
-                let (temperature, _) = illuminants::closest_cct_model(x, y);
-                writes.set(
-                    "light",
-                    ControlValue::Choice(illuminant(Illuminant::Custom)),
-                );
-                writes.set("x", ControlValue::Number(x));
-                writes.set("y", ControlValue::Number(y));
-                writes.set("temperature", ControlValue::Number(temperature));
-            }
+            let [l, c, h] = lch_of(xyz_to_lab_d50(out));
+            shown.settings = vec![
+                (
+                    REFERENCE_LIGHTNESS,
+                    ControlValue::Number(l.clamp(0.0, 100.0)),
+                ),
+                (REFERENCE_HUE, ControlValue::Number(h.clamp(0.0, 360.0))),
+                (REFERENCE_CHROMA, ControlValue::Number(c.clamp(0.0, 128.0))),
+            ];
+            return Some(Picked { writes, shown });
         }
+        let Some(wanted) = target.lch else {
+            return Some(Picked { writes, shown });
+        };
+        let (to_lms, to_xyz) = (adaptation.xyz_to_lms(), adaptation.lms_to_xyz());
+        let unit = |xyz: [f32; 3]| xyz.map(|c| c / xyz[1].max(NORM_MIN));
+        let mut wanted = apply(&to_lms, unit(lab_to_xyz_d50(lab_of(wanted))));
+        if target.mixing {
+            let inverse = transpose(&illuminants::pseudoinverse(&mix));
+            wanted = apply(&to_lms, unit(apply(&to_xyz, apply(&inverse, wanted))));
+        }
+        let input = apply(&to_lms, unit(xyz));
+        let d50 = adaptation.d50();
+        let cone: [f32; 3] = std::array::from_fn(|c| d50[c] * input[c] / wanted[c]);
+        let [cx, cy, cz] = apply(&to_xyz, cone);
+        let sum = (cx + cy + cz).max(NORM_MIN);
+        let (x, y) = (cx / sum, cy / sum);
+        let (temperature, _) = illuminants::closest_cct_model(x, y);
+        writes.set(
+            "light",
+            ControlValue::Choice(illuminant(Illuminant::Custom)),
+        );
+        writes.set("x", ControlValue::Number(x));
+        writes.set("y", ControlValue::Number(y));
+        writes.set("temperature", ControlValue::Number(temperature));
         Some(Picked { writes, shown })
     }
 }
 
-/// What the area colour mapping's settings hold, as the client sent them: each at
-/// darktable's default where it sent none.
+/// What the Picker group's settings hold, as the client sent them: each at darktable's
+/// default where it sent none.
 struct Target {
-    mode: AreaMode,
+    kind: PickerTarget,
     mixing: bool,
-    /// The target's L, C and h, h in degrees.
-    lch: [f32; 3],
+    /// The target's L, C and h, h in degrees, as the target gives them: Neutral's, Colour's
+    /// or the reference's, none for a Reference with none set.
+    lch: Option<[f32; 3]>,
 }
 
 impl Target {
     fn of(settings: &[(&str, ControlValue)]) -> Target {
         let setting = |id: &str| settings.iter().find(|(s, _)| *s == id).map(|(_, v)| v);
-        let number = |id: &str, default: f32| match setting(id) {
-            Some(&ControlValue::Number(value)) => value,
-            _ => default,
+        let number = |id: &str| match setting(id) {
+            Some(&ControlValue::Number(value)) => Some(value),
+            _ => None,
+        };
+        let kind = PickerTarget::of(setting(PICKER_TARGET));
+        let or = |id: &str, default: f32| number(id).unwrap_or(default);
+        let lch = match kind {
+            PickerTarget::Neutral => Some(TARGET_GREY),
+            PickerTarget::Colour => Some([
+                or(TARGET_LIGHTNESS, TARGET_GREY[0]),
+                or(TARGET_CHROMA, TARGET_GREY[1]),
+                or(TARGET_HUE, TARGET_GREY[2]),
+            ]),
+            // Set together: all three or none.
+            PickerTarget::Reference => {
+                let found = [REFERENCE_LIGHTNESS, REFERENCE_CHROMA, REFERENCE_HUE].map(number);
+                found
+                    .iter()
+                    .all(Option::is_some)
+                    .then(|| found.map(Option::unwrap_or_default))
+            }
         };
         Target {
-            mode: AreaMode::of(setting(AREA_MODE)),
-            mixing: !matches!(setting(CHANNEL_MIXING), Some(&ControlValue::Bool(false))),
-            lch: [
-                number(TARGET_LIGHTNESS, TARGET_GREY[0]),
-                number(TARGET_CHROMA, TARGET_GREY[1]),
-                number(TARGET_HUE, TARGET_GREY[2]),
-            ],
+            kind,
+            mixing: !matches!(setting(INCLUDE_THE_MIXER), Some(&ControlValue::Bool(false))),
+            lch,
         }
     }
 }

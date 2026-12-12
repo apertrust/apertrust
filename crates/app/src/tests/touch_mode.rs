@@ -273,7 +273,7 @@ fn in_touch_mode_a_line_of_pickers_stays_inside_the_tools_panel() {
         .get_by_role_and_label(Role::TabList, "Tools panel tabs")
         .rect();
     let picker = harness
-        .get_by_role_and_label(Role::Button, "Light from an area of the photo")
+        .get_by_role_and_label(Role::Button, "Make an area neutral")
         .rect();
     let viewer = harness
         .get_by_role_and_label(Role::Toolbar, "Viewer bar")

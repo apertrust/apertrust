@@ -660,9 +660,9 @@ pub trait ProcessingTool: Send + Sync {
         None
     }
 
-    /// Whether the collapsible group `group`'s title says its rows act, as darktable's
-    /// "area color mapping (active)", for the tool's settings as the client keeps them
-    /// ([`messages::GROUP_ACTIVE`]): false, as provided. Pure, from the settings alone, as
+    /// Whether the collapsible group `group` shows a dot while closed, saying its rows act,
+    /// as darktable's "area color mapping (active)", for the tool's settings as the client
+    /// keeps them: false, as provided. Pure, from the settings alone, as
     /// [`Self::picker_ready`] is.
     fn group_active(&self, _group: &str, _settings: &[(&str, ControlValue)]) -> bool {
         false

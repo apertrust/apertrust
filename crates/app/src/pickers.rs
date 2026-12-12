@@ -204,7 +204,7 @@ impl Mirror {
 }
 
 /// What the tools' picks showed on the photo, darktable's `spot_RGB` and L readout: each
-/// tool's last input patch, for its panel's patches (`Row::Patches`), kept after its
+/// tool's last input patch, no row shows it now, kept after its
 /// picker turns off until the tool's values change from outside a pick ([`Picked::sent`])
 /// or the photo closes, as darktable's `gui_update` zeroes `spot_RGB`; its last pick's
 /// warnings, kept and taken away with it (decision 88); and the tool's settings
@@ -295,7 +295,9 @@ impl Picked {
         self.cleared_settings.insert(tool.to_owned(), number);
     }
 
-    /// The input patch `tool`'s last pick showed on the photo.
+    /// The input patch `tool`'s last pick showed on the photo; no row draws it, so only
+    /// the tests read it.
+    #[cfg(test)]
     pub fn patch(&self, tool: &str) -> Option<&Patch> {
         self.patches.get(tool)
     }
@@ -667,13 +669,16 @@ pub fn by_setting(
     }
     let mut named = true;
     let mut this_photo = false;
+    let mut set = true;
     for row in definition.rows() {
-        if let Row::Reference {
-            lightness, photo, ..
-        } = row
-        {
-            if let Some(ControlValue::Number(l)) = settings.get(tool, lightness) {
-                args.set(*lightness, (f64::from(*l) * 10.0).round() / 10.0);
+        if let Row::Reference { values, photo, .. } = row {
+            for value in *values {
+                match settings.get(tool, value) {
+                    Some(ControlValue::Number(n)) => {
+                        args.set(*value, (f64::from(*n) * 10.0).round() / 10.0);
+                    }
+                    _ => set = false,
+                }
             }
             match settings.text(tool, photo) {
                 Some(path) => {
@@ -687,6 +692,10 @@ pub fn by_setting(
     // A reference whose photo is not known, as one `--conf` gives, says only its L; one
     // measured on the open photo says so.
     let shows_reference = messages::reference_options(definition, picker).contains(option);
+    // A reference not yet set has no words of its own: the picker's reason says to set one.
+    if shows_reference && !set {
+        return None;
+    }
     let id = if shows_reference && !named {
         messages::picker_option_no_photo(tool, picker.id, part, option)
     } else if shows_reference && this_photo {

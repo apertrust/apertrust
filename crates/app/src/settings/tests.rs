@@ -171,11 +171,16 @@ fn everything() -> Settings {
             let photo = "/photos/IMG_2041.CR3".to_owned();
             settings.set_text("exposure", "reference_photo", photo);
             let mapping = "colour_calibration";
-            settings.set(mapping, "area_mode", ControlValue::Choice(1));
-            settings.set(mapping, "channel_mixing", ControlValue::Bool(false));
+            settings.set(mapping, "picker_target", ControlValue::Choice(1));
+            settings.set(mapping, "include_the_mixer", ControlValue::Bool(false));
             settings.set(mapping, "target_lightness", ControlValue::Number(60.5));
             settings.set(mapping, "target_hue", ControlValue::Number(40.0));
             settings.set(mapping, "target_chroma", ControlValue::Number(20.0));
+            settings.set(mapping, "reference_lightness", ControlValue::Number(62.5));
+            settings.set(mapping, "reference_hue", ControlValue::Number(40.0));
+            settings.set(mapping, "reference_chroma", ControlValue::Number(20.0));
+            let photo = "/photos/IMG_2041.CR3".to_owned();
+            settings.set_text(mapping, "reference_photo", photo);
             settings.set("crop", "ratio_d", ControlValue::Number(3.0));
             settings.set("crop", "ratio_n", ControlValue::Number(2.0));
             settings.set("crop", "show_guides", ControlValue::Bool(true));
@@ -348,16 +353,19 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             export: Values::default(),
             metadata: crate::metadata::View::default(),
             // Exposure's Picker target at Middle grey, Lightness at darktable's 50 %, and no
-            // reference; Colour calibration's area colour mapping at darktable's
-            // correction toward middle grey, taking the mixing into account; Crop's last
+            // reference; Colour calibration's Picker target at Neutral, darktable's middle
+            // grey, taking the Mixer into account, and no reference; Crop's last
             // aspect Freehand, as darktable's unset keys, and its guides not shown.
             tool_settings: ToolSettings {
                 values: BTreeMap::from([
                     (("exposure", "target"), ControlValue::Choice(0)),
                     (("exposure", "lightness"), ControlValue::Number(50.0)),
-                    (("colour_calibration", "area_mode"), ControlValue::Choice(0)),
                     (
-                        ("colour_calibration", "channel_mixing"),
+                        ("colour_calibration", "picker_target"),
+                        ControlValue::Choice(0)
+                    ),
+                    (
+                        ("colour_calibration", "include_the_mixer"),
                         ControlValue::Bool(true)
                     ),
                     (
@@ -628,8 +636,12 @@ labels = false
 menu_button = \"menu\"
 
 [tools.colour_calibration]
-area_mode = \"measure\"
-channel_mixing = false
+include_the_mixer = false
+picker_target = \"colour\"
+reference_chroma = 20.0
+reference_hue = 40.0
+reference_lightness = 62.5
+reference_photo = \"/photos/IMG_2041.CR3\"
 target_chroma = 20.0
 target_hue = 40.0
 target_lightness = 60.5
@@ -1448,23 +1460,28 @@ fn an_old_show_last_pick_key_is_left_alone() {
     assert!(written.contains("ask_before_discard = false"), "{written}");
 }
 
-/// Colour calibration's area colour mapping survives a restart: read from
+/// Colour calibration's Picker group survives a restart: read from
 /// `[tools.colour_calibration]` by each row's kind, and a change written back leaving every
 /// other line as it was, byte for byte, read back as it was set.
 #[test]
-fn the_area_colour_mapping_is_kept_byte_for_byte() {
-    let folder = Folder::new("area-colour-mapping");
+fn the_picker_group_is_kept_byte_for_byte() {
+    let folder = Folder::new("picker-group");
     let text = "# Apertrust's settings. Apertrust writes here only what changes, without \
                 comments;\n# keys it does not know stay.\n\nversion = 2\n\
-                [tools.colour_calibration]\narea_mode = \"measure\"\nchannel_mixing = false\n\
+                [tools.colour_calibration]\ninclude_the_mixer = false\npicker_target = \"reference\"\n\
+                reference_chroma = 20.0\nreference_hue = 40.0\nreference_lightness = 62.5\n\
+                reference_photo = \"/photos/IMG_2041.CR3\"\n\
                 target_chroma = 20.0\ntarget_hue = 40.0\ntarget_lightness = 60.5\n";
     std::fs::write(folder.settings(), text).expect("written");
     let (mut keeper, mut settings) = Keeper::open(folder.storage());
     assert_eq!(
         settings.tool_settings.of("colour_calibration"),
         [
-            ("area_mode", ControlValue::Choice(1)),
-            ("channel_mixing", ControlValue::Bool(false)),
+            ("include_the_mixer", ControlValue::Bool(false)),
+            ("picker_target", ControlValue::Choice(2)),
+            ("reference_chroma", ControlValue::Number(20.0)),
+            ("reference_hue", ControlValue::Number(40.0)),
+            ("reference_lightness", ControlValue::Number(62.5)),
             ("target_chroma", ControlValue::Number(20.0)),
             ("target_hue", ControlValue::Number(40.0)),
             ("target_lightness", ControlValue::Number(60.5)),
@@ -1515,12 +1532,13 @@ fn a_reference_conf_gives_carries_no_photo_from_the_file() {
 /// either of its two settings, neither changes.
 #[test]
 fn a_reference_is_set_and_cleared_whole() {
-    let keys = ("reference_lightness", "reference_photo");
+    let keys = (&["reference_lightness"][..], "reference_photo");
+    let measured = |l| [("reference_lightness", ControlValue::Number(l))];
     let mut kept = ToolSettings::default();
     let photo = "/photos/IMG_2041.CR3".to_owned();
-    kept.set_reference("exposure", keys, ControlValue::Number(62.0), Some(photo));
-    kept.set_reference("exposure", keys, ControlValue::Number(40.0), None);
-    let lightness = kept.get("exposure", keys.0).cloned();
+    kept.set_reference("exposure", keys, &measured(62.0), Some(photo));
+    kept.set_reference("exposure", keys, &measured(40.0), None);
+    let lightness = kept.get("exposure", keys.0[0]).cloned();
     assert_eq!(lightness, Some(ControlValue::Number(40.0)));
     assert_eq!(kept.text("exposure", keys.1), None);
     kept.clear_reference("exposure", keys);
@@ -1531,11 +1549,11 @@ fn a_reference_is_set_and_cleared_whole() {
     let (_, settings) = Keeper::open_with(folder.storage(), &overrides);
     let mut kept = settings.tool_settings;
     let given = Some(ControlValue::Number(60.0));
-    assert_eq!(kept.get("exposure", keys.0).cloned(), given);
+    assert_eq!(kept.get("exposure", keys.0[0]).cloned(), given);
     let photo = "/photos/IMG_2041.CR3".to_owned();
-    kept.set_reference("exposure", keys, ControlValue::Number(62.0), Some(photo));
+    kept.set_reference("exposure", keys, &measured(62.0), Some(photo));
     kept.clear_reference("exposure", keys);
-    assert_eq!(kept.get("exposure", keys.0).cloned(), given);
+    assert_eq!(kept.get("exposure", keys.0[0]).cloned(), given);
     assert_eq!(kept.text("exposure", keys.1), None);
 }
 
@@ -1588,31 +1606,25 @@ fn a_reference_is_kept_across_a_restart_and_cleared_whole() {
 /// L beside the other's photo (decision 88).
 #[test]
 fn two_keepers_changing_a_reference_s_halves_leave_one_pair() {
-    let keys = ("reference_lightness", "reference_photo");
+    let keys = (&["reference_lightness"][..], "reference_photo");
+    let measured = |l| [("reference_lightness", ControlValue::Number(l))];
     let (a, b) = ("/photos/A.CR3", "/photos/B.CR3");
     for one_last in [false, true] {
         let folder = Folder::new(&format!("reference-two-{one_last}"));
         let (mut seed, mut settings) = Keeper::open(folder.storage());
-        let number = ControlValue::Number(40.0);
         settings
             .tool_settings
-            .set_reference("exposure", keys, number, Some(a.to_owned()));
+            .set_reference("exposure", keys, &measured(40.0), Some(a.to_owned()));
         seed.frame(Instant::now(), &settings);
         seed.flush();
         drop(seed);
         let (mut one, mut ones) = Keeper::open(folder.storage());
         let (mut two, mut twos) = Keeper::open(folder.storage());
         // One measures a new L on the same photo; two keeps that L and turns to another.
-        let number = ControlValue::Number(62.0);
         let kept = &mut ones.tool_settings;
-        kept.set_reference("exposure", keys, number, Some(a.to_owned()));
+        kept.set_reference("exposure", keys, &measured(62.0), Some(a.to_owned()));
         let kept = &mut twos.tool_settings;
-        kept.set_reference(
-            "exposure",
-            keys,
-            ControlValue::Number(40.0),
-            Some(b.to_owned()),
-        );
+        kept.set_reference("exposure", keys, &measured(40.0), Some(b.to_owned()));
         one.frame(Instant::now(), &ones);
         two.frame(Instant::now(), &twos);
         let (first, second) = if one_last {
@@ -1625,7 +1637,7 @@ fn two_keepers_changing_a_reference_s_halves_leave_one_pair() {
         let (_, written) = Keeper::open(folder.storage());
         let kept = written.tool_settings;
         let pair = (
-            kept.get("exposure", keys.0).cloned(),
+            kept.get("exposure", keys.0[0]).cloned(),
             kept.text("exposure", keys.1),
         );
         let last = if one_last {

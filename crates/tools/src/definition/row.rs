@@ -104,7 +104,7 @@ pub enum Row {
         end: &'static [End],
     },
     /// One of darktable's own settings for the tool, which darktable keeps in its
-    /// darktablerc and never in an edit: the colour checker's chart, an area mode
+    /// darktablerc and never in an edit: the colour checker's chart
     /// (decision 29; `docs/tools/README.md`, rule 12). It is no control: an app setting
     /// that comes with what uses it, never stored with the photo. Until that is built the
     /// panel draws it disabled at darktable's default, so the page reads as darktable's and
@@ -143,18 +143,6 @@ pub enum Row {
         readout: Option<ReadoutDef>,
         end: &'static [End],
     },
-    /// darktable's input and target patches of a picker's area mapping, side by side
-    /// under their headings, as darktable's area mappings show them: the input,
-    /// the area as the picker's last pick showed it ([`crate::pick::Shown::patch`]), with
-    /// its L readout, and the target, the colour of the settings `target` names, its
-    /// L, then its C and h where given, as darktable's `_target_color_draw` paints it
-    /// ([`crate::pick::Patch::of_lch`]). It is no control; its words are shared
-    /// ([`crate::messages::PATCHES`]), the target patch's tooltip its first setting's
-    /// promise. Until its picker is drawn the panel draws it disabled, with no input.
-    Patches {
-        picker: &'static str,
-        target: &'static [&'static str],
-    },
     /// A computed value: a number the tool's operation computes from the photo for the
     /// panel, darktable's label beside a value it fills in as the image renders, as
     /// Exposure's "computed EC" (decision 87). One line, its label at the start and the
@@ -162,16 +150,18 @@ pub enum Row {
     /// the tool's state (`ToolState::computed`), none while the operation computes none.
     Computed(Computed),
     /// A reference kept across photos (decision 88), as Exposure's under Picker target's
-    /// Reference: one line, its label the picker's, the reference's patch, its L and the
+    /// Reference: one line, its label the picker's, the reference's patch, its values and the
     /// name of the photo it was measured on, the picker that measures it, and ⋯ with Clear
     /// Reference and Set Reference from an Area; its words are shared
     /// ([`crate::messages::REFERENCE`]). The picker writes no control: its pick hands
-    /// `lightness` back ([`crate::pick::Shown::settings`]), and the client keeps it with
-    /// the open photo's path as `photo`. Both are settings of the tool, set and cleared
-    /// together, optional, a number and a text, which no other row shows. It is no control.
+    /// `values` back ([`crate::pick::Shown::settings`]), and the client keeps them with the
+    /// open photo's path as `photo`. `values` is the area's L alone, as Exposure's, or its L,
+    /// h and c in that order, as Colour calibration's. All are settings of the tool, set and
+    /// cleared together, optional, numbers and a text, which no other row shows. It is no
+    /// control.
     Reference {
         picker: &'static str,
-        lightness: &'static str,
+        values: &'static [&'static str],
         photo: &'static str,
     },
     /// What went wrong with the last pick of a picker that writes controls (decision 88),
@@ -532,7 +522,6 @@ impl Row {
             | Row::Fields(_)
             | Row::Preset { .. }
             | Row::Line { .. }
-            | Row::Patches { .. }
             | Row::Computed(_)
             | Row::Reference { .. }
             | Row::PickWarnings { .. }

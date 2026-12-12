@@ -142,7 +142,7 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
     assert_eq!(controls, shown);
     // The camera's rows first, as darktable's stack has them; Picker target and
     // Lightness, the picker's settings, which no edit stores, right under Exposure; no
-    // area exposure mapping, area mode or patches.
+    // area exposure mapping or area mode.
     let manual: Vec<String> = DEFINITION
         .rows()
         .filter_map(|row| match row {
@@ -183,11 +183,7 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
         })
         .collect();
     assert_eq!(settings, ["target", "lightness"]);
-    assert!(
-        !DEFINITION
-            .rows()
-            .any(|row| matches!(row, Row::Group(_) | Row::Patches { .. }))
-    );
+    assert!(!DEFINITION.rows().any(|row| matches!(row, Row::Group(_))));
     // Lightness on darktable's ramp of greys.
     let lightness = DEFINITION.rows().find_map(|row| match row {
         Row::Setting(setting) if setting.id == "lightness" => Some(setting.track),
@@ -198,14 +194,14 @@ fn its_page_is_the_board_s_with_darktable_s_camera_rows_first() {
     let reference = DEFINITION.rows().find_map(|row| match row {
         Row::Reference {
             picker,
-            lightness,
+            values,
             photo,
-        } => Some((*picker, *lightness, *photo)),
+        } => Some((*picker, *values, *photo)),
         _ => None,
     });
     assert_eq!(
         reference,
-        Some(("reference", "reference_lightness", "reference_photo"))
+        Some(("reference", &["reference_lightness"][..], "reference_photo"))
     );
 }
 

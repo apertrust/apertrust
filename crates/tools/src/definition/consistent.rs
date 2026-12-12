@@ -402,14 +402,17 @@ impl ProcessingDefinition {
                     }
                     setting.check()?;
                 }
-                // Its two settings are the tool's, each once, and its picker writes no
-                // control.
+                // Its settings are the tool's, each once, an L or an L, h and c with the photo,
+                // and its picker writes no control.
                 Row::Reference {
                     picker,
-                    lightness,
+                    values,
                     photo,
                 } => {
-                    for id in [lightness, photo] {
+                    if !matches!(values.len(), 1 | 3) {
+                        return Err(DefinitionError::ReferenceValues(picker));
+                    }
+                    for id in values.iter().chain([photo]) {
                         if !is_id(id) {
                             return Err(DefinitionError::Id(id));
                         }
@@ -457,22 +460,6 @@ impl ProcessingDefinition {
                     || !readouts.insert(id)
                 {
                     return Err(DefinitionError::Readout(id));
-                }
-            }
-            if let Row::Patches { picker, target } = row {
-                if self.picker(picker).is_none() {
-                    return Err(DefinitionError::UnknownPicker(picker));
-                }
-                // Its target's L, then C and h, each a number among the settings.
-                let number = |id: &&str| {
-                    placed.iter().any(|its| {
-                        matches!(its.row, Row::Setting(setting)
-                            if setting.id == *id
-                                && matches!(setting.kind, ControlKind::Number { .. }))
-                    })
-                };
-                if target.is_empty() || target.len() > 3 || !target.iter().all(number) {
-                    return Err(DefinitionError::UnknownSetting(picker));
                 }
             }
             if let Some(picker) = row.pickers().find(|id| self.picker(id).is_none()) {

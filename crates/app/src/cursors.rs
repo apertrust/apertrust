@@ -759,11 +759,11 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
     let given = |row: &Row| match row {
         Row::Reference {
             picker: of,
-            lightness,
+            values,
             photo,
         } => {
             *of == picker
-                && (cx.settings.overridden(tool, lightness) || cx.settings.overridden(tool, photo))
+                && (values.iter().chain([photo])).any(|id| cx.settings.overridden(tool, id))
         }
         _ => false,
     };

@@ -3679,12 +3679,17 @@ fn the_pickers_failing_send_the_step_a_held_one_shot_made() {
     remove(&path);
 }
 
-/// Colour calibration's picker on the Adaptation tab, with the area colour mapping's settings.
+/// Colour calibration's `light` picker on the Adaptation tab, with the Picker group's settings.
 fn on_illuminant(settings: Vec<(&'static str, ControlValue)>) -> Command {
+    on_calibration("light", settings)
+}
+
+/// Colour calibration's `picker` ("light" or "reference") with the Picker group's settings.
+fn on_calibration(picker_id: &'static str, settings: Vec<(&'static str, ControlValue)>) -> Command {
     picker(PhotoModeCommand::On {
         mode: PhotoModeRef::Tool {
             tool: "colour_calibration",
-            mode: "light",
+            mode: picker_id,
         },
         area: true,
         keys: PickKeys::default(),
@@ -3693,14 +3698,31 @@ fn on_illuminant(settings: Vec<(&'static str, ControlValue)>) -> Command {
     })
 }
 
-/// The area colour mapping in measure mode or correction, toward a target of this
-/// chroma, at L 50 and a hue of 40°.
-fn area_mapping(measure: bool, chroma: f32) -> Vec<(&'static str, ControlValue)> {
+/// The Picker group toward Neutral, darktable's middle grey.
+fn neutral_target() -> Vec<(&'static str, ControlValue)> {
+    vec![("picker_target", ControlValue::Choice(0))]
+}
+
+/// The Picker group toward a colour of this chroma, at L 50 and a hue of 40°.
+fn colour_target(chroma: f32) -> Vec<(&'static str, ControlValue)> {
     vec![
-        ("area_mode", ControlValue::Choice(u32::from(measure))),
+        ("picker_target", ControlValue::Choice(1)),
         ("target_chroma", ControlValue::Number(chroma)),
         ("target_hue", ControlValue::Number(40.0)),
     ]
+}
+
+/// The Picker group toward a reference of L 62, h 40 and c 20, or with none set.
+fn reference_target(set: bool) -> Vec<(&'static str, ControlValue)> {
+    let mut settings = vec![("picker_target", ControlValue::Choice(2))];
+    if set {
+        settings.extend([
+            ("reference_lightness", ControlValue::Number(62.0)),
+            ("reference_hue", ControlValue::Number(40.0)),
+            ("reference_chroma", ControlValue::Number(20.0)),
+        ]);
+    }
+    settings
 }
 
 /// Every control of Colour calibration as `values` report it.
@@ -3715,13 +3737,14 @@ fn colour_calibration(values: &Values) -> Controls {
     controls
 }
 
-/// Colour calibration's picker in correction mode writes the custom illuminant, `x`, `y`
-/// and `temperature`, as its pick gives them for the reading, in one step of source Auto;
-/// `Settings` of a new target applies that reading again, one step more; in measure mode
-/// it writes nothing, its `On` handing the target back and its `Settings` none, with no
-/// step. The pick is handed the photo as the session hands the tools, with what White
-/// balance applies: after a White balance move, the target measured at From White
-/// balance is the pick's through the moved light.
+/// Colour calibration's `light` picker writes the custom illuminant, `x`, `y` and
+/// `temperature`, as its pick gives them for the reading, in one step of source Auto;
+/// `Settings` of a new target applies that reading again, one step more; toward a
+/// reference with none set its `On` is refused, `NotReady`; its `reference` picker writes
+/// nothing, handing the L, h and c of the area back with no step. The pick is handed the
+/// photo as the session hands the tools, with what White balance applies: after a White
+/// balance move, the reference measured at From White balance is the pick's through the
+/// moved light.
 #[test]
 fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     use apertrust_tools::processing::colour_calibration::ColourCalibration;
@@ -3740,39 +3763,40 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     let untouched = colour_calibration(values(&opened));
     let before = steps(&driven);
     // What the tool's pick writes for the reading the session measured.
-    let expected = |driven: &Driven, values: &Controls, settings: &[(&str, ControlValue)]| {
-        let reading = driven
-            .engine
-            .pickers
-            .latest_reading("colour_calibration")
-            .unwrap();
-        let open = driven.engine.open.as_ref().unwrap();
-        let (tools, operations) = (&driven.engine.tools, driven.engine.operations);
-        let image = crate::session::for_tool(
-            &ColourCalibration,
-            &open.edit,
-            tools,
-            operations,
-            &open.image,
-        );
-        ColourCalibration
-            .pick(
-                "light",
-                reading,
-                values,
-                &image,
-                settings,
-                None,
-                None,
-                PickKeys::default(),
-            )
-            .unwrap()
-    };
-    let mut events = driven.run([on_illuminant(area_mapping(false, 0.0))]);
+    let expected =
+        |driven: &Driven, picker: &str, values: &Controls, settings: &[(&str, ControlValue)]| {
+            let reading = driven
+                .engine
+                .pickers
+                .latest_reading("colour_calibration")
+                .unwrap();
+            let open = driven.engine.open.as_ref().unwrap();
+            let (tools, operations) = (&driven.engine.tools, driven.engine.operations);
+            let image = crate::session::for_tool(
+                &ColourCalibration,
+                &open.edit,
+                tools,
+                operations,
+                &open.image,
+            );
+            ColourCalibration
+                .pick(
+                    picker,
+                    reading,
+                    values,
+                    &image,
+                    settings,
+                    None,
+                    None,
+                    PickKeys::default(),
+                )
+                .unwrap()
+        };
+    let mut events = driven.run([on_illuminant(neutral_target())]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let picked = colour_calibration(values(&events));
-    let wanted = expected(&driven, &untouched, &area_mapping(false, 0.0));
+    let wanted = expected(&driven, "light", &untouched, &neutral_target());
     let written: Vec<&str> = wanted.writes.iter().map(|(id, _)| id).collect();
     assert_eq!(written.len(), 4, "{written:?}");
     for (id, value) in wanted.writes.iter() {
@@ -3786,40 +3810,26 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     // A target of colour: the latest reading applied again toward it, one step more.
     let mut events = driven.run([picker(PhotoModeCommand::Settings {
         tool: "colour_calibration",
-        settings: area_mapping(false, 20.0),
+        settings: colour_target(20.0),
     })]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let again = colour_calibration(values(&events));
-    let wanted = expected(&driven, &picked, &area_mapping(false, 20.0));
+    let wanted = expected(&driven, "light", &picked, &colour_target(20.0));
     for (id, value) in wanted.writes.iter() {
         assert_eq!(again.get(id), Some(value), "{id}");
     }
     assert_ne!(again.get("x"), picked.get("x"));
     assert_eq!(steps(&driven).len(), after.len() + 1);
 
-    // Measure mode: settings sent hand none back and write nothing.
-    let counted = steps(&driven).len();
-    let events = driven.run([picker(PhotoModeCommand::Settings {
-        tool: "colour_calibration",
-        settings: area_mapping(true, 20.0),
-    })]);
-    assert!(failures(&events).is_empty(), "{events:?}");
-    for reading in readings(&events).into_iter().flatten() {
-        let shown = reading.tool.as_ref().and_then(|part| part.picked.as_ref());
-        assert!(
-            shown.is_none_or(|shown| shown.settings.is_empty()),
-            "{shown:?}"
-        );
-    }
-    for event in &events {
-        if let Event::Values(values) = event {
-            assert_eq!(colour_calibration(values), again);
-        }
-    }
-    // Its `On` hands the target back, with no step.
+    // Toward a reference with none set it cannot start.
     driven.run([picker(PhotoModeCommand::Off)]);
-    let mut events = driven.run([on_illuminant(area_mapping(true, 20.0))]);
+    let counted = steps(&driven).len();
+    let events = driven.run([on_illuminant(reference_target(false))]);
+    assert_eq!(refused(&events), "NotReady");
+    assert!(!driven.engine.pickers.on());
+    // The reference picker writes nothing and hands the area's L, h and c back, no step.
+    let mut events = driven.run([on_calibration("reference", Vec::new())]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let shown = readings(&events)
@@ -3828,11 +3838,32 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
         .find_map(|reading| reading.as_ref()?.tool.as_ref()?.picked.clone())
         .unwrap_or_else(|| panic!("a pick shown in {events:?}"));
     let ids: Vec<&str> = shown.settings.iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, ["target_lightness", "target_chroma", "target_hue"]);
+    assert_eq!(
+        ids,
+        ["reference_lightness", "reference_hue", "reference_chroma"]
+    );
     assert_eq!(steps(&driven).len(), counted);
+    for event in &events {
+        if let Event::Values(values) = event {
+            assert_eq!(colour_calibration(values), again);
+        }
+    }
+    // With one set, the picker starts and corrects toward it, one step.
+    driven.run([picker(PhotoModeCommand::Off)]);
+    let mut events = driven.run([on_illuminant(reference_target(true))]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.engine.pickers.on());
+    let toward = colour_calibration(values(&events));
+    let wanted = expected(&driven, "light", &again, &reference_target(true));
+    for (id, value) in wanted.writes.iter() {
+        assert_eq!(toward.get(id), Some(value), "{id}");
+    }
+    assert_eq!(steps(&driven).len(), counted + 1);
 
-    // After a White balance move, at From White balance, the target measured is the pick's
-    // on the photo as the session hands it, through the light White balance now applies.
+    // After a White balance move, at From White balance, the reference measured is the
+    // pick's on the photo as the session hands it, through the light White balance now
+    // applies.
     driven.run([picker(PhotoModeCommand::Off)]);
     let set = |tool: &str, control: &str, value| Command::SetControl {
         tool: tool.to_owned(),
@@ -3846,7 +3877,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
     ]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let following = colour_calibration(values(&events));
-    let mut events = driven.run([on_illuminant(area_mapping(true, 20.0))]);
+    let mut events = driven.run([on_calibration("reference", Vec::new())]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let shown = readings(&events)
@@ -3854,7 +3885,7 @@ fn colour_calibration_s_picker_sets_the_illuminant_in_one_step() {
         .rev()
         .find_map(|reading| reading.as_ref()?.tool.as_ref()?.picked.clone())
         .unwrap_or_else(|| panic!("a pick shown in {events:?}"));
-    let wanted = expected(&driven, &following, &area_mapping(true, 20.0));
+    let wanted = expected(&driven, "reference", &following, &[]);
     assert_eq!(shown.settings, wanted.shown.settings);
     remove(&path);
 }

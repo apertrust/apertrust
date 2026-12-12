@@ -974,32 +974,53 @@ tool-colour_calibration-readout-cct-undefined = No kelvin fits this light
 tool-colour_calibration-readout-cct-undefined-promise = The approximated correlated colour temperature cannot be computed at all, so you need to use a custom light.
 tool-colour_calibration-readout-cct-swatch = This is the colour of the scene light before chromatic adaptation. This colour will be turned into pure white by the adaptation.
 tool-colour_calibration-picker-light-label = Light from an area
-tool-colour_calibration-picker-light-full = Light from an area of the photo
-# Its picker cursor on the Toolbar (decision 104): its name and how to use it.
+# Its picker cursor on the Toolbar (decision 104): its name; how to use it follows the picker's words.
 tool-colour_calibration-cursor-light = Colour calibration picker
-tool-colour_calibration-cursor-light-how = Click an area, or drag one
-tool-colour_calibration-picker-light-promise = Set white balance to detected from area
+# What the picker does with the area, by Target (decision 27): its tooltip and its hint over the
+# photo, the settings $target_lightness, $target_hue and $target_chroma, the reference's
+# $reference_lightness, $reference_hue, $reference_chroma and its photo's name $reference_photo.
+tool-colour_calibration-picker-light-promise-neutral = Make an area neutral
+tool-colour_calibration-picker-light-hint-neutral = Make an area neutral
+tool-colour_calibration-picker-light-promise-colour = Give an area hue { $target_hue }°, chroma { $target_chroma }
+tool-colour_calibration-picker-light-hint-colour = Give an area hue { $target_hue }°, chroma { $target_chroma }
+tool-colour_calibration-picker-light-promise-reference = Match an area to { $reference_photo }
+tool-colour_calibration-picker-light-hint-reference = Match an area to { $reference_photo }
+# A reference with no photo known, as one set with --conf, and one measured on the open photo.
+tool-colour_calibration-picker-light-promise-reference-no-photo = Match an area to hue { $reference_hue }°, chroma { $reference_chroma }
+tool-colour_calibration-picker-light-hint-reference-no-photo = Match an area to hue { $reference_hue }°, chroma { $reference_chroma }
+tool-colour_calibration-picker-light-promise-reference-this-photo = Match an area to this photo
+tool-colour_calibration-picker-light-hint-reference-this-photo = Match an area to this photo
+tool-colour_calibration-picker-light-unavailable = Set a reference first, with the picker on the Reference row
+# The Reference row's picker, which measures an area to keep as the reference.
+tool-colour_calibration-picker-reference-label = Reference
+tool-colour_calibration-picker-reference-full = Set the reference from an area
+tool-colour_calibration-picker-reference-promise = Set the reference from an area
+tool-colour_calibration-picker-reference-hint = Drag over the area to keep as the reference
 
-# The area colour mapping's settings, darktable's own, kept in settings and never in an
-# edit, which the picker reads.
-tool-colour_calibration-collapsible-area_colour_mapping = Area colour mapping
-tool-colour_calibration-setting-area_mode-label = Area mode
-tool-colour_calibration-setting-area_mode-full = Area mode
-tool-colour_calibration-setting-area_mode-promise = Correction adjusts the illuminant so the input colour is mapped to the target. Measure only shows how an input colour is mapped by the CAT, and can be used to sample a target.
-tool-colour_calibration-setting-area_mode-option-correction = Correction
-tool-colour_calibration-setting-area_mode-option-measure = Measure
-tool-colour_calibration-setting-channel_mixing-label = Take channel mixing into account
-tool-colour_calibration-setting-channel_mixing-full = Take channel mixing into account
-tool-colour_calibration-setting-channel_mixing-promise = Computes the target taking the channel mixing into account. Off, only the CAT is considered.
+# The Picker group's settings (decision 27), darktable's area colour mapping drawn as
+# Exposure's picker settings are, kept in settings and never in an edit, which the pickers read.
+tool-colour_calibration-collapsible-picker = Picker
+tool-colour_calibration-setting-picker_target-label = Target
+tool-colour_calibration-setting-picker_target-full = Picker target
+tool-colour_calibration-setting-picker_target-promise = What the picker makes of the area you pick.
+tool-colour_calibration-setting-picker_target-option-neutral = Neutral
+tool-colour_calibration-setting-picker_target-option-colour = Colour
+tool-colour_calibration-setting-picker_target-option-reference = Reference
+tool-colour_calibration-setting-picker_target-option-neutral-promise = The picked area becomes neutral grey
+tool-colour_calibration-setting-picker_target-option-colour-promise = The picked area takes the hue and chroma you set
+tool-colour_calibration-setting-picker_target-option-reference-promise = The picked area matches the one measured on another photo
 tool-colour_calibration-setting-target_lightness-label = Lightness
 tool-colour_calibration-setting-target_lightness-full = Target lightness
-tool-colour_calibration-setting-target_lightness-promise = The lightness of the desired target colour after mapping.
+tool-colour_calibration-setting-target_lightness-promise = The target colour's lightness, CIE L*; a pick changes an area's colour, not its lightness
 tool-colour_calibration-setting-target_hue-label = Hue
 tool-colour_calibration-setting-target_hue-full = Target hue
-tool-colour_calibration-setting-target_hue-promise = The hue of the desired target colour after mapping.
+tool-colour_calibration-setting-target_hue-promise = The hue the picked area is given
 tool-colour_calibration-setting-target_chroma-label = Chroma
 tool-colour_calibration-setting-target_chroma-full = Target chroma
-tool-colour_calibration-setting-target_chroma-promise = The chroma of the desired target colour after mapping.
+tool-colour_calibration-setting-target_chroma-promise = How colourful the picked area becomes; 0 is grey
+tool-colour_calibration-setting-include_the_mixer-label = Include the Mixer
+tool-colour_calibration-setting-include_the_mixer-full = Include the Mixer
+tool-colour_calibration-setting-include_the_mixer-promise = Picks with the Mixer's mix applied, so the area reaches the Target.
 
 tool-colour_calibration-collapsible-red = Red
 tool-colour_calibration-collapsible-green = Green

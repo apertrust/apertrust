@@ -80,12 +80,14 @@ mod tests {
                 .iter()
                 .find(|m| m.definition().tool.id == tool)
                 .unwrap_or_else(|| panic!("no tool {tool}"));
-            // A reference row's two (decision 88): its L, an optional percentage, and its
-            // photo's path, an optional text.
+            // A reference row's (decision 88): its L, or its L, h and c, optional numbers, and
+            // its photo's path, an optional text; a value's place among them, none for the
+            // path.
             let reference = found.definition().rows().find_map(|row| match row {
-                Row::Reference {
-                    lightness, photo, ..
-                } if *lightness == name || *photo == name => Some(*lightness == name),
+                Row::Reference { values, photo, .. } => {
+                    let at = values.iter().position(|value| *value == name);
+                    (at.is_some() || *photo == name).then_some(at)
+                }
                 _ => None,
             });
             // Crop's last aspect, no row's: each term a whole number from 0, 1:0 the
@@ -108,15 +110,18 @@ mod tests {
                 );
                 continue;
             }
-            if let Some(is_lightness) = reference {
+            if let Some(at) = reference {
                 assert_eq!(declared.default_value(), None, "{name}");
-                match declared.kind() {
-                    Kind::Number(number) if is_lightness => {
-                        assert_eq!((number.min, number.max), (Some(0.0), Some(100.0)));
+                // L, then h and c where the row keeps them, over their ranges.
+                let ranges = [(0.0, 100.0), (0.0, 360.0), (0.0, 128.0)];
+                match (declared.kind(), at) {
+                    (Kind::Number(number), Some(at)) => {
+                        let (min, max) = ranges[at];
+                        assert_eq!((number.min, number.max), (Some(min), Some(max)), "{name}");
                         assert_eq!(number.decimals, Some(1), "{name}");
                     }
-                    Kind::Text if !is_lightness => {}
-                    kind => panic!("{name} is declared {kind:?}"),
+                    (Kind::Text, None) => {}
+                    (kind, _) => panic!("{name} is declared {kind:?}"),
                 }
                 continue;
             }
@@ -180,7 +185,7 @@ mod tests {
             Owner::Tool("exposure")
         ));
         assert!(matches!(
-            registry::TOOLS_COLOUR_CALIBRATION_AREA_MODE.owner,
+            registry::TOOLS_COLOUR_CALIBRATION_PICKER_TARGET.owner,
             Owner::Tool("colour_calibration")
         ));
         assert!(matches!(
@@ -190,7 +195,7 @@ mod tests {
     }
 
     /// Every setting a tool's built pick reads is kept: Exposure's, Picker target,
-    /// Lightness and the reference, and Colour calibration's area colour mapping's; and
+    /// Lightness and the reference, and Colour calibration's Picker group's; and
     /// Crop's, its last aspect and Show guides.
     #[test]
     fn the_pickers_settings_are_kept() {
@@ -205,11 +210,15 @@ mod tests {
                 "tools.exposure.lightness",
                 "tools.exposure.reference_lightness",
                 "tools.exposure.reference_photo",
-                "tools.colour_calibration.area_mode",
-                "tools.colour_calibration.channel_mixing",
+                "tools.colour_calibration.picker_target",
+                "tools.colour_calibration.include_the_mixer",
                 "tools.colour_calibration.target_lightness",
                 "tools.colour_calibration.target_hue",
                 "tools.colour_calibration.target_chroma",
+                "tools.colour_calibration.reference_lightness",
+                "tools.colour_calibration.reference_hue",
+                "tools.colour_calibration.reference_chroma",
+                "tools.colour_calibration.reference_photo",
                 "tools.crop.ratio_d",
                 "tools.crop.ratio_n",
                 "tools.crop.show_guides",

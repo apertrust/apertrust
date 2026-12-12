@@ -125,7 +125,6 @@ choice-option-unavailable = Niedostępne dla tego zdjęcia
 
 collapsible-group-set = Zmieniono: { $count }
 collapsible-group-tip = { $group }: zmieniono { $count }
-collapsible-group-active = { $group } (aktywne)
 
 ## Wiersz ustawień wstępnych w narzędziu, jak Tryb balansu bieli
 
@@ -1823,19 +1822,8 @@ cursor-group-pick = Próbniki
 cursor-group-geometry = Geometria
 cursor-well-no-photo = Otwórz zdjęcie, aby wybrać kursor
 
-## Próbki pipety (docs/pickers.md, Declaring pickers).
-picker-patch-input = Wejście
-picker-patch-input-tip = Kolor wejściowy, który ma zostać odwzorowany na cel.
-picker-patch-target = Cel
-picker-patch-lch-tip = Te współrzędne LCh obliczono ze współrzędnych CIE Lab 1976.
-picker-patch-lightness = L: { $value }%
-picker-patch-none = L: b.d.
-picker-patch-hue = h: { $value } °
-picker-patch-hue-none = h: b.d.
-picker-patch-chroma = c: { $value }
-picker-patch-chroma-none = c: b.d.
-
 reference-value = L { $lightness } %
+reference-value-lch = L { $lightness } % · h { $hue }° · c { $chroma }
 reference-photo = · { $photo }
 reference-this-photo = · to zdjęcie
 reference-none = brak

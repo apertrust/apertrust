@@ -140,18 +140,27 @@ impl App {
                             }
                             _ => None,
                         };
+                        // A reference's values are kept together, with the photo's path.
+                        let mut references: Vec<(_, Vec<(&str, _)>)> = Vec::new();
                         for (setting, value) in settings {
-                            let Some(of) = tool_panel::picker_rows::reference_photo(
+                            let reference = tool_panel::picker_rows::reference_of(
                                 self.mirror.tools(),
                                 tool,
                                 setting,
-                            ) else {
+                            );
+                            let Some(reference) = reference else {
                                 self.shell.tool_settings.set(tool, setting, value);
                                 continue;
                             };
+                            match references.iter_mut().find(|(of, _)| *of == reference) {
+                                Some((_, measured)) => measured.push((setting, value)),
+                                None => references.push((reference, vec![(setting, value)])),
+                            }
+                        }
+                        for ((values, of), measured) in references {
                             let kept = &mut self.shell.tool_settings;
                             let was = kept.text(tool, of).map(str::to_owned);
-                            kept.set_reference(tool, (setting, of), value, photo.clone());
+                            kept.set_reference(tool, (values, of), &measured, photo.clone());
                             // Asked after again only where it changed.
                             let now = kept.text(tool, of).map(str::to_owned);
                             if let Some(path) = now.filter(|now| was.as_ref() != Some(now)) {

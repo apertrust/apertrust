@@ -914,30 +914,50 @@ tool-colour_calibration-readout-cct-undefined = Жодна температур�
 tool-colour_calibration-readout-cct-undefined-promise = Наближену корельовану колірну температуру неможливо обчислити взагалі, тому вам потрібно використовувати власне світло.
 tool-colour_calibration-readout-cct-swatch = Це колір світла сцени до хроматичної адаптації. Цей колір адаптацією перетвориться на чисто білий.
 tool-colour_calibration-picker-light-label = Світло з області
-tool-colour_calibration-picker-light-full = Світло з області фото
+# Назва курсора піпетки на панелі інструментів (рішення 104); як ним користуватися, кажуть слова піпетки.
 tool-colour_calibration-cursor-light = Піпетка калібрування кольору
-tool-colour_calibration-cursor-light-how = Клацніть область або обведіть її перетягуванням
-tool-colour_calibration-picker-light-promise = Встановити баланс білого на виявлений з області зображення
-# Налаштування відображення кольору області, власні налаштування darktable, що зберігаються
-# в налаштуваннях і ніколи у правці, які читає піпетка.
-tool-colour_calibration-collapsible-area_colour_mapping = Відображення кольору області зображення
-tool-colour_calibration-setting-area_mode-label = Режим області зображення
-tool-colour_calibration-setting-area_mode-full = Режим області зображення
-tool-colour_calibration-setting-area_mode-promise = «Корекція» регулює освітлювач так, що вхідний колір відображається на цільовий. «Вимірювання» лише показує, як вхідний колір відображається CAT, і може використовуватися для вибору цілі.
-tool-colour_calibration-setting-area_mode-option-correction = Корекція
-tool-colour_calibration-setting-area_mode-option-measure = Вимірювання
-tool-colour_calibration-setting-channel_mixing-label = Врахувати змішування каналів
-tool-colour_calibration-setting-channel_mixing-full = Врахувати змішування каналів
-tool-colour_calibration-setting-channel_mixing-promise = Обчислює ціль, беручи до уваги змішування каналів. Якщо вимкнено, розглядається лише CAT.
+# Що піпетка робить з ділянкою залежно від цілі (рішення 27).
+tool-colour_calibration-picker-light-promise-neutral = Зробити ділянку нейтральною
+tool-colour_calibration-picker-light-hint-neutral = Зробити ділянку нейтральною
+tool-colour_calibration-picker-light-promise-colour = Надати ділянці h { $target_hue }°, c { $target_chroma }
+tool-colour_calibration-picker-light-hint-colour = Надати ділянці h { $target_hue }°, c { $target_chroma }
+tool-colour_calibration-picker-light-promise-reference = Зіставити ділянку з { $reference_photo }
+tool-colour_calibration-picker-light-hint-reference = Зіставити ділянку з { $reference_photo }
+tool-colour_calibration-picker-light-promise-reference-no-photo = Зіставити ділянку з h { $reference_hue }°, c { $reference_chroma }
+tool-colour_calibration-picker-light-hint-reference-no-photo = Зіставити ділянку з h { $reference_hue }°, c { $reference_chroma }
+tool-colour_calibration-picker-light-promise-reference-this-photo = Зіставити ділянку з цим знімком
+tool-colour_calibration-picker-light-hint-reference-this-photo = Зіставити ділянку з цим знімком
+tool-colour_calibration-picker-light-unavailable = Спершу задайте еталон піпеткою в рядку «Еталон»
+tool-colour_calibration-picker-reference-label = Еталон
+tool-colour_calibration-picker-reference-full = Задати еталон за ділянкою
+tool-colour_calibration-picker-reference-promise = Задати еталон за ділянкою
+tool-colour_calibration-picker-reference-hint = Виділіть ділянку, яку зберегти як еталон
+
+# Налаштування групи Піпетка (рішення 27): відображення кольору області darktable, намальоване
+# як налаштування піпетки експозиції; зберігаються в налаштуваннях і ніколи у правці, їх читають піпетки.
+tool-colour_calibration-collapsible-picker = Піпетка
+tool-colour_calibration-setting-picker_target-label = Ціль
+tool-colour_calibration-setting-picker_target-full = Ціль піпетки
+tool-colour_calibration-setting-picker_target-promise = Що піпетка робить із вибраною ділянкою.
+tool-colour_calibration-setting-picker_target-option-neutral = Нейтральна
+tool-colour_calibration-setting-picker_target-option-colour = Колір
+tool-colour_calibration-setting-picker_target-option-reference = Еталон
+tool-colour_calibration-setting-picker_target-option-neutral-promise = Вибрана ділянка стає нейтрально-сірою
+tool-colour_calibration-setting-picker_target-option-colour-promise = Вибрана ділянка набуває заданих вами відтінку й насиченості
+tool-colour_calibration-setting-picker_target-option-reference-promise = Вибрана ділянка збігається з виміряною на іншому знімку
 tool-colour_calibration-setting-target_lightness-label = Світлість
 tool-colour_calibration-setting-target_lightness-full = Цільова світлість
-tool-colour_calibration-setting-target_lightness-promise = Світлість бажаного цільового кольору після відображення.
+tool-colour_calibration-setting-target_lightness-promise = Світлість цільового кольору, CIE L*; вибір змінює колір ділянки, а не її світлість
 tool-colour_calibration-setting-target_hue-label = Відтінок
 tool-colour_calibration-setting-target_hue-full = Цільовий відтінок
-tool-colour_calibration-setting-target_hue-promise = Відтінок бажаного цільового кольору після відображення.
+tool-colour_calibration-setting-target_hue-promise = Відтінок, якого набуває вибрана ділянка
 tool-colour_calibration-setting-target_chroma-label = Кольоровість
 tool-colour_calibration-setting-target_chroma-full = Цільова кольоровість
-tool-colour_calibration-setting-target_chroma-promise = Кольоровість бажаного цільового кольору після відображення.
+tool-colour_calibration-setting-target_chroma-promise = Наскільки кольоровою стає вибрана ділянка; 0 — сірий
+tool-colour_calibration-setting-include_the_mixer-label = Врахувати мікшер
+tool-colour_calibration-setting-include_the_mixer-full = Врахувати мікшер
+tool-colour_calibration-setting-include_the_mixer-promise = Вибирає із застосованим мікшуванням мікшера, тож ділянка досягає цілі.
+
 tool-colour_calibration-collapsible-red = Червоний
 tool-colour_calibration-collapsible-green = Зелений
 tool-colour_calibration-collapsible-blue = Синій

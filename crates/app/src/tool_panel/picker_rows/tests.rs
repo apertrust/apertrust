@@ -278,10 +278,10 @@ fn targeted_with(
                         } => targeted.settings.set(tool, setting, value.clone()),
                         Change::ClearReference {
                             tool,
-                            lightness,
+                            values,
                             photo,
                         } => {
-                            (targeted.settings).clear_reference(tool, (lightness, photo));
+                            (targeted.settings).clear_reference(tool, (values, photo));
                         }
                         _ => {}
                     }
@@ -479,17 +479,22 @@ fn photograph_target(target: u32, lightness: f32, on: bool, after_pick: bool, na
     }
 }
 
-/// Colour calibration's Adaptation tab as a section draws it, its pickers drawn, the area
-/// colour mapping open, with the tool settings and picks the app keeps.
+/// Colour calibration's Adaptation tab as a section draws it, its pickers drawn, with the
+/// tool settings and picks the app keeps.
 struct Calibrated {
     settings: ToolSettings,
     picked: Picked,
     changes: Vec<Change>,
     /// Its adaptation, where it is not CAT16.
     adaptation: Option<u32>,
+    /// Its collapsible groups closed, as they are at first.
+    closed: bool,
+    /// The picker on, and the photo open.
+    on: Option<PhotoModeRef>,
+    photo: Option<std::path::PathBuf>,
 }
 
-/// The Adaptation tab in `which` with these tool settings and picks.
+/// The Adaptation tab in `which` with these tool settings and picks, its groups open.
 fn calibrated(
     picked: Picked,
     which: Builtin,
@@ -503,10 +508,15 @@ fn calibrated(
                 let panel = theme(ui.ctx()).colors.panel;
                 ui.painter()
                     .rect_filled(ui.ctx().content_rect(), 0.0, panel);
+                let gone = |_: &str| false;
                 let pickers = Pickers {
                     drawn: PICKING,
+                    on: calibrated.on,
+                    enabled: true,
                     settings: &calibrated.settings,
                     picked: &calibrated.picked,
+                    photo: calibrated.photo.as_deref(),
+                    gone: &gone,
                     ..Pickers::NONE
                 };
                 let mut state = untouched(&ColourCalibration);
@@ -514,7 +524,8 @@ fn calibrated(
                     set(&mut state, "method", ControlValue::Choice(adaptation), None);
                 }
                 report_readouts(&ColourCalibration, &mut state);
-                let groups = |_: &str| true;
+                let closed = calibrated.closed;
+                let groups = move |_: &str| !closed;
                 let changes = section(
                     ui,
                     registry(),
@@ -532,14 +543,21 @@ fn calibrated(
                 );
                 // Kept as the app keeps them.
                 for change in changes {
-                    if let Change::Setting {
-                        tool,
-                        setting,
-                        ref value,
-                        ..
-                    } = change
-                    {
-                        calibrated.settings.set(tool, setting, value.clone());
+                    match change {
+                        Change::Setting {
+                            tool,
+                            setting,
+                            ref value,
+                            ..
+                        } => calibrated.settings.set(tool, setting, value.clone()),
+                        Change::ClearReference {
+                            tool,
+                            values,
+                            photo,
+                        } => {
+                            (calibrated.settings).clear_reference(tool, (values, photo));
+                        }
+                        _ => {}
                     }
                     calibrated.changes.push(change);
                 }
@@ -549,46 +567,68 @@ fn calibrated(
                 picked,
                 changes: Vec::new(),
                 adaptation: None,
+                closed: false,
+                on: None,
+                photo: None,
             },
         );
     harness.run();
     harness
 }
 
-/// A reading of Colour calibration's picker whose pick showed a brown input patch and,
-/// in measure mode, handed back the target it renders at.
-fn illuminant_reading(measured: bool) -> apertrust_engine::session::PickerReading {
-    use apertrust_tools::pick::{Patch, Shown, Stats};
+/// Colour calibration's settings with Target set to `target` (0 Neutral, 1 Colour, 2
+/// Reference).
+fn aimed(target: u32) -> ToolSettings {
+    let mut settings = ToolSettings::default();
+    settings.set(
+        "colour_calibration",
+        "picker_target",
+        ControlValue::Choice(target),
+    );
+    settings
+}
+
+/// A reference set as the app keeps one: its L, h and c and its photo.
+fn calibration_reference(settings: &mut ToolSettings, lch: [f32; 3]) {
+    for (setting, value) in [
+        ("reference_lightness", lch[0]),
+        ("reference_hue", lch[1]),
+        ("reference_chroma", lch[2]),
+    ] {
+        settings.set("colour_calibration", setting, ControlValue::Number(value));
+    }
+    settings.set_text(
+        "colour_calibration",
+        "reference_photo",
+        REFERENCE_PHOTO.to_owned(),
+    );
+}
+
+/// A reading of Colour calibration's `reference` picker whose pick measured an area at
+/// L 45.2, h 62 and c 18.4, handed back as the reference's settings.
+fn reference_reading() -> apertrust_engine::session::PickerReading {
+    use apertrust_tools::pick::{Shown, Stats};
     let stats = Stats {
         mean: [0.2, 0.15, 0.1, 1.0],
         min: [0.2, 0.15, 0.1, 1.0],
         max: [0.2, 0.15, 0.1, 1.0],
     };
-    let settings = if measured {
-        vec![
-            ("target_lightness", ControlValue::Number(45.2)),
-            ("target_chroma", ControlValue::Number(18.4)),
-            ("target_hue", ControlValue::Number(62.0)),
-        ]
-    } else {
-        Vec::new()
-    };
     apertrust_engine::session::PickerReading {
         through: 3,
         mode: PhotoModeRef::Tool {
             tool: "colour_calibration",
-            mode: "light",
+            mode: "reference",
         },
         region: apertrust_engine::session::Region::Area([0.2, 0.2, 0.4, 0.4]),
         tool: Some(apertrust_engine::session::ToolReading {
             input: Some(stats),
             output: None,
             picked: Some(Shown {
-                patch: Some(Patch {
-                    srgb: [0.52, 0.41, 0.32],
-                    lch: [45.2, 18.4, 62.0],
-                }),
-                settings,
+                settings: vec![
+                    ("reference_lightness", ControlValue::Number(45.2)),
+                    ("reference_hue", ControlValue::Number(62.0)),
+                    ("reference_chroma", ControlValue::Number(18.4)),
+                ],
                 ..Shown::default()
             }),
         }),
@@ -614,7 +654,7 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
     let swatch = "This is the colour of the scene light before chromatic adaptation. \
                   This colour will be turned into pure white by the adaptation.";
     let colour = harness.get_by_role_and_label(Role::Image, swatch);
-    let picker = harness.get_by_role_and_label(Role::Button, "Light from an area of the photo");
+    let picker = harness.get_by_role_and_label(Role::Button, "Make an area neutral");
     // One line: the swatch, a square, then the text, the picker at its end, under Light
     // and above Method.
     let (cct, colour, picker) = (cct.rect(), colour.rect(), picker.rect());
@@ -643,7 +683,7 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
             .query_by_role_and_label(Role::Image, swatch)
             .is_none()
     );
-    let picker = "Light from an area of the photo";
+    let picker = "Make an area neutral";
     assert!(
         harness
             .query_by_role_and_label(Role::Button, picker)
@@ -651,109 +691,241 @@ fn colour_calibration_s_readout_row_shows_the_cct_the_light_s_colour_and_its_pic
     );
 }
 
-/// The area colour mapping is live: its settings kept and sent as a gesture ends, the
-/// input patch with its L, h and c, "N/A" before a pick; a target measured is kept as the
-/// user's own, once; and its title reads "(active)" as darktable's does, in correction
-/// mode with the target off L 50 or chroma 0.
+/// The Picker group sits after Clip out-of-range colours and before Calibrate with a
+/// colour checker, closed at first, with no area mode, no patches and no channel-mixing
+/// row of darktable's; Target is its first row and Include the Mixer its last, and at
+/// Neutral nothing sits between them.
 #[test]
-fn colour_calibration_s_area_colour_mapping_is_live() {
+fn colour_calibration_s_picker_group_has_its_place_and_its_rows() {
     let mut harness = calibrated(Picked::default(), Builtin::Dark, ToolSettings::default());
-    harness.get_by_role_and_label(Role::Button, "Area colour mapping");
-    let mode = harness.get_by_role_and_label(Role::ComboBox, "Area mode");
-    assert!(!mode.accesskit_node().is_disabled());
-    for line in ["L: N/A", "h: N/A", "c: N/A"] {
-        assert!(
-            harness.query_all_by_label_contains(line).count() > 0,
-            "{line}"
-        );
+    let group = |harness: &Harness<'_, Calibrated>, name: &str| {
+        harness
+            .get_by_role_and_label(Role::Button, name)
+            .rect()
+            .top()
+    };
+    let picker = group(&harness, "Picker");
+    let checker = group(&harness, "Calibrate with a colour checker");
+    let clip = harness
+        .get_by_label("Clip out-of-range colours")
+        .rect()
+        .top();
+    assert!(
+        clip < picker && picker < checker,
+        "{clip} {picker} {checker}"
+    );
+    let target = harness.get_by_role_and_label(Role::ComboBox, "Picker target");
+    assert_eq!(target.accesskit_node().value().as_deref(), Some("Neutral"));
+    assert!(!target.accesskit_node().is_disabled());
+    let (target, mixer) = (
+        target.rect().top(),
+        harness.get_by_label("Include the Mixer").rect(),
+    );
+    assert!(picker < target && target < mixer.top() && mixer.bottom() < checker);
+    // Neutral shows no slider, and darktable's own rows are gone.
+    assert!(harness.query_by_label("Target lightness").is_none());
+    for name in [
+        "Area mode",
+        "Take channel mixing into account",
+        "Area colour mapping",
+    ] {
+        assert!(harness.query_by_label(name).is_none(), "{name}");
     }
-    // Measure chosen: sent as the tool's setting, kept.
-    mode.click();
+    assert!(harness.query_by_label("Reference none").is_none());
+    // Closed at first, as the panel opens it.
+    harness.state_mut().closed = true;
     harness.run();
-    harness.get_by_label("Measure").click();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ComboBox, "Picker target")
+            .is_none()
+    );
+}
+
+/// Colour shows its Lightness, Hue and Chroma, live as the app keeps them; the picker's
+/// tooltip says the colour it makes.
+#[test]
+fn colour_calibration_s_colour_target_shows_its_three_sliders() {
+    let mut harness = calibrated(Picked::default(), Builtin::Dark, ToolSettings::default());
+    let target = harness.get_by_role_and_label(Role::ComboBox, "Picker target");
+    target.click();
+    harness.run();
+    harness.get_by_label("Colour").click();
     harness.run();
     assert_eq!(
         harness.state().changes.last(),
         Some(&Change::Setting {
             tool: "colour_calibration",
-            setting: "area_mode",
+            setting: "picker_target",
             value: ControlValue::Choice(1),
             done: true,
         })
     );
-    // A target measured, handed to the app once, as a pick's settings are.
+    harness.run();
+    for name in ["Target lightness", "Target hue", "Target chroma"] {
+        harness.get_by_role_and_label(Role::Slider, name);
+    }
+    harness.get_by_role_and_label(Role::Button, "Give an area hue 0°, chroma 0");
+    // Another colour, kept as the app keeps it, is the picker's words.
+    let mut settings = aimed(1);
+    for (setting, value) in [
+        ("target_lightness", 60.0),
+        ("target_hue", 40.0),
+        ("target_chroma", 20.0),
+    ] {
+        settings.set("colour_calibration", setting, ControlValue::Number(value));
+    }
+    let harness = calibrated(Picked::default(), Builtin::Dark, settings);
+    harness.get_by_role_and_label(Role::Button, "Give an area hue 40°, chroma 20");
+}
+
+/// With Reference chosen and none set, the readout row's picker is disabled saying why and
+/// the Reference row offers its own picker, which asks for the `reference` picker; with one
+/// set the readout picker is ready, saying what it will match, and Clear Reference takes
+/// all four settings away.
+#[test]
+fn colour_calibration_s_reference_target_waits_for_a_reference() {
+    let mut harness = calibrated(Picked::default(), Builtin::Dark, aimed(2));
+    harness.get_by_role_and_label(Role::Label, "Reference none");
+    let why = "Set a reference first, with the picker on the Reference row";
+    let waiting = harness.get_by_role_and_label(Role::Button, why);
+    assert!(waiting.accesskit_node().is_disabled());
+    harness
+        .get_by_role_and_label(Role::Button, "Set the reference from an area")
+        .click();
+    harness.run();
+    assert!(matches!(
+        harness.state().changes.last(),
+        Some(Change::PhotoMode {
+            tool: "colour_calibration",
+            picker: "reference",
+            action: PickerAction::On { .. },
+            ..
+        })
+    ));
+    // One set: its L, h, c and photo, and the readout picker ready.
+    let mut settings = aimed(2);
+    calibration_reference(&mut settings, [62.0, 40.0, 20.0]);
+    let mut harness = calibrated(Picked::default(), Builtin::Dark, settings);
+    harness.get_by_role_and_label(Role::Label, "Reference L 62 % · h 40° · c 20 · IMG_2041");
+    let ready = harness.get_by_role_and_label(Role::Button, "Match an area to IMG_2041");
+    assert!(!ready.accesskit_node().is_disabled());
+    harness
+        .get_by_role_and_label(Role::Button, "Reference options")
+        .click();
+    harness.run();
+    harness.get_by_label("Clear Reference").click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes.last(),
+        Some(&Change::ClearReference {
+            tool: "colour_calibration",
+            values: &["reference_lightness", "reference_hue", "reference_chroma"],
+            photo: "reference_photo",
+        })
+    );
+    harness.run();
+    harness.get_by_role_and_label(Role::Label, "Reference none");
+}
+
+/// A reference measured is handed to the app once, as a pick's settings are, its L, h and c
+/// together.
+#[test]
+fn colour_calibration_s_reference_pick_hands_its_three_values_back_once() {
     let mut picked = Picked::default();
-    let reading = illuminant_reading(true);
+    let reading = reference_reading();
     let handed = picked.apply(Some(&reading));
     assert_eq!(
         handed,
         Some((
             "colour_calibration",
             vec![
-                ("target_lightness", ControlValue::Number(45.2)),
-                ("target_chroma", ControlValue::Number(18.4)),
-                ("target_hue", ControlValue::Number(62.0)),
+                ("reference_lightness", ControlValue::Number(45.2)),
+                ("reference_hue", ControlValue::Number(62.0)),
+                ("reference_chroma", ControlValue::Number(18.4)),
             ]
         ))
     );
     assert_eq!(picked.apply(Some(&reading)), None);
-    // The title: plain at middle grey, active toward a colour in correction mode only.
-    let title = |harness: &Harness<'_, Calibrated>| {
-        harness
-            .query_by_role_and_label(Role::Button, "Area colour mapping (active)")
-            .is_some()
+}
+
+/// The closed group shows a dot, said to screen readers as "1 set", while Target is not
+/// Neutral, and its tooltip then names what the picker does; at Neutral, none.
+#[test]
+fn colour_calibration_s_closed_picker_group_is_marked_while_target_is_not_neutral() {
+    let marked = |settings: ToolSettings, closed: bool| {
+        let mut harness = calibrated(Picked::default(), Builtin::Dark, settings);
+        harness.state_mut().closed = closed;
+        harness.run();
+        let group = harness.get_by_role_and_label(Role::Button, "Picker");
+        group.accesskit_node().description().as_deref() == Some("1 set")
     };
-    let mut settings = ToolSettings::default();
-    let harness = calibrated(Picked::default(), Builtin::Dark, settings.clone());
-    assert!(!title(&harness));
-    settings.set(
-        "colour_calibration",
-        "target_chroma",
-        ControlValue::Number(18.4),
-    );
-    let harness = calibrated(Picked::default(), Builtin::Dark, settings.clone());
-    assert!(title(&harness));
-    settings.set("colour_calibration", "area_mode", ControlValue::Choice(1));
-    let harness = calibrated(Picked::default(), Builtin::Dark, settings);
-    assert!(!title(&harness));
-    // After a pick, the input's L, h and c.
-    let mut picked = Picked::default();
-    picked.apply(Some(&illuminant_reading(false)));
-    let harness = calibrated(picked, Builtin::Dark, ToolSettings::default());
-    for line in ["L: 45.2%", "h: 62.0 °", "c: 18.4"] {
-        assert!(
-            harness.query_all_by_label_contains(line).count() > 0,
-            "{line}"
-        );
+    assert!(!marked(aimed(0), true));
+    assert!(marked(aimed(1), true));
+    assert!(marked(aimed(2), true));
+    // Its tooltip says what the picker does.
+    let mut harness = calibrated(Picked::default(), Builtin::Dark, aimed(1));
+    harness.state_mut().closed = true;
+    harness.run();
+    harness
+        .ctx
+        .global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+    harness
+        .get_by_role_and_label(Role::Button, "Picker")
+        .hover();
+    harness.run();
+    let tip = "Picker: 1 set · Give an area hue 0°, chroma 0";
+    assert!(harness.query_all_by_label(tip).count() > 0);
+}
+
+/// Toward a Reference not yet set, the closed group's tooltip gives no words for the pick,
+/// which the readout row's picker says to set first, never the reference's empty values.
+#[test]
+fn colour_calibration_s_closed_picker_group_names_no_unset_reference() {
+    let mut harness = calibrated(Picked::default(), Builtin::Dark, aimed(2));
+    harness.state_mut().closed = true;
+    harness.run();
+    harness
+        .ctx
+        .global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+    harness
+        .get_by_role_and_label(Role::Button, "Picker")
+        .hover();
+    harness.run();
+    assert!(harness.query_all_by_label("Picker: 1 set").count() > 0);
+    assert_eq!(harness.query_all_by_label_contains("reference_").count(), 0);
+}
+
+/// The Picker group open with Colour chosen and the target (60, 20, 40°), in each theme.
+#[test]
+fn colour_calibration_s_picker_group_with_a_colour_target() {
+    let mut settings = aimed(1);
+    for (setting, value) in [
+        ("target_lightness", 60.0),
+        ("target_hue", 40.0),
+        ("target_chroma", 20.0),
+    ] {
+        settings.set("colour_calibration", setting, ControlValue::Number(value));
+    }
+    let mut results = egui_kittest::SnapshotResults::new();
+    for (which, theme) in THEMES {
+        let mut harness = calibrated(Picked::default(), which, settings.clone());
+        harness.run();
+        harness.snapshot(format!("colour-calibration-picker-{theme}"));
+        results.extend_harness(&mut harness);
     }
 }
 
-/// The Adaptation tab after a pick toward (60, 20, 40°), its title active, in each theme.
+/// The Picker group open with Reference chosen and a reference set, in each theme.
 #[test]
-fn colour_calibration_s_adaptation_tab_after_a_pick() {
-    let mut settings = ToolSettings::default();
-    settings.set(
-        "colour_calibration",
-        "target_lightness",
-        ControlValue::Number(60.0),
-    );
-    settings.set(
-        "colour_calibration",
-        "target_chroma",
-        ControlValue::Number(20.0),
-    );
-    settings.set(
-        "colour_calibration",
-        "target_hue",
-        ControlValue::Number(40.0),
-    );
+fn colour_calibration_s_picker_group_with_a_reference() {
+    let mut settings = aimed(2);
+    calibration_reference(&mut settings, [62.0, 40.0, 20.0]);
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
-        let mut picked = Picked::default();
-        picked.apply(Some(&illuminant_reading(false)));
-        let mut harness = calibrated(picked, which, settings.clone());
+        let mut harness = calibrated(Picked::default(), which, settings.clone());
         harness.run();
-        harness.snapshot(format!("colour-calibration-mapping-{theme}"));
+        harness.snapshot(format!("colour-calibration-picker-reference-{theme}"));
         results.extend_harness(&mut harness);
     }
 }
@@ -1296,7 +1468,7 @@ fn a_reference_shows_its_photo_and_is_cleared_whole() {
         harness.state().changes.last(),
         Some(&Change::ClearReference {
             tool: "exposure",
-            lightness: "reference_lightness",
+            values: &["reference_lightness"],
             photo: "reference_photo",
         })
     );
