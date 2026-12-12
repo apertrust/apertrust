@@ -11,7 +11,7 @@ A tool takes its darktable module's name in British spelling (`docs/tools/README
 - **Rule 1's exception:** "RGB" is dropped from a darktable module's name when it only tells that module from an older one Apertrust does not include. It stays where it says what the tool edits: RGB curve and RGB levels. Primaries drops it because "primaries" alone says what the tool moves, the red, green and blue primaries, as its header's tooltip says.
 - **The ids follow the names** ([0136](0136-ids-follow-the-interfaces-english-words.md)): `colour_balance`, `filmic` and `primaries` (the tool's id is already so), their message ids, action ids and the sidecar's names with them. **What does not change:** the operations' names (`colorbalancergb`, `filmicrgb`, `primaries`); darktable's module names in port specs and provenance.
 - **Search still finds them by darktable's words:** the Tools panel's search matches darktable's module name and aliases (`docs/gui.md`, Matching and order), so "color balance rgb", "color grading" or "filmic rgb" finds the tool.
-- **Built:** Colour balance, with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)): `tool-colour_balance-title` reads "Colour balance" in `crates/ui/locales/*/tools.ftl`. `tool-primaries-title` still reads "RGB primaries"; renaming it is planned. Filmic is named so when its tool is built (Phase 3).
+- **Built:** Colour balance, with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), and Primaries: `tool-colour_balance-title` reads "Colour balance" and `tool-primaries-title` reads "Primaries" in `crates/ui/locales/*/tools.ftl`. Filmic is named so when its tool is built (Phase 3).
 
 ## Options considered
 

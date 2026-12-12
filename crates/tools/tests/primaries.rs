@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! RGB primaries' invariants (`docs/tools/rgb-primaries.md`, Invariants), one test per
+//! Primaries' invariants (`docs/tools/primaries.md`, Invariants), one test per
 //! row, each named after its row: a switched tool's (decision 32), P0 off, P1 the
 //! first step, on at darktable's defaults, P2 moved and reset, P3 the order, P4 the
 //! darktable match, P7 on at darktable's defaults on the CPU and P8 version 1's edits; P5,
@@ -24,7 +24,7 @@
 //! `APERTRUST_TEST_IMAGES`:
 //!
 //! ```sh
-//! cargo test --release -p apertrust-tools --test rgb_primaries -- --ignored --nocapture
+//! cargo test --release -p apertrust-tools --test primaries -- --ignored --nocapture
 //! ```
 //!
 //! Synthetic images enter after demosaic, already in the working space: their rows plan
@@ -33,7 +33,7 @@
 
 #[expect(
     dead_code,
-    reason = "RGB primaries' rows read neither the extended ramp nor a luminance"
+    reason = "Primaries' rows read neither the extended ramp nor a luminance"
 )]
 mod common;
 mod corpus;
@@ -47,9 +47,9 @@ mod uniforms;
 use apertrust_engine::edit::{self, Edit};
 use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
-use apertrust_operations::primaries::{PARAMS_SIZE, Primaries};
+use apertrust_operations::primaries::{PARAMS_SIZE, Primaries as Kernel};
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::processing::rgb_primaries::{PARAMETERS, RgbPrimaries};
+use apertrust_tools::processing::primaries::{PARAMETERS, Primaries};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 
@@ -74,7 +74,7 @@ fn saturation(index: usize) -> f32 {
 
 /// The rows every switched tool's table has the same way ([`switched::Rows`]).
 const ROWS: Rows = Rows {
-    tool: &RgbPrimaries,
+    tool: &Primaries,
     letter: "P",
 };
 
@@ -147,10 +147,7 @@ const MOVES: [&[(&str, f32)]; 6] = [
     &[("red_hue", 10.0)],
     &[("green_purity", 25.0)],
     &[("blue_hue", -15.0), ("blue_purity", -30.0)],
-    &[
-        ("achromatic_tint_hue", 120.0),
-        ("achromatic_tint_purity", 10.0),
-    ],
+    &[("tint_hue", 120.0), ("tint_purity", 10.0)],
     &[
         ("red_hue", 9.5),
         ("red_purity", -15.7),
@@ -158,8 +155,8 @@ const MOVES: [&[(&str, f32)]; 6] = [
         ("green_purity", 23.5),
         ("blue_hue", 13.1),
         ("blue_purity", -18.0),
-        ("achromatic_tint_hue", 33.2),
-        ("achromatic_tint_purity", 13.4),
+        ("tint_hue", 33.2),
+        ("tint_purity", 13.4),
     ],
 ];
 
@@ -171,7 +168,7 @@ fn p2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 // P3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("red_hue", 9.5), ("achromatic_tint_purity", 13.4)],
+    [("red_hue", 9.5), ("tint_purity", 13.4)],
     [("green_purity", 23.5), ("blue_hue", 13.1)],
 ];
 
@@ -202,7 +199,7 @@ const MATRIX: f32 = 2.4e-7;
 /// a ΔE2000 mean of 0.0000, max 0.0002 (`docs/ports/primaries.md`).
 #[test]
 fn p4_the_golden_case_s_values_bind_to_darktable_s_parameters() {
-    let schema = Primaries.schema();
+    let schema = Kernel.schema();
     let image = ImageContext::full(1, 1);
     let case = golden::cases::find(PRIMARIES).unwrap();
     let darktable = golden::xmp::module_params(case.xmp, PRIMARIES).unwrap();
@@ -215,7 +212,7 @@ fn p4_the_golden_case_s_values_bind_to_darktable_s_parameters() {
     let mut edit = Edit::default();
     for p in &PARAMETERS {
         let value = ControlValue::Number(p.shown(field(p.param)));
-        edit.set_control(&RgbPrimaries, p.control, value, &common::photo())
+        edit.set_control(&Primaries, p.control, value, &common::photo())
             .unwrap();
     }
 
@@ -236,7 +233,7 @@ fn p4_the_golden_case_s_values_bind_to_darktable_s_parameters() {
         );
     }
 
-    let prepared = Primaries
+    let prepared = Kernel
         .prepare(&params, &image, &ImageDesc::rgba(1, 1))
         .unwrap();
     let ours = words(&prepared.passes[0].params);
@@ -280,7 +277,7 @@ fn p6_the_tint_s_hue_at_purity_0_renders_as_the_first_step() {
     let first = ROWS.on_at_defaults(&bench);
     let first = bench.render(&first);
     for hue in [-180.0, -33.2, 90.0, 180.0] {
-        let hued = ROWS.set(&mut bench, &[("achromatic_tint_hue", hue)]);
+        let hued = ROWS.set(&mut bench, &[("tint_hue", hue)]);
         assert!(
             common::same_pixels(&first, &hued),
             "the tint's hue at {hue}°"
@@ -295,7 +292,7 @@ fn p6_the_tint_s_hue_at_purity_0_renders_as_the_first_step() {
 /// none.
 #[test]
 fn p7_on_at_darktable_s_defaults_binds_the_operation_s_defaults() {
-    switched::on_at_defaults_holds(&RgbPrimaries, PRIMARIES);
+    switched::on_at_defaults_holds(&Primaries, PRIMARIES);
 }
 
 // P8: version 1's edits.
@@ -310,22 +307,16 @@ fn p8_version_1_s_edits_bind_what_they_bound() {
         (&[("red_hue", "10")][..], &[("red_hue", 10.0)][..]),
         (
             &[
-                ("achromatic_tint_hue", "120"),
-                ("achromatic_tint_purity", "10"),
+                ("tint_hue", "120"),
+                ("tint_purity", "10"),
                 ("green_purity", "0"),
             ],
-            &[
-                ("achromatic_tint_hue", 120.0),
-                ("achromatic_tint_purity", 10.0),
-            ],
+            &[("tint_hue", 120.0), ("tint_purity", 10.0)],
         ),
-        (
-            &[("achromatic_tint_hue", "-33.2")],
-            &[("achromatic_tint_hue", -33.2)],
-        ),
+        (&[("tint_hue", "-33.2")], &[("tint_hue", -33.2)]),
     ] {
         let edit = switched::version_1(PRIMARIES, saved);
-        assert!(edit.is_on(&RgbPrimaries), "{saved:?}");
+        assert!(edit.is_on(&Primaries), "{saved:?}");
         let params = switched::bound(&edit, PRIMARIES, &image).expect("planned");
         let then = switched::bound(&ROWS.edit_of(values), PRIMARIES, &image).unwrap();
         assert_eq!(params, then, "{saved:?}");
@@ -333,7 +324,7 @@ fn p8_version_1_s_edits_bind_what_they_bound() {
     }
     for saved in [&[("red_purity", "0")][..], &[]] {
         let edit = switched::version_1(PRIMARIES, saved);
-        assert!(!edit.is_on(&RgbPrimaries), "{saved:?}");
+        assert!(!edit.is_on(&Primaries), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");
         assert!(
             switched::bound(&edit, PRIMARIES, &image).is_none(),

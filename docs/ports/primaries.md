@@ -14,7 +14,7 @@ darktable at the reference release, commit 20891f6c6f. The reference is darktabl
 
 Ported: the whole module, which has one algorithm and no modes, in Slang (`crates/op/primaries`), with its manifest, schema and `prepare` (`Primaries`). Checked on one GPU, the Apple M4.
 
-It is in `OPERATIONS` with `default_enabled` off, as darktable has rgb primaries off until the user turns it on. It is planned while its switched tool is on, from a write of one of its controls to its reset (decision 32). The tool, RGB primaries, is built (`docs/tools/rgb-primaries.md`).
+It is in `OPERATIONS` with `default_enabled` off, as darktable has rgb primaries off until the user turns it on. It is planned while its switched tool is on, from a write of one of its controls to its reset (decision 32). The tool, Primaries, is built (`docs/tools/primaries.md`).
 
 ## Results
 
@@ -51,7 +51,7 @@ Algorithmically it is one 3×3 matrix:
 2. the white is moved towards a hue the same way;
 3. the pixel's RGB, read as amounts of the new primaries that add up to the new white, goes back to the working space.
 
-It is the RGB primaries tool, in the Default workspace's Adjust tab (decision 38; `docs/tools/README.md`, RGB primaries), darktable's module in the first pass (decision 2).
+It is the Primaries tool, in the Default workspace's Adjust tab (decision 38; `docs/tools/README.md`, Primaries), darktable's module in the first pass (decision 2).
 
 ## Pipeline
 
@@ -84,10 +84,10 @@ darktable params version 1, 32 bytes, eight f32 in this order: `achromatic_tint_
 
 | Name | Type | Range | Default | Meaning | Owner |
 | --- | --- | --- | --- | --- | --- |
-| `achromatic_tint_hue` | float, radians | −π to π | 0 | The hue the white moves towards, measured from the red primary's direction about the white | RGB primaries |
-| `achromatic_tint_purity` | float | 0 to 0.99 | 0 | How far the white moves: the fraction of the distance from the white to the gamut's edge in that direction | RGB primaries |
-| `red_hue`, `green_hue`, `blue_hue` | float, radians | −π to π | 0 | The primary's rotation about the white | RGB primaries |
-| `red_purity`, `green_purity`, `blue_purity` | float | 0.01 to 5 | 1 | The primary's distance from the white, as a fraction of the distance to the gamut's edge in its rotated direction: 1 on the edge, below 1 inside, above 1 outside | RGB primaries |
+| `achromatic_tint_hue` | float, radians | −π to π | 0 | The hue the white moves towards, measured from the red primary's direction about the white | Primaries |
+| `achromatic_tint_purity` | float | 0 to 0.99 | 0 | How far the white moves: the fraction of the distance from the white to the gamut's edge in that direction | Primaries |
+| `red_hue`, `green_hue`, `blue_hue` | float, radians | −π to π | 0 | The primary's rotation about the white | Primaries |
+| `red_purity`, `green_purity`, `blue_purity` | float | 0.01 to 5 | 1 | The primary's distance from the white, as a fraction of the distance to the gamut's edge in its rotated direction: 1 on the edge, below 1 inside, above 1 outside | Primaries |
 
 darktable shows the hues in degrees, to a tenth, with soft ranges of ±20° but for the tint's. It shows the purities as percentages: the primaries' less 100 (1 is 0%) with a soft range of 50% to 150% (−50% to +50%), the tint's from 0% with a soft range of 0% to 20% (Tool binding notes).
 
@@ -187,7 +187,7 @@ None in the maths: `process_cl` computes the same matrix on the CPU, transposes 
 
 ## Tool binding notes
 
-In the first pass (decision 2) the RGB primaries tool is darktable's and owns all eight parameters. It is built (`crates/tools/src/processing/rgb_primaries.rs`, `docs/tools/rgb-primaries.md`), each control shown with darktable's slider factor and offset. darktable's page has no tabs, no collapsible groups and no presets: eight sliders in this order (`gui_init`):
+In the first pass (decision 2) the Primaries tool is darktable's and owns all eight parameters. It is built (`crates/tools/src/processing/primaries.rs`, `docs/tools/primaries.md`), each control shown with darktable's slider factor and offset. darktable's page has no tabs, no collapsible groups and no presets: eight sliders in this order (`gui_init`):
 
 | Control | Parameter | Shown as | Soft range | Tooltip |
 | --- | --- | --- | --- | --- |

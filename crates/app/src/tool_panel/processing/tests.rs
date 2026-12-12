@@ -35,7 +35,7 @@ use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
 use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
-use apertrust_tools::processing::rgb_primaries::RgbPrimaries;
+use apertrust_tools::processing::primaries::Primaries;
 use apertrust_tools::processing::tone_curve::ToneCurve;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 use apertrust_tools::processing::vignetting::Vignetting;
@@ -2047,8 +2047,8 @@ fn colour_calibration_draws_its_two_tabs_and_the_colour_checker_on_adaptation_on
 }
 
 #[test]
-fn rgb_primaries_draws_darktable_s_eight_sliders_in_order() {
-    let tool: &'static dyn ProcessingTool = &RgbPrimaries;
+fn primaries_draws_darktable_s_eight_sliders_in_order() {
+    let tool: &'static dyn ProcessingTool = &Primaries;
     let mut state = untouched(tool);
     set(
         &mut state,

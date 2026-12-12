@@ -1472,11 +1472,11 @@ tool-colorequal-control-param_size-promise = Określ promień zastosowanych para
 tool-colorequal-picker-white_level-full = Poziom bieli: pobierz ze zdjęcia
 tool-colorequal-picker-white_level-promise = Pobierz kolor ze zdjęcia
 
-## Barwy podstawowe RGB (docs/tools/rgb-primaries.md): terminy z polskiego
+## Barwy podstawowe (docs/tools/primaries.md): terminy z polskiego
 ## tłumaczenia darktable.
 
-tool-primaries-title = Barwy podstawowe RGB
-    .search = barwy podstawowe rgb
+tool-primaries-title = Barwy podstawowe
+    .search = barwy podstawowe rgb|rgb primaries
 tool-primaries-description = Przesuwa barwy podstawowe, czerwoną, zieloną i niebieską, zmieniając każdy kolor z nich złożony. Sięgnij po nie, by szeroko i płynnie korygować kolory.
 tool-primaries-enable = Włącz lub wyłącz: { tool-primaries-title }
 tool-primaries-control-red_hue-label = Barwa czerwieni
@@ -1497,12 +1497,12 @@ tool-primaries-control-blue_hue-promise = Przesuwa niebieski w stronę magenty l
 tool-primaries-control-blue_purity-label = Czystość niebieskiego
 tool-primaries-control-blue_purity-full = Czystość niebieskiego
 tool-primaries-control-blue_purity-promise = Czystość składowej niebieskiej.
-tool-primaries-control-achromatic_tint_hue-label = Barwa zafarbu
-tool-primaries-control-achromatic_tint_hue-full = Barwa zafarbu
-tool-primaries-control-achromatic_tint_hue-promise = Barwa zafarbu.
-tool-primaries-control-achromatic_tint_purity-label = Czystość barwy zafarbu
-tool-primaries-control-achromatic_tint_purity-full = Czystość barwy zafarbu
-tool-primaries-control-achromatic_tint_purity-promise = Czystość barwy zafarbu.
+tool-primaries-control-tint_hue-label = Barwa zafarbu
+tool-primaries-control-tint_hue-full = Barwa zafarbu
+tool-primaries-control-tint_hue-promise = Barwa zafarbu.
+tool-primaries-control-tint_purity-label = Czystość barwy zafarbu
+tool-primaries-control-tint_purity-full = Czystość barwy zafarbu
+tool-primaries-control-tint_purity-promise = Czystość barwy zafarbu.
 
 ## Ziarno (docs/tools/grain.md): terminy z polskiego tłumaczenia darktable.
 

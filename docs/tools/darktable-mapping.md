@@ -32,7 +32,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Colour equalizer (`colorequal`) — darktable's colorequal](#colour-equalizer-colorequal--darktables-colorequal)
 - [Tone curve (`tone_curve`) — darktable's rgbcurve](#tone-curve-tone_curve--darktables-rgbcurve)
 - [Haze removal (`hazeremoval`) — darktable's hazeremoval](#haze-removal-hazeremoval--darktables-hazeremoval)
-- [RGB primaries (`primaries`) — darktable's primaries](#rgb-primaries-primaries--darktables-primaries)
+- [Primaries (`primaries`) — darktable's primaries](#primaries-primaries--darktables-primaries)
 - [Grain (`grain`) — darktable's grain](#grain-grain--darktables-grain)
 - [Soften (`soften`) — darktable's soften](#soften-soften--darktables-soften)
 - [Vignetting (`vignette`) — darktable's vignette](#vignetting-vignette--darktables-vignette)
@@ -216,7 +216,7 @@ Operations: `temperature`.
 | ↳ Calibration reference (`calibration_reference`) | | `d65` |
 | ↳ Unknown (`unknown`) | | not ported |
 | ↳ As shot to reference (`d65_late`) | | not ported |
-| ↳ Daylight (`daylight`) … 8500 K (`kelvin_8500`) (90 options) | | `camera` |
+| ↳ the camera's presets (darktable's `wb_presets.json`, by the photo's camera) | | `camera`, with the preset's coefficients in `red`, `green`, `blue` |
 | Prepare for Colour calibration (`prepare_for_colour_calibration`) | `temperature.late_correction` | same value |
 
 Views, stored as the controls above: Temperature, Tint (over `red`, `green`, `blue`).
@@ -507,7 +507,7 @@ Operations: `hazeremoval`.
 | Strength (`strength`) | `hazeremoval.strength` | same value |
 | Distance (`distance`) | `hazeremoval.distance` | same value |
 
-### RGB primaries (`primaries`) — darktable's primaries
+### Primaries (`primaries`) — darktable's primaries
 
 Operations: `primaries`.
 
@@ -519,8 +519,8 @@ Operations: `primaries`.
 | Green purity (`green_purity`) | `primaries.green_purity` | 0.8 → 1.008; 150 → 2.5; 300 → 4 |
 | Blue hue (`blue_hue`) | `primaries.blue_hue` | -110 → -1.919862; 110 → 1.919862 |
 | Blue purity (`blue_purity`) | `primaries.blue_purity` | 0.8 → 1.008; 150 → 2.5; 300 → 4 |
-| Tint hue (`achromatic_tint_hue`) | `primaries.achromatic_tint_hue` | -110 → -1.919862; 110 → 1.919862 |
-| Tint purity (`achromatic_tint_purity`) | `primaries.achromatic_tint_purity` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Tint hue (`tint_hue`) | `primaries.achromatic_tint_hue` | -110 → -1.919862; 110 → 1.919862 |
+| Tint purity (`tint_purity`) | `primaries.achromatic_tint_purity` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
 
 ### Grain (`grain`) — darktable's grain
 

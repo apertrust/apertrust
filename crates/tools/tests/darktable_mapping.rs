@@ -300,7 +300,7 @@ fn rows(words: &Translator, tool: &dyn ProcessingTool, mapping: &Mapping, out: &
             (format!("{label} (`{option}`)"), mapped)
         })
         .collect();
-    let camera = (tool_id, mapping.id) == ("temperature", "preset");
+    let camera = (tool_id, mapping.id) == ("white_balance", "light");
     let mut at = 0;
     while at < each.len() {
         let mapped = &each[at].1;

@@ -1543,10 +1543,10 @@ tool-colorequal-control-param_size-promise = Set radius of applied parameters fo
 tool-colorequal-picker-white_level-full = White level: pick from the photo
 tool-colorequal-picker-white_level-promise = Pick colour from the photo
 
-## RGB primaries (docs/tools/rgb-primaries.md): darktable's rgb primaries, its labels
+## Primaries (docs/tools/primaries.md): darktable's rgb primaries, its labels
 ## and tooltips in British English.
 
-tool-primaries-title = RGB primaries
+tool-primaries-title = Primaries
     .search = rgb primaries
 tool-primaries-description = Moves the red, green and blue primaries, shifting every colour made of them. Reach for it for broad, smooth colour grading.
 tool-primaries-enable = Turn { tool-primaries-title } on or off
@@ -1568,12 +1568,12 @@ tool-primaries-control-blue_hue-promise = Shifts blue towards magenta or cyan.
 tool-primaries-control-blue_purity-label = Blue purity
 tool-primaries-control-blue_purity-full = Blue purity
 tool-primaries-control-blue_purity-promise = Blue primary purity.
-tool-primaries-control-achromatic_tint_hue-label = Tint hue
-tool-primaries-control-achromatic_tint_hue-full = Tint hue
-tool-primaries-control-achromatic_tint_hue-promise = Tint hue.
-tool-primaries-control-achromatic_tint_purity-label = Tint purity
-tool-primaries-control-achromatic_tint_purity-full = Tint purity
-tool-primaries-control-achromatic_tint_purity-promise = Tint purity.
+tool-primaries-control-tint_hue-label = Tint hue
+tool-primaries-control-tint_hue-full = Tint hue
+tool-primaries-control-tint_hue-promise = Tint hue.
+tool-primaries-control-tint_purity-label = Tint purity
+tool-primaries-control-tint_purity-full = Tint purity
+tool-primaries-control-tint_purity-promise = Tint purity.
 
 ## Grain (docs/tools/grain.md): darktable's grain, its labels and tooltips in British
 ## English.

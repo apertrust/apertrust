@@ -1473,11 +1473,11 @@ tool-colorequal-control-param_size-promise = Встановити радіус �
 tool-colorequal-picker-white_level-full = Рівень білого: узяти зі знімка
 tool-colorequal-picker-white_level-promise = Узяти колір зі знімка
 
-## Основні кольори RGB (docs/tools/rgb-primaries.md): терміни з українського
+## Основні кольори (docs/tools/primaries.md): терміни з українського
 ## перекладу darktable.
 
-tool-primaries-title = Основні кольори RGB
-    .search = Основні кольори RGB
+tool-primaries-title = Основні кольори
+    .search = Основні кольори RGB|rgb primaries
 tool-primaries-description = Зсуває основні кольори, червоний, зелений і синій, змінюючи всі кольори, що з них складаються. Скористайтеся ними для широкої, плавної колірної корекції.
 tool-primaries-enable = Увімкнути або вимкнути: { tool-primaries-title }
 tool-primaries-control-red_hue-label = Відтінок червоного
@@ -1498,12 +1498,12 @@ tool-primaries-control-blue_hue-promise = Зміщує синій у бік ма
 tool-primaries-control-blue_purity-label = Чистота синього
 tool-primaries-control-blue_purity-full = Чистота синього
 tool-primaries-control-blue_purity-promise = Чистота основного синього.
-tool-primaries-control-achromatic_tint_hue-label = Напрямок зміщення точки білого
-tool-primaries-control-achromatic_tint_hue-full = Напрямок зміщення точки білого
-tool-primaries-control-achromatic_tint_hue-promise = Напрямок зміщення точки білого.
-tool-primaries-control-achromatic_tint_purity-label = Величина зміщення точки білого
-tool-primaries-control-achromatic_tint_purity-full = Величина зміщення точки білого
-tool-primaries-control-achromatic_tint_purity-promise = Величина зміщення точки білого.
+tool-primaries-control-tint_hue-label = Напрямок зміщення точки білого
+tool-primaries-control-tint_hue-full = Напрямок зміщення точки білого
+tool-primaries-control-tint_hue-promise = Напрямок зміщення точки білого.
+tool-primaries-control-tint_purity-label = Величина зміщення точки білого
+tool-primaries-control-tint_purity-full = Величина зміщення точки білого
+tool-primaries-control-tint_purity-promise = Величина зміщення точки білого.
 
 ## Зерно (docs/tools/grain.md): терміни з українського перекладу darktable.
 

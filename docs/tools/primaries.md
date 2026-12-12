@@ -1,4 +1,4 @@
-# RGB primaries
+# Primaries
 
 Tool `primaries`, version 2. It works on layers, has no Auto and is switched (decision 32).
 
@@ -8,15 +8,15 @@ It is darktable's rgb primaries in the first pass (decision 2). darktable's page
 
 It drives one operation, `primaries` ([../ports/primaries.md](../ports/primaries.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where rgb primaries is off until the user turns it on (decision 32). The tool owns all eight of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/processing/rgb_primaries.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, last, after Colour equalizer (decision 38).
+**Status:** built, in `crates/tools/src/processing/primaries.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, last, after Colour equalizer (decision 38).
 
-- Its rows are tests in `crates/tools/tests/rgb_primaries.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/primaries.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
-**Switched** (decision 32; [README.md](README.md), rule 4). RGB primaries is off on a new photo, as darktable's rgb primaries is, and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. Its defaults are darktable's, the operation's own, so its controls and binding are as they were: on at its defaults, the operation runs at its own defaults, darktable's new instance.
+**Switched** (decision 32; [README.md](README.md), rule 4). Primaries is off on a new photo, as darktable's rgb primaries is, and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. Its defaults are darktable's, the operation's own, so its controls and binding are as they were: on at its defaults, the operation runs at its own defaults, darktable's new instance.
 
-- **Version 2.** Version 1 planned the operation while a control was off its default. A version 1 edit migrates on where a value was off its defaults, its values as they were; its values are otherwise dropped, since they rendered nothing (row P8).
+- **Version 2.** Version 1 planned the operation while a control was off its default. A version 1 edit migrates on where a value was off its defaults, its values as they were, but for the tint's, saved as `achromatic_tint_hue` and `achromatic_tint_purity`, which the rename to `tint_hue` and `tint_purity` leaves out with a warning, as decision 136 renames ids with no migration until the first release; its values are otherwise dropped, since they rendered nothing (row P8).
 
 ## Controls
 
@@ -28,7 +28,7 @@ Each control is one `primaries` parameter, shown as darktable's slider shows it,
 
 The binding goes back as darktable's slider does with a typed value, `(value − offset) / factor` in f32. Each range is darktable's hard range in the unit shown; 180° binds 3.1415925, one f32 step inside darktable's π, the same turn.
 
-Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft range, since these sliders set none. The soft range is the span its track shows, as darktable's does ([Sliders against darktable](#sliders-against-darktable)). Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
+Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft range, since these sliders set none. The soft range is the span its track shows, as darktable's does ([Sliders against darktable](#sliders-against-darktable)). Control ids are the labels' English words (decision 136), as Design choices says.
 
 | Control | Parameter | Shown as | Range | Soft range: the track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -38,8 +38,8 @@ Each step is darktable's, what `dt_bauhaus_slider_get_step` gives over the soft 
 | Green purity (`green_purity`) | `green_purity` | as Red purity's | as Red purity's | −50 % to +50 % | 1 % | 0 % (1) |
 | Blue hue (`blue_hue`) | `blue_hue` | degrees | as Red hue's | ±20° | 0.1° | 0° |
 | Blue purity (`blue_purity`) | `blue_purity` | as Red purity's | as Red purity's | −50 % to +50 % | 1 % | 0 % (1) |
-| Tint hue (`achromatic_tint_hue`) | `achromatic_tint_hue` | degrees, from the red primary's direction | −180° to 180° | the range | 1° | 0° |
-| Tint purity (`achromatic_tint_purity`) | `achromatic_tint_purity` | %, 100 × purity | 0 % to 99 % (0 to 0.99) | 0 % to 20 % | 0.1 % | 0 % |
+| Tint hue (`tint_hue`) | `achromatic_tint_hue` | degrees, from the red primary's direction | −180° to 180° | the range | 1° | 0° |
+| Tint purity (`tint_purity`) | `achromatic_tint_purity` | %, 100 × purity | 0 % to 99 % (0 to 0.99) | 0 % to 20 % | 0.1 % | 0 % |
 
 A hue turns its primary about the white, and a purity moves it towards the white or past the gamut's edge. The tint moves the white towards its hue by its purity, a fraction of the way to the gamut's edge, so greys take that hue.
 
@@ -51,7 +51,7 @@ The promises, the tooltips, are darktable's in British English: a primary's hue 
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/primaries.c`, its params, `_setup_hue_slider`, `_setup_purity_slider` and `gui_init` ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor and offset its slider shows them by; Apertrust's is the table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/processing/rgb_primaries.rs`, holds the definition to this table, and the binding's factor and offset to darktable's.
+Audited against darktable's `src/iop/primaries.c`, its params, `_setup_hue_slider`, `_setup_purity_slider` and `gui_init` ([README.md](README.md), Sliders against darktable). darktable's side is in its parameters' units, with the factor and offset its slider shows them by; Apertrust's is the table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/processing/primaries.rs`, holds the definition to this table, and the binding's factor and offset to darktable's.
 
 | Sliders | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ A switched tool's rows (decision 32; [README.md](README.md), Rows every table ha
 | P5 | Each control on a layer, Phase 4 | P2's moves on a full-mask layer at 100 % | Frame, inside the mask | As the same values on the background | As P2 | Sweep |
 | P6 | Tint hue, while Tint purity is 0 | −180°, −33.2°, 90°, 180° | The frame's pixels, against the first step's | The same: the white moves by the tint's purity alone, so the matrix is the defaults' | Exact, the pixels; the cache keys differ, as the parameter does | Sweep |
 | P7 | On at darktable's defaults | Every control's default made explicit; the tool on at its defaults, and off | The parameters bound (`check::switched_defaults`); the plan | Its defaults bind the operation's own exactly; on at its defaults rgb primaries is planned with no parameter set, darktable's new instance; off, it is not planned | Exact | The CPU, a colour raw's context and an image that is not a raw |
-| P8 | Version 1's edits | Version 1 entries read from `.apxmp`: Red hue +10°; Tint hue 120° and Tint purity 10 % with Green purity 0 %; Tint hue −33.2° alone; and Red purity 0 % alone, and nothing | The tool's state; the parameters bound | Those with a value off its default read on and bind what version 1 bound; the others read off, their values dropped, rgb primaries not planned | Exact | The CPU |
+| P8 | Version 1's edits | Version 1 entries read from `.apxmp`, the tint's values synthetic ones under its current ids, `tint_hue` and `tint_purity`, since a version 1 tint saved under the old ids is left out (Version 2, above): Red hue +10°; Tint hue 120° and Tint purity 10 % with Green purity 0 %; Tint hue −33.2° alone; and Red purity 0 % alone, and nothing | The tool's state; the parameters bound | Those with a value off its default read on and bind what version 1 bound; the others read off, their values dropped, rgb primaries not planned | Exact | The CPU |
 
 P4 is how the tool matches darktable. The golden case checks the operation against darktable-cli at the case's settings, a ΔE2000 mean of 0.0000, max 0.0002 (`docs/ports/primaries.md`), and P4 holds the tool's controls set to those settings to bind those parameters.
 
@@ -86,7 +86,7 @@ Its first step, P1, is the operation's own behaviour at its defaults, which the 
 
 ## Results
 
-Measured on the Apple M4 (Metal) by `crates/tools/tests/rgb_primaries.rs`. The synthetic rows and P4 run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS` and the chart's with `APERTRUST_TEST_IMAGES`, both `#[ignore]`d.
+Measured on the Apple M4 (Metal) by `crates/tools/tests/primaries.rs`. The synthetic rows and P4 run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS` and the chart's with `APERTRUST_TEST_IMAGES`, both `#[ignore]`d.
 
 | Row | Result |
 | --- | --- |
@@ -97,7 +97,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/rgb_primaries.rs`. The s
 | P4 | Holds: six of the eight parameters exactly, two one f32 step off (below) |
 | P6 | Holds, exactly, at each of the four hues |
 | P7 | Holds |
-| P8 | Holds, exactly |
+| P8 | Holds, exactly, the tint under its current ids; an edit saved as `achromatic_tint_hue` or `achromatic_tint_purity` leaves them out with a warning, as no migration renames them (decision 136) |
 
 P1's ΔE2000 against P0:
 
@@ -130,11 +130,11 @@ What darktable's page has or does that the panel does not yet:
 
 ## Design choices
 
-- **Control ids:** the labels' English words in snake_case (decision 136), by its rename, planned; until then, darktable's parameter names, `achromatic_tint_hue` and `achromatic_tint_purity` among them.
+- **Control ids:** the labels' English words in snake_case (decision 136): darktable's parameter names, but for the tint's, `tint_hue` and `tint_purity`, bound to `achromatic_tint_hue` and `achromatic_tint_purity`.
 - **Units:** stored as shown, with darktable's slider factor and offset, the binding converting back in f32 as darktable's slider does.
 - **Ranges:** darktable's hard ranges in the units shown, so every value darktable's sliders take when typed fits.
 - **Steps and decimals:** darktable's: its computed steps over the soft ranges, and one decimal.
 - **Tracks:** plain, filled from 0, since the design system's hue track is wrong for green's and blue's hues ([Gaps](#gaps), 1).
-- **Row ids:** P, for rgb Primaries; C is Colour calibration's.
+- **Row ids:** P, for Primaries; C is Colour calibration's.
 - **Row P6:** that the tint's hue changes nothing while its purity is 0, measured exactly.
-- **The files' names:** by the tool's English name, `rgb_primaries.rs` and this page, `rgb-primaries.md`, apart from the operation's `primaries` (the `tool-bindings` skill).
+- **The files' names:** by the tool's English name, `primaries.rs` and this page, `primaries.md`, as the operation's `primaries` is (the `tool-bindings` skill).
