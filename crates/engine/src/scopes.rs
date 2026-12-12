@@ -33,7 +33,9 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use apertrust_color::illuminants::D50_XY;
-use apertrust_color::{Mat3, SRGB_PRIMARIES, apply, profile_rgb_to_xyz_d50, to_f32};
+use apertrust_color::{
+    Mat3, SRGB_PRIMARIES, apply, profile_rgb_to_xyz_d50, srgb_to_linear, to_f32,
+};
 use apertrust_plugin::{Kernel, PassHeader};
 use serde::{Deserialize, Serialize};
 
@@ -660,15 +662,6 @@ impl Profile {
 
     pub(crate) fn xyz(self, rgb: [f32; 3]) -> [f32; 3] {
         apply(&self.to_xyz, rgb.map(|v| self.linear(v)))
-    }
-}
-
-/// sRGB's curve inverted, as the kernel computes it.
-fn srgb_to_linear(v: f32) -> f32 {
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
     }
 }
 

@@ -446,7 +446,9 @@ fn over_range(stops: &[[f32; 3]], (min, max): (f32, f32), (low, high): (f32, f32
 
 /// The design system's track for a definition's, over `span`, what the track spans in the
 /// row's units, of a control whose range is `range`: the lightness ramp's greys follow
-/// the span, and darktable's luminance and chroma ramps lie over the range. A chroma
+/// the span, darktable's luminance ramp lies over the range, and darktable's chroma ramp
+/// over the span, so a chroma's track runs from white to its full hue however narrow its
+/// soft range, Colour balance's Global's 0 to 1 % among them (decision 138). A chroma
 /// track's hue is `value_of` its hue control, the value shown, plain while it has none.
 /// Saturation bands are not drawn yet, so those tracks are plain (`docs/gui.md`, the
 /// renderer's gaps).
@@ -469,7 +471,7 @@ fn track(
             over_range(&greys, range, (min, max))
         }
         Track::Chroma { hue } => value_of(hue).map_or(parts::Track::Plain, |hue| {
-            over_range(&colour_balance::chroma_track(hue), range, (min, max))
+            over_range(&colour_balance::chroma_track(hue), (min, max), (min, max))
         }),
         Track::Plain | Track::Saturation => parts::Track::Plain,
     }
