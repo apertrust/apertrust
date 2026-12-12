@@ -1,0 +1,134 @@
+# 0141. AgX's page as redesigned: Tones and Colours
+
+## Context
+
+darktable's AgX page has two tabs. Settings holds the input exposure range with auto tune levels and read exposure on one line, the basic curve parameters, then three collapsible sections, show curve, advanced curve parameters and look. Primaries holds the base primaries, disable adjustments, reset primaries' menu and seventeen sliders of primaries geometry before and after the curve.
+
+The page has six faults for a photographer:
+
+- White and black relative exposure, what auto tune levels sets and what people nudge most, sit under a label beside a safety margin few touch.
+- There are four ways to brighten, three of them in AgX: Exposure, pivot target output, and the look's brightness and slope.
+- Saturation and preserve hue sit on Settings, away from the primaries they work with.
+- Read exposure sits on auto tune levels' line and looks like a second way to fit, where it serves a rare case: an edit whose Exposure changed after the range was set.
+- The primaries tab is seventeen rows of geometry with no simple first choice.
+- The labels are darktable's maths words: relative exposure, pivot, toe, shoulder, attenuation, purity boost, rotation.
+
+The wireframe's board for AgX draws a page that answers them. Taking it gives AgX a page of Apertrust's own in the first pass, as Exposure's, the Tone equalizer's and Colour balance's ([0088](0088-exposures-page-as-redesigned.md), [0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md), [0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md), [0131](0131-tones-a-tool-of-apertrusts-own.md)), in place of darktable's ([0029](0029-a-tool-is-darktables-page.md)). Its processing, its parameters and every stored value stay darktable's, so imported darktable edits render as now and the migration's comparisons are untouched.
+
+## Decision
+
+**AgX's page is the board's: two tabs, Tones and Colours, in place of darktable's settings and primaries.** AgX is a darktable tool with a page of Apertrust's own in the first pass ([0131](0131-tones-a-tool-of-apertrusts-own.md)). Its operation `agx`, its 35 parameters, their ranges, defaults and bindings, and its processing stay darktable's: no operation, edit's values or golden case changes. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, Colour style, the read-only strip and the painted tracks.
+
+**The page follows how often each job comes:**
+
+| The photo | What a person reaches for |
+| --- | --- |
+| Most photos | Nothing: AgX's defaults stand |
+| Highlights look grey, or the photo looks flat | Fit to photo, then White point and Contrast |
+| Clipping or blocked shadows | White point or Black point, then the roll-offs |
+| Too much or too little colour | Saturation |
+| Bright colours turning odd | Keep hues, then Colour style |
+
+Every one of these jobs is on a tab's first view, with no group to open. Each tab has its everyday rows open and one closed group, or two, named for what they hold.
+
+**Tones,** top to bottom:
+
+1. **The read-only strip:** the photo's light against White point and Black point, the subject, and the curve's shape, darktable's show curve as a strip over the tab ([Gaps](../tools/agx.md#gaps), 1).
+2. **Fit to photo,** a line row, its label then the `fit_to_photo` area picker at its end: darktable's auto tune levels, one history step.
+3. **White point** and **Black point,** each with its picker.
+4. **Contrast, Highlight roll-off, Shadow roll-off,** the roll-offs with darktable's warnings at their ends.
+5. **Look,** a collapsible group, closed at first: **Gain, Shadow lift, Brightness,** a grade after the curve. Their tooltips say Exposure is the first place to brighten.
+6. **Curve,** a collapsible group, closed at first, most-used first:
+   1. Subject exposure and Subject brightness, each with its picker;
+   2. Highlights start, Shadows start;
+   3. Output white, Output black;
+   4. Keep S-shape, Curve gamma, Curve gamma shown while Keep S-shape is off, as darktable shows it;
+   5. Fit margin, last.
+
+**Colours,** top to bottom:
+
+1. **Saturation, Keep hues.**
+2. **Colour style,** a preset row (`Row::Preset`) over darktable's primaries presets and its Reset primaries menu. Its options are Default, Blender-like, Blender-like punchy, Sigmoid-like, Sigmoid-like smooth, Smooth and Unmodified. Each writes darktable's whole preset of its name, its curve, look and per-colour values, Default the scene-referred defaults of every control the presets write, and so turns Colour adjustments on, as darktable's Reset primaries items do. It shows the option whose every written value the tool holds, and Custom once any of them moves.
+3. **Per colour,** a collapsible group, closed at first:
+   1. **Colour adjustments,** a toggle, darktable's disable adjustments drawn inverted: on by default, its stored value darktable's. The rows below it but Base primaries show while it is on, as darktable shows them.
+   2. **Before the curve,** a plain group: each colour's fade and hue shift, red, green, then blue.
+   3. **After the curve,** a plain group: Reverse all with Copy from before at its end, then, while Reverse all is off, Restore all, Hue back all, then each colour's restore and hue back. Copy from before is unavailable while Reverse all is on, as darktable's set from above is.
+   4. **Base primaries,** last.
+
+**The per-colour tracks are painted as darktable paints them** (`_paint_slider_gradient`, `agx.c` at the reference release), unfilled, by hue at full value: red at 0°, green at 120°, blue at 240°.
+
+| Row | Track |
+| --- | --- |
+| Fade | The colour to white |
+| Restore | White to the colour |
+| Hue shift | The colour turned −60° to +60°, at 70 % saturation |
+| Hue back | The same, reversed |
+
+**The tool's ⋯** gains **Match Exposure,** darktable's read exposure, the action `match_exposure`, reading Exposure's published `effective_exposure` as now ([0107](0107-packed-lines-one-line-row-with-end-items.md)). It leaves Fit to photo's line.
+
+**Tooltips** give the effect first, then darktable's word: "Where the curve starts to bend into the highlights (darktable: shoulder start)". Every explanation is a tooltip; only the roll-offs' warnings sit inline.
+
+**The names:**
+
+| darktable | Apertrust |
+| --- | --- |
+| settings, primaries (tabs) | Tones, Colours |
+| auto tune levels | Fit to photo |
+| read exposure | Match Exposure, in ⋯ |
+| white relative exposure, black relative exposure | White point, Black point |
+| contrast | Contrast |
+| shoulder power, toe power | Highlight roll-off, Shadow roll-off |
+| slope, lift, brightness (look) | Gain, Shadow lift, Brightness, in Look |
+| pivot relative exposure, pivot target output | Subject exposure, Subject brightness |
+| shoulder start, toe start | Highlights start, Shadows start |
+| target white, target black | Output white, Output black |
+| keep the pivot on the diagonal | Keep S-shape |
+| curve y gamma | Curve gamma |
+| dynamic range scaling | Fit margin |
+| saturation, preserve hue | Saturation, Keep hues |
+| the primaries presets, Reset primaries | Colour style |
+| disable adjustments | Colour adjustments, inverted: on by default, its stored value darktable's |
+| before tone mapping, after tone mapping | Before the curve, After the curve |
+| red attenuation, red rotation | Red fade, Red hue shift (green and blue alike) |
+| red purity boost, red reverse rotation | Red restore, Red hue back (green and blue alike) |
+| master purity boost, master rotation reversal | Restore all, Hue back all |
+| reverse all, set from above | Reverse all, Copy from before |
+| base primaries | Base primaries |
+
+**The ids** follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)), renamed with the page:
+
+- the tool keeps `agx`; the tabs `settings` and `primaries` become `tones` and `colours`;
+- Tones: `range_white_relative_ev` and `range_black_relative_ev` become `white_point` and `black_point`, `curve_contrast_around_pivot` `contrast`, `curve_shoulder_power` and `curve_toe_power` `highlight_roll_off` and `shadow_roll_off`, `look_slope`, `look_lift` and `look_brightness` `gain`, `shadow_lift` and `brightness`, `curve_pivot_x` `subject_exposure`, `curve_pivot_y_linear_output` `subject_brightness`, `curve_linear_ratio_above_pivot` and `curve_linear_ratio_below_pivot` `highlights_start` and `shadows_start`, `curve_target_display_white_ratio` and `curve_target_display_black_ratio` `output_white` and `output_black`, `auto_gamma` `keep_s_shape` and `dynamic_range_scaling` `fit_margin`; `curve_gamma` keeps its id;
+- Colours: `look_saturation` becomes `saturation`, `look_original_hue_mix_ratio` `keep_hues`, `disable_primaries_adjustments` `colour_adjustments`, the id naming what the row shows while the stored value is the inverse; each colour's `<colour>_inset`, `_rotation`, `_outset` and `_unrotation` become `<colour>_fade`, `_hue_shift`, `_restore` and `_hue_back`; `master_outset_ratio` and `master_unrotation_ratio` `restore_all` and `hue_back_all`; `completely_reverse_primaries` `reverse_all`; `base_primaries` and its options keep theirs;
+- the groups `look`, `curve`, `per_colour`, `before_curve` and `after_curve`, in place of `input_exposure_range`, `basic_curve_parameters`, `show_curve`, `advanced_curve_parameters`, `before_tone_mapping` and `after_tone_mapping`;
+- the preset row `colour_style`, its options `default`, `blender_like`, `blender_like_punchy`, `sigmoid_like`, `sigmoid_like_smooth`, `smooth` and `unmodified`, in place of Reset primaries' menu `reset_primaries` and its three actions;
+- the pickers take their controls' ids, `white_point`, `black_point`, `subject_exposure` and `subject_brightness`, and Fit to photo's is `fit_to_photo`, its line's label too; the warnings take their rows', `highlight_roll_off` and `shadow_roll_off`;
+- the actions `match_exposure` and `copy_from_before`, from `read_exposure` and `set_from_above`.
+
+The operation and its parameters keep darktable's names (`--param agx.curve_pivot_x`).
+
+**The tool's name stays AgX.** The board titles it Tone mapping, one tool over every tone mapper with a Method row; that is decided with the second tone mapper's port and open until then ([tools/agx.md](../tools/agx.md#open-questions)).
+
+## Options considered
+
+- **Colour style writing the primaries alone:** four of darktable's presets share one set of primaries and two another, so the row could not tell them apart and would keep three of the seven names.
+- **darktable's page as it is:** the range a person nudges most under a label beside a margin, four ways to brighten, colour controls split over both tabs, and labels naming toes, shoulders, pivots and purity.
+- **darktable's two tabs, renamed:** keeps Saturation and Preserve hue on the curve's tab, and seventeen rows of primaries with no first choice.
+- **Read exposure kept on Fit to photo's line:** it reads as a second way to fit; ⋯ keeps it one click away for the rare edit that needs it.
+- **Look on Tones' first view:** a third and fourth way to brighten beside Exposure and Contrast; closed, its tooltips send a person to Exposure first.
+- **The primaries open on Colours:** seventeen rows a person rarely needs before one that names a style; Colour style gives the choice, and Per colour holds the geometry.
+- **Colour adjustments under darktable's word, "Disable adjustments":** a toggle that is on to turn something off; drawn inverted, the stored value stays darktable's.
+- **Explanations inline:** the panel is 320 points wide; tooltips hold them, as on Exposure's, the Tone equalizer's and Colour balance's pages.
+
+## Consequences
+
+- **The docs:** [tools/agx.md](../tools/agx.md) holds the page as redesigned, its controls under the new names with darktable's word for each, and its steps; [tools/README.md](../tools/README.md) names it among the darktable tools with a page of their own; [gui.md](../gui.md) names its rows in its examples and its read-only strip among the widgets to come; [roadmap.md](../roadmap.md) lists the steps; [ports/agx.md](../ports/agx.md) points to the page. Decisions 29, 131, 134 and 136 point here.
+- **Built:** step 1. The steps, one pull request each, a commit per piece, each reviewed before the next:
+  1. This record and the docs.
+  2. The page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed; the words in British English, American English, Ukrainian and Polish, Exposure's Black level correction tooltip naming Black point among them; the frame and definition tests.
+  3. Colour style: the preset row over darktable's primaries presets, with Custom, and its tests against darktable's preset values.
+  4. The read-only strip, drawn from the tool's curve (`apertrust-color`'s `agx_curve`, the one the operation renders).
+  5. The painted tracks, with the painted track Primaries and Colour balance already use (`apertrust_tools::painted`).
+- **Until step 2** the page is darktable's, as built.
+- **Unchanged:** the operation, its parameters and every golden case; edits from darktable render as now. The tool's version stays 1: before the first release the ids are renamed with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
+- **Out of scope:** dragging the strip's white and black marks to set White point and Black point, a widget of its own after this; the Method row and the other tone mappers; darktable's presets menu for the whole tool ([Gaps](../tools/agx.md#gaps), 7); the curve at a high Curve gamma and the input derivatives, issues of their own.

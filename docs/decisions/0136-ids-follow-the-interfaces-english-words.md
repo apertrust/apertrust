@@ -32,7 +32,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 
 ### The rename
 
-The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 296 change: 13 tools, 198 controls and 85 options, and 8 tabs and groups. Each tool below lists the ids that change; every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134 and 135); ² a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
+The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 299 change: 13 tools, 201 controls and 85 options, and 14 tabs and groups. Each tool below lists the ids that change; every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134, 135 and 141); ² a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
 
 #### Raw black/white point
 
@@ -102,43 +102,48 @@ Tool: `demosaic`, unchanged.
 | Corner boost | `cs_boost` | `corner_boost` |
 | Sharp centre | `cs_center` | `sharp_centre` |
 
-#### AgX
+#### AgX¹
 
-Tool: `agx`, unchanged.
+Tool: `agx`, unchanged. Its labels are its page's of Apertrust's own ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)), renamed with that page.
 
 | Control or option | Now | Becomes |
 | --- | --- | --- |
-| White relative exposure | `range_white_relative_ev` | `white_relative_exposure` |
-| Black relative exposure | `range_black_relative_ev` | `black_relative_exposure` |
-| Pivot relative exposure | `curve_pivot_x` | `pivot_relative_exposure` |
-| Pivot target output | `curve_pivot_y_linear_output` | `pivot_target_output` |
+| White point¹ | `range_white_relative_ev` | `white_point` |
+| Black point¹ | `range_black_relative_ev` | `black_point` |
 | Contrast | `curve_contrast_around_pivot` | `contrast` |
-| Shoulder power | `curve_shoulder_power` | `shoulder_power` |
-| Toe power | `curve_toe_power` | `toe_power` |
-| Shoulder start | `curve_linear_ratio_above_pivot` | `shoulder_start` |
-| Target white | `curve_target_display_white_ratio` | `target_white` |
-| Toe start | `curve_linear_ratio_below_pivot` | `toe_start` |
-| Target black | `curve_target_display_black_ratio` | `target_black` |
-| Keep the pivot on the diagonal | `auto_gamma` | `keep_pivot_on_diagonal` |
-| Curve y gamma | `curve_gamma` | `curve_y_gamma` |
-| Slope | `look_slope` | `slope` |
-| Lift | `look_lift` | `lift` |
+| Highlight roll-off¹ | `curve_shoulder_power` | `highlight_roll_off` |
+| Shadow roll-off¹ | `curve_toe_power` | `shadow_roll_off` |
+| Gain¹ | `look_slope` | `gain` |
+| Shadow lift¹ | `look_lift` | `shadow_lift` |
 | Brightness | `look_brightness` | `brightness` |
+| Subject exposure¹ | `curve_pivot_x` | `subject_exposure` |
+| Subject brightness¹ | `curve_pivot_y_linear_output` | `subject_brightness` |
+| Highlights start¹ | `curve_linear_ratio_above_pivot` | `highlights_start` |
+| Shadows start¹ | `curve_linear_ratio_below_pivot` | `shadows_start` |
+| Output white¹ | `curve_target_display_white_ratio` | `output_white` |
+| Output black¹ | `curve_target_display_black_ratio` | `output_black` |
+| Keep S-shape¹ | `auto_gamma` | `keep_s_shape` |
+| Fit margin¹ | `dynamic_range_scaling` | `fit_margin` |
 | Saturation | `look_saturation` | `saturation` |
-| Preserve hue | `look_original_hue_mix_ratio` | `preserve_hue` |
-| Disable adjustments | `disable_primaries_adjustments` | `disable_adjustments` |
-| Red attenuation | `red_inset` | `red_attenuation` |
-| Green attenuation | `green_inset` | `green_attenuation` |
-| Blue attenuation | `blue_inset` | `blue_attenuation` |
+| Keep hues¹ | `look_original_hue_mix_ratio` | `keep_hues` |
+| Colour adjustments¹ | `disable_primaries_adjustments` | `colour_adjustments` |
+| Red fade¹² | `red_inset` | `red_fade` |
+| Red hue shift¹² | `red_rotation` | `red_hue_shift` |
+| Green fade¹² | `green_inset` | `green_fade` |
+| Green hue shift¹² | `green_rotation` | `green_hue_shift` |
+| Blue fade¹² | `blue_inset` | `blue_fade` |
+| Blue hue shift¹² | `blue_rotation` | `blue_hue_shift` |
 | Reverse all | `completely_reverse_primaries` | `reverse_all` |
-| Master purity boost | `master_outset_ratio` | `master_purity_boost` |
-| Master rotation reversal | `master_unrotation_ratio` | `master_rotation_reversal` |
-| Red purity boost | `red_outset` | `red_purity_boost` |
-| Red reverse rotation | `red_unrotation` | `red_reverse_rotation` |
-| Green purity boost | `green_outset` | `green_purity_boost` |
-| Green reverse rotation | `green_unrotation` | `green_reverse_rotation` |
-| Blue purity boost | `blue_outset` | `blue_purity_boost` |
-| Blue reverse rotation | `blue_unrotation` | `blue_reverse_rotation` |
+| Restore all¹ | `master_outset_ratio` | `restore_all` |
+| Hue back all¹ | `master_unrotation_ratio` | `hue_back_all` |
+| Red restore¹² | `red_outset` | `red_restore` |
+| Red hue back¹² | `red_unrotation` | `red_hue_back` |
+| Green restore¹² | `green_outset` | `green_restore` |
+| Green hue back¹² | `green_unrotation` | `green_hue_back` |
+| Blue restore¹² | `blue_outset` | `blue_restore` |
+| Blue hue back¹² | `blue_unrotation` | `blue_hue_back` |
+
+`curve_gamma` (Curve gamma¹) and `base_primaries` with its options keep their ids. Colour adjustments' id names what the row shows; its stored value is the inverse, darktable's. Tabs and groups: the tabs `settings` → `tones`¹ and `primaries` → `colours`¹; the groups `advanced_curve_parameters` → `curve`¹, `before_tone_mapping` → `before_curve`¹ and `after_tone_mapping` → `after_curve`¹, and the line `auto_tune_levels` → `fit_to_photo`¹; `look` keeps its id, `per_colour`¹ is new, and `input_exposure_range`, `basic_curve_parameters` and `show_curve` go. The preset row `colour_style`¹, with the options `default`, `blender_like`, `blender_like_punchy`, `sigmoid_like`, `sigmoid_like_smooth`, `smooth` and `unmodified`, replaces Reset primaries' menu `reset_primaries` and its actions `primaries_blender_like`, `primaries_smooth` and `primaries_unmodified`. The pickers take their controls' ids (`white` → `white_point`, `black` → `black_point`, `pivot` → `subject_exposure`, `pivot_output` → `subject_brightness`), and `range` becomes `fit_to_photo`; the warnings take their rows' (`shoulder` → `highlight_roll_off`, `toe` → `shadow_roll_off`); the actions `read_exposure` → `match_exposure`¹ and `set_from_above` → `copy_from_before`¹.
 
 #### Input colour profile
 

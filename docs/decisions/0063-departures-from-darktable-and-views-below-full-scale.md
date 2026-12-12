@@ -16,7 +16,7 @@ During the migration a port renders what darktable's export renders ([0061](0061
 
 - grain: a seed stored in the edit, its default darktable's file-name hash, one stored value darktable does not have (planned; `docs/ports/grain.md`);
 - vignetting: the raised-cosine fall-off of darktable's GPU path, where darktable's CPU path is linear without dithering (planned; `docs/ports/vignette.md`);
-- AgX: dynamic range scaling as the pickers' and Read exposure's margin only, never writing into the range, and Curve y gamma left alone by Keep the pivot on the diagonal (`docs/tools/agx.md`);
+- AgX: Fit margin, darktable's dynamic range scaling, as the pickers' and Match Exposure's margin only, never writing into the range, and Curve gamma left alone by Keep S-shape (`docs/tools/agx.md`);
 - pickers: a picked value held at its parameter's `$MIN` or `$MAX` where the tool's own rule leaves it past them, and Colour balance's picked hue wrapped onto 0° to 360° ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md); `docs/pickers.md`);
 - the tone equalizer: none yet.
 
