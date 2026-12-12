@@ -1165,7 +1165,7 @@ tool-tone_equalizer-view-zones-full = Pokaż strefy
 tool-tone_equalizer-view-zones-promise = Pokazuje strefy na zdjęciu zamiast wyniku (darktable: pokaż maskę ekspozycji).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: strefy
 
-## Balans kolorów RGB (docs/tools/colour-balance-rgb.md): terminy z polskiego
+## Balans kolorów RGB (docs/tools/colour-balance.md): terminy z polskiego
 ## tłumaczenia darktable.
 
 tool-colour_balance-title = Balans kolorów RGB

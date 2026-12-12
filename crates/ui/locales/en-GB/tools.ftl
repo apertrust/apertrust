@@ -1233,7 +1233,7 @@ tool-tone_equalizer-view-zones-full = Show zones
 tool-tone_equalizer-view-zones-promise = Shows the zones on the photo in place of the render (darktable: display exposure mask).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: zones
 
-## Colour balance RGB (docs/tools/colour-balance-rgb.md): darktable's color balance rgb,
+## Colour balance RGB (docs/tools/colour-balance.md): darktable's color balance rgb,
 ## its labels and tooltips in British English. A full name says which group a short label
 ## is in, as darktable's shortcuts do.
 

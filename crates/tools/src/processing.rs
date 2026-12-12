@@ -18,7 +18,7 @@
 //! module each, listed in [`TOOLS`](crate::TOOLS).
 
 pub mod agx;
-pub mod colour_balance_rgb;
+pub mod colour_balance;
 pub mod colour_calibration;
 pub mod colour_equalizer;
 pub mod crop;

@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour balance RGB's invariants (`docs/tools/colour-balance-rgb.md`, Invariants),
+//! Colour balance RGB's invariants (`docs/tools/colour-balance.md`, Invariants),
 //! one test per row, each named after its row: a switched tool's (decision 32), B0
 //! off, B1 the first step, on at darktable's defaults, B2 moved and reset, B3 the order,
 //! B4 the darktable match, B6 on at darktable's defaults on the CPU, B7 version 1's
@@ -24,7 +24,7 @@
 //! with `APERTRUST_TEST_IMAGES`:
 //!
 //! ```sh
-//! cargo test --release -p apertrust-tools --test colour_balance_rgb -- --ignored --nocapture
+//! cargo test --release -p apertrust-tools --test colour_balance -- --ignored --nocapture
 //! ```
 //!
 //! Synthetic images enter after demosaic, already in the working space: their rows plan
@@ -45,7 +45,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::colorbalancergb::ColorBalanceRgb as ColourBalanceOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::processing::colour_balance_rgb::{ColourBalanceRgb, FORMULA, PARAMETERS};
+use apertrust_tools::processing::colour_balance::{ColourBalanceRgb, FORMULA, PARAMETERS};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 

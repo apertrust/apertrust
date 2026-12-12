@@ -71,6 +71,6 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 - **Decision 29:** darktable's labels stay, but for the words this decision changes.
 - **Decision 107:** a `View` shows on the photo what a control acts on, named by rule 3.
 - **AGENTS.md** says "mask" names only a layer's mask, beside the rule on "module".
-- **The tools' docs** (`docs/tools/tone-equalizer.md`, `colour-balance-rgb.md`, `colour-equalizer.md`, `highlight-reconstruction.md`), `docs/tools/README.md`'s rule on quads, `docs/gui.md`'s `View` and planned rows, and the roadmap's Show mask item say what is decided.
+- **The tools' docs** (`docs/tools/tone-equalizer.md`, `colour-balance.md`, `colour-equalizer.md`, `highlight-reconstruction.md`), `docs/tools/README.md`'s rule on quads, `docs/gui.md`'s `View` and planned rows, and the roadmap's Show mask item say what is decided.
 - **The wireframe's** Simple tools frames use these words.
 - **The agent kit's** `ui-conventions` and `tool-bindings` skills follow, once this lands.

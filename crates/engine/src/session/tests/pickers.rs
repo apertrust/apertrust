@@ -21,7 +21,7 @@
 //! and tool pickers: read at their operation, applied through their pick as a gesture,
 //! turning their tool on and off with it, and in the raw stage per CFA colour.
 
-use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
+use apertrust_tools::processing::colour_balance::ColourBalanceRgb;
 use apertrust_tools::processing::orientation::Orientation;
 use apertrust_tools::{End, Picker, PickerKind, Space};
 

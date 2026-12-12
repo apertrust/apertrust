@@ -133,7 +133,7 @@ On the case's input, darktable's render of mire1.cr2 before the module, the JzAz
 
 Both clip a colour on the gamut's boundary to 0.926 of its saturation; their boundaries differ (the largest JzAzBz saturation over the RGB cube, against the primaries' triangle in darktable UCS at the pixel's lightness), and darktable UCS keeps brightness where JzAzBz moves lightness and chroma together.
 
-So a tool's first step, which adds the operation, moves colours the control does not name, as darktable's first step does (`docs/tools/colour-balance-rgb.md`, B1: with darktable UCS, after colour calibration, means of 0.0000 to 0.021 ΔE2000 on the corpus and single pixels up to 3.2). An unedited photo, like darktable's unedited render, gets no gamut mapping (decision 32). The Colour balance RGB tool's spec reports the first step's shift as its row B1; a tool has no tooltip of its own to mention it in yet.
+So a tool's first step, which adds the operation, moves colours the control does not name, as darktable's first step does (`docs/tools/colour-balance.md`, B1: with darktable UCS, after colour calibration, means of 0.0000 to 0.021 ΔE2000 on the corpus and single pixels up to 3.2). An unedited photo, like darktable's unedited render, gets no gamut mapping (decision 32). The Colour balance RGB tool's spec reports the first step's shift as its row B1; a tool has no tooltip of its own to mention it in yet.
 
 ## Neighbourhood and scale
 
@@ -185,14 +185,14 @@ Not compared line by line. The contrast and gamut-mapping steps of `colorbalance
 
 ## Tool binding notes
 
-In the first pass (decision 2) the Colour balance RGB tool is darktable's, a darktable tool with a page of Apertrust's own planned, Master, Colour grading and Zones (decision 138; `docs/tools/colour-balance-rgb.md`, The page), and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its master, 4 ways and masks tabs are content tabs (decision 29), and its contrast, grey fulcrum and power luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance_rgb.rs`, `docs/tools/colour-balance-rgb.md`), each percentage the parameter times 100.
+In the first pass (decision 2) the Colour balance RGB tool is darktable's, a darktable tool with a page of Apertrust's own planned, Master, Colour grading and Zones (decision 138; `docs/tools/colour-balance.md`, The page), and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its master, 4 ways and masks tabs are content tabs (decision 29), and its contrast, grey fulcrum and power luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance.rs`, `docs/tools/colour-balance.md`), each percentage the parameter times 100.
 
 What the binding needs:
 
 - **Contrast** is `contrast`, a float, −1 to 1, default 0; darktable's slider spans ±0.5 and shows ±50%. The kernel applies `Y' = g · (Y/g)^(1 + contrast)` to Yrg luminance at constant Yrg chromaticity (r, g): saturation as Yrg measures it does not change, and greys stay grey (GPU tests, within 2e-4 in r and g).
 - **Pivot** is `grey_fulcrum`, a float, 0 to 1, default 0.1845; darktable's slider spans 0.1 to 0.5 and shows a percentage. It is Yrg luminance: the default keeps RGB grey 0.1744 fixed (Precision).
 - **Contrast 0 is a no-op of the contrast** (the kernel gets an exponent of exactly 1), **but not of the operation**: its gamut mapping runs at every setting (Per pixel). The tool is switched (decision 32): off, the operation is not planned and the frame is byte-identical to no edit. Its first step, on at its defaults, adds the operation and its gamut mapping, as darktable's does, measured as the tool's row B1 without a bound (decision 22).
-- **The first step with darktable UCS**, the default (decision 22), is the tool's row B1 (`docs/tools/colour-balance-rgb.md`): the frame's ΔE2000 against no edit, measured on CI's synthetic images and locally on the chart and the corpus, and reported without a bound. On the M4, with colour calibration on every colour raw (decision 27), which compresses the gamut first:
+- **The first step with darktable UCS**, the default (decision 22), is the tool's row B1 (`docs/tools/colour-balance.md`): the frame's ΔE2000 against no edit, measured on CI's synthetic images and locally on the chart and the corpus, and reported without a bound. On the M4, with colour calibration on every colour raw (decision 27), which compresses the gamut first:
   - greys and the sweep's colours within 80% of the gamut's saturation: 0.000;
   - inside the gamut: a mean of 0.061, 2.2% over 1.0, max 3.9;
   - the whole sweep: 0.148, 5.9%, max 4.0;

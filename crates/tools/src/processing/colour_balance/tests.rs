@@ -108,7 +108,7 @@ const SIGNED: (f32, f32) = (-1.0, 1.0);
 const UNIT: (f32, f32) = (0.0, 1.0);
 
 /// darktable's color balance rgb sliders (`src/iop/colorbalancergb.c`, the
-/// params and `gui_init`), in its parameters' units: `docs/tools/colour-balance-rgb.md`'s
+/// params and `gui_init`), in its parameters' units: `docs/tools/colour-balance.md`'s
 /// slider table.
 const DARKTABLE: [DarktableSlider; 32] = [
     degrees("hue_shift", (-180.0, 180.0)),

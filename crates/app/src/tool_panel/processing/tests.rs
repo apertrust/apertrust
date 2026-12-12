@@ -28,7 +28,7 @@ use crate::tool_panel::*;
 use apertrust_engine::session::{PhotoModeRef, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::agx::Agx;
-use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
+use apertrust_tools::processing::colour_balance::ColourBalanceRgb;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::demosaic::Demosaic;
 use apertrust_tools::processing::exposure::Exposure;

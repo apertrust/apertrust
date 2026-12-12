@@ -1166,7 +1166,7 @@ tool-tone_equalizer-view-zones-full = Показати зони
 tool-tone_equalizer-view-zones-promise = Показує зони на знімку замість результату (darktable: показати маску експозиції).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: зони
 
-## Колірний баланс RGB (docs/tools/colour-balance-rgb.md): терміни з українського
+## Колірний баланс RGB (docs/tools/colour-balance.md): терміни з українського
 ## перекладу darktable.
 
 tool-colour_balance-title = Колірний баланс RGB

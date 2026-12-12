@@ -1819,7 +1819,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 | Exposure | `exposure` | exposure | exposure | its invariant rows |
 | Colour calibration | `colour_calibration` | color calibration | channelmixerrgb | C0–C8 |
 | Tone equalizer | `tone_equalizer` | tone equalizer | toneequal | Q0–Q4 |
-| Colour balance RGB | `colour_balance_rgb` | color balance rgb | colorbalancergb | B0–B4, B6–B8 |
+| Colour balance RGB | `colour_balance` | color balance rgb | colorbalancergb | B0–B4, B6–B8 |
 | Colour equalizer | `colour_equalizer` | color equalizer | colorequal | H0–H4, H6 |
 | Tone curve | `tone_curve` | rgb curve (its Luma curve) | rgbcurve | T0, T1, T4–T8, T11, T16, T17 |
 | Haze removal | `haze_removal` | haze removal | hazeremoval | Z0–Z4, Z6 |
@@ -1952,7 +1952,7 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 #### Colour balance RGB
 
-- Its Master, 4 ways and Masks tabs, with every `gui_init` control in darktable's order under its labels, in its plain groups (decision 100), until its page of Apertrust's own, Master, Colour grading and Zones, planned (decision 138; `docs/tools/colour-balance-rgb.md`, The page).
+- Its Master, 4 ways and Masks tabs, with every `gui_init` control in darktable's order under its labels, in its plain groups (decision 100), until its page of Apertrust's own, Master, Colour grading and Zones, planned (decision 138; `docs/tools/colour-balance.md`, The page).
 - Each control is one `colorbalancergb` parameter; a percentage is the parameter times 100, `contrast` and `grey_fulcrum` at 18.45 % among them. darktable UCS is the default formula (decision 22).
 - Switched (decision 32), version 2, at the defaults it had: it plans `colorbalancergb` while it is on, as in darktable.
 - Its six pickers pick as darktable's do, the four hues with cursors in the well ([pickers.md](pickers.md), decisions 79 and 104); the luminance ranges graph and the mask display wait for the renderer.

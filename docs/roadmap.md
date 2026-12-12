@@ -205,7 +205,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [x] 5. Show zones, the `View` end item and the Viewer's view of the zones.
   - [ ] 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes (decision 124).
-- [ ] Colour balance's page as redesigned, Master, Colour grading and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance-rgb.md](tools/colour-balance-rgb.md#the-page)), one pull request each:
+- [ ] Colour balance's page as redesigned, Master, Colour grading and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance.md](tools/colour-balance.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [ ] 2. The page: the three tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
   - [ ] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.

@@ -27,7 +27,7 @@ use crate::tool_panel::page::draw_row;
 use crate::tool_panel::processing::{Page, section};
 use crate::tool_panel::*;
 use apertrust_engine::session::PhotoModeRef;
-use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
+use apertrust_tools::processing::colour_balance::ColourBalanceRgb;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::testing::Sample;

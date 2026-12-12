@@ -8,9 +8,9 @@ It is darktable's color balance rgb in the first pass (decision 2), a darktable 
 
 It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../ports/colorbalancergb.md)). An unedited photo does not run it: it is planned while the tool is on, as in darktable, where color balance rgb is off until the user turns it on (decision 32). The tool owns every one of the operation's parameters; none is fixed.
 
-**Status:** built, in `crates/tools/src/processing/colour_balance_rgb.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after RGB levels and before Colour equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/colour_balance.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after RGB levels and before Colour equalizer, in [README.md](README.md)'s order (decision 38).
 
-- Its rows are tests in `crates/tools/tests/colour_balance_rgb.rs`; [Results](#results) gives what they measured.
+- Its rows are tests in `crates/tools/tests/colour_balance.rs`; [Results](#results) gives what they measured.
 - Its six pickers, on the four hues and the two fulcrums, are darktable's `color_picker_apply` ([The pickers](#the-pickers); decision 79's 79.10).
 - Contrast and its grey fulcrum are this tool's, not Exposure's (decision 2): darktable's parameters, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22). A mid-tones lift is this tool's Power luminance, `midtones_y`, Mid-tones luminance on the redesigned page; darktable's brilliance is its Global brilliance and Perceptual brilliance grading, labelled Brightness there (decisions 134 and 138).
 - The first step is row B1, measured and reported without a bound (decision 22).
@@ -175,7 +175,7 @@ Audited against darktable's `src/iop/colorbalancergb.c`, its params and `gui_ini
 - A percentage is shown by the "%" format, whose factor of 100 takes two of the four digits `gui_init` sets, so it shows two.
 - A hue, the hue shift and White fulcrum show their parameter as it is, with the two digits `dt_bauhaus_slider_from_params` gives.
 
-Apertrust's side is the Controls table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_balance_rgb/tests.rs`, holds the definition to this table.
+Apertrust's side is the Controls table above, in the units shown. `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_balance/tests.rs`, holds the definition to this table.
 
 | Sliders | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |
@@ -215,7 +215,7 @@ Its first step, B1, is the operation's own behaviour at its defaults, which the 
 
 ## Results
 
-Measured on the Apple M4 (Metal) by `crates/tools/tests/colour_balance_rgb.rs`. The synthetic rows and B4 run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS` and the chart's with `APERTRUST_TEST_IMAGES`, both `#[ignore]`d.
+Measured on the Apple M4 (Metal) by `crates/tools/tests/colour_balance.rs`. The synthetic rows and B4 run on CI's software GPUs too; the corpus rows run with `APERTRUST_RAW_CORPUS` and the chart's with `APERTRUST_TEST_IMAGES`, both `#[ignore]`d.
 
 | Row | Result |
 | --- | --- |
@@ -229,7 +229,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/colour_balance_rgb.rs`. 
 | B8 | Holds: Global offset hue within 4.0e-5° of darktable's, wrapped, and Contrast grey fulcrum within 6.4e-8 relative; the blue's own −94.8° held as 265.2°, the cyan's opposite 373.7° as 13.7° |
 | By hand | To be filled by the maintainer: the reference release's GUI on the 7R V and the X-T5 at the same areas, each picker's written values, against Apertrust's |
 
-The pickers against darktable's arithmetic restated in f64, on readings made for the test (`crates/tools/src/processing/colour_balance_rgb/tests.rs`): each hue picker's hue within 4.0e-5° and its chroma within 8.6e-7 relative, on red, green, blue, a skin tone and a cyan, with Ctrl and without; White fulcrum within 3.5e-7 relative, Contrast grey fulcrum within 4.6e-8. The gap is f32 against f64, the same arithmetic: Yrg's r and g lose their f32 rounding as the white is taken off them, which the hue's angle feels most on colours of little chroma. A neutral area picks a chroma within 1e-5 % of 0.
+The pickers against darktable's arithmetic restated in f64, on readings made for the test (`crates/tools/src/processing/colour_balance/tests.rs`): each hue picker's hue within 4.0e-5° and its chroma within 8.6e-7 relative, on red, green, blue, a skin tone and a cyan, with Ctrl and without; White fulcrum within 3.5e-7 relative, Contrast grey fulcrum within 4.6e-8. The gap is f32 against f64, the same arithmetic: Yrg's r and g lose their f32 rounding as the white is taken off them, which the hue's angle feels most on colours of little chroma. A neutral area picks a chroma within 1e-5 % of 0.
 
 B1 in detail, with darktable UCS, the default. Colour calibration runs on every colour raw (decision 27) from darktable master's own defaults, As shot at From White balance, and compresses the gamut before colour balance rgb does.
 
@@ -278,6 +278,6 @@ darktable changes no row's range by mode in this module, so the renderer's missi
 - **Percentages:** stored as shown, the binding dividing by 100 in f32.
 - **Steps:** darktable's, from its soft ranges.
 - **Row ids:** B, for colour Balance RGB, leaving C for Colour calibration.
-- **The files' names:** by the tool's English name, as the `tool-bindings` skill has it for every tool: the source and tests `colour_balance_rgb.rs`, snake_case, this page kebab-case, apart from the operation's `colorbalancergb`; renamed `colour_balance.rs` and `colour-balance.md` with the tool's name, step 2 (decision 135).
+- **The files' names:** by the tool's English name, as the `tool-bindings` skill has it for every tool: the source and tests `colour_balance.rs`, snake_case, this page kebab-case, apart from the operation's `colorbalancergb`; renamed `colour_balance.rs` and `colour-balance.md` with the tool's name, step 2 (decision 135).
 - **Show as:** the Colour grading tab lists itself in `ProcessingDefinition::show_as`, opening in Wheels, and holds both views' rows, the page drawing one by the view the app keeps (decision 138; `docs/gui.md`, Show as); Master and Zones have one view.
 - **Exposure's Contrast in an edit:** left out with a warning when read. Exposure stays version 1, and nothing migrates to this tool, since no released edit holds it.
