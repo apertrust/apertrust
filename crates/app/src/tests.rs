@@ -137,6 +137,7 @@ mod straighten;
 mod straighten_gestures;
 mod switching;
 mod tool_layout;
+mod tool_views;
 mod toolbar_list;
 mod tools_panel;
 mod tools_panel_shown;

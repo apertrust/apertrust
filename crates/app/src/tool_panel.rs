@@ -217,6 +217,13 @@ pub enum Change {
     /// Show Tool at a row's end ([`apertrust_tools::End::Show`], decision 27): the tool
     /// `tool` shown, its section opened and scrolled to, the app's own state.
     Show { tool: &'static str },
+    /// A `View` end item pressed ([`apertrust_tools::End::View`], decision 107): the tool's
+    /// view `view` shown on the photo in place of the render, or none, view state the
+    /// session holds: `ShowView`.
+    View {
+        tool: &'static str,
+        view: Option<&'static str>,
+    },
     /// An item of the tool's presets chosen (decision 106): a preset or Default settings
     /// applied, or one of the items that manage them.
     Preset {

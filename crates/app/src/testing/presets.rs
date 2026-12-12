@@ -48,6 +48,7 @@ pub(crate) fn state_of(tool: &dyn ProcessingTool) -> ToolState {
         enabled: !definition.switched,
         edited: false,
         hidden: false,
+        view: None,
         controls: (definition.controls.iter())
             .map(|control| ControlState {
                 control: control.id,

@@ -24,7 +24,7 @@ use apertrust_engine::session::{PhotoModeRef, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
     ActionEnd, ButtonIcon, ComputeEnd, Controls, End, Face, LineStart, ModeEnd,
-    ProcessingDefinition, ProcessingTool, PublishedValues, ReadoutDef, Row, messages,
+    ProcessingDefinition, ProcessingTool, PublishedValues, ReadoutDef, Row, ViewEnd, messages,
 };
 use apertrust_ui::components::{
     self as parts, ActionRow, ButtonsAction, ButtonsRow, EndAction, EndItem, LineAction, LineRow,
@@ -290,6 +290,15 @@ pub(super) enum EndWords<'a> {
         full: String,
         promise: String,
     },
+    /// A `View` end item (decision 107): an eye lit while the session reports its view on
+    /// (`ToolState::view`), enabled while its tool renders, as the session takes it.
+    View {
+        view: ViewEnd,
+        full: String,
+        promise: String,
+        on: bool,
+        enabled: bool,
+    },
 }
 
 /// An Adjust photo mode's button at a row's end (decision 124), a slider's quad or a line
@@ -400,6 +409,17 @@ impl<'a> Page<'a> {
                         promise,
                     })
                 }
+                End::View(view) => {
+                    let [_, full, promise, _] =
+                        messages::view(tool, view.id).map(|id| self.words.text(&id));
+                    Some(EndWords::View {
+                        view,
+                        full,
+                        promise,
+                        on: self.state.view == Some(view.id),
+                        enabled: self.state.enabled && !self.state.hidden,
+                    })
+                }
                 End::Compute(compute) => {
                     let [label, full, promise] =
                         messages::action(tool, compute.id).map(|id| self.words.text(&id));
@@ -468,6 +488,11 @@ impl<'a> Page<'a> {
             (EndWords::Mode(mode), EndAction::Pressed) => Some(self.mode_pressed(ui, mode)),
             (EndWords::Action { action, .. }, EndAction::Pressed) => Some(self.run(action.id)),
             (EndWords::Show { tool, .. }, EndAction::Pressed) => Some(Change::Show { tool }),
+            // Pressed again, it turns off.
+            (EndWords::View { view, on, .. }, EndAction::Pressed) => Some(Change::View {
+                tool: self.tool.definition().tool.id,
+                view: (!on).then_some(view.id),
+            }),
             (EndWords::Compute { compute, .. }, EndAction::Pressed) => Some(Change::Compute {
                 tool: self.tool.definition().tool.id,
                 compute: compute.id,
@@ -506,6 +531,21 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 tip: &mode.tip,
                 on: mode.on,
                 enabled: mode.enabled,
+            },
+            // Lit while it is on, as a mode's button; showing edits nothing, so it shows on a
+            // photo open for viewing only.
+            EndWords::View {
+                full,
+                promise,
+                on,
+                enabled,
+                ..
+            } => EndItem::Mode {
+                icon: icon(ButtonIcon::Eye),
+                name: full,
+                tip: promise,
+                on: *on,
+                enabled: *enabled,
             },
             // An icon of each of two states comes only with an action
             // (`ProcessingDefinition::check`): its first, should another declare one.

@@ -1001,6 +1001,7 @@ impl Engine {
             memories: BTreeMap::new(),
             hidden: BTreeSet::new(),
             photo_mode: self.photo_mode_view(),
+            view: None,
             histogram: render::Histogram::default(),
         });
         // darktable's panel memory as the photo loads, then as it is first drawn.

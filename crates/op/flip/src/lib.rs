@@ -56,6 +56,7 @@ static MANIFEST: Manifest = Manifest {
     // darktable's `reload_defaults` enables it on every image, at auto.
     default_enabled: true,
     photo_mode_views: &[],
+    views: &[],
     readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "flip",

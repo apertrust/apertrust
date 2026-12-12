@@ -16,7 +16,8 @@
 
 use apertrust_plugin::{
     Binding, Domain, Extent, Geometry, ImageContext, Kernel, Kind, Manifest, NotPorted, Operation,
-    Param, ParamValues, Pass, PassKind, Prepared, Schema, Scratch, Slot, Stage, Strips, Value,
+    OperationView, Param, ParamValues, Pass, PassKind, Prepared, Schema, Scratch, Slot, Stage,
+    Strips, Value,
 };
 
 use super::*;
@@ -329,6 +330,7 @@ fn fake(id: &'static str, stage: Stage, order: f32) -> Fake {
             radius: 0,
             default_enabled: true,
             photo_mode_views: &[],
+            views: &[],
             readouts: &[],
             provenance: None,
         })),
@@ -385,6 +387,44 @@ fn operations_run_in_slot_order_and_alternate_buffers() {
     );
     assert_eq!(plan.output(), (Buffer::Work(0), RGBA));
     assert_eq!(plan.work, [RGBA, RGBA]);
+}
+
+/// A View shows its operation's output: the operations after it are left out but those
+/// that move pixels, as darktable's pass-through display skips every module after the one
+/// shown but those that distort (decision 107); another operation's view, or none, leaves
+/// every one.
+#[test]
+fn a_view_leaves_out_the_operations_after_its_own_but_those_that_move_pixels() {
+    let operation = |id| apertrust_operations::operation(id).expect("an operation");
+    let mut crop = instance(operation("crop"));
+    crop.params.set("cx", Value::Float(0.25));
+    let instances = [
+        instance(operation("colorout")),
+        crop,
+        instance(operation("toneequal")),
+        instance(operation("exposure")),
+    ];
+    let image = ImageContext::full(64, 64);
+    let ids = |image: &ImageContext| {
+        let planned = plan(&instances, image, ImageDesc::rgba(64, 64), Pipe::Export);
+        let planned = planned.expect("a plan");
+        (planned.operations.iter())
+            .map(|op| op.id)
+            .collect::<Vec<_>>()
+    };
+    // The region crop's window takes of the image first (decision 16).
+    let every = ["region", "exposure", "toneequal", "crop", "colorout"];
+    assert_eq!(ids(&image), every);
+    let shown = |operation: &str| ImageContext {
+        view: Some(OperationView {
+            operation: operation.to_owned(),
+            view: "zones".to_owned(),
+        }),
+        ..image.clone()
+    };
+    let zones = ["region", "exposure", "toneequal", "crop"];
+    assert_eq!(ids(&shown("toneequal")), zones);
+    assert_eq!(ids(&shown("grain")), every);
 }
 
 #[test]
@@ -1630,6 +1670,7 @@ static WIDEN: Manifest = Manifest {
     radius: 0,
     default_enabled: false,
     photo_mode_views: &[],
+    views: &[],
     readouts: &[],
     provenance: None,
 };

@@ -64,6 +64,8 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while a tool sets one of its parameters (decision 28).
     default_enabled: false,
     photo_mode_views: &[],
+    // Its mask in grey, Show zones (decision 107).
+    views: &[ZONES],
     // Its mask's histogram, for the tool's graph and Zones strip (decision 19).
     readouts: &[MASK_HISTOGRAM],
     provenance: Some(Provenance {
@@ -228,7 +230,8 @@ impl Operation for ToneEqual {
         image: &ImageContext,
         input: &ImageDesc,
     ) -> Result<apertrust_plugin::Prepared, NotPorted> {
-        let prepared = prepare(&settings(params), &geometry(image, input))?;
+        let mut prepared = prepare(&settings(params), &geometry(image, input))?;
+        prepared.zones = image.view_of(MANIFEST.id) == Some(ZONES);
         Ok(apertrust_plugin::Prepared {
             output: *input,
             passes: prepared.passes(),

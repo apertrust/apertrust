@@ -22,9 +22,11 @@ use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::processing::section;
 use crate::tool_panel::*;
+use apertrust_engine::session::ToolState;
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::exposure::Exposure;
+use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 use apertrust_tools::testing;
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, PublishedValues};
 use apertrust_ui::testing::harness;
@@ -392,4 +394,41 @@ fn tab_meets_auto_tune_levels_then_read_exposure() {
         .position(|label| label == "Auto tune levels: pick from the photo")
         .unwrap_or_else(|| panic!("{met:?}"));
     assert_eq!(met[at + 1], "Read exposure", "{met:?}");
+}
+
+/// A View end item, the Tone equalizer's Show zones: drawn disabled while its tool is off,
+/// pressed it asks for its view, and pressed again while on it asks for none (decision
+/// 107).
+#[test]
+fn show_zones_asks_for_its_view_and_again_for_none() {
+    let press = |state: ToolState| {
+        let mut harness = panel(&ToneEqualizer, state);
+        harness.run();
+        harness.get_by_role_and_label(Role::Tab, "Zones").click();
+        harness.run();
+        harness.run();
+        harness.state_mut().changes.clear();
+        let show = harness.get_by_label("Show zones");
+        let disabled = show.accesskit_node().is_disabled();
+        show.click();
+        harness.run();
+        (disabled, harness.state().changes.clone())
+    };
+    let off = untouched(&ToneEqualizer);
+    assert_eq!(press(off.clone()), (true, Vec::new()));
+    let on = ToolState {
+        enabled: true,
+        off: false,
+        ..off
+    };
+    let asked = |view| Change::View {
+        tool: "tone_equalizer",
+        view,
+    };
+    assert_eq!(press(on.clone()), (false, vec![asked(Some("zones"))]));
+    let shown = ToolState {
+        view: Some("zones"),
+        ..on
+    };
+    assert_eq!(press(shown), (false, vec![asked(None)]));
 }

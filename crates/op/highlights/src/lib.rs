@@ -53,6 +53,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 1,
     default_enabled: true,
     photo_mode_views: &[],
+    views: &[],
     readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "highlights",

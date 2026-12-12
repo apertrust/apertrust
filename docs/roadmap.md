@@ -203,7 +203,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 2. The page: Tones and Zones, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the Tones tab its first user.
   - [x] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the Tones graph and the Zones strip with the warnings.
   - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
-  - [ ] 5. Show zones, the `View` end item and the Viewer's view of the zones.
+  - [x] 5. Show zones, the `View` end item and the Viewer's view of the zones.
   - [ ] 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes (decision 124).
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
@@ -302,7 +302,7 @@ darktable's packed lines as one line row, and the buttons at a row's end as a cl
 - [x] 107.1 `Row::Line` and `end` replace `Row::Pickers`, `Row::Buttons`, `Row::Action` and the slider's quad, with no change of behaviour: every page as it is.
 - [x] 107.2 AgX's buttons: a press runs the tool's action; end items with their availability; Reset primaries with its menu, Set from above at Reverse all's end, unavailable while it is on; Read exposure through Exposure's published effective exposure; the toe and shoulder warnings; Auto tune levels and Read exposure back on one line, as darktable has them.
 - [x] 107.3 `Row::Fields`, two or three compact controls on one line, folding into labelled rows when narrow, with Export's pixels line moved to it; the centimetre and inch lines and the scale stay `Widget::ExportSize`.
-- [ ] 107.4 The rest with each tool's port: computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and perspective's Auto), Adjust photo modes (decision 124) and the Geometry group with Straighten and the structure cursors, mask views, a tab strip's end items, and the colour kind of setting.
+- [ ] 107.4 The rest with each tool's port: computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and perspective's Auto), Adjust photo modes (decision 124) and the Geometry group with Straighten and the structure cursors, views (the `View` end item built with the tone equalizer's Show zones), a tab strip's end items, and the colour kind of setting.
 
 ### The protocol, ready for agents
 
@@ -390,7 +390,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [x] Copy Edit and Apply Edit, on the active photo and on every selected photo as one batch with one Undo (#372, decisions 106 and 109; [gui.md](gui.md#selection-and-the-active-photo)).
 - [ ] Before and after, on the Toolbar (decision 133), and warnings.
 - [ ] Colour calibration's colour checker, darktable's, with its chart data and fit.
-- [ ] Show on the photo what a control acts on: one way for every tool with a show button, named "Show" and what it shows (Show zones, Show clipping; decision 134), never saved in the edit.
+- [ ] Show on the photo what a control acts on: one way for every tool with a show button, named "Show" and what it shows (Show zones, Show clipping; decision 134), never saved in the edit: the one way built, `Command::ShowView` and the `View` end item, with the Tone equalizer's Show zones; the other tools' with them.
 - [ ] "Mask" only for a layer's mask in every tool's words: the Tone equalizer's and Colour balance RGB's Zones (decision 134).
 - [ ] Every tool, control and option id the interface's English words in snake_case, one mechanical pull request after White balance's camera presets and its processing on darktable's master, so the ids are settled before they become permanent (decision 136).
 - [ ] Every tool's values stored as darktable's sliders round them, so the processing gets darktable's parameters bit for bit.

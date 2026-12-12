@@ -357,6 +357,13 @@ pub fn show(tool: &str, shown: &str) -> [String; 3] {
     ["label", "full", "promise"].map(|part| format!("tool-{tool}-show-{shown}-{part}"))
 }
 
+/// A view's short label, its full name, its promise, and the label on the photo while it
+/// is on ([`crate::End::View`], decision 107): `tool-<tool>-view-<id>-label`, `-full`,
+/// `-promise` and `-shown`.
+pub fn view(tool: &str, id: &str) -> [String; 4] {
+    ["label", "full", "promise", "shown"].map(|part| format!("tool-{tool}-view-{id}-{part}"))
+}
+
 /// A computed value's label and promise ([`crate::Row::Computed`]):
 /// `tool-<tool>-computed-<id>-label` and `-promise`.
 pub fn computed(tool: &str, id: &str) -> [String; 2] {
@@ -630,6 +637,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         for found in row.end().iter().filter_map(End::show) {
             ids.extend(show(tool, found));
         }
+        ids.extend((row.end().iter().filter_map(End::view)).flat_map(|v| view(tool, v.id)));
         if let Row::Slider(slider) = row
             && slider.default_noted
         {

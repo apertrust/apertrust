@@ -285,7 +285,7 @@ impl Open {
         // `Hide` does not hide, as the render plans them, with the Adjust photo mode on's
         // view (decision 124): its extent the frame's.
         let instances = {
-            let live = photo_mode::live(&self.image, self.photo_mode.as_ref());
+            let live = photo_mode::live(&self.image, self.photo_mode.as_ref(), self.view.as_ref());
             edit::instances(&self.shown(), operations, tools, &live).instances
         };
         // A tool's stage, and what White balance applies, are the edit's, as its commands'
@@ -432,6 +432,9 @@ impl Open {
                     off,
                     edited: tool_edited,
                     hidden: self.hidden.contains(definition.tool.id),
+                    view: (self.view)
+                        .filter(|on| on.tool == definition.tool.id)
+                        .map(|on| on.view),
                     controls,
                     presets,
                     views,
@@ -476,7 +479,7 @@ impl Open {
                 }
             }
         }
-        let live = photo_mode::live(&self.image, self.photo_mode.as_ref());
+        let live = photo_mode::live(&self.image, self.photo_mode.as_ref(), self.view.as_ref());
         let extent =
             pipeline::extent(&instances, &live).unwrap_or([self.image.width, self.image.height]);
         // Only a tool with a slider whose words follow the turn asks for it.

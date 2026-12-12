@@ -156,6 +156,7 @@ fn changes_shown_as_they_are_sent_show_what_the_session_s_edit_will_report() {
                 enabled: true,
                 edited,
                 hidden: false,
+                view: None,
                 controls,
                 presets: Vec::new(),
                 views,
@@ -304,6 +305,7 @@ fn a_temperature_dragged_shows_the_coefficients_the_camera_s_matrix_gives() {
             enabled: true,
             edited: false,
             hidden: false,
+            view: None,
             controls: definition
                 .controls
                 .iter()

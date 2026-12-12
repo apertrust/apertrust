@@ -61,6 +61,7 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while an edit chooses it as its tone mapper (decision 2).
     default_enabled: false,
     photo_mode_views: &[],
+    views: &[],
     readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "filmicrgb",

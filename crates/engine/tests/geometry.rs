@@ -73,6 +73,7 @@ const fn manifest(id: &'static str, order: f32) -> Manifest {
         radius: 0,
         default_enabled: false,
         photo_mode_views: &[],
+        views: &[],
         readouts: &[],
         provenance: None,
     }

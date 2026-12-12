@@ -1161,9 +1161,10 @@ tool-tone_equalizer-control-zone_steps-promise = 0 вимикає кроки. Б
 tool-tone_equalizer-action-fit_zones-label = Підігнати зони
 tool-tone_equalizer-action-fit_zones-full = Підігнати зони
 tool-tone_equalizer-action-fit_zones-promise = Підганяє зони під смуги: задає «Зсув зон», а потім «Розкид зон» за знімком (darktable: два автоналаштування).
-tool-tone_equalizer-action-show_zones-label = Показати зони
-tool-tone_equalizer-action-show_zones-full = Показати зони
-tool-tone_equalizer-action-show_zones-promise = Показує зони на знімку замість результату (darktable: показати маску експозиції).
+tool-tone_equalizer-view-zones-label = Показати зони
+tool-tone_equalizer-view-zones-full = Показати зони
+tool-tone_equalizer-view-zones-promise = Показує зони на знімку замість результату (darktable: показати маску експозиції).
+tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: зони
 
 ## Колірний баланс RGB (docs/tools/colour-balance-rgb.md): терміни з українського
 ## перекладу darktable.

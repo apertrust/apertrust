@@ -419,6 +419,20 @@ pub enum Command {
     /// ([`SessionError::Hidden`]); the Colour picker's, which reads the frame shown and
     /// writes nothing, is untouched.
     Hide { tool: String, hidden: bool },
+    /// Show a tool's view on the photo in place of the render, or with `None` none
+    /// (decision 107, rule 6; `docs/session-protocol.md`, Views): one across the edit,
+    /// turning one on turning any other off, as the tone equalizer's Show zones shows its
+    /// zones. View state, as [`Command::Hide`] is, never a command on the edit: no history
+    /// step, nothing written, no export, still or thumbnail changed, a gesture under way left
+    /// under way; the live frame's plans alone show it, its operation showing the view in
+    /// place of its output and the operations after it left out but those that move pixels,
+    /// and while it is on a tool's colour picker measures and applies nothing, as while
+    /// `Hide` hides a tool. It ends as the photo closes or another opens, and as its tool no
+    /// longer renders in the live frame: turned off, reset, or hidden by `Hide`. Reported as
+    /// [`ToolState::view`]. A tool the session lacks is refused ([`EditError::UnknownTool`]),
+    /// and so are a view it does not declare ([`SessionError::UnknownView`]) and one of a tool
+    /// that does not render ([`SessionError::ViewOff`]); with no photo open, nothing.
+    ShowView(Option<ViewRef>),
     /// Write the open photo's edit again after its last write failed, as a client's Try
     /// again does; otherwise nothing. It changes no value and leaves a gesture under way,
     /// and is reported [`Event::Saved`] or failed as any write is.
@@ -656,6 +670,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::Hide { .. }
+        | Command::ShowView(_)
         | Command::PhotoMode(_)
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
@@ -756,7 +771,10 @@ impl Command {
                 .map(Command::access)
                 .fold(Access::EditOpenPhoto, Access::max),
             Command::UndoBatch { .. } => Access::Photos,
-            Command::Hide { .. } | Command::Scopes(_) | Command::Readouts(_) => Access::Person,
+            Command::Hide { .. }
+            | Command::ShowView(_)
+            | Command::Scopes(_)
+            | Command::Readouts(_) => Access::Person,
             Command::PhotoMode(picker) => match picker {
                 PhotoModeCommand::On {
                     mode: PhotoModeRef::ColourPicker | PhotoModeRef::Tool { .. },
@@ -962,6 +980,14 @@ pub struct RatingState {
     pub through: u64,
     pub photo: PathBuf,
     pub rating: Rating,
+}
+
+/// A tool's view, by the tool's id and its own ([`Command::ShowView`]): one of its `View`
+/// end items (decision 107).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ViewRef {
+    pub tool: String,
+    pub view: String,
 }
 
 /// A readout a client asks for ([`Command::Readouts`]): one of a tool's
@@ -1227,6 +1253,11 @@ pub struct ToolState {
     /// frame shows it as if it were reset, while its controls, `enabled` and `edited` stay
     /// the edit's.
     pub hidden: bool,
+    /// The view of its own the live frame shows ([`Command::ShowView`], decision 107), of
+    /// its `View` end items; `None` for every other tool, one view being on across the
+    /// edit.
+    #[serde(default, deserialize_with = "apertrust_base::wire::id::option")]
+    pub view: Option<Id>,
     /// Every control, in the definition's order.
     pub controls: Vec<ControlState>,
     /// Every preset row, in the definition's order.
@@ -1645,6 +1676,13 @@ pub enum SessionError {
     /// A readout asked for that no tool declares; the others are counted.
     #[error("no tool declares the readout {tool}.{readout}")]
     UnknownReadout { tool: String, readout: String },
+    /// A [`Command::ShowView`] naming a view its tool does not declare (decision 107).
+    #[error("{tool} has no view {view}")]
+    UnknownView { tool: String, view: String },
+    /// A [`Command::ShowView`] naming a view of a tool that does not render in the live
+    /// frame, off or hidden by `Hide`: its operation, not planned, shows nothing.
+    #[error("{tool} is off or hidden, so its view {view} shows nothing")]
+    ViewOff { tool: String, view: String },
     /// A [`Command::Compute`] its tool does not declare, or has not built (decision 107).
     #[error("{tool} has no compute {compute}")]
     UnknownCompute { tool: String, compute: String },

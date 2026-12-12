@@ -959,6 +959,7 @@ fn planned(
     // What White balance applied, from every instance, those of the raw stage a detail
     // leaves out too, as darktable's pipe keeps it (decision 27).
     let applied_white_balance = applied_white_balance(&ordered, image)?;
+    ordered = shown_view(ordered, image)?;
     if let Pipe::Detail { scale, .. } = pipe {
         ordered = after_demosaic(ordered, &input, scale)?;
     }
@@ -1118,6 +1119,32 @@ fn planned(
         }
         edge /= 2;
     }
+}
+
+/// Of `ordered`, in pipeline order, those the View on shows (decision 107;
+/// [`ImageContext::view`]): every one up to and with the view's operation, and after it
+/// those that move pixels alone, as darktable's pass-through display skips every module
+/// after the one shown but those that distort (`pixelpipe_hb.c`, `dt_pipe_mask_display`).
+/// All of them with no View on.
+fn shown_view<'b, 'a>(
+    ordered: Vec<&'b Instance<'a>>,
+    image: &ImageContext,
+) -> Result<Vec<&'b Instance<'a>>, PlanError> {
+    let Some(view) = &image.view else {
+        return Ok(ordered);
+    };
+    let shown = (ordered.iter()).position(|i| i.operation.manifest().id == view.operation);
+    let Some(shown) = shown else {
+        return Ok(ordered);
+    };
+    let mut kept = ordered[..=shown].to_vec();
+    for instance in &ordered[shown + 1..] {
+        let params = resolve(instance, image)?;
+        if instance.operation.geometry(&params, image).is_some() {
+            kept.push(instance);
+        }
+    }
+    Ok(kept)
 }
 
 /// The instances a detail at `scale` from `input` runs (decision 99): from demosaic's

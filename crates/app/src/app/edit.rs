@@ -100,6 +100,10 @@ impl App {
     /// includes it, or applies what it asks of the section's own state. A photo open for
     /// viewing only takes no change of its edit, whose controls and resets are drawn
     /// disabled, nor a tool's picker turned on.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm for each kind of change a section asks, most a line or a call"
+    )]
     pub(crate) fn change(&mut self, change: Change, ctx: &egui::Context) {
         let edits = matches!(
             change,
@@ -219,6 +223,7 @@ impl App {
             // An item of the tool's ⋯, run where it can run then, as its keys run it.
             Change::Run(id) => self.run_actions([id], ctx, &[]),
             Change::Show { tool } => self.shell.reveal(tool, ctx),
+            Change::View { tool, view } => self.show_view(tool, view),
             Change::Preset { tool, item } => self.preset(tool, item, ctx),
             Change::PhotoMode {
                 tool,

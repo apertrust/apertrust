@@ -64,6 +64,7 @@ static MANIFEST: Manifest = Manifest {
     // On every photo, from darktable's defaults for it (decision 27).
     default_enabled: true,
     photo_mode_views: &[],
+    views: &[],
     readouts: &[],
     // darktable's master ahead of 5.8.0's tag (decision 27), as its nightly build names it.
     provenance: Some(Provenance {

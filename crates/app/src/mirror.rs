@@ -1149,6 +1149,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             enabled: !definition.switched,
             edited: false,
             hidden: false,
+            view: None,
             controls,
             presets,
             views,

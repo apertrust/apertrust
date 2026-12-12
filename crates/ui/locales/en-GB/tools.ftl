@@ -1228,9 +1228,10 @@ tool-tone_equalizer-control-zone_steps-promise = 0 turns the steps off. Higher v
 tool-tone_equalizer-action-fit_zones-label = Fit zones
 tool-tone_equalizer-action-fit_zones-full = Fit zones
 tool-tone_equalizer-action-fit_zones-promise = Fits the zones to the bands: sets Zone shift, then Zone spread, from the photo (darktable: the two auto-adjust wands).
-tool-tone_equalizer-action-show_zones-label = Show zones
-tool-tone_equalizer-action-show_zones-full = Show zones
-tool-tone_equalizer-action-show_zones-promise = Shows the zones on the photo in place of the render (darktable: display exposure mask).
+tool-tone_equalizer-view-zones-label = Show zones
+tool-tone_equalizer-view-zones-full = Show zones
+tool-tone_equalizer-view-zones-promise = Shows the zones on the photo in place of the render (darktable: display exposure mask).
+tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: zones
 
 ## Colour balance RGB (docs/tools/colour-balance-rgb.md): darktable's color balance rgb,
 ## its labels and tooltips in British English. A full name says which group a short label

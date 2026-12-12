@@ -122,6 +122,7 @@ mod task;
 mod testing;
 mod thumbnails;
 mod tool_panel;
+mod tool_views;
 mod toolbar;
 mod tree_row;
 mod view_sync;

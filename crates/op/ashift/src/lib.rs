@@ -104,6 +104,7 @@ pub static MANIFEST: Manifest = Manifest {
     default_enabled: false,
     // Straighten's (decision 124): the margins full, the photo uncropped ([`geometry()`]).
     photo_mode_views: &[UNCROPPED],
+    views: &[],
     readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "ashift",

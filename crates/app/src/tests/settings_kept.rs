@@ -251,6 +251,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
         enabled: true,
         edited: false,
         hidden: false,
+        view: None,
         controls: definition
             .controls
             .iter()

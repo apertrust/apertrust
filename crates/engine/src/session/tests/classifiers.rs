@@ -38,6 +38,7 @@ const OFF_EDIT: &[&str] = &[
     "WarpInterpolator",
     "LowerSlowDrags",
     "Hide",
+    "ShowView",
     "PhotoMode",
     "CancelJob",
     "RetryJob",

@@ -282,6 +282,11 @@ pub(super) fn every_command() -> Vec<Command> {
             tool: tool(),
             hidden: true,
         },
+        Command::ShowView(Some(ViewRef {
+            tool: "tone_equalizer".to_owned(),
+            view: "zones".to_owned(),
+        })),
+        Command::ShowView(None),
         Command::RetrySave,
         Command::FreeMemory,
         Command::Scopes(Some(Graphs {
@@ -456,7 +461,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 46;
+pub(super) const COMMAND_VARIANTS: usize = 47;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -508,6 +513,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::LowerSlowDrags(_) => 43,
         Command::Readouts(_) => 44,
         Command::Compute { .. } => 45,
+        Command::ShowView(_) => 46,
         Command::Test(_) => return None,
     })
 }
@@ -707,6 +713,7 @@ fn every_event() -> Vec<Event> {
                 enabled: true,
                 edited: true,
                 hidden: false,
+                view: None,
                 controls: vec![
                     ControlState {
                         control: "exposure",
@@ -1627,6 +1634,14 @@ fn every_event() -> Vec<Event> {
                 tool: "tone_equalizer".to_owned(),
                 compute: "fit_zones".to_owned(),
             },
+            SessionError::UnknownView {
+                tool: "exposure".to_owned(),
+                view: "zones".to_owned(),
+            },
+            SessionError::ViewOff {
+                tool: "tone_equalizer".to_owned(),
+                view: "zones".to_owned(),
+            },
             SessionError::Zoom("demosaic refuses the region".to_owned()),
             SessionError::UnknownPhotoMode,
             SessionError::UnknownSetting("target"),
@@ -1916,7 +1931,7 @@ fn batch_event_variant(event: &BatchEvent) -> usize {
 }
 
 /// How many variants [`session_error_variant`] counts.
-const SESSION_ERROR_VARIANTS: usize = 51;
+const SESSION_ERROR_VARIANTS: usize = 53;
 
 /// Each session error's variant; a new one takes the next index and raises the count.
 fn session_error_variant(error: &SessionError) -> usize {
@@ -1972,6 +1987,8 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::UnknownReadout { .. } => 48,
         SessionError::UnknownCompute { .. } => 49,
         SessionError::NotComputed { .. } => 50,
+        SessionError::UnknownView { .. } => 51,
+        SessionError::ViewOff { .. } => 52,
     }
 }
 
@@ -2251,6 +2268,7 @@ fn every_command_states_its_access() {
             },
             Access::Person,
         ),
+        (Command::ShowView(None), Access::Person),
         (Command::RetrySave, Access::EditOpenPhoto),
         (Command::FreeMemory, Access::Person),
         (Command::Scopes(None), Access::Person),

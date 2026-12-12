@@ -345,6 +345,7 @@ fn writes(command: &Command) -> bool {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::ShowView(_)
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::Readouts(_)

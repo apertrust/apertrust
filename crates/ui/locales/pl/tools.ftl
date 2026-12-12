@@ -1160,9 +1160,10 @@ tool-tone_equalizer-control-zone_steps-promise = 0 wyłącza stopnie. Wyższe wa
 tool-tone_equalizer-action-fit_zones-label = Dopasuj strefy
 tool-tone_equalizer-action-fit_zones-full = Dopasuj strefy
 tool-tone_equalizer-action-fit_zones-promise = Dopasowuje strefy do pasm: ustawia „Przesunięcie stref”, potem „Rozpiętość stref”, na podstawie zdjęcia (darktable: dwie różdżki automatycznej korekty).
-tool-tone_equalizer-action-show_zones-label = Pokaż strefy
-tool-tone_equalizer-action-show_zones-full = Pokaż strefy
-tool-tone_equalizer-action-show_zones-promise = Pokazuje strefy na zdjęciu zamiast wyniku (darktable: pokaż maskę ekspozycji).
+tool-tone_equalizer-view-zones-label = Pokaż strefy
+tool-tone_equalizer-view-zones-full = Pokaż strefy
+tool-tone_equalizer-view-zones-promise = Pokazuje strefy na zdjęciu zamiast wyniku (darktable: pokaż maskę ekspozycji).
+tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: strefy
 
 ## Balans kolorów RGB (docs/tools/colour-balance-rgb.md): terminy z polskiego
 ## tłumaczenia darktable.

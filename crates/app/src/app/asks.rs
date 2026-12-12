@@ -87,6 +87,7 @@ impl App {
                 let send = &mut |command| session.send(command);
                 selection::show_selected(&mut self.mirror, send);
             }
+            Ask::ViewOff => self.view_off(),
             Ask::Open => return Some(dialogs::Pick::Files),
             Ask::OpenFolder => return Some(dialogs::Pick::Folder),
             // Asked under the main window or the start window: its chooser opens a later
