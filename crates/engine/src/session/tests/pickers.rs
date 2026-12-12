@@ -1126,6 +1126,7 @@ static SPOT: ProcessingDefinition = ProcessingDefinition {
         writes: &[],
         settings: &[],
         words_by: None,
+        once: None,
     }],
     facts: None,
 };
@@ -1676,6 +1677,7 @@ static CONFIGURED: ProcessingDefinition = ProcessingDefinition {
         writes: &["level"],
         settings: &["gain"],
         words_by: None,
+        once: None,
     }],
     facts: None,
 };
@@ -3501,6 +3503,7 @@ static SWITCHED: ProcessingDefinition = ProcessingDefinition {
         writes: &["level"],
         settings: &[],
         words_by: None,
+        once: None,
     }],
     facts: None,
 };

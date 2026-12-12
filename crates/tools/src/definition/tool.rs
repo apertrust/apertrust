@@ -20,7 +20,7 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, ComputeEnd, Computed, Control, ControlKind, End, Field, Gesture, LineStart,
+    ActionEnd, ComputeEnd, Computed, Control, ControlKind, End, Face, Field, Gesture, LineStart,
     MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab,
     ToolCursor, ToolbarItem, View, ViewEnd,
 };
@@ -346,6 +346,12 @@ pub struct Picker {
     /// ([`crate::messages::setting_option_promise`]). `None` for a picker with one
     /// promise.
     pub words_by: Option<&'static str>,
+    /// For a picker declared one-shot, its button's face, an icon or its label as a text,
+    /// as an action's (decision 107): a press reads the whole photo once and applies its
+    /// pick (`PhotoModeCommand::Once`), the picker never left on, as Colour balance's Fit
+    /// white point. On a line's end alone, with no cursor. `None` for a picker its button
+    /// turns on and off.
+    pub once: Option<Face>,
 }
 
 impl Picker {

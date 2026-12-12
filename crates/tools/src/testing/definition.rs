@@ -315,6 +315,7 @@ pub(crate) const LEVEL: Picker = Picker {
     writes: &["contrast", "detail"],
     settings: &["chart"],
     words_by: None,
+    once: None,
 };
 
 /// An action at a line's end: `id`, its face and whether it is ported.

@@ -218,6 +218,10 @@ pub enum DefinitionError {
     PickWarnings(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the picker {0}'s words follow no choice setting of the tool")]
     WordsBy(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error(
+        "the one-shot picker {0}: on no line's end, its face an icon of each of two states, or with a cursor"
+    )]
+    Once(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a row shows the picker {0}, which the tool lacks")]
     UnknownPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a line holds no end item, or a warning line no warning")]

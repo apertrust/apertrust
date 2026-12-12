@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    AdjustDef, CursorDef, CursorGroup, DefinitionError, End, Gesture, LineStart, Picker,
+    AdjustDef, CursorDef, CursorGroup, DefinitionError, End, Face, Gesture, LineStart, Picker,
     PickerKind, ProcessingDefinition, Row, Slider, Surface, ToolCursor, ToolDefinition,
 };
 use crate::testing::definition::{CHART, LEVEL, page, with_mode};
@@ -36,8 +36,8 @@ const LEVEL_CURSOR: ToolCursor = ToolCursor {
 };
 
 /// [`PAGE`] with `cursors`, [`LEVEL`] on contrast's quad, and a point picker, `dot`,
-/// and one that only shows, `shown`, in a line of pickers; and an Adjust photo mode,
-/// `tilt`.
+/// one that only shows, `shown`, and a one-shot one, `once`, in a line of pickers; and an
+/// Adjust photo mode, `tilt`.
 fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
     const DOT: Picker = Picker {
         id: "dot",
@@ -49,13 +49,22 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
         writes: &[],
         ..LEVEL
     };
+    const ONCE: Picker = Picker {
+        id: "once",
+        once: Some(Face::Text),
+        ..LEVEL
+    };
     let rows = [
         Row::Setting(CHART),
         Row::Slider(Slider::new("contrast").end(End::Picker("level"))),
         Row::Line {
             start: LineStart::None,
             readout: None,
-            end: &[End::Picker("dot"), End::Picker("shown")],
+            end: &[
+                End::Picker("dot"),
+                End::Picker("shown"),
+                End::Picker("once"),
+            ],
         },
     ];
     let page = page(with_mode(&rows));
@@ -65,7 +74,7 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
             cursors: Box::leak(cursors.into()),
             ..page.tool
         },
-        pickers: &[LEVEL, DOT, SHOWN],
+        pickers: &[LEVEL, DOT, SHOWN, ONCE],
         adjust: &[AdjustDef {
             id: "tilt",
             operation: "exposure",
@@ -139,6 +148,11 @@ fn a_tool_s_cursor_turns_one_of_its_pickers_on() {
             "two cursors for one picker",
             vec![LEVEL_CURSOR, with(|c| c.id = "again")],
             DefinitionError::CursorsOfPicker("level"),
+        ),
+        (
+            "a one-shot picker, never left on",
+            vec![naming("once")],
+            DefinitionError::Once("once"),
         ),
         (
             "a group other than Pick",

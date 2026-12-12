@@ -207,6 +207,7 @@ fn a_picker_reads_an_operation_its_tool_drives_a_mosaic_as_it_is() {
         writes: &["amount"],
         settings: &[],
         words_by: None,
+        once: None,
     };
     assert_eq!(picking(&exposure, pick), []);
     let elsewhere = Picker {
