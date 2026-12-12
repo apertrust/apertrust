@@ -163,7 +163,7 @@ Not compared line by line. The contrast and gamut-mapping steps of `colorbalance
 - **darktable UCS's saturation divides by a chroma of at least 10⁻¹⁵**, where darktable's floor is `FLT_MIN` (Precision). It changes only colours whose UCS chroma is under 10⁻¹⁵, whose output chroma then moves by at most about 10⁻¹⁵: nothing measurable. **Its square root's argument is held at 0 or above**, which only rounding could take below.
 - **The darktable UCS gamut LUT's entries are summed in order**, where darktable's OpenMP threads share each entry's sum: a difference in the last bits of an entry's mean.
 - **The settings' powers bounded** at 2^32 in the log domain (`bounded_pow`, Precision), where darktable's `powf` overflows to infinity.
-- No mask display: the checkerboard preview is a GUI feature, not image processing.
+- No mask display: the checkerboard preview is a GUI feature, not image processing. Planned with the tool's Show eyes (decision 138): the operation's views `shadows`, `mid_tones` and `highlights`, the render over a fixed checkerboard by the range's weight.
 - `hypot(x, y)` is `sqrt(x² + y²)`, as darktable's own `dt_fast_hypotf` is in its release builds. That only loses precision for values far outside image data.
 - darktable's per-channel midtones power uses a polynomial `log2`/`exp2` approximation; the GPU uses its own `exp2` and `log2`.
 - Matrices are computed in f64 and rounded to f32; darktable inverts the output matrix in f32.
@@ -185,7 +185,7 @@ Not compared line by line. The contrast and gamut-mapping steps of `colorbalance
 
 ## Tool binding notes
 
-In the first pass (decision 2) the Colour balance RGB tool is darktable's and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its master, 4 ways and masks tabs are content tabs (decision 29), and its contrast, grey fulcrum and power luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance_rgb.rs`, `docs/tools/colour-balance-rgb.md`), each percentage the parameter times 100.
+In the first pass (decision 2) the Colour balance RGB tool is darktable's, a darktable tool with a page of Apertrust's own planned, Master, Colour grading and Zones (decision 138; `docs/tools/colour-balance-rgb.md`, The page), and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its master, 4 ways and masks tabs are content tabs (decision 29), and its contrast, grey fulcrum and power luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance_rgb.rs`, `docs/tools/colour-balance-rgb.md`), each percentage the parameter times 100.
 
 What the binding needs:
 
@@ -201,7 +201,7 @@ What the binding needs:
 - **The pivot's untouched value is its default** (decision 28, for a control whose unit has no natural zero): `grey_fulcrum` at 0.1845 with contrast 0 sets nothing.
 - **One tool, one operation:** the Colour balance RGB tool owns every parameter, so none can be set at operation level (`Set`, `--param`; decision 28); the operation is planned while the tool is on, as one instance (decision 32).
 - **Derivatives:** `contrast` is the second of the kernel's four gradient slots; `grey_fulcrum` is not differentiated.
-- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, an ordinary content tab (decision 29); darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders.
+- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, an ordinary content tab (decision 29), the Zones tab's first row on the page of decision 138; darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders.
 
 ## Gradients
 

@@ -15,10 +15,10 @@ None of these is a selection: each is computed by the tool, and none is drawn or
 **One rule for every tool's page,** darktable's page ([0029](0029-a-tool-is-darktables-page.md)) and a page of Apertrust's own ([0131](0131-tones-a-tool-of-apertrusts-own.md)) alike:
 
 1. **"Mask" names only a layer's mask** and the Mask photo mode. No tool's label, tab, group, tooltip, preset name, warning or button name says "mask". The rule is the interface's words: docs and code may still call darktable's feature its show-mask quads or mask display, and port specs keep the word where it names darktable's own code, as "module" names darktable's things.
-2. **A tool's tonal map is Zones:** the tone equalizer's, colour balance rgb's luminance ranges and, if it is ever shown, the guide Tones places its sliders by. A tab or group darktable names for that map is named Zones. A page holds one thing named Zones: the tone equalizer's page of Apertrust's own design has two tabs, Tones (the bands and Curve smoothing) and Zones (every control of the zones, Fit zones and the compensations first), and no Zones group ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)).
+2. **A tool's tonal map is Zones:** the tone equalizer's, colour balance rgb's luminance ranges and, if it is ever shown, the guide Tones places its sliders by. A tab or group darktable names for that map is named Zones. A page holds one thing named Zones: the tone equalizer's page of Apertrust's own design has two tabs, Tones (the bands and Curve smoothing) and Zones (every control of the zones, Fit zones and the compensations first), and no Zones group ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)); colour balance's page of Apertrust's own design has a Zones tab, its saturation formula, Tonal ranges and White and pivot ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)).
 3. **Every show-mask button is the same eye button,** a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), named "Show" and what it shows. Its tooltip says what it shows on the photo.
 4. **Any other label names what it measures,** with no shared noun.
-5. **Two tools speak photographers' words** ([0131](0131-tones-a-tool-of-apertrusts-own.md)): the tone equalizer's page of Apertrust's own design, and colour balance rgb's labels on whichever page shows them. A label that names darktable's maths, a filter, an estimator, a filter's parameter or a fulcrum names its effect, and darktable's word stays in its tooltip. Every other tool keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
+5. **Two tools speak photographers' words** ([0131](0131-tones-a-tool-of-apertrusts-own.md)): the tone equalizer's page of Apertrust's own design, and colour balance's, whose page of Apertrust's own design takes them ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). A label that names darktable's maths, a filter, an estimator, a filter's parameter or a fulcrum names its effect, and darktable's word stays in its tooltip. Every other tool keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
 
 The names:
 
@@ -50,7 +50,7 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 
 **What does not change:** stored values and the operations' parameters; control ids and action ids follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)); darktable's label paths in its shortcut files, mapped to the ids through each port's table; the meaning of `View` (one view across the edit, view state, never stored).
 
-**Built:** nothing yet. The tone equalizer's and colour balance rgb's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`, and the band graph's warnings in `ui.ftl`; renaming them is planned, one change. The `View` end items are named so as they are built.
+**Built:** the tone equalizer's words, with its page. Colour balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The `View` end items are named so as they are built.
 
 ## Options considered
 

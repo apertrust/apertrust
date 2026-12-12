@@ -1952,7 +1952,7 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 #### Colour balance RGB
 
-- Its Master, 4 ways and Masks tabs, with every `gui_init` control in darktable's order under its labels, in its plain groups (decision 100).
+- Its Master, 4 ways and Masks tabs, with every `gui_init` control in darktable's order under its labels, in its plain groups (decision 100), until its page of Apertrust's own, Master, Colour grading and Zones, planned (decision 138; `docs/tools/colour-balance-rgb.md`, The page).
 - Each control is one `colorbalancergb` parameter; a percentage is the parameter times 100, `contrast` and `grey_fulcrum` at 18.45 % among them. darktable UCS is the default formula (decision 22).
 - Switched (decision 32), version 2, at the defaults it had: it plans `colorbalancergb` while it is on, as in darktable.
 - Its six pickers pick as darktable's do, the four hues with cursors in the well ([pickers.md](pickers.md), decisions 79 and 104); the luminance ranges graph and the mask display wait for the renderer.

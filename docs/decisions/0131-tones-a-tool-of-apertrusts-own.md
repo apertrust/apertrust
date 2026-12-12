@@ -21,7 +21,7 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 | --- | --- | --- |
 | What is Apertrust's | Its page | Its page, controls and operation |
 | What stays darktable's | Its controls, stored values and processing | Nothing |
-| The first | Exposure ([0088](0088-exposures-page-as-redesigned.md)), then the Tone equalizer ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)) | Tones, below |
+| The first | Exposure ([0088](0088-exposures-page-as-redesigned.md)), then the Tone equalizer ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)) and Colour balance ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)) | Tones, below |
 | On an unedited photo | As darktable's module runs | Not run: the tool is switched, off on a new photo ([0032](0032-tools-off-until-first-touched.md), [0115](0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)) |
 | Tested | Against darktable, as every port | Without darktable: its operation against its own CPU reference, by its tool's invariants table, by the gradient check and, once it ships, by Apertrust's baselines ([testing.md](../testing.md#operations-of-apertrusts-own)) |
 | The migration's end | Counts, as its darktable module | Counts neither way: it neither waits for the end nor delays it |

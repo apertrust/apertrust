@@ -205,6 +205,14 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [x] 5. Show zones, the `View` end item and the Viewer's view of the zones.
   - [ ] 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes (decision 124).
+- [ ] Colour balance's page as redesigned, Master, Colour grading and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance-rgb.md](tools/colour-balance-rgb.md#the-page)), one pull request each:
+  - [x] 1. The decision and the docs.
+  - [ ] 2. The page: the three tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
+  - [ ] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.
+  - [ ] 4. The tracks: Luminance and Chroma painted, Chroma following its wheel's Hue.
+  - [ ] 5. The tonal ranges' graph.
+  - [ ] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
+  - [ ] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.
@@ -391,7 +399,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [ ] Before and after, on the Toolbar (decision 133), and warnings.
 - [ ] Colour calibration's colour checker, darktable's, with its chart data and fit.
 - [ ] Show on the photo what a control acts on: one way for every tool with a show button, named "Show" and what it shows (Show zones, Show clipping; decision 134), never saved in the edit: the one way built, `Command::ShowView` and the `View` end item, with the Tone equalizer's Show zones; the other tools' with them.
-- [ ] "Mask" only for a layer's mask in every tool's words: the Tone equalizer's and Colour balance RGB's Zones (decision 134).
+- [ ] "Mask" only for a layer's mask in every tool's words: the Tone equalizer's and Colour balance RGB's Zones (decision 134), Colour balance's with its page (decision 138).
 - [ ] Every tool, control and option id the interface's English words in snake_case, one mechanical pull request after White balance's camera presets and its processing on darktable's master, so the ids are settled before they become permanent (decision 136).
 - [ ] Every tool's values stored as darktable's sliders round them, so the processing gets darktable's parameters bit for bit.
 - [ ] Software GPUs: large images' scratch bound in windows (decision 15), lifting the size limits of Local contrast, Bloom, Soften, Colour equalizer, Filmic RGB and Haze removal.
