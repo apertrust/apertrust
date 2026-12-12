@@ -17,15 +17,15 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 
 ## Tools
 
-- White balance: the camera's own, or set from an area of the photo.
-- Colour calibration: adapt the photo to the light it was taken in, with every tab.
+- White balance, with Light leading the page: As shot, an area of the photo, one of your camera's own presets, Custom or Calibration reference. Temperature and Tint have tracks painted with their effect, and Temperature steps by 1 mired. (#1407, #1421, #1422, #1436, #1442, #1446, #1451, #1464, #1470)
+- Colour calibration: adapt the photo to the light it was taken in, on two tabs, Adaptation and Mixer. It takes its light from White balance unless you choose another. (#1450, #1451, #1453, #1464, #1467, #1475)
 - Exposure, on a page of Apertrust's own design, with an automatic mode that reads each photo's exposure from its raw data.
 - Tones, a tool of Apertrust's own: Highlights, Shadows, Whites and Blacks, each placed by the photo's own range and keeping its texture. It stays off until you move a slider. (#1364, #1366, #1367, #1368, #1374)
 - AgX, the tone mapper a new photo starts with.
-- Tone equalizer, to brighten or darken tones by zones while keeping local contrast.
+- Tone equalizer, to brighten or darken tones by zones while keeping local contrast, on two tabs: Tones and Zones. (#1480, #1482, #1484)
 - Haze removal.
 - Tone curve, a luminance curve with Preserve colours. (#1312)
-- Colour balance RGB, with its wheels for shadows, mid-tones, highlights and the whole photo.
+- Colour balance, on three tabs: Master, Colour grading, with groups for the whole photo, shadows, mid-tones and highlights, and Zones. Its colour wheels come in a later version. (#1492)
 - Colour equalizer, with its Hue, Saturation and Brightness tabs. (#537, #745)
 - RGB primaries.
 - Crop. (#1158, #1163, #1203, #1280)
@@ -53,14 +53,16 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - A style, an edit or a rating applied to several selected photos is one batch: a notice over the photo says how many changed, and its Undo takes it back on all of them. (#648)
 - Copy edit (Ctrl+Shift+C) and Apply edit (Ctrl+Shift+V), in the Edit menu and on the Toolbar, copy one photo's edit to others, leaving out Orientation, White balance and Raw black/white point. (#827, #828, #834)
 - Pick from the photo: a tool's picker button, or its cursor in the Toolbar's Pick group, reads an area you drag or a point you click, labelled with its tool on the photo. Drag a corner to resize it, right-click to reset it and Esc to end. (#69, #71, #74, #78, #79, #86, #464, #472, #541, #552, #579, #613)
-- Exposure's picker makes an area middle grey or a lightness you choose, or matches it to a reference kept from another photo. Last pick shows what it did, and warns of clipped pixels. (#91, #189, #190, #200, #203)
-- Exposure's automatic mode works out each photo's exposure from its raw data, with Measure at, Place it at and the exposure This photo gets. (#166, #187)
-- Exposure's Highlight preservation mode gives back the exposure a camera held back in its highlight-preserving modes. It and Compensate camera exposure show only where the photo needs them, with their value in the label. (#162, #186)
-- White balance's From image area sets the white balance from an area of the photo. (#240)
-- Colour calibration's picker on its CAT tab sets the illuminant from an area of the photo, or reads the area's colour in measure mode, with the illuminant's temperature beside it. (#549)
-- Colour balance RGB's six pickers: the four wheels take an area's opposite hue, or its own with Ctrl (Cmd on a Mac), and the two fulcrums take theirs from the area. (#551)
+- Exposure's picker makes an area middle grey or a lightness you choose, or matches it to a reference kept from another photo. It warns of clipped pixels, and when the exposure reaches the end of its range. (#91, #189, #190, #200, #203, #1443)
+- Exposure's automatic mode works out each photo's exposure from its raw data, with Meter at, Place at and the Exposure applied to this photo. (#166, #187, #1445)
+- Exposure's Undo highlight protection gives back the exposure a camera held back in its highlight-preserving modes. It and Undo exposure compensation show only where the photo needs them, with their value in the label. (#162, #186, #1445)
+- White balance's picker, at the end of Light, makes an area of the photo neutral; Pick an area… in Light's list is a second way to turn it on. (#240, #1407, #1470)
+- Colour calibration's picker, at the end of the light's readout row, sets the light from an area of the photo, with its temperature beside it. Its Picker group chooses the Target: Neutral, a Colour, or a Reference kept from another measurement, and whether to include the Mixer. (#549, #1475)
+- While Colour calibration adapts from a light of its own, White balance's Light reads From Colour calibration and its light values are disabled, with the reason. With Prepare for Colour calibration unchecked, a warning says White balance is applied twice or the raw is not prepared, with Fix to check it. Colour calibration reads the light White balance applies. (#1453, #1478)
+- Colour balance's six pickers: the four wheels take an area's opposite hue, or its own with Ctrl (Cmd on a Mac), and the two fulcrums take theirs from the area. (#551)
 - AgX's five pickers set its exposure range and pivot from an area, with Dynamic range scaling. Read exposure, Reset primaries and Set from above work, and Toe power and Shoulder power warn when the curve cannot follow them. (#601, #638)
 - The Colour equalizer shows a graph on each tab: drag a node, or move it with the wheel and keys. (#759, #1197, #1199, #1225)
+- Tone equalizer's Fit zones sets Zone shift and Zone spread from the photo in one step. A histogram of the photo's tones shows behind the bands, and warns when they fall out of range. Show zones, the eye beside Fit zones, shows the photo as the zones' map until you press it again, press Esc or choose Select; Show as switches a tab between sliders and its graph. (#1480, #1482, #1484)
 - Straighten, at the end of Rotation's row or as a cursor in the Toolbar's Geometry group: drag on the photo to rotate it, or right-drag along a line that should be level or upright. The whole photo shows with the crop area drawn. (#1160, #1212, #1213, #1221, #1224)
 - Settings › Processing › Pixel interpolator (warp) chooses how Rotate and perspective samples the photo: Bilinear, Bicubic, Lanczos2 or Lanczos3. (#1159)
 - Crop on the photo: the Crop cursor (C), or the button at the end of the Aspect ratio row, shows the whole photo with the frame. Drag inside it to move it, and an edge or a corner to resize it at its aspect. (#1291, #1328, #1329, #1335, #1337)
@@ -73,10 +75,11 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - A photo shows as soon as you open it, from its thumbnail or the camera's preview, then turns live in place without moving. (#49)
 - Zoom from the viewer bar's zoom button: Small, Fit, Fill, or 50% to 1600%. Z goes to 100% at the pointer and back, Ctrl+= and Ctrl+− step, Ctrl+0 fits, Ctrl+scroll and a pinch zoom about the pointer, and a middle-click cycles 100%, 200% and Fit. (#20, #400, #404, #407, #926)
 - Pan a zoomed photo by scrolling, by dragging with the Pan cursor or A held, or with Alt and the arrows; marks along the photo's edges show where the view is. The zoom carries over to the next photo and through Orientation's turns. (#404, #421, #432, #486)
-- Clipping warnings mark clipped highlights and crushed shadows on the photo. Turn them on with J, the Toolbar's Clipping warnings, whose list chooses either alone, or the Scopes' corner toggles. (#1260, #1264, #1273)
-- Guides draws ten guide types over the photo, from the rule of thirds to the golden spiral, with Flip. G turns them on; right-click Guides on the Toolbar, or use View › Guides, to choose the type. (#580)
+- Clipping warnings mark clipped highlights and crushed shadows on the photo. Turn them on with J, from the viewer bar's Overlays list, which chooses highlights or shadows alone, or the Scopes' corner toggles. (#1260, #1264, #1273, #1409)
+- Guides draws ten guide types over the photo, from the rule of thirds to the golden spiral, with Flip. G turns them on; right-click Guides on the Toolbar, or use View › Guides or the Overlays list, to choose the type. (#580, #1409)
+- Overlays, on the viewer bar, hides every overlay with one click and brings back the ones it hid; its list holds Guides and Clipping warnings with their options. (#1409)
 - Right-click the surround, or use View › Background, to set the photo's background to one of six neutral greys. Proof margin, on the viewer bar, gives the photo a wider border. (#38)
-- The Toolbar holds the common actions, from Browser, Grid, Import…, Export…, Reset, Undo and Redo to Guides, Clipping warnings, Copy edit and Apply edit, with labels under their icons. As the window narrows they fold one at a time under ». (#488, #509, #539, #546, #547, #548, #575, #583, #606, #650, #670)
+- The Toolbar holds the common actions, from Browser, Grid, Import…, Export…, Reset, Undo and Redo to Guides, Copy edit and Apply edit, with labels under their icons. As the window narrows they fold one at a time under ». (#488, #509, #539, #546, #547, #548, #575, #583, #606, #650, #670)
 - Customise toolbar…, from the Toolbar's right-click menu or View › Panels, lets you drag, add and remove the Toolbar's items in place, for each workspace. Reset toolbar brings back the default. (#545, #590, #682)
 - Hide or show the Browser (Ctrl+Shift+B) and the Tools panel from the Toolbar or View › Panels. Grid (Shift+G) covers the photo with the Browser's thumbnails, for sorting and choosing among many photos. (#1141, #1324, #1333)
 - The Toolbar shows Saving… only when a save is slow, and Not saved when one fails, with the reason and Try Again a click away. The jobs spinner beside it opens the jobs window. (#23, #600)
@@ -101,8 +104,9 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - Use the system's title bar, in Settings › General on Windows and Linux, gives the window the system's own frame, for tiling window managers or a desktop whose frame you prefer. (#778)
 - Settings, the log and the questions Apertrust asks open as windows of their own. On Windows and Linux they are drawn in the app's theme and framed like the main window. (#28, #67, #779, #1268)
 - Settings has pages for General, Import, Photos, Editing, Processing and Storage, each with its icon, and Find a setting searches them all. A change applies as you make it, with no OK; a dot marks a setting changed from its default, and a click on it resets it. (#429, #474, #1055, #1299)
+- Where a pointer is a hand or a crosshair, Apertrust draws its own, sized and coloured as your system's pointer: Pan's hands on Windows, and the picker's crosshair with its open centre, with the picker's icon beside it, on Windows, Linux and the Mac. A setting turns it off, and `--safe-mode` does. (#1373, #1382, #1385)
 - Four themes: Dark, the default, Grey, with a middle-grey surround, Light and High contrast. A theme changes at once, with no restart. (#37, #46, #62)
-- Choose an accent colour beside Theme in Settings: each theme's own Rust amber, blue, teal, green, purple, rose or any colour typed as hex. Chosen controls, tabs and switches follow it in every theme. (#96, #1287, #1289, #1293, #1294, #1305, #1306)
+- Choose an accent colour beside Theme in Settings: each theme's own Rust amber, blue, teal, green, purple, rose or any colour typed as hex, on one line. Chosen controls, tabs and switches follow it in every theme, and so does the Settings page you are on. (#96, #1287, #1289, #1293, #1294, #1305, #1306, #1389, #1404, #1410)
 - Interface size, in Settings › General and View › Interface Size, scales the whole interface on top of the system's scale. Slider marker draws the sliders' marker as a triangle, circle or square. (#15)
 - Language, in Settings › General: British English, American English, Ukrainian or Polish. It follows the system's language until you choose one, changes at once, and numbers and dates follow it.
 - Apertrust converts the photo and the interface to your screen's colour profile. On Windows and Linux (Wayland and X11) it reads the profile from the system and follows the window to another screen; on the Mac the system converts. (#1222, #1242, #1243, #1263, #1266)
@@ -126,8 +130,9 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - Rate photos from 0 to 5 stars, reject them and give them colour labels with 0 to 5, R and F1 to F5, from the caption under the photo, the Browser's cells or the menus. With several photos selected, one change rates them all and one Undo takes it back. (#664, #698, #1030, #1184)
 - Give each rating and colour label a note of your own in Settings › Photos › Ratings and labels, such as "Purple: sent to the client". It shows in tooltips and menus and is never written to photos. (#692)
 - Ratings, rejects and colour labels in darktable's `.xmp` files show in the Browser, and are copied into the photo's `.apxmp` when Apertrust first writes one. (#664, #1025, #1030)
-- A camera card opened as a folder is for viewing only: you can look, zoom and export, and nothing is written to the card. (#1020)
-- Import copies new photos from a card or another folder: press Ctrl+I, type a name and press Return. Photos imported before are found and left out, each photo lands whole or not at all, and no file is ever replaced. (#716, #760, #765, #768, #770, #773, #1298)
+- A camera card opened as a folder is for viewing only: you can look, zoom and export, and nothing is written to the card, Metadata's fields and the rating included. (#1020, #1465)
+- The Metadata tool shows a row whose values differ across several photos as Different, in a quieter colour, described to screen readers with the count. A Panasonic raw's 35 mm equivalent is read from its embedded picture, and Cancel leaves a summary stuck on a network share that does not answer. (#1397, #1399, #1400, #1418)
+- Import copies new photos from a card or another folder: press Ctrl+I, type a name and press Return. Photos imported before are found and left out, even in a folder reached through a link, each photo lands whole or not at all, and no file is ever replaced. (#716, #760, #765, #768, #770, #773, #1298, #1419, #1460)
 - Import goes into the folder open in the app by default, or into Settings › Import's Default folder, with a Subfolder made from variables such as the date; Folder's menu lists the recent folders. Name clashes, too little space and unknown variables are shown before anything is copied. (#788, #806, #808, #826)
 - With a card in that holds new photos, Import… is marked. Settings › Import's When a card is connected can open Import instead, or do nothing. (#805, #809, #820, #836)
 - Import opens in a window of its own, which keeps its size, or inside the main window, as Settings › Import › Open Import chooses. (#799, #801, #810, #825)
@@ -151,6 +156,7 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - A 61-megapixel raw exports in 1.3 s on an M4, rendered in tiles that fit the GPU's memory, the file identical to one rendered whole.
 - A long render is cut into short pieces of GPU work, so the window and the rest of the desktop keep drawing while a heavy tool renders. (#747, #756)
 - On Vulkan, Apertrust measures how much of the GPU's memory it may use, about 6.5 GB on a Radeon 780M, so large photos with heavy tools zoom to 100%. Elsewhere it plans within 2 GB, which `--conf engine.memory_budget=MIB` changes. (#835, #853, #912)
+- A slider drag whose step is slower than a frame renders at a lower resolution while you drag, and sharp again when you let go; Settings › Processing › Adaptive resolution while dragging turns it off. Drags of Rotate and perspective hold their scale rather than recomputing it each step, and dragging Crop's frame no longer re-renders the photo. (#1381, #1387, #1394, #1396, #1402)
 - Turning a tool such as the Colour equalizer off and on again while zoomed in reuses its result rather than working it out again. (#1095, #1124)
 - Apertrust runs on Metal on macOS, Vulkan on Linux, and Direct3D 12 or Vulkan on Windows. Settings › Processing › Hardware acceleration chooses the graphics card, and on Windows the graphics API, with Restart now to apply it. If a start stops before its first frame, the next one uses Automatic and says so; `apertrust --safe-mode` starts on Automatic for one run. (#80)
 - With no usable graphics card, Apertrust runs on the CPU through a software GPU, WARP on Windows or lavapipe on Linux where it is installed, slowly: an exposure change on a 61-megapixel photo takes about 0.3 s on lavapipe and 1 s on WARP. On Direct3D 12 and WARP the first photo's kernels compile in under a second. (#72)
@@ -202,7 +208,7 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - The `.deb` and `.rpm` install `/usr/bin/apertrust` and `/usr/bin/apertrust-cli`, the desktop file, AppStream metadata and MIME types named after the app id `org.apertrust.Apertrust`, which the window's Wayland app id and X11 class match, and the hicolor icons. They have no maintainer scripts: the system's triggers refresh the caches. (#202, #238, #762)
 - The Linux packages need glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora, openSUSE Leap 15.6 and Tumbleweed, RHEL 10 and later, not RHEL 9. The `.deb` and `.rpm` depend on the Vulkan loader, libwayland, libxkbcommon, the X11 libraries winit loads and libdbus, all loaded from the system and left out of the AppImage, and recommend a Vulkan driver. (#202)
 - Nothing but the binaries and the licences is bundled: the app's data is compiled in, so no package has a data folder. Every package holds `LICENSE`, `CREDITS.md` and `licences/`, with the full text of every component's licence and notice, the fonts' and the icons'. (#1255, #1257, #1275)
-- Apertrust Nightly, the nightly builds, has its own name, app id `org.apertrust.Apertrust.Nightly`, executables (`apertrust-nightly`, `apertrust-nightly-cli`) and user data folder, so it installs beside Apertrust. Its AppImage updates with zsync. (#8, #114, #163, #490)
+- Apertrust Nightly, the nightly builds, has its own name, app id `org.apertrust.Apertrust.Nightly`, executables (`apertrust-nightly`, `apertrust-nightly-cli`) and user data folder, so it installs beside Apertrust, with an app icon of its own, on a night-indigo plate. Its AppImage updates with zsync. (#8, #114, #163, #490, #1435)
 - `SHA256SUMS` is published beside the packages, and `tools/install.sh` downloads, checks and installs the right one on macOS and Linux. (#435, #440)
 - Android, experimental: `apertrust-<version>-android-arm64.apk`, app id `org.apertrust.Apertrust`, for arm64 with Android 11 (API level 30) or later and Vulkan 1.1, signed with the project's release key and aligned for 16 KB pages. It asks for All files access and opens raws from other apps. (#1011, #1245, #1247, #1248, #1255)
 - `tools/package.sh` builds this platform's packages with cargo-packager 0.11.8, the `.rpm` with cargo-generate-rpm 0.21.1, and with `--android` the APK through Gradle, with cargo-ndk 4.1.2 and the NDK; `docs/packaging.md` has what each needs. (#202, #1011)
