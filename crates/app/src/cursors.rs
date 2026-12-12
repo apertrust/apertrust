@@ -359,6 +359,7 @@ pub fn ending_of(command: &Command, tool: &str) -> Option<Ended> {
         }),
         Command::ResetTool { tool: t }
         | Command::SetControls { tool: t, .. }
+        | Command::Compute { tool: t, .. }
         | Command::ApplyPreset { tool: t, .. }
         | Command::SetTool { tool: t, .. }
             if t == tool =>
@@ -392,6 +393,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
     match command {
         Command::SetControl { tool, .. }
         | Command::SetControls { tool, .. }
+        | Command::Compute { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
@@ -502,6 +504,7 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
         | Change::ResetTool { tool }
         | Change::Enable { tool, .. }
         | Change::Action { tool, .. }
+        | Change::Compute { tool, .. }
         | Change::ApplyPreset { tool, .. }
         | Change::Typed { tool, .. }
         | Change::Field { tool, .. } => Some(tool),

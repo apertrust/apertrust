@@ -66,6 +66,11 @@ impl Readouts {
         }
     }
 
+    /// Whether a reading of `tool`'s readout `readout` has come, with a value.
+    pub fn reading(&self, tool: &str, readout: &str) -> bool {
+        self.histogram(tool, readout).is_some()
+    }
+
     /// The command that asks the session to count `wanted`, unless it was asked already.
     pub fn ask(&mut self, wanted: Vec<ReadoutId>) -> Option<Command> {
         (wanted != self.asked).then(|| {

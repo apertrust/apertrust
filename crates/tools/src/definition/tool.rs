@@ -20,9 +20,9 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, Computed, Control, ControlKind, End, Field, Gesture, LineStart, MenuItem,
-    PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab, ToolCursor,
-    ToolbarItem, View,
+    ActionEnd, ComputeEnd, Computed, Control, ControlKind, End, Field, Gesture, LineStart,
+    MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab,
+    ToolCursor, ToolbarItem, View,
 };
 #[cfg(doc)]
 use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
@@ -569,6 +569,23 @@ impl ProcessingDefinition {
     /// before every tab's, the tabs', then those after, with the rows of groups and modes.
     pub fn rows(&self) -> impl Iterator<Item = &Row> {
         self.placed().into_iter().map(|placed| placed.row)
+    }
+
+    /// The ids of its built `Compute` end items (decision 107), each run by the session
+    /// through [`crate::ProcessingTool::apply`].
+    pub fn computes(&self) -> impl Iterator<Item = &'static str> {
+        let ends = self.rows().flat_map(|row| match row {
+            Row::Line { end, .. } => *end,
+            _ => &[],
+        });
+        ends.filter_map(|end| match end {
+            End::Compute(ComputeEnd {
+                id,
+                unported: false,
+                ..
+            }) => Some(*id),
+            _ => None,
+        })
     }
 
     /// Every row, as [`Self::rows`], with where it shows: its tab, its group, its modes.

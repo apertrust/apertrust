@@ -127,6 +127,15 @@ pub enum Command {
         tool: String,
         values: Vec<(String, ControlValue)>,
     },
+    /// A tool's `Compute` end item run by the session (decision 107), the tone equalizer's
+    /// Fit zones first: what the tool's `ProcessingTool::apply` works out from the current
+    /// reading of each of its readouts (decision 19) and its values, applied as the
+    /// [`Command::SetControls`] of it, which it is from then on: one change, one step of
+    /// the tool. A tool the session lacks is refused ([`EditError::UnknownTool`]), and so
+    /// are a compute the tool does not declare ([`SessionError::UnknownCompute`]) and one
+    /// with no current reading, as after a command on the edit earlier in its batch, or
+    /// nothing worked out from it ([`SessionError::NotComputed`]).
+    Compute { tool: String, compute: String },
     /// A control back to its default for the photo, no longer kept. A view's coordinate
     /// goes back to its value at the tool's defaults, holding the others; once all are
     /// there, the view's controls are reset exactly.
@@ -662,6 +671,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Test(_) => false,
         Command::SetControl { .. }
         | Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -712,6 +722,7 @@ impl Command {
             Command::Resize { .. } | Command::View(_) | Command::FreeMemory => Access::Person,
             Command::SetControl { .. }
             | Command::SetControls { .. }
+            | Command::Compute { .. }
             | Command::ResetControl { .. }
             | Command::ResetTool { .. }
             | Command::SetTool { .. }
@@ -1634,6 +1645,13 @@ pub enum SessionError {
     /// A readout asked for that no tool declares; the others are counted.
     #[error("no tool declares the readout {tool}.{readout}")]
     UnknownReadout { tool: String, readout: String },
+    /// A [`Command::Compute`] its tool does not declare, or has not built (decision 107).
+    #[error("{tool} has no compute {compute}")]
+    UnknownCompute { tool: String, compute: String },
+    /// A [`Command::Compute`] with no current reading to work from, as after a command on
+    /// the edit earlier in its batch, or none its tool works anything out from.
+    #[error("{tool}'s {compute} has nothing to work from yet")]
+    NotComputed { tool: String, compute: String },
     /// A [`Command::View`] past Fit that the session cannot render yet, as the reason
     /// says: an operation or a region the detail's plan refuses, a
     /// visible rectangle larger than the GPU binds, or a detail pipeline the GPU cannot

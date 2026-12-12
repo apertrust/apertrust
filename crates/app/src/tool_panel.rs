@@ -137,6 +137,12 @@ pub enum Change {
         action: &'static str,
         values: Controls,
     },
+    /// A `Compute` end item, worked out by the session from the tool's readouts:
+    /// `Compute` (decision 107).
+    Compute {
+        tool: &'static str,
+        compute: &'static str,
+    },
     /// An option of a preset row, its own or one the photo lists, setting the controls it
     /// writes: `ApplyPreset`.
     ApplyPreset {

@@ -554,6 +554,33 @@ fn the_zones_tab_draws_the_zones_histogram_alone() {
     );
 }
 
+/// Fit zones runs once the zones' reading has come: drawn disabled before it, and pressed
+/// it asks the session to work Zone shift and Zone spread out from it (decision 107).
+#[test]
+fn fit_zones_runs_once_the_zones_reading_has_come() {
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Zones").click();
+    harness.run();
+    harness.run();
+    let button = harness.get_by_role_and_label(Role::Button, "Fit zones");
+    assert!(button.accesskit_node().is_disabled());
+    (harness.state_mut().readouts).receive(mask_reading([-6.0, -1.0]));
+    harness.run();
+    harness.state_mut().changes.clear();
+    harness
+        .get_by_role_and_label(Role::Button, "Fit zones")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::Compute {
+            tool: "tone_equalizer",
+            compute: "fit_zones",
+        }]
+    );
+}
+
 /// Tone curve's section with a curve drawn, on Luma, and open on Advanced, in every
 /// theme and the pseudo-locale, as wide as the Tools panel at its narrowest, where its
 /// six tabs are tightest.

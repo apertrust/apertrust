@@ -295,6 +295,10 @@ pub(super) fn every_command() -> Vec<Command> {
             readout: "mask_histogram".to_owned(),
         }]),
         Command::Readouts(Vec::new()),
+        Command::Compute {
+            tool: "tone_equalizer".to_owned(),
+            compute: "fit_zones".to_owned(),
+        },
         Command::WarpInterpolator(WarpInterpolator::Lanczos3),
         Command::LowerSlowDrags(false),
         Command::PhotoMode(PhotoModeCommand::On {
@@ -452,7 +456,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 45;
+pub(super) const COMMAND_VARIANTS: usize = 46;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -503,6 +507,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::SetControls { .. } => 42,
         Command::LowerSlowDrags(_) => 43,
         Command::Readouts(_) => 44,
+        Command::Compute { .. } => 45,
         Command::Test(_) => return None,
     })
 }
@@ -1614,6 +1619,14 @@ fn every_event() -> Vec<Event> {
                 tool: "exposure".to_owned(),
                 readout: "mask_histogram".to_owned(),
             },
+            SessionError::UnknownCompute {
+                tool: "exposure".to_owned(),
+                compute: "fit_zones".to_owned(),
+            },
+            SessionError::NotComputed {
+                tool: "tone_equalizer".to_owned(),
+                compute: "fit_zones".to_owned(),
+            },
             SessionError::Zoom("demosaic refuses the region".to_owned()),
             SessionError::UnknownPhotoMode,
             SessionError::UnknownSetting("target"),
@@ -1903,7 +1916,7 @@ fn batch_event_variant(event: &BatchEvent) -> usize {
 }
 
 /// How many variants [`session_error_variant`] counts.
-const SESSION_ERROR_VARIANTS: usize = 49;
+const SESSION_ERROR_VARIANTS: usize = 51;
 
 /// Each session error's variant; a new one takes the next index and raises the count.
 fn session_error_variant(error: &SessionError) -> usize {
@@ -1957,6 +1970,8 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::NoGesture => 46,
         SessionError::Readouts(_) => 47,
         SessionError::UnknownReadout { .. } => 48,
+        SessionError::UnknownCompute { .. } => 49,
+        SessionError::NotComputed { .. } => 50,
     }
 }
 
@@ -2240,6 +2255,13 @@ fn every_command_states_its_access() {
         (Command::FreeMemory, Access::Person),
         (Command::Scopes(None), Access::Person),
         (Command::Readouts(Vec::new()), Access::Person),
+        (
+            Command::Compute {
+                tool: "tone_equalizer".to_owned(),
+                compute: "fit_zones".to_owned(),
+            },
+            Access::EditOpenPhoto,
+        ),
         (
             Command::WarpInterpolator(WarpInterpolator::Bilinear),
             Access::Organise,

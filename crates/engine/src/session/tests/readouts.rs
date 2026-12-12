@@ -233,3 +233,73 @@ fn a_readout_no_tool_declares_is_refused() {
     );
     remove(&path);
 }
+
+/// The tone equalizer's Fit zones (decision 107).
+fn fit_zones() -> Command {
+    Command::Compute {
+        tool: "tone_equalizer".to_owned(),
+        compute: "fit_zones".to_owned(),
+    }
+}
+
+/// Fit zones writes what the tool works out from the current reading, Zone shift and Zone
+/// spread in one change and one history step; it is refused with no reading, while the
+/// reading is not current, and for a compute the tool does not declare.
+#[test]
+fn fit_zones_writes_what_the_tool_works_out_from_the_current_reading() {
+    let path = scratch("readouts-fit");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    let events = driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+    let steps = history(&events).steps.len();
+    let not_computed =
+        |events: &[Event]| matches!(failures(events)[..], [SessionError::NotComputed { .. }]);
+    // Not asked yet: nothing to work from.
+    let events = driven.run([fit_zones()]);
+    assert!(not_computed(&events), "{events:?}");
+    driven.run([mask_histogram()]);
+    let readings = driven.readout_readings();
+    let [
+        ReadoutReading {
+            value: Some(value), ..
+        },
+    ] = &readings[..]
+    else {
+        panic!("{readings:?}");
+    };
+    // What the tool works out from it, at the values shown.
+    let mut shown = ToneEqualizer.definition().defaults();
+    shown.set(BAND, ControlValue::Number(1.0));
+    let expected = ToneEqualizer
+        .apply("fit_zones", &[("mask_histogram", value)], &shown)
+        .unwrap();
+    let events = driven.run([fit_zones()]);
+    assert!(
+        failures(&events).is_empty() && framed(&events),
+        "{events:?}"
+    );
+    // One step, of both controls.
+    let made = history(&events);
+    assert_eq!(made.steps.len(), steps + 1, "one step");
+    let changed: Vec<_> = (made.steps.last().unwrap().changes.iter())
+        .flat_map(|change| change.controls.iter().map(|c| c.control))
+        .collect();
+    assert_eq!(changed, ["zone_shift", "zone_spread"]);
+    let values = values(&events);
+    for id in ["zone_shift", "zone_spread"] {
+        let shown = &control(values, "tone_equalizer", id).value;
+        assert_eq!(Some(shown), expected.get(id), "{id}");
+    }
+    // Its writes change the mask, so the reading on its way is not current yet.
+    let events = driven.run([fit_zones()]);
+    assert!(not_computed(&events), "{events:?}");
+    let events = driven.run([Command::Compute {
+        tool: "tone_equalizer".to_owned(),
+        compute: "show_zones".to_owned(),
+    }]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::UnknownCompute { .. }]),
+        "{events:?}"
+    );
+    remove(&path);
+}

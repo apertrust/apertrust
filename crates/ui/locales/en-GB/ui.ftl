@@ -2186,9 +2186,9 @@ equalizer-keys = Page Up and Page Down choose a band, the arrow keys move it, De
 equalizer-keys-mac = Page Up and Page Down (Fn+↑ and Fn+↓) choose a band, the arrow keys move it, Delete resets it and Shift+Delete resets them all.
 # Where the photo's tones reach past the bands, which a warning sign shows on the graph, for
 # screen readers.
-equalizer-overflows-shadows = The photo's shadows go past the −8 EV band.
-equalizer-overflows-highlights = The photo's highlights go past the +0 EV band.
-equalizer-overflows-both = The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band.
+equalizer-overflows-shadows = The photo's shadows go past the −8 EV band; Fit zones, on the Zones tab, fits the zones to the bands.
+equalizer-overflows-highlights = The photo's highlights go past the +0 EV band; Fit zones, on the Zones tab, fits the zones to the bands.
+equalizer-overflows-both = The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band; Fit zones, on the Zones tab, fits the zones to the bands.
 zones-strip-name = { $tool }, zones' histogram
 
 ## The colour equalizer's graph of a curve's nodes; its name and tooltip are the

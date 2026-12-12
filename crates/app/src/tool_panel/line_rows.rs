@@ -23,8 +23,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use apertrust_engine::session::{PhotoModeRef, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::{
-    ActionEnd, ButtonIcon, Controls, End, Face, LineStart, ModeEnd, ProcessingDefinition,
-    ProcessingTool, PublishedValues, ReadoutDef, Row, messages,
+    ActionEnd, ButtonIcon, ComputeEnd, Controls, End, Face, LineStart, ModeEnd,
+    ProcessingDefinition, ProcessingTool, PublishedValues, ReadoutDef, Row, messages,
 };
 use apertrust_ui::components::{
     self as parts, ActionRow, ButtonsAction, ButtonsRow, EndAction, EndItem, LineAction, LineRow,
@@ -262,6 +262,14 @@ pub(super) enum EndWords<'a> {
         full: String,
         promise: String,
     },
+    /// A built `Compute` end item (decision 107).
+    Compute {
+        compute: ComputeEnd,
+        label: String,
+        full: String,
+        promise: String,
+        enabled: bool,
+    },
     Action {
         action: ActionEnd,
         label: String,
@@ -352,6 +360,15 @@ impl<'a> Page<'a> {
         reported.is_none_or(|state| state.available)
     }
 
+    /// Whether the compute `id` can run now: the photo takes edits, the tool's rule allows
+    /// it, and a reading of each of the tool's readouts has come (decision 107).
+    pub(super) fn computes(&self, id: &str) -> bool {
+        let definition = self.tool.definition();
+        let read = (definition.readouts.iter())
+            .all(|readout| self.readouts.reading(definition.tool.id, readout.id));
+        self.editable && self.allowed(id) && read
+    }
+
     /// What pressing the action `id` asks: the tool's action on the values shown.
     pub(super) fn run(&self, id: &'static str) -> Change {
         Change::Action {
@@ -386,11 +403,21 @@ impl<'a> Page<'a> {
                 End::Compute(compute) => {
                     let [label, full, promise] =
                         messages::action(tool, compute.id).map(|id| self.words.text(&id));
-                    Some(EndWords::Later {
-                        face: compute.face,
-                        label,
-                        full,
-                        promise: later(self.words, &promise),
+                    Some(if compute.unported {
+                        EndWords::Later {
+                            face: compute.face,
+                            label,
+                            full,
+                            promise: later(self.words, &promise),
+                        }
+                    } else {
+                        EndWords::Compute {
+                            compute,
+                            label,
+                            full,
+                            promise,
+                            enabled: self.computes(compute.id),
+                        }
                     })
                 }
                 End::Action(action) => {
@@ -441,6 +468,10 @@ impl<'a> Page<'a> {
             (EndWords::Mode(mode), EndAction::Pressed) => Some(self.mode_pressed(ui, mode)),
             (EndWords::Action { action, .. }, EndAction::Pressed) => Some(self.run(action.id)),
             (EndWords::Show { tool, .. }, EndAction::Pressed) => Some(Change::Show { tool }),
+            (EndWords::Compute { compute, .. }, EndAction::Pressed) => Some(Change::Compute {
+                tool: self.tool.definition().tool.id,
+                compute: compute.id,
+            }),
             // A menu's item, one of its own actions.
             (EndWords::Action { items, .. }, EndAction::Chosen(chosen)) => items
                 .iter()
@@ -499,6 +530,27 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 name: full,
                 promise: Some(promise),
                 enabled: false,
+            },
+            EndWords::Compute {
+                compute,
+                label,
+                full,
+                promise,
+                enabled,
+            } => match compute.face {
+                Face::Text => EndItem::Text {
+                    label,
+                    name: full,
+                    promise: Some(promise),
+                    enabled: *enabled,
+                },
+                // An icon of each of two states comes only with an action: its first.
+                Face::Icon(face) | Face::Either(face, _) => EndItem::Icon {
+                    icon: icon(face),
+                    name: full,
+                    promise: Some(promise),
+                    enabled: *enabled,
+                },
             },
             EndWords::Action {
                 action,

@@ -2396,6 +2396,20 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
             Err(DefinitionError::EndNotBuilt(end.id()))
         );
     }
+    // Built over a readout its tool declares, which it works from (decision 19).
+    let ported = line(
+        LineStart::Label("structure"),
+        None,
+        &[compute("auto", false)],
+    );
+    let reading = ProcessingDefinition {
+        readouts: &[OperationReadout {
+            id: "mask_histogram",
+            operation: "toneequal",
+        }],
+        ..page(with_mode(&[Row::Setting(CHART), contrast(), ported]))
+    };
+    assert_eq!(reading.check(), Ok(()));
     // A compute at a slider's end, which no slider draws.
     let computed = Row::Slider(Slider::new("contrast").end(compute("auto", true)));
     assert_eq!(

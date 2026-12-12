@@ -623,16 +623,16 @@ fn the_description_says_where_the_zones_overflow_the_bands() {
         ([-6.0, -1.0], None),
         (
             [-8.0, -1.0],
-            Some("The photo's shadows go past the −8 EV band."),
+            Some("The photo's shadows go past the −8 EV band; Fit zones"),
         ),
         (
             [-6.0, -0.05],
-            Some("The photo's highlights go past the +0 EV band."),
+            Some("The photo's highlights go past the +0 EV band; Fit zones"),
         ),
         (
             [-7.95, 0.0],
             Some(
-                "The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band.",
+                "The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band; Fit zones, on the Zones tab, fits the zones to the bands.",
             ),
         ),
     ] {

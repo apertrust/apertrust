@@ -113,6 +113,7 @@
 mod batch;
 mod cache;
 mod cards;
+mod computes;
 mod drag_scale;
 mod export;
 mod fields;
@@ -230,6 +231,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
     match command {
         Command::SetControl { tool, .. }
         | Command::SetControls { tool, .. }
+        | Command::Compute { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
@@ -305,6 +307,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::FreeMemory
         | Command::SetControl { .. }
         | Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -1289,6 +1292,18 @@ impl Engine {
         let mut turn = Turn::new(self.open_rating(), self.open_beside());
         for (at, command) in batch {
             self.applied += 1;
+            // A compute is the `SetControls` of what it works out from here on, so the
+            // history and every classifier see that change (decision 107).
+            let command = match self.computed(command, turn.values) {
+                Ok(command) => command,
+                Err(error) => {
+                    events.push(Event::Failed(SessionError::Refused {
+                        command: self.applied,
+                        error: Box::new(error),
+                    }));
+                    continue;
+                }
+            };
             let freeing = command == Command::FreeMemory;
             // A `View` of the view held moves nothing: a drag's step it comes in stays one; nor
             // does a test's own command, which acts on nothing a client sees.
@@ -1538,6 +1553,7 @@ impl Engine {
                 // among them.
                 command @ (Command::SetControl { .. }
                 | Command::SetControls { .. }
+                | Command::Compute { .. }
                 | Command::ResetControl { .. }
                 | Command::ResetTool { .. }
                 | Command::SetTool { .. }
@@ -1873,6 +1889,7 @@ impl Engine {
                 | Command::FreeMemory
                 | Command::SetControl { .. }
                 | Command::SetControls { .. }
+                | Command::Compute { .. }
                 | Command::ResetControl { .. }
                 | Command::ResetTool { .. }
                 | Command::SetTool { .. }
@@ -1977,6 +1994,10 @@ impl Engine {
                 })?;
                 self.remember_moved(&tool, &control, changed);
                 (changed, done)
+            }
+            // Worked out into its `SetControls` as its batch takes it, so never here.
+            Command::Compute { tool, compute } => {
+                return Err(SessionError::NotComputed { tool, compute });
             }
             Command::SetControls { tool, values } => {
                 // Every control written first, then the follow writes once over them all.

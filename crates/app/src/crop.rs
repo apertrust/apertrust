@@ -313,7 +313,9 @@ pub(crate) const FRAME: PhotoModeRef = PhotoModeRef::Tool {
 )]
 fn writes(command: &Command) -> bool {
     match command {
-        Command::SetControl { tool, .. } | Command::SetControls { tool, .. } => tool == CROP,
+        Command::SetControl { tool, .. }
+        | Command::SetControls { tool, .. }
+        | Command::Compute { tool, .. } => tool == CROP,
         Command::Enable { tool, on } => *on && tool == CROP,
         Command::Step { commands, .. } => commands.iter().any(writes),
         Command::ResetControl { .. }

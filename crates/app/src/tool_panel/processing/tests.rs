@@ -2721,7 +2721,8 @@ fn the_tone_equalizer_draws_two_tabs_the_bands_then_the_zones() {
             .query_by_role_and_label(Role::Switch, "Display exposure mask")
             .is_none()
     );
-    // Fit zones and Show zones, first on the page, drawn disabled until they are built.
+    // Fit zones and Show zones, first on the page, drawn disabled: Fit zones until the
+    // zones' reading comes, Show zones until it is built.
     let fit = harness.get_by_label("Fit zones");
     let show = harness.get_by_label("Show zones");
     for node in [&fit, &show] {

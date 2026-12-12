@@ -78,9 +78,11 @@ const IN_STEP: &[&str] = &[
 ];
 
 /// The commands changing the tool they name, `changed_tool`'s; `Reset` changes every tool.
+/// A `Compute` is answered as the `SetControls` it becomes.
 const CHANGE_THEIR_TOOL: &[&str] = &[
     "SetControl",
     "SetControls",
+    "Compute",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -94,6 +96,7 @@ const CHANGE_THEIR_TOOL: &[&str] = &[
 /// `Step` but of a gesture's changes alone.
 const COMPLETE: &[&str] = &[
     "SetControls",
+    "Compute",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -112,6 +115,7 @@ const KEEP_GESTURE: &[&str] = &["CancelGesture", "RetrySave"];
 const WRITE_THEIR_TOOL: &[&str] = &[
     "SetControl",
     "SetControls",
+    "Compute",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -124,6 +128,7 @@ const WRITE_THEIR_TOOL: &[&str] = &[
 const WROTE_THEIR_TOOL: &[&str] = &[
     "SetControl",
     "SetControls",
+    "Compute",
     "ResetControl",
     "ResetTool",
     "SetTool",
@@ -148,6 +153,7 @@ fn tool_of(command: &Command) -> &str {
     let debug_tool = match command {
         Command::SetControl { tool, .. }
         | Command::SetControls { tool, .. }
+        | Command::Compute { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }

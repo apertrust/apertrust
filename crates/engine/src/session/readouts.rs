@@ -21,7 +21,7 @@
 //! and their failure, which turns them off for the session, never the frame.
 
 use apertrust_plugin::ReadoutValue;
-use apertrust_tools::ProcessingTool;
+use apertrust_tools::{OperationReadout, ProcessingTool};
 
 use super::{Engine, Event, ReadoutId, ReadoutReading, SessionError};
 use crate::compute::ComputeError;
@@ -73,6 +73,24 @@ impl Readouts {
         (self.readouts.iter())
             .filter_map(|readout| readout.readback.as_ref())
             .any(Readback::pending)
+    }
+
+    /// The value of `tool`'s readout `declared` where its reading is current: of its
+    /// latest count, at the key `pipeline` plans it at now, arrived (decision 107).
+    pub(super) fn current(
+        &self,
+        tool: &str,
+        declared: &OperationReadout,
+        pipeline: &Pipeline,
+    ) -> Option<&ReadoutValue> {
+        let readout = (self.readouts.iter())
+            .find(|readout| readout.id.tool == tool && readout.id.readout == declared.id)?;
+        let key = pipeline.readout_key(readout.operation, readout.readout)?;
+        let arrived = (readout.readback.as_ref()).is_none_or(|readback| !readback.pending());
+        if self.failed || !arrived || readout.key != Some(key) {
+            return None;
+        }
+        readout.sent.as_ref()?.as_ref()
     }
 
     /// The readouts a render counts, by operation and readout: those asked, while they

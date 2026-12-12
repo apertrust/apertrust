@@ -59,7 +59,7 @@ mod values;
 use std::collections::BTreeMap;
 
 use apertrust_base::wire::Id;
-use apertrust_plugin::{ImageContext, Operation, ParamValues, Value};
+use apertrust_plugin::{ImageContext, Operation, ParamValues, ReadoutValue, Value};
 use serde::{Deserialize, Serialize};
 
 pub use definition::{
@@ -452,6 +452,23 @@ pub trait ProcessingTool: Send + Sync {
         _values: &Controls,
         _read: &PublishedValues,
         _image: &ImageContext,
+    ) -> Option<Controls> {
+        None
+    }
+
+    /// What its `Compute` end item `compute` writes (decision 107; [`End::Compute`]): each
+    /// control it sets with its new value, worked out from `readings`, the current reading
+    /// of each of [`ProcessingDefinition::readouts`] by id (decision 19), and `values`,
+    /// every control, the edit's over the defaults. The session runs it on
+    /// `Command::Compute` and applies what it gives as one `SetControls`. Pure, as
+    /// [`Self::bind`] is, so the tool's tests drive it with readings and no GPU. `None`, as
+    /// provided, for a compute the tool does not run, and where the readings give nothing
+    /// to write.
+    fn apply(
+        &self,
+        _compute: &str,
+        _readings: &[(&str, &ReadoutValue)],
+        _values: &Controls,
     ) -> Option<Controls> {
         None
     }
