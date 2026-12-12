@@ -32,7 +32,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 
 ### The rename
 
-The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 283 change: 14 tools, 193 controls and 76 options, and 6 tabs and groups. Each tool below lists the ids that change; every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134 and 135); ² a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
+The 22 built processing tools hold 463 ids: 22 tools, 253 controls and view coordinates, and 188 options. 278 change: 14 tools, 188 controls and 76 options, and 6 tabs and groups. Each tool below lists the ids that change; every id not listed keeps its name. ¹ marks a label decided and not yet built (decisions 27, 134 and 135); ² a label repeated in the tool, so its full name or its note decides (rule 5 or 3).
 
 #### Raw black/white point
 
@@ -337,36 +337,31 @@ Tabs and groups: tab `masking` → `zones`. The bands' ids name their EV (rule 4
 
 #### Colour balance¹
 
-Tool: `colorbalancergb` → `colour_balance`.
+Tool: `colorbalancergb` → `colour_balance`. Its labels are its page's of Apertrust's own ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), renamed with that page.
 
 | Control or option | Now | Becomes |
 | --- | --- | --- |
 | Hue shift | `hue_angle` | `hue_shift` |
-| Global vibrance | `vibrance` | `global_vibrance` |
-| Global chroma | `chroma_global` | `global_chroma` |
-| Shadows chroma² | `chroma_shadows` | `shadows_chroma` |
-| Mid-tones chroma² | `chroma_midtones` | `mid_tones_chroma` |
-| Highlights chroma² | `chroma_highlights` | `highlights_chroma` |
-| Global saturation | `saturation_global` | `global_saturation` |
-| Shadows saturation² | `saturation_shadows` | `shadows_saturation` |
-| Mid-tones saturation² | `saturation_midtones` | `mid_tones_saturation` |
-| Highlights saturation² | `saturation_highlights` | `highlights_saturation` |
-| Global brightness¹ | `brilliance_global` | `global_brightness` |
-| Shadows brightness¹² | `brilliance_shadows` | `shadows_brightness` |
-| Mid-tones brightness¹² | `brilliance_midtones` | `mid_tones_brightness` |
-| Highlights brightness¹² | `brilliance_highlights` | `highlights_brightness` |
-| Global offset luminance² | `global_y` | `global_offset_luminance` |
-| Global offset hue² | `global_h` | `global_offset_hue` |
-| Global offset chroma² | `global_c` | `global_offset_chroma` |
-| Shadows lift luminance² | `shadows_y` | `shadows_lift_luminance` |
-| Shadows lift hue² | `shadows_h` | `shadows_lift_hue` |
-| Shadows lift chroma² | `shadows_c` | `shadows_lift_chroma` |
-| Highlights gain luminance² | `highlights_y` | `highlights_gain_luminance` |
-| Highlights gain hue² | `highlights_h` | `highlights_gain_hue` |
-| Highlights gain chroma² | `highlights_c` | `highlights_gain_chroma` |
-| Power luminance² | `midtones_y` | `power_luminance` |
-| Power hue² | `midtones_h` | `power_hue` |
-| Power chroma² | `midtones_c` | `power_chroma` |
+| Chroma¹ | `chroma_global` | `chroma` |
+| By tone › Chroma › Mid-tones¹² | `chroma_midtones` | `chroma_mid_tones` |
+| Saturation¹ | `saturation_global` | `saturation` |
+| By tone › Saturation › Mid-tones¹² | `saturation_midtones` | `saturation_mid_tones` |
+| Brightness¹ | `brilliance_global` | `brightness` |
+| By tone › Brightness › Shadows¹² | `brilliance_shadows` | `brightness_shadows` |
+| By tone › Brightness › Mid-tones¹² | `brilliance_midtones` | `brightness_mid_tones` |
+| By tone › Brightness › Highlights¹² | `brilliance_highlights` | `brightness_highlights` |
+| Global luminance¹² | `global_y` | `global_luminance` |
+| Global hue¹² | `global_h` | `global_hue` |
+| Global chroma¹² | `global_c` | `global_chroma` |
+| Shadows luminance¹² | `shadows_y` | `shadows_luminance` |
+| Shadows hue¹² | `shadows_h` | `shadows_hue` |
+| Shadows chroma¹² | `shadows_c` | `shadows_chroma` |
+| Mid-tones luminance¹² | `midtones_y` | `mid_tones_luminance` |
+| Mid-tones hue¹² | `midtones_h` | `mid_tones_hue` |
+| Mid-tones chroma¹² | `midtones_c` | `mid_tones_chroma` |
+| Highlights luminance¹² | `highlights_y` | `highlights_luminance` |
+| Highlights hue¹² | `highlights_h` | `highlights_hue` |
+| Highlights chroma¹² | `highlights_c` | `highlights_chroma` |
 | ↳ UCS 22¹ | `ucs` | `ucs_22` |
 | Shadows fall-off | `shadows_weight` | `shadows_fall_off` |
 | Mid-tones centre¹ | `mask_grey_fulcrum` | `mid_tones_centre` |
@@ -374,7 +369,7 @@ Tool: `colorbalancergb` → `colour_balance`.
 | White point¹ | `white_fulcrum` | `white_point` |
 | Contrast pivot¹ | `grey_fulcrum` | `contrast_pivot` |
 
-Tabs and groups: tab `masks` → `zones`; group `perceptual_brilliance_grading` → `perceptual_brightness_grading`; group `luminance_ranges` → `tonal_ranges`; group `threshold` → `white_and_pivot`.
+`vibrance`, `contrast`, `chroma_shadows`, `chroma_highlights`, `saturation_shadows`, `saturation_highlights` and `saturation_formula` keep their ids. Tabs and groups: tab `four_ways` → `colour_grading`, tab `masks` → `zones`; groups `by_tone`, `hue_shift_and_contrast`, `tonal_ranges` and `white_and_pivot` in place of darktable's sections. The pickers take their controls' ids (`midtones_hue` → `mid_tones_hue`, `white_fulcrum` → `white_point`, `grey_fulcrum` → `contrast_pivot`), with the one-shot `fit_white_point`, and the views are `shadows`, `mid_tones` and `highlights`.
 
 #### Tone curve
 
