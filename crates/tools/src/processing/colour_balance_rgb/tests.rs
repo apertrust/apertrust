@@ -83,12 +83,13 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
             );
         }
     }
-    // The formula's options are the operation's choices, in its order, its default
-    // darktable UCS.
+    // The formula's options are the operation's choices, in its order (the operation
+    // names its second `ucs`, the page UCS 22), its default darktable UCS.
     let Kind::Choice { default, choices } = schema.param(FORMULA).unwrap().kind else {
         panic!("the formula is a choice");
     };
-    assert_eq!(choices, FORMULAS);
+    assert_eq!(choices, ["jzazbz", "ucs"]);
+    assert_eq!(FORMULAS.len(), choices.len());
     assert_eq!(default, UCS);
 }
 
@@ -110,39 +111,39 @@ const UNIT: (f32, f32) = (0.0, 1.0);
 /// params and `gui_init`), in its parameters' units: `docs/tools/colour-balance-rgb.md`'s
 /// slider table.
 const DARKTABLE: [DarktableSlider; 32] = [
-    degrees("hue_angle", (-180.0, 180.0)),
+    degrees("hue_shift", (-180.0, 180.0)),
     percent("vibrance", SIGNED).soft(-0.5, 0.5),
     percent("contrast", SIGNED).soft(-0.5, 0.5),
-    percent("chroma_global", SIGNED).soft(-0.5, 0.5),
+    percent("chroma", SIGNED).soft(-0.5, 0.5),
     percent("chroma_shadows", SIGNED),
-    percent("chroma_midtones", SIGNED),
+    percent("chroma_mid_tones", SIGNED),
     percent("chroma_highlights", SIGNED),
-    percent("saturation_global", SIGNED),
+    percent("saturation", SIGNED),
     percent("saturation_shadows", SIGNED),
-    percent("saturation_midtones", SIGNED),
+    percent("saturation_mid_tones", SIGNED),
     percent("saturation_highlights", SIGNED),
-    percent("brilliance_global", SIGNED),
-    percent("brilliance_shadows", SIGNED),
-    percent("brilliance_midtones", SIGNED),
-    percent("brilliance_highlights", SIGNED),
-    percent("global_y", SIGNED).soft(-0.05, 0.05),
-    degrees("global_h", (0.0, 360.0)),
-    percent("global_c", UNIT).soft(0.0, 0.01),
-    percent("shadows_y", SIGNED).soft(-1.0, 1.0),
-    degrees("shadows_h", (0.0, 360.0)),
-    percent("shadows_c", UNIT).soft(0.0, 0.5),
-    percent("highlights_y", SIGNED).soft(-0.5, 0.5),
-    degrees("highlights_h", (0.0, 360.0)),
-    percent("highlights_c", UNIT).soft(0.0, 0.2),
-    percent("midtones_y", SIGNED).soft(-0.25, 0.25),
-    degrees("midtones_h", (0.0, 360.0)),
-    percent("midtones_c", UNIT).soft(0.0, 0.1),
-    percent("shadows_weight", (0.0, 3.0)),
-    percent("mask_grey_fulcrum", UNIT),
-    percent("highlights_weight", (0.0, 3.0)),
+    percent("brightness", SIGNED),
+    percent("brightness_shadows", SIGNED),
+    percent("brightness_mid_tones", SIGNED),
+    percent("brightness_highlights", SIGNED),
+    percent("global_luminance", SIGNED).soft(-0.05, 0.05),
+    degrees("global_hue", (0.0, 360.0)),
+    percent("global_chroma", UNIT).soft(0.0, 0.01),
+    percent("shadows_luminance", SIGNED).soft(-1.0, 1.0),
+    degrees("shadows_hue", (0.0, 360.0)),
+    percent("shadows_chroma", UNIT).soft(0.0, 0.5),
+    percent("highlights_luminance", SIGNED).soft(-0.5, 0.5),
+    degrees("highlights_hue", (0.0, 360.0)),
+    percent("highlights_chroma", UNIT).soft(0.0, 0.2),
+    percent("mid_tones_luminance", SIGNED).soft(-0.25, 0.25),
+    degrees("mid_tones_hue", (0.0, 360.0)),
+    percent("mid_tones_chroma", UNIT).soft(0.0, 0.1),
+    percent("shadows_fall_off", (0.0, 3.0)),
+    percent("mid_tones_centre", UNIT),
+    percent("highlights_fall_off", (0.0, 3.0)),
     // The " EV" format gives no factor.
-    DarktableSlider::new("white_fulcrum", (-16.0, 16.0), 2).soft(-2.0, 2.0),
-    percent("grey_fulcrum", UNIT).soft(0.1, 0.5),
+    DarktableSlider::new("white_point", (-16.0, 16.0), 2).soft(-2.0, 2.0),
+    percent("contrast_pivot", UNIT).soft(0.1, 0.5),
 ];
 
 #[test]
@@ -178,16 +179,24 @@ fn its_pickers_are_darktable_s() {
         }
     }
     let darktable = [
-        area("global_hue", "global_h", &["global_h", "global_c"]),
-        area("shadows_hue", "shadows_h", &["shadows_h", "shadows_c"]),
-        area("midtones_hue", "midtones_h", &["midtones_h", "midtones_c"]),
+        area("global_hue", "global_hue", &["global_hue", "global_chroma"]),
+        area(
+            "shadows_hue",
+            "shadows_hue",
+            &["shadows_hue", "shadows_chroma"],
+        ),
+        area(
+            "mid_tones_hue",
+            "mid_tones_hue",
+            &["mid_tones_hue", "mid_tones_chroma"],
+        ),
         area(
             "highlights_hue",
-            "highlights_h",
-            &["highlights_h", "highlights_c"],
+            "highlights_hue",
+            &["highlights_hue", "highlights_chroma"],
         ),
-        area("white_fulcrum", "white_fulcrum", &["white_fulcrum"]),
-        area("grey_fulcrum", "grey_fulcrum", &["grey_fulcrum"]),
+        area("white_point", "white_point", &["white_point"]),
+        area("contrast_pivot", "contrast_pivot", &["contrast_pivot"]),
     ];
     assert_eq!(crate::testing::pickers_on_sliders(&DEFINITION), darktable);
 }
@@ -212,7 +221,7 @@ fn at_its_defaults_it_sets_nothing() {
 const HUE_PICKERS: [&str; 4] = [
     "global_hue",
     "shadows_hue",
-    "midtones_hue",
+    "mid_tones_hue",
     "highlights_hue",
 ];
 
@@ -352,7 +361,7 @@ fn a_hue_picker_writes_the_opposite_hue_or_with_ctrl_its_own_and_its_chroma() {
 fn a_neutral_area_picks_no_chroma_and_darktable_s_hue_for_none() {
     for grey in [0.02, 0.18, 0.9] {
         let picked = pick("global_hue", &reading([grey; 3], [grey; 3]), false).unwrap();
-        let chroma = written(&picked, "global_c");
+        let chroma = written(&picked, "global_chroma");
         assert!(chroma.abs() < 1e-5, "{grey}: {chroma}");
     }
     // The white's own Yrg, as `ych_to_yrg` gives it for no chroma.
@@ -374,18 +383,18 @@ fn the_fulcrums_take_the_maximum_s_and_the_mean_s_luminance() {
         ([0.45, 0.3, 0.22], [2.5, 1.8, 1.1]),
         ([0.05, 0.4, 0.08], [0.3, 0.6, 0.12]),
     ] {
-        let picked = pick("white_fulcrum", &reading(mean, max), false).unwrap();
+        let picked = pick("white_point", &reading(mean, max), false).unwrap();
         assert_eq!(picked.writes.iter().count(), 1);
-        let got = written(&picked, "white_fulcrum");
+        let got = written(&picked, "white_point");
         let expected = ych_wide(max)[0].log2();
         white_off = white_off.max((got - expected).abs() / expected.abs());
         assert!(
             (got - expected).abs() <= 1e-5 * expected.abs(),
             "{max:?}: {got} for {expected}"
         );
-        let picked = pick("grey_fulcrum", &reading(mean, max), true).unwrap();
+        let picked = pick("contrast_pivot", &reading(mean, max), true).unwrap();
         assert_eq!(picked.writes.iter().count(), 1);
-        let got = written(&picked, "grey_fulcrum");
+        let got = written(&picked, "contrast_pivot");
         let expected = 100.0 * ych_wide(mean)[0];
         grey_off = grey_off.max((got - expected).abs() / expected);
         assert!(
@@ -394,8 +403,8 @@ fn the_fulcrums_take_the_maximum_s_and_the_mean_s_luminance() {
         );
     }
     // A black maximum: `log2` of 0, not finite, which the session leaves out.
-    let picked = pick("white_fulcrum", &reading([0.0; 3], [0.0; 3]), false).unwrap();
-    assert!(!picked.writes.number("white_fulcrum").is_finite());
+    let picked = pick("white_point", &reading([0.0; 3], [0.0; 3]), false).unwrap();
+    assert!(!picked.writes.number("white_point").is_finite());
     println!("fulcrums: white within {white_off:.1e} relative, grey {grey_off:.1e}");
 }
 
@@ -403,7 +412,7 @@ fn the_fulcrums_take_the_maximum_s_and_the_mean_s_luminance() {
 #[test]
 fn an_unknown_picker_picks_nothing() {
     let rgb = [0.3, 0.2, 0.1];
-    assert_eq!(pick("hue_angle", &reading(rgb, rgb), false), None);
+    assert_eq!(pick("hue_shift", &reading(rgb, rgb), false), None);
     assert_eq!(pick("", &reading(rgb, rgb), true), None);
 }
 
@@ -412,10 +421,10 @@ fn a_percentage_sets_its_parameter_over_100_and_degrees_and_ev_as_they_are() {
     let number = ControlValue::Number;
     let settings = bind(&[
         ("contrast", number(25.0)),
-        ("grey_fulcrum", number(30.0)),
-        ("global_h", number(120.0)),
-        ("white_fulcrum", number(-1.5)),
-        ("shadows_weight", number(150.0)),
+        ("contrast_pivot", number(30.0)),
+        ("global_hue", number(120.0)),
+        ("white_point", number(-1.5)),
+        ("shadows_fall_off", number(150.0)),
         (FORMULA, ControlValue::Choice(0)),
     ]);
     let value = |param: &str| {

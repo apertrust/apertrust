@@ -62,7 +62,7 @@ fn undo_and_redo_name_the_steps_as_history_does() {
         9,
         vec![
             step(2, &["exposure"], None),
-            step(3, &["colorbalancergb"], None),
+            step(3, &["colour_balance"], None),
             step(4, &["agx"], None),
         ],
     ));
@@ -145,7 +145,7 @@ fn redo_names_the_steps_it_puts_back_from_outside_the_log() {
         };
         words(Some(&history), Locale::EnGb).redo
     };
-    let one = vec![step(2, &["colorbalancergb"], None)];
+    let one = vec![step(2, &["colour_balance"], None)];
     assert_eq!(redo(one, 2, 1, 1).as_deref(), Some("Colour balance RGB"));
     let style = || Some(Note::Text("Warm film".to_owned()));
     let batch = batched(
@@ -166,7 +166,7 @@ fn a_step_is_named_in_the_interface_s_language() {
         9,
         vec![
             step(2, &["exposure"], None),
-            step(3, &["colorbalancergb"], None),
+            step(3, &["colour_balance"], None),
             step(4, &["agx"], None),
         ],
     ));
@@ -2483,7 +2483,7 @@ fn styled(end: usize) -> History {
             StepSource::Style,
             warm(),
             vec![change_of(
-                "colorbalancergb",
+                "colour_balance",
                 vec![number("vibrance", 0.0, 0.2), number("contrast", 0.0, 0.1)],
             )],
         ),

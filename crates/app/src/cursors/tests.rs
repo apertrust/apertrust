@@ -40,10 +40,10 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                     tool("exposure", "exposure"),
                     tool("exposure", "reference"),
                     tool("colour_calibration", "light"),
-                    tool("colorbalancergb", "global_hue"),
-                    tool("colorbalancergb", "shadows_hue"),
-                    tool("colorbalancergb", "highlights_hue"),
-                    tool("colorbalancergb", "midtones_hue"),
+                    tool("colour_balance", "global_hue"),
+                    tool("colour_balance", "shadows_hue"),
+                    tool("colour_balance", "highlights_hue"),
+                    tool("colour_balance", "mid_tones_hue"),
                 ]
             ),
             (

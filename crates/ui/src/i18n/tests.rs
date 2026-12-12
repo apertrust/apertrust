@@ -311,7 +311,7 @@ fn a_missing_message_falls_back_to_english_then_its_id() {
 fn american_english_spells_its_own_words_and_takes_british_english_s_others() {
     let us = Translator::new(Locale::EnUs);
     assert_eq!(us.text("tab-color"), "Color");
-    assert_eq!(us.text("tool-colorbalancergb-title"), "Color balance RGB");
+    assert_eq!(us.text("tool-colour_balance-title"), "Color balance RGB");
     assert_eq!(us.text("action-copy-edit"), "Copy edit");
     // Its own messages are British English's too, as code that asks whether a message
     // exists sees them.

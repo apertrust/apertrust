@@ -147,29 +147,29 @@ tool-tone_equalizer-control-zone_steps-promise = 0 turns the steps off. Higher v
 
 ## Color balance RGB
 
-tool-colorbalancergb-title = Color balance RGB
+tool-colour_balance-title = Color balance RGB
     .search = color balance rgb|offset power slope|cdl|color grading|contrast|chroma_highlights|hue|vibrance|saturation
-tool-colorbalancergb-control-vibrance-promise = Increases colorfulness mostly on low-chroma colors.
-tool-colorbalancergb-control-chroma_global-promise = Increases colorfulness at the same luminance, globally.
-tool-colorbalancergb-control-chroma_shadows-promise = Increases colorfulness at the same luminance, mostly in the shadows.
-tool-colorbalancergb-control-chroma_midtones-promise = Increases colorfulness at the same luminance, mostly in the mid-tones.
-tool-colorbalancergb-control-chroma_highlights-promise = Increases colorfulness at the same luminance, mostly in the highlights.
-tool-colorbalancergb-control-global_h-promise = Hue of the global color offset.
-tool-colorbalancergb-control-global_c-promise = Chroma of the global color offset.
-tool-colorbalancergb-control-shadows_h-promise = Hue of the color gain in the shadows.
-tool-colorbalancergb-control-shadows_c-promise = Chroma of the color gain in the shadows.
-tool-colorbalancergb-control-highlights_h-promise = Hue of the color gain in the highlights.
-tool-colorbalancergb-control-highlights_c-promise = Chroma of the color gain in the highlights.
-tool-colorbalancergb-control-midtones_h-promise = Hue of the color exponent in the mid-tones.
-tool-colorbalancergb-control-midtones_c-promise = Chroma of the color exponent in the mid-tones.
-tool-colorbalancergb-control-saturation_formula-promise = Chooses the uniform color space saturation is computed in.
-tool-colorbalancergb-control-mask_grey_fulcrum-label = Mask middle-gray fulcrum
-tool-colorbalancergb-control-mask_grey_fulcrum-full = Mask middle-gray fulcrum
-tool-colorbalancergb-control-mask_grey_fulcrum-promise = Position of the middle-gray reference for masking.
-tool-colorbalancergb-control-white_fulcrum-promise = Peak white luminance used to normalize the power function.
-tool-colorbalancergb-control-grey_fulcrum-label = Contrast gray fulcrum
-tool-colorbalancergb-control-grey_fulcrum-full = Contrast gray fulcrum
-tool-colorbalancergb-control-grey_fulcrum-promise = Peak gray luminance used to normalize the power function: the gray Contrast keeps.
+tool-colour_balance-control-vibrance-promise = Increases colorfulness mostly on low-chroma colors.
+tool-colour_balance-control-chroma-promise = Increases colorfulness at the same luminance, globally.
+tool-colour_balance-control-chroma_shadows-promise = Increases colorfulness at the same luminance, mostly in the shadows.
+tool-colour_balance-control-chroma_mid_tones-promise = Increases colorfulness at the same luminance, mostly in the mid-tones.
+tool-colour_balance-control-chroma_highlights-promise = Increases colorfulness at the same luminance, mostly in the highlights.
+tool-colour_balance-control-global_hue-promise = Hue of the global color offset.
+tool-colour_balance-control-global_chroma-promise = Chroma of the global color offset.
+tool-colour_balance-control-shadows_hue-promise = Hue of the color gain in the shadows.
+tool-colour_balance-control-shadows_chroma-promise = Chroma of the color gain in the shadows.
+tool-colour_balance-control-highlights_hue-promise = Hue of the color gain in the highlights.
+tool-colour_balance-control-highlights_chroma-promise = Chroma of the color gain in the highlights.
+tool-colour_balance-control-mid_tones_hue-promise = Hue of the color exponent in the mid-tones.
+tool-colour_balance-control-mid_tones_chroma-promise = Chroma of the color exponent in the mid-tones.
+tool-colour_balance-control-saturation_formula-promise = Chooses the uniform color space saturation is computed in.
+tool-colour_balance-control-mid_tones_centre-label = Mask middle-gray fulcrum
+tool-colour_balance-control-mid_tones_centre-full = Mask middle-gray fulcrum
+tool-colour_balance-control-mid_tones_centre-promise = Position of the middle-gray reference for masking.
+tool-colour_balance-control-white_point-promise = Peak white luminance used to normalize the power function.
+tool-colour_balance-control-contrast_pivot-label = Contrast gray fulcrum
+tool-colour_balance-control-contrast_pivot-full = Contrast gray fulcrum
+tool-colour_balance-control-contrast_pivot-promise = Peak gray luminance used to normalize the power function: the gray Contrast keeps.
 
 ## Color equalizer
 
@@ -199,13 +199,13 @@ tool-vignette-control-center_y-full = Vertical center
 tool-vignette-control-center_y-promise = Vertical offset of center of the effect.
 
 # Pickers' words that American English spells differently.
-tool-colorbalancergb-picker-global_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-shadows_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-highlights_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-midtones_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-white_fulcrum-promise = Pick color from the photo
-tool-colorbalancergb-picker-grey_fulcrum-full = Contrast gray fulcrum: pick from the photo
-tool-colorbalancergb-picker-grey_fulcrum-promise = Pick color from the photo
+tool-colour_balance-picker-global_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-shadows_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-highlights_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-mid_tones_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-white_point-promise = Pick color from the photo
+tool-colour_balance-picker-contrast_pivot-full = Contrast gray fulcrum: pick from the photo
+tool-colour_balance-picker-contrast_pivot-promise = Pick color from the photo
 tool-agx-picker-pivot-promise = Sets the pivot relative to mid-gray from the average luminance of the selected area.
 tool-agx-picker-pivot_output-promise = Sets the pivot relative to mid-gray from the average luminance of the selected area, and adjusts the output by the default mid-gray to mid-gray mapping.
 
@@ -219,7 +219,7 @@ tool-colorout-description = Converts the finished picture into the colors of the
 tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color calibration follows it unless you set the light there.
 tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colors. Usually the first tool to reach for.
 tool-colour_calibration-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
-tool-colorbalancergb-description = Color grading: shifts the color of the shadows, mid-tones and highlights separately, each picked out by a soft mask. Reach for it to give a photo its color mood.
+tool-colour_balance-description = Color grading: shifts the color of the shadows, mid-tones and highlights separately, each picked out by a soft mask. Reach for it to give a photo its color mood.
 tool-hazeremoval-description = Removes haze and fog, bringing back contrast and color in distant parts of the scene. Reach for it on landscapes that look washed out.
 tool-primaries-description = Moves the red, green and blue primaries, shifting every color made of them. Reach for it for broad, smooth color grading.
 tool-vignette-description = Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the center.

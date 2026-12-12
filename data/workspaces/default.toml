@@ -87,7 +87,7 @@ adjust = [
     "tone_equalizer",
     "hazeremoval",
     "tone_curve",
-    "colorbalancergb",
+    "colour_balance",
     "colorequal",
     "primaries",
 ]

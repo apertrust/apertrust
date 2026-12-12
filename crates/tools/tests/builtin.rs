@@ -275,7 +275,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
              pickers custom slider when slider choice when slider slider choice when slider slider",
         ),
         (
-            "colorbalancergb",
+            "colour_balance",
             "slider slider slider group slider slider slider slider group slider slider \
              slider slider group slider slider slider slider group slider slider+picker \
              slider group slider slider+picker slider group slider slider+picker slider \
@@ -384,14 +384,14 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
             ("exposure", vec!["exposure", "reference"]),
             ("colour_calibration", vec!["light", "reference"]),
             (
-                "colorbalancergb",
+                "colour_balance",
                 vec![
                     "global_hue",
                     "shadows_hue",
-                    "midtones_hue",
+                    "mid_tones_hue",
                     "highlights_hue",
-                    "white_fulcrum",
-                    "grey_fulcrum",
+                    "white_point",
+                    "contrast_pivot",
                 ]
             ),
             ("colorequal", vec!["white_level"]),
@@ -428,16 +428,16 @@ fn the_built_in_tools_declare_their_picker_cursors() {
             ("exposure", "exposure", "exposure", None),
             ("exposure", "reference", "reference", None),
             ("colour_calibration", "light", "light", None),
-            ("colorbalancergb", "global_hue", "global_hue", None),
-            ("colorbalancergb", "shadows_hue", "shadows_hue", None),
-            ("colorbalancergb", "highlights_hue", "highlights_hue", None),
-            ("colorbalancergb", "midtones_hue", "midtones_hue", None),
+            ("colour_balance", "global_hue", "global_hue", None),
+            ("colour_balance", "shadows_hue", "shadows_hue", None),
+            ("colour_balance", "highlights_hue", "highlights_hue", None),
+            ("colour_balance", "mid_tones_hue", "mid_tones_hue", None),
             ("crop", "crop", "crop", Some("C")),
         ]
     );
     let balance = TOOLS
         .iter()
-        .find(|tool| tool.definition().tool.id == "colorbalancergb")
+        .find(|tool| tool.definition().tool.id == "colour_balance")
         .unwrap();
     let icons: BTreeSet<&str> = (balance.definition().tool.cursors.iter())
         .map(|declared| declared.cursor.icon)
@@ -533,7 +533,7 @@ fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
     let in_styles = [
         "agx",
         "colour_calibration",
-        "colorbalancergb",
+        "colour_balance",
         "colorequal",
         "tone_equalizer",
         "hazeremoval",
@@ -601,7 +601,7 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 const SWITCHED: [&str; 12] = [
     "ashift",
     "tone_equalizer",
-    "colorbalancergb",
+    "colour_balance",
     "colorequal",
     "tone_curve",
     "hazeremoval",

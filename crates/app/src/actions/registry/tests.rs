@@ -803,12 +803,12 @@ fn every_enable_action_has_its_words_in_every_language() {
         (Locale::EnGb, "vignette", "Turn Vignetting on or off"),
         (
             Locale::EnGb,
-            "colorbalancergb",
+            "colour_balance",
             "Turn Colour balance RGB on or off",
         ),
         (
             Locale::EnUs,
-            "colorbalancergb",
+            "colour_balance",
             "Turn Color balance RGB on or off",
         ),
         (

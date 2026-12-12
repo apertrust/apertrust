@@ -28,7 +28,7 @@ use apertrust_tools::{Control, ControlKind, ControlValue, ProcessingTool};
 /// controls, and parameters no tool owns yet (decision 28).
 #[derive(Debug, Default, clap::Args)]
 pub(crate) struct SetFlags {
-    /// Set a tool's control, such as `colorbalancergb.contrast=20`, which keeps it;
+    /// Set a tool's control, such as `colour_balance.contrast=20`, which keeps it;
     /// repeat for more.
     #[arg(long = "set", value_name = "TOOL.CONTROL=VALUE")]
     pub sets: Vec<String>,

@@ -126,7 +126,7 @@ fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
     assert_eq!(
         harness.state().changes.last(),
         Some(&Change::Set {
-            tool: "colorbalancergb",
+            tool: "colour_balance",
             control: "vibrance",
             value: percent(80.0),
             done: true,
@@ -145,7 +145,7 @@ fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
     assert_eq!(
         harness.state().changes.last(),
         Some(&Change::Set {
-            tool: "colorbalancergb",
+            tool: "colour_balance",
             control: "vibrance",
             value: percent(100.0),
             done: true,
@@ -1803,7 +1803,7 @@ fn colour_balance_rgb_draws_darktable_s_three_tabs() {
     );
     let fulcrum = harness.get_by_role_and_label(Role::Slider, "Contrast grey fulcrum");
     assert_eq!(fulcrum.accesskit_node().value().as_deref(), Some("18.45%"));
-    let tool = "colorbalancergb";
+    let tool = "colour_balance";
     assert_eq!(
         harness.state().changes,
         [Change::Tab { tool, tab: 1 }, Change::Tab { tool, tab: 2 }]

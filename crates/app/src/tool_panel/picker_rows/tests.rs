@@ -962,7 +962,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                 };
                 let mut panels = Panels::default();
                 panels.apply(&Change::Tab {
-                    tool: "colorbalancergb",
+                    tool: "colour_balance",
                     tab: balanced.tab,
                 });
                 let changes = section(
@@ -1032,7 +1032,7 @@ fn colour_balance_rgb_draws_its_six_pickers_and_a_press_sends_on_with_the_keys()
         .click_modifiers(Modifiers::COMMAND);
     harness.run();
     let pressed = |picker, command| Change::PhotoMode {
-        tool: "colorbalancergb",
+        tool: "colour_balance",
         picker,
         action: PickerAction::On { area: command },
         keys: PickKeys {
@@ -1042,7 +1042,7 @@ fn colour_balance_rgb_draws_its_six_pickers_and_a_press_sends_on_with_the_keys()
     };
     assert_eq!(
         harness.state().changes,
-        [pressed("global_hue", false), pressed("midtones_hue", true)]
+        [pressed("global_hue", false), pressed("mid_tones_hue", true)]
     );
     let harness = balanced(Builtin::Dark, 2);
     assert_eq!(
@@ -1065,7 +1065,7 @@ fn colour_balance_rgb_s_pickers() {
     for (which, theme) in THEMES {
         let mut harness = balanced(which, 1);
         harness.state_mut().on = Some(PhotoModeRef::Tool {
-            tool: "colorbalancergb",
+            tool: "colour_balance",
             mode: "global_hue",
         });
         harness.run();

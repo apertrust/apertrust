@@ -804,11 +804,11 @@ fn a_tool_picker_turns_its_tool_on_and_off_as_the_tool_changes_unless_it_keeps()
     driven.writes();
     let enabled = |values: &Values| {
         (values.tools.iter())
-            .find(|m| m.tool == "colorbalancergb")
+            .find(|m| m.tool == "colour_balance")
             .is_some_and(|m| m.enabled)
     };
     // Colour balance RGB, switched and off: its picker turns it on, a change of its own.
-    let events = driven.run([on_picker("colorbalancergb", "global_hue", true)]);
+    let events = driven.run([on_picker("colour_balance", "global_hue", true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(enabled(values(&events)));
     assert!(events.iter().any(|e| matches!(e, Event::Frame(_))));
@@ -823,7 +823,7 @@ fn a_tool_picker_turns_its_tool_on_and_off_as_the_tool_changes_unless_it_keeps()
     assert!(picked.iter().any(|e| matches!(e, Event::Values(_))));
     // A change to its tool turns it off, as darktable's `gui_changed` does.
     let events = driven.run([Command::ResetTool {
-        tool: "colorbalancergb".to_owned(),
+        tool: "colour_balance".to_owned(),
     }]);
     assert!(matches!(readings(&events)[..], [None]), "{events:?}");
     // Its end is through the reset, so a client knows it answers its `On`.
@@ -834,7 +834,7 @@ fn a_tool_picker_turns_its_tool_on_and_off_as_the_tool_changes_unless_it_keeps()
     driven.picked();
     let events = driven.run([
         Command::ResetTool {
-            tool: "colorbalancergb".to_owned(),
+            tool: "colour_balance".to_owned(),
         },
         set("grain", ControlValue::Number(20.0), true),
     ]);
@@ -894,10 +894,10 @@ fn a_step_turns_off_the_picker_of_a_tool_its_commands_change() {
     assert_eq!(end(&events), Some(driven.engine.applied));
     assert!(!driven.engine.pickers.on());
     // A tool's reset inside a `Step` too.
-    driven.run([on_picker("colorbalancergb", "global_hue", true)]);
+    driven.run([on_picker("colour_balance", "global_hue", true)]);
     driven.picked();
     let events = driven.run([style(vec![Command::ResetTool {
-        tool: "colorbalancergb".to_owned(),
+        tool: "colour_balance".to_owned(),
     }])]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(matches!(readings(&events)[..], [None]), "{events:?}");
@@ -918,7 +918,7 @@ fn a_step_on_two_tools_leaves_a_keeping_picker_on() {
         style(vec![
             set("grain", ControlValue::Number(strength), true),
             Command::ResetTool {
-                tool: "colorbalancergb".to_owned(),
+                tool: "colour_balance".to_owned(),
             },
         ])
     };
@@ -930,7 +930,7 @@ fn a_step_on_two_tools_leaves_a_keeping_picker_on() {
         readings(&events).is_empty() && driven.engine.pickers.on(),
         "{events:?}"
     );
-    driven.run([on_picker("colorbalancergb", "global_hue", true)]);
+    driven.run([on_picker("colour_balance", "global_hue", true)]);
     driven.picked();
     let events = driven.run([both(30.0)]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -951,7 +951,7 @@ fn a_move_through_the_history_turns_off_the_picker_of_the_tool_it_changes() {
     driven.run([set("grain", ControlValue::Number(20.0), true)]);
     driven.run([set("grain", ControlValue::Number(30.0), true)]);
     // Colour balance RGB's picker on: Undo takes back Sample's change alone.
-    driven.run([on_picker("colorbalancergb", "global_hue", true)]);
+    driven.run([on_picker("colour_balance", "global_hue", true)]);
     driven.picked();
     driven.run([set("grain", ControlValue::Number(40.0), true)]);
     let events = driven.run([Command::Undo]);
@@ -3100,13 +3100,13 @@ fn a_one_shot_pick_turns_its_tool_on_in_its_own_step() {
     driven.writes();
     let enabled = |values: &Values| {
         (values.tools.iter())
-            .find(|m| m.tool == "colorbalancergb")
+            .find(|m| m.tool == "colour_balance")
             .is_some_and(|m| m.enabled)
     };
     let before = sources(&driven);
     let events = driven.run([once(
-        "colorbalancergb",
-        "white_fulcrum",
+        "colour_balance",
+        "white_point",
         Region::Point([0.1, 0.1]),
     )]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -3117,7 +3117,7 @@ fn a_one_shot_pick_turns_its_tool_on_in_its_own_step() {
     );
     let picked = driven.picked();
     let reading = (driven.engine.pickers)
-        .latest_reading("colorbalancergb")
+        .latest_reading("colour_balance")
         .unwrap();
     assert_eq!(reading.input.max, [0.0; 4], "{reading:?}");
     let history = picked.iter().position(|e| matches!(e, Event::History(_)));
@@ -3130,13 +3130,13 @@ fn a_one_shot_pick_turns_its_tool_on_in_its_own_step() {
     );
     for event in events.iter().chain(&picked) {
         if let Event::Values(values) = event {
-            assert_eq!(number(values, "colorbalancergb", "white_fulcrum"), 0.0);
+            assert_eq!(number(values, "colour_balance", "white_point"), 0.0);
         }
     }
     let after = sources(&driven);
     assert_eq!(
         after[before.len()..],
-        [(StepSource::Auto, "colorbalancergb".to_owned())]
+        [(StepSource::Auto, "colour_balance".to_owned())]
     );
     assert_eq!(written(&driven.writes()).len(), 1);
     let undone = driven.run([Command::Undo]);
@@ -3388,8 +3388,8 @@ fn saved_steps(driven: &Driven, path: &Path) -> Vec<(crate::history::StepSource,
 fn a_one_shot_pick_ended_early_saves_its_turning_on_as_a_step_of_its_own() {
     use crate::history::StepSource;
     let mut driven = Driven::new(&[&Sample, &ColourBalanceRgb]);
-    let hue = || once("colorbalancergb", "global_hue", Region::Point([0.5, 0.5]));
-    let auto = (StepSource::Auto, "colorbalancergb".to_owned());
+    let hue = || once("colour_balance", "global_hue", Region::Point([0.5, 0.5]));
+    let auto = (StepSource::Auto, "colour_balance".to_owned());
     let other = scratch("picker-once-early-other");
     // Each with the tool of the person's step that follows, if any, and whether the pick
     // still writes after it.
@@ -3406,12 +3406,12 @@ fn a_one_shot_pick_ended_early_saves_its_turning_on_as_a_step_of_its_own() {
         (
             "its tool",
             Command::SetControl {
-                tool: "colorbalancergb".to_owned(),
-                control: "white_fulcrum".to_owned(),
+                tool: "colour_balance".to_owned(),
+                control: "white_point".to_owned(),
                 value: ControlValue::Number(1.0),
                 done: true,
             },
-            Some("colorbalancergb"),
+            Some("colour_balance"),
             false,
         ),
         (
@@ -3951,7 +3951,7 @@ fn colour_calibration_s_readout_follows_the_illuminant() {
 /// Colour balance RGB's controls as `values` report them.
 fn colour_balance(values: &Values) -> Controls {
     let tool = (values.tools.iter())
-        .find(|tool| tool.tool == "colorbalancergb")
+        .find(|tool| tool.tool == "colour_balance")
         .unwrap();
     let mut controls = Controls::new();
     for control in &tool.controls {
@@ -3964,7 +3964,7 @@ fn colour_balance(values: &Values) -> Controls {
 fn on_colour_balance(id: &'static str, command: bool) -> Command {
     picker(PhotoModeCommand::On {
         mode: PhotoModeRef::Tool {
-            tool: "colorbalancergb",
+            tool: "colour_balance",
             mode: id,
         },
         area: true,
@@ -3995,7 +3995,7 @@ fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
     };
     let enabled = |values: &Values| {
         (values.tools.iter())
-            .find(|tool| tool.tool == "colorbalancergb")
+            .find(|tool| tool.tool == "colour_balance")
             .is_some_and(|tool| tool.enabled)
     };
     let opened = driven.open(&path);
@@ -4004,7 +4004,7 @@ fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
     // The tool's own pick of the reading the session measured, `command` held.
     let expected = |driven: &Driven, command: bool| {
         let reading = (driven.engine.pickers)
-            .latest_reading("colorbalancergb")
+            .latest_reading("colour_balance")
             .unwrap();
         let image = &driven.engine.open.as_ref().unwrap().image;
         let keys = PickKeys {
@@ -4024,8 +4024,8 @@ fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
             )
             .unwrap();
         (
-            picked.writes.number("global_h"),
-            picked.writes.number("global_c"),
+            picked.writes.number("global_hue"),
+            picked.writes.number("global_chroma"),
         )
     };
     // Turned on by `On`, a change of its own, then its first reading's pick, another.
@@ -4037,8 +4037,8 @@ fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
     let own = colour_balance(values(&events));
     let (hue, chroma) = expected(&driven, true);
     assert!(hue < 0.0, "{hue}");
-    assert_eq!(own.number("global_h"), hue.rem_euclid(360.0));
-    assert_eq!(own.number("global_c"), chroma);
+    assert_eq!(own.number("global_hue"), hue.rem_euclid(360.0));
+    assert_eq!(own.number("global_chroma"), chroma);
     let after = steps(&driven);
     assert_eq!(after[..before.len()], before[..]);
     assert_eq!(after[before.len()..], [StepSource::Auto, StepSource::Auto]);
@@ -4050,8 +4050,8 @@ fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
     let opposite = colour_balance(values(&events));
     let (hue, _) = expected(&driven, false);
     assert!((0.0..360.0).contains(&hue), "{hue}");
-    assert_eq!(opposite.number("global_h"), hue);
-    let apart = (opposite.number("global_h") - own.number("global_h")).rem_euclid(360.0);
+    assert_eq!(opposite.number("global_hue"), hue);
+    let apart = (opposite.number("global_hue") - own.number("global_hue")).rem_euclid(360.0);
     assert!((apart - 180.0).abs() < 1e-3, "{apart}");
     remove(&path);
 }
@@ -4082,7 +4082,7 @@ fn the_same_area_with_other_keys_is_applied_again() {
         events.extend(driven.picked());
         assert!(failures(&events).is_empty(), "{events:?}");
         let reading = (driven.engine.pickers)
-            .latest_reading("colorbalancergb")
+            .latest_reading("colour_balance")
             .unwrap();
         let image = &driven.engine.open.as_ref().unwrap().image;
         let keys = PickKeys {
@@ -4103,11 +4103,14 @@ fn the_same_area_with_other_keys_is_applied_again() {
             .unwrap();
         let written = (events.iter().rev())
             .find_map(|event| match event {
-                Event::Values(values) => Some(colour_balance(values).number("global_h")),
+                Event::Values(values) => Some(colour_balance(values).number("global_hue")),
                 _ => None,
             })
             .expect("the hue written");
-        (written, picked.writes.number("global_h").rem_euclid(360.0))
+        (
+            written,
+            picked.writes.number("global_hue").rem_euclid(360.0),
+        )
     };
     let (written, opposite) = hue(&mut driven, false);
     assert_eq!(written, opposite);
@@ -4136,7 +4139,7 @@ fn colour_balance_rgb_s_white_fulcrum_of_a_black_area_writes_nothing() {
             value: Value::Float(1.0),
         },
         Command::SetControl {
-            tool: "colorbalancergb".to_owned(),
+            tool: "colour_balance".to_owned(),
             control: "contrast".to_owned(),
             value: ControlValue::Number(10.0),
             done: true,
@@ -4145,20 +4148,20 @@ fn colour_balance_rgb_s_white_fulcrum_of_a_black_area_writes_nothing() {
     assert!(failures(&events).is_empty(), "{events:?}");
     let before = (steps(&driven), colour_balance(values(&events)));
     let mut events = driven.run([once(
-        "colorbalancergb",
-        "white_fulcrum",
+        "colour_balance",
+        "white_point",
         Region::Point([0.1, 0.1]),
     )]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let reading = (driven.engine.pickers)
-        .latest_reading("colorbalancergb")
+        .latest_reading("colour_balance")
         .unwrap();
     assert_eq!(reading.input.max, [0.0; 4], "{reading:?}");
     let image = &driven.engine.open.as_ref().unwrap().image;
     let picked = (ColourBalanceRgb)
         .pick(
-            "white_fulcrum",
+            "white_point",
             reading,
             &Controls::new(),
             image,
@@ -4168,7 +4171,7 @@ fn colour_balance_rgb_s_white_fulcrum_of_a_black_area_writes_nothing() {
             PickKeys::default(),
         )
         .unwrap();
-    assert!(!picked.writes.number("white_fulcrum").is_finite());
+    assert!(!picked.writes.number("white_point").is_finite());
     assert!(
         !events.iter().any(|e| matches!(e, Event::History(_))),
         "{events:?}"

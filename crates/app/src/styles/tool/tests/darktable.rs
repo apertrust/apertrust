@@ -72,7 +72,7 @@ fn colourfulness(id: &'static str, [global, shadows, highlights]: [f32; 3]) -> P
     use Dt::Number;
     Preset {
         id,
-        tool: "colorbalancergb",
+        tool: "colour_balance",
         params: vec![
             ("saturation_global", Number(global)),
             ("saturation_shadows", Number(shadows)),
@@ -181,7 +181,7 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .map(|(control, _)| *control);
             (mixer.unwrap_or(param), 1.0)
         }
-        "colorbalancergb" => {
+        "colour_balance" => {
             let found = (colour_balance_rgb::PARAMETERS.iter())
                 .find(|p| p.param == param)
                 .expect("a parameter");

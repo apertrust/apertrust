@@ -44,7 +44,7 @@ pub const PICKING: &[&str] = &[
     "exposure",
     "white_balance",
     "colour_calibration",
-    "colorbalancergb",
+    "colour_balance",
     "agx",
 ];
 

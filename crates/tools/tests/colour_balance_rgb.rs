@@ -53,7 +53,9 @@ use common::{Bench, Picture, id, jump, sweep};
 use switched::{Frame, Rows};
 use uniforms::{apart, words};
 
+/// The operation, which keeps darktable's name, and the tool's id.
 const COLOR_BALANCE: &str = "colorbalancergb";
+const TOOL: &str = "colour_balance";
 
 /// The ramp (`docs/tools/README.md`, Test images): neutral greys one per 1/16 EV from
 /// 2⁻¹⁶ to 2⁴, then RGB 0.18 and 0.1744, darktable's fulcrum. One row, over a colour
@@ -133,14 +135,14 @@ fn b1_on_the_corpus() {
 const MOVES: [&[(&str, f32)]; 6] = [
     &[("contrast", 0.0)],
     &[("contrast", 20.0)],
-    &[("brilliance_global", -20.0)],
-    &[("global_h", 120.0), ("global_c", 5.0)],
+    &[("brightness", -20.0)],
+    &[("global_hue", 120.0), ("global_chroma", 5.0)],
     &[(FORMULA, 0.0)],
     &[
         ("vibrance", 30.0),
-        ("shadows_y", 10.0),
-        ("grey_fulcrum", 30.0),
-        ("white_fulcrum", 1.0),
+        ("shadows_luminance", 10.0),
+        ("contrast_pivot", 30.0),
+        ("white_point", 1.0),
         (FORMULA, 0.0),
     ],
 ];
@@ -153,8 +155,8 @@ fn b2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 // B3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("contrast", 20.0), ("saturation_global", -30.0)],
-    [(FORMULA, 0.0), ("brilliance_global", 10.0)],
+    [("contrast", 20.0), ("saturation", -30.0)],
+    [(FORMULA, 0.0), ("brightness", 10.0)],
 ];
 
 #[test]
@@ -282,14 +284,14 @@ fn b7_version_1_s_edits_bind_what_they_bound() {
         (
             &[
                 ("vibrance", "30"),
-                ("grey_fulcrum", "30"),
+                ("contrast_pivot", "30"),
                 ("contrast", "0"),
             ],
-            &[("vibrance", 30.0), ("grey_fulcrum", 30.0)],
+            &[("vibrance", 30.0), ("contrast_pivot", 30.0)],
         ),
         (&[("saturation_formula", "jzazbz")], &[(FORMULA, 0.0)]),
     ] {
-        let edit = switched::version_1(COLOR_BALANCE, saved);
+        let edit = switched::version_1(TOOL, saved);
         assert!(edit.is_on(&ColourBalanceRgb), "{saved:?}");
         let params = switched::bound(&edit, COLOR_BALANCE, &image).expect("planned");
         let then = switched::bound(&ROWS.edit_of(values), COLOR_BALANCE, &image).unwrap();
@@ -297,7 +299,7 @@ fn b7_version_1_s_edits_bind_what_they_bound() {
         assert!(params.iter().next().is_some(), "{saved:?}");
     }
     for saved in [&[("contrast", "0")][..], &[]] {
-        let edit = switched::version_1(COLOR_BALANCE, saved);
+        let edit = switched::version_1(TOOL, saved);
         assert!(!edit.is_on(&ColourBalanceRgb), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");
         assert!(
@@ -382,14 +384,14 @@ fn b8_a_pick_writes_the_patch_s_hue_and_luminance() {
             _ => {}
         }
         for (picker, command, control, want) in [
-            ("global_hue", true, "global_h", own.rem_euclid(360.0)),
+            ("global_hue", true, "global_hue", own.rem_euclid(360.0)),
             (
                 "global_hue",
                 false,
-                "global_h",
+                "global_hue",
                 (own + 180.0).rem_euclid(360.0),
             ),
-            ("grey_fulcrum", false, "grey_fulcrum", 100.0 * y),
+            ("contrast_pivot", false, "contrast_pivot", 100.0 * y),
         ] {
             let definition = ColourBalanceRgb.definition();
             let keys = PickKeys {
@@ -405,9 +407,9 @@ fn b8_a_pick_writes_the_patch_s_hue_and_luminance() {
             edit.pick(&ColourBalanceRgb, declared, &picked.writes, &image)
                 .unwrap();
             assert!(edit.is_on(&ColourBalanceRgb), "{picker}");
-            let values = edit.tool(COLOR_BALANCE).unwrap();
+            let values = edit.tool(TOOL).unwrap();
             let got = f64::from(values.number(control).unwrap());
-            if control == "global_h" {
+            if control == "global_hue" {
                 assert!((0.0..360.0).contains(&got), "{rgb:?}: {got}");
                 let off = hue_apart(got, want);
                 hue_off = hue_off.max(off);

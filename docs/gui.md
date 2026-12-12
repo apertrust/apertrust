@@ -3350,7 +3350,7 @@ A workspace is its tabs, each tab's tools, the tools it hides and the toolbar's 
 
   [order]
   photos = ["collections", "export"]
-  skin = ["white_balance", "exposure", "colorbalancergb"]
+  skin = ["white_balance", "exposure", "colour_balance"]
   ```
 
   - `version` is the format's own, apart from `settings.toml`'s; a newer one is read for what the build knows and never overwritten, and one that is not TOML is set aside as `<id>.toml.bak`.

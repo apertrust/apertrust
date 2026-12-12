@@ -151,7 +151,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "colorbalancergb",
+        "colour_balance",
         "colorbalancergb.c",
         [
             "corrective or creative",
@@ -389,7 +389,7 @@ fn the_plain_words_are_the_designed_ones_for_the_tools_shown() {
     let expected = [
         ("exposure", Kind::FixesAndShapes, WorksOn::Scene),
         ("white_balance", Kind::Fixes, WorksOn::Raw),
-        ("colorbalancergb", Kind::FixesOrCreates, WorksOn::Scene),
+        ("colour_balance", Kind::FixesOrCreates, WorksOn::Scene),
         ("agx", Kind::FixesAndShapes, WorksOn::SceneToDisplay),
         ("tone_equalizer", Kind::FixesAndShapes, WorksOn::Scene),
         ("colour_calibration", Kind::FixesOrCreates, WorksOn::Scene),

@@ -63,7 +63,7 @@ adjust = [
     "exposure",
     "agx",
     "tones",
-    "colorbalancergb",
+    "colour_balance",
     "flip",
     "crop",
 ]

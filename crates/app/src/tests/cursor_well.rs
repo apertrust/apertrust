@@ -327,7 +327,7 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
         let number = harness.state().commands().len() as u64 + 100;
         let picker = picker.map(|picker| {
             let on = PhotoModeRef::Tool {
-                tool: "colorbalancergb",
+                tool: "colour_balance",
                 mode: picker,
             };
             (on, true)
@@ -340,17 +340,17 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
     };
     let mut harness = bench(OperatingSystem::Mac);
     harness.run();
-    on(&mut harness, Some("midtones_hue"));
+    on(&mut harness, Some("mid_tones_hue"));
     let power = cursors::Cursor {
-        owner: cursors::Owner::Tool("colorbalancergb"),
-        id: "midtones_hue",
+        owner: cursors::Owner::Tool("colour_balance"),
+        id: "mid_tones_hue",
     };
     assert_eq!(chosen(&harness), power);
     assert!(checked(&harness, "Power hue picker"));
     on(&mut harness, None);
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     // A fulcrum's picker: Select stays, and so does Pan chosen by the person.
-    on(&mut harness, Some("white_fulcrum"));
+    on(&mut harness, Some("white_point"));
     assert_eq!(chosen(&harness), cursors::Cursor::SELECT);
     assert!(checked(&harness, "Select, Esc"));
     on(&mut harness, None);
@@ -358,7 +358,7 @@ fn the_well_shows_a_hue_picker_s_cursor_and_keeps_its_face_for_a_fulcrum_s() {
         .get_by_role_and_label(Role::RadioButton, "Pan, A")
         .click();
     harness.run();
-    on(&mut harness, Some("grey_fulcrum"));
+    on(&mut harness, Some("contrast_pivot"));
     assert_eq!(chosen(&harness), cursors::Cursor::PAN);
     assert!(checked(&harness, "Pan, A"));
 }
