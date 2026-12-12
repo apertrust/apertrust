@@ -1730,7 +1730,7 @@ pub trait ProcessingTool: Send + Sync {
     fn matching(&self, preset: &str, values: &Controls, image: &ImageContext)
         -> Option<String>;                                   // the option the values hold, own or listed; None: Custom
     fn listed(&self, preset: &str, values: &Controls, image: &ImageContext)
-        -> Vec<Listed>;                                      // a preset row's options this photo lists after its own, in its order, with their labels; provided: none (decision 27)
+        -> Vec<Listed>;                                      // a preset row's options this photo lists beside its own, in its order, with their labels; provided: none (decision 27)
     fn listed_heading(&self, preset: &str, image: &ImageContext)
         -> Option<String>;                                   // the words over those options in the row's list, as given; provided: none
     fn view(&self, view: &str, values: &Controls, image: &ImageContext)
@@ -1843,7 +1843,7 @@ pub struct PresetRow {
     pub options: &'static [&'static str],   // option ids, in the row's order
     pub controls: &'static [&'static str],  // the controls its options write, each some or all, the rest keeping their values
     pub pickers: &'static [(&'static str, &'static str)], // options that turn a picker on, by option and picker (decision 79)
-    pub listed: bool,                       // the photo lists options after these, from `ProcessingTool::listed` (decision 27)
+    pub listed: bool,                       // the photo lists options beside these, from `ProcessingTool::listed` (decision 27)
 }
 
 /// A lossless view of some stored controls, every one a number.
@@ -1903,7 +1903,7 @@ fn matching(&self, preset: &str, values: &Controls, image: &ImageContext) -> Opt
     })
 }
 
-/// The options a row declaring `listed` lists on this photo after its own, in its order,
+/// The options a row declaring `listed` lists on this photo beside its own, in its order,
 /// each with its id and label, while the tool's controls hold `values`. Provided: none.
 fn listed(&self, _preset: &str, _values: &Controls, _image: &ImageContext) -> Vec<Listed> { Vec::new() }
 
@@ -1948,7 +1948,7 @@ pub struct PresetState {
     pub preset: &'static str,
     pub matching: Option<String>,        // own or listed; None: Custom
     pub available: Vec<&'static str>,    // the row's own options this photo can have
-    pub listed: Vec<Listed>,             // the options this photo lists after the row's own, in its order, with their labels (decision 27)
+    pub listed: Vec<Listed>,             // the options this photo lists beside the row's own, in its order, with their labels (decision 27)
     pub heading: Option<String>,         // the words over them in the row's list (`ProcessingTool::listed_heading`)
     pub custom: Option<Vec<(String, f32)>>, // a row that says its own Custom: its words' arguments while no option matches
 }
@@ -1994,14 +1994,14 @@ In `apertrust-tools`, `apertrust-engine::edit` and `session`.
 - **Reported.** `ToolState::presets` reports each row's `matching`, `listed` and `available`, computed from the values the state reports. A tool whose `preset`, `matching` or `listed` panics reads Custom with no option available and none listed, and a warning in the pipe domain, shown with no `-d`, says so once for the photo.
 - **Tested.** `testing::Sample` has a preset row, `look`, over brightness, grain and size: the defaults, coarse grain, and an option only a photo that records an exposure bias can have, then the options it lists on a photo with an ISO ([A photo's options](#a-photos-options)). The session's tests drive it. `crates/tools/tests/builtin.rs` holds every built-in tool's preset rows to the Tests above on its image contexts: on each colour raw some option of every row is available, and every option available writes some of its row's controls and no other, each value within range, `matching` giving it back, or an option with the same values.
 - **The first built-in preset row** is White balance's Light, its `light` control in no row of its own, which `ProcessingDefinition::check` allows for a control a placed preset row writes.
-- **The row in the panel** ([gui.md](gui.md), Tool panels from definitions): a `Choice` showing the matching option or Custom (`preset-custom` in `ui.ftl`), its own options, then the listed ones, the options the photo cannot have disabled, a choice sending `ApplyPreset`.
+- **The row in the panel** ([gui.md](gui.md), Tool panels from definitions): a `Choice` showing the matching option or Custom (`preset-custom` in `ui.ftl`), its own options with the listed ones after them, or before the one `PresetLayout::listed_before` names, the options the photo cannot have disabled, a choice sending `ApplyPreset`.
 - **Still to come:** `--preset` with White balance.
 
 ### A photo's options
 
-Decision 27. A preset row may list options per photo after its own, as darktable's denoise (profiled) lists its automatic entry and the camera's noise profiles (`reload_defaults`), and its white balance the camera's presets after its own (`_generate_preset_combo`). Built, White balance's camera presets using it; Denoise (profiled) is to come.
+Decision 27. A preset row may list options per photo after its own, as darktable's denoise (profiled) lists its automatic entry and the camera's noise profiles (`reload_defaults`), and its white balance the camera's presets (`_generate_preset_combo`), which Light lists before Custom (`PresetLayout::listed_before`). Built, White balance's camera presets using it; Denoise (profiled) is to come.
 
-- **In the definition:** `PresetRow::listed: bool`: the photo lists options after the row's own, from `ProcessingTool::listed`. `ProcessingDefinition::check` refuses a preset row with neither options of its own nor `listed` (`DefinitionError::PresetOptions`). A control a preset row writes may have no row of its own, as Denoise's `profile_a` and `profile_b`, which darktable shows only through its list; `check` allows it for a control a placed preset row names.
+- **In the definition:** `PresetRow::listed: bool`: the photo lists options beside the row's own, from `ProcessingTool::listed`, after them or before the one `PresetLayout::listed_before` names. `ProcessingDefinition::check` refuses a preset row with neither options of its own nor `listed` (`DefinitionError::PresetOptions`). A control a preset row writes may have no row of its own, as Denoise's `profile_a` and `profile_b`, which darktable shows only through its list; `check` allows it for a control a placed preset row names.
 - **In `ProcessingTool`:** `listed(preset, values, image) -> Vec<Listed>`, pure as `matching` is, reading the photo and the tool's values: a label may follow a control, as darktable relabels its automatic entry when Compensate highlight preservation changes (`gui_changed`), but the entries' ids must not depend on the values. None by default.
   - `Listed { id: String, label: ListedLabel }`.
   - `ListedLabel::Text(String)`: shown as given and never translated, as darktable shows a profile's name from its data.
@@ -2010,7 +2010,7 @@ Decision 27. A preset row may list options per photo after its own, as darktable
 - **`preset` and `matching`.** `preset(preset, option, image)` takes a listed id as it takes an option of the row's own, and `matching` gives `Option<String>`, which may be a listed id. An option, listed or the row's own, may write only some of the row's controls, the others keeping their values, as darktable's `_preset_tune_callback` changes only the preset's name where a preset has no untuned entry to reach; the provided `matching` compares only the controls an option writes, and an option that writes none matches nothing.
 - **Commands:** `ApplyPreset { option }` with a listed id applies it as one change and one history step. An id the photo does not list is refused with `EditError::NotListed`, naming the row, the error a choice's option the photo does not list takes (decision 30). `check::range_problems` checks each listed option's writes as it checks the row's own.
 - **Events:** `PresetState::listed: Vec<Listed>`, computed as the photo opens and again after every change, as `matching` is, and guarded with it: a panic lists nothing and reads Custom, with one warning for the photo. `PresetState::matching` is an `Option<String>`.
-- **The panel:** a preset row draws its own options, then the listed entries, disabled where the photo cannot be edited. A Text label is drawn as given; a Message label is the tool's message with its arguments, in the client's number format. Where the values match no option, it shows Custom, as preset rows already do; darktable's list shows no entry then, and each tool's page notes it as decision 31's convention for preset rows.
+- **The panel:** a preset row draws its own options with the listed entries after them, or before the one `PresetLayout::listed_before` names, disabled where the photo cannot be edited. A Text label is drawn as given; a Message label is the tool's message with its arguments, in the client's number format. Where the values match no option, it shows Custom, as preset rows already do; darktable's list shows no entry then, and each tool's page notes it as decision 31's convention for preset rows.
 - **The app's pending display** calls `listed` and `matching`, through it `preset`, on the values shown, with the image context `Photo` carries (`Pending::show`), guarded as the session's are.
 - **Tests,** with `testing::Sample`'s `look` row: an automatic entry whose Message label follows the ISO of the image context the tests set and the brightness control, and two profiles' Text labels; `ApplyPreset` of a listed option as one step, writing some of the row's controls, and its refusal; `PresetState` as the photo opens and after a change of the control a label follows; a panicking `listed` (`session/tests/listed.rs`); the panel's entries, labels, choice and Custom (`tool_panel/processing/tests.rs`); the pending display (`mirror/pending/tests.rs`).
 

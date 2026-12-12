@@ -204,7 +204,7 @@ Decision 27, after the move from darktable's master. Built: the first view, Ligh
 7. a separator;
 8. Calibration reference.
 
-In the session that made it, a pick reads "Picked area" and an Auto "Auto". Once history is read again, both read Custom, as darktable relabels `picked_area`.
+In the session that made it, a pick reads "Pick an area…" and an Auto "Auto". Once history is read again, both read Custom, as darktable relabels `picked_area`.
 
 **Auto** is darktable's "from image area" over its default box, 2 % to 98 % of the frame: one pick, then the picker turns off. It is one history step of source Auto, through the action `tool-white_balance-auto` (`tool-white_balance-auto` from decision 136's rename), the processing unchanged. Its tooltip names its limit: it averages the photo to grey, so a sunset loses its glow.
 
