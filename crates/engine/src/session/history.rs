@@ -227,6 +227,9 @@ pub(super) enum Target {
     /// A tool's on state, turned on or off by `Enable` (decision 115): it merges whatever
     /// the times, and a merged step that ends where it began is dropped.
     Enable { tool: String },
+    /// A tool's Adjust photo mode, its scrolls' writes (decision 139), so a run of them
+    /// merges whatever controls each writes, as a slider nudged by the wheel does.
+    PhotoMode { tool: String, mode: String },
 }
 
 /// The changes not yet a step.
@@ -2154,8 +2157,10 @@ impl Engine {
             command,
             Command::ApplyStyle { .. } | Command::ApplyEdit { .. }
         );
+        // A scroll of an Adjust photo mode writes the photo mode, whatever its commands.
+        let scrolled = self.photo_modes.scrolling();
         let writes = (in_step(&command) || (is_step && !styled))
-            .then(|| (target(&command), wrote(&command)));
+            .then(|| (scrolled.or_else(|| target(&command)), wrote(&command)));
         let retry = matches!(command, Command::RetrySave);
         let resets = resets(&command);
         let before = self.open.as_ref().map(|open| open.edit.clone());

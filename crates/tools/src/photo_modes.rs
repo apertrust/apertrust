@@ -52,6 +52,18 @@ pub enum PhotoGesture {
         #[serde(default, deserialize_with = "apertrust_base::wire::finite")]
         border: [f32; 2],
     },
+    /// A scroll for a reading Adjust photo mode that takes it ([`AdjustDef::scroll`],
+    /// decision 139): `steps` notches, positive raising, each of `size`, at the pointer
+    /// `at`, which moves the pointer's place there too, or with `None` at the fixed place.
+    /// The wheel's or the trackpad's notches over the photo, or ↑ ↓ on the fixed place's
+    /// mark. Each is one completed change, whatever its `done`.
+    Scroll {
+        #[serde(default, deserialize_with = "apertrust_base::wire::finite")]
+        at: Option<[f32; 2]>,
+        steps: i32,
+        #[serde(default)]
+        size: StepSize,
+    },
 }
 
 /// How far one notch of a scroll on the photo moves, as the client's modifiers say (decision
@@ -157,14 +169,19 @@ pub use apertrust_color::perspective::LEAST_LINE;
 
 impl AdjustDef {
     /// Whether it takes `gesture`, as its declaration lists the gestures of each press: a
-    /// drag where the press's list holds [`Gesture::Area`] or [`Gesture::Shape`]. A mode
-    /// that reads ([`Self::reads`]) takes no drag: its presses are its places, which a
-    /// client sends as the pickers' `Point` and `Area` (decision 139).
+    /// drag where the press's list holds [`Gesture::Area`] or [`Gesture::Shape`], and a
+    /// scroll where it takes the scroll ([`Self::scroll`]). A mode that reads
+    /// ([`Self::reads`]) takes no drag: its presses are its places, which a client sends as
+    /// the pickers' `Point` and `Area` (decision 139).
     pub fn takes(&self, gesture: &PhotoGesture) -> bool {
-        let PhotoGesture::Drag { secondary, .. } = gesture;
-        self.reads.is_none()
-            && (self.listed(*secondary).iter())
-                .any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
+        match gesture {
+            PhotoGesture::Drag { secondary, .. } => {
+                self.reads.is_none()
+                    && (self.listed(*secondary).iter())
+                        .any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
+            }
+            PhotoGesture::Scroll { .. } => self.scroll,
+        }
     }
 
     /// Whether a drag of the press, the secondary one where `secondary` says, draws a

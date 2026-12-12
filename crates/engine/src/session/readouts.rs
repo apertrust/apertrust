@@ -76,10 +76,11 @@ struct Readout {
     sent: Option<Option<ReadoutValue>>,
 }
 
-/// A count on its way back: the frame it was counted for, and for the reading photo
-/// mode's, the boxes in its operation's input it was counted at.
+/// A count on its way back: the frame it was counted for, the key it was counted at, and
+/// for the reading photo mode's, the boxes in its operation's input it was counted at.
 struct Counted {
     through: u64,
+    key: u64,
     boxes: [ReadoutPlace; 2],
 }
 
@@ -100,10 +101,13 @@ struct ModeAsk {
 }
 
 /// A reading Adjust photo mode's newest reading (decision 139): the boxes in its
-/// operation's input it was counted at, what it read at each, and every command the session had applied as it counted it.
+/// operation's input it was counted at, what it read at each, every command the session had
+/// applied as it counted it, and the key it was counted at, which tells whether it is
+/// current ([`Readouts::mode_current`]).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ModeRead {
     pub(super) through: u64,
+    pub(super) key: u64,
     pub(super) boxes: [ReadoutPlace; 2],
     pub(super) stats: [Option<PlaceStats>; 2],
 }
@@ -250,6 +254,20 @@ impl Readouts {
             mode.places[index] == Some(place)
                 && (mode.read.as_ref()).is_some_and(|read| read.boxes[index] == mode.boxes[index])
         })
+    }
+
+    /// The reading photo mode's newest reading of `operation`'s `readout` where it is
+    /// current: counted at the key `pipeline` plans it at now, as [`Self::current`] is for a
+    /// client's (decision 139). A place moved since is not asked yet, so its caller checks
+    /// the place too ([`Self::read_at`]).
+    pub(super) fn mode_current(
+        &self,
+        operation: &str,
+        readout: &str,
+        pipeline: &Pipeline,
+    ) -> Option<&ModeRead> {
+        let read = self.mode_read(operation, readout)?;
+        (pipeline.readout_key(operation, readout) == Some(read.key)).then_some(read)
     }
 
     /// The value of `tool`'s readout `declared` where its reading is current: of its
@@ -419,10 +437,12 @@ impl Engine {
                 let tag = match mode {
                     Some(boxes) => Counted {
                         through: applied,
+                        key: counted.key,
                         boxes,
                     },
                     None => Counted {
                         through,
+                        key: counted.key,
                         boxes: [ReadoutPlace::Missed; 2],
                     },
                 };
@@ -475,6 +495,7 @@ impl Engine {
                 };
                 mode.read = Some(ModeRead {
                     through: counted.through,
+                    key: counted.key,
                     boxes: counted.boxes,
                     stats: [at(0), at(1)],
                 });

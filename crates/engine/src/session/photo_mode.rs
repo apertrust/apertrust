@@ -28,7 +28,8 @@
 //! while it is over the photo and one a click or a drag fixes, kept in the original image's
 //! coordinates as a picker's region, the fixed one dropped as another photo opens. The
 //! session asks its tool's readout there itself (`session/readouts.rs`), and its readings
-//! ride in the fact ([`ModeReading`]).
+//! ride in the fact ([`ModeReading`]). A scroll there writes through its tool from the
+//! reading at its place, waiting for that reading where it is not current (`scroll`).
 
 use std::borrow::Cow;
 use std::time::Instant;
@@ -37,6 +38,7 @@ use apertrust_plugin::{Geometry, ImageContext, PhotoModeView};
 use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stage};
 use apertrust_tools::{AdjustDef, Controls};
 
+use super::history::Target;
 use super::pickers::{PickerEffect, spanned};
 use super::tool_view::ViewOn;
 use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource, values};
@@ -65,6 +67,11 @@ pub(super) struct PhotoModes {
     /// drag fixed; none while no such mode is on.
     pointer: Option<Place>,
     fixed: Option<Place>,
+    /// A reading Adjust photo mode's scroll waiting for its place's reading (decision 139).
+    scroll: Option<scroll::Waiting>,
+    /// The target of the `Step` applied now where it is a scroll's writes: its photo mode,
+    /// which a run of scrolls merges by (`docs/history.md`, Merging consecutive changes).
+    scrolling: Option<Target>,
 }
 
 impl PhotoModes {
@@ -80,6 +87,12 @@ impl PhotoModes {
     /// original image's coordinates (decision 139).
     pub(super) fn places(&self) -> [Option<Place>; 2] {
         [self.pointer, self.fixed]
+    }
+
+    /// The photo mode a scroll's writes applied now have as their target, which a run of
+    /// scrolls merges by, whatever controls each writes; none for any other change.
+    pub(super) fn scrolling(&self) -> Option<Target> {
+        self.scrolling.clone()
     }
 }
 
@@ -178,6 +191,7 @@ impl Engine {
             }
             Some(_) | None => None,
         };
+        self.photo_modes.drop_moved_scroll();
         Ok(PickerEffect::default())
     }
 
@@ -187,6 +201,7 @@ impl Engine {
     /// ([`SessionError::NotLive`]). View state, as [`Self::pointer_at`].
     fn fix(&mut self, region: Region) -> Result<PickerEffect, SessionError> {
         self.photo_modes.fixed = Some(Place::of(region, &self.geometries()?));
+        self.photo_modes.drop_moved_scroll();
         Ok(PickerEffect::default())
     }
 
@@ -195,6 +210,7 @@ impl Engine {
     /// `Pointer` (decision 139).
     pub(super) fn forget_places(&mut self) {
         (self.photo_modes.pointer, self.photo_modes.fixed) = (None, None);
+        self.photo_modes.scroll = None;
     }
 
     /// What the reading Adjust photo mode on read of `operation`'s `readout` at its places
@@ -232,8 +248,10 @@ impl Engine {
     /// a gesture its release completes, one history step, which merges with the change
     /// before it as any control's change does. Its keys are those its first step was sent
     /// with, the press's, whatever its later steps carry. A release that writes nothing completes the
-    /// steps before it. Refused with no photo mode on that takes it, before the photo is live, on
-    /// a photo open for viewing only and while `Hide` hides a tool, as a picker's `On` is.
+    /// steps before it. A scroll is a reading mode's, worked from its place's reading
+    /// ([`Self::scroll`]). Refused with no photo mode on that takes it, before the photo is
+    /// live, on a photo open for viewing only and while `Hide` hides a tool, as a picker's
+    /// `On` is.
     pub(super) fn photo_mode_gesture(
         &mut self,
         gesture: PhotoGesture,
@@ -243,25 +261,26 @@ impl Engine {
         let (id, adjust) = (self.photo_modes.adjust)
             .filter(|(_, adjust)| adjust.takes(&gesture))
             .ok_or(SessionError::NoGesture)?;
-        if !self.live() {
-            return Err(SessionError::NotLive);
-        }
+        self.gesture_allowed()?;
+        let (press, to, secondary, keys, border) = match gesture {
+            PhotoGesture::Drag {
+                from,
+                to,
+                secondary,
+                keys,
+                border,
+            } => (from, to, secondary, keys, border),
+            PhotoGesture::Scroll {
+                at: point,
+                steps,
+                size,
+            } => {
+                return self.scroll(id, adjust, point, (steps, size), at);
+            }
+        };
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
-        if let Some(view_only) = &open.view_only {
-            return Err(SessionError::ViewOnly(view_only.clone()));
-        }
-        if !open.hidden.is_empty() {
-            return Err(SessionError::Hidden);
-        }
         let tool = edit::tool(&self.tools, id)?;
         let around = self.around(adjust.operation)?;
-        let PhotoGesture::Drag {
-            from: press,
-            to,
-            secondary,
-            keys,
-            border,
-        } = gesture;
         // A step from the same press goes on with the drag, its press where it was mapped as
         // it began, before its steps moved the geometry, with the keys held then; any other
         // begins one, from the tool's values, or what it shows while it is off.
@@ -307,18 +326,7 @@ impl Engine {
                 under_way: mapped,
             });
         }
-        let commands: Vec<_> = (writes.iter().flat_map(Controls::iter))
-            .filter(|(_, value)| match value {
-                apertrust_tools::ControlValue::Number(number) => number.is_finite(),
-                _ => true,
-            })
-            .map(|(control, value)| Command::SetControl {
-                tool: id.to_owned(),
-                control: control.to_owned(),
-                value: value.clone(),
-                done,
-            })
-            .collect();
+        let commands = set_controls(id, writes.as_ref(), done);
         if commands.is_empty() {
             // The release of a drag whose steps wrote completes them as one step.
             if done && gesture_on {
@@ -339,6 +347,23 @@ impl Engine {
         let applied = self.apply_edit(step, at);
         self.photo_modes.writing = false;
         applied
+    }
+
+    /// Whether the open photo takes a gesture of its Adjust photo mode, as a picker's `On`
+    /// is refused: not before it is live, on a photo open for viewing only, nor while
+    /// `Hide` hides a tool.
+    fn gesture_allowed(&self) -> Result<(), SessionError> {
+        if !self.live() {
+            return Err(SessionError::NotLive);
+        }
+        let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
+        if let Some(view_only) = &open.view_only {
+            return Err(SessionError::ViewOnly(view_only.clone()));
+        }
+        if !open.hidden.is_empty() {
+            return Err(SessionError::Hidden);
+        }
+        Ok(())
     }
 
     /// The live frame's geometries around `operation`, a photo mode's, as the shown edit
@@ -526,6 +551,23 @@ impl Engine {
     }
 }
 
+/// What a tool's gesture `writes` of the tool `id`, as `SetControl`s, `done` or not: a
+/// number it gives that is not finite left out.
+fn set_controls(id: &str, writes: Option<&Controls>, done: bool) -> Vec<Command> {
+    (writes.into_iter().flat_map(Controls::iter))
+        .filter(|(_, value)| match value {
+            apertrust_tools::ControlValue::Number(number) => number.is_finite(),
+            _ => true,
+        })
+        .map(|(control, value)| Command::SetControl {
+            tool: id.to_owned(),
+            control: control.to_owned(),
+            value: value.clone(),
+            done,
+        })
+        .collect()
+}
+
 /// The live frame's geometries around a photo mode's operation: what maps a point between
 /// the photo as the viewport shows it and the operation's input and output, each map at
 /// full resolution, as darktable's `dt_dev_distort_transform_plus` composes them from the
@@ -633,3 +675,5 @@ pub(super) fn live<'a>(
         ..image.clone()
     })
 }
+
+mod scroll;
