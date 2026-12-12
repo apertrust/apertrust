@@ -53,13 +53,13 @@ Colour balance's page is the wireframe's board for Colour balance, three tabs, M
 
 `Widget::ColourWheels`, one custom row naming the twelve wheel controls, the identity view of decision 31, as the tone equalizer's graph is.
 
-- **The point** inside the hue ring sets hue and chroma: its angle the Hue, its distance from the centre the Chroma. It is ⊙ at neutral, an open circle once moved.
+- **The point** inside the hue ring sets hue and chroma: its angle the Hue, its distance from the centre the Chroma. It is ⊙ at neutral, an open circle once moved; a small dot in `text_secondary` always marks the wheel's centre, so the starting point shows whatever the point holds.
 - **The arc at the wheel's left** sets Chroma alone, tinted with the wheel's hue and white at none; **the arc at its right** sets Luminance, light at the top, 0 at its middle. Each arc has a radial tick at its value.
 - **A drag** of the point sends `SetControl` on the wheel's Hue and Chroma, a drag of an arc on its Chroma or its Luminance; the release ends the gesture, one `Step { source: You }`, so a drag is one history step, as the band graph's is.
 - **Selection:** a click or a drag on a wheel selects it, and the page shows that wheel's plain group alone under the wheels, its name underlined on the wheel. One wheel is selected at a time; the selection is the app's view state, never a history step.
 - **The hue pickers** stay on the Hue rows, in both views, each with its picker cursor ([The pickers](#the-pickers)).
 
-The board's sizes, in a frame 296 by 264 that the row's width scales: each wheel's hue ring 38 from its centre, the point reaching 30 at the Chroma track's end; the arcs at 47, Chroma's from 235° at none to 125° at its most, Luminance's from −55° to 55°; the hues turned 15° counter-clockwise from the right. Shadows is selected at first.
+The board's sizes, in a frame 296 by 264 that the row's width scales: each wheel's hue ring 38 from its centre, the ring a smooth gradient as thick as a slider's track (4 points, scaled), the point reaching 30 at the Chroma track's end; the arcs at 47, Chroma's from 235° at none to 125° at its most, Luminance's from −55° to 55°; the hues turned 15° counter-clockwise from the right. Shadows is selected at first.
 
 ### Fit white point
 

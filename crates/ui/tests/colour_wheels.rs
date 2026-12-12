@@ -295,3 +295,50 @@ fn the_wheels_as_the_board_draws_them() {
     let mut harness = board();
     harness.snapshot("colour-wheels");
 }
+
+/// Each wheel's ring is one mesh of the theme's slider-track width, its colour changing a
+/// few levels at most from one vertex to the next, so no step shows; and a dot marks each
+/// wheel's centre, on a wheel at no chroma and on one moved alike.
+#[test]
+fn the_ring_is_a_smooth_track_thick_mesh_and_a_dot_marks_each_centre() {
+    let harness = board();
+    let theme = Theme::builtin(Builtin::Dark);
+    let shapes = &harness.output().shapes;
+    let rings: Vec<_> = shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Mesh(mesh) if mesh.vertices.len() > 100 => Some(mesh.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rings.len(), 4);
+    for ring in &rings {
+        for pair in ring.vertices.chunks(2) {
+            let width = (pair[0].pos - pair[1].pos).length();
+            assert!((width - theme.shape.track).abs() < 1e-3, "{width}");
+        }
+        for (a, b) in ring.vertices.iter().zip(ring.vertices.iter().skip(2)) {
+            let (a_rgb, b_rgb) = (a.color.to_array(), b.color.to_array());
+            let step = (a_rgb.iter().zip(b_rgb)).map(|(&x, y)| x.abs_diff(y)).max();
+            let step = step.unwrap_or(0);
+            assert!(step <= 12, "{:?} to {:?}", a.color, b.color);
+        }
+    }
+    let dots = |k: usize| {
+        let centre = frame(&harness).min + vec2(CENTRES[k].0, CENTRES[k].1);
+        shapes
+            .iter()
+            .filter(|clipped| match &clipped.shape {
+                egui::Shape::Circle(circle) => {
+                    circle.center == centre
+                        && circle.fill == theme.colors.text_secondary
+                        && circle.radius == 1.5
+                }
+                _ => false,
+            })
+            .count()
+    };
+    for k in 0..4 {
+        assert_eq!(dots(k), 1, "wheel {k}");
+    }
+}

@@ -19,11 +19,12 @@
 //! scaled to the width the row has.
 //!
 //! - **A wheel:** its name over it, underlined in the accent while it is selected; its hue
-//!   ring, each hue in the colour the caller gives; inside it the point, its angle the hue
-//!   and its distance from the centre the chroma, ⊙ at no chroma and an open circle once
-//!   moved; the arc at its left its chroma alone, from none at its foot to the most at its
-//!   top, and the arc at its right its luminance, darkest at its foot, 0 at its middle,
-//!   each in the colours the caller gives and with a radial tick at its value.
+//!   ring, a smooth gradient through the colours the caller gives, as thick as a slider's
+//!   track; inside it the point, its angle the hue and its distance from the centre the
+//!   chroma, ⊙ at no chroma and an open circle once moved, a small dot always marking the
+//!   centre under it; the arc at its left its chroma alone, from none at its foot to the
+//!   most at its top, and the arc at its right its luminance, darkest at its foot, 0 at its
+//!   middle, each in the colours the caller gives and with a radial tick at its value.
 //! - **Pointer:** a press on a wheel selects it. A drag of the point, from anywhere inside
 //!   the ring, moves it with the pointer, setting hue and chroma; a drag of an arc moves its
 //!   value with the pointer's height, the arc's own height its whole span. A press moves
@@ -39,8 +40,8 @@
 //! wheel, and the colours.
 
 use egui::{
-    Color32, FontFamily, FontId, Painter, Pos2, Rect, Role, Sense, Shape, Stroke, Ui, UiBuilder,
-    Vec2, WidgetInfo, pos2, vec2,
+    Color32, FontFamily, FontId, Mesh, Painter, Pos2, Rect, Role, Sense, Shape, Stroke, Ui,
+    UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::focus_ring;
@@ -67,15 +68,17 @@ const CHROMA_ARC: (f32, f32) = (235.0, 125.0);
 const LUMINANCE_ARC: (f32, f32) = (-55.0, 55.0);
 /// How far the hues are turned counter-clockwise from the right: where 0° lies.
 const TURN: f32 = 15.0;
-/// The ring's and the arcs' width, and how many pieces each is drawn in.
+/// The arcs' width, and how many pieces each is drawn in; the ring is a slider track thick
+/// (`shape.track`), drawn as a mesh of `RING_STEPS` degrees a step.
 const LINE: f32 = 3.0;
-const RING_PIECES: usize = 36;
 const ARC_PIECES: usize = 12;
+const RING_STEPS: f32 = 3.0;
 /// A tick's half length across its arc, its width and its dark edge's.
 const TICK: f32 = 5.0;
 const TICK_WIDTH: f32 = 2.0;
 const TICK_EDGE: f32 = 4.5;
-/// The point: a circle, its line, and the dot at its centre at no chroma.
+/// The point: a circle, its line, and the dot at its centre at no chroma; the dot always at
+/// the wheel's centre, under the point.
 const POINT: f32 = 4.5;
 const POINT_LINE: f32 = 1.5;
 const DOT: f32 = 1.5;
@@ -454,16 +457,33 @@ impl Drawn<'_> {
         }
     }
 
-    /// The hue ring, each piece in its hue's colour; plain without colours.
+    /// The hue ring, a slider track thick: a mesh whose vertices carry each hue's colour, so
+    /// it blends smoothly between them; plain without colours.
     fn ring(&self, colours: &[Color32]) {
-        let piece = 360.0 / RING_PIECES as f32;
-        for i in 0..RING_PIECES {
-            let from = i as f32 * piece;
-            let hue = from + piece / 2.0 - TURN;
-            let colour = ring_colour(colours, hue).unwrap_or(self.theme.colors.divider);
-            // A hair past the next piece's start, so no seam shows between them.
-            self.arc(RING, (from, from + piece + 0.6), colour);
+        let width = self.theme.shape.track * self.scale;
+        if colours.is_empty() {
+            let stroke = Stroke::new(width, (self.fade)(self.theme.colors.divider));
+            self.painter
+                .circle_stroke(self.centre, RING * self.scale, stroke);
+            return;
         }
+        let steps = (360.0 / RING_STEPS).round() as u32;
+        let mut mesh = Mesh::default();
+        for step in 0..=steps {
+            let degrees = 360.0 * step as f32 / steps as f32;
+            let colour = ring_colour(colours, degrees - TURN).unwrap_or(Color32::TRANSPARENT);
+            let colour = (self.fade)(colour);
+            let out = self.at(RING, degrees);
+            let along = (out - self.centre).normalized() * (width / 2.0);
+            mesh.colored_vertex(out + along, colour);
+            mesh.colored_vertex(out - along, colour);
+            if step > 0 {
+                let n = mesh.vertices.len() as u32;
+                mesh.add_triangle(n - 4, n - 3, n - 2);
+                mesh.add_triangle(n - 3, n - 1, n - 2);
+            }
+        }
+        self.painter.add(mesh);
     }
 
     /// An arc over `span` in `stops`' colours along it, its ends round.
@@ -509,6 +529,10 @@ impl Drawn<'_> {
         let lerp = |(a, b): (f32, f32), t: f32| a + (b - a) * t;
         self.tick(lerp(CHROMA_ARC, chroma));
         self.tick(lerp(LUMINANCE_ARC, (luminance + 1.0) / 2.0));
+        // The centre, where there is no chroma, marked whatever the point holds.
+        let muted = (self.fade)(self.theme.colors.text_secondary);
+        self.painter
+            .circle_filled(self.centre, DOT * self.scale, muted);
         let point = self.at(chroma * REACH, hue + TURN);
         let colour = (self.fade)(self.theme.colors.text_strong);
         self.painter.circle_stroke(
