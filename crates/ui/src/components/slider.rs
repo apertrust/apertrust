@@ -1006,47 +1006,15 @@ impl<'a> SliderRow<'a> {
             }
 
             let line = places.line;
-            match &self.track {
-                Track::Plain => {
-                    painter.rect_filled(line, t.shape.track / 2.0, fade(t.colors.slider_track));
-                }
-                Track::Gradient(stops) => {
-                    painter.add(gradient(line, stops, self.enabled));
-                }
-            }
-            if self.fill {
-                // From 0's place on a linear track, darktable's origin, to the value's on the
-                // curve (`_draw_baseline`).
-                let (origin, value) = fill_ends(low, high, shown);
-                let value = self.curve.set(value);
-                // From the track's very end where 0 is held there, rounded as the track is:
-                // the marker's travel stops short of the end, which would leave it unfilled.
-                let r = (t.shape.track / 2.0).round() as u8;
-                let (a, corners) = if origin == 0.0 {
-                    let corners = CornerRadius {
-                        nw: r,
-                        sw: r,
-                        ..CornerRadius::ZERO
-                    };
-                    (line.left(), corners)
-                } else if origin == 1.0 {
-                    let corners = CornerRadius {
-                        ne: r,
-                        se: r,
-                        ..CornerRadius::ZERO
-                    };
-                    (line.right(), corners)
-                } else {
-                    (x_at(travel, origin), CornerRadius::ZERO)
-                };
-                let b = x_at(travel, value);
-                let moved = Rect::from_x_y_ranges(a.min(b)..=a.max(b), line.y_range());
-                let colour = match self.track {
-                    Track::Plain => t.colors.slider_fill,
-                    Track::Gradient(_) => Color32::from_white_alpha(166),
-                };
-                painter.rect_filled(moved, corners, fade(colour));
-            }
+            let shape = Line {
+                line,
+                travel,
+                track: &self.track,
+                fill: self.fill,
+                curve: self.curve,
+                enabled: self.enabled,
+            };
+            paint_line(painter, &t, &shape, (low, high), shown, fade);
             if let Some(before) = self.before_match {
                 let tick =
                     Rect::from_center_size(pos2(x_of(before), line.center().y), vec2(2.0, 14.0));
@@ -1328,6 +1296,79 @@ fn written(
             tr.text_with(unit, Some(&args))
         }
         None => number,
+    }
+}
+
+/// How a track is drawn: its line, the marker's travel along it, its look, and whether it
+/// fills.
+pub(crate) struct Line<'a> {
+    /// The track as drawn, `shape.track` thick.
+    pub line: Rect,
+    /// Where the marker's centre runs along it.
+    pub travel: Rangef,
+    pub track: &'a Track,
+    pub fill: bool,
+    pub curve: SliderCurve,
+    pub enabled: bool,
+}
+
+/// Draws the track `shape` of a span `(low, high)` with its fill up to `shown`, as the
+/// row and the slider popup draw it; `fade` dims it on a disabled row.
+pub(crate) fn paint_line(
+    painter: &egui::Painter,
+    t: &Theme,
+    shape: &Line<'_>,
+    (low, high): (f64, f64),
+    shown: f64,
+    fade: impl Fn(Color32) -> Color32,
+) {
+    let Line {
+        line,
+        travel,
+        track,
+        curve,
+        ..
+    } = *shape;
+    match track {
+        Track::Plain => {
+            painter.rect_filled(line, t.shape.track / 2.0, fade(t.colors.slider_track));
+        }
+        Track::Gradient(stops) => {
+            painter.add(gradient(line, stops, shape.enabled));
+        }
+    }
+    if shape.fill {
+        // From 0's place on a linear track, darktable's origin, to the value's on the
+        // curve (`_draw_baseline`).
+        let (origin, value) = fill_ends(low, high, shown);
+        let value = curve.set(value);
+        // From the track's very end where 0 is held there, rounded as the track is:
+        // the marker's travel stops short of the end, which would leave it unfilled.
+        let r = (t.shape.track / 2.0).round() as u8;
+        let (a, corners) = if origin == 0.0 {
+            let corners = CornerRadius {
+                nw: r,
+                sw: r,
+                ..CornerRadius::ZERO
+            };
+            (line.left(), corners)
+        } else if origin == 1.0 {
+            let corners = CornerRadius {
+                ne: r,
+                se: r,
+                ..CornerRadius::ZERO
+            };
+            (line.right(), corners)
+        } else {
+            (x_at(travel, origin), CornerRadius::ZERO)
+        };
+        let b = x_at(travel, value);
+        let moved = Rect::from_x_y_ranges(a.min(b)..=a.max(b), line.y_range());
+        let colour = match track {
+            Track::Plain => t.colors.slider_fill,
+            Track::Gradient(_) => Color32::from_white_alpha(166),
+        };
+        painter.rect_filled(moved, corners, fade(colour));
     }
 }
 
