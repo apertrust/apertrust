@@ -21,6 +21,7 @@
 //! session turns it off as the photo changes and as its tool stops rendering.
 
 use apertrust_engine::session::{Command, Values, ViewRef};
+use apertrust_plugin::Checkerboard;
 use apertrust_tools::messages;
 use apertrust_ui::Translator;
 use apertrust_ui::overlay::Overlay;
@@ -35,6 +36,7 @@ impl App {
         let view = view.map(|view| ViewRef {
             tool: tool.to_owned(),
             view: view.to_owned(),
+            checkerboard: Checkerboard::default(),
         });
         self.session.send(Command::ShowView(view));
     }

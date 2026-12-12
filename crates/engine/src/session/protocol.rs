@@ -32,7 +32,7 @@ use apertrust_export::{ExportSettings, Places};
 use apertrust_library::Rating;
 use apertrust_library::fields::FieldValue;
 use apertrust_library::ops::{LibraryCommand, LibraryEvent};
-use apertrust_plugin::{ImageContext, ReadoutValue, Value, WarpInterpolator};
+use apertrust_plugin::{Checkerboard, ImageContext, ReadoutValue, Value, WarpInterpolator};
 use apertrust_tools::check::ToolError;
 use apertrust_tools::{ControlValue, LabelValue, Listed, Mark, Range, Setting, ToolValues};
 use serde::{Deserialize, Serialize};
@@ -425,8 +425,9 @@ pub enum Command {
     /// zones. View state, as [`Command::Hide`] is, never a command on the edit: no history
     /// step, nothing written, no export, still or thumbnail changed, a gesture under way left
     /// under way; the live frame's plans alone show it, its operation showing the view in
-    /// place of its output and the operations after it left out but those that move pixels,
-    /// and while it is on a tool's colour picker measures and applies nothing, as while
+    /// place of its output and, for a view shown alone, the operations after it left out
+    /// but those that move pixels, Colour balance's ranges rendered by the rest, and while
+    /// it is on a tool's colour picker measures and applies nothing, as while
     /// `Hide` hides a tool. It ends as the photo closes or another opens, and as its tool no
     /// longer renders in the live frame: turned off, reset, or hidden by `Hide`. Reported as
     /// [`ToolState::view`]. A tool the session lacks is refused ([`EditError::UnknownTool`]),
@@ -988,6 +989,11 @@ pub struct RatingState {
 pub struct ViewRef {
     pub tool: String,
     pub view: String,
+    /// The checkerboard, from the client's theme, that a view laying the render over one
+    /// draws, as Colour balance's views of its ranges (decision 138); darktable's where a
+    /// client sends none.
+    #[serde(default)]
+    pub checkerboard: Checkerboard,
 }
 
 /// A readout a client asks for ([`Command::Readouts`]): one of a tool's

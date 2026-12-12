@@ -47,7 +47,7 @@ use apertrust_library::sidecar::{Newer, Problem, Reason, SidecarError};
 use apertrust_library::summary::{Facts, Summed};
 use apertrust_library::walk::WalkedFolder;
 use apertrust_plugin::{
-    NotPorted, ParamError, Percentile, RAW_HISTOGRAM_BINS, RawHistogram, ReadoutValue,
+    Checkerboard, NotPorted, ParamError, Percentile, RAW_HISTOGRAM_BINS, RawHistogram, ReadoutValue,
 };
 use apertrust_raw::DateTime;
 use apertrust_tools::check::ToolError;
@@ -285,6 +285,7 @@ pub(super) fn every_command() -> Vec<Command> {
         Command::ShowView(Some(ViewRef {
             tool: "tone_equalizer".to_owned(),
             view: "zones".to_owned(),
+            checkerboard: Checkerboard::default(),
         })),
         Command::ShowView(None),
         Command::RetrySave,

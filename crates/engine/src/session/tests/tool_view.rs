@@ -18,6 +18,7 @@
 //! and reported, view state with no step of history, refused while its tool is off, and
 //! ended as its tool stops rendering and as another photo opens.
 
+use apertrust_plugin::Checkerboard;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 
 use super::*;
@@ -31,6 +32,7 @@ fn show(view: Option<&str>) -> Command {
     Command::ShowView(view.map(|view| ViewRef {
         tool: TOOL.to_owned(),
         view: view.to_owned(),
+        checkerboard: Checkerboard::default(),
     }))
 }
 

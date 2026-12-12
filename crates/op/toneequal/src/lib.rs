@@ -32,7 +32,7 @@ mod setup;
 
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value,
+    ParamValues, Provenance, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value, ViewDef,
 };
 pub use setup::*;
 
@@ -64,8 +64,11 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while a tool sets one of its parameters (decision 28).
     default_enabled: false,
     photo_mode_views: &[],
-    // Its mask in grey, Show zones (decision 107).
-    views: &[ZONES],
+    // Its mask in grey, Show zones, shown alone (decision 107).
+    views: &[ViewDef {
+        id: ZONES,
+        alone: true,
+    }],
     // Its mask's histogram, for the tool's graph and Zones strip (decision 19).
     readouts: &[MASK_HISTOGRAM],
     provenance: Some(Provenance {

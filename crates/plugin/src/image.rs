@@ -268,10 +268,11 @@ pub struct ImageContext {
     /// The View on (decision 107): the operation that shows it and its word, set by the
     /// session in the viewport's plans alone, as [`Self::photo_mode`] is. The operation
     /// reads it through [`ImageContext::view_of`] and shows the view in place of its
-    /// output, as the tone equalizer its zones under `zones`, and the planner leaves out
-    /// every operation after it but those that move pixels, as darktable's pass-through
-    /// display skips every module after the one shown but those that distort
-    /// (`pixelpipe_hb.c`, `dt_pipe_mask_display`). `None` with no View on.
+    /// output, as the tone equalizer its zones under `zones`; for a view shown alone
+    /// ([`ViewDef::alone`](crate::ViewDef::alone)) the planner leaves out every operation
+    /// after it but those that move pixels, as darktable's pass-through display skips every
+    /// module after the one shown but those that distort (`pixelpipe_hb.c`,
+    /// `dt_pipe_mask_display`). `None` with no View on.
     #[serde(default)]
     pub view: Option<OperationView>,
     /// For a tool's pure functions alone, a tool that reads it
@@ -441,6 +442,37 @@ pub struct OperationView {
     pub operation: String,
     /// A word of that operation's [`Manifest::views`](crate::Manifest::views).
     pub view: String,
+    /// The checkerboard a view that lays the render over one draws where what it shows
+    /// does not reach, as Colour balance's views of its ranges (decision 138); the others
+    /// read none.
+    #[serde(default)]
+    pub checkerboard: Checkerboard,
+}
+
+/// A View's checkerboard (decisions 107 and 138): darktable's mask display's two colours
+/// and its squares' side, which the app takes from its theme in place of darktable's
+/// settings (decision 107, rule 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Checkerboard {
+    /// The colour of the squares beside the first one, darktable's first colour, in sRGB.
+    pub light: [u8; 3],
+    /// The first square's colour, at the image's top-left, darktable's second, in sRGB.
+    pub dark: [u8; 3],
+    /// A square's side in the pipe's pixels, the theme's points at the screen's scale, as
+    /// darktable's `DT_PIXEL_APPLY_DPI`; at least 2, as darktable's.
+    pub size: u32,
+}
+
+impl Default for Checkerboard {
+    /// darktable's defaults (`colorbalancergb.c`, `gui_init`): white and its 0.18 grey, in
+    /// sRGB #FFFFFF and #767676, 8 pixels a square.
+    fn default() -> Self {
+        Self {
+            light: [255; 3],
+            dark: [118; 3],
+            size: 8,
+        }
+    }
 }
 
 /// darktable's warp interpolators, in its `dt_interpolation_type` order (decision 123):

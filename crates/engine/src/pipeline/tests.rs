@@ -15,9 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use apertrust_plugin::{
-    Binding, Domain, Extent, Geometry, ImageContext, Kernel, Kind, Manifest, NotPorted, Operation,
-    OperationView, Param, ParamValues, Pass, PassKind, Prepared, Schema, Scratch, Slot, Stage,
-    Strips, Value,
+    Binding, Checkerboard, Domain, Extent, Geometry, ImageContext, Kernel, Kind, Manifest,
+    NotPorted, Operation, OperationView, Param, ParamValues, Pass, PassKind, Prepared, Schema,
+    Scratch, Slot, Stage, Strips, Value,
 };
 
 use super::*;
@@ -389,12 +389,13 @@ fn operations_run_in_slot_order_and_alternate_buffers() {
     assert_eq!(plan.work, [RGBA, RGBA]);
 }
 
-/// A View shows its operation's output: the operations after it are left out but those
-/// that move pixels, as darktable's pass-through display skips every module after the one
-/// shown but those that distort (decision 107); another operation's view, or none, leaves
-/// every one.
+/// A View shown alone shows its operation's output: the operations after it are left out
+/// but those that move pixels, as darktable's pass-through display skips every module
+/// after the one shown but those that distort (decision 107); a view the rest of the pipe
+/// renders, as Colour balance's ranges, another operation's view, or none, leaves every
+/// one.
 #[test]
-fn a_view_leaves_out_the_operations_after_its_own_but_those_that_move_pixels() {
+fn a_view_shown_alone_leaves_out_the_operations_after_its_own_but_those_that_move_pixels() {
     let operation = |id| apertrust_operations::operation(id).expect("an operation");
     let mut crop = instance(operation("crop"));
     crop.params.set("cx", Value::Float(0.25));
@@ -402,6 +403,7 @@ fn a_view_leaves_out_the_operations_after_its_own_but_those_that_move_pixels() {
         instance(operation("colorout")),
         crop,
         instance(operation("toneequal")),
+        instance(operation("colorbalancergb")),
         instance(operation("exposure")),
     ];
     let image = ImageContext::full(64, 64);
@@ -413,18 +415,27 @@ fn a_view_leaves_out_the_operations_after_its_own_but_those_that_move_pixels() {
             .collect::<Vec<_>>()
     };
     // The region crop's window takes of the image first (decision 16).
-    let every = ["region", "exposure", "toneequal", "crop", "colorout"];
+    let every = [
+        "region",
+        "exposure",
+        "toneequal",
+        "crop",
+        "colorbalancergb",
+        "colorout",
+    ];
     assert_eq!(ids(&image), every);
-    let shown = |operation: &str| ImageContext {
+    let shown = |operation: &str, view: &str| ImageContext {
         view: Some(OperationView {
             operation: operation.to_owned(),
-            view: "zones".to_owned(),
+            view: view.to_owned(),
+            checkerboard: Checkerboard::default(),
         }),
         ..image.clone()
     };
     let zones = ["region", "exposure", "toneequal", "crop"];
-    assert_eq!(ids(&shown("toneequal")), zones);
-    assert_eq!(ids(&shown("grain")), every);
+    assert_eq!(ids(&shown("toneequal", "zones")), zones);
+    assert_eq!(ids(&shown("colorbalancergb", "shadows")), every);
+    assert_eq!(ids(&shown("grain", "zones")), every);
 }
 
 #[test]
