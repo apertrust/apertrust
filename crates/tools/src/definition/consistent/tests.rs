@@ -2767,3 +2767,61 @@ fn a_zones_histogram_needs_a_readout_of_its_tool() {
     };
     assert_eq!(declared.check(), Ok(()));
 }
+
+/// The tonal ranges' graph reads three percentages of its tool's, each with a row of its
+/// own: it edits none, so it is no row of theirs.
+#[test]
+fn a_tonal_ranges_graph_reads_three_percentages_each_with_a_row_of_its_own() {
+    let graph = |controls: &'static [&'static str], rows: &[Row]| {
+        let mut all = vec![
+            Row::Slider(Slider::new("contrast")),
+            Row::Custom {
+                widget: Widget::TonalRanges,
+                controls,
+            },
+        ];
+        all.extend(rows.iter().cloned());
+        let mut every: Vec<Control> = PAGE_CONTROLS.iter().map(|c| Control { ..*c }).collect();
+        for id in ["shadows", "centre", "highlights"] {
+            every.push(Control::number(
+                id,
+                (0.0, 300.0),
+                1.0,
+                100.0,
+                Some(Unit::Percent),
+            ));
+        }
+        ProcessingDefinition {
+            controls: Box::leak(every.into_boxed_slice()),
+            ..page(with_mode(Box::leak(all.into_boxed_slice())))
+        }
+        .check()
+    };
+    let three = &["shadows", "centre", "highlights"];
+    let sliders = [
+        Row::Slider(Slider::new("shadows")),
+        Row::Slider(Slider::new("centre")),
+        Row::Slider(Slider::new("highlights")),
+    ];
+    assert_eq!(graph(three, &sliders), Ok(()));
+    // Two controls, a number with no unit, and a control the tool lacks.
+    for controls in [
+        &["shadows", "centre"][..],
+        &["shadows", "centre", "contrast"],
+        &["shadows", "centre", "colour"],
+    ] {
+        assert_eq!(
+            graph(controls, &sliders),
+            Err(DefinitionError::Widget(Widget::TonalRanges)),
+            "{controls:?}"
+        );
+    }
+    // A control the graph names and no row of its own shows.
+    assert_eq!(
+        graph(three, &sliders[..2]),
+        Err(DefinitionError::Rows {
+            control: "highlights",
+            rows: 0,
+        })
+    );
+}

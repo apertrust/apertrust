@@ -61,8 +61,9 @@ impl ProcessingDefinition {
     /// fewer,
     /// each coordinate with its range in one slider row at most, each slider's soft range
     /// in order inside its control's or coordinate's range, a chroma track's hue a number
-    /// control of the tool in degrees ([`Track::Chroma`]), each setting once, its
-    /// kind as a control's, and each action once. Control, preset row and coordinate ids
+    /// control of the tool in degrees ([`Track::Chroma`]), the tonal ranges' graph over
+    /// three percentages of the tool's, no row of theirs ([`Widget::TonalRanges`]), each
+    /// setting once, its kind as a control's, and each action once. Control, preset row and coordinate ids
     /// are unique together. Each picker has an id of its own, writes controls of the
     /// tool and reads its settings, each once, its words following a choice setting of the
     /// tool if any, and is in exactly one place: a row's end item, a reference row, or a
@@ -233,6 +234,21 @@ impl ProcessingDefinition {
                 && self.readouts.is_empty()
             {
                 return Err(DefinitionError::Widget(Widget::ZonesHistogram));
+            }
+            // The tonal ranges' graph reads three percentages of its tool's (decision 138).
+            if let Row::Custom {
+                widget: Widget::TonalRanges,
+                controls,
+            } = row
+                && !(controls.len() == 3
+                    && controls.iter().all(|id| {
+                        self.control(id).is_some_and(|control| {
+                            matches!(control.kind, ControlKind::Number { .. })
+                                && control.unit == Some(Unit::Percent)
+                        })
+                    }))
+            {
+                return Err(DefinitionError::Widget(Widget::TonalRanges));
             }
             // A warning is a slider's alone, its id snake_case and the tool's once.
             if let Some(id) = row.end().iter().find_map(End::warning) {
@@ -578,7 +594,19 @@ impl ProcessingDefinition {
                 .collect()
         };
         for control in self.controls {
-            let all = rows_of(control.id);
+            // The tonal ranges' graph only reads the controls it names, so it is no row of
+            // theirs.
+            let all: Vec<&Placed> = (rows_of(control.id).into_iter())
+                .filter(|placed| {
+                    !matches!(
+                        placed.row,
+                        Row::Custom {
+                            widget: Widget::TonalRanges,
+                            ..
+                        }
+                    )
+                })
+                .collect();
             // A band graph over controls with rows of their own is a second view of them,
             // the tone equalizer's graph of its bands or the colour equalizer's of its
             // nodes, so only their own rows count; one at most. They are the only widgets

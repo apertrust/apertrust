@@ -1718,6 +1718,7 @@ equalizer-overflows-shadows = Cienie zdjęcia wychodzą poza pasmo −8 EV; „D
 equalizer-overflows-highlights = Światła zdjęcia wychodzą poza pasmo +0 EV; „Dopasuj strefy” na karcie Strefy dopasowuje strefy do pasm.
 equalizer-overflows-both = Cienie zdjęcia wychodzą poza pasmo −8 EV, a światła poza pasmo +0 EV; „Dopasuj strefy” na karcie Strefy dopasowuje strefy do pasm.
 zones-strip-name = { $tool }, histogram stref
+tonal-ranges-name = { $tool }, wykres zakresów tonalnych
 hue-curve-keys = Page Up i Page Down wybierają węzeł, strzałki go przesuwają, Delete go resetuje, a Shift+Delete resetuje wszystkie.
 hue-curve-keys-mac = Page Up i Page Down (Fn+↑ i Fn+↓) wybierają węzeł, strzałki go przesuwają, Delete go resetuje, a Shift+Delete resetuje wszystkie.
 

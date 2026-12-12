@@ -2191,6 +2191,11 @@ equalizer-overflows-highlights = The photo's highlights go past the +0 EV band; 
 equalizer-overflows-both = The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band; Fit zones, on the Zones tab, fits the zones to the bands.
 zones-strip-name = { $tool }, zones' histogram
 
+## Colour balance's graph of its three zones' weights over brightness
+
+# Its full name, what screen readers say.
+tonal-ranges-name = { $tool }, graph of the tonal ranges
+
 ## The colour equalizer's graph of a curve's nodes; its name and tooltip are the
 ## equalizer's
 

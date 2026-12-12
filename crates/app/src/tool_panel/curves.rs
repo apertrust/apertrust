@@ -17,18 +17,20 @@
 //! A processing tool's painted graphs: a curve of points (`Widget::Curve`), darktable's
 //! graph of a tone equalizer's bands (`Widget::Equalizer`) and of one of a colour
 //! equalizer's curves (`Widget::HueCurve`), each drawn through the curve the tool says the
-//! operation renders, the tool's code guarded on the UI thread.
+//! operation renders, the tool's code guarded on the UI thread; and darktable's read-only
+//! graph of color balance rgb's zones (`Widget::TonalRanges`), from its values alone.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use apertrust_color::colour_balance::Zones;
 use apertrust_engine::session::{ControlValue, ToolState};
 use apertrust_tools::{
     ControlKind, Controls, MAX_POINTS, ProcessingDefinition, ProcessingTool, Row, Slider, messages,
 };
 use apertrust_ui::Translator;
 use apertrust_ui::components::{
-    Curve, CurveAction, Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram, Wheel,
-    ZonesStrip,
+    Curve, CurveAction, Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram,
+    TonalRanges, Wheel, ZonesStrip,
 };
 use apertrust_ui::i18n::Args;
 use eframe::egui;
@@ -269,6 +271,52 @@ pub(super) fn zones_strip_row(
     let name = words.text_with("zones-strip-name", Some(&args));
     let histogram = histogram_of(tool, readouts);
     ZonesStrip::new(&name, histogram.as_ref().map(Drawn::histogram)).show(ui);
+}
+
+/// How many points the tonal ranges' graph samples each weight at: darktable's
+/// `LUT_ELEM`.
+const TONAL_RANGES_SAMPLES: usize = 512;
+
+/// Colour balance's graph of its three zones' weights over brightness
+/// (`Widget::TonalRanges`): darktable's `opacity_masks` as the kernel applies it, from
+/// `controls`, the shadows fall-off, the mid-tones centre and the highlights fall-off,
+/// each a percentage of darktable's parameter, at their values shown, a change pending
+/// included, so a drag of one redraws it at once. Read only.
+pub(super) fn tonal_ranges_row(
+    ui: &mut egui::Ui,
+    words: &Translator,
+    tool: &dyn ProcessingTool,
+    controls: &[&'static str],
+    state: &ToolState,
+) {
+    let fraction = |id: &str| match control(state, id)?.value {
+        ControlValue::Number(percent) => Some(percent / 100.0),
+        _ => None,
+    };
+    let &[shadows, centre, highlights] = controls else {
+        return;
+    };
+    let (Some(shadows), Some(centre), Some(highlights)) =
+        (fraction(shadows), fraction(centre), fraction(highlights))
+    else {
+        return;
+    };
+    let zones = Zones::new(shadows, centre, highlights);
+    let mut weights: [Vec<f32>; 3] = Default::default();
+    for k in 0..TONAL_RANGES_SAMPLES {
+        let at = zones.weights(k as f32 / (TONAL_RANGES_SAMPLES - 1) as f32);
+        for (samples, weight) in weights.iter_mut().zip(at) {
+            samples.push(weight);
+        }
+    }
+    let mut args = Args::new();
+    args.set(
+        "tool",
+        words.text(&messages::title(tool.definition().tool.id)),
+    );
+    let name = words.text_with("tonal-ranges-name", Some(&args));
+    let [s, m, h] = &weights;
+    TonalRanges::new(&name, [s, m, h], zones.fulcrum).show(ui);
 }
 
 /// A readout's histogram as the graphs draw it: its first channel's counts, its range,

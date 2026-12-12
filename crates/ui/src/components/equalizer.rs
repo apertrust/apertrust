@@ -87,7 +87,7 @@ const OVERFLOWS_LOW: f32 = -7.9;
 /// The warning sign's side: darktable's two lines of text.
 const WARNING: f32 = 18.0;
 /// The Zones strip's height: the warning sign's and the insets about it, twice.
-const STRIP: f32 = 2.0 * WARNING + 8.0;
+pub(super) const STRIP: f32 = 2.0 * WARNING + 8.0;
 /// One key press, unless the caller sets it: darktable's bands' 0.01 EV.
 const STEP: f32 = 0.01;
 /// darktable's default smoothing, √2.
@@ -738,7 +738,7 @@ fn overflow_id((low, high): (bool, bool)) -> Option<&'static str> {
 }
 
 /// A bar from black to white, along its width or up its height.
-fn gradient(rect: Rect, across: bool) -> Mesh {
+pub(super) fn gradient(rect: Rect, across: bool) -> Mesh {
     let mut mesh = Mesh::default();
     let (black, white) = (Color32::BLACK, Color32::WHITE);
     let corners = if across {

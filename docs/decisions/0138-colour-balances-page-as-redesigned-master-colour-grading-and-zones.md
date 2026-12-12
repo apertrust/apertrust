@@ -77,7 +77,7 @@ The operation and its parameters keep darktable's names (`--param colorbalancerg
 
 **The presets,** when the presets menu comes, are named Standard colour, Natural colour and Vibrant colour.
 
-**Built:** steps 1 to 4, this record and the docs, the page, Fit white point and the tracks. The steps, one pull request each, each reviewed before the next and each leaving the tool usable:
+**Built:** steps 1 to 5, this record and the docs, the page, Fit white point, the tracks and the tonal ranges' graph. The steps, one pull request each, each reviewed before the next and each leaving the tool usable:
 
 1. This record and the docs.
 2. The page: the three tabs, the rows moved, renamed, grouped and ordered as above, the Colour grading tab as sliders; the ids renamed, the tool's title Colour balance among them, the source, tests and page renamed after it; the words in British English, American English, Ukrainian and Polish, with no "mask", "fulcrum" or "brilliance" in a label; the frame and definition tests, every control in one place.

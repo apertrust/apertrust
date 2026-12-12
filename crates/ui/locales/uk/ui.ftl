@@ -1715,6 +1715,7 @@ equalizer-overflows-shadows = Тіні знімка виходять за сму
 equalizer-overflows-highlights = Світлі тони знімка виходять за смугу +0 EV; «Підігнати зони» на вкладці «Зони» підганяє зони під смуги.
 equalizer-overflows-both = Тіні знімка виходять за смугу −8 EV, а світлі тони — за смугу +0 EV; «Підігнати зони» на вкладці «Зони» підганяє зони під смуги.
 zones-strip-name = { $tool }, гістограма зон
+tonal-ranges-name = { $tool }, графік тональних діапазонів
 hue-curve-keys = Page Up і Page Down вибирають вузол, стрілки переміщують його, Delete скидає його, а Shift+Delete — усі.
 hue-curve-keys-mac = Page Up і Page Down (Fn+↑ і Fn+↓) вибирають вузол, стрілки переміщують його, Delete скидає його, а Shift+Delete — усі.
 
