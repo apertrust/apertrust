@@ -5647,7 +5647,7 @@ The widgets drawn with egui's painter rather than built from other components. E
   - its full name ("Tone equalizer, curve", `equalizer-name`);
   - the bands in EV, the darkest first, 1 EV apart up to +0 EV, each with its band's full name;
   - the curve through them as samples in EV, evenly spaced over the bands' exposures, or straight lines without them; whether no curve fits them; the curve's smoothing σ;
-  - where a drag's bands settle after each step (`settle`, a function of the bands, `None` where no curve fits them), from the tool's curve (`ProcessingTool::curve`), so the widget knows no fit and a drag still ends with darktable's bands, the curve's corrections at the nodes;
+  - the rule each step of a drag follows (`raise`, a function of the bands, the exposure the pointer left and the rise, `None` where no curve fits them): the renderer hands it `apertrust_color::tone_equalizer::raise`, darktable's `set_new_params_interactive` at the tool's σ (`ProcessingTool::curve_width`), the rule the Tone equalizer's scroll on the photo follows too (decision 139), so the widget knows no fit and a drag ends with darktable's bands, the curve's corrections at the nodes. A caller with no rule, as the gallery, may give where the bands settle after the graph's own falloff instead (`settle`, a function of the bands);
   - the decimals the bands show; no curve at all (`no_curve`), where the tool's code panicked;
   - optionally the mask's histogram as `MaskHistogram`: its bins, their range in EV and the mask's 5th and 95th percentiles, as the Scopes section hands `Histogram` its counts, which the renderer fills from the readout of decision 19;
   - the key step; whether it is enabled.
@@ -5662,7 +5662,7 @@ The widgets drawn with egui's painter rather than built from other components. E
   - under the pointer a 1.5-point ring in `text` on the curve, of radius σ/√2, how far a drag reaches;
   - a disabled graph at 60 %.
 - **Pointer,** as darktable's:
-  - a drag anywhere on the graph moves the bands. Each step of the pointer raises every band by its rise, the graph being 4 EV high, times a Gaussian of the band's distance from the exposure the pointer left, of standard deviation σ²/2, with no limit, as darktable fits them. Then it settles the bands as the caller says, darktable's correction of the curve they give at each node, within ±2 EV as its `pixel_correction` keeps it; without a settle each band is kept within ±2 EV itself;
+  - a drag anywhere on the graph moves the bands. Each step of the pointer raises every band by its rise, the graph being 4 EV high, times a Gaussian of the band's distance from the exposure the pointer left, of standard deviation σ²/2, with no limit, as darktable fits them. Then the bands are settled on darktable's correction of the curve they give at each node, within ±2 EV as its `pixel_correction` keeps it: by the caller's `raise`, the whole step, or after the graph's own falloff by its `settle`; with neither each band is kept within ±2 EV itself;
   - the bands are kept unrounded in egui's memory through the gesture, the renderer rounding what it sends, so a slow drag loses nothing to the two decimals shown;
   - a step whose bands no curve fits is undone and ends the drag; so does the pointer leaving the graph, as darktable's `area_enter_leave_notify` commits a drag, and the pointer's last move before the release counts, as darktable's last motion does;
   - the node within 0.45 of the nodes' spacing of the pointer is drawn larger;

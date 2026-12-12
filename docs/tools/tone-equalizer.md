@@ -85,7 +85,7 @@ The en-US file overrides one message, Zone steps' ("posterize", "quantization").
 3. **Built:** the zones' histogram: the `mask_histogram` readout, on the Tones graph and on the Zones strip with the warnings.
 4. **Built:** Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
 5. **Built:** Show zones, the `View` end item and the Viewer's view of the zones.
-6. Adjust on the photo, its reading built in the engine and its scroll's write in the tool, the rest planned, in the commits [below](#adjust-on-the-photo) ([Gaps](#gaps), 1).
+6. Adjust on the photo, its reading built in the engine, its scroll's write in the tool and the graph's drag by the same rule, the rest planned, in the commits [below](#adjust-on-the-photo) ([Gaps](#gaps), 1).
 
 ## Adjust on the photo
 
@@ -107,7 +107,7 @@ With #1474 (decision 139), its reading and its scroll's write built and the rest
 3. **Built:** **the declaration:** `AdjustDef::reads` and `scroll`, the check's rules, the tool's `adjust_on_the_photo` and its cursor in Pick (`crates/tools`). Tests: the check refusing a mode that reads a readout of no places, of another operation, or with secondary gestures, and a reading mode's cursor outside Pick or another's outside Geometry.
 4. **Built:** **places and readings in the session:** `Pointer`, `Point` and `Area` for a reading mode, the places kept, the session's own ask, one sample-only render a turn, `ModeReading` in the fact (`session/photo_mode.rs`, `session/readouts.rs`). Tests: a reading after a move with no render of the frame, a turn's moves one sample, the fixed place's after a click and a drag, places kept through a rotation and read in a cropped photo's window, the fixed place dropped with the photo, none while the tool is off, `Pointer` refused with no reading mode, and counts another sample made read back; a pointer's reading through the session in 3.2 to 4.7 ms median on the M4 with the 7R V at 2400×1600.
 5. **Built:** **the scroll's rule:** `set_new_params_interactive` in `apertrust_color::tone_equalizer`, `OperationGesture::Scroll`, `StepSize`, and the tool's `gesture`. Tests: the bands against darktable's for a table of zones, steps and smoothings; a refused fit writing nothing.
-6. **The graph's drag through the same rule:** the `Equalizer` taking it as its step from the app (`crates/ui`, `crates/app/src/tool_panel/curves.rs`). Tests: the graph's drag tests unchanged.
+6. **Built:** **the graph's drag through the same rule:** the `Equalizer` taking it as its step from the app (`crates/ui`, `crates/app/src/tool_panel/curves.rs`). Tests: the graph's drag tests unchanged.
 7. **The scroll in the session:** `PhotoGesture::Scroll`, its waiting for its place's reading, turning the tool on while off, its change's target the photo mode (`session/photo_mode.rs`, `session/history.rs`). Tests: a run of scrolls one step that Undo takes back whole, a scroll before its reading applied as it arrives, a moved place dropping it, the first scroll while off one `Enable` step.
 8. **The line's readouts:** `Row::Line`'s `readouts`, Colour calibration's one moved over; `ReadoutDef::mode`, `ProcessingTool::readout`'s reading, Zone and Change, `ModeReading::readouts`; the words in the four languages. Tests: Zone and Change for a reading and a dash for none; Colour calibration's line unchanged.
 9. **The marks:** `Shape::Pointer` and `Point`, `Style::Tone`, `Pin` and `Range`, `Mark::tones`, `PlaceRead` for `marks`, and the tool's marks. Tests: the tool's marks for a point, an area and no reading.
@@ -231,7 +231,7 @@ The Tones tab's second view is darktable's graph of the bands: `Row::Custom` wit
 **A drag** anywhere on it moves the bands around the pointer's exposure, as darktable's does:
 
 1. Each step of the pointer raises every band by its rise (the graph's height being 4 EV) times a Gaussian of the band's distance from the exposure the pointer left. The Gaussian's standard deviation is σ²/2, σ the curve's smoothing (`ProcessingTool::curve_width`), with no limit.
-2. Then every band is set to the correction at its node of the curve those bands give (`ProcessingTool::curve` again), which keeps it within ±2 EV, as darktable's `set_new_params_interactive` and `pixel_correction` do.
+2. Then every band is set to the correction at its node of the curve those bands give, which keeps it within ±2 EV, as darktable's `set_new_params_interactive` and `pixel_correction` do. Both steps are `apertrust_color::tone_equalizer::raise`, which the app hands the graph, the rule the scroll on the photo follows too ([Adjust on the photo](#adjust-on-the-photo)).
 
 So after a drag the nodes sit on the curve. +1 EV at −4 EV from flat bands sets 0.96, 0.65, 0.09 and 0.04 EV from the −4 EV band out, and −0.01 at the ends, where the falloff alone gives 1, 0.61, 0.14, 0.01 and 0.0003. Under the pointer, a ring of radius σ/√2 on the curve shows how far a drag reaches, and the node in reach is drawn a point larger.
 

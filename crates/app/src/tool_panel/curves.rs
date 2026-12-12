@@ -23,6 +23,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_color::colour_balance::Zones;
+use apertrust_color::tone_equalizer;
 use apertrust_engine::session::{ControlValue, ToolState};
 use apertrust_tools::{
     ControlKind, Controls, MAX_POINTS, ProcessingDefinition, ProcessingTool, Row, Slider, messages,
@@ -140,7 +141,8 @@ const EQUALIZER_SAMPLES: usize = 256;
 /// through them (`ProcessingTool::curve` of the first) sampled as darktable samples its
 /// graph, in the warning colour where the tool says none fits, and a drag reaching as far
 /// as the tool says the curve is wide (`ProcessingTool::curve_width`), each step of it
-/// settling the bands on the curve the tool says they give, as darktable's does. Behind
+/// darktable's `set_new_params_interactive` at that width (`tone_equalizer::raise`), the
+/// rule the tool's scroll on the photo follows too (decision 139). Behind
 /// them, the histogram of the tool's readout as `readouts` last measured it (decision 19),
 /// none until then. Moving the bands sets
 /// each band whose value, rounded to the decimals of the band's own row, changes, no key
@@ -195,26 +197,19 @@ pub(super) fn equalizer_row(
     if let Ok(Some(width)) = width {
         graph = graph.smoothing(width);
     }
-    // As darktable's drag, each step settles the bands on the curve they give, its
-    // correction at each node; none where the tool says no curve fits them, or where its
-    // code panics, so a drag then moves nothing.
-    let guarded = drawn.is_ok() && width.is_ok();
-    let settle = |moved: &[f32]| -> Option<Vec<f32>> {
-        if !guarded {
-            return None;
-        }
-        let mut values = values.clone();
-        for (&control, &value) in controls.iter().zip(moved) {
-            values.set(control, ControlValue::Number(value));
-        }
-        catch_unwind(AssertUnwindSafe(|| {
-            let curve = tool.curve(first, &values)?;
-            Some((0..moved.len()).map(|i| curve(start + i as f32)).collect())
-        }))
-        .ok()
-        .flatten()
+    // Each step of a drag is darktable's `set_new_params_interactive`, the rule the tool's
+    // scroll on the photo follows too (decision 139): the bands raised round the pointer,
+    // then settled on the curve they give, its correction at each node; none where no
+    // curve fits them, or where the tool's code panicked, so a drag then moves nothing.
+    let sigma = match (&drawn, width) {
+        (Ok(_), Ok(Some(sigma))) => Some(sigma),
+        _ => None,
     };
-    graph = graph.settle(&settle);
+    let raise = |bands: &[f32], at: f32, rise: f32| -> Option<Vec<f32>> {
+        let raised = tone_equalizer::raise(bands.try_into().ok()?, at, rise, sigma?)?;
+        Some(raised.to_vec())
+    };
+    graph = graph.raise(&raise);
     match graph.show(ui) {
         Some(EqualizerAction::Move { from, to, done }) => {
             let mut moved = Vec::new();
