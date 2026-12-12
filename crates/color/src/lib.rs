@@ -36,8 +36,10 @@
 //! equalizer's correction curve (`tone_equalizer`), which its operation's setup and its
 //! tool's band graph share, AgX's tone curve (`agx_curve`), which its operation's setup
 //! uses and its tool's pickers are to, rotate and perspective's homography
-//! (`perspective`), which its operation and its tool share (decision 125), and crop's
-//! window (`crop`), which its operation and its tool share.
+//! (`perspective`), which its operation and its tool share (decision 125), crop's
+//! window (`crop`), which its operation and its tool share, and color balance rgb's hues
+//! and the colours of its chroma track (`colour_balance`), which its operation, its tool
+//! and the app share.
 //!
 //! It also holds the display's transform (`display`, decision 26), which the app applies
 //! on the way to the screen, through moxcms.
@@ -53,6 +55,7 @@ pub mod adaptation;
 pub mod agx_curve;
 pub mod bilinear;
 pub mod box_filter;
+pub mod colour_balance;
 pub mod colour_equalizer;
 pub mod crop;
 pub mod curve;
@@ -272,25 +275,30 @@ pub fn xyz_to_lab_d50(xyz: [f32; 3]) -> [f32; 3] {
 /// darktable `dt_XYZ_to_Rec709_D50`: XYZ with the D50 white to linear Rec709, through
 /// darktable's Bradford-adapted D50 matrix (`xyz_to_srgb_transposed`), unclipped.
 pub fn xyz_to_rec709_d50(xyz: [f32; 3]) -> [f32; 3] {
-    const XYZ_D50_TO_REC709: Mat3 = [
-        [3.133_856_1, -1.616_866_7, -0.490_614_6],
-        [-0.978_768_4, 1.916_141_5, 0.033_454],
-        [0.071_945_3, -0.228_991_4, 1.405_242_7],
-    ];
     apply(&XYZ_D50_TO_REC709, xyz)
 }
+
+/// darktable's `xyz_to_srgb_transposed`, untransposed: XYZ D50 to linear Rec709.
+const XYZ_D50_TO_REC709: Mat3 = [
+    [3.133_856_1, -1.616_866_7, -0.490_614_6],
+    [-0.978_768_4, 1.916_141_5, 0.033_454],
+    [0.071_945_3, -0.228_991_4, 1.405_242_7],
+];
 
 /// darktable `dt_XYZ_to_sRGB`: XYZ with the D50 white to sRGB, its transfer function
 /// applied, unclipped, through [`xyz_to_rec709_d50`], as darktable paints its pickers'
 /// patches.
 pub fn xyz_d50_to_srgb(xyz: [f32; 3]) -> [f32; 3] {
-    xyz_to_rec709_d50(xyz).map(|c| {
-        if c <= 0.003_130_8 {
-            12.92 * c
-        } else {
-            1.055 * c.powf(1.0 / 2.4) - 0.055
-        }
-    })
+    xyz_to_rec709_d50(xyz).map(srgb_transfer)
+}
+
+/// sRGB's transfer function, a linear value encoded, unclipped.
+fn srgb_transfer(c: f32) -> f32 {
+    if c <= 0.003_130_8 {
+        12.92 * c
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    }
 }
 
 /// darktable `lab_f`.
@@ -718,6 +726,11 @@ pub fn yrg_to_ych(yrg: [f32; 3]) -> [f32; 4] {
 /// darktable `XYZ_to_Ych`, from XYZ D65: CIE 2006 LMS, Yrg, then Ych.
 pub fn xyz_to_ych(xyz: [f32; 3]) -> [f32; 4] {
     yrg_to_ych(lms_to_yrg(apply(&XYZ_D65_TO_LMS_2006, xyz)))
+}
+
+/// darktable `Ych_to_XYZ`, to XYZ D65: Yrg, CIE 2006 LMS, then XYZ.
+pub fn ych_to_xyz(ych: [f32; 4]) -> [f32; 3] {
+    apply(&LMS_2006_TO_XYZ_D65, yrg_to_lms(ych_to_yrg(ych)))
 }
 
 /// darktable `get_hue_angle_from_Ych`: the hue of Ych in radians, from −π to π.

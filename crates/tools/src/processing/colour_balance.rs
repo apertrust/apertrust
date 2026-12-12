@@ -40,9 +40,8 @@
 //! declared one-shot, read over the whole photo (decision 138). Left out until their steps:
 //! the painted tracks, the tonal ranges' graph, the wheels and the Show eyes' views.
 
-use apertrust_color::{
-    WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, rad_to_deg, xyz_to_ych, ych_hue,
-};
+use apertrust_color::colour_balance::conventional_hue;
+use apertrust_color::{WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, xyz_to_ych, ych_hue};
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
@@ -265,10 +264,6 @@ static PICKERS: [Picker; 7] = [
     },
 ];
 
-/// darktable's `ANGLE_SHIFT`: Filmlight Yrg puts red at 330°, so its GUI shows a hue 30°
-/// on, `YRG_RAD_TO_CONVENTIONAL_DEG` (`colorbalancergb.c:48-50`).
-const ANGLE_SHIFT: f32 = -30.0;
-
 /// darktable's `pipe_RGB_to_Ych` (`colorbalancergb.c:1261-1275`): working RGB, linear
 /// Rec2020 as the operation reads it, to XYZ D50 through the working profile, to D65 by
 /// CAT16, then Ych.
@@ -280,7 +275,7 @@ fn ych_of([r, g, b, _]: [f32; 4]) -> [f32; 4] {
 /// A hue picker's hue of Ych `ych`, darktable's: its angle in the GUI's degrees, the
 /// opposite unless `command` is held (`colorbalancergb.c:1288-1290`), from −150° to 390°.
 fn picked_hue(ych: [f32; 4], command: bool) -> f32 {
-    let hue = rad_to_deg(ych_hue(ych)) - ANGLE_SHIFT;
+    let hue = conventional_hue(ych_hue(ych));
     if command { hue } else { hue + 180.0 }
 }
 

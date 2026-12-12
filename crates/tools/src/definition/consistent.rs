@@ -24,8 +24,8 @@ use super::shortcut::check_shortcuts;
 use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
     Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
-    ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, Slider, ToolDefinition, View,
-    ViewEnd, Widget, check_menus, check_section, check_toolbar,
+    ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, Slider, ToolDefinition, Track,
+    Unit, View, ViewEnd, Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{FieldOf, ShortcutDef, ToolCursor};
@@ -60,7 +60,8 @@ impl ProcessingDefinition {
     /// covering number controls of the tool, each once, with a coordinate for each or
     /// fewer,
     /// each coordinate with its range in one slider row at most, each slider's soft range
-    /// in order inside its control's or coordinate's range, each setting once, its
+    /// in order inside its control's or coordinate's range, a chroma track's hue a number
+    /// control of the tool in degrees ([`Track::Chroma`]), each setting once, its
     /// kind as a control's, and each action once. Control, preset row and coordinate ids
     /// are unique together. Each picker has an id of its own, writes controls of the
     /// tool and reads its settings, each once, its words following a choice setting of the
@@ -323,6 +324,19 @@ impl ProcessingDefinition {
                         runnable.insert(*id);
                     }
                 }
+            }
+            // A chroma track is coloured by a hue of the tool's, a number in degrees.
+            if let Row::Slider(Slider {
+                control,
+                track: Track::Chroma { hue },
+                ..
+            }) = row
+                && !self.control(hue).is_some_and(|hue| {
+                    matches!(hue.kind, ControlKind::Number { .. })
+                        && hue.unit == Some(Unit::Degrees)
+                })
+            {
+                return Err(DefinitionError::TrackHue(control));
             }
             match row {
                 Row::Line { start, end, .. } => {

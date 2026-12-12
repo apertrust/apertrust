@@ -29,7 +29,16 @@ pub enum Track {
     Tint,
     Hue,
     Saturation,
+    /// darktable's ramp from black to white over the control's whole range, as color
+    /// balance rgb paints a wheel's luminance (`colorbalancergb.c:2070-2079`).
     Luminance,
+    /// darktable's ramp of a wheel's chroma over the control's whole range, 0 % to 100 %,
+    /// from white to the hue the tool's control `hue` holds, in degrees, as color balance
+    /// rgb paints it and repaints it as that hue changes (`paint_chroma_slider`,
+    /// `colorbalancergb.c:1363-1389`, from `gui_changed`).
+    Chroma {
+        hue: &'static str,
+    },
     /// darktable's ramp of the greys of each CIE L along the track, as it paints a target
     /// lightness's slider (`_paint_hue`, `exposure.c:1123-1151`), for a number in L.
     Lightness,

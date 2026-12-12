@@ -20,7 +20,7 @@ use crate::definition::{
     GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OperationReadout, Picker, Place,
     PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
     SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition,
-    Track, View, ViewEnd, Widget, is_id,
+    Track, Unit, View, ViewEnd, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -423,6 +423,42 @@ fn a_slider_s_soft_range_lies_in_order_inside_its_range() {
         viewed(tone(), &[AMOUNT, total(0.0, 3.0)]),
         Err(DefinitionError::SoftRange("total"))
     );
+}
+
+/// A chroma track is coloured by a hue of the tool's: a number in degrees, as Colour
+/// balance's wheels' Hue.
+#[test]
+fn a_chroma_track_follows_a_hue_of_the_tool_s_in_degrees() {
+    let chroma = |hue| {
+        let rows: &'static [Row] = Box::leak(Box::new([
+            Row::Slider(Slider::new("contrast").track(Track::Chroma { hue })),
+            Row::Slider(Slider::new("hue")),
+            Row::Slider(Slider::new("ev")),
+        ]));
+        let mut controls: Vec<Control> = PAGE_CONTROLS.iter().map(|c| Control { ..*c }).collect();
+        controls.push(Control::number(
+            "hue",
+            (0.0, 360.0),
+            1.0,
+            0.0,
+            Some(Unit::Degrees),
+        ));
+        controls.push(Control::number("ev", (-1.0, 1.0), 0.1, 0.0, Some(Unit::Ev)));
+        ProcessingDefinition {
+            controls: Box::leak(controls.into_boxed_slice()),
+            ..page(with_mode(rows))
+        }
+        .check()
+    };
+    assert_eq!(chroma("hue"), Ok(()));
+    // No control of the tool's, a number in another unit, and a choice.
+    for hue in ["colour", "ev", "mode"] {
+        assert_eq!(
+            chroma(hue),
+            Err(DefinitionError::TrackHue("contrast")),
+            "{hue}"
+        );
+    }
 }
 
 #[test]

@@ -35,9 +35,6 @@ use apertrust_color::{
     XYZ_D65_TO_LMS_2006, ucs,
 };
 
-/// Hue offset between the conventional colour wheel and Filmlight Yrg, in degrees.
-const ANGLE_SHIFT: f32 = -30.0;
-
 /// The smallest value `prepare` divides by where darktable's ranges reach a division by
 /// zero: a grey fulcrum or mask grey fulcrum of 0, a midtones luminance of -1, and the
 /// midtones wheel, whose `1 + v` crosses 0 from a chroma of about 0.31 at some hues.
@@ -301,7 +298,7 @@ pub fn prepare(settings: &Settings, profile: &WorkingProfile) -> Result<Prepared
         let rgb = color::ych_to_grading_rgb(color::make_ych(
             1.0,
             chroma,
-            color::deg_to_rad(hue + ANGLE_SHIFT),
+            color::colour_balance::yrg_hue(hue),
         ));
         [0, 1, 2].map(|c| rgb[c] - norm[c])
     };

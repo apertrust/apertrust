@@ -601,7 +601,8 @@ fn setting_row(
             if let Some(unit) = &unit {
                 row = row.unit(unit);
             }
-            row = row.track(track(setting.track, (min, max)));
+            // A setting's track follows no control.
+            row = row.track(track(setting.track, (min, max), (min, max), |_| None));
             match row.show(ui) {
                 Some(SliderAction::Set { value, done }) => {
                     let value = shown_as(value, setting.decimals, min, max);
