@@ -208,7 +208,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] Colour balance's page as redesigned, Master, Colour grading and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 138; [tools/colour-balance.md](tools/colour-balance.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the three tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
-  - [ ] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.
+  - [x] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.
   - [ ] 4. The tracks: Luminance and Chroma painted, Chroma following its wheel's Hue.
   - [ ] 5. The tonal ranges' graph.
   - [ ] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.

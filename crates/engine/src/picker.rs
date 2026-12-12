@@ -208,9 +208,10 @@ pub enum PhotoModeCommand {
     /// photo mode on that takes it, before the photo is live, on a photo open for viewing
     /// only and while `Hide` hides a tool.
     Gesture { gesture: PhotoGesture, done: bool },
-    /// A one-shot pick, as a picker cursor's click or drag sends it (decision 104): a
-    /// tool's picker on for one reading of `region`, its pick applied, then off again. An
-    /// area is read as sent; a point as darktable's click reads it, an area picker reading
+    /// A one-shot pick, as a one-shot picker's button sends it over the whole photo
+    /// (`Picker::once`, decision 107) and a script may for any region: a tool's picker
+    /// on for one reading of `region`, its pick applied, then off again. An area is read
+    /// as sent; a point as darktable's click reads it, an area picker reading
     /// the area a press there starts ([`Region::pressed`]). Its tool's turning on, as `On`
     /// turns it on, and the pick's writes are one completed change of source Auto, one
     /// step that never merges, none where nothing changes; the picker's own point and area
