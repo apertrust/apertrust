@@ -34,7 +34,7 @@ pub const MARK_RANGE: &str = "tool-tone_equalizer-mark-range";
 /// cursor, `Tone`; a fixed point a `Pin`; a fixed area a `Range` round its corners. The
 /// cursor and the pin show the zone read there as it is and after the curve's correction,
 /// none while the tool is `None`, off; with nothing read their tones are none and their
-/// words a dash. None grabs.
+/// words a dash. A range grabs, a press inside it moving it; the rest do not.
 pub(super) fn marks(values: Option<&Controls>, read: &[PlaceRead]) -> Vec<Mark> {
     (read.iter())
         .map(|read| {
@@ -67,7 +67,7 @@ pub(super) fn marks(values: Option<&Controls>, read: &[PlaceRead]) -> Vec<Mark> 
             Mark {
                 shape,
                 style,
-                grabs: false,
+                grabs: style == Style::Range,
                 label: Some(MarkLabel { lines: vec![words] }),
                 tones,
             }

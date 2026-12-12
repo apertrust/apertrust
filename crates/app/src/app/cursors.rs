@@ -22,15 +22,17 @@
 use std::path::Path;
 use std::time::Instant;
 
+use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys,
 };
 use apertrust_tools::{AdjustDef, messages};
 use apertrust_ui::components::PickerAction;
+use apertrust_ui::pointer::{self, Pointer};
 use apertrust_ui::translator;
 use eframe::egui;
 
-use crate::photo_modes::{self, adjust};
+use crate::photo_modes::{self, adjust, reading};
 use crate::tool_panel::Change;
 use crate::{App, controls_opening, crop, cursors, pickers, view_only_words};
 
@@ -93,13 +95,20 @@ impl App {
     }
 
     /// The Adjust photo mode on, as the app shows it, where it takes a press on the photo
-    /// (decision 124): the photo mode a press on the photo, or the Viewer round it, goes to.
+    /// or reads the photo under the pointer (decisions 124 and 139): the photo mode a press
+    /// on the photo, or the Viewer round it, goes to.
     pub(crate) fn adjusting(&self) -> Option<&'static AdjustDef> {
         let on = self.mirror.photo_modes.on()?;
         (on.kind == PhotoModeKind::Adjust)
             .then(|| photo_modes::adjust(self.mirror.tools(), on.mode))
             .flatten()
-            .filter(|adjust| adjust::takes_any(adjust))
+            .filter(|adjust| adjust::takes_any(adjust) || adjust.reads.is_some())
+    }
+
+    /// The Adjust photo mode on where it reads (decision 139), whose presses fix a place
+    /// and whose scroll, where it takes it, is the photo's.
+    pub(crate) fn reading(&self) -> Option<&'static AdjustDef> {
+        self.adjusting().filter(|adjust| adjust.reads.is_some())
     }
 
     /// Where the Toolbar's guides go: `None` over the whole photo, else inside the frame of
@@ -155,6 +164,96 @@ impl App {
         let number = self.session.send(Command::PhotoMode(command));
         self.mirror.saving.sent(number, done, Instant::now());
         Some(number)
+    }
+
+    /// Sends each of `steps`, gestures on the photo for the Adjust photo mode on, and notes
+    /// them for what its live region says ([`adjust::Said`]).
+    pub(crate) fn send_steps(&mut self, steps: impl IntoIterator<Item = adjust::Step>) {
+        for step in steps {
+            let Some(number) = self.send_gesture(&step) else {
+                continue;
+            };
+            if let Some(mode) = self.mirror.photo_modes.active() {
+                (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
+            }
+        }
+    }
+
+    /// What the Adjust photo mode's live region says of the gestures let go, as the values
+    /// they changed arrive, at `at` in the Viewer.
+    pub(crate) fn say_adjusted(&mut self, ui: &mut egui::Ui, at: egui::Pos2) {
+        let words = translator(ui.ctx());
+        let image = self.mirror.photo.image();
+        let tools = self.mirror.tools();
+        (self.adjust_said).update(&self.mirror.values, tools, &image, &words);
+        adjust::live_region(ui, at, self.adjust_said.text());
+    }
+
+    /// The reading Adjust photo mode `adjust` on, over the photo area `area` that `response`
+    /// reads, the whole photo's rectangle on the screen `photo`, `pixels` of the frame's
+    /// scale: the pointer, the places a press fixes, the scroll the Viewer took from the
+    /// input (`scrolled`) and the keys, each sent to the session, its marks drawn with the
+    /// system pointer hidden where its cursor is, and its live region (decision 139). The
+    /// session's places are sent once it has told the photo mode on with its readings.
+    pub(crate) fn reading_on_photo(
+        &mut self,
+        ui: &mut egui::Ui,
+        response: &egui::Response,
+        area: egui::Rect,
+        photo: egui::Rect,
+        pixels: [u32; 2],
+        scrolled: &[PhotoGesture],
+    ) {
+        let ctx = ui.ctx().clone();
+        let panning = matches!(
+            self.shell.cursors.mode.press(self.taking()),
+            cursors::Press::Pan
+        );
+        let on = reading::Reading {
+            area,
+            photo,
+            pixels,
+            reading: self.mirror.photo_modes.reading(),
+            marks: self.mirror.photo_modes.marks(),
+            panning,
+        };
+        let told = on.reading.is_some();
+        let done = if told {
+            reading::on_photo(ui, response, &on)
+        } else {
+            reading::Done::default()
+        };
+        // The pointer a mark of the fact asks to hide, the move pointer over what a press
+        // moves.
+        let pointer_at = ui
+            .input(|i| i.pointer.hover_pos())
+            .filter(|_| response.hovered());
+        if reading::moves(&on, pointer_at) {
+            pointer::request(&ctx, Pointer::Move);
+        } else if reading::cursor_drawn(&on, pointer_at) {
+            pointer::request(&ctx, Pointer::Hidden);
+        }
+        let words = translator(&ctx);
+        let zoom = photo.width() / pixels[0].max(1) as f32;
+        let painter = ui.painter_at(area);
+        let overlay = apertrust_ui::overlay::Overlay::new(&painter, photo, zoom);
+        let focused = ctx.memory(|m| m.has_focus(reading::fixed_id()));
+        let tone = pointer_at.filter(|_| reading::cursor_drawn(&on, pointer_at));
+        reading::paint(&overlay, photo, on.marks, tone, focused, &words, area);
+        adjust::name_marks(ui, area, photo, on.marks);
+        for command in done.commands {
+            self.session.send(Command::PhotoMode(command));
+        }
+        if told {
+            let gestures = scrolled.iter().copied().chain(done.scrolls);
+            self.send_steps(gestures.map(|gesture| adjust::Step {
+                gesture,
+                first: true,
+                done: true,
+                framed: true,
+            }));
+        }
+        self.say_adjusted(ui, area.left_bottom());
     }
 
     /// Keeps what the cursors' readiness reads of the photo up to date for this frame

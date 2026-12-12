@@ -55,7 +55,7 @@ use apertrust_ui::pointer::{self, Pointer, Resize};
 use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Mode, Translator};
 use eframe::egui::{self, Key, PointerButton, Pos2, Rect, Response, Sense, pos2};
-use egui::accesskit::Role;
+use egui::accesskit::{Action, Role};
 
 use crate::pickers;
 
@@ -465,7 +465,7 @@ pub fn held(ctx: &egui::Context) -> Option<Grip> {
 
 /// Whether `at`, on the screen, is on a mark of `marks` a press grabs, placed over `photo`:
 /// inside an outline, or within [`NEAR_LINE`] of a line.
-fn grabs(marks: &[Mark], photo: Rect, at: Pos2) -> bool {
+pub(super) fn grabs(marks: &[Mark], photo: Rect, at: Pos2) -> bool {
     let screen = |[x, y]: [f32; 2]| overlay::to_screen(photo, pos2(x, y));
     let place = |points: &[[f32; 2]]| -> Vec<Pos2> { points.iter().map(|&p| screen(p)).collect() };
     (marks.iter())
@@ -524,8 +524,8 @@ pub fn paint(
                 .line([at(*from), at(*to)])
                 .circle(at(*from), LINE_END)
                 .circle(at(*to), LINE_END),
-            // A reading photo mode's cursor and pin, which the Viewer does not draw yet
-            // (`docs/tools/tone-equalizer.md`, Adjust on the photo).
+            // A reading photo mode's cursor and pin, drawn by its own painter
+            // ([`super::reading::paint`]).
             Shape::Pointer | Shape::Point(_) => continue,
         };
         overlay.stroke(&drawn);
@@ -546,7 +546,7 @@ pub fn paint(
 /// `label`'s lines in `words`, each message with its numbers; `spoken`, for screen
 /// readers, each by its `-spoken` message where the locale has one, "4179 by 2786
 /// pixels" for "4179 × 2786 px".
-fn label_lines(label: &MarkLabel, words: &Translator, spoken: bool) -> Vec<String> {
+pub(super) fn label_lines(label: &MarkLabel, words: &Translator, spoken: bool) -> Vec<String> {
     (label.lines.iter())
         .map(|line| {
             let mut args = Args::new();
@@ -628,6 +628,21 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
             };
             keep_keys(ui.ctx(), frame_id(), keeps);
             ui.interact(rect, frame_id(), Sense::focusable_noninteractive())
+        } else if matches!(mark.style, Style::Pin | Style::Range) {
+            // A reading mode's fixed place takes the focus after the photo's, and ↑ ↓
+            // ([`super::reading::keys`]), where a click or a drag has just fixed it.
+            let keeps = egui::EventFilter {
+                vertical_arrows: true,
+                ..Default::default()
+            };
+            keep_keys(ui.ctx(), super::reading::fixed_id(), keeps);
+            let response = ui.interact(
+                rect,
+                super::reading::fixed_id(),
+                Sense::focusable_noninteractive(),
+            );
+            super::reading::focus_fixed(ui.ctx(), &response);
+            response
         } else {
             ui.interact(rect, id().with(("mark", i)), Sense::hover())
         };
@@ -644,7 +659,15 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
             None => words.text_with("photo-mark-at", Some(&args)),
         };
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Group, true, &label));
-        (ui.ctx()).accesskit_node_builder(response.id, |node| node.set_value(value));
+        let fixed = matches!(mark.style, Style::Pin | Style::Range);
+        (ui.ctx()).accesskit_node_builder(response.id, |node| {
+            node.set_value(value);
+            // A fixed place's ↑ ↓, as a screen reader offers them ([`super::reading::keys`]).
+            if fixed {
+                node.add_action(Action::Increment);
+                node.add_action(Action::Decrement);
+            }
+        });
     }
 }
 

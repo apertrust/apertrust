@@ -125,7 +125,7 @@ fn an_area_is_a_range_of_its_darkest_to_brightest_zones() {
             [Mark {
                 shape: Shape::Outline(corners.to_vec()),
                 style: Style::Range,
-                grabs: false,
+                grabs: true,
                 label: label(
                     MARK_RANGE,
                     &[("darkest", min), ("average", mean), ("brightest", max)]
@@ -167,7 +167,7 @@ fn a_place_with_no_reading_is_a_dash() {
             let dash = Mark {
                 shape,
                 style,
-                grabs: false,
+                grabs: style == Style::Range,
                 label: label(MARK_NONE, &[]),
                 tones: None,
             };

@@ -23,7 +23,7 @@
 
 use apertrust_engine::session::photo_modes::Mark;
 use apertrust_engine::session::{
-    PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, ReadoutState,
+    ModeReading, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, ReadoutState,
 };
 use apertrust_tools::{AdjustDef, PhotoModeDef, ProcessingTool};
 
@@ -45,6 +45,9 @@ pub struct Mirror {
     /// A reading Adjust photo mode's readouts of its reading, its tool's line's Zone and
     /// Change (decision 139).
     readouts: Vec<ReadoutState>,
+    /// A reading Adjust photo mode's readings at its places, which its graph and its pointer
+    /// read (decision 139).
+    reading: Option<ModeReading>,
     /// The commands the latest fact is through.
     through: Option<u64>,
     /// The photo mode the app turned on, or off (`None`), by its command's number, until a
@@ -78,6 +81,16 @@ impl Mirror {
         match self.asked {
             Some((_, asked)) if asked != self.told => &[],
             _ => &self.readouts,
+        }
+    }
+
+    /// A reading Adjust photo mode's readings at its places (decision 139), as the session's
+    /// latest fact gives them: none while the app asked for another photo mode, or none,
+    /// that no fact shows yet.
+    pub fn reading(&self) -> Option<&ModeReading> {
+        match self.asked {
+            Some((_, asked)) if asked != self.told => None,
+            _ => self.reading.as_ref(),
         }
     }
 
@@ -132,9 +145,9 @@ impl Mirror {
             mode: on.mode,
             kind: on.kind,
         });
-        (self.marks, self.readouts) = on.map_or_else(Default::default, |on| {
-            let readouts = (on.reading).map(|reading| reading.readouts);
-            (on.marks, readouts.unwrap_or_default())
+        (self.marks, self.readouts, self.reading) = on.map_or_else(Default::default, |on| {
+            let readouts = (on.reading.as_ref()).map(|reading| reading.readouts.clone());
+            (on.marks, readouts.unwrap_or_default(), on.reading)
         });
         self.through = Some(through);
     }
@@ -157,6 +170,7 @@ impl Mirror {
             self.told = None;
             self.marks.clear();
             self.readouts.clear();
+            self.reading = None;
         }
     }
 }
@@ -193,6 +207,7 @@ fn declared(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<PhotoMo
 }
 
 pub mod adjust;
+pub mod reading;
 
 #[cfg(test)]
 mod tests;

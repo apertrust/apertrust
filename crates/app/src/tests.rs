@@ -127,6 +127,7 @@ mod picker_settings;
 mod pointers;
 mod preset_rows;
 mod quitting;
+mod reading;
 mod reveals;
 mod sample_photos;
 mod scopes_section;
