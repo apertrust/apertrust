@@ -207,6 +207,27 @@ fn a_cloud_file_s_capture_time_is_not_read() {
     assert_eq!(crate::testing::reads(&local), 1);
 }
 
+/// A cloud file evicted between the listing and its turn to be read is not read, so it is
+/// not downloaded; the others' are.
+#[test]
+fn a_file_evicted_after_the_listing_is_not_read() {
+    let dir = raws(2);
+    let (cloud, local) = (
+        dir.path().join("IMG_0000.CR2"),
+        dir.path().join("IMG_0001.CR2"),
+    );
+    let listed = source::list(dir.path(), false, |_| None, &|| false)
+        .unwrap()
+        .unwrap();
+    assert!(listed.files.iter().all(|file| file.local));
+    crate::testing::evict(&cloud);
+    let read = shots(&listed, &|| false);
+    crate::testing::restore(&cloud);
+    assert_eq!(read.unwrap().len(), 2);
+    assert_eq!(crate::testing::reads(&cloud), 0);
+    assert_eq!(crate::testing::reads(&local), 1);
+}
+
 /// `path` as a folder pattern names it, with forward slashes, which a pattern never takes
 /// as an escape.
 fn pattern(path: &Path) -> String {
