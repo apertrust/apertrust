@@ -32,6 +32,9 @@
 // eigf_range_partial, eigf_range, eigf_columns, eigf_rows and, but for the last,
 // eigf_blend. Only the first reads the input; in an export's tiles it runs in a first
 // round, each tile writing its part, and the rest once (docs/engine.md, Tiling).
+//
+// While the View `zones` is on, main writes darktable's display_luminance_mask() in place
+// of the curve's output: the viewport alone, never an export (decision 107).
 
 import color;
 import pass;
@@ -58,6 +61,10 @@ static const float MAX_EV = 0.0;
 // The eight Gaussians' centres, darktable centers_ops: -8 + 8j/7 EV.
 static const float4 CENTRES_LOW = float4(-8.0, -6.857142857142857, -5.714285714285714, -4.571428571428571);
 static const float4 CENTRES_HIGH = float4(-3.4285714285714284, -2.2857142857142856, -1.1428571428571428, 0.0);
+// display_luminance_mask()'s mask at -8 EV, 2^-8, shown black, and the span from it to
+// 0 EV, shown white.
+static const float ZONES_FLOOR = 0.00390625;
+static const float ZONES_SPAN = 0.99609375;
 // What the estimators see is clamped to this: real images stay far inside it, and the
 // power norm's cubes stay finite, so log2 never sees infinity. The output scales the
 // unclamped pixel.
@@ -85,7 +92,8 @@ struct ToneEqualParams
     float4 direction3_high;
     // 1 / (2σ²), σ darktable's smoothing.
     float inverse_denominator;
-    uint pad0;
+    // 1 while the View `zones` shows the mask in place of the curve's output, else 0.
+    uint zones;
     uint pad1;
     uint pad2;
 };
@@ -304,7 +312,15 @@ uint2 place(uint3 id)
     return corner() + id.xy;
 }
 
-// The output pass: the mask at the pixel, then the curve. Its bindings are the same for
+// darktable's display_luminance_mask(): the pixel's mask between -8 EV and 0 EV as a grey,
+// with a "gamma" of 2 for the shadows' legibility, which the screen shows as it is.
+float zones_grey(float mask)
+{
+    return sqrt(min(max(mask - ZONES_FLOOR, 0.0) / ZONES_SPAN, 1.0));
+}
+
+// The output pass: the mask at the pixel, then the curve, or with the View `zones` on the
+// mask's grey. Its bindings are the same for
 // every filter, the scratch buffers the settings leave unused 16 bytes each, so its
 // derivative entry points serve them all (decision 15).
 [shader("compute")]
@@ -319,6 +335,12 @@ void main(uint3 id: SV_DispatchThreadID)
     Bands settings = { 0.0, 0.0, 0.0, 0.0 };
     float4 pixel = input[i];
     float3 rgb = pixel.rgb;
+    if (p.zones != 0)
+    {
+        float grey = zones_grey(mask_value(rgb, place(id), m));
+        output[i] = float4(grey, grey, grey, pixel.a);
+        return;
+    }
     for (uint k = 0; k < params.pass.repeat; k++)
         rgb = toneequal(rgb, gaussians(mask_exposure(rgb, place(id), m), p), p, settings);
     output[i] = float4(rgb, pixel.a);

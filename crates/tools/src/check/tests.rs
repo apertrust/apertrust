@@ -359,6 +359,7 @@ fn a_view_is_one_its_operation_lists() {
         view,
         operation: "toneequal",
     };
+    assert_eq!(showing("noise", "zones"), []);
     assert_eq!(showing("noise", "outlines"), [refused("outlines")]);
 }
 

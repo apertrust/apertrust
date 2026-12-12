@@ -20,8 +20,8 @@
 //!
 //! - **Tones:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of them
 //!   (Show as, `show_as`), then Curve smoothing in both views.
-//! - **Zones:** Fit zones, darktable's two wands (`fit.rs`), and Show zones, drawn disabled
-//!   until its step; the zones' histogram strip; Zone shift; Zone spread, Preserve details
+//! - **Zones:** Fit zones, darktable's two wands (`fit.rs`), and Show zones, the view
+//!   `zones`; the zones' histogram strip; Zone shift; Zone spread, Preserve details
 //!   and its filter's settings as darktable's `show_guiding_controls` shows them,
 //!   Brightness from among them.
 //!
@@ -50,9 +50,9 @@ use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart,
-    MenuEntry, MenuItem, OperationReadout, Place, ProcessingDefinition, Reset, Row,
-    SHOW_AS_SLIDERS, Section, Slider, Tab, ToolDefinition, Unit, Widget,
+    ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart, MenuEntry, MenuItem,
+    OperationReadout, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, Slider,
+    Tab, ToolDefinition, Unit, ViewEnd, Widget,
 };
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -66,6 +66,8 @@ const TONE_EQUALIZER: &str = "toneequal";
 pub const MASK_HISTOGRAM: &str = "mask_histogram";
 /// Fit zones, its `Compute` end item over that readout (decisions 107 and 137).
 pub const FIT_ZONES: &str = "fit_zones";
+/// Show zones, its `View` end item: its operation's view of the mask in grey (decision 107).
+pub const ZONES: &str = "zones";
 const ZONE_SHIFT: &str = "zone_shift";
 const ZONE_SPREAD: &str = "zone_spread";
 const FOLLOW_EDGES: &str = "follow_edges";
@@ -242,8 +244,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 id: Some("zones"),
                 rows: &[
                     // Fit zones, darktable's two wands, and Show zones, darktable's display
-                    // of the exposure mask, drawn disabled until each is built (decision
-                    // 107).
+                    // of the exposure mask, the tool's one view (decision 107).
                     Row::Line {
                         start: LineStart::None,
                         readout: None,
@@ -253,12 +254,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                 face: Face::Text,
                                 unported: false,
                             }),
-                            End::Action(ActionEnd {
-                                id: "show_zones",
-                                face: Face::Icon(ButtonIcon::Eye),
-                                menu: &[],
-                                reads: &[],
-                                unported: true,
+                            End::View(ViewEnd {
+                                id: ZONES,
+                                operation: TONE_EQUALIZER,
                             }),
                         ],
                     },

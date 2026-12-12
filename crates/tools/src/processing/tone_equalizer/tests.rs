@@ -142,15 +142,19 @@ fn preserve_details_shows_the_filter_s_rows_as_darktable_s_guiding_controls_do()
 }
 
 #[test]
-fn the_zones_tab_holds_fit_zones_and_show_zones_disabled() {
+fn the_zones_tab_holds_fit_zones_and_show_zones_its_view() {
     let line = &DEFINITION.tool.tabs[1].rows[0];
     let ends: Vec<_> = line.end().iter().collect();
     assert!(matches!(ends[0], End::Compute(c) if c.id == "fit_zones" && !c.unported));
     assert_eq!(DEFINITION.computes().collect::<Vec<_>>(), [FIT_ZONES]);
-    assert!(matches!(ends[1], End::Action(a) if a.id == "show_zones" && a.unported));
+    assert!(matches!(ends[1], End::View(v) if v.id == ZONES && v.operation == "toneequal"));
+    assert_eq!(
+        DEFINITION.views_shown().map(|v| v.id).collect::<Vec<_>>(),
+        [ZONES]
+    );
     // Neither is a control, so neither is stored or written.
     assert!(DEFINITION.control("fit_zones").is_none());
-    assert!(DEFINITION.control("show_zones").is_none());
+    assert!(DEFINITION.control(ZONES).is_none());
     assert_eq!(DEFINITION.show_as, ["tones"]);
 }
 
@@ -467,11 +471,7 @@ fn fit_zones_sets_zone_shift_then_zone_spread_as_darktable_s_wands() {
     assert!(ToneEqualizer.apply(FIT_ZONES, &readings, &off).is_some());
     let values = DEFINITION.defaults();
     assert!(ToneEqualizer.apply(FIT_ZONES, &[], &values).is_none());
-    assert!(
-        ToneEqualizer
-            .apply("show_zones", &readings, &values)
-            .is_none()
-    );
+    assert!(ToneEqualizer.apply(ZONES, &readings, &values).is_none());
 }
 
 /// What Fit zones writes stays within each control's range: from Zone shift at its top,

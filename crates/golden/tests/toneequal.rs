@@ -18,8 +18,9 @@
 
 //! Invariants of the tone equalizer on the GPU, needing no darktable
 //! (`docs/ports/toneequal.md`, Test plan): darktable's ripple at zero bands, colour
-//! ratios, extreme input, every estimator against darktable's C restated here, the
-//! derivatives against finite differences of the curve in f64, and EIGF's whole-image
+//! ratios, extreme input, every estimator against darktable's C restated here, also as
+//! the View `zones`'s grey, the derivatives against finite differences of the curve in
+//! f64, and EIGF's whole-image
 //! passes: untiled against darktable's loops restated in `toneequal::filters` and
 //! `apertrust_color::eigf`, and in an export's two rounds of tiles against the untiled
 //! render. CI runs them on software GPUs.
@@ -30,7 +31,7 @@ use apertrust_engine::compute::GpuImage;
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Derivative, Instance, Limits, Pipe, Pipeline};
 use apertrust_operations::toneequal;
-use apertrust_plugin::{ImageContext, ImageDesc};
+use apertrust_plugin::{ImageContext, ImageDesc, OperationView};
 use toneequal::{Estimator, Filter, Geometry, Prepared, Settings};
 
 /// The GPU, and one pipeline per image the tests render, each kept for every test in
@@ -61,15 +62,20 @@ fn gpu() -> &'static Gpu {
 /// resolution: the one-instance plan the golden harness runs (decision 15).
 fn plan(settings: &Settings, size: [u32; 2]) -> pipeline::Plan {
     let [width, height] = size;
+    plan_on(settings, &ImageContext::full(width, height))
+}
+
+/// [`plan`] with the image context `image`, its size the image's.
+fn plan_on(settings: &Settings, image: &ImageContext) -> pipeline::Plan {
+    let (width, height) = (image.width, image.height);
     let instances = [Instance {
         operation: &toneequal::ToneEqual,
         params: toneequal::values(settings),
     }];
-    let image = ImageContext::full(width, height);
     let limits = Limits::of(&gpu().context);
     pipeline::plan(
         &instances,
-        &image,
+        image,
         ImageDesc::rgba(width, height),
         Pipe::Export,
         &limits,
@@ -85,6 +91,16 @@ fn with_pipeline<T>(
     size: [u32; 2],
     then: impl FnOnce(&GpuContext, &mut Pipeline) -> T,
 ) -> T {
+    with_plan(|| plan(settings, size), pixels, size, then)
+}
+
+/// [`with_pipeline`] with the plan `plan` makes.
+fn with_plan<T>(
+    plan: impl Fn() -> pipeline::Plan,
+    pixels: &[[f32; 4]],
+    size: [u32; 2],
+    then: impl FnOnce(&GpuContext, &mut Pipeline) -> T,
+) -> T {
     let shared = gpu();
     let gpu = &shared.context;
     let mut pipelines = shared.pipelines.lock().unwrap_or_else(|e| e.into_inner());
@@ -94,14 +110,12 @@ fn with_pipeline<T>(
     let held = match held {
         Some(index) => {
             let held = pipelines.swap_remove(index);
-            let pipeline =
-                pollster::block_on(held.pipeline.update(gpu, plan(settings, size))).unwrap();
+            let pipeline = pollster::block_on(held.pipeline.update(gpu, plan())).unwrap();
             Held { pipeline, ..held }
         }
         None => {
             let input = GpuImage::upload(gpu, size[0], size[1], pixels).unwrap();
-            let pipeline =
-                pollster::block_on(Pipeline::new(gpu, plan(settings, size), input)).unwrap();
+            let pipeline = pollster::block_on(Pipeline::new(gpu, plan(), input)).unwrap();
             Held {
                 pixels: pixels.to_vec(),
                 size,
@@ -255,11 +269,19 @@ fn every_mode(bands: [f32; 9]) -> Vec<Settings> {
     all
 }
 
-/// darktable's estimators (`src/common/luminance_mask.h`) with no contrast
-/// compensation, in f32 as darktable computes them, then `apply_toneequalizer`'s
-/// exposure: the mask's log2 clamped to the curve's range. A 0 / 0 in the power norm is
-/// NaN, which loses `MAX`'s comparison and becomes the floor, as in darktable.
+/// darktable's `apply_toneequalizer`'s exposure: the mask's log2 clamped to the curve's
+/// range.
 fn darktable_exposure(rgb: [f32; 3], method: Estimator, exposure_boost: f32) -> f32 {
+    darktable_mask(rgb, method, exposure_boost)
+        .log2()
+        .clamp(-8.0, 0.0)
+}
+
+/// darktable's estimators (`src/common/luminance_mask.h`) with no contrast
+/// compensation, in f32 as darktable computes them, floored at 2^-16. A 0 / 0 in the
+/// power norm is NaN, which loses `MAX`'s comparison and becomes the floor, as in
+/// darktable.
+fn darktable_mask(rgb: [f32; 3], method: Estimator, exposure_boost: f32) -> f32 {
     let [r, g, b] = rgb;
     let e = exposure_boost.exp2();
     let max = r.max(g).max(b);
@@ -277,8 +299,7 @@ fn darktable_exposure(rgb: [f32; 3], method: Estimator, exposure_boost: f32) -> 
         Estimator::GeometricMean => e * (r.abs() * g.abs() * b.abs()).powf(1.0 / 3.0),
     };
     let floor = (-16.0f32).exp2();
-    let mask = if luminance > floor { luminance } else { floor };
-    mask.log2().clamp(-8.0, 0.0)
+    if luminance > floor { luminance } else { floor }
 }
 
 /// Test 0131's bands, which the golden cases use.
@@ -413,6 +434,47 @@ fn every_estimator_follows_darktables() {
                         correction
                     );
                 }
+            }
+        }
+    }
+}
+
+/// The View `zones` shows darktable's `display_luminance_mask()` in place of the curve's
+/// output: the mask between -8 and 0 EV as a grey with a "gamma" of 2, alpha kept
+/// (decision 107). The view's word is the image context's, which the session gives the
+/// live frame alone; the kernel reads it in any pipe.
+#[test]
+fn the_zones_show_darktables_exposure_mask() {
+    let pixels = sweep();
+    let [width, height] = row_size();
+    let mut image = ImageContext::full(width, height);
+    image.view = Some(OperationView {
+        operation: "toneequal".to_owned(),
+        view: toneequal::ZONES.to_owned(),
+    });
+    let range = in_row(&pixels);
+    for method in Estimator::ALL {
+        for exposure_boost in [-3.0f32, 0.0, 2.0] {
+            let settings = Settings {
+                exposure_boost,
+                ..per_pixel(TEST_0131, method)
+            };
+            let out = with_plan(
+                || plan_on(&settings, &image),
+                row(),
+                row_size(),
+                |gpu, p| p.output().download(gpu).unwrap()[range.clone()].to_vec(),
+            );
+            for ((input, out), alpha) in pixels.iter().zip(&out).zip(&row()[range.clone()]) {
+                let mask = darktable_mask(*input, method, exposure_boost);
+                let grey = ((mask - 0.003_906_25).max(0.0) / 0.996_093_75)
+                    .min(1.0)
+                    .sqrt();
+                let expected = [grey, grey, grey, alpha[3]];
+                assert!(
+                    out.iter().zip(expected).all(|(o, e)| (o - e).abs() <= 1e-4),
+                    "{method:?}, {exposure_boost} EV: {input:?} gave {out:?}, expected {expected:?}"
+                );
             }
         }
     }

@@ -220,6 +220,10 @@ pub struct Prepared {
     /// The derivative of `weights` along each of the directions.
     pub directions: [[f32; 8]; 4],
     pub mask: Mask,
+    /// Whether `main` shows the mask in place of the curve's output: darktable's display of
+    /// the exposure mask, the View `zones` (decision 107). Set by `prepare` from the image
+    /// context, in the viewport's plans alone.
+    pub zones: bool,
 }
 
 /// How the mask is built: darktable's `compute_luminance_mask()` settings, from
@@ -339,7 +343,8 @@ impl Prepared {
             }
         }
         put(self.inverse_denominator.to_le_bytes());
-        for _ in 0..3 {
+        put(u32::from(self.zones).to_le_bytes());
+        for _ in 0..2 {
             put(0u32.to_le_bytes());
         }
         debug_assert_eq!(bytes.len(), CURVE_SIZE);
@@ -613,6 +618,7 @@ pub fn prepare_with_directions(
         inverse_denominator: curve.inverse_denominator,
         directions: along,
         mask,
+        zones: false,
     })
 }
 
@@ -676,6 +682,10 @@ fn to_f32(values: [f64; 8]) -> [f32; 8] {
 /// The readout of the mask's histogram, by its id: the tone equalizer's graph and its
 /// Zones strip draw it, and Fit zones reads its percentiles (decisions 19 and 137).
 pub const MASK_HISTOGRAM: &str = "mask_histogram";
+/// The view of the mask, by its id: the Viewer shows darktable's display of the exposure
+/// mask in grey while the tool's Show zones is on (decision 107; docs/ports/toneequal.md,
+/// Mask display).
+pub const ZONES: &str = "zones";
 /// darktable's extended histogram, `2 * UI_SAMPLES` bins over -10 to +6 EV, which the
 /// readout counts.
 pub const HISTOGRAM_BINS: usize = 512;

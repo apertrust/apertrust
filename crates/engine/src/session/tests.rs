@@ -53,6 +53,7 @@ mod styles;
 mod summary;
 mod support;
 mod tasks;
+mod tool_view;
 mod values;
 mod view;
 mod warp;
