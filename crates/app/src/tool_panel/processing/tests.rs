@@ -2352,6 +2352,7 @@ fn input_colour_profile_in_the_dark_theme() {
                 true,
                 None,
                 &Pickers::NONE,
+                &crate::readouts::Readouts::default(),
             );
         });
     harness.run();
@@ -2534,6 +2535,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             view: None,
                             graph: &[],
                             controls: Default::default(),
+                            readouts: &crate::readouts::Readouts::default(),
                         };
                         ui.push_id(definition.tool.id, |ui| {
                             for slider in sliders(definition) {
@@ -2966,6 +2968,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
                         true,
                         None,
                         &Pickers::NONE,
+                        &crate::readouts::Readouts::default(),
                     )
                 });
             }
@@ -3040,6 +3043,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
                         true,
                         None,
                         &Pickers::DRAWN,
+                        &crate::readouts::Readouts::default(),
                     )
                 });
             }
@@ -3155,6 +3159,7 @@ fn photograph_perspective(which: Builtin, locale: apertrust_ui::Locale, name: &s
                         true,
                         None,
                         &Pickers::NONE,
+                        &crate::readouts::Readouts::default(),
                     )
                 });
             }
@@ -3233,6 +3238,7 @@ fn photograph_crop(
                 true,
                 None,
                 &Pickers::NONE,
+                &crate::readouts::Readouts::default(),
             );
         });
     harness.run();

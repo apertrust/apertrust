@@ -20,11 +20,9 @@
 //!
 //! - **Tones:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of them
 //!   (Show as, `show_as`), then Curve smoothing in both views.
-//! - **Zones:** Fit zones and Show zones, drawn disabled until they are built; Zone shift;
-//!   Zone spread, Preserve details and its filter's settings as darktable's
-//!   `show_guiding_controls` shows them, Brightness from among them.
-//! - **Not drawn:** the zones' histogram strip, Fit zones' wands and Show zones' view, each
-//!   with its step of the page's plan.
+//! - **Zones:** Fit zones and Show zones, drawn disabled until they are built; the zones'
+//!   histogram strip; Zone shift; Zone spread, Preserve details and its filter's settings
+//!   as darktable's `show_guiding_controls` shows them, Brightness from among them.
 //!
 //! Each control is one `toneequal` parameter as darktable's slider shows it: the bands, the
 //! compensations and the mask settings as they are, and the curve's σ as darktable's
@@ -43,9 +41,8 @@
 //! The Tones tab's graph of the bands is a second view of them (decision 2): the design
 //! system's equalizer, drawing the curve the operation renders through them
 //! ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color` holds for the
-//! operation's setup and the graph alike (decision 65). Left out until the renderer can
-//! draw them: the zones' histogram behind it and the wands on the two compensations, which
-//! need the zones' histogram.
+//! operation's setup and the graph alike (decision 65). Behind it, and alone on the Zones
+//! tab, the zones' histogram: the operation's `mask_histogram` readout (decision 19).
 
 use apertrust_color::tone_equalizer::Curve;
 use apertrust_plugin::{ImageContext, Value};
@@ -258,6 +255,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                 unported: true,
                             }),
                         ],
+                    },
+                    // The zones' histogram alone, its warnings with it (decisions 19 and
+                    // 137).
+                    Row::Custom {
+                        widget: Widget::ZonesHistogram,
+                        controls: &[],
                     },
                     Row::soft_slider("zone_shift", -4.0, 4.0),
                     Row::When {

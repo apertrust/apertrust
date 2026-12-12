@@ -65,7 +65,8 @@ use egui::{
 };
 
 use super::band_graph::{self, BandGraph, Graph, REACH, Report};
-use crate::{Theme, Translator, theme};
+use crate::Tip as _;
+use crate::{Theme, Translator, theme, translator};
 
 /// The correction the graph spans either way of its ground, EV: darktable's spans 4 EV.
 const SPAN: f32 = 2.0;
@@ -85,6 +86,8 @@ const OVERFLOWS_HIGH: f32 = -0.1;
 const OVERFLOWS_LOW: f32 = -7.9;
 /// The warning sign's side: darktable's two lines of text.
 const WARNING: f32 = 18.0;
+/// The Zones strip's height: the warning sign's and the insets about it, twice.
+const STRIP: f32 = 2.0 * WARNING + 8.0;
 /// One key press, unless the caller sets it: darktable's bands' 0.01 EV.
 const STEP: f32 = 0.01;
 /// darktable's default smoothing, √2.
@@ -247,12 +250,112 @@ impl<'a> Equalizer<'a> {
         if n < 2 || graph_width <= 0.0 {
             return None;
         }
+        let area = plot.area;
         let tone = Tone {
             equalizer: &self,
             plot,
             outer,
         };
-        self.graph.show(ui, id, outer, &tone)
+        let action = self.graph.show(ui, id, outer, &tone);
+        if let Some(histogram) = self.histogram {
+            warning_tips(ui, id, area, histogram);
+        }
+        action
+    }
+}
+
+/// The Zones tab's strip: the mask's histogram of the Tones graph drawn alone over its
+/// range, −8 to 0 EV, with no curve or nodes, and darktable's warning signs where the mask
+/// overflows the bands, each with its tooltip. Read-only; with no histogram, as until the
+/// engine measures the mask, its ground alone.
+pub struct ZonesStrip<'a> {
+    name: &'a str,
+    histogram: Option<MaskHistogram<'a>>,
+}
+
+impl<'a> ZonesStrip<'a> {
+    /// `name` is its full, translated name, what screen readers say, and its id.
+    pub fn new(name: &'a str, histogram: Option<MaskHistogram<'a>>) -> Self {
+        ZonesStrip { name, histogram }
+    }
+
+    pub fn show(self, ui: &mut Ui) -> Response {
+        let t = theme(ui.ctx());
+        let tr = translator(ui.ctx());
+        let id = ui.make_persistent_id(("zones-strip", self.name));
+        let (area, response) =
+            ui.allocate_exact_size(vec2(ui.available_width(), STRIP), Sense::hover());
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, t.shape.radius_small, t.colors.sunken);
+        let overflow = self
+            .histogram
+            .and_then(|h| overflow_text(&tr, h.overflows()));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, self.name));
+        if let Some(overflow) = &overflow {
+            ui.ctx().accesskit_node_builder(response.id, |node| {
+                node.set_description(overflow.clone());
+            });
+        }
+        if let Some(histogram) = self.histogram {
+            let [low, high] = histogram.range;
+            let plot = Plot {
+                area,
+                first: low - high,
+            };
+            let shifted = MaskHistogram {
+                range: [low - high, 0.0],
+                ..histogram
+            };
+            draw_histogram(&painter, &plot, shifted, t.colors.graph_histogram);
+            paint_warnings(&painter, &t, area, histogram, |c| c);
+            warning_tips(ui, id, area, histogram);
+        }
+        response
+    }
+}
+
+/// Where darktable's warning sign sits in `area`: at the top left for the shadows, at the
+/// top right for the highlights.
+fn warning_rect(area: Rect, t: &Theme, highlights: bool) -> Rect {
+    let inset = Vec2::splat(t.spacing.xxs);
+    let corner = if highlights {
+        area.right_top() + vec2(-inset.x - WARNING, inset.y)
+    } else {
+        area.left_top() + inset
+    };
+    Rect::from_min_size(corner, Vec2::splat(WARNING))
+}
+
+/// darktable's warning signs in `area` where `histogram` overflows the bands.
+fn paint_warnings(
+    painter: &Painter,
+    t: &Theme,
+    area: Rect,
+    histogram: MaskHistogram,
+    fade: impl Fn(Color32) -> Color32,
+) {
+    let (low, high) = histogram.overflows();
+    for (shown, highlights) in [(low, false), (high, true)] {
+        if shown {
+            let at = warning_rect(area, t, highlights);
+            paint_warning(painter, at, fade(t.colors.warning), t.colors.sunken);
+        }
+    }
+}
+
+/// Each warning sign's tooltip, saying which end of the bands the mask overflows.
+fn warning_tips(ui: &mut Ui, id: egui::Id, area: Rect, histogram: MaskHistogram) {
+    let t = theme(ui.ctx());
+    let tr = translator(ui.ctx());
+    let (low, high) = histogram.overflows();
+    for (shown, highlights) in [(low, false), (high, true)] {
+        if !shown {
+            continue;
+        }
+        let text = tr.text(overflow_id((!highlights, highlights)).unwrap_or_default());
+        let rect = warning_rect(area, &t, highlights);
+        ui.interact(rect, id.with(("warning", highlights)), Sense::hover())
+            .tip(text);
     }
 }
 
@@ -413,18 +516,7 @@ impl Graph for Tone<'_, '_> {
         self.draw_axes(painter, t, tr, fade);
         if let Some(histogram) = self.equalizer.histogram {
             draw_histogram(painter, plot, histogram, fade(t.colors.graph_histogram));
-            let (low, high) = histogram.overflows();
-            let side = Vec2::splat(WARNING);
-            let inset = Vec2::splat(t.spacing.xxs);
-            if low {
-                let at = Rect::from_min_size(plot.area.left_top() + inset, side);
-                paint_warning(painter, at, fade(t.colors.warning), t.colors.sunken);
-            }
-            if high {
-                let corner = plot.area.right_top() + vec2(-inset.x - WARNING, inset.y);
-                let at = Rect::from_min_size(corner, side);
-                paint_warning(painter, at, fade(t.colors.warning), t.colors.sunken);
-            }
+            paint_warnings(painter, t, plot.area, histogram, fade);
         }
     }
 
@@ -631,14 +723,18 @@ impl Drag {
 }
 
 /// Where the mask overflows the bands, in words, as darktable's signs show it.
-fn overflow_text(tr: &Translator, (low, high): (bool, bool)) -> Option<String> {
-    let id = match (low, high) {
-        (true, true) => "equalizer-overflows-both",
-        (true, false) => "equalizer-overflows-shadows",
-        (false, true) => "equalizer-overflows-highlights",
-        (false, false) => return None,
-    };
-    Some(tr.text(id))
+fn overflow_text(tr: &Translator, overflows: (bool, bool)) -> Option<String> {
+    overflow_id(overflows).map(|id| tr.text(id))
+}
+
+/// The message saying where the mask overflows the bands, at the bottom and at the top.
+fn overflow_id((low, high): (bool, bool)) -> Option<&'static str> {
+    match (low, high) {
+        (true, true) => Some("equalizer-overflows-both"),
+        (true, false) => Some("equalizer-overflows-shadows"),
+        (false, true) => Some("equalizer-overflows-highlights"),
+        (false, false) => None,
+    }
 }
 
 /// A bar from black to white, along its width or up its height.

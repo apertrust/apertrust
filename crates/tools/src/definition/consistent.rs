@@ -222,6 +222,15 @@ impl ProcessingDefinition {
             {
                 return Err(DefinitionError::Widget(*widget));
             }
+            // The zones' histogram draws its tool's readout (decision 19), which it declares.
+            if let Row::Custom {
+                widget: Widget::ZonesHistogram,
+                ..
+            } = row
+                && self.readouts.is_empty()
+            {
+                return Err(DefinitionError::Widget(Widget::ZonesHistogram));
+            }
             // A warning is a slider's alone, its id snake_case and the tool's once.
             if let Some(id) = row.end().iter().find_map(End::warning) {
                 if !matches!(row, Row::Slider(_)) {

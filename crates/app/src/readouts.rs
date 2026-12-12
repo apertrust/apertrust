@@ -1,0 +1,215 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The readouts in the app (decision 19; `docs/engine.md`, Readouts): what the engine
+//! measures of the photo for a tool's page, as the tone equalizer's graph and Zones strip
+//! draw its mask's histogram.
+//!
+//! - **What it keeps:** each readout's latest reading, by tool and readout, dropped with
+//!   the photo it measured.
+//! - **What it asks:** the session counts only what [`Command::Readouts`] names, so the app
+//!   asks for the readouts the Tools panel draws now ([`wanted`]): a tool's, while its
+//!   section is open in the tab shown and its selected tab holds a row drawing one, the
+//!   band graph while the tab shows as the graph; asked again as that changes
+//!   ([`Readouts::ask`]).
+
+use apertrust_engine::session::{Command, ReadoutId, ReadoutReading};
+use apertrust_plugin::{Histogram, ReadoutValue};
+use apertrust_tools::{ProcessingTool, Row, Widget};
+use apertrust_ui::components::ShownAs;
+use eframe::egui;
+
+use crate::Shell;
+use crate::tool_panel::Panels;
+
+/// The readouts' latest readings, and what the session was last asked to count.
+#[derive(Debug, Default)]
+pub struct Readouts {
+    readings: Vec<ReadoutReading>,
+    asked: Vec<ReadoutId>,
+}
+
+impl Readouts {
+    /// Keeps `reading`, its readout's latest: readings arrive in the order counted.
+    pub fn receive(&mut self, reading: ReadoutReading) {
+        let same = |kept: &ReadoutReading| {
+            (&kept.tool, &kept.readout) == (&reading.tool, &reading.readout)
+        };
+        self.readings.retain(|kept| !same(kept));
+        self.readings.push(reading);
+    }
+
+    /// Drops every reading kept: its photo has closed.
+    pub fn forget(&mut self) {
+        self.readings.clear();
+    }
+
+    /// The histogram `tool`'s readout `readout` measured last, where it is one.
+    pub fn histogram(&self, tool: &str, readout: &str) -> Option<&Histogram> {
+        let reading = (self.readings.iter())
+            .find(|reading| (reading.tool.as_str(), reading.readout.as_str()) == (tool, readout))?;
+        match reading.value.as_ref()? {
+            ReadoutValue::Histogram(histogram) => Some(histogram),
+        }
+    }
+
+    /// The command that asks the session to count `wanted`, unless it was asked already.
+    pub fn ask(&mut self, wanted: Vec<ReadoutId>) -> Option<Command> {
+        (wanted != self.asked).then(|| {
+            self.asked = wanted.clone();
+            Command::Readouts(wanted)
+        })
+    }
+}
+
+/// Whether `row` draws its tool's readout: the band graph, shown as `shown` says, or the
+/// Zones strip.
+pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
+    match row {
+        Row::Custom {
+            widget: Widget::Equalizer,
+            ..
+        } => shown == ShownAs::Graph,
+        Row::Custom {
+            widget: Widget::ZonesHistogram,
+            ..
+        } => true,
+        _ => false,
+    }
+}
+
+/// The readouts the Tools panel draws now, of `tools`: each tool's first readout, where
+/// `drawn` says its section is drawn open, and its tab `tab` says is selected holds a row
+/// drawing it, as `shown` says its tabs of two views show.
+pub fn wanted(
+    tools: &[&dyn ProcessingTool],
+    drawn: impl Fn(&dyn ProcessingTool) -> bool,
+    tab: impl Fn(&str) -> usize,
+    shown: impl Fn(&str) -> ShownAs,
+) -> Vec<ReadoutId> {
+    let mut wanted = Vec::new();
+    for &tool in tools {
+        let definition = tool.definition();
+        let id = definition.tool.id;
+        let Some(readout) = definition.readouts.first() else {
+            continue;
+        };
+        let Some(selected) = definition.tool.tabs.get(tab(id)) else {
+            continue;
+        };
+        let rows = flattened(selected.rows);
+        if drawn(tool) && rows.iter().any(|row| draws_readout(row, shown(id))) {
+            wanted.push(ReadoutId {
+                tool: id.to_owned(),
+                readout: readout.id.to_owned(),
+            });
+        }
+    }
+    wanted
+}
+
+/// The readouts the tools' pages draw in `ctx`'s window ([`wanted`]): a processing tool's
+/// while the Tools panel is drawn, the tab shown holds it and its section is open, on the
+/// tab `panels` has selected.
+pub fn shown(shell: &Shell, ctx: &egui::Context, panels: &Panels) -> Vec<ReadoutId> {
+    let drawn = shell.panel_drawn(ctx);
+    let open = |tool: &dyn ProcessingTool| {
+        let definition = &tool.definition().tool;
+        drawn
+            && shell
+                .shown_tab()
+                .is_some_and(|tab| tab.holds(definition.id))
+            && shell.section_open(definition)
+    };
+    wanted(
+        apertrust_tools::TOOLS,
+        open,
+        |tool| panels.tab(tool),
+        |tool| shell.shown_as(tool),
+    )
+}
+
+/// `rows` and every row they hold, in order.
+fn flattened(rows: &'static [Row]) -> Vec<&'static Row> {
+    let mut all = Vec::new();
+    for row in rows {
+        all.push(row);
+        all.extend(flattened(row.rows()));
+    }
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+
+    use super::*;
+
+    fn mask() -> ReadoutId {
+        ReadoutId {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+        }
+    }
+
+    /// The tone equalizer's readout is asked for while its section is open and its tab
+    /// draws it: the Tones tab as the graph, or the Zones tab with its strip; never the
+    /// Tones tab as sliders, nor a closed section.
+    #[test]
+    fn a_readout_is_asked_for_while_a_row_draws_it() {
+        let tools: [&dyn ProcessingTool; 1] = [&ToneEqualizer];
+        let asked =
+            |open: bool, tab: usize, shown: ShownAs| wanted(&tools, |_| open, |_| tab, |_| shown);
+        assert_eq!(asked(true, 0, ShownAs::Graph), [mask()]);
+        assert_eq!(asked(true, 0, ShownAs::Sliders), []);
+        assert_eq!(asked(true, 1, ShownAs::Sliders), [mask()]);
+        assert_eq!(asked(false, 1, ShownAs::Graph), []);
+    }
+
+    /// The session is asked once per change of what the panel draws, and a reading keeps
+    /// only its readout's newest.
+    #[test]
+    fn the_session_is_asked_as_the_readouts_drawn_change() {
+        let mut readouts = Readouts::default();
+        assert_eq!(readouts.ask(Vec::new()), None);
+        assert_eq!(
+            readouts.ask(vec![mask()]),
+            Some(Command::Readouts(vec![mask()]))
+        );
+        assert_eq!(readouts.ask(vec![mask()]), None);
+        assert_eq!(
+            readouts.ask(Vec::new()),
+            Some(Command::Readouts(Vec::new()))
+        );
+        let reading = |pixels| ReadoutReading {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+            through: 1,
+            value: Some(ReadoutValue::Histogram(Histogram {
+                range: [-8.0, 0.0],
+                channels: vec![vec![0; 256]],
+                pixels,
+                percentiles: Vec::new(),
+            })),
+        };
+        readouts.receive(reading(1));
+        readouts.receive(reading(2));
+        let kept = readouts.histogram("tone_equalizer", "mask_histogram");
+        assert_eq!(kept.map(|histogram| histogram.pixels), Some(2));
+        readouts.forget();
+        assert_eq!(readouts.histogram("tone_equalizer", "mask_histogram"), None);
+    }
+}

@@ -22,7 +22,8 @@ use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::processing::section;
 use crate::tool_panel::*;
-use apertrust_plugin::ImageContext;
+use apertrust_engine::session::ReadoutReading;
+use apertrust_plugin::{Histogram, ImageContext, Percentile, ReadoutValue};
 use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
 use apertrust_tools::processing::tone_curve::{self, ToneCurve};
 use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
@@ -492,6 +493,67 @@ fn the_tone_equalizer_s_graph_is_disabled_on_a_photo_open_for_viewing_only() {
     );
 }
 
+/// The mask's reading as the session sends it, the zones' 5th and 95th percentiles at
+/// `percentiles`.
+fn mask_reading(percentiles: [f32; 2]) -> ReadoutReading {
+    ReadoutReading {
+        tool: "tone_equalizer".to_owned(),
+        readout: tone_equalizer::MASK_HISTOGRAM.to_owned(),
+        through: 1,
+        value: Some(ReadoutValue::Histogram(Histogram {
+            range: [-8.0, 0.0],
+            channels: vec![vec![10; 256]],
+            pixels: 2560,
+            percentiles: [(0.05, percentiles[0]), (0.95, percentiles[1])]
+                .map(|(share, value)| Percentile { share, value })
+                .to_vec(),
+        })),
+    }
+}
+
+/// What screen readers hear of the widget named `name`.
+fn description(harness: &Harness<'_, Panel>, name: &str) -> String {
+    let node = harness.get_by_label(name);
+    node.accesskit_node().description().unwrap_or_default()
+}
+
+/// The band graph draws the zones' histogram the session measured behind the bands, with
+/// darktable's warning where the zones overflow them, which screen readers hear.
+#[test]
+fn the_tone_equalizer_s_graph_draws_the_zones_histogram_with_its_warnings() {
+    let (mut harness, _) = graphed([0.0; 9]);
+    let said = description(&harness, GRAPH);
+    assert!(!said.starts_with("The photo's"), "{said}");
+    (harness.state_mut().readouts).receive(mask_reading([-8.0, -1.0]));
+    harness.run();
+    let said = description(&harness, GRAPH);
+    assert!(
+        said.starts_with("The photo's shadows go past the −8 EV band"),
+        "{said}"
+    );
+}
+
+/// The Zones tab draws the same reading alone, a strip under Fit zones' line and over
+/// Zone shift, with its warnings.
+#[test]
+fn the_zones_tab_draws_the_zones_histogram_alone() {
+    const STRIP: &str = "Tone equalizer, zones' histogram";
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    (harness.state_mut().readouts).receive(mask_reading([-6.0, -0.05]));
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Zones").click();
+    harness.run();
+    harness.run();
+    let top = |name: &str| harness.get_by_label(name).rect().top();
+    assert!(top("Fit zones") < top(STRIP));
+    assert!(top(STRIP) < top("Zone shift"));
+    let said = description(&harness, STRIP);
+    assert!(
+        said.starts_with("The photo's highlights go past the +0 EV band"),
+        "{said}"
+    );
+}
+
 /// Tone curve's section with a curve drawn, on Luma, and open on Advanced, in every
 /// theme and the pseudo-locale, as wide as the Tools panel at its narrowest, where its
 /// six tabs are tightest.
@@ -540,6 +602,7 @@ fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
                         true,
                         None,
                         &Pickers::NONE,
+                        &crate::readouts::Readouts::default(),
                     )
                 });
             }

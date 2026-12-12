@@ -40,9 +40,10 @@ use eframe::egui;
 
 use crate::actions::Registry;
 use crate::mirror::pending::control;
+use crate::readouts::Readouts;
 use crate::settings::ToolSettings;
 
-use super::curves::{curve_row, equalizer_row, hue_curve_row};
+use super::curves::{curve_row, equalizer_row, hue_curve_row, zones_strip_row};
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{action_row, buttons_row, end_items, line_row, runs_with_icon};
 use super::page::{Rows, follows_setting, page};
@@ -77,6 +78,7 @@ pub fn section(
     editable: bool,
     opening: Option<&str>,
     pickers: &Pickers,
+    readouts: &Readouts,
 ) -> Vec<Change> {
     let definition = tool.definition();
     let id = definition.tool.id;
@@ -152,6 +154,7 @@ pub fn section(
         groups,
         pickers,
         panels,
+        readouts,
         view: two.then_some(shown),
         graph: graph.unwrap_or(&[]),
         controls: Default::default(),
@@ -223,6 +226,8 @@ pub(super) struct Page<'a> {
     pub(super) pickers: &'a Pickers<'a>,
     /// The app's state of the sections, which holds a typed row's refusal.
     pub(super) panels: &'a Panels,
+    /// What the engine measured of the photo for the tools' pages (decision 19).
+    pub(super) readouts: &'a Readouts,
     /// How the selected tab shows, where it has two views (`ProcessingDefinition::show_as`):
     /// its sliders or its band graph, the rows of the other left out ([`Rows::hidden`]).
     pub(super) view: Option<ShownAs>,
@@ -424,7 +429,11 @@ impl Rows for Page<'_> {
             Row::Custom {
                 widget: Widget::Equalizer,
                 controls,
-            } => equalizer_row(ui, words, tool, controls, state, changes),
+            } => equalizer_row(ui, words, tool, controls, state, self.readouts, changes),
+            Row::Custom {
+                widget: Widget::ZonesHistogram,
+                ..
+            } => zones_strip_row(ui, words, tool, self.readouts),
             Row::Custom {
                 widget: Widget::HueCurve,
                 controls,

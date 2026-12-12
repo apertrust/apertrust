@@ -73,6 +73,7 @@ use apertrust_ui::components::SaveState;
 
 use crate::folder::{self, FolderState};
 use crate::jobs;
+use crate::readouts::Readouts;
 use crate::scopes::Scopes;
 use crate::{photo_modes, pickers};
 
@@ -221,6 +222,9 @@ pub struct Mirror {
     asked_at: Option<Instant>,
     /// The latest scopes reading, and what the session was asked to count.
     pub scopes: Scopes,
+    /// The readouts' latest readings, and what the session was asked to count (decision
+    /// 19).
+    pub readouts: Readouts,
     /// Whether the photo's edit is on disk as it is now, as the Toolbar says.
     pub saving: Saving,
     /// The open photo's history as the session last reported it, the latest by its
@@ -333,6 +337,7 @@ impl Mirror {
             closed: false,
             asked_at: None,
             scopes: Scopes::default(),
+            readouts: Readouts::default(),
             saving: Saving::default(),
             history: None,
             photo_modes: photo_modes::Mirror::default(),
@@ -529,6 +534,7 @@ impl Mirror {
         self.pickers.forget();
         self.picked.forget();
         self.scopes.forget();
+        self.readouts.forget();
     }
 
     /// The photo left, whose values and history the Tools panel holds while another opens
@@ -674,6 +680,7 @@ impl Mirror {
         self.pickers.forget();
         self.picked.forget();
         self.scopes.forget();
+        self.readouts.forget();
     }
 
     /// Shows `pending`, sent as command `number`, until a report includes it. Only this
@@ -794,8 +801,7 @@ impl Mirror {
                 }
             }
             Event::Scopes(reading) => self.scopes.receive(&reading),
-            // The app asks for no readout yet.
-            Event::Readout(_) => {}
+            Event::Readout(reading) => self.readouts.receive(reading),
             // The active picker's reading, or `None` as it turns off.
             Event::Picker { through, reading } => {
                 if let Some((tool, settings)) = self.picked.apply(reading.as_ref()) {
@@ -996,12 +1002,19 @@ impl Mirror {
             reactions.push(Reaction::Unzoomed { command: *command });
             return;
         }
-        if !matches!(error, SessionError::Tool { .. } | SessionError::Scopes(_)) {
+        if !matches!(
+            error,
+            SessionError::Tool { .. } | SessionError::Scopes(_) | SessionError::Readouts(_)
+        ) {
             tracing::error!(target: "pipe", "{error}");
         }
         // The scopes are off for the session: their last reading stops showing.
         if matches!(error, SessionError::Scopes(_)) {
             self.scopes.forget();
+        }
+        // So are the readouts: their last readings stop showing.
+        if matches!(error, SessionError::Readouts(_)) {
+            self.readouts.forget();
         }
         // The open under way failed, or the engine ended before it could finish; anything
         // else is no open's.

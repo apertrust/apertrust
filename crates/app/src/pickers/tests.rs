@@ -186,6 +186,7 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                             true,
                             None,
                             &pickers,
+                            &crate::readouts::Readouts::default(),
                         )
                     })
                     .inner;

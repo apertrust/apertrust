@@ -233,6 +233,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
                     true,
                     None,
                     &Pickers::NONE,
+                    &crate::readouts::Readouts::default(),
                 );
                 toned.changes.extend(changes);
             },

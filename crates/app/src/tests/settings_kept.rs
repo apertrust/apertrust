@@ -306,6 +306,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
                     true,
                     None,
                     &tool_panel::picker_rows::Pickers::NONE,
+                    &crate::readouts::Readouts::default(),
                 );
                 for change in changes {
                     if let Change::Group { tool, group } = change {

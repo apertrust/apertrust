@@ -134,6 +134,7 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 view: None,
                 graph: &[],
                 controls: Default::default(),
+                readouts: &crate::readouts::Readouts::default(),
             };
             let inside = egui::UiBuilder::new().max_rect(panel.shrink(12.0));
             ui.scope_builder(inside, |ui| {
@@ -269,6 +270,7 @@ fn targeted_with(
                     true,
                     None,
                     &pickers,
+                    &crate::readouts::Readouts::default(),
                 );
                 // Kept as the app keeps them.
                 for change in changes {
@@ -544,6 +546,7 @@ fn calibrated(
                     true,
                     None,
                     &pickers,
+                    &crate::readouts::Readouts::default(),
                 );
                 // Kept as the app keeps them.
                 for change in changes {
@@ -977,6 +980,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                     true,
                     None,
                     &pickers,
+                    &crate::readouts::Readouts::default(),
                 );
                 balanced.changes.extend(changes);
             },

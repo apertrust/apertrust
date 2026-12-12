@@ -112,7 +112,7 @@ pub use colour_swatch::ColourSwatch;
 pub use cursor_well::{CursorWell, CursorWellAction, WellCursor, WellGroup, WellSetting};
 pub use curve::{Axis, Curve, CurveAction};
 pub use curve_point::CurvePoint;
-pub use equalizer::{Equalizer, EqualizerAction, MaskHistogram, Settle};
+pub use equalizer::{Equalizer, EqualizerAction, MaskHistogram, Settle, ZonesStrip};
 pub use fact_list::{Fact, FactCut, FactEnd, FactList, FactListOutput, FactMarks, Marks};
 pub use field_well::{FieldOutput, FieldWell};
 pub use fields_row::{FieldsRow, RowField};

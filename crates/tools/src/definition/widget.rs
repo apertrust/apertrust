@@ -54,6 +54,11 @@ pub enum Widget {
     /// ([`crate::ProcessingTool::curve`] of the first), and a drag reaches as far as the
     /// curve is wide ([`crate::ProcessingTool::curve_width`]).
     Equalizer,
+    /// The tone equalizer's zones' histogram alone, a read-only strip over the bands'
+    /// range, −8 to 0 EV: the histogram and the warning signs the band graph draws behind
+    /// its bands, from its tool's readout ([`crate::ProcessingDefinition::readouts`]). It
+    /// edits no control.
+    ZonesHistogram,
     /// darktable's colour equalizer graph: its controls are a curve's nodes, numbers
     /// evenly spaced around the hue circle, red first; it draws them over their range,
     /// the tool's curve through them ([`crate::ProcessingTool::curve`] of the first) from
@@ -144,6 +149,7 @@ impl Widget {
             Widget::Curve
             | Widget::ColourWheels
             | Widget::Equalizer
+            | Widget::ZonesHistogram
             | Widget::HueCurve
             | Widget::Swatches => false,
         }

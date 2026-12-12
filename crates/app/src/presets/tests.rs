@@ -121,6 +121,7 @@ fn panel(which: Builtin, folder: &Path, state: ToolState) -> Harness<'static, Pa
                     true,
                     None,
                     &Pickers::NONE,
+                    &crate::readouts::Readouts::default(),
                 );
                 panel.changes.extend(changes);
             },

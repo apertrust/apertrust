@@ -17,9 +17,10 @@
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
     Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
-    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, Picker, Place, PresetLayout,
-    PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section,
-    Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
+    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OperationReadout, Picker, Place,
+    PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
+    SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition,
+    Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -2597,4 +2598,34 @@ fn an_icon_of_each_state_is_an_action_s_face_worded_by_each_state() {
         picking(&[], &[Row::Slider(Slider::new("contrast")), computed]),
         Err(DefinitionError::EitherCompute("auto"))
     );
+}
+
+/// The zones' histogram draws its tool's readout (decision 19), which the tool declares.
+#[test]
+fn a_zones_histogram_needs_a_readout_of_its_tool() {
+    let strip = Row::Custom {
+        widget: Widget::ZonesHistogram,
+        controls: &[],
+    };
+    let none = page(with_mode(&[
+        Row::Setting(CHART),
+        Row::Slider(Slider::new("contrast")),
+        strip.clone(),
+    ]));
+    assert_eq!(
+        none.check(),
+        Err(DefinitionError::Widget(Widget::ZonesHistogram))
+    );
+    let declared = ProcessingDefinition {
+        readouts: &[OperationReadout {
+            id: "mask_histogram",
+            operation: "toneequal",
+        }],
+        ..page(with_mode(&[
+            Row::Setting(CHART),
+            Row::Slider(Slider::new("contrast")),
+            strip,
+        ]))
+    };
+    assert_eq!(declared.check(), Ok(()));
 }
