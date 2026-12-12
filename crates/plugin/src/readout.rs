@@ -93,7 +93,9 @@ impl ReadoutPlace {
 /// A readout's pass ([`crate::Prepared::readouts`]): one pass of the operation's kernel
 /// that counts into its counts buffer, bound as [`crate::Resource::Readout`], and writes
 /// nothing else. It is never among [`crate::Prepared::passes`], so no export, tile, golden
-/// case or derivative dispatch sees it, and it has no derivative entry points.
+/// case or derivative dispatch sees it, and it has no derivative entry points. It reads
+/// only its operation's input and its whole-image passes' results, so the engine may count
+/// it with the operation's other passes skipped.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReadoutPass {
     /// The id of one of [`crate::Manifest::readouts`].

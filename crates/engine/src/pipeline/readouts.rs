@@ -270,8 +270,14 @@ impl Pipeline {
             .min()
     }
 
-    /// Records the due readouts of the operation `op`, whose passes were just recorded:
-    /// each counts buffer cleared, then its pass.
+    /// Whether a readout of the operation `op` is due: asked, and not counted at its key.
+    pub(super) fn readouts_due(&self, op: usize) -> bool {
+        self.readouts.iter().any(|r| r.op == op && r.due())
+    }
+
+    /// Records the due readouts of the operation `op`, whose passes were just recorded, or
+    /// whose input and whole-image results a sample-only render left in place: each counts
+    /// buffer cleared, then its pass.
     pub(super) fn record_readouts(&self, encoder: &mut wgpu::CommandEncoder, op: usize) {
         let due = self.readouts.iter().filter(|r| r.op == op && r.due());
         for readout in due {

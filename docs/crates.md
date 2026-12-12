@@ -267,7 +267,7 @@ Decision 99, [engine.md](engine.md#the-zoomed-view), in seven steps, all built:
 `readouts` (decision 19; `pipeline/readouts.rs`, `session/readouts.rs`): what an operation measures of the photo for its tool's panel, the tone equalizer's `mask_histogram` first:
 
 - asked by tool with `Command::Readouts`, its pass planned in the viewport alone, recorded after its operation's last pass and dispatched only while asked and its key, a whole-image result's, has changed, so a band drag counts nothing; an ask with no current count renders the pass alone, with no frame;
-- a readout of places (decision 139) asked of the pipeline at its places (`Pipeline::ask_readouts` with `pipeline::Asked`), their block written and joined to its key, so a moved place counts again; the session asks every readout with none so far, its own ask of a reading Adjust photo mode's places planned with #1474;
+- a readout of places (decision 139) asked of the pipeline at its places (`Pipeline::ask_readouts` with `pipeline::Asked`), their block written and joined to its key, so a moved place counts again, and counted at a moved place by `Pipeline::sample` without `output`, none of its operation's own passes run, from the edit cache copied back into its input, the whole-image passes only where their result is lost; the session asks every readout with none so far, its own ask of a reading Adjust photo mode's places and its call of that sample planned with #1474;
 - read back through `readback`, decoded by the operation (`Operation::readout`) and sent as `Event::Readout`, `None` while the tool's operation is not planned;
 - a failure turns readouts off for the session (`SessionError::Readouts`), never the frame.
 
