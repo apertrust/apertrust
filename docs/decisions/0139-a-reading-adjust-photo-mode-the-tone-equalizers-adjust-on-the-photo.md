@@ -17,7 +17,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 
 ## Decision
 
-**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU, the session's places and readings, the scroll in the tool and the session, the line's readouts, the tool's marks and the overlay's drawing of them are built, the rest planned with #1474.
+**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU, the session's places and readings, the scroll in the tool and the session, the line's readouts, the tool's marks, the overlay's drawing of them and the app's part, the pointer, the clicks and drags, the scroll, ↑ ↓ and the graph's reading, are built (#1474).
 
 ### The declaration
 
@@ -180,5 +180,5 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - In the session: places kept through a rotation, a scroll waiting for its reading, the first scroll while off turning the tool on, and a run of scrolls one step that Undo takes back whole.
   - The tool's write against darktable's bands for a table of zones, steps and smoothings.
   - In the app: the marks' snapshots, the scroll going to the mode and Ctrl+scroll zooming, and ↑ ↓ on the focused mark.
-- **Planned with #1474**, one commit each, in [tools/tone-equalizer.md](../tools/tone-equalizer.md#adjust-on-the-photo)'s order.
+- **Built with #1474**, one commit each, in [tools/tone-equalizer.md](../tools/tone-equalizer.md#adjust-on-the-photo)'s order.
 - **The cursor's group:** Pick, beside the pickers, for a mode that reads ([The declaration](#the-declaration)).

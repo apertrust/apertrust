@@ -51,8 +51,8 @@
 //! is darktable's `scrolled` ([`ProcessingTool::gesture`]); its line under the bands shows
 //! the zone read at the place shown and the curve's correction there
 //! ([`ProcessingTool::readout`]), then its button; its marks on the photo are darktable's
-//! cursor at the pointer and the fixed place's pin or range (`on_photo`); the rest of the
-//! app's part is to come with #1474 (`docs/tools/tone-equalizer.md`, Adjust on the photo).
+//! cursor at the pointer and the fixed place's pin or range (`on_photo`); the app draws them
+//! and sends the places and the scroll (`docs/tools/tone-equalizer.md`, Adjust on the photo).
 
 use apertrust_color::tone_equalizer::{self, Curve};
 use apertrust_plugin::{ImageContext, PlaceStats, ReadoutValue, Value};
@@ -256,7 +256,7 @@ const CHANGE_READOUT: ReadoutDef = ReadoutDef {
 /// Adjust on the photo's cursor (decisions 104 and 139): its photo mode's second door, in
 /// the well's Pick group beside the pickers since it reads the photo under the pointer,
 /// after Colour balance's, with no key, as darktable's on-photo editing has none. Its icon
-/// is the Adjust tab's until its own is drawn with the app's part of #1474.
+/// is the Adjust tab's until its own is drawn.
 const ADJUST_ON_THE_PHOTO_CURSOR: ToolCursor = ToolCursor {
     cursor: CursorDef {
         id: ADJUST_ON_THE_PHOTO,
