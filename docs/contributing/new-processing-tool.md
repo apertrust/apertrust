@@ -421,7 +421,7 @@ A tool writes no UI code. Its page is the rows of its definition, which the app'
 
 ### 6.1 Tabs and groups
 
-- **Tabs.** `tabs` holds one `Tab` per darktable notebook tab, each with an id for its title. One tab with `id: None`, as Vignetting's, draws no tab strip. Colour balance RGB has `master`, `four_ways` and `masks`, to be `master`, `colour_grading` and `zones` with its page of Apertrust's own (decision 138).
+- **Tabs.** `tabs` holds one `Tab` per darktable notebook tab, each with an id for its title. One tab with `id: None`, as Vignetting's, draws no tab strip. Colour balance has `master`, `colour_grading` and `zones`, a page of Apertrust's own (decision 138).
 - **Plain groups,** `Group { kind: GroupKind::Plain, .. }`: darktable's section label, a title over its rows, always open, as Vignetting's position / form.
 - **Collapsible groups,** `GroupKind::Collapsible`: darktable's collapsible section, closed at first, as Demosaic's capture sharpening. A plain group may sit inside a collapsible one; no other group sits in a group.
 - **`before` and `after`:** rows drawn above and below whichever tab is open, as the tone equalizer's mask display.
@@ -492,7 +492,7 @@ The control holds what a value may be; the slider row holds how it is shown:
 - **The step** is the control's `step`, what a key moves. `slider_step(min, max, factor)` computes darktable's default step, where darktable sets none.
 - **Decimals:** `Slider::new` shows two; `.decimals(n)` sets darktable's digits.
 - **The unit,** `Control::unit`, from the closed `Unit` list: `Ev`, `Percent`, `Degrees`, `Kelvin`, `Pixels`, `Iso`. A fixed change of unit is allowed (a factor shown as a percentage, radians as degrees), and the binding converts back.
-- **The track:** `Track::Plain` by default; `.track(Track::Luminance)` and the others paint darktable's colour ramps, as Colour balance RGB's luminance rows do. `.no_fill()` drops the fill from 0 to the value.
+- **The track:** `Track::Plain` by default; `.track(Track::Luminance)` and the others paint darktable's colour ramps, as Colour balance's luminance rows do. `.no_fill()` drops the fill from 0 to the value.
 - **The quad:** `.end(End::Picker(id))` puts a picker's button at the row's end, as on Exposure's slider, darktable's quad its one end item (decision 107). A choice, a toggle and a setting take `end: &[]` until theirs are drawn.
 - **A range that moves with other controls,** as AgX's pivot does, comes from `ProcessingTool::range`.
 

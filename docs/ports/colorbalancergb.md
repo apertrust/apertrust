@@ -22,7 +22,7 @@ Golden results on the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 884
 
 ## Purpose
 
-Colour grading for the photographer: lift, gamma and gain by tonal range with colour wheels, chroma, saturation and brilliance per range, vibrance, a hue shift, and a contrast around middle grey. Algorithmically, luminance masks split the image into shadows, mid-tones and highlights; the wheels act in Filmlight's grading RGB as offset, slope and power; chroma in Filmlight Yrg; contrast as a power of Yrg luminance around a grey fulcrum; saturation and brilliance in darktable UCS 22 or JzAzBz, as the saturation formula says, then a gamut mapping to the working space in the same space. In the first pass the Colour balance RGB tool, darktable's, drives it (decision 2).
+Colour grading for the photographer: lift, gamma and gain by tonal range with colour wheels, chroma, saturation and brilliance per range, vibrance, a hue shift, and a contrast around middle grey. Algorithmically, luminance masks split the image into shadows, mid-tones and highlights; the wheels act in Filmlight's grading RGB as offset, slope and power; chroma in Filmlight Yrg; contrast as a power of Yrg luminance around a grey fulcrum; saturation and brilliance in darktable UCS 22 or JzAzBz, as the saturation formula says, then a gamut mapping to the working space in the same space. In the first pass the Colour balance tool, darktable's, drives it (decision 2).
 
 ## Pipeline
 
@@ -72,7 +72,7 @@ darktable params version 5, 132 bytes: 32 floats and an enum, in this order. The
 
 darktable shows most of these as percentages and gives some soft ranges, the slider's span within the hard range: `contrast` ±0.5, `grey_fulcrum` 0.1 to 0.5, `vibrance` and `chroma_global` ±0.5, `white_fulcrum` ±2 EV, `global_Y` ±0.05, `global_C` 0 to 0.01, `shadows_C` 0 to 0.5, `midtones_Y` ±0.25, `midtones_C` 0 to 0.1, `highlights_Y` ±0.5, `highlights_C` 0 to 0.2; `shadows_Y`'s soft range is its hard one, ±1. The schema's ranges are the hard ones; a slider's span is the binding's.
 
-In the first pass the Colour balance RGB tool owns every parameter (Tool binding notes).
+In the first pass the Colour balance tool owns every parameter (Tool binding notes).
 
 ## Parameter versions
 
@@ -133,7 +133,7 @@ On the case's input, darktable's render of mire1.cr2 before the module, the JzAz
 
 Both clip a colour on the gamut's boundary to 0.926 of its saturation; their boundaries differ (the largest JzAzBz saturation over the RGB cube, against the primaries' triangle in darktable UCS at the pixel's lightness), and darktable UCS keeps brightness where JzAzBz moves lightness and chroma together.
 
-So a tool's first step, which adds the operation, moves colours the control does not name, as darktable's first step does (`docs/tools/colour-balance.md`, B1: with darktable UCS, after colour calibration, means of 0.0000 to 0.021 ΔE2000 on the corpus and single pixels up to 3.2). An unedited photo, like darktable's unedited render, gets no gamut mapping (decision 32). The Colour balance RGB tool's spec reports the first step's shift as its row B1; a tool has no tooltip of its own to mention it in yet.
+So a tool's first step, which adds the operation, moves colours the control does not name, as darktable's first step does (`docs/tools/colour-balance.md`, B1: with darktable UCS, after colour calibration, means of 0.0000 to 0.021 ΔE2000 on the corpus and single pixels up to 3.2). An unedited photo, like darktable's unedited render, gets no gamut mapping (decision 32). The Colour balance tool's spec reports the first step's shift as its row B1; a tool has no tooltip of its own to mention it in yet.
 
 ## Neighbourhood and scale
 
@@ -185,7 +185,7 @@ Not compared line by line. The contrast and gamut-mapping steps of `colorbalance
 
 ## Tool binding notes
 
-In the first pass (decision 2) the Colour balance RGB tool is darktable's, a darktable tool with a page of Apertrust's own planned, Master, Colour grading and Zones (decision 138; `docs/tools/colour-balance.md`, The page), and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its master, 4 ways and masks tabs are content tabs (decision 29), and its contrast, grey fulcrum and power luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance.rs`, `docs/tools/colour-balance.md`), each percentage the parameter times 100.
+In the first pass (decision 2) the Colour balance tool is darktable's, a darktable tool with a page of Apertrust's own, Master, Colour grading and Zones (decision 138; `docs/tools/colour-balance.md`, The page), and owns every parameter, each as darktable shows it, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22): its three tabs are content tabs (decision 29), and its contrast, contrast pivot and mid-tones luminance, `contrast`, `grey_fulcrum` and `midtones_Y`, are its controls as every other parameter is (`docs/tools/README.md`). It is built (`crates/tools/src/processing/colour_balance.rs`, `docs/tools/colour-balance.md`), each percentage the parameter times 100.
 
 What the binding needs:
 
@@ -199,9 +199,9 @@ What the binding needs:
   - the chart: 0.0069, 0.021%, max 2.3;
   - the 31 corpus raws: means of 0.0000 to 0.021, at most 0.24% over 1.0, single pixels up to 3.2.
 - **The pivot's untouched value is its default** (decision 28, for a control whose unit has no natural zero): `grey_fulcrum` at 0.1845 with contrast 0 sets nothing.
-- **One tool, one operation:** the Colour balance RGB tool owns every parameter, so none can be set at operation level (`Set`, `--param`; decision 28); the operation is planned while the tool is on, as one instance (decision 32).
+- **One tool, one operation:** the Colour balance tool owns every parameter, so none can be set at operation level (`Set`, `--param`; decision 28); the operation is planned while the tool is on, as one instance (decision 32).
 - **Derivatives:** `contrast` is the second of the kernel's four gradient slots; `grey_fulcrum` is not differentiated.
-- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, an ordinary content tab (decision 29), the Zones tab's first row on the page of decision 138; darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders.
+- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, the Zones tab's first row on the page (decision 138); darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders.
 
 ## Gradients
 
