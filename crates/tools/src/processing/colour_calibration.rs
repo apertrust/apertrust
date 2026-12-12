@@ -485,6 +485,7 @@ const PICKER: Picker = Picker {
         REFERENCE_CHROMA,
     ],
     words_by: Some(PICKER_TARGET),
+    once: None,
 };
 
 /// The reference row's picker (decision 27): an area of the operation's input, as the
@@ -504,6 +505,7 @@ const REFERENCE_PICKER: Picker = Picker {
     writes: &[],
     settings: &[INCLUDE_THE_MIXER],
     words_by: None,
+    once: None,
 };
 
 /// Its picker cursor (decision 104; `docs/cursors.md`): the picker's second door, which

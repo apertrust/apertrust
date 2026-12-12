@@ -123,6 +123,7 @@ impl App {
                     action: PickerAction::On { .. },
                     ..
                 }
+                | Change::Once { .. }
         );
         // Only the open photo's values, once they have arrived, can be changed: not the
         // defaults drawn with no photo or while one opens, nor a photo open for viewing
@@ -248,6 +249,12 @@ impl App {
                     let command = pickers::pressed(mode, action, keys, settings);
                     self.send_picker(command, ctx);
                 }
+            }
+            // One reading of the whole photo, applied, the picker never left on.
+            Change::Once { tool, picker, keys } => {
+                let mode = PhotoModeRef::Tool { tool, mode: picker };
+                let settings = self.shell.tool_settings.of(tool);
+                self.send_picker(pickers::once(mode, keys, settings), ctx);
             }
             // A utility's is routed to it as its section is drawn (`utility::route_settings`),
             // never to the tools' settings: one here is a bug, dropped.

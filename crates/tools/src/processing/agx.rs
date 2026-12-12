@@ -484,6 +484,7 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
         writes,
         settings: &[],
         words_by: None,
+        once: None,
     }
 }
 

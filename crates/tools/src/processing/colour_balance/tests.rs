@@ -192,7 +192,7 @@ fn by_tone_and_hue_shift_and_contrast_are_collapsible_groups_the_rest_plain() {
     assert_eq!(plain(1), ["global", "shadows", "mid_tones", "highlights"]);
     assert_eq!(plain(2), ["tonal_ranges", "white_and_pivot"]);
     // Each By tone group holds its range's three rows, Shadows, Mid-tones, Highlights.
-    let Row::Group(by_tone) = &DEFINITION.tool.tabs[0].rows[4] else {
+    let Row::Group(by_tone) = &DEFINITION.tool.tabs[0].rows[5] else {
         panic!("By tone follows Brightness");
     };
     for (group, kind) in by_tone
@@ -314,7 +314,50 @@ fn its_pickers_are_darktable_s() {
         area("white_point", "white_point", &["white_point"]),
         area("contrast_pivot", "contrast_pivot", &["contrast_pivot"]),
     ];
-    assert_eq!(crate::testing::pickers_on_sliders(&DEFINITION), darktable);
+    // Then Fit white point, of Apertrust's page, on a line of its own.
+    let fit = area(FIT_WHITE_POINT, "", &["white_point"]);
+    let pickers = crate::testing::pickers_on_sliders(&DEFINITION);
+    assert_eq!(pickers[..6], darktable);
+    assert_eq!(pickers[6..], [fit]);
+}
+
+/// Fit white point is White point's picker declared one-shot, a text button alone on
+/// Master's first line, with no cursor (decision 138; `docs/tools/colour-balance.md`, Fit
+/// white point).
+#[test]
+fn fit_white_point_is_white_point_s_picker_declared_one_shot_first_on_master() {
+    let white_point = DEFINITION.picker("white_point").unwrap();
+    let fit = DEFINITION.picker(FIT_WHITE_POINT).unwrap();
+    assert_eq!(white_point.once, None);
+    assert_eq!(fit.once, Some(Face::Text));
+    assert_eq!(
+        *fit,
+        Picker {
+            id: FIT_WHITE_POINT,
+            once: Some(Face::Text),
+            ..*white_point
+        }
+    );
+    assert!(matches!(
+        DEFINITION.tool.tabs[0].rows[0],
+        Row::Line {
+            start: LineStart::None,
+            readout: None,
+            end: [End::Picker(FIT_WHITE_POINT)],
+        }
+    ));
+    assert!(
+        DEFINITION
+            .tool
+            .cursors
+            .iter()
+            .all(|c| c.mode != FIT_WHITE_POINT)
+    );
+    let words = crate::messages::of(&DEFINITION);
+    for part in ["label", "full", "promise"] {
+        let id = format!("tool-colour_balance-picker-fit_white_point-{part}");
+        assert!(words.contains(&id), "{id}");
+    }
 }
 
 #[test]
@@ -517,6 +560,13 @@ fn the_fulcrums_take_the_maximum_s_and_the_mean_s_luminance() {
             (got - expected).abs() <= 1e-5 * expected,
             "{mean:?}: {got} for {expected}"
         );
+    }
+    // Fit white point's pick is White point's, over whatever it reads, compared as printed
+    // since a black maximum's is no number.
+    for (mean, max) in [([0.18; 3], [0.9, 0.7, 0.5]), ([0.0; 3], [0.0; 3])] {
+        let [fit, white] =
+            [FIT_WHITE_POINT, "white_point"].map(|picker| pick(picker, &reading(mean, max), false));
+        assert_eq!(format!("{fit:?}"), format!("{white:?}"), "{max:?}");
     }
     // A black maximum: `log2` of 0, not finite, which the session leaves out.
     let picked = pick("white_point", &reading([0.0; 3], [0.0; 3]), false).unwrap();

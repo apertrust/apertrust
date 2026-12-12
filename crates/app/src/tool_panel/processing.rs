@@ -45,7 +45,7 @@ use crate::settings::ToolSettings;
 
 use super::curves::{curve_row, equalizer_row, hue_curve_row, zones_strip_row};
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
-use super::line_rows::{action_row, buttons_row, end_items, line_row, runs_with_icon};
+use super::line_rows::{action_row, buttons_row, end_items, line_row, once_row, runs_with_icon};
 use super::page::{Rows, follows_setting, page};
 use super::picker_rows::{Pickers, pick_warnings_row, pickers_row, reference_row};
 use super::{Change, Panels, curve, mark, shown_as, track, widen};
@@ -240,6 +240,14 @@ pub(super) struct Page<'a> {
 }
 
 impl Page<'_> {
+    /// The face of the tool's picker `id` where it is declared one-shot (`Picker::once`).
+    pub(super) fn once(&self, id: &str) -> Option<Face> {
+        self.tool
+            .definition()
+            .picker(id)
+            .and_then(|picker| picker.once)
+    }
+
     /// Why the control, coordinate or picker `id` can change nothing, in the tool's words,
     /// where it is not `available` on a photo that takes edits and the session reports the
     /// tool's reason (`ToolState::unavailable`): White balance's Temperature while Colour
@@ -456,8 +464,9 @@ impl Rows for Page<'_> {
             // The three shapes the rows before decision 107 drew keep their own drawing,
             // and so their pixels: icon actions that run after a control, each allowed by
             // the tool's rule, as the button row draws them with the control's
-            // availability; one text action alone, drawn at the line's start; or pickers
-            // after no start, a label or a readout. Every other line is a line row.
+            // availability; one text action alone, drawn at the line's start, and so a
+            // one-shot picker's text button alone; or pickers turned on and off after no
+            // start, a label or a readout. Every other line is a line row.
             Row::Line {
                 start: LineStart::Control(control),
                 readout: None,
@@ -492,11 +501,20 @@ impl Rows for Page<'_> {
                         ),
                     ],
             } => action_row(ui, self, action, changes),
+            // A one-shot picker's text button alone, drawn as a text action alone is.
+            Row::Line {
+                start: LineStart::None,
+                readout: None,
+                end: [End::Picker(picker)],
+            } if self.once(picker) == Some(Face::Text) => once_row(ui, self, picker, changes),
             Row::Line {
                 start: start @ (LineStart::None | LineStart::Label(_)),
                 readout,
                 end,
-            } if end.iter().all(|item| item.picker().is_some()) => {
+            } if end
+                .iter()
+                .all(|item| item.picker().is_some_and(|id| self.once(id).is_none())) =>
+            {
                 let label = match start {
                     LineStart::Label(id) => Some(*id),
                     _ => None,

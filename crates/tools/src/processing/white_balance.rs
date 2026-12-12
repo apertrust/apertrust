@@ -388,6 +388,7 @@ const PICKER: Picker = Picker {
     writes: &["red", "green", "blue", "light"],
     settings: &[],
     words_by: None,
+    once: None,
 };
 
 /// Its picker cursor (decision 104; `docs/cursors.md`): the picker's second door, which

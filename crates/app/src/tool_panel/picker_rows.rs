@@ -272,44 +272,27 @@ pub fn reference_of(
 }
 
 /// A picker's button as the panel draws it: its words and its state.
-pub(super) struct PickerWords<'a> {
+pub(super) struct PickerWords {
     full: String,
     promise: String,
     on: bool,
     both: bool,
     focus: bool,
-    enabled: bool,
-    why: Option<&'a str>,
-    /// Why it cannot start with the tool's settings (`ProcessingTool::picker_ready`,
-    /// decision 88).
-    unready: Option<String>,
-    /// Whether the tool refuses it on the values shown, as the session reports it, and
-    /// why, where the tool says: White balance's while Colour calibration sets the light
-    /// (decision 27).
-    refused: bool,
-    why_refused: Option<String>,
+    /// What stops it starting now, and why where something says ([`Page::picker_blocked`]).
+    blocked: Option<Option<String>>,
 }
 
-impl PickerWords<'_> {
+impl PickerWords {
     pub(super) fn button(&self) -> PickerButton<'_> {
-        let mut button = PickerButton::new(&self.full, self.on)
+        let button = PickerButton::new(&self.full, self.on)
             .tip(&self.promise)
             .point_or_area(self.both)
             .focus(self.focus);
-        if !self.enabled {
-            button = match self.why {
-                Some(why) => button.disabled(why),
-                None => button.state(ButtonState::Disabled),
-            };
-        } else if let Some(why) = &self.unready {
-            button = button.disabled(why);
-        } else if self.refused {
-            button = match &self.why_refused {
-                Some(why) => button.disabled(why),
-                None => button.state(ButtonState::Disabled),
-            };
+        match &self.blocked {
+            None => button,
+            Some(Some(why)) => button.disabled(why),
+            Some(None) => button.state(ButtonState::Disabled),
         }
-        button
     }
 }
 
@@ -320,7 +303,7 @@ impl<'a> Page<'a> {
         &self,
         ctx: &egui::Context,
         id: &'static str,
-    ) -> Option<(&'static str, PickerWords<'a>)> {
+    ) -> Option<(&'static str, PickerWords)> {
         let definition = self.tool.definition();
         let tool = definition.tool.id;
         if !self.pickers.drawn.contains(&tool) {
@@ -349,7 +332,6 @@ impl<'a> Page<'a> {
             (None, None) => self.words.text(&full),
         };
         let promise = action.unwrap_or_else(|| self.words.text(&promise));
-        let refused = !self.allowed(id);
         Some((
             id,
             PickerWords {
@@ -358,13 +340,29 @@ impl<'a> Page<'a> {
                 on: self.pickers.on == Some(this),
                 both: picker.kind == PickerKind::PointArea,
                 focus: crate::pickers::takes_back(ctx, this),
-                enabled: self.pickers.enabled,
-                why: self.pickers.why,
-                unready,
-                refused,
-                why_refused: self.why_unavailable(id, !refused),
+                blocked: self.picker_blocked(id),
             },
         ))
+    }
+
+    /// What stops the tool's picker `id` starting now, the one rule every picker button
+    /// follows, a one-shot picker's too: the pickers off, with [`Pickers::why`]; else the
+    /// picker not ready for the tool's settings (`ProcessingTool::picker_ready`, decision
+    /// 88); else the tool refusing it on the values shown, as the session reports it, and
+    /// why where the tool says, as White balance's while Colour calibration sets the light
+    /// (decision 27). `None` where nothing does; `Some(None)` where nothing words it.
+    pub(super) fn picker_blocked(&self, id: &'static str) -> Option<Option<String>> {
+        let tool = self.tool.definition().tool.id;
+        if !self.pickers.enabled {
+            return Some(self.pickers.why.map(str::to_owned));
+        }
+        if !self.tool.picker_ready(id, &self.pickers.settings.of(tool)) {
+            return Some(Some(
+                self.words.text(&messages::picker_unavailable(tool, id)),
+            ));
+        }
+        let allowed = self.allowed(id);
+        (!allowed).then(|| self.why_unavailable(id, allowed))
     }
 
     /// What a press on `picker`'s button asks, with the keys held.

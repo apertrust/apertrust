@@ -256,6 +256,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             writes: &["brightness"],
             settings: &[],
             words_by: None,
+            once: None,
         },
         Picker {
             id: "spread",
@@ -268,6 +269,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             writes: &["grain", "size"],
             settings: &[],
             words_by: None,
+            once: None,
         },
         Picker {
             id: "show",
@@ -280,6 +282,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             writes: &[],
             settings: &[],
             words_by: None,
+            once: None,
         },
     ],
     facts: None,

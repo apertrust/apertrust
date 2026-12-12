@@ -337,6 +337,7 @@ const PICKER: Picker = Picker {
     writes: &["exposure", "black_level"],
     settings: &["target", "lightness", REFERENCE_LIGHTNESS],
     words_by: Some("target"),
+    once: None,
 };
 
 /// Its picker cursor (decision 104; `docs/cursors.md`): the second door to Exposure's
@@ -384,6 +385,7 @@ const REFERENCE_PICKER: Picker = Picker {
     writes: &[],
     settings: &[],
     words_by: None,
+    once: None,
 };
 
 /// Every parameter of `exposure`: the tool is darktable's and owns them all.

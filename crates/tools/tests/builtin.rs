@@ -276,7 +276,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "colour_balance",
-            "slider slider slider slider group group slider slider slider group slider \
+            "pickers slider slider slider slider group group slider slider slider group slider \
              slider slider group slider slider slider group slider slider group slider \
              slider+picker slider group slider slider+picker slider group slider \
              slider+picker slider group slider slider+picker slider choice group slider \
@@ -358,8 +358,9 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
 /// darktable's pickers on the built tools' sliders, each named by its quad (decision
 /// 79; `docs/pickers.md`, The first pass's pickers). Colour calibration's is on its
 /// readout row, AgX's Auto tune levels' on its line of pickers; Exposure's and Colour
-/// calibration's reference pickers are on their reference rows (decision 88), and White
-/// balance's at the end of Light, its ◎ (decision 27).
+/// calibration's reference pickers are on their reference rows (decision 88), White
+/// balance's at the end of Light, its ◎ (decision 27), and Colour balance's Fit white
+/// point, White point's declared one-shot, on a line of its own (decision 138).
 #[test]
 fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
     let pickers: Vec<(&str, Vec<&str>)> = TOOLS
@@ -392,6 +393,7 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
                     "highlights_hue",
                     "white_point",
                     "contrast_pivot",
+                    "fit_white_point",
                 ]
             ),
             ("colorequal", vec!["white_level"]),

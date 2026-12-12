@@ -21,7 +21,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{DefinitionError, PhotoModeDef, ProcessingDefinition, Row, is_id};
+use super::{DefinitionError, PhotoModeDef, Picker, ProcessingDefinition, Row, is_id};
 
 /// One cursor of the well.
 #[derive(Debug, Clone, Copy)]
@@ -103,9 +103,10 @@ pub struct ToolCursor {
 
 impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
-    /// id of its own, turns on one of the tool's photo modes, each with one cursor at most,
-    /// a picker's in Pick and an Adjust photo mode's in Geometry, declares no gestures, acts
-    /// on the Viewer alone and has no amounts.
+    /// id of its own, turns on one of the tool's photo modes, no one-shot picker
+    /// ([`Picker::once`]), each with one cursor at most, a picker's in Pick and an Adjust
+    /// photo mode's in Geometry, declares no gestures, acts on the Viewer alone and has no
+    /// amounts.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
         let mut modes = BTreeSet::new();
@@ -119,6 +120,10 @@ impl ProcessingDefinition {
             let Some(declared) = self.photo_mode(mode) else {
                 return Err(DefinitionError::CursorPicker(cursor.id));
             };
+            // A one-shot picker is never left on, so no cursor is chosen while it is.
+            if let PhotoModeDef::Pick(Picker { once: Some(_), .. }) = declared {
+                return Err(DefinitionError::Once(mode));
+            }
             if !modes.insert(*mode) {
                 return Err(DefinitionError::CursorsOfPicker(mode));
             }

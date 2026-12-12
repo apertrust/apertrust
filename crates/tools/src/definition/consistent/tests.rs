@@ -694,6 +694,41 @@ fn a_picker_is_in_exactly_one_row_a_slider_s_end_or_a_line() {
     );
 }
 
+/// A one-shot picker (`Picker::once`) is a line's end item, an icon or a text, as an
+/// action's face, never a slider's quad nor an icon of each of two states.
+#[test]
+fn a_one_shot_picker_is_a_line_s_icon_or_text() {
+    let line = |end: &'static [End]| Row::Line {
+        start: LineStart::None,
+        readout: None,
+        end,
+    };
+    const CONTRAST: Row = Row::Slider(Slider::new("contrast"));
+    let once = |face| Picker {
+        once: Some(face),
+        ..LEVEL
+    };
+    let alone = line(&[End::Picker("level")]);
+    for face in [Face::Text, Face::Icon(ButtonIcon::Camera)] {
+        assert_eq!(picking(&[once(face)], &[CONTRAST, alone.clone()]), Ok(()));
+    }
+    // Beside other end items on its line, as RGB levels' Auto beside its pickers.
+    let spot = Picker {
+        id: "spot",
+        ..LEVEL
+    };
+    let beside = line(&[End::Picker("spot"), End::Picker("level")]);
+    assert_eq!(
+        picking(&[spot, once(Face::Text)], &[CONTRAST, beside]),
+        Ok(())
+    );
+    let refused = Err(DefinitionError::Once("level"));
+    let quad = Row::Slider(Slider::new("contrast").end(End::Picker("level")));
+    assert_eq!(picking(&[once(Face::Text)], &[quad]), refused);
+    let either = Face::Either(ButtonIcon::Landscape, ButtonIcon::Portrait);
+    assert_eq!(picking(&[once(either)], &[CONTRAST, alone]), refused);
+}
+
 /// A line of any shape is drawn (decision 107): pickers, icon or text actions, after
 /// no start, a label, a control or a readout, ported or not, and a toggle takes end
 /// items after its switch.

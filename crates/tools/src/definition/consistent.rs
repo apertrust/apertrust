@@ -65,7 +65,8 @@ impl ProcessingDefinition {
     /// are unique together. Each picker has an id of its own, writes controls of the
     /// tool and reads its settings, each once, its words following a choice setting of the
     /// tool if any, and is in exactly one place: a row's end item, a reference row, or a
-    /// drawn preset row's option that turns it on, an option of the row named once. A
+    /// drawn preset row's option that turns it on, an option of the row named once; a
+    /// one-shot one ([`Picker::once`]) on a line's end, an icon or a text. A
     /// line holds at least one end item, each action at a row's end has a snake_case id
     /// unique among the tool's actions and no control's, a slider's end item is a picker,
     /// a warning or a mode, a mode's and a compute's id snake_case, unique among the tool's
@@ -83,8 +84,8 @@ impl ProcessingDefinition {
     /// Each default shortcut names one of its actions, as a menu item does, on a key
     /// ([`ShortcutDef`]).
     /// Each cursor has an id of its own and turns
-    /// on a picker of the tool, in Pick, no picker with two, on the Viewer alone, with no
-    /// gestures and no amounts ([`ToolCursor`]).
+    /// on a picker of the tool, in Pick, no picker with two and no one-shot one, on the
+    /// Viewer alone, with no gestures and no amounts ([`ToolCursor`]).
     #[expect(
         clippy::too_many_lines,
         reason = "one check per rule of a definition, each a few lines, its helpers beside it"
@@ -683,6 +684,16 @@ impl ProcessingDefinition {
                     picker: picker.id,
                     rows,
                 });
+            }
+            // A one-shot picker's button is drawn on a line alone, an icon or a text.
+            if let Some(face) = picker.once {
+                let on_line = placed.iter().any(|placed| {
+                    matches!(placed.row, Row::Line { .. })
+                        && placed.row.pickers().any(|id| id == picker.id)
+                });
+                if !on_line || matches!(face, Face::Either(..)) {
+                    return Err(DefinitionError::Once(picker.id));
+                }
             }
         }
         if !self.show_as.is_empty() {

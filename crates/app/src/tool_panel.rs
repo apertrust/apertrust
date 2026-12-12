@@ -58,8 +58,10 @@
 //!   system's `PickerButton`: on a slider's quad in its quad mode, and in a line of pickers
 //!   as toggle buttons at the row's end, each on while its picker is the active one, and
 //!   disabled with the reason on a photo not yet live or open for viewing only. A press
-//!   comes back as [`Change::PhotoMode`]. Only the tools whose pick is built draw theirs
-//!   ([`PICKING`](picker_rows::PICKING)): a quad with nothing behind it is not drawn.
+//!   comes back as [`Change::PhotoMode`]. A one-shot picker's (`Picker::once`) is a text
+//!   or an icon button, never lit, whose press comes back as [`Change::Once`]. Only the
+//!   tools whose pick is built draw theirs ([`PICKING`](picker_rows::PICKING)): a quad
+//!   with nothing behind it is not drawn.
 //! - Values, defaults and marks come from the mirror, a control that can change nothing on
 //!   the photo, or that another control's value disables (decision 30), is drawn disabled
 //!   as the mirror reports it, keeping its value, and everything the user does comes back
@@ -191,6 +193,14 @@ pub enum Change {
         tool: &'static str,
         picker: &'static str,
         action: PickerAction,
+        keys: PickKeys,
+    },
+    /// A one-shot picker's button pressed (`Picker::once`), with the keys held:
+    /// `PhotoModeCommand::Once` over the whole photo, the picker never left on
+    /// (`docs/pickers.md`, A one-shot pick).
+    Once {
+        tool: &'static str,
+        picker: &'static str,
         keys: PickKeys,
     },
     /// One of the tool's settings, kept by the app in its settings, never in the edit

@@ -290,6 +290,7 @@ static PICKERS: [Picker; 1] = [Picker {
     writes: &["white_level"],
     settings: &[],
     words_by: None,
+    once: None,
 }];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
