@@ -30,7 +30,7 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 **Fit zones** is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread from the shifted zones. Where Zone spread is hidden (Off and Half), it sets Zone shift alone, since darktable's contrast wand can be pressed only where its row shows. It is a `Compute` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), worked out from the zones' histogram.
 
-**Show zones** is a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), an eye: it shows the zones on the photo in place of the render, darktable's display exposure mask. It is view state: never stored, no history step, one view across the edit. Planned.
+**Show zones** is a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), an eye: it shows the zones on the photo in place of the render, darktable's display exposure mask. It is view state: never stored, no history step, one view across the edit. It needs the tool on, as Fit zones does, where darktable's toggle turns the module on. Built.
 
 **The zones' histogram** is the operation's `mask_histogram` readout ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): 256 bins over −8 to 0 EV and the 5th and 95th percentiles. The Tones graph and the Zones strip draw the same reading.
 
@@ -79,13 +79,13 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 
 **The presets,** when the presets menu comes, are named by their result: Compress shadows and highlights · soft, medium and strong (darktable's EIGF ones), Fill light (relight: fill-in), Simple tone curve and Contrast tone curve · soft, medium and strong. The two "mask blending" presets get names without "mask" then; the three guided filter ones wait for that filter.
 
-**Built:** steps 1 to 4. The steps, one pull request each, each reviewed before the next:
+**Built:** steps 1 to 5. The steps, one pull request each, each reviewed before the next:
 
 1. This record and the docs.
 2. Built: the page: the two tabs, the rows moved, renamed, ordered and shown as above, the ids renamed, the words in British English, American English, Ukrainian and Polish, the band graph's warnings without "mask", and the Show as switch with the Tones tab its first user. The switch may come first as a pull request of its own.
 3. Built: the zones' histogram: the `mask_histogram` readout, drawn on the Tones graph and the Zones strip with the warnings.
 4. Built: Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
-5. Show zones, the `View` end item and the Viewer's view of the zones.
+5. Built: Show zones, the `View` end item and the Viewer's view of the zones.
 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes.
 
 ## Options considered
