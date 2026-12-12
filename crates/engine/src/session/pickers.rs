@@ -823,7 +823,7 @@ impl Engine {
                 .picker(name)
                 .ok_or(SessionError::UnknownPhotoMode)?;
             check_settings(found.definition().pickers, &settings)?;
-            if !ready(found, name, &settings) {
+            if !ready(found, name, &settings) || !self.picker_offered(found, name) {
                 return Err(SessionError::NotReady);
             }
             // Its tool on, as darktable turns its module on with its picker: its operation must
@@ -1134,6 +1134,48 @@ impl Engine {
         if !on.picker.keep && tool.is_none_or(|tool| tool == on.tool) {
             self.picker_off(events);
         }
+    }
+
+    /// Turns a tool's picker off where the tool no longer offers it, as another tool's change
+    /// takes it away: White balance's picker once Colour calibration adapts from a light of
+    /// its own, which hands the light over (decision 27), as a tool's picker is refused for
+    /// a reason the tool gives (`ProcessingTool::available`).
+    pub(super) fn picker_unavailable_off(&mut self, events: &mut Vec<Event>) {
+        let Some(on) = self.pickers.active.and_then(|active| active.tool) else {
+            return;
+        };
+        let Ok(tool) = edit::tool(&self.tools, on.tool) else {
+            return;
+        };
+        if !self.picker_offered(tool, on.picker.id) {
+            self.picker_off(events);
+        }
+    }
+
+    /// Whether `tool` offers its picker `picker` over the open edit: what its
+    /// `ProcessingTool::available` says of it with the controls as they stand and the photo
+    /// as the tools see it. A tool that panics there offers nothing, as one not ready.
+    fn picker_offered(&self, tool: &dyn apertrust_tools::ProcessingTool, picker: &str) -> bool {
+        let Some(open) = &self.open else {
+            return false;
+        };
+        let id = tool.definition().tool.id;
+        catch_unwind(AssertUnwindSafe(|| {
+            let image =
+                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+            let set = open.edit.tool(id);
+            let defaults = tool.defaults(&image);
+            let mut values = Controls::new();
+            for control in tool.definition().controls {
+                let value = (set.and_then(|set| set.get(control.id)))
+                    .or_else(|| defaults.get(control.id))
+                    .cloned()
+                    .unwrap_or_else(|| control.default());
+                values.set(control.id, value);
+            }
+            tool.available(picker, &values, &image)
+        }))
+        .unwrap_or(false)
     }
 
     /// The tool of a tool's picker on, with its state in the open edit: its values and

@@ -2727,6 +2727,40 @@ fn white_balance_s_picker_reads_from_image_area_then_user_modified_when_shown_ag
     remove(&path);
 }
 
+/// While White balance's picker is on, Colour calibration taking the light over, a light of
+/// its own, turns the picker off, as White balance's page locks it then (darktable 5.8's
+/// `_update_controls_lock`): a move after it writes no coefficient, and `On` is refused.
+#[test]
+fn white_balance_s_picker_turns_off_when_colour_calibration_takes_the_light() {
+    use apertrust_tools::processing::colour_calibration::{ColourCalibration, ILLUMINANTS};
+    use apertrust_tools::processing::white_balance::WhiteBalance;
+    let path = scratch("picker-light-handed-over");
+    let mut driven = Driven::new(&[&WhiteBalance, &ColourCalibration]);
+    driven.open(&path);
+    let mut events = driven.run([on_picker("white_balance", "spot", true)]);
+    events.extend(driven.picked());
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.engine.pickers.on());
+    // Colour calibration's light "daylight" is one of its own: it adapts from it.
+    let daylight = ILLUMINANTS.iter().position(|l| *l == "daylight").unwrap();
+    let daylight = ControlValue::Choice(daylight as u32);
+    let events = driven.run([Command::SetControl {
+        tool: "colour_calibration".to_owned(),
+        control: "light".to_owned(),
+        value: daylight,
+        done: true,
+    }]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(!driven.engine.pickers.on(), "the picker stays on");
+    assert!(end(&events).is_some(), "{events:?}");
+    // And it cannot be turned on again while the light is handed over.
+    let refused = driven.run([on_picker("white_balance", "spot", true)]);
+    assert_eq!(failures(&refused).len(), 1, "{refused:?}");
+    assert!(!driven.engine.pickers.on());
+    driven.writes();
+    remove(&path);
+}
+
 /// White balance on at unit coefficients keeps `temperature` planned, its picker's
 /// sampling point (decision 115): only White balance off leaves it out, so from image
 /// area still reads the mosaic and writes the coefficients it gives.
