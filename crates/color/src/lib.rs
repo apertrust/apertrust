@@ -293,7 +293,7 @@ pub fn xyz_d50_to_srgb(xyz: [f32; 3]) -> [f32; 3] {
 }
 
 /// sRGB's transfer function, a linear value encoded, unclipped.
-fn srgb_transfer(c: f32) -> f32 {
+pub fn srgb_transfer(c: f32) -> f32 {
     if c <= 0.003_130_8 {
         12.92 * c
     } else {

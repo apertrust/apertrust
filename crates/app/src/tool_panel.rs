@@ -446,10 +446,11 @@ fn over_range(stops: &[[f32; 3]], (min, max): (f32, f32), (low, high): (f32, f32
 
 /// The design system's track for a definition's, over `span`, what the track spans in the
 /// row's units, of a control whose range is `range`: the lightness ramp's greys follow
-/// the span, darktable's luminance ramp lies over the range, and darktable's chroma ramp
-/// over the span, so a chroma's track runs from white to its full hue however narrow its
-/// soft range, Colour balance's Global's 0 to 1 % among them (decision 138). A chroma
-/// track's hue is `value_of` its hue control, the value shown, plain while it has none.
+/// the span, darktable's luminance ramp and Primaries' lie over the range, and darktable's
+/// chroma ramp over the span, so a chroma's track runs from white to its full hue however
+/// narrow its soft range, Colour balance's Global's 0 to 1 % among them (decision 138). A
+/// chroma or purity track's hue is `value_of` its hue control, the value shown, plain while
+/// it has none.
 /// Saturation bands are not drawn yet, so those tracks are plain (`docs/gui.md`, the
 /// renderer's gaps).
 fn track(
@@ -459,6 +460,15 @@ fn track(
     value_of: impl Fn(&str) -> Option<f32>,
 ) -> parts::Track {
     match track {
+        // darktable's stops across the range, a purity's from white to its primary at the
+        // hue it follows, plain while that has none.
+        Track::PrimaryHue(_) | Track::PrimaryPurity { .. } | Track::TintPurity { .. } => {
+            let hue = track.follows().map_or(Some(0.0), value_of);
+            hue.and_then(|hue| apertrust_tools::painted::stops(track, range, hue))
+                .map_or(parts::Track::Plain, |stops| {
+                    over_range(&stops, range, (min, max))
+                })
+        }
         Track::Temperature => parts::Track::temperature(),
         // Neutral where 0 sits, its green below and its magenta above.
         Track::Tint => parts::Track::tint(-min / (max - min)),

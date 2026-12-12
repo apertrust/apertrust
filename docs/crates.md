@@ -1992,7 +1992,7 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 - Its eight sliders in `gui_init`'s order, each one `primaries` parameter shown with darktable's slider factor and offset: a hue in degrees, a primary's purity a percentage less 100.
 - Switched (decision 32), version 2, at the defaults it had: it plans `primaries` while it is on.
-- darktable's painted tracks wait for the renderer.
+- darktable's painted tracks are built: each hue in the colours its primary turns through, each purity from white to its primary at the hue set (`apertrust_tools::painted`).
 - P4 holds the tool's values to darktable's golden case's parameters; P7 and P8 hold it on at darktable's defaults and version 1's edits.
 
 #### Grain

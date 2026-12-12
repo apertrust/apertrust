@@ -79,6 +79,7 @@ A switched tool's rows (decision 32; [README.md](README.md), Rows every table ha
 | P6 | Tint hue, while Tint purity is 0 | −180°, −33.2°, 90°, 180° | The frame's pixels, against the first step's | The same: the white moves by the tint's purity alone, so the matrix is the defaults' | Exact, the pixels; the cache keys differ, as the parameter does | Sweep |
 | P7 | On at darktable's defaults | Every control's default made explicit; the tool on at its defaults, and off | The parameters bound (`check::switched_defaults`); the plan | Its defaults bind the operation's own exactly; on at its defaults rgb primaries is planned with no parameter set, darktable's new instance; off, it is not planned | Exact | The CPU, a colour raw's context and an image that is not a raw |
 | P8 | Version 1's edits | Version 1 entries read from `.apxmp`, the tint's values synthetic ones under its current ids, `tint_hue` and `tint_purity`, since a version 1 tint saved under the old ids is left out (Version 2, above): Red hue +10°; Tint hue 120° and Tint purity 10 % with Green purity 0 %; Tint hue −33.2° alone; and Red purity 0 % alone, and nothing | The tool's state; the parameters bound | Those with a value off its default read on and bind what version 1 bound; the others read off, their values dropped, rgb primaries not planned | Exact | The CPU |
+| P9 | Its tracks | A hue's from 0° to 180°, a primary's purity and the tint's, the hue 0°, and a purity at another hue | The stops of `painted::stops`, and the panel's snapshot | darktable's arithmetic, restated by hand: a hue's first stop the primary brought into the sRGB hull and 0.4 towards white; a purity's first near white and the stops from a fifth of the range on one colour, the primary; a purity's last stop following its hue | 0.03 a channel, the Bradford adaptation's | None, the colours' own maths |
 
 P4 is how the tool matches darktable. The golden case checks the operation against darktable-cli at the case's settings, a ΔE2000 mean of 0.0000, max 0.0002 (`docs/ports/primaries.md`), and P4 holds the tool's controls set to those settings to bind those parameters.
 
@@ -98,6 +99,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/primaries.rs`. The synth
 | P6 | Holds, exactly, at each of the four hues |
 | P7 | Holds |
 | P8 | Holds, exactly, the tint under its current ids; an edit saved as `achromatic_tint_hue` or `achromatic_tint_purity` leaves them out with a warning, as no migration renames them (decision 136) |
+| P9 | Holds (`painted::tests`; the panel's snapshot, `primaries_paints_its_tracks_and_a_purity_follows_its_hue`) |
 
 P1's ΔE2000 against P0:
 
@@ -115,7 +117,7 @@ P4 in detail: six of the eight parameters bind darktable's exactly. The tint's h
 ## In the panel
 
 - **No tabs and no group labels:** darktable's eight sliders, one under another, in its order.
-- **Tracks** are plain, filled from 0, where darktable paints each slider in the colours its primary takes ([Gaps](#gaps)).
+- **Tracks** are painted as darktable paints them, filled from 0: a hue's in the colours its primary turns through, the tint's from red's direction, a purity's from white to its primary at the hue set, so it changes as that hue moves ([Design choices](#design-choices)).
 - **Values** show one decimal with their unit, in the language's number format: "+9.5°", "−15.7%". A slider whose range spans zero is signed, as darktable's is, zero included: "+0.0°".
 - **Keyboard:** every row is a `SliderRow`, stepping by darktable's step, Shift ten steps and Ctrl a tenth, Option on the Mac, never less than 0.1, the decimal shown, as darktable's `min_visible`; the step grows as a widened track's span does, as darktable's zoom step makes it. The value is rounded to the decimal shown before it is sent.
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items.
@@ -124,9 +126,8 @@ P4 in detail: six of the eight parameters bind darktable's exactly. The tint's h
 
 What darktable's page has or does that the panel does not yet:
 
-1. **Painted tracks.** darktable paints each hue slider in the colours its primary turns through, the tint's from red's direction, and each purity slider from the white to its primary at the hue set (`_paint_hue_slider`, `_paint_purity_slider`), from the working and display profiles. The design system's hue track is one fixed band of hues, which would show red at 0 on green's and blue's hues, and no track follows another control's value. The rows are plain meanwhile.
-2. **Hues past ±180°,** across the renderer. darktable wraps a hue outside ±180° back onto the turn: a typed value, and the tint's hue's key and scroll steps, since its slider spans the whole turn. Apertrust's slider rows clamp a value to the range's end.
-3. **The tool's tooltip,** darktable's "adjustment of the RGB color primaries for color grading": a definition implies no message for the tool's own tooltip.
+1. **Hues past ±180°,** across the renderer. darktable wraps a hue outside ±180° back onto the turn: a typed value, and the tint's hue's key and scroll steps, since its slider spans the whole turn. Apertrust's slider rows clamp a value to the range's end.
+2. **The tool's tooltip,** darktable's "adjustment of the RGB color primaries for color grading": a definition implies no message for the tool's own tooltip.
 
 ## Design choices
 
@@ -134,7 +135,7 @@ What darktable's page has or does that the panel does not yet:
 - **Units:** stored as shown, with darktable's slider factor and offset, the binding converting back in f32 as darktable's slider does.
 - **Ranges:** darktable's hard ranges in the units shown, so every value darktable's sliders take when typed fits.
 - **Steps and decimals:** darktable's: its computed steps over the soft ranges, and one decimal.
-- **Tracks:** plain, filled from 0, since the design system's hue track is wrong for green's and blue's hues ([Gaps](#gaps), 1).
+- **Tracks:** darktable's, `_paint_hue_slider` and `_paint_purity_slider`: 20 stops across the control's whole range, whatever part its soft range shows of it, as the baseline cuts them; a hue's from the primary rotated by the value at each stop, brought into the sRGB hull and 0.4 towards white, a purity's from white to the primary at the hue's current value, `min(low + stop × range, 1)` in the parameter's units, over a fifth of the range for the tint's. The colours are the working profile's, linear Rec2020, to sRGB, taken as the display, as the pickers' patches and the lightness ramp are; a wide-gamut display's profile is not used. They are opaque, as the lightness ramp's, where darktable draws them at 0.4 opacity. The filled part is drawn over them as other painted tracks' is.
 - **Row ids:** P, for Primaries; C is Colour calibration's.
 - **Row P6:** that the tint's hue changes nothing while its purity is 0, measured exactly.
 - **The files' names:** by the tool's English name, `primaries.rs` and this page, `primaries.md`, as the operation's `primaries` is (the `tool-bindings` skill).

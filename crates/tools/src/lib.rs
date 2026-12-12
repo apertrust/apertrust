@@ -46,6 +46,7 @@ pub mod check;
 mod definition;
 pub mod help;
 pub mod messages;
+pub mod painted;
 pub mod photo_modes;
 pub mod pick;
 pub mod processing;
