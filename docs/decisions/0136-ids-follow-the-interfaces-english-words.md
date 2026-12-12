@@ -371,14 +371,18 @@ Tool: `colorbalancergb` → `colour_balance`. Its labels are its page's of Apert
 
 `vibrance`, `contrast`, `chroma_shadows`, `chroma_highlights`, `saturation_shadows`, `saturation_highlights` and `saturation_formula` keep their ids. Tabs and groups: tab `four_ways` → `colour_grading`, tab `masks` → `zones`; groups `by_tone`, `hue_shift_and_contrast`, `tonal_ranges` and `white_and_pivot` in place of darktable's sections. The pickers take their controls' ids (`midtones_hue` → `mid_tones_hue`, `white_fulcrum` → `white_point`, `grey_fulcrum` → `contrast_pivot`), with the one-shot `fit_white_point`, and the views are `shadows`, `mid_tones` and `highlights`.
 
-#### Tone curve
+#### Curves¹
 
-Tool: `tone_curve`, unchanged.
+Tool: `curves`, planned, its ids decided with its page ([0135](0135-colour-balance-and-filmic-named-without-rgb.md), [0140](0140-one-tool-over-several-instances-of-one-operation.md)), not in the mechanical rename. A row repeated on several tabs takes its full name (rule 5).
 
-| Control or option | Now | Becomes |
-| --- | --- | --- |
-| Luma | `luma_points` | `luma` |
-| Preserve colours | `preserve_colour` | `preserve_colours` |
+| Control or option | Id |
+| --- | --- |
+| Luma, RGB, Red, Green, Blue¹ | `luma`, `rgb`, `red`, `green`, `blue` |
+| Curve shape¹², one a tab | `luma_curve_shape`, `rgb_curve_shape`, `red_curve_shape`, `green_curve_shape`, `blue_curve_shape`: `smooth`, `balanced`, `no_overshoot` |
+| Middle grey in the centre¹², one an instance | `luma_middle_grey_in_centre`, `rgb_middle_grey_in_centre`, and `channels_middle_grey_in_centre`, "Channels' middle grey in the centre", shared by Red, Green and Blue |
+| Preserve colours, with no row | `preserve_colours` |
+
+Its pickers are `point` and `area`.
 
 #### Haze removal
 

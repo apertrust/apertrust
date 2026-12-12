@@ -118,7 +118,7 @@ The constraints: an unedited photo, the golden cases and Phase 1's exit test mus
 - **A gain per channel:** it shifts hue where one gain keeps the chromaticity.
 - **The EIGF on log₂ Y:** its normalisation by the average times the value makes it invariant to a gain in linear data, not to a shift in log, and it degenerates near log₂ Y = 0, so Exposure would change what the sliders act on.
 - **Anchors from a histogram's bins:** a gain that is not a whole number of bins moves a percentile within its bin; selecting the cells exactly keeps every anchor's cell under any gain.
-- **At the tone equalizer's place, camera RGB 24:** luminance there is the camera's, not the working space's, and colour balance rgb, RGB curve and RGB levels would act after it on what the tone mapper receives.
+- **At the tone equalizer's place, camera RGB 24:** luminance there is the camera's, not the working space's, and colour balance rgb, rgb curve and rgb levels would act after it on what the tone mapper receives.
 - **Reading the guide at the pipe's scale:** the view at Fit and the export would place regions differently; a fixed grid keeps them alike, and its cost flat at the fitted viewport.
 
 ## Consequences

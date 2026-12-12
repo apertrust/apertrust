@@ -277,7 +277,7 @@ Then:
 
 - the photo opens for viewing only, rendered from what this build reads, its controls disabled, saying which version wrote it;
 - a file version it cannot read at all refuses to open, naming the version;
-- what it knows an older build wrote is dropped with a warning, and the photo stays editable: a tool Apertrust has retired, as the built Tone curve's `tone_curve` once it becomes RGB curve (decision 2), what an older tool or schema version held that this one lacks, a parameter a tool now owns, an optional operation's parameters, and version 0;
+- what it knows an older build wrote is dropped with a warning, and the photo stays editable: a tool Apertrust has retired, listed in `apertrust_tools::RETIRED`, empty today, what an older tool or schema version held that this one lacks, a parameter a tool now owns, an optional operation's parameters, and version 0;
 - every edit records the build that wrote it, decision 44's version rather than `Cargo.toml`'s.
 
 **Versions rise for removals and changes, never for additions.** A tool's version, an operation's schema version and the file's version rise when what an older build wrote would read differently or not at all: a control, option or parameter removed or renamed, a range narrowed, a default changed, a meaning or binding changed, or a layout an older build would misread.

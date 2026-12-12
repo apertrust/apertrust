@@ -6,7 +6,7 @@ In what order do operations run, and which run on a photo nobody has edited? dar
 
 ## Decision
 
-**darktable's v5.0 order throughout** (`src/common/iop_order.c`, `v50_order`). Every ported operation keeps darktable's place: the tone equalizer at camera RGB 24.0, after exposure and before input colour; RGB curve at 42 and RGB levels at 43, before the tone mapper; grain and vignette at 65 and 68, after it.
+**darktable's v5.0 order throughout** (`src/common/iop_order.c`, `v50_order`). Every ported operation keeps darktable's place: the tone equalizer at camera RGB 24.0, after exposure and before input colour; rgb curve at 42 and rgb levels at 43, before the tone mapper; grain and vignette at 65 and 68, after it.
 
 **An image that is not a raw takes darktable's v5.0 JPEG order** (`v50_jpg_order`), which moves the operations between demosaic and colorin after colorin, in that list's order; each such slot gains its number there, between 28 and 28.5 (`Slot::non_raw`, planned), and the table and the test hold it ([0111](0111-images-other-than-raws-opened-and-edited-as-darktable-does.md)). An unedited one runs no raw stage, exposure, colour calibration or tone mapper: colorin, orientation and colorout, after the engine's unpack of its samples.
 
@@ -39,7 +39,7 @@ Every other operation runs only while a tool sets it ([0028](0028-tools-bound-to
 ## Options considered
 
 - The tone equalizer after colour calibration, so its mask sees the same space on every camera: a departure from darktable's render, and a White balance drag would rerun its mask.
-- RGB curve and RGB levels after the tone mapper: the same settings would render unlike darktable's.
+- rgb curve and rgb levels after the tone mapper: the same settings would render unlike darktable's.
 - darktable's numbers kept under a later stage: the planner would order them, but the number would misstate the order.
 - User reordering, as darktable allows: excluded by the principles ([0001](0001-what-apertrust-is-the-principles.md)).
 - Colour balance rgb on every photo: a pass on every photo and a gamut mapping darktable's unedited render lacks.

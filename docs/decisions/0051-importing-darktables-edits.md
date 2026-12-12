@@ -45,16 +45,32 @@ The gate decides module by module. Each module instance on at the end of the his
 | --- | --- |
 | `NoTool(NotYet)` | The module has no tool in Apertrust yet: one not yet ported, or one Apertrust does not know, as a newer darktable's. |
 | `NoTool(Never { instead })` | The module is one Apertrust never ports ([tools/README.md](../tools/README.md#the-rules), rule 9): every module darktable marks deprecated, and those that do another's job. `instead` names the tool darktable's `deprecated_msg` points to, where it names one. |
-| `Instance` | A second or later instance on, unblended. The first unblended instance in the edit's pipe order is imported. |
+| `Instance` | A second or later instance on, unblended. The first unblended instance in the edit's pipe order is imported. For `rgbcurve`, which Curves runs as three instances ([0140](0140-one-tool-over-several-instances-of-one-operation.md)), the first unblended instance of each of Curves' setups is imported into its tab (Curves' setups, below), and a second instance of the same setup is left out. |
 | `Blend` | The instance is blended: its `blendop_params`' `mask_mode` is not darktable's off (0). This covers a drawn or parametric mask, a uniform blend, and any blend mode or opacity. Applied to the whole photo it would be worse than left out. |
 | `Version { version }` | A parameter version has no decoder, as a newer darktable's would. |
 | `NotPorted { what }` | The module holds a value whose processing is not ported, as highlight reconstruction's reconstruct in LCh is, or one its tool fixes at another value, as colour calibration's saturation versions 1 and 2. The whole module is left out, not that value alone. |
 | `ToneMapper` | A tone mapper on after the one kept ([0033](0033-one-tone-mapper-per-edit.md)). Of the unblended tone mappers on, the first in the edit's pipe order is kept: it is the one that takes the scene-referred data a tone mapper is made for. |
 | `Unreadable` | The module's parameter blob cannot be read. |
 
+**Curves' setups.** Curves' tabs are darktable's rgb curve setups ([curves.md](../tools/curves.md#darktables-edits)), so each `rgbcurve` instance on in the edit is imported by its setup (planned, with Curves):
+
+| darktable instance | Curves' tab |
+| --- | --- |
+| Linked channels, preserve colours luminance, max RGB, average RGB, sum RGB, norm RGB or basic power | Luma, the preserve colours choice kept with no row |
+| Linked channels, preserve colours none | RGB |
+| Independent channels | Red, Green and Blue |
+
+- **The first unblended instance of each setup,** in the edit's pipe order, is imported into its tab.
+- **A second instance of the same setup** is left out as `Instance`, until layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md), Phase 4).
+- **Instances in another order** than Luma's, RGB's, then Red, Green and Blue's are imported in Curves' order and named reordered, as a module moved is (the module order, below).
+- **A blended instance** is left out as `Blend`.
+- **An instance on at every default,** its curves straight, in the RGB or the Red, Green and Blue setup, is imported as its tab at the defaults, which Curves does not run ([0140](0140-one-tool-over-several-instances-of-one-operation.md)). darktable's instance turns negative channels to 0 and Curves keeps them: a departure in pixels with a negative channel alone, which the import does not name.
+- **An instance off,** beside instances on, is dropped quietly, never listed as left out: it renders nothing, and Curves has one on state for all its tabs. Curves is imported off, with the values of the first instance of each setup, only where every instance imported is off.
+- **A value the setup never reads,** a linked instance's green and blue curves and an independent instance's preserve colours, is not kept (the round trip's second exception, below).
+
 A history that cannot be read at all, its XMP or its history's structure, imports nothing: `apertrust_library::darktable::history` fails, and the photo reports `Unreadable`.
 
-**The module order.** Apertrust runs darktable's v5.0 order ([0022](0022-pipeline-order-and-the-default-pipeline.md)). An edit stores its own order: one of darktable's built-in lists, or a custom `iop_order_list`, named by `iop_order_version`. The modules imported always run in Apertrust's order. Where the edit's order puts them in another relative order, the gate names the fewest that moved: the modules imported, less the longest run of them in the same relative order in both lists. Those are `ImportedEdit::reordered`, imported and told with the left-out modules, since they render differently. An edit at the v5.0 order never has any; an older built-in or a custom order has some only where it moves the modules the edit uses.
+**The module order.** Apertrust runs darktable's v5.0 order ([0022](0022-pipeline-order-and-the-default-pipeline.md)). An edit stores its own order: one of darktable's built-in lists, or a custom `iop_order_list`, named by `iop_order_version`. The modules imported always run in Apertrust's order. Where the edit's order puts them in another relative order, the gate names the fewest that moved: the modules imported, less the longest run of them in the same relative order in both lists. Those are `ImportedEdit::reordered`, imported and told with the left-out modules, since they render differently. An edit at the v5.0 order never has any; an older built-in or a custom order has some only where it moves the modules the edit uses. Curves' instances imported in another order than its own are reordered too, its tool named once.
 
 **Masks, extra instances and custom module order** wait for layers ([0034](0034-layers-masked-tool-instances-in-a-fixed-order.md), Phase 4). Until then they are left out or reordered as above. Layers evaluate range masks once per layer and keep a fixed order, while darktable evaluates its masks per module on that module's input. How these map onto layers is settled with layers.
 
@@ -86,7 +102,7 @@ An edit imported whole shows nothing but the History line's usual "Imported from
 
 ### The rule that keeps pages importable
 
-**Every darktable parameter value a ported module can store must survive the round trip through its tool:** `bind(unbind(p)) == p`, at every version its decoder reads. The one exception is a value whose processing is not ported (`NotPorted`). The import leaves out the module holding that value, naming it, until it is ported. A page of Apertrust's own design ([0131](0131-tones-a-tool-of-apertrusts-own.md)), Exposure's say, may regroup, relabel or hide controls, but never lose a value darktable can store. `check::round_trip`, over each table row's range and choices and every decoded fixture, holds each tool to the rule ([tools/README.md](../tools/README.md#the-rules), rule 15). The mapping document's diff shows any change to a mapping in review.
+**Every darktable parameter value a ported module can store must survive the round trip through its tool:** `bind(unbind(p)) == p`, at every version its decoder reads. There are two exceptions. A value whose processing is not ported (`NotPorted`): the import leaves out the module holding that value, naming it, until it is ported. And a value the module's setup never reads, which renders nothing: the tool does not keep it, and the round trip compares the values the setup reads. rgb curve's are the first: a linked instance's green and blue curves (their nodes, node counts and interpolations) and an independent instance's preserve colours, which Curves does not keep. A page of Apertrust's own design ([0131](0131-tones-a-tool-of-apertrusts-own.md)), Exposure's say, may regroup, relabel or hide controls, but never lose a value darktable can store. `check::round_trip`, over each table row's range and choices and every decoded fixture, holds each tool to the rule ([tools/README.md](../tools/README.md#the-rules), rule 15). The mapping document's diff shows any change to a mapping in review.
 
 ### Entry points
 

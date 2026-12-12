@@ -22,8 +22,8 @@ The Scopes section shows what the viewport's frame holds (a histogram, a wavefor
 - The operation declares them: `Manifest::readouts`; `Prepared::readouts`, a `ReadoutPass` each, one pass of its kernel binding its counts buffer as `Resource::Readout`, never among `Prepared::passes`, so no export, tile, golden case or derivative sees it; `Operation::readout(id, words)`, the counts decoded on the CPU into `ReadoutValue::Histogram`.
 - Planned in the viewport only, recorded after the operation's last pass; dispatched while a client asks for it by tool and its key, a whole-image result's, has changed, so a band drag counts nothing. An ask with no current count renders the pass alone, publishing no frame.
 - Read back through the scopes' staging pair, one helper both use; a failure turns readouts off, never the frame (`SessionError::Readouts`).
-- `Command::Readouts(Vec<ReadoutId { tool, readout }>)`, by tool, never by operation; `Event::Readout(ReadoutReading { tool, readout, through, value })`, `None` while the tool's operation is not planned.
-- Built: the tone equalizer's `mask_histogram` first: darktable's 512 bins over −10 to +6 EV, sent as its 256 over −8 to 0 EV, the pixels and the 5th and 95th percentiles. RGB levels' and RGB curve's input histograms follow.
+- `Command::Readouts(Vec<ReadoutId { tool, readout }>)`, by tool, never by operation; `Event::Readout(ReadoutReading { tool, readout, through, value })`, `None` while the tool's operation is not planned; for a tool over several instances, while none of them is, an instance not planned read at its place ([0140](0140-one-tool-over-several-instances-of-one-operation.md)).
+- Built: the tone equalizer's `mask_histogram` first: darktable's 512 bins over −10 to +6 EV, sent as its 256 over −8 to 0 EV, the pixels and the 5th and 95th percentiles. RGB levels' input histogram and Curves' behind its curve follow, planned, Curves' read at the shown tab's instance ([0140](0140-one-tool-over-several-instances-of-one-operation.md)).
 
 ## Options considered
 

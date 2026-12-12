@@ -153,7 +153,7 @@ In the first pass (decision 2) the RGB levels tool is darktable's: mode, black, 
   - Below that, where darktable's table rounds every value to 16 bits, they round a channel or norm down to darktable's entry, a multiple of 1/65536.
   - In the channel modes they turn a negative channel to 0, and with a norm they turn a pixel whose norm is 0 or less to black, as darktable does.
 
-  So the operation is left out of the plan while its levels are the defaults, as `edit::instances` does (decision 28), and as RGB curve's is while its curve is straight; its no-op invariant test is the binding's. The RGB levels tool becomes a switched tool (decision 32): off until a control changes, then on until its reset, the default levels then rendering as darktable's do.
+  So the operation is left out of the plan while its levels are the defaults, as `edit::instances` does (decision 28), and as Curves' RGB and Red, Green and Blue instances are while their values are darktable's defaults (decision 140); its no-op invariant test is the binding's. The RGB levels tool becomes a switched tool (decision 32): off until a control changes, then on until its reset, the default levels then rendering as darktable's do.
 
 ## Gradients
 

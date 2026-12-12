@@ -15,7 +15,7 @@ The OpenCL kernel is `data/kernels/rgbcurve.cl`, with `color_conversion.h` and `
 
 Ported. Every mode is in Slang (`crates/op/rgbcurve`), with its manifest and schema: linked and independent channels, the three interpolations, all seven ways of preserving colours, and middle grey compensated or not.
 
-The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). The built Tone curve does, as one linked instance; the RGB curve tool will (decision 2).
+The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves is to run it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)).
 
 Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most (Results).
 
@@ -26,7 +26,7 @@ Tone and colour curves for the photographer: lift shadows, add contrast, warm th
 - **Linked:** one curve drives every channel, applied to each channel or, to keep hues, to a norm of the pixel that then scales all three.
 - **Independent:** red, green and blue each have their own curve.
 
-Algorithmically, each curve is an interpolating spline through up to 20 nodes, extended past its last node by a fitted power law. In the first pass it is darktable's RGB curve module. The built Tone curve drives one linked instance until its Luma curve becomes RGB curve's linked curve (decision 2).
+Algorithmically, each curve is an interpolating spline through up to 20 nodes, extended past its last node by a fitted power law. In the first pass it is the operation of Curves, darktable's rgb curve on a page of Apertrust's own, its five curves applied at once by up to three instances (decisions 135 and 140).
 
 ## Pipeline
 
@@ -43,12 +43,12 @@ darktable params version 1, 516 bytes: `curve_nodes[3][20]` (x, y pairs of f32),
 
 | Name | darktable field | Type | Range | Default | Meaning | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| `curve_nodes_<c>_<k>_x`, `_y` | `curve_nodes[c][k].x`, `.y` | float | 0 to 1 | node 1 (1, 1), others (0, 0) | Node k of curve c; only the first `curve_num_nodes_<c>` count, in strictly increasing x | RGB curve |
-| `curve_num_nodes_<c>` | `curve_num_nodes[c]` | int | 2 to 20 | 2 | Nodes in curve c | RGB curve |
-| `curve_type_<c>` | `curve_type[c]` | choice | `cubic_spline`, `catmull_rom`, `monotone_hermite` | `monotone_hermite` | Curve c's interpolation | RGB curve |
-| `curve_autoscale` | `curve_autoscale` | choice | `linked_channels`, `independent_channels` | `linked_channels` | One curve for every channel, or one each | RGB curve |
-| `compensate_middle_grey` | `compensate_middle_grey` | bool | | false | Nodes are lightness, Lab L / 100, so middle grey sits at 0.5 | RGB curve |
-| `preserve_colors` | `preserve_colors` | choice | `none`, `luminance`, `max_rgb`, `average_rgb`, `sum_rgb`, `norm_rgb`, `basic_power` | `luminance` | Linked only: the curve on each channel, or on this norm, scaling all three | RGB curve |
+| `curve_nodes_<c>_<k>_x`, `_y` | `curve_nodes[c][k].x`, `.y` | float | 0 to 1 | node 1 (1, 1), others (0, 0) | Node k of curve c; only the first `curve_num_nodes_<c>` count, in strictly increasing x | Curves |
+| `curve_num_nodes_<c>` | `curve_num_nodes[c]` | int | 2 to 20 | 2 | Nodes in curve c | Curves |
+| `curve_type_<c>` | `curve_type[c]` | choice | `cubic_spline`, `catmull_rom`, `monotone_hermite` | `monotone_hermite` | Curve c's interpolation | Curves |
+| `curve_autoscale` | `curve_autoscale` | choice | `linked_channels`, `independent_channels` | `linked_channels` | One curve for every channel, or one each | Curves |
+| `compensate_middle_grey` | `compensate_middle_grey` | bool | | false | Nodes are lightness, Lab L / 100, so middle grey sits at 0.5 | Curves |
+| `preserve_colors` | `preserve_colors` | choice | `none`, `luminance`, `max_rgb`, `average_rgb`, `sum_rgb`, `norm_rgb`, `basic_power` | `luminance` | Linked only: the curve on each channel, or on this norm, scaling all three | Curves |
 
 The defaults are darktable's (`init`): an identity curve per channel, (0, 0) to (1, 1), monotone Hermite, linked, preserving colours by luminance, middle grey not compensated. darktable gives `curve_num_nodes` no range; 2 is the fewest it can interpolate and 20 its `MAX_ANCHORS`.
 
@@ -80,7 +80,7 @@ darktable defers the setup to `_generate_curve_lut`, which `process` calls:
 
 ### Apertrust
 
-`prepare` is in `crates/op/rgbcurve/src/setup.rs`. The curve maths, a port of darktable's `curve_tools.c` with the extrapolation's fit, is in `apertrust-color` (`crates/color/src/curve.rs`), which the Tone curve tool's panel shares to draw the curve.
+`prepare` is in `crates/op/rgbcurve/src/setup.rs`. The curve maths, a port of darktable's `curve_tools.c` with the extrapolation's fit, is in `apertrust-color` (`crates/color/src/curve.rs`), which the tool's panel shares to draw the curve.
 
 1. The same uncompensation, in f32 (`WorkingProfile::uncompensate_middle_grey` in `apertrust-color`).
 2. For each curve the mode uses, the tangents darktable's interpolation gives each node, by darktable's own code in f32. For a cubic spline, darktable's second derivatives become each node's slope, `mᵢ = (y_{i+1} − yᵢ)/hᵢ − hᵢ(2 ypp_i + ypp_{i+1})/6`, the last node's from the last segment's right end, in f64 rounded once. Every interpolation is then cubic Hermite segments through (x, y, m): on each segment the same cubic darktable samples.
@@ -136,29 +136,30 @@ The kernel (`slang/rgbcurve.slang`) does the same with `C(v) = v < x₀ ? clamp(
 - **The cubic spline in Hermite form:** the same cubic, with the slopes taken from darktable's second derivatives; rounding differs by under 2e-6 (`the_hermite_form_is_darktables_cubic_spline`).
 - **The extrapolation fitted to the curve, not to its table:** y₀ is the last node's y rather than its 16-bit sample, so the curve is continuous at the last node, and the identity curve stays the identity above 1 within 1e-6.
 - **A degenerate extrapolation exponent is 1** (a curve ending at 0, where darktable's is −∞): same output.
-- **Nodes darktable cannot interpolate** (fewer than 2, more than 20, x not strictly increasing): darktable's table keeps the samples of the curve's last successful build, undefined before the first (Setup). `prepare` returns `NotPorted`, since there is no behaviour to port. Unused curves are not checked: darktable builds all three but reads only red's when linked. Planned with the RGB curve tool, so that a saved edit always opens: when an edit is read, its nodes are sorted and those closer than 0.0025, darktable's editor's minimum, dropped, with a warning naming the curve; `prepare` keeps its refusal as a last guard.
+- **Nodes darktable cannot interpolate** (fewer than 2, more than 20, x not strictly increasing): darktable's table keeps the samples of the curve's last successful build, undefined before the first (Setup). `prepare` returns `NotPorted`, since there is no behaviour to port. Unused curves are not checked: darktable builds all three but reads only red's when linked. Planned with Curves, so that a saved edit always opens: when an edit is read, its nodes are sorted and those closer than 0.0025, darktable's editor's minimum, dropped, with a warning naming the curve, and a curve left with fewer than two nodes reads as its straight default, (0, 0) and (1, 1), with the same warning; `prepare` keeps its refusal as a last guard.
 - **The basic power norm of black** is 0, not NaN: same output.
-- **No histogram, picker or GUI:** the curve editor, its histogram request and the "create curve from area" picker are interface, for the RGB curve tool.
+- **No histogram, picker or GUI:** the curve editor, its histogram request and its pickers are interface, for Curves: its histogram, a readout of the shown tab's instance's input (decision 19), its Point and Area pickers, darktable's show color picker's two modes, and the "create curve from area" picker left out (`docs/tools/curves.md`).
 
 ## Tool binding notes
 
-In the first pass (decision 2) the RGB curve tool is darktable's, one instance:
+In the first pass (decision 2) Curves runs this operation as up to three instances at its place, working 42, each one of darktable's setups, in a fixed order (decision 140; `docs/tools/curves.md`):
 
-- its controls: mode, the curve with R, G and B tabs while independent, interpolation method, compensate middle grey and preserve colours;
-- the curve's ends fixed at (0, 0) and (1, 1), as decision 31 stores them (proposed; `docs/tools/README.md`);
-- at darktable's 42, before RGB levels and the tone mapper;
-- darktable's graph, with compensate middle grey and darktable's graph scale, drawing the curve itself whatever preserve colours holds (decision 22).
+| Instance | Curves' tab | `curve_autoscale` | `preserve_colors` | Curves read |
+| --- | --- | --- | --- | --- |
+| 0 | Luma | `linked_channels` | Curves' `preserve_colours`, luminance by default | curve 0 |
+| 1 | RGB | `linked_channels` | `none` | curve 0 |
+| 2 | Red, Green, Blue | `independent_channels` | not read | curves 0, 1 and 2 |
 
-The built Tone curve's Luma curve, one linked instance, becomes this tool's linked curve.
-
-- **Black and white point handles:** the ends stay fixed at (0, 0) and (1, 1). Black and white are RGB levels' own tool, which runs after this one at 43, as in darktable (decisions 2, 22 and 31).
-- **Interpolation:** monotone Hermite by default, the only one that never overshoots between monotone nodes; cubic spline and Catmull-Rom are darktable's other choices.
-- **compensate_middle_grey** puts middle grey at 0.5 of the curve's axes, which suits a curve drawn over a perceptual histogram. It is a control of the tool, as in darktable.
-- **Presets:** darktable's (`init_presets`) are the tool's presets: contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. All use cubic splines, the non-contrast ones monotone Hermite, and middle grey compensated.
-- **Preserve colours:** every norm stays, a choice of the tool as in darktable, each checked by a golden case. The built Tone curve offers six of them as one Advanced "Preserve colours" choice, luminance by default. RGB levels has the same `preserve_colors` with the same seven norms, darktable's shared `dt_rgb_norm`, here `rgb_norm` in `color.slang` and `RgbNorm` in `apertrust-color`, which both ports use.
-- **The identity curve is not a no-op in every mode.** It changes no pixel within 1e-5 when linked with a norm. In the channel modes, independent and linked with `none`, it turns negative channels to 0, as darktable does (`crates/golden/tests/rgbcurve.rs`). So:
-  - the built Tone curve leaves the operation out of the plan while its curve is straight, as `edit::instances` does (decision 28), and its no-op invariant test is the binding's;
-  - RGB curve becomes a switched tool (decision 32): off until a control changes, then on until its reset, a straight curve then clipping negatives as darktable's does. The Tone curve keeps the rule above until RGB curve replaces it.
+- **Each instance's processing is this port's, unchanged:** Curves sets an instance's parameters as darktable's GUI holds them for that setup, and each setup is compared with darktable's rgb curve set up the same way, the golden cases below among them.
+- **Which instances run:** instance 0 while Curves is on, every value of it bound, so a straight curve keeps its `curve_type`, `compensate_middle_grey` and `preserve_colors`, and at the operation's defaults where every value is at its default; instances 1 and 2 only while one of their values is off its default: a curve off the straight line, a `curve_type` or `compensate_middle_grey` changed. A curve is straight while its first node is at (0, 0) and every node on the diagonal.
+- **The ends are nodes like the rest** (decision 31): each curve starts with two, at (0, 0) and (1, 1), both movable, as darktable's are; 2 to 20 nodes, x 0.0025 or more apart, darktable's editor's `DT_IOP_RGBCURVE_MIN_X_DISTANCE`, each coordinate 0 to 1. A black end moved off (0, 0) lifts black in the channel setups, while the norm setup, Luma's, leaves a pixel whose norm is 0 unchanged ([Per pixel](#per-pixel-process), 3), so black stays black there (Curves' T21). An end is never removed: a double-click resets it to its corner, as darktable's right-click on an end node does (`rgbcurve.c:1406-1416`).
+- **Interpolation:** Curve shape, Smooth, Balanced and No overshoot, darktable's cubic spline, centripetal spline (Catmull-Rom) and monotonic spline (monotone Hermite), one a tab: `luma_curve_shape` instance 0's `curve_type[0]`, `rgb_curve_shape` instance 1's, `red_curve_shape`, `green_curve_shape` and `blue_curve_shape` instance 2's three. No overshoot is the default, darktable's, the only one that never overshoots between monotone nodes. darktable's interpolation list writes an instance's three `curve_type`s at once (`interpolator_callback`); Curves writes the shown tab's.
+- **compensate_middle_grey:** Middle grey in the centre, off by default, darktable's, one an instance: `luma_middle_grey_in_centre`, `rgb_middle_grey_in_centre` and `channels_middle_grey_in_centre`, whose row Red, Green and Blue share. It puts middle grey at 0.5 of the curve's axes. Turning it on or off moves every node of the instance's three curves to the new scale, as darktable's `gui_changed` does, so the render keeps.
+- **Presets:** darktable's (`init_presets`) are Curves' presets: contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. Each is linked, preserving colours by luminance, with middle grey compensated, so each sets the Luma tab and leaves the RGB, Red, Green and Blue tabs as they are; all use cubic splines, the non-contrast ones monotone Hermite.
+- **Preserve colours:** Luma's is luminance; the other five norms are kept with no row (decision 126), for darktable's edits, each checked by a golden case.
+- **Values a setup never reads are not kept** (decision 51): a linked instance's green and blue curves, their nodes, node counts and `curve_type`s, and the independent instance's `preserve_colors`. The binding writes darktable's defaults there, and the import's round trip compares the values the setup reads. RGB levels has the same `preserve_colors` with the same seven norms, darktable's shared `dt_rgb_norm`, here `rgb_norm` in `color.slang` and `RgbNorm` in `apertrust-color`, which both ports use.
+- **Left out:** darktable's mode, which the tabs replace, and the "create curve" picker.
+- **The identity curve is not a no-op in every mode.** It changes no pixel within 1e-5 when linked with a norm. In the channel modes, independent and linked with `none`, it turns negative channels to 0, as darktable does: a channel below the first node's x reads the table at index 0 (`rgbcurve.c:1902-1918`; `crates/golden/tests/rgbcurve.rs`). So Curves never runs instances 1 and 2 at their defaults, and instance 0, linked with a norm, runs at darktable's defaults while the tool is on, darktable's new instance (decision 32); the no-op invariant test is the binding's. Instance 1 or 2 with straight curves runs only while its `curve_type` or `compensate_middle_grey` is changed, and then turns negatives to 0, as darktable's does. A darktable instance on in a channel setup at every default, its curves straight, imports as its tab at the defaults, which Curves does not run: a departure that keeps negative channels where darktable's sets them to 0 (decision 51; `docs/tools/curves.md`).
 
 ## Gradients
 
