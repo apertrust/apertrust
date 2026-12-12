@@ -289,12 +289,13 @@ impl ProcessingDefinition {
                     End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
                     // A tool shown is named by its id.
                     End::Show(tool) if !is_id(tool) => return Err(DefinitionError::Id(tool)),
-                    // A view is drawn at a line's end, its id the tool's views' once.
+                    // A view is drawn at a line's end or a slider's, its id the tool's
+                    // views' once.
                     End::View(ViewEnd { id, .. }) => {
                         if !is_id(id) {
                             return Err(DefinitionError::Id(id));
                         }
-                        if !matches!(row, Row::Line { .. }) {
+                        if !matches!(row, Row::Line { .. } | Row::Slider(_)) {
                             return Err(DefinitionError::EndNotDrawn(id));
                         }
                         if !views.insert(*id) {
@@ -393,8 +394,8 @@ impl ProcessingDefinition {
                         }
                     }
                 }
-                // A slider's one end item is a picker, a warning or a mode until the other
-                // kinds are drawn there.
+                // A slider's one end item is a picker, a warning, a mode or a view until the
+                // other kinds are drawn there.
                 Row::Slider(Slider {
                     control,
                     end: Some(End::Action(_) | End::Compute(_) | End::Show(_)),

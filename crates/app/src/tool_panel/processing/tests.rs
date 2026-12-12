@@ -104,6 +104,54 @@ fn type_into(harness: &mut Harness<'_, Panel>, name: &str, text: &str) {
     harness.run();
 }
 
+/// Colour balance's Show eyes, `View` end items on its Tonal ranges' three sliders, drawn
+/// as their quads (decision 138): disabled while the tool is off, each pressed asking for
+/// its view, and pressed again while on for none.
+#[test]
+fn colour_balance_s_eyes_ask_for_their_views_and_again_for_none() {
+    let press = |state: ToolState, eye: &str| {
+        let mut harness = panel(&ColourBalance, state);
+        harness.set_size(egui::vec2(400.0, 900.0));
+        harness.run();
+        harness.get_by_role_and_label(Role::Tab, "Zones").click();
+        harness.run();
+        harness.run();
+        harness.state_mut().changes.clear();
+        let show = harness.get_by_label(eye);
+        let disabled = show.accesskit_node().is_disabled();
+        show.click();
+        harness.run();
+        (disabled, harness.state().changes.clone())
+    };
+    let off = untouched(&ColourBalance);
+    let on = ToolState {
+        enabled: true,
+        off: false,
+        ..off.clone()
+    };
+    let asked = |view| Change::View {
+        tool: "colour_balance",
+        view,
+    };
+    for (eye, view) in [
+        ("Show shadows", "shadows"),
+        ("Show mid-tones", "mid_tones"),
+        ("Show highlights", "highlights"),
+    ] {
+        assert_eq!(press(off.clone(), eye), (true, Vec::new()), "{eye}");
+        assert_eq!(
+            press(on.clone(), eye),
+            (false, vec![asked(Some(view))]),
+            "{eye}"
+        );
+        let shown = ToolState {
+            view: Some(view),
+            ..on.clone()
+        };
+        assert_eq!(press(shown, eye), (false, vec![asked(None)]), "{eye}");
+    }
+}
+
 #[test]
 fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
     // Vibrance holds ±100 % and its track spans darktable's ±50 %.
@@ -1849,12 +1897,13 @@ fn colour_balance_draws_its_three_tabs_master_colour_grading_and_zones() {
     ] {
         harness.get_by_role_and_label(Role::Slider, name);
     }
-    // The Show eyes come with their views.
-    assert!(
-        harness
-            .query_by_role_and_label(Role::Button, "Show shadows")
-            .is_none()
-    );
+    // Each with its eye, drawn disabled while the tool is off.
+    for eye in ["Show shadows", "Show mid-tones", "Show highlights"] {
+        assert!(
+            harness.get_by_label(eye).accesskit_node().is_disabled(),
+            "{eye}"
+        );
+    }
     harness.get_by_role_and_label(Role::Slider, "White point");
     let pivot = harness.get_by_role_and_label(Role::Slider, "Contrast pivot");
     assert_eq!(pivot.accesskit_node().value().as_deref(), Some("18.45%"));

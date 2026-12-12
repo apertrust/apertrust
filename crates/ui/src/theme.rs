@@ -414,6 +414,15 @@ pub struct Colors {
     /// A layer's mask over the photo.
     #[serde(with = "hex")]
     pub mask_overlay: Color32,
+    /// The checkerboard a tool's view lays the photo over where what it shows does not
+    /// reach, Colour balance's Show eyes (decision 138): darktable's two colours, white
+    /// and its 0.18 grey, #767676 in sRGB, the first square at the photo's top-left
+    /// `checkerboard_dark`. The session renders it as the photo's colours, so it is no
+    /// interface colour: the same in every theme.
+    #[serde(with = "hex")]
+    pub checkerboard_light: Color32,
+    #[serde(with = "hex")]
+    pub checkerboard_dark: Color32,
     /// The on-photo overlay's line (`docs/gui.md`, On-photo overlays): white at 80%, drawn
     /// over `overlay_halo`, so a mark reads on any photo with no colour of the interface's;
     /// a label's text too. darktable's picker line (`src/views/darkroom.c:447`).
@@ -694,6 +703,9 @@ pub struct OverlaySizes {
     /// How far a corner's angle reaches along each edge from the corner, and an edge's bar
     /// each way from the edge's middle, 12 points.
     pub grip_arm: f32,
+    /// A square's side of a view's checkerboard (`colors.checkerboard_light`), 8 points,
+    /// darktable's default size.
+    pub checkerboard: f32,
 }
 
 /// A section header's tooltip's own sizes, in points (`docs/gui.md`, The header's
@@ -1409,6 +1421,8 @@ impl Theme {
             ("clip_shadows", c.clip_shadows),
             ("clip_highlights", c.clip_highlights),
             ("mask_overlay", c.mask_overlay),
+            ("checkerboard_light", c.checkerboard_light),
+            ("checkerboard_dark", c.checkerboard_dark),
             ("overlay_line", c.overlay_line),
             ("overlay_halo", c.overlay_halo),
             ("overlay_dim", c.overlay_dim),

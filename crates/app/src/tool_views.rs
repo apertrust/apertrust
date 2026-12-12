@@ -23,20 +23,21 @@
 use apertrust_engine::session::{Command, Values, ViewRef};
 use apertrust_plugin::Checkerboard;
 use apertrust_tools::messages;
-use apertrust_ui::Translator;
 use apertrust_ui::overlay::Overlay;
+use apertrust_ui::{Theme, Translator, theme};
 use eframe::egui::{self, Align2, Pos2, vec2};
 
 use crate::App;
 
 impl App {
-    /// The View `view` of `tool` turned on, or with `None` the one on turned off: view
-    /// state, never the edit's, which the session shows and reports.
-    pub(crate) fn show_view(&mut self, tool: &str, view: Option<&str>) {
+    /// The View `view` of `tool` turned on, with the theme's checkerboard at the screen's
+    /// scale ([`checkerboard`]), or with `None` the one on turned off: view state, never
+    /// the edit's, which the session shows and reports.
+    pub(crate) fn show_view(&mut self, tool: &str, view: Option<&str>, ctx: &egui::Context) {
         let view = view.map(|view| ViewRef {
             tool: tool.to_owned(),
             view: view.to_owned(),
-            checkerboard: Checkerboard::default(),
+            checkerboard: checkerboard(ctx),
         });
         self.session.send(Command::ShowView(view));
     }
@@ -46,6 +47,26 @@ impl App {
         if on(&self.mirror.values).is_some() {
             self.session.send(Command::ShowView(None));
         }
+    }
+}
+
+/// The checkerboard a view lays the photo over where what it shows does not reach, as
+/// Colour balance's Show eyes do (decision 138): the theme's two colours and its squares'
+/// side in points made the screen's pixels, as darktable's `DT_PIXEL_APPLY_DPI` makes its
+/// setting's, fixed with no settings (decision 107, rule 10).
+pub fn checkerboard(ctx: &egui::Context) -> Checkerboard {
+    checkerboard_of(&theme(ctx), ctx.pixels_per_point())
+}
+
+/// [`checkerboard`] of the theme `look` at `pixels_per_point`.
+fn checkerboard_of(look: &Theme, pixels_per_point: f32) -> Checkerboard {
+    let srgb = |colour: egui::Color32| [colour.r(), colour.g(), colour.b()];
+    let pixels = (look.overlay.checkerboard * pixels_per_point).round();
+    Checkerboard {
+        light: srgb(look.colors.checkerboard_light),
+        dark: srgb(look.colors.checkerboard_dark),
+        // At least 2, as darktable's, which the cast's saturation keeps a whole number.
+        size: (pixels as u32).max(2),
     }
 }
 
@@ -74,4 +95,31 @@ pub fn label(painter: &egui::Painter, area: egui::Rect, photo: egui::Rect, text:
 pub fn words(words: &Translator, tool: &str, view: &str) -> String {
     let [.., shown] = messages::view(tool, view);
     words.text(&shown)
+}
+
+#[cfg(test)]
+mod tests {
+    use apertrust_ui::Builtin;
+
+    use super::*;
+
+    /// darktable's checkerboard in every built-in theme, its 8 points the screen's pixels,
+    /// never under darktable's 2.
+    #[test]
+    fn the_checkerboard_is_the_theme_s_at_the_screen_s_scale() {
+        for which in Builtin::ALL {
+            let look = Theme::builtin(which);
+            for (scale, size) in [(1.0, 8), (1.5, 12), (2.0, 16), (0.1, 2)] {
+                assert_eq!(
+                    checkerboard_of(&look, scale),
+                    Checkerboard {
+                        size,
+                        ..Checkerboard::default()
+                    },
+                    "{} at {scale}",
+                    which.id()
+                );
+            }
+        }
+    }
 }

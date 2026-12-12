@@ -26,7 +26,8 @@
 //!   its Hue, by the Show as switch, opening in the wheels.
 //! - **Zones:** the saturation formula, darktable UCS by default and JzAzBz darktable's other
 //!   (decision 22); Tonal ranges, darktable's graph of the three zones' weights, then their
-//!   fall-offs and centre; White and pivot, the white point and the contrast pivot.
+//!   fall-offs and centre, each with its Show eye, the views `shadows`, `mid_tones` and
+//!   `highlights`; White and pivot, the white point and the contrast pivot.
 //!
 //! Each control is one `colorbalancergb` parameter, shown as darktable's slider shows it:
 //! its percentages as percentages, so the binding divides them by 100, and its degrees
@@ -40,8 +41,7 @@
 //! Contrast pivot: a wheel's hue and chroma from an area, the opposite hue unless Ctrl is
 //! held, the white point from its maximum's luminance and the contrast pivot from its
 //! mean's ([`ColourBalance::pick`]). A seventh, Fit white point, is White point's picker
-//! declared one-shot, read over the whole photo (decision 138). Left out until their step:
-//! the Show eyes' views.
+//! declared one-shot, read over the whole photo (decision 138).
 
 use apertrust_color::colour_balance::conventional_hue;
 use apertrust_color::{WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, xyz_to_ych, ych_hue};
@@ -52,7 +52,7 @@ use crate::definition::{
     ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Face, Group, GroupKind,
     LineStart, MenuEntry, MenuItem, OpensIn, Picker, PickerKind, Place, ProcessingDefinition,
     Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Space, Surface, Tab, ToolCursor,
-    ToolDefinition, Track, Unit, Widget,
+    ToolDefinition, Track, Unit, ViewEnd, Widget,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -69,6 +69,12 @@ const COLOR_BALANCE: &str = "colorbalancergb";
 pub const FORMULA: &str = "saturation_formula";
 pub const FORMULAS: [&str; 2] = ["jzazbz", "ucs_22"];
 pub const UCS: u32 = 1;
+
+/// The Show eyes, its `View` end items (decision 138): its operation's view of each tonal
+/// range, darktable's mask display, the photo over a checkerboard by the range's weight.
+pub const SHOW_SHADOWS: &str = "shadows";
+pub const SHOW_MID_TONES: &str = "mid_tones";
+pub const SHOW_HIGHLIGHTS: &str = "highlights";
 
 /// A number control's parameter, and what the control shows of it: the parameter times
 /// `scale`, 100 where darktable's slider shows a percentage, 1 for degrees and EV.
@@ -256,6 +262,14 @@ const fn hue_row(control: &'static str) -> Row {
             .no_fill()
             .end(End::Picker(control)),
     )
+}
+
+/// A tonal range's fall-off or centre, with the eye that shows the range, `view`.
+const fn shown_row(control: &'static str, view: &'static str) -> Row {
+    Row::Slider(Slider::new(control).end(End::View(ViewEnd {
+        id: view,
+        operation: COLOR_BALANCE,
+    })))
 }
 
 /// The white point or the contrast pivot, with darktable's picker of its name, over its
@@ -502,9 +516,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                                     "highlights_fall_off",
                                 ],
                             },
-                            Row::slider("shadows_fall_off"),
-                            Row::slider("mid_tones_centre"),
-                            Row::slider("highlights_fall_off"),
+                            // Each with its eye, darktable's show-mask quad.
+                            shown_row("shadows_fall_off", SHOW_SHADOWS),
+                            shown_row("mid_tones_centre", SHOW_MID_TONES),
+                            shown_row("highlights_fall_off", SHOW_HIGHLIGHTS),
                         ],
                     }),
                     Row::Group(Group {
