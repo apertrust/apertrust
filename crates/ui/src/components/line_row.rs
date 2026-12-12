@@ -20,8 +20,8 @@
 //!
 //! - **The start** is nothing; a label, a plain group's words; a control's label,
 //!   darktable's reset label, a double-click, or Delete while it has the focus, resetting
-//!   the control; a readout, a text with its tooltip and a swatch filling the line up
-//!   to the end items; or a warning, the warning row's sign and words.
+//!   the control; readouts, each a text with its tooltip at a fixed place and a swatch
+//!   filling the line up to the end items; or a warning, the warning row's sign and words.
 //! - **The end items** ([`EndItem`]) sit at the line's end, left to right in reading and
 //!   Tab order, `spacing.xs` apart: a picker's button, an icon button 18 by 18 with no
 //!   plate, a text button, or a menu button, an icon button opening a pull-down of the
@@ -53,19 +53,27 @@ pub enum LineStart<'a> {
         promise: Option<&'a str>,
         enabled: bool,
     },
-    /// A readout's text, with its tooltip, and the swatch after it, its colour and
-    /// tooltip, filling the line up to the end items.
-    Readout {
-        text: &'a str,
-        promise: &'a str,
-        swatch: Option<(Color32, &'a str)>,
-    },
+    /// Readouts, left to right, a group's gap apart (decision 139): each a text with its
+    /// tooltip, at a fixed place as wide as its widest text, so the one after it never
+    /// moves, and a swatch after it, its colour and tooltip, filling the line up to the
+    /// end items.
+    Readouts(Vec<LineReadout<'a>>),
     /// A warning, translated, with its tooltip, drawn as a [`WarningRow`] in what the end
     /// items leave, as White balance's doubled state's with its Fix (decision 27).
     Warning {
         text: &'a str,
         tip: &'a str,
     },
+}
+
+/// One readout of [`LineStart::Readouts`].
+pub struct LineReadout<'a> {
+    pub text: &'a str,
+    pub promise: &'a str,
+    pub swatch: Option<(Color32, &'a str)>,
+    /// Every text it may show, the widest of which sets how wide it is drawn; none for one
+    /// as wide as its text.
+    pub widest: &'a [String],
 }
 
 /// One item at a row's end (decision 107).
@@ -210,29 +218,12 @@ impl<'a> LineRow<'a> {
                     action = Some(LineAction::Reset);
                 }
             }
-            LineStart::Readout {
-                text,
-                promise,
-                swatch,
-            } => {
-                // The text is cut in what the swatch's two quads leave, so a long language's
-                // text never pushes the swatch away.
-                let swatch_room = if swatch.is_some() {
-                    2.0 * t.sizes.field + inside.spacing().item_spacing.x
-                } else {
-                    0.0
-                };
-                let room = (inside.available_width() - swatch_room).max(0.0);
-                inside
-                    .scope(|ui| {
-                        ui.set_max_width(room);
-                        ui.add(Label::new(text).selectable(false).truncate())
-                    })
-                    .inner
-                    .tip(promise);
-                if let Some((colour, tip)) = swatch {
-                    let room = inside.available_width();
-                    ColourSwatch::new(colour, tip).width(room).show(&mut inside);
+            LineStart::Readouts(readouts) => {
+                for (index, readout) in readouts.into_iter().enumerate() {
+                    if index > 0 {
+                        inside.add_space(t.spacing.m);
+                    }
+                    show_readout(&mut inside, readout);
                 }
             }
             LineStart::Warning { text, tip } => {
@@ -249,6 +240,56 @@ impl<'a> LineRow<'a> {
         }
         action
     }
+}
+
+/// One readout of a line's start, from where `ui` is: its text at a place as wide as its
+/// widest, cut in what the swatch's two quads leave, so a long language's text never pushes
+/// the swatch away, and the swatch filling what is left.
+fn show_readout(ui: &mut Ui, readout: LineReadout) {
+    let t = theme(ui.ctx());
+    let LineReadout {
+        text,
+        promise,
+        swatch,
+        widest,
+    } = readout;
+    let swatch_room = if swatch.is_some() {
+        2.0 * t.sizes.field + ui.spacing().item_spacing.x
+    } else {
+        0.0
+    };
+    let room = (ui.available_width() - swatch_room).max(0.0);
+    let width = (widest.iter())
+        .map(|text| text_width(ui, text))
+        .fold(None, |widest: Option<f32>, width| {
+            Some(widest.map_or(width, |w| w.max(width)))
+        });
+    ui.scope(|ui| {
+        ui.set_max_width(room);
+        if let Some(width) = width {
+            ui.set_min_width(width.min(room));
+        }
+        ui.add(Label::new(text).selectable(false).truncate())
+    })
+    .inner
+    .tip(promise);
+    if let Some((colour, tip)) = swatch {
+        let room = ui.available_width();
+        ColourSwatch::new(colour, tip).width(room).show(ui);
+    }
+}
+
+/// How wide a label draws `text` on one line in `ui`.
+fn text_width(ui: &Ui, text: &str) -> f32 {
+    egui::WidgetText::from(text)
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Extend),
+            f32::INFINITY,
+            egui::TextStyle::Body,
+        )
+        .size()
+        .x
 }
 
 /// How wide `items` are drawn, `spacing.xs` between each two.

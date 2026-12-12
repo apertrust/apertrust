@@ -201,7 +201,7 @@ static ROWS: [Row; 4] = [
     },
     Row::Line {
         start: LineStart::Label("structure"),
-        readout: None,
+        readouts: &[],
         end: &[
             mode("vertical", ButtonIcon::StructureVertical),
             mode("horizontal", ButtonIcon::StructureHorizontal),

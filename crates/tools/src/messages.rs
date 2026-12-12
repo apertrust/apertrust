@@ -587,8 +587,8 @@ fn preset_row_of(tool: &str, row: &PresetRow) -> Vec<String> {
 /// Every message the definition implies, each once: its title, its description, its
 /// action turning it on or off unless it is always on ([`enable`]), Auto's
 /// tooltip if it has Auto, each titled tab, each group's title, plain or collapsible, a row
-/// of pickers' label among the plain ones', or its readout's texts with their tooltips and
-/// its swatch's, the words of each row that has its own, each
+/// of pickers' label among the plain ones', or its readouts' texts with their tooltips and
+/// their swatches', the words of each row that has its own, each
 /// setting's words and options, with each option's promise where a picker's words follow
 /// the setting, each action's words, each control's label, full name and promise, the
 /// default note of each slider that ends its tooltip with one, each option, each view's coordinate's label, full name and promise, as a control's, each
@@ -646,9 +646,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         match row {
             Row::Group(found) => ids.push(group_title(tool, found.id, found.kind)),
             Row::Line {
-                start,
-                readout: found,
-                ..
+                start, readouts, ..
             } => {
                 if let LineStart::Label(id) = start {
                     ids.push(group(tool, id));
@@ -656,7 +654,7 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
                 if let LineStart::Warning(found) = start {
                     ids.extend(found.iter().flat_map(|id| line_warning(tool, id)));
                 }
-                if let Some(found) = found {
+                for found in *readouts {
                     for text in found.texts {
                         ids.extend(readout(tool, found.id, text));
                     }

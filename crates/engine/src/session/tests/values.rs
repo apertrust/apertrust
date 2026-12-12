@@ -1299,7 +1299,7 @@ static FLIPPING: ProcessingDefinition = ProcessingDefinition {
             id: None,
             rows: &[Row::Line {
                 start: apertrust_tools::LineStart::Control("amount"),
-                readout: None,
+                readouts: &[],
                 end: &[apertrust_tools::End::Action(apertrust_tools::ActionEnd {
                     id: "flip",
                     face: apertrust_tools::Face::Either(

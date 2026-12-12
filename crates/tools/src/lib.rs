@@ -60,7 +60,7 @@ mod values;
 use std::collections::BTreeMap;
 
 use apertrust_base::wire::Id;
-use apertrust_plugin::{ImageContext, Operation, ParamValues, ReadoutValue, Value};
+use apertrust_plugin::{ImageContext, Operation, ParamValues, PlaceStats, ReadoutValue, Value};
 use serde::{Deserialize, Serialize};
 
 pub use definition::{
@@ -669,17 +669,21 @@ pub trait ProcessingTool: Send + Sync {
         false
     }
 
-    /// What the readout `readout` of a line of pickers ([`ReadoutDef`]) shows while the
-    /// tool's controls hold `values`, every control, the edit's over the defaults: one of
-    /// its texts with its number, and its swatch's colour, as Colour calibration's CCT and
-    /// the illuminant's colour. Pure, as [`Self::view`] is: the session asks after every
-    /// change and reports it with the tool's state. `None`, as provided, for a readout the
+    /// What the readout `readout` of a line ([`ReadoutDef`]) shows while the tool's
+    /// controls hold `values`, every control, the edit's over the defaults: one of its texts
+    /// with its number, and its swatch's colour, as Colour calibration's CCT and the
+    /// illuminant's colour. For a readout of a photo mode's reading ([`ReadoutDef::mode`],
+    /// decision 139), `reading` is what was read at the place shown, `None` while nothing
+    /// is, its text then [`ReadoutDef::NONE`]; it is `None` for every other. Pure, as
+    /// [`Self::view`] is: the session asks after every change and reports it with the
+    /// tool's state, or a mode's with its reading. `None`, as provided, for a readout the
     /// tool lacks.
     fn readout(
         &self,
         _readout: &str,
         _values: &Controls,
         _image: &ImageContext,
+        _reading: Option<&PlaceStats>,
     ) -> Option<Readout> {
         None
     }

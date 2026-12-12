@@ -32,16 +32,17 @@
 //! reading at its place, waiting for that reading where it is not current (`scroll`).
 
 use std::borrow::Cow;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use apertrust_plugin::{Geometry, ImageContext, PhotoModeView};
+use apertrust_plugin::{Geometry, ImageContext, PhotoModeView, PlaceStats};
 use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stage};
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::history::Target;
 use super::pickers::{PickerEffect, spanned};
 use super::tool_view::ViewOn;
-use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource, values};
+use super::{Command, Effect, Engine, Event, Open, ReadoutState, SessionError, StepSource, values};
 use crate::edit;
 use crate::picker::{
     ModeReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, Place,
@@ -213,12 +214,14 @@ impl Engine {
         self.photo_modes.scroll = None;
     }
 
-    /// What the reading Adjust photo mode on read of `operation`'s `readout` at its places
+    /// What the reading Adjust photo mode `adjust` of the tool `id` read at its places
     /// (decision 139): each place as drawn in the photo's coordinates, through the live
     /// frame's geometries, with what its newest reading read there where that was counted
     /// at the place and the operation is planned, not while its tool is off; no place with
-    /// no photo open.
-    fn mode_reading(&self, operation: &str, readout: &str) -> ModeReading {
+    /// no photo open. Then its tool's readouts of the reading at the place shown
+    /// ([`Self::mode_readouts`]).
+    fn mode_reading(&self, id: &str, adjust: &AdjustDef, readout: &str) -> ModeReading {
+        let operation = adjust.operation;
         let read = self.readouts.mode_read(operation, readout);
         let planned = (self.open.as_ref())
             .and_then(|open| open.viewport.pipeline.as_ref())
@@ -233,11 +236,44 @@ impl Engine {
                 stats: read.and_then(|read| read.stats[index]),
             })
         };
-        ModeReading {
+        let mut reading = ModeReading {
             through: read.map_or(0, |read| read.through),
             pointer: at(0),
             fixed: at(1),
-        }
+            readouts: Vec::new(),
+        };
+        let shown = reading.shown().and_then(|place| place.stats);
+        reading.readouts = self.mode_readouts(id, adjust.id, shown.as_ref());
+        reading
+    }
+
+    /// Each readout of the tool `id`'s lines that shows its photo mode `mode`'s reading
+    /// (`ReadoutDef::mode`), as the tool gives it for `shown`, what was read at the place
+    /// shown, and its controls now, the edit's over the defaults: Change follows the bands.
+    /// With no photo open, or where the tool's code panics, each reads none.
+    fn mode_readouts(&self, id: &str, mode: &str, shown: Option<&PlaceStats>) -> Vec<ReadoutState> {
+        let Ok(tool) = edit::tool(&self.tools, id) else {
+            return Vec::new();
+        };
+        let definition = tool.definition();
+        let read = self.open.as_ref().and_then(|open| {
+            let values = open.edit.every(tool, &open.image);
+            let image =
+                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+            catch_unwind(AssertUnwindSafe(|| {
+                (definition.mode_readouts(mode))
+                    .map(|readout| tool.readout(readout.id, &values, &image, shown))
+                    .collect::<Vec<_>>()
+            }))
+            .ok()
+        });
+        (definition.mode_readouts(mode))
+            .enumerate()
+            .map(|(i, readout)| ReadoutState {
+                id: readout.id,
+                readout: read.as_ref().and_then(|read| read[i]),
+            })
+            .collect()
     }
 
     /// [`PhotoModeCommand::Gesture`], sent at `at`: what the Adjust photo mode on's tool
@@ -517,7 +553,7 @@ impl Engine {
             },
             kind: PhotoModeKind::Adjust,
             marks: self.adjust_marks(tool, adjust),
-            reading: (adjust.reads).map(|readout| self.mode_reading(adjust.operation, readout)),
+            reading: (adjust.reads).map(|readout| self.mode_reading(tool, adjust, readout)),
         })
     }
 

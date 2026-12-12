@@ -510,7 +510,7 @@ impl Rows for Page<'_> {
             // start, a label or a readout. Every other line is a line row.
             Row::Line {
                 start: LineStart::Control(control),
-                readout: None,
+                readouts: [],
                 end,
             } if end.iter().all(runs_with_icon)
                 && end
@@ -532,7 +532,7 @@ impl Rows for Page<'_> {
             }
             Row::Line {
                 start: LineStart::None,
-                readout: None,
+                readouts: [],
                 end:
                     [
                         End::Action(
@@ -545,12 +545,12 @@ impl Rows for Page<'_> {
             // A one-shot picker's text button alone, drawn as a text action alone is.
             Row::Line {
                 start: LineStart::None,
-                readout: None,
+                readouts: [],
                 end: [End::Picker(picker)],
             } if self.once(picker) == Some(Face::Text) => once_row(ui, self, picker, changes),
             Row::Line {
                 start: start @ (LineStart::None | LineStart::Label(_)),
-                readout,
+                readouts,
                 end,
             } if end
                 .iter()
@@ -561,13 +561,13 @@ impl Rows for Page<'_> {
                     _ => None,
                 };
                 let pickers: Vec<&'static str> = end.iter().filter_map(End::picker).collect();
-                pickers_row(ui, self, label, readout.as_ref(), &pickers, changes);
+                pickers_row(ui, self, label, readouts, &pickers, changes);
             }
             Row::Line {
                 start,
-                readout,
+                readouts,
                 end,
-            } => line_row(ui, self, start, readout.as_ref(), end, changes),
+            } => line_row(ui, self, start, readouts, end, changes),
             Row::Guides => guides_row(ui, words),
             // The page drawer's own.
             Row::Group(_)

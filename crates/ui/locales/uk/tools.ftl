@@ -1168,6 +1168,14 @@ tool-tone_equalizer-view-zones-promise = Показує зони на знімк
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: зони
 tool-tone_equalizer-cursor-adjust_on_the_photo = Коригувати на знімку
 tool-tone_equalizer-cursor-adjust_on_the_photo-how = З'явиться в одній із наступних версій: наведіть на тон, щоб побачити його на графіку, і прокручуйте, щоб підняти або опустити тони під вказівником.
+tool-tone_equalizer-readout-zone-ev = Зона { $value } EV
+tool-tone_equalizer-readout-zone-ev-promise = Зона тонів під вказівником або в місці, яке зафіксувало клацання чи перетягування; для ділянки — середня.
+tool-tone_equalizer-readout-zone-none = Зона –
+tool-tone_equalizer-readout-zone-none-promise = Увімкніть «Коригувати на знімку» й наведіть на знімок, щоб прочитати зону його тонів.
+tool-tone_equalizer-readout-change-ev = Зміна { $value } EV
+tool-tone_equalizer-readout-change-ev-promise = Наскільки смуги підіймають чи опускають тони в цій зоні.
+tool-tone_equalizer-readout-change-none = Зміна –
+tool-tone_equalizer-readout-change-none-promise = Увімкніть «Коригувати на знімку» й наведіть на знімок, щоб прочитати, наскільки смуги змінюють його тони.
 
 ## Колірний баланс (docs/tools/colour-balance.md): терміни з українського перекладу
 ## darktable.

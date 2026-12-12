@@ -152,7 +152,7 @@ fn a_utility_holds_settings_groups_and_custom_rows() {
 fn a_utility_has_no_action_row_yet_and_no_processing_tool_s_widget() {
     let action = with(&[Row::Line {
         start: LineStart::None,
-        readout: None,
+        readouts: &[],
         end: &[End::Action(ActionEnd {
             id: "refresh",
             face: Face::Text,
@@ -280,7 +280,7 @@ fn a_row_that_edits_is_refused() {
         (
             &[Row::Line {
                 start: LineStart::Control("turn"),
-                readout: None,
+                readouts: &[],
                 end: &[],
             }],
             "turn",
@@ -303,7 +303,7 @@ fn a_row_that_edits_is_refused() {
         (
             &[Row::Line {
                 start: LineStart::None,
-                readout: None,
+                readouts: &[],
                 end: &[End::Picker("spot")],
             }],
             "pickers",
@@ -312,7 +312,7 @@ fn a_row_that_edits_is_refused() {
         (
             &[Row::Line {
                 start: LineStart::None,
-                readout: None,
+                readouts: &[],
                 end: &[],
             }],
             "pickers",

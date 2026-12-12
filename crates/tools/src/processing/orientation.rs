@@ -104,7 +104,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             rows: &[
                 Row::Line {
                     start: LineStart::Control(ORIENTATION),
-                    readout: None,
+                    readouts: &[],
                     end: &[
                         button(ACTIONS[0], ButtonIcon::RotateLeft),
                         button(ACTIONS[1], ButtonIcon::RotateRight),
@@ -331,7 +331,7 @@ mod tests {
         let [
             Row::Line {
                 start: LineStart::Control(control),
-                readout: None,
+                readouts: [],
                 end,
             },
             Row::Guides,

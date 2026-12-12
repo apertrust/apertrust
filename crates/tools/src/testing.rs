@@ -136,7 +136,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             Row::Slider(Slider::new("coarseness").decimals(0)),
                             Row::Line {
                                 start: LineStart::Label("measure"),
-                                readout: None,
+                                readouts: &[],
                                 end: &[End::Picker("spread"), End::Picker("show")],
                             },
                         ],
@@ -982,7 +982,7 @@ static KEYED: ProcessingDefinition = ProcessingDefinition {
                     },
                     Row::Line {
                         start: LineStart::None,
-                        readout: None,
+                        readouts: &[],
                         end: &[End::Action(ActionEnd {
                             id: "boost",
                             face: Face::Text,

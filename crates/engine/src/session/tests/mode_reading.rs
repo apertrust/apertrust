@@ -182,6 +182,58 @@ fn a_pointer_s_move_is_read_with_no_frame_rendered() {
     remove(&path);
 }
 
+/// What the tool's readout `id` shows in `reading`, as the fact tells it.
+fn shows(reading: &ModeReading, id: &str) -> Option<apertrust_tools::pick::Readout> {
+    let state = reading.readouts.iter().find(|state| state.id == id);
+    state.expect("each of the line's readouts").readout
+}
+
+/// The line's Zone and Change ride in the fact (decision 139): a dash before the place is
+/// read, then Zone the zone read there and Change the tool's correction at it; a change of
+/// the bands tells them again with the same zone, Change following the bands.
+#[test]
+fn zone_and_change_follow_the_reading_and_the_bands() {
+    use apertrust_tools::ReadoutDef;
+    use apertrust_tools::processing::tone_equalizer::{BANDS, CHANGE, ZONE};
+    let (path, mut driven) = adjusting("mode-reading-line", EQUALIZING);
+    let events = driven.run([pointer(Some([0.5, 0.5]))]);
+    let unread = told(&events).expect("told");
+    let ids: Vec<&str> = unread.readouts.iter().map(|state| state.id).collect();
+    assert_eq!(ids, [ZONE, CHANGE]);
+    for id in [ZONE, CHANGE] {
+        let dash = shows(unread, id).expect("its dash");
+        assert_eq!((dash.text, dash.value), (ReadoutDef::NONE, None));
+    }
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading").clone();
+    let zone = stats(read.pointer.as_ref()).expect("read");
+    let open = driven.engine.open.as_ref().expect("open");
+    let image = open.image.clone();
+    let expected = |id, values: &Controls| ToneEqualizer.readout(id, values, &image, Some(&zone));
+    let values = open.edit.every(&ToneEqualizer, &open.image);
+    assert_eq!(shows(&read, ZONE), expected(ZONE, &values));
+    assert_eq!(shows(&read, ZONE).and_then(|r| r.value), Some(zone.mean));
+    assert_eq!(shows(&read, CHANGE), expected(CHANGE, &values));
+
+    // The band nearest the zone read, so Change must move with it.
+    let nearest = BANDS[(zone.mean.round() + 8.0).clamp(0.0, 8.0) as usize];
+    let events = driven.run([Command::SetControl {
+        tool: "tone_equalizer".into(),
+        control: nearest.into(),
+        value: ControlValue::Number(1.5),
+        done: true,
+    }]);
+    let open = driven.engine.open.as_ref().expect("open");
+    let values = open.edit.every(&ToneEqualizer, &open.image);
+    let changed = told(&events).expect("told again as the bands change");
+    // Its zone as it was read, its place unmoved; Change from the bands now.
+    assert_eq!(stats(changed.pointer.as_ref()), Some(zone));
+    assert_eq!(shows(changed, ZONE), shows(&read, ZONE));
+    assert_eq!(shows(changed, CHANGE), expected(CHANGE, &values));
+    assert_ne!(shows(changed, CHANGE), shows(&read, CHANGE), "Change moved");
+    remove(&path);
+}
+
 /// Moves within one turn coalesce: one sample-only render, of the last place; a move back
 /// to where the last count was made counts nothing again, its reading still shown.
 #[test]

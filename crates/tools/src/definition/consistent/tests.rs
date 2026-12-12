@@ -547,7 +547,7 @@ fn an_action_is_a_row_of_no_control_each_once() {
     // A line of buttons shows its control, and its buttons' ids are actions'.
     let buttons = Row::Line {
         start: LineStart::Control("contrast"),
-        readout: None,
+        readouts: &[],
         end: Box::leak(Box::new([button("auto_tune")])),
     };
     assert_eq!(buttons.controls(), ["contrast"]);
@@ -603,10 +603,11 @@ fn a_readout_takes_a_line_s_label_s_place() {
         texts: &["daylight", "undefined"],
         decimals: 0,
         swatch: true,
+        mode: None,
     };
     let row = |start, readout| Row::Line {
         start,
-        readout: Some(readout),
+        readouts: Box::leak(Box::new([readout])),
         end: &[End::Picker("level")],
     };
     let none = LineStart::None;
@@ -640,7 +641,7 @@ fn a_readout_takes_a_line_s_label_s_place() {
     };
     let other = Row::Line {
         start: LineStart::None,
-        readout: Some(CCT),
+        readouts: &[CCT],
         end: &[End::Picker("spot")],
     };
     assert_eq!(
@@ -673,7 +674,7 @@ fn a_picker_is_in_exactly_one_row_a_slider_s_end_or_a_line() {
     assert_eq!(picking(&[LEVEL], &[QUAD]), Ok(()));
     let buttons = |start, pickers: &[&'static str]| Row::Line {
         start,
-        readout: None,
+        readouts: &[],
         end: Box::leak(pickers.iter().map(|&id| End::Picker(id)).collect()),
     };
     // A line of pickers shows no control, with a label or none.
@@ -736,7 +737,7 @@ fn a_picker_is_in_exactly_one_row_a_slider_s_end_or_a_line() {
 fn a_one_shot_picker_is_a_line_s_icon_or_text() {
     let line = |end: &'static [End]| Row::Line {
         start: LineStart::None,
-        readout: None,
+        readouts: &[],
         end,
     };
     const CONTRAST: Row = Row::Slider(Slider::new("contrast"));
@@ -765,6 +766,87 @@ fn a_one_shot_picker_is_a_line_s_icon_or_text() {
     assert_eq!(picking(&[once(either)], &[CONTRAST, alone]), refused);
 }
 
+/// A readout of a photo mode's reading shows a reading Adjust photo mode of its tool's,
+/// with a dash for no reading; and two readouts share a line (decision 139).
+#[test]
+fn a_readout_of_a_reading_shows_a_reading_photo_mode_s() {
+    const ZONE: ReadoutDef = ReadoutDef {
+        id: "zone",
+        texts: &["ev", ReadoutDef::NONE],
+        decimals: 1,
+        swatch: false,
+        mode: Some("read"),
+    };
+    let read = AdjustDef {
+        id: "read",
+        operation: "toneequal",
+        view: None,
+        gestures: &[Gesture::Click, Gesture::Area],
+        secondary: &[],
+        guides: None,
+        reads: Some("mask_at"),
+        scroll: false,
+    };
+    let tilt = AdjustDef {
+        id: "tilt",
+        gestures: &[],
+        reads: None,
+        ..read
+    };
+    let lined = |readouts: &[ReadoutDef]| {
+        let line = Row::Line {
+            start: LineStart::None,
+            readouts: Box::leak(readouts.into()),
+            end: &[End::Picker("level")],
+        };
+        ProcessingDefinition {
+            pickers: &[LEVEL],
+            adjust: Box::leak(Box::new([read, tilt])),
+            ..page(with_mode(&[
+                Row::slider("contrast"),
+                Row::Setting(CHART),
+                line,
+            ]))
+        }
+        .check()
+    };
+    let change = ReadoutDef {
+        id: "change",
+        ..ZONE
+    };
+    assert_eq!(lined(&[ZONE, change]), Ok(()));
+    assert_eq!(lined(&[ZONE, ZONE]), Err(DefinitionError::Readout("zone")));
+    for (case, readout) in [
+        (
+            "a mode that reads nothing",
+            ReadoutDef {
+                mode: Some("tilt"),
+                ..ZONE
+            },
+        ),
+        (
+            "no such mode",
+            ReadoutDef {
+                mode: Some("gone"),
+                ..ZONE
+            },
+        ),
+        (
+            "no dash",
+            ReadoutDef {
+                texts: &["ev"],
+                ..ZONE
+            },
+        ),
+    ] {
+        assert_eq!(
+            lined(&[readout]),
+            Err(DefinitionError::Readout("zone")),
+            "{case}"
+        );
+    }
+}
+
 /// A line of any shape is drawn (decision 107): pickers, icon or text actions, after
 /// no start, a label, a control or a readout, ported or not, and a toggle takes end
 /// items after its switch.
@@ -775,6 +857,7 @@ fn a_line_and_a_toggle_take_end_items_of_any_shape() {
         texts: &["daylight"],
         decimals: 0,
         swatch: true,
+        mode: None,
     };
     let icon = Face::Icon(ButtonIcon::RotateLeft);
     let control = LineStart::Control("contrast");

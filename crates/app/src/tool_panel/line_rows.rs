@@ -36,7 +36,7 @@ use eframe::egui;
 use crate::mirror::pending::{control, values};
 
 use super::Change;
-use super::picker_rows::{PickerWords, readout_words};
+use super::picker_rows::{PickerWords, ReadoutWords, readout_words};
 use super::processing::{Page, words_of};
 
 /// A control's line of darktable's buttons, orientation's transform: the control's label,
@@ -211,6 +211,7 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::Portrait => apertrust_ui::Icon::Portrait,
         ButtonIcon::Crop => apertrust_ui::Icon::Crop,
         ButtonIcon::Eye => apertrust_ui::Icon::Eye,
+        ButtonIcon::Adjust => apertrust_ui::Icon::Adjust,
     }
 }
 
@@ -772,13 +773,13 @@ pub(crate) fn warnings_said(
 
 /// A line of darktable's widgets packed in a box, of any shape the three rows before it
 /// did not draw (decision 107): its start, a plain group's words, a control's reset label,
-/// a readout or a warning, and its end items, pickers, actions and Show Tool, as a
-/// `LineRow`.
+/// readouts or a warning, and its end items, pickers, actions, a photo mode's button and
+/// Show Tool, as a `LineRow`.
 pub(super) fn line_row(
     ui: &mut egui::Ui,
     page: &Page,
     start: &LineStart,
-    readout: Option<&ReadoutDef>,
+    readouts: &[ReadoutDef],
     end: &[End],
     changes: &mut Vec<Change>,
 ) {
@@ -801,7 +802,10 @@ pub(super) fn line_row(
             .map(|id| messages::line_warning(tool, id).map(|id| page.words.text(&id))),
         _ => None,
     };
-    let shown = readout.and_then(|def| readout_words(page, tool, def));
+    let shown: Vec<ReadoutWords> = (readouts.iter())
+        .filter_map(|def| readout_words(page, tool, def))
+        .collect();
+    let shown = (!shown.is_empty()).then_some(shown);
     let line_start = match (&warning, &control_words, &label, &shown) {
         (Some([text, tip]), ..) => parts::LineStart::Warning { text, tip },
         (None, Some(([label, full, promise], enabled, _)), _, _) => parts::LineStart::Control {
@@ -811,14 +815,16 @@ pub(super) fn line_row(
             enabled: *enabled,
         },
         (None, None, Some(label), _) => parts::LineStart::Label(label),
-        (None, None, None, Some(shown)) => parts::LineStart::Readout {
-            text: &shown.text,
-            promise: &shown.promise,
-            swatch: shown
-                .swatch
-                .as_ref()
-                .map(|(colour, tip)| (*colour, tip.as_str())),
-        },
+        (None, None, None, Some(shown)) => parts::LineStart::Readouts(
+            (shown.iter())
+                .map(|shown| parts::LineReadout {
+                    text: &shown.text,
+                    promise: &shown.promise,
+                    swatch: (shown.swatch.as_ref()).map(|(colour, tip)| (*colour, tip.as_str())),
+                    widest: &shown.widest,
+                })
+                .collect(),
+        ),
         (None, None, None, None) => parts::LineStart::None,
     };
     let words = page.end_words(ui.ctx(), end);

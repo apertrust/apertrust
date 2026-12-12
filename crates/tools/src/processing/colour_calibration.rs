@@ -68,7 +68,7 @@ use apertrust_color::illuminants::{self, D50_XY, Illuminant, TEMPERATURE_RANGE};
 use apertrust_color::{
     Adaptation, Mat3, WorkingProfile, apply, lab_to_xyz_d50, xyz_d50_to_srgb, xyz_to_lab_d50,
 };
-use apertrust_plugin::{AppliedWhiteBalance, ImageContext, Value};
+use apertrust_plugin::{AppliedWhiteBalance, ImageContext, PlaceStats, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
@@ -531,12 +531,13 @@ const CURSOR: ToolCursor = ToolCursor {
 const READOUT: Row = Row::Line {
     start: LineStart::None,
     end: &[End::Picker(PICKER.id)],
-    readout: Some(ReadoutDef {
+    readouts: &[ReadoutDef {
         id: CCT,
         texts: &CCT_TEXTS,
         decimals: 0,
         swatch: true,
-    }),
+        mode: None,
+    }],
 };
 
 /// The doubled state's warning under Light (decision 27), shown only in that state:
@@ -545,7 +546,7 @@ const READOUT: Row = Row::Line {
 /// whose own warning has Fix.
 const DOUBLED: Row = Row::Line {
     start: LineStart::Warning(&[white_balance::APPLIED_TWICE]),
-    readout: None,
+    readouts: &[],
     end: &[End::Show("white_balance")],
 };
 
@@ -1074,7 +1075,13 @@ impl ProcessingTool for ColourCalibration {
     /// model as `_check_if_close_to_daylight` gives them, "CCT: N K" with daylight, black
     /// body or invalid between 1667 and 25000 K, else undefined, and its colour,
     /// `illuminant_xy_to_RGB`.
-    fn readout(&self, readout: &str, values: &Controls, image: &ImageContext) -> Option<Readout> {
+    fn readout(
+        &self,
+        readout: &str,
+        values: &Controls,
+        image: &ImageContext,
+        _reading: Option<&PlaceStats>,
+    ) -> Option<Readout> {
         if readout != CCT {
             return None;
         }

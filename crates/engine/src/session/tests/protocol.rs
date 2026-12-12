@@ -1012,6 +1012,20 @@ fn every_event() -> Vec<Event> {
                         region: Region::Area([0.125, 0.25, 0.5, 0.75]),
                         stats: None,
                     }),
+                    readouts: vec![
+                        ReadoutState {
+                            id: "zone",
+                            readout: Some(Readout {
+                                text: "ev",
+                                value: Some(-3.5),
+                                swatch: None,
+                            }),
+                        },
+                        ReadoutState {
+                            id: "change",
+                            readout: None,
+                        },
+                    ],
                 }),
             }),
         },

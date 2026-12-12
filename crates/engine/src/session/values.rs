@@ -605,10 +605,11 @@ impl Open {
         }
     }
 
-    /// Each readout of the tool's lines of pickers while its controls hold `values`, every
-    /// control, the edit's over the defaults, on `image`, the tools' image context with
-    /// the tool's stage. Should the tool's code panic, each reads none, and a warning says
-    /// so once for the photo.
+    /// Each readout of the tool's lines while its controls hold `values`, every control, the
+    /// edit's over the defaults, on `image`, the tools' image context with the tool's stage,
+    /// but those of a photo mode's reading, which go out with its reading (decision 139).
+    /// Should the tool's code panic, each reads none, and a warning says so once for the
+    /// photo.
     fn readouts(
         &mut self,
         tool: &dyn ProcessingTool,
@@ -617,10 +618,10 @@ impl Open {
     ) -> Vec<ReadoutState> {
         let definition = tool.definition();
         let read = catch_unwind(AssertUnwindSafe(|| {
-            (definition.readouts())
+            (definition.value_readouts())
                 .map(|readout| ReadoutState {
                     id: readout.id,
-                    readout: tool.readout(readout.id, values, image),
+                    readout: tool.readout(readout.id, values, image, None),
                 })
                 .collect()
         }));
@@ -631,7 +632,7 @@ impl Open {
                 let message = panic_message(panic.as_ref());
                 tracing::warn!(target: "pipe", "tool {id}'s readouts read none: {message}");
             }
-            (definition.readouts())
+            (definition.value_readouts())
                 .map(|readout| ReadoutState {
                     id: readout.id,
                     readout: None,

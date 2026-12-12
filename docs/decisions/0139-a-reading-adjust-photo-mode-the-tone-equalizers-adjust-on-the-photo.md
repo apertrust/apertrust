@@ -17,7 +17,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 
 ## Decision
 
-**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU, the session's places and readings, and the scroll in the tool and the session are built, the rest planned with #1474.
+**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU, the session's places and readings, the scroll in the tool and the session, and the line's readouts are built, the rest planned with #1474.
 
 ### The declaration
 
@@ -78,7 +78,6 @@ This decision settles how the code carries it. The UX itself is the issue's and 
       /// The place a click or a drag fixed.
       pub fixed: Option<PlaceReading>,
       /// The tool's readouts that show the reading (`ReadoutDef::mode`), of the place shown.
-      /// Planned with the line's readouts.
       pub readouts: Vec<ReadoutState>,
   }
   pub struct PlaceReading {
@@ -90,7 +89,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   ```
 
   - **The place shown** is `ModeReading::shown()`, one function for the session and the app: the pointer's while it is over the photo, else the fixed one's, else none, the issue's dash.
-  - **When the fact goes out:** as a reading arrives and as a place moves; planned with the line's readouts, after each change of the tool too, since Change follows the bands.
+  - **When the fact goes out:** as a reading arrives, as a place moves, and after each change of the tool, since Change follows the bands.
 
 ### Scroll and keys
 

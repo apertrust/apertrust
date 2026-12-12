@@ -136,7 +136,7 @@ pub use jobs::{
     RowMenu, failure_line, kind_icon,
 };
 pub use learn::{Learn, LearnGroup, LearnLink};
-pub use line_row::{EndAction, EndItem, LineAction, LineRow, LineStart};
+pub use line_row::{EndAction, EndItem, LineAction, LineReadout, LineRow, LineStart};
 pub use marker::{Marker, marker, set_marker};
 pub use patches::{Patch, Patches};
 pub use photo_frame::{

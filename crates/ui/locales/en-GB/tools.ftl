@@ -1235,6 +1235,14 @@ tool-tone_equalizer-view-zones-promise = Shows the zones on the photo in place o
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: zones
 tool-tone_equalizer-cursor-adjust_on_the_photo = Adjust on the photo
 tool-tone_equalizer-cursor-adjust_on_the_photo-how = Coming in a later version: point at a tone to see it on the graph, and scroll to raise or lower the tones under the pointer.
+tool-tone_equalizer-readout-zone-ev = Zone { $value } EV
+tool-tone_equalizer-readout-zone-ev-promise = The zone of the tones under the pointer, or at the place a click or a drag fixed, an area's average.
+tool-tone_equalizer-readout-zone-none = Zone –
+tool-tone_equalizer-readout-zone-none-promise = With Adjust on the photo on, point at the photo to read the zone of its tones.
+tool-tone_equalizer-readout-change-ev = Change { $value } EV
+tool-tone_equalizer-readout-change-ev-promise = How far the bands raise or lower the tones in that zone.
+tool-tone_equalizer-readout-change-none = Change –
+tool-tone_equalizer-readout-change-none-promise = With Adjust on the photo on, point at the photo to read how far the bands change its tones.
 
 ## Colour balance (docs/tools/colour-balance.md): darktable's color balance rgb as a page of
 ## Apertrust's own, its labels and tooltips in British English. A full name says which group a

@@ -21,9 +21,9 @@ use egui::{Align2, Color32, FontId, Frame, RichText, Sense, Ui, pos2, vec2};
 
 use crate::Icon;
 use crate::components::{
-    EndItem, Fact, FactCut, FactEnd, FactList, FieldWell, FieldsRow, Fix, LineRow, LineStart,
-    PathChoice, PathRow, PickerButton, Problem, Rail, RailLine, RailNode, Returned, RowField, Tag,
-    TextFieldRow, ToggleRow, Variable,
+    EndItem, Fact, FactCut, FactEnd, FactList, FieldWell, FieldsRow, Fix, LineReadout, LineRow,
+    LineStart, PathChoice, PathRow, PickerButton, Problem, Rail, RailLine, RailNode, Returned,
+    RowField, Tag, TextFieldRow, ToggleRow, Variable,
 };
 use crate::i18n::Args;
 use crate::popup::{Entry, Item};
@@ -490,11 +490,12 @@ pub(super) fn line_rows(ui: &mut Ui, t: &Theme, reverse_all: &mut bool) {
         )
         .show(ui);
         LineRow::new(
-            LineStart::Readout {
+            LineStart::Readouts(vec![LineReadout {
                 text: "CCT: 5003 K (daylight)",
                 promise: "The illuminant's correlated colour temperature.",
                 swatch: Some((Color32::from_rgb(255, 244, 229), "The illuminant's colour")),
-            },
+                widest: &[],
+            }]),
             vec![EndItem::Picker(PickerButton::new(
                 "Illuminant: pick from the photo",
                 true,

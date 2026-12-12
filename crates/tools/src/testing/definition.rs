@@ -27,7 +27,7 @@ macro_rules! action_line {
     ($id:expr) => {
         Row::Line {
             start: LineStart::None,
-            readout: None,
+            readouts: &[],
             end: &[End::Action(ActionEnd {
                 id: $id,
                 face: Face::Text,
@@ -333,7 +333,7 @@ pub(crate) fn action(id: &'static str, face: Face, unported: bool) -> End {
 pub(crate) fn line(start: LineStart, readout: Option<ReadoutDef>, end: &[End]) -> Row {
     Row::Line {
         start,
-        readout,
+        readouts: Box::leak(readout.into_iter().collect()),
         end: Box::leak(end.into()),
     }
 }

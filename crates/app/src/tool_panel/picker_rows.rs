@@ -19,7 +19,8 @@
 //! pickers with its readout, a reference row and the last pick's warnings, and a picker's input
 //! and target patches.
 
-use apertrust_engine::session::{ControlValue, PhotoModeRef};
+use apertrust_engine::session::{ControlValue, PhotoModeRef, ReadoutState};
+use apertrust_tools::pick::Readout;
 use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, messages};
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
@@ -56,6 +57,9 @@ pub struct Pickers<'a> {
     /// The photo mode on, of any kind, as the app shows it: a picker's button, and an
     /// Adjust photo mode's (`End::Mode`), lit while theirs is.
     pub on: Option<PhotoModeRef>,
+    /// The readouts of that photo mode's reading, a reading Adjust photo mode's (decision
+    /// 139), which its tool's line shows: the Tone equalizer's Zone and Change.
+    pub readouts: &'a [ReadoutState],
     /// Whether they can be pressed, an Adjust photo mode's button too: the photo live and
     /// not open for viewing only.
     pub enabled: bool,
@@ -91,6 +95,7 @@ impl Pickers<'static> {
     pub const NONE: Self = Pickers {
         drawn: &[],
         on: None,
+        readouts: &[],
         enabled: true,
         why: None,
         settings: &NO_SETTINGS,
@@ -380,14 +385,14 @@ impl<'a> Page<'a> {
 }
 
 /// A line of pickers, darktable's toggle buttons packed in a box: its label at the start,
-/// where it has one, or its readout's swatch, a square, then its text with its tooltip,
+/// where it has one, or each readout's swatch, a square, then its text with its tooltip,
 /// filling the row up to the buttons, as the session reports them (`ToolState::readouts`),
 /// and the buttons at the row's end, in order, where its tool draws its pickers.
 pub(super) fn pickers_row(
     ui: &mut egui::Ui,
     page: &Page,
     label: Option<&str>,
-    readout: Option<&ReadoutDef>,
+    readouts: &[ReadoutDef],
     ids: &[&'static str],
     changes: &mut Vec<Change>,
 ) {
@@ -396,8 +401,10 @@ pub(super) fn pickers_row(
         .filter_map(|&id| page.button(ui.ctx(), id))
         .collect();
     let tool = page.tool.definition().tool.id;
-    let shown = readout.and_then(|def| readout_words(page, tool, def));
-    if buttons.is_empty() && shown.is_none() {
+    let shown: Vec<ReadoutWords> = (readouts.iter())
+        .filter_map(|def| readout_words(page, tool, def))
+        .collect();
+    if buttons.is_empty() && shown.is_empty() {
         return;
     }
     let label = label.map(|id| page.words.text(&messages::group(tool, id)));
@@ -414,7 +421,7 @@ pub(super) fn pickers_row(
         let side = t.sizes.target_of(t.sizes.field);
         let width = (count * side + (count - 1.0) * gap).max(0.0);
         let after = if count > 0.0 { gap } else { 0.0 };
-        if let Some(shown) = &shown {
+        for shown in &shown {
             // The light's colour a square before the text, as the wireframe draws it.
             if let Some((colour, tip)) = &shown.swatch {
                 parts::ColourSwatch::new(*colour, tip).square().show(ui);
@@ -444,39 +451,64 @@ pub(super) fn pickers_row(
     });
 }
 
-/// What a readout at a line of pickers' start shows, in words.
+/// What a readout at a line's start shows, in words.
 pub(super) struct ReadoutWords {
     pub(super) text: String,
     pub(super) promise: String,
     /// The swatch's colour, as the screen shows it, and its tooltip.
     pub(super) swatch: Option<(egui::Color32, String)>,
+    /// Each of its texts with its widest number, the widest of which sets its place.
+    pub(super) widest: Vec<String>,
 }
 
-/// The readout `def` of `tool` as the session reports it (`ToolState::readouts`): its text,
-/// its number in the language's numbers to its decimals, its tooltip, and its swatch,
-/// whose colour is handed to the screen as it is, as cairo paints darktable's. None before
-/// the session reports one.
+/// The number a readout's place is measured with, to its decimals: as wide as any it shows.
+const WIDEST: f64 = -88.888;
+
+/// The readout `def` of `tool` as the session reports it: with the tool's state
+/// (`ToolState::readouts`), or for one of a photo mode's reading with that photo mode's
+/// reading while it is on (decision 139), its dash, [`ReadoutDef::NONE`], while it is off
+/// or nothing is read. Its text, its number in the language's numbers to its decimals, its
+/// tooltip, and its swatch, whose colour is handed to the screen as it is, as cairo paints
+/// darktable's. None before the session reports one with the tool's state.
 pub(super) fn readout_words(page: &Page, tool: &str, def: &ReadoutDef) -> Option<ReadoutWords> {
-    let state = page
-        .state
-        .readouts
-        .iter()
-        .find(|state| state.id == def.id)?;
-    let readout = state.readout?;
-    let [text, promise] = messages::readout(tool, def.id, readout.text);
-    let mut args = Args::new();
-    if let Some(value) = readout.value {
-        let decimals = usize::from(def.decimals);
-        args.set(
-            "value",
-            page.words.format_number(f64::from(value), decimals, false),
-        );
-    }
+    let readout = match def.mode {
+        Some(mode) => {
+            let on = (page.pickers.on).is_some_and(|on| {
+                matches!(on, PhotoModeRef::Tool { tool: t, mode: m } if t == tool && m == mode)
+            });
+            let reported = (page.pickers.readouts.iter())
+                .filter(|_| on)
+                .find(|state| state.id == def.id)
+                .and_then(|state| state.readout);
+            reported.unwrap_or(Readout {
+                text: ReadoutDef::NONE,
+                value: None,
+                swatch: None,
+            })
+        }
+        None => {
+            let state = (page.state.readouts.iter()).find(|state| state.id == def.id)?;
+            state.readout?
+        }
+    };
+    let decimals = usize::from(def.decimals);
+    let text = |id: &str, value: Option<f64>| {
+        let mut args = Args::new();
+        if let Some(value) = value {
+            args.set("value", page.words.format_number(value, decimals, false));
+        }
+        let [text, _] = messages::readout(tool, def.id, id);
+        page.words.text_with(&text, Some(&args))
+    };
+    let [_, promise] = messages::readout(tool, def.id, readout.text);
     let tip = page.words.text(&messages::readout_swatch(tool, def.id));
     Some(ReadoutWords {
-        text: page.words.text_with(&text, Some(&args)),
+        text: text(readout.text, readout.value.map(f64::from)),
         promise: page.words.text(&promise),
         swatch: readout.swatch.map(|rgb| (colour(rgb), tip)),
+        widest: (def.texts.iter())
+            .map(|id| text(id, Some(WIDEST)))
+            .collect(),
     })
 }
 
