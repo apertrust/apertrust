@@ -88,6 +88,7 @@ fn everything() -> Settings {
         tab_names: false,
         wheel_scrolls_panel: false,
         single_tool: true,
+        two_views_open_in: TwoViewsOpenIn::Graphs,
         show_hidden: true,
         panel_position: ToolsPanelPosition::Left,
         panel_shown: false,
@@ -317,6 +318,7 @@ fn the_schema_s_defaults_are_those_the_app_had() {
             tab_names: true,
             wheel_scrolls_panel: true,
             single_tool: false,
+            two_views_open_in: TwoViewsOpenIn::ToolsDefault,
             show_hidden: false,
             panel_position: ToolsPanelPosition::Right,
             panel_shown: true,
@@ -668,6 +670,7 @@ show_hidden = true
 shown = false
 single_tool = true
 tab_names = false
+two_views_open_in = \"graphs\"
 wheel_scrolls_panel = false
 width = 480
 

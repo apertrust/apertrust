@@ -65,6 +65,7 @@
 //! tab_names = false
 //! wheel_scrolls_panel = false
 //! single_tool = true
+//! two_views_open_in = "graphs"
 //! show_hidden = true
 //! position = "left"
 //! shown = false
@@ -168,7 +169,7 @@ use apertrust_engine::session::library::ImportSettings;
 use apertrust_engine::settings as engine;
 use apertrust_ui::components::{
     BrowserBarAction, BrowserPosition, Channel, ImportWindow, Marker, MenuButtonStyle, RatingNotes,
-    ScopeView, Sort, ThumbnailSize, ToolsPanelPosition,
+    ScopeView, Sort, ThumbnailSize, ToolsPanelPosition, TwoViewsOpenIn,
 };
 use apertrust_ui::{Builtin, Locale, Mode};
 use eframe::egui::Color32;
@@ -261,6 +262,9 @@ pub struct Settings {
     /// Whether opening a processing tool closes the tab shown's other processing tools,
     /// Open one processing tool at a time; off by default, unlike darktable's.
     pub single_tool: bool,
+    /// The view tools with two views open in, `tools_panel.two_views_open_in`: choosing one
+    /// clears the views chosen on the tools (`docs/gui.md`, Show as).
+    pub two_views_open_in: TwoViewsOpenIn,
     /// Whether the Tools panel shows the Hidden tab, Show Hidden Tools (decision 96).
     pub show_hidden: bool,
     /// Where the Tools panel is, at the window's right or left, `tools_panel.position`.
@@ -473,6 +477,7 @@ impl Default for Settings {
             tab_names: TOOLS_PANEL_TAB_NAMES.default(),
             wheel_scrolls_panel: TOOLS_PANEL_WHEEL_SCROLLS_PANEL.default(),
             single_tool: TOOLS_PANEL_SINGLE_TOOL.default(),
+            two_views_open_in: TOOLS_PANEL_TWO_VIEWS_OPEN_IN.default(),
             show_hidden: TOOLS_PANEL_SHOW_HIDDEN.default(),
             panel_position: TOOLS_PANEL_POSITION.default(),
             panel_shown: TOOLS_PANEL_SHOWN.default(),
@@ -544,6 +549,7 @@ impl Settings {
             tab_names: store.get(&TOOLS_PANEL_TAB_NAMES),
             wheel_scrolls_panel: store.get(&TOOLS_PANEL_WHEEL_SCROLLS_PANEL),
             single_tool: store.get(&TOOLS_PANEL_SINGLE_TOOL),
+            two_views_open_in: store.get(&TOOLS_PANEL_TWO_VIEWS_OPEN_IN),
             show_hidden: store.get(&TOOLS_PANEL_SHOW_HIDDEN),
             panel_position: store.get(&TOOLS_PANEL_POSITION),
             panel_shown: store.get(&TOOLS_PANEL_SHOWN),
@@ -686,6 +692,9 @@ impl Settings {
         }
         if s.single_tool != was.single_tool {
             store.set(&TOOLS_PANEL_SINGLE_TOOL, s.single_tool);
+        }
+        if s.two_views_open_in != was.two_views_open_in {
+            store.set(&TOOLS_PANEL_TWO_VIEWS_OPEN_IN, s.two_views_open_in);
         }
         if s.show_hidden != was.show_hidden {
             store.set(&TOOLS_PANEL_SHOW_HIDDEN, s.show_hidden);
