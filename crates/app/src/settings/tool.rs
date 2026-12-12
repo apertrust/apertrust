@@ -230,7 +230,7 @@ impl ToolSettings {
 
     /// Whether `--conf` gives any of `tool`'s reference's settings, its `values` or its
     /// `photo`: the reference then keeps what it was for the run, whole.
-    fn reference_overridden(&self, tool: &str, (values, photo): (&[&str], &str)) -> bool {
+    pub fn reference_overridden(&self, tool: &str, (values, photo): (&[&str], &str)) -> bool {
         values.iter().any(|value| self.overridden(tool, value)) || self.overridden(tool, photo)
     }
 

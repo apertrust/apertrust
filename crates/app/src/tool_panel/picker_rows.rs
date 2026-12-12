@@ -192,10 +192,7 @@ pub(super) fn reference_row(
     // A reference `--conf` gives, either half, keeps it for the run: the row disabled,
     // its picker and ⋯ with it, saying why, as the Settings dialog says of such a row
     // (decision 43).
-    let given = values
-        .iter()
-        .chain([&photo])
-        .any(|id| (page.pickers.settings).overridden(tool, id));
+    let given = (page.pickers.settings).reference_overridden(tool, (values, photo));
     let why = given.then(|| {
         let mut args = Args::new();
         args.set("flag", apertrust_base::settings::CONF_FLAG);
