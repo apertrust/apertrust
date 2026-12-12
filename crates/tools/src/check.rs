@@ -210,6 +210,15 @@ pub enum ToolError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
     },
+    /// A view of an operation the tool owns no parameter of, or that the operation's
+    /// manifest does not list (decision 107).
+    #[error("its view {view} is no view {operation} shows")]
+    ViewOperation {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        view: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+    },
 }
 
 /// A tool left out, and why.
@@ -320,6 +329,21 @@ fn admit(
         if !declared || !owned || twice {
             return Err(ToolError::ReadoutOperation {
                 readout: readout.id,
+                operation,
+            });
+        }
+    }
+    // A view is shown by an operation the tool owns, whose manifest lists it (decision
+    // 107).
+    for view in definition.views_shown() {
+        let operation = view.operation;
+        let listed = operations
+            .iter()
+            .find(|candidate| candidate.manifest().id == operation)
+            .is_some_and(|found| found.manifest().views.contains(&view.id));
+        if !listed || !owns.iter().any(|owned| owned.operation == operation) {
+            return Err(ToolError::ViewOperation {
+                view: view.id,
                 operation,
             });
         }

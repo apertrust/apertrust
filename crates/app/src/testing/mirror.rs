@@ -56,6 +56,7 @@ pub(crate) fn report(exposure: f32, through: u64) -> Values {
             enabled: true,
             edited: exposure != 0.0,
             hidden: false,
+            view: None,
             controls: vec![ControlState {
                 control: "exposure",
                 value: ControlValue::Number(exposure),

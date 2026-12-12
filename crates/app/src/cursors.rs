@@ -423,6 +423,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::RenameCopy { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::ShowView(_)
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::Readouts(_)

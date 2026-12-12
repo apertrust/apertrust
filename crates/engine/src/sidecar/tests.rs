@@ -45,6 +45,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     default_enabled: true,
     photo_mode_views: &[],
+    views: &[],
     readouts: &[],
     provenance: None,
 };
@@ -135,6 +136,7 @@ static OPTIONAL: Manifest = Manifest {
     radius: 0,
     default_enabled: false,
     photo_mode_views: &[],
+    views: &[],
     readouts: &[],
     provenance: None,
 };

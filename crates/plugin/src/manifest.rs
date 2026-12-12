@@ -50,6 +50,11 @@ pub struct Manifest {
     /// [`ImageContext::photo_mode_view`](crate::ImageContext::photo_mode_view): rotate and
     /// perspective's `uncropped`. None for most.
     pub photo_mode_views: &'static [&'static str],
+    /// The views it shows on the photo in place of the render while its tool's View is on
+    /// (decision 107), each a word its `prepare` reads through
+    /// [`ImageContext::view_of`](crate::ImageContext::view_of), the operations after it
+    /// left out but those that move pixels. None for most.
+    pub views: &'static [&'static str],
     /// The readouts it can measure for its tool's panel (decision 19), each an id its
     /// `prepare` gives a [`crate::ReadoutPass`] of and its
     /// [`crate::Operation::readout`] decodes: the tone equalizer's `mask_histogram`. None

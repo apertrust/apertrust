@@ -19,8 +19,8 @@ use apertrust_plugin::Value;
 
 use super::*;
 use crate::definition::{
-    AdjustDef, End, OperationReadout, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider,
-    Tab, ToolDefinition,
+    AdjustDef, End, LineStart, OperationReadout, Picker, PickerKind, ProcessingDefinition, Reset,
+    Row, Slider, Tab, ToolDefinition, ViewEnd,
 };
 use crate::testing::{self, Sample};
 
@@ -325,6 +325,41 @@ fn a_readout_is_its_operations_and_declared_once() {
         reading("grain", &[MASK]),
         [refused("mask_histogram", "toneequal")]
     );
+}
+
+/// A view is one its operation's manifest lists, of an operation its tool owns a
+/// parameter of (decision 107).
+#[test]
+fn a_view_is_one_its_operation_lists() {
+    let showing = |param: &'static str, view: &'static str| {
+        let mut tool = fake("showing", &[Owned::new("toneequal", param)], Vec::new());
+        let end: &'static [End] = Box::leak(Box::new([End::View(ViewEnd {
+            id: view,
+            operation: "toneequal",
+        })]));
+        let rows: &'static [Row] = Box::leak(Box::new([
+            Row::Slider(Slider::new("amount")),
+            Row::Line {
+                start: LineStart::None,
+                readout: None,
+                end,
+            },
+        ]));
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            tool: ToolDefinition {
+                tabs: Box::leak(Box::new([Tab { id: None, rows }])),
+                ..tool.definition.tool
+            },
+            ..*tool.definition
+        }));
+        let (_, rejected) = accept(&[&tool], OPERATIONS);
+        rejected.into_iter().map(|r| r.error).collect::<Vec<_>>()
+    };
+    let refused = |view: &'static str| ToolError::ViewOperation {
+        view,
+        operation: "toneequal",
+    };
+    assert_eq!(showing("noise", "outlines"), [refused("outlines")]);
 }
 
 #[test]

@@ -24,7 +24,7 @@ use eframe::egui;
 
 use crate::actions::{self, ActionId, Emit, Intent, State, focusable};
 use crate::shell::Ask;
-use crate::{Shell, collections, export, zoom};
+use crate::{Shell, collections, cursors, export, zoom};
 
 impl Shell {
     /// Runs `id` if it can run where it is in `state`: applies its intent, or returns its
@@ -245,7 +245,13 @@ impl Shell {
             }
             // Read while held, by the sections.
             Intent::Peek => {}
-            Intent::Cursor(cursor) => self.choose_cursor(cursor, ctx),
+            Intent::Cursor(cursor) => {
+                // Esc, Select's key, turns the View on off too (decision 107).
+                if cursor == cursors::Cursor::SELECT {
+                    self.ask(Ask::ViewOff);
+                }
+                self.choose_cursor(cursor, ctx);
+            }
             Intent::BrowserBar(chosen) => self.browser.apply(chosen),
             // Hidden or shown again as it was: its place, lines, sort and size are kept.
             Intent::Browser => self.flip_browser(),

@@ -150,6 +150,8 @@ pub enum DefinitionError {
     WarningPlace(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two warnings are called {0}")]
     DuplicateWarning(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("two View end items are called {0}")]
+    DuplicateViewEnd(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two computed values are called {0}")]
     DuplicateComputed(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
@@ -221,7 +223,7 @@ pub enum DefinitionError {
     #[error("a line holds no end item, or a warning line no warning")]
     EmptyLine,
     #[error(
-        "the row {0} has end items not drawn there yet: a choice and a setting take none, and a slider's is a picker, a warning or a mode"
+        "the row {0} has end items not drawn there yet: a choice and a setting take none, a slider's is a picker, a warning or a mode, and a view is a line's"
     )]
     EndNotDrawn(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(

@@ -358,6 +358,12 @@ pub enum End {
     /// of the tool's ([`crate::ProcessingDefinition::own_actions`]), `tool-<tool>-<id>` in
     /// the registry, its words an action's.
     Compute(ComputeEnd),
+    /// Shows on the photo, in place of the render, what a control of the tool acts on
+    /// (decision 107, rule 6), as the tone equalizer's Show zones: view state, never
+    /// stored, one across the edit, turned on and off by the session's `ShowView`. On a
+    /// line's end, an eye; its words `tool-<tool>-view-<id>-label`, `-full`, `-promise` and
+    /// `-shown`, the label on the photo while it is on ([`crate::messages::view`]).
+    View(ViewEnd),
 }
 
 /// An [`End::Mode`]: the Adjust photo mode it turns on, by its id, its words its cursor's
@@ -383,9 +389,18 @@ pub struct ComputeEnd {
     pub unported: bool,
 }
 
+/// An [`End::View`]: the view, by its id, and the operation that shows it in place of its
+/// output, one of the tool's own, whose manifest lists the view (`Manifest::views`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ViewEnd {
+    /// snake_case, unique among the tool's views, named by what it shows: `zones`.
+    pub id: &'static str,
+    pub operation: &'static str,
+}
+
 impl End {
-    /// The picker's id, the action's, the warning's, the mode's, the compute's or the tool
-    /// shown's.
+    /// The picker's id, the action's, the warning's, the mode's, the compute's, the tool
+    /// shown's or the view's.
     pub fn id(&self) -> &'static str {
         match self {
             End::Picker(id)
@@ -393,7 +408,21 @@ impl End {
             | End::Warning(id)
             | End::Mode(ModeEnd { id, .. })
             | End::Compute(ComputeEnd { id, .. })
+            | End::View(ViewEnd { id, .. })
             | End::Show(id) => id,
+        }
+    }
+
+    /// The view it shows, if it is a view's.
+    pub fn view(&self) -> Option<&ViewEnd> {
+        match self {
+            End::View(view) => Some(view),
+            End::Picker(_)
+            | End::Action(_)
+            | End::Warning(_)
+            | End::Mode(_)
+            | End::Compute(_)
+            | End::Show(_) => None,
         }
     }
 
@@ -401,9 +430,12 @@ impl End {
     pub fn picker(&self) -> Option<&'static str> {
         match self {
             End::Picker(id) => Some(id),
-            End::Action(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) | End::Show(_) => {
-                None
-            }
+            End::Action(_)
+            | End::Warning(_)
+            | End::Mode(_)
+            | End::Compute(_)
+            | End::Show(_)
+            | End::View(_) => None,
         }
     }
 
@@ -411,9 +443,12 @@ impl End {
     pub fn action(&self) -> Option<&ActionEnd> {
         match self {
             End::Action(action) => Some(action),
-            End::Picker(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) | End::Show(_) => {
-                None
-            }
+            End::Picker(_)
+            | End::Warning(_)
+            | End::Mode(_)
+            | End::Compute(_)
+            | End::Show(_)
+            | End::View(_) => None,
         }
     }
 
@@ -421,7 +456,12 @@ impl End {
     pub fn warning(&self) -> Option<&'static str> {
         match self {
             End::Warning(id) => Some(id),
-            End::Picker(_) | End::Action(_) | End::Mode(_) | End::Compute(_) | End::Show(_) => None,
+            End::Picker(_)
+            | End::Action(_)
+            | End::Mode(_)
+            | End::Compute(_)
+            | End::Show(_)
+            | End::View(_) => None,
         }
     }
 
@@ -429,9 +469,12 @@ impl End {
     pub fn mode(&self) -> Option<&ModeEnd> {
         match self {
             End::Mode(mode) => Some(mode),
-            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Compute(_) | End::Show(_) => {
-                None
-            }
+            End::Picker(_)
+            | End::Action(_)
+            | End::Warning(_)
+            | End::Compute(_)
+            | End::Show(_)
+            | End::View(_) => None,
         }
     }
 
@@ -439,7 +482,12 @@ impl End {
     pub fn compute(&self) -> Option<&ComputeEnd> {
         match self {
             End::Compute(compute) => Some(compute),
-            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Mode(_) | End::Show(_) => None,
+            End::Picker(_)
+            | End::Action(_)
+            | End::Warning(_)
+            | End::Mode(_)
+            | End::Show(_)
+            | End::View(_) => None,
         }
     }
 
@@ -447,9 +495,12 @@ impl End {
     pub fn show(&self) -> Option<&'static str> {
         match self {
             End::Show(tool) => Some(tool),
-            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) => {
-                None
-            }
+            End::Picker(_)
+            | End::Action(_)
+            | End::Warning(_)
+            | End::Mode(_)
+            | End::Compute(_)
+            | End::View(_) => None,
         }
     }
 }

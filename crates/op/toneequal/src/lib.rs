@@ -64,6 +64,7 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while a tool sets one of its parameters (decision 28).
     default_enabled: false,
     photo_mode_views: &[],
+    views: &[],
     // Its mask's histogram, for the tool's graph and Zones strip (decision 19).
     readouts: &[MASK_HISTOGRAM],
     provenance: Some(Provenance {

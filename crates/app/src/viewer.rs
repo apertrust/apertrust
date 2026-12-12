@@ -40,7 +40,7 @@ use crate::mirror::{self, PhotoState, Picture};
 use crate::photo_modes::adjust;
 use crate::{
     App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, crop, cursors, exposure, fade,
-    file_name, menus, overlays, photo_stop, pickers, rating, same_place, selection,
+    file_name, menus, overlays, photo_stop, pickers, rating, same_place, selection, tool_views,
     view_only_notice, viewport, zoom,
 };
 
@@ -616,6 +616,13 @@ impl App {
             (adjusting, *picking, self.adjusting())
         {
             self.adjust_on_photo(ui, response, adjust, area, photo, pixels);
+        }
+        // The View on named on the photo (decision 107).
+        if let (Some((tool, view)), Some((area, photo, ..))) =
+            (tool_views::on(&self.mirror.values), *picking)
+        {
+            let text = tool_views::words(&translator(ui.ctx()), tool, view);
+            tool_views::label(&ui.painter_at(area), area, photo, &text);
         }
         if open {
             zoom_live_region(ui, slot.left_top(), &self.shell.zoom.said);

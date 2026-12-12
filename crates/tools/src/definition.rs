@@ -64,7 +64,7 @@ pub use preset::{
 };
 pub use row::{
     ActionEnd, ButtonIcon, ComputeEnd, Computed, Cut, End, Face, Fact, FactEnd, FieldRow, Group,
-    GroupKind, LineStart, ModeEnd, ReadoutDef, Row, Tab,
+    GroupKind, LineStart, ModeEnd, ReadoutDef, Row, Tab, ViewEnd,
 };
 pub use setting_row::{Field, FieldOf, Fields, Separator, SettingRow, SettingWords, Word};
 pub use shortcut::ShortcutDef;

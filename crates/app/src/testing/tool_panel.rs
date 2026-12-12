@@ -65,6 +65,7 @@ pub(crate) fn untouched(tool: &dyn ProcessingTool) -> ToolState {
         enabled: !definition.switched,
         edited: false,
         hidden: false,
+        view: None,
         controls: definition
             .controls
             .iter()

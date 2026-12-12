@@ -58,6 +58,7 @@ static MANIFEST: Manifest = Manifest {
     default_enabled: false,
     // Crop's (decision 124): the photo uncropped ([`Crop::geometry`]).
     photo_mode_views: &[UNCROPPED],
+    views: &[],
     readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "crop",

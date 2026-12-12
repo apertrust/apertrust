@@ -547,8 +547,8 @@ impl Engine {
         };
         let pipe = Pipe::Viewport { width, height };
         // The edit as shown, the tools `Hide` hides as if reset, planned with the Adjust
-        // photo mode on's view (decision 124).
-        let live = photo_mode::live(&open.image, open.photo_mode.as_ref());
+        // photo mode on's view (decision 124) and the View on (decision 107).
+        let live = photo_mode::live(&open.image, open.photo_mode.as_ref(), open.view.as_ref());
         let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
         let failing: BTreeSet<&'static str> = bound.failed.iter().map(|(id, _)| *id).collect();
         for (tool, source) in bound.failed {

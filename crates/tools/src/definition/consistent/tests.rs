@@ -20,7 +20,7 @@ use crate::definition::{
     GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OperationReadout, Picker, Place,
     PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
     SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition,
-    Track, View, Widget, is_id,
+    Track, View, ViewEnd, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -2443,6 +2443,59 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
     assert_eq!(
         picking(&[], &[contrast(), named]),
         Err(DefinitionError::Id("Vertical"))
+    );
+}
+
+/// A view sits at a line's end with an id of its own among the tool's views (decision
+/// 107), found by `view_shown`, with its words.
+#[test]
+fn a_view_is_a_line_s_end_with_an_id_of_its_own() {
+    const fn view(id: &'static str) -> End {
+        End::View(ViewEnd {
+            id,
+            operation: "toneequal",
+        })
+    }
+    let contrast = || Row::Slider(Slider::new("contrast"));
+    let shown = line(LineStart::Label("zones"), None, &[view("zones")]);
+    assert_eq!(picking(&[], &[contrast(), shown.clone()]), Ok(()));
+    let definition = page(with_mode(&[Row::Setting(CHART), contrast(), shown]));
+    assert_eq!(
+        definition.view_shown("zones").map(|v| v.operation),
+        Some("toneequal")
+    );
+    assert_eq!(definition.views_shown().count(), 1);
+    // No action of the tool's.
+    assert!(definition.own_actions().is_empty());
+    let words = crate::messages::of(&definition);
+    for id in [
+        "tool-page-view-zones-label",
+        "tool-page-view-zones-full",
+        "tool-page-view-zones-promise",
+        "tool-page-view-zones-shown",
+    ] {
+        assert!(words.iter().any(|w| w == id), "{id}: {words:?}");
+    }
+    // A line's alone.
+    let slid = Row::Slider(Slider::new("contrast").end(view("zones")));
+    assert_eq!(
+        picking(&[], &[slid]),
+        Err(DefinitionError::EndNotDrawn("zones"))
+    );
+    // Its id snake_case, and the tool's views' once.
+    let named = line(LineStart::Label("zones"), None, &[view("Zones")]);
+    assert_eq!(
+        picking(&[], &[contrast(), named]),
+        Err(DefinitionError::Id("Zones"))
+    );
+    let twice = line(
+        LineStart::Label("zones"),
+        None,
+        &[view("zones"), view("zones")],
+    );
+    assert_eq!(
+        picking(&[], &[contrast(), twice]),
+        Err(DefinitionError::DuplicateViewEnd("zones"))
     );
 }
 

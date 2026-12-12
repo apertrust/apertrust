@@ -265,6 +265,15 @@ pub struct ImageContext {
     /// photo mode on.
     #[serde(default)]
     pub photo_mode: Option<PhotoModeView>,
+    /// The View on (decision 107): the operation that shows it and its word, set by the
+    /// session in the viewport's plans alone, as [`Self::photo_mode`] is. The operation
+    /// reads it through [`ImageContext::view_of`] and shows the view in place of its
+    /// output, as the tone equalizer its zones under `zones`, and the planner leaves out
+    /// every operation after it but those that move pixels, as darktable's pass-through
+    /// display skips every module after the one shown but those that distort
+    /// (`pixelpipe_hb.c`, `dt_pipe_mask_display`). `None` with no View on.
+    #[serde(default)]
+    pub view: Option<OperationView>,
     /// For a tool's pure functions alone, a tool that reads it
     /// (`ProcessingDefinition::reads_stage`): the size at full resolution of the stage its
     /// first operation reads, as the edit's operations before it leave the developed image
@@ -425,6 +434,15 @@ pub struct PhotoModeView {
     pub view: Option<String>,
 }
 
+/// A View's operation and word in a plan ([`ImageContext::view`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationView {
+    /// The operation that shows it, by its id.
+    pub operation: String,
+    /// A word of that operation's [`Manifest::views`](crate::Manifest::views).
+    pub view: String,
+}
+
 /// darktable's warp interpolators, in its `dt_interpolation_type` order (decision 123):
 /// plain data here, `apertrust_color::interpolation::Interpolator` in a warp's setup, and
 /// the options of the setting `processing.warp_interpolator` by darktable's names.
@@ -464,6 +482,7 @@ impl ImageContext {
             warp_interpolator: WarpInterpolator::Bicubic,
             window: None,
             photo_mode: None,
+            view: None,
             stage: None,
             applied_white_balance: AppliedWhiteBalance::NEUTRAL,
             cat_source: CatSource::None,
@@ -490,6 +509,13 @@ impl ImageContext {
         (on.operation == operation)
             .then_some(on.view.as_deref())
             .flatten()
+    }
+
+    /// The View `operation` shows in place of its output ([`ImageContext::view`]): `None`
+    /// where no View is on, or it is another operation's.
+    pub fn view_of(&self, operation: &str) -> Option<&str> {
+        let on = self.view.as_ref()?;
+        (on.operation == operation).then_some(on.view.as_str())
     }
 
     /// The whole image at the pipe's scale that a whole-image pass covers and lays its

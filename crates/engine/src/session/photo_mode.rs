@@ -32,6 +32,7 @@ use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stag
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::pickers::PickerEffect;
+use super::tool_view::ViewOn;
 use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource, values};
 use crate::edit;
 use crate::picker::{PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
@@ -516,22 +517,25 @@ fn share(at: [f32; 2], extent: [u32; 2]) -> [f32; 2] {
 impl Open {
     /// The image context the live frame is planned with ([`live`]).
     pub(super) fn live_image(&self) -> Cow<'_, ImageContext> {
-        live(&self.image, self.photo_mode.as_ref())
+        live(&self.image, self.photo_mode.as_ref(), self.view.as_ref())
     }
 }
 
 /// The image context the live frame is planned with: the photo's `image`, with the Adjust
-/// photo mode on's operation and view as `photo_mode`; the photo's own where none is on. Of
-/// the open photo's fields alone, so a render can borrow them beside its others.
+/// photo mode on's operation and view as `photo_mode` and the View on as `view` (decision
+/// 107); the photo's own where neither is on. Of the open photo's fields alone, so a
+/// render can borrow them beside its others.
 pub(super) fn live<'a>(
     image: &'a ImageContext,
     photo_mode: Option<&PhotoModeView>,
+    view: Option<&ViewOn>,
 ) -> Cow<'a, ImageContext> {
-    match photo_mode {
-        None => Cow::Borrowed(image),
-        Some(view) => Cow::Owned(ImageContext {
-            photo_mode: Some(view.clone()),
-            ..image.clone()
-        }),
+    if photo_mode.is_none() && view.is_none() {
+        return Cow::Borrowed(image);
     }
+    Cow::Owned(ImageContext {
+        photo_mode: photo_mode.cloned(),
+        view: view.map(ViewOn::operation_view),
+        ..image.clone()
+    })
 }

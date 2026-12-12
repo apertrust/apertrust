@@ -25,7 +25,7 @@ use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
     Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
     ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, Slider, ToolDefinition, View,
-    Widget, check_menus, check_section, check_toolbar,
+    ViewEnd, Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{FieldOf, ShortcutDef, ToolCursor};
@@ -200,6 +200,7 @@ impl ProcessingDefinition {
         let mut runnable = BTreeSet::new();
         let mut warnings = BTreeSet::new();
         let mut modes = BTreeSet::new();
+        let mut views = BTreeSet::new();
         // Its lines of fields' ids, and the values they work out.
         let (mut lines, mut worked) = (BTreeSet::new(), BTreeSet::new());
         for &Placed { row, ref at } in &placed {
@@ -260,6 +261,19 @@ impl ProcessingDefinition {
                     End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
                     // A tool shown is named by its id.
                     End::Show(tool) if !is_id(tool) => return Err(DefinitionError::Id(tool)),
+                    // A view is drawn at a line's end, its id the tool's views' once.
+                    End::View(ViewEnd { id, .. }) => {
+                        if !is_id(id) {
+                            return Err(DefinitionError::Id(id));
+                        }
+                        if !matches!(row, Row::Line { .. }) {
+                            return Err(DefinitionError::EndNotDrawn(id));
+                        }
+                        if !views.insert(*id) {
+                            return Err(DefinitionError::DuplicateViewEnd(id));
+                        }
+                        continue;
+                    }
                     End::Picker(_) | End::Action(_) | End::Warning(_) | End::Show(_) => continue,
                 };
                 if !is_id(id) {

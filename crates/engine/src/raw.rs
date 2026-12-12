@@ -110,6 +110,7 @@ pub fn image_context(raw: &RawImage) -> ImageContext {
         window: None,
         // The session's, in the viewport's plans alone (decision 124).
         photo_mode: None,
+        view: None,
         // A tool's alone, which the session sets for the tool that reads it.
         stage: None,
         // The planner's, from what the plan's temperature applies (decision 27).

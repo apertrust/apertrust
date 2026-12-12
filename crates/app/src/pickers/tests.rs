@@ -127,6 +127,7 @@ fn values() -> Values {
             enabled: true,
             edited: false,
             hidden: false,
+            view: None,
             controls,
             presets: Vec::new(),
             views: Vec::new(),

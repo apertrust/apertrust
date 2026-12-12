@@ -259,6 +259,7 @@ fn a_value_set_stays_until_a_report_includes_it() {
         enabled: true,
         edited: black != 0.0 || exposure != 0.0,
         hidden: false,
+        view: None,
         controls: vec![
             control("black_level", black, black_mark),
             control("exposure", exposure, exposure_mark),

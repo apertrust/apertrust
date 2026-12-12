@@ -137,6 +137,7 @@ mod selection;
 mod styles;
 mod summary;
 mod thumbnail;
+mod tool_view;
 mod values;
 mod view;
 mod warp;
@@ -261,6 +262,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::ShowView(_)
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::Readouts(_)
@@ -326,6 +328,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::ClearStyle { .. }
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
+        | Command::ShowView(_)
         | Command::RetrySave
         | Command::Scopes(_)
         | Command::Readouts(_)
@@ -689,6 +692,10 @@ struct Open {
     /// The Adjust photo mode on's operation and view, which the live frame's plans alone
     /// are given ([`Open::live_image`], decision 124); none where none is on.
     photo_mode: Option<PhotoModeView>,
+    /// The View on ([`Command::ShowView`], decision 107), which the live frame's plans
+    /// alone are given ([`Open::live_image`]): view state, never in the edit, gone with
+    /// the photo.
+    view: Option<tool_view::ViewOn>,
     /// The raw's histogram's failure, and the stale frame it leaves (decision 87).
     histogram: render::Histogram,
 }
@@ -1396,6 +1403,10 @@ impl Engine {
                     turn.values |= changed;
                     turn.render |= changed;
                 }),
+                Command::ShowView(view) => self.show_view(view).map(|changed| {
+                    turn.values |= changed;
+                    turn.render |= changed;
+                }),
                 // A gesture writes the edit through its tool, as a change on it: an earlier
                 // batch still to reach the active photo applied to it first, and the values
                 // reported, failed or not.
@@ -1629,6 +1640,11 @@ impl Engine {
             }
             self.tell_photo_mode(&mut events);
         }
+        // A View whose tool the batch turned off, reset or hid ends with it (decision 107).
+        if self.view_ended() {
+            turn.values = true;
+            turn.render = true;
+        }
         // Where the batch's commands' failures end and its facts begin: a `View`'s refusal,
         // which only its render finds, goes there.
         let facts = events.len();
@@ -1740,10 +1756,11 @@ impl Engine {
         turn.photo_changed();
     }
 
-    /// Whether `Hide` hides any tool of the open photo, while which a tool's picker measures
-    /// and applies nothing (decision 78).
+    /// Whether the live frame shows other than the edit, `Hide` hiding any tool of the open
+    /// photo (decision 78) or a View on (decision 107), while which a tool's picker measures
+    /// and applies nothing.
     fn hiding(&self) -> bool {
-        (self.open.as_ref()).is_some_and(|open| !open.hidden.is_empty())
+        (self.open.as_ref()).is_some_and(|open| !open.hidden.is_empty() || open.view.is_some())
     }
 
     /// [`Command::Hide`] on `tool`: whether the open photo's hidden tools changed; none
@@ -1910,6 +1927,7 @@ impl Engine {
                 | Command::ApplyEdit { .. }
                 | Command::ClearStyle { .. }
                 | Command::Hide { .. }
+                | Command::ShowView(_)
                 | Command::RetrySave
                 | Command::Scopes(_)
                 | Command::Readouts(_)
@@ -2175,6 +2193,7 @@ impl Engine {
             | Command::WarpInterpolator(_)
             | Command::LowerSlowDrags(_)
             | Command::Hide { .. }
+            | Command::ShowView(_)
             | Command::PhotoMode(_)
             | Command::CancelJob { .. }
             | Command::RetryJob { .. }
