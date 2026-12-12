@@ -55,8 +55,8 @@ use egui::{
 
 use super::about::{self, About, Asked};
 use super::{
-    IconButton, Rocker, ShowAs, ShownAs, Tabs, focus_ring, focus_shows, icon_colour, icon_lit,
-    pull_down, truncated,
+    IconButton, Rocker, SecondView, ShowAs, ShownAs, Tabs, focus_ring, focus_shows, icon_colour,
+    icon_lit, pull_down, truncated,
 };
 use crate::Tip as _;
 use crate::i18n::Args;
@@ -135,6 +135,8 @@ pub struct Section<'a> {
     /// The Show as switch at the tab strip's end: the view shown, and whether the tab
     /// has a second one.
     show_as: Option<(ShownAs, bool)>,
+    /// The tool's second view, which the switch's second button shows.
+    second_view: SecondView,
     edits: bool,
     reset: bool,
     /// A utility's reset button, by its name, where it has one.
@@ -191,6 +193,7 @@ impl<'a> Section<'a> {
             tab: 0,
             disabled_tabs: (&[], ""),
             show_as: None,
+            second_view: SecondView::Graph,
             edits: false,
             reset: true,
             utility_reset: None,
@@ -255,6 +258,13 @@ impl<'a> Section<'a> {
     /// view chosen comes back as [`SectionOutput::show_as`].
     pub fn show_as(mut self, shown: ShownAs, second: bool) -> Self {
         self.show_as = Some((shown, second));
+        self
+    }
+
+    /// The tool's second view on the Show as switch, a graph unless set: Colour balance's
+    /// colour wheels.
+    pub fn second_view(mut self, view: SecondView) -> Self {
+        self.second_view = view;
         self
     }
 
@@ -794,7 +804,10 @@ impl<'a> Section<'a> {
                     None => strip.right(),
                 };
                 if let Some((shown, second)) = self.show_as {
-                    output.show_as = ShowAs::new(shown).enabled(second).show(ui, strip);
+                    output.show_as = ShowAs::new(shown)
+                        .second(self.second_view)
+                        .enabled(second)
+                        .show(ui, strip);
                 }
                 let chosen = ui
                     .scope_builder(

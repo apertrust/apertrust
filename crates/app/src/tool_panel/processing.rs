@@ -43,6 +43,7 @@ use crate::mirror::pending::control;
 use crate::readouts::Readouts;
 use crate::settings::ToolSettings;
 
+use super::colour_wheels;
 use super::curves::{curve_row, equalizer_row, hue_curve_row, tonal_ranges_row, zones_strip_row};
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{action_row, buttons_row, end_items, line_row, once_row, runs_with_icon};
@@ -129,20 +130,36 @@ pub fn section(
     // and drawn disabled on a tab with one.
     let rows = (definition.tool.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);
     let two = (definition.tool.tabs.get(selected).and_then(|tab| tab.id))
-        .is_some_and(|tab| definition.show_as.contains(&tab));
+        .is_some_and(|tab| definition.shows_as(tab));
     let graph = rows.iter().find_map(|row| match row {
         Row::Custom {
-            widget: Widget::Equalizer | Widget::HueCurve,
+            widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
             controls,
         } if two => Some(*controls),
         _ => None,
     });
+    // Beside the colour wheels, the selected wheel's rows (decision 138).
+    let wheels = rows.iter().any(|row| {
+        matches!(
+            row,
+            Row::Custom {
+                widget: Widget::ColourWheels,
+                ..
+            }
+        )
+    });
+    let beside = match graph {
+        Some(controls) if wheels => colour_wheels::selected(controls, panels.wheel(id)),
+        _ => &[],
+    };
     if tabs.len() > 1 {
         section = section
             .tabs(&tabs, selected)
             .disabled_tabs(&later, &later_tip);
         if !definition.show_as.is_empty() {
-            section = section.show_as(shown, two);
+            section = section
+                .show_as(shown, two)
+                .second_view(colour_wheels::second_view(definition));
         }
     }
     let mut changes = Vec::new();
@@ -157,6 +174,7 @@ pub fn section(
         readouts,
         view: two.then_some(shown),
         graph: graph.unwrap_or(&[]),
+        beside,
         controls: Default::default(),
     };
     let out = section.show(ui, |ui| {
@@ -229,10 +247,14 @@ pub(super) struct Page<'a> {
     /// What the engine measured of the photo for the tools' pages (decision 19).
     pub(super) readouts: &'a Readouts,
     /// How the selected tab shows, where it has two views (`ProcessingDefinition::show_as`):
-    /// its sliders or its band graph, the rows of the other left out ([`Rows::hidden`]).
+    /// its sliders or its second view, the rows of the other left out ([`Rows::hidden`]).
     pub(super) view: Option<ShownAs>,
-    /// The controls the selected tab's band graph names, which its sliders show too.
+    /// The controls the selected tab's band graph or colour wheels name, which its sliders
+    /// show too.
     pub(super) graph: &'a [&'static str],
+    /// Those of them whose rows the second view shows beside it: the selected colour
+    /// wheel's, none beside a band graph.
+    pub(super) beside: &'a [&'static str],
     /// Where each row of controls on the edit was drawn, which a photo opening says over
     /// (decision 77): not a group's header, a tool's setting nor the guides, which stay
     /// usable and keep their own tips.
@@ -361,16 +383,25 @@ impl Rows for Page<'_> {
         {
             return super::line_rows::shown_warning(self.state, ids).is_none();
         }
-        // A tab with two views draws one: the band graph, or the sliders it names.
+        // A tab with two views draws one: the band graph or the colour wheels, or the
+        // sliders they name; beside the wheels, the selected wheel's plain group alone.
+        let viewed = |rows: &[Row], controls: &[&str]| {
+            (rows.iter()).any(|row| matches!(row, Row::Slider(s) if controls.contains(&s.control)))
+        };
         let other = match (self.view, row) {
             (
                 Some(ShownAs::Sliders),
                 Row::Custom {
-                    widget: Widget::Equalizer | Widget::HueCurve,
+                    widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
                     ..
                 },
             ) => true,
-            (Some(ShownAs::Graph), Row::Slider(slider)) => self.graph.contains(&slider.control),
+            (Some(ShownAs::Graph), Row::Slider(slider)) => {
+                self.graph.contains(&slider.control) && !self.beside.contains(&slider.control)
+            }
+            (Some(ShownAs::Graph), Row::Group(group)) => {
+                viewed(group.rows, self.graph) && !viewed(group.rows, self.beside)
+            }
             _ => false,
         };
         let controls = row.controls();
@@ -450,8 +481,12 @@ impl Rows for Page<'_> {
                 widget: Widget::HueCurve,
                 controls,
             } => hue_curve_row(ui, words, tool, controls, state, self.wheel(), changes),
-            // The closed registry's other painted widgets (the colour wheels, the
-            // swatches) join the renderer with the first tool that uses each.
+            Row::Custom {
+                widget: Widget::ColourWheels,
+                controls,
+            } => colour_wheels::row(ui, self, controls, changes),
+            // The closed registry's other painted widgets (the swatches) join the renderer
+            // with the first tool that uses each.
             Row::Custom { .. } => {}
             // A list whatever its style: `ProcessingDefinition::check` refuses segments,
             // which cannot draw Custom or an option disabled yet.

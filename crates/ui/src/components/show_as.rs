@@ -14,8 +14,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The switch that shows a tab as its sliders or as a graph of them (`docs/gui.md`, Show
-//! as): two icon buttons at the tab strip's end, the one the tab shows lit, Sliders first.
+//! The switch that shows a tab as its sliders or as a view of the tool's own over them, a
+//! graph or the colour wheels (`docs/gui.md`, Show as): two icon buttons at the tab strip's
+//! end, the one the tab shows lit, Sliders first.
 //! A tab with one view keeps the switch in place, drawn disabled, its tooltip saying so, so
 //! the strip never shifts as tabs are chosen.
 
@@ -24,7 +25,8 @@ use egui::{Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use super::IconButton;
 use crate::{Icon, translator};
 
-/// How a tab shows what it holds: its sliders, or one graph over them.
+/// How a tab shows what it holds: its sliders, or its second view over them, a graph or the
+/// colour wheels ([`SecondView`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShownAs {
     #[default]
@@ -36,20 +38,32 @@ impl ShownAs {
     /// Each of the views, in the order the switch draws them.
     pub const ALL: [ShownAs; 2] = [ShownAs::Sliders, ShownAs::Graph];
 
-    fn icon(self) -> Icon {
-        match self {
-            ShownAs::Sliders => Icon::Sliders,
-            ShownAs::Graph => Icon::Graph,
+    fn icon(self, second: SecondView) -> Icon {
+        match (self, second) {
+            (ShownAs::Sliders, _) => Icon::Sliders,
+            (ShownAs::Graph, SecondView::Graph) => Icon::Graph,
+            (ShownAs::Graph, SecondView::Wheels) => Icon::Wheels,
         }
     }
 
     /// The message that names the button for the view.
-    fn message(self) -> &'static str {
-        match self {
-            ShownAs::Sliders => "show-as-sliders",
-            ShownAs::Graph => "show-as-graph",
+    fn message(self, second: SecondView) -> &'static str {
+        match (self, second) {
+            (ShownAs::Sliders, _) => "show-as-sliders",
+            (ShownAs::Graph, SecondView::Graph) => "show-as-graph",
+            (ShownAs::Graph, SecondView::Wheels) => "show-as-wheels",
         }
     }
+}
+
+/// What a tool's second view is, which its button shows and names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SecondView {
+    /// A graph: the tone equalizer's bands, the colour equalizer's curve.
+    #[default]
+    Graph,
+    /// Colour balance's colour wheels (decision 138).
+    Wheels,
 }
 
 /// The side of the icon in each button, in points.
@@ -58,6 +72,7 @@ const ICON: f32 = 14.0;
 /// The switch, drawn where it is put with [`ShowAs::show`], its width [`ShowAs::width`].
 pub struct ShowAs {
     shown: ShownAs,
+    second: SecondView,
     enabled: bool,
 }
 
@@ -66,8 +81,15 @@ impl ShowAs {
     pub fn new(shown: ShownAs) -> Self {
         ShowAs {
             shown,
+            second: SecondView::Graph,
             enabled: true,
         }
+    }
+
+    /// The tool's second view, a graph unless set.
+    pub fn second(mut self, second: SecondView) -> Self {
+        self.second = second;
+        self
     }
 
     /// Whether the tab has a second view: while it has none the switch is drawn disabled,
@@ -97,10 +119,10 @@ impl ShowAs {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.horizontal_centered(|ui| {
                 for view in ShownAs::ALL {
-                    let view_name = words.text(view.message());
+                    let view_name = words.text(view.message(self.second));
                     let tip = words.text("show-as-one-view");
                     let on = view == self.shown;
-                    let mut button = IconButton::new(view.icon(), &view_name)
+                    let mut button = IconButton::new(view.icon(self.second), &view_name)
                         .icon_size(ICON)
                         .toggled(on)
                         .enabled(self.enabled);

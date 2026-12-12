@@ -477,7 +477,7 @@ pub(super) fn hue_curve_row(
 
 /// `changes` as one history step: the change itself where there is one, else
 /// [`Change::Step`].
-fn one_step(mut changes: Vec<Change>) -> Option<Change> {
+pub(super) fn one_step(mut changes: Vec<Change>) -> Option<Change> {
     match changes.len() {
         0 => None,
         1 => changes.pop(),
@@ -487,18 +487,22 @@ fn one_step(mut changes: Vec<Change>) -> Option<Change> {
 
 /// One band of a band graph as the mirror shows it, with what its own row would round a
 /// value to.
-struct Band {
-    value: f32,
-    min: f32,
-    max: f32,
+pub(super) struct Band {
+    pub(super) value: f32,
+    pub(super) min: f32,
+    pub(super) max: f32,
     step: f32,
     decimals: u8,
-    available: bool,
+    pub(super) available: bool,
 }
 
 impl Band {
     /// The number control `id`, its decimals those of its own slider row.
-    fn of(definition: &ProcessingDefinition, state: &ToolState, id: &'static str) -> Option<Self> {
+    pub(super) fn of(
+        definition: &ProcessingDefinition,
+        state: &ToolState,
+        id: &'static str,
+    ) -> Option<Self> {
         let shown = control(state, id)?;
         let (Some(ControlKind::Number { min, max, step, .. }), ControlValue::Number(value)) =
             (definition.control(id).map(|c| c.kind), &shown.value)
@@ -523,7 +527,7 @@ impl Band {
     }
 
     /// `value` as the band's row shows it, in its range.
-    fn rounded(&self, value: f32) -> f32 {
+    pub(super) fn rounded(&self, value: f32) -> f32 {
         shown_as(f64::from(value), self.decimals, self.min, self.max)
     }
 }

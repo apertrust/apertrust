@@ -100,3 +100,7 @@ info-spoken-focal = { $value } millimeters
 ## Learn
 
 learn-colour-cast = Fix a color cast
+
+## Colour balance's colour wheels
+
+colour-wheels-name = { $tool }, color wheels

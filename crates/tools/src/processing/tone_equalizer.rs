@@ -51,8 +51,8 @@ use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart, MenuEntry, MenuItem,
-    OperationReadout, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, Slider,
-    Tab, ToolDefinition, Unit, ViewEnd, Widget,
+    OpensIn, OperationReadout, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section,
+    ShowAsTab, Slider, Tab, ToolDefinition, Unit, ViewEnd, Widget,
 };
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -342,7 +342,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
-    show_as: &["tones"],
+    show_as: &[ShowAsTab {
+        tab: "tones",
+        opens_in: OpensIn::Sliders,
+    }],
     // The mask's histogram behind the Tones graph and in the Zones strip, and what Fit
     // zones reads (decision 19).
     readouts: &[OperationReadout {

@@ -275,6 +275,26 @@ pub enum GroupKind {
 }
 
 impl Group {
+    /// The plain group among `rows`, a tab's, holding a slider of each of `wheel`'s
+    /// controls, a colour wheel's Luminance, Hue and Chroma: the group the colour wheels'
+    /// view shows under them while the wheel is selected ([`Widget::ColourWheels`],
+    /// decision 138).
+    pub fn wheel(rows: &'static [Row], wheel: &[&str]) -> Option<&'static Group> {
+        rows.iter().find_map(|row| match row {
+            Row::Group(group)
+                if group.kind == GroupKind::Plain
+                    && wheel.iter().all(|control| {
+                        (group.rows.iter()).any(
+                            |row| matches!(row, Row::Slider(slider) if slider.control == *control),
+                        )
+                    }) =>
+            {
+                Some(group)
+            }
+            _ => None,
+        })
+    }
+
     /// Whether the group holds together (decision 100): a plain one with rows, and no group
     /// inside it that cannot be there, any group in a plain one and a collapsible one in a
     /// collapsible one.

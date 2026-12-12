@@ -180,6 +180,9 @@ pub enum Icon {
     Crop,
     /// A graph of values, a line over its axes: the second view of Show as (`ShowAs`).
     Graph,
+    /// A colour wheel with its point off the centre: Colour balance's second view of Show
+    /// as, its colour wheels (decision 138).
+    Wheels,
     /// An eye: a view of the tool's own shown on the photo, as the Tone equalizer's Show
     /// zones.
     Eye,
@@ -291,7 +294,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 141] = [
+    pub const ALL: [Icon; 142] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -366,6 +369,7 @@ impl Icon {
         Icon::Crop,
         Icon::SwatchBook,
         Icon::Graph,
+        Icon::Wheels,
         Icon::Eye,
         Icon::Photos,
         Icon::Sliders,
@@ -614,6 +618,7 @@ impl Icon {
             Icon::Photos => derived!("photos", "images", 22.0),
             Icon::Sliders => derived!("sliders", "sliders-horizontal", 22.0),
             Icon::Graph => derived!("graph", "chart-spline", 14.0),
+            Icon::Wheels => own!("wheels", 14.0),
             Icon::Eye => derived!("eye", "eye", 14.0),
             Icon::Adjust => derived!("adjust", "settings-2", 22.0),
             Icon::Detail => derived!("detail", "focus", 22.0),

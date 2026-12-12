@@ -69,7 +69,7 @@ pub use row::{
 pub use setting_row::{Field, FieldOf, Fields, Separator, SettingRow, SettingWords, Word};
 pub use shortcut::ShortcutDef;
 pub use tool::{
-    ActionRef, AdjustDef, Followed, Lives, OperationReadout, PhotoModeDef, Picker,
-    ProcessingDefinition, Published, Reset, Rewrite, SHOW_AS_SLIDERS, ToolDefinition,
+    ActionRef, AdjustDef, Followed, Lives, OpensIn, OperationReadout, PhotoModeDef, Picker,
+    ProcessingDefinition, Published, Reset, Rewrite, SHOW_AS_SLIDERS, ShowAsTab, ToolDefinition,
 };
 pub use widget::{ChoiceStyle, Track, Widget};

@@ -155,7 +155,13 @@ fn the_zones_tab_holds_fit_zones_and_show_zones_its_view() {
     // Neither is a control, so neither is stored or written.
     assert!(DEFINITION.control("fit_zones").is_none());
     assert!(DEFINITION.control(ZONES).is_none());
-    assert_eq!(DEFINITION.show_as, ["tones"]);
+    assert_eq!(
+        DEFINITION.show_as,
+        [ShowAsTab {
+            tab: "tones",
+            opens_in: OpensIn::Sliders
+        }]
+    );
 }
 
 #[test]

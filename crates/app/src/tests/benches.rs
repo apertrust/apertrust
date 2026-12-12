@@ -236,7 +236,10 @@ pub(super) fn editing(folder: &crate::testing::settings::Folder) -> Harness<'sta
                 let own = |change: &Change| {
                     matches!(
                         change,
-                        Change::Toggle { .. } | Change::Tab { .. } | Change::Group { .. }
+                        Change::Toggle { .. }
+                            | Change::Tab { .. }
+                            | Change::Wheel { .. }
+                            | Change::Group { .. }
                     )
                 };
                 assert!(

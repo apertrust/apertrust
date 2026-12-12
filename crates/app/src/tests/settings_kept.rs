@@ -368,6 +368,25 @@ fn a_tool_s_tabs_shown_as_a_graph_are_kept_in_settings_and_read_back() {
 }
 
 #[test]
+fn colour_balance_opens_in_its_wheels_until_the_person_chooses_the_sliders() {
+    use apertrust_ui::components::ShownAs;
+    let ctx = egui::Context::default();
+    let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+    // Its definition's view at first, nothing kept until the person chooses.
+    assert_eq!(shell.shown_as("colour_balance"), ShownAs::Graph);
+    assert!(shell.to_settings(&ctx).edit.show_as_sliders.is_empty());
+    shell.toggle_shown_as("colour_balance");
+    assert_eq!(shell.shown_as("colour_balance"), ShownAs::Sliders);
+    let kept = shell.to_settings(&ctx);
+    assert_eq!(
+        kept.edit.show_as_sliders,
+        BTreeMap::from([("colour_balance".to_owned(), true)])
+    );
+    let shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Nix);
+    assert_eq!(shell.shown_as("colour_balance"), ShownAs::Sliders);
+}
+
+#[test]
 fn the_system_s_language_is_kept_only_once_the_user_chooses_one() {
     let shell = Shell::new(&Settings::default(), Locale::Pl, OperatingSystem::Nix);
     assert_eq!(shell.locale, Locale::Pl);

@@ -133,6 +133,7 @@ section-tab-later = Coming in a later version
 show-as = Show as
 show-as-sliders = Show as Sliders
 show-as-graph = Show as Graph
+show-as-wheels = Show as Wheels
 show-as-one-view = This tab has one view
 # The description screen readers hear on the section of an always-on tool the photo does
 # not run (decision 115), whose rocker is no button.
@@ -2195,6 +2196,15 @@ zones-strip-name = { $tool }, zones' histogram
 
 # Its full name, what screen readers say.
 tonal-ranges-name = { $tool }, graph of the tonal ranges
+
+## Colour balance's colour wheels; $tool is the tool's title
+
+# Their full name, what screen readers say.
+colour-wheels-name = { $tool }, colour wheels
+# Their tooltip.
+colour-wheels-tip = Drag a wheel's point for hue and chroma, its left arc for chroma alone and its right arc for luminance. A click or a drag on a wheel selects it, and the rows under the wheels show its values.
+# What the keys do, for screen readers, with the keys spelt as printed on them.
+colour-wheels-keys = Tab moves between the wheels, Space or Enter selects one, and the rows under the wheels set its values.
 
 ## The colour equalizer's graph of a curve's nodes; its name and tooltip are the
 ## equalizer's

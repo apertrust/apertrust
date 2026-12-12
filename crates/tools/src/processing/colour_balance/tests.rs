@@ -94,13 +94,14 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
 }
 
 /// The controls under `rows`, in the page's order, each row's own and those of the groups
-/// inside it; the tonal ranges' graph, which only reads its controls, has none.
+/// inside it; the tonal ranges' graph, which only reads its controls, and the colour
+/// wheels, a second view of theirs, have none.
 fn shown(rows: &[Row]) -> Vec<&'static str> {
     rows.iter()
         .flat_map(|row| match row {
             Row::Group(group) => shown(group.rows),
             Row::Custom {
-                widget: Widget::TonalRanges,
+                widget: Widget::TonalRanges | Widget::ColourWheels,
                 ..
             } => Vec::new(),
             other => other.controls().to_vec(),
@@ -157,6 +158,46 @@ fn the_page_is_three_tabs_each_control_in_one_row_in_the_page_s_order() {
     controls.sort_unstable();
     assert_eq!(every, controls);
     assert_eq!(controls.len(), CONTROLS.len());
+}
+
+/// Colour grading opens in the colour wheels, a second view of its four plain groups, each
+/// wheel's Luminance, Hue and Chroma in tone order, and offers Show as Sliders in the
+/// tool's ⋯ (decision 138).
+#[test]
+fn colour_grading_opens_in_the_wheels_over_its_four_groups() {
+    assert_eq!(
+        DEFINITION.show_as,
+        [ShowAsTab {
+            tab: "colour_grading",
+            opens_in: OpensIn::Second
+        }]
+    );
+    assert!(DEFINITION.shows_as("colour_grading"));
+    assert!(!DEFINITION.shows_as("master") && !DEFINITION.shows_as("zones"));
+    assert!(!DEFINITION.opens_in_sliders());
+    let grading = DEFINITION.tool.tabs[1].rows;
+    let [
+        Row::Custom {
+            widget: Widget::ColourWheels,
+            controls,
+        },
+        ..,
+    ] = grading
+    else {
+        panic!("Colour grading opens with no wheels");
+    };
+    assert_eq!(*controls, WHEELS);
+    let wheels: Vec<&str> = (controls.chunks(3))
+        .map(|wheel| Group::wheel(grading, wheel).map_or("", |group| group.id))
+        .collect();
+    assert_eq!(wheels, ["global", "shadows", "mid_tones", "highlights"]);
+    let menus: Vec<_> = DEFINITION
+        .tool
+        .menus
+        .iter()
+        .map(|item| item.entry)
+        .collect();
+    assert_eq!(menus, [MenuEntry::Action(SHOW_AS_SLIDERS)]);
 }
 
 /// Zones' Tonal ranges opens with darktable's graph of the three zones, over the shadows

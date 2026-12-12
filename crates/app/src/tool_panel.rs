@@ -81,6 +81,7 @@ use eframe::egui;
 
 use crate::actions::ActionId;
 
+mod colour_wheels;
 mod curves;
 pub mod header;
 pub mod line_rows;
@@ -175,6 +176,9 @@ pub enum Change {
     Toggle { tool: &'static str, shift: bool },
     /// Another of the section's tabs: the app's own state.
     Tab { tool: &'static str, tab: usize },
+    /// Another of its colour wheels selected, counted from 0 (decision 138): the app's own
+    /// state for the run, never a history step.
+    Wheel { tool: &'static str, wheel: usize },
     /// The tool's tabs shown as sliders or as their second view (`docs/gui.md`, Show as):
     /// the app's own state, kept in settings by tool, never in the edit.
     ShowAs {
@@ -254,6 +258,9 @@ pub const GROUP_OPEN: bool = false;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Panels {
     tabs: BTreeMap<&'static str, usize>,
+    /// The colour wheel selected in each tool that has them, the board's first until one
+    /// is chosen ([`colour_wheels::FIRST`]).
+    wheels: BTreeMap<&'static str, usize>,
     /// The tool's refusal of the text last typed in a preset row, or of the value last
     /// typed in a worked field, by tool and where it was typed, with the widget that had
     /// the focus as it came, the row: shown as the row's or the field's error state until
@@ -278,10 +285,24 @@ impl Panels {
         self.tabs.get(tool).copied().unwrap_or_default()
     }
 
-    /// Applies a change of tab; the others are the app's.
+    /// The colour wheel selected in `tool`, counted from 0.
+    pub fn wheel(&self, tool: &str) -> usize {
+        self.wheels
+            .get(tool)
+            .copied()
+            .unwrap_or(colour_wheels::FIRST)
+    }
+
+    /// Applies a change of tab or of the colour wheel selected; the others are the app's.
     pub fn apply(&mut self, change: &Change) {
-        if let Change::Tab { tool, tab } = *change {
-            self.tabs.insert(tool, tab);
+        match *change {
+            Change::Tab { tool, tab } => {
+                self.tabs.insert(tool, tab);
+            }
+            Change::Wheel { tool, wheel } => {
+                self.wheels.insert(tool, wheel);
+            }
+            _ => {}
         }
     }
 

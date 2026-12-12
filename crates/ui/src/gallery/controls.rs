@@ -31,7 +31,7 @@ use crate::components::{
 use crate::popup::{Entry, Item};
 use crate::theme::Theme;
 
-use super::curves::{curves, equalizers, hue_curve};
+use super::curves::{colour_wheels, curves, equalizers, hue_curve};
 use super::{DEGREES, Demo, EV, ISO, KELVIN, PERCENT};
 
 /// Each state of the three pressable controls side by side, pinned with their `state`
@@ -765,6 +765,8 @@ pub(super) fn controls(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     equalizers(ui, t, demo);
     ui.add_space(t.spacing.l);
     hue_curve(ui, t, demo);
+    ui.add_space(t.spacing.l);
+    colour_wheels(ui, t, demo);
 }
 
 /// A slider in a collapsible group: its label, full name, range, decimal places and

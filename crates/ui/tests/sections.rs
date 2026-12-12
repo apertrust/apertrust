@@ -18,8 +18,9 @@
 //! AccessKit (`docs/gui.md`, Testing).
 
 use apertrust_ui::components::{
-    CollapsibleGroup, PanelBody, PanelTab, PlainGroup, Rocker, RockerForm, Section, SectionAction,
-    ShownAs, SliderRow, Slot, TabBar, TabBarAction, TabMenu, section_body, section_list,
+    CollapsibleGroup, PanelBody, PanelTab, PlainGroup, Rocker, RockerForm, SecondView, Section,
+    SectionAction, ShownAs, SliderRow, Slot, TabBar, TabBarAction, TabMenu, section_body,
+    section_list,
 };
 use apertrust_ui::icons::STROKE;
 use apertrust_ui::popup::{Item, Submenu};
@@ -750,6 +751,34 @@ fn the_show_as_switch_is_a_radio_group_and_reports_the_other_view() {
         .click();
     harness.run();
     assert_eq!(*harness.state(), Some(ShownAs::Graph));
+}
+
+#[test]
+fn the_show_as_switch_names_its_second_view_wheels_for_the_colour_wheels() {
+    let mut harness = harness()
+        .with_size(egui::vec2(400.0, 120.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, chosen: &mut Option<ShownAs>| {
+                let out = Section::new("Colour balance", true)
+                    .edits()
+                    .tabs(&["Master", "Colour grading"], 1)
+                    .show_as(ShownAs::Graph, true)
+                    .second_view(SecondView::Wheels)
+                    .show(ui, |_| {});
+                *chosen = chosen.or(out.show_as);
+            },
+            None,
+        );
+    harness.run();
+    let wheels = harness.get_by_role_and_label(Role::RadioButton, "Show as Wheels");
+    assert_eq!(wheels.accesskit_node().toggled(), Some(Toggled::True));
+    assert!(harness.query_by_label("Show as Graph").is_none());
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Sliders")
+        .click();
+    harness.run();
+    assert_eq!(*harness.state(), Some(ShownAs::Sliders));
 }
 
 #[test]
