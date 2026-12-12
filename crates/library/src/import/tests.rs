@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tempfile::TempDir;
 
 use super::*;
-use crate::import::source::LeftOut;
+use crate::import::source::{LeftOut, SourceFailure};
 
 /// The events listing `source` sent, in chunks of `chunk`, as a card where `card` is its
 /// volume's mount point, and the listing it ended with.
@@ -175,17 +175,35 @@ fn a_cancel_sends_nothing_more() {
     );
 }
 
-/// A source that cannot be listed is one event in plain words, naming it, and nothing else.
+/// A source that cannot be listed is one event, its kind with no path in it, and nothing else.
 #[test]
 fn a_source_that_cannot_be_listed_fails_in_one_event() {
     let dir = TempDir::new().unwrap();
     let gone = dir.path().join("gone");
     let (events, listed) = run(&gone, None, 4, &|| false);
     assert_eq!(listed, None);
-    let [LibraryEvent::SourceFailed { open: 7, reason }] = events.as_slice() else {
+    let [LibraryEvent::SourceFailed { open: 7, failure }] = events.as_slice() else {
         panic!("{events:?}");
     };
-    assert!(reason.contains(&*gone.to_string_lossy()), "{reason}");
+    assert_eq!(*failure, SourceFailure::Missing);
+    assert!(!failure.to_string().contains(&*gone.to_string_lossy()));
+}
+
+/// A file, or a folder given by a relative path, is told apart from a folder not there.
+#[test]
+fn a_source_that_is_no_folder_says_which_kind_of_failure() {
+    let dir = raws(1);
+    let file = dir.path().join("IMG_0000.CR2");
+    for (source, kind) in [
+        (file, SourceFailure::NotAFolder),
+        (PathBuf::from("Pictures"), SourceFailure::Relative),
+    ] {
+        let (events, _) = run(&source, None, 4, &|| false);
+        let [LibraryEvent::SourceFailed { failure, .. }] = events.as_slice() else {
+            panic!("{events:?}");
+        };
+        assert_eq!(*failure, kind);
+    }
 }
 
 /// A cloud file not on the disk is listed and its capture time never read; the others' are.

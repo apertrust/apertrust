@@ -2950,6 +2950,11 @@ import-why-empty-card = No photos on { $source }.
 import-why-empty-folder = No photos in { $source }.
 import-why-removed = { $source } was removed.
 import-why-failed = { $source } can’t be listed: { $reason }
+import-failure-relative = it has no full path
+import-failure-missing = it isn’t there
+import-failure-not-a-folder = it isn’t a folder
+import-failure-gone = it went away while it was read
+import-failure-stopped = the listing stopped without an answer
 
 ## The Import sheet's bar and footer (docs/gui.md, The Import sheet, The footer): its
 ## counts, its Select buttons, what the grid says with nothing to show, the summary's two

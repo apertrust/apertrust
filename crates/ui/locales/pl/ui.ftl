@@ -2408,6 +2408,11 @@ import-why-empty-card = Brak zdjęć na { $source }.
 import-why-empty-folder = Brak zdjęć w { $source }.
 import-why-removed = Wysunięto { $source }.
 import-why-failed = Nie można odczytać { $source }: { $reason }
+import-failure-relative = brak pełnej ścieżki
+import-failure-missing = nie ma go
+import-failure-not-a-folder = to nie folder
+import-failure-gone = zniknęło podczas odczytu
+import-failure-stopped = wyświetlanie listy zatrzymało się bez odpowiedzi
 
 ## Pasek i stopka arkusza importu (docs/gui.md, The Import sheet, The footer): liczniki,
 ## przyciski zaznaczania, co mówi siatka, gdy nie ma nic do pokazania, dwa wiersze

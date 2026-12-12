@@ -2404,6 +2404,11 @@ import-why-empty-card = На { $source } немає знімків.
 import-why-empty-folder = У { $source } немає знімків.
 import-why-removed = { $source } від’єднано.
 import-why-failed = Не вдається прочитати { $source }: { $reason }
+import-failure-relative = немає повного шляху
+import-failure-missing = його немає
+import-failure-not-a-folder = це не тека
+import-failure-gone = воно зникло під час читання
+import-failure-stopped = перелік зупинився без відповіді
 
 ## Панель і нижній рядок аркуша імпорту (docs/gui.md, The Import sheet, The footer):
 ## лічильники, кнопки вибору, що каже сітка, коли показувати нічого, два рядки підсумку і

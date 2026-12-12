@@ -53,7 +53,7 @@ use serde::{Deserialize, Serialize};
 use crate::fields::{Fields, Rating};
 pub use crate::import::destination::{Row, Uses};
 pub use crate::import::settings::ImportSettings;
-pub use crate::import::source::{LeftOut, SourceFile, Unreadable};
+pub use crate::import::source::{LeftOut, SourceFailure, SourceFile, Unreadable};
 pub use crate::import::{
     Counted, FateCounts, Fix, FolderPreview, ImportCause, ImportEnd, ImportFailure, ImportFate,
     ImportPhotos, ImportPreview, ImportProblem, ImportResult, ImportStep, ImportedPhoto, OnSource,
@@ -336,9 +336,10 @@ pub enum LibraryEvent {
     /// [`SourceListed`](LibraryEvent::SourceListed) chunk: one for each file, in the
     /// listing's order.
     SourceTaken { open: u64, shots: Vec<SourceShot> },
-    /// Import's source could not be listed, in plain words: not there, no folder,
-    /// unreadable, or gone while it was read, a card pulled out. It ends the listing.
-    SourceFailed { open: u64, reason: String },
+    /// Import's source could not be listed: not there, no folder, unreadable, or gone
+    /// while it was read, a card pulled out, as a code the client words. It ends the
+    /// listing.
+    SourceFailed { open: u64, failure: SourceFailure },
     /// Whether each photo of the source was imported before, as the check numbered
     /// `check` within the listing numbered `open` tells it from the trees it walked,
     /// `folders`: `states`, one for each photo, in the listing's order, at most [`CHUNK`]

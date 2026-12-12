@@ -163,7 +163,7 @@ where
             tracing::debug!("the source's listing failed: {error}");
             tell(LibraryEvent::SourceFailed {
                 open: listing,
-                reason: error.to_string(),
+                failure: error.failure(),
             });
             return None;
         }

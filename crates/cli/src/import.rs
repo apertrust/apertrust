@@ -186,13 +186,13 @@ fn forward(path: &Path) -> String {
 fn list(source: &Path) -> Result<Listed> {
     let failed = Mutex::new(None);
     let tell = |event| {
-        if let LibraryEvent::SourceFailed { reason, .. } = event {
-            *failed.lock().unwrap() = Some(reason);
+        if let LibraryEvent::SourceFailed { failure, .. } = event {
+            *failed.lock().unwrap() = Some(failure);
         }
     };
     let listed = library::list_source(0, source, false, &tell, &|| false);
-    if let Some(reason) = failed.into_inner().unwrap() {
-        bail!("{reason}");
+    if let Some(failure) = failed.into_inner().unwrap() {
+        bail!("{}: {failure}", source.display());
     }
     let listed = listed.ok_or_else(|| anyhow!("{}: the listing stopped", source.display()))?;
     for unreadable in &listed.left_out.unreadable {
