@@ -206,7 +206,7 @@ mod tests {
                 "metadata.shown",
                 "metadata.hidden",
                 "metadata.open",
-                "tools.exposure.target",
+                "tools.exposure.picker_target",
                 "tools.exposure.lightness",
                 "tools.exposure.reference_lightness",
                 "tools.exposure.reference_photo",

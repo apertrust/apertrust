@@ -274,7 +274,7 @@ fn a_picker_cursor_says_why_it_cannot_act() {
             .iter()
             .position(|(option, _)| *option == target)
             .unwrap();
-    reference.set("exposure", "target", ControlValue::Choice(at as u32));
+    reference.set("exposure", "picker_target", ControlValue::Choice(at as u32));
     let why = ready(&exposure, &cx(None, None, &reference)).unwrap_err();
     assert_eq!(
         why,
@@ -641,7 +641,7 @@ fn clearing_the_reference_ends_a_picker_toward_it() {
             .iter()
             .position(|(option, _)| *option == target)
             .unwrap();
-    let cleared = [("target", ControlValue::Choice(at as u32))];
+    let cleared = [("picker_target", ControlValue::Choice(at as u32))];
     assert_eq!(
         cleared_by(tools, "exposure", &cleared, Some(EXPOSURE_PICKER)),
         Some(Ended::ReferenceCleared)

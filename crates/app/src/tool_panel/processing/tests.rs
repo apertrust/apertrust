@@ -418,6 +418,15 @@ fn exposure_is_the_board_s_page_on_one_tab() {
     let mut harness = panel(&Exposure, state);
     harness.run();
     assert!(harness.query_by_role(Role::Tab).is_none());
+    // The Picker group, last and closed at first, holds Target out of sight.
+    harness.get_by_role_and_label(Role::Button, "Picker");
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ComboBox, "Picker target")
+            .is_none()
+    );
+    harness.state_mut().groups.insert("picker", true);
+    harness.run();
     // Mode is a Manual | Automatic switch (decision 88), both live on a raw.
     harness.get_by_role_and_label(Role::RadioGroup, "Mode");
     for option in ["Manual", "Automatic"] {
@@ -435,7 +444,7 @@ fn exposure_is_the_board_s_page_on_one_tab() {
     for name in ["Exposure", "Black level correction"] {
         harness.get_by_role_and_label(Role::Slider, name);
     }
-    // Picker target, a combo box, in place of the area exposure mapping, and
+    // Target, a combo box in the Picker group, in place of the area exposure mapping, and
     // Lightness hidden while Middle grey, the default, is chosen (decision 88).
     let target = harness.get_by_role_and_label(Role::ComboBox, "Picker target");
     assert_eq!(
@@ -445,11 +454,12 @@ fn exposure_is_the_board_s_page_on_one_tab() {
     for gone in ["Area exposure mapping", "Area mode", "Target lightness"] {
         assert!(harness.query_by_label(gone).is_none(), "{gone}");
     }
-    // The camera's rows first, as darktable's stack has them, then Exposure and
-    // Picker target right under it.
+    // The camera's rows first, as darktable's stack has them, then Exposure, with Black
+    // level correction and the Picker group after it.
     let top = |role, name| harness.get_by_role_and_label(role, name).rect().top();
     assert!(top(Role::Switch, "Undo highlight protection +1.0 EV") < top(Role::Slider, "Exposure"));
-    assert!(top(Role::Slider, "Exposure") < top(Role::ComboBox, "Picker target"));
+    assert!(top(Role::Slider, "Exposure") < top(Role::Slider, "Black level correction"));
+    assert!(top(Role::Slider, "Black level correction") < top(Role::ComboBox, "Picker target"));
     // Automatic's rows, which manual hides, and Contrast and its pivot, which left
     // Exposure for Colour balance (decision 2).
     for hidden in ["Meter at", "Place at", "Contrast", "Contrast pivot"] {

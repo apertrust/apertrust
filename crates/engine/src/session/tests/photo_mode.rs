@@ -269,7 +269,7 @@ fn one_photo_mode_is_on_across_kinds() {
         region: Region::Point([0.5, 0.5]),
         keys: PickKeys::default(),
         settings: vec![
-            ("target", ControlValue::Choice(1)),
+            ("picker_target", ControlValue::Choice(1)),
             ("lightness", ControlValue::Number(50.0)),
         ],
         channel: None,

@@ -213,6 +213,8 @@ struct Targeted {
     /// rows show, and Mode set to Manual as chosen.
     camera: bool,
     mode_set: bool,
+    /// Its Picker group closed, as it is at first.
+    closed: bool,
 }
 
 /// The section in the dark theme with the tool settings at their defaults.
@@ -245,7 +247,8 @@ fn targeted_with(
                     photo: targeted.photo.as_deref(),
                     gone: &gone,
                 };
-                let groups = |_: &str| true;
+                let closed = targeted.closed;
+                let groups = move |_: &str| !closed;
                 let mut state = untouched(&Exposure);
                 if targeted.camera {
                     on_photo(&Exposure, &mut state, &camera_photo());
@@ -304,6 +307,7 @@ fn targeted_with(
                 exposure: None,
                 camera: false,
                 mode_set: false,
+                closed: false,
             },
         );
     harness.run();
@@ -371,7 +375,7 @@ fn exposure_s_picker_target_and_lightness_are_live_and_say_what_a_pick_will_do()
         harness.state().changes.last(),
         Some(&Change::Setting {
             tool: "exposure",
-            setting: "target",
+            setting: "picker_target",
             value: ControlValue::Choice(1),
             done: true,
         })
@@ -437,7 +441,7 @@ fn exposure_s_picker_target_and_lightness_are_live_and_say_what_a_pick_will_do()
 /// others stay live, and its rows follow the value it gives.
 #[test]
 fn a_tool_setting_conf_gives_is_drawn_disabled() {
-    let given = vec!["tools.exposure.target=lightness".to_owned()];
+    let given = vec!["tools.exposure.picker_target=lightness".to_owned()];
     let overrides = crate::settings::overrides(&given).expect("read");
     let folder = crate::testing::settings::Folder::new("target-conf");
     let (_, settings) = crate::settings::Keeper::open_with(folder.storage(), &overrides);
@@ -465,7 +469,7 @@ const EXPOSURE_PICKER: PhotoModeRef = PhotoModeRef::Tool {
 /// well.
 fn photograph_target(target: u32, lightness: f32, on: bool, after_pick: bool, name: &str) {
     let mut settings = ToolSettings::default();
-    settings.set("exposure", "target", ControlValue::Choice(target));
+    settings.set("exposure", "picker_target", ControlValue::Choice(target));
     settings.set("exposure", "lightness", ControlValue::Number(lightness));
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
@@ -904,6 +908,42 @@ fn colour_calibration_s_closed_picker_group_names_no_unset_reference() {
     assert_eq!(harness.query_all_by_label_contains("reference_").count(), 0);
 }
 
+/// Exposure's closed Picker group shows a dot, said to screen readers as "1 set", while
+/// Target is not Middle grey, its tooltip then naming what a pick does; at Middle grey,
+/// none (decision 88).
+#[test]
+fn exposure_s_closed_picker_group_is_marked_while_target_is_not_middle_grey() {
+    let marked = |target: u32| {
+        let mut settings = ToolSettings::default();
+        settings.set("exposure", "picker_target", ControlValue::Choice(target));
+        let mut harness = targeted_with(Picked::default(), Builtin::Dark, settings);
+        harness.state_mut().closed = true;
+        harness.run();
+        let group = harness.get_by_role_and_label(Role::Button, "Picker");
+        group.accesskit_node().description().as_deref() == Some("1 set")
+    };
+    assert!(!marked(0));
+    assert!(marked(1));
+    let mut settings = ToolSettings::default();
+    settings.set("exposure", "picker_target", ControlValue::Choice(1));
+    let mut harness = targeted_with(Picked::default(), Builtin::Dark, settings);
+    harness.state_mut().closed = true;
+    harness.run();
+    harness
+        .ctx
+        .global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
+    harness
+        .get_by_role_and_label(Role::Button, "Picker")
+        .hover();
+    harness.run();
+    assert!(
+        harness
+            .query_all_by_label("Picker: 1 set · Make an area L 50 %")
+            .count()
+            > 0
+    );
+}
+
 /// The Picker group open with Colour chosen and the target (60, 20, 40°), in each theme.
 #[test]
 fn colour_calibration_s_picker_group_with_a_colour_target() {
@@ -1238,10 +1278,10 @@ fn exposure_s_pick_shows_its_warnings() {
     assert!(harness.query_by_label_contains("Exposure at").is_none());
     let only = targeted(a_pick(true, false, false));
     let row = only.get_by_role_and_label(Role::Label, "The area has clipped pixels");
-    // Under Picker target, above the camera's rows and Black level correction.
-    let target = only.get_by_role_and_label(Role::ComboBox, "Picker target");
+    // Under Exposure, above Black level correction and the Picker group.
+    let exposure = only.get_by_role_and_label(Role::Slider, "Exposure");
     let black = only.get_by_role_and_label(Role::Slider, "Black level correction");
-    assert!(target.rect().bottom() <= row.rect().top());
+    assert!(exposure.rect().bottom() <= row.rect().top());
     assert!(row.rect().bottom() <= black.rect().top());
     let both = targeted(a_pick(true, true, true));
     let clipped = both.get_by_role_and_label(Role::Label, "The area has clipped pixels");
@@ -1331,7 +1371,7 @@ fn exposure_s_pick_warnings_clipped_and_short() {
 /// measured on `photo`, or none.
 fn referenced(reference: Option<(f32, &str)>) -> ToolSettings {
     let mut settings = ToolSettings::default();
-    settings.set("exposure", "target", ControlValue::Choice(2));
+    settings.set("exposure", "picker_target", ControlValue::Choice(2));
     if let Some((lightness, photo)) = reference {
         let lightness = ControlValue::Number(lightness);
         settings.set("exposure", "reference_lightness", lightness);
@@ -1396,7 +1436,7 @@ fn a_reference_conf_gives_is_drawn_disabled() {
     let folder = crate::testing::settings::Folder::new("reference-conf-row");
     let (_, settings) = crate::settings::Keeper::open_with(folder.storage(), &overrides);
     let mut settings = settings.tool_settings;
-    settings.set("exposure", "target", ControlValue::Choice(2));
+    settings.set("exposure", "picker_target", ControlValue::Choice(2));
     let mut harness = targeted_with(Picked::default(), Builtin::Dark, settings);
     harness.get_by_role_and_label(Role::Label, "Reference L 60 %");
     for name in ["Set the reference from an area", "Reference options"] {

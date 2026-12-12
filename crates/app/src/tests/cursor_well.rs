@@ -599,7 +599,9 @@ fn each_face_says_its_key_and_what_it_does() {
     // Picker target changed to Lightness, the tooltip follows it.
     let shell = &mut harness.state_mut().shell;
     let lightness = apertrust_tools::ControlValue::Choice(1);
-    shell.tool_settings.set("exposure", "target", lightness);
+    shell
+        .tool_settings
+        .set("exposure", "picker_target", lightness);
     harness.run();
     let face = harness.get_by_role_and_label(Role::RadioButton, "Exposure picker");
     let words = face.accesskit_node().description().unwrap_or_default();

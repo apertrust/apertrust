@@ -257,8 +257,8 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ("flip", "buttons guides"),
         (
             "exposure",
-            "choice when toggle toggle slider+picker setting when_setting setting \
-             when_setting reference pick_warnings when slider slider computed slider",
+            "choice when toggle toggle slider+picker pick_warnings when slider slider computed \
+             slider when group setting when_setting setting when_setting reference",
         ),
         (
             "colour_calibration",
