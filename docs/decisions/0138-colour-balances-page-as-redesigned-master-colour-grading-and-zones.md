@@ -77,7 +77,7 @@ The operation and its parameters keep darktable's names (`--param colorbalancerg
 
 **The presets,** when the presets menu comes, are named Standard colour, Natural colour and Vibrant colour.
 
-**Built:** step 1, this record and the docs. The steps, one pull request each, each reviewed before the next and each leaving the tool usable:
+**Built:** steps 1 and 2, this record and the docs, and the page. The steps, one pull request each, each reviewed before the next and each leaving the tool usable:
 
 1. This record and the docs.
 2. The page: the three tabs, the rows moved, renamed, grouped and ordered as above, the Colour grading tab as sliders; the ids renamed, the tool's title Colour balance among them, the source, tests and page renamed after it; the words in British English, American English, Ukrainian and Polish, with no "mask", "fulcrum" or "brilliance" in a label; the frame and definition tests, every control in one place.
@@ -100,7 +100,7 @@ The operation and its parameters keep darktable's names (`--param colorbalancerg
 
 ## Consequences
 
-- **The docs:** [tools/colour-balance-rgb.md](../tools/colour-balance-rgb.md) holds the page as redesigned, its controls under the new names and its steps; [tools/README.md](../tools/README.md) names it among the darktable tools with a page of their own; [gui.md](../gui.md) describes the Show as switch's opening view and the wheels; [roadmap.md](../roadmap.md) lists the steps; [ports/colorbalancergb.md](../ports/colorbalancergb.md) points to the page from its tool binding notes. Decisions 29, 31, 107, 131, 134, 135, 136 and 137 point here.
-- **The code** follows in the steps above; until step 2 the page is darktable's, as built.
+- **The docs:** [tools/colour-balance.md](../tools/colour-balance.md) holds the page as redesigned, its controls under the new names and its steps; [tools/README.md](../tools/README.md) names it among the darktable tools with a page of their own; [gui.md](../gui.md) describes the Show as switch's opening view and the wheels; [roadmap.md](../roadmap.md) lists the steps; [ports/colorbalancergb.md](../ports/colorbalancergb.md) points to the page from its tool binding notes. Decisions 29, 31, 107, 131, 134, 135, 136 and 137 point here.
+- **The code** follows in the steps above: the page is built, and each later step adds its part to it.
 - **Unchanged:** the operation's processing, its parameters and every golden case; edits from darktable render as now. Step 7 adds the operation's three views, which no render without a view runs. The tool's version stays 2: before the first release the ids are renamed with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
 - **Out of scope:** the presets menu itself, the presets named when it comes; darktable's mask preview settings; Filmic, named when its tool is built ([0135](0135-colour-balance-and-filmic-named-without-rgb.md)).

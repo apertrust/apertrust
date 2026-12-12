@@ -81,7 +81,7 @@ pub enum Icon {
     PickExposureReference,
     /// Colour calibration's picker cursor: the pipette with a diamond (decision 104).
     PickColourCalibration,
-    /// Colour balance RGB's four hue picker cursors: the pipette with a triangle (decision
+    /// Colour balance's four hue picker cursors: the pipette with a triangle (decision
     /// 104).
     PickColourBalanceRgb,
     /// A quad's line: draw on the photo.

@@ -31,7 +31,7 @@
 //! operation; or the frame, colorout's output before it is rounded to 8 bits, clipped to
 //! 0 to 1 as a PNG holds it.
 //!
-//! Contrast's and the pivot's rows left with them for Colour balance RGB (decision 2):
+//! Contrast's and the pivot's rows left with them for Colour balance (decision 2):
 //! E1, the first step, is that tool's row B1.
 
 #[expect(
@@ -119,7 +119,7 @@ fn value_of(control: &str, value: f32) -> ControlValue {
 
 impl Bench {
     /// Colour balance rgb joining the plan at its defaults over an unedited photo, as the
-    /// Colour balance RGB tool's first step adds it: the rows render it between their
+    /// Colour balance tool's first step adds it: the rows render it between their
     /// edits, so the one pipeline changes shape on the way, as the session's does.
     fn joined(&self, measure: Measure) -> Vec<Instance<'static>> {
         let mut instances = edit::instances(&Edit::default(), OPERATIONS, TOOLS, &self.image)
@@ -1180,7 +1180,7 @@ fn e3_and_e14_on_the_corpus() {
     }
 }
 
-/// Contrast and its pivot are the Colour balance RGB tool's now (decision 2): Exposure
+/// Contrast and its pivot are the Colour balance tool's now (decision 2): Exposure
 /// refuses them, as the session's `SetControl`, the CLI and a saved edit do.
 #[test]
 fn contrast_and_its_pivot_are_no_longer_exposure_s() {

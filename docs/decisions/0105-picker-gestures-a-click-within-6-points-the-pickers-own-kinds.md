@@ -7,7 +7,7 @@
 darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertrusts-own-way.md)), works like this:
 
 - **Each picker declares its kinds** (`DT_COLOR_PICKER_POINT`, `_AREA` or both).
-  - Every picker that writes to the edit takes exactly one kind. White balance, Exposure, Colour calibration, Colour balance RGB, AgX and RGB curve's create curve take an area; RGB levels takes a point.
+  - Every picker that writes to the edit takes exactly one kind. White balance, Exposure, Colour calibration, Colour balance, AgX and RGB curve's create curve take an area; RGB levels takes a point.
   - Every picker that takes both kinds only shows a value: the color picker utility, RGB curve's show colour, and later the colour equalizer's hue and blending's show colour.
 - **Ctrl-click switches every picker in its code.** Ctrl-click on the photo, new in 5.6, switches point and area whatever the picker declares (`darkroom.c:4017-4034`). Its manual limits it to "modules where both modes are available".
 - **A point is one pixel** (`color_picker.c:444-446`). Apertrust reads the raw stage at full resolution ([0063](0063-departures-from-darktable-and-views-below-full-scale.md)), so a point on White balance is one photosite, a single CFA colour, and its pick has no meaning.
@@ -25,7 +25,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
    - A press held still with a mouse or a trackpad never resets the area, and in Standard mode egui's long-press secondary click on a touch screen is no right-click either.
    - In Touch mode a long press, a touch held still within the 6 points, is the secondary press ([0094](0094-one-interface-standard-and-touch-modes.md)): with a picker on it does what the right-click does, resetting the area (built).
 2. **The kinds decide what a gesture makes** (`PickerKind`):
-   - **An area picker** (White balance, Exposure's two, Colour calibration, Colour balance RGB, AgX, RGB curve's create curve):
+   - **An area picker** (White balance, Exposure's two, Colour calibration, Colour balance, AgX, RGB curve's create curve):
      - a click makes the click's area round the press (rule 3);
      - a drag from empty photo draws an area;
      - a press within 6 points of a corner resizes the area from the opposite corner;
@@ -41,7 +41,7 @@ darktable 5.6.2, the reference ([0002](0002-rewrite-darktable-first-then-apertru
    - The session's `Region::pressed`, and with it `PhotoModeCommand::Once`, keeps darktable's 2 % of the photo, so scripts pick as before.
    - At Fit the two are the same area.
 4. **No switch on the photo.**
-   - Ctrl-click (Cmd-click on the Mac) is a plain click carrying `PickKeys::command`, for every picker. Colour balance RGB's hue picker and RGB curve's create curve read that key.
+   - Ctrl-click (Cmd-click on the Mac) is a plain click carrying `PickKeys::command`, for every picker. Colour balance's hue picker and RGB curve's create curve read that key.
    - Space on the focused picker switches nothing. The picker's node still keeps Space, so Space never moves to the next photo while picking.
    - The picker button still chooses the starting kind of a picker that takes both: right-click, Ctrl-click, Shift+F10 or the Menu key start it as an area.
    - For keyboard users, the Colour picker tool gets a Point | Area choice for its live sample, built with that tool (79.16).

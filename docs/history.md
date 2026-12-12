@@ -47,7 +47,7 @@ The wireframe's History frame, which the API serves:
 
 **Opening a tool** chooses the first tab that lists it, opens its section and scrolls it into sight, as darktable's Shift-click switches to the module's group and expands it; a tool no tab lists, as an operation's unowned parameters or a newer build's tool, opens nothing.
 
-**Keys and screen readers.** The list is a tree: ↑ and ↓ move between the lines shown, → opens a closed group and goes into an open one, ← closes an open group and goes from a line inside one to its group's, Home goes to the newest line and End to Original, none of them leaving the list, and a key with nothing to do, → on a line with nothing inside or ← on a top line or a closed group, keeps the focus where it is; Enter does what a click does and Shift+Enter what Shift-click does; Shift+F10 or the Menu key on a step opens its menu under its line. To screen readers the list is a tree named History, each line an item named by its number, its name and what changed in words, its values before and after ("Step 3: Exposure, +1.200 EV to +0.950 EV"), never an arrow, a batch's by its numbers, name and tools ("Steps 3 to 5: Warm film, Colour balance RGB, Grain, Vignetting") and the Defaults' by its name and how many, described by its tooltip, a group's line expanded or not and the lines inside it a level down, in a group of their own; each line says where it is among its level's, "2 of 6", a group's lines among their group's, counting lines alone. A group's line offers Expand while closed and Collapse while open, which open and close it; its Click goes to its last step, as a click on the line does, never opening it; a step's line offers ShowContextMenu, which opens its menu; the day headings, never focused, the undone mark a note between them ("2 undone: your next edit replaces them"), a later step's description saying first that it is not applied, and the end's line selected.
+**Keys and screen readers.** The list is a tree: ↑ and ↓ move between the lines shown, → opens a closed group and goes into an open one, ← closes an open group and goes from a line inside one to its group's, Home goes to the newest line and End to Original, none of them leaving the list, and a key with nothing to do, → on a line with nothing inside or ← on a top line or a closed group, keeps the focus where it is; Enter does what a click does and Shift+Enter what Shift-click does; Shift+F10 or the Menu key on a step opens its menu under its line. To screen readers the list is a tree named History, each line an item named by its number, its name and what changed in words, its values before and after ("Step 3: Exposure, +1.200 EV to +0.950 EV"), never an arrow, a batch's by its numbers, name and tools ("Steps 3 to 5: Warm film, Colour balance, Grain, Vignetting") and the Defaults' by its name and how many, described by its tooltip, a group's line expanded or not and the lines inside it a level down, in a group of their own; each line says where it is among its level's, "2 of 6", a group's lines among their group's, counting lines alone. A group's line offers Expand while closed and Collapse while open, which open and close it; its Click goes to its last step, as a click on the line does, never opening it; a step's line offers ShowContextMenu, which opens its menu; the day headings, never focused, the undone mark a note between them ("2 undone: your next edit replaces them"), a later step's description saying first that it is not applied, and the end's line selected.
 
 **The header** stays at the top of the tab while a history longer than the panel scrolls under it, a hairline and a soft shadow under it while it does; whenever the end moves, by a click, Undo or Redo, or another photo's history comes, its line is scrolled into sight.
 
@@ -510,16 +510,16 @@ A history of 14 steps after `--undo`: three changes by `edit`, the first giving 
 ```text
 $ apertrust-cli history IMG_0001.ARW
 IMG_0001.ARW: 14 steps, the end at step 13; times in UTC
-     14  exposure ↓                    2026-11-14 10:05
+     14  exposure ↓                   2026-11-14 10:05
          1 undone: the next edit drops it
   12–13  2 steps · "Warmer look"
->    13    agx curve_pivot_x ↓         2026-11-14 10:04
-     12    colorbalancergb contrast ↑  2026-11-14 10:04
-     11  exposure ↑                    2026-11-14 10:02
+>    13    agx curve_pivot_x ↓        2026-11-14 10:04
+     12    colour_balance contrast ↑  2026-11-14 10:04
+     11  exposure ↑                   2026-11-14 10:02
    1–10  defaults: 10 tools every photo runs
-     10    agx                         2026-11-14 10:00
+     10    agx                        2026-11-14 10:00
       ⋮
-      1    rawprepare                  2026-11-14 10:00
+      1    rawprepare                 2026-11-14 10:00
       0  Original
 ```
 

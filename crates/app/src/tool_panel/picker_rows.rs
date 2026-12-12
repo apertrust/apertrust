@@ -36,7 +36,7 @@ use crate::settings::ToolSettings;
 
 /// The tools whose pickers the panel draws: those whose pick is built, each joining with
 /// it (`docs/pickers.md`, The plan): Exposure's, White balance's, at the end of Light,
-/// Colour calibration's, on its readout row, Colour balance RGB's six quads, and AgX's
+/// Colour calibration's, on its readout row, Colour balance's six quads, and AgX's
 /// four quads and Auto tune levels' row. Until then a tool's quad, its picker rows'
 /// buttons and its patches' input are not drawn, as a quad with nothing behind it is not,
 /// and a preset option that turns its picker on is drawn disabled.
@@ -44,7 +44,7 @@ pub const PICKING: &[&str] = &[
     "exposure",
     "white_balance",
     "colour_calibration",
-    "colorbalancergb",
+    "colour_balance",
     "agx",
 ];
 

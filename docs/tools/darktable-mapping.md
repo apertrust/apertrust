@@ -28,7 +28,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Exposure (`exposure`) — darktable's exposure](#exposure-exposure--darktables-exposure)
 - [Colour calibration (`colour_calibration`) — darktable's channelmixerrgb](#colour-calibration-colour_calibration--darktables-channelmixerrgb)
 - [Tone equalizer (`tone_equalizer`) — darktable's toneequal](#tone-equalizer-tone_equalizer--darktables-toneequal)
-- [Colour balance RGB (`colorbalancergb`) — darktable's colorbalancergb](#colour-balance-rgb-colorbalancergb--darktables-colorbalancergb)
+- [Colour balance (`colour_balance`) — darktable's colorbalancergb](#colour-balance-colour_balance--darktables-colorbalancergb)
 - [Colour equalizer (`colorequal`) — darktable's colorequal](#colour-equalizer-colorequal--darktables-colorequal)
 - [Tone curve (`tone_curve`) — darktable's rgbcurve](#tone-curve-tone_curve--darktables-rgbcurve)
 - [Haze removal (`hazeremoval`) — darktable's hazeremoval](#haze-removal-hazeremoval--darktables-hazeremoval)
@@ -400,47 +400,47 @@ Operations: `toneequal`.
 | Follow edges (`follow_edges`) | `toneequal.feathering` | same value |
 | Zone steps (`zone_steps`) | `toneequal.quantization` | same value |
 
-### Colour balance RGB (`colorbalancergb`) — darktable's colorbalancergb
+### Colour balance (`colour_balance`) — darktable's colorbalancergb
 
 Operations: `colorbalancergb`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Hue shift (`hue_angle`) | `colorbalancergb.hue_angle` | same value |
-| Global vibrance (`vibrance`) | `colorbalancergb.vibrance` | -60 → -0.6; 60 → 0.6 |
+| Hue shift (`hue_shift`) | `colorbalancergb.hue_angle` | same value |
+| Vibrance (`vibrance`) | `colorbalancergb.vibrance` | -60 → -0.6; 60 → 0.6 |
 | Contrast (`contrast`) | `colorbalancergb.contrast` | -60 → -0.6; 60 → 0.6 |
-| Global chroma (`chroma_global`) | `colorbalancergb.chroma_global` | -60 → -0.6; 60 → 0.6 |
+| Chroma (`chroma`) | `colorbalancergb.chroma_global` | -60 → -0.6; 60 → 0.6 |
 | Shadows (`chroma_shadows`) | `colorbalancergb.chroma_shadows` | -60 → -0.6; 60 → 0.6 |
-| Mid-tones (`chroma_midtones`) | `colorbalancergb.chroma_midtones` | -60 → -0.6; 60 → 0.6 |
+| Mid-tones (`chroma_mid_tones`) | `colorbalancergb.chroma_midtones` | -60 → -0.6; 60 → 0.6 |
 | Highlights (`chroma_highlights`) | `colorbalancergb.chroma_highlights` | -60 → -0.6; 60 → 0.6 |
-| Global saturation (`saturation_global`) | `colorbalancergb.saturation_global` | -60 → -0.6; 60 → 0.6 |
+| Saturation (`saturation`) | `colorbalancergb.saturation_global` | -60 → -0.6; 60 → 0.6 |
 | Shadows (`saturation_shadows`) | `colorbalancergb.saturation_shadows` | -60 → -0.6; 60 → 0.6 |
-| Mid-tones (`saturation_midtones`) | `colorbalancergb.saturation_midtones` | -60 → -0.6; 60 → 0.6 |
+| Mid-tones (`saturation_mid_tones`) | `colorbalancergb.saturation_midtones` | -60 → -0.6; 60 → 0.6 |
 | Highlights (`saturation_highlights`) | `colorbalancergb.saturation_highlights` | -60 → -0.6; 60 → 0.6 |
-| Global brilliance (`brilliance_global`) | `colorbalancergb.brilliance_global` | -60 → -0.6; 60 → 0.6 |
-| Shadows (`brilliance_shadows`) | `colorbalancergb.brilliance_shadows` | -60 → -0.6; 60 → 0.6 |
-| Mid-tones (`brilliance_midtones`) | `colorbalancergb.brilliance_midtones` | -60 → -0.6; 60 → 0.6 |
-| Highlights (`brilliance_highlights`) | `colorbalancergb.brilliance_highlights` | -60 → -0.6; 60 → 0.6 |
-| Luminance (`global_y`) | `colorbalancergb.global_Y` | -60 → -0.6; 60 → 0.6 |
-| Hue (`global_h`) | `colorbalancergb.global_H` | same value |
-| Chroma (`global_c`) | `colorbalancergb.global_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Luminance (`shadows_y`) | `colorbalancergb.shadows_Y` | -60 → -0.6; 60 → 0.6 |
-| Hue (`shadows_h`) | `colorbalancergb.shadows_H` | same value |
-| Chroma (`shadows_c`) | `colorbalancergb.shadows_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Luminance (`highlights_y`) | `colorbalancergb.highlights_Y` | -60 → -0.6; 60 → 0.6 |
-| Hue (`highlights_h`) | `colorbalancergb.highlights_H` | same value |
-| Chroma (`highlights_c`) | `colorbalancergb.highlights_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Luminance (`midtones_y`) | `colorbalancergb.midtones_Y` | -60 → -0.6; 60 → 0.6 |
-| Hue (`midtones_h`) | `colorbalancergb.midtones_H` | same value |
-| Chroma (`midtones_c`) | `colorbalancergb.midtones_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Brightness (`brightness`) | `colorbalancergb.brilliance_global` | -60 → -0.6; 60 → 0.6 |
+| Shadows (`brightness_shadows`) | `colorbalancergb.brilliance_shadows` | -60 → -0.6; 60 → 0.6 |
+| Mid-tones (`brightness_mid_tones`) | `colorbalancergb.brilliance_midtones` | -60 → -0.6; 60 → 0.6 |
+| Highlights (`brightness_highlights`) | `colorbalancergb.brilliance_highlights` | -60 → -0.6; 60 → 0.6 |
+| Luminance (`global_luminance`) | `colorbalancergb.global_Y` | -60 → -0.6; 60 → 0.6 |
+| Hue (`global_hue`) | `colorbalancergb.global_H` | same value |
+| Chroma (`global_chroma`) | `colorbalancergb.global_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Luminance (`shadows_luminance`) | `colorbalancergb.shadows_Y` | -60 → -0.6; 60 → 0.6 |
+| Hue (`shadows_hue`) | `colorbalancergb.shadows_H` | same value |
+| Chroma (`shadows_chroma`) | `colorbalancergb.shadows_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Luminance (`highlights_luminance`) | `colorbalancergb.highlights_Y` | -60 → -0.6; 60 → 0.6 |
+| Hue (`highlights_hue`) | `colorbalancergb.highlights_H` | same value |
+| Chroma (`highlights_chroma`) | `colorbalancergb.highlights_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Luminance (`mid_tones_luminance`) | `colorbalancergb.midtones_Y` | -60 → -0.6; 60 → 0.6 |
+| Hue (`mid_tones_hue`) | `colorbalancergb.midtones_H` | same value |
+| Chroma (`mid_tones_chroma`) | `colorbalancergb.midtones_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 | Saturation formula (`saturation_formula`) | `colorbalancergb.saturation_formula` | one of: |
 | ↳ JzAzBz (2021) (`jzazbz`) | | `jzazbz` |
-| ↳ UCS (2022) (`ucs`) | | `ucs` |
-| Shadows fall-off (`shadows_weight`) | `colorbalancergb.shadows_weight` | 60 → 0.6; 150 → 1.5; 240 → 2.4 |
-| Mask middle-grey fulcrum (`mask_grey_fulcrum`) | `colorbalancergb.mask_grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Highlights fall-off (`highlights_weight`) | `colorbalancergb.highlights_weight` | 60 → 0.6; 150 → 1.5; 240 → 2.4 |
-| White fulcrum (`white_fulcrum`) | `colorbalancergb.white_fulcrum` | same value |
-| Contrast grey fulcrum (`grey_fulcrum`) | `colorbalancergb.grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| ↳ UCS 22 (`ucs_22`) | | `ucs` |
+| Shadows fall-off (`shadows_fall_off`) | `colorbalancergb.shadows_weight` | 60 → 0.6; 150 → 1.5; 240 → 2.4 |
+| Mid-tones centre (`mid_tones_centre`) | `colorbalancergb.mask_grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Highlights fall-off (`highlights_fall_off`) | `colorbalancergb.highlights_weight` | 60 → 0.6; 150 → 1.5; 240 → 2.4 |
+| White point (`white_point`) | `colorbalancergb.white_fulcrum` | same value |
+| Contrast pivot (`contrast_pivot`) | `colorbalancergb.grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 
 ### Colour equalizer (`colorequal`) — darktable's colorequal
 

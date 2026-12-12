@@ -399,7 +399,7 @@ pub fn setting(
 
 /// The parameters whose default a switched tool's control, made explicit, binds one
 /// f32 step away, as a percentage darktable's slider shows divided by 100 in f32 does:
-/// Colour balance RGB's two fulcrums at 18.45 %, which bind 0.18450001 for darktable's
+/// Colour balance's two fulcrums at 18.45 %, which bind 0.18450001 for darktable's
 /// 0.1845 (its row B6). The render is exact all the same: a tool on at its defaults
 /// binds no value, so its operations run at their own defaults.
 pub const ONE_STEP_FROM_DEFAULT: [(&str, &str); 2] = [

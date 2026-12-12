@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour balance RGB's invariants (`docs/tools/colour-balance-rgb.md`, Invariants),
+//! Colour balance's invariants (`docs/tools/colour-balance.md`, Invariants),
 //! one test per row, each named after its row: a switched tool's (decision 32), B0
 //! off, B1 the first step, on at darktable's defaults, B2 moved and reset, B3 the order,
 //! B4 the darktable match, B6 on at darktable's defaults on the CPU, B7 version 1's
@@ -24,7 +24,7 @@
 //! with `APERTRUST_TEST_IMAGES`:
 //!
 //! ```sh
-//! cargo test --release -p apertrust-tools --test colour_balance_rgb -- --ignored --nocapture
+//! cargo test --release -p apertrust-tools --test colour_balance -- --ignored --nocapture
 //! ```
 //!
 //! Synthetic images enter after demosaic, already in the working space: their rows plan
@@ -33,7 +33,7 @@
 
 #[expect(
     dead_code,
-    reason = "Colour balance RGB's rows read neither the extended ramp nor a luminance"
+    reason = "Colour balance's rows read neither the extended ramp nor a luminance"
 )]
 mod common;
 mod corpus;
@@ -45,7 +45,7 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::colorbalancergb::ColorBalanceRgb as ColourBalanceOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::processing::colour_balance_rgb::{ColourBalanceRgb, FORMULA, PARAMETERS};
+use apertrust_tools::processing::colour_balance::{ColourBalance, FORMULA, PARAMETERS};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 
@@ -53,7 +53,9 @@ use common::{Bench, Picture, id, jump, sweep};
 use switched::{Frame, Rows};
 use uniforms::{apart, words};
 
+/// The operation, which keeps darktable's name, and the tool's id.
 const COLOR_BALANCE: &str = "colorbalancergb";
+const TOOL: &str = "colour_balance";
 
 /// The ramp (`docs/tools/README.md`, Test images): neutral greys one per 1/16 EV from
 /// 2⁻¹⁶ to 2⁴, then RGB 0.18 and 0.1744, darktable's fulcrum. One row, over a colour
@@ -70,7 +72,7 @@ fn saturation(index: usize) -> f32 {
 
 /// The rows every switched tool's table has the same way ([`switched::Rows`]).
 const ROWS: Rows = Rows {
-    tool: &ColourBalanceRgb,
+    tool: &ColourBalance,
     letter: "B",
 };
 
@@ -133,14 +135,14 @@ fn b1_on_the_corpus() {
 const MOVES: [&[(&str, f32)]; 6] = [
     &[("contrast", 0.0)],
     &[("contrast", 20.0)],
-    &[("brilliance_global", -20.0)],
-    &[("global_h", 120.0), ("global_c", 5.0)],
+    &[("brightness", -20.0)],
+    &[("global_hue", 120.0), ("global_chroma", 5.0)],
     &[(FORMULA, 0.0)],
     &[
         ("vibrance", 30.0),
-        ("shadows_y", 10.0),
-        ("grey_fulcrum", 30.0),
-        ("white_fulcrum", 1.0),
+        ("shadows_luminance", 10.0),
+        ("contrast_pivot", 30.0),
+        ("white_point", 1.0),
         (FORMULA, 0.0),
     ],
 ];
@@ -153,8 +155,8 @@ fn b2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 // B3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("contrast", 20.0), ("saturation_global", -30.0)],
-    [(FORMULA, 0.0), ("brilliance_global", 10.0)],
+    [("contrast", 20.0), ("saturation", -30.0)],
+    [(FORMULA, 0.0), ("brightness", 10.0)],
 ];
 
 #[test]
@@ -205,12 +207,12 @@ fn b4_the_golden_cases_values_bind_to_darktable_s_parameters() {
         let mut edit = Edit::default();
         for p in &PARAMETERS {
             let value = ControlValue::Number(field(p.param) * p.scale);
-            edit.set_control(&ColourBalanceRgb, p.control, value, &common::photo())
+            edit.set_control(&ColourBalance, p.control, value, &common::photo())
                 .unwrap();
         }
         let formula = fields.get(32).map_or(0, |word| u32::from_le_bytes(*word));
         edit.set_control(
-            &ColourBalanceRgb,
+            &ColourBalance,
             FORMULA,
             ControlValue::Choice(formula),
             &common::photo(),
@@ -266,7 +268,7 @@ fn b4_the_golden_cases_values_bind_to_darktable_s_parameters() {
 /// with no parameter set, darktable's new instance; off, it plans none.
 #[test]
 fn b6_on_at_darktable_s_defaults_binds_the_operation_s_defaults() {
-    switched::on_at_defaults_holds(&ColourBalanceRgb, COLOR_BALANCE);
+    switched::on_at_defaults_holds(&ColourBalance, COLOR_BALANCE);
 }
 
 // B7: version 1's edits.
@@ -282,23 +284,23 @@ fn b7_version_1_s_edits_bind_what_they_bound() {
         (
             &[
                 ("vibrance", "30"),
-                ("grey_fulcrum", "30"),
+                ("contrast_pivot", "30"),
                 ("contrast", "0"),
             ],
-            &[("vibrance", 30.0), ("grey_fulcrum", 30.0)],
+            &[("vibrance", 30.0), ("contrast_pivot", 30.0)],
         ),
         (&[("saturation_formula", "jzazbz")], &[(FORMULA, 0.0)]),
     ] {
-        let edit = switched::version_1(COLOR_BALANCE, saved);
-        assert!(edit.is_on(&ColourBalanceRgb), "{saved:?}");
+        let edit = switched::version_1(TOOL, saved);
+        assert!(edit.is_on(&ColourBalance), "{saved:?}");
         let params = switched::bound(&edit, COLOR_BALANCE, &image).expect("planned");
         let then = switched::bound(&ROWS.edit_of(values), COLOR_BALANCE, &image).unwrap();
         assert_eq!(params, then, "{saved:?}");
         assert!(params.iter().next().is_some(), "{saved:?}");
     }
     for saved in [&[("contrast", "0")][..], &[]] {
-        let edit = switched::version_1(COLOR_BALANCE, saved);
-        assert!(!edit.is_on(&ColourBalanceRgb), "{saved:?}");
+        let edit = switched::version_1(TOOL, saved);
+        assert!(!edit.is_on(&ColourBalance), "{saved:?}");
         assert!(edit.is_empty(), "{saved:?}");
         assert!(
             switched::bound(&edit, COLOR_BALANCE, &image).is_none(),
@@ -382,32 +384,32 @@ fn b8_a_pick_writes_the_patch_s_hue_and_luminance() {
             _ => {}
         }
         for (picker, command, control, want) in [
-            ("global_hue", true, "global_h", own.rem_euclid(360.0)),
+            ("global_hue", true, "global_hue", own.rem_euclid(360.0)),
             (
                 "global_hue",
                 false,
-                "global_h",
+                "global_hue",
                 (own + 180.0).rem_euclid(360.0),
             ),
-            ("grey_fulcrum", false, "grey_fulcrum", 100.0 * y),
+            ("contrast_pivot", false, "contrast_pivot", 100.0 * y),
         ] {
-            let definition = ColourBalanceRgb.definition();
+            let definition = ColourBalance.definition();
             let keys = PickKeys {
                 command,
                 shift: false,
             };
-            let defaults = ColourBalanceRgb.defaults(&image);
-            let picked = ColourBalanceRgb
+            let defaults = ColourBalance.defaults(&image);
+            let picked = ColourBalance
                 .pick(picker, &flat(rgb), &defaults, &image, &[], None, None, keys)
                 .unwrap();
             let mut edit = Edit::default();
             let declared = definition.picker(picker).unwrap();
-            edit.pick(&ColourBalanceRgb, declared, &picked.writes, &image)
+            edit.pick(&ColourBalance, declared, &picked.writes, &image)
                 .unwrap();
-            assert!(edit.is_on(&ColourBalanceRgb), "{picker}");
-            let values = edit.tool(COLOR_BALANCE).unwrap();
+            assert!(edit.is_on(&ColourBalance), "{picker}");
+            let values = edit.tool(TOOL).unwrap();
             let got = f64::from(values.number(control).unwrap());
-            if control == "global_h" {
+            if control == "global_hue" {
                 assert!((0.0..360.0).contains(&got), "{rgb:?}: {got}");
                 let off = hue_apart(got, want);
                 hue_off = hue_off.max(off);

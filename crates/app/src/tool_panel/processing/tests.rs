@@ -28,7 +28,7 @@ use crate::tool_panel::*;
 use apertrust_engine::session::{PhotoModeRef, ToolState};
 use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::agx::Agx;
-use apertrust_tools::processing::colour_balance_rgb::ColourBalanceRgb;
+use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::demosaic::Demosaic;
 use apertrust_tools::processing::exposure::Exposure;
@@ -106,9 +106,9 @@ fn type_into(harness: &mut Harness<'_, Panel>, name: &str, text: &str) {
 
 #[test]
 fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
-    // Global vibrance holds ±100 % and its track spans darktable's ±50 %.
-    let name = "Global vibrance";
-    let mut harness = panel(&ColourBalanceRgb, untouched(&ColourBalanceRgb));
+    // Vibrance holds ±100 % and its track spans darktable's ±50 %.
+    let name = "Vibrance";
+    let mut harness = panel(&ColourBalance, untouched(&ColourBalance));
     harness.run();
     let percent = |value| ControlValue::Number(value);
     assert_eq!(drag_to(&mut harness, name, 1.0), percent(50.0));
@@ -126,7 +126,7 @@ fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
     assert_eq!(
         harness.state().changes.last(),
         Some(&Change::Set {
-            tool: "colorbalancergb",
+            tool: "colour_balance",
             control: "vibrance",
             value: percent(80.0),
             done: true,
@@ -145,7 +145,7 @@ fn a_track_spans_darktable_s_soft_range_and_a_typed_value_reaches_the_range() {
     assert_eq!(
         harness.state().changes.last(),
         Some(&Change::Set {
-            tool: "colorbalancergb",
+            tool: "colour_balance",
             control: "vibrance",
             value: percent(100.0),
             done: true,
@@ -403,7 +403,7 @@ fn exposure_is_the_board_s_page_on_one_tab() {
     assert!(top(Role::Switch, "Undo highlight protection +1.0 EV") < top(Role::Slider, "Exposure"));
     assert!(top(Role::Slider, "Exposure") < top(Role::ComboBox, "Picker target"));
     // Automatic's rows, which manual hides, and Contrast and its pivot, which left
-    // Exposure for Colour balance RGB (decision 2).
+    // Exposure for Colour balance (decision 2).
     for hidden in ["Meter at", "Place at", "Contrast", "Contrast pivot"] {
         assert!(harness.query_by_label(hidden).is_none(), "{hidden}");
     }
@@ -1763,50 +1763,121 @@ fn the_tabs_to_come_are_disabled_and_advanced_holds_preserve_colours() {
 }
 
 #[test]
-fn colour_balance_rgb_draws_darktable_s_three_tabs() {
-    let tool: &'static dyn ProcessingTool = &ColourBalanceRgb;
+fn colour_balance_draws_its_three_tabs_master_colour_grading_and_zones() {
+    let tool: &'static dyn ProcessingTool = &ColourBalance;
     let mut harness = panel(tool, untouched(tool));
+    // Tall enough for By tone open above the next group's header.
+    harness.set_size(egui::vec2(400.0, 1000.0));
     harness.run();
-    for name in ["Master", "4 ways", "Masks"] {
+    assert_eq!(harness.query_all_by_role(Role::Tab).count(), 3);
+    for name in ["Master", "Colour grading", "Zones"] {
         let tab = harness.get_by_role_and_label(Role::Tab, name);
         assert!(!tab.accesskit_node().is_disabled(), "{name}");
     }
-    // Master first, its sliders in darktable's plain groups.
+    // Master first: Vibrance, Chroma, Saturation and Brightness, with no Fit white point
+    // until its step.
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Fit white point")
+            .is_none()
+    );
+    for name in ["Vibrance", "Chroma", "Saturation", "Brightness"] {
+        harness.get_by_role_and_label(Role::Slider, name);
+    }
+    // By tone and Hue shift and contrast are closed at first, their rows out of sight.
+    for group in ["By tone", "Hue shift and contrast"] {
+        let node = harness.get_by_role_and_label(Role::Button, group);
+        assert_eq!(node.accesskit_node().data().is_expanded(), Some(false));
+    }
+    for hidden in ["Chroma in shadows", "Hue shift", "Contrast"] {
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Slider, hidden)
+                .is_none(),
+            "{hidden} while its group is closed"
+        );
+    }
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Slider, "Global luminance")
+            .is_none()
+    );
+    // By tone opens on its three plain groups, each Shadows, Mid-tones and Highlights.
+    harness
+        .get_by_role_and_label(Role::Button, "By tone")
+        .click();
+    harness.run();
+    harness.run();
+    for group in ["Chroma", "Saturation", "Brightness"] {
+        // The group's own title, beside a Master slider of the same name.
+        assert!(harness.query_all_by_label(group).count() >= 1, "{group}");
+        for tone in ["Shadows", "Mid-tones", "Highlights"] {
+            let name = format!("{group} in {}", tone.to_lowercase());
+            harness.get_by_role_and_label(Role::Slider, &name);
+        }
+    }
+    harness
+        .get_by_role_and_label(Role::Button, "Hue shift and contrast")
+        .click();
+    harness.run();
+    harness.run();
     harness.get_by_role_and_label(Role::Slider, "Hue shift");
     harness.get_by_role_and_label(Role::Slider, "Contrast");
-    harness.get_by_label("Linear chroma grading");
+
+    // Colour grading: the four wheels as plain groups of three sliders, in tone order.
+    harness
+        .get_by_role_and_label(Role::Tab, "Colour grading")
+        .click();
+    harness.run();
+    harness.run();
+    for wheel in ["Global", "Shadows", "Mid-tones", "Highlights"] {
+        harness.get_by_label(wheel);
+        for row in ["luminance", "hue", "chroma"] {
+            harness.get_by_role_and_label(Role::Slider, &format!("{wheel} {row}"));
+        }
+    }
     assert!(
         harness
-            .query_by_role_and_label(Role::Slider, "Global offset luminance")
+            .query_by_role_and_label(Role::Slider, "Vibrance")
             .is_none()
     );
 
-    harness.get_by_role_and_label(Role::Tab, "4 ways").click();
-    harness.run();
-    harness.run();
-    harness.get_by_label("Global offset");
-    harness.get_by_role_and_label(Role::Slider, "Global offset hue");
-    harness.get_by_role_and_label(Role::Slider, "Shadows lift chroma");
-    assert!(
-        harness
-            .query_by_role_and_label(Role::Slider, "Contrast")
-            .is_none()
-    );
-
-    harness.get_by_role_and_label(Role::Tab, "Masks").click();
+    harness.get_by_role_and_label(Role::Tab, "Zones").click();
     harness.run();
     harness.run();
     let formula = harness.get_by_role_and_label(Role::ComboBox, "Saturation formula");
-    assert_eq!(
-        formula.accesskit_node().value().as_deref(),
-        Some("UCS (2022)")
+    assert_eq!(formula.accesskit_node().value().as_deref(), Some("UCS 22"));
+    for name in [
+        "Shadows fall-off",
+        "Mid-tones centre",
+        "Highlights fall-off",
+    ] {
+        harness.get_by_role_and_label(Role::Slider, name);
+    }
+    // The Show eyes come with their views.
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Show shadows")
+            .is_none()
     );
-    let fulcrum = harness.get_by_role_and_label(Role::Slider, "Contrast grey fulcrum");
-    assert_eq!(fulcrum.accesskit_node().value().as_deref(), Some("18.45%"));
-    let tool = "colorbalancergb";
+    harness.get_by_role_and_label(Role::Slider, "White point");
+    let pivot = harness.get_by_role_and_label(Role::Slider, "Contrast pivot");
+    assert_eq!(pivot.accesskit_node().value().as_deref(), Some("18.45%"));
+    let tool = "colour_balance";
     assert_eq!(
         harness.state().changes,
-        [Change::Tab { tool, tab: 1 }, Change::Tab { tool, tab: 2 }]
+        [
+            Change::Group {
+                tool,
+                group: "by_tone"
+            },
+            Change::Group {
+                tool,
+                group: "hue_shift_and_contrast"
+            },
+            Change::Tab { tool, tab: 1 },
+            Change::Tab { tool, tab: 2 }
+        ]
     );
 }
 

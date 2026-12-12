@@ -14,18 +14,16 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Colour balance RGB (`docs/tools/colour-balance-rgb.md`): darktable's color
-//! balance rgb as the user edits with it, in the first pass (decision 2): darktable's
-//! page, its controls in `gui_init`'s order under its labels.
+//! Colour balance (`docs/tools/colour-balance.md`): darktable's color balance rgb as the
+//! user edits with it, a darktable tool with a page of Apertrust's own (decisions 131 and
+//! 138): three tabs, Master, Colour grading and Zones, in photographers' words.
 //!
-//! - **Master:** hue shift, global vibrance and contrast; then linear chroma grading,
-//!   perceptual saturation grading and perceptual brilliance grading, each global and
-//!   for the shadows, mid-tones and highlights.
-//! - **4 ways:** the global offset, shadows lift, highlights gain and power, each with
-//!   its luminance, hue and chroma.
-//! - **Masks:** the saturation formula, darktable UCS by default and JzAzBz darktable's
-//!   other (decision 22); the luminance ranges' fall-offs and middle-grey fulcrum; the
-//!   white fulcrum and the contrast grey fulcrum.
+//! - **Master:** Vibrance, Chroma, Saturation and Brightness; By tone, a collapsible group of the three grading sections, each for the
+//!   shadows, mid-tones and highlights; Hue shift and contrast, a collapsible group.
+//! - **Colour grading:** the four wheels, Global, Shadows, Mid-tones and Highlights, each as a
+//!   plain group of Luminance, Hue and Chroma sliders, the wheels themselves a later step.
+//! - **Zones:** the saturation formula, darktable UCS by default and JzAzBz darktable's other
+//!   (decision 22); Tonal ranges, the three zones' fall-offs and centre; White and pivot, the white point and the contrast pivot.
 //!
 //! Each control is one `colorbalancergb` parameter, shown as darktable's slider shows it:
 //! its percentages as percentages, so the binding divides them by 100, and its degrees
@@ -35,12 +33,11 @@
 //! planned while it is on. Its first step, on at its defaults, brings the operation's
 //! gamut mapping, as darktable's does.
 //!
-//! Its six pickers are darktable's, on the four hues and the two fulcrums: a wheel's hue
-//! and chroma from an area, the opposite hue unless Ctrl is held, the white fulcrum from
-//! its maximum's luminance and the contrast grey fulcrum from its mean's
-//! ([`ColourBalanceRgb::pick`]). Left out until the renderer can draw them: the luminance
-//! ranges' graph and the fall-offs' and the mask fulcrum's mask display; and the mask
-//! preview's settings, which are the app's (`docs/tools/README.md`, rule 12).
+//! Its six pickers are darktable's, on the four hues and the two fulcrums, White point and
+//! Contrast pivot: a wheel's hue and chroma from an area, the opposite hue unless Ctrl is
+//! held, the white point from its maximum's luminance and the contrast pivot from its
+//! mean's ([`ColourBalance::pick`]). Left out until their steps: Fit white point's one-shot
+//! pick, the painted tracks, the tonal ranges' graph, the wheels and the Show eyes' views.
 
 use apertrust_color::{
     WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, rad_to_deg, xyz_to_ych, ych_hue,
@@ -58,7 +55,7 @@ use crate::{
     Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues, switched_from,
 };
 
-pub struct ColourBalanceRgb;
+pub struct ColourBalance;
 
 /// The operation it drives.
 const COLOR_BALANCE: &str = "colorbalancergb";
@@ -66,7 +63,7 @@ const COLOR_BALANCE: &str = "colorbalancergb";
 /// The saturation formula's control, its options as the operation's choices, and its
 /// default: darktable UCS, as darktable's new instance has it (decision 22).
 pub const FORMULA: &str = "saturation_formula";
-pub const FORMULAS: [&str; 2] = ["jzazbz", "ucs"];
+pub const FORMULAS: [&str; 2] = ["jzazbz", "ucs_22"];
 pub const UCS: u32 = 1;
 
 /// A number control's parameter, and what the control shows of it: the parameter times
@@ -94,41 +91,41 @@ const fn plain(control: &'static str, param: &'static str) -> Parameter {
     }
 }
 
-/// Every number control's parameter, in the page's order. Controls are snake_case, so
-/// darktable's `shadows_Y` is `shadows_y`.
+/// Every number control's parameter, darktable's name for it: the control is the label's
+/// snake_case words (decision 136), so `shadows_luminance` for `shadows_Y`.
 pub static PARAMETERS: [Parameter; 32] = [
-    plain("hue_angle", "hue_angle"),
+    plain("hue_shift", "hue_angle"),
     percent("vibrance", "vibrance"),
     percent("contrast", "contrast"),
-    percent("chroma_global", "chroma_global"),
+    percent("chroma", "chroma_global"),
     percent("chroma_shadows", "chroma_shadows"),
-    percent("chroma_midtones", "chroma_midtones"),
+    percent("chroma_mid_tones", "chroma_midtones"),
     percent("chroma_highlights", "chroma_highlights"),
-    percent("saturation_global", "saturation_global"),
+    percent("saturation", "saturation_global"),
     percent("saturation_shadows", "saturation_shadows"),
-    percent("saturation_midtones", "saturation_midtones"),
+    percent("saturation_mid_tones", "saturation_midtones"),
     percent("saturation_highlights", "saturation_highlights"),
-    percent("brilliance_global", "brilliance_global"),
-    percent("brilliance_shadows", "brilliance_shadows"),
-    percent("brilliance_midtones", "brilliance_midtones"),
-    percent("brilliance_highlights", "brilliance_highlights"),
-    percent("global_y", "global_Y"),
-    plain("global_h", "global_H"),
-    percent("global_c", "global_C"),
-    percent("shadows_y", "shadows_Y"),
-    plain("shadows_h", "shadows_H"),
-    percent("shadows_c", "shadows_C"),
-    percent("highlights_y", "highlights_Y"),
-    plain("highlights_h", "highlights_H"),
-    percent("highlights_c", "highlights_C"),
-    percent("midtones_y", "midtones_Y"),
-    plain("midtones_h", "midtones_H"),
-    percent("midtones_c", "midtones_C"),
-    percent("shadows_weight", "shadows_weight"),
-    percent("mask_grey_fulcrum", "mask_grey_fulcrum"),
-    percent("highlights_weight", "highlights_weight"),
-    plain("white_fulcrum", "white_fulcrum"),
-    percent("grey_fulcrum", "grey_fulcrum"),
+    percent("brightness", "brilliance_global"),
+    percent("brightness_shadows", "brilliance_shadows"),
+    percent("brightness_mid_tones", "brilliance_midtones"),
+    percent("brightness_highlights", "brilliance_highlights"),
+    percent("global_luminance", "global_Y"),
+    plain("global_hue", "global_H"),
+    percent("global_chroma", "global_C"),
+    percent("shadows_luminance", "shadows_Y"),
+    plain("shadows_hue", "shadows_H"),
+    percent("shadows_chroma", "shadows_C"),
+    percent("highlights_luminance", "highlights_Y"),
+    plain("highlights_hue", "highlights_H"),
+    percent("highlights_chroma", "highlights_C"),
+    percent("mid_tones_luminance", "midtones_Y"),
+    plain("mid_tones_hue", "midtones_H"),
+    percent("mid_tones_chroma", "midtones_C"),
+    percent("shadows_fall_off", "shadows_weight"),
+    percent("mid_tones_centre", "mask_grey_fulcrum"),
+    percent("highlights_fall_off", "highlights_weight"),
+    plain("white_point", "white_fulcrum"),
+    percent("contrast_pivot", "grey_fulcrum"),
 ];
 
 /// A percentage from −100 % to +100 %, darktable's default 0: darktable's −1 to 1.
@@ -153,33 +150,33 @@ const FULCRUM: f32 = 18.45;
 /// ranges are the rows' (`Slider::soft`). Each step is darktable's, what its slider steps
 /// by over its soft range, which a key steps by here.
 static CONTROLS: [Control; 33] = [
-    Control::number("hue_angle", (-180.0, 180.0), 1.0, 0.0, Some(Unit::Degrees)),
+    Control::number("hue_shift", (-180.0, 180.0), 1.0, 0.0, Some(Unit::Degrees)),
     signed("vibrance", 0.5),
     signed("contrast", 0.5),
-    signed("chroma_global", 0.5),
+    signed("chroma", 0.5),
     signed("chroma_shadows", 1.0),
-    signed("chroma_midtones", 1.0),
+    signed("chroma_mid_tones", 1.0),
     signed("chroma_highlights", 1.0),
-    signed("saturation_global", 1.0),
+    signed("saturation", 1.0),
     signed("saturation_shadows", 1.0),
-    signed("saturation_midtones", 1.0),
+    signed("saturation_mid_tones", 1.0),
     signed("saturation_highlights", 1.0),
-    signed("brilliance_global", 1.0),
-    signed("brilliance_shadows", 1.0),
-    signed("brilliance_midtones", 1.0),
-    signed("brilliance_highlights", 1.0),
-    signed("global_y", 0.05),
-    wheel_hue("global_h"),
-    wheel_chroma("global_c", 0.01),
-    signed("shadows_y", 1.0),
-    wheel_hue("shadows_h"),
-    wheel_chroma("shadows_c", 0.5),
-    signed("highlights_y", 0.5),
-    wheel_hue("highlights_h"),
-    wheel_chroma("highlights_c", 0.1),
-    signed("midtones_y", 0.1),
-    wheel_hue("midtones_h"),
-    wheel_chroma("midtones_c", 0.1),
+    signed("brightness", 1.0),
+    signed("brightness_shadows", 1.0),
+    signed("brightness_mid_tones", 1.0),
+    signed("brightness_highlights", 1.0),
+    signed("global_luminance", 0.05),
+    wheel_hue("global_hue"),
+    wheel_chroma("global_chroma", 0.01),
+    signed("shadows_luminance", 1.0),
+    wheel_hue("shadows_hue"),
+    wheel_chroma("shadows_chroma", 0.5),
+    signed("highlights_luminance", 0.5),
+    wheel_hue("highlights_hue"),
+    wheel_chroma("highlights_chroma", 0.1),
+    signed("mid_tones_luminance", 0.1),
+    wheel_hue("mid_tones_hue"),
+    wheel_chroma("mid_tones_chroma", 0.1),
     Control {
         id: FORMULA,
         kind: ControlKind::Choice {
@@ -191,29 +188,29 @@ static CONTROLS: [Control; 33] = [
         unported: false,
     },
     Control::number(
-        "shadows_weight",
+        "shadows_fall_off",
         (0.0, 300.0),
         1.0,
         100.0,
         Some(Unit::Percent),
     ),
     Control::number(
-        "mask_grey_fulcrum",
+        "mid_tones_centre",
         (0.0, 100.0),
         1.0,
         FULCRUM,
         Some(Unit::Percent),
     ),
     Control::number(
-        "highlights_weight",
+        "highlights_fall_off",
         (0.0, 300.0),
         1.0,
         100.0,
         Some(Unit::Percent),
     ),
-    Control::number("white_fulcrum", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
+    Control::number("white_point", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
     Control::number(
-        "grey_fulcrum",
+        "contrast_pivot",
         (0.0, 100.0),
         0.5,
         FULCRUM,
@@ -228,17 +225,18 @@ const fn luminance_row(control: &'static str, (min, max): (f32, f32)) -> Row {
 
 /// A wheel's hue, on darktable's track of the hues, unfilled, with darktable's picker
 /// `picker`.
-const fn hue_row(control: &'static str, picker: &'static str) -> Row {
+const fn hue_row(control: &'static str) -> Row {
     Row::Slider(
         Slider::new(control)
             .track(Track::Hue)
             .no_fill()
-            .end(End::Picker(picker)),
+            .end(End::Picker(control)),
     )
 }
 
-/// A fulcrum, with darktable's picker of its name, over its soft range.
-const fn fulcrum_row(control: &'static str, (min, max): (f32, f32)) -> Row {
+/// The white point or the contrast pivot, with darktable's picker of its name, over its
+/// soft range.
+const fn picker_row(control: &'static str, (min, max): (f32, f32)) -> Row {
     Row::Slider(
         Slider::new(control)
             .end(End::Picker(control))
@@ -247,15 +245,15 @@ const fn fulcrum_row(control: &'static str, (min, max): (f32, f32)) -> Row {
 }
 
 /// darktable's pickers (`DT_COLOR_PICKER_AREA`, each on a slider): a wheel's hue and
-/// chroma from the area, the opposite hue unless Ctrl is held, and the white fulcrum from
-/// its maximum's luminance and the contrast grey fulcrum from its mean's.
+/// chroma from the area, the opposite hue unless Ctrl is held, and the white point from
+/// its maximum's luminance and the contrast pivot from its mean's.
 static PICKERS: [Picker; 6] = [
-    picker("global_hue", &["global_h", "global_c"]),
-    picker("shadows_hue", &["shadows_h", "shadows_c"]),
-    picker("midtones_hue", &["midtones_h", "midtones_c"]),
-    picker("highlights_hue", &["highlights_h", "highlights_c"]),
-    picker("white_fulcrum", &["white_fulcrum"]),
-    picker("grey_fulcrum", &["grey_fulcrum"]),
+    picker("global_hue", &["global_hue", "global_chroma"]),
+    picker("shadows_hue", &["shadows_hue", "shadows_chroma"]),
+    picker("mid_tones_hue", &["mid_tones_hue", "mid_tones_chroma"]),
+    picker("highlights_hue", &["highlights_hue", "highlights_chroma"]),
+    picker("white_point", &["white_point"]),
+    picker("contrast_pivot", &["contrast_pivot"]),
 ];
 
 /// darktable's `ANGLE_SHIFT`: Filmlight Yrg puts red at 330°, so its GUI shows a hue 30°
@@ -305,7 +303,7 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
 /// A wheel's hue picker's cursor (decision 104; `docs/cursors.md`), named for its picker
 /// and placed `order` in Pick: the picker's second door, which turns it on as its quad
 /// does. No key, as darktable's pickers have none. The four share one icon; the
-/// fulcrums' pickers, advanced ones on the Masks tab, get no cursor.
+/// white point's and the contrast pivot's, on the Zones tab, get no cursor.
 const fn hue_cursor(picker: &'static str, order: u16) -> ToolCursor {
     ToolCursor {
         cursor: CursorDef {
@@ -327,7 +325,7 @@ static CURSORS: [ToolCursor; 4] = [
     hue_cursor("global_hue", 400),
     hue_cursor("shadows_hue", 500),
     hue_cursor("highlights_hue", 600),
-    hue_cursor("midtones_hue", 700),
+    hue_cursor("mid_tones_hue", 700),
 ];
 
 /// A wheel's chroma, on darktable's track of its hue's chroma, over its soft range.
@@ -337,113 +335,131 @@ const fn chroma_row(control: &'static str, (min, max): (f32, f32)) -> Row {
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "colorbalancergb",
+        id: "colour_balance",
         tabs: &[
+            // What most edits need: the photo's colour as a whole, the per-tone rows and
+            // the rarer controls behind two collapsible groups (decision 138).
             Tab {
                 id: Some("master"),
                 rows: &[
-                    Row::slider("hue_angle"),
                     Row::soft_slider("vibrance", -50.0, 50.0),
-                    Row::soft_slider("contrast", -50.0, 50.0),
+                    Row::soft_slider("chroma", -50.0, 50.0),
+                    Row::slider("saturation"),
+                    Row::slider("brightness"),
                     Row::Group(Group {
-                        id: "linear_chroma_grading",
-                        kind: GroupKind::Plain,
+                        id: "by_tone",
+                        kind: GroupKind::Collapsible,
                         rows: &[
-                            Row::soft_slider("chroma_global", -50.0, 50.0),
-                            Row::slider("chroma_shadows"),
-                            Row::slider("chroma_midtones"),
-                            Row::slider("chroma_highlights"),
+                            Row::Group(Group {
+                                id: "chroma",
+                                kind: GroupKind::Plain,
+                                rows: &[
+                                    Row::slider("chroma_shadows"),
+                                    Row::slider("chroma_mid_tones"),
+                                    Row::slider("chroma_highlights"),
+                                ],
+                            }),
+                            Row::Group(Group {
+                                id: "saturation",
+                                kind: GroupKind::Plain,
+                                rows: &[
+                                    Row::slider("saturation_shadows"),
+                                    Row::slider("saturation_mid_tones"),
+                                    Row::slider("saturation_highlights"),
+                                ],
+                            }),
+                            Row::Group(Group {
+                                id: "brightness",
+                                kind: GroupKind::Plain,
+                                rows: &[
+                                    Row::slider("brightness_shadows"),
+                                    Row::slider("brightness_mid_tones"),
+                                    Row::slider("brightness_highlights"),
+                                ],
+                            }),
                         ],
                     }),
                     Row::Group(Group {
-                        id: "perceptual_saturation_grading",
-                        kind: GroupKind::Plain,
+                        id: "hue_shift_and_contrast",
+                        kind: GroupKind::Collapsible,
                         rows: &[
-                            Row::slider("saturation_global"),
-                            Row::slider("saturation_shadows"),
-                            Row::slider("saturation_midtones"),
-                            Row::slider("saturation_highlights"),
-                        ],
-                    }),
-                    Row::Group(Group {
-                        id: "perceptual_brilliance_grading",
-                        kind: GroupKind::Plain,
-                        rows: &[
-                            Row::slider("brilliance_global"),
-                            Row::slider("brilliance_shadows"),
-                            Row::slider("brilliance_midtones"),
-                            Row::slider("brilliance_highlights"),
+                            Row::slider("hue_shift"),
+                            Row::soft_slider("contrast", -50.0, 50.0),
                         ],
                     }),
                 ],
             },
+            // The four wheels as plain groups of sliders, in tone order; the wheels
+            // themselves are a later step (decision 138).
             Tab {
-                id: Some("four_ways"),
+                id: Some("colour_grading"),
                 rows: &[
                     Row::Group(Group {
-                        id: "global_offset",
+                        id: "global",
                         kind: GroupKind::Plain,
                         rows: &[
-                            luminance_row("global_y", (-5.0, 5.0)),
-                            hue_row("global_h", "global_hue"),
-                            chroma_row("global_c", (0.0, 1.0)),
+                            luminance_row("global_luminance", (-5.0, 5.0)),
+                            hue_row("global_hue"),
+                            chroma_row("global_chroma", (0.0, 1.0)),
                         ],
                     }),
                     Row::Group(Group {
-                        id: "shadows_lift",
+                        id: "shadows",
                         kind: GroupKind::Plain,
                         rows: &[
                             // darktable sets the shadows' soft range to the whole range.
-                            luminance_row("shadows_y", (-100.0, 100.0)),
-                            hue_row("shadows_h", "shadows_hue"),
-                            chroma_row("shadows_c", (0.0, 50.0)),
+                            luminance_row("shadows_luminance", (-100.0, 100.0)),
+                            hue_row("shadows_hue"),
+                            chroma_row("shadows_chroma", (0.0, 50.0)),
                         ],
                     }),
                     Row::Group(Group {
-                        id: "highlights_gain",
+                        id: "mid_tones",
                         kind: GroupKind::Plain,
                         rows: &[
-                            luminance_row("highlights_y", (-50.0, 50.0)),
-                            hue_row("highlights_h", "highlights_hue"),
-                            chroma_row("highlights_c", (0.0, 20.0)),
+                            luminance_row("mid_tones_luminance", (-25.0, 25.0)),
+                            hue_row("mid_tones_hue"),
+                            chroma_row("mid_tones_chroma", (0.0, 10.0)),
                         ],
                     }),
                     Row::Group(Group {
-                        id: "power",
+                        id: "highlights",
                         kind: GroupKind::Plain,
                         rows: &[
-                            luminance_row("midtones_y", (-25.0, 25.0)),
-                            hue_row("midtones_h", "midtones_hue"),
-                            chroma_row("midtones_c", (0.0, 10.0)),
+                            luminance_row("highlights_luminance", (-50.0, 50.0)),
+                            hue_row("highlights_hue"),
+                            chroma_row("highlights_chroma", (0.0, 20.0)),
                         ],
                     }),
                 ],
             },
+            // Which tones each range covers, an occasional set-up: the tool works at its
+            // defaults.
             Tab {
-                id: Some("masks"),
+                id: Some("zones"),
                 rows: &[
                     Row::Choice {
                         control: FORMULA,
                         style: ChoiceStyle::List,
                         end: &[],
                     },
-                    // darktable's graph of the three ranges comes first, once a widget
-                    // draws it.
                     Row::Group(Group {
-                        id: "luminance_ranges",
+                        id: "tonal_ranges",
                         kind: GroupKind::Plain,
+                        // darktable's graph of the three ranges comes first, once a widget
+                        // draws it.
                         rows: &[
-                            Row::slider("shadows_weight"),
-                            Row::slider("mask_grey_fulcrum"),
-                            Row::slider("highlights_weight"),
+                            Row::slider("shadows_fall_off"),
+                            Row::slider("mid_tones_centre"),
+                            Row::slider("highlights_fall_off"),
                         ],
                     }),
                     Row::Group(Group {
-                        id: "threshold",
+                        id: "white_and_pivot",
                         kind: GroupKind::Plain,
                         rows: &[
-                            fulcrum_row("white_fulcrum", (-2.0, 2.0)),
-                            fulcrum_row("grey_fulcrum", (10.0, 50.0)),
+                            picker_row("white_point", (-2.0, 2.0)),
+                            picker_row("contrast_pivot", (10.0, 50.0)),
                         ],
                     }),
                 ],
@@ -501,7 +517,7 @@ const fn owns() -> [Owned; 33] {
     owns
 }
 
-impl ProcessingTool for ColourBalanceRgb {
+impl ProcessingTool for ColourBalance {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
     }
@@ -549,9 +565,9 @@ impl ProcessingTool for ColourBalanceRgb {
     /// - **a hue picker** writes its wheel's hue, the area's opposite, or its own with Ctrl
     ///   (Cmd on the Mac) held, from −150° to 390° as darktable's, which the session wraps
     ///   onto 0° to 360°, the same angle; and its chroma, the mean's c times its Y;
-    /// - **White fulcrum** `log2` of the maximum's Y, in EV, not finite for a black maximum,
+    /// - **White point** `log2` of the maximum's Y, in EV, not finite for a black maximum,
     ///   which the session leaves out;
-    /// - **Contrast grey fulcrum** the mean's Y.
+    /// - **Contrast pivot** the mean's Y.
     ///
     /// darktable bounds none of them: the session holds them to their controls' ranges.
     /// darktable's `gui_changed` after it repaints the chroma tracks alone, so nothing more
@@ -571,11 +587,11 @@ impl ProcessingTool for ColourBalanceRgb {
         let mean = ych_of(reading.input.mean);
         let mut writes = Controls::new();
         match declared.writes {
-            ["white_fulcrum"] => {
+            ["white_point"] => {
                 let max = ych_of(reading.input.max);
-                writes.set("white_fulcrum", shown("white_fulcrum", max[0].log2()));
+                writes.set("white_point", shown("white_point", max[0].log2()));
             }
-            ["grey_fulcrum"] => writes.set("grey_fulcrum", shown("grey_fulcrum", mean[0])),
+            ["contrast_pivot"] => writes.set("contrast_pivot", shown("contrast_pivot", mean[0])),
             [hue, chroma] => {
                 writes.set(hue, shown(hue, picked_hue(mean, keys.command)));
                 writes.set(chroma, shown(chroma, mean[1] * mean[0]));

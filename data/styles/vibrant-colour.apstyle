@@ -10,10 +10,10 @@
     <rdf:Seq>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="colorbalancergb"
+        apertrust:tool="colour_balance"
         apertrust:toolVersion="2"
         apertrust:enabled="true"
-        control:saturation_global="20"
+        control:saturation="20"
         control:saturation_shadows="50"
         control:saturation_highlights="-25"/>
      </rdf:li>

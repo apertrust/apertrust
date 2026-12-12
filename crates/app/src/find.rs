@@ -228,8 +228,8 @@ mod tests {
     fn each_language_finds_a_tool_by_its_name_english_darktable_s_and_an_alias() {
         // British English: the name's start, a word of it, darktable's name, an alias.
         assert_eq!(found(Locale::EnGb, "expo")[0], "exposure");
-        assert!(found(Locale::EnGb, "balance").contains(&"colorbalancergb"));
-        assert_eq!(found(Locale::EnGb, "color balance"), ["colorbalancergb"]);
+        assert!(found(Locale::EnGb, "balance").contains(&"colour_balance"));
+        assert_eq!(found(Locale::EnGb, "color balance"), ["colour_balance"]);
         assert_eq!(found(Locale::EnGb, "dehaze"), ["hazeremoval"]);
         assert_eq!(found(Locale::EnGb, "rotation"), ["ashift", "flip"]);
         // American English: its own spelling, and British English's.
@@ -260,14 +260,14 @@ mod tests {
     #[test]
     fn the_best_come_first() {
         let colour = found(Locale::EnGb, "colour");
-        // Colour calibration, Colour equalizer and Colour balance RGB start with it, in
+        // Colour calibration, Colour equalizer and Colour balance start with it, in
         // pipeline order; Input and Output colour profile have a word starting with it.
         assert_eq!(
             colour,
             [
                 "colour_calibration",
                 "colorequal",
-                "colorbalancergb",
+                "colour_balance",
                 "colorin",
                 "colorout"
             ]

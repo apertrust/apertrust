@@ -21,7 +21,7 @@
 //! controls by the tool's own tables, so a test holds every built-in style to its preset
 //! control by control.
 
-use apertrust_tools::processing::{agx, colour_balance_rgb};
+use apertrust_tools::processing::{agx, colour_balance};
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
 
 /// A parameter's value as darktable's preset sets it.
@@ -66,13 +66,13 @@ fn monochrome(id: &'static str, grey: [f32; 3]) -> Preset {
     }
 }
 
-/// Colour balance RGB's basic colourfulness: darktable UCS, its saturation graded
+/// Colour balance's basic colourfulness: darktable UCS, its saturation graded
 /// (`colorbalancergb.c`, `init_presets`).
 fn colourfulness(id: &'static str, [global, shadows, highlights]: [f32; 3]) -> Preset {
     use Dt::Number;
     Preset {
         id,
-        tool: "colorbalancergb",
+        tool: "colour_balance",
         params: vec![
             ("saturation_global", Number(global)),
             ("saturation_shadows", Number(shadows)),
@@ -181,8 +181,8 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .map(|(control, _)| *control);
             (mixer.unwrap_or(param), 1.0)
         }
-        "colorbalancergb" => {
-            let found = (colour_balance_rgb::PARAMETERS.iter())
+        "colour_balance" => {
+            let found = (colour_balance::PARAMETERS.iter())
                 .find(|p| p.param == param)
                 .expect("a parameter");
             (found.control, found.scale)

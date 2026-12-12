@@ -1,7 +1,7 @@
 # The tools' words in American English (docs/gui.md, Tool panels from definitions): an
 # overlay of en-GB/tools.ftl, not a copy. It holds only the messages whose words American
 # English spells differently, with en-GB's variables, among them darktable's module names,
-# which are American upstream (Color balance RGB); every other message is en-GB's.
+# which are American upstream (Color calibration); every other message is en-GB's.
 
 ## Highlight reconstruction
 
@@ -145,31 +145,36 @@ tool-colour_calibration-setting-patch_scale-promise = How much of each patch is 
 
 tool-tone_equalizer-control-zone_steps-promise = 0 turns the steps off. Higher values posterize the zones into steps, helping the filter produce piecewise smooth areas with high Follow edges values (darktable: mask quantization).
 
-## Color balance RGB
+## Color balance (docs/tools/colour-balance.md)
 
-tool-colorbalancergb-title = Color balance RGB
-    .search = color balance rgb|offset power slope|cdl|color grading|contrast|chroma_highlights|hue|vibrance|saturation
-tool-colorbalancergb-control-vibrance-promise = Increases colorfulness mostly on low-chroma colors.
-tool-colorbalancergb-control-chroma_global-promise = Increases colorfulness at the same luminance, globally.
-tool-colorbalancergb-control-chroma_shadows-promise = Increases colorfulness at the same luminance, mostly in the shadows.
-tool-colorbalancergb-control-chroma_midtones-promise = Increases colorfulness at the same luminance, mostly in the mid-tones.
-tool-colorbalancergb-control-chroma_highlights-promise = Increases colorfulness at the same luminance, mostly in the highlights.
-tool-colorbalancergb-control-global_h-promise = Hue of the global color offset.
-tool-colorbalancergb-control-global_c-promise = Chroma of the global color offset.
-tool-colorbalancergb-control-shadows_h-promise = Hue of the color gain in the shadows.
-tool-colorbalancergb-control-shadows_c-promise = Chroma of the color gain in the shadows.
-tool-colorbalancergb-control-highlights_h-promise = Hue of the color gain in the highlights.
-tool-colorbalancergb-control-highlights_c-promise = Chroma of the color gain in the highlights.
-tool-colorbalancergb-control-midtones_h-promise = Hue of the color exponent in the mid-tones.
-tool-colorbalancergb-control-midtones_c-promise = Chroma of the color exponent in the mid-tones.
-tool-colorbalancergb-control-saturation_formula-promise = Chooses the uniform color space saturation is computed in.
-tool-colorbalancergb-control-mask_grey_fulcrum-label = Mask middle-gray fulcrum
-tool-colorbalancergb-control-mask_grey_fulcrum-full = Mask middle-gray fulcrum
-tool-colorbalancergb-control-mask_grey_fulcrum-promise = Position of the middle-gray reference for masking.
-tool-colorbalancergb-control-white_fulcrum-promise = Peak white luminance used to normalize the power function.
-tool-colorbalancergb-control-grey_fulcrum-label = Contrast gray fulcrum
-tool-colorbalancergb-control-grey_fulcrum-full = Contrast gray fulcrum
-tool-colorbalancergb-control-grey_fulcrum-promise = Peak gray luminance used to normalize the power function: the gray Contrast keeps.
+tool-colour_balance-title = Color balance
+    .search = color balance rgb|offset power slope|cdl|color grading|contrast|hue|vibrance|saturation
+tool-colour_balance-description = Color grading: shifts the color of the shadows, mid-tones and highlights separately, each picked out by its zone. Reach for it to give a photo its color mood.
+tool-colour_balance-tab-colour_grading = Color grading
+tool-colour_balance-control-vibrance-promise = Increases colorfulness mostly on low-chroma colors (darktable: global vibrance).
+tool-colour_balance-control-chroma-promise = Increases colorfulness at the same luminance, across the whole photo (darktable: global chroma).
+tool-colour_balance-control-brightness-promise = Brighter or darker, each color keeping its saturation (darktable: global brilliance).
+tool-colour_balance-control-chroma_shadows-promise = Increases colorfulness at the same luminance, mostly in the shadows (darktable: shadows of linear chroma grading).
+tool-colour_balance-control-chroma_mid_tones-promise = Increases colorfulness at the same luminance, mostly in the mid-tones (darktable: mid-tones of linear chroma grading).
+tool-colour_balance-control-chroma_highlights-promise = Increases colorfulness at the same luminance, mostly in the highlights (darktable: highlights of linear chroma grading).
+tool-colour_balance-control-global_hue-promise = Hue of the color added to every tone (darktable: global offset hue).
+tool-colour_balance-control-global_chroma-promise = How strongly that color is added to every tone (darktable: global offset chroma).
+tool-colour_balance-control-shadows_hue-promise = Hue of the color added to the shadows (darktable: shadows lift hue).
+tool-colour_balance-control-shadows_chroma-promise = How strongly that color is added to the shadows (darktable: shadows lift chroma).
+tool-colour_balance-control-mid_tones_hue-promise = Hue of the color added to the mid-tones (darktable: power hue).
+tool-colour_balance-control-mid_tones_chroma-promise = How strongly that color is added to the mid-tones (darktable: power chroma).
+tool-colour_balance-control-highlights_hue-promise = Hue of the color added to the highlights (darktable: highlights gain hue).
+tool-colour_balance-control-highlights_chroma-promise = How strongly that color is added to the highlights (darktable: highlights gain chroma).
+tool-colour_balance-control-saturation_formula-promise = Chooses the color space saturation is measured in (darktable: saturation formula; UCS 22 is darktable UCS (2022)).
+tool-colour_balance-control-mid_tones_centre-label = Mid-tones center
+tool-colour_balance-control-mid_tones_centre-full = Mid-tones center
+tool-colour_balance-control-contrast_pivot-promise = The gray that Contrast leaves unchanged, as a percentage of white (darktable: contrast gray fulcrum).
+tool-colour_balance-picker-global_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-shadows_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-mid_tones_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-highlights_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
+tool-colour_balance-picker-white_point-promise = Pick color from the photo
+tool-colour_balance-picker-contrast_pivot-promise = Pick color from the photo
 
 ## Color equalizer
 
@@ -199,13 +204,6 @@ tool-vignette-control-center_y-full = Vertical center
 tool-vignette-control-center_y-promise = Vertical offset of center of the effect.
 
 # Pickers' words that American English spells differently.
-tool-colorbalancergb-picker-global_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-shadows_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-highlights_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-midtones_hue-promise = Picks the color opposite the selected area's. Ctrl-click, Cmd-click on the Mac, picks the area's own.
-tool-colorbalancergb-picker-white_fulcrum-promise = Pick color from the photo
-tool-colorbalancergb-picker-grey_fulcrum-full = Contrast gray fulcrum: pick from the photo
-tool-colorbalancergb-picker-grey_fulcrum-promise = Pick color from the photo
 tool-agx-picker-pivot-promise = Sets the pivot relative to mid-gray from the average luminance of the selected area.
 tool-agx-picker-pivot_output-promise = Sets the pivot relative to mid-gray from the average luminance of the selected area, and adjusts the output by the default mid-gray to mid-gray mapping.
 
@@ -219,7 +217,6 @@ tool-colorout-description = Converts the finished picture into the colors of the
 tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color calibration follows it unless you set the light there.
 tool-exposure-description = Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colors. Usually the first tool to reach for.
 tool-colour_calibration-description = Sets the color of the light, mixes the color channels, or turns the photo black and white as film would. Reach for it to remove a color cast.
-tool-colorbalancergb-description = Color grading: shifts the color of the shadows, mid-tones and highlights separately, each picked out by a soft mask. Reach for it to give a photo its color mood.
 tool-hazeremoval-description = Removes haze and fog, bringing back contrast and color in distant parts of the scene. Reach for it on landscapes that look washed out.
 tool-primaries-description = Moves the red, green and blue primaries, shifting every color made of them. Reach for it for broad, smooth color grading.
 tool-vignette-description = Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the center.

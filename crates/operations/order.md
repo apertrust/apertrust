@@ -20,7 +20,7 @@ Every built operation's slot, in pipeline order: the stage it reads and its numb
 | channelmixerrgb (colour calibration) | working space 28.5 | yes | 28.5, first of its group | Colour calibration, its Adaptation and Mixer tabs included (decision 27) |
 | primaries | working space 28.9 | no, as in darktable | 28.5, last of its group | RGB primaries |
 | colorequal | working space 41.2 | no | 41.2, after colorbalance, before color balance rgb | Colour equalizer |
-| colorbalancergb | working space 41.5 | no, as in darktable (decision 32) | 41.5 | Colour balance RGB |
+| colorbalancergb | working space 41.5 | no, as in darktable (decision 32) | 41.5 | Colour balance |
 | rgbcurve | working space 42 | no | 42.0, before rgb levels and the tone mappers | RGB curve, one instance |
 | rgblevels | working space 43 | no | 43.0, after rgb curve, before the tone mappers | RGB levels |
 | tones | working space 44.5 | no | none: Apertrust's own (decision 131), after rgb levels (43) and before sigmoid (45.3) | Tones (decision 131) |

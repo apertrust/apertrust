@@ -87,7 +87,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 
 #[test]
 fn it_owns_every_parameter_of_the_exposure_operation_and_no_other() {
-    // Contrast and its pivot left for Colour balance RGB (decision 2).
+    // Contrast and its pivot left for Colour balance (decision 2).
     for control in ["contrast", "pivot"] {
         assert!(
             Exposure.definition().control(control).is_none(),

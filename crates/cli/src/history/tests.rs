@@ -90,12 +90,12 @@ impl Photo {
     }
 
     /// The photo after three changes by `edit`: Exposure, which gives it its default steps
-    /// first, Colour balance RGB and AgX as one, noted, and Exposure again; 13 steps, the
+    /// first, Colour balance and AgX as one, noted, and Exposure again; 13 steps, the
     /// end after the last.
     fn edited(name: &str) -> Photo {
         let photo = Photo::new(name);
         photo.edit(&["exposure.exposure=1"], None);
-        let both = ["colorbalancergb.contrast=20", "agx.curve_pivot_x=-1"];
+        let both = ["colour_balance.contrast=20", "agx.curve_pivot_x=-1"];
         photo.edit(&both, Some("Warmer look"));
         photo.edit(&["exposure.exposure=0.5"], None);
         photo
@@ -396,7 +396,7 @@ fn each_move_writes_what_the_engine_s_log_functions_make() {
     let photo = Photo::edited("moves");
     let expect: [(Move, Expected); 10] = [
         (Move::Undo, |log| log.undo_end().map(|end| at(log, end))),
-        // Over the batch whole, Colour balance RGB and AgX.
+        // Over the batch whole, Colour balance and AgX.
         (Move::Undo, |log| log.undo_end().map(|end| at(log, end))),
         (Move::Redo, |log| log.redo_end().map(|end| at(log, end))),
         (Move::GoTo(11), |log| Some(at(log, 11))),
@@ -507,7 +507,7 @@ fn refused_moves_leave_the_file_as_it_is() {
     let fresh = &log.steps()[defaults.len()..];
     assert_eq!(
         tools_of(&Log::from_steps(fresh.to_vec(), 0)),
-        ["agx", "colorbalancergb", "exposure"]
+        ["agx", "colour_balance", "exposure"]
     );
     assert!(fresh.iter().all(|step| step.note == Some(Note::discard())));
     assert!(fresh[0].batch.is_some() && fresh.iter().all(|s| s.batch == fresh[0].batch));
@@ -686,7 +686,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
             StepSource::Assistant,
             2,
             vec![tool(
-                "colorbalancergb",
+                "colour_balance",
                 &[("contrast", Some((0.0, 0.2))), ("saturation", None)],
             )],
         ),
@@ -725,18 +725,18 @@ fn the_listing_says_what_each_step_changed_newest_first() {
     assert_eq!(
         listing("IMG.ARW", &steps, 8),
         "IMG.ARW: 9 steps, the end at step 8; times in UTC
-    9  Reset                         2026-11-14 10:05
+    9  Reset                        2026-11-14 10:05
        1 undone: the next edit drops it
->   8  white_balance · auto          2026-11-14 10:04
-    7  sigmoid contrast              no date
+>   8  white_balance · auto         2026-11-14 10:04
+    7  sigmoid contrast             no date
   5–6  2 steps · assistant · \"Warmer look\"
-    6    agx curve_pivot_x ↓         2026-11-14 10:02
-    5    colorbalancergb 2 controls  2026-11-14 10:02
-    4  exposure ↑                    2026-11-14 10:01
+    6    agx curve_pivot_x ↓        2026-11-14 10:02
+    5    colour_balance 2 controls  2026-11-14 10:02
+    4  exposure ↑                   2026-11-14 10:01
   1–3  defaults: 3 tools every photo runs
-    3    exposure                    2026-11-14 10:00
-    2    demosaic                    2026-11-14 10:00
-    1    rawprepare                  2026-11-14 10:00
+    3    exposure                   2026-11-14 10:00
+    2    demosaic                   2026-11-14 10:00
+    1    rawprepare                 2026-11-14 10:00
     0  Original
 "
     );
@@ -746,7 +746,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
     let listed = listing("IMG.ARW", &steps, 2);
     assert!(
         listed.contains(
-            "  1–3  defaults: 3 tools every photo runs\n    3    exposure                    \
+            "  1–3  defaults: 3 tools every photo runs\n    3    exposure                   \
              2026-11-14 10:00\n         7 undone: the next edit drops 6 and keeps 1 below it, \
              of tools on by default\n>   2    demosaic"
         ),

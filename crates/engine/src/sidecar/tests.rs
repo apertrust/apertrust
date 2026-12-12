@@ -642,7 +642,7 @@ fn a_tool_entry_becomes_its_values_migrated_or_is_parked() {
 
 /// An edit Exposure's version 1 saved, with the Contrast and Pivot it once had: its
 /// Exposure, in exact stops, is left out with a warning, its mark with it, and so are
-/// Contrast and Pivot, a warning each, and the rest reads. Colour balance RGB's
+/// Contrast and Pivot, a warning each, and the rest reads. Colour balance's
 /// Contrast is not set from them (decision 2: no released edit holds them).
 #[test]
 fn exposure_s_version_1_exposure_contrast_and_pivot_are_left_out_and_the_rest_reads() {
