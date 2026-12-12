@@ -17,7 +17,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 
 ## Decision
 
-**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration is built, the rest planned with #1474.
+**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU and the session's places and readings are built, the rest planned with #1474.
 
 ### The declaration
 
@@ -53,7 +53,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - **Readback:** the readouts' staging pair, never waited for.
   - **A lowered render** (decision 132) counts nothing, as for every readout.
 - **A place is kept in the original image's coordinates,** the pickers' `Place` (decision 79): mapped back from the photo through every geometry's `backward`, and forward through those before the operation into its input. So a fixed place stays on the same part of the scene as the photo is rotated or cropped. The pointer is mapped through every geometry, where darktable's `_get_point` maps only those after crop.
-- **The budget:** a reading within 16 ms of its command after the downscale, the moved picker area's budget. The pickers' moved area at Exposure's input, reading the edit cache, took 1.4 to 1.7 ms median on the M4 with the 7R V at 2400×1600 ([pickers.md](../pickers.md#cost)). `mask_at`'s moved place, the pipeline's sample-only render from the edit cache with darktable's defaults (EIGF), took 1.9 to 2.3 ms median to the GPU done and 2.3 to 2.7 ms to its counts read back, on the M4 at 2400×1600; through the session, and on lavapipe, it is to be measured with the session's call.
+- **The budget:** a reading within 16 ms of its command after the downscale, the moved picker area's budget. The pickers' moved area at Exposure's input, reading the edit cache, took 1.4 to 1.7 ms median on the M4 with the 7R V at 2400×1600 ([pickers.md](../pickers.md#cost)). `mask_at`'s moved place, the pipeline's sample-only render from the edit cache with darktable's defaults (EIGF), took 1.9 to 2.3 ms median to the GPU done and 2.3 to 2.7 ms to its counts read back, on the M4 at 2400×1600. Through the session, a pointer's move with the 7R V at 2400×1600 on the M4 took 3.2 to 4.7 ms median from its `Pointer` command to the fact with its reading, in three runs of 50 moves after 10. On lavapipe it is still to be measured.
 - **While the tool is off** its operation is not planned, so there is no reading: the readings are `None`, darktable's "? EV". Planning the operation for the reading alone would break [0032](0032-tools-off-until-first-touched.md)'s rule that an off tool leaves the photo untouched.
 
 ### The session
@@ -61,22 +61,24 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 - **Places through the pickers' commands,** accepted for a reading Adjust photo mode:
   - `PhotoModeCommand::Point { at, .. }` fixes a point;
   - `Area { from, to, .. }` fixes an area;
-  - `PhotoModeCommand::Pointer { at: Option<[f32; 2]> }`, new, is the pointer over the photo. `None` means the pointer has left the photo or the Viewer.
+  - `PhotoModeCommand::Pointer { at: Option<[f32; 2]> }`, new, is the pointer over the photo. `None` means the pointer has left the photo or the Viewer. It is refused, `NoGesture`, with no reading mode on.
   - The places are view state: no step, nothing written. `Point` and `Area` stay refused, `NotPick`, while an Adjust photo mode that reads nothing is on.
   - `Switch` and `Reset` stay refused, `NotPick`, for every Adjust photo mode. `Once` naming one is refused too.
-- **The fixed place lasts** until another click or drag replaces it, the mode turns off, or another photo opens, since it names a tone of this photo; a picker's place, by contrast, is kept for the session. The mode itself stays on across photos ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)).
-- **The readout is the session's own ask** while the mode is on, beside a client's `Readouts`. Its reading goes into the fact, never `Event::Readout`.
+- **The fixed place lasts** until another click or drag replaces it, the mode turns off, or another photo opens, since it names a tone of this photo; a picker's place, by contrast, is kept for the session. The pointer's goes with it, until the next `Pointer`. The mode itself stays on across photos ([0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)).
+- **The readout is the session's own ask** while the mode is on, beside a client's `Readouts`. Its reading goes into the fact, never `Event::Readout`. A place's stats are shown only while its newest reading was counted at that place and the operation is planned. Counts another sample-only render made, as a tool picker's without its output, are read back in the same turn.
 - **The fact:** `PhotoModeOn` gains `reading: Option<ModeReading>` for a reading mode:
 
   ```rust
   pub struct ModeReading {
-      /// As `Frame::through` counts them.
+      /// As `Frame::through` counts them: the commands applied when the newest reading
+      /// that arrived was counted, 0 before the first.
       pub through: u64,
       /// The pointer's place while it is over the photo.
       pub pointer: Option<PlaceReading>,
       /// The place a click or a drag fixed.
       pub fixed: Option<PlaceReading>,
       /// The tool's readouts that show the reading (`ReadoutDef::mode`), of the place shown.
+      /// Planned with the line's readouts.
       pub readouts: Vec<ReadoutState>,
   }
   pub struct PlaceReading {
@@ -88,7 +90,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   ```
 
   - **The place shown** is `ModeReading::shown()`, one function for the session and the app: the pointer's while it is over the photo, else the fixed one's, else none, the issue's dash.
-  - **When the fact goes out:** as a reading arrives, as a place moves, and after each change of the tool, since Change follows the bands.
+  - **When the fact goes out:** as a reading arrives and as a place moves; planned with the line's readouts, after each change of the tool too, since Change follows the bands.
 
 ### Scroll and keys
 
@@ -157,6 +159,8 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 - **A scroll at a place not yet read dropped,** darktable's way: a scroll in the same frame as the move that reached the place would be lost, and that is common at 60 frames a second.
 - **Its cursor in Geometry,** with every other Adjust photo mode's, or a group of its own: it reads the photo under the pointer as a picker does, so it sits with the pickers.
 - **`reads` naming one of the tool's `ProcessingDefinition::readouts`:** a compute waits for a reading of every one of those, and a reading at places comes only while the mode is on.
+- **A fixed place kept across photos:** a place is the photo's, in its own coordinates; on another photo it marks nothing in particular. The mode stays on, its fixed place dropped with the photo.
+- **↑ ↓ on a range raising it flat,** every zone in it by the same amount: a range is read by its mean, and one bump at the mean is what the scroll does there.
 - **The tool planned for reading while off:** the mask would need the operation's passes in the frame, against [0032](0032-tools-off-until-first-touched.md).
 
 ## Consequences
@@ -179,8 +183,3 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - In the app: the marks' snapshots, the scroll going to the mode and Ctrl+scroll zooming, and ↑ ↓ on the focused mark.
 - **Planned with #1474**, one commit each, in [tools/tone-equalizer.md](../tools/tone-equalizer.md#adjust-on-the-photo)'s order.
 - **The cursor's group:** Pick, beside the pickers, for a mode that reads ([The declaration](#the-declaration)).
-- **Put to the maintainer:**
-  - whether a fixed place outlives its photo;
-  - whether ↑ ↓ on a range bump its mean or raise it flat.
-
-  Until they are answered, a fixed place is cleared with its photo, and ↑ ↓ on a range bump its mean.

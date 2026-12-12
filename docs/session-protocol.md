@@ -102,8 +102,8 @@ The app sends commands from its frame and drains in `App::logic`, its `wake` `eg
 | `Hide { tool, hidden }` | For H's planned peek, view only; no client sends it yet, the History tab's rocker sending `Enable`: the live frame shows the tool as if it were reset, off where switched, its operations out of the plan as an off tool's, and at its defaults where every photo runs it, its operation kept, until `hidden` is false, the photo closes or another opens; view state, no step, nothing written, no export, still or thumbnail changed, taken on a photo opening or open for viewing only; answered by `Values`, `ToolState::hidden`, and a `Frame` where it changed; while a tool is hidden, a tool's picker on measures and applies nothing, its reading, and the answer that reading owes a command, waiting until all are shown, `PhotoMode(Settings)` answered at once, its settings kept and nothing applied, and `PhotoMode(On)` for a tool's picker refused at once, `Hidden`; a tool the session lacks refused, `UnknownTool` (decision 78; [history.md](history.md#commands)) | no | `Person` |
 | `ShowView(Option<ViewRef { tool, view }>)` | Decision 107: a tool's view on the photo in place of the render, the View end item's, or with `None` none, one across the edit ([Views](#views)); view state, no step, nothing written, no export, still or thumbnail changed; answered by `Values`, `ToolState::view`, and a `Frame` where it changed; with no photo open, nothing. Refused for a tool the session lacks (`UnknownTool`), a view the tool does not declare (`UnknownView`), and one of a tool that is off or hidden (`ViewOff`) | no | `Person` |
 | `PhotoMode(PhotoModeCommand::On { mode, area, keys, settings, channel })` | Turns a photo mode on, the one on before it off, whatever their kinds (decision 124; [Photo modes](#photo-modes)), sent in `Event::PhotoMode`. **A picker** (Pick) starts at its last point or area this session, else darktable's default, the photo's centre or 2 % to 98 % of it; answered by `Event::Picker` once it is measured. The Colour picker's, `PhotoModeRef::ColourPicker`, works on a photo open for viewing only. A tool's, `PhotoModeRef::Tool { tool, mode }`, turns its tool on, a change of the edit, makes its operation the edited instance and has its first reading applied through the tool's pick as a completed change; `settings` are the settings its pickers read, `channel` the channel tab the tool shows; refused on a photo open for viewing only, `ViewOnly`, while `Hide` hides a tool from the view, `Hidden` (decision 78), for a setting none of its pickers reads, `UnknownSetting`, for a picker its tool says cannot start with the settings sent, `NotReady`, as Exposure's toward a reference with none set (`ProcessingTool::picker_ready`, decision 88), and before the photo is live, `NotLive` (decision 79; [pickers.md](pickers.md#commands)). **An Adjust photo mode** (`PhotoModeRef::Tool` naming one of the tool's `adjust`) is taken with or without a photo, on one open for viewing only too, and kept across photos; while it is on the live frame's plans alone give its operation `ImageContext::photo_mode` with its view, the frame rendered again where that operation is in the shown edit, Straighten's `uncropped` showing Rotate and perspective's photo uncropped, answered by `Values` and a `Frame`; `area`, `settings` or `channel` with it refused, `NotPick`. A photo mode no tool declares is refused, `UnknownPhotoMode` | no, though a tool's picker writes the edit | `Person` |
-| `PhotoMode(Point { at, done, keys })`, `PhotoMode(Area { from, to, done, keys })` | The active picker's point, or its area from one corner to the other, in the photo's coordinates clamped to 0 to 1, which it then measures; the frame shown measured again where nothing renders, and a tool's picker at its operation by a sample-only render, the reading applied, a drag's `done: false` steps one change its release completes; refused with no picker on, `NoPicker`, with an Adjust photo mode on that reads nothing, `NotPick`, and a `Point` for an area picker or an `Area` for a point picker, `OneKind` (decision 105). With an Adjust photo mode on that reads (decision 139, planned), the place it fixes, view state, measured as below | no | `Person` |
-| `PhotoMode(Pointer { at })` | Planned (decision 139): the pointer over the photo for the Adjust photo mode on that reads, in the photo's coordinates, `None` as it leaves the photo; its place kept and measured, no step, nothing written; refused with no such mode on, `NoGesture` | no | `Person` |
+| `PhotoMode(Point { at, done, keys })`, `PhotoMode(Area { from, to, done, keys })` | The active picker's point, or its area from one corner to the other, in the photo's coordinates clamped to 0 to 1, which it then measures; the frame shown measured again where nothing renders, and a tool's picker at its operation by a sample-only render, the reading applied, a drag's `done: false` steps one change its release completes; refused with no picker on, `NoPicker`, with an Adjust photo mode on that reads nothing, `NotPick`, and a `Point` for an area picker or an `Area` for a point picker, `OneKind` (decision 105). With an Adjust photo mode on that reads (decision 139), the place it fixes, view state kept in the original image's coordinates, measured as below; refused with no photo open, `NotLive` | no | `Person` |
+| `PhotoMode(Pointer { at })` | Decision 139: the pointer over the photo for the Adjust photo mode on that reads, in the photo's coordinates clamped to 0 to 1, `None` as it leaves the photo, and none kept with no photo open; its place kept in the original image's coordinates and measured after the turn's commands, no step, nothing written, no frame; refused with no such mode on, `NoGesture` | no | `Person` |
 | `PhotoMode(Switch)`, `PhotoMode(Reset)` | For a picker with both kinds, point to area or back, each at its last place, darktable's Ctrl-click on the photo; and the kind measured back to its default; a tool's picker's reading applied as a completed change; refused with no picker on, `NoPicker`, with an Adjust photo mode on, `NotPick`, and `Switch` for a picker that takes one kind, `OneKind` (decision 105) | no | `Person` |
 | `PhotoMode(Settings { tool, settings })` | The settings `tool`'s pickers read, kept, and the tool's latest reading measured, darktable's `picked_color`, applied again as a completed change where its picker reads one of them; refused for a setting none reads, `UnknownSetting`, and a pick refused turns the tool's picker off; settings that leave the tool's picker on not ready turn it off, applying nothing (`NotReady`'s rule, decision 88) | no | `Person` |
 | `PhotoMode(Channel { channel })` | The channel tab the active picker's tool shows, kept for its next pick, applying nothing; with no picker on, nothing | no | `Person` |
@@ -166,25 +166,29 @@ pub struct PhotoModeOn {
     /// An Adjust photo mode's controls on the photo, 0 to 1 across the photo as the viewport
     /// shows it; none for a picker.
     pub marks: Vec<Mark>,
-    /// Planned (decision 139): an Adjust photo mode that reads, its places and what was read
-    /// there; none for any other.
+    /// Decision 139: an Adjust photo mode that reads, its places and what was read there;
+    /// none for any other.
     pub reading: Option<ModeReading>,
 }
 
-/// Planned (decision 139).
+/// Decision 139.
 pub struct ModeReading {
+    /// As `Frame::through` counts them: every command applied when the newest reading that
+    /// arrived was counted, 0 before the first.
     pub through: u64,
     /// The pointer's place while it is over the photo, and the place a click or a drag fixed.
     pub pointer: Option<PlaceReading>,
     pub fixed: Option<PlaceReading>,
-    /// The tool's readouts that show the reading, of the place shown: the pointer's, else
-    /// the fixed one's (`ModeReading::shown`).
+    /// Planned with the line's readouts: the tool's readouts that show the reading, of the
+    /// place shown, the pointer's, else the fixed one's (`ModeReading::shown`).
     pub readouts: Vec<ReadoutState>,
 }
 
 pub struct PlaceReading {
     pub region: Region, // as drawn, in the photo's coordinates
-    pub stats: Option<PlaceStats>, // PlaceStats { mean, min, max }, in the readout's unit
+    /// In the readout's unit, PlaceStats { mean, min, max }; none until read at this place,
+    /// while the tool is off, or where the place misses the image.
+    pub stats: Option<PlaceStats>,
 }
 
 /// One control on the photo: its shape, drawn as which kind of mark, whether a drag
@@ -205,10 +209,10 @@ pub struct MarkLabel {
 ```
 
 - **`On` and `Off`** for every kind; the Pick kind's moves, `Point`, `Area`, `Switch`, `Reset`, `Settings`, `Channel` and `Once`, as the table above has them; `Gesture` for the Adjust kind, and later the Mask kind.
-- **An Adjust photo mode that reads** (decision 139, planned): `Pointer`, `Point` and `Area` are its places, kept by the session in the original image's coordinates as a picker's region, the fixed one dropped as another photo opens; its tool's readout is measured there at its operation in the viewport, and the readings, with the readouts of the tool's line that show them and its marks, go out in the fact as they arrive; `Gesture`'s `Scroll` writes from them.
-- **`Event::PhotoMode { through, on }`** is sent as a photo mode turns on or off, whatever turned it off, and as its marks or, planned, its reading change; a client follows it for what is on. `Event::Picker` carries a picker's readings alone ([pickers.md](pickers.md#events)).
+- **An Adjust photo mode that reads** (decision 139): `Pointer`, `Point` and `Area` are its places, kept by the session in the original image's coordinates as a picker's region, mapped through the live frame's geometries into its operation's input, both dropped as another photo opens and as the mode turns off or another turns on; its tool's readout is the session's own ask, measured there at its operation in the viewport, by the render that runs it where its key changed or, where a place moved with no edit, by one sample-only render after the turn's commands, however many moves the turn held; the readings go out in the fact as they arrive, a place's reading only while it was counted at that place and its operation is planned, none while its tool is off. Planned: the readouts of the tool's line that show them and its marks in the fact, and `Gesture`'s `Scroll` writing from them.
+- **`Event::PhotoMode { through, on }`** is sent as a photo mode turns on or off, whatever turned it off, and as its marks or its reading change; a client follows it for what is on. `Event::Picker` carries a picker's readings alone ([pickers.md](pickers.md#events)).
 - **What ends one,** by kind: every kind `Off` and another `On`; a picker also as another photo opens or its tool changes by anything but its picks; an Adjust photo mode nothing else, kept across photos and with no photo open; a mask's, planned, as another photo opens or its layer is removed.
-- **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, `Gesture` with `NoGesture`, and the fact with its marks. The app follows the fact for every kind, draws an Adjust photo mode's marks and sends its gestures.
+- **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, `Gesture` with `NoGesture`, a reading mode's `Pointer`, `Point` and `Area`, and the fact with its marks and its `ModeReading`. The app follows the fact for every kind, draws an Adjust photo mode's marks and sends its gestures; it sends no `Pointer` yet.
 
 ### Views
 

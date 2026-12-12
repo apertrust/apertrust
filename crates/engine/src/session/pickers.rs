@@ -727,6 +727,7 @@ impl Engine {
             | PhotoModeCommand::Off
             | PhotoModeCommand::Settings { .. }
             | PhotoModeCommand::Channel { .. }
+            | PhotoModeCommand::Pointer { .. }
             | PhotoModeCommand::Gesture { .. } => unreachable!("handled above, or by the turn"),
         };
         let after = (active.area, places.of_kind(active.area, &geometries));
@@ -1819,7 +1820,7 @@ impl Engine {
 
     /// The maps between the open photo's coordinates and its original image's, as its
     /// edit gives them in the live frame, the tools `Hide` hides as if reset.
-    fn geometries(&self) -> Result<Geometries, SessionError> {
+    pub(super) fn geometries(&self) -> Result<Geometries, SessionError> {
         let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
         let live = open.live_image();
         let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
@@ -1829,7 +1830,7 @@ impl Engine {
 
 /// The area from one corner, `from`, to the other, `to`, in any order, each clamped to the
 /// photo.
-fn spanned(from: [f32; 2], to: [f32; 2]) -> Region {
+pub(super) fn spanned(from: [f32; 2], to: [f32; 2]) -> Region {
     let [from, to] = [from, to].map(picker::clamped);
     Region::Area([
         from[0].min(to[0]),

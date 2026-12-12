@@ -298,6 +298,7 @@ fn the_well_follows_the_photo_mode_fact() {
         mode: SPOT_PICKER,
         kind: PhotoModeKind::Pick,
         marks: Vec::new(),
+        reading: None,
     };
     let on = Some(on);
     harness.state().queue(Event::PhotoMode { through, on });

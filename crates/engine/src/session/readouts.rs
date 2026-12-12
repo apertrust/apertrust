@@ -19,14 +19,23 @@
 //! that counted them, decoded by their operation and sent as [`Event::Readout`]; a count
 //! owed with no render made by a render from the newest cache point before the operation;
 //! and their failure, which turns them off for the session, never the frame.
+//!
+//! Beside the clients' readouts, the session's own ask for a reading Adjust photo mode
+//! (decision 139): its readout at its places, the pointer's and the fixed one, kept in the
+//! original image's coordinates and mapped into the operation's input as each plan holds
+//! it ([`ModeAsk`]), counted where a place moved with no edit by a sample-only render that
+//! runs none of the operation's own passes, its readings going into the `PhotoMode` fact
+//! ([`ModeRead`]), never [`Event::Readout`].
 
-use apertrust_plugin::ReadoutValue;
+use apertrust_plugin::{ImageContext, PlaceStats, ReadoutPlace, ReadoutValue};
 use apertrust_tools::{OperationReadout, ProcessingTool};
 
-use super::{Engine, Event, ReadoutId, ReadoutReading, SessionError};
+use super::{Engine, Event, ReadoutId, ReadoutReading, SessionError, photo_mode};
 use crate::compute::ComputeError;
+use crate::edit;
 use crate::gpu::GpuContext;
-use crate::pipeline::{Asked, Pipeline};
+use crate::picker::{self, Geometries, Place};
+use crate::pipeline::{Asked, Instance, Pipeline, Plan};
 use crate::readback::Readback;
 
 /// The readouts asked for, and whether they failed, which turns them off for the session.
@@ -35,6 +44,10 @@ pub(super) struct Readouts {
     /// Every readout a client has asked for this photo, asked now or not, so one asked
     /// again whose reading is current is sent again with no count.
     readouts: Vec<Readout>,
+    /// The reading Adjust photo mode's readout, made as the first such mode turns on and
+    /// kept, so a place asked again where it was counted last shows that reading, which
+    /// the pipeline does not count again.
+    mode: Option<ModeAsk>,
     /// Whether they failed, which turns them off for the session.
     failed: bool,
     /// Whether the render under way runs without them, after one with them failed.
@@ -63,17 +76,180 @@ struct Readout {
     sent: Option<Option<ReadoutValue>>,
 }
 
-/// A count on its way back: the frame it was counted for.
+/// A count on its way back: the frame it was counted for, and for the reading photo
+/// mode's, the boxes in its operation's input it was counted at.
 struct Counted {
     through: u64,
+    boxes: [ReadoutPlace; 2],
+}
+
+/// The session's own ask for a reading Adjust photo mode's readout (decision 139), at its
+/// places, the pointer's and the fixed one, in that order.
+struct ModeAsk {
+    /// Its counts and its readback, `id` naming its tool and the readout, `asked` while a
+    /// place is given; its `sent` and `again` unused.
+    readout: Readout,
+    /// The places it was last asked at, in the original image's coordinates.
+    places: [Option<Place>; 2],
+    /// Each as a box in its operation's input, as the plan it was last asked of holds it,
+    /// [`ReadoutPlace::Missed`] where none is given, it misses the image or the operation
+    /// is not planned.
+    boxes: [ReadoutPlace; 2],
+    /// Its newest reading arrived.
+    read: Option<ModeRead>,
+}
+
+/// A reading Adjust photo mode's newest reading (decision 139): the boxes in its
+/// operation's input it was counted at, what it read at each, and every command the session had applied as it counted it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ModeRead {
+    pub(super) through: u64,
+    pub(super) boxes: [ReadoutPlace; 2],
+    pub(super) stats: [Option<PlaceStats>; 2],
+}
+
+impl Readout {
+    /// A readout asked by `id`, of `operation`'s `readout`, never counted.
+    fn new(id: ReadoutId, operation: &'static str, readout: &'static str) -> Self {
+        Self {
+            id,
+            operation,
+            readout,
+            asked: false,
+            again: false,
+            key: None,
+            counts: None,
+            readback: None,
+            sent: None,
+        }
+    }
+}
+
+/// `places`, in the original image's coordinates, as boxes in the input of `operation` as
+/// `plan`, of `instances` over `image`, holds it: each mapped forward through every
+/// geometry before the operation, then boxed as a picker's region is
+/// ([`picker::boxed`]), a point the pixel it falls in; [`ReadoutPlace::Missed`] where
+/// none is given, it misses the input, or the operation is not planned, as while its
+/// tool is off.
+fn boxes(
+    operation: &str,
+    places: [Option<Place>; 2],
+    plan: &Plan,
+    instances: &[Instance],
+    image: &ImageContext,
+) -> [ReadoutPlace; 2] {
+    let missed = [ReadoutPlace::Missed; 2];
+    let planned = (plan.operations.iter()).position(|planned| planned.id == operation);
+    let before =
+        (instances.iter()).position(|instance| instance.operation.manifest().id == operation);
+    let (Some(op), Some(before)) = (planned, before) else {
+        return missed;
+    };
+    let Ok(upstream) = Geometries::of(&instances[..before], image) else {
+        return missed;
+    };
+    let input = match op.checked_sub(1) {
+        Some(before) => plan.operations[before].output_desc,
+        None => plan.input,
+    };
+    places.map(|place| {
+        let Some(place) = place else {
+            return ReadoutPlace::Missed;
+        };
+        match (picker::boxed(place.region(&upstream), &input, image), place) {
+            (None, _) => ReadoutPlace::Missed,
+            (Some([left, top, _, _]), Place::Point(_)) => ReadoutPlace::Point([left, top]),
+            (Some(bounds), Place::Area(_)) => ReadoutPlace::Area(bounds),
+        }
+    })
 }
 
 impl Readouts {
     /// Whether a reading is on its way, so the thread looks at the GPU between commands.
     pub(super) fn reading(&self) -> bool {
         (self.readouts.iter())
+            .chain(self.mode.iter().map(|mode| &mode.readout))
             .filter_map(|readout| readout.readback.as_ref())
             .any(Readback::pending)
+    }
+
+    /// The reading Adjust photo mode on's readout, by its tool's id, its operation and the
+    /// readout, or none (decision 139): made as the first turns on, its places cleared as
+    /// one turns on or off, its last reading kept.
+    pub(super) fn set_mode(&mut self, mode: Option<(&'static str, &'static str, &'static str)>) {
+        if let Some((tool, operation, readout)) = mode
+            && (self.mode.as_ref()).is_none_or(|mode| {
+                (mode.readout.operation, mode.readout.readout) != (operation, readout)
+            })
+        {
+            let id = ReadoutId {
+                tool: tool.to_owned(),
+                readout: readout.to_owned(),
+            };
+            self.mode = Some(ModeAsk {
+                readout: Readout::new(id, operation, readout),
+                places: [None; 2],
+                boxes: [ReadoutPlace::Missed; 2],
+                read: None,
+            });
+        }
+        if let Some(mode) = &mut self.mode {
+            mode.places = [None; 2];
+            mode.boxes = [ReadoutPlace::Missed; 2];
+            mode.readout.asked = false;
+        }
+    }
+
+    /// Asks the reading photo mode's readout at `places`, the pointer's and the fixed one in
+    /// the original image's coordinates, each mapped into its operation's input as `plan`,
+    /// of `instances` over `image`, holds it ([`boxes`]); asked while a place is given.
+    pub(super) fn place_mode(
+        &mut self,
+        places: [Option<Place>; 2],
+        plan: &Plan,
+        instances: &[Instance],
+        image: &ImageContext,
+    ) {
+        let Some(mode) = &mut self.mode else {
+            return;
+        };
+        mode.places = places;
+        mode.readout.asked = places.iter().any(Option::is_some);
+        mode.boxes = boxes(mode.readout.operation, places, plan, instances, image);
+    }
+
+    /// The reading photo mode's places as boxes in its operation's input, as last asked.
+    #[cfg(test)]
+    pub(super) fn mode_boxes(&self) -> Option<[ReadoutPlace; 2]> {
+        self.mode.as_ref().map(|mode| mode.boxes)
+    }
+
+    /// Whether the reading photo mode's readout is asked of `operation`, which a
+    /// sample-only render then counts without the operation's output (decision 139).
+    fn mode_asked_of(&self, operation: &str) -> bool {
+        (self.mode.as_ref())
+            .is_some_and(|mode| mode.readout.asked && mode.readout.operation == operation)
+    }
+
+    /// The reading photo mode's newest reading of `operation`'s `readout`, where one has
+    /// arrived since the photo opened.
+    pub(super) fn mode_read(&self, operation: &str, readout: &str) -> Option<&ModeRead> {
+        let mode = self.mode.as_ref()?;
+        let ours = (mode.readout.operation, mode.readout.readout) == (operation, readout);
+        if self.failed || !ours {
+            return None;
+        }
+        mode.read.as_ref()
+    }
+
+    /// Whether the newest reading is of `place`, the reading photo mode's place `index`:
+    /// the place it was last asked at, whose box then is the one the reading was counted
+    /// at, so a move within one pixel keeps the reading and a move past it hides it.
+    pub(super) fn read_at(&self, index: usize, place: Place) -> bool {
+        self.mode.as_ref().is_some_and(|mode| {
+            mode.places[index] == Some(place)
+                && (mode.read.as_ref()).is_some_and(|read| read.boxes[index] == mode.boxes[index])
+        })
     }
 
     /// The value of `tool`'s readout `declared` where its reading is current: of its
@@ -94,15 +270,23 @@ impl Readouts {
         readout.sent.as_ref()?.as_ref()
     }
 
-    /// The readouts a render counts, by operation and readout: those asked, while they
-    /// have not failed and the render is not one without them.
-    pub(super) fn counting(&self) -> Vec<Asked<'static>> {
+    /// The readouts a render counts, by operation and readout: those asked, the reading
+    /// photo mode's at its places among them, while they have not failed and the render is
+    /// not one without them.
+    pub(super) fn counting(&self) -> Vec<Asked<'_>> {
         if self.failed || self.suspended {
             return Vec::new();
         }
+        let mode = (self.mode.iter())
+            .filter(|mode| mode.readout.asked)
+            .map(|mode| Asked {
+                places: &mode.boxes,
+                ..Asked::whole(mode.readout.operation, mode.readout.readout)
+            });
         (self.readouts.iter())
             .filter(|readout| readout.asked)
             .map(|readout| Asked::whole(readout.operation, readout.readout))
+            .chain(mode)
             .collect()
     }
 
@@ -136,15 +320,8 @@ impl Readouts {
                     readout.asked = true;
                 }
                 None => self.readouts.push(Readout {
-                    id,
-                    operation: declared.operation,
-                    readout: declared.id,
                     asked: true,
-                    again: false,
-                    key: None,
-                    counts: None,
-                    readback: None,
-                    sent: None,
+                    ..Readout::new(id, declared.operation, declared.id)
                 }),
             }
         }
@@ -159,6 +336,26 @@ impl Readouts {
             (readout.key, readout.counts, readout.readback, readout.sent) =
                 (None, None, None, None);
         }
+        if let Some(mode) = &mut self.mode {
+            let readout = &mut mode.readout;
+            (readout.key, readout.counts, readout.readback) = (None, None, None);
+            mode.read = None;
+        }
+    }
+
+    /// The readout of `operation` counting `readout`, a client's or the reading photo
+    /// mode's, with the places the mode's was last asked at.
+    fn counted_mut(
+        &mut self,
+        operation: &str,
+        readout: &str,
+    ) -> Option<(&mut Readout, Option<[ReadoutPlace; 2]>)> {
+        let found = |r: &Readout| (r.operation, r.readout) == (operation, readout);
+        if let Some(mode) = self.mode.as_mut().filter(|mode| found(&mode.readout)) {
+            return Some((&mut mode.readout, Some(mode.boxes)));
+        }
+        let client = self.readouts.iter_mut().find(|r| found(r))?;
+        Some((client, None))
     }
 
     /// Turns the readouts off for the rest of the session, reporting why once: the frames
@@ -200,7 +397,8 @@ impl Engine {
     }
 
     /// Reads back the counts the viewport's renders recorded since the last call, each in a
-    /// submission of its own after them, for the frame `through`.
+    /// submission of its own after them, for the frame `through`; the reading photo mode's
+    /// for every command applied, which a sample-only render counts after.
     pub(super) fn read_back_readouts(&mut self, through: u64, events: &mut Vec<Event>) {
         let Some(pipeline) = (self.open.as_mut()).and_then(|open| open.viewport.pipeline.as_mut())
         else {
@@ -210,14 +408,30 @@ impl Engine {
         if counted.is_empty() || self.readouts.failed {
             return;
         }
+        let applied = self.applied;
         let (_, error) = self.caught(|engine| {
             for counted in counted {
-                let Some(readout) = (engine.readouts.readouts.iter_mut())
-                    .find(|r| (r.operation, r.readout) == (counted.operation, counted.readout))
+                let Some((readout, mode)) =
+                    (engine.readouts).counted_mut(counted.operation, counted.readout)
                 else {
                     continue;
                 };
+                let tag = match mode {
+                    Some(boxes) => Counted {
+                        through: applied,
+                        boxes,
+                    },
+                    None => Counted {
+                        through,
+                        boxes: [ReadoutPlace::Missed; 2],
+                    },
+                };
                 let bytes = counted.counts.size();
+                // A count grown past its staging buffers, as one whose size follows its
+                // operation's input does with the viewport, `mask_at`'s, gets new ones.
+                if (readout.readback.as_ref()).is_some_and(|readback| readback.size() < bytes) {
+                    readout.readback = None;
+                }
                 let readback = (readout.readback)
                     .get_or_insert_with(|| Readback::new(&engine.gpu, counted.readout, bytes));
                 let encoder = engine
@@ -228,7 +442,7 @@ impl Engine {
                 readback.submit(
                     &engine.gpu,
                     encoder,
-                    Counted { through },
+                    tag,
                     bytes,
                     |encoder, staging, bytes| {
                         encoder.copy_buffer_to_buffer(counts, 0, staging, 0, bytes);
@@ -251,27 +465,25 @@ impl Engine {
         let mut events = Vec::new();
         let mut failed = None;
         let operations = self.operations;
+        let gpu = &self.gpu;
+        if let Some(mode) = &mut self.readouts.mode {
+            let (arrived, polled) = poll(&mut mode.readout, gpu, operations);
+            for (counted, value) in arrived {
+                let at = |place: usize| match &value {
+                    Some(ReadoutValue::Places(read)) => read.get(place).copied().flatten(),
+                    Some(ReadoutValue::Histogram(_)) | None => None,
+                };
+                mode.read = Some(ModeRead {
+                    through: counted.through,
+                    boxes: counted.boxes,
+                    stats: [at(0), at(1)],
+                });
+            }
+            failed = polled.err().map(|error| error.to_string());
+        }
         for readout in &mut self.readouts.readouts {
-            let (Some(readback), Some(counts)) = (&mut readout.readback, &readout.counts) else {
-                continue;
-            };
-            let operation = (operations.iter()).find(|op| op.manifest().id == readout.operation);
-            let name = readout.readout;
-            let mut arrived = Vec::new();
-            let polled: Result<(), ComputeError> = readback.poll(
-                &self.gpu,
-                |encoder, staging, bytes| {
-                    encoder.copy_buffer_to_buffer(counts, 0, staging, 0, bytes);
-                },
-                |counted, bytes| {
-                    let words: Vec<u32> = (bytes.as_chunks::<4>().0.iter())
-                        .map(|&word| u32::from_le_bytes(word))
-                        .collect();
-                    let value = operation.and_then(|op| op.readout(name, &words));
-                    arrived.push((counted.through, value));
-                },
-            );
-            for (through, value) in arrived {
+            let (arrived, polled) = poll(readout, gpu, operations);
+            for (Counted { through, .. }, value) in arrived {
                 readout.sent = Some(value.clone());
                 events.push(Event::Readout(ReadoutReading {
                     tool: readout.id.tool.clone(),
@@ -294,17 +506,29 @@ impl Engine {
     /// operation is not planned and the client was not told so; its reading again where it
     /// was asked again and is current; and, where one asked has no count at its key, a
     /// render from the newest cache point before its operation that counts it, the frame
-    /// unchanged.
+    /// unchanged, without the operation's output where the reading photo mode's is asked
+    /// of it (decision 139). Counts a sample-only render made since are read back too,
+    /// as a tool picker's that counted a due readout.
     pub(super) fn read_out_alone(&mut self, events: &mut Vec<Event>) {
         if self.readouts.failed || self.lowered() {
             return;
         }
         // The frame shown, which a count with no render is of.
         let through = (self.display.as_ref()).map_or(self.applied, |display| display.through);
+        let places = self.photo_modes.places();
         let Some(open) = &mut self.open else {
             return;
         };
         let path = open.sidecar.path.with_extension("");
+        // The reading photo mode's places as the live frame plans them (decision 139), the
+        // edit bound only while one is on.
+        let reading = if self.readouts.mode.is_some() {
+            let live = photo_mode::live(&open.image, open.photo_mode.as_ref(), open.view.as_ref());
+            let bound = edit::instances(&open.shown(), self.operations, &self.tools, &live);
+            Some((live, bound))
+        } else {
+            None
+        };
         let Some(pipeline) = open.viewport.pipeline.as_mut() else {
             return;
         };
@@ -332,15 +556,25 @@ impl Engine {
                 value,
             }));
         }
+        if let Some((live, bound)) = &reading {
+            (self.readouts).place_mode(places, pipeline.plan(), &bound.instances, live);
+        }
         self.readouts.ask_pipeline(&self.gpu, pipeline, false);
         let Some(op) = pipeline.owed_readout() else {
+            // Counts another sample-only render made, a tool picker's without its output,
+            // read back all the same (decision 139).
+            self.read_back_readouts(through, events);
             return;
         };
+        // A moved place's reading runs none of the operation's own passes (decision 139).
+        let output = !self
+            .readouts
+            .mode_asked_of(pipeline.plan().operations[op].id);
         // A still reading what the render writes stops before it.
-        (self.thumbnails.rendered).before_sample(&path, &self.jobs.control, pipeline, (op, true));
+        (self.thumbnails.rendered).before_sample(&path, &self.jobs.control, pipeline, (op, output));
         let (sampled, error) = self.caught(|engine| {
             let pipeline = (engine.open.as_mut()).and_then(|open| open.viewport.pipeline.as_mut());
-            pipeline.is_some_and(|pipeline| pipeline.sample(&engine.gpu, op, true, |_, _, _| {}))
+            pipeline.is_some_and(|pipeline| pipeline.sample(&engine.gpu, op, output, |_, _, _| {}))
         });
         if let Some(error) = error {
             // A count the GPU refused: the readouts off, the next frame rendered from
@@ -352,8 +586,44 @@ impl Engine {
             }
             return;
         }
+        #[cfg(test)]
+        {
+            self.seams.readout_samples += usize::from(sampled);
+        }
         if sampled {
             self.read_back_readouts(through, events);
         }
     }
+}
+
+/// Each count of a readout arrived, with its value decoded by its operation.
+type Arrived = Vec<(Counted, Option<ReadoutValue>)>;
+
+/// Polls `readout`'s readback, never waiting: each count arrived, with its value decoded by
+/// its operation among `operations`.
+fn poll(
+    readout: &mut Readout,
+    gpu: &GpuContext,
+    operations: &[&dyn apertrust_plugin::Operation],
+) -> (Arrived, Result<(), ComputeError>) {
+    let (Some(readback), Some(counts)) = (&mut readout.readback, &readout.counts) else {
+        return (Vec::new(), Ok(()));
+    };
+    let operation = (operations.iter()).find(|op| op.manifest().id == readout.operation);
+    let name = readout.readout;
+    let mut arrived = Vec::new();
+    let polled = readback.poll(
+        gpu,
+        |encoder, staging, bytes| {
+            encoder.copy_buffer_to_buffer(counts, 0, staging, 0, bytes);
+        },
+        |counted, bytes| {
+            let words: Vec<u32> = (bytes.as_chunks::<4>().0.iter())
+                .map(|&word| u32::from_le_bytes(word))
+                .collect();
+            let value = operation.and_then(|op| op.readout(name, &words));
+            arrived.push((counted, value));
+        },
+    );
+    (arrived, polled)
 }

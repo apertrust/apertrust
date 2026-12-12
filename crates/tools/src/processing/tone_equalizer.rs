@@ -47,8 +47,9 @@
 //!
 //! Its one photo mode, Adjust on the photo (decision 139), an Adjust photo mode that reads
 //! the operation's `mask_at` at the pointer's place and a fixed one and takes the scroll,
-//! is declared with its cursor; the session's reading and the scroll's write are to come
-//! with #1474 (`docs/tools/tone-equalizer.md`, Adjust on the photo).
+//! is declared with its cursor, and the session reads it at its places; the scroll's write
+//! and the app's part are to come with #1474 (`docs/tools/tone-equalizer.md`, Adjust on
+//! the photo).
 
 use apertrust_color::tone_equalizer::Curve;
 use apertrust_plugin::{ImageContext, ReadoutValue, Value};

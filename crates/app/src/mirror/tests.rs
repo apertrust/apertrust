@@ -917,6 +917,7 @@ fn the_mirror_follows_the_photo_mode_on_of_either_kind() {
             mode,
             kind,
             marks: Vec::new(),
+            reading: None,
         }),
     };
     let picker = Some((spot, PhotoModeKind::Pick));
