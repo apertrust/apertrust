@@ -151,7 +151,7 @@ repos:
         name: CREDITS.md's components and their licences
         entry: tools/credits.sh --check
         language: system
-        files: ((^|/)Cargo\.(toml|lock)|^(CREDITS\.md|about\.toml|licences/components\.md|tools/(credits\.sh|licences\.hbs)))$
+        files: ((^|/)Cargo\.(toml|lock)|^(CREDITS\.md|about\.toml|licences/(components\.md|notices\.toml|notices/[^/]+)|tools/(credits\.sh|credits-notices\.py|licences\.hbs)))$
         pass_filenames: false
       # Each crate's dependencies, as its manifest declares them, against its place in the
       # layers.
