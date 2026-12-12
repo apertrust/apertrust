@@ -17,13 +17,13 @@ The Scopes section shows what the viewport's frame holds (a histogram, a wavefor
 - `Event::Scopes(Reading)`, plain data: the totals, each graph's `u32` counts, the frame's size, the GPU time and latency, and `through`, which `Frame::through` also carries, so a client pairs a reading with its frame.
 - A failure turns the scopes off for the session, reported once (`SessionError::Scopes`); the frame is published all the same.
 
-**Readouts** (planned): what an operation measures of the photo for its tool's panel, as darktable's GUI computes from its preview pipe.
+**Readouts:** what an operation measures of the photo for its tool's panel, as darktable's GUI computes from its preview pipe.
 
 - The operation declares them: `Manifest::readouts`; `Prepared::readouts`, a `ReadoutPass` each, one pass of its kernel binding its counts buffer as `Resource::Readout`, never among `Prepared::passes`, so no export, tile, golden case or derivative sees it; `Operation::readout(id, words)`, the counts decoded on the CPU into `ReadoutValue::Histogram`.
-- Planned in the viewport only; dispatched while a client asks for it by tool and its key, a whole-image result's, has changed, so a band drag counts nothing.
+- Planned in the viewport only, recorded after the operation's last pass; dispatched while a client asks for it by tool and its key, a whole-image result's, has changed, so a band drag counts nothing. An ask with no current count renders the pass alone, publishing no frame.
 - Read back through the scopes' staging pair, one helper both use; a failure turns readouts off, never the frame (`SessionError::Readouts`).
 - `Command::Readouts(Vec<ReadoutId { tool, readout }>)`, by tool, never by operation; `Event::Readout(ReadoutReading { tool, readout, through, value })`, `None` while the tool's operation is not planned.
-- The tone equalizer's `mask_histogram` first: darktable's 512 bins over −10 to +6 EV, sent as its 256 over −8 to 0 EV, the pixels and the 5th and 95th percentiles. RGB levels' and RGB curve's input histograms follow.
+- Built: the tone equalizer's `mask_histogram` first: darktable's 512 bins over −10 to +6 EV, sent as its 256 over −8 to 0 EV, the pixels and the 5th and 95th percentiles. RGB levels' and RGB curve's input histograms follow.
 
 ## Options considered
 
@@ -37,6 +37,6 @@ The Scopes section shows what the viewport's frame holds (a histogram, a wavefor
 ## Consequences
 
 - On the M4 at 2400×1600 the count takes 0.64 to 0.67 ms of GPU time with the totals or histogram, 1.25 ms with the waveform.
-- Planned with the zoomed view: the scopes count the fitted viewport pipeline's frame while zoomed, and readouts are measured at their operations in that pipeline, so both are the same at every zoom ([0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)).
-- Open: a readout with an argument (the cursor); how a reading drives an Auto. A reading over an area is a picker's, the engine's own reduction rather than an operation's readout, read back through the same staging pair ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)), which also restricts the scopes' count to the Colour picker's selection on request.
+- With the zoomed view: the scopes count the fitted viewport pipeline's frame while zoomed, and readouts are measured at their operations in that pipeline (planned), so both are the same at every zoom ([0099](0099-the-zoomed-view-a-detail-pipeline-beside-the-fitted-one.md)).
+- Open: a readout with an argument (the cursor). An Auto is a `Command::Compute` the session works out from the current reading through the tool's `ProcessingTool::apply`, refused while none is current; the tone equalizer's Fit zones first ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)). A reading over an area is a picker's, the engine's own reduction rather than an operation's readout, read back through the same staging pair ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)), which also restricts the scopes' count to the Colour picker's selection on request.
 - A reading never feeds processing here. The one read that does, once per photo, is the raw's histogram an operation reads in `prepare` ([0087](0087-the-raws-histogram-counted-once-for-an-operation-that-reads-it.md)).

@@ -4,7 +4,7 @@ How an operation plugs into the engine: the operation interface in `apertrust-pl
 
 Every operation, built-in or third-party, is a native plugin behind one interface (decision 20). An operation is what darktable's iop is without its GUI; the GUI's job goes to tools, which bind to the parameters of one or more operations (decision 4). darktable's modules are never loaded; darktable's code is the reference for reimplementing them.
 
-**Status.** Built: the interface, and every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`, under the rules below. Planned: readouts, and third-party plugins as declarative packages.
+**Status.** Built: the interface, and every built-in operation as a compile-time plugin in a crate of its own, listed in `apertrust-operations`, under the rules below. Built too: readouts. Planned: third-party plugins as declarative packages.
 
 ## What an operation has
 
@@ -70,7 +70,7 @@ After demosaic, whole-image passes form runs: the passes that read the operation
 
 ## Readouts
 
-Readouts (decision 19), apart from the passes, are what an operation measures of the photo for its tool's panel, as darktable's GUI does from its preview pipe. Planned:
+Readouts (decision 19), apart from the passes, are what an operation measures of the photo for its tool's panel, as darktable's GUI does from its preview pipe:
 
 - The manifest lists their ids (`Manifest::readouts`).
 - `prepare` returns, beside its passes, a `ReadoutPass` for each: one pass of its kernel binding what its passes bind and a counts buffer (`Resource::Readout`), writing nothing else, its uniforms only what it reads.

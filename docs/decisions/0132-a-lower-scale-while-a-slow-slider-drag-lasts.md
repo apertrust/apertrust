@@ -85,7 +85,7 @@ stateDiagram-v2
 - **A tool's picker measures nothing in a lowered render** (decision [0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)). Its reading and key stay those of the last fitted render, so the settle's render, whose key differs, measures again and its reading follows.
 - **No sample-only render reads a lowered plan:** a picker command is not a drag's step, so its turn ends the lowering and renders the fitted plan first, its probe in that render.
 - So every reading a pick applies, and the latest that `PhotoMode(Settings)` applies again, is measured at its declared place in the fitted pipe.
-- **Readouts** (decision 19, planned) are counted as a tool's picker is: never in a lowered render. **The values under the cursor** (planned) show nothing while the frame shown is lowered, as while a zoomed drag shows the small frame.
+- **Readouts** (decision 19) are counted as a tool's picker is: never in a lowered render. **The values under the cursor** (planned) show nothing while the frame shown is lowered, as while a zoomed drag shows the small frame.
 - **Rendered thumbnails** are unchanged: a still reads the live pipe's images only at its own keys and sizes.
 
 ### Zoom
