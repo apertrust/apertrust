@@ -1496,6 +1496,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
     match command {
         Command::SetControl { done, .. } => done.then_some((StepSource::You, None)),
         Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -1538,6 +1539,7 @@ pub(super) fn completes(command: &Command) -> Option<(StepSource, Option<Note>)>
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -1588,6 +1590,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::FreeMemory
         | Command::SetControl { .. }
         | Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::ResetControl { .. }
         | Command::SetTool { .. }
         | Command::Enable { .. }
@@ -1611,6 +1614,7 @@ pub(super) fn resets(command: &Command) -> Vec<Wrote> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -1656,6 +1660,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         // A completed change, or a `Step` holding one.
         Command::SetControl { done: true, .. }
         | Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::Step { .. }
         | Command::Open(_)
         | Command::Close
@@ -1687,6 +1692,7 @@ pub(super) fn gesture_of(command: &Command) -> Option<(&str, StepSource, Option<
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -1718,6 +1724,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::FreeMemory
         | Command::SetControl { .. }
         | Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -1742,6 +1749,7 @@ pub(super) fn keeps_gesture(command: &Command) -> bool {
         | Command::UndoBatch { .. }
         | Command::Hide { .. }
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -1768,6 +1776,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
     match command {
         Command::SetControl { tool: named, .. }
         | Command::SetControls { tool: named, .. }
+        | Command::Compute { tool: named, .. }
         | Command::ResetControl { tool: named, .. }
         | Command::ResetTool { tool: named }
         | Command::SetTool { tool: named, .. }
@@ -1799,6 +1808,7 @@ pub(super) fn writes(command: &Command, tool: &str) -> bool {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -1825,6 +1835,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
     match command {
         Command::SetControl { tool, .. }
         | Command::SetControls { tool, .. }
+        | Command::Compute { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
@@ -1856,6 +1867,7 @@ pub(super) fn wrote(command: &Command) -> Vec<Wrote> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -1903,6 +1915,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::View(_)
         | Command::FreeMemory
         | Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
         | Command::CancelGesture { .. }
@@ -1925,6 +1938,7 @@ pub(super) fn target(command: &Command) -> Option<Target> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -1995,6 +2009,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::View(_)
         | Command::FreeMemory
         | Command::CancelGesture { .. }
+        | Command::Compute { .. }
         | Command::Undo
         | Command::Redo
         | Command::Rate { .. }
@@ -2012,6 +2027,7 @@ pub(super) fn in_step(command: &Command) -> bool {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)

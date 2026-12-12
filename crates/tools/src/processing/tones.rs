@@ -94,6 +94,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
 };
 
 /// Every parameter of `tones`, each with its control: none is fixed.

@@ -305,6 +305,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     ],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
 };
 
 /// Every parameter of `ashift`.

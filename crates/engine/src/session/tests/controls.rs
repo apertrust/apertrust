@@ -871,6 +871,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[Control {
         id: "amount",
         kind: ControlKind::Number {

@@ -2352,6 +2352,7 @@ fn input_colour_profile_in_the_dark_theme() {
                 true,
                 None,
                 &Pickers::NONE,
+                &crate::readouts::Readouts::default(),
             );
         });
     harness.run();
@@ -2534,6 +2535,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             view: None,
                             graph: &[],
                             controls: Default::default(),
+                            readouts: &crate::readouts::Readouts::default(),
                         };
                         ui.push_id(definition.tool.id, |ui| {
                             for slider in sliders(definition) {
@@ -2719,7 +2721,8 @@ fn the_tone_equalizer_draws_two_tabs_the_bands_then_the_zones() {
             .query_by_role_and_label(Role::Switch, "Display exposure mask")
             .is_none()
     );
-    // Fit zones and Show zones, first on the page, drawn disabled until they are built.
+    // Fit zones and Show zones, first on the page, drawn disabled: Fit zones until the
+    // zones' reading comes, Show zones until it is built.
     let fit = harness.get_by_label("Fit zones");
     let show = harness.get_by_label("Show zones");
     for node in [&fit, &show] {
@@ -2966,6 +2969,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
                         true,
                         None,
                         &Pickers::NONE,
+                        &crate::readouts::Readouts::default(),
                     )
                 });
             }
@@ -3040,6 +3044,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
                         true,
                         None,
                         &Pickers::DRAWN,
+                        &crate::readouts::Readouts::default(),
                     )
                 });
             }
@@ -3155,6 +3160,7 @@ fn photograph_perspective(which: Builtin, locale: apertrust_ui::Locale, name: &s
                         true,
                         None,
                         &Pickers::NONE,
+                        &crate::readouts::Readouts::default(),
                     )
                 });
             }
@@ -3233,6 +3239,7 @@ fn photograph_crop(
                 true,
                 None,
                 &Pickers::NONE,
+                &crate::readouts::Readouts::default(),
             );
         });
     harness.run();

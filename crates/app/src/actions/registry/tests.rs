@@ -652,7 +652,7 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-flip-rotate_cw",
             "tool-flip-flip_horizontally",
             "tool-flip-flip_vertically",
-            // Drawn disabled until each is built, so listed and never run.
+            // A compute and an end item drawn disabled until built: listed, never run.
             "tool-tone_equalizer-fit_zones",
             "tool-tone_equalizer-show_zones",
             "tool-crop-flip",

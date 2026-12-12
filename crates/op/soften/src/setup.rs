@@ -241,6 +241,7 @@ pub fn prepare(
         output: *input,
         passes,
         scratch: vec![plane; SCRATCH],
+        readouts: Vec::new(),
     })
 }
 

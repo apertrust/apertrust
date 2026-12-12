@@ -272,7 +272,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         (
             "tone_equalizer",
             "slider slider slider slider slider slider slider slider slider custom slider \
-             pickers slider when slider choice when slider slider choice when slider slider",
+             pickers custom slider when slider choice when slider slider choice when slider slider",
         ),
         (
             "colorbalancergb",
@@ -973,6 +973,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[
         Control {
             id: "tone",

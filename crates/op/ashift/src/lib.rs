@@ -104,6 +104,7 @@ pub static MANIFEST: Manifest = Manifest {
     default_enabled: false,
     // Straighten's (decision 124): the margins full, the photo uncropped ([`geometry()`]).
     photo_mode_views: &[UNCROPPED],
+    readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "ashift",
         release: "5.6.2",
@@ -275,6 +276,7 @@ pub fn prepare(
         output: *input,
         passes: Vec::new(),
         scratch: Vec::new(),
+        readouts: Vec::new(),
     };
     let Some(geometry) = geometry(params, image) else {
         return Ok(unchanged());
@@ -307,6 +309,7 @@ pub fn prepare(
         },
         passes: vec![Pass::per_pixel(uniforms.bytes(), Vec::new())],
         scratch: Vec::new(),
+        readouts: Vec::new(),
     })
 }
 

@@ -270,10 +270,11 @@ impl Session {
                 loop {
                     // Blocks for the next command, unless a chunk waits from the turn
                     // before, then takes every other that has arrived; while a scopes or
-                    // picker reading or a GPU task's step is on its way, or a task waits for
+                    // picker reading, a readout's, or a GPU task's step is on its way, or a task waits for
                     // one, looks at the GPU between them, as often as `GpuContext::wait`
                     // does.
                     let polling = engine.scopes.reading()
+                        || engine.readouts.reading()
                         || engine.pickers.pending()
                         || engine.jobs.background.waiting();
                     // Else until the thumbnail is due, or a task asleep wakes, whichever is

@@ -28,13 +28,13 @@ The tool's own tonal map is named Zones and its page speaks photographers' words
 
 **Rows follow darktable's `show_guiding_controls`:** Off hides Zone spread, Smoothing size, Follow edges, Smoothing passes and Zone steps; Half and Half, guided hide Zone spread; Full and Full, guided show every row. So the Simple tone curve and Contrast tone curve presets, which set Off, leave a short Zones tab, as darktable's do.
 
-**Fit zones** is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread from the shifted zones. Where Zone spread is hidden (Off and Half), it sets Zone shift alone, since darktable's contrast wand can be pressed only where its row shows. It is a `Compute` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), worked out from the zones' histogram, planned.
+**Fit zones** is darktable's two wands, auto-adjust the average exposure and auto-adjust the contrast, as one change and one history step: Zone shift first, then Zone spread from the shifted zones. Where Zone spread is hidden (Off and Half), it sets Zone shift alone, since darktable's contrast wand can be pressed only where its row shows. It is a `Compute` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), worked out from the zones' histogram.
 
 **Show zones** is a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), an eye: it shows the zones on the photo in place of the render, darktable's display exposure mask. It is view state: never stored, no history step, one view across the edit. Planned.
 
-**The zones' histogram** is the operation's `mask_histogram` readout ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): 256 bins over −8 to 0 EV and the 5th and 95th percentiles. The Tones graph and the Zones strip draw the same reading. Planned.
+**The zones' histogram** is the operation's `mask_histogram` readout ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)): 256 bins over −8 to 0 EV and the 5th and 95th percentiles. The Tones graph and the Zones strip draw the same reading.
 
-**The warning,** where the zones' 5th percentile lies below −7.9 EV or their 95th above −0.1 EV, shows on the graph and on the strip with darktable's sign. Its tooltip says which end, and from Fit zones' step on names the fix: "The photo's shadows go past the −8 EV band; Fit zones, on the Zones tab, fits the zones to the bands", and the same for the highlights past the +0 EV band.
+**The warning,** where the zones' 5th percentile lies below −7.9 EV or their 95th above −0.1 EV, shows on the graph and on the strip with darktable's sign. Its tooltip says which end and names the fix: "The photo's shadows go past the −8 EV band; Fit zones, on the Zones tab, fits the zones to the bands", and the same for the highlights past the +0 EV band.
 
 **Tooltips** give darktable's own word after the effect, as "Slides the zones along the bands (darktable: mask exposure compensation)". Only the warning sits inline; every other explanation is a tooltip.
 
@@ -79,12 +79,12 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 
 **The presets,** when the presets menu comes, are named by their result: Compress shadows and highlights · soft, medium and strong (darktable's EIGF ones), Fill light (relight: fill-in), Simple tone curve and Contrast tone curve · soft, medium and strong. The two "mask blending" presets get names without "mask" then; the three guided filter ones wait for that filter.
 
-**Built:** steps 1 and 2. The steps, one pull request each, each reviewed before the next:
+**Built:** steps 1 to 4. The steps, one pull request each, each reviewed before the next:
 
 1. This record and the docs.
 2. Built: the page: the two tabs, the rows moved, renamed, ordered and shown as above, the ids renamed, the words in British English, American English, Ukrainian and Polish, the band graph's warnings without "mask", and the Show as switch with the Tones tab its first user. The switch may come first as a pull request of its own.
-3. The zones' histogram: the `mask_histogram` readout, drawn on the Tones graph and the Zones strip with the warnings.
-4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
+3. Built: the zones' histogram: the `mask_histogram` readout, drawn on the Tones graph and the Zones strip with the warnings.
+4. Built: Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
 5. Show zones, the `View` end item and the Viewer's view of the zones.
 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes.
 

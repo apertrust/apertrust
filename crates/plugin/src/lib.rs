@@ -65,6 +65,7 @@ mod operation;
 mod params;
 mod pass;
 mod raw_histogram;
+mod readout;
 
 pub use image::{
     AppliedWhiteBalance, Camera, CatSource, DngCorrection, Extent, Format, FujifilmCorrection,
@@ -78,3 +79,4 @@ pub use operation::{
 pub use params::{Kind, Param, ParamError, ParamValues, Schema, Value};
 pub use pass::{Kernel, PassHeader};
 pub use raw_histogram::{RAW_HISTOGRAM_BINS, RawHistogram};
+pub use readout::{Histogram, Percentile, ReadoutPass, ReadoutValue};

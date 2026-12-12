@@ -19,7 +19,7 @@
 //! and photographs of it under the pointer, in Standard and in Touch mode.
 
 use apertrust_ui::components::{
-    Equalizer, EqualizerAction, MaskHistogram, Settle, SliderAction, SliderRow,
+    Equalizer, EqualizerAction, MaskHistogram, Settle, SliderAction, SliderRow, ZonesStrip,
 };
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Mode, Theme};
@@ -623,16 +623,16 @@ fn the_description_says_where_the_zones_overflow_the_bands() {
         ([-6.0, -1.0], None),
         (
             [-8.0, -1.0],
-            Some("The photo's shadows go past the −8 EV band."),
+            Some("The photo's shadows go past the −8 EV band; Fit zones"),
         ),
         (
             [-6.0, -0.05],
-            Some("The photo's highlights go past the +0 EV band."),
+            Some("The photo's highlights go past the +0 EV band; Fit zones"),
         ),
         (
             [-7.95, 0.0],
             Some(
-                "The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band.",
+                "The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band; Fit zones, on the Zones tab, fits the zones to the bands.",
             ),
         ),
     ] {
@@ -644,6 +644,50 @@ fn the_description_says_where_the_zones_overflow_the_bands() {
         match said {
             Some(said) => assert!(description.starts_with(said), "{description}"),
             None => assert!(description.starts_with("Page Up"), "{description}"),
+        }
+    }
+}
+
+/// The Zones strip draws the zones' histogram alone with the graph's warnings: screen
+/// readers hear which end of the bands the zones overflow, and nothing where they do not
+/// or there is no reading.
+#[test]
+fn the_zones_strip_says_where_the_zones_overflow_the_bands() {
+    const STRIP: &str = "Tone equalizer, zones' histogram";
+    for (percentiles, said) in [
+        (None, None),
+        (Some([-6.0, -1.0]), None),
+        (
+            Some([-8.0, -1.0]),
+            Some("The photo's shadows go past the −8 EV band"),
+        ),
+        (
+            Some([-6.0, -0.05]),
+            Some("The photo's highlights go past the +0 EV band"),
+        ),
+    ] {
+        let bins = vec![1.0; 256];
+        let mut harness = harness()
+            .with_size(vec2(320.0, 80.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
+            .build_ui(move |ui| {
+                ui.set_width(296.0);
+                let histogram = percentiles.map(|percentiles| MaskHistogram {
+                    bins: &bins,
+                    range: [-8.0, 0.0],
+                    percentiles,
+                });
+                ZonesStrip::new(STRIP, histogram).show(ui);
+            });
+        harness.run();
+        let strip = harness.get_by_label(STRIP);
+        let description = strip.accesskit_node().description();
+        match said {
+            Some(said) => assert!(
+                description.as_deref().is_some_and(|d| d.starts_with(said)),
+                "{description:?}"
+            ),
+            None => assert_eq!(description, None),
         }
     }
 }

@@ -27,12 +27,14 @@ use apertrust_tools::{
 };
 use apertrust_ui::Translator;
 use apertrust_ui::components::{
-    Curve, CurveAction, Equalizer, EqualizerAction, HueCurve, HueCurveAction, Wheel,
+    Curve, CurveAction, Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram, Wheel,
+    ZonesStrip,
 };
 use apertrust_ui::i18n::Args;
 use eframe::egui;
 
 use crate::mirror::pending::{self, control};
+use crate::readouts::Readouts;
 
 use super::{Change, shown_as};
 
@@ -136,8 +138,9 @@ const EQUALIZER_SAMPLES: usize = 256;
 /// through them (`ProcessingTool::curve` of the first) sampled as darktable samples its
 /// graph, in the warning colour where the tool says none fits, and a drag reaching as far
 /// as the tool says the curve is wide (`ProcessingTool::curve_width`), each step of it
-/// settling the bands on the curve the tool says they give, as darktable's does. It draws
-/// no histogram until the engine measures the mask (decision 19). Moving the bands sets
+/// settling the bands on the curve the tool says they give, as darktable's does. Behind
+/// them, the histogram of the tool's readout as `readouts` last measured it (decision 19),
+/// none until then. Moving the bands sets
 /// each band whose value, rounded to the decimals of the band's own row, changes, no key
 /// moving one by less than the last of them, and the release ends the gesture on each band
 /// it moved, as one history step with the drag; a reset resets the bands, one or all, all
@@ -149,6 +152,7 @@ pub(super) fn equalizer_row(
     tool: &dyn ProcessingTool,
     controls: &[&'static str],
     state: &ToolState,
+    readouts: &Readouts,
     changes: &mut Vec<Change>,
 ) {
     let definition = tool.definition();
@@ -175,7 +179,9 @@ pub(super) fn equalizer_row(
     let mut args = Args::new();
     args.set("tool", words.text(&messages::title(id)));
     let name = words.text_with("equalizer-name", Some(&args));
+    let histogram = histogram_of(tool, readouts);
     let mut graph = Equalizer::new(&name, &bands, &names)
+        .histogram(histogram.as_ref().map(Drawn::histogram))
         .step(shown[0].step)
         .decimals(usize::from(shown[0].decimals))
         .enabled(shown.iter().any(|band| band.available));
@@ -244,6 +250,57 @@ pub(super) fn equalizer_row(
         }
         None => {}
     }
+}
+
+/// The tone equalizer's zones' histogram alone (`Widget::ZonesHistogram`): the histogram
+/// of the tool's readout as `readouts` last measured it, with darktable's warnings, read
+/// only; its ground alone until the engine measures it (decision 19).
+pub(super) fn zones_strip_row(
+    ui: &mut egui::Ui,
+    words: &Translator,
+    tool: &dyn ProcessingTool,
+    readouts: &Readouts,
+) {
+    let mut args = Args::new();
+    args.set(
+        "tool",
+        words.text(&messages::title(tool.definition().tool.id)),
+    );
+    let name = words.text_with("zones-strip-name", Some(&args));
+    let histogram = histogram_of(tool, readouts);
+    ZonesStrip::new(&name, histogram.as_ref().map(Drawn::histogram)).show(ui);
+}
+
+/// A readout's histogram as the graphs draw it: its first channel's counts, its range,
+/// and its 5th and 95th percentiles.
+struct Drawn {
+    bins: Vec<f32>,
+    range: [f32; 2],
+    percentiles: [f32; 2],
+}
+
+impl Drawn {
+    fn histogram(&self) -> MaskHistogram<'_> {
+        MaskHistogram {
+            bins: &self.bins,
+            range: self.range,
+            percentiles: self.percentiles,
+        }
+    }
+}
+
+/// The histogram of `tool`'s first readout as `readouts` last measured it: none until
+/// then, or where it lacks a channel or the percentiles the warnings read.
+fn histogram_of(tool: &dyn ProcessingTool, readouts: &Readouts) -> Option<Drawn> {
+    let definition = tool.definition();
+    let readout = definition.readouts.first()?;
+    let histogram = readouts.histogram(definition.tool.id, readout.id)?;
+    let channel = histogram.channels.first()?;
+    Some(Drawn {
+        bins: channel.iter().map(|&count| count as f32).collect(),
+        range: histogram.range,
+        percentiles: [histogram.percentile(0.05)?, histogram.percentile(0.95)?],
+    })
 }
 
 /// How many points darktable samples its colour equalizer's graph at, one a degree.

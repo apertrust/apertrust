@@ -201,8 +201,8 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] The Tone equalizer's page as redesigned, Tones and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: Tones and Zones, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the Tones tab its first user.
-  - [ ] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the Tones graph and the Zones strip with the warnings.
-  - [ ] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
+  - [x] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the Tones graph and the Zones strip with the warnings.
+  - [x] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [ ] 5. Show zones, the `View` end item and the Viewer's view of the zones.
   - [ ] 6. Scrolling on the photo and the pointer's zone, with Adjust photo modes (decision 124).
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
@@ -302,7 +302,7 @@ darktable's packed lines as one line row, and the buttons at a row's end as a cl
 - [x] 107.1 `Row::Line` and `end` replace `Row::Pickers`, `Row::Buttons`, `Row::Action` and the slider's quad, with no change of behaviour: every page as it is.
 - [x] 107.2 AgX's buttons: a press runs the tool's action; end items with their availability; Reset primaries with its menu, Set from above at Reverse all's end, unavailable while it is on; Read exposure through Exposure's published effective exposure; the toe and shoulder warnings; Auto tune levels and Read exposure back on one line, as darktable has them.
 - [x] 107.3 `Row::Fields`, two or three compact controls on one line, folding into labelled rows when narrow, with Export's pixels line moved to it; the centimetre and inch lines and the scale stay `Widget::ExportSize`.
-- [ ] 107.4 The rest with each tool's port: computes (the tone equalizer's wands, demosaic's capture sharpen radius, Rotate and perspective's Auto), Adjust photo modes (decision 124) and the Geometry group with Straighten and the structure cursors, mask views, a tab strip's end items, and the colour kind of setting.
+- [ ] 107.4 The rest with each tool's port: computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and perspective's Auto), Adjust photo modes (decision 124) and the Geometry group with Straighten and the structure cursors, mask views, a tab strip's end items, and the colour kind of setting.
 
 ### The protocol, ready for agents
 

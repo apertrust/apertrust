@@ -20,11 +20,10 @@
 //!
 //! - **Tones:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of them
 //!   (Show as, `show_as`), then Curve smoothing in both views.
-//! - **Zones:** Fit zones and Show zones, drawn disabled until they are built; Zone shift;
-//!   Zone spread, Preserve details and its filter's settings as darktable's
-//!   `show_guiding_controls` shows them, Brightness from among them.
-//! - **Not drawn:** the zones' histogram strip, Fit zones' wands and Show zones' view, each
-//!   with its step of the page's plan.
+//! - **Zones:** Fit zones, darktable's two wands (`fit.rs`), and Show zones, drawn disabled
+//!   until its step; the zones' histogram strip; Zone shift; Zone spread, Preserve details
+//!   and its filter's settings as darktable's `show_guiding_controls` shows them,
+//!   Brightness from among them.
 //!
 //! Each control is one `toneequal` parameter as darktable's slider shows it: the bands, the
 //! compensations and the mask settings as they are, and the curve's σ as darktable's
@@ -43,18 +42,17 @@
 //! The Tones tab's graph of the bands is a second view of them (decision 2): the design
 //! system's equalizer, drawing the curve the operation renders through them
 //! ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color` holds for the
-//! operation's setup and the graph alike (decision 65). Left out until the renderer can
-//! draw them: the zones' histogram behind it and the wands on the two compensations, which
-//! need the zones' histogram.
+//! operation's setup and the graph alike (decision 65). Behind it, and alone on the Zones
+//! tab, the zones' histogram: the operation's `mask_histogram` readout (decision 19).
 
 use apertrust_color::tone_equalizer::Curve;
-use apertrust_plugin::{ImageContext, Value};
+use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart,
-    MenuEntry, MenuItem, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, Slider,
-    Tab, ToolDefinition, Unit, Widget,
+    MenuEntry, MenuItem, OperationReadout, Place, ProcessingDefinition, Reset, Row,
+    SHOW_AS_SLIDERS, Section, Slider, Tab, ToolDefinition, Unit, Widget,
 };
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -64,6 +62,13 @@ pub struct ToneEqualizer;
 
 /// The operation it drives.
 const TONE_EQUALIZER: &str = "toneequal";
+/// Its operation's readout, the mask's histogram (decision 19).
+pub const MASK_HISTOGRAM: &str = "mask_histogram";
+/// Fit zones, its `Compute` end item over that readout (decisions 107 and 137).
+pub const FIT_ZONES: &str = "fit_zones";
+const ZONE_SHIFT: &str = "zone_shift";
+const ZONE_SPREAD: &str = "zone_spread";
+const FOLLOW_EDGES: &str = "follow_edges";
 
 /// The nine bands, −8 EV to 0 EV of the zones, by their ids, each its label.
 pub const BANDS: [&str; 9] = [
@@ -123,13 +128,13 @@ const PARAMS: [(&str, &str); 18] = [
     (BANDS[7], "whites"),
     (BANDS[8], "speculars"),
     (CURVE_SMOOTHING, "smoothing"),
-    ("zone_shift", "exposure_boost"),
-    ("zone_spread", "contrast_boost"),
+    (ZONE_SHIFT, "exposure_boost"),
+    (ZONE_SPREAD, "contrast_boost"),
     (BRIGHTNESS_FROM, "method"),
     (PRESERVE_DETAILS, "details"),
     (SMOOTHING_PASSES, "iterations"),
     ("smoothing_size", "blending"),
-    ("follow_edges", "feathering"),
+    (FOLLOW_EDGES, "feathering"),
     ("zone_steps", "quantization"),
 ];
 
@@ -170,8 +175,8 @@ static CONTROLS: [Control; 18] = [
     band(BANDS[8]),
     // σ = √2^(1 + s), so 0.6306887 to 2.5227547, the schema's range.
     Control::number(CURVE_SMOOTHING, (-2.33, 1.67), 0.01, 0.0, None),
-    Control::number("zone_shift", (-16.0, 16.0), 0.05, 0.0, Some(Unit::Ev)),
-    Control::number("zone_spread", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
+    Control::number(ZONE_SHIFT, (-16.0, 16.0), 0.05, 0.0, Some(Unit::Ev)),
+    Control::number(ZONE_SPREAD, (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
     Control {
         id: BRIGHTNESS_FROM,
         kind: ControlKind::Choice {
@@ -200,7 +205,7 @@ static CONTROLS: [Control; 18] = [
         5.0,
         Some(Unit::Percent),
     ),
-    Control::number("follow_edges", (0.01, 10000.0), 0.5, 1.0, None),
+    Control::number(FOLLOW_EDGES, (0.01, 10000.0), 0.5, 1.0, None),
     Control::number("zone_steps", (0.0, 2.0), 0.01, 0.0, Some(Unit::Ev)),
 ];
 
@@ -244,9 +249,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         readout: None,
                         end: &[
                             End::Compute(ComputeEnd {
-                                id: "fit_zones",
+                                id: FIT_ZONES,
                                 face: Face::Text,
-                                unported: true,
+                                unported: false,
                             }),
                             End::Action(ActionEnd {
                                 id: "show_zones",
@@ -257,11 +262,17 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             }),
                         ],
                     },
-                    Row::soft_slider("zone_shift", -4.0, 4.0),
+                    // The zones' histogram alone, its warnings with it (decisions 19 and
+                    // 137).
+                    Row::Custom {
+                        widget: Widget::ZonesHistogram,
+                        controls: &[],
+                    },
+                    Row::soft_slider(ZONE_SHIFT, -4.0, 4.0),
                     Row::When {
                         control: PRESERVE_DETAILS,
                         is: &CONTRASTED,
-                        rows: &[Row::soft_slider("zone_spread", -2.0, 2.0)],
+                        rows: &[Row::soft_slider(ZONE_SPREAD, -2.0, 2.0)],
                     },
                     Row::Choice {
                         control: PRESERVE_DETAILS,
@@ -273,7 +284,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         is: &FILTERED,
                         rows: &[
                             Row::soft_slider("smoothing_size", 1.0, 45.0),
-                            Row::soft_slider("follow_edges", 0.1, 50.0),
+                            Row::soft_slider(FOLLOW_EDGES, 0.1, 50.0),
                         ],
                     },
                     Row::Choice {
@@ -334,6 +345,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &["tones"],
+    // The mask's histogram behind the Tones graph and in the Zones strip, and what Fit
+    // zones reads (decision 19).
+    readouts: &[OperationReadout {
+        id: MASK_HISTOGRAM,
+        operation: TONE_EQUALIZER,
+    }],
 };
 
 /// Every parameter of `toneequal`, each by its control: the tool is darktable's and owns
@@ -418,6 +435,51 @@ impl ProcessingTool for ToneEqualizer {
     fn curve_width(&self, control: &str, values: &Controls) -> Option<f32> {
         BANDS.contains(&control).then(|| sigma(values))
     }
+
+    /// Fit zones (decisions 107 and 137): darktable's two wands on the zones' histogram's
+    /// 5th and 95th percentiles as one change, Zone shift, then Zone spread from the
+    /// shifted zones where Preserve details is a Full option, as darktable's contrast wand
+    /// shows only there; each within its control's range. Elsewhere the mask holds no
+    /// Zone spread, so the one kept from a Full option is left out of the solve.
+    fn apply(
+        &self,
+        compute: &str,
+        readings: &[(&str, &ReadoutValue)],
+        values: &Controls,
+    ) -> Option<Controls> {
+        if compute != FIT_ZONES {
+            return None;
+        }
+        let (_, ReadoutValue::Histogram(histogram)) =
+            readings.iter().find(|(id, _)| *id == MASK_HISTOGRAM)?;
+        let percentiles = [histogram.percentile(0.05)?, histogram.percentile(0.95)?];
+        let filter = FILTERS.get(values.choice(PRESERVE_DETAILS) as usize)?;
+        let spread_too = CONTRASTED.contains(filter);
+        // Zone spread kept from a Full option is not in the mask Off and Half count.
+        let spread = if spread_too {
+            values.number(ZONE_SPREAD)
+        } else {
+            0.0
+        };
+        let compensations = [values.number(ZONE_SHIFT), spread];
+        let kind = match *filter {
+            "full" => fit::Filter::Eigf,
+            "full_guided" => fit::Filter::Guided,
+            _ => fit::Filter::Other,
+        };
+        let feathering = values.number(FOLLOW_EDGES);
+        let fitted = fit::fit(percentiles, compensations, spread_too, kind, feathering)?;
+        let within = |id: &str, value: f32| {
+            let range = DEFINITION.range(id)?;
+            Some(ControlValue::Number(value.clamp(range.min, range.max)))
+        };
+        let mut writes = Controls::new();
+        writes.set(ZONE_SHIFT, within(ZONE_SHIFT, fitted.shift)?);
+        if let Some(spread) = fitted.spread {
+            writes.set(ZONE_SPREAD, within(ZONE_SPREAD, spread)?);
+        }
+        Some(writes)
+    }
 }
 
 /// The curve's σ while the controls hold `values`, as the binding sets it.
@@ -432,6 +494,8 @@ fn value_of(values: &Controls, control: &str) -> f32 {
         _ => 0.0,
     }
 }
+
+mod fit;
 
 #[cfg(test)]
 mod tests;

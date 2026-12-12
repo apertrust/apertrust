@@ -59,7 +59,7 @@ mod values;
 use std::collections::BTreeMap;
 
 use apertrust_base::wire::Id;
-use apertrust_plugin::{ImageContext, Operation, ParamValues, Value};
+use apertrust_plugin::{ImageContext, Operation, ParamValues, ReadoutValue, Value};
 use serde::{Deserialize, Serialize};
 
 pub use definition::{
@@ -67,11 +67,11 @@ pub use definition::{
     ControlError, ControlKind, Coordinate, CursorDef, CursorGroup, CursorGroupDef, Curve, Cut,
     DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture,
     Group, GroupKind, LineStart, Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU,
-    MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, PhotoModeDef, Picker, PickerKind, Place,
-    PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite,
-    Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords, ShortcutDef, Slider, Space,
-    Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, Widget, Word,
-    check_menus, check_section, check_toolbar, slider_step,
+    MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, OperationReadout, PhotoModeDef, Picker,
+    PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef,
+    Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords,
+    ShortcutDef, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track,
+    Typed, Unit, View, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
@@ -452,6 +452,23 @@ pub trait ProcessingTool: Send + Sync {
         _values: &Controls,
         _read: &PublishedValues,
         _image: &ImageContext,
+    ) -> Option<Controls> {
+        None
+    }
+
+    /// What its `Compute` end item `compute` writes (decision 107; [`End::Compute`]): each
+    /// control it sets with its new value, worked out from `readings`, the current reading
+    /// of each of [`ProcessingDefinition::readouts`] by id (decision 19), and `values`,
+    /// every control, the edit's over the defaults. The session runs it on
+    /// `Command::Compute` and applies what it gives as one `SetControls`. Pure, as
+    /// [`Self::bind`] is, so the tool's tests drive it with readings and no GPU. `None`, as
+    /// provided, for a compute the tool does not run, and where the readings give nothing
+    /// to write.
+    fn apply(
+        &self,
+        _compute: &str,
+        _readings: &[(&str, &ReadoutValue)],
+        _values: &Controls,
     ) -> Option<Controls> {
         None
     }

@@ -112,6 +112,7 @@ impl App {
                 | Change::Typed { .. }
                 | Change::Field { .. }
                 | Change::Action { .. }
+                | Change::Compute { .. }
                 | Change::Step(_)
                 | Change::Preset { .. }
                 | Change::PhotoMode {
@@ -184,6 +185,14 @@ impl App {
                 action,
                 values,
             } => self.run_action(tool, action, &values, ctx),
+            // Worked out by the session from the reading it holds, one change.
+            Change::Compute { tool, compute } => {
+                let command = Command::Compute {
+                    tool: tool.to_owned(),
+                    compute: compute.to_owned(),
+                };
+                self.send_edit(command, ctx);
+            }
             // Text typed in a preset row that takes it: what the tool parses it into, sent
             // as one change, its follow writes once over all; refused, the row shows why
             // until another change.

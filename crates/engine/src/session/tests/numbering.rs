@@ -143,6 +143,7 @@ fn kind(event: &Event) -> Topic {
         Event::Values(_) => Topic::Fact(Fact::Values),
         Event::Frame(_) => Topic::Fact(Fact::Frame),
         Event::Scopes(_) => Topic::Fact(Fact::Scopes),
+        Event::Readout(_) => Topic::Notice,
         Event::Picker { .. } => Topic::Fact(Fact::Picker),
         Event::PhotoMode { .. } => Topic::Fact(Fact::PhotoMode),
         Event::Saved { .. } => Topic::Notice,

@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::darktable::{DarktableParams, DarktableParamsError};
 use crate::{
     AppliedWhiteBalance, CatSource, Extent, ImageContext, ImageDesc, Kernel, Manifest,
-    OutputProfile, ParamValues, Schema,
+    OutputProfile, ParamValues, ReadoutPass, ReadoutValue, Schema,
 };
 
 /// The contract between the engine and an operation (architecture decisions 20 and 21). The engine plans and runs the pipeline through it alone.
@@ -176,6 +176,13 @@ pub trait Operation: Send + Sync {
         None
     }
 
+    /// The readout `id`'s counts, `words` as its [`ReadoutPass`] left them, decoded into
+    /// plain data for its tool's panel (decision 19): it adds up counts and never touches a
+    /// pixel. `None`, the default, for an id it does not measure.
+    fn readout(&self, _id: &str, _words: &[u32]) -> Option<ReadoutValue> {
+        None
+    }
+
     /// How the operation moves pixels with `params` (decision 16); `None`, the default,
     /// for one that leaves every pixel where it is. An operation that returns one runs
     /// after the raw stage, and its `prepare` gets the input region its
@@ -268,6 +275,10 @@ pub struct Prepared {
     pub passes: Vec<Pass>,
     /// Buffers the passes share, each sized to the output image.
     pub scratch: Vec<Scratch>,
+    /// Its readouts' passes, one for each of [`Manifest::readouts`] it measures with these
+    /// parameters (decision 19), which the engine plans in the viewport alone, after its
+    /// whole-image passes; empty for most.
+    pub readouts: Vec<ReadoutPass>,
 }
 
 impl Prepared {
@@ -277,6 +288,7 @@ impl Prepared {
             output: *input,
             passes: vec![Pass::per_pixel(params, tables)],
             scratch: Vec::new(),
+            readouts: Vec::new(),
         }
     }
 }
@@ -373,7 +385,8 @@ impl Binding {
 }
 
 /// What a binding holds. By convention, input is binding 0, output 1, uniforms 2,
-/// tables 3 to 7, derivatives 8 and 9, and scratch buffers 10 and up.
+/// tables 3 to 7, derivatives 8 and 9, and scratch buffers 10 and up, then a readout's
+/// counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum Resource {
@@ -390,6 +403,9 @@ pub enum Resource {
     /// `prepare` binds only while [`ImageContext::full_resolution`](crate::ImageContext)
     /// gives it.
     FullResolution,
+    /// A readout's counts buffer, which only its [`ReadoutPass`] binds (decision 19): the
+    /// plan's own, never one of the operation's scratch buffers.
+    Readout,
 }
 
 /// A buffer an operation's passes share. Its size is the operation's to choose: a

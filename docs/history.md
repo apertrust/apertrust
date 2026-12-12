@@ -109,6 +109,7 @@ One completed change makes a step of each tool it touched: a gesture ending with
 | --- | --- |
 | `SetControl { done: true }`, with the gesture's `done: false` changes before it | One, its tool's |
 | `SetControls`, `ResetControl`, `Keep`, `ApplyPreset`, `SetTool` | One, its tool's |
+| `Compute { tool, compute }` ([decision 107](decisions/0107-packed-lines-one-line-row-with-end-items.md)) | One, its tool's: the `SetControls` it becomes |
 | `ResetTool` | One, its tool's entry empty |
 | `Enable { tool, on }` ([decision 115](decisions/0115-turning-a-tool-on-and-off-a-rocker-at-its-headers-start.md)) | One, its tool's, its entry the tool's whole state, its values kept; toggles of one tool in a row merged into one, dropped where it ends where it began ([below](#merging-consecutive-changes)); none where the tool is so already |
 | `Reset` | One, with an empty entry for every tool the edit holds at the end, switched tools going off (decision 32), and the note `history-reset` |

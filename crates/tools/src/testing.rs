@@ -186,6 +186,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[
         Control::number("brightness", (-3.0, 4.0), 0.01, 0.0, Some(Unit::Ev)),
         Control::number("grain", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
@@ -921,6 +922,7 @@ static FAULTY: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[Control::flag("stray", false), Control::flag("panic", false)],
     preset_rows: &[],
     views: &[],
@@ -1073,6 +1075,7 @@ static DEFAULTLESS: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[Control::number("amount", (0.0, 10.0), 0.1, 0.0, None)],
     preset_rows: &[],
     views: &[],
@@ -1140,6 +1143,7 @@ static TWIN: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[
         Control::number("x", (0.0, 100.0), 1.0, 20.0, None),
         Control::number("y", (0.0, 100.0), 1.0, 60.0, None),

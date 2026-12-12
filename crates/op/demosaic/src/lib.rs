@@ -57,6 +57,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 12,
     default_enabled: true,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "demosaic",
         release: "5.6.2",
@@ -473,6 +474,7 @@ fn rcd(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepared {
         output: output(input, crop),
         passes,
         scratch,
+        readouts: Vec::new(),
     }
 }
 
@@ -544,6 +546,7 @@ fn markesteijn(cfa: &Pattern<u32>, input: &ImageDesc, crop: &[u32; 4]) -> Prepar
         output: output(input, crop),
         passes,
         scratch: vec![Scratch { bytes: plane_bytes }; 6],
+        readouts: Vec::new(),
     }
 }
 

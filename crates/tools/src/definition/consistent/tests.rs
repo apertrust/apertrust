@@ -17,9 +17,10 @@
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
     Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
-    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, Picker, Place, PresetLayout,
-    PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section,
-    Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition, Track, View, Widget, is_id,
+    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OperationReadout, Picker, Place,
+    PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
+    SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition,
+    Track, View, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -2053,6 +2054,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         followed: &[],
         follows_actions: &[],
         show_as: &[],
+        readouts: &[],
         controls: &CONTROLS[..1],
         preset_rows: &[],
         views: &[],
@@ -2141,6 +2143,7 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
         followed: &[],
         follows_actions: &[],
         show_as,
+        readouts: &[],
         controls: &CONTROLS[..2],
         preset_rows: &[],
         views: &[],
@@ -2271,6 +2274,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         followed: &[],
         follows_actions: &[],
         show_as: &[],
+        readouts: &[],
         controls,
         preset_rows: &[],
         views: &[],
@@ -2392,6 +2396,20 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
             Err(DefinitionError::EndNotBuilt(end.id()))
         );
     }
+    // Built over a readout its tool declares, which it works from (decision 19).
+    let ported = line(
+        LineStart::Label("structure"),
+        None,
+        &[compute("auto", false)],
+    );
+    let reading = ProcessingDefinition {
+        readouts: &[OperationReadout {
+            id: "mask_histogram",
+            operation: "toneequal",
+        }],
+        ..page(with_mode(&[Row::Setting(CHART), contrast(), ported]))
+    };
+    assert_eq!(reading.check(), Ok(()));
     // A compute at a slider's end, which no slider draws.
     let computed = Row::Slider(Slider::new("contrast").end(compute("auto", true)));
     assert_eq!(
@@ -2594,4 +2612,34 @@ fn an_icon_of_each_state_is_an_action_s_face_worded_by_each_state() {
         picking(&[], &[Row::Slider(Slider::new("contrast")), computed]),
         Err(DefinitionError::EitherCompute("auto"))
     );
+}
+
+/// The zones' histogram draws its tool's readout (decision 19), which the tool declares.
+#[test]
+fn a_zones_histogram_needs_a_readout_of_its_tool() {
+    let strip = Row::Custom {
+        widget: Widget::ZonesHistogram,
+        controls: &[],
+    };
+    let none = page(with_mode(&[
+        Row::Setting(CHART),
+        Row::Slider(Slider::new("contrast")),
+        strip.clone(),
+    ]));
+    assert_eq!(
+        none.check(),
+        Err(DefinitionError::Widget(Widget::ZonesHistogram))
+    );
+    let declared = ProcessingDefinition {
+        readouts: &[OperationReadout {
+            id: "mask_histogram",
+            operation: "toneequal",
+        }],
+        ..page(with_mode(&[
+            Row::Setting(CHART),
+            Row::Slider(Slider::new("contrast")),
+            strip,
+        ]))
+    };
+    assert_eq!(declared.check(), Ok(()));
 }

@@ -640,6 +640,7 @@ fn panel_body(
                             editable,
                             opening,
                             pickers,
+                            &mirror.readouts,
                         )
                     });
                     // Just after a switch, drawn as live but taking nothing ([`edit_tab`]),

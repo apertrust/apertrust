@@ -52,6 +52,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     default_enabled: true,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "rawprepare",
         release: "5.6.2",

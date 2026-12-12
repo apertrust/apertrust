@@ -875,6 +875,7 @@ impl Bench {
                 command,
                 Command::Resize { .. }
                     | Command::Scopes(_)
+                    | Command::Readouts(_)
                     | Command::Library(
                         LibraryCommand::PhotoThumbnails { .. } | LibraryCommand::WatchCards { .. }
                     )

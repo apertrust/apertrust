@@ -119,7 +119,8 @@ struct MaskParams
     uint grid_width;
     uint grid_height;
     // The part of the whole image the operation's input holds: all of it, or a tile;
-    // its corner is the pass header's origin, less the window's.
+    // its corner is the pass header's origin, less the window's. Set without a filter
+    // too, for the readout.
     uint input_width;
     uint input_height;
     // The window's corner in the image at the pipe's scale, 0 without a window.
@@ -609,6 +610,63 @@ void eigf_blend(uint3 id: SV_DispatchThreadID)
         return;
     uint at = id.y * m.width + id.x;
     mask[at] = eigf_blend_at(mask[at], id.xy, m, false);
+}
+
+// The readout mask_histogram (decision 19; docs/engine.md, Readouts): the mask each pixel
+// of the input gets, as main computes it, unclamped, counted into darktable's extended
+// histogram, 512 bins over -10 to +6 EV, as compute_log_histogram_and_stats() bins
+// thumb_preview_buf. The engine dispatches it in the viewport alone, after the mask's
+// whole-image passes, with the mask's uniforms, and clears the counts first. Counts are
+// integers, so atomics add them: first in workgroup memory, then each workgroup's
+// non-zero bins into the counts buffer. Each invocation counts COUNT_BLOCK x COUNT_BLOCK
+// pixels, COUNT_STEP apart, so a workgroup counts 64 x 64; the pass header's size is the
+// invocations, and the input's is the mask's input_width and input_height.
+static const uint HISTOGRAM_BINS = 512;
+static const uint COUNT_BLOCK = 4;
+static const uint COUNT_STEP = 16;
+
+[[vk::binding(18, 0)]] RWStructuredBuffer<Atomic<uint>> counts;
+
+groupshared Atomic<uint> shared_counts[HISTOGRAM_BINS];
+
+// darktable's bin, CLAMP((int)(((log2f(L) + 10) / 16) * 512), 0, 511): limited as a float
+// before it is converted, since a float beyond a uint's range converts differently on
+// different GPUs, and as an integer after, since a NaN converts to whatever the GPU chooses.
+uint histogram_bin(float mask)
+{
+    float at = (log2(mask) + 10.0) / 16.0 * float(HISTOGRAM_BINS);
+    return min(uint(clamp(at, 0.0, float(HISTOGRAM_BINS - 1))), HISTOGRAM_BINS - 1);
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void mask_histogram(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint index: SV_GroupIndex)
+{
+    for (uint i = index; i < HISTOGRAM_BINS; i += 256)
+        shared_counts[i].store(0);
+    GroupMemoryBarrierWithGroupSync();
+    MaskParams m = params.mask;
+    uint2 size = uint2(m.input_width, m.input_height);
+    uint2 first = group.xy * (COUNT_BLOCK * COUNT_STEP) + local.xy;
+    for (uint by = 0; by < COUNT_BLOCK; by++)
+    {
+        for (uint bx = 0; bx < COUNT_BLOCK; bx++)
+        {
+            uint2 at = first + uint2(bx, by) * COUNT_STEP;
+            if (at.x < size.x && at.y < size.y)
+            {
+                float3 rgb = input[at.y * size.x + at.x].rgb;
+                shared_counts[histogram_bin(mask_value(rgb, corner() + at, m))].add(1);
+            }
+        }
+    }
+    GroupMemoryBarrierWithGroupSync();
+    for (uint i = index; i < HISTOGRAM_BINS; i += 256)
+    {
+        uint count = shared_counts[i].load();
+        if (count != 0)
+            counts[i].add(count);
+    }
 }
 
 // Derivative entry points, both per pixel, with parameters ordered as the directions:

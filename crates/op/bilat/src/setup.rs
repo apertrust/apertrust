@@ -322,6 +322,7 @@ pub fn prepare(
         output: *input,
         passes,
         scratch: scratch.into_iter().map(|bytes| Scratch { bytes }).collect(),
+        readouts: Vec::new(),
     })
 }
 

@@ -20,9 +20,9 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, Computed, Control, ControlKind, End, Field, Gesture, LineStart, MenuItem,
-    PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab, ToolCursor,
-    ToolbarItem, View,
+    ActionEnd, ComputeEnd, Computed, Control, ControlKind, End, Field, Gesture, LineStart,
+    MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab,
+    ToolCursor, ToolbarItem, View,
 };
 #[cfg(doc)]
 use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
@@ -235,6 +235,21 @@ pub struct ProcessingDefinition {
     /// then has the action [`SHOW_AS_SLIDERS`] for its menus to name. None for every tool
     /// but the Tone equalizer.
     pub show_as: &'static [&'static str],
+    /// What its operations measure of the photo for its page (decision 19; `docs/engine.md`,
+    /// Readouts), each a readout of one of its operations, its id unique: a client asks
+    /// for it by the tool, while a row drawing it shows, and the session resolves it to the
+    /// instance the tool's binding plans. [`crate::check::accept`] holds each to its
+    /// operation's manifest. The Tone equalizer's `mask_histogram`; none for every other
+    /// tool.
+    pub readouts: &'static [OperationReadout],
+}
+
+/// A readout a tool declares ([`ProcessingDefinition::readouts`]): one of its operation's
+/// `Manifest::readouts`, by the operation's ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OperationReadout {
+    pub id: &'static str,
+    pub operation: &'static str,
 }
 
 /// The action of a tool with a tab offering Show as that shows its tabs as sliders, checked
@@ -554,6 +569,23 @@ impl ProcessingDefinition {
     /// before every tab's, the tabs', then those after, with the rows of groups and modes.
     pub fn rows(&self) -> impl Iterator<Item = &Row> {
         self.placed().into_iter().map(|placed| placed.row)
+    }
+
+    /// The ids of its built `Compute` end items (decision 107), each run by the session
+    /// through [`crate::ProcessingTool::apply`].
+    pub fn computes(&self) -> impl Iterator<Item = &'static str> {
+        let ends = self.rows().flat_map(|row| match row {
+            Row::Line { end, .. } => *end,
+            _ => &[],
+        });
+        ends.filter_map(|end| match end {
+            End::Compute(ComputeEnd {
+                id,
+                unported: false,
+                ..
+            }) => Some(*id),
+            _ => None,
+        })
     }
 
     /// Every row, as [`Self::rows`], with where it shows: its tab, its group, its modes.

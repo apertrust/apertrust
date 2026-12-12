@@ -102,6 +102,7 @@ mod pointers;
 mod popups;
 mod presets;
 mod rating;
+mod readouts;
 mod recents;
 mod recovery;
 mod restart;
@@ -2069,6 +2070,11 @@ impl eframe::App for App {
         // The scopes count what the section now shows: its tab, whether it is open, the
         // graph, and nothing while the Tools panel is hidden.
         if let Some(command) = self.mirror.scopes.ask(self.shell.scopes_wanted(&ctx)) {
+            self.session.send(command);
+        }
+        // The readouts count what the tools' pages now draw (decision 19).
+        let wanted = readouts::shown(&self.shell, &ctx, &self.panels);
+        if let Some(command) = self.mirror.readouts.ask(wanted) {
             self.session.send(command);
         }
         let target = browser.map_or(central, |browser| central.union(browser));

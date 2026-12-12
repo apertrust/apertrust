@@ -258,7 +258,7 @@ fn a_row_after_every_tab_s_shows_whichever_tab_is_open() {
     harness.run();
     harness.run();
     harness.get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full");
-    // After the tab's rows, as the tone equalizer's mask display.
+    // After the tab's rows.
     let detail = harness
         .get_by_role_and_label(Role::Slider, "tool-bilat-control-detail-full")
         .rect();

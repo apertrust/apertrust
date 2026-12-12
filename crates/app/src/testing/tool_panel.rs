@@ -374,6 +374,8 @@ pub(crate) struct Panel {
     pub(crate) state: ToolState,
     pub(crate) open: bool,
     pub(crate) panels: Panels,
+    /// What the engine measured of the photo for the tool's page, as the mirror keeps it.
+    pub(crate) readouts: crate::readouts::Readouts,
     pub(crate) groups: BTreeMap<&'static str, bool>,
     /// How its tabs with two views show, as the app's shell keeps it.
     pub(crate) shown: apertrust_ui::components::ShownAs,
@@ -428,6 +430,7 @@ pub(crate) fn panel(
                     panel.editable,
                     None,
                     &pickers,
+                    &panel.readouts,
                 );
                 for change in &changes {
                     panel.panels.apply(change);
@@ -476,6 +479,7 @@ pub(crate) fn panel(
                 // tool is closed at first (`ToolDefinition::open_at_first`).
                 open: true,
                 panels: Panels::default(),
+                readouts: Default::default(),
                 groups: BTreeMap::new(),
                 shown: Default::default(),
                 changes: Vec::new(),
@@ -588,6 +592,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
                     true,
                     None,
                     &pickers,
+                    &crate::readouts::Readouts::default(),
                 );
                 toned.changes.extend(changes);
             },
@@ -696,6 +701,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[
         apertrust_tools::Control {
             id: "mode",

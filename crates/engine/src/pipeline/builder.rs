@@ -23,8 +23,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 
 use apertrust_plugin::{
-    Binding, Format, ImageContext, ImageDesc, Kernel, NotPorted, Operation, ParamValues, Pass,
-    PassKind, PipeKind, Prepared, Resource, Slot, Stage, Strips,
+    Binding, Format, ImageContext, ImageDesc, Kernel, Manifest, NotPorted, Operation, ParamValues,
+    Pass, PassKind, PipeKind, Prepared, ReadoutPass, Resource, Slot, Stage, Strips,
 };
 
 use super::*;
@@ -569,6 +569,8 @@ impl Builder {
                     Resource::Scratch(index) => index < prepared.scratch.len(),
                     Resource::FullResolution => full_resolution.is_some(),
                     Resource::Input | Resource::Output | Resource::Uniforms => true,
+                    // A readout's counts, bound by its own pass alone (decision 19).
+                    Resource::Readout => false,
                 };
                 if !valid {
                     return Err(PlanError::Binding {
@@ -607,6 +609,7 @@ impl Builder {
             *edit = self.current_desc;
         }
         let scratch: Vec<u64> = prepared.scratch.iter().map(|s| s.bytes).collect();
+        let input_key = self.key;
         self.push(
             id,
             manifest.version,
@@ -631,6 +634,13 @@ impl Builder {
                 &planned.passes[..whole.passes],
                 &scratch,
             );
+        }
+        // Its readouts, in the fitted viewport alone, outside its tiles (decision 19).
+        if matches!(self.plan.pipe, Pipe::Viewport { .. }) && self.slot.is_none() {
+            let readouts = std::mem::take(&mut prepared.readouts);
+            planned.readouts = (readouts.into_iter())
+                .map(|readout| planned_readout(input_key, manifest, planned, readout))
+                .collect::<Result<_, _>>()?;
         }
         if let Some(staged) = staged.filter(|staged| staged.geometry) {
             // What its output depends on that its prepared bytes need not hold, a
@@ -911,6 +921,7 @@ impl Builder {
             whole_image,
             full_resolution: None,
             window: None,
+            readouts: Vec::new(),
         });
         (self.current, self.current_desc, self.key) = (output, output_desc, key);
         if let Some(place) = &mut self.slot {
@@ -1756,6 +1767,59 @@ fn key(
         (pass.entry_point, pass.size, &pass.params, &pass.tables).hash(&mut hasher);
     }
     hasher.finish()
+}
+
+/// A readout of the operation `planned`, whose input has the key `input`, planned in the
+/// fitted viewport (decision 19): one of its manifest's, its pass binding what its passes
+/// bind and its counts, never the output or the full-resolution image, and its key, a
+/// whole-image result's.
+fn planned_readout(
+    input: u64,
+    manifest: &Manifest,
+    planned: &PlannedOperation,
+    readout: ReadoutPass,
+) -> Result<PlannedReadout, PlanError> {
+    let id = manifest.id;
+    if !manifest.readouts.contains(&readout.id) {
+        return Err(PlanError::Readout {
+            operation: id,
+            readout: readout.id,
+        });
+    }
+    let pass = &readout.pass;
+    for binding in &pass.bindings {
+        let valid = match binding.resource {
+            Resource::Table(index) => index < pass.tables.len(),
+            Resource::Scratch(index) => index < planned.scratch.len(),
+            Resource::Input | Resource::Uniforms | Resource::Readout => true,
+            Resource::Output | Resource::FullResolution => false,
+        };
+        if !valid {
+            return Err(PlanError::Binding {
+                operation: id,
+                resource: binding.resource,
+            });
+        }
+    }
+    let mut hasher = DefaultHasher::new();
+    let whole = planned.whole_image.map(|whole| whole.key);
+    (
+        input,
+        id,
+        manifest.version,
+        planned.scale.to_bits(),
+        planned.origin,
+        whole,
+    )
+        .hash(&mut hasher);
+    (readout.id, readout.words).hash(&mut hasher);
+    hash_passes(std::slice::from_ref(pass), &mut hasher);
+    Ok(PlannedReadout {
+        id: readout.id,
+        pass: readout.pass,
+        words: readout.words,
+        key: hasher.finish(),
+    })
 }
 
 /// The whole-image passes of an operation whose input has the key `input`, and their

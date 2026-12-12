@@ -53,6 +53,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 1,
     default_enabled: true,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "highlights",
         release: "5.6.2",
@@ -298,6 +299,7 @@ impl Operation for Highlights {
             output: *input,
             passes,
             scratch,
+            readouts: Vec::new(),
         })
     }
 }

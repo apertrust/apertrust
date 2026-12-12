@@ -113,6 +113,7 @@
 mod batch;
 mod cache;
 mod cards;
+mod computes;
 mod drag_scale;
 mod export;
 mod fields;
@@ -126,6 +127,7 @@ mod outbox;
 mod photo_mode;
 mod pickers;
 mod protocol;
+mod readouts;
 mod render;
 mod samples;
 mod save;
@@ -229,6 +231,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
     match command {
         Command::SetControl { tool, .. }
         | Command::SetControls { tool, .. }
+        | Command::Compute { tool, .. }
         | Command::ResetControl { tool, .. }
         | Command::ResetTool { tool }
         | Command::SetTool { tool, .. }
@@ -260,6 +263,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -303,6 +307,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::FreeMemory
         | Command::SetControl { .. }
         | Command::SetControls { .. }
+        | Command::Compute { .. }
         | Command::ResetControl { .. }
         | Command::ResetTool { .. }
         | Command::SetTool { .. }
@@ -323,6 +328,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::Hide { .. }
         | Command::RetrySave
         | Command::Scopes(_)
+        | Command::Readouts(_)
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
@@ -401,6 +407,8 @@ struct Engine {
     writer: Writer,
     /// The scopes (decision 19): what they count of each frame, and their count.
     scopes: scopes::Scopes,
+    /// The readouts asked for (decision 19), their counts and readings.
+    readouts: readouts::Readouts,
     /// The colour pickers (decision 79): view state, never in the edit.
     pickers: pickers::Pickers,
     /// The photo mode on beyond the pickers', an Adjust one, and the one last told
@@ -973,6 +981,7 @@ impl Engine {
             pickers: Default::default(),
             photo_modes: Default::default(),
             scopes: scopes::Scopes::default(),
+            readouts: readouts::Readouts::default(),
             jobs,
             cache: None,
             preview: None,
@@ -1034,6 +1043,7 @@ impl Engine {
         events.extend(self.start_batches());
         // What arrived meanwhile, during the batch's render included.
         events.extend(self.scopes());
+        events.extend(self.readout_readings());
         events.extend(self.picked());
         self.thumbnail_tick(false);
         // A histogram counted after a failure, by a batch, a newer sidecar or the tick: the
@@ -1102,6 +1112,7 @@ impl Engine {
                 meter.discard();
             }
             self.pickers.discard();
+            self.readouts.forget();
             events.push(Event::Failed(SessionError::Gpu(error)));
         }
         // The photo is shown from its first frame published.
@@ -1164,6 +1175,7 @@ impl Engine {
             meter.discard();
         }
         self.pickers.clear();
+        self.readouts.forget();
     }
 
     /// After a turn that panicked: whatever it was doing may be half done, so the session
@@ -1280,6 +1292,18 @@ impl Engine {
         let mut turn = Turn::new(self.open_rating(), self.open_beside());
         for (at, command) in batch {
             self.applied += 1;
+            // A compute is the `SetControls` of what it works out from here on, so the
+            // history and every classifier see that change (decision 107).
+            let command = match self.computed(command, turn.values) {
+                Ok(command) => command,
+                Err(error) => {
+                    events.push(Event::Failed(SessionError::Refused {
+                        command: self.applied,
+                        error: Box::new(error),
+                    }));
+                    continue;
+                }
+            };
             let freeing = command == Command::FreeMemory;
             // A `View` of the view held moves nothing: a drag's step it comes in stays one; nor
             // does a test's own command, which acts on nothing a client sees.
@@ -1348,6 +1372,7 @@ impl Engine {
                 }
                 // Freed at the turn's end, after its frames (`Engine::turn`).
                 Command::FreeMemory => Ok(()),
+                Command::Readouts(asked) => self.ask_readouts(asked),
                 Command::Scopes(graphs) => {
                     turn.recount |= match (graphs, self.scopes.graphs) {
                         (Some(asked), Some(counted)) => asked.adds_to(counted),
@@ -1528,6 +1553,7 @@ impl Engine {
                 // among them.
                 command @ (Command::SetControl { .. }
                 | Command::SetControls { .. }
+                | Command::Compute { .. }
                 | Command::ResetControl { .. }
                 | Command::ResetTool { .. }
                 | Command::SetTool { .. }
@@ -1697,6 +1723,8 @@ impl Engine {
         // A tool's picker at its operation, where the batch's render did not measure it:
         // a sample-only render after the frame.
         self.probe_alone(&mut events);
+        // A readout asked at its operation, where no render counted it.
+        self.read_out_alone(&mut events);
         events
     }
 
@@ -1707,6 +1735,7 @@ impl Engine {
         self.picker_off(events);
         self.forget_drag();
         self.pickers.forget_photo();
+        self.readouts.forget();
         events.extend(self.rated_closing(&turn.rating));
         turn.photo_changed();
     }
@@ -1860,6 +1889,7 @@ impl Engine {
                 | Command::FreeMemory
                 | Command::SetControl { .. }
                 | Command::SetControls { .. }
+                | Command::Compute { .. }
                 | Command::ResetControl { .. }
                 | Command::ResetTool { .. }
                 | Command::SetTool { .. }
@@ -1882,6 +1912,7 @@ impl Engine {
                 | Command::Hide { .. }
                 | Command::RetrySave
                 | Command::Scopes(_)
+                | Command::Readouts(_)
                 | Command::WarpInterpolator(_)
                 | Command::LowerSlowDrags(_)
                 | Command::PhotoMode(_)
@@ -1963,6 +1994,10 @@ impl Engine {
                 })?;
                 self.remember_moved(&tool, &control, changed);
                 (changed, done)
+            }
+            // Worked out into its `SetControls` as its batch takes it, so never here.
+            Command::Compute { tool, compute } => {
+                return Err(SessionError::NotComputed { tool, compute });
             }
             Command::SetControls { tool, values } => {
                 // Every control written first, then the follow writes once over them all.
@@ -2136,6 +2171,7 @@ impl Engine {
             | Command::View(_)
             | Command::FreeMemory
             | Command::Scopes(_)
+            | Command::Readouts(_)
             | Command::WarpInterpolator(_)
             | Command::LowerSlowDrags(_)
             | Command::Hide { .. }

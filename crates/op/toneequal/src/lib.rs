@@ -32,7 +32,7 @@ mod setup;
 
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot as PipelineSlot, Stage, Value,
+    ParamValues, Provenance, ReadoutValue, Schema, Slot as PipelineSlot, Stage, Value,
 };
 pub use setup::*;
 
@@ -64,6 +64,8 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while a tool sets one of its parameters (decision 28).
     default_enabled: false,
     photo_mode_views: &[],
+    // Its mask's histogram, for the tool's graph and Zones strip (decision 19).
+    readouts: &[MASK_HISTOGRAM],
     provenance: Some(Provenance {
         darktable_module: "toneequal",
         release: "5.6.2",
@@ -231,7 +233,15 @@ impl Operation for ToneEqual {
             output: *input,
             passes: prepared.passes(),
             scratch: prepared.scratch(),
+            readouts: prepared.readouts(),
         })
+    }
+
+    fn readout(&self, id: &str, words: &[u32]) -> Option<ReadoutValue> {
+        (id == MASK_HISTOGRAM)
+            .then(|| mask_histogram(words))
+            .flatten()
+            .map(ReadoutValue::Histogram)
     }
 
     /// EIGF's grid samples are each computed by the tile that holds their north-west

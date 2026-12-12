@@ -46,7 +46,9 @@ use apertrust_library::ops::{
 use apertrust_library::sidecar::{Newer, Problem, Reason, SidecarError};
 use apertrust_library::summary::{Facts, Summed};
 use apertrust_library::walk::WalkedFolder;
-use apertrust_plugin::{NotPorted, ParamError, RAW_HISTOGRAM_BINS, RawHistogram};
+use apertrust_plugin::{
+    NotPorted, ParamError, Percentile, RAW_HISTOGRAM_BINS, RawHistogram, ReadoutValue,
+};
 use apertrust_raw::DateTime;
 use apertrust_tools::check::ToolError;
 use apertrust_tools::pick::{Patch, PickWarnings, Readout, Short};
@@ -288,6 +290,15 @@ pub(super) fn every_command() -> Vec<Command> {
             vectorscope: true,
         })),
         Command::Scopes(None),
+        Command::Readouts(vec![ReadoutId {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+        }]),
+        Command::Readouts(Vec::new()),
+        Command::Compute {
+            tool: "tone_equalizer".to_owned(),
+            compute: "fit_zones".to_owned(),
+        },
         Command::WarpInterpolator(WarpInterpolator::Lanczos3),
         Command::LowerSlowDrags(false),
         Command::PhotoMode(PhotoModeCommand::On {
@@ -445,7 +456,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 44;
+pub(super) const COMMAND_VARIANTS: usize = 46;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -495,6 +506,8 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::WarpInterpolator(_) => 41,
         Command::SetControls { .. } => 42,
         Command::LowerSlowDrags(_) => 43,
+        Command::Readouts(_) => 44,
+        Command::Compute { .. } => 45,
         Command::Test(_) => return None,
     })
 }
@@ -831,6 +844,26 @@ fn every_event() -> Vec<Event> {
                 file: "warm.apstyle".to_owned(),
                 tools: vec!["exposure".to_owned()],
             }],
+        }),
+        Event::Readout(ReadoutReading {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+            through: 9,
+            value: Some(ReadoutValue::Histogram(apertrust_plugin::Histogram {
+                range: [-8.0, 0.0],
+                channels: vec![vec![1, 2, 3]],
+                pixels: 6,
+                percentiles: vec![Percentile {
+                    share: 0.05,
+                    value: -7.5,
+                }],
+            })),
+        }),
+        Event::Readout(ReadoutReading {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+            through: 10,
+            value: None,
         }),
         Event::Scopes(Reading {
             through: 9,
@@ -1581,6 +1614,19 @@ fn every_event() -> Vec<Event> {
             SessionError::Compute(ComputeError::Map(wgpu::BufferAsyncError)),
             SessionError::Gpu("out of memory".to_owned()),
             SessionError::Scopes("mapping failed".to_owned()),
+            SessionError::Readouts("mapping failed".to_owned()),
+            SessionError::UnknownReadout {
+                tool: "exposure".to_owned(),
+                readout: "mask_histogram".to_owned(),
+            },
+            SessionError::UnknownCompute {
+                tool: "exposure".to_owned(),
+                compute: "fit_zones".to_owned(),
+            },
+            SessionError::NotComputed {
+                tool: "tone_equalizer".to_owned(),
+                compute: "fit_zones".to_owned(),
+            },
             SessionError::Zoom("demosaic refuses the region".to_owned()),
             SessionError::UnknownPhotoMode,
             SessionError::UnknownSetting("target"),
@@ -1630,7 +1676,7 @@ fn every_event() -> Vec<Event> {
 }
 
 /// How many variants [`event_variant`] counts.
-const EVENT_VARIANTS: usize = 21;
+const EVENT_VARIANTS: usize = 22;
 
 /// Each event's variant, `None` for a frame. A new variant takes the next index and raises
 /// the count.
@@ -1658,6 +1704,7 @@ fn event_variant(event: &Event) -> Option<usize> {
         Event::Failed(_) => 18,
         Event::Metadata(_) => 19,
         Event::PhotoMode { .. } => 20,
+        Event::Readout(_) => 21,
     })
 }
 
@@ -1869,7 +1916,7 @@ fn batch_event_variant(event: &BatchEvent) -> usize {
 }
 
 /// How many variants [`session_error_variant`] counts.
-const SESSION_ERROR_VARIANTS: usize = 47;
+const SESSION_ERROR_VARIANTS: usize = 51;
 
 /// Each session error's variant; a new one takes the next index and raises the count.
 fn session_error_variant(error: &SessionError) -> usize {
@@ -1921,6 +1968,10 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::FieldValue { .. } => 44,
         SessionError::NotPick => 45,
         SessionError::NoGesture => 46,
+        SessionError::Readouts(_) => 47,
+        SessionError::UnknownReadout { .. } => 48,
+        SessionError::UnknownCompute { .. } => 49,
+        SessionError::NotComputed { .. } => 50,
     }
 }
 
@@ -2203,6 +2254,14 @@ fn every_command_states_its_access() {
         (Command::RetrySave, Access::EditOpenPhoto),
         (Command::FreeMemory, Access::Person),
         (Command::Scopes(None), Access::Person),
+        (Command::Readouts(Vec::new()), Access::Person),
+        (
+            Command::Compute {
+                tool: "tone_equalizer".to_owned(),
+                compute: "fit_zones".to_owned(),
+            },
+            Access::EditOpenPhoto,
+        ),
         (
             Command::WarpInterpolator(WarpInterpolator::Bilinear),
             Access::Organise,

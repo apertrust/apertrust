@@ -45,6 +45,7 @@ static MANIFEST: Manifest = Manifest {
     radius: 0,
     default_enabled: true,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: None,
 };
 
@@ -134,6 +135,7 @@ static OPTIONAL: Manifest = Manifest {
     radius: 0,
     default_enabled: false,
     photo_mode_views: &[],
+    readouts: &[],
     provenance: None,
 };
 
@@ -210,6 +212,7 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
     controls: &[
         Control {
             id: "strength",

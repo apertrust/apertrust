@@ -41,6 +41,8 @@ mod photo_mode;
 /// The colour pickers through the session (decision 79).
 mod pickers;
 mod protocol;
+/// The readouts through the session (decision 19).
+mod readouts;
 mod rendered_thumbnails;
 mod samples;
 mod saving;

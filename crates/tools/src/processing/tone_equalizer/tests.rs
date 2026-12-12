@@ -16,7 +16,7 @@
 
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::toneequal::{self, ToneEqual};
-use apertrust_plugin::{Kind, Operation};
+use apertrust_plugin::{Kind, Operation, ReadoutValue};
 
 use super::*;
 use crate::testing::DarktableSlider;
@@ -145,7 +145,8 @@ fn preserve_details_shows_the_filter_s_rows_as_darktable_s_guiding_controls_do()
 fn the_zones_tab_holds_fit_zones_and_show_zones_disabled() {
     let line = &DEFINITION.tool.tabs[1].rows[0];
     let ends: Vec<_> = line.end().iter().collect();
-    assert!(matches!(ends[0], End::Compute(c) if c.id == "fit_zones" && c.unported));
+    assert!(matches!(ends[0], End::Compute(c) if c.id == "fit_zones" && !c.unported));
+    assert_eq!(DEFINITION.computes().collect::<Vec<_>>(), [FIT_ZONES]);
     assert!(matches!(ends[1], End::Action(a) if a.id == "show_zones" && a.unported));
     // Neither is a control, so neither is stored or written.
     assert!(DEFINITION.control("fit_zones").is_none());
@@ -407,5 +408,89 @@ fn the_guided_filters_are_listed_and_refused() {
     for (i, option) in FILTERS.iter().enumerate() {
         let refused = details.check(&ControlValue::Choice(i as u32)).is_err();
         assert_eq!(refused, GUIDED_FILTERS.contains(option), "{option}");
+    }
+}
+
+/// The mask's reading, its 5th and 95th percentiles at `first` and `last`, in EV.
+fn mask(first: f32, last: f32) -> ReadoutValue {
+    ReadoutValue::Histogram(apertrust_plugin::Histogram {
+        range: [-8.0, 0.0],
+        channels: vec![vec![1; 256]],
+        pixels: 256,
+        percentiles: [(0.05, first), (0.95, last)]
+            .map(|(share, value)| apertrust_plugin::Percentile { share, value })
+            .to_vec(),
+    })
+}
+
+/// Fit zones is darktable's two wands as one change: Zone shift, then Zone spread from the
+/// shifted zones where Preserve details is a Full option, corrected for its filter; Zone
+/// shift alone with Off and Half, whose Zone spread darktable hides and the mask leaves
+/// out, so a spread kept from Full is no part of the solve; nothing with no reading or for
+/// another compute.
+#[test]
+fn fit_zones_sets_zone_shift_then_zone_spread_as_darktable_s_wands() {
+    let reading = mask(-9.0, -2.0);
+    let readings = [(MASK_HISTOGRAM, &reading)];
+    let fitted = |filter: &str| {
+        let option = FILTERS.iter().position(|&f| f == filter).unwrap() as u32;
+        let values = shown(&[
+            (PRESERVE_DETAILS, ControlValue::Choice(option)),
+            (ZONE_SHIFT, ControlValue::Number(0.5)),
+            (ZONE_SPREAD, ControlValue::Number(-0.25)),
+        ]);
+        let writes = ToneEqualizer.apply(FIT_ZONES, &readings, &values).unwrap();
+        let number = |id| match writes.get(id) {
+            Some(ControlValue::Number(value)) => Some(*value),
+            _ => None,
+        };
+        (number(ZONE_SHIFT).unwrap(), number(ZONE_SPREAD))
+    };
+    // The solve's own, from the same reading at the same compensations.
+    let solved =
+        |spread_too, filter| fit::fit([-9.0, -2.0], [0.5, -0.25], spread_too, filter, 1.0).unwrap();
+    let full = solved(true, fit::Filter::Eigf);
+    assert_eq!(fitted("full"), (full.shift, full.spread));
+    let guided = solved(true, fit::Filter::Guided);
+    assert_eq!(fitted("full_guided"), (guided.shift, guided.spread));
+    let alone = fit::fit([-9.0, -2.0], [0.5, 0.0], false, fit::Filter::Other, 1.0).unwrap();
+    assert_ne!(alone.shift, full.shift);
+    for filter in ["off", "half", "half_guided"] {
+        assert_eq!(fitted(filter), (alone.shift, None), "{filter}");
+    }
+    // A spread kept from Full that would leave no solve, were it counted.
+    let option = FILTERS.iter().position(|&f| f == "off").unwrap() as u32;
+    let off = shown(&[
+        (PRESERVE_DETAILS, ControlValue::Choice(option)),
+        (ZONE_SPREAD, ControlValue::Number(-1.0)),
+    ]);
+    assert!(ToneEqualizer.apply(FIT_ZONES, &readings, &off).is_some());
+    let values = DEFINITION.defaults();
+    assert!(ToneEqualizer.apply(FIT_ZONES, &[], &values).is_none());
+    assert!(
+        ToneEqualizer
+            .apply("show_zones", &readings, &values)
+            .is_none()
+    );
+}
+
+/// What Fit zones writes stays within each control's range: from Zone shift at its top,
+/// the solve's shift past it is brought to the top.
+#[test]
+fn fit_zones_keeps_each_control_within_its_range() {
+    let reading = mask(-6.0, -2.0);
+    let values = shown(&[(ZONE_SHIFT, ControlValue::Number(16.0))]);
+    let solved = fit::fit([-6.0, -2.0], [16.0, 0.0], true, fit::Filter::Eigf, 1.0).unwrap();
+    assert!(solved.shift > 16.0, "{solved:?}");
+    let writes = ToneEqualizer
+        .apply(FIT_ZONES, &[(MASK_HISTOGRAM, &reading)], &values)
+        .unwrap();
+    assert_eq!(writes.get(ZONE_SHIFT), Some(&ControlValue::Number(16.0)));
+    for (control, value) in writes.iter() {
+        let range = DEFINITION.range(control).unwrap();
+        let ControlValue::Number(value) = value else {
+            panic!("{control}: {value:?}");
+        };
+        assert!(range.contains(*value), "{control}: {value}");
     }
 }

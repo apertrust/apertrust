@@ -240,6 +240,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     followed: &[],
     follows_actions: &[],
     show_as: &[],
+    readouts: &[],
 };
 
 /// Every parameter of `highlights`, the method and the threshold: the tool is
