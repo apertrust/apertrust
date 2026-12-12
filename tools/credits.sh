@@ -62,15 +62,17 @@ new=$(LIST="$list" awk -v begin="$begin" -v end="$end" '
 # cargo-about cannot tell apart since cargo resolves the features of the tests'
 # dependencies with the rest. Offline, after fetching every crate, so a text is the
 # crate's own file as Cargo.lock pins it, or else the licence's standard one, the same on
-# every machine; with no carriage return or space at a line's end, as git and
-# pre-commit would leave them.
+# every machine; with the notices licences/notices.toml supplies for the crates whose
+# package has none, in place of the standard text's placeholder (tools/credits-notices.py);
+# with no carriage return or space at a line's end, as git and pre-commit would leave them.
 cargo fetch --locked --quiet
 about_log=$(mktemp)
 trap 'rm -f "$about_log"' EXIT
 texts=$(
     cargo about generate --workspace --frozen --fail tools/licences.hbs 2>"$about_log" |
         tr -d '\r' |
-        sed -e 's/[[:space:]]*$//'
+        sed -e 's/[[:space:]]*$//' |
+        python3 tools/credits-notices.py licences
 ) || {
     cat "$about_log" >&2
     exit 1
