@@ -29,7 +29,7 @@ A processing tool, the kind of tool that edits the photo ([0093](0093-one-tool-m
 1. Edits save themselves after each completed change; there is no Save command.
 2. Setting a control keeps it, and the marker releases it, keeping its value.
 3. Kept and Auto marks are saved with the edit.
-4. A tool that is not switched adds an optional operation only once it leaves its defaults. Where the operation at its defaults is not an identity (RGB curve's channel modes, colour balance rgb's gamut mapping), that first step can change pixels slightly, as darktable's first step does; each such tool's invariants measure it (Colour balance's B1).
+4. A tool that is not switched adds an optional operation only once it leaves its defaults, and a switched one once it is on ([0032](0032-tools-off-until-first-touched.md)). Where the operation at its defaults is not an identity (colour balance rgb's gamut mapping), that first step can change pixels slightly, as darktable's first step does; each such tool's invariants measure it (Colour balance's B1).
 5. A control whose unit has no natural zero (temperature in kelvin) has its default, as shot, as its untouched value.
 6. The zero invariant, and a switched tool's off invariant, are byte-exact, not within a tolerance.
 7. Version 0 edits lose their owned parameters on opening, with a warning.
@@ -40,7 +40,7 @@ A processing tool, the kind of tool that edits the photo ([0093](0093-one-tool-m
 - The tool interface in `apertrust-plugin`: mixes the two levels and protects no boundary.
 - A tool layer wrapping the session: splits the edit from the engine.
 - Hand-written panels, or declarative-only bindings: a second description of each tool, or a closed language that cannot state darktable's rules.
-- Every operation always planned with an identity setting or an `enabled` parameter: colour calibration has no identity, and RGB curve's and RGB levels' defaults clip.
+- Every operation always planned with an identity setting or an `enabled` parameter: colour calibration has no identity, and rgb curve's and rgb levels' defaults clip.
 - A tolerance at zero, or one generic `SetValues` command.
 - Derived operation parameters stored in the edit beside tool values.
 

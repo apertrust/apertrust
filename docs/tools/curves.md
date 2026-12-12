@@ -1,0 +1,184 @@
+# Curves
+
+Tool `curves` (decisions 135, 136 and 140), version 1, planned. It works on layers and has no Auto.
+
+It is darktable's rgb curve in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decision 131): five tabs, Luma, RGB, Red, Green and Blue, whose curves all apply at once, so darktable's Mode choice goes ([The page](#the-page)). Its processing and stored values are darktable's, instance by instance. The wireframe's board draws it (Simple tools · 8 · Curves).
+
+It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
+
+**Status:** planned. The operation is ported, every mode of it, and the curve maths its graph draws with is in `apertrust-color` ([../ports/rgbcurve.md](../ports/rgbcurve.md)).
+
+- Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
+- A tolerance marked proposed is open.
+- Measures and test images are in [README.md](README.md).
+
+**Switched** (decisions 32 and 115; [README.md](README.md), rule 4). darktable leaves rgb curve off on a new photo, so Curves is off until a control is written, then on until `Enable` turns it off, keeping its values, or its reset turns it off and clears them. On with every value at its default, every curve straight, it runs Luma's instance at `rgbcurve`'s own defaults, darktable's new instance, and nothing else (decision 140), so a tool that is off leaves the photo untouched and one turned on renders as darktable's module turned on.
+
+## The page
+
+### The tabs
+
+**Luma, RGB, Red, Green and Blue.** Every tab applies at once, in that order. Each tab is one of darktable's `rgbcurve` setups:
+
+| Tab | darktable | Instance |
+| --- | --- | --- |
+| Luma | RGB, linked channels; preserve colors: luminance | 0 |
+| RGB | RGB, linked channels; preserve colors: none | 1 |
+| Red, Green, Blue | RGB, independent channels: R, G, B | 2 |
+
+- **Luma's instance runs while the tool is on; RGB's and Red, Green and Blue's only while one of their values is off darktable's defaults** (decision 140): a curve off the straight line, a Curve shape or their Middle grey in the centre changed. A curve is straight while it is the identity: its first point at (0, 0) and every point on the diagonal, x equal to y. Red, Green and Blue's instance runs while any of the three tabs is off its defaults.
+- **A straight curve in a channel setup is not a no-op:** RGB's and Red, Green and Blue's instances turn negative channels to 0 (the port's [identity curve](../ports/rgbcurve.md#tool-binding-notes)), as darktable's do. So such an instance that starts or stops running with a straight curve, by its Curve shape or Middle grey in the centre, changes only pixels with a negative channel.
+- **A tab whose curve is off the straight line shows a dot.**
+
+### The graph
+
+- **Movable ends at the very corners** (decision 31). Each curve starts with two points, at (0, 0) and (1, 1), stored like the rest and movable like the rest, as darktable's nodes are.
+- **Points:** 2 to 20 a curve, `rgbcurve`'s nodes, each 0.0025 or more from its neighbours in x, darktable's `DT_IOP_RGBCURVE_MIN_X_DISTANCE`.
+- **Gestures** are the Curve widget's ([gui.md](../gui.md#the-curve)): press on the curve to add a point, drag to move one, double-click or Delete to remove one, Shift+Delete to reset the curve to its two points at the corners.
+  - **An end is never removed:** a double-click or Delete on it resets it to its corner, as darktable's right-click on an end node does (`rgbcurve.c:1406-1416`). So a curve always keeps two points.
+- **What it draws** is darktable's graph (`rgbcurve.c`, `minmax_curve` over `curve_nodes`; decision 31), through `ProcessingTool::curve`, on the axes the tab's Middle grey in the centre sets.
+- **The histogram behind the curve,** as darktable draws one (`rgbcurve.c:884-926`): a readout of the shown tab's instance's input, at its place whether or not it runs (decisions 19 and 140), 256 bins on the curve's axes, middle grey compensated while the tab's Middle grey in the centre is on. It reads what the pickers read: on Red, Green and Blue that channel, darktable's; on Luma luminance; on RGB the mean of the three. It is drawn only while Curves is on, as darktable draws it only while the module is enabled.
+
+### Under the curve
+
+- **The Input and Output readout** for the point under the pointer, or the one selected; a dash with neither. The labels never move, and the values sit in fixed boxes.
+- **Two pickers, icons only, their names in tooltips:** the two modes of darktable's "show color" picker, Point and Area, each a picker of one kind (decision 105). Only one is on at a time.
+  - **Point** reads one spot.
+  - **Area** reads a box, at the box's average. Its darkest to brightest tones are shaded on the curve, with a line at the average: the minimum and maximum of the tab's tone over the box, which the reduction measures in the tab's tone, as it measures a converted space ([pickers.md](../pickers.md#the-kernel)).
+  - **Assisted selection,** Apertrust's own: each picker selects the curve point at the picked tone, or adds one there, ready to drag or nudge with ↑ and ↓. Adding a point reshapes the segments beside it slightly, which is accepted: at most 0.062 of the axis, measured on T4's curves with No overshoot (T7).
+  - **What they read:** on Red, Green and Blue that channel alone; on Luma luminance; on RGB the mean of the three. They read at the input of the shown tab's instance, at its place whether or not it runs (decision 140), on the curve's axes.
+  - **On:** only the icon turns the accent colour, with no plate behind it.
+
+### Options
+
+A closed group under the pickers on every tab, two rows:
+
+| Curves | darktable | Default | Belongs to |
+| --- | --- | --- | --- |
+| Curve shape: Smooth, Balanced, No overshoot | interpolation method: cubic spline, centripetal spline, monotonic spline | No overshoot (monotonic), darktable's | The tab: each of the five has its own |
+| Middle grey in the centre | compensate middle gray | Off, darktable's | The instance: Luma's, RGB's, and one Red, Green and Blue share |
+
+- **Curve shape per tab** keeps every `curve_type` darktable's setups read: a linked instance's first, an independent one's three. darktable's interpolation list writes an instance's three at once; Curves writes the shown tab's.
+- **Middle grey in the centre per instance,** as darktable stores `compensate_middle_grey` once an instance. On Red, Green and Blue it is the same row, and the same value, on each tab.
+- **Turning Middle grey in the centre on or off** moves every point of its instance's curves to the new scale, as darktable's `gui_changed` does, so the photo does not change: Luma's curve, RGB's, or Red, Green and Blue's three.
+
+### Left out
+
+- **darktable's Mode:** the tabs replace it.
+- **Preserve colours' other five options,** max RGB, average RGB, sum RGB, norm RGB and basic power: Luma is luminance. An edit holding one of them keeps it and renders the same, with no control: `preserve_colours` is kept with no row (decision 126).
+- **The "create curve" picker.**
+
+### Presets
+
+darktable's (`init_presets`), in the header's presets pull-down: contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. Each is a linked setup preserving colours by luminance, with middle grey compensated, so each sets the Luma tab: its curve, Curve shape and Middle grey in the centre, and preserve colours. The RGB, Red, Green and Blue tabs are left as they are.
+
+## Controls
+
+The ids follow the labels (decision 136); a label repeated on several tabs takes the control's full name, the name its action and tooltip show (rule 5). The operation's parameters keep darktable's names (`--param` and the port spec).
+
+| Control | Row | Kind and range | Default | Binds |
+| --- | --- | --- | --- | --- |
+| `luma` | Luma's curve | Curve points, `x,y` pairs from 0 to 1, 2 to 20 of them, x increasing, 0.0025 or more apart | (0, 0) and (1, 1) | instance 0's curve 0 |
+| `rgb` | RGB's curve | As `luma` | As `luma` | instance 1's curve 0 |
+| `red`, `green`, `blue` | Each tab's curve | As `luma` | As `luma` | instance 2's curves 0, 1 and 2 |
+| `luma_curve_shape` | Luma's Curve shape | Choice: `smooth`, `balanced`, `no_overshoot` | `no_overshoot` | instance 0's `curve_type[0]`: `cubic_spline`, `catmull_rom`, `monotone_hermite` |
+| `rgb_curve_shape` | RGB's Curve shape | As `luma_curve_shape` | As `luma_curve_shape` | instance 1's `curve_type[0]` |
+| `red_curve_shape`, `green_curve_shape`, `blue_curve_shape` | Each tab's Curve shape | As `luma_curve_shape` | As `luma_curve_shape` | instance 2's `curve_type[0]`, `[1]` and `[2]` |
+| `luma_middle_grey_in_centre` | Luma's Middle grey in the centre | Boolean | Off | instance 0's `compensate_middle_grey` |
+| `rgb_middle_grey_in_centre` | RGB's | Boolean | Off | instance 1's `compensate_middle_grey` |
+| `channels_middle_grey_in_centre` | One row on each of Red, Green and Blue, its full name "Channels' middle grey in the centre" | Boolean | Off | instance 2's `compensate_middle_grey` |
+| `preserve_colours` | None (decision 126) | Choice: `luminance`, `max_rgb`, `average_rgb`, `sum_rgb`, `norm_rgb`, `basic_power` | `luminance` | instance 0's `preserve_colors` |
+
+- **Pickers:** `point` and `area`.
+- **Fixed by the binding:** instance 0 linked; instance 1 linked, preserving colours by none; instance 2 independent.
+- **Not kept:** the values a setup never reads, which render nothing (decision 51): a linked instance's green and blue curves, their nodes, node counts and interpolations, and the independent instance's preserve colours. The binding writes darktable's defaults there.
+- **The binding** (planned) passes each curve's points as its instance's nodes, unchanged (decision 31), and binds every value of Luma's instance while the tool is on, so a straight Luma curve keeps its Curve shape, Middle grey in the centre and preserve colours, and every value of RGB's or Red, Green and Blue's instance while one of them is off its default (decision 140).
+- **From scripts:** `SetControl` with the whole list, ends included, such as `{ tool: "curves", control: "luma", value: [[0, 0], [0.25, 0.2], [0.75, 0.8], [1, 1]] }`. The edit stores points as `x,y` pairs.
+
+### Sliders against darktable
+
+Audited against darktable's `src/iop/rgbcurve.c` ([README.md](README.md), Sliders against darktable). Its `gui_init` draws the curve, three lists (the mode, the interpolation and preserve colours) and a toggle, and no slider. Curves has none either, so there is nothing to compare. A test in the tool's source holds the definition to that.
+
+## darktable's edits
+
+A darktable edit's `rgbcurve` instances import into Curves' tabs (decision 51), each by its setup:
+
+| darktable instance | Tab |
+| --- | --- |
+| Linked channels, preserve colours luminance, or max, average, sum, norm or basic power RGB | Luma, the preserve colours choice kept with no row |
+| Linked channels, preserve colours none | RGB |
+| Independent channels | Red, Green and Blue |
+
+- **The first instance of each setup** imports, in the edit's pipe order, with its curves, Curve shapes and Middle grey in the centre.
+- **A second instance of the same setup** waits for layers (decision 34, Phase 4). Until then it is left out as decision 51's `Instance`.
+- **An instance on whose values are all darktable's defaults,** its curves straight, in the RGB or the Red, Green and Blue setup, imports as its tab at the defaults, which Curves does not run. darktable's instance turns negative channels to 0 and Curves keeps them: a departure in pixels with a negative channel alone, named neither as left out nor as reordered (decision 51).
+- **An instance off,** beside instances on, is dropped quietly, never listed as left out: it renders nothing, and Curves has one on state for all its tabs. Curves imports off, with the values of the first instance of each setup, only where every instance imported is off.
+- **The values a setup never reads** are not kept ([Controls](#controls)); the round trip compares the values it reads (decision 51).
+- **An edit whose instances run in another order** than Luma, RGB, then Red, Green and Blue imports with them marked reordered.
+- **A blended instance** is left out as decision 51's `Blend`.
+
+## Invariants
+
+Rows that measure the tool's output against its input plan the tool's operations alone on the test image, with no AgX before them, so the curve sees the ramp as it is. Rows that measure the frame run the whole pipeline, AgX included, as an edit does. T0 to T20 hold the Luma tab, and each other tab where its row says so; T21 on cover the tabs together. Rows measured so far are in [Results](#results); each is proposed until Curves is built.
+
+| Row | Control | Moved to | Measured | Must | Tolerance | Images |
+| --- | --- | --- | --- | --- | --- | --- |
+| T0 | Off; every value at its default | Off untouched, kept, or turned off holding values; on with every curve straight and every other value at its default | `bind`; the plan's instances and cache keys; the frame | Off: instances, keys and frames as with no edit. At the defaults: instances, keys and frames as on at darktable's defaults, `rgbcurve`'s instance 0 at its own defaults and no other | Exact | Every image |
+| T1 | Luma's first step | `rgbcurve` at the identity, linked, luminance, explicit | Tool output against its input; frame, ΔE2000 against T0's | No pixel changes beyond the curve's precision | Tool output within 1e-5, relative above 1; frame max ≤ 0.01 (proposed) | Every image |
+| T4 | `luma` | darktable's presets "contrast medium (linear)", "contrast high (linear)" and "contrast compression", and one point at (0.25, 0.35) | Tool output: each pixel's luminance on the axis | Renders through each point, and between points as the curve's CPU twin | 2e-4 at the points, 1e-4 between them, in axis units (proposed) | Ramp; 90D |
+| T5 | `luma` | As T4 | Tool output: each pixel's RGB over its input's | One factor per pixel: hue and saturation are kept | Channel spread ≤ 1e-6 relative, on pixels with luminance over 1e-6 (proposed) | Sweep; chart |
+| T6 | Each curve, No overshoot | Any curve whose points rise left to right | Tool output, on the ramp | Tones keep their order; nothing overshoots between points | Exact order | Ramp |
+| T7 | Adding a point | A point on the straight line; a point on each of T4's curves at x 0.1, 0.5 and 0.9, by a press and by each picker | Tool output, before and after | On the straight line, no change. On a curve, the curve moves by at most the bound anywhere, as the interpolation reshapes the neighbouring segments, which is accepted | 1e-5; with No overshoot 0.062 of the axis, measured; with Smooth and Balanced to measure | Ramp |
+| T8 | Removing a point | Remove one, then undo; remove every point but the two ends; double-click each end, moved and not | Frame; the points | Undo restores it; with only the ends left at the corners, T0's straight curve, on; an end double-clicked returns to its corner and is never removed, so a curve keeps two points | Exact | Ramp |
+| T11 | Points, as commands | One point, 21 points, x out of order or closer than 0.0025, a coordinate outside 0 to 1 | The command's result; `bind` | Refused, and the widget never sends them; `bind` never returns nodes `rgbcurve`'s `prepare` refuses | Exact | CPU |
+| T16 | Extremes | Curves to 0 and to 1, points 0.0025 apart, a step from 0 to 1, ends moved to the opposite corners | Frame | Finite everywhere | No NaN or infinity | Sweep; extended ramp |
+| T17 | `preserve_colours` | Each of the six options with T4's curves, set by `SetControl` | Tool output: the option's measure of each pixel, before and after, read in f64 | The curve acts on that measure, as `rgbcurve` evaluates it on linear values. Sum and norm measure a grey v as 3v and √3·v, so with them a grey renders C(3v)/3 and C(√3·v)/√3, not the curve drawn, and T4 cannot hold | Within 1e-5, relative, on pixels whose measure is over 1e-6 (proposed); T4's and T5's own | Ramp; sweep |
+| T20 | The curves on a layer, Phase 4 | T4's curves on a full-mask layer at 100 % | Tool output inside the mask | Changes the image as the same curves do on the background | As T4 | Ramp |
+| T21 | The ends | Black end to (0, 0.1); white end to (1, 0.9) and to (0.9, 1), on each tab | Tool output on the extended ramp | On RGB, Red, Green and Blue, black renders at the black end's y. On Luma, the norm-based setup, a pixel whose norm is 0 is left unchanged, so black stays black, as darktable's `n > 0` test leaves it (`rgbcurve.c:1925-1936`), and a grey above 0 renders at the curve's y. Past the white end the curve extends by `rgbcurve`'s fit, as darktable's does | 1e-5 of the axis (proposed) | Extended ramp |
+| T22 | Every tab at once | `luma`, `rgb` and `red` set together | Tool output | As darktable's three rgb curve instances set up the same way, in Luma's, RGB's, then Red, Green and Blue's order | `Tolerance::DARKTABLE` (proposed) | Ramp; sweep; chart |
+| T23 | Which instances run | Each tab alone off the straight line; each tab's Curve shape and each Middle grey in the centre changed alone, the curves straight; a curve with its first point at (0.1, 0.1) and every point on the diagonal | The plan's instances, their parameters and cache keys | Instance 0 while the tool is on, every value of it bound, a straight curve's Curve shape, Middle grey and preserve colours included; 1 only with one of RGB's values off its default; 2 only with one of Red, Green and Blue's off its default; a first point off (0, 0) is off the straight line | Exact | CPU; ramp |
+| T24 | `red`, `green`, `blue` | Each moved alone | Tool output | Changes its own channel; the other two keep theirs, but negative values, which go to 0 as darktable's straight curves take them in that setup | 1e-6 relative on non-negative values (proposed) | Sweep |
+| T25 | `rgb` | T4's curves | Tool output, each channel | Each channel follows the curve | As T4 | Ramp; sweep |
+| T26 | Each instance's Middle grey in the centre | Turned on and off with its curves set; `channels_middle_grey_in_centre` from each of the Red, Green and Blue tabs | The points; the frame before and after | Every point of the instance's curves moves to the new scale, the other instances' none; the frame is unchanged, but where RGB's or Red, Green and Blue's instance starts or stops with straight curves, where only pixels with a negative channel change, as T24 says; the three tabs show one value | 1e-5 relative (proposed) | Ramp; sweep |
+| T27 | Each tab's Curve shape | Each of the three options with T4's curves, on each tab | Tool output, on the ramp; the bound values | Through each point, and between them as darktable's interpolation, by the CPU twin; only the tab's own `curve_type` changes | As T4 | Ramp |
+| T28 | The histogram | Each tab shown, Middle grey in the centre on and off, the tool on and off | The readout against a CPU count of the instance's input | 256 bins of that channel, of luminance or of the mean of three, on the curve's axes; none while the tool is off | Exact counts, a pixel on a bin's edge either side | Ramp; sweep |
+| T29 | A darktable preset | Each preset, applied with every other tab off the straight line | The values | The Luma tab's values as the preset's; the RGB, Red, Green and Blue tabs unchanged | Exact | CPU |
+
+## Results
+
+Measured on the Apple M4 (Metal) on the Luma curve alone, its ends at the corners, through `rgbcurve` and its binding, with the six preserve colours options; they run on CI's software GPUs too. The corpus raws and the chart the rows name are not run yet, nor the rows of the other tabs, movable ends and options.
+
+Where a row fails, its proposed bound stays in an ignored test while it is open, and CI checks the parts of it that hold; the bound itself is unchanged (decision 30).
+
+| Row | Result |
+| --- | --- |
+| T0 | Holds, exactly. Off, untouched, kept or holding values, frames, instances and cache keys as with no edit on the ramp and the sweep, and on a small synthetic Bayer raw through the export and the viewport pipes. `bind` sets nothing for the default written out and for points on the diagonal at luminance, which render as on at darktable's defaults, and for the controls kept at their defaults, which leave it off, as no edit; each on one pipeline that `rgbcurve` joins and leaves on the way. The defaults made explicit bind `rgbcurve`'s own |
+| T1 | Holds. The tool's output within 1.9e-6 of its input on the ramp, 2.6e-6 on the extended ramp and 1.1e-6 on the sweep, relative above 1. The frame against no edit, with `rgbcurve` before AgX at darktable's 42 (decision 22): a max ΔE2000 of 7.2e-5 on the small raw, 3.9e-5 on the ramp, 9.4e-5 on the sweep |
+| T4 | Holds on the ramp with luminance, max RGB, average RGB and basic power. **With sum RGB and norm RGB it fails**, as T17 says it must (below) |
+| T5 | Holds on the sweep with every option, for T4's curves: a channel spread of at most 1.2e-7 |
+| T6 | Holds on the ramp, for T4's curves and a steep S: every grey's output in order, and none past the heights of the points either side |
+| T7 | Holds. On the straight line, exactly: the point is on the diagonal, so nothing is bound, as on at darktable's defaults. On a curve, with No overshoot, at most 0.062 of the axis (below), the bound |
+| T8 | Holds, exactly: removing the only point between the ends renders as on at darktable's defaults; setting it again, as Undo does, renders as before; resetting the control leaves it on at darktable's defaults, and resetting the tool renders as no edit |
+| T11 | Holds: x out of order or 0.002 apart, a coordinate outside 0 to 1 and NaN are refused; up to 20 nodes, with every preserve colours option, bind to nodes `rgbcurve`'s setup takes. The widget's own tests hold that it never sends what is refused |
+| T16 | Holds: curves to 0 and to 1 between their ends, a falling curve, points the gap apart and a step from 0 to 1, with every preserve colours option, render finite at the tool's output and in the frame, on the sweep and the extended ramp |
+| T17 | Holds with every option: each option's measure of the output is the curve of its measure of the input within 5.0e-7 on the ramp and 5.7e-7 on the sweep, but luminance, 3.5e-6 on the sweep's out-of-gamut blues (hue 250°, saturation 1.1), where luminance's terms nearly cancel in the kernel's f32. It is T4 that sum and norm fail |
+
+**The rendered curve is not the line drawn.** `rgbcurve` makes the nodes linear (`uncompensate_middle_grey`) and runs its interpolation through them, as darktable's render does, so read back on lightness axes the rendered curve bends near black, where a small lightness range is a tiny linear one: with one point at (0.47, 0.72) and middle grey compensated it leaves black at slope 2.7 and has turned to 1.4 by lightness 0.09. The line drawn passes through each point and the ends, and between them it differs from the rendered curve, most near black. The render is held to darktable's (decision 2); making it as the line is shown is for after the migration. T4 measures the rendered curve.
+
+**T4 in detail.** The curves are darktable's "contrast medium (linear)", "contrast high (linear)" and "contrast compression", and the one point at (0.25, 0.35).
+
+- With luminance, max RGB, average RGB and basic power: at most 8.9e-8 of the axis off at the points, the ends included, and 1.8e-7 between them, against the rendered curve.
+- With sum RGB and norm RGB: the worst of each curve is 0.073 to 0.19 of the axis with sum and 0.044 to 0.10 with norm, both largest on contrast high.
+
+**T7 in detail.** Adding a point re-derives its neighbours' monotone Hermite tangents, so the segments beside it reshape.
+
+- At most 0.062 of the axis on contrast compression at 0.5, 0.050 and 0.046 on the one point at 0.5 and 0.9, and 0.0100023 on contrast high at 0.9.
+- At 0.1, at most 0.0065 on every curve; at 0.9, at most 0.0064 on the other three. Medium and high have a point at 0.5 already.
+
+T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the four other options.
+
+## Phases
+
+- **Measured so far:** the Luma curve, rows T0, T1, T4 to T8, T11, T16 and T17 ([Results](#results)).
+- **Planned:** the engine's instances (decision 140); Curves, its five tabs over three instances with movable ends and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, so darktable's edits import as above; then its pickers, the readout and the histogram.
+- **Phase 4:** layers, with T20.

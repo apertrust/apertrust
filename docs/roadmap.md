@@ -222,7 +222,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
   - [x] 2. The `Rocker` component and the section header's slot in place of the chevron, in `apertrust-ui`, with its snapshots.
-  - [x] 5. The three kinds, before the rest of 3: `ProcessingDefinition::always_on` on Raw black/white point, Demosaic, Input and Output colour profile; White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX turned off and on, off skipping their operations, their reset turning them on; `NotSwitched` renamed `AlwaysOn`, `ToolState::always_on` in place of `switched`; the Tone curve switched, version 2; the six whole-pipeline cases (`apertrust-golden pipeline --off TOOL`).
+  - [x] 5. The three kinds, before the rest of 3: `ProcessingDefinition::always_on` on Raw black/white point, Demosaic, Input and Output colour profile; White balance, Highlight reconstruction, Orientation, Exposure, Colour calibration and AgX turned off and on, off skipping their operations, their reset turning them on; `NotSwitched` renamed `AlwaysOn`, `ToolState::always_on` in place of `switched`; the six whole-pipeline cases (`apertrust-golden pipeline --off TOOL`).
   - [x] 3. The app: processing tools' rockers, fixed only for always-on tools, utilities' icons (`UtilityDefinition::icon`), `tool-<tool>-enable` for every tool not always on, the History tab's rocker and the screen readers' words.
   - [x] 4. `apertrust-cli edit --enable` and `--disable`.
 - [ ] Undo, redo and the History tab, with the history saved in the sidecar as its log of steps (decisions 47 and 78; [history.md](history.md), [the library's step 9](#the-librarys-steps)).
@@ -381,7 +381,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
-- [ ] RGB levels and RGB curve as tools (their processing is ported), the built Tone curve reshaped into RGB curve, with their pickers (79.12 and 79.13).
+- [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13).
 - [ ] Sigmoid and Filmic RGB as tone mappers, one per edit (their processing is ported; decision 33).
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
 - [ ] Diffuse or sharpen, and sharpen.
@@ -738,7 +738,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | colour calibration | [x] | [x] | 2 |
 | tone equalizer | [x] but the guided filters | [x] | 2 |
 | colour balance rgb | [x] | [x] | 2 |
-| rgb curve | [x] | [ ] its luma curve built as the Tone curve | 3 |
+| rgb curve | [x] | [ ] Curves | 3 |
 | rgb levels | [x] | [ ] | 3 |
 | grain | [x] | [x] | 2 |
 | vignetting | [x] without dithering | [x] | 2 |

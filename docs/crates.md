@@ -1724,7 +1724,7 @@ Colour maths shared by operations, the numerical helpers their ports share once 
 
 **Numerical helpers:**
 
-- darktable's curve interpolation (`curve`): cubic spline, Catmull-Rom and monotone Hermite as cubic Hermite knots, and the power law past the last. RGB curve's setup and the Tone curve's panel share it.
+- darktable's curve interpolation (`curve`): cubic spline, Catmull-Rom and monotone Hermite as cubic Hermite knots, and the power law past the last. `rgbcurve`'s setup and the Tone curve's panel share it, Curves' once built.
 - darktable's box mean (`box_filter.slang`, generic over the value and the line's storage, and its Rust restatement `box_filter`), which bloom's and soften's kernels use.
 - Each box iteration's radius at the pipe's scale (`box_filter::iterated_radii`, decision 63): r and r + 1 across its passes, so that its variance is the export's, every pass darktable's radius at scale 1. Bloom's and soften's setups take it.
 - darktable's recursive Gaussian (`gaussian.slang`, its coefficients and Rust restatement `gaussian`) and bilinear resampling between grids (`bilinear.slang`, `bilinear`), which the colour equalizer's kernel uses, the tone equalizer's EIGF's Rust restatement the Gaussian, and its kernel is to.
@@ -1807,7 +1807,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
   - `testing::Sample`: its method lists camera only on a photo that records a bias; its coarseness is unavailable unless its size is coarse and its grain on (decision 30), and reaches up to 100 % plus the bias, the worked example of a range that follows other controls; its three pickers, `brightness` on a quad and `spread` and `show` on a row of pickers, read the channel shown, the last reading and the keys held, one only showing;
   - `testing::Faulty`; `testing::Twin`, two lossless views of two controls; `testing::Pushing`, a follow write its change's clamp would rewrite; and `testing::Defaultless`, whose defaults panic.
 - `tests/corpus/mod.rs` gives Exposure's and Colour balance's tests the corpus, and `tests/switched/mod.rs` gives the switched tools' tests their rows' edits: off, untouched, kept or turned off holding values (decision 115), on at darktable's defaults, and an edit version 1 saved, read through the sidecar; and `switched::Rows`, the bodies of rows 0 to 3 that Primaries', Haze removal's, Colour balance's, the Tone equalizer's and Grain's tables have the same way, each tool's tests calling it under their own names.
-- `RETIRED`: the ids of the tools Apertrust has retired, whose values an edit loses with a warning without opening the photo for viewing only, as a tool neither built in nor retired does (decision 43). It is empty until RGB curve replaces the Tone curve.
+- `RETIRED`: the ids of the tools Apertrust has retired, whose values an edit loses with a warning without opening the photo for viewing only, as a tool neither built in nor retired does (decision 43). It is empty.
 
 ### The built tools
 
@@ -1980,9 +1980,8 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 - The Luma curve: up to 18 points stored between ends fixed at (0, 0) and (1, 1), which the binding adds (decision 31).
 - One `rgbcurve` instance, planned only while the curve is not straight, and drawn as darktable's graph draws it, its spline through the points as shown (`tone_curve::drawn`), where `rgbcurve` renders it through the points made linear (`LumaCurve`, the tests' reference).
 - Preserve colours, in an Advanced tab: luminance and the port's five other norms.
-- Its RGB, Red, Green and Blue tabs are drawn disabled until it becomes RGB curve (decision 2).
+- Its RGB, Red, Green and Blue tabs are drawn disabled.
 - T7's proposed bound fails on a curve, and T4's with Preserve colours on sum or norm (decision 30).
-- Planned (decision 2): it becomes RGB curve (`rgbcurve`), the first pass's darktable module, its Luma curve the linked curve.
 
 #### Haze removal
 
