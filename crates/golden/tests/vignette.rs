@@ -612,10 +612,12 @@ fn a_tiled_export_equals_the_whole_one() {
             Instance {
                 operation: &Exposure,
                 params: ParamValues::new(),
+                number: 0,
             },
             Instance {
                 operation: &Vignette,
                 params: values(&settings),
+                number: 0,
             },
         ];
         let run = |tiling| {
@@ -667,6 +669,7 @@ fn the_viewport_places_the_vignette_as_darktables_roi_scale_does() {
             let instances = [Instance {
                 operation: &Vignette,
                 params: values(&settings),
+                number: 0,
             }];
             let plan = pipeline::plan(
                 &instances,

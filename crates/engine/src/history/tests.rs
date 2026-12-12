@@ -138,7 +138,14 @@ fn names(changes: &[Change]) -> Vec<String> {
 #[test]
 fn a_change_is_a_step_of_each_tool_in_the_order_written_and_reset_one() {
     let mut after = grained(&brightened(0.5), 30.0);
-    (after.set_param(OPERATIONS, TOOLS, "exposure", "black", Value::Float(0.01))).unwrap();
+    (after.set_param(
+        OPERATIONS,
+        TOOLS,
+        ("exposure", 0),
+        "black",
+        Value::Float(0.01),
+    ))
+    .unwrap();
     let tool = |id: &str| Wrote::Tool(id.to_owned());
     let black = || Wrote::Operation("exposure".to_owned());
     let between = |before: &Edit, after: &Edit, wrote: &[Wrote]| {
@@ -319,7 +326,14 @@ fn a_merged_change_takes_the_step_s_place_keeping_its_id() {
 #[test]
 fn a_version_1_file_reads_as_a_step_of_each_tool_with_the_same_ids_every_time() {
     let mut edit = grained(&brightened(0.5), 30.0);
-    (edit.set_param(OPERATIONS, TOOLS, "exposure", "black", Value::Float(0.01))).unwrap();
+    (edit.set_param(
+        OPERATIONS,
+        TOOLS,
+        ("exposure", 0),
+        "black",
+        Value::Float(0.01),
+    ))
+    .unwrap();
     let xml = crate::sidecar::to_xml(&edit, OPERATIONS, TOOLS, "test");
     let hash = apertrust_library::index::hash(xml.as_bytes());
     let modified = UNIX_EPOCH + Duration::from_millis(1_773_497_331_120);
@@ -463,7 +477,14 @@ fn a_step_is_described_control_by_control_before_and_after() {
     let one = brightened(0.5);
     let mut two = grained(&one, 30.0);
     (two.set_control(&Sample, "brightness", ControlValue::Number(1.0), &image)).unwrap();
-    (two.set_param(OPERATIONS, TOOLS, "exposure", "black", Value::Float(0.01))).unwrap();
+    (two.set_param(
+        OPERATIONS,
+        TOOLS,
+        ("exposure", 0),
+        "black",
+        Value::Float(0.01),
+    ))
+    .unwrap();
     let mut log = Log::default();
     log.add(step(1, changed(&Edit::default(), &one)));
     // Grain, Sample and the parameter, in a batch.

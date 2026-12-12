@@ -146,7 +146,7 @@ fn set_param(
         .split_once('.')
         .context("expected OPERATION.PARAMETER")?;
     let (_, param) = edit::unowned(operations, tools, id, name)?;
-    edit.set_param(operations, tools, id, name, param.parse(text)?)?;
+    edit.set_param(operations, tools, (id, 0), name, param.parse(text)?)?;
     Ok(())
 }
 

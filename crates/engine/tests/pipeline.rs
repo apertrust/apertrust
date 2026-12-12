@@ -67,10 +67,12 @@ fn exposure_then_agx_match_their_kernels_run_alone() {
         Instance {
             operation: &Agx,
             params: ParamValues::new(),
+            number: 0,
         },
         Instance {
             operation: &Exposure,
             params: exposure,
+            number: 0,
         },
     ];
 
@@ -309,10 +311,12 @@ fn a_mosaic_is_cropped_and_spread_through_scratch() {
         Instance {
             operation: &Spread,
             params: ParamValues::new(),
+            number: 0,
         },
         Instance {
             operation: &Unpack,
             params: ParamValues::new(),
+            number: 0,
         },
     ];
     let image = ImageContext::full(CROP[2], CROP[3]);
@@ -397,10 +401,12 @@ fn the_raw_stage_crops_scales_and_white_balances_each_photosite() {
         Instance {
             operation: &Temperature,
             params: ParamValues::new(),
+            number: 0,
         },
         Instance {
             operation: &Rawprepare,
             params: ParamValues::new(),
+            number: 0,
         },
     ];
     let plan = pipeline::plan(
@@ -517,6 +523,7 @@ fn demosaic_grey(cfa: Pattern<u32>) {
         .map(|operation| Instance {
             operation,
             params: ParamValues::new(),
+            number: 0,
         })
         .collect();
     let plan = pipeline::plan(
@@ -611,6 +618,7 @@ fn witnessed(
     let mut instances = vec![Instance {
         operation: &witness,
         params: ParamValues::new(),
+        number: 0,
     }];
     if let Some(profile) = profile {
         let index = PROFILES.iter().position(|&p| p == profile).unwrap() as u32;
@@ -619,6 +627,7 @@ fn witnessed(
         instances.push(Instance {
             operation: &Colorout,
             params,
+            number: 0,
         });
     }
     let (width, height) = (8, 6);
@@ -686,6 +695,7 @@ fn a_viewport_whose_scale_rounds_to_1_lays_blooms_scratch_out_as_its_input() {
     let instances = [Instance {
         operation: &Bloom,
         params: ParamValues::new(),
+        number: 0,
     }];
     let pipe = Pipe::Viewport {
         width: 200,
@@ -725,7 +735,11 @@ fn after_the_resample() -> Vec<Instance<'static>> {
     ];
     instances
         .into_iter()
-        .map(|(operation, params)| Instance { operation, params })
+        .map(|(operation, params)| Instance {
+            operation,
+            params,
+            number: 0,
+        })
         .collect()
 }
 
@@ -818,6 +832,7 @@ fn whole_image_passes_after_an_exports_resample_cover_its_output() {
     let bloom = Instance {
         operation: &apertrust_operations::bloom::Bloom,
         params: ParamValues::new(),
+        number: 0,
     };
     let resampled = pipeline::plan(&[], &image, input, Pipe::Resampled(resample), &Limits::NONE)
         .unwrap()
@@ -856,10 +871,12 @@ fn an_export_at_a_size_resamples_right_after_haze_removal() {
         Instance {
             operation: &apertrust_operations::toneequal::ToneEqual,
             params: ParamValues::new(),
+            number: 0,
         },
         Instance {
             operation: &apertrust_operations::hazeremoval::HazeRemoval,
             params: ParamValues::new(),
+            number: 0,
         },
     ];
     let plan = |pipe| pipeline::plan(&instances, &image, input, pipe, &Limits::NONE).unwrap();

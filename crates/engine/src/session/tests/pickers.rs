@@ -3129,6 +3129,7 @@ fn a_one_shot_pick_turns_its_tool_on_in_its_own_step() {
             operation: "exposure".to_owned(),
             param: "black".to_owned(),
             value: Value::Float(1.0),
+            instance: 0,
         },
         set("grain", ControlValue::Number(20.0), true),
     ]);
@@ -4174,6 +4175,7 @@ fn colour_balance_s_white_point_of_a_black_area_writes_nothing() {
             operation: "exposure".to_owned(),
             param: "black".to_owned(),
             value: Value::Float(1.0),
+            instance: 0,
         },
         Command::SetControl {
             tool: "colour_balance".to_owned(),
@@ -4265,6 +4267,7 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
             operation: "exposure".to_owned(),
             param: "exposure".to_owned(),
             value: Value::Float(-1.0),
+            instance: 0,
         },
         set_agx("curve_pivot_x", 6.4),
     ]);

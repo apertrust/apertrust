@@ -46,6 +46,7 @@ fn tool(id: &str) -> Entry {
 fn operation(id: &str) -> Entry {
     Entry::Operation {
         operation: id.to_owned(),
+        instance: None,
         schema: Some(2),
         params: vec![("amount".to_owned(), "0.3".to_owned())],
     }
@@ -73,6 +74,24 @@ fn a_document_reads_back_as_written() {
     }
     // A tool off writes no `enabled`.
     assert_eq!(xml.matches("apertrust:enabled").count(), 1, "{xml}");
+    assert_eq!(Document::parse(&xml).unwrap(), document);
+}
+
+/// An operation's entry keeps the instance it names as written, and one naming none, its
+/// first, writes none (decision 140).
+#[test]
+fn an_operation_s_instance_reads_back_as_written() {
+    let second = Entry::Operation {
+        operation: "fake".to_owned(),
+        instance: Some("1".to_owned()),
+        schema: Some(2),
+        params: vec![("amount".to_owned(), "0.5".to_owned())],
+    };
+    let mut document = Document::new("test");
+    document.entries = vec![operation("fake"), second];
+    let xml = document.to_xml();
+    assert_eq!(xml.matches("apertrust:instance").count(), 1, "{xml}");
+    assert!(xml.contains(r#"apertrust:instance="1""#), "{xml}");
     assert_eq!(Document::parse(&xml).unwrap(), document);
 }
 
@@ -154,6 +173,7 @@ fn entries_are_read_as_text_in_the_file_s_order() {
             operation: "fake".to_owned(),
             schema: None,
             params: Vec::new(),
+            instance: None,
         }
     );
 }

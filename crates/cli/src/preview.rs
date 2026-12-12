@@ -403,6 +403,7 @@ pub(crate) async fn preview(
         with.push(Instance {
             operation,
             params: ParamValues::new(),
+            number: 0,
         });
         let (base, joined) = (plan_of(&unjoined)?, plan_of(&with)?);
         pipeline = pipeline.update(&gpu, base.clone()).await?;

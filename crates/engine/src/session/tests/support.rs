@@ -492,7 +492,11 @@ pub(super) fn direct(
                     params.set(name, value);
                 }
             }
-            Instance { operation, params }
+            Instance {
+                operation,
+                params,
+                number: 0,
+            }
         })
         .collect();
     let input = GpuImage::upload_mosaic(gpu, 96, 72, &testing::mosaic()).unwrap();

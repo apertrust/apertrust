@@ -512,6 +512,7 @@ fn an_exposure_change_under_the_frame_renders() {
         operation: "exposure".to_owned(),
         param: "exposure".to_owned(),
         value: Value::Float(1.0),
+        instance: 0,
     };
     let events = driven.run([brighter]);
     assert!(failures(&events).is_empty(), "{events:?}");
@@ -624,6 +625,7 @@ fn an_edit_under_the_frame_while_zoomed_renders_the_detail() {
         operation: "exposure".to_owned(),
         param: "exposure".to_owned(),
         value: Value::Float(1.0),
+        instance: 0,
     };
     let events = driven.run([brighter]);
     assert!(failures(&events).is_empty(), "{events:?}");

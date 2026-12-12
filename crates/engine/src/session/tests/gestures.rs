@@ -601,6 +601,7 @@ fn a_cancel_with_no_gesture_under_way_on_its_tool_changes_nothing() {
         operation: "exposure".to_owned(),
         param: "black".to_owned(),
         value: Value::Float(0.01),
+        instance: 0,
     }]);
     let writes = nothing(&mut driven, cancel(), values(&events));
     assert!(writes.is_empty(), "{writes:?}");
@@ -629,6 +630,7 @@ fn a_cancel_writes_back_a_change_before_its_gesture_that_no_write_included() {
         operation: "exposure".to_owned(),
         param: "black".to_owned(),
         value: Value::Float(0.01),
+        instance: 0,
     };
     let held = |edit: &Edit| {
         let level = edit.tool("touchy").and_then(|v| v.number("level"));
@@ -705,6 +707,7 @@ fn another_change_ends_a_gesture_as_completed_but_a_resize_does_not() {
             operation: "exposure".to_owned(),
             param: "black".to_owned(),
             value: Value::Float(0.01),
+            instance: 0,
         },
         Command::Reset,
         level,

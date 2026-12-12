@@ -174,6 +174,39 @@ fn a_parameter_has_one_owner_and_must_exist() {
     );
 }
 
+/// A parameter has one owner at each instance of its operation (decision 140): one tool
+/// may own it at two, as Stacked does, and another tool owning it at one of them is
+/// refused, while one owning it at a third is not; a binding sets an instance's only
+/// where its tool owns it there.
+#[test]
+fn a_parameter_has_one_owner_at_each_instance() {
+    let top = Owned::new("rgbcurve", "curve_nodes_0_1_y");
+    let second = fake("second", &[top.at_instance(1)], Vec::new());
+    let third = fake("third", &[top.at_instance(2)], Vec::new());
+    let (accepted, rejected) = accept(&[&testing::Stacked, &second, &third], OPERATIONS);
+    let accepted: Vec<_> = (accepted.iter())
+        .map(|tool| tool.definition().tool.id)
+        .collect();
+    assert_eq!(accepted, ["stacked", "third"]);
+    let errors: Vec<_> = rejected.iter().map(|r| (r.tool, &r.error)).collect();
+    let owned_twice = ToolError::OwnedTwice {
+        operation: "rgbcurve",
+        param: "curve_nodes_0_1_y",
+        owner: "stacked",
+    };
+    assert_eq!(errors, [("second", &owned_twice)]);
+    let value = Value::Float(0.5);
+    let at = |instance| Setting::new("rgbcurve", "curve_nodes_0_1_y", value).at_instance(instance);
+    assert_eq!(setting(&third, OPERATIONS, &at(2)), Ok(()));
+    assert_eq!(
+        setting(&third, OPERATIONS, &at(0)),
+        Err(ToolError::NotOwned {
+            operation: "rgbcurve",
+            param: "curve_nodes_0_1_y"
+        })
+    );
+}
+
 #[test]
 fn a_picker_reads_an_operation_its_tool_drives_a_mosaic_as_it_is() {
     // A tool owning `owns` with one picker on its slider's quad.

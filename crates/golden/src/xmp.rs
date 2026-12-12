@@ -303,6 +303,36 @@ pub fn module_params(xmp: &str, operation: &str) -> Result<ModuleParams> {
     Ok(ModuleParams { version, bytes })
 }
 
+/// The parameters of each instance of `operation` (decision 140), by darktable's
+/// `multi_priority`, in its order: each instance's active entry, the last before
+/// `history_end`, which must be switched on. The cases name their instances in the order
+/// their sidecar's `iop_order_list` runs them.
+pub fn instance_params(xmp: &str, operation: &str) -> Result<Vec<ModuleParams>> {
+    let history_end: u32 = attribute(xmp, "darktable:history_end")?.parse()?;
+    let mut active = std::collections::BTreeMap::new();
+    for range in entries(xmp, operation) {
+        let entry = &xmp[range];
+        if attribute(entry, "darktable:num")?.parse::<u32>()? < history_end {
+            let priority: u32 = attribute(entry, "darktable:multi_priority")?.parse()?;
+            active.insert(priority, entry);
+        }
+    }
+    active
+        .into_iter()
+        .map(|(priority, entry)| {
+            ensure!(
+                attribute(entry, "darktable:enabled")? == "1",
+                "{operation} instance {priority} is disabled in the sidecar"
+            );
+            Ok(ModuleParams {
+                version: attribute(entry, "darktable:modversion")?.parse()?,
+                bytes: decode_params(attribute(entry, "darktable:params")?)
+                    .with_context(|| format!("decoding {operation} params"))?,
+            })
+        })
+        .collect()
+}
+
 /// The last history entry for `operation` before `history_end`.
 fn active_entry<'a>(xmp: &'a str, operation: &str) -> Result<&'a str> {
     let history_end: u32 = attribute(xmp, "darktable:history_end")?.parse()?;

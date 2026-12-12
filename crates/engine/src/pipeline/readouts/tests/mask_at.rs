@@ -78,6 +78,7 @@ fn equalizer(settings: &Settings) -> Instance<'static> {
     Instance {
         operation: &ToneEqual,
         params: toneequal::values(settings),
+        number: 0,
     }
 }
 
@@ -248,6 +249,7 @@ fn mask_at_reads_a_cropped_photo_s_window() {
     let mut cropped = Instance {
         operation: crop,
         params: crop.schema().defaults(),
+        number: 0,
     };
     for (edge, value) in [("cx", 0.2), ("cy", 0.15), ("cw", 0.85), ("ch", 0.9)] {
         cropped.params.set(edge, Value::Float(value));
@@ -320,6 +322,7 @@ fn a_moved_place_reads_as_a_render_does_without_the_operation_s_passes() {
         Instance {
             operation: exposure,
             params: exposure.schema().defaults(),
+            number: 0,
         },
         equalizer(&Settings::defaults()),
     ];
@@ -398,6 +401,7 @@ fn a_moved_place_s_reading_at_2400_by_1600() {
         Instance {
             operation: exposure,
             params: exposure.schema().defaults(),
+            number: 0,
         },
         equalizer(&Settings::defaults()),
     ];

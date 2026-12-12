@@ -140,6 +140,7 @@ fn named(ids: &[&str]) -> Vec<Instance<'static>> {
         .map(|&operation| Instance {
             operation,
             params: ParamValues::new(),
+            number: 0,
         })
         .collect()
 }

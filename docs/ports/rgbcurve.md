@@ -17,7 +17,7 @@ Ported. Every mode is in Slang (`crates/op/rgbcurve`), with its manifest and sch
 
 The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves is to run it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)).
 
-Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most (Results).
+Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most, and a tenth of two instances, the engine's several instances of one operation (decision 140), on an RTX 5060, mean 0.0055, max 1.83 (Results).
 
 ## Purpose
 
@@ -219,6 +219,16 @@ Apple M4, every case `Tolerance::DARKTABLE`. A single pass takes about 3.8 ms ov
 
 The largest, `rgbcurve-luminance`'s 0.47, is in very dark saturated blues (luminance 0.0062 to 0.0063, blue 0.07). Their luminance sits a table step or two above the first node, 0.0062 linear, where the cubic spline rises from 0 steeply. A simulation of darktable's table on the CPU reproduces the expected render there (mean 3e-7), and the continuous curve's value at these pixels' luminance is up to twice the table's, which the ratio carries into their chroma.
 
+### Two instances
+
+`rgbcurve-instances` runs two instances of the operation, numbered 0 and 1, one after the other at its slot, as the engine plans a tool's instances (decision 140), against darktable's two instances of rgb curve in one history. On the NVIDIA GeForce RTX 5060 (Vulkan, Linux), three runs alike, `Tolerance::DARKTABLE`:
+
+| Case | Module effect (mean ΔE) | ΔE2000 mean | p95 | max | Pixels over max | GPU time, one render |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rgbcurve-instances` | 21.8 | 0.0055 | 0.0210 | 1.83 | 0 | 1.69 ms, 2 passes |
+
+The same run gives `rgbcurve` and `rgbcurve-luminance`, its two instances alone, the ΔE2000 the Apple M4 gives above, at 0.85 ms a pass each. The two instances in the other order miss darktable's render by a mean of 10.1, so the case checks their order. Its max is above either instance's alone: the first instance's small differences pass through the second's steep curves.
+
 ### On the Radeon 780M
 
 On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case passes its tolerance with no pixel over its max.
@@ -256,6 +266,8 @@ All in `crates/golden/src/cases.rs`, on mire1.cr2, `disable: &[]` (no later modu
 Every interpolation meets both modes, every norm is covered, and compensation is on in half of them.
 
 All nine run the operation where test 0060 does, at darktable's 42 on scene-referred values with no tone mapper, which is where Apertrust runs it.
+
+`rgbcurve-instances` holds two instances of the module (decision 140): `rgbcurve-luminance`'s entry as `multi_priority` 0, then `rgbcurve`'s, test 0060's independent curves, as a second entry of `multi_priority` 1, with an `iop_order_list`, darktable's v3.0 order with `rgbcurve,1` after `rgbcurve,0`, so darktable runs them in that order. The harness reads each instance's active entry (`xmp::instance_params`) and plans them as the engine plans a tool's instances, numbered in that order (`ports::plan_instances`). Its gradients are the single cases'.
 
 ### Tolerance
 

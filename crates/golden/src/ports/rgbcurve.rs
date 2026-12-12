@@ -20,17 +20,22 @@
 use anyhow::{Context, Result, bail, ensure};
 use apertrust_color::WorkingProfile;
 use apertrust_operations::rgbcurve::{self, Interpolation, Mode, Norm, Slot, SlotKind};
+use apertrust_plugin::{ParamValues, Value};
 
 use super::{KernelInputs, words};
 use crate::cases::Case;
-use crate::xmp::module_params;
+use crate::xmp::{ModuleParams, instance_params, module_params};
+
+/// The sidecar's active rgbcurve entry's settings ([`decoded`]).
+fn rgbcurve_settings(xmp: &str) -> Result<rgbcurve::Settings> {
+    decoded(module_params(xmp, "rgbcurve")?)
+}
 
 /// darktable `dt_iop_rgbcurve_params_t`, version 1, the only one: 516 bytes, the nodes
 /// `curve_nodes[3][20]` as (x, y) f32 pairs, then `curve_num_nodes[3]`,
 /// `curve_type[3]`, `curve_autoscale`, `compensate_middle_grey` and `preserve_colors`,
 /// all i32.
-fn rgbcurve_settings(xmp: &str) -> Result<rgbcurve::Settings> {
-    let params = module_params(xmp, "rgbcurve")?;
+fn decoded(params: ModuleParams) -> Result<rgbcurve::Settings> {
     ensure!(
         params.version == 1,
         "rgbcurve params version {} is not supported",
@@ -79,6 +84,46 @@ fn rgbcurve_settings(xmp: &str) -> Result<rgbcurve::Settings> {
         preserve_colors: Norm::from_darktable(preserve)
             .with_context(|| format!("unknown rgbcurve preserve colors {preserve}"))?,
     })
+}
+
+/// The schema values of each rgbcurve instance of a case whose sidecar holds several
+/// (decision 140), in their numbers' order, as the engine plans them one after another;
+/// `None` for a case of one instance, which runs as the kernel.
+pub(super) fn rgbcurve_instances(case: &Case) -> Result<Option<Vec<ParamValues>>> {
+    let instances = instance_params(case.xmp, "rgbcurve")?;
+    if instances.len() < 2 {
+        return Ok(None);
+    }
+    let values = instances
+        .into_iter()
+        .map(|params| Ok(values(&decoded(params)?)));
+    values.collect::<Result<_>>().map(Some)
+}
+
+/// `settings` as the operation's schema values: each curve's nodes, node count and type,
+/// then the mode, middle grey and preserve colours, darktable's numbers as the schema's
+/// choices.
+fn values(settings: &rgbcurve::Settings) -> ParamValues {
+    let mut values = ParamValues::new();
+    let choice = |darktable: i32| Value::Choice(darktable as u32);
+    for (c, curve) in settings.curves.iter().enumerate() {
+        for (k, node) in curve.nodes.iter().enumerate() {
+            values.set(&format!("curve_nodes_{c}_{k}_x"), Value::Float(node.x));
+            values.set(&format!("curve_nodes_{c}_{k}_y"), Value::Float(node.y));
+        }
+        values.set(
+            &format!("curve_num_nodes_{c}"),
+            Value::Int(curve.nodes.len() as i64),
+        );
+        let kind = curve.interpolation.to_darktable();
+        values.set(&format!("curve_type_{c}"), choice(kind));
+    }
+    values.set("curve_autoscale", choice(settings.mode.to_darktable()));
+    let middle_grey = settings.compensate_middle_grey;
+    values.set("compensate_middle_grey", Value::Bool(middle_grey));
+    let norm = settings.preserve_colors.to_darktable();
+    values.set("preserve_colors", choice(norm));
+    values
 }
 
 /// The gradient slots an rgbcurve case checks, and their names: a knot's x, y or tangent
@@ -231,6 +276,7 @@ mod tests {
         for case in cases::CASES
             .iter()
             .filter(|case| case.operation == "rgbcurve")
+            .filter(|case| rgbcurve_instances(case).unwrap().is_none())
         {
             let inputs = kernel_inputs(case).unwrap().unwrap();
             assert_eq!(inputs.params.len(), rgbcurve::PARAMS_SIZE, "{}", case.name);
@@ -244,6 +290,30 @@ mod tests {
                     case.name
                 );
             }
+        }
+    }
+
+    /// The two-instance case's instances are its sidecar's, in `multi_priority` order,
+    /// each the operation's settings again: the luminance-linked curve, then the
+    /// independent ones.
+    #[test]
+    fn the_instances_case_reads_each_instance_as_its_schema_values() {
+        use apertrust_plugin::Operation;
+        let case = cases::find("rgbcurve-instances").unwrap();
+        let instances = rgbcurve_instances(case).unwrap().unwrap();
+        let settings: Vec<_> = (instances.iter())
+            .map(|values| {
+                let resolved = rgbcurve::RgbCurve.schema().resolve(values).unwrap();
+                rgbcurve::settings(&resolved)
+            })
+            .collect();
+        let expected = [
+            rgbcurve_settings(cases::find("rgbcurve-luminance").unwrap().xmp).unwrap(),
+            rgbcurve_settings(cases::find("rgbcurve").unwrap().xmp).unwrap(),
+        ];
+        assert_eq!(settings, expected);
+        for case in cases::CASES.iter().filter(|c| c.name != case.name) {
+            assert!(rgbcurve_instances(case).unwrap().is_none(), "{}", case.name);
         }
     }
 

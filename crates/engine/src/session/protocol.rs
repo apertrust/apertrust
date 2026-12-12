@@ -199,12 +199,15 @@ pub enum Command {
         option: String,
     },
     /// Set a parameter no tool owns yet, of an operation an unedited photo runs; any
-    /// other is refused. It leaves the protocol before the first release, and is saved
-    /// with the next completed change.
+    /// other is refused, and so is any `instance` but 0, the one such an operation has,
+    /// and the default where a client leaves it out (decision 140). It leaves the protocol
+    /// before the first release, and is saved with the next completed change.
     Set {
         operation: String,
         param: String,
         value: Value,
+        #[serde(default)]
+        instance: u32,
     },
     /// The whole edit back to nothing, as one history step noted `history-reset`
     /// ([`Note::reset`]) holding every tool it reset: each back to its defaults, a

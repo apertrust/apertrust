@@ -1005,6 +1005,7 @@ fn undo_takes_back_a_pending_set_and_a_drag() {
         operation: "exposure".to_owned(),
         param: "black".to_owned(),
         value: Value::Float(0.01),
+        instance: 0,
     };
     let set_black = driven.run([black]);
     assert!(histories(&set_black).is_empty(), "{set_black:?}");
@@ -1843,6 +1844,7 @@ fn a_change_that_changes_nothing_counts_as_none() {
         operation: "exposure".to_owned(),
         param: "black".to_owned(),
         value: Value::Float(0.01),
+        instance: 0,
     };
     let steps = |driven: &Driven| {
         let open = driven.engine.open.as_ref().unwrap();

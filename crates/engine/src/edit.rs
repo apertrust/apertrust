@@ -206,6 +206,14 @@ pub enum EditError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
     },
+    /// An instance past an operation's first (decision 140): a parameter no tool owns is
+    /// of an operation an unedited photo runs, which has one instance, 0.
+    #[error("{operation} has one instance an edit sets, 0, not {instance}")]
+    Instance {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+        instance: u32,
+    },
     #[error("the tool {tool}: {source}")]
     Binding {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
@@ -1119,16 +1127,23 @@ impl Edit {
     }
 
     /// Sets a parameter no tool owns, of an operation an unedited photo runs, refusing
-    /// a value out of its range ([`unowned`]).
+    /// a value out of its range ([`unowned`]) and any instance but 0, the one such an
+    /// operation has (decision 140).
     pub fn set_param(
         &mut self,
         operations: &[&dyn Operation],
         tools: &[&dyn ProcessingTool],
-        operation: &str,
+        (operation, instance): (&str, u32),
         param: &str,
         value: Value,
     ) -> Result<(), EditError> {
         let (operation, param) = unowned(operations, tools, operation, param)?;
+        if instance != 0 {
+            return Err(EditError::Instance {
+                operation,
+                instance,
+            });
+        }
         param
             .check(value)
             .map_err(|source| EditError::Param { operation, source })?;
@@ -1503,7 +1518,7 @@ pub fn unowned(
             operation: manifest.id,
         });
     }
-    if let Some(owner) = check::owner(tools, manifest.id, param.name) {
+    if let Some(owner) = check::owner(tools, manifest.id, param.name, 0) {
         let (operation, param, tool) = (manifest.id, param.name, owner.definition().tool.id);
         let fixed = owner
             .fixed()
@@ -1600,6 +1615,10 @@ fn bind(
 /// operation it owns a parameter of, as darktable's pipe skips a module off. So an empty
 /// edit, or one whose tools are all at their defaults, the switched ones off, gives
 /// exactly the default pipeline.
+/// An operation's instance past 0 (decision 140) is planned only while a binding sets one
+/// of its parameters, never for a switched tool's being on, which a tool's binding does
+/// only while that instance's values are off their defaults; it runs after the
+/// operation's earlier instances, in their numbers' order.
 /// A tool whose binding
 /// sets a parameter it does not own or a value its schema refuses, or panics, is left
 /// out whole and reported in [`Bound::failed`]; the others still render.
@@ -1609,21 +1628,23 @@ pub fn instances<'a>(
     tools: &[&dyn ProcessingTool],
     image: &ImageContext,
 ) -> Bound<'a> {
-    let mut bound: BTreeMap<&'static str, ParamValues> = BTreeMap::new();
+    // By operation and instance number, each operation's instances in their numbers' order.
+    let mut bound: BTreeMap<(&'static str, u32), ParamValues> = BTreeMap::new();
     let mut failed = Vec::new();
     let mut base = None;
     for &tool in tools {
         match bind(tool, edit, operations, image, &mut base) {
             Ok(settings) => {
-                // A switched tool on plans each operation it owns a parameter of.
+                // A switched tool on plans each operation it owns a parameter of, its
+                // first instance.
                 if tool.definition().switched && edit.is_on(tool) {
-                    for owned in tool.owns() {
-                        bound.entry(owned.operation).or_default();
+                    for owned in tool.owns().iter().filter(|owned| owned.instance == 0) {
+                        bound.entry((owned.operation, 0)).or_default();
                     }
                 }
                 for setting in settings {
                     bound
-                        .entry(setting.operation)
+                        .entry((setting.operation, setting.instance))
                         .or_default()
                         .set(setting.param, setting.value);
                 }
@@ -1639,28 +1660,35 @@ pub fn instances<'a>(
             skipped.extend(tool.owns().iter().map(|owned| owned.operation));
         }
     }
-    let instances = operations.iter().filter_map(|&operation| {
+    let mut instances = Vec::new();
+    for &operation in operations {
         let manifest = operation.manifest();
         if skipped.contains(manifest.id) {
-            return None;
+            continue;
         }
-        let set = bound.remove(manifest.id);
-        if !manifest.default_enabled && set.is_none() {
-            return None;
+        let set = bound.remove(&(manifest.id, 0));
+        if manifest.default_enabled || set.is_some() {
+            let mut params = match edit.params.get(manifest.id) {
+                Some(params) if manifest.default_enabled => params.clone(),
+                _ => ParamValues::new(),
+            };
+            for (name, value) in set.iter().flat_map(ParamValues::iter) {
+                params.set(name, value);
+            }
+            instances.push(Instance {
+                operation,
+                params,
+                number: 0,
+            });
         }
-        let mut params = match edit.params.get(manifest.id) {
-            Some(params) if manifest.default_enabled => params.clone(),
-            _ => ParamValues::new(),
-        };
-        for (name, value) in set.iter().flat_map(ParamValues::iter) {
-            params.set(name, value);
-        }
-        Some(Instance { operation, params })
-    });
-    Bound {
-        instances: instances.collect(),
-        failed,
+        let later = bound.range((manifest.id, 1)..=(manifest.id, u32::MAX));
+        instances.extend(later.map(|(&(_, number), params)| Instance {
+            operation,
+            params: params.clone(),
+            number,
+        }));
     }
+    Bound { instances, failed }
 }
 
 #[cfg(test)]

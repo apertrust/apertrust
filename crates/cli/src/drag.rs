@@ -161,6 +161,7 @@ pub(crate) fn instances(
                 instances.push(Instance {
                     operation,
                     params: ParamValues::new(),
+                    number: 0,
                 });
                 instances.len() - 1
             }

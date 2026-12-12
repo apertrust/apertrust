@@ -197,7 +197,11 @@ const SIDE: u32 = 8;
 fn planned(gpu: &GpuContext, operation: &Placed, gain: f32) -> Result<Plan, PlanError> {
     let mut params = operation.schema().defaults();
     params.set("gain", Value::Float(gain));
-    let instances = [Instance { operation, params }];
+    let instances = [Instance {
+        operation,
+        params,
+        number: 0,
+    }];
     let pipe = Pipe::Viewport {
         width: SIDE,
         height: SIDE,
@@ -348,10 +352,12 @@ fn a_rebuilt_pipeline_asked_at_the_same_places_owes_no_count() {
         Instance {
             operation: &PLACED,
             params: params.clone(),
+            number: 0,
         },
         Instance {
             operation: &After,
             params,
+            number: 0,
         },
     ];
     let pipe = Pipe::Viewport {

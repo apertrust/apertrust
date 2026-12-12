@@ -470,7 +470,7 @@ impl Open {
                 continue;
             };
             for param in operation.schema().params {
-                if check::owner(tools, manifest.id, param.name).is_some() {
+                if check::owner(tools, manifest.id, param.name, 0).is_some() {
                     continue;
                 }
                 if let Some(value) = resolved.get(param.name) {

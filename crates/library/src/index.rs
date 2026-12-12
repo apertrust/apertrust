@@ -434,6 +434,7 @@ mod tests {
                 operation: "exposure".to_owned(),
                 schema: Some(1),
                 params: vec![("exposure".to_owned(), format!("{i}"))],
+                instance: None,
             });
             sidecar::write_xml(&sidecar::path_for(&raw), &document.to_xml()).unwrap();
         }

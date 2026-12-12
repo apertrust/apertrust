@@ -827,28 +827,51 @@ pub struct Setting {
     #[serde(deserialize_with = "apertrust_base::wire::id")]
     pub param: Id,
     pub value: Value,
+    /// The instance of the operation it sets (decision 140): 0 its first, the default,
+    /// and the only one of a parameter no tool owns.
+    #[serde(default)]
+    pub instance: u32,
 }
 
 impl Setting {
+    /// A parameter of the operation's first instance, 0.
     pub const fn new(operation: &'static str, param: &'static str, value: Value) -> Self {
         Self {
             operation,
             param,
             value,
+            instance: 0,
         }
+    }
+
+    /// The same parameter of the operation's instance `instance` (decision 140).
+    pub const fn at_instance(self, instance: u32) -> Self {
+        Self { instance, ..self }
     }
 }
 
-/// An operation parameter a tool owns.
+/// An operation parameter a tool owns, of one instance of the operation (decision 140).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Owned {
     pub operation: &'static str,
     pub param: &'static str,
+    /// 0 the operation's first, as every tool but one over several instances owns.
+    pub instance: u32,
 }
 
 impl Owned {
+    /// A parameter of the operation's first instance, 0.
     pub const fn new(operation: &'static str, param: &'static str) -> Self {
-        Self { operation, param }
+        Self {
+            operation,
+            param,
+            instance: 0,
+        }
+    }
+
+    /// The same parameter of the operation's instance `instance` (decision 140).
+    pub const fn at_instance(self, instance: u32) -> Self {
+        Self { instance, ..self }
     }
 }
 

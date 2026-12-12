@@ -504,8 +504,12 @@ fn run(names: &[String], timing: Timing, heatmaps: Option<&Path>) -> Result<Exit
     let mut all_passed = true;
 
     for case in select(names)? {
-        if let Some(values) = ports::plan_values(case)? {
-            all_passed &= run_plan(&gpu, &darktable, &images, case, values, timing, heatmaps)?;
+        let planned = match ports::plan_instances(case)? {
+            Some(instances) => Some(instances),
+            None => ports::plan_values(case)?.map(|values| vec![values]),
+        };
+        if let Some(instances) = planned {
+            all_passed &= run_plan(&gpu, &darktable, &images, case, instances, timing, heatmaps)?;
             continue;
         }
         let kernel = apertrust_operations::kernel(case.operation);
@@ -594,6 +598,14 @@ fn gradient(
 
     for case in cases {
         let step = step.or(ports::gradient_step(case)).unwrap_or(1e-3);
+        // Each instance's kernel is checked by the cases of one instance.
+        if ports::plan_instances(case)?.is_some() {
+            println!(
+                "{}: several instances, no gradient check of its own",
+                case.name
+            );
+            continue;
+        }
         if let Some(values) = ports::plan_values(case)? {
             all_passed &= gradient_plan(&gpu, references.as_ref(), case, values, step, explain)?;
             continue;
@@ -714,18 +726,26 @@ fn check(case: &Case, expected: &Image, actual: &Image, heatmaps: Option<&Path>)
     Ok(stats)
 }
 
-/// A case's one-instance engine plan (decision 15): its operation alone over an image of
-/// `input` in `image`, the export pipe at full resolution.
+/// A case's engine plan (decision 15): its operation alone, an instance of each of
+/// `instances`, numbered in their order (decision 140), over an image of `input` in
+/// `image`, the export pipe at full resolution.
 fn case_plan(
     gpu: &GpuContext,
     case: &Case,
-    params: ParamValues,
+    instances: Vec<ParamValues>,
     image: &ImageContext,
     input: ImageDesc,
 ) -> Result<pipeline::Plan> {
     let operation = apertrust_operations::operation(case.operation)
         .with_context(|| format!("no operation {}", case.operation))?;
-    let instances = [Instance { operation, params }];
+    let instances: Vec<Instance> = (0..)
+        .zip(instances)
+        .map(|(number, params)| Instance {
+            operation,
+            params,
+            number,
+        })
+        .collect();
     let limits = pipeline::Limits::of(gpu);
     Ok(pipeline::plan(
         &instances,
@@ -742,22 +762,22 @@ fn rgb(pixels: Vec<[f32; 4]>, width: u32, height: u32) -> Result<Image> {
     Image::new(width as usize, height as usize, pixels)
 }
 
-/// [`run`] for a case whose operation runs as a one-instance plan (decision 15): checked
-/// by its render, then timed by whole renders, every pass of the plan in one submission.
-/// `--repeat` repeats no pass here. Whether it passes.
+/// [`run`] for a case whose operation runs as a plan (decision 15), of one instance or
+/// several (decision 140): checked by its render, then timed by whole renders, every pass
+/// of the plan in one submission. `--repeat` repeats no pass here. Whether it passes.
 fn run_plan(
     gpu: &GpuContext,
     darktable: &DarktableCli,
     images: &Path,
     case: &Case,
-    values: ParamValues,
+    instances: Vec<ParamValues>,
     timing: Timing,
     heatmaps: Option<&Path>,
 ) -> Result<bool> {
     let images = CaseImages::load(gpu, darktable, images, case)?;
     let (width, height) = (images.input.width(), images.input.height());
     let context = ports::plan_context(case, width, height)?;
-    let plan = case_plan(gpu, case, values, &context, images.input.desc())?;
+    let plan = case_plan(gpu, case, instances, &context, images.input.desc())?;
     let passes = plan.passes().count();
     let mut pipeline = pollster::block_on(Pipeline::new(gpu, plan, images.input))?;
     println!(
@@ -850,7 +870,7 @@ fn gradient_plan(
     };
     let mut pipeline = pollster::block_on(Pipeline::new(
         gpu,
-        case_plan(gpu, case, values, &context, desc)?,
+        case_plan(gpu, case, vec![values], &context, desc)?,
         input,
     ))?;
     pipeline.render(gpu)?;
@@ -890,7 +910,7 @@ fn gradient_plan(
         let mut losses = Vec::new();
         for delta in [step, -step] {
             let values = ports::perturbed_values(case, index, delta)?;
-            let plan = case_plan(gpu, case, values, &context, desc)?;
+            let plan = case_plan(gpu, case, vec![values], &context, desc)?;
             pipeline = pollster::block_on(pipeline.update(gpu, plan))?;
             pipeline.render(gpu)?;
             losses.push(rgb_sums(&pipeline.output().download(gpu)?));
@@ -1474,12 +1494,22 @@ fn instances_of(edit: &Edit, image: &ImageContext) -> Result<Vec<Instance<'stati
     )
     .all()?
     .into_iter()
-    .map(|Instance { operation, params }| {
-        let params = operation
-            .schema()
-            .resolve_over(&operation.defaults(image), &params)?;
-        Ok(Instance { operation, params })
-    })
+    .map(
+        |Instance {
+             operation,
+             params,
+             number,
+         }| {
+            let params = operation
+                .schema()
+                .resolve_over(&operation.defaults(image), &params)?;
+            Ok(Instance {
+                operation,
+                params,
+                number,
+            })
+        },
+    )
     .collect()
 }
 
@@ -1687,6 +1717,7 @@ fn add_cases<'a>(
         instances.push(Instance {
             operation,
             params: ports::pipeline_values(case)?,
+            number: 0,
         });
     }
     Ok(())
