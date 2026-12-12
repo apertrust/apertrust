@@ -31,8 +31,8 @@ use apertrust_tools::{
 };
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
-    self as parts, Choice, ChoiceAction, IconButton, PickerAction, ReadoutRow, SectionAction,
-    Segmented, ShownAs, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
+    self as parts, Choice, ChoiceAction, EndAction, IconButton, PickerAction, ReadoutRow,
+    SectionAction, Segmented, ShownAs, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, translator};
@@ -46,7 +46,9 @@ use crate::settings::ToolSettings;
 use super::colour_wheels;
 use super::curves::{curve_row, equalizer_row, hue_curve_row, tonal_ranges_row, zones_strip_row};
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
-use super::line_rows::{action_row, buttons_row, end_items, line_row, once_row, runs_with_icon};
+use super::line_rows::{
+    EndWords, action_row, buttons_row, end_items, line_row, once_row, runs_with_icon,
+};
 use super::page::{Rows, follows_setting, page};
 use super::picker_rows::{Pickers, pick_warnings_row, pickers_row, reference_row};
 use super::{Change, Panels, curve, mark, shown_as, track, widen};
@@ -1055,6 +1057,30 @@ pub(super) fn slider_row(
             tip: Some(&mode.tip),
         });
     }
+    // A view at the row's end, darktable's show-mask quad (decision 138): its eye lit while
+    // its view is on and enabled while its tool renders, as at a line's end.
+    let view = match slider.end {
+        Some(end @ End::View(_)) => page.end_words(ui.ctx(), &[end]),
+        _ => Vec::new(),
+    };
+    if let [
+        EndWords::View {
+            full,
+            promise,
+            on,
+            enabled,
+            ..
+        },
+    ] = view.as_slice()
+    {
+        row = row.quad(apertrust_ui::components::Quad {
+            icon: super::line_rows::icon(ButtonIcon::Eye),
+            name: full,
+            active: *on,
+            enabled: *enabled,
+            tip: Some(promise),
+        });
+    }
     // A warning at the row's end, its place kept while it is off (decision 107).
     let warning = match slider.end {
         Some(End::Warning(id)) => {
@@ -1085,11 +1111,12 @@ pub(super) fn slider_row(
                 changes.push(page.pressed(ui, picker, action));
             }
         }
-        // Its photo mode on, or off pressed again.
+        // Its photo mode or its view on, or off pressed again.
         Some(SliderAction::Quad) => {
             if let Some(mode) = &mode {
                 changes.push(page.mode_pressed(ui, mode));
             }
+            changes.extend(page.end_change(ui, &view, (0, EndAction::Pressed)));
         }
         None => {}
     }

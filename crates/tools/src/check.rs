@@ -340,7 +340,7 @@ fn admit(
         let listed = operations
             .iter()
             .find(|candidate| candidate.manifest().id == operation)
-            .is_some_and(|found| found.manifest().views.contains(&view.id));
+            .is_some_and(|found| (found.manifest().views.iter()).any(|v| v.id == view.id));
         if !listed || !owns.iter().any(|owned| owned.operation == operation) {
             return Err(ToolError::ViewOperation {
                 view: view.id,

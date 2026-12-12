@@ -381,8 +381,9 @@ pub enum End {
     /// Shows on the photo, in place of the render, what a control of the tool acts on
     /// (decision 107, rule 6), as the tone equalizer's Show zones: view state, never
     /// stored, one across the edit, turned on and off by the session's `ShowView`. On a
-    /// line's end, an eye; its words `tool-<tool>-view-<id>-label`, `-full`, `-promise` and
-    /// `-shown`, the label on the photo while it is on ([`crate::messages::view`]).
+    /// line's end an eye, on a slider's its quad, as Colour balance's Show eyes; its words
+    /// `tool-<tool>-view-<id>-label`, `-full`, `-promise` and `-shown`, the label on the
+    /// photo while it is on ([`crate::messages::view`]).
     View(ViewEnd),
 }
 

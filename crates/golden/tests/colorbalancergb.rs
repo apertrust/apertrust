@@ -15,16 +15,20 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Invariants of color balance rgb on the GPU, through its operation's `prepare`, needing
-//! no darktable (`docs/ports/colorbalancergb.md`, Test plan). CI runs them on software
-//! GPUs.
+//! no darktable (`docs/ports/colorbalancergb.md`, Test plan), and the Views of its ranges,
+//! darktable's mask display restated here. CI runs them on software GPUs.
 
 use std::sync::OnceLock;
 
+use apertrust_color::colour_balance::{BRIGHTNESS_POWER, Zones};
 use apertrust_color::{self as color, WorkingProfile, XYZ_D50_TO_D65_CAT16, XYZ_D65_TO_LMS_2006};
 use apertrust_engine::compute::{GpuImage, ImageKernel};
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
-use apertrust_operations::colorbalancergb::{self, ColorBalanceRgb, SaturationFormula};
-use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
+use apertrust_operations::colorbalancergb::{self, ColorBalanceRgb, SaturationFormula, TonalRange};
+use apertrust_plugin::{
+    Checkerboard, ImageContext, ImageDesc, Kind, Operation, OperationView, ParamValues, PassHeader,
+    Value,
+};
 
 /// The GPU and the compiled kernels, made once for every test in this file: compiling
 /// takes tens of seconds on a software GPU.
@@ -61,6 +65,23 @@ fn gpu() -> &'static Gpu {
 /// Both saturation formulas: every invariant here holds for each.
 const FORMULAS: [SaturationFormula; 2] = [SaturationFormula::JzAzBz, SaturationFormula::Ucs];
 
+/// The operation's prepared pass with this saturation formula and these parameters over
+/// its defaults, in the image context `image`.
+fn prepared(
+    formula: SaturationFormula,
+    set: &[(&str, f32)],
+    image: &ImageContext,
+) -> apertrust_plugin::Prepared {
+    let mut values = ParamValues::new();
+    values.set("saturation_formula", Value::Choice(formula.to_darktable()));
+    for &(name, value) in set {
+        values.set(name, Value::Float(value));
+    }
+    let params = ColorBalanceRgb.schema().resolve(&values).unwrap();
+    let input = ImageDesc::rgba(image.width, image.height);
+    ColorBalanceRgb.prepare(&params, image, &input).unwrap()
+}
+
 /// The operation's output, and its derivative along every gradient parameter at once,
 /// with this saturation formula and these parameters over its defaults, on one row of
 /// pixels.
@@ -74,21 +95,9 @@ fn render_with_derivative(
         kernel,
         forward,
     } = gpu();
-    let mut values = ParamValues::new();
-    values.set("saturation_formula", Value::Choice(formula.to_darktable()));
-    for &(name, value) in set {
-        values.set(name, Value::Float(value));
-    }
-    let params = ColorBalanceRgb.schema().resolve(&values).unwrap();
     let rgba: Vec<[f32; 4]> = pixels.iter().map(|&[r, g, b]| [r, g, b, 1.0]).collect();
     let width = u32::try_from(rgba.len()).unwrap();
-    let prepared = ColorBalanceRgb
-        .prepare(
-            &params,
-            &ImageContext::full(width, 1),
-            &ImageDesc::rgba(width, 1),
-        )
-        .unwrap();
+    let prepared = prepared(formula, set, &ImageContext::full(width, 1));
     let pass = &prepared.passes[0];
     let tables: Vec<&[u8]> = pass.tables.iter().map(Vec::as_slice).collect();
     let input = GpuImage::upload(gpu, width, 1, &rgba).unwrap();
@@ -328,5 +337,128 @@ fn the_midtones_wheel_stays_finite_past_its_pole() {
                 &pixels,
             );
         }
+    }
+}
+
+/// The View of `range` over `checkerboard` (decision 138) on the image `pixels`, `size`
+/// wide and high, a tile of the whole image starting at `origin`: the kernel's output.
+fn render_shown(
+    formula: SaturationFormula,
+    set: &[(&str, f32)],
+    (pixels, size): (&[[f32; 3]], [u32; 2]),
+    origin: [u32; 2],
+    (range, checkerboard): (TonalRange, Checkerboard),
+) -> Vec<[f32; 4]> {
+    let Gpu {
+        context: gpu,
+        kernel,
+        ..
+    } = gpu();
+    let [width, height] = size;
+    let mut image = ImageContext::full(width, height);
+    image.view = Some(OperationView {
+        operation: "colorbalancergb".to_owned(),
+        view: range.view().to_owned(),
+        checkerboard,
+    });
+    let prepared = prepared(formula, set, &image);
+    let pass = &prepared.passes[0];
+    let tables: Vec<&[u8]> = pass.tables.iter().map(Vec::as_slice).collect();
+    // Alpha below 1, which the view makes opaque.
+    let rgba: Vec<[f32; 4]> = pixels.iter().map(|&[r, g, b]| [r, g, b, 0.5]).collect();
+    let input = GpuImage::upload(gpu, width, height, &rgba).unwrap();
+    let output = GpuImage::new(gpu, width, height);
+    let header = PassHeader {
+        origin,
+        ..PassHeader::whole(width, height)
+    };
+    kernel.dispatch_with(gpu, &header, &input, &output, &pass.params, &tables, None);
+    output.download(gpu).unwrap()
+}
+
+/// sRGB's byte made linear, as the setup takes the checkerboard's colours.
+fn linear(srgb: [u8; 3]) -> [f32; 3] {
+    srgb.map(|c| color::srgb_to_linear(f32::from(c) / 255.0))
+}
+
+/// Each View of a range shows darktable's mask display (`colorbalancergb.c:908-935`): the
+/// output over the checkerboard by the range's weight at the input pixel, opaque, its
+/// first square at the whole image's top-left the second colour, the squares placed in
+/// the whole image, so a tile shows its part of the whole one's.
+#[test]
+fn each_view_of_a_range_lays_the_output_over_the_checkerboard_by_its_weight() {
+    const SIZE: [u32; 2] = [12, 5];
+    let pixels: Vec<[f32; 3]> = (0..SIZE[0] * SIZE[1])
+        .map(|k| {
+            let level = 1e-3 * 2f32.powf(k as f32 / 5.0);
+            [level, 0.8 * level, 0.6 * level]
+        })
+        .collect();
+    let set = [("shadows_weight", 0.5), ("mask_grey_fulcrum", 0.25)];
+    let zones = Zones::new(0.5, 0.25, 1.0);
+    let checkerboards = [
+        Checkerboard::default(),
+        Checkerboard {
+            light: [200, 30, 30],
+            dark: [10, 60, 120],
+            size: 3,
+        },
+    ];
+    for formula in FORMULAS {
+        let rendered = render(formula, &set, &pixels);
+        for range in TonalRange::ALL {
+            for checkerboard in checkerboards {
+                for origin in [[0, 0], [5, 3]] {
+                    let out = render_shown(
+                        formula,
+                        &set,
+                        (&pixels, SIZE),
+                        origin,
+                        (range, checkerboard),
+                    );
+                    for (k, (input, shown)) in pixels.iter().zip(&out).enumerate() {
+                        let k = u32::try_from(k).unwrap();
+                        let at = [origin[0] + k % SIZE[0], origin[1] + k / SIZE[0]];
+                        let [x, y] = at.map(|c| c / checkerboard.size % 2);
+                        let checker = linear(if x == y {
+                            checkerboard.dark
+                        } else {
+                            checkerboard.light
+                        });
+                        let luminance = yrg(*input)[0].max(0.0);
+                        let weight = zones.weights(luminance.powf(BRIGHTNESS_POWER))[range.index()];
+                        let output = rendered[k as usize];
+                        let expected =
+                            [0, 1, 2].map(|c| (1.0 - weight) * checker[c] + weight * output[c]);
+                        assert!(
+                            (0..3).all(|c| (shown[c] - expected[c]).abs() <= 1e-4)
+                                && shown[3] == 1.0,
+                            "{formula:?}, {range:?}, {checkerboard:?} from {origin:?}: \
+                             {input:?} at {at:?} gave {shown:?}, expected {expected:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A View of another operation leaves the uniform as with none.
+#[test]
+fn another_operation_s_view_leaves_the_uniform() {
+    let pixels = inside_the_gamut();
+    let width = u32::try_from(pixels.len()).unwrap();
+    let mut image = ImageContext::full(width, 1);
+    image.view = Some(OperationView {
+        operation: "toneequal".to_owned(),
+        view: "shadows".to_owned(),
+        checkerboard: Checkerboard::default(),
+    });
+    for formula in FORMULAS {
+        let shown = prepared(formula, &[], &image).passes[0].params.clone();
+        let none = prepared(formula, &[], &ImageContext::full(width, 1)).passes[0]
+            .params
+            .clone();
+        assert_eq!(shown, none, "{formula:?}");
     }
 }

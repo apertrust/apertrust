@@ -28,7 +28,7 @@ use std::borrow::Cow;
 use std::f32::consts::PI;
 use std::sync::OnceLock;
 
-use apertrust_plugin::NotPorted;
+use apertrust_plugin::{Checkerboard, NotPorted};
 
 use apertrust_color::colour_balance::{SMALLEST_DIVISOR, Zones};
 use apertrust_color::{
@@ -46,8 +46,54 @@ fn away_from_zero(d: f32) -> f32 {
 }
 
 /// Bytes of the kernel's `ColorBalanceParams`: thirteen `vec4<f32>`, then fifteen floats
-/// and the saturation formula.
-pub const PARAMS_SIZE: usize = 13 * 16 + 16 * 4;
+/// and the saturation formula, then the View of a range's words (`VIEW_AT`).
+pub const PARAMS_SIZE: usize = VIEW_AT + 3 * 16 + 4 * 4;
+
+/// Where in the kernel's `ColorBalanceParams` the View of a range's words start: three
+/// `vec4<f32>`, the range and the checkerboard's two colours, then whether the view is
+/// on, the checkerboard's size and two words of padding.
+const VIEW_AT: usize = 13 * 16 + 16 * 4;
+
+/// The View of each tonal range, by its word in the manifest's views (decision 138):
+/// darktable's mask display of the shadows', the mid-tones' and the highlights' weight.
+pub const SHADOWS: &str = "shadows";
+pub const MID_TONES: &str = "mid_tones";
+pub const HIGHLIGHTS: &str = "highlights";
+
+/// A tonal range whose weight a View shows, darktable's `dt_iop_colorbalancergb_mask_data_t`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TonalRange {
+    Shadows,
+    MidTones,
+    Highlights,
+}
+
+impl TonalRange {
+    pub const ALL: [TonalRange; 3] = [Self::Shadows, Self::MidTones, Self::Highlights];
+
+    /// The range a View shows, by its word: `None` for any other.
+    pub fn of_view(view: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|range| range.view() == view)
+    }
+
+    /// Its View's word.
+    pub const fn view(self) -> &'static str {
+        match self {
+            Self::Shadows => SHADOWS,
+            Self::MidTones => MID_TONES,
+            Self::Highlights => HIGHLIGHTS,
+        }
+    }
+
+    /// Its place among the weights the kernel computes, darktable's `opacities`' index.
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Shadows => 0,
+            Self::MidTones => 1,
+            Self::Highlights => 2,
+        }
+    }
+}
 
 /// darktable `dt_iop_colorbalancrgb_saturation_t`: the space brilliance, saturation and
 /// the gamut mapping work in.
@@ -171,6 +217,12 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    /// Shows the View of `range` over `checkerboard`, darktable's mask display: the
+    /// kernel's output over the checkerboard by the range's weight (decision 138).
+    pub fn show(&mut self, range: TonalRange, checkerboard: &Checkerboard) {
+        self.params[VIEW_AT..].copy_from_slice(&view_words(Some((range, checkerboard))).0);
+    }
+
     /// The gamut LUT as binding 3's little-endian bytes.
     pub fn table(&self) -> Vec<u8> {
         self.gamut_lut
@@ -344,12 +396,38 @@ pub fn prepare(settings: &Settings, profile: &WorkingProfile) -> Result<Prepared
         uniform.f32(v);
     }
     uniform.u32(s.saturation_formula.to_darktable());
+    uniform.0.extend(view_words(None).0);
 
     debug_assert_eq!(uniform.0.len(), PARAMS_SIZE);
     Ok(Prepared {
         params: uniform.0,
         gamut_lut: gamut_lut(profile, s.saturation_formula),
     })
+}
+
+/// The uniform's words of the View of a range from [`VIEW_AT`] on: zeros with none on, so
+/// the kernel shows its output. The checkerboard's sRGB colours are made linear and taken
+/// as the working space's RGB, as darktable takes its colours; its size at least 2, as
+/// darktable's.
+fn view_words(shown: Option<(TonalRange, &Checkerboard)>) -> Uniform {
+    let mut words = Uniform::default();
+    let linear = |srgb: [u8; 3]| srgb.map(|c| color::srgb_to_linear(f32::from(c) / 255.0));
+    let (range, light, dark, size) = match shown {
+        Some((range, checkerboard)) => (
+            [0, 1, 2].map(|i| if i == range.index() { 1.0 } else { 0.0 }),
+            linear(checkerboard.light),
+            linear(checkerboard.dark),
+            checkerboard.size.max(2),
+        ),
+        None => ([0.0; 3], [0.0; 3], [0.0; 3], 0),
+    };
+    for v in [range, light, dark] {
+        words.vec3(v);
+    }
+    for v in [u32::from(shown.is_some()), size, 0, 0] {
+        words.u32(v);
+    }
+    words
 }
 
 /// Little-endian `ColorBalanceParams`, written field by field in the kernels' order. It
@@ -401,6 +479,42 @@ mod tests {
         assert_eq!(prepared.table().len(), 4 * color::GAMUT_LUT_SIZE);
     }
 
+    /// The View of a range: its one-hot range, the checkerboard's colours made linear, on,
+    /// and its size at least 2, as darktable's; none leaves every word 0 (decision 138).
+    #[test]
+    fn the_view_of_a_range_reaches_the_kernel() {
+        let mut prepared =
+            prepare(&Settings::default(), &WorkingProfile::linear_rec2020()).unwrap();
+        let at = VIEW_AT / 4;
+        assert!(prepared.params[VIEW_AT..].iter().all(|&b| b == 0));
+        let words = |prepared: &Prepared| {
+            let (words, _) = prepared.params.as_chunks::<4>();
+            [words[at + 12], words[at + 13]].map(u32::from_le_bytes)
+        };
+        for (range, one_hot) in [
+            (TonalRange::Shadows, [1.0, 0.0, 0.0]),
+            (TonalRange::MidTones, [0.0, 1.0, 0.0]),
+            (TonalRange::Highlights, [0.0, 0.0, 1.0]),
+        ] {
+            for (size, kept) in [(1, 2), (8, 8)] {
+                let checkerboard = Checkerboard {
+                    light: [255, 255, 255],
+                    dark: [118, 0, 255],
+                    size,
+                };
+                prepared.show(range, &checkerboard);
+                let floats = floats(&prepared);
+                assert_eq!(floats[at..at + 3], one_hot, "{range:?}");
+                assert_eq!(floats[at + 4..at + 7], [1.0; 3]);
+                assert!((floats[at + 8] - 0.1812).abs() < 1e-4, "{}", floats[at + 8]);
+                assert_eq!(floats[at + 9..at + 11], [0.0, 1.0]);
+                assert_eq!(words(&prepared), [1, kept]);
+            }
+        }
+        assert_eq!(TonalRange::of_view("mid_tones"), Some(TonalRange::MidTones));
+        assert_eq!(TonalRange::of_view("zones"), None);
+    }
+
     #[test]
     fn contrast_reaches_the_kernel_as_one_plus_contrast() {
         // `ColorBalanceParams`: thirteen vec4s, then chroma_global, vibrance, contrast.
@@ -436,11 +550,11 @@ mod tests {
 
     #[test]
     fn the_formula_and_the_white_lightness_reach_the_kernel() {
-        // The last two words: L_white, then the saturation formula.
+        // The last two words before the view's: L_white, then the saturation formula.
         let profile = WorkingProfile::linear_rec2020();
         let words = |settings: &Settings| {
             let prepared = prepare(settings, &profile).unwrap();
-            let (words, _) = prepared.params.as_chunks::<4>();
+            let (words, _) = prepared.params[..VIEW_AT].as_chunks::<4>();
             let n = words.len();
             (
                 f32::from_le_bytes(words[n - 2]),

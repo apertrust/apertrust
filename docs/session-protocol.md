@@ -192,11 +192,11 @@ pub struct MarkLabel {
 
 A tool's `View` end item shows on the photo, in place of the render, what one of its controls acts on, as the tone equalizer's Show zones shows its zones (decision 107, rule 6). One view is on across the edit, view state as `Hide` is:
 
-- **`Command::ShowView(Some(ViewRef { tool, view }))`** turns it on, any other off; `ShowView(None)` turns it off. A client follows `ToolState::view`, the view on of each tool, `None` for every other.
-- **What the frame shows:** the view's operation, `ViewEnd::operation`, lists it in `Manifest::views`; the live frame's plans alone carry it as `ImageContext::view`, which the operation's `prepare` reads, and the planner leaves out the operations after it but those that move pixels, as darktable's passthrough does. Exports, stills and thumbnails never see it.
+- **`Command::ShowView(Some(ViewRef { tool, view, checkerboard }))`** turns it on, any other off; `ShowView(None)` turns it off. `checkerboard` is the client's, from its theme, which a view laying the render over one draws, as Colour balance's Show eyes: two sRGB colours and a square's side in the pipe's pixels, darktable's white, 0.18 grey and 8 where a client sends none. A client follows `ToolState::view`, the view on of each tool, `None` for every other.
+- **What the frame shows:** the view's operation, `ViewEnd::operation`, lists it in `Manifest::views`; the live frame's plans alone carry it as `ImageContext::view`, which the operation's `prepare` reads. For a view shown alone (`ViewDef::alone`), the tone equalizer's zones, the planner leaves out the operations after it but those that move pixels, as darktable's passthrough does; Colour balance's ranges, laid over the checkerboard, the rest of the pipe renders, as darktable's does. Exports, stills and thumbnails never see it.
 - **What ends it:** `ShowView(None)` or another view; its tool turned off, reset or hidden, checked as each batch ends; another photo opening, or the photo closing. The app's Esc, Select's key, sends `ShowView(None)`.
 - **While one is on,** a tool's picker measures and applies nothing, as while a tool is hidden: the frame is not the edit's. The scopes, the clipping overlay and the Colour picker read that frame too, so they show the view, where darktable's histogram stays on the edit.
-- **Built:** the command, the fact and the tone equalizer's view `zones`; the app draws the eye at the line's end, lit while on, and a label naming the view at the photo's top-left corner.
+- **Built:** the command, the fact, the tone equalizer's view `zones` and Colour balance's `shadows`, `mid_tones` and `highlights`; the app draws the eye at the line's end, or as a slider's quad, lit while on, sends its theme's checkerboard, and draws a label naming the view at the photo's top-left corner.
 
 ### The selection
 

@@ -1122,10 +1122,11 @@ fn planned(
 }
 
 /// Of `ordered`, in pipeline order, those the View on shows (decision 107;
-/// [`ImageContext::view`]): every one up to and with the view's operation, and after it
-/// those that move pixels alone, as darktable's pass-through display skips every module
-/// after the one shown but those that distort (`pixelpipe_hb.c`, `dt_pipe_mask_display`).
-/// All of them with no View on.
+/// [`ImageContext::view`]): for a view shown alone ([`ViewDef::alone`](apertrust_plugin::ViewDef::alone)), every one up to
+/// and with the view's operation, and after it those that move pixels alone, as
+/// darktable's pass-through display skips every module after the one shown but those that
+/// distort (`pixelpipe_hb.c`, `dt_pipe_mask_display`). All of them with no View on, or
+/// one the rest of the pipe renders, as Colour balance's views of its ranges.
 fn shown_view<'b, 'a>(
     ordered: Vec<&'b Instance<'a>>,
     image: &ImageContext,
@@ -1137,6 +1138,10 @@ fn shown_view<'b, 'a>(
     let Some(shown) = shown else {
         return Ok(ordered);
     };
+    let views = ordered[shown].operation.manifest().views;
+    if !(views.iter()).any(|declared| declared.id == view.view && declared.alone) {
+        return Ok(ordered);
+    }
     let mut kept = ordered[..=shown].to_vec();
     for instance in &ordered[shown + 1..] {
         let params = resolve(instance, image)?;

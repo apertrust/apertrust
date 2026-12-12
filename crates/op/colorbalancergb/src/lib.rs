@@ -34,7 +34,7 @@ mod setup;
 use apertrust_color::WorkingProfile;
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage, Value,
+    ParamValues, Provenance, Schema, Slot, Stage, Value, ViewDef,
 };
 pub use setup::*;
 
@@ -63,7 +63,22 @@ static MANIFEST: Manifest = Manifest {
     // Planned only while a tool sets one of its parameters (decision 28).
     default_enabled: false,
     photo_mode_views: &[],
-    views: &[],
+    // darktable's mask display of each range's weight, the Show eyes, which the rest of
+    // the pipe renders (decision 138).
+    views: &[
+        ViewDef {
+            id: SHADOWS,
+            alone: false,
+        },
+        ViewDef {
+            id: MID_TONES,
+            alone: false,
+        },
+        ViewDef {
+            id: HIGHLIGHTS,
+            alone: false,
+        },
+    ],
     readouts: &[],
     provenance: Some(Provenance {
         darktable_module: "colorbalancergb",
@@ -245,15 +260,23 @@ impl Operation for ColorBalanceRgb {
     }
 
     /// darktable's `commit_params`. The gamut LUT is the working space's, built once
-    /// ([`gamut_lut`]), so a call costs microseconds after the first.
+    /// ([`gamut_lut`]), so a call costs microseconds after the first. With a View of a
+    /// range on, which the session gives the viewport's plans alone, it shows that range
+    /// (decision 138).
     fn prepare(
         &self,
         params: &ParamValues,
-        _image: &ImageContext,
+        image: &ImageContext,
         input: &ImageDesc,
     ) -> Result<apertrust_plugin::Prepared, NotPorted> {
         // Apertrust's working space is fixed: linear Rec2020.
-        let prepared = prepare(&settings(params), &WorkingProfile::linear_rec2020())?;
+        let mut prepared = prepare(&settings(params), &WorkingProfile::linear_rec2020())?;
+        let shown = (image.view.as_ref()).filter(|view| view.operation == MANIFEST.id);
+        if let Some(view) = shown
+            && let Some(range) = TonalRange::of_view(&view.view)
+        {
+            prepared.show(range, &view.checkerboard);
+        }
         let table = prepared.table();
         Ok(apertrust_plugin::Prepared::per_pixel(
             input,
@@ -360,6 +383,42 @@ mod tests {
         .unwrap();
         assert_eq!(prepared.passes[0].params, setup.params);
         assert_eq!(prepared.passes[0].tables, vec![setup.table()]);
+    }
+
+    /// A View of one of its ranges, which its manifest lists, shows that range over the
+    /// view's checkerboard; another operation's view, or none, shows none (decision 138).
+    #[test]
+    fn prepare_shows_a_view_of_its_own_ranges_alone() {
+        let params = SCHEMA.defaults();
+        let checkerboard = apertrust_plugin::Checkerboard {
+            size: 5,
+            ..Default::default()
+        };
+        let viewed = |operation: &str, view: &str| {
+            let mut image = ImageContext::full(1, 1);
+            image.view = Some(apertrust_plugin::OperationView {
+                operation: operation.to_owned(),
+                view: view.to_owned(),
+                checkerboard,
+            });
+            let prepared = ColorBalanceRgb.prepare(&params, &image, &ImageDesc::rgba(1, 1));
+            prepared.unwrap().passes[0].params.clone()
+        };
+        let setup = prepare(&settings(&params), &WorkingProfile::linear_rec2020()).unwrap();
+        for range in TonalRange::ALL {
+            assert!(
+                MANIFEST
+                    .views
+                    .iter()
+                    .any(|v| v.id == range.view() && !v.alone)
+            );
+            let mut shown = setup.clone();
+            shown.show(range, &checkerboard);
+            assert_eq!(viewed("colorbalancergb", range.view()), shown.params);
+            assert_eq!(viewed("toneequal", range.view()), setup.params);
+        }
+        assert_eq!(MANIFEST.views.len(), 3);
+        assert_eq!(viewed("colorbalancergb", "zones"), setup.params);
     }
 
     #[test]

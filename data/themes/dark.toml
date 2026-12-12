@@ -75,6 +75,8 @@ success = "#5FBF6F"
 clip_shadows = "#2F6BFF"
 clip_highlights = "#FF3B30"
 mask_overlay = "#FF3B3080"
+checkerboard_light = "#FFFFFF"
+checkerboard_dark = "#767676"
 overlay_line = "#FFFFFFCC"
 overlay_halo = "#00000066"
 overlay_dim = "#333333CC"
@@ -201,6 +203,7 @@ grip_halo = 6.0
 grip_held = 3.0
 grip_held_halo = 8.0
 grip_arm = 12.0
+checkerboard = 8.0
 
 [about]
 width = 340.0

@@ -52,14 +52,27 @@ pub struct Manifest {
     pub photo_mode_views: &'static [&'static str],
     /// The views it shows on the photo in place of the render while its tool's View is on
     /// (decision 107), each a word its `prepare` reads through
-    /// [`ImageContext::view_of`](crate::ImageContext::view_of), the operations after it
-    /// left out but those that move pixels. None for most.
-    pub views: &'static [&'static str],
+    /// [`ImageContext::view_of`](crate::ImageContext::view_of). None for most.
+    pub views: &'static [ViewDef],
     /// The readouts it can measure for its tool's panel (decision 19), each an id its
     /// `prepare` gives a [`crate::ReadoutPass`] of and its
     /// [`crate::Operation::readout`] decodes: the tone equalizer's `mask_histogram`. None
     /// for most.
     pub readouts: &'static [&'static str],
+}
+
+/// A view of [`Manifest::views`] (decision 107).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ViewDef {
+    /// Its word: the tone equalizer's `zones`.
+    pub id: &'static str,
+    /// Whether it is shown alone, the operations after it left out but those that move
+    /// pixels, as darktable's pass-through display of a module's mask skips every module
+    /// after it but those that distort (`pixelpipe_hb.c`, `dt_pipe_mask_display`): the
+    /// tone equalizer's zones, a grey the screen shows as it is. Otherwise the rest of the
+    /// pipe renders what it shows, as darktable's does with color balance rgb's
+    /// checkerboard over its output (`colorbalancergb.c:908-935`).
+    pub alone: bool,
 }
 
 /// Where an operation runs: the stage whose data it reads, and its number in the

@@ -200,11 +200,10 @@ fn colour_grading_opens_in_the_wheels_over_its_four_groups() {
     assert_eq!(menus, [MenuEntry::Action(SHOW_AS_SLIDERS)]);
 }
 
-/// Zones' Tonal ranges opens with darktable's graph of the three zones, over the shadows
-/// fall-off, the mid-tones centre and the highlights fall-off, in the order the graph
-/// reads them, then their three rows.
+/// Tonal ranges opens with the graph, then its three rows, each ending in its eye, the
+/// operation's view of its range (decision 138), none of them a control.
 #[test]
-fn tonal_ranges_opens_with_the_graph_of_its_three_rows() {
+fn tonal_ranges_opens_with_the_graph_of_its_three_rows_each_with_its_eye() {
     let zones = DEFINITION.tool.tabs[2].rows;
     let tonal = zones.iter().find_map(|row| match row {
         Row::Group(group) if group.id == "tonal_ranges" => Some(group.rows),
@@ -228,13 +227,29 @@ fn tonal_ranges_opens_with_the_graph_of_its_three_rows() {
         panic!("Tonal ranges opens with no graph");
     };
     assert_eq!(*controls, three);
-    let sliders: Vec<&str> = (rows.iter())
+    let sliders: Vec<(&str, Option<End>)> = (rows.iter())
         .map(|row| match row {
-            Row::Slider(slider) => slider.control,
+            Row::Slider(slider) => (slider.control, slider.end),
             _ => panic!("a row after the graph that is no slider"),
         })
         .collect();
-    assert_eq!(sliders, three);
+    let eye = |id| {
+        Some(End::View(ViewEnd {
+            id,
+            operation: "colorbalancergb",
+        }))
+    };
+    let views = [SHOW_SHADOWS, SHOW_MID_TONES, SHOW_HIGHLIGHTS];
+    assert_eq!(
+        sliders,
+        three.into_iter().zip(views.map(eye)).collect::<Vec<_>>()
+    );
+    assert_eq!(views, ["shadows", "mid_tones", "highlights"]);
+    assert_eq!(
+        DEFINITION.views_shown().map(|v| v.id).collect::<Vec<_>>(),
+        views
+    );
+    assert!(views.iter().all(|id| DEFINITION.control(id).is_none()));
 }
 
 /// A group's id, kind and the ids of the groups inside it.

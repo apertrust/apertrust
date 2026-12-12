@@ -224,7 +224,7 @@ impl App {
             // An item of the tool's ⋯, run where it can run then, as its keys run it.
             Change::Run(id) => self.run_actions([id], ctx, &[]),
             Change::Show { tool } => self.shell.reveal(tool, ctx),
-            Change::View { tool, view } => self.show_view(tool, view),
+            Change::View { tool, view } => self.show_view(tool, view, ctx),
             Change::Preset { tool, item } => self.preset(tool, item, ctx),
             Change::PhotoMode {
                 tool,

@@ -629,18 +629,17 @@ impl ProcessingDefinition {
         })
     }
 
-    /// Its `View` end items (decision 107), in the page's order, each a view the session's
-    /// `ShowView` turns on.
-    pub fn views_shown(&self) -> impl Iterator<Item = &'static ViewEnd> {
-        let ends = self.rows().flat_map(|row| match row {
-            Row::Line { end, .. } => *end,
-            _ => &[],
-        });
-        ends.filter_map(End::view)
+    /// Its `View` end items (decision 107), at a line's end or a slider's, in the page's
+    /// order, each a view the session's `ShowView` turns on.
+    pub fn views_shown(&self) -> impl Iterator<Item = ViewEnd> {
+        self.rows()
+            .flat_map(Row::end)
+            .filter_map(End::view)
+            .copied()
     }
 
     /// Its `View` end item `id` ([`Self::views_shown`]).
-    pub fn view_shown(&self, id: &str) -> Option<&'static ViewEnd> {
+    pub fn view_shown(&self, id: &str) -> Option<ViewEnd> {
         self.views_shown().find(|view| view.id == id)
     }
 

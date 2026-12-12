@@ -301,6 +301,15 @@ fn srgb_transfer(c: f32) -> f32 {
     }
 }
 
+/// sRGB's transfer function inverted: an encoded value, 0 to 1, made linear.
+pub fn srgb_to_linear(c: f32) -> f32 {
+    if c <= 0.040_45 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
 /// darktable `lab_f`.
 fn lab_f(x: f32) -> f32 {
     const EPSILON: f32 = 216.0 / 24389.0;

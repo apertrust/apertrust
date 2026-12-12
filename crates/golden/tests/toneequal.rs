@@ -31,7 +31,7 @@ use apertrust_engine::compute::GpuImage;
 use apertrust_engine::gpu::{GpuContext, GpuOptions};
 use apertrust_engine::pipeline::{self, Derivative, Instance, Limits, Pipe, Pipeline};
 use apertrust_operations::toneequal;
-use apertrust_plugin::{ImageContext, ImageDesc, OperationView};
+use apertrust_plugin::{Checkerboard, ImageContext, ImageDesc, OperationView};
 use toneequal::{Estimator, Filter, Geometry, Prepared, Settings};
 
 /// The GPU, and one pipeline per image the tests render, each kept for every test in
@@ -451,6 +451,7 @@ fn the_zones_show_darktables_exposure_mask() {
     image.view = Some(OperationView {
         operation: "toneequal".to_owned(),
         view: toneequal::ZONES.to_owned(),
+        checkerboard: Checkerboard::default(),
     });
     let range = in_row(&pixels);
     for method in Estimator::ALL {

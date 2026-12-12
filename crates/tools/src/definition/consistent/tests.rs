@@ -2761,8 +2761,8 @@ fn a_mode_and_a_compute_are_drawn_disabled_until_they_are_built() {
     );
 }
 
-/// A view sits at a line's end with an id of its own among the tool's views (decision
-/// 107), found by `view_shown`, with its words.
+/// A view sits at a line's or a slider's end with an id of its own among the tool's views
+/// (decision 107), found by `view_shown`, with its words.
 #[test]
 fn a_view_is_a_line_s_end_with_an_id_of_its_own() {
     const fn view(id: &'static str) -> End {
@@ -2791,10 +2791,17 @@ fn a_view_is_a_line_s_end_with_an_id_of_its_own() {
     ] {
         assert!(words.iter().any(|w| w == id), "{id}: {words:?}");
     }
-    // A line's alone.
+    // A slider's too, as Colour balance's eyes, but no choice's.
     let slid = Row::Slider(Slider::new("contrast").end(view("zones")));
+    assert_eq!(picking(&[], &[slid]), Ok(()));
+    const VIEWED: &[End] = &[view("zones")];
+    let chosen = Row::Choice {
+        control: "mode",
+        style: ChoiceStyle::List,
+        end: VIEWED,
+    };
     assert_eq!(
-        picking(&[], &[slid]),
+        picking(&[], &[contrast(), chosen]),
         Err(DefinitionError::EndNotDrawn("zones"))
     );
     // Its id snake_case, and the tool's views' once.

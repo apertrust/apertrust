@@ -18,6 +18,10 @@
 // Color balance rgb, ported from darktable src/iop/colorbalancergb.c, process(), with
 // both saturation formulas, JzAzBz and darktable UCS. See docs/ports/colorbalancergb.md;
 // the setup, computed once per image on the CPU, is `prepare` in src/setup.rs.
+//
+// While a View of one of its ranges is on, main lays its output over a checkerboard by
+// that range's weight, darktable's mask display: the viewport alone, never an export
+// (decisions 107 and 138).
 
 import color;
 import pass;
@@ -56,6 +60,18 @@ struct ColorBalanceParams
     float midtones_y;
     float l_white;
     uint saturation_formula;
+    // The View of a range: which range's weight it shows, one-hot over (shadows,
+    // mid-tones, highlights), and the checkerboard's two colours, linear, darktable's
+    // checker_color_1 and checker_color_2.
+    float4 view_range;
+    float4 checker_light;
+    float4 checker_dark;
+    // 1 while a View of a range is on, else 0.
+    uint view;
+    // A checkerboard square's side in pixels at the pipe's scale, at least 2.
+    uint checker_size;
+    uint pad0;
+    uint pad1;
 };
 
 struct Params
@@ -163,17 +179,26 @@ float3 opacity_masks(float x, no_diff ColorBalanceParams p)
     return float3(shadows, midtones, highlights);
 }
 
+// The power of the luminance the ranges' masks read, which puts middle grey at 50 %.
+static const float MASK_POWER = 0.4101205819200422;
+
+// Pipeline RGB to Ych, no negative values.
+float4 input_ych(float3 rgb_in, ColorBalanceParams p)
+{
+    float3x3 input_matrix = float3x3(p.input_r0.xyz, p.input_r1.xyz, p.input_r2.xyz);
+    float4 ych = yrg_to_ych(lms_to_yrg(mul(input_matrix, max(rgb_in, float3(0.0)))));
+    ych.x = max(ych.x, 0.0);
+    return ych;
+}
+
 // The per-pixel function.
 [Differentiable]
 float3 color_balance(no_diff float3 rgb_in, no_diff ColorBalanceParams p, Grading g)
 {
-    float3x3 input_matrix = float3x3(p.input_r0.xyz, p.input_r1.xyz, p.input_r2.xyz);
     float3x3 output_matrix = float3x3(p.output_r0.xyz, p.output_r1.xyz, p.output_r2.xyz);
 
-    // Pipeline RGB to Ych, no negative values.
-    float4 ych = yrg_to_ych(lms_to_yrg(mul(input_matrix, max(rgb_in, float3(0.0)))));
-    ych.x = max(ych.x, 0.0);
-    float3 masks = opacity_masks(pow0(ych.x, 0.4101205819200422), p);
+    float4 ych = no_diff input_ych(rgb_in, p);
+    float3 masks = opacity_masks(pow0(ych.x, MASK_POWER), p);
 
     // Hue shift.
     ych = float4(
@@ -302,6 +327,20 @@ float3 ucs_saturation(float3 xyz, float3 masks, no_diff ColorBalanceParams p, Gr
     return xyy_to_xyz(ucs_jch_to_xyy(jch, l_white));
 }
 
+// darktable's mask display of a range: `rgb_out`, the output, over the checkerboard by the
+// range's weight at the input pixel `rgb_in`, whose place in the whole image at the pipe's
+// scale is `at`. Its first square, at the image's top-left, is checker_dark.
+float3 range_shown(float3 rgb_in, float3 rgb_out, uint2 at, ColorBalanceParams p)
+{
+    float3 masks = opacity_masks(pow0(input_ych(rgb_in, p).x, MASK_POWER), p);
+    float opacity = dot(masks, p.view_range.xyz);
+    uint2 square = (at / p.checker_size) & uint2(1);
+    float3 checker = square.x == square.y ? p.checker_dark.rgb : p.checker_light.rgb;
+    return (1.0 - opacity) * checker + opacity * rgb_out;
+}
+
+// The output pass: the per-pixel function, or with a View of a range on its mask display,
+// opaque, as darktable's.
 [shader("compute")]
 [numthreads(16, 16, 1)]
 void main(uint3 id: SV_DispatchThreadID)
@@ -314,6 +353,12 @@ void main(uint3 id: SV_DispatchThreadID)
     float3 rgb = pixel.rgb;
     for (uint k = 0; k < params.pass.repeat; k++)
         rgb = color_balance(rgb, p, grading(p));
+    if (p.view != 0)
+    {
+        uint2 at = uint2(params.pass.origin_x, params.pass.origin_y) + id.xy;
+        output[i] = float4(range_shown(pixel.rgb, rgb, at, p), 1.0);
+        return;
+    }
     output[i] = float4(rgb, pixel.a);
 }
 

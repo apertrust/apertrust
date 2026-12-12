@@ -18,19 +18,22 @@
 //! on the photo in place of the render, as the tone equalizer's zones, one across the
 //! edit. View state the open photo holds, as `Hide`'s, never the edit's: its operation
 //! and word go to the live frame's plans alone ([`super::Open::live_image`]), whose
-//! planner leaves out the operations after it but those that move pixels.
+//! planner leaves out the operations after it but those that move pixels for a view shown
+//! alone (`ViewDef::alone`), and keeps them for colour balance's ranges.
 
-use apertrust_plugin::OperationView;
+use apertrust_plugin::{Checkerboard, OperationView};
 
 use super::{Engine, SessionError, ViewRef};
 use crate::edit;
 
-/// The view on: its tool, its id and the operation that shows it.
+/// The view on: its tool, its id, the operation that shows it and the checkerboard the
+/// client sent with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ViewOn {
     pub(super) tool: &'static str,
     pub(super) view: &'static str,
     operation: &'static str,
+    checkerboard: Checkerboard,
 }
 
 impl ViewOn {
@@ -39,6 +42,7 @@ impl ViewOn {
         OperationView {
             operation: self.operation.to_owned(),
             view: self.view.to_owned(),
+            checkerboard: self.checkerboard,
         }
     }
 }
@@ -50,7 +54,11 @@ impl Engine {
     pub(super) fn show_view(&mut self, view: Option<ViewRef>) -> Result<bool, SessionError> {
         let on = match view {
             None => None,
-            Some(ViewRef { tool, view }) => {
+            Some(ViewRef {
+                tool,
+                view,
+                checkerboard,
+            }) => {
                 let found = edit::tool(&self.tools, &tool)?;
                 let Some(declared) = found.definition().view_shown(&view) else {
                     return Err(SessionError::UnknownView { tool, view });
@@ -65,6 +73,7 @@ impl Engine {
                     tool: found.definition().tool.id,
                     view: declared.id,
                     operation: declared.operation,
+                    checkerboard,
                 })
             }
         };
