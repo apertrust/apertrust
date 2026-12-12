@@ -24,7 +24,9 @@
 //! Shared by the operation's setup (`apertrust-op-toneequal`), whose kernel sums the
 //! Gaussians with the weights fitted here, and by the Tone equalizer tool's band graph
 //! (`ProcessingTool::curve`, decision 31), which draws the curve the kernel renders
-//! (decision 65). It runs on the CPU, to set the kernel up and to draw, never on a pixel.
+//! (decision 65). Its [`raise`], darktable's `set_new_params_interactive`, is the one rule
+//! the tool's scroll on the photo and the graph's drag move the bands by (decision 139). It
+//! runs on the CPU, to set the kernel up, to draw and to move the bands, never on a pixel.
 
 /// The nine bands' centres, in EV of the mask: darktable `centers_params`.
 pub const BAND_CENTRES: [f32; 9] = [-8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0];
@@ -93,6 +95,25 @@ impl Curve {
     pub fn ev(&self, exposure: f64) -> f64 {
         self.gain(exposure).log2()
     }
+}
+
+/// darktable's `set_new_params_interactive`, the one rule the Tone equalizer's scroll on
+/// the photo and its band graph's drag both follow (decision 139): the bands, in EV, raised
+/// by `by` EV at the zone `at` EV, each by a Gaussian of its distance from `at` of standard
+/// deviation σ²/2, σ the curve's smoothing `smoothing`, with no limit; then each set to the
+/// correction at its node of the curve the raised bands give ([`Curve`]), which keeps it
+/// within ±2 EV, as darktable's `compute_channels_factors` does. The raise is in f32, as
+/// darktable's and the graph's are. `None` where no curve fits the raised bands, darktable's
+/// "the interpolation is unstable", which darktable refuses, writing nothing.
+pub fn raise(bands: &[f32; 9], at: f32, by: f32, smoothing: f32) -> Option<[f32; 9]> {
+    let blending = smoothing * smoothing / 2.0;
+    let denominator = 2.0 * blending * blending;
+    let raised: [f32; 9] = std::array::from_fn(|i| {
+        let d = BAND_CENTRES[i] - at;
+        bands[i] + by * (-d * d / denominator).exp()
+    });
+    let curve = Curve::new(&raised, smoothing)?;
+    Some(BAND_CENTRES.map(|centre| curve.ev(f64::from(centre)) as f32))
 }
 
 /// darktable `build_interpolation_matrix()`: `A_ij = G(μ_i - ν_j)` for the bands' and
@@ -201,5 +222,32 @@ mod tests {
         let curve = Curve::new(&[0.3, -0.2, 0.1, 0.0, 0.4, 0.0, -0.3, 0.2, 0.1], 1.2).unwrap();
         assert_eq!(curve.gain(-12.0), curve.gain(-8.0));
         assert_eq!(curve.gain(3.0), curve.gain(0.0));
+    }
+
+    #[test]
+    fn a_raise_settles_the_bands_on_the_curve_they_give() {
+        // +1 EV at −4 EV from flat bands at darktable's default smoothing: the falloff
+        // gives 1, 0.61, 0.14, 0.01 and 0.0003 from −4 EV out, the curve through them
+        // 0.96, 0.65, 0.09, 0.04 and −0.01 (`docs/tools/tone-equalizer.md`, The bands'
+        // graph).
+        let raised = raise(&[0.0; 9], -4.0, 1.0, std::f32::consts::SQRT_2).unwrap();
+        let expected = [-0.01, 0.04, 0.09, 0.65, 0.96, 0.65, 0.09, 0.04, -0.01];
+        for (band, expected) in raised.iter().zip(expected) {
+            assert!((band - expected).abs() < 5e-3, "{raised:?}");
+        }
+        // The bands sit on their curve: a raise of nothing leaves them there.
+        let again = raise(&raised, -4.0, 0.0, std::f32::consts::SQRT_2).unwrap();
+        for (a, b) in raised.iter().zip(again) {
+            assert!((a - b).abs() < 1e-5, "{raised:?} against {again:?}");
+        }
+        // Within ±2 EV whatever the raise.
+        let far = raise(&[0.0; 9], -2.0, 6.0, 1.0).unwrap();
+        assert!(far.iter().all(|band| band.abs() <= 2.0), "{far:?}");
+    }
+
+    #[test]
+    fn a_raise_no_curve_fits_is_refused() {
+        assert_eq!(raise(&[0.0; 9], -4.0, 1.0, 0.0), None);
+        assert_eq!(raise(&[f32::NAN; 9], -4.0, 1.0, 1.0), None);
     }
 }

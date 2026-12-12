@@ -21,6 +21,7 @@
 //! operation, and calls the tool's pure [`crate::ProcessingTool::gesture`] and
 //! [`crate::ProcessingTool::marks`]; plain data, so they move into the protocol unchanged.
 
+use apertrust_plugin::PlaceStats;
 use serde::{Deserialize, Serialize};
 
 use crate::definition::{AdjustDef, Gesture};
@@ -51,6 +52,21 @@ pub enum PhotoGesture {
         #[serde(default, deserialize_with = "apertrust_base::wire::finite")]
         border: [f32; 2],
     },
+}
+
+/// How far one notch of a scroll on the photo moves, as the client's modifiers say (decision
+/// 139): each tool that takes the scroll gives each size its own step, the Tone equalizer's
+/// darktable's 0.25, 1 and 0.1 EV. A client maps its own keys onto it, so no tool reads a
+/// platform's keys.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StepSize {
+    /// The plain scroll.
+    #[default]
+    Normal,
+    /// Shift held, darktable's coarse step.
+    Coarse,
+    /// The sliders' fine key held, darktable's fine step.
+    Fine,
 }
 
 /// The keys held as a drag was pressed, which its tool reads for the whole drag whatever
@@ -199,6 +215,14 @@ pub enum OperationGesture {
         keys: Keys,
         border: [f32; 2],
         done: bool,
+    },
+    /// A scroll on a reading Adjust photo mode (decision 139): `steps` notches, positive
+    /// raising, each of `size`, at the place whose newest reading is `reading`, the zone the
+    /// tool sees there and no point. Each is one completed change.
+    Scroll {
+        reading: PlaceStats,
+        steps: i32,
+        size: StepSize,
     },
 }
 

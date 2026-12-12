@@ -80,7 +80,10 @@ fn held(gesture: OperationGesture) -> OperationGesture {
         to,
         secondary,
         ..
-    } = gesture;
+    } = gesture
+    else {
+        return gesture;
+    };
     OperationGesture::Drag {
         from,
         pressed,

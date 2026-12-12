@@ -418,8 +418,9 @@ fn a_frame_at_the_least_never_grows_when_moved() {
     let middle = [(left + right) / 2.0, (top + bottom) / 2.0];
     let to = [middle[0] + 0.1, middle[1] + 0.1];
     let mut zoomed = press(middle, to, false, NONE);
-    let OperationGesture::Drag { border, .. } = &mut zoomed;
-    *border = [0.001; 2];
+    if let OperationGesture::Drag { border, .. } = &mut zoomed {
+        *border = [0.001; 2];
+    }
     let moved = gesture(&zoomed, &start, &photo());
     let [w, h] = size(&moved.expect("the frame's margins"));
     let [was_w, was_h] = size(&start);

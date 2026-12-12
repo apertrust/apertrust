@@ -48,7 +48,10 @@ pub(super) fn gesture(
         secondary,
         done,
         ..
-    } = *gesture;
+    } = *gesture
+    else {
+        return None;
+    };
     let mut writes = Controls::new();
     if secondary {
         // The line sets Rotation as it is let go; one of no length, as the client sends a
