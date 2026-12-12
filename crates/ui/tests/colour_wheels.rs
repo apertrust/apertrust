@@ -22,6 +22,7 @@ use apertrust_ui::components::{ColourWheel, ColourWheels, ColourWheelsAction};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Theme};
 use egui::accesskit::{Role, Toggled};
+use egui::epaint::ColorMode;
 use egui::{Color32, Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -296,32 +297,54 @@ fn the_wheels_as_the_board_draws_them() {
     harness.snapshot("colour-wheels");
 }
 
-/// Each wheel's ring is one mesh of the theme's slider-track width, its colour changing a
-/// few levels at most from one vertex to the next, so no step shows; and a dot marks each
-/// wheel's centre, on a wheel at no chroma and on one moved alike.
+/// Each wheel's ring is one closed stroke of the theme's slider-track width and each arc
+/// one open stroke, so egui smooths their edges; their colour follows each point,
+/// changing a few levels at most from one point to the next, so no step shows, an arc's
+/// meeting its round ends in theirs; and a dot
+/// marks each wheel's centre, on a wheel at no chroma and on one moved alike.
 #[test]
-fn the_ring_is_a_smooth_track_thick_mesh_and_a_dot_marks_each_centre() {
+fn the_ring_and_arcs_are_smooth_strokes_and_a_dot_marks_each_centre() {
     let harness = board();
     let theme = Theme::builtin(Builtin::Dark);
     let shapes = &harness.output().shapes;
-    let rings: Vec<_> = shapes
+    let gradients: Vec<_> = shapes
         .iter()
         .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Mesh(mesh) if mesh.vertices.len() > 100 => Some(mesh.clone()),
+            egui::Shape::Path(path) => match &path.stroke.color {
+                ColorMode::UV(colour) => Some((path.clone(), colour.clone())),
+                ColorMode::Solid(_) => None,
+            },
             _ => None,
         })
         .collect();
-    assert_eq!(rings.len(), 4);
-    for ring in &rings {
-        for pair in ring.vertices.chunks(2) {
-            let width = (pair[0].pos - pair[1].pos).length();
-            assert!((width - theme.shape.track).abs() < 1e-3, "{width}");
+    let rings = gradients.iter().filter(|(path, _)| path.closed).count();
+    assert_eq!(rings, 4);
+    assert_eq!(gradients.len(), 4 * 3, "a ring and two arcs a wheel");
+    for (path, colour) in &gradients {
+        let width = if path.closed { theme.shape.track } else { 3.0 };
+        assert!(
+            (path.stroke.width - width).abs() < 1e-3,
+            "{}",
+            path.stroke.width
+        );
+        let colours: Vec<_> = path
+            .points
+            .iter()
+            .map(|&at| colour(Rect::NOTHING, at).to_array())
+            .collect();
+        for (a, b) in colours.iter().zip(colours.iter().skip(1)) {
+            let step = a.iter().zip(b).map(|(&x, &y)| x.abs_diff(y)).max();
+            assert!(step.unwrap_or(0) <= 12, "{a:?} to {b:?}");
         }
-        for (a, b) in ring.vertices.iter().zip(ring.vertices.iter().skip(2)) {
-            let (a_rgb, b_rgb) = (a.color.to_array(), b.color.to_array());
-            let step = (a_rgb.iter().zip(b_rgb)).map(|(&x, y)| x.abs_diff(y)).max();
-            let step = step.unwrap_or(0);
-            assert!(step <= 12, "{:?} to {:?}", a.color, b.color);
+        // An arc's stroke meets its round ends in their colours, so it runs the right way.
+        if !path.closed {
+            for end in [path.points[0], path.points[path.points.len() - 1]] {
+                let cap = shapes.iter().find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Circle(circle) if circle.center == end => Some(circle.fill),
+                    _ => None,
+                });
+                assert_eq!(cap, Some(colour(Rect::NOTHING, end)), "{end:?}");
+            }
         }
     }
     let dots = |k: usize| {
