@@ -57,6 +57,7 @@ impl Wheels {
             ColourWheelsAction::Luminance {
                 wheel, luminance, ..
             } => self.values[wheel][2] = luminance,
+            ColourWheelsAction::Reset(k) => self.values[k] = [0.0; 3],
         }
         self.actions.push(action);
     }
@@ -74,6 +75,8 @@ fn wheels_with(values: [[f32; 3]; 4], selected: usize, enabled: bool) -> Harness
     };
     let mut harness = harness()
         .with_size(vec2(WIDTH + 16.0, 280.0))
+        // Frames as a screen's, so two clicks a few frames apart are a double-click.
+        .with_step_dt(1.0 / 60.0)
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
         .build_ui_state(
             move |ui, wheels: &mut Wheels| {
@@ -276,6 +279,42 @@ fn a_drag_of_an_arc_sets_its_one_value_by_the_pointer_s_height() {
 }
 
 #[test]
+fn a_double_click_on_a_wheel_resets_its_three_values() {
+    // Shadows selected and moved; Highlights moved: a double-click on Highlights selects it
+    // and resets it alone.
+    let mut harness = board();
+    for _ in 0..2 {
+        harness
+            .get_by_role_and_label(Role::RadioButton, NAMES[3])
+            .click();
+        harness.step();
+    }
+    harness.run();
+    assert_eq!(
+        harness.state().actions,
+        [ColourWheelsAction::Select(3), ColourWheelsAction::Reset(3)]
+    );
+    assert_eq!(harness.state().values[1], [216.0, 0.45, 0.2]);
+    assert_eq!(harness.state().values[3], [0.0; 3]);
+}
+
+#[test]
+fn a_double_click_that_slips_still_resets_the_wheel() {
+    // The second click's press moves the point a little before its release, within a
+    // click's reach: the reset is what stays.
+    let mut harness = board();
+    let at = on(&harness, 3, 0.0, 0.0);
+    drag(&mut harness, &[at]);
+    drag(&mut harness, &[at, at + vec2(2.0, 0.0)]);
+    harness.run();
+    assert_eq!(
+        harness.state().actions.last(),
+        Some(&ColourWheelsAction::Reset(3))
+    );
+    assert_eq!(harness.state().values[3], [0.0; 3]);
+}
+
+#[test]
 fn between_the_arcs_a_press_only_selects() {
     let mut harness = board();
     let at = on(&harness, 0, ARC, 90.0);
@@ -288,6 +327,13 @@ fn disabled_wheels_take_nothing() {
     let mut harness = wheels_with([[0.0; 3]; 4], 0, false);
     let centre = on(&harness, 1, 0.0, 0.0);
     drag(&mut harness, &[centre, centre - vec2(0.0, 20.0)]);
+    for _ in 0..2 {
+        harness
+            .get_by_role_and_label(Role::RadioButton, NAMES[1])
+            .click();
+        harness.step();
+    }
+    harness.run();
     assert!(harness.state().actions.is_empty());
 }
 

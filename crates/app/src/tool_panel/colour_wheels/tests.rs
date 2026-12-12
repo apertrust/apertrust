@@ -242,3 +242,37 @@ fn a_drag_of_a_wheel_s_arc_sets_its_one_control() {
     assert!(done);
     assert!((value - 25.0).abs() < 1.0, "{value}");
 }
+
+#[test]
+fn a_double_click_on_a_wheel_resets_its_three_controls_as_one_step() {
+    let mut harness = grading();
+    // Half a second on, so the tab's click makes no double-click; then two clicks.
+    for _ in 0..30 {
+        harness.step();
+    }
+    for _ in 0..2 {
+        harness
+            .get_by_role_and_label(Role::RadioButton, "Highlights")
+            .click();
+        harness.step();
+    }
+    harness.step();
+    let reset = |control| Change::Reset {
+        tool: "colour_balance",
+        control,
+    };
+    assert_eq!(
+        harness.state().changes,
+        [
+            Change::Wheel {
+                tool: "colour_balance",
+                wheel: 3
+            },
+            Change::Step(vec![
+                reset("highlights_luminance"),
+                reset("highlights_hue"),
+                reset("highlights_chroma"),
+            ]),
+        ]
+    );
+}
