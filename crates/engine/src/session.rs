@@ -1630,6 +1630,7 @@ impl Engine {
                     {
                         self.picker_tool_changed(Some(tool), &mut events);
                     }
+                    self.picker_unavailable_off(&mut events);
                 }
                 // An open's failure names its open already.
                 Err(error @ SessionError::Open { .. }) => events.push(Event::Failed(error)),
