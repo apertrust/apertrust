@@ -506,7 +506,9 @@ fn a_key_pressed_or_let_go_during_a_drag_changes_nothing() {
         let sent = gestures(&mut harness);
         assert_eq!(sent.len(), 3, "{sent:?}");
         for (gesture, _) in sent {
-            let PhotoGesture::Drag { keys, .. } = gesture;
+            let PhotoGesture::Drag { keys, .. } = gesture else {
+                panic!("a drag: {gesture:?}");
+            };
             assert_eq!(keys, kept, "{at_press:?} then {later:?}");
         }
     }

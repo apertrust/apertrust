@@ -530,3 +530,5 @@ fn fit_zones_keeps_each_control_within_its_range() {
         assert!(range.contains(*value), "{control}: {value}");
     }
 }
+
+mod scroll;

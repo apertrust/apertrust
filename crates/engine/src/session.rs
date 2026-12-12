@@ -189,7 +189,8 @@ pub use crate::jobs::{JobEvent, JobId};
 use crate::names::Shot;
 pub use crate::picker::{
     FrameReading, ModeReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn,
-    PhotoModeRef, PickKeys, PickerReading, PlaceReading, Region, Shown, Stats, ToolReading,
+    PhotoModeRef, PickKeys, PickerReading, PlaceReading, Region, Shown, Stats, StepSize,
+    ToolReading,
 };
 use crate::pipeline;
 use crate::pipeline::{Kernels, Limits, Pipeline};
@@ -1051,6 +1052,8 @@ impl Engine {
         // What arrived meanwhile, during the batch's render included.
         events.extend(self.scopes());
         events.extend(self.readout_readings());
+        // A scroll on the photo waiting for its place's reading, applied as it arrives.
+        events.extend(self.scroll_read());
         events.extend(self.picked());
         self.thumbnail_tick(false);
         // A histogram counted after a failure, by a batch, a newer sidecar or the tick: the

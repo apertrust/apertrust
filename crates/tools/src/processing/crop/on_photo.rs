@@ -189,7 +189,10 @@ pub fn gesture(
         keys,
         border,
         ..
-    } = *gesture;
+    } = *gesture
+    else {
+        return None;
+    };
     let terms = ratio(values);
     let stage = input(image);
     let aspect = aspect(terms, [image.width, image.height], stage);

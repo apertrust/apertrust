@@ -357,6 +357,14 @@ pub(super) fn every_command() -> Vec<Command> {
             },
             done: false,
         }),
+        Command::PhotoMode(PhotoModeCommand::Gesture {
+            gesture: PhotoGesture::Scroll {
+                at: Some([0.25, 0.5]),
+                steps: -3,
+                size: StepSize::Coarse,
+            },
+            done: true,
+        }),
         Command::PhotoMode(PhotoModeCommand::Once {
             mode: tool_picker,
             region: Region::Point([0.5, 0.5]),

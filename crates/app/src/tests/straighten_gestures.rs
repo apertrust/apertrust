@@ -124,7 +124,10 @@ fn a_drag_sends_its_steps_then_one_release() {
             secondary,
             keys,
             border,
-        } = *gesture;
+        } = *gesture
+        else {
+            panic!("a drag: {gesture:?}");
+        };
         let along = from + (to - from) * ((step + 1).min(4) as f32 / 4.0);
         assert!(!secondary);
         assert_eq!(keys, Keys::default());
@@ -183,7 +186,10 @@ fn a_drag_carries_the_keys_held_at_its_press() {
             shift: true,
             command: true,
         };
-        for (PhotoGesture::Drag { keys, .. }, _) in &sent {
+        for (gesture, _) in &sent {
+            let PhotoGesture::Drag { keys, .. } = gesture else {
+                panic!("a drag: {gesture:?}");
+            };
             assert_eq!(*keys, both, "{os:?}: {sent:?}");
         }
 
@@ -196,7 +202,10 @@ fn a_drag_carries_the_keys_held_at_its_press() {
         harness.run();
         let sent = gestures(&mut harness);
         assert_eq!(sent.len(), 2, "{sent:?}");
-        for (PhotoGesture::Drag { keys, .. }, _) in &sent {
+        for (gesture, _) in &sent {
+            let PhotoGesture::Drag { keys, .. } = gesture else {
+                panic!("a drag: {gesture:?}");
+            };
             assert_eq!(*keys, Keys::default(), "{os:?}: {sent:?}");
         }
     }
@@ -242,7 +251,10 @@ fn a_drag_keeps_its_press_while_its_steps_change_the_extent() {
     for (gesture, _) in &sent {
         let PhotoGesture::Drag {
             from: sent_from, ..
-        } = *gesture;
+        } = *gesture
+        else {
+            panic!("a drag: {gesture:?}");
+        };
         assert_eq!(sent_from, share(photo, from), "{sent:?}");
     }
 }
@@ -333,7 +345,13 @@ fn a_right_drag_or_a_mac_s_control_drag_is_secondary_and_opens_no_menu() {
         let sent = gestures(&mut harness);
         assert_eq!(sent.len(), 4, "{os:?} {button:?}: {sent:?}");
         assert!(
-            (sent.iter()).all(|(PhotoGesture::Drag { secondary, .. }, _)| *secondary),
+            (sent.iter()).all(|(gesture, _)| matches!(
+                gesture,
+                PhotoGesture::Drag {
+                    secondary: true,
+                    ..
+                }
+            )),
             "{os:?} {button:?}: {sent:?}"
         );
         assert!(harness.query_by_role(Role::Menu).is_none(), "{os:?}");

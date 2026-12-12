@@ -34,7 +34,9 @@
 //!   height being 4 EV, times a Gaussian of the band's distance from the exposure the
 //!   pointer left, of variance σ⁴/4, then settles them on the curve that gives, as the
 //!   caller says ([`Equalizer::settle`]), which keeps them within ±2 EV as darktable's
-//!   `pixel_correction` does; without a settle each band is kept within ±2 EV itself. The
+//!   `pixel_correction` does; without a settle each band is kept within ±2 EV itself. A
+//!   caller that holds the rule hands it over whole instead ([`Equalizer::raise`]), as the
+//!   app hands it the rule the Tone equalizer's scroll on the photo follows. The
 //!   pointer leaving the graph ends the drag, as the release does. Under the pointer a ring
 //!   on the curve, of radius σ/√2, shows how far a drag reaches, and the node in reach of
 //!   it is drawn larger. A double-click resets every band, as the tooltip says.
@@ -133,9 +135,14 @@ pub enum EqualizerAction {
 /// Where a drag's bands settle after a step: the bands, or none where no curve fits them.
 pub type Settle<'a> = dyn Fn(&[f32]) -> Option<Vec<f32>> + 'a;
 
+/// A drag's step as the caller moves the bands: the bands after a rise of `rise` EV at the
+/// exposure `at` EV, `(bands, at, rise)`, or none where no curve fits them.
+pub type Raise<'a> = dyn Fn(&[f32], f32, f32) -> Option<Vec<f32>> + 'a;
+
 pub struct Equalizer<'a> {
     graph: BandGraph<'a>,
     settle: Option<&'a Settle<'a>>,
+    raise: Option<&'a Raise<'a>>,
     failed: bool,
     smoothing: f32,
     histogram: Option<MaskHistogram<'a>>,
@@ -149,6 +156,7 @@ impl<'a> Equalizer<'a> {
         Equalizer {
             graph: BandGraph::new(name, bands, names, [-SPAN, SPAN], STEP).unit("unit-ev-value"),
             settle: None,
+            raise: None,
             failed: false,
             smoothing: SMOOTHING,
             histogram: None,
@@ -177,6 +185,16 @@ impl<'a> Equalizer<'a> {
     /// them.
     pub fn settle(mut self, settle: &'a Settle<'a>) -> Self {
         self.settle = Some(settle);
+        self
+    }
+
+    /// The caller's rule for each step of a drag, in place of the graph's own falloff and
+    /// [`Self::settle`]: the bands after a rise at an exposure, darktable's
+    /// `set_new_params_interactive`, as the app hands it the rule the tool's scroll on the
+    /// photo follows too, so the two are one. `None` from it where no curve fits the bands:
+    /// the step is undone and the drag ends. A step of no rise moves nothing.
+    pub fn raise(mut self, raise: &'a Raise<'a>) -> Self {
+        self.raise = Some(raise);
         self
     }
 
@@ -470,12 +488,19 @@ impl Graph for Tone<'_, '_> {
             let rise = (drag.last.y - at.y) / plot.area.height() * 2.0 * SPAN;
             drag.last = at;
             let before = drag.to.clone();
-            let clamped = equalizer.settle.is_none();
-            if drag.raise(exposure, rise, equalizer.smoothing, plot.first, clamped) {
-                match equalizer
-                    .settle
-                    .map_or_else(|| Some(drag.to.clone()), |f| f(&drag.to))
-                {
+            // The caller's rule, or the graph's own falloff, settled as the caller says.
+            let stepped = match equalizer.raise {
+                Some(raise) => (rise != 0.0).then(|| raise(&drag.to, exposure, rise)),
+                None => {
+                    let clamped = equalizer.settle.is_none();
+                    let smoothing = equalizer.smoothing;
+                    (drag.raise(exposure, rise, smoothing, plot.first, clamped)).then(|| {
+                        (equalizer.settle).map_or_else(|| Some(drag.to.clone()), |f| f(&drag.to))
+                    })
+                }
+            };
+            if let Some(stepped) = stepped {
+                match stepped {
                     Some(settled) if settled.len() == values.len() => {
                         drag.to = settled.iter().map(|&v| equalizer.graph.within(v)).collect();
                         if drag.to != before {

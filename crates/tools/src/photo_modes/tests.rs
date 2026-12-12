@@ -76,6 +76,48 @@ fn a_drag_is_taken_where_its_press_lists_a_drag() {
     }
 }
 
+/// A scroll is taken only by a mode that takes it, a reading one; a drag's declaration
+/// takes none. Its size defaults to `Normal` where a client leaves it out.
+#[test]
+fn a_scroll_is_taken_where_the_mode_takes_the_scroll() {
+    let scroll = PhotoGesture::Scroll {
+        at: Some([0.5, 0.5]),
+        steps: 1,
+        size: StepSize::Normal,
+    };
+    let primary = AdjustDef {
+        gestures: &[Gesture::Area],
+        ..NONE
+    };
+    let reading = AdjustDef {
+        gestures: &[Gesture::Click, Gesture::Area],
+        reads: Some("mask_at"),
+        ..NONE
+    };
+    let scrolling = AdjustDef {
+        scroll: true,
+        ..reading
+    };
+    for (mode, takes) in [
+        (NONE, false),
+        (primary, false),
+        (reading, false),
+        (scrolling, true),
+    ] {
+        assert_eq!(mode.takes(&scroll), takes, "{mode:?}");
+    }
+    let sent: PhotoGesture =
+        serde_json::from_str(r#"{"type":"Scroll","data":{"at":null,"steps":-2}}"#).unwrap();
+    assert_eq!(
+        sent,
+        PhotoGesture::Scroll {
+            at: None,
+            steps: -2,
+            size: StepSize::Normal,
+        }
+    );
+}
+
 /// A press's drag draws a line where its list holds a shape and no area, as Straighten's
 /// right-drag, which a client lets go under `LEAST_LINE` as a drag of no length; a drag
 /// that moves an area, or both, draws none.

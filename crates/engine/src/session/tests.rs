@@ -35,6 +35,7 @@ mod listed;
 mod memory;
 mod metadata;
 mod mode_reading;
+mod mode_scroll;
 mod numbering;
 mod opening;
 mod photo_gestures;

@@ -47,11 +47,11 @@
 //!
 //! Its one photo mode, Adjust on the photo (decision 139), an Adjust photo mode that reads
 //! the operation's `mask_at` at the pointer's place and a fixed one and takes the scroll,
-//! is declared with its cursor, and the session reads it at its places; the scroll's write
-//! and the app's part are to come with #1474 (`docs/tools/tone-equalizer.md`, Adjust on
-//! the photo).
+//! is declared with its cursor, and the session reads it at its places; its scroll's write
+//! is darktable's `scrolled` ([`ProcessingTool::gesture`]); the app's part is to come with
+//! #1474 (`docs/tools/tone-equalizer.md`, Adjust on the photo).
 
-use apertrust_color::tone_equalizer::Curve;
+use apertrust_color::tone_equalizer::{self, Curve};
 use apertrust_plugin::{ImageContext, ReadoutValue, Value};
 
 use crate::about::{Facts, Line, Purpose};
@@ -61,6 +61,7 @@ use crate::definition::{
     ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Surface, Tab,
     ToolCursor, ToolDefinition, Unit, ViewEnd, Widget,
 };
+use crate::photo_modes::{OperationGesture, Stage, StepSize};
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
 use crate::{Base, Owned, ProcessingTool, Setting, ToolValues, switched_from};
@@ -480,6 +481,48 @@ impl ProcessingTool for ToneEqualizer {
         BANDS.contains(&control).then(|| sigma(values))
     }
 
+    /// Adjust on the photo's scroll (decision 139), darktable's `scrolled`: `steps` notches
+    /// of darktable's step for `size`, 0.25 EV, 1 EV with Shift or 0.1 EV with the fine key,
+    /// at the zone the reading's mean gives, an area's average, each notch moving the bands
+    /// by darktable's `set_new_params_interactive` ([`tone_equalizer::raise`]) in turn, as
+    /// darktable takes one notch an event, the graph's drag's rule too, unrounded. The
+    /// notches up to the first no curve fits, as darktable refuses that one; nothing where
+    /// the first is refused, for no notch or for a reading that is not a number.
+    fn gesture(
+        &self,
+        mode: &str,
+        gesture: &OperationGesture,
+        _stage: Stage,
+        values: &Controls,
+        _image: &ImageContext,
+    ) -> Option<Controls> {
+        let OperationGesture::Scroll {
+            reading,
+            steps,
+            size,
+        } = *gesture
+        else {
+            return None;
+        };
+        if mode != ADJUST_ON_THE_PHOTO || steps == 0 || !reading.mean.is_finite() {
+            return None;
+        }
+        let first = BANDS.map(|band| value_of(values, band));
+        let by = steps.signum() as f32 * notch(size);
+        let mut raised = tone_equalizer::raise(&first, reading.mean, by, sigma(values))?;
+        for _ in 1..steps.unsigned_abs() {
+            match tone_equalizer::raise(&raised, reading.mean, by, sigma(values)) {
+                Some(bands) => raised = bands,
+                None => break,
+            }
+        }
+        let mut writes = Controls::new();
+        for (band, value) in BANDS.into_iter().zip(raised) {
+            writes.set(band, ControlValue::Number(value));
+        }
+        Some(writes)
+    }
+
     /// Fit zones (decisions 107 and 137): darktable's two wands on the zones' histogram's
     /// 5th and 95th percentiles as one change, Zone shift, then Zone spread from the
     /// shifted zones where Preserve details is a Full option, as darktable's contrast wand
@@ -526,6 +569,16 @@ impl ProcessingTool for ToneEqualizer {
             writes.set(ZONE_SPREAD, within(ZONE_SPREAD, spread)?);
         }
         Some(writes)
+    }
+}
+
+/// One notch of a scroll on the photo, EV: darktable's `scrolled`, 0.25 EV, 1 EV with
+/// Shift, 0.1 EV with Ctrl.
+fn notch(size: StepSize) -> f32 {
+    match size {
+        StepSize::Normal => 0.25,
+        StepSize::Coarse => 1.0,
+        StepSize::Fine => 0.1,
     }
 }
 
