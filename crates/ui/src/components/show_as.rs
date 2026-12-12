@@ -20,6 +20,7 @@
 //! A tab with one view keeps the switch in place, drawn disabled, its tooltip saying so, so
 //! the strip never shifts as tabs are chosen.
 
+use apertrust_base::settings::Choice;
 use egui::{Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
 use super::IconButton;
@@ -32,6 +33,27 @@ pub enum ShownAs {
     #[default]
     Sliders,
     Graph,
+}
+
+/// The view tools with two views open in, `tools_panel.two_views_open_in`: each tool's
+/// own, or sliders or the second view for every tool (`docs/gui.md`, Show as).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TwoViewsOpenIn {
+    /// Each tool opens in the view its definition names.
+    #[default]
+    ToolsDefault,
+    /// Every tool opens in its sliders.
+    Sliders,
+    /// Every tool opens in its graph or its colour wheels.
+    Graphs,
+}
+
+impl Choice for TwoViewsOpenIn {
+    const OPTIONS: &'static [(TwoViewsOpenIn, &'static str)] = &[
+        (TwoViewsOpenIn::ToolsDefault, "tools_default"),
+        (TwoViewsOpenIn::Sliders, "sliders"),
+        (TwoViewsOpenIn::Graphs, "graphs"),
+    ];
 }
 
 impl ShownAs {

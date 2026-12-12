@@ -86,6 +86,53 @@ struct Kept {
     changes: Vec<settings_dialog::Change>,
 }
 
+/// Settings' choice of the view tools with two views open in, through the frame, is kept
+/// with the tools' own choices cleared, and the next start opens the tools in it.
+#[test]
+fn the_view_tools_with_two_views_open_in_survives_a_new_shell() {
+    use apertrust_ui::components::ShownAs::Sliders;
+    let folder = crate::testing::settings::Folder::new("two-views");
+    let windows = OperatingSystem::Windows;
+    let (keeper, settings) = Keeper::open(folder.storage());
+    let mut shell = Shell::new(&settings, Locale::EnGb, windows);
+    // A tool's own choice, kept before Settings' choice.
+    shell.toggle_shown_as("tone_equalizer");
+    let mut harness = harness()
+        .with_size(egui::vec2(800.0, 600.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, kept: &mut Kept| {
+                let ctx = ui.ctx().clone();
+                let changes = std::mem::take(&mut kept.changes);
+                apply_settings(&changes, &mut kept.shell, &mut kept.keeper, &ctx);
+                keep(&mut kept.shell, &mut kept.keeper, &ctx, true, None);
+            },
+            Kept {
+                shell,
+                keeper,
+                changes: Vec::new(),
+            },
+        );
+    harness.run();
+    harness.state_mut().keeper.save();
+    let own = std::fs::read_to_string(folder.settings()).expect("kept");
+    assert!(own.contains("tone_equalizer = false"), "{own}");
+    harness.state_mut().changes = vec![settings_dialog::Change::Set(
+        "tools_panel.two_views_open_in",
+        "sliders".into(),
+    )];
+    harness.run();
+    harness.state_mut().keeper.save();
+    drop(harness);
+    let kept = std::fs::read_to_string(folder.settings()).expect("kept");
+    assert!(kept.contains("two_views_open_in = \"sliders\""), "{kept}");
+    assert!(!kept.contains("tone_equalizer"), "{kept}");
+    let (_, settings) = Keeper::open(folder.storage());
+    let shell = Shell::new(&settings, Locale::EnGb, windows);
+    assert_eq!(shell.shown_as("tone_equalizer"), Sliders);
+    assert_eq!(shell.shown_as("colour_balance"), Sliders);
+}
+
 #[test]
 fn the_theme_and_the_language_survive_a_new_shell() {
     let folder = crate::testing::settings::Folder::new("survive");
@@ -384,6 +431,64 @@ fn colour_balance_opens_in_its_wheels_until_the_person_chooses_the_sliders() {
     );
     let shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Nix);
     assert_eq!(shell.shown_as("colour_balance"), ShownAs::Sliders);
+}
+
+/// Each choice of Settings › Editing › Tools with two views open in opens the Tone
+/// equalizer and Colour balance in the view the wireframe's table gives: each tool's own
+/// (sliders, wheels), sliders for both, graph and wheels for both.
+#[test]
+fn tools_with_two_views_open_in_the_view_settings_gives() {
+    use apertrust_ui::components::ShownAs::{Graph, Sliders};
+    use apertrust_ui::components::TwoViewsOpenIn;
+    let opening = |open_in| {
+        let settings = Settings {
+            two_views_open_in: open_in,
+            ..Settings::default()
+        };
+        let shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Nix);
+        (
+            shell.shown_as("tone_equalizer"),
+            shell.shown_as("colour_balance"),
+        )
+    };
+    assert_eq!(opening(TwoViewsOpenIn::ToolsDefault), (Sliders, Graph));
+    assert_eq!(opening(TwoViewsOpenIn::Sliders), (Sliders, Sliders));
+    assert_eq!(opening(TwoViewsOpenIn::Graphs), (Graph, Graph));
+}
+
+/// Choosing in Settings sets every tool: it clears the views chosen on the tools, in the
+/// shell and in what is kept; the switch on a tool afterwards changes that tool alone, and
+/// choosing the same again clears nothing.
+#[test]
+fn choosing_in_settings_clears_a_tool_s_own_choice() {
+    use apertrust_ui::components::ShownAs::{Graph, Sliders};
+    use apertrust_ui::components::TwoViewsOpenIn;
+    let ctx = egui::Context::default();
+    let mut shell = Shell::new(&Settings::default(), Locale::EnGb, OperatingSystem::Nix);
+    shell.toggle_shown_as("tone_equalizer");
+    shell.toggle_shown_as("colour_balance");
+    assert_eq!(shell.shown_as("tone_equalizer"), Graph);
+    assert_eq!(shell.shown_as("colour_balance"), Sliders);
+    // The same choice again, the tools' own, changes nothing.
+    shell.follow(&shell.to_settings(&ctx), &ctx);
+    assert_eq!(shell.shown_as("tone_equalizer"), Graph);
+    // Sliders for every tool: the tools' own choices go, and so do they from what is kept.
+    let chosen = Settings {
+        two_views_open_in: TwoViewsOpenIn::Sliders,
+        ..shell.to_settings(&ctx)
+    };
+    shell.follow(&chosen, &ctx);
+    assert_eq!(shell.shown_as("tone_equalizer"), Sliders);
+    assert_eq!(shell.shown_as("colour_balance"), Sliders);
+    let kept = shell.to_settings(&ctx);
+    assert!(kept.edit.show_as_sliders.is_empty());
+    assert_eq!(kept.two_views_open_in, TwoViewsOpenIn::Sliders);
+    // The switch on a tool then changes that tool alone.
+    shell.toggle_shown_as("tone_equalizer");
+    assert_eq!(shell.shown_as("tone_equalizer"), Graph);
+    assert_eq!(shell.shown_as("colour_balance"), Sliders);
+    shell.follow(&shell.to_settings(&ctx), &ctx);
+    assert_eq!(shell.shown_as("tone_equalizer"), Graph);
 }
 
 #[test]

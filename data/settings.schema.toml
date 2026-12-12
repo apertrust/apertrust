@@ -354,6 +354,21 @@ applies = "at-once"
 page = "editing"
 group = "tools_panel"
 
+# The view tools with two views, a graph or colour wheels over their sliders, open in
+# (docs/gui.md, Show as): each tool's own, named by its definition, the default; every
+# tool's sliders; or every tool's graph or wheels. Choosing one clears the views chosen on
+# the tools (edit.show_as_sliders), so the switch on a tool then changes that tool alone.
+# A view preference, never part of the edit.
+[tools_panel.two_views_open_in]
+owner = "app"
+kind = "choice"
+type = "apertrust_ui::components::TwoViewsOpenIn"
+default = "tools_default"
+applies = "at-once"
+page = "editing"
+group = "tools_panel"
+control = "segmented"
+
 # Whether the Tools panel shows the Hidden tab, last, with the tools the workspace puts in
 # no tab: Show Hidden Tools, in the Tools panel's ⋮, app-wide, the same in every workspace
 # (decision 96).

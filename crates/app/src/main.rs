@@ -660,6 +660,8 @@ struct Shell {
     /// Whether each tool's tabs show as sliders or as their second view, by tool
     /// (`docs/gui.md`, Show as); a tool not listed shows sliders.
     show_as_sliders: BTreeMap<String, bool>,
+    /// The view tools with two views open in until chosen on the tool, `tools_panel.two_views_open_in`.
+    two_views_open_in: apertrust_ui::components::TwoViewsOpenIn,
     /// What the Scopes section shows, as the user left it.
     scopes: ScopeView,
     /// How the Browser shows the folder: its sort and its thumbnails' size.
@@ -796,6 +798,7 @@ impl Shell {
             cursors: shell::CursorsView::default(),
             groups: settings.edit.groups.clone(),
             show_as_sliders: settings.edit.show_as_sliders.clone(),
+            two_views_open_in: settings.two_views_open_in,
             scopes: settings.scopes,
             browser: settings.browser,
             grid: shell::GridView::default(),

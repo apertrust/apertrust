@@ -44,6 +44,7 @@ impl Shell {
             tab_names: self.workspace.tab_names,
             wheel_scrolls_panel: self.wheel_scrolls_panel,
             single_tool: self.workspace.single_tool,
+            two_views_open_in: self.two_views_open_in,
             show_hidden: self.workspace.show_hidden,
             panel_position: self.panel_position,
             panel_shown: self.panel_shown,
@@ -81,7 +82,7 @@ impl Shell {
     /// window, `ctx`'s: the theme and its accent, the language, the interface's size and
     /// mode, the sliders' marker, the menu button, the system's title bar, the tab names,
     /// what the wheel does over the Tools panel, whether one processing tool is open at a
-    /// time, square thumbnails, whether Export asks before overwriting and the display's
+    /// time, the view tools with two views open in, square thumbnails, whether Export asks before overwriting and the display's
     /// profile. The engine's settings are the session's at its next start, and nothing of
     /// the shell's.
     pub(crate) fn follow(&mut self, settings: &Settings, ctx: &egui::Context) {
@@ -122,6 +123,12 @@ impl Shell {
         self.wheel_scrolls_panel = settings.wheel_scrolls_panel;
         apertrust_ui::components::set_wheel_scrolls_panel(ctx, self.wheel_scrolls_panel);
         self.workspace.single_tool = settings.single_tool;
+        // Choosing a view for every tool clears the views chosen on the tools, which then
+        // change one tool alone.
+        if settings.two_views_open_in != self.two_views_open_in {
+            self.two_views_open_in = settings.two_views_open_in;
+            self.show_as_sliders.clear();
+        }
         self.browser.square_thumbnails = settings.browser.square_thumbnails;
         self.log.keep = settings.log.keep;
         self.log.domains.clone_from(&settings.log.domains);

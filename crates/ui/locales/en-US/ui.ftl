@@ -104,3 +104,7 @@ learn-colour-cast = Fix a color cast
 ## Colour balance's colour wheels
 
 colour-wheels-name = { $tool }, color wheels
+
+## Settings › Editing
+
+setting-tools-panel-two-views-open-in-help = How tools with sliders and a graph or color wheels open. Graphs includes Color balance's wheels.

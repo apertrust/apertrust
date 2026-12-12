@@ -159,7 +159,7 @@ pub use sheet::{
     COLUMN_LEAST, COLUMN_MOST, COLUMN_WIDTH, FOOTER, GridMessage, ImportWindow, Returned,
     SelectButton, Sheet, SheetCell, SheetOutput, Summary, grid_whole,
 };
-pub use show_as::{SecondView, ShowAs, ShownAs};
+pub use show_as::{SecondView, ShowAs, ShownAs, TwoViewsOpenIn};
 pub use slider::{Mark, Quad, SliderAction, SliderCurve, SliderRow, Track, takes_digits};
 pub use swatches::{Swatch, SwatchFill, Swatches};
 pub use switch::Switch;
