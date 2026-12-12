@@ -55,7 +55,8 @@ use egui::{
 
 use super::about::{self, About, Asked};
 use super::{
-    IconButton, Rocker, Tabs, focus_ring, focus_shows, icon_colour, icon_lit, pull_down, truncated,
+    IconButton, Rocker, ShowAs, ShownAs, Tabs, focus_ring, focus_shows, icon_colour, icon_lit,
+    pull_down, truncated,
 };
 use crate::Tip as _;
 use crate::i18n::Args;
@@ -107,6 +108,8 @@ pub struct SectionOutput {
     /// The header's toggle, its chevron and title, by which its caller gives screen readers
     /// what else it can do to the section (AccessKit's custom actions).
     pub header: Option<egui::Id>,
+    /// The view the user chose with the Show as switch this frame ([`Section::show_as`]).
+    pub show_as: Option<ShownAs>,
     /// Whether the header has the focus.
     pub focused: bool,
     /// Its rocker where it is a button, by which its caller gives screen readers its
@@ -129,6 +132,9 @@ pub struct Section<'a> {
     tab: usize,
     /// Tabs that cannot be chosen yet, by index, and their tooltip.
     disabled_tabs: (&'a [usize], &'a str),
+    /// The Show as switch at the tab strip's end: the view shown, and whether the tab
+    /// has a second one.
+    show_as: Option<(ShownAs, bool)>,
     edits: bool,
     reset: bool,
     /// A utility's reset button, by its name, where it has one.
@@ -184,6 +190,7 @@ impl<'a> Section<'a> {
             tabs: &[],
             tab: 0,
             disabled_tabs: (&[], ""),
+            show_as: None,
             edits: false,
             reset: true,
             utility_reset: None,
@@ -239,6 +246,15 @@ impl<'a> Section<'a> {
     /// translated, as their tooltip ([`Tabs::disabled`]).
     pub fn disabled_tabs(mut self, tabs: &'a [usize], tip: &'a str) -> Self {
         self.disabled_tabs = (tabs, tip);
+        self
+    }
+
+    /// The Show as switch at the tab strip's end, the tab strip's line stopping before it
+    /// (`docs/gui.md`, Show as): `shown` is lit, and the switch is drawn disabled while
+    /// `second` is false, the tab having one view. Only a section with tabs has it; the
+    /// view chosen comes back as [`SectionOutput::show_as`].
+    pub fn show_as(mut self, shown: ShownAs, second: bool) -> Self {
+        self.show_as = Some((shown, second));
         self
     }
 
@@ -768,11 +784,23 @@ impl<'a> Section<'a> {
                 // and hang out by their padding so the first name sits on the content's
                 // edge.
                 let hang = t.spacing.m;
+                let strip = Rect::from_min_max(
+                    pos2(header.left() + margin - hang, header.bottom()),
+                    pos2(header.right() - margin, header.bottom() + t.sizes.row),
+                );
+                // The switch takes the strip's end, the tabs and their line stopping before it.
+                let tabs_end = match self.show_as {
+                    Some(_) => strip.right() - ShowAs::width(ui),
+                    None => strip.right(),
+                };
+                if let Some((shown, second)) = self.show_as {
+                    output.show_as = ShowAs::new(shown).enabled(second).show(ui, strip);
+                }
                 let chosen = ui
                     .scope_builder(
                         UiBuilder::new().max_rect(Rect::from_min_max(
-                            pos2(header.left() + margin - hang, header.bottom()),
-                            pos2(header.right() - margin, header.bottom() + t.sizes.row),
+                            strip.min,
+                            pos2(tabs_end, strip.bottom()),
                         )),
                         |ui| {
                             let (disabled, tip) = self.disabled_tabs;

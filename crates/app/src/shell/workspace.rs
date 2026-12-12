@@ -931,6 +931,40 @@ impl Shell {
         groups.insert(group.to_owned(), open);
     }
 
+    /// How `tool`'s tabs with two views show now: as the user left it, sliders at first
+    /// (`docs/gui.md`, Show as).
+    pub(crate) fn shown_as(&self, tool: &str) -> components::ShownAs {
+        match self.show_as_sliders.get(tool) {
+            Some(false) => components::ShownAs::Graph,
+            Some(true) | None => components::ShownAs::Sliders,
+        }
+    }
+
+    /// Keeps `tool`'s tabs with two views shown as `shown`, for this run and the next: view
+    /// state, never part of the edit.
+    pub(crate) fn set_shown_as(&mut self, tool: &str, shown: components::ShownAs) {
+        let sliders = shown == components::ShownAs::Sliders;
+        self.show_as_sliders.insert(tool.to_owned(), sliders);
+    }
+
+    /// [`State::shown_as_sliders`]: a bit for each tool with a tab of two views whose tabs
+    /// show as sliders now.
+    pub(crate) fn shown_as_bits(&self) -> u64 {
+        let sliders = |tool: &&str| self.shown_as(tool) == components::ShownAs::Sliders;
+        (actions::show_as_tools().enumerate())
+            .filter(|(_, tool)| sliders(tool))
+            .fold(0, |bits, (at, _)| bits | 1 << at)
+    }
+
+    /// Shows `tool`'s tabs with two views as the other view, as ⋯ › Show as Sliders does.
+    pub(crate) fn toggle_shown_as(&mut self, tool: &str) {
+        let other = match self.shown_as(tool) {
+            components::ShownAs::Sliders => components::ShownAs::Graph,
+            components::ShownAs::Graph => components::ShownAs::Sliders,
+        };
+        self.set_shown_as(tool, other);
+    }
+
     /// Whether the tab bar shows the tabs' names: as `tools_panel.tab_names` says, and
     /// always in Touch mode (decision 94).
     pub(crate) fn tab_names_shown(&self) -> bool {

@@ -350,6 +350,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
 };
 
 /// Every parameter of `demosaic`: the tool is darktable's and owns them all.

@@ -375,6 +375,8 @@ pub(crate) struct Panel {
     pub(crate) open: bool,
     pub(crate) panels: Panels,
     pub(crate) groups: BTreeMap<&'static str, bool>,
+    /// How its tabs with two views show, as the app's shell keeps it.
+    pub(crate) shown: apertrust_ui::components::ShownAs,
     pub(crate) changes: Vec<Change>,
     /// The picker on, and why the pickers cannot be pressed.
     pub(crate) on: Option<PhotoModeRef>,
@@ -422,6 +424,7 @@ pub(crate) fn panel(
                     },
                     &panel.panels,
                     &groups,
+                    panel.shown,
                     panel.editable,
                     None,
                     &pickers,
@@ -443,6 +446,7 @@ pub(crate) fn panel(
                             let open = panel.groups.entry(group).or_insert(GROUP_OPEN);
                             *open = !*open;
                         }
+                        Change::ShowAs { shown, .. } => panel.shown = *shown,
                         Change::ApplyPreset { preset, option, .. } => {
                             let image = panel.image.clone();
                             let tool = panel.tool;
@@ -473,6 +477,7 @@ pub(crate) fn panel(
                 open: true,
                 panels: Panels::default(),
                 groups: BTreeMap::new(),
+                shown: Default::default(),
                 changes: Vec::new(),
                 on: None,
                 why: None,
@@ -537,7 +542,7 @@ pub(crate) fn vignetting(state: ToolState) -> Harness<'static, Panel> {
     harness
 }
 
-/// The tone equalizer's graph of its bands, on its Advanced tab.
+/// The tone equalizer's graph of its bands, on its Tones tab, shown as a graph.
 pub(crate) const GRAPH: &str = "Tone equalizer, curve";
 
 /// The themes the board's B states are snapshotted in, with their names' endings.
@@ -579,6 +584,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
                     },
                     &Panels::default(),
                     &|_: &str| GROUP_OPEN,
+                    apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
                     &pickers,
@@ -689,6 +695,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
     controls: &[
         apertrust_tools::Control {
             id: "mode",

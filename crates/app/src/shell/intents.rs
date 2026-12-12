@@ -111,6 +111,7 @@ impl Shell {
             Intent::ApplyEdit => self.ask(Ask::ApplyEdit),
             Intent::ToolAction { tool, action } => self.ask(Ask::ToolAction { tool, action }),
             Intent::Enable(tool) => self.ask(Ask::Enable(tool)),
+            Intent::ShowAs(tool) => self.toggle_shown_as(tool),
             Intent::Menu => self.menu = true,
             // While customising, the draft's (decision 92).
             Intent::ToolbarLabels => match &mut self.customising.draft {

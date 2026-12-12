@@ -117,6 +117,7 @@ fn panel(which: Builtin, folder: &Path, state: ToolState) -> Harness<'static, Pa
                     head,
                     &Panels::default(),
                     &|_| true,
+                    apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
                     &Pickers::NONE,

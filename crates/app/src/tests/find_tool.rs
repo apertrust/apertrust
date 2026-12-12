@@ -558,11 +558,11 @@ fn groups_opened_in_the_search_are_the_search_s() {
     shell.toggle_find();
     assert!(shell.group_open("agx", "look"));
     shell.toggle_group("agx", "look");
-    shell.toggle_group("toneequal", "advanced");
+    shell.toggle_group("tone_equalizer", "zones");
     assert!(!shell.group_open("agx", "look"));
     shell.toggle_find();
     assert!(shell.group_open("agx", "look"));
-    assert_eq!(shell.groups.get("toneequal"), None);
+    assert_eq!(shell.groups.get("tone_equalizer"), None);
 }
 
 /// A utility's group, Export's Global options, opened while Find Tool… is open: the

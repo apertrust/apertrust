@@ -79,10 +79,10 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 
 **The presets,** when the presets menu comes, are named by their result: Compress shadows and highlights · soft, medium and strong (darktable's EIGF ones), Fill light (relight: fill-in), Simple tone curve and Contrast tone curve · soft, medium and strong. The two "mask blending" presets get names without "mask" then; the three guided filter ones wait for that filter.
 
-**Built:** nothing yet. The steps, one pull request each, each reviewed before the next:
+**Built:** steps 1 and 2. The steps, one pull request each, each reviewed before the next:
 
 1. This record and the docs.
-2. The page: the two tabs, the rows moved, renamed, ordered and shown as above, the ids renamed, the words in British English, American English, Ukrainian and Polish, the band graph's warnings without "mask", and the Show as switch with the Tones tab its first user. The switch may come first as a pull request of its own.
+2. Built: the page: the two tabs, the rows moved, renamed, ordered and shown as above, the ids renamed, the words in British English, American English, Ukrainian and Polish, the band graph's warnings without "mask", and the Show as switch with the Tones tab its first user. The switch may come first as a pull request of its own.
 3. The zones' histogram: the `mask_histogram` readout, drawn on the Tones graph and the Zones strip with the warnings.
 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
 5. Show zones, the `View` end item and the Viewer's view of the zones.

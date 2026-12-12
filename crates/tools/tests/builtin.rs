@@ -270,9 +270,9 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
              toggle group slider slider slider toggle group slider slider slider toggle",
         ),
         (
-            "toneequal",
+            "tone_equalizer",
             "slider slider slider slider slider slider slider slider slider custom slider \
-             slider when slider choice choice when slider slider slider slider setting",
+             pickers slider when slider choice when slider slider choice when slider slider",
         ),
         (
             "colorbalancergb",
@@ -535,7 +535,7 @@ fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
         "colour_calibration",
         "colorbalancergb",
         "colorequal",
-        "toneequal",
+        "tone_equalizer",
         "hazeremoval",
         "primaries",
         "grain",
@@ -600,7 +600,7 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 /// an operation of Apertrust's own, switched by decision 131.
 const SWITCHED: [&str; 12] = [
     "ashift",
-    "toneequal",
+    "tone_equalizer",
     "colorbalancergb",
     "colorequal",
     "tone_curve",
@@ -972,6 +972,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &[],
     controls: &[
         Control {
             id: "tone",

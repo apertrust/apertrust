@@ -636,6 +636,7 @@ fn panel_body(
                             head,
                             panels,
                             &groups,
+                            shell.shown_as(id),
                             editable,
                             opening,
                             pickers,

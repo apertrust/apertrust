@@ -72,8 +72,8 @@ pub(crate) use registry::declared;
 pub use registry::{ACTIONS, SCALES, tool_actions};
 pub use registry::{
     Action, ICONS, NO_FILES, Registry, SET_BY_CONF, ask_files, browser_icon, files, grid_icon,
-    help_runs, options_tip, panel_tip, step_scale, tool_action, tool_action_bits, tools_panel_icon,
-    why_unavailable, workspace,
+    help_runs, options_tip, panel_tip, show_as_tools, step_scale, tool_action, tool_action_bits,
+    tools_panel_icon, why_unavailable, workspace,
 };
 pub use shortcut::{Binding, Platforms, Shortcut};
 
@@ -608,6 +608,10 @@ pub enum Intent {
     /// A tool that is not always on turned on or off, its values kept, as its header's
     /// rocker turns it, its action made as the app starts ([`Registry::new`]; decision 115).
     Enable(&'static str),
+    /// The tool's tabs with two views shown as sliders, or as their second view where they
+    /// are shown as sliders: ⋯ › Show as Sliders, its action made as the app starts
+    /// ([`Registry::new`]); view state, never part of the edit (decision 137).
+    ShowAs(&'static str),
     /// View › Workspace's item for the workspace of this id: it shown in the Tools panel,
     /// on the tab last shown in it, and kept in settings ([`workspace`]; decision 96).
     Workspace(&'static str),
@@ -734,6 +738,10 @@ pub struct State {
     ///
     /// [`tool_actions`]: registry::tool_actions
     pub tool_actions: u64,
+    /// The tools whose tabs with two views show as sliders now, bit `i` for the `i`th tool
+    /// with such a tab (`registry::show_as_tools`), each one's ⋯ › Show as Sliders checked
+    /// ([`Action::checked`]).
+    pub shown_as_sliders: u64,
     /// The actions whose own fact, one the frame alone knows, lets them run: Undo where the
     /// history has a step to undo, Close where anything is open. An action whose
     /// availability reads such a fact asks for its own id, with the facts every action

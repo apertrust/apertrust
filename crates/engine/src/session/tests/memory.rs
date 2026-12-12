@@ -387,8 +387,8 @@ fn dragged_at_100(path: &Path) -> Driven {
     let mut driven = Driven::new(&WITH_TONE_EQUALIZER);
     driven.open(path);
     let tone_equalizer = Command::SetControl {
-        tool: "toneequal".into(),
-        control: "blending".into(),
+        tool: "tone_equalizer".into(),
+        control: "smoothing_size".into(),
         value: ControlValue::Number(10.0),
         done: true,
     };

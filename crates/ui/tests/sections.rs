@@ -19,7 +19,7 @@
 
 use apertrust_ui::components::{
     CollapsibleGroup, PanelBody, PanelTab, PlainGroup, Rocker, RockerForm, Section, SectionAction,
-    SliderRow, Slot, TabBar, TabBarAction, TabMenu, section_body, section_list,
+    ShownAs, SliderRow, Slot, TabBar, TabBarAction, TabMenu, section_body, section_list,
 };
 use apertrust_ui::icons::STROKE;
 use apertrust_ui::popup::{Item, Submenu};
@@ -711,6 +711,83 @@ fn the_tabs_switch() {
     harness.run();
     assert_eq!(harness.state().tab, 1);
     assert_eq!(harness.state().actions, vec![SectionAction::Tab(1)]);
+}
+
+/// A section with two tabs and the Show as switch, which `second` says the tab has a second
+/// view for, showing `shown`; what it last reported is the state.
+fn with_switch(shown: ShownAs, second: bool) -> Harness<'static, Option<ShownAs>> {
+    harness()
+        .with_size(egui::vec2(400.0, 120.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            move |ui, chosen: &mut Option<ShownAs>| {
+                let out = Section::new("Tone equalizer", true)
+                    .edits()
+                    .tabs(&["Tones", "Zones"], 0)
+                    .show_as(shown, second)
+                    .show(ui, |_| {});
+                *chosen = chosen.or(out.show_as);
+            },
+            None,
+        )
+}
+
+#[test]
+fn the_show_as_switch_is_a_radio_group_and_reports_the_other_view() {
+    let mut harness = with_switch(ShownAs::Sliders, true);
+    harness.run();
+    harness.get_by_role_and_label(Role::RadioGroup, "Show as");
+    let sliders = harness.get_by_role_and_label(Role::RadioButton, "Show as Sliders");
+    assert_eq!(sliders.accesskit_node().toggled(), Some(Toggled::True));
+    let graph = harness.get_by_role_and_label(Role::RadioButton, "Show as Graph");
+    assert_eq!(graph.accesskit_node().toggled(), Some(Toggled::False));
+    // The lit view, pressed again, says nothing: it is the view shown already.
+    sliders.click();
+    harness.run();
+    assert_eq!(*harness.state(), None);
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .click();
+    harness.run();
+    assert_eq!(*harness.state(), Some(ShownAs::Graph));
+}
+
+#[test]
+fn the_show_as_switch_on_a_tab_with_one_view_stays_disabled_showing_its_view() {
+    let mut harness = with_switch(ShownAs::Graph, false);
+    harness.run();
+    let graph = harness.get_by_role_and_label(Role::RadioButton, "Show as Graph");
+    assert!(graph.accesskit_node().is_disabled());
+    // Still showing the view the other tab chose.
+    assert_eq!(graph.accesskit_node().toggled(), Some(Toggled::True));
+    let sliders = harness.get_by_role_and_label(Role::RadioButton, "Show as Sliders");
+    assert!(sliders.accesskit_node().is_disabled());
+    sliders.hover();
+    harness.run();
+    harness.get_by_label("This tab has one view");
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Sliders")
+        .click();
+    harness.run();
+    assert_eq!(*harness.state(), None);
+}
+
+#[test]
+fn the_tab_strip_stops_before_the_show_as_switch() {
+    let mut harness = with_switch(ShownAs::Sliders, true);
+    harness.run();
+    let last = harness.get_by_role_and_label(Role::Tab, "Zones").rect();
+    let first = harness.get_by_role_and_label(Role::RadioButton, "Show as Sliders");
+    let switch = first.rect();
+    assert!(last.right() <= switch.left() + 0.5, "{last:?} {switch:?}");
+    // The tab row ends where the switch begins, and the switch's two buttons are side by side.
+    let row = harness.get_by_role(Role::TabList).rect();
+    assert!(
+        (row.right() - switch.left()).abs() < 1.0,
+        "{row:?} {switch:?}"
+    );
+    let graph = harness.get_by_role_and_label(Role::RadioButton, "Show as Graph");
+    assert!((switch.right() - graph.rect().left()).abs() < 1.0);
 }
 
 #[test]

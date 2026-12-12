@@ -128,6 +128,12 @@ section-toggle = Open or close { $section }. Hold H over it to see the photo wit
 section-tabs = { $section } tabs
 # The tooltip of a tab drawn disabled because nothing is behind it yet.
 section-tab-later = Coming in a later version
+# The Show as switch at a tab strip's end (docs/gui.md, Show as): its group's name for screen
+# readers, each view's button, and the tooltip of the switch on a tab that has one view.
+show-as = Show as
+show-as-sliders = Show as Sliders
+show-as-graph = Show as Graph
+show-as-one-view = This tab has one view
 # The description screen readers hear on the section of an always-on tool the photo does
 # not run (decision 115), whose rocker is no button.
 section-not-applied = Not applied
@@ -2178,11 +2184,11 @@ equalizer-tip = Double-click to reset the curve.
 equalizer-keys = Page Up and Page Down choose a band, the arrow keys move it, Delete resets it and Shift+Delete resets them all.
 # The same on a Mac, which has no Page Up and Page Down keys of their own.
 equalizer-keys-mac = Page Up and Page Down (Fn+↑ and Fn+↓) choose a band, the arrow keys move it, Delete resets it and Shift+Delete resets them all.
-# Where the mask reaches past the bands, which a warning sign shows on the graph, for
+# Where the photo's tones reach past the bands, which a warning sign shows on the graph, for
 # screen readers.
-equalizer-overflows-shadows = The mask's shadows go past the −8 EV band.
-equalizer-overflows-highlights = The mask's highlights go past the +0 EV band.
-equalizer-overflows-both = The mask's shadows go past the −8 EV band, and its highlights past the +0 EV band.
+equalizer-overflows-shadows = The photo's shadows go past the −8 EV band.
+equalizer-overflows-highlights = The photo's highlights go past the +0 EV band.
+equalizer-overflows-both = The photo's shadows go past the −8 EV band, and its highlights past the +0 EV band.
 
 ## The colour equalizer's graph of a curve's nodes; its name and tooltip are the
 ## equalizer's

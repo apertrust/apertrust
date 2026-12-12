@@ -24,8 +24,8 @@ use super::shortcut::check_shortcuts;
 use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
     Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
-    ProcessingDefinition, ReadoutDef, Rewrite, Row, Slider, ToolDefinition, View, Widget,
-    check_menus, check_section, check_toolbar,
+    ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, Slider, ToolDefinition, View,
+    Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{FieldOf, ShortcutDef, ToolCursor};
@@ -181,6 +181,12 @@ impl ProcessingDefinition {
         if let Some(id) = tab_ids.iter().find(|id| !is_id(id)) {
             return Err(DefinitionError::Id(id));
         }
+        let mut offered = BTreeSet::new();
+        for &tab in self.show_as {
+            if !offered.insert(tab) || !self.shows_two_views(tab) {
+                return Err(DefinitionError::ShowAs(tab));
+            }
+        }
         let placed = self.placed();
         let (mut groups, mut settings, mut actions, mut computed) = (
             BTreeSet::new(),
@@ -276,7 +282,7 @@ impl ProcessingDefinition {
                     if !is_id(id) {
                         return Err(DefinitionError::Id(id));
                     }
-                    if *id == "tabs" {
+                    if *id == "tabs" || (*id == SHOW_AS_SLIDERS && !self.show_as.is_empty()) {
                         return Err(DefinitionError::ReservedAction(id));
                     }
                     if !actions.insert(*id) {
@@ -652,6 +658,9 @@ impl ProcessingDefinition {
                 });
             }
         }
+        if !self.show_as.is_empty() {
+            runnable.insert(SHOW_AS_SLIDERS);
+        }
         for item in self.tool.menus {
             let entry = item.entry.actions();
             if let Some(action) = entry.iter().find(|action| !runnable.contains(*action)) {
@@ -672,6 +681,32 @@ impl ProcessingDefinition {
         check_toolbar(self.tool.toolbar, Some(MOST_ON_TOOLBAR), &buttons)?;
         check_shortcuts(self.tool.shortcuts, &runnable)?;
         self.check_cursors()
+    }
+
+    /// Whether the tab `tab` can be shown as sliders and as a graph ([`Self::show_as`]): the
+    /// tool has a tab strip, and the tab holds one band graph row, whose every control a
+    /// slider shows on the tab too.
+    fn shows_two_views(&self, tab: &str) -> bool {
+        let rows = (self.tool.tabs.iter())
+            .find(|found| found.id == Some(tab))
+            .map_or(&[][..], |found| found.rows);
+        let graphs: Vec<&Row> = (rows.iter())
+            .filter(|row| {
+                matches!(
+                    row,
+                    Row::Custom {
+                        widget: Widget::Equalizer | Widget::HueCurve,
+                        ..
+                    }
+                )
+            })
+            .collect();
+        let [graph] = graphs[..] else {
+            return false;
+        };
+        self.tool.tabs.len() > 1
+            && !graph.controls().is_empty()
+            && (graph.controls().iter()).all(|control| shows_slider(rows, control))
     }
 
     /// Whether a picker's writes are controls of the tool and the settings it reads
@@ -891,8 +926,8 @@ impl Where {
 
     /// Whether a row here is on a tab other than `other`'s and shows whenever its own tab
     /// is open, outside any group or mode: a control that rows on another tab may follow,
-    /// as darktable's tone equalizer shows its contrast compensation, on the Advanced tab,
-    /// only for some of the filters chosen on the Masking tab.
+    /// as the Tone equalizer shows Zone spread only for some of the filters chosen with
+    /// Preserve details, which it places below it.
     fn shows_on_another_tab(&self, other: &Where) -> bool {
         self.tab.is_some()
             && self.tab != other.tab
@@ -930,6 +965,14 @@ fn place<'d>(rows: &'d [Row], at: &Where, placed: &mut Vec<Placed<'d>>) {
 fn shows(rows: &[Row], control: &str) -> bool {
     rows.iter()
         .any(|row| row.controls().contains(&control) || shows(row.rows(), control))
+}
+
+/// Whether `rows`, or the rows inside them, have a slider for `control`.
+fn shows_slider(rows: &[Row], control: &str) -> bool {
+    rows.iter().any(|row| {
+        matches!(row, Row::Slider(slider) if slider.control == control)
+            || shows_slider(row.rows(), control)
+    })
 }
 
 /// Whether `rows`, or the rows inside them, show any control or a preset row, which writes

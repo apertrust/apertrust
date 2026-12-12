@@ -84,7 +84,7 @@ adjust = [
     "exposure",
     "tones",
     "agx",
-    "toneequal",
+    "tone_equalizer",
     "hazeremoval",
     "tone_curve",
     "colorbalancergb",

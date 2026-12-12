@@ -305,8 +305,8 @@ fn zoomed_a_round_waits_for_the_fitted_chunks() {
     let mut driven = Driven::new(&TOOLS);
     driven.open(&path);
     driven.run([Command::SetControl {
-        tool: "toneequal".into(),
-        control: "blending".into(),
+        tool: "tone_equalizer".into(),
+        control: "smoothing_size".into(),
         value: ControlValue::Number(10.0),
         done: true,
     }]);
@@ -353,8 +353,8 @@ fn zoomed_a_rounds_tiles_go_out_in_chunks() {
     let mut driven = Driven::new(&TOOLS);
     driven.open(&path);
     driven.run([Command::SetControl {
-        tool: "toneequal".into(),
-        control: "blending".into(),
+        tool: "tone_equalizer".into(),
+        control: "smoothing_size".into(),
         value: ControlValue::Number(10.0),
         done: true,
     }]);

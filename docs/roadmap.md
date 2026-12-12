@@ -198,9 +198,9 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 4. The reference: Picker target's Reference, kept across photos, with its own picker.
   - [x] 5. The two warnings.
   - [x] 6. Checked against the wireframe's board in every variant.
-- [ ] The Tone equalizer's page as redesigned, Tones and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page-as-redesigned)), one pull request each:
+- [ ] The Tone equalizer's page as redesigned, Tones and Zones, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's (decision 137; [tools/tone-equalizer.md](tools/tone-equalizer.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
-  - [ ] 2. The page: Tones and Zones, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the Tones tab its first user.
+  - [x] 2. The page: Tones and Zones, the rows moved, renamed and shown as darktable shows them, the ids renamed (decision 136), the words in the four languages; the Show as switch, the Tones tab its first user.
   - [ ] 3. The zones' histogram, the `mask_histogram` readout (decision 19), on the Tones graph and the Zones strip with the warnings.
   - [ ] 4. Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
   - [ ] 5. Show zones, the `View` end item and the Viewer's view of the zones.

@@ -84,6 +84,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             adjust: &[],
             followed: &[],
             follows_actions: &[],
+            show_as: &[],
             controls: CONTROLS,
             preset_rows: &[],
             views: &[],

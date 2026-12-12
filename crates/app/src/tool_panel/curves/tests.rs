@@ -198,9 +198,18 @@ fn resetting_the_curve_straightens_it() {
     );
 }
 
-/// The tone equalizer's section open on its Advanced tab, its bands at `bands`, and
-/// the graph's frame, less the room its nodes take round it.
-fn advanced(bands: [f32; 9]) -> (Harness<'static, Panel>, egui::Rect) {
+/// Turns the Tones tab to its graph, with the switch.
+fn show_the_graph(harness: &mut Harness<'_, Panel>) {
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .click();
+    harness.run();
+    harness.run();
+}
+
+/// The tone equalizer's section open on its Tones tab shown as a graph, its bands at
+/// `bands`, and the graph's frame, less the room its nodes take round it.
+fn graphed(bands: [f32; 9]) -> (Harness<'static, Panel>, egui::Rect) {
     let mut state = untouched(&ToneEqualizer);
     for (band, value) in tone_equalizer::BANDS.iter().zip(bands) {
         if value != 0.0 {
@@ -216,9 +225,7 @@ fn advanced(bands: [f32; 9]) -> (Harness<'static, Panel>, egui::Rect) {
     }
     let mut harness = panel(&ToneEqualizer, state);
     harness.run();
-    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
-    harness.run();
-    harness.run();
+    show_the_graph(&mut harness);
     harness.state_mut().changes.clear();
     let graph = harness
         .get_by_role_and_label(Role::Group, GRAPH)
@@ -233,7 +240,7 @@ fn bands_set(changes: &[Change]) -> Vec<(&'static str, f32, bool)> {
         .iter()
         .map(|change| match change {
             Change::Set {
-                tool: "toneequal",
+                tool: "tone_equalizer",
                 control,
                 value: ControlValue::Number(value),
                 done,
@@ -245,7 +252,7 @@ fn bands_set(changes: &[Change]) -> Vec<(&'static str, f32, bool)> {
 
 #[test]
 fn dragging_the_tone_equalizer_s_graph_moves_the_bands_as_darktable_s_does() {
-    let (mut harness, graph) = advanced([0.0; 9]);
+    let (mut harness, graph) = graphed([0.0; 9]);
     // From the −4 EV node up a quarter of the graph, 1 EV: at darktable's default
     // smoothing each band rises by e^(−d²/2) of it, d its distance in EV, then, as
     // darktable's do, settles on the curve those bands give, its correction at each
@@ -263,15 +270,15 @@ fn dragging_the_tone_equalizer_s_graph_moves_the_bands_as_darktable_s_does() {
     harness.drop_at(to);
     harness.step();
     let falloff = [
-        ("noise", -0.01),
-        ("ultra_deep_blacks", 0.04),
-        ("deep_blacks", 0.09),
-        ("blacks", 0.65),
-        ("shadows", 0.96),
-        ("midtones", 0.65),
-        ("highlights", 0.09),
-        ("whites", 0.04),
-        ("speculars", -0.01),
+        ("ev_minus_8", -0.01),
+        ("ev_minus_7", 0.04),
+        ("ev_minus_6", 0.09),
+        ("ev_minus_5", 0.65),
+        ("ev_minus_4", 0.96),
+        ("ev_minus_3", 0.65),
+        ("ev_minus_2", 0.09),
+        ("ev_minus_1", 0.04),
+        ("ev_0", -0.01),
     ];
     let moved = |done| -> Vec<(&str, f32, bool)> {
         falloff
@@ -287,8 +294,8 @@ fn dragging_the_tone_equalizer_s_graph_moves_the_bands_as_darktable_s_does() {
         panic!("the release as one step: {changes:?}");
     };
     assert_eq!(bands_set(released), moved(true));
-    // The mirror shows them at once, the slider rows of the Simple tab as well.
-    let shown = control(&harness.state().state, "shadows").unwrap();
+    // The mirror shows them at once, the band's slider for screen readers as well.
+    let shown = control(&harness.state().state, "ev_minus_4").unwrap();
     assert_eq!(shown.value, ControlValue::Number(0.96));
     let node = harness.get_by_role_and_label(Role::Slider, "−4 EV, mid-tones");
     assert_eq!(
@@ -299,7 +306,7 @@ fn dragging_the_tone_equalizer_s_graph_moves_the_bands_as_darktable_s_does() {
 
 #[test]
 fn a_double_click_on_the_tone_equalizer_s_graph_resets_its_bands() {
-    let (mut harness, _) = advanced([0.5, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.25]);
+    let (mut harness, _) = graphed([0.5, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.25]);
     // Half a second on, so the tab's click makes no double-click; then two clicks.
     for _ in 0..30 {
         harness.step();
@@ -319,7 +326,7 @@ fn a_double_click_on_the_tone_equalizer_s_graph_resets_its_bands() {
 
 #[test]
 fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
-    let (mut harness, _) = advanced([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]);
+    let (mut harness, _) = graphed([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5]);
     harness.get_by_role_and_label(Role::Group, GRAPH).focus();
     harness.run();
     // End chooses +0 EV; a step up is its slider's, 0.01 EV, ten with Shift.
@@ -336,9 +343,9 @@ fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
     assert_eq!(
         bands_set(&harness.state().changes),
         [
-            ("speculars", 0.51, true),
-            ("speculars", 0.61, true),
-            ("speculars", 0.6, true)
+            ("ev_0", 0.51, true),
+            ("ev_0", 0.61, true),
+            ("ev_0", 0.6, true)
         ]
     );
     // Delete resets it, Shift+Delete every band.
@@ -349,8 +356,8 @@ fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
     harness.run();
     let changes = &harness.state().changes;
     let reset = Change::Reset {
-        tool: "toneequal",
-        control: "speculars",
+        tool: "tone_equalizer",
+        control: "ev_0",
     };
     assert_eq!(changes, &[reset, bands_reset()]);
 }
@@ -358,7 +365,7 @@ fn the_tone_equalizer_s_graph_moves_and_resets_a_band_from_the_keys() {
 /// The nine bands' reset, as one step.
 fn bands_reset() -> Change {
     let resets = tone_equalizer::BANDS.iter().map(|&control| Change::Reset {
-        tool: "toneequal",
+        tool: "tone_equalizer",
         control,
     });
     Change::Step(resets.collect())
@@ -429,9 +436,7 @@ fn a_graph_whose_tool_panics_draws_no_curve_and_moves_nothing() {
         (state.enabled, state.edited) = (true, true);
         let mut harness = panel(tool, state);
         harness.run();
-        harness.get_by_role_and_label(Role::Tab, "Advanced").click();
-        harness.run();
-        harness.run();
+        show_the_graph(&mut harness);
         harness.state_mut().changes.clear();
         let graph = harness
             .get_by_role_and_label(Role::Group, GRAPH)
@@ -463,9 +468,8 @@ fn the_tone_equalizer_s_graph_is_disabled_on_a_photo_open_for_viewing_only() {
     }
     let mut harness = panel(&ToneEqualizer, state);
     harness.run();
-    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
-    harness.run();
-    harness.run();
+    show_the_graph(&mut harness);
+    harness.state_mut().changes.clear();
     let graph = harness.get_by_role_and_label(Role::Group, GRAPH);
     assert!(graph.accesskit_node().is_disabled());
     let rect = graph.rect();
@@ -532,6 +536,7 @@ fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
                         },
                         panels,
                         &groups,
+                        apertrust_ui::components::ShownAs::Sliders,
                         true,
                         None,
                         &Pickers::NONE,

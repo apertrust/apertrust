@@ -652,6 +652,9 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
             "tool-flip-rotate_cw",
             "tool-flip-flip_horizontally",
             "tool-flip-flip_vertically",
+            // Drawn disabled until each is built, so listed and never run.
+            "tool-tone_equalizer-fit_zones",
+            "tool-tone_equalizer-show_zones",
             "tool-crop-flip",
         ]
     );
@@ -821,6 +824,39 @@ fn every_enable_action_has_its_words_in_every_language() {
     }
 }
 
+/// A tool with a tab that shows as sliders or as a graph has `tool-<tool>-show_as_sliders`,
+/// checked while that tab shows its sliders, which its ⋯ item runs, in every
+/// language; no other tool has one.
+#[test]
+fn a_tool_with_two_views_has_an_action_showing_its_tab_as_sliders() {
+    let tools: Vec<&str> = show_as_tools().collect();
+    assert_eq!(tools, ["tone_equalizer"]);
+    let action = registry()
+        .named("tool-tone_equalizer-show_as_sliders")
+        .expect("Show as Sliders");
+    assert!(show_as_actions().iter().any(|a| a.id == action.id));
+    assert_eq!(action.message, "show-as-sliders");
+    assert!(action.keys.is_empty());
+    assert_eq!(action.scope, Scope::View(View::Edit));
+    assert_eq!(action.emits, Emit::Intent(Intent::ShowAs("tone_equalizer")));
+    // Checked from the tool's bit, whatever else is set.
+    let sliders = State {
+        shown_as_sliders: 1,
+        ..everything()
+    };
+    let graph = State {
+        shown_as_sliders: 0,
+        ..everything()
+    };
+    assert_eq!(action.checked(&sliders), Some(true));
+    assert_eq!(action.checked(&graph), Some(false));
+    assert!(action.enabled(&everything()));
+    for locale in Locale::ALL {
+        assert!(Translator::new(locale).has(action.message), "{locale:?}");
+    }
+    assert!(registry().named("tool-exposure-show_as_sliders").is_none());
+}
+
 #[test]
 fn f10_opens_the_menu() {
     let f10 = Shortcut {
@@ -867,6 +903,7 @@ fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
     };
     let made = (tool_actions().into_iter())
         .chain(enable_actions())
+        .chain(show_as_actions())
         .chain(cursor_actions())
         .chain(crate::workspaces::builtin_ids().map(made_for));
     let expected: Vec<String> = (ACTIONS.iter().map(shown))

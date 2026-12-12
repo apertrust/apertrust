@@ -15,16 +15,16 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Tone equalizer (`docs/tools/tone-equalizer.md`): darktable's tone equalizer as
-//! the user edits with it, in the first pass (decision 2): darktable's page, its tabs
-//! Simple, Advanced and Masking, its controls in `gui_init`'s order under its labels.
+//! the user edits with it, a darktable tool with a page of Apertrust's own (decisions 131
+//! and 137): two tabs, Tones and Zones, in photographers' words.
 //!
-//! - **Simple:** the nine bands, −8 EV to +0 EV of the mask, each its exposure correction.
-//! - **Advanced:** curve smoothing, then the mask's exposure and contrast compensations.
-//! - **Masking:** the luminance estimator and the filter that preserves details, every
-//!   darktable option, the two guided filters not ported; then, while a filter is chosen,
-//!   its diffusion, diameter, edges refinement and quantisation, as darktable shows them.
-//! - **Under every tab:** darktable's display of the exposure mask, a view mode that no
-//!   edit stores, drawn disabled until the mask preview comes.
+//! - **Tones:** the nine bands, −8 EV to +0 EV, as sliders or as darktable's graph of them
+//!   (Show as, `show_as`), then Curve smoothing in both views.
+//! - **Zones:** Fit zones and Show zones, drawn disabled until they are built; Zone shift;
+//!   Zone spread, Preserve details and its filter's settings as darktable's
+//!   `show_guiding_controls` shows them, Brightness from among them.
+//! - **Not drawn:** the zones' histogram strip, Fit zones' wands and Show zones' view, each
+//!   with its step of the page's plan.
 //!
 //! Each control is one `toneequal` parameter as darktable's slider shows it: the bands, the
 //! compensations and the mask settings as they are, and the curve's σ as darktable's
@@ -37,23 +37,24 @@
 //!
 //! Every slider is darktable's: its hard range the control's, its track darktable's soft
 //! range, its decimals and its step darktable's (`docs/tools/tone-equalizer.md`, Sliders
-//! against darktable). The contrast compensation, on the Advanced tab, shows only with
-//! the guided filter or EIGF, chosen on the Masking tab, as darktable shows it.
+//! against darktable). Zone spread shows only with Full and Full, guided, as darktable's
+//! contrast compensation does, and the filter's settings with any filter but Off.
 //!
-//! The Advanced tab opens with darktable's graph of the bands, a second view of them
-//! (decision 2): the design system's equalizer, drawing the curve the operation renders
-//! through them ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color`
-//! holds for the operation's setup and the graph alike (decision 65). Left out until the
-//! renderer can draw them: the wands on the two compensations, which need the mask's
-//! histogram.
+//! The Tones tab's graph of the bands is a second view of them (decision 2): the design
+//! system's equalizer, drawing the curve the operation renders through them
+//! ([`ProcessingTool::curve`], decision 31), from the fit `apertrust-color` holds for the
+//! operation's setup and the graph alike (decision 65). Left out until the renderer can
+//! draw them: the zones' histogram behind it and the wands on the two compensations, which
+//! need the zones' histogram.
 
 use apertrust_color::tone_equalizer::Curve;
 use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, ProcessingDefinition, Reset, Row, SettingRow, Slider, Tab,
-    ToolDefinition, Track, Unit, Widget,
+    ActionEnd, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind, End, Face, LineStart,
+    MenuEntry, MenuItem, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, Slider,
+    Tab, ToolDefinition, Unit, Widget,
 };
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -64,58 +65,73 @@ pub struct ToneEqualizer;
 /// The operation it drives.
 const TONE_EQUALIZER: &str = "toneequal";
 
-/// The nine bands, −8 EV to 0 EV of the mask, by darktable's parameter names, which are
-/// not their labels below −2 EV: `shadows` is the −4 EV band (`docs/ports/toneequal.md`,
-/// Parameters).
+/// The nine bands, −8 EV to 0 EV of the zones, by their ids, each its label.
 pub const BANDS: [&str; 9] = [
-    "noise",
-    "ultra_deep_blacks",
-    "deep_blacks",
-    "blacks",
-    "shadows",
-    "midtones",
-    "highlights",
-    "whites",
-    "speculars",
+    "ev_minus_8",
+    "ev_minus_7",
+    "ev_minus_6",
+    "ev_minus_5",
+    "ev_minus_4",
+    "ev_minus_3",
+    "ev_minus_2",
+    "ev_minus_1",
+    "ev_0",
 ];
 
 /// Curve smoothing: darktable's slider for the curve's σ, `s` with σ = √2^(1 + s).
-pub const SMOOTHING: &str = "smoothing";
-/// The mask filter's passes, a whole number the slider shows without decimals.
-pub const ITERATIONS: &str = "iterations";
-/// The luminance estimator, its options the operation's choices.
-pub const METHOD: &str = "method";
+pub const CURVE_SMOOTHING: &str = "curve_smoothing";
+/// The zones' filter's passes, a whole number the slider shows without decimals.
+pub const SMOOTHING_PASSES: &str = "smoothing_passes";
+/// The brightness estimator, its options the operation's choices in the operation's order.
+pub const BRIGHTNESS_FROM: &str = "brightness_from";
 pub const METHODS: [&str; 7] = [
     "rgb_average",
     "hsl_lightness",
-    "hsv_value",
+    "hsv_value_rgb_max",
     "rgb_sum",
     "rgb_euclidean_norm",
     "rgb_power_norm",
     "rgb_geometric_mean",
 ];
-/// Preserve details, the mask's filter, its options the operation's choices.
-pub const DETAILS: &str = "details";
-pub const FILTERS: [&str; 5] = [
-    "none",
-    "averaged_guided_filter",
-    "guided_filter",
-    "averaged_eigf",
-    "eigf",
-];
+/// Preserve details, the zones' filter, its options as the page lists them: darktable's
+/// no, averaged EIGF, EIGF, averaged guided filter and guided filter.
+pub const PRESERVE_DETAILS: &str = "preserve_details";
+pub const FILTERS: [&str; 5] = ["off", "half", "full", "half_guided", "full_guided"];
+/// Each of [`FILTERS`] as the operation's choice (`docs/ports/toneequal.md`): no, averaged
+/// guided filter, guided filter, averaged EIGF, EIGF, by their index.
+const FILTER_VALUES: [u32; 5] = [0, 3, 4, 1, 2];
 /// The filters the operation does not port yet (`docs/ports/toneequal.md`, Planned).
-const GUIDED_FILTERS: [&str; 2] = ["averaged_guided_filter", "guided_filter"];
+const GUIDED_FILTERS: [&str; 2] = ["half_guided", "full_guided"];
 /// Every filter: darktable shows the filter's settings with any of them, none without
 /// (`show_guiding_controls`).
-const FILTERED: [&str; 4] = [
-    "averaged_guided_filter",
-    "guided_filter",
-    "averaged_eigf",
-    "eigf",
-];
+const FILTERED: [&str; 4] = ["half", "full", "half_guided", "full_guided"];
 /// The filters darktable shows the contrast compensation with, those it acts with: the
 /// guided filter and EIGF, not their averaged forms (`show_guiding_controls`).
-const CONTRASTED: [&str; 2] = ["guided_filter", "eigf"];
+const CONTRASTED: [&str; 2] = ["full", "full_guided"];
+
+/// Each control with the `toneequal` parameter it sets, darktable's name, which is not the
+/// control's: the bands' below −2 EV are not their labels (`shadows` is the −4 EV band;
+/// `docs/ports/toneequal.md`, Parameters).
+const PARAMS: [(&str, &str); 18] = [
+    (BANDS[0], "noise"),
+    (BANDS[1], "ultra_deep_blacks"),
+    (BANDS[2], "deep_blacks"),
+    (BANDS[3], "blacks"),
+    (BANDS[4], "shadows"),
+    (BANDS[5], "midtones"),
+    (BANDS[6], "highlights"),
+    (BANDS[7], "whites"),
+    (BANDS[8], "speculars"),
+    (CURVE_SMOOTHING, "smoothing"),
+    ("zone_shift", "exposure_boost"),
+    ("zone_spread", "contrast_boost"),
+    (BRIGHTNESS_FROM, "method"),
+    (PRESERVE_DETAILS, "details"),
+    (SMOOTHING_PASSES, "iterations"),
+    ("smoothing_size", "blending"),
+    ("follow_edges", "feathering"),
+    ("zone_steps", "quantization"),
+];
 
 /// Curve smoothing's transfer function, darktable's `smoothing_callback`: σ = √2^(1 + s),
 /// `powf(M_SQRT2_F, 1.0f + s)`, correctly rounded from f64 so every platform binds the
@@ -153,11 +169,11 @@ static CONTROLS: [Control; 18] = [
     band(BANDS[7]),
     band(BANDS[8]),
     // σ = √2^(1 + s), so 0.6306887 to 2.5227547, the schema's range.
-    Control::number(SMOOTHING, (-2.33, 1.67), 0.01, 0.0, None),
-    Control::number("exposure_boost", (-16.0, 16.0), 0.05, 0.0, Some(Unit::Ev)),
-    Control::number("contrast_boost", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
+    Control::number(CURVE_SMOOTHING, (-2.33, 1.67), 0.01, 0.0, None),
+    Control::number("zone_shift", (-16.0, 16.0), 0.05, 0.0, Some(Unit::Ev)),
+    Control::number("zone_spread", (-16.0, 16.0), 0.01, 0.0, Some(Unit::Ev)),
     Control {
-        id: METHOD,
+        id: BRIGHTNESS_FROM,
         kind: ControlKind::Choice {
             options: &METHODS,
             default: 4,
@@ -167,27 +183,36 @@ static CONTROLS: [Control; 18] = [
         unported: false,
     },
     Control {
-        id: DETAILS,
+        id: PRESERVE_DETAILS,
         kind: ControlKind::Choice {
             options: &FILTERS,
-            default: 4,
+            default: 2,
             unported: &GUIDED_FILTERS,
         },
         unit: None,
         unported: false,
     },
-    Control::number(ITERATIONS, (1.0, 20.0), 1.0, 1.0, None),
-    Control::number("blending", (0.01, 100.0), 0.5, 5.0, Some(Unit::Percent)),
-    Control::number("feathering", (0.01, 10000.0), 0.5, 1.0, None),
-    Control::number("quantization", (0.0, 2.0), 0.01, 0.0, Some(Unit::Ev)),
+    Control::number(SMOOTHING_PASSES, (1.0, 20.0), 1.0, 1.0, None),
+    Control::number(
+        "smoothing_size",
+        (0.01, 100.0),
+        0.5,
+        5.0,
+        Some(Unit::Percent),
+    ),
+    Control::number("follow_edges", (0.01, 10000.0), 0.5, 1.0, None),
+    Control::number("zone_steps", (0.0, 2.0), 0.01, 0.0, Some(Unit::Ev)),
 ];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "toneequal",
+        id: "tone_equalizer",
         tabs: &[
+            // The bands, as sliders or as darktable's graph of them, a second view of the
+            // same controls (decisions 2 and 137): `show_as` lists the tab, so the page
+            // draws one of them and leaves the other's rows out.
             Tab {
-                id: Some("simple"),
+                id: Some("tones"),
                 rows: &[
                     Row::slider(BANDS[0]),
                     Row::slider(BANDS[1]),
@@ -198,70 +223,87 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     Row::slider(BANDS[6]),
                     Row::slider(BANDS[7]),
                     Row::slider(BANDS[8]),
-                ],
-            },
-            Tab {
-                id: Some("advanced"),
-                rows: &[
-                    // darktable's graph of the bands, a second view of them (decision 2).
                     Row::Custom {
                         widget: Widget::Equalizer,
                         controls: &BANDS,
                     },
-                    Row::soft_slider(SMOOTHING, -1.0, 1.0),
-                    // darktable's wands on the two compensations come with the mask's
-                    // histogram.
-                    Row::soft_slider("exposure_boost", -4.0, 4.0),
-                    // Following the Masking tab's filter, as darktable's does.
-                    Row::When {
-                        control: DETAILS,
-                        is: &CONTRASTED,
-                        rows: &[Row::soft_slider("contrast_boost", -2.0, 2.0)],
-                    },
+                    Row::soft_slider(CURVE_SMOOTHING, -1.0, 1.0),
                 ],
             },
+            // Where the bands sit on the photo and how its tones are told apart: darktable's
+            // `show_guiding_controls`, the filter's rows hidden while Preserve details is
+            // Off, Zone spread also with the Half filters.
             Tab {
-                id: Some("masking"),
+                id: Some("zones"),
                 rows: &[
-                    Row::Choice {
-                        control: METHOD,
-                        style: ChoiceStyle::List,
-                        end: &[],
+                    // Fit zones, darktable's two wands, and Show zones, darktable's display
+                    // of the exposure mask, drawn disabled until each is built (decision
+                    // 107).
+                    Row::Line {
+                        start: LineStart::None,
+                        readout: None,
+                        end: &[
+                            End::Compute(ComputeEnd {
+                                id: "fit_zones",
+                                face: Face::Text,
+                                unported: true,
+                            }),
+                            End::Action(ActionEnd {
+                                id: "show_zones",
+                                face: Face::Icon(ButtonIcon::Eye),
+                                menu: &[],
+                                reads: &[],
+                                unported: true,
+                            }),
+                        ],
+                    },
+                    Row::soft_slider("zone_shift", -4.0, 4.0),
+                    Row::When {
+                        control: PRESERVE_DETAILS,
+                        is: &CONTRASTED,
+                        rows: &[Row::soft_slider("zone_spread", -2.0, 2.0)],
                     },
                     Row::Choice {
-                        control: DETAILS,
+                        control: PRESERVE_DETAILS,
                         style: ChoiceStyle::List,
                         end: &[],
                     },
                     Row::When {
-                        control: DETAILS,
+                        control: PRESERVE_DETAILS,
                         is: &FILTERED,
                         rows: &[
-                            Row::Slider(Slider::new(ITERATIONS).decimals(0).soft(1.0, 5.0)),
-                            Row::soft_slider("blending", 1.0, 45.0),
-                            Row::soft_slider("feathering", 0.1, 50.0),
-                            Row::slider("quantization"),
+                            Row::soft_slider("smoothing_size", 1.0, 45.0),
+                            Row::soft_slider("follow_edges", 0.1, 50.0),
+                        ],
+                    },
+                    Row::Choice {
+                        control: BRIGHTNESS_FROM,
+                        style: ChoiceStyle::List,
+                        end: &[],
+                    },
+                    Row::When {
+                        control: PRESERVE_DETAILS,
+                        is: &FILTERED,
+                        rows: &[
+                            Row::Slider(Slider::new(SMOOTHING_PASSES).decimals(0).soft(1.0, 5.0)),
+                            Row::slider("zone_steps"),
                         ],
                     },
                 ],
             },
         ],
         before: &[],
-        // darktable's toggle under its notebook: the mask in place of the photo, a view
-        // mode that no edit stores (`docs/tools/README.md`, rule 10).
-        after: &[Row::Setting(SettingRow {
-            id: "display_exposure_mask",
-            kind: ControlKind::Bool { default: false },
-            decimals: 0,
-            track: Track::Plain,
-            key: None,
-            words: None,
-            end: &[],
-        })],
+        after: &[],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Show as Sliders, checked while the Tones tab shows the sliders (decision 137).
+        menus: &[MenuItem {
+            place: Place::Options,
+            section: Section::EDIT,
+            order: 200,
+            entry: MenuEntry::Action(SHOW_AS_SLIDERS),
+        }],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],
@@ -291,17 +333,18 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
+    show_as: &["tones"],
 };
 
-/// Every parameter of `toneequal`, each by the control of its name: the tool is
-/// darktable's and owns them all.
+/// Every parameter of `toneequal`, each by its control: the tool is darktable's and owns
+/// them all.
 static OWNS: [Owned; 18] = owns();
 
 const fn owns() -> [Owned; 18] {
     let mut owns = [Owned::new(TONE_EQUALIZER, ""); 18];
     let mut i = 0;
-    while i < CONTROLS.len() {
-        owns[i] = Owned::new(TONE_EQUALIZER, CONTROLS[i].id);
+    while i < PARAMS.len() {
+        owns[i] = Owned::new(TONE_EQUALIZER, PARAMS[i].1);
         i += 1;
     }
     owns
@@ -322,20 +365,22 @@ impl ProcessingTool for ToneEqualizer {
     }
 
     /// Each control off its default sets its parameter: a number as it is, curve
-    /// smoothing as σ, the iterations as the nearest whole number, a choice by the same
-    /// index.
+    /// smoothing as σ, the passes as the nearest whole number, a brightness estimator by
+    /// its index, a filter by the operation's choice of it.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
-        CONTROLS
+        PARAMS
             .iter()
-            .filter_map(|control| {
-                let id = control.id;
+            .filter_map(|&(id, param)| {
                 let value = match id {
-                    METHOD | DETAILS => Value::Choice(values.choice(id)?),
-                    SMOOTHING => Value::Float(smoothing(values.number(id)?)),
-                    ITERATIONS => Value::Int(values.number(id)?.round() as i64),
+                    BRIGHTNESS_FROM => Value::Choice(values.choice(id)?),
+                    PRESERVE_DETAILS => {
+                        Value::Choice(*FILTER_VALUES.get(values.choice(id)? as usize)?)
+                    }
+                    CURVE_SMOOTHING => Value::Float(smoothing(values.number(id)?)),
+                    SMOOTHING_PASSES => Value::Int(values.number(id)?.round() as i64),
                     _ => Value::Float(values.number(id)?),
                 };
-                Some(Setting::new(TONE_EQUALIZER, id, value))
+                Some(Setting::new(TONE_EQUALIZER, param, value))
             })
             .collect()
     }
@@ -377,7 +422,7 @@ impl ProcessingTool for ToneEqualizer {
 
 /// The curve's σ while the controls hold `values`, as the binding sets it.
 fn sigma(values: &Controls) -> f32 {
-    smoothing(value_of(values, SMOOTHING))
+    smoothing(value_of(values, CURVE_SMOOTHING))
 }
 
 /// A band's or curve smoothing's value in `values`; its default, 0, where they hold none.

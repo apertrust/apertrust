@@ -529,7 +529,7 @@ Use the rows above wherever they fit. A widget of its own is needed only where d
 - **The list is closed.** `Widget` in `apertrust-tools` names the painted widgets a definition may use: `Curve`, `ColourWheels`, `Equalizer`, `HueCurve`, `Swatches`, and utilities' own. A tool names one in `Row::Custom` with the controls it edits:
 
   ```rust
-  // crates/tools/src/processing/tone_equalizer.rs, its Advanced tab
+  // crates/tools/src/processing/tone_equalizer.rs, its Tones tab
   Row::Custom { widget: Widget::Equalizer, controls: &BANDS },
   ```
 

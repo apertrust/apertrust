@@ -210,6 +210,7 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::Landscape => apertrust_ui::Icon::Landscape,
         ButtonIcon::Portrait => apertrust_ui::Icon::Portrait,
         ButtonIcon::Crop => apertrust_ui::Icon::Crop,
+        ButtonIcon::Eye => apertrust_ui::Icon::Eye,
     }
 }
 

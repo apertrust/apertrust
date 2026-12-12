@@ -41,7 +41,7 @@ pub struct ToolDefinition {
     /// Rows darktable draws outside its notebook, shown whichever tab is open: these
     /// before the tab's rows, as the colour equalizer's node placement.
     pub before: &'static [Row],
-    /// And these after them, as the tone equalizer's mask display.
+    /// And these after them.
     pub after: &'static [Row],
     /// What its header's ↺ does, or none for a header with no ↺.
     pub reset: Reset,
@@ -227,7 +227,20 @@ pub struct ProcessingDefinition {
     /// Never one of its own actions, which [`Self::check`] refuses. Crop lists Orientation's
     /// four turns; none for every other tool.
     pub follows_actions: &'static [ActionRef],
+    /// The tabs, by id, that offer the Show as switch (`docs/gui.md`, Show as): each holds
+    /// rows of sliders and one band graph or hue curve row ([`crate::Widget::Equalizer`],
+    /// [`crate::Widget::HueCurve`]) over the same controls, the sliders view showing the
+    /// first and the graph view the second, and every row the graph does not name in both.
+    /// [`Self::check`] proves each control of the graph has its slider on the tab. The tool
+    /// then has the action [`SHOW_AS_SLIDERS`] for its menus to name. None for every tool
+    /// but the Tone equalizer.
+    pub show_as: &'static [&'static str],
 }
+
+/// The action of a tool with a tab offering Show as that shows its tabs as sliders, checked
+/// while they are, `tool-<tool>-show_as_sliders` in the registry (decision 98). Reserved:
+/// no end item of such a tool may take it.
+pub const SHOW_AS_SLIDERS: &str = "show_as_sliders";
 
 /// A control a tool's follow writes, declared (decision 126; [`ProcessingDefinition::followed`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

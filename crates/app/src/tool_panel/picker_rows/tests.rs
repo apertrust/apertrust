@@ -131,6 +131,8 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 groups: &groups,
                 pickers: &pickers,
                 panels: &crate::tool_panel::Panels::default(),
+                view: None,
+                graph: &[],
                 controls: Default::default(),
             };
             let inside = egui::UiBuilder::new().max_rect(panel.shrink(12.0));
@@ -263,6 +265,7 @@ fn targeted_with(
                     },
                     &Panels::default(),
                     &groups,
+                    apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
                     &pickers,
@@ -537,6 +540,7 @@ fn calibrated(
                     },
                     &Panels::default(),
                     &groups,
+                    apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
                     &pickers,
@@ -969,6 +973,7 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                     },
                     &panels,
                     &|_: &str| GROUP_OPEN,
+                    apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
                     &pickers,

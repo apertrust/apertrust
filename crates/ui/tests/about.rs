@@ -61,7 +61,7 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
         )
     };
     let about = |id: &str| match id {
-        "toneequal" => scene_tool(
+        "tone_equalizer" => scene_tool(
             tr,
             id,
             "corrective-and-creative",
@@ -125,7 +125,7 @@ fn headers(tr: &Translator) -> Vec<(String, About)> {
         other => panic!("no tooltip for {other}"),
     };
     [
-        "toneequal",
+        "tone_equalizer",
         "exposure",
         "flip",
         "hazeremoval",
@@ -226,7 +226,7 @@ fn three() -> Harness<'static, Scene> {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["toneequal", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "flip"],
     );
     harness.run();
     harness
@@ -270,7 +270,7 @@ fn it_shows_after_the_pointer_rests_and_never_over_the_header_s_buttons() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["toneequal", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "flip"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 0.25);
@@ -301,7 +301,7 @@ fn a_sweep_down_the_headers_shows_each_at_once() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["toneequal", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "flip"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);
@@ -326,7 +326,7 @@ fn it_goes_as_the_pointer_leaves_the_header() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["toneequal", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "flip"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);
@@ -381,7 +381,7 @@ fn holding_the_peek_keys_hides_it() {
         vec2(900.0, 300.0),
         320.0,
         false,
-        &["toneequal", "exposure", "flip"],
+        &["tone_equalizer", "exposure", "flip"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);
@@ -570,7 +570,7 @@ fn beside_the_panel_it_moves_up_to_stay_in_the_window() {
         320.0,
         false,
         &[
-            "toneequal",
+            "tone_equalizer",
             "exposure",
             "flip",
             "hazeremoval",
@@ -599,7 +599,7 @@ fn in_a_narrow_window_it_flips_above_a_header_near_the_foot() {
         320.0,
         false,
         &[
-            "toneequal",
+            "tone_equalizer",
             "exposure",
             "flip",
             "hazeremoval",
@@ -672,7 +672,7 @@ fn beside_the_panel_its_top_is_level_with_the_header_and_mirrored_on_the_start()
             vec2(900.0, 300.0),
             320.0,
             start,
-            &["toneequal", "exposure", "flip"],
+            &["tone_equalizer", "exposure", "flip"],
         );
         harness.run();
         rest_on(&mut harness, "Exposure", 1.0);
@@ -732,7 +732,7 @@ fn the_tooltip_in_the_dark_theme() {
         vec2(720.0, 300.0),
         280.0,
         false,
-        &["toneequal", "exposure", "flip", "highlights"],
+        &["tone_equalizer", "exposure", "flip", "highlights"],
     );
     harness.run();
     rest_on(&mut harness, "Exposure", 1.0);

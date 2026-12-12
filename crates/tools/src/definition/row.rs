@@ -66,8 +66,7 @@ pub enum Row {
     /// toggle, holds one of the values `is` names as that control writes them
     /// ([`Control::text`]): option ids, or `true` or `false`. Otherwise they are hidden,
     /// which a control that merely cannot act never is (decision 30). The control is
-    /// shown wherever they are, or on another tab outside any group or mode, as the tone
-    /// equalizer's filter on its Masking tab is for a row of its Advanced tab.
+    /// shown wherever they are, or on another tab outside any group or mode.
     When {
         control: &'static str,
         is: &'static [&'static str],
@@ -521,6 +520,8 @@ pub enum ButtonIcon {
     Portrait,
     /// Two crossing corners: Crop's photo mode, which edits its frame on the photo.
     Crop,
+    /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
+    Eye,
 }
 
 impl Row {

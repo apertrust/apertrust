@@ -32,7 +32,7 @@ use apertrust_tools::{
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
     self as parts, Choice, ChoiceAction, IconButton, PickerAction, ReadoutRow, SectionAction,
-    Segmented, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
+    Segmented, ShownAs, SliderAction, SliderRow, Slot, ToggleRow, Wheel,
 };
 use apertrust_ui::i18n::Args;
 use apertrust_ui::{Translator, translator};
@@ -51,7 +51,8 @@ use super::{Change, Panels, curve, mark, shown_as, track, widen};
 
 /// Draws `tool`'s section from its definition, with the values `state` mirrors, its header
 /// as `head` has it ([`header`]), each of its collapsible groups open as `groups` says by
-/// the group's id, its rocker at its header's start ([`rocker`]). Its rocker takes no click
+/// the group's id, its rocker at its header's start ([`rocker`]), its tabs with two views
+/// shown as `shown` says (`docs/gui.md`, Show as). Its rocker takes no click
 /// and its reset is drawn disabled unless `editable`, as on a photo open for viewing only,
 /// whose controls the session reports unavailable, and its reset unless the tool holds the
 /// person's changes (`ToolState::edited`, decision 115). While
@@ -72,6 +73,7 @@ pub fn section(
     head: Head,
     panels: &Panels,
     groups: &dyn Fn(&str) -> bool,
+    shown: ShownAs,
     editable: bool,
     opening: Option<&str>,
     pickers: &Pickers,
@@ -121,10 +123,25 @@ pub fn section(
             crate::presets::entries(tool, state, &listed, &menu, &words)
         });
     }
+    // The selected tab's two views, where it has them: the switch is lit for the view shown,
+    // and drawn disabled on a tab with one.
+    let rows = (definition.tool.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);
+    let two = (definition.tool.tabs.get(selected).and_then(|tab| tab.id))
+        .is_some_and(|tab| definition.show_as.contains(&tab));
+    let graph = rows.iter().find_map(|row| match row {
+        Row::Custom {
+            widget: Widget::Equalizer | Widget::HueCurve,
+            controls,
+        } if two => Some(*controls),
+        _ => None,
+    });
     if tabs.len() > 1 {
         section = section
             .tabs(&tabs, selected)
             .disabled_tabs(&later, &later_tip);
+        if !definition.show_as.is_empty() {
+            section = section.show_as(shown, two);
+        }
     }
     let mut changes = Vec::new();
     let page = Page {
@@ -135,6 +152,8 @@ pub fn section(
         groups,
         pickers,
         panels,
+        view: two.then_some(shown),
+        graph: graph.unwrap_or(&[]),
         controls: Default::default(),
     };
     let out = section.show(ui, |ui| {
@@ -163,6 +182,9 @@ pub fn section(
         ui.ctx().data_mut(|data| data.insert_temp(rows_id, rows));
     });
     applied.say(ui.ctx(), &out, &words);
+    if let Some(shown) = out.show_as {
+        changes.push(Change::ShowAs { tool: id, shown });
+    }
     if out.actions.contains(&SectionAction::Rocker) {
         changes.push(Change::Enable {
             tool: id,
@@ -201,6 +223,11 @@ pub(super) struct Page<'a> {
     pub(super) pickers: &'a Pickers<'a>,
     /// The app's state of the sections, which holds a typed row's refusal.
     pub(super) panels: &'a Panels,
+    /// How the selected tab shows, where it has two views (`ProcessingDefinition::show_as`):
+    /// its sliders or its band graph, the rows of the other left out ([`Rows::hidden`]).
+    pub(super) view: Option<ShownAs>,
+    /// The controls the selected tab's band graph names, which its sliders show too.
+    pub(super) graph: &'a [&'static str],
     /// Where each row of controls on the edit was drawn, which a photo opening says over
     /// (decision 77): not a group's header, a tool's setting nor the guides, which stay
     /// usable and keep their own tips.
@@ -311,7 +338,8 @@ impl Rows for Page<'_> {
 
     /// Whether the photo hides `row` (decision 88): it names controls, and the mirror
     /// reports every one of them hidden on this photo (`ControlState::visible`); or it is a
-    /// warning line none of whose warnings is on (decision 27).
+    /// warning line none of whose warnings is on (decision 27); or it is of the view its tab
+    /// does not show (Show as).
     fn hidden(&self, row: &Row) -> bool {
         if let Row::Line {
             start: LineStart::Warning(ids),
@@ -320,11 +348,24 @@ impl Rows for Page<'_> {
         {
             return super::line_rows::shown_warning(self.state, ids).is_none();
         }
+        // A tab with two views draws one: the band graph, or the sliders it names.
+        let other = match (self.view, row) {
+            (
+                Some(ShownAs::Sliders),
+                Row::Custom {
+                    widget: Widget::Equalizer | Widget::HueCurve,
+                    ..
+                },
+            ) => true,
+            (Some(ShownAs::Graph), Row::Slider(slider)) => self.graph.contains(&slider.control),
+            _ => false,
+        };
         let controls = row.controls();
-        !controls.is_empty()
-            && controls
-                .iter()
-                .all(|id| control(self.state, id).is_some_and(|shown| !shown.visible))
+        other
+            || !controls.is_empty()
+                && controls
+                    .iter()
+                    .all(|id| control(self.state, id).is_some_and(|shown| !shown.visible))
     }
 
     fn set_in(&self, rows: &[Row]) -> usize {

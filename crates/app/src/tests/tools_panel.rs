@@ -18,6 +18,8 @@
 
 use super::*;
 use crate::actions::Intent;
+use crate::testing::tool_panel::GRAPH;
+use apertrust_ui::components::ShownAs;
 
 /// History is alone in a tab holding it and nothing else, pinned or in the order.
 #[test]
@@ -205,11 +207,11 @@ fn a_reveal_closes_its_tab_s_others_and_find_tool_follows_one_tool_at_a_time() {
     let search = shell.workspace.find.as_mut().expect("open");
     search.text = "e".to_owned();
     search.refresh(&Translator::new(Locale::EnGb));
-    assert!(search.found().holds("exposure") && search.found().holds("toneequal"));
-    search.opened.insert("toneequal".to_owned());
+    assert!(search.found().holds("exposure") && search.found().holds("tone_equalizer"));
+    search.opened.insert("tone_equalizer".to_owned());
     shell.set_section_open("exposure", true);
     let search = shell.workspace.find.as_ref().expect("open");
-    assert!(search.opened.contains("exposure") && !search.opened.contains("toneequal"));
+    assert!(search.opened.contains("exposure") && !search.opened.contains("tone_equalizer"));
     // The tab beneath comes back as it was.
     shell.toggle_find();
     assert_eq!(four_open(&shell), [true, false, true, true]);
@@ -718,4 +720,64 @@ fn colour_calibration_s_mixer_tab_holds_six_closed_groups_and_a_red_slider_write
         )
     });
     assert!(written, "{:?}", harness.state().commands());
+}
+
+/// The Tone equalizer through the app's frame: two tabs, Tones and Zones; the Show as switch
+/// turning Tones to its graph and the shell keeping it; the switch disabled on Zones, which
+/// has one view, and still there as the tab changes back.
+#[test]
+fn the_tone_equalizer_s_two_tabs_and_its_show_as_switch_work_in_the_frame() {
+    let mut harness = bench(OperatingSystem::Mac);
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("tone_equalizer", true);
+    harness.run();
+    for tab in ["Tones", "Zones"] {
+        harness.get_by_role_and_label(Role::Tab, tab);
+    }
+    for old in ["Simple", "Advanced", "Masking"] {
+        assert!(harness.query_by_role_and_label(Role::Tab, old).is_none());
+    }
+    // Sliders first, the switch lit on them.
+    harness.get_by_role_and_label(Role::Slider, "−8 EV, blacks");
+    let sliders = harness.get_by_role_and_label(Role::RadioButton, "Show as Sliders");
+    assert_eq!(sliders.accesskit_node().toggled(), Some(Toggled::True));
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Group, GRAPH)
+            .is_none()
+    );
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .click();
+    harness.run();
+    harness.run();
+    assert_eq!(
+        harness.state().shell.shown_as("tone_equalizer"),
+        ShownAs::Graph
+    );
+    harness.get_by_role_and_label(Role::Group, GRAPH);
+    harness.get_by_role_and_label(Role::Slider, "Curve smoothing");
+    // Zones has one view: the switch stays, disabled, and the graph is gone.
+    harness.get_by_role_and_label(Role::Tab, "Zones").click();
+    harness.run();
+    harness.run();
+    for view in ["Show as Sliders", "Show as Graph"] {
+        let button = harness.get_by_role_and_label(Role::RadioButton, view);
+        assert!(button.accesskit_node().is_disabled(), "{view}");
+    }
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Group, GRAPH)
+            .is_none()
+    );
+    harness.get_by_role_and_label(Role::Slider, "Zone shift");
+    // Back on Tones the choice was kept, the switch live.
+    harness.get_by_role_and_label(Role::Tab, "Tones").click();
+    harness.run();
+    harness.run();
+    harness.get_by_role_and_label(Role::Group, GRAPH);
+    let graph = harness.get_by_role_and_label(Role::RadioButton, "Show as Graph");
+    assert!(!graph.accesskit_node().is_disabled());
 }

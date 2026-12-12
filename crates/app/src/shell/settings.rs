@@ -54,6 +54,7 @@ impl Shell {
             edit: settings::ViewState {
                 sections: self.workspace.sections.clone(),
                 groups: self.groups.clone(),
+                show_as_sliders: self.show_as_sliders.clone(),
             },
             scopes: self.scopes,
             browser: self.browser,

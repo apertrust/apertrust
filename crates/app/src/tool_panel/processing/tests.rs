@@ -2348,6 +2348,7 @@ fn input_colour_profile_in_the_dark_theme() {
                 },
                 &Panels::default(),
                 &groups,
+                apertrust_ui::components::ShownAs::Sliders,
                 true,
                 None,
                 &Pickers::NONE,
@@ -2530,6 +2531,8 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             groups: &groups,
                             pickers: &Pickers::NONE,
                             panels: &crate::tool_panel::Panels::default(),
+                            view: None,
+                            graph: &[],
                             controls: Default::default(),
                         };
                         ui.push_id(definition.tool.id, |ui| {
@@ -2629,15 +2632,26 @@ fn sliders(definition: &ProcessingDefinition) -> Vec<&Slider> {
         .collect()
 }
 
-/// The tone equalizer's mask display, under every tab.
-const MASK_DISPLAY: &str = "Display exposure mask";
+/// The bands' sliders, in the order of the page.
+const BAND_ROWS: [&str; 9] = [
+    "−8 EV, blacks",
+    "−7 EV, deep shadows",
+    "−6 EV, shadows",
+    "−5 EV, light shadows",
+    "−4 EV, mid-tones",
+    "−3 EV, dark highlights",
+    "−2 EV, highlights",
+    "−1 EV, whites",
+    "+0 EV, speculars",
+];
 
-/// The rows darktable shows only with a mask filter, in its order.
-const FILTER_ROWS: [&str; 4] = [
-    "Filter diffusion",
-    "Smoothing diameter",
-    "Edges refinement/feathering",
-    "Mask quantisation",
+/// Zone shift, and what shows with a filter, in the page's order.
+const ZONES_ROWS: [&str; 5] = [
+    "Zone shift",
+    "Smoothing size",
+    "Follow edges",
+    "Smoothing passes",
+    "Zone steps",
 ];
 
 /// The tops of the sliders named, which must all be drawn.
@@ -2653,83 +2667,67 @@ fn tops(harness: &Harness<'_, Panel>, names: &[&str]) -> Vec<f32> {
         .collect()
 }
 
+fn drawn(harness: &Harness<'_, Panel>, name: &str) -> bool {
+    harness
+        .query_by_role_and_label(Role::Slider, name)
+        .is_some()
+}
+
+fn open_tab(harness: &mut Harness<'_, Panel>, tab: &str) {
+    harness.get_by_role_and_label(Role::Tab, tab).click();
+    harness.run();
+    harness.run();
+}
+
 #[test]
-fn the_tone_equalizer_draws_darktable_s_three_tabs_and_the_mask_display_under_each() {
+fn the_tone_equalizer_draws_two_tabs_the_bands_then_the_zones() {
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
     harness.run();
-    let tabs: [(&str, &[&str]); 3] = [
-        (
-            "Simple",
-            &[
-                "−8 EV, blacks",
-                "−7 EV, deep shadows",
-                "−6 EV, shadows",
-                "−5 EV, light shadows",
-                "−4 EV, mid-tones",
-                "−3 EV, dark highlights",
-                "−2 EV, highlights",
-                "−1 EV, whites",
-                "+0 EV, speculars",
-            ],
-        ),
-        (
-            "Advanced",
-            &[
-                "Curve smoothing",
-                "Mask exposure compensation",
-                "Mask contrast compensation",
-            ],
-        ),
-        ("Masking", &FILTER_ROWS),
-    ];
-    for (i, (tab, sliders)) in tabs.into_iter().enumerate() {
-        let node = harness.get_by_role_and_label(Role::Tab, tab);
-        assert!(!node.accesskit_node().is_disabled(), "{tab}");
-        node.click();
-        harness.run();
-        harness.run();
-        assert_eq!(harness.state().panels.tab("toneequal"), i, "{tab}");
-        // darktable's rows, in its order, and none of the other tabs'; but on Advanced,
-        // its graph of the bands first, its nodes the bands.
-        let tops = tops(&harness, sliders);
-        assert!(tops.is_sorted(), "{tab}: {tops:?}");
-        let graph = harness.query_by_role_and_label(Role::Group, GRAPH);
-        assert_eq!(graph.is_some(), tab == "Advanced", "{tab}");
-        if let Some(graph) = graph {
-            assert!(graph.rect().bottom() <= tops[0], "{tab}");
-        }
-        for (other_tab, other) in tabs.iter().filter(|(other, _)| *other != tab) {
-            if tab == "Advanced" && *other_tab == "Simple" {
-                continue;
-            }
-            assert!(
-                harness
-                    .query_by_role_and_label(Role::Slider, other[0])
-                    .is_none(),
-                "{} under {tab}",
-                other[0]
-            );
-        }
-        // The mask's display after them, drawn disabled until the mask preview comes.
-        let mask = harness.get_by_role_and_label(Role::Switch, MASK_DISPLAY);
-        assert!(mask.accesskit_node().is_disabled(), "{tab}");
-        let last = harness
-            .get_by_role_and_label(Role::Slider, sliders[sliders.len() - 1])
-            .rect();
-        assert!(mask.rect().top() >= last.bottom(), "{tab}");
+    // Tones first, the bands as sliders, Curve smoothing after them.
+    let tones: Vec<&str> = BAND_ROWS.into_iter().chain(["Curve smoothing"]).collect();
+    let tops_of_tones = tops(&harness, &tones);
+    assert!(tops_of_tones.is_sorted(), "{tops_of_tones:?}");
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Group, GRAPH)
+            .is_none()
+    );
+    open_tab(&mut harness, "Zones");
+    assert_eq!(harness.state().panels.tab("tone_equalizer"), 1);
+    // Preserve details at Full, darktable's default: every row shows, in the page's order,
+    // Zone spread after Zone shift and the two choices among the rest.
+    let tops_of_zones = tops(&harness, &ZONES_ROWS);
+    let spread = tops(&harness, &["Zone spread"])[0];
+    assert!(tops_of_zones[0] < spread);
+    assert!(tops_of_zones.is_sorted(), "{tops_of_zones:?}");
+    let choice = |name: &str| {
+        harness
+            .get_by_role_and_label(Role::ComboBox, name)
+            .rect()
+            .top()
+    };
+    assert!(choice("Preserve details") > spread);
+    assert!(choice("Preserve details") < tops_of_zones[1]);
+    assert!(choice("Brightness from") > tops_of_zones[2]);
+    assert!(choice("Brightness from") < tops_of_zones[3]);
+    // None of the Tones tab's, and no mask display under either tab.
+    for name in tones {
+        assert!(!drawn(&harness, name), "{name} under Zones");
+    }
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Switch, "Display exposure mask")
+            .is_none()
+    );
+    // Fit zones and Show zones, first on the page, drawn disabled until they are built.
+    let fit = harness.get_by_label("Fit zones");
+    let show = harness.get_by_label("Show zones");
+    for node in [&fit, &show] {
+        assert!(node.accesskit_node().is_disabled());
+        assert!(node.rect().top() < tops_of_zones[0]);
     }
     // Each value as darktable's slider shows it: with its unit, or a number alone.
-    for (name, value) in [
-        ("Filter diffusion", 1.0),
-        ("Edges refinement/feathering", 1.0),
-    ] {
-        let row = harness.get_by_role_and_label(Role::Slider, name);
-        assert_eq!(row.accesskit_node().numeric_value(), Some(value), "{name}");
-    }
-    for (name, value) in [
-        ("Smoothing diameter", "5.00%"),
-        ("Mask quantisation", "0.00 EV"),
-    ] {
+    for (name, value) in [("Smoothing size", "5.00%"), ("Zone steps", "0.00 EV")] {
         let row = harness.get_by_role_and_label(Role::Slider, name);
         assert_eq!(
             row.accesskit_node().value().as_deref(),
@@ -2738,8 +2736,8 @@ fn the_tone_equalizer_draws_darktable_s_three_tabs_and_the_mask_display_under_ea
         );
     }
     for (name, value) in [
-        ("Luminance estimator", "RGB euclidean norm"),
-        ("Preserve details", "EIGF"),
+        ("Brightness from", "RGB euclidean norm"),
+        ("Preserve details", "Full"),
     ] {
         let row = harness.get_by_role_and_label(Role::ComboBox, name);
         assert_eq!(
@@ -2760,72 +2758,150 @@ fn the_tone_equalizer_draws_darktable_s_three_tabs_and_the_mask_display_under_ea
 }
 
 #[test]
-fn the_tone_equalizer_s_filter_rows_follow_preserve_details() {
+fn the_tone_equalizer_s_bands_show_as_a_graph_once_the_switch_says_so() {
     let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
     harness.run();
-    harness.get_by_role_and_label(Role::Tab, "Masking").click();
+    let sliders = harness.get_by_role_and_label(Role::RadioButton, "Show as Sliders");
+    assert!(!sliders.accesskit_node().is_disabled());
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .click();
     harness.run();
     harness.run();
-    // EIGF, darktable's default: the filter's rows show.
-    tops(&harness, &FILTER_ROWS);
-    let choose = |harness: &mut Harness<'_, Panel>, option: &str| {
+    assert!(matches!(
+        harness.state().changes.last(),
+        Some(Change::ShowAs {
+            tool: "tone_equalizer",
+            shown: apertrust_ui::components::ShownAs::Graph
+        })
+    ));
+    // The graph draws in place of the nine rows, Curve smoothing under it; its nodes are
+    // sliders for screen readers, but only the rows have their Keep buttons.
+    let graph = harness.get_by_role_and_label(Role::Group, GRAPH).rect();
+    for name in BAND_ROWS {
+        let keep = format!("Keep {name}");
+        assert!(
+            harness
+                .query_by_role_and_label(Role::Button, &keep)
+                .is_none(),
+            "{name} under the graph"
+        );
+    }
+    let smoothing = tops(&harness, &["Curve smoothing"])[0];
+    assert!(graph.bottom() <= smoothing);
+    // The switch comes back to the sliders.
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Sliders")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Group, GRAPH)
+            .is_none()
+    );
+    let tops_of_bands = tops(&harness, &BAND_ROWS);
+    assert!(tops_of_bands.is_sorted(), "{tops_of_bands:?}");
+    // On Zones the switch is disabled: the tab has one view.
+    open_tab(&mut harness, "Zones");
+    for view in ["Show as Sliders", "Show as Graph"] {
+        let button = harness.get_by_role_and_label(Role::RadioButton, view);
+        assert!(button.accesskit_node().is_disabled(), "{view}");
+    }
+}
+
+/// What `show_guiding_controls` shows of Zones' rows by Preserve details' option: Zone
+/// shift always, the filter's rows with any filter, Zone spread with the Full ones.
+const SHOWN_WITH: [(&str, &[&str]); 5] = [
+    ("Off", &["Zone shift"]),
+    ("Half", &HALF),
+    ("Full", &FULL),
+    ("Half, guided", &HALF),
+    ("Full, guided", &FULL),
+];
+
+const HALF: [&str; 5] = [
+    "Zone shift",
+    "Smoothing size",
+    "Follow edges",
+    "Smoothing passes",
+    "Zone steps",
+];
+
+const FULL: [&str; 6] = [
+    "Zone shift",
+    "Zone spread",
+    "Smoothing size",
+    "Follow edges",
+    "Smoothing passes",
+    "Zone steps",
+];
+
+#[test]
+fn the_tone_equalizer_s_filter_rows_follow_preserve_details() {
+    for (option, shown) in SHOWN_WITH {
+        let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+        harness.run();
+        open_tab(&mut harness, "Zones");
+        // Zone shift and the two choices are there whatever the filter.
+        harness.get_by_role_and_label(Role::ComboBox, "Brightness from");
         harness
             .get_by_role_and_label(Role::ComboBox, "Preserve details")
             .click();
         harness.run();
-        harness.get_by_label(option).click();
+        let node = harness.get_by_label(option);
+        // The guided filters are listed but not ported, so drawn disabled and not chosen:
+        // the rows stay as they are at Full.
+        if node.accesskit_node().is_disabled() {
+            assert!(option.ends_with("guided"), "{option}");
+            continue;
+        }
+        node.click();
         harness.run();
         harness.run();
-    };
-    // No filter: they hide, as darktable hides them.
-    choose(&mut harness, "No");
-    for name in FILTER_ROWS {
-        assert!(
-            harness
-                .query_by_role_and_label(Role::Slider, name)
-                .is_none(),
-            "{name} without a filter"
-        );
+        for name in ZONES_ROWS.into_iter().chain(["Zone spread"]) {
+            assert_eq!(
+                drawn(&harness, name),
+                shown.contains(&name),
+                "{option}: {name}"
+            );
+        }
     }
-    harness.get_by_role_and_label(Role::Switch, MASK_DISPLAY);
-    // The guided filters are listed but not ported, so drawn disabled; Averaged EIGF,
-    // a filter, brings the rows back.
+}
+
+#[test]
+fn the_tone_equalizer_s_guided_filters_are_listed_and_refused() {
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.run();
+    open_tab(&mut harness, "Zones");
     harness
         .get_by_role_and_label(Role::ComboBox, "Preserve details")
         .click();
     harness.run();
-    for option in ["Averaged guided filter", "Guided filter"] {
-        let node = harness.get_by_label(option);
-        assert!(node.accesskit_node().is_disabled(), "{option}");
+    for option in ["Half, guided", "Full, guided"] {
+        assert!(
+            harness.get_by_label(option).accesskit_node().is_disabled(),
+            "{option}"
+        );
     }
-    harness.get_by_label("Averaged EIGF").click();
+    harness.get_by_label("Half").click();
     harness.run();
     harness.run();
-    tops(&harness, &FILTER_ROWS);
-    // The Advanced tab's contrast compensation follows the filter too: shown with EIGF,
-    // as at first, but not with its averaged form, as darktable shows it.
-    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
-    harness.run();
-    harness.run();
-    harness.get_by_role_and_label(Role::Slider, "Mask exposure compensation");
-    assert!(
-        harness
-            .query_by_role_and_label(Role::Slider, "Mask contrast compensation")
-            .is_none()
-    );
-    let details = |option| Change::Set {
-        tool: "toneequal",
-        control: "details",
-        value: ControlValue::Choice(option),
-        done: true,
-    };
     let sets: Vec<&Change> = harness
         .state()
         .changes
         .iter()
         .filter(|change| matches!(change, Change::Set { .. }))
         .collect();
-    assert_eq!(sets, [&details(0), &details(3)]);
+    assert_eq!(
+        sets,
+        [&Change::Set {
+            tool: "tone_equalizer",
+            control: "preserve_details",
+            value: ControlValue::Choice(1),
+            done: true,
+        }]
+    );
 }
 
 /// Exposure's section as a photographer meets it, in every theme and the
@@ -2886,6 +2962,7 @@ fn photograph(which: Builtin, locale: Locale, name: &str) {
                         },
                         panels,
                         &groups,
+                        apertrust_ui::components::ShownAs::Sliders,
                         true,
                         None,
                         &Pickers::NONE,
@@ -2959,6 +3036,7 @@ fn photograph_automatic(which: Builtin, name: &str) {
                         },
                         &Panels::default(),
                         &|_: &str| false,
+                        apertrust_ui::components::ShownAs::Sliders,
                         true,
                         None,
                         &Pickers::DRAWN,
@@ -3073,6 +3151,7 @@ fn photograph_perspective(which: Builtin, locale: apertrust_ui::Locale, name: &s
                         },
                         &Panels::default(),
                         &groups,
+                        apertrust_ui::components::ShownAs::Sliders,
                         true,
                         None,
                         &Pickers::NONE,
@@ -3150,6 +3229,7 @@ fn photograph_crop(
                 },
                 &Panels::default(),
                 &groups,
+                apertrust_ui::components::ShownAs::Sliders,
                 true,
                 None,
                 &Pickers::NONE,

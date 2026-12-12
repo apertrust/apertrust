@@ -229,6 +229,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
                     },
                     &panels,
                     &|_: &str| GROUP_OPEN,
+                    apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
                     &Pickers::NONE,

@@ -80,6 +80,9 @@
 //! [edit.groups.agx]
 //! advanced_curve_parameters = true
 //!
+//! [edit.show_as_sliders]
+//! tone_equalizer = false
+//!
 //! [scopes]
 //! graph = "waveform"
 //! channels = ["red", "green", "blue", "luminance"]
@@ -112,7 +115,8 @@
 //! so is whether it is shown (`docs/gui.md`, Hiding the Tools panel). Its width is in points, as the user dragged it, within the widths it can be dragged to;
 //! until then it is the theme's. A tool's collapsible
 //! groups are kept by the tool's id and the group's, only those the user opened or
-//! closed, the others starting closed (decision 29). The scopes' view is kept by part:
+//! closed, the others starting closed (decision 29). A tool's tabs shown as a graph, not
+//! as sliders, are kept by the tool's id, only those the user chose (decision 137). The scopes' view is kept by part:
 //! the graph, the scale (`linear` or `logarithmic`), the channels shown and whether each
 //! clipping overlay is on, each once the user changes it. So is the Browser's: the
 //! sort's key and direction, the thumbnails' size, where it is, whether it is shown, the
@@ -557,6 +561,7 @@ impl Settings {
             edit: ViewState {
                 sections: store.get(&EDIT_SECTIONS),
                 groups: store.get(&EDIT_GROUPS),
+                show_as_sliders: store.get(&EDIT_SHOW_AS_SLIDERS),
             },
             scopes: ScopeView {
                 scope: store.get(&SCOPES_GRAPH),
@@ -749,6 +754,9 @@ impl Settings {
         }
         if s.edit.groups != was.edit.groups {
             store.set(&EDIT_GROUPS, s.edit.groups.clone());
+        }
+        if s.edit.show_as_sliders != was.edit.show_as_sliders {
+            store.set(&EDIT_SHOW_AS_SLIDERS, s.edit.show_as_sliders.clone());
         }
         let (view, before) = (s.scopes, was.scopes);
         if view.scope != before.scope {
@@ -1164,6 +1172,10 @@ pub struct ViewState {
     /// The collapsible groups the user opened or closed, by tool and group, the same
     /// for every photo; the others start closed.
     pub groups: BTreeMap<String, BTreeMap<String, bool>>,
+    /// Whether each tool's tabs show as sliders (true) or as their second view (false), by
+    /// tool, the same for every photo (`docs/gui.md`, Show as); a tool not listed shows
+    /// sliders.
+    pub show_as_sliders: BTreeMap<String, bool>,
 }
 
 /// The settings the app's store reads: its own, then the engine's, which the app hands

@@ -205,6 +205,7 @@ impl App {
                 }
             }
             Change::Group { tool, group } => self.shell.toggle_group(tool, group),
+            Change::ShowAs { tool, shown } => self.shell.set_shown_as(tool, shown),
             Change::Tab { .. } => self.panels.apply(&change),
             // An item of the tool's ⋯, run where it can run then, as its keys run it.
             Change::Run(id) => self.run_actions([id], ctx, &[]),

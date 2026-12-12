@@ -141,7 +141,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "toneequal",
+        "tone_equalizer",
         "toneequal.c",
         [
             "corrective and creative",
@@ -391,7 +391,7 @@ fn the_plain_words_are_the_designed_ones_for_the_tools_shown() {
         ("white_balance", Kind::Fixes, WorksOn::Raw),
         ("colorbalancergb", Kind::FixesOrCreates, WorksOn::Scene),
         ("agx", Kind::FixesAndShapes, WorksOn::SceneToDisplay),
-        ("toneequal", Kind::FixesAndShapes, WorksOn::Scene),
+        ("tone_equalizer", Kind::FixesAndShapes, WorksOn::Scene),
         ("colour_calibration", Kind::FixesOrCreates, WorksOn::Scene),
         ("highlights", Kind::Fixes, WorksOn::Raw),
         ("vignette", Kind::Creates, WorksOn::Display),

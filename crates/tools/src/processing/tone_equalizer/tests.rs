@@ -53,7 +53,7 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
 }
 
 #[test]
-fn its_controls_are_darktable_s_in_gui_init_s_order() {
+fn every_control_has_one_row_in_the_page_s_order() {
     // The graph is a second view of the bands, which their sliders show first.
     let shown: Vec<&str> = DEFINITION
         .rows()
@@ -62,19 +62,95 @@ fn its_controls_are_darktable_s_in_gui_init_s_order() {
         .collect();
     let mut expected = BANDS.to_vec();
     expected.extend([
-        SMOOTHING,
-        "exposure_boost",
-        "contrast_boost",
-        METHOD,
-        DETAILS,
-        ITERATIONS,
-        "blending",
-        "feathering",
-        "quantization",
+        CURVE_SMOOTHING,
+        "zone_shift",
+        "zone_spread",
+        PRESERVE_DETAILS,
+        "smoothing_size",
+        "follow_edges",
+        BRIGHTNESS_FROM,
+        SMOOTHING_PASSES,
+        "zone_steps",
     ]);
     assert_eq!(shown, expected);
-    let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    // The controls stay in darktable's parameters' order, which the page's does not follow.
+    let mut controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    controls.sort_unstable();
+    expected.sort_unstable();
     assert_eq!(controls, expected);
+    let tabs: Vec<_> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
+    assert_eq!(tabs, [Some("tones"), Some("zones")]);
+}
+
+/// What `show_guiding_controls` hides, by Preserve details' option: darktable's rule,
+/// written here from the source, not from the definition.
+const GUIDING: [(&str, &[&str]); 5] = [
+    (
+        "off",
+        &[
+            "zone_spread",
+            "smoothing_size",
+            "follow_edges",
+            SMOOTHING_PASSES,
+            "zone_steps",
+        ],
+    ),
+    ("half", &["zone_spread"]),
+    ("full", &[]),
+    ("half_guided", &["zone_spread"]),
+    ("full_guided", &[]),
+];
+
+/// The controls with a row under `rows` while Preserve details holds `option`.
+fn shown_with(rows: &[Row], option: &str, found: &mut Vec<&'static str>) {
+    for row in rows {
+        match row {
+            Row::When { control, is, rows } => {
+                assert_eq!(*control, PRESERVE_DETAILS);
+                if is.contains(&option) {
+                    shown_with(rows, option, found);
+                }
+            }
+            other => found.extend(other.controls().iter().copied()),
+        }
+    }
+}
+
+#[test]
+fn preserve_details_shows_the_filter_s_rows_as_darktable_s_guiding_controls_do() {
+    let zones = DEFINITION.tool.tabs[1].rows;
+    let mut all = Vec::new();
+    for option in FILTERS {
+        shown_with(zones, option, &mut all);
+    }
+    for (option, hidden) in GUIDING {
+        let mut shown = Vec::new();
+        shown_with(zones, option, &mut shown);
+        for control in &all {
+            assert_eq!(
+                !shown.contains(control),
+                hidden.contains(control),
+                "{option}: {control}"
+            );
+        }
+        // Zone shift and the two choices answer whatever the filter.
+        for control in ["zone_shift", PRESERVE_DETAILS, BRIGHTNESS_FROM] {
+            assert!(shown.contains(&control), "{option}: {control}");
+        }
+    }
+    assert_eq!(GUIDING.map(|(option, _)| option), FILTERS);
+}
+
+#[test]
+fn the_zones_tab_holds_fit_zones_and_show_zones_disabled() {
+    let line = &DEFINITION.tool.tabs[1].rows[0];
+    let ends: Vec<_> = line.end().iter().collect();
+    assert!(matches!(ends[0], End::Compute(c) if c.id == "fit_zones" && c.unported));
+    assert!(matches!(ends[1], End::Action(a) if a.id == "show_zones" && a.unported));
+    // Neither is a control, so neither is stored or written.
+    assert!(DEFINITION.control("fit_zones").is_none());
+    assert!(DEFINITION.control("show_zones").is_none());
+    assert_eq!(DEFINITION.show_as, ["tones"]);
 }
 
 #[test]
@@ -86,12 +162,14 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
     for param in &params {
         assert!(owned.contains(param), "{param}");
     }
-    assert_eq!(BANDS, toneequal::BANDS);
-    for control in &CONTROLS {
-        let param = schema.param(control.id).unwrap();
+    let bands: Vec<&str> = PARAMS[..BANDS.len()].iter().map(|p| p.1).collect();
+    assert_eq!(bands, toneequal::BANDS);
+    for (id, name) in PARAMS {
+        let control = DEFINITION.control(id).unwrap();
+        let param = schema.param(name).unwrap();
         match (control.kind, param.kind) {
             // Curve smoothing shows σ as darktable's slider does.
-            (ControlKind::Number { .. }, _) if control.id == SMOOTHING => {}
+            (ControlKind::Number { .. }, _) if control.id == CURVE_SMOOTHING => {}
             (
                 ControlKind::Number {
                     min, max, default, ..
@@ -122,6 +200,8 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
                 "{}",
                 control.id
             ),
+            // Each option is one of the operation's choices, through the value table where
+            // the page lists them in its own order, and the default the same choice.
             (
                 ControlKind::Choice {
                     options, default, ..
@@ -130,7 +210,17 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
                     choices,
                     default: untouched,
                 },
-            ) => assert_eq!((options, default), (choices, untouched), "{}", control.id),
+            ) => {
+                let value = |option: usize| match control.id {
+                    PRESERVE_DETAILS => FILTER_VALUES[option],
+                    _ => option as u32,
+                };
+                assert_eq!(options.len(), choices.len(), "{}", control.id);
+                assert_eq!(value(default as usize), untouched, "{}", control.id);
+                let mut values: Vec<u32> = (0..options.len()).map(value).collect();
+                values.sort_unstable();
+                assert_eq!(values, (0..choices.len() as u32).collect::<Vec<_>>());
+            }
             (kind, param) => panic!("{}: {kind:?} for {param:?}", control.id),
         }
     }
@@ -167,23 +257,23 @@ const fn band(id: &'static str) -> DarktableSlider {
 /// above ±10. Curve smoothing is a slider of no parameter, from
 /// `dt_bauhaus_slider_new_with_range`.
 const DARKTABLE: [DarktableSlider; 16] = [
-    band("noise"),
-    band("ultra_deep_blacks"),
-    band("deep_blacks"),
-    band("blacks"),
-    band("shadows"),
-    band("midtones"),
-    band("highlights"),
-    band("whites"),
-    band("speculars"),
-    DarktableSlider::new(SMOOTHING, (-2.33, 1.67), 2).soft(-1.0, 1.0),
-    DarktableSlider::new("exposure_boost", (-16.0, 16.0), 2).soft(-4.0, 4.0),
-    DarktableSlider::new("contrast_boost", (-16.0, 16.0), 2).soft(-2.0, 2.0),
+    band(BANDS[0]),
+    band(BANDS[1]),
+    band(BANDS[2]),
+    band(BANDS[3]),
+    band(BANDS[4]),
+    band(BANDS[5]),
+    band(BANDS[6]),
+    band(BANDS[7]),
+    band(BANDS[8]),
+    DarktableSlider::new(CURVE_SMOOTHING, (-2.33, 1.67), 2).soft(-1.0, 1.0),
+    DarktableSlider::new("zone_shift", (-16.0, 16.0), 2).soft(-4.0, 4.0),
+    DarktableSlider::new("zone_spread", (-16.0, 16.0), 2).soft(-2.0, 2.0),
     // `dt_bauhaus_slider_set_soft_max(g->iterations, 5)`.
-    DarktableSlider::whole(ITERATIONS, (1.0, 20.0)).soft(1.0, 5.0),
-    DarktableSlider::new("blending", (0.01, 100.0), 2).soft(1.0, 45.0),
-    DarktableSlider::new("feathering", (0.01, 10000.0), 2).soft(0.1, 50.0),
-    DarktableSlider::new("quantization", (0.0, 2.0), 2),
+    DarktableSlider::whole(SMOOTHING_PASSES, (1.0, 20.0)).soft(1.0, 5.0),
+    DarktableSlider::new("smoothing_size", (0.01, 100.0), 2).soft(1.0, 45.0),
+    DarktableSlider::new("follow_edges", (0.01, 10000.0), 2).soft(0.1, 50.0),
+    DarktableSlider::new("zone_steps", (0.0, 2.0), 2),
 ];
 
 #[test]
@@ -211,17 +301,18 @@ fn at_its_defaults_it_sets_nothing() {
 fn each_control_sets_its_parameter_as_darktable_s_slider_shows_it() {
     let number = ControlValue::Number;
     let settings = bind(&[
-        ("shadows", number(0.75)),
-        (SMOOTHING, number(1.0)),
-        ("exposure_boost", number(-1.57)),
-        ("blending", number(2.0)),
-        (ITERATIONS, number(4.6)),
-        (METHOD, ControlValue::Choice(5)),
-        (DETAILS, ControlValue::Choice(0)),
+        (BANDS[4], number(0.75)),
+        (CURVE_SMOOTHING, number(1.0)),
+        ("zone_shift", number(-1.57)),
+        ("smoothing_size", number(2.0)),
+        (SMOOTHING_PASSES, number(4.6)),
+        (BRIGHTNESS_FROM, ControlValue::Choice(5)),
+        (PRESERVE_DETAILS, ControlValue::Choice(0)),
     ]);
+    // The −4 EV band is darktable's `shadows`.
     assert_eq!(value(&settings, "shadows"), Some(Value::Float(0.75)));
     // √2², within a step of the platform's powf.
-    let Some(Value::Float(sigma)) = value(&settings, SMOOTHING) else {
+    let Some(Value::Float(sigma)) = value(&settings, "smoothing") else {
         panic!("curve smoothing sets σ");
     };
     assert!((sigma - 2.0).abs() <= 2.0 * f32::EPSILON, "{sigma}");
@@ -230,9 +321,9 @@ fn each_control_sets_its_parameter_as_darktable_s_slider_shows_it() {
         Some(Value::Float(-1.57))
     );
     assert_eq!(value(&settings, "blending"), Some(Value::Float(2.0)));
-    assert_eq!(value(&settings, ITERATIONS), Some(Value::Int(5)));
-    assert_eq!(value(&settings, METHOD), Some(Value::Choice(5)));
-    assert_eq!(value(&settings, DETAILS), Some(Value::Choice(0)));
+    assert_eq!(value(&settings, "iterations"), Some(Value::Int(5)));
+    assert_eq!(value(&settings, "method"), Some(Value::Choice(5)));
+    assert_eq!(value(&settings, "details"), Some(Value::Choice(0)));
     assert_eq!(settings.len(), 7);
 }
 
@@ -261,7 +352,7 @@ fn the_graph_draws_the_curve_the_operation_renders() {
             .zip(bands)
             .map(|(&band, value)| (band, ControlValue::Number(value)))
             .collect();
-        set.push((SMOOTHING, ControlValue::Number(smoothing)));
+        set.push((CURVE_SMOOTHING, ControlValue::Number(smoothing)));
         let mut params = apertrust_plugin::ParamValues::new();
         for setting in bind(&set) {
             params.set(setting.param, setting.value);
@@ -296,10 +387,14 @@ fn the_graph_at_the_defaults_is_darktable_s_ripple() {
         .map(|k| ripple(-8.0 + k as f32 / 100.0))
         .fold(f32::MIN, f32::max);
     assert!((highest - 0.0253).abs() < 1e-3, "{highest}");
-    let stepped = shown(&[("exposure_boost", ControlValue::Number(0.05))]);
+    let stepped = shown(&[("zone_shift", ControlValue::Number(0.05))]);
     // Only the bands have a graph.
-    assert!(ToneEqualizer.curve(SMOOTHING, &stepped).is_none());
-    assert!(ToneEqualizer.curve_width(SMOOTHING, &stepped).is_none());
+    assert!(ToneEqualizer.curve(CURVE_SMOOTHING, &stepped).is_none());
+    assert!(
+        ToneEqualizer
+            .curve_width(CURVE_SMOOTHING, &stepped)
+            .is_none()
+    );
     assert_eq!(
         ToneEqualizer.curve_width(BANDS[0], &stepped),
         Some(std::f32::consts::SQRT_2)
@@ -308,7 +403,7 @@ fn the_graph_at_the_defaults_is_darktable_s_ripple() {
 
 #[test]
 fn the_guided_filters_are_listed_and_refused() {
-    let details = DEFINITION.control(DETAILS).unwrap();
+    let details = DEFINITION.control(PRESERVE_DETAILS).unwrap();
     for (i, option) in FILTERS.iter().enumerate() {
         let refused = details.check(&ControlValue::Choice(i as u32)).is_err();
         assert_eq!(refused, GUIDED_FILTERS.contains(option), "{option}");

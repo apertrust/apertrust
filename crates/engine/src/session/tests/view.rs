@@ -1341,8 +1341,8 @@ fn a_fitted_frame_that_fails_is_tried_again_a_few_times() {
 /// The tone equalizer on, as its blending turns it on.
 fn tone_equalizer() -> Command {
     Command::SetControl {
-        tool: "toneequal".into(),
-        control: "blending".into(),
+        tool: "tone_equalizer".into(),
+        control: "smoothing_size".into(),
         value: ControlValue::Number(10.0),
         done: true,
     }
@@ -1465,7 +1465,7 @@ fn a_tool_turned_off_while_zoomed_leaves_the_fitted_pipeline_as_it_was() {
     // the raw stage's output it keeps, so no pass of the raw stage runs.
     for on in [false, true] {
         let mut events = small.run([Command::Enable {
-            tool: "toneequal".into(),
+            tool: "tone_equalizer".into(),
             on,
         }]);
         assert!(failures(&events).is_empty(), "{events:?}");
@@ -1578,8 +1578,8 @@ fn a_view_at_100_with_the_tone_equalizer_renders_its_round() {
     ]));
     driven.open(&path);
     driven.run([Command::SetControl {
-        tool: "toneequal".into(),
-        control: "blending".into(),
+        tool: "tone_equalizer".into(),
+        control: "smoothing_size".into(),
         value: ControlValue::Number(10.0),
         done: true,
     }]);
@@ -1630,13 +1630,13 @@ fn a_tool_turned_off_and_on_again_while_zoomed_runs_no_round() {
     ]));
     driven.open(&path);
     let blending = |value| Command::SetControl {
-        tool: "toneequal".into(),
-        control: "blending".into(),
+        tool: "tone_equalizer".into(),
+        control: "smoothing_size".into(),
         value: ControlValue::Number(value),
         done: true,
     };
     let enable = |on| Command::Enable {
-        tool: "toneequal".into(),
+        tool: "tone_equalizer".into(),
         on,
     };
     driven.run([blending(10.0)]);
@@ -1686,7 +1686,7 @@ fn a_round_that_fits_beside_the_parked_results_keeps_them() {
         done: true,
     };
     let enable = |on| Command::Enable {
-        tool: "toneequal".into(),
+        tool: "tone_equalizer".into(),
         on,
     };
     driven.run([tone_equalizer(), soften]);
@@ -1737,7 +1737,7 @@ fn a_result_of_another_scale_is_not_parked() {
     assert!(!held(&driven).is_empty(), "the mask held at 100%");
     driven.run([zoom(ViewScale::Fit, [0.5, 0.5])]);
     driven.run([Command::Enable {
-        tool: "toneequal".into(),
+        tool: "tone_equalizer".into(),
         on: false,
     }]);
     let events = driven.run([zoom(ViewScale::Factor(0.5), [0.5, 0.5])]);
@@ -1910,8 +1910,8 @@ fn a_view_sent_while_the_photo_opens_is_answered_as_it_goes_live() {
     let mut saving = cut(Driven::new(tools));
     saving.open(&path);
     saving.run([Command::SetControl {
-        tool: "toneequal".into(),
-        control: "blending".into(),
+        tool: "tone_equalizer".into(),
+        control: "smoothing_size".into(),
         value: ControlValue::Number(10.0),
         done: true,
     }]);
@@ -2332,8 +2332,8 @@ fn a_downstream_drag_renders_the_detail_on_every_change() {
             let results = held(&driven);
             for value in [0.5, 1.0] {
                 let events = driven.run([Command::SetControl {
-                    tool: "toneequal".into(),
-                    control: "shadows".into(),
+                    tool: "tone_equalizer".into(),
+                    control: "ev_minus_4".into(),
                     value: ControlValue::Number(value),
                     done: false,
                 }]);
