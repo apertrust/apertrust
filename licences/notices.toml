@@ -1,0 +1,98 @@
+# The notices Apertrust supplies for crates whose published package has no licence file with
+# their copyright notice, so cargo-about gives them the licence's standard text, which has a
+# placeholder in place of the holder. tools/credits.sh puts each file below, from
+# licences/notices/, in place of that standard text for the crates it names
+# (tools/credits-notices.py; docs/dependencies.md, Notices).
+#
+# A file starts with a header of `# ` lines (its source and commit), which is left out of
+# licences/components.md, then the text. A crate that appears under a placeholder text and is
+# named by no entry fails `tools/credits.sh --check`; so does an entry naming a crate that
+# does not.
+
+[[notice]]
+file = "accesskit.txt"
+crates = [
+    "accesskit",
+    "accesskit_atspi_common",
+    "accesskit_consumer",
+    "accesskit_ios",
+    "accesskit_macos",
+    "accesskit_unix",
+    "accesskit_windows",
+]
+
+[[notice]]
+file = "alloc-stdlib.txt"
+crates = ["alloc-stdlib"]
+
+[[notice]]
+file = "dispatch.txt"
+crates = ["dispatch"]
+
+[[notice]]
+file = "egui.txt"
+crates = [
+    "ecolor",
+    "eframe",
+    "egui",
+    "egui-wgpu",
+    "egui-winit",
+    "egui_extras",
+    "egui_kittest",
+    "emath",
+    "epaint",
+]
+
+[[notice]]
+file = "enum-map.txt"
+crates = ["enum-map", "enum-map-derive"]
+
+[[notice]]
+file = "fluent-langneg.txt"
+crates = ["fluent-langneg"]
+
+[[notice]]
+file = "intl_pluralrules.txt"
+crates = ["intl_pluralrules"]
+
+[[notice]]
+file = "jni.txt"
+crates = ["jni", "jni-macros"]
+
+[[notice]]
+file = "jni-sys-macros.txt"
+crates = ["jni-sys-macros"]
+
+[[notice]]
+file = "ndk.txt"
+crates = ["ndk", "ndk-sys"]
+
+[[notice]]
+file = "ndk-context.txt"
+crates = ["ndk-context"]
+
+[[notice]]
+file = "objc-sys.txt"
+crates = ["objc-sys"]
+
+[[notice]]
+file = "objc2.txt"
+crates = [
+    "block2",
+    "dispatch2",
+    "objc2",
+    "objc2-app-kit",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "objc2-encode",
+    "objc2-foundation",
+    "objc2-io-kit",
+    "objc2-metal",
+    "objc2-quartz-core",
+    "objc2-ui-kit",
+    "objc2-uniform-type-identifiers",
+]
+
+[[notice]]
+file = "profiling.txt"
+crates = ["profiling"]
