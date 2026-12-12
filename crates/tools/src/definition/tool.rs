@@ -39,7 +39,7 @@ pub struct ToolDefinition {
     /// One untitled tab draws no tab strip.
     pub tabs: &'static [Tab],
     /// Rows darktable draws outside its notebook, shown whichever tab is open: these
-    /// before the tab's rows, as the colour equalizer's node placement.
+    /// before the tab's rows, as the colour equalizer's Range shift.
     pub before: &'static [Row],
     /// And these after them.
     pub after: &'static [Row],

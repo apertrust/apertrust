@@ -178,10 +178,12 @@ tool-colour_balance-picker-contrast_pivot-promise = Pick color from the photo
 
 ## Color equalizer
 
-tool-colorequal-title = Color equalizer
+tool-colour_equalizer-title = Color equalizer
     .search = color equalizer|color zones|hsl
-tool-colorequal-control-contrast-promise = Set saturation contrast for the guided filter. Increase to favor sharp transitions between saturations, leading to higher contrast; decrease for smoother transitions.
-tool-colorequal-picker-white_level-promise = Pick color from the photo
+tool-colour_equalizer-control-range_shift-promise = Slides all eight color ranges round the hue circle together (darktable: node placement).
+tool-colour_equalizer-control-follow_colour_areas-label = Follow color areas
+tool-colour_equalizer-control-follow_colour_areas-full = Follow color areas
+tool-colour_equalizer-picker-white_point-promise = Pick color from the photo
 
 ## Tone curve
 

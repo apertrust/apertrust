@@ -74,7 +74,7 @@ pub enum Row {
     },
     /// Rows shown only while the tool's tab `tab` (a titled [`Tab::id`]) is chosen, among
     /// the rows outside its notebook, as darktable's `gui_changed` shows the Colour
-    /// equalizer's Hue curve on its Hue tab alone. Otherwise they are hidden, as
+    /// equalizer's Curve smoothing on its Hue tab alone. Otherwise they are hidden, as
     /// [`Row::When`]'s are. Its rows hold no control that rows elsewhere show.
     WhenTab {
         tab: &'static str,
