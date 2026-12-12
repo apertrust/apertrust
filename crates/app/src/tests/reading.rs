@@ -38,14 +38,20 @@ const ADJUST_ON_THE_PHOTO: PhotoModeRef = PhotoModeRef::Tool {
 /// The session tells the mode on with its readings, `fixed` the place a click or a drag
 /// fixed and `marks` its tool's marks for them, through every command sent so far.
 fn told_reading(harness: &mut Harness<'_, Bench>, fixed: Option<Region>, marks: Vec<Mark>) {
+    let fixed = fixed.map(|region| PlaceReading {
+        region,
+        stats: None,
+    });
+    told_places(harness, fixed, marks);
+}
+
+/// As [`told_reading`], the fixed place with what was read there.
+fn told_places(harness: &mut Harness<'_, Bench>, fixed: Option<PlaceReading>, marks: Vec<Mark>) {
     let through = harness.state().record.count();
     let reading = ModeReading {
         through,
         pointer: None,
-        fixed: fixed.map(|region| PlaceReading {
-            region,
-            stats: None,
-        }),
+        fixed,
         readouts: Vec::new(),
     };
     let on = Some(PhotoModeOn {
@@ -629,4 +635,38 @@ fn the_scroll_with_another_photo_mode_on_is_not_the_reading_mode_s() {
         )),
         "{sent:?}"
     );
+}
+
+/// What the mode reads at its fixed place reaches the Tone equalizer's graph: a point's
+/// zone alone, an area's with its darkest to brightest, none where nothing was read.
+#[test]
+fn the_zone_read_at_the_fixed_place_reaches_the_graph() {
+    let photo = photo_rect();
+    let mut harness = reading(OperatingSystem::Nix);
+    let zone = |harness: &Harness<'_, Bench>| harness.state().mirror.photo_modes.zone();
+    assert_eq!(zone(&harness), None);
+    let area = [0.2, 0.2, 0.4, 0.4];
+    let place = |region, stats| PlaceReading { region, stats };
+    told_places(
+        &mut harness,
+        Some(place(Region::Area(area), None)),
+        vec![range(area)],
+    );
+    assert_eq!(zone(&harness), None, "placed, not yet read");
+    let stats = |min, mean, max| Some(apertrust_engine::session::PlaceStats { mean, min, max });
+    told_places(
+        &mut harness,
+        Some(place(Region::Area(area), stats(-5.0, -3.0, -1.0))),
+        vec![range(area)],
+    );
+    let read = zone(&harness).expect("an area read");
+    assert_eq!((read.zone, read.span), (-3.0, Some([-5.0, -1.0])));
+    let at = share(photo, photo.center());
+    told_places(
+        &mut harness,
+        Some(place(Region::Point(at), stats(-4.0, -4.0, -4.0))),
+        vec![pin(at)],
+    );
+    let read = zone(&harness).expect("a point read");
+    assert_eq!((read.zone, read.span), (-4.0, None));
 }

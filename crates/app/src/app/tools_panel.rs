@@ -413,6 +413,7 @@ pub(crate) fn edit_tab(
         drawn: tool_panel::picker_rows::PICKING,
         on: mirror.photo_modes.active(),
         readouts: mirror.photo_modes.readouts(),
+        reading: mirror.photo_modes.zone(),
         enabled: shown.editable(),
         why: opening.as_deref().or(view_only.as_deref()),
         settings: &shell.tool_settings,

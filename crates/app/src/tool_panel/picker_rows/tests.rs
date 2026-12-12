@@ -241,6 +241,7 @@ fn targeted_with(
                     drawn: PICKING,
                     on: targeted.on,
                     readouts: &[],
+                    reading: None,
                     enabled: true,
                     why: None,
                     settings: &targeted.settings,

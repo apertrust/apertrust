@@ -470,7 +470,7 @@ impl Rows for Page<'_> {
             Row::Custom {
                 widget: Widget::Equalizer,
                 controls,
-            } => equalizer_row(ui, words, tool, controls, state, self.readouts, changes),
+            } => equalizer_row(ui, self, controls, changes),
             Row::Custom {
                 widget: Widget::ZonesHistogram,
                 ..

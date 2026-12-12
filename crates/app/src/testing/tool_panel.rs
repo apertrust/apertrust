@@ -385,6 +385,8 @@ pub(crate) struct Panel {
     pub(crate) on: Option<PhotoModeRef>,
     /// The readouts of the reading of the photo mode on, as the session reports them.
     pub(crate) mode_readouts: Vec<apertrust_engine::session::ReadoutState>,
+    /// The zone that reading shows at its place, which the graph marks.
+    pub(crate) mode_reading: Option<apertrust_ui::components::EqualizerReading>,
     pub(crate) why: Option<&'static str>,
     /// ⋯'s entries, as the shell gives them; none by default.
     pub(crate) options: Vec<popup::Entry>,
@@ -413,6 +415,7 @@ pub(crate) fn panel(
                     drawn: &["sample", "white_balance"],
                     on: panel.on,
                     readouts: &panel.mode_readouts,
+                    reading: panel.mode_reading,
                     enabled: panel.why.is_none(),
                     why: panel.why,
                     ..Pickers::NONE
@@ -489,6 +492,7 @@ pub(crate) fn panel(
                 changes: Vec::new(),
                 on: None,
                 mode_readouts: Vec::new(),
+                mode_reading: None,
                 why: None,
                 options: Vec::new(),
                 editable: true,

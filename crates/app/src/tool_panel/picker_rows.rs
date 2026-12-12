@@ -24,8 +24,8 @@ use apertrust_tools::pick::Readout;
 use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, messages};
 use apertrust_ui::Tip as _;
 use apertrust_ui::components::{
-    self as parts, ButtonState, PickerAction, PickerButton, Reference, ReferenceAction,
-    ReferenceRow, WarningRow,
+    self as parts, ButtonState, EqualizerReading, PickerAction, PickerButton, Reference,
+    ReferenceAction, ReferenceRow, WarningRow,
 };
 use apertrust_ui::i18n::Args;
 use eframe::egui;
@@ -60,6 +60,9 @@ pub struct Pickers<'a> {
     /// The readouts of that photo mode's reading, a reading Adjust photo mode's (decision
     /// 139), which its tool's line shows: the Tone equalizer's Zone and Change.
     pub readouts: &'a [ReadoutState],
+    /// The zone that reading shows at its place, which the Tone equalizer's graph marks
+    /// (decision 139): none while nothing is read.
+    pub reading: Option<EqualizerReading>,
     /// Whether they can be pressed, an Adjust photo mode's button too: the photo live and
     /// not open for viewing only.
     pub enabled: bool,
@@ -96,6 +99,7 @@ impl Pickers<'static> {
         drawn: &[],
         on: None,
         readouts: &[],
+        reading: None,
         enabled: true,
         why: None,
         settings: &NO_SETTINGS,

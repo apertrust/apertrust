@@ -504,3 +504,35 @@ fn show_zones_asks_for_its_view_and_again_for_none() {
     };
     assert_eq!(press(shown), (false, vec![asked(None)]));
 }
+
+/// The Tone equalizer's graph marks the zone its photo mode reads: a dashed line in the
+/// accent across the graph, none while nothing is read.
+#[test]
+fn the_tone_equalizer_s_graph_marks_the_zone_its_photo_mode_reads() {
+    let accent = apertrust_ui::Theme::default().colors.accent;
+    let dashes = |harness: &Harness<'_, _>| {
+        let mut dashes = 0;
+        let mut count = |shape: &egui::Shape| {
+            if matches!(shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == accent) {
+                dashes += 1;
+            }
+        };
+        for clipped in &harness.output().shapes {
+            match &clipped.shape {
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(&mut count),
+                shape => count(shape),
+            }
+        }
+        dashes
+    };
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.state_mut().shown = apertrust_ui::components::ShownAs::Graph;
+    harness.run();
+    assert_eq!(dashes(&harness), 0);
+    harness.state_mut().mode_reading = Some(apertrust_ui::components::EqualizerReading {
+        zone: -3.5,
+        span: None,
+    });
+    harness.run();
+    assert!(dashes(&harness) > 0);
+}
