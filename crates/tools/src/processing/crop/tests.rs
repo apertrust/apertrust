@@ -87,6 +87,8 @@ fn its_photo_mode_has_a_cursor_and_a_button() {
             gestures: &[Gesture::Area],
             secondary: &[Gesture::Area],
             guides: Some("show_guides"),
+            reads: None,
+            scroll: false,
         }]
     );
     assert!(Operation.manifest().photo_mode_views.contains(&"uncropped"));

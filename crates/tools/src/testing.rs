@@ -182,6 +182,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         gestures: &[Gesture::Area],
         secondary: &[],
         guides: None,
+        reads: None,
+        scroll: false,
     }],
     followed: &[],
     follows_actions: &[],

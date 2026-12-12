@@ -808,8 +808,11 @@ impl Engine {
             }
         };
         let pipeline = open.viewport.pipeline.insert(pipeline);
-        // The readouts asked, counted after their operation's last pass (decision 19).
-        self.readouts.ask_pipeline(pipeline, lowered);
+        // The readouts asked, counted after their operation's last pass (decision 19), the
+        // reading photo mode's at its places as this plan holds them (decision 139).
+        let places = self.photo_modes.places();
+        (self.readouts).place_mode(places, pipeline.plan(), &bound.instances, &live);
+        self.readouts.ask_pipeline(&self.gpu, pipeline, lowered);
         #[cfg(test)]
         if let Some(chunking) = self.seams.chunking {
             pipeline.set_chunking(chunking);

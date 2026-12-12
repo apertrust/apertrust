@@ -708,3 +708,104 @@ fn the_mask_histograms_percentiles_scan_from_each_end() {
     assert_eq!(none.pixels, 0);
     assert_eq!(none.percentile(0.05), Some(-10.0));
 }
+
+/// `mask_at`'s pass reads the places beside what `mask_histogram` reads, with the same
+/// uniforms, and its counts hold each place's header and partials for each of the
+/// workgroups that cover the input, 64 × 64 pixels each, for a table of sizes.
+#[test]
+fn mask_at_counts_a_partial_per_workgroup_and_place() {
+    for (input, groups) in [([1, 1], 1), ([64, 64], 1), ([65, 64], 2), ([150, 97], 6)] {
+        let geometry = Geometry {
+            whole: input,
+            input,
+            full: input,
+            ..WHOLE
+        };
+        let readouts = prepare(&Settings::defaults(), &geometry)
+            .unwrap()
+            .readouts();
+        let [histogram, at] = &readouts[..] else {
+            panic!("two readouts");
+        };
+        assert_eq!((histogram.id, at.id), (MASK_HISTOGRAM, MASK_AT));
+        assert_eq!(at.pass.entry_point, MASK_AT);
+        assert_eq!(at.pass.params, histogram.pass.params, "the mask's uniforms");
+        assert_eq!(at.pass.size, histogram.pass.size);
+        let places = Binding::new(19, Resource::ReadoutPlaces);
+        assert_eq!(
+            at.pass.bindings,
+            [histogram.pass.bindings.clone(), vec![places]].concat()
+        );
+        assert_eq!(at.words, 2 * (2 + 4 * groups), "{input:?}");
+    }
+}
+
+/// `mask_at`'s counts for two places: the header, each place's kind and a point's read,
+/// then each place's partials, `groups` of them.
+fn mask_at_words(header: [[u32; 2]; 2], partials: [&[[u32; 4]]; 2]) -> Vec<u32> {
+    let partials = partials.iter().flat_map(|place| place.iter().flatten());
+    (header.iter().flatten()).chain(partials).copied().collect()
+}
+
+/// A partial of `count` zones, their sum, least and greatest.
+fn partial(count: u32, sum: f32, min: f32, max: f32) -> [u32; 4] {
+    [count, sum.to_bits(), min.to_bits(), max.to_bits()]
+}
+
+/// A point is the log2 of its read, its three stats that one value; an area its
+/// partials folded, skipping the empty ones; a place missed, or an area with no pixel,
+/// none; counts of a size no pass gives, none.
+#[test]
+fn mask_at_decodes_points_areas_and_places_missed() {
+    let point = [ReadoutPlace::POINT, 0.25f32.to_bits()];
+    let area = [ReadoutPlace::AREA, 0];
+    let missed = [ReadoutPlace::MISSED, 0];
+    let empty = [0; 4];
+    let zone = |z: f32| PlaceStats {
+        mean: z,
+        min: z,
+        max: z,
+    };
+    let folded = [
+        partial(3, -6.0, -3.0, -1.0),
+        empty,
+        partial(1, -5.0, -5.0, -5.0),
+    ];
+    let cases: [(_, [&[[u32; 4]]; 2], _); 4] = [
+        (
+            [point, area],
+            [&[empty; 3], &folded],
+            [
+                Some(zone(-2.0)),
+                Some(PlaceStats {
+                    mean: -11.0 / 4.0,
+                    min: -5.0,
+                    max: -1.0,
+                }),
+            ],
+        ),
+        (
+            [area, point],
+            [&folded[..1], &[empty]],
+            [
+                Some(PlaceStats {
+                    mean: -2.0,
+                    min: -3.0,
+                    max: -1.0,
+                }),
+                Some(zone(-2.0)),
+            ],
+        ),
+        ([missed, area], [&[empty; 2], &[empty; 2]], [None, None]),
+        ([missed, missed], [&[empty], &[empty]], [None, None]),
+    ];
+    for (header, partials, expected) in cases {
+        let words = mask_at_words(header, partials);
+        assert_eq!(mask_at(&words), Some(expected.to_vec()), "{header:?}");
+    }
+    let words = mask_at_words([point, area], [&[empty; 2], &folded[..2]]);
+    for size in [0, 3, 4, 5, words.len() - 1, words.len() + 1] {
+        let words = [words.as_slice(), &[0; 4]].concat();
+        assert_eq!(mask_at(&words[..size]), None, "{size} words");
+    }
+}

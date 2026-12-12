@@ -1232,6 +1232,8 @@ tool-tone_equalizer-view-zones-label = Show zones
 tool-tone_equalizer-view-zones-full = Show zones
 tool-tone_equalizer-view-zones-promise = Shows the zones on the photo in place of the render (darktable: display exposure mask).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: zones
+tool-tone_equalizer-cursor-adjust_on_the_photo = Adjust on the photo
+tool-tone_equalizer-cursor-adjust_on_the_photo-how = Coming in a later version: point at a tone to see it on the graph, and scroll to raise or lower the tones under the pointer.
 
 ## Colour balance (docs/tools/colour-balance.md): darktable's color balance rgb as a page of
 ## Apertrust's own, its labels and tooltips in British English. A full name says which group a

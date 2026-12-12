@@ -21,6 +21,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ReadoutDecl;
+
 /// An operation's place and properties (architecture decision 20).
 #[derive(Debug)]
 pub struct Manifest {
@@ -56,9 +58,16 @@ pub struct Manifest {
     pub views: &'static [ViewDef],
     /// The readouts it can measure for its tool's panel (decision 19), each an id its
     /// `prepare` gives a [`crate::ReadoutPass`] of and its
-    /// [`crate::Operation::readout`] decodes: the tone equalizer's `mask_histogram`. None
-    /// for most.
-    pub readouts: &'static [&'static str],
+    /// [`crate::Operation::readout`] decodes, with how many places its pass reads
+    /// (decision 139): the tone equalizer's `mask_histogram`, of none. None for most.
+    pub readouts: &'static [ReadoutDecl],
+}
+
+impl Manifest {
+    /// Its readout `id`, where it lists one.
+    pub fn readout(&self, id: &str) -> Option<&'static ReadoutDecl> {
+        self.readouts.iter().find(|readout| readout.id == id)
+    }
 }
 
 /// A view of [`Manifest::views`] (decision 107).

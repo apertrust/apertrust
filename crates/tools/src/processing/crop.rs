@@ -322,6 +322,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         gestures: &[Gesture::Area],
         secondary: &[Gesture::Area],
         guides: Some(SHOW_GUIDES),
+        reads: None,
+        scroll: false,
     }],
     // Its margins, which its follow writes back once the aspect moves the one set
     // (decision 126), as darktable's `_update_sliders_and_limit`.

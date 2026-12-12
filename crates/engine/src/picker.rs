@@ -44,7 +44,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use apertrust_base::wire::Id;
-use apertrust_plugin::{Format, ImageContext, ImageDesc, Kernel, PassHeader};
+use apertrust_plugin::{Format, ImageContext, ImageDesc, Kernel, PassHeader, PlaceStats};
 use apertrust_tools::ControlValue;
 use apertrust_tools::photo_modes::Mark;
 pub use apertrust_tools::photo_modes::PhotoGesture;
@@ -117,6 +117,43 @@ pub struct PhotoModeOn {
     /// 0 to 1 across the photo as the viewport shows it; none while no photo is live, and
     /// none for a picker, whose area a client draws from its reading.
     pub marks: Vec<Mark>,
+    /// A reading Adjust photo mode's readings at its places (decision 139); `None` for
+    /// every other photo mode.
+    #[serde(default)]
+    pub reading: Option<ModeReading>,
+}
+
+/// What a reading Adjust photo mode read at its places (decision 139), its tool's readout
+/// at its operation in the live viewport pipe: at the pointer's place while it is over the
+/// photo, and at the place a click or a drag fixed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModeReading {
+    /// As `Frame::through` counts them: every command the session had applied when it
+    /// counted the newest reading that arrived, 0 before the first.
+    pub through: u64,
+    /// The pointer's place while it is over the photo.
+    pub pointer: Option<PlaceReading>,
+    /// The place a click or a drag fixed.
+    pub fixed: Option<PlaceReading>,
+}
+
+impl ModeReading {
+    /// The place shown, for the session and every client alike: the pointer's while it is
+    /// over the photo, else the fixed one's, else none, a dash.
+    pub fn shown(&self) -> Option<&PlaceReading> {
+        self.pointer.as_ref().or(self.fixed.as_ref())
+    }
+}
+
+/// One place of a reading Adjust photo mode and what was read there (decision 139).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlaceReading {
+    /// As drawn, in the photo's coordinates: an area the average of its sorted corners, as
+    /// a picker's region is drawn.
+    pub region: Region,
+    /// `None` until read at this place, while the tool is off, or where the place misses
+    /// the image.
+    pub stats: Option<PlaceStats>,
 }
 
 /// What a photo mode does (decision 124); the Mask kind comes with layers.
@@ -130,8 +167,9 @@ pub enum PhotoModeKind {
 
 /// What a client asks of the photo mode on (decisions 79 and 124): view state, never a
 /// command on the edit, though a pick and a gesture write it. `On` and `Off` are every
-/// kind's, `Gesture` the Adjust kind's; the rest are the pickers'. A picker's points are in
-/// the photo's coordinates, each clamped to 0 to 1.
+/// kind's, `Gesture` the Adjust kind's, `Pointer` a reading Adjust photo mode's, and
+/// `Point` and `Area` its places too (decision 139); the rest are the pickers'. A picker's
+/// points are in the photo's coordinates, each clamped to 0 to 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PhotoModeCommand {
@@ -155,7 +193,8 @@ pub enum PhotoModeCommand {
         channel: Option<Id>,
     },
     /// The active picker's point moved, a click or a drag's step, `done` on the release;
-    /// a picker measuring an area measures this point from then on.
+    /// a picker measuring an area measures this point from then on. With a reading Adjust
+    /// photo mode on, the point it fixes (decision 139).
     Point {
         #[serde(deserialize_with = "apertrust_base::wire::finite")]
         at: [f32; 2],
@@ -164,7 +203,7 @@ pub enum PhotoModeCommand {
     },
     /// The active picker's area, from one corner to the other in any order, a drag's
     /// step or, with `done`, its release; a picker measuring a point measures this area
-    /// from then on.
+    /// from then on. With a reading Adjust photo mode on, the area it fixes (decision 139).
     Area {
         #[serde(deserialize_with = "apertrust_base::wire::finite")]
         from: [f32; 2],
@@ -172,6 +211,13 @@ pub enum PhotoModeCommand {
         to: [f32; 2],
         done: bool,
         keys: PickKeys,
+    },
+    /// The pointer over the photo, for the reading Adjust photo mode on (decision 139):
+    /// its place, in the photo's coordinates clamped to 0 to 1, kept and measured; `None`
+    /// as it leaves the photo or the Viewer. View state: no step, nothing written.
+    Pointer {
+        #[serde(default, deserialize_with = "apertrust_base::wire::finite")]
+        at: Option<[f32; 2]>,
     },
     /// darktable's Ctrl-click on the photo: point to area or back, each at its last place,
     /// else the default.

@@ -21,7 +21,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{DefinitionError, PhotoModeDef, Picker, ProcessingDefinition, Row, is_id};
+use super::{AdjustDef, DefinitionError, PhotoModeDef, Picker, ProcessingDefinition, Row, is_id};
 
 /// One cursor of the well.
 #[derive(Debug, Clone, Copy)]
@@ -47,10 +47,11 @@ pub struct CursorDef {
 pub enum CursorGroup {
     Select,
     Pan,
-    /// The pickers' cursors.
+    /// The pickers' cursors, and those of the Adjust photo modes that read the photo under
+    /// the pointer (decision 139), as the Tone equalizer's Adjust on the photo.
     Pick,
-    /// The Adjust photo modes' cursors (decision 124), Rotate and perspective's Straighten
-    /// first.
+    /// The other Adjust photo modes' cursors (decision 124), Crop's frame first, then
+    /// Rotate and perspective's Straighten.
     Geometry,
     Mask,
     Retouch,
@@ -96,17 +97,18 @@ pub struct ToolCursor {
     /// Its declaration, with no gestures: its photo mode decides what a press does, a
     /// picker's kinds.
     pub cursor: CursorDef,
-    /// One of the tool's photo modes ([`ProcessingDefinition::photo_modes`]): a picker,
-    /// its cursor in Pick, or an Adjust photo mode, its cursor in Geometry.
+    /// One of the tool's photo modes ([`ProcessingDefinition::photo_modes`]): a picker or
+    /// an Adjust photo mode that reads ([`AdjustDef::reads`]), its cursor in Pick, or
+    /// another Adjust photo mode, its cursor in Geometry.
     pub mode: &'static str,
 }
 
 impl ProcessingDefinition {
     /// Whether the tool's cursors hold together (`docs/cursors.md`, The API): each has an
     /// id of its own, turns on one of the tool's photo modes, no one-shot picker
-    /// ([`Picker::once`]), each with one cursor at most, a picker's in Pick and an Adjust
-    /// photo mode's in Geometry, declares no gestures, acts on the Viewer alone and has no
-    /// amounts.
+    /// ([`Picker::once`]), each with one cursor at most, a picker's and a reading Adjust
+    /// photo mode's in Pick and another Adjust photo mode's in Geometry, declares no
+    /// gestures, acts on the Viewer alone and has no amounts.
     pub(super) fn check_cursors(&self) -> Result<(), DefinitionError> {
         let mut ids = BTreeSet::new();
         let mut modes = BTreeSet::new();
@@ -128,8 +130,12 @@ impl ProcessingDefinition {
                 return Err(DefinitionError::CursorsOfPicker(mode));
             }
             let group = match declared {
-                PhotoModeDef::Pick(_) => CursorGroup::Pick,
-                PhotoModeDef::Adjust(_) => CursorGroup::Geometry,
+                // A mode that reads the photo under the pointer sits beside the pickers
+                // (decision 139).
+                PhotoModeDef::Pick(_) | PhotoModeDef::Adjust(AdjustDef { reads: Some(_), .. }) => {
+                    CursorGroup::Pick
+                }
+                PhotoModeDef::Adjust(AdjustDef { reads: None, .. }) => CursorGroup::Geometry,
             };
             if cursor.group != group {
                 return Err(DefinitionError::CursorGroup(cursor.id));

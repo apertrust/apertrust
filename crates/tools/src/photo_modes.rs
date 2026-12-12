@@ -141,11 +141,14 @@ pub use apertrust_color::perspective::LEAST_LINE;
 
 impl AdjustDef {
     /// Whether it takes `gesture`, as its declaration lists the gestures of each press: a
-    /// drag where the press's list holds [`Gesture::Area`] or [`Gesture::Shape`].
+    /// drag where the press's list holds [`Gesture::Area`] or [`Gesture::Shape`]. A mode
+    /// that reads ([`Self::reads`]) takes no drag: its presses are its places, which a
+    /// client sends as the pickers' `Point` and `Area` (decision 139).
     pub fn takes(&self, gesture: &PhotoGesture) -> bool {
         let PhotoGesture::Drag { secondary, .. } = gesture;
-        (self.listed(*secondary).iter())
-            .any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
+        self.reads.is_none()
+            && (self.listed(*secondary).iter())
+                .any(|taken| matches!(taken, Gesture::Area | Gesture::Shape))
     }
 
     /// Whether a drag of the press, the secondary one where `secondary` says, draws a

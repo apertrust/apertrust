@@ -279,6 +279,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         gestures: &[Gesture::Area],
         secondary: &[Gesture::Shape],
         guides: None,
+        reads: None,
+        scroll: false,
     }],
     // The margins, in no row, and the crop mode, set off by a failed fit (decision 126).
     followed: &[

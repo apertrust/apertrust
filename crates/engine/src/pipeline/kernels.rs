@@ -159,6 +159,8 @@ pub(super) struct Resources<'a> {
     pub(super) scratch: Vec<&'a wgpu::Buffer>,
     /// A readout's counts, for its pass alone (decision 19).
     pub(super) readout: Option<&'a wgpu::Buffer>,
+    /// A readout's places, for the pass of a readout of places alone (decision 139).
+    pub(super) places: Option<&'a wgpu::Buffer>,
 }
 
 /// The bind group of one dispatch of a pass: exactly the resources the pass lists, its
@@ -190,6 +192,10 @@ pub(super) fn bind_group(
                 Resource::Readout => resources
                     .readout
                     .expect("a readout's pass, given its counts")
+                    .as_entire_binding(),
+                Resource::ReadoutPlaces => resources
+                    .places
+                    .expect("a readout of places' pass, given its places")
                     .as_entire_binding(),
             },
         })

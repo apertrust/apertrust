@@ -386,7 +386,7 @@ impl Binding {
 
 /// What a binding holds. By convention, input is binding 0, output 1, uniforms 2,
 /// tables 3 to 7, derivatives 8 and 9, and scratch buffers 10 and up, then a readout's
-/// counts.
+/// counts and its places.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data")]
 pub enum Resource {
@@ -406,6 +406,10 @@ pub enum Resource {
     /// A readout's counts buffer, which only its [`ReadoutPass`] binds (decision 19): the
     /// plan's own, never one of the operation's scratch buffers.
     Readout,
+    /// The places a readout of places measures at (decision 139), a uniform block the
+    /// engine writes ([`ReadoutPlace::block`](crate::ReadoutPlace::block)), which only its
+    /// [`ReadoutPass`] binds, where its [`ReadoutDecl`](crate::ReadoutDecl) has places.
+    ReadoutPlaces,
 }
 
 /// A buffer an operation's passes share. Its size is the operation's to choose: a

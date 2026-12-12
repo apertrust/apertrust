@@ -165,6 +165,8 @@ fn its_page_is_in_the_tool_s_own_order() {
             gestures: &[Gesture::Area],
             secondary: &[Gesture::Shape],
             guides: None,
+            reads: None,
+            scroll: false,
         }]
     );
     assert!(matches!(

@@ -52,6 +52,36 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     }
 }
 
+/// Adjust on the photo, its one photo mode (decision 139): it reads its operation's
+/// `mask_at` at places, a click and a drag fixing them, takes the scroll, shows no view of
+/// its own, and its cursor is in Pick with no key.
+#[test]
+fn adjust_on_the_photo_reads_the_zones_and_takes_the_scroll() {
+    assert_eq!(
+        DEFINITION.adjust,
+        [AdjustDef {
+            id: "adjust_on_the_photo",
+            operation: "toneequal",
+            view: None,
+            gestures: &[Gesture::Click, Gesture::Area],
+            secondary: &[],
+            guides: None,
+            reads: Some("mask_at"),
+            scroll: true,
+        }]
+    );
+    let places = ToneEqual.manifest().readout(MASK_AT).map(|r| r.places);
+    assert_eq!(places, Some(toneequal::MASK_AT_PLACES));
+    let [cursor] = DEFINITION.tool.cursors else {
+        panic!("one cursor: {:?}", DEFINITION.tool.cursors);
+    };
+    assert_eq!(
+        (cursor.cursor.id, cursor.mode, cursor.cursor.group),
+        (ADJUST_ON_THE_PHOTO, ADJUST_ON_THE_PHOTO, CursorGroup::Pick)
+    );
+    assert_eq!((cursor.cursor.key, cursor.cursor.order), (None, 800));
+}
+
 #[test]
 fn every_control_has_one_row_in_the_page_s_order() {
     // The graph is a second view of the bands, which their sliders show first.

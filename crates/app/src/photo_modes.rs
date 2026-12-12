@@ -98,6 +98,7 @@ impl Mirror {
             | PhotoModeCommand::Reset
             | PhotoModeCommand::Settings { .. }
             | PhotoModeCommand::Channel { .. }
+            | PhotoModeCommand::Pointer { .. }
             | PhotoModeCommand::Gesture { .. } => {}
         }
     }

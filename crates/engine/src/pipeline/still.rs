@@ -375,6 +375,7 @@ impl Pipeline {
                         .map(|&i| scratch[i].as_ref().unwrap_or(&unused_scratch))
                         .collect(),
                     readout: None,
+                    places: None,
                 };
                 let read: Vec<u64> = [Some(op.input), full]
                     .into_iter()
@@ -481,11 +482,17 @@ impl Pipeline {
 
     /// [`Self::writes`] for the sample-only render a tool's colour picker at operation
     /// `op` runs, reading its output too with `output` (decision 79): it writes only what
-    /// it runs, from its first operation up to `op`, and `op` itself with `output`.
+    /// it runs, from its first operation up to `op`, and `op` itself with `output`, or its
+    /// whole-image passes where its readouts are due (decision 139).
     pub(crate) fn sample_writes(&self, sources: &Sources, op: usize, output: bool) -> bool {
         match self.sampling(op, output) {
             Some(Sampling::Passes { first, .. }) => {
-                self.writes_running(sources, first, if output { op + 1 } else { op })
+                let end = if output || self.readouts_due(op) {
+                    op + 1
+                } else {
+                    op
+                };
+                self.writes_running(sources, first, end)
             }
             Some(Sampling::EditCache) | None => false,
         }

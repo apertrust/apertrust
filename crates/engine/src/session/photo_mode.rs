@@ -23,6 +23,12 @@
 //! still's. Its gestures write the edit through its tool, mapped from the photo to its
 //! operation ([`Around`]), and its tool's marks, mapped back, ride in [`Event::PhotoMode`],
 //! which tells which is on as it changes.
+//!
+//! An Adjust photo mode that reads (decision 139) has places, not gestures: the pointer's
+//! while it is over the photo and one a click or a drag fixes, kept in the original image's
+//! coordinates as a picker's region, the fixed one dropped as another photo opens. The
+//! session asks its tool's readout there itself (`session/readouts.rs`), and its readings
+//! ride in the fact ([`ModeReading`]).
 
 use std::borrow::Cow;
 use std::time::Instant;
@@ -31,11 +37,14 @@ use apertrust_plugin::{Geometry, ImageContext, PhotoModeView};
 use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stage};
 use apertrust_tools::{AdjustDef, Controls};
 
-use super::pickers::PickerEffect;
+use super::pickers::{PickerEffect, spanned};
 use super::tool_view::ViewOn;
 use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource, values};
 use crate::edit;
-use crate::picker::{PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
+use crate::picker::{
+    ModeReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, Place,
+    PlaceReading, Region,
+};
 use crate::pipeline::{self, Map};
 
 /// The photo modes' state beyond the pickers', which the session keeps for its life.
@@ -51,6 +60,11 @@ pub(super) struct PhotoModes {
     /// Whether the `Step` applied now is a gesture's writes, which are set together
     /// ([`PhotoModes::writing`]).
     writing: bool,
+    /// A reading Adjust photo mode's places (decision 139), in the original image's
+    /// coordinates: the pointer's while it is over the photo, and the one a click or a
+    /// drag fixed; none while no such mode is on.
+    pointer: Option<Place>,
+    fixed: Option<Place>,
 }
 
 impl PhotoModes {
@@ -60,6 +74,12 @@ impl PhotoModes {
     /// a client's `Step` applies in order.
     pub(super) fn writing(&self) -> bool {
         self.writing
+    }
+
+    /// A reading Adjust photo mode's places, the pointer's and the fixed one, in the
+    /// original image's coordinates (decision 139).
+    pub(super) fn places(&self) -> [Option<Place>; 2] {
+        [self.pointer, self.fixed]
     }
 }
 
@@ -80,17 +100,20 @@ struct Drag {
 }
 
 impl Engine {
-    /// [`super::Command::PhotoMode`]: an Adjust photo mode's `On` and `Off` here, and a
-    /// picker's commands the pickers', a picker turning on ending the Adjust photo mode
-    /// on. A picker's moves while an Adjust photo mode is on, and a one-shot pick naming
-    /// one, are refused ([`SessionError::NotPick`]); a channel tab then does nothing, as
-    /// with no picker on, since the app sends it as the tab changes.
+    /// [`super::Command::PhotoMode`]: an Adjust photo mode's `On` and `Off` here, a
+    /// reading one's places too (decision 139), and a picker's commands the pickers', a
+    /// picker turning on ending the Adjust photo mode on. A picker's moves while an Adjust
+    /// photo mode that reads nothing is on, and a one-shot pick naming one, are refused
+    /// ([`SessionError::NotPick`]), and `Pointer` with no reading one on
+    /// ([`SessionError::NoGesture`]); a channel tab then does nothing, as with no picker
+    /// on, since the app sends it as the tab changes.
     pub(super) fn photo_mode(
         &mut self,
         command: PhotoModeCommand,
         events: &mut Vec<Event>,
     ) -> Result<PickerEffect, SessionError> {
         let adjusting = self.photo_modes.adjust.is_some();
+        let reading = (self.photo_modes.adjust).is_some_and(|(_, adjust)| adjust.reads.is_some());
         match &command {
             PhotoModeCommand::On {
                 mode: PhotoModeRef::Tool { tool, mode },
@@ -115,6 +138,14 @@ impl Engine {
             PhotoModeCommand::Off if adjusting => return Ok(self.adjust_on(None, events)),
             // The turn applies a gesture as a change of the edit (`Self::photo_mode_gesture`).
             PhotoModeCommand::Gesture { .. } => return Err(SessionError::NoGesture),
+            PhotoModeCommand::Pointer { .. } if !reading => return Err(SessionError::NoGesture),
+            PhotoModeCommand::Pointer { at } => return self.pointer_at(*at),
+            PhotoModeCommand::Point { at, .. } if reading => {
+                return self.fix(Region::Point(*at));
+            }
+            PhotoModeCommand::Area { from, to, .. } if reading => {
+                return self.fix(spanned(*from, *to));
+            }
             PhotoModeCommand::Point { .. }
             | PhotoModeCommand::Area { .. }
             | PhotoModeCommand::Switch
@@ -134,6 +165,63 @@ impl Engine {
             | PhotoModeCommand::Channel { .. } => {}
         }
         self.picker(command, events)
+    }
+
+    /// [`PhotoModeCommand::Pointer`] for the reading Adjust photo mode on (decision 139):
+    /// its pointer's place at `at`, in the photo's coordinates, kept in the original
+    /// image's; none as it leaves the photo, and with no photo open. View state: measured
+    /// after the turn's commands, nothing rendered or written.
+    fn pointer_at(&mut self, at: Option<[f32; 2]>) -> Result<PickerEffect, SessionError> {
+        self.photo_modes.pointer = match at {
+            Some(at) if self.open.is_some() => {
+                Some(Place::of(Region::Point(at), &self.geometries()?))
+            }
+            Some(_) | None => None,
+        };
+        Ok(PickerEffect::default())
+    }
+
+    /// [`PhotoModeCommand::Point`] or [`PhotoModeCommand::Area`] for the reading Adjust
+    /// photo mode on (decision 139): the place it fixes, `region`, in the photo's
+    /// coordinates, kept in the original image's; refused with no photo open
+    /// ([`SessionError::NotLive`]). View state, as [`Self::pointer_at`].
+    fn fix(&mut self, region: Region) -> Result<PickerEffect, SessionError> {
+        self.photo_modes.fixed = Some(Place::of(region, &self.geometries()?));
+        Ok(PickerEffect::default())
+    }
+
+    /// The reading Adjust photo mode's places dropped, as the photo they name is left: the
+    /// fixed one names a tone of that photo, and the pointer's moves on with the next
+    /// `Pointer` (decision 139).
+    pub(super) fn forget_places(&mut self) {
+        (self.photo_modes.pointer, self.photo_modes.fixed) = (None, None);
+    }
+
+    /// What the reading Adjust photo mode on read of `operation`'s `readout` at its places
+    /// (decision 139): each place as drawn in the photo's coordinates, through the live
+    /// frame's geometries, with what its newest reading read there where that was counted
+    /// at the place and the operation is planned, not while its tool is off; no place with
+    /// no photo open.
+    fn mode_reading(&self, operation: &str, readout: &str) -> ModeReading {
+        let read = self.readouts.mode_read(operation, readout);
+        let planned = (self.open.as_ref())
+            .and_then(|open| open.viewport.pipeline.as_ref())
+            .is_some_and(|pipeline| pipeline.readout_key(operation, readout).is_some());
+        let geometries = self.geometries().ok();
+        let places = self.photo_modes.places();
+        let at = |index: usize| {
+            let place = places[index]?;
+            let read = read.filter(|_| planned && self.readouts.read_at(index, place));
+            Some(PlaceReading {
+                region: place.region(geometries.as_ref()?),
+                stats: read.and_then(|read| read.stats[index]),
+            })
+        };
+        ModeReading {
+            through: read.map_or(0, |read| read.through),
+            pointer: at(0),
+            fixed: at(1),
+        }
     }
 
     /// [`PhotoModeCommand::Gesture`], sent at `at`: what the Adjust photo mode on's tool
@@ -357,6 +445,9 @@ impl Engine {
     ) -> bool {
         self.photo_modes.adjust = adjust;
         self.photo_modes.drag = None;
+        self.forget_places();
+        let reads = adjust.and_then(|(tool, adjust)| Some((tool, adjust.operation, adjust.reads?)));
+        self.readouts.set_mode(reads);
         let view = self.photo_mode_view();
         let Some(open) = &mut self.open else {
             return false;
@@ -382,13 +473,15 @@ impl Engine {
     }
 
     /// The photo mode on, of either kind: a picker turned on by `On`, a one-shot pick's
-    /// being no photo mode of the person's; or the Adjust photo mode, with its marks.
+    /// being no photo mode of the person's; or the Adjust photo mode, with its marks, and
+    /// a reading one's readings.
     fn photo_mode_on(&self) -> Option<PhotoModeOn> {
         if let Some(mode) = self.pickers.on_picker() {
             return Some(PhotoModeOn {
                 mode,
                 kind: PhotoModeKind::Pick,
                 marks: Vec::new(),
+                reading: None,
             });
         }
         let (tool, adjust) = self.photo_modes.adjust?;
@@ -399,6 +492,7 @@ impl Engine {
             },
             kind: PhotoModeKind::Adjust,
             marks: self.adjust_marks(tool, adjust),
+            reading: (adjust.reads).map(|readout| self.mode_reading(adjust.operation, readout)),
         })
     }
 
@@ -407,9 +501,9 @@ impl Engine {
         self.photo_modes.drag = None;
     }
 
-    /// [`Event::PhotoMode`] where the photo mode on, or its marks, differ from those last
-    /// told, through every command applied: after each command, and as the turn ends,
-    /// whatever turned it on or off or moved its marks.
+    /// [`Event::PhotoMode`] where the photo mode on, or its marks or readings, differ from
+    /// those last told, through every command applied: after each command, and as the turn
+    /// ends, whatever turned it on or off, moved its marks or places, or brought a reading.
     pub(super) fn tell_photo_mode(&mut self, events: &mut Vec<Event>) {
         let on = self.photo_mode_on();
         if on != self.photo_modes.told {

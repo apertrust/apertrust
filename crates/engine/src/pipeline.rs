@@ -68,6 +68,7 @@ pub use plan::{
     PlanError, PlannedOperation, PlannedReadout, Resample, WholeImage, Window, detail_image,
     detail_instances, extent, plan, plan_held,
 };
+pub(crate) use readouts::Asked;
 use readouts::{CompiledReadout, CountedKeys};
 #[cfg(test)]
 use regions::ViewportTile;
@@ -308,6 +309,10 @@ pub struct Pipeline {
     /// For a test: how many kernels it compiled as it was built, those it was given apart.
     #[cfg(test)]
     compiled: usize,
+    /// For a test: how many of its operation's own passes the last sample that ran passes
+    /// ran.
+    #[cfg(test)]
+    sampled_own: usize,
 }
 
 /// A pipeline's work and scratch buffers that it made and no render has used yet.
@@ -666,6 +671,7 @@ impl Pipeline {
                     tables: &tables,
                     scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
                     readout: None,
+                    places: None,
                 };
                 let dispatches = dispatches
                     .iter()
@@ -747,6 +753,8 @@ impl Pipeline {
             turns: Vec::new(),
             #[cfg(test)]
             compiled: kernels.compiled.len() - had,
+            #[cfg(test)]
+            sampled_own: 0,
             plan,
             input,
             work,
@@ -804,6 +812,8 @@ impl Pipeline {
                 turns: _,
             #[cfg(test)]
                 compiled: _,
+            #[cfg(test)]
+                sampled_own: _,
         } = self;
         let mut work: Vec<Option<GpuImage>> = work.into_iter().map(Some).collect();
         let (mut kept, kept_held) = cache_points(&old, &held, &mut work, plan);
@@ -1050,6 +1060,7 @@ impl Pipeline {
                 tables: &compiled.tables,
                 scratch: op.scratch.iter().map(|&i| &scratch[i]).collect(),
                 readout: None,
+                places: None,
             };
             for ((target, previous), dispatch) in compiled
                 .dispatches
@@ -1616,7 +1627,9 @@ impl Pipeline {
 
     /// How a sample-only render at operation `op` runs ([`Self::sample`]), reading its
     /// output too with `output`; `None` where the last render did not render the plan as
-    /// it is, or `op` lies in a viewport's tiles, which keep no input of theirs.
+    /// it is, or `op` lies in a viewport's tiles, which keep no input of theirs. Where the
+    /// edit cache holds `op`'s input and a readout of `op` is due, it is given back to
+    /// `op`'s input, which the readout's pass binds (decision 139).
     fn sampling(&self, op: usize, output: bool) -> Option<Sampling> {
         let keys: Vec<u64> = self.plan.operations.iter().map(|op| op.key).collect();
         let tiled = (self.plan.tiled.as_ref()).is_some_and(|tiles| tiles.contains(&op));
@@ -1625,6 +1638,13 @@ impl Pipeline {
         }
         let held = self.edit.as_ref().and_then(|edit| edit.held);
         if !output && held.is_some_and(|(at, key)| at == op && keys[op - 1] == key) {
+            if self.readouts_due(op) {
+                let copies = Copies {
+                    restore: Some(op),
+                    capture: None,
+                };
+                return Some(Sampling::Passes { first: op, copies });
+            }
             return Some(Sampling::EditCache);
         }
         let mut first = (self.plan.cached.iter())
@@ -1656,9 +1676,13 @@ impl Pipeline {
     /// `op` or of an operation before it, up to `op`, and through `op`'s own passes with
     /// `output`; it captures `op`'s input into the edit cache where the edit cache takes
     /// it, making `op` the edited instance, as the first render after a change to it does;
-    /// then `record` is given `op`'s input and, with `output`, its output. One submission,
-    /// through the submit gate, not waited for. Whether it ran: not where the last render
-    /// did not render the plan as it is, or `op` lies in a viewport's tiles.
+    /// then `record` is given `op`'s input and, with `output`, its output. Without
+    /// `output`, `op`'s due readouts are counted with none of its own passes but its
+    /// whole-image passes where its scratch no longer holds their result, from the edit
+    /// cache given back to `op`'s input where it holds it: a moved place's reading
+    /// (decision 139). One submission, through the submit gate, not waited for. Whether it
+    /// ran: not where the last render did not render the plan as it is, or `op` lies in a
+    /// viewport's tiles.
     pub(crate) fn sample(
         &mut self,
         gpu: &GpuContext,
@@ -1669,6 +1693,8 @@ impl Pipeline {
         let Some(sampling) = self.sampling(op, output) else {
             return false;
         };
+        // Its readouts read its input and its whole-image results, never its output.
+        let counts = !output && self.readouts_due(op);
         let id = self.plan.operations[op].id;
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         let Sampling::Passes { first, copies } = sampling else {
@@ -1679,20 +1705,38 @@ impl Pipeline {
             return true;
         };
         let keys: Vec<u64> = self.plan.operations.iter().map(|op| op.key).collect();
-        // The passes before `op`, and its own where its output is read.
+        let whole_image = |pass: &CompiledPass| {
+            let whole = self.plan.operations[pass.op].whole_image;
+            pass.index < whole.map_or(0, |whole| whole.passes)
+        };
+        // The passes before `op`, and its own where its output is read, or its whole-image
+        // ones where its readouts are counted.
         let runs: Vec<bool> = (self.runs_from(first).into_iter())
             .zip(&self.passes)
-            .map(|(runs, pass)| runs && (pass.op < op || (output && pass.op == op)))
+            .map(|(runs, pass)| {
+                let own = output || (counts && whole_image(pass));
+                runs && (pass.op < op || (own && pass.op == op))
+            })
             .collect();
+        let planned = &self.plan.operations[op];
+        let input = self.image(planned.input).buffer();
+        // Given back here, before any pass of `op`, where only its readouts read it.
+        let restored = !output && copies.restore == Some(op);
+        if let (Some(edit), true) = (&self.edit, restored) {
+            encoder.copy_buffer_to_buffer(edit.buffer.buffer(), 0, input, 0, input.size());
+        }
         let copies = Copies {
+            restore: copies.restore.filter(|_| !restored),
             capture: copies.capture.filter(|_| output),
-            ..copies
         };
         let run = ran(&runs);
         self.record_passes(&mut encoder, &run, 0..run.len(), copies, false, &mut None);
-        let ops: Vec<usize> = run.iter().map(|&pass| self.passes[pass].op).collect();
-        let planned = &self.plan.operations[op];
-        let input = self.image(planned.input).buffer();
+        let mut ops: Vec<usize> = run.iter().map(|&pass| self.passes[pass].op).collect();
+        if counts && !ops.contains(&op) {
+            // No pass of `op` ran to record them after.
+            self.record_readouts(&mut encoder, op);
+            ops.push(op);
+        }
         if !output && let (Some(edit), Some(_)) = (&self.edit, sampling.capture()) {
             encoder.copy_buffer_to_buffer(input, 0, edit.buffer.buffer(), 0, input.size());
         }
@@ -1703,6 +1747,13 @@ impl Pipeline {
         );
         gpu.submit([encoder.finish()]);
         self.readouts_recorded(|op| ops.contains(&op));
+        #[cfg(test)]
+        {
+            self.sampled_own = run
+                .iter()
+                .filter(|&&pass| self.passes[pass].op == op)
+                .count();
+        }
         // Only what it ran is taken as it leaves it; the cache points after the last
         // operation it ran hold what they held, which no key change has touched.
         let end = if output { op + 1 } else { op };
@@ -1714,8 +1765,9 @@ impl Pipeline {
         if let (Some(edit), Some(at)) = (&mut self.edit, sampling.capture()) {
             edit.held = Some((at, keys[at - 1]));
         }
+        // `op`'s whole-image results, held or computed, where its readouts were counted.
         let ran = (self.results.iter_mut().zip(&self.plan.operations))
-            .take(end)
+            .take(if counts { op + 1 } else { end })
             .skip(first);
         for (result, planned) in ran {
             *result = Results::of(planned.whole_image);
@@ -2101,8 +2153,10 @@ impl Pipeline {
                     Resource::Table(i) => compiled.tables[i].as_entire_binding(),
                     Resource::Scratch(i) => self.scratch[op.scratch[i]].as_entire_binding(),
                     // The derivative entry points read what the forward render left; no
-                    // pass among an operation's binds a readout's counts.
-                    Resource::FullResolution | Resource::Readout => return None,
+                    // pass among an operation's binds a readout's counts or places.
+                    Resource::FullResolution | Resource::Readout | Resource::ReadoutPlaces => {
+                        return None;
+                    }
                 };
                 Some(wgpu::BindGroupEntry {
                     binding: binding.binding,

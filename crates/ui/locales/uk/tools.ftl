@@ -1165,6 +1165,8 @@ tool-tone_equalizer-view-zones-label = Показати зони
 tool-tone_equalizer-view-zones-full = Показати зони
 tool-tone_equalizer-view-zones-promise = Показує зони на знімку замість результату (darktable: показати маску експозиції).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: зони
+tool-tone_equalizer-cursor-adjust_on_the_photo = Коригувати на знімку
+tool-tone_equalizer-cursor-adjust_on_the_photo-how = З'явиться в одній із наступних версій: наведіть на тон, щоб побачити його на графіку, і прокручуйте, щоб підняти або опустити тони під вказівником.
 
 ## Колірний баланс (docs/tools/colour-balance.md): терміни з українського перекладу
 ## darktable.
