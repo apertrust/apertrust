@@ -36,8 +36,9 @@
 //! Its six pickers are darktable's, on the four hues and the two fulcrums, White point and
 //! Contrast pivot: a wheel's hue and chroma from an area, the opposite hue unless Ctrl is
 //! held, the white point from its maximum's luminance and the contrast pivot from its
-//! mean's ([`ColourBalance::pick`]). Left out until their steps: Fit white point's one-shot
-//! pick, the painted tracks, the tonal ranges' graph, the wheels and the Show eyes' views.
+//! mean's ([`ColourBalance::pick`]). A seventh, Fit white point, is White point's picker
+//! declared one-shot, read over the whole photo (decision 138). Left out until their steps:
+//! the painted tracks, the tonal ranges' graph, the wheels and the Show eyes' views.
 
 use apertrust_color::{
     WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, rad_to_deg, xyz_to_ych, ych_hue,
@@ -46,9 +47,9 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Group, GroupKind, Picker,
-    PickerKind, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab, ToolCursor,
-    ToolDefinition, Track, Unit,
+    ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Face, Group, GroupKind,
+    LineStart, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab,
+    ToolCursor, ToolDefinition, Track, Unit,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -244,16 +245,24 @@ const fn picker_row(control: &'static str, (min, max): (f32, f32)) -> Row {
     )
 }
 
+/// Fit white point's picker (decision 138): White point's, read once over the whole photo.
+const FIT_WHITE_POINT: &str = "fit_white_point";
+
 /// darktable's pickers (`DT_COLOR_PICKER_AREA`, each on a slider): a wheel's hue and
 /// chroma from the area, the opposite hue unless Ctrl is held, and the white point from
-/// its maximum's luminance and the contrast pivot from its mean's.
-static PICKERS: [Picker; 6] = [
+/// its maximum's luminance and the contrast pivot from its mean's; then Fit white point,
+/// the white point's declared one-shot, its button a text.
+static PICKERS: [Picker; 7] = [
     picker("global_hue", &["global_hue", "global_chroma"]),
     picker("shadows_hue", &["shadows_hue", "shadows_chroma"]),
     picker("mid_tones_hue", &["mid_tones_hue", "mid_tones_chroma"]),
     picker("highlights_hue", &["highlights_hue", "highlights_chroma"]),
     picker("white_point", &["white_point"]),
     picker("contrast_pivot", &["contrast_pivot"]),
+    Picker {
+        once: Some(Face::Text),
+        ..picker(FIT_WHITE_POINT, &["white_point"])
+    },
 ];
 
 /// darktable's `ANGLE_SHIFT`: Filmlight Yrg puts red at 330°, so its GUI shows a hue 30°
@@ -343,6 +352,12 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             Tab {
                 id: Some("master"),
                 rows: &[
+                    // First, since Saturation and Brightness depend on the white point.
+                    Row::Line {
+                        start: LineStart::None,
+                        readout: None,
+                        end: &[End::Picker(FIT_WHITE_POINT)],
+                    },
                     Row::soft_slider("vibrance", -50.0, 50.0),
                     Row::soft_slider("chroma", -50.0, 50.0),
                     Row::slider("saturation"),
@@ -566,8 +581,8 @@ impl ProcessingTool for ColourBalance {
     /// - **a hue picker** writes its wheel's hue, the area's opposite, or its own with Ctrl
     ///   (Cmd on the Mac) held, from −150° to 390° as darktable's, which the session wraps
     ///   onto 0° to 360°, the same angle; and its chroma, the mean's c times its Y;
-    /// - **White point** `log2` of the maximum's Y, in EV, not finite for a black maximum,
-    ///   which the session leaves out;
+    /// - **White point,** and Fit white point over the whole photo, `log2` of the
+    ///   maximum's Y, in EV, not finite for a black maximum, which the session leaves out;
     /// - **Contrast pivot** the mean's Y.
     ///
     /// darktable bounds none of them: the session holds them to their controls' ranges.

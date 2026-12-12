@@ -398,6 +398,27 @@ pub fn pressed(
     }
 }
 
+/// The whole photo, which a one-shot picker's button reads ([`once`]).
+pub const WHOLE: Region = Region::Area([0.0, 0.0, 1.0, 1.0]);
+
+/// What a press on the one-shot picker `picker`'s button sends, `keys` held: `Once` over
+/// the whole photo, with the settings its tool's pickers read as the app keeps them,
+/// `settings`, and no channel tab, as `On` would send them; never `On`, so the picker is
+/// never left on (`docs/pickers.md`, A one-shot pick).
+pub fn once(
+    picker: PhotoModeRef,
+    keys: PickKeys,
+    settings: Vec<(&'static str, ControlValue)>,
+) -> PhotoModeCommand {
+    PhotoModeCommand::Once {
+        mode: picker,
+        region: WHOLE,
+        keys,
+        settings,
+        channel: None,
+    }
+}
+
 /// What the app shows of a picker command at once, until the session answers: a picker
 /// turned on, measuring the kind it asks, or off; a region moved; and, for a command that
 /// applies a reading, a pick for the live region to wait for.
@@ -498,11 +519,13 @@ pub fn applies(command: &PhotoModeCommand) -> bool {
 }
 
 /// Whether `command` completes a change where its pick writes, as the session saves it:
-/// `On`, `Switch`, `Reset`, and a move's release (`docs/pickers.md`, What a pick writes).
+/// `On`, `Once`, `Switch`, `Reset`, and a move's release (`docs/pickers.md`, What a pick
+/// writes).
 pub fn completes(command: &PhotoModeCommand) -> bool {
     matches!(
         command,
         PhotoModeCommand::On { .. }
+            | PhotoModeCommand::Once { .. }
             | PhotoModeCommand::Switch
             | PhotoModeCommand::Reset
             | PhotoModeCommand::Point { done: true, .. }
@@ -517,7 +540,9 @@ pub fn completes(command: &PhotoModeCommand) -> bool {
 pub fn completes_edit(command: &PhotoModeCommand, active: Option<PhotoModeRef>) -> bool {
     let picker = match command {
         PhotoModeCommand::Settings { .. } => return true,
-        PhotoModeCommand::On { mode: picker, .. } => Some(*picker),
+        PhotoModeCommand::On { mode: picker, .. } | PhotoModeCommand::Once { mode: picker, .. } => {
+            Some(*picker)
+        }
         _ => active,
     };
     matches!(picker, Some(PhotoModeRef::Tool { .. })) && completes(command)

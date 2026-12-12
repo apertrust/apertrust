@@ -249,12 +249,52 @@ pub(super) fn action_row(
     }
 }
 
+/// A line of a one-shot picker's text button alone (`Picker::once`), drawn at the line's
+/// start as a text action alone is, an `ActionRow`: never lit, since its picker is never
+/// left on, and drawn disabled while the picker cannot start. A press reads the whole photo
+/// once.
+pub(super) fn once_row(
+    ui: &mut egui::Ui,
+    page: &Page,
+    picker: &'static str,
+    changes: &mut Vec<Change>,
+) {
+    let Some(EndWords::Once {
+        label,
+        full,
+        promise,
+        enabled,
+        ..
+    }) = page.once_words(picker)
+    else {
+        return;
+    };
+    let pressed = ActionRow::new(&label)
+        .name(&full)
+        .promise(&promise)
+        .enabled(enabled)
+        .show(ui);
+    if pressed {
+        changes.push(page.once_pressed(ui, picker));
+    }
+}
+
 /// An end item as the panel draws it: a picker's button with its words, or an action's
 /// words and whether it can run, and a menu button's items, each an action with its short
 /// label and whether it can run; or a mode or a compute not built yet, drawn disabled with
 /// its words, its tooltip saying it comes later.
-pub(super) enum EndWords<'a> {
-    Picker(&'static str, PickerWords<'a>),
+pub(super) enum EndWords {
+    Picker(&'static str, PickerWords),
+    /// A one-shot picker's button (`Picker::once`): its face, words, and whether it can
+    /// start, never lit.
+    Once {
+        picker: &'static str,
+        face: Face,
+        label: String,
+        full: String,
+        promise: String,
+        enabled: bool,
+    },
     Mode(ModeWords),
     Later {
         face: Face,
@@ -340,6 +380,39 @@ impl<'a> Page<'a> {
         }
     }
 
+    /// The button of the one-shot picker `id` (`Picker::once`), if it is one and its tool
+    /// draws its pickers: its picker's words, its tooltip why it cannot start where the
+    /// photo or the tool's settings say, and whether it can, as a picker's button.
+    pub(super) fn once_words(&self, id: &'static str) -> Option<EndWords> {
+        let definition = self.tool.definition();
+        let tool = definition.tool.id;
+        let face = definition.picker(id)?.once?;
+        if !self.pickers.drawn.contains(&tool) {
+            return None;
+        }
+        let [label, full, promise, _, _] =
+            messages::picker(tool, id).map(|id| self.words.text(&id));
+        let blocked = self.picker_blocked(id);
+        Some(EndWords::Once {
+            picker: id,
+            face,
+            label,
+            full,
+            enabled: blocked.is_none(),
+            promise: blocked.flatten().unwrap_or(promise),
+        })
+    }
+
+    /// What pressing the one-shot picker `picker`'s button asks, with the keys held: one
+    /// reading of the whole photo.
+    pub(super) fn once_pressed(&self, ui: &egui::Ui, picker: &'static str) -> Change {
+        Change::Once {
+            tool: self.tool.definition().tool.id,
+            picker,
+            keys: crate::pickers::pick_keys(ui.input(|i| i.modifiers)),
+        }
+    }
+
     /// What pressing the button `mode` asks: its photo mode on, or off where it is on.
     pub(super) fn mode_pressed(&self, ui: &egui::Ui, mode: &ModeWords) -> Change {
         let action = if mode.on {
@@ -389,13 +462,14 @@ impl<'a> Page<'a> {
 
     /// The end items `end` as the panel draws them, each with its words; a picker's only
     /// where its tool draws its pickers.
-    pub(super) fn end_words(&self, ctx: &egui::Context, end: &[End]) -> Vec<EndWords<'a>> {
+    pub(super) fn end_words(&self, ctx: &egui::Context, end: &[End]) -> Vec<EndWords> {
         let tool = self.tool.definition().tool.id;
         end.iter()
             .filter_map(|item| match *item {
-                End::Picker(id) => self
-                    .button(ctx, id)
-                    .map(|(id, words)| EndWords::Picker(id, words)),
+                End::Picker(id) => self.once_words(id).or_else(|| {
+                    self.button(ctx, id)
+                        .map(|(id, words)| EndWords::Picker(id, words))
+                }),
                 // A slider's alone, which its row draws in the quad's place.
                 End::Warning(_) => None,
                 End::Mode(mode) => Some(EndWords::Mode(self.mode_words(ctx, mode))),
@@ -485,6 +559,9 @@ impl<'a> Page<'a> {
             (EndWords::Picker(picker, _), EndAction::Picker(action)) => {
                 Some(self.pressed(ui, picker, action))
             }
+            (EndWords::Once { picker, .. }, EndAction::Pressed) => {
+                Some(self.once_pressed(ui, picker))
+            }
             (EndWords::Mode(mode), EndAction::Pressed) => Some(self.mode_pressed(ui, mode)),
             (EndWords::Action { action, .. }, EndAction::Pressed) => Some(self.run(action.id)),
             (EndWords::Show { tool, .. }, EndAction::Pressed) => Some(Change::Show { tool }),
@@ -507,12 +584,46 @@ impl<'a> Page<'a> {
     }
 }
 
+/// A button of `face` with no menu and no states: a text button of `label`, or an icon
+/// button. An icon of each of two states comes only with an action
+/// (`ProcessingDefinition::check`): its first, should another declare one.
+fn face_item<'w>(
+    face: Face,
+    label: &'w str,
+    name: &'w str,
+    promise: &'w str,
+    enabled: bool,
+) -> EndItem<'w> {
+    match face {
+        Face::Text => EndItem::Text {
+            label,
+            name,
+            promise: Some(promise),
+            enabled,
+        },
+        Face::Icon(face) | Face::Either(face, _) => EndItem::Icon {
+            icon: icon(face),
+            name,
+            promise: Some(promise),
+            enabled,
+        },
+    }
+}
+
 /// The design system's end items for `words`, in order.
 pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
     words
         .iter()
         .map(|words| match words {
             EndWords::Picker(_, button) => EndItem::Picker(button.button()),
+            EndWords::Once {
+                face,
+                label,
+                full,
+                promise,
+                enabled,
+                ..
+            } => face_item(*face, label, full, promise, *enabled),
             // Showing a tool edits nothing, so it shows on a photo open for viewing only.
             EndWords::Show {
                 label,
@@ -547,51 +658,19 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 on: *on,
                 enabled: *enabled,
             },
-            // An icon of each of two states comes only with an action
-            // (`ProcessingDefinition::check`): its first, should another declare one.
             EndWords::Later {
-                face: Face::Icon(face) | Face::Either(face, _),
-                full,
-                promise,
-                ..
-            } => EndItem::Icon {
-                icon: icon(*face),
-                name: full,
-                promise: Some(promise),
-                enabled: false,
-            },
-            EndWords::Later {
-                face: Face::Text,
+                face,
                 label,
                 full,
                 promise,
-            } => EndItem::Text {
-                label,
-                name: full,
-                promise: Some(promise),
-                enabled: false,
-            },
+            } => face_item(*face, label, full, promise, false),
             EndWords::Compute {
                 compute,
                 label,
                 full,
                 promise,
                 enabled,
-            } => match compute.face {
-                Face::Text => EndItem::Text {
-                    label,
-                    name: full,
-                    promise: Some(promise),
-                    enabled: *enabled,
-                },
-                // An icon of each of two states comes only with an action: its first.
-                Face::Icon(face) | Face::Either(face, _) => EndItem::Icon {
-                    icon: icon(face),
-                    name: full,
-                    promise: Some(promise),
-                    enabled: *enabled,
-                },
-            },
+            } => face_item(compute.face, label, full, promise, *enabled),
             EndWords::Action {
                 action,
                 full,

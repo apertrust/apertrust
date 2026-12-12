@@ -118,6 +118,7 @@ mod import_window;
 mod keys;
 mod learn_panel;
 mod menu_bar;
+mod one_shot_pickers;
 mod open_folders;
 mod opening;
 mod panning;

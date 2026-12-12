@@ -1774,13 +1774,8 @@ fn colour_balance_draws_its_three_tabs_master_colour_grading_and_zones() {
         let tab = harness.get_by_role_and_label(Role::Tab, name);
         assert!(!tab.accesskit_node().is_disabled(), "{name}");
     }
-    // Master first: Vibrance, Chroma, Saturation and Brightness, with no Fit white point
-    // until its step.
-    assert!(
-        harness
-            .query_by_role_and_label(Role::Button, "Fit white point")
-            .is_none()
-    );
+    // Master first: Vibrance, Chroma, Saturation and Brightness, under Fit white point, a
+    // picker's button this panel draws none of (`tests/one_shot_pickers.rs` draws it).
     for name in ["Vibrance", "Chroma", "Saturation", "Brightness"] {
         harness.get_by_role_and_label(Role::Slider, name);
     }
