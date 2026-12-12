@@ -28,7 +28,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 - **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
 - **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
 
-**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the Tone equalizer's and Colour balance's, renamed with their pages', the tables' Now column giving the ids they replaced. The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
+**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the Tone equalizer's, Colour balance's and the Colour equalizer's, renamed with their pages', the tables' Now column giving the ids they replaced. The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
 
 ### The rename
 
@@ -390,7 +390,7 @@ Tool: `hazeremoval` → `haze_removal`.
 
 No control or option changes.
 
-#### Colour equalizer¹
+#### Colour equalizer
 
 Tool: `colorequal` → `colour_equalizer`. Its labels are its page's in photographers' words ([0134](0134-mask-names-only-a-layers-mask-a-tools-tonal-map-is-zones.md), rule 5), renamed with them.
 
@@ -402,7 +402,7 @@ Tool: `colorequal` → `colour_equalizer`. Its labels are its page's in photogra
 | Green hue² | `hue_green` | `green_hue` |
 | Cyan hue² | `hue_cyan` | `cyan_hue` |
 | Blue hue² | `hue_blue` | `blue_hue` |
-| Purple hue¹² | `hue_lavender` | `purple_hue` |
+| Purple hue² | `hue_lavender` | `purple_hue` |
 | Magenta hue² | `hue_magenta` | `magenta_hue` |
 | Red saturation² | `sat_red` | `red_saturation` |
 | Orange saturation² | `sat_orange` | `orange_saturation` |
@@ -410,23 +410,23 @@ Tool: `colorequal` → `colour_equalizer`. Its labels are its page's in photogra
 | Green saturation² | `sat_green` | `green_saturation` |
 | Cyan saturation² | `sat_cyan` | `cyan_saturation` |
 | Blue saturation² | `sat_blue` | `blue_saturation` |
-| Purple saturation¹² | `sat_lavender` | `purple_saturation` |
+| Purple saturation² | `sat_lavender` | `purple_saturation` |
 | Magenta saturation² | `sat_magenta` | `magenta_saturation` |
-| Red lightness¹² | `bright_red` | `red_lightness` |
-| Orange lightness¹² | `bright_orange` | `orange_lightness` |
-| Yellow lightness¹² | `bright_yellow` | `yellow_lightness` |
-| Green lightness¹² | `bright_green` | `green_lightness` |
-| Cyan lightness¹² | `bright_cyan` | `cyan_lightness` |
-| Blue lightness¹² | `bright_blue` | `blue_lightness` |
-| Purple lightness¹² | `bright_lavender` | `purple_lightness` |
-| Magenta lightness¹² | `bright_magenta` | `magenta_lightness` |
-| Range shift¹ | `hue_shift` | `range_shift` |
-| Curve smoothing¹ | `smoothing_hue` | `curve_smoothing` |
-| White point¹ | `white_level` | `white_point` |
-| Follow colour areas¹ | `use_filter` | `follow_colour_areas` |
-| Hue radius¹ | `chroma_size` | `hue_radius` |
+| Red lightness² | `bright_red` | `red_lightness` |
+| Orange lightness² | `bright_orange` | `orange_lightness` |
+| Yellow lightness² | `bright_yellow` | `yellow_lightness` |
+| Green lightness² | `bright_green` | `green_lightness` |
+| Cyan lightness² | `bright_cyan` | `cyan_lightness` |
+| Blue lightness² | `bright_blue` | `blue_lightness` |
+| Purple lightness² | `bright_lavender` | `purple_lightness` |
+| Magenta lightness² | `bright_magenta` | `magenta_lightness` |
+| Range shift | `hue_shift` | `range_shift` |
+| Curve smoothing | `smoothing_hue` | `curve_smoothing` |
+| White point | `white_level` | `white_point` |
+| Follow colour areas | `use_filter` | `follow_colour_areas` |
+| Hue radius | `chroma_size` | `hue_radius` |
 | Saturation threshold | `threshold` | `saturation_threshold` |
-| Threshold sharpness¹ | `contrast` | `threshold_sharpness` |
+| Threshold sharpness | `contrast` | `threshold_sharpness` |
 | Effect radius | `param_size` | `effect_radius` |
 
 Every control changes. Tabs: `brightness` → `lightness`; `hue`, `saturation` and the group `options` keep theirs. White point's picker takes its control's id, `white_level` → `white_point`, and the views planned with the show-mask quads are `weighting` and `changes`.

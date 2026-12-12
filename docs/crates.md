@@ -1969,10 +1969,10 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 #### Colour equalizer
 
-- darktable's page in its default layout: the Hue, Saturation and Brightness tabs, each darktable's graph of its curve's eight nodes (`Widget::HueCurve`); under every tab (`after`), Node placement, then Options, collapsible, with White level and Hue curve first, Hue curve on the Hue tab only (`Row::WhenTab`), the guided filter's four rows shown only while it is in use (`Row::When`).
-- Each control is one `colorequal` parameter; a saturation or brightness node is 100 times its gain less 100, Saturation threshold 100 times its parameter.
+- darktable's page in its default layout: the Hue, Saturation and Lightness tabs (darktable's Brightness), each darktable's graph of its curve's eight nodes (`Widget::HueCurve`); under every tab (`after`), Range shift, then Options, collapsible, with White point and Curve smoothing first, Curve smoothing on the Hue tab only (`Row::WhenTab`), the guided filter's four rows shown only while it is in use (`Row::When`).
+- The tool is `colour_equalizer`, its controls named by their labels (decision 136): `red_hue`, `red_saturation`, `red_lightness` and so for each node, the seventh `purple_…`, then `range_shift`, `white_point`, `curve_smoothing`, `follow_colour_areas`, `hue_radius`, `saturation_threshold`, `threshold_sharpness`, `effect_radius`. Each is one `colorequal` parameter, darktable's name in the `Parameter` table; a saturation or lightness node is 100 times its gain less 100, Saturation threshold 100 times its parameter.
 - Switched (decision 32), version 1: no value of its is an identity, so it plans `colorequal` only while it is on, as in darktable.
-- The graph's curve is the operation's, through `ProcessingTool::curve`, from where `curve_offset` puts the red node, over darktable's colours from `curve_paint`. Node placement's picker and the show-mask quads wait for the renderer; White level's picker, in the definition, for its pick ([pickers.md](pickers.md), decision 79).
+- The graph's curve is the operation's, through `ProcessingTool::curve`, from where `curve_offset` puts the red node, over darktable's colours from `curve_paint`. Range shift's picker and the show-mask quads wait for the renderer; White point's picker, in the definition, for its pick ([pickers.md](pickers.md), decision 79).
 - H4 holds the tool's values to darktable's two golden cases' parameters; H6 holds it on at darktable's defaults.
 
 #### Tone curve
