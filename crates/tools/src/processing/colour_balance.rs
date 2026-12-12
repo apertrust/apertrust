@@ -21,7 +21,8 @@
 //! - **Master:** Vibrance, Chroma, Saturation and Brightness; By tone, a collapsible group of the three grading sections, each for the
 //!   shadows, mid-tones and highlights; Hue shift and contrast, a collapsible group.
 //! - **Colour grading:** the four wheels, Global, Shadows, Mid-tones and Highlights, each as a
-//!   plain group of Luminance, Hue and Chroma sliders, the wheels themselves a later step.
+//!   plain group of Luminance, Hue and Chroma sliders on darktable's tracks, Chroma's
+//!   following its Hue, the wheels themselves a later step.
 //! - **Zones:** the saturation formula, darktable UCS by default and JzAzBz darktable's other
 //!   (decision 22); Tonal ranges, the three zones' fall-offs and centre; White and pivot, the white point and the contrast pivot.
 //!
@@ -38,7 +39,7 @@
 //! held, the white point from its maximum's luminance and the contrast pivot from its
 //! mean's ([`ColourBalance::pick`]). A seventh, Fit white point, is White point's picker
 //! declared one-shot, read over the whole photo (decision 138). Left out until their steps:
-//! the painted tracks, the tonal ranges' graph, the wheels and the Show eyes' views.
+//! the tonal ranges' graph, the wheels and the Show eyes' views.
 
 use apertrust_color::colour_balance::conventional_hue;
 use apertrust_color::{WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, xyz_to_ych, ych_hue};
@@ -333,9 +334,14 @@ static CURSORS: [ToolCursor; 4] = [
     hue_cursor("mid_tones_hue", 700),
 ];
 
-/// A wheel's chroma, on darktable's track of its hue's chroma, over its soft range.
-const fn chroma_row(control: &'static str, (min, max): (f32, f32)) -> Row {
-    Row::Slider(Slider::new(control).track(Track::Saturation).soft(min, max))
+/// A wheel's chroma, on darktable's track of its chroma at the hue its Hue `hue` holds,
+/// over its soft range.
+const fn chroma_row(control: &'static str, hue: &'static str, (min, max): (f32, f32)) -> Row {
+    Row::Slider(
+        Slider::new(control)
+            .track(Track::Chroma { hue })
+            .soft(min, max),
+    )
 }
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
@@ -411,7 +417,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         rows: &[
                             luminance_row("global_luminance", (-5.0, 5.0)),
                             hue_row("global_hue"),
-                            chroma_row("global_chroma", (0.0, 1.0)),
+                            chroma_row("global_chroma", "global_hue", (0.0, 1.0)),
                         ],
                     }),
                     Row::Group(Group {
@@ -421,7 +427,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             // darktable sets the shadows' soft range to the whole range.
                             luminance_row("shadows_luminance", (-100.0, 100.0)),
                             hue_row("shadows_hue"),
-                            chroma_row("shadows_chroma", (0.0, 50.0)),
+                            chroma_row("shadows_chroma", "shadows_hue", (0.0, 50.0)),
                         ],
                     }),
                     Row::Group(Group {
@@ -430,7 +436,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         rows: &[
                             luminance_row("mid_tones_luminance", (-25.0, 25.0)),
                             hue_row("mid_tones_hue"),
-                            chroma_row("mid_tones_chroma", (0.0, 10.0)),
+                            chroma_row("mid_tones_chroma", "mid_tones_hue", (0.0, 10.0)),
                         ],
                     }),
                     Row::Group(Group {
@@ -439,7 +445,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                         rows: &[
                             luminance_row("highlights_luminance", (-50.0, 50.0)),
                             hue_row("highlights_hue"),
-                            chroma_row("highlights_chroma", (0.0, 20.0)),
+                            chroma_row("highlights_chroma", "highlights_hue", (0.0, 20.0)),
                         ],
                     }),
                 ],

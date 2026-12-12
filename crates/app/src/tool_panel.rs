@@ -72,7 +72,7 @@
 
 use std::collections::BTreeMap;
 
-use apertrust_color::colour_balance;
+use apertrust_color::colour_balance::{self, TRACK_STOPS};
 use apertrust_engine::session::{ControlValue, Mark, PickKeys};
 use apertrust_tools::{Controls, Curve, Track, Typed, messages};
 use apertrust_ui::Translator;
@@ -425,9 +425,9 @@ fn over_range(stops: &[[f32; 3]], (min, max): (f32, f32), (low, high): (f32, f32
 
 /// The design system's track for a definition's, over `span`, what the track spans in the
 /// row's units, of a control whose range is `range`: the lightness ramp's greys follow
-/// the span, and darktable's chroma ramp lies over the range. A chroma track's hue is
-/// `value_of` its hue control, the value shown, plain while it has none. Saturation and
-/// luminance bands are not drawn yet, so those tracks are plain (`docs/gui.md`, the
+/// the span, and darktable's luminance and chroma ramps lie over the range. A chroma
+/// track's hue is `value_of` its hue control, the value shown, plain while it has none.
+/// Saturation bands are not drawn yet, so those tracks are plain (`docs/gui.md`, the
 /// renderer's gaps).
 fn track(
     track: Track,
@@ -441,10 +441,16 @@ fn track(
         Track::Tint => parts::Track::tint(-min / (max - min)),
         Track::Hue => parts::Track::hue(),
         Track::Lightness => lightness_ramp(min, max),
+        // darktable's greys, each its stop's fraction (`colorbalancergb.c:2070-2079`).
+        Track::Luminance => {
+            let greys: [[f32; 3]; TRACK_STOPS] =
+                std::array::from_fn(|i| [i as f32 / (TRACK_STOPS - 1) as f32; 3]);
+            over_range(&greys, range, (min, max))
+        }
         Track::Chroma { hue } => value_of(hue).map_or(parts::Track::Plain, |hue| {
             over_range(&colour_balance::chroma_track(hue), range, (min, max))
         }),
-        Track::Plain | Track::Saturation | Track::Luminance => parts::Track::Plain,
+        Track::Plain | Track::Saturation => parts::Track::Plain,
     }
 }
 

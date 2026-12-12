@@ -209,6 +209,41 @@ fn by_tone_and_hue_shift_and_contrast_are_collapsible_groups_the_rest_plain() {
     }
 }
 
+/// Every slider's track: `(control, track)` in the page's order, through its groups.
+fn tracks(rows: &'static [Row]) -> Vec<(&'static str, Track)> {
+    rows.iter()
+        .flat_map(|row| match row {
+            Row::Slider(slider) => vec![(slider.control, slider.track)],
+            Row::Group(group) => tracks(group.rows),
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
+/// The tracks darktable paints (`colorbalancergb.c:1363-1408`, `:1663-1681` and
+/// `:2070-2079`): each wheel's Luminance black to white, its Hue the hues, and its Chroma
+/// following its own Hue; Master's sliders, By tone's among them, are plain.
+#[test]
+fn its_tracks_are_darktable_s_each_chroma_following_its_wheel_s_hue() {
+    let master = tracks(DEFINITION.tool.tabs[0].rows);
+    assert!(
+        master.iter().all(|(_, track)| *track == Track::Plain),
+        "{master:?}"
+    );
+    let grading: Vec<(&str, Track)> = ["global", "shadows", "mid_tones", "highlights"]
+        .into_iter()
+        .flat_map(|wheel| {
+            let id = |row: &str| -> &'static str { format!("{wheel}_{row}").leak() };
+            [
+                (id("luminance"), Track::Luminance),
+                (id("hue"), Track::Hue),
+                (id("chroma"), Track::Chroma { hue: id("hue") }),
+            ]
+        })
+        .collect();
+    assert_eq!(tracks(DEFINITION.tool.tabs[1].rows), grading);
+}
+
 /// A slider darktable shows as a percentage: `set_digits(4)` then the "%" format,
 /// whose factor of 100 takes two of the digits.
 const fn percent(id: &'static str, hard: (f32, f32)) -> DarktableSlider {
