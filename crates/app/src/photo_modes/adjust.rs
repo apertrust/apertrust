@@ -472,6 +472,7 @@ fn grabs(marks: &[Mark], photo: Rect, at: Pos2) -> bool {
         .filter(|mark| mark.grabs)
         .any(|mark| match &mark.shape {
             Shape::Outline(corners) => inside(&place(corners), at),
+            Shape::Pointer | Shape::Point(_) => false,
             Shape::Line(ends) => {
                 let [a, b] = ends.map(screen);
                 let along = b - a;
@@ -523,6 +524,9 @@ pub fn paint(
                 .line([at(*from), at(*to)])
                 .circle(at(*from), LINE_END)
                 .circle(at(*to), LINE_END),
+            // A reading photo mode's cursor and pin, which the Viewer does not draw yet
+            // (`docs/tools/tone-equalizer.md`, Adjust on the photo).
+            Shape::Pointer | Shape::Point(_) => continue,
         };
         overlay.stroke(&drawn);
     }
@@ -578,21 +582,28 @@ fn bounds(corners: &[[f32; 2]]) -> Rect {
 
 /// Names `marks` to screen readers, each a node over where it is drawn inside `area`, the
 /// photo area shown, placed over `photo`, the whole photo: by its style, a crop area, a
-/// frame, a line or an outline, its value its label's words where it has them, else where
-/// it lies in percent of the photo, a line's from its start to its end, an outline's from
-/// its box's top left to its bottom right. A frame's node takes the focus, after the
-/// photo's, and the arrows ([`nudge`]). A mark wholly out of the part shown has none.
+/// frame, a fixed tone or range of tones, a line or an outline, its value its label's
+/// words where it has them, else where it lies in percent of the photo, a line's from its
+/// start to its end, an outline's from its box's top left to its bottom right. A frame's
+/// node takes the focus, after the photo's, and the arrows ([`nudge`]). A mark wholly out
+/// of the part shown has none, and so has one at the pointer, which screen readers follow.
 pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
     let words = apertrust_ui::translator(ui.ctx());
     let percent = |share: f32| words.format_number(f64::from((share * 100.0).round()), 0, false);
     for (i, mark) in marks.iter().enumerate() {
         let name = match (&mark.shape, mark.style) {
+            // At the live pointer, which screen readers follow already.
+            (Shape::Pointer, _) => continue,
             (_, Style::Crop) => "photo-mark-crop",
             (_, Style::Frame) => "photo-mark-frame",
+            (_, Style::Range) => "photo-mark-range",
+            (_, Style::Tone | Style::Pin) | (Shape::Point(_), Style::Normal) => "photo-mark-tone",
             (Shape::Line(_), Style::Normal) => "photo-mark-line",
             (Shape::Outline(_), Style::Normal) => "photo-mark-outline",
         };
         let [start, end] = match &mark.shape {
+            Shape::Pointer => continue,
+            Shape::Point(point) => [*point, *point],
             Shape::Line(ends) => *ends,
             Shape::Outline(corners) if corners.is_empty() => continue,
             Shape::Outline(corners) => {

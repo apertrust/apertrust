@@ -195,11 +195,11 @@ pub struct PlaceReading {
 /// One control on the photo: its shape, drawn as which kind of mark, whether a drag
 /// pressed on it takes hold of it, and the words in an outline's centre.
 pub struct Mark {
-    pub shape: Shape, // Line([[f32; 2]; 2]) or Outline(Vec<[f32; 2]>); planned, Point([f32; 2]) and Pointer
-    pub style: Style, // Normal; Crop, the area outside it shaded; Frame, a crop's, with handles; planned, Tone, Pin and Range
+    pub shape: Shape, // Line([[f32; 2]; 2]), Outline(Vec<[f32; 2]>), Point([f32; 2]), or Pointer, at the live pointer
+    pub style: Style, // Normal; Crop, the area outside it shaded; Frame, a crop's, with handles; Tone, Pin and Range
     pub grabs: bool,
     pub label: Option<MarkLabel>, // none where a client leaves it out
-    pub tones: Option<Tones>, // planned: Tones { before, after } in EV, which Tone and Pin draw
+    pub tones: Option<Tones>, // Tones { before, after } in EV, which Tone and Pin draw
 }
 
 /// Words a client draws in an outline's centre, one line each: a message id of the app's
@@ -210,7 +210,7 @@ pub struct MarkLabel {
 ```
 
 - **`On` and `Off`** for every kind; the Pick kind's moves, `Point`, `Area`, `Switch`, `Reset`, `Settings`, `Channel` and `Once`, as the table above has them; `Gesture` for the Adjust kind, and later the Mask kind.
-- **An Adjust photo mode that reads** (decision 139): `Pointer`, `Point` and `Area` are its places, kept by the session in the original image's coordinates as a picker's region, mapped through the live frame's geometries into its operation's input, both dropped as another photo opens and as the mode turns off or another turns on; its tool's readout is the session's own ask, measured there at its operation in the viewport, by the render that runs it where its key changed or, where a place moved with no edit, by one sample-only render after the turn's commands, however many moves the turn held; the readings go out in the fact as they arrive, a place's reading only while it was counted at that place and its operation is planned, none while its tool is off. `Gesture`'s `Scroll` writes from them, waiting for its place's reading where it is not current; the readouts of the tool's line that show them go out with them (`ModeReading::readouts`). Planned: its marks in the fact.
+- **An Adjust photo mode that reads** (decision 139): `Pointer`, `Point` and `Area` are its places, kept by the session in the original image's coordinates as a picker's region, mapped through the live frame's geometries into its operation's input, both dropped as another photo opens and as the mode turns off or another turns on; its tool's readout is the session's own ask, measured there at its operation in the viewport, by the render that runs it where its key changed or, where a place moved with no edit, by one sample-only render after the turn's commands, however many moves the turn held; the readings go out in the fact as they arrive, a place's reading only while it was counted at that place and its operation is planned, none while its tool is off. `Gesture`'s `Scroll` writes from them, waiting for its place's reading where it is not current; the readouts of the tool's line that show them go out with them (`ModeReading::readouts`), and its tool's marks at its places with the fact's marks.
 - **`Event::PhotoMode { through, on }`** is sent as a photo mode turns on or off, whatever turned it off, and as its marks or its reading change; a client follows it for what is on. `Event::Picker` carries a picker's readings alone ([pickers.md](pickers.md#events)).
 - **What ends one,** by kind: every kind `Off` and another `On`; a picker also as another photo opens or its tool changes by anything but its picks; an Adjust photo mode nothing else, kept across photos and with no photo open; a mask's, planned, as another photo opens or its layer is removed.
 - **Built:** the commands under these names, `On` and `Off` for an Adjust photo mode with its view in the viewport's plans, `NotPick`, `Gesture` with `NoGesture`, a reading mode's `Pointer`, `Point` and `Area`, and the fact with its marks and its `ModeReading`. The app follows the fact for every kind, draws an Adjust photo mode's marks and sends its gestures; it sends no `Pointer` yet.

@@ -50,8 +50,9 @@
 //! is declared with its cursor, and the session reads it at its places; its scroll's write
 //! is darktable's `scrolled` ([`ProcessingTool::gesture`]); its line under the bands shows
 //! the zone read at the place shown and the curve's correction there
-//! ([`ProcessingTool::readout`]), then its button; the rest of the app's part is to come
-//! with #1474 (`docs/tools/tone-equalizer.md`, Adjust on the photo).
+//! ([`ProcessingTool::readout`]), then its button; its marks on the photo are darktable's
+//! cursor at the pointer and the fixed place's pin or range (`on_photo`); the rest of the
+//! app's part is to come with #1474 (`docs/tools/tone-equalizer.md`, Adjust on the photo).
 
 use apertrust_color::tone_equalizer::{self, Curve};
 use apertrust_plugin::{ImageContext, PlaceStats, ReadoutValue, Value};
@@ -63,7 +64,7 @@ use crate::definition::{
     ProcessingDefinition, ReadoutDef, Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider,
     Surface, Tab, ToolCursor, ToolDefinition, Unit, ViewEnd, Widget,
 };
-use crate::photo_modes::{OperationGesture, Stage, StepSize};
+use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Stage, StepSize};
 use crate::pick::Readout;
 use crate::transfer::Transfer;
 use crate::values::{ControlValue, Controls};
@@ -578,11 +579,7 @@ impl ProcessingTool for ToneEqualizer {
             .filter(|mean| mean.is_finite());
         let value = match readout {
             ZONE => zone,
-            CHANGE => zone.and_then(|zone| {
-                let bands = BANDS.map(|band| value_of(values, band));
-                let curve = Curve::new(&bands, sigma(values))?;
-                Some(curve.ev(f64::from(zone)) as f32)
-            }),
+            CHANGE => zone.and_then(|zone| change(values, zone)),
             _ => return None,
         };
         Some(Readout {
@@ -594,6 +591,22 @@ impl ProcessingTool for ToneEqualizer {
             value,
             swatch: None,
         })
+    }
+
+    /// Adjust on the photo's marks (`on_photo::marks`): darktable's exposure cursor at
+    /// the pointer, a pin at a fixed point and a range over a fixed area.
+    fn marks(
+        &self,
+        mode: &str,
+        values: Option<&Controls>,
+        _under_way: Option<&OperationGesture>,
+        read: &[PlaceRead],
+        _image: &ImageContext,
+    ) -> Vec<Mark> {
+        if mode != ADJUST_ON_THE_PHOTO {
+            return Vec::new();
+        }
+        on_photo::marks(values, read)
     }
 
     /// Fit zones (decisions 107 and 137): darktable's two wands on the zones' histogram's
@@ -655,6 +668,14 @@ fn notch(size: StepSize) -> f32 {
     }
 }
 
+/// The correction in EV the curve through the bands makes at the zone `zone`, darktable's
+/// `pixel_correction` as its cursor shows it; none where no curve fits them.
+fn change(values: &Controls, zone: f32) -> Option<f32> {
+    let bands = BANDS.map(|band| value_of(values, band));
+    let curve = Curve::new(&bands, sigma(values))?;
+    Some(curve.ev(f64::from(zone)) as f32)
+}
+
 /// The curve's σ while the controls hold `values`, as the binding sets it.
 fn sigma(values: &Controls) -> f32 {
     smoothing(value_of(values, CURVE_SMOOTHING))
@@ -669,6 +690,7 @@ fn value_of(values: &Controls, control: &str) -> f32 {
 }
 
 mod fit;
+mod on_photo;
 
 #[cfg(test)]
 mod tests;

@@ -36,7 +36,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
 use apertrust_plugin::{Geometry, ImageContext, PhotoModeView, PlaceStats};
-use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stage};
+use apertrust_tools::photo_modes::{
+    At, Keys, Mark, OperationGesture, PlaceRead, Placed, Shape, Stage,
+};
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::history::Target;
@@ -435,9 +437,15 @@ impl Engine {
     }
 
     /// The Adjust photo mode on's marks, its tool's controls on the photo
-    /// (`ProcessingTool::marks`), mapped forward to the photo as the viewport shows it, a
-    /// point that is not a number leaving its mark out; none while no photo is live.
-    fn adjust_marks(&self, id: &str, adjust: &AdjustDef) -> Vec<Mark> {
+    /// (`ProcessingTool::marks`), given a reading mode's places as `reading` has them
+    /// ([`Around::read`]), mapped forward to the photo as the viewport shows it, a point
+    /// that is not a number leaving its mark out; none while no photo is live.
+    fn adjust_marks(
+        &self,
+        id: &str,
+        adjust: &AdjustDef,
+        reading: Option<&ModeReading>,
+    ) -> Vec<Mark> {
         let (Some(open), true) = (&self.open, self.live()) else {
             return Vec::new();
         };
@@ -448,7 +456,14 @@ impl Engine {
         let values = (open.edit.is_on(tool)).then(|| open.edit.every(tool, &open.image));
         let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
         let image = values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
-        let marks = tool.marks(adjust.id, values.as_ref(), under_way.as_ref(), &image);
+        let read = reading.map_or_else(Vec::new, |reading| around.read(reading));
+        let marks = tool.marks(
+            adjust.id,
+            values.as_ref(),
+            under_way.as_ref(),
+            &read,
+            &image,
+        );
         let finite = |point: &[f32; 2]| point.iter().all(|v| v.is_finite());
         (marks.into_iter())
             .map(|mark| Mark {
@@ -457,12 +472,16 @@ impl Engine {
                     Shape::Outline(corners) => {
                         Shape::Outline(corners.into_iter().map(|c| around.forward(c)).collect())
                     }
+                    Shape::Pointer => Shape::Pointer,
+                    Shape::Point(point) => Shape::Point(around.forward(point)),
                 },
                 ..mark
             })
             .filter(|mark| match &mark.shape {
                 Shape::Line(ends) => ends.iter().all(finite),
                 Shape::Outline(corners) => corners.iter().all(finite),
+                Shape::Pointer => true,
+                Shape::Point(point) => finite(point),
             })
             .collect()
     }
@@ -546,14 +565,15 @@ impl Engine {
             });
         }
         let (tool, adjust) = self.photo_modes.adjust?;
+        let reading = (adjust.reads).map(|readout| self.mode_reading(tool, adjust, readout));
         Some(PhotoModeOn {
             mode: PhotoModeRef::Tool {
                 tool,
                 mode: adjust.id,
             },
             kind: PhotoModeKind::Adjust,
-            marks: self.adjust_marks(tool, adjust),
-            reading: (adjust.reads).map(|readout| self.mode_reading(tool, adjust, readout)),
+            marks: self.adjust_marks(tool, adjust, reading.as_ref()),
+            reading,
         })
     }
 
@@ -643,6 +663,28 @@ impl Around {
     /// input: as many of its pixels as of the photo's at full resolution.
     fn border(&self, border: [f32; 2]) -> [f32; 2] {
         share(pixels(border, self.extent), self.stage.input)
+    }
+
+    /// A reading mode's places as its tool's marks read them (decision 139), the fixed one
+    /// first, then the pointer's, whose mark is drawn over it: each in the operation's
+    /// output, back through every map after it from the photo, an area by its corners
+    /// clockwise from the top left, with what was read there.
+    fn read(&self, reading: &ModeReading) -> Vec<PlaceRead> {
+        let output = |point: [f32; 2]| self.at(point).output;
+        let fixed = reading.fixed.map(|place| PlaceRead {
+            place: match place.region {
+                Region::Point(point) => Placed::Point(output(point)),
+                Region::Area([left, top, right, bottom]) => Placed::Area(
+                    [[left, top], [right, top], [right, bottom], [left, bottom]].map(output),
+                ),
+            },
+            stats: place.stats,
+        });
+        let pointer = (reading.pointer).map(|place| PlaceRead {
+            place: Placed::Pointer,
+            stats: place.stats,
+        });
+        fixed.into_iter().chain(pointer).collect()
     }
 
     /// A point 0 to 1 across the operation's output on the photo: forward through every

@@ -1175,6 +1175,10 @@ tool-tone_equalizer-readout-change-ev = Zmiana { $value } EV
 tool-tone_equalizer-readout-change-ev-promise = O ile pasma podnoszą lub obniżają tony w tej strefie.
 tool-tone_equalizer-readout-change-none = Zmiana –
 tool-tone_equalizer-readout-change-none-promise = Włącz „Dostosuj na zdjęciu” i wskaż zdjęcie, aby odczytać, o ile pasma zmieniają jego tony.
+tool-tone_equalizer-mark-zone = { NUMBER($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
+tool-tone_equalizer-mark-none = –
+tool-tone_equalizer-mark-range = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } do { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
+tool-tone_equalizer-mark-range-spoken = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } do { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV, średnio { NUMBER($average, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 
 ## Balans kolorów (docs/tools/colour-balance.md): terminy z polskiego tłumaczenia
 ## darktable.

@@ -33,7 +33,7 @@ use crate::definition::{
     Separator, SettingRow, ShortcutDef, Slider, Space, Tab, ToolDefinition, Typed, Unit, View,
     slider_step,
 };
-use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
+use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
 use crate::{
@@ -385,6 +385,7 @@ impl ProcessingTool for Sample {
         mode: &str,
         _: Option<&Controls>,
         under_way: Option<&OperationGesture>,
+        _: &[PlaceRead],
         _: &ImageContext,
     ) -> Vec<Mark> {
         match (mode, under_way) {
@@ -393,6 +394,7 @@ impl ProcessingTool for Sample {
                 style: Style::Normal,
                 grabs: false,
                 label: None,
+                tones: None,
             }],
             _ => Vec::new(),
         }

@@ -1243,6 +1243,14 @@ tool-tone_equalizer-readout-change-ev = Change { $value } EV
 tool-tone_equalizer-readout-change-ev-promise = How far the bands raise or lower the tones in that zone.
 tool-tone_equalizer-readout-change-none = Change –
 tool-tone_equalizer-readout-change-none-promise = With Adjust on the photo on, point at the photo to read how far the bands change its tones.
+# Adjust on the photo's words on the photo, beside its cursor and a fixed tone: the zone read there.
+tool-tone_equalizer-mark-zone = { NUMBER($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
+# The same with nothing read there, darktable's "? EV".
+tool-tone_equalizer-mark-none = –
+# A fixed area's words: its darkest to its brightest zone.
+tool-tone_equalizer-mark-range = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } to { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
+# What screen readers hear of a fixed area, its average zone too.
+tool-tone_equalizer-mark-range-spoken = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } to { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV, average { NUMBER($average, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 
 ## Colour balance (docs/tools/colour-balance.md): darktable's color balance rgb as a page of
 ## Apertrust's own, its labels and tooltips in British English. A full name says which group a

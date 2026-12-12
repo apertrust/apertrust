@@ -110,6 +110,7 @@ fn crop_s_uncropped_view_plans_the_photo_uncropped() {
                 style: Style::Frame,
                 grabs: true,
                 label: Some(label),
+                tones: None,
             },
         ],
     ) = marks.as_deref()

@@ -749,6 +749,11 @@ fn every_message_formats_without_errors() {
             args.set("d", 7071);
             args.set("n", 5000);
             args.set("ratio", 1.41);
+            // A reading photo mode's marks: a place's zone, an area's darkest to brightest.
+            args.set("zone", -6.3);
+            args.set("darkest", -1.8);
+            args.set("average", -1.1);
+            args.set("brightest", -0.4);
             let mut errors = Vec::new();
             bundle.format_pattern(pattern, Some(&args), &mut errors);
             assert!(errors.is_empty(), "{} {id}: {errors:?}", locale.id());

@@ -75,7 +75,7 @@ pub use definition::{
     Track, Typed, Unit, View, ViewEnd, Widget, Word, check_menus, check_section, check_toolbar,
     slider_step,
 };
-use photo_modes::{OperationGesture, Stage};
+use photo_modes::{OperationGesture, PlaceRead, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
 pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 
@@ -631,17 +631,21 @@ pub trait ProcessingTool: Send + Sync {
     /// The tool's controls on the photo while its Adjust photo mode `mode` is on (decision
     /// 124), in its operation's output, 0 to 1 across it, which the session maps forward
     /// to the photo as the viewport shows it and sends with the photo mode: Rotate and
-    /// perspective's crop area, the line Straighten draws, and Crop's frame with its words.
+    /// perspective's crop area, the line Straighten draws, Crop's frame with its words, and
+    /// the Tone equalizer's tones.
     /// `values` are every control, the edit's over the defaults, `None` while the tool is
     /// off, whose controls are then on the photo only as a gesture under way draws them, or
     /// as the tool's off state, Crop's the whole photo's frame with its words; `under_way`
-    /// is the drag still held, its points as [`Self::gesture`] reads them; `image` as there.
-    /// Pure, as [`Self::bind`] is. None, as provided.
+    /// is the drag still held, its points as [`Self::gesture`] reads them; `read`, a
+    /// reading mode's places with what was read at each (decision 139), the fixed one,
+    /// then the pointer's while it is over the photo, none for any other mode; `image` as
+    /// there. Pure, as [`Self::bind`] is. None, as provided.
     fn marks(
         &self,
         _mode: &str,
         _values: Option<&Controls>,
         _under_way: Option<&OperationGesture>,
+        _read: &[PlaceRead],
         _image: &ImageContext,
     ) -> Vec<photo_modes::Mark> {
         Vec::new()

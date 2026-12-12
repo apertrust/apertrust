@@ -1176,6 +1176,10 @@ tool-tone_equalizer-readout-change-ev = Зміна { $value } EV
 tool-tone_equalizer-readout-change-ev-promise = Наскільки смуги підіймають чи опускають тони в цій зоні.
 tool-tone_equalizer-readout-change-none = Зміна –
 tool-tone_equalizer-readout-change-none-promise = Увімкніть «Коригувати на знімку» й наведіть на знімок, щоб прочитати, наскільки смуги змінюють його тони.
+tool-tone_equalizer-mark-zone = { NUMBER($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
+tool-tone_equalizer-mark-none = –
+tool-tone_equalizer-mark-range = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } до { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
+tool-tone_equalizer-mark-range-spoken = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } до { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV, у середньому { NUMBER($average, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 
 ## Колірний баланс (docs/tools/colour-balance.md): терміни з українського перекладу
 ## darktable.

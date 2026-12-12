@@ -50,7 +50,7 @@ use crate::definition::{
     PresetRow, ProcessingDefinition, Rewrite, Row, Separator, SettingRow, ShortcutDef, Slider,
     Surface, Tab, ToolCursor, ToolDefinition, Track, Unit,
 };
-use crate::photo_modes::{FrameGrab, Mark, OperationGesture, Stage};
+use crate::photo_modes::{FrameGrab, Mark, OperationGesture, PlaceRead, Stage};
 use crate::processing::orientation;
 use crate::{
     Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Range, Setting,
@@ -813,6 +813,7 @@ impl ProcessingTool for Crop {
         mode: &str,
         values: Option<&Controls>,
         _under_way: Option<&OperationGesture>,
+        _read: &[PlaceRead],
         image: &ImageContext,
     ) -> Vec<Mark> {
         if mode != MODE {

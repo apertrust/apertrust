@@ -270,6 +270,7 @@ fn marks_ride_in_the_fact_as_they_change() {
         style: photo_modes::Style::Normal,
         grabs: false,
         label: None,
+        tones: None,
     };
     let events = driven.run([drag(0.25, 0.5, false, false)]);
     assert_eq!(marks(&events), [vec![line(0.25, 0.5)]]);
@@ -477,6 +478,7 @@ fn the_crop_area_follows_the_pointer_on_the_screen() {
                         style: Style::Crop,
                         grabs: true,
                         label: None,
+                        tones: None,
                     },
                 ] => corners.clone(),
                 other => panic!("{other:?}"),

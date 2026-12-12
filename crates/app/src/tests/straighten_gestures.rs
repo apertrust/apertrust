@@ -459,6 +459,7 @@ fn crop([left, top, right, bottom]: [f32; 4]) -> Mark {
         style: Style::Crop,
         grabs: true,
         label: None,
+        tones: None,
     }
 }
 
@@ -519,6 +520,7 @@ fn the_pointer_over_a_frame_is_what_a_press_grabs() {
         style: Style::Frame,
         grabs: true,
         label: None,
+        tones: None,
     };
     told_marks(&mut harness, adjust, vec![frame]);
     let at = |x: f32, y: f32| photo.min + egui::vec2(x * photo.width(), y * photo.height());
@@ -576,6 +578,7 @@ fn a_secondary_drag_from_a_corner_holds_no_handle() {
         style: Style::Frame,
         grabs: true,
         label: None,
+        tones: None,
     };
     for (button, held) in [
         (
@@ -631,6 +634,7 @@ fn screen_readers_name_the_crop_area_and_the_line_where_they_lie() {
         style: Style::Normal,
         grabs: false,
         label: None,
+        tones: None,
     };
     let marks = vec![crop([0.25, 0.2, 0.75, 0.8]), line];
     told_marks(

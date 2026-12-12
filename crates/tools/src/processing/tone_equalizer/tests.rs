@@ -624,4 +624,5 @@ fn zone_and_change_are_a_dash_with_no_reading() {
     assert_eq!(DEFINITION.value_readouts().count(), 0);
 }
 
+mod on_photo;
 mod scroll;

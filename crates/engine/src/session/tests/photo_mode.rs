@@ -142,6 +142,7 @@ fn straighten_on_gives_the_uncropped_extent_and_frame_and_off_the_cropped_ones()
                 style: Style::Crop,
                 grabs: false,
                 label: None,
+                tones: None,
             },
         ],
     ) = crop.as_deref()
