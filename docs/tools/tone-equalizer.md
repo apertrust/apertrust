@@ -13,7 +13,7 @@ It drives one operation, `toneequal` ([../ports/toneequal.md](../ports/toneequal
 - Its rows are tests in `crates/tools/tests/tone_equalizer.rs`; [Results](#results) gives what they measured.
 - The operation ports every luminance estimator and three of darktable's five filters: no filter, EIGF and averaged EIGF. The guided filter and the averaged guided filter are listed and drawn disabled until their follow-up (the spec's Planned).
 - The [design choices](#design-choices) are settled.
-- Its page is built but for the on-photo editing (decision 137): [The page](#the-page), in six steps, the first five built.
+- Its page is built but for Adjust on the photo (decisions 137 and 139): [The page](#the-page), in six steps, the first five built; the sixth is [Adjust on the photo](#adjust-on-the-photo), planned.
 - Measures and test images are in [README.md](README.md).
 
 **Switched** (decision 32; [README.md](README.md), rule 4). The tone equalizer is off on a new photo, as darktable's tone equalizer is, and renders nothing. Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. Its defaults are darktable's, the operation's own, so its controls and binding are as they were: on at its defaults, the operation runs at its own defaults, darktable's new instance.
@@ -29,7 +29,8 @@ The tone equalizer's page is the wireframe's board for the Tone equalizer, two t
 **Tones,** top to bottom:
 
 1. **The nine bands,** −8 EV to +0 EV, with nothing above them, as sliders by default, or as the graph ([The bands' graph](#the-bands-graph)), with the zones' histogram and its warnings behind them. The Show as switch at the tab strip's end chooses the view, kept in the settings (`docs/gui.md`, Show as); Tones is its first user (`ProcessingDefinition::show_as`).
-2. **Curve smoothing,** under the bands in both views.
+2. **The line of Adjust on the photo,** under the bands or the graph in both views (planned, decision 139): Zone and Change at fixed places, then the photo mode's button ([Adjust on the photo](#adjust-on-the-photo)).
+3. **Curve smoothing,** under the bands in both views.
 
 **Zones,** top to bottom:
 
@@ -59,7 +60,7 @@ The definition holds it as two `Row::When`s over Preserve details, one for the F
 
 **The tool's ⋯** holds Show as Sliders, a checked item while Tones shows its sliders, the action `show_as_sliders` (`tool-tone_equalizer-show_as_sliders`).
 
-**Scrolling on the photo,** step 6, raises or lowers the tone under the pointer in both views, and the pointer reads out its zone: darktable's on-photo editing with the module focused, an Adjust photo mode here (decision 124).
+**Adjust on the photo,** step 6, the tool's one photo mode, reads the zone under the pointer and raises or lowers the tones there with the scroll, darktable's on-photo editing with the module focused ([Adjust on the photo](#adjust-on-the-photo); decisions 124 and 139).
 
 **Words,** British English the source, American English, Ukrainian and Polish (`tool-tone_equalizer-…` in the four `tools.ftl`). A tooltip gives darktable's own word after the effect, but for Curve smoothing's, darktable's own:
 
@@ -84,7 +85,35 @@ The en-US file overrides one message, Zone steps' ("posterize", "quantization").
 3. **Built:** the zones' histogram: the `mask_histogram` readout, on the Tones graph and on the Zones strip with the warnings.
 4. **Built:** Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
 5. **Built:** Show zones, the `View` end item and the Viewer's view of the zones.
-6. Scrolling on the photo and the pointer's zone, with Adjust photo modes ([Gaps](#gaps), 1).
+6. Adjust on the photo, planned, in the commits [below](#adjust-on-the-photo) ([Gaps](#gaps), 1).
+
+## Adjust on the photo
+
+Planned with #1474 (decision 139): the tool's one photo mode, `adjust_on_the_photo`, an Adjust photo mode that reads (decision 124), darktable's cursor readout and scroll with the module focused (`toneequal.c`, `mouse_moved`, `scrolled`, `gui_post_expose`). Its design is the wireframe's Tone equalizer board, frames 1, 2 and 7 to 9.
+
+- **The line** under the bands or the graph, before Curve smoothing, in both views: the readouts Zone and Change at fixed places, each a `ReadoutDef` of the photo mode's reading (`ReadoutDef::mode`), then the mode's button, an `End::Mode` with its own icon, the cursor in small. Zone is the place's mean zone, Change the curve's correction there in EV (`tone_equalizer::Curve`); a dash with neither.
+- **The declaration:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click, Area], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`, and its cursor in the well, in Geometry until its group is settled ([cursors.md](../cursors.md#open-questions)).
+- **What it reads:** the operation's readout `mask_at`, the zones as the bands see them, after Zone shift, Zone spread and the smoothing, at two places: the pointer's while it is over the photo (`PhotoModeCommand::Pointer`), and one a click fixes as a point or a drag as an area (`Point`, `Area`), kept by the session through the geometry as a picker's region and dropped as another photo opens. A point is darktable's 3 × 3 read of the mask; an area its least, mean and greatest zones ([engine.md](../engine.md#readouts-at-places)). The readings ride in the `PhotoMode` fact. While the tool is off nothing is read, darktable's "? EV".
+- **On the graph,** the place shown, the pointer's while it is over the photo, else the fixed one's: a dashed line at its zone and a ring on the curve there, the band within 0.45 EV highlighted, darktable's; for an area its darkest to brightest shaded, its average the line.
+- **A scroll** over the photo raises or lowers the tones under the pointer, `PhotoGesture::Scroll`, 0.25 EV a notch, Shift 1 EV: darktable's `set_new_params_interactive`, a bump at the zone's place spread by the Gaussian of σ²/2, then the fit and its bounds, the same rule as the graph's drag, in `apertrust_color::tone_equalizer`. A fit darktable refuses writes nothing, with darktable's message as the echo. A run of scrolls is one history step, the photo mode its target. Ctrl+scroll still zooms, A held still pans. While the tool is off the first scroll turns it on, writing no band, as darktable's does.
+- **↑ ↓** on the fixed place, while its mark has the focus: what a scroll does, at its zone, an area's mean, Shift 1 EV and the sliders' fine key 0.1 EV.
+- **On the photo,** darktable's exposure cursor at the pointer, the system pointer hidden (`Style::Tone`); a fixed point's ring and label (`Style::Pin`); a fixed area, the pickers' dashed box with its darkest, average and brightest zones (`Style::Range`); drawn by the overlay from the tool's marks ([gui.md](../gui.md#on-photo-overlays)).
+- **It ends** with Esc or another cursor, and stays on across photos, as every Adjust photo mode does.
+
+**The commits,** one pull request, each building and tested on its own:
+
+1. **Readouts at places in the interface and the pipeline:** `ReadoutDecl { id, places }`, `Resource::ReadoutPlaces`, `ReadoutValue::Places` and `PlaceStats` in `apertrust-plugin`, every manifest's readouts as `ReadoutDecl`; the pipeline writing the places' block and keying the readout by it (`crates/engine/src/pipeline/readouts.rs`). Tests: the key moving with a place and not with a band; a readout of no places unchanged.
+2. **`mask_at` in `toneequal`:** the entry point in `toneequal.slang`, its WGSL, its `ReadoutPass` and its decode. Tests: a point against darktable's 3 × 3 read of a CPU mask and an area's least, mean and greatest against a CPU count, with no filter, EIGF and averaged EIGF, at the edges and off the image, on every adapter.
+3. **The declaration:** `AdjustDef::reads` and `scroll`, the check's rules, the tool's `adjust_on_the_photo` (`crates/tools`). Tests: the check refusing a mode that reads a readout of no places, of another operation, or with secondary gestures.
+4. **Places and readings in the session:** `Pointer`, `Point` and `Area` for a reading mode, the places kept, the session's own ask, one sample-only render a turn, `ModeReading` in the fact (`session/photo_mode.rs`, `session/readouts.rs`). Tests: a reading after a move with no render of the frame, places kept through a rotation, the fixed place dropped with the photo, none while the tool is off.
+5. **The scroll's rule:** `set_new_params_interactive` in `apertrust_color::tone_equalizer`, `OperationGesture::Scroll`, `StepSize`, and the tool's `gesture`. Tests: the bands against darktable's for a table of zones, steps and smoothings; a refused fit writing nothing.
+6. **The graph's drag through the same rule:** the `Equalizer` taking it as its step from the app (`crates/ui`, `crates/app/src/tool_panel/curves.rs`). Tests: the graph's drag tests unchanged.
+7. **The scroll in the session:** `PhotoGesture::Scroll`, its waiting for its place's reading, turning the tool on while off, its change's target the photo mode (`session/photo_mode.rs`, `session/history.rs`). Tests: a run of scrolls one step that Undo takes back whole, a scroll before its reading applied as it arrives, a moved place dropping it, the first scroll while off one `Enable` step.
+8. **The line's readouts:** `Row::Line`'s `readouts`, Colour calibration's one moved over; `ReadoutDef::mode`, `ProcessingTool::readout`'s reading, Zone and Change, `ModeReading::readouts`; the words in the four languages. Tests: Zone and Change for a reading and a dash for none; Colour calibration's line unchanged.
+9. **The marks:** `Shape::Pointer` and `Point`, `Style::Tone`, `Pin` and `Range`, `Mark::tones`, `PlaceRead` for `marks`, and the tool's marks. Tests: the tool's marks for a point, an area and no reading.
+10. **The overlay:** `Tone`, `Pin` and `Range` in `apertrust_ui::overlay`, in the gallery. Tests: snapshots over light, dark and busy photos, a tone above 0 EV hatched.
+11. **The app:** the button and the cursor, the pointer sent, a click and a drag fixing a place, a drag inside the area moving it, the scroll and ↑ ↓ routed to the mode, the marks drawn with the pointer hidden, the graph's reading. Tests: frame tests through the benches (decision 120): scroll going to the mode, Ctrl+scroll zooming, ↑ ↓ on the focused mark, Esc ending it.
+12. **The docs:** Gaps 1 and step 6 built here, [roadmap.md](../roadmap.md), decision 137's step 6.
 
 ## Controls
 
@@ -182,7 +211,7 @@ Q4 in detail: the parameters bound are the cases' bit for bit, curve smoothing's
 ## In the panel
 
 - **Tabs:** Tones and Zones, Tones shown at first; the tab shown is the app's for the run. Show zones, darktable's display of the exposure mask, shows under Zones alone.
-- **Tones** is the nine sliders, −8 EV at the top, each filled from 0, or the graph of the bands ([below](#the-bands-graph)), by the Show as switch at the tab strip's end, then Curve smoothing. The switch is a radio group of two icon buttons, Sliders and Graph, its view kept in the settings with the tool's name (`[edit.show_as_sliders]`); the tool's ⋯ holds the same choice as the checked item Show as Sliders. On Zones it is disabled, its tooltip "This tab has one view".
+- **Tones** is the nine sliders, −8 EV at the top, each filled from 0, or the graph of the bands ([below](#the-bands-graph)), by the Show as switch at the tab strip's end, then, planned, the line of Adjust on the photo, Zone, Change and its button ([Adjust on the photo](#adjust-on-the-photo)), then Curve smoothing. The switch is a radio group of two icon buttons, Sliders and Graph, its view kept in the settings with the tool's name (`[edit.show_as_sliders]`); the tool's ⋯ holds the same choice as the checked item Show as Sliders. On Zones it is disabled, its tooltip "This tab has one view".
 - **Zones** opens with Fit zones, a text button, and Show zones, an eye, on one line, Show zones disabled while the tool is off; then the zones' histogram, a strip with the warnings. Zone shift follows, then Zone spread, shown only with the Full options. Preserve details and Brightness from are dropdowns with every option, the two guided filters drawn disabled; Smoothing size and Follow edges follow Preserve details, and Smoothing passes and Zone steps follow Brightness from, all four hidden while Preserve details is Off, at once, as darktable hides them.
 - **Tracks** span darktable's soft ranges, and widen to show a value typed or scripted beyond one, as darktable's do, until the row is reset.
 - **Keyboard:** every slider row is a `SliderRow`, stepping by darktable's step, Shift ten steps and Ctrl a tenth, Option on the Mac, the value rounded to the decimals shown before it is sent.
@@ -221,7 +250,7 @@ Every change while the pointer moves sets the bands whose value, rounded to the 
 
 What darktable's page has or does that the panel does not yet:
 
-1. **The on-photo editing,** step 6: darktable offers with the module focused: the cursor's readout of the mask's exposure, and scrolling over the photo to raise or lower the tones under it, which writes a smooth bump into the bands (`docs/ports/toneequal.md`, Tool binding notes). Both need on-photo controls (decision 16), shown in Apertrust while an Adjust photo mode of the tool's is on, since it has no focused tool (decision 124, planned); the cursor's readout will be a readout with an argument (decision 19).
+1. **The on-photo editing,** step 6: darktable offers with the module focused the cursor's readout of the mask's exposure, and scrolling over the photo to raise or lower the tones under it, which writes a smooth bump into the bands (`docs/ports/toneequal.md`, Tool binding notes). Apertrust's is [Adjust on the photo](#adjust-on-the-photo), an Adjust photo mode that reads (decisions 124 and 139), planned.
 2. **The tool's tooltip,** darktable's "relight the scene as if the lighting was done directly on the scene": a definition implies no message for the tool's own tooltip. Nor does darktable's message when the curve's fit fails, "the interpolation is unstable, decrease the curve smoothing", which the f64 fit never meets over the smoothing range; were it to fail, the graph would draw the bands joined by straight lines in the warning colour, and the operation would refuse to prepare.
 
 ## Design choices

@@ -76,6 +76,7 @@ Readouts (decision 19), apart from the passes, are what an operation measures of
 - `prepare` returns, beside its passes, a `ReadoutPass` for each: one pass of its kernel binding what its passes bind and a counts buffer (`Resource::Readout`), writing nothing else, its uniforms only what it reads.
 - `Operation::readout(id, words)` decodes the counts on the CPU into plain data (`ReadoutValue`, a `Histogram` first).
 - The engine dispatches it in the viewport alone, only while a client asks and its key has changed, and reads it back as the scopes are read; no export, tile, fusion or derivative ever sees it. The tone equalizer's `mask_histogram` comes first ([engine.md](engine.md#readouts)).
+- **A readout that takes places** (decision 139, planned): the manifest lists it with the most places one pass reads (`ReadoutDecl { id, places }`, 0 for a whole-image readout); its pass also binds `Resource::ReadoutPlaces`, each place a box in the operation's input pixels the engine writes, a point the pixel it falls in, its bytes in the readout's key; its decode gives `ReadoutValue::Places`, each place's `PlaceStats { mean, min, max }` in its unit. A reading Adjust photo mode asks for it at its places; the tone equalizer's `mask_at`, the zone at the pointer and over a fixed area, comes first.
 
 ## Statistics of the raw
 
