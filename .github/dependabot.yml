@@ -5,15 +5,25 @@ updates:
     schedule:
       interval: weekly
     groups:
-      # egui's crates only build at one version, so they move together.
-      egui:
+      # egui's crates only build at one version, and egui-wgpu shares wgpu's
+      # device, so egui, wgpu and naga (the WGSL checker, kept at wgpu's own
+      # version) move together.
+      gpu-and-ui:
         patterns:
           - "egui*"
           - "eframe"
+          - "wgpu*"
+          - "naga"
       minor-and-patch:
         update-types:
           - minor
           - patch
+    ignore:
+      # A major wgpu changes its API and needs an egui-wgpu on it: done by hand.
+      - dependency-name: "wgpu*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "naga"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
