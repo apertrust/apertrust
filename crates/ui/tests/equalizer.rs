@@ -19,7 +19,8 @@
 //! and photographs of it under the pointer, in Standard and in Touch mode.
 
 use apertrust_ui::components::{
-    Equalizer, EqualizerAction, MaskHistogram, Settle, SliderAction, SliderRow, ZonesStrip,
+    Equalizer, EqualizerAction, EqualizerReading, MaskHistogram, Settle, SliderAction, SliderRow,
+    ZonesStrip,
 };
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Mode, Theme};
@@ -42,6 +43,8 @@ struct Graph {
     histogram: Option<(Vec<f32>, [f32; 2])>,
     /// Where a drag's bands settle after each step, as the tool's curve gives them.
     settle: Option<Box<Settle<'static>>>,
+    /// What the photo mode on reads at its place.
+    reading: Option<EqualizerReading>,
     actions: Vec<EqualizerAction>,
     /// An ↑ was still there for the app after the graph read its keys.
     shortcut: bool,
@@ -73,6 +76,7 @@ fn graph_in(
         smoothing: std::f32::consts::SQRT_2,
         histogram: None,
         settle: None,
+        reading: None,
         actions: Vec::new(),
         shortcut: false,
     };
@@ -98,6 +102,7 @@ fn graph_in(
                     });
                 let mut equalizer = Equalizer::new(NAME, &graph.bands, &BANDS)
                     .smoothing(graph.smoothing)
+                    .reading(graph.reading)
                     .histogram(histogram);
                 if let Some(settle) = &graph.settle {
                     equalizer = equalizer.settle(settle.as_ref());
@@ -810,4 +815,112 @@ fn a_node_is_the_accent_only_while_dragged() {
     harness.step();
     harness.run();
     assert!(lit(&harness).is_empty(), "once the drag ends");
+}
+
+/// What the graph painted of a reading: the accent's dashes inside the graph, the filled
+/// rectangles the accent shades, and the rings on the curve.
+struct Marked {
+    /// The x of every dash of the accent's line.
+    dashes: Vec<f32>,
+    /// The x range of each accent shade, the band's tint and an area's.
+    shades: Vec<(f32, f32)>,
+    /// The ring's centre, a circle of the accent's stroke.
+    rings: Vec<Pos2>,
+}
+
+fn marked(harness: &Harness<'_, Graph>) -> Marked {
+    let theme = Theme::builtin(Builtin::Dark);
+    let accent = theme.colors.accent;
+    let subtle = theme.colors.accent_subtle;
+    let shade = accent.gamma_multiply(0.25);
+    let mut marked = Marked {
+        dashes: Vec::new(),
+        shades: Vec::new(),
+        rings: Vec::new(),
+    };
+    let mut visit = |shape: &Shape| match shape {
+        Shape::LineSegment { points, stroke } if stroke.color == accent => {
+            marked.dashes.push(points[0].x);
+        }
+        Shape::Rect(rect) if rect.fill == subtle || rect.fill == shade => {
+            marked.shades.push((rect.rect.left(), rect.rect.right()));
+        }
+        Shape::Circle(circle) if circle.stroke.color == accent => {
+            marked.rings.push(circle.center);
+        }
+        _ => {}
+    };
+    for clipped in &harness.output().shapes {
+        match &clipped.shape {
+            Shape::Vec(shapes) => shapes.iter().for_each(&mut visit),
+            shape => visit(shape),
+        }
+    }
+    marked
+}
+
+/// A reading's zone is a dashed line at it, its ring on the curve and the bands within
+/// 0.45 EV tinted, drawn only while the photo mode reads there; the ring leaves where the
+/// pointer is on the graph, its own taking over.
+#[test]
+fn the_reading_s_zone_is_a_dashed_line_a_ring_and_a_tinted_band() {
+    let none = graph([0.0; 9]);
+    let nothing = marked(&none);
+    assert!(nothing.dashes.is_empty() && nothing.shades.is_empty() && nothing.rings.is_empty());
+
+    let mut harness = graph_with([0.0; 9], |graph| {
+        graph.reading = Some(EqualizerReading {
+            zone: -3.5,
+            span: None,
+        });
+    });
+    let plot = plot(&harness);
+    let on = |exposure: f32| at(plot, exposure, 0.0).x;
+    let marked_at = marked(&harness);
+    assert!(!marked_at.dashes.is_empty());
+    assert!(marked_at.dashes.iter().all(|x| (x - on(-3.5)).abs() < 8.0));
+    let [(left, right)] = marked_at.shades[..] else {
+        panic!("one tinted band, got {:?}", marked_at.shades);
+    };
+    assert!((left - on(-3.95)).abs() < 8.0 && (right - on(-3.05)).abs() < 8.0);
+    let [ring] = marked_at.rings[..] else {
+        panic!("one ring, got {:?}", marked_at.rings);
+    };
+    assert!((ring.x - on(-3.5)).abs() < 8.0);
+
+    harness.hover_at(at(plot, -6.0, 0.0));
+    harness.run();
+    let hovered = marked(&harness);
+    assert!(!hovered.dashes.is_empty(), "the line stays");
+    assert!(
+        hovered.rings.is_empty(),
+        "the pointer's own ring takes over"
+    );
+}
+
+/// An area's darkest to brightest zones are shaded as well as its mean's band, and a zone
+/// off the graph draws no line or ring.
+#[test]
+fn an_area_s_span_is_shaded_and_a_zone_off_the_graph_draws_no_line() {
+    let harness = graph_with([0.0; 9], |graph| {
+        graph.reading = Some(EqualizerReading {
+            zone: -3.0,
+            span: Some([-5.0, -1.0]),
+        });
+    });
+    let plot = plot(&harness);
+    let on = |exposure: f32| at(plot, exposure, 0.0).x;
+    let shades = marked(&harness).shades;
+    assert_eq!(shades.len(), 2, "the band and the span");
+    let (left, right) = shades[1];
+    assert!((left - on(-5.0)).abs() < 8.0 && (right - on(-1.0)).abs() < 8.0);
+
+    let off = graph_with([0.0; 9], |graph| {
+        graph.reading = Some(EqualizerReading {
+            zone: -12.0,
+            span: None,
+        });
+    });
+    let off = marked(&off);
+    assert!(off.dashes.is_empty() && off.rings.is_empty());
 }

@@ -40,6 +40,10 @@
 //!   pointer leaving the graph ends the drag, as the release does. Under the pointer a ring
 //!   on the curve, of radius σ/√2, shows how far a drag reaches, and the node in reach of
 //!   it is drawn larger. A double-click resets every band, as the tooltip says.
+//! - **Reading:** where a photo mode reads the photo (decision 139), the caller hands over
+//!   the zone it read ([`Equalizer::reading`]): a dashed line at it, the bands within
+//!   0.45 EV of it tinted and, while the pointer is not on the graph, a ring of the same
+//!   radius on the curve; for an area its darkest to brightest zones shaded.
 //! - **Keys:** Tab focuses the graph. Page Up and Page Down choose the previous and the
 //!   next node, Home and End the first and the last; the arrow keys move the chosen one by
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
@@ -80,6 +84,11 @@ const RING_WIDTH: f32 = 1.5;
 /// How close in x to a node the pointer must be to reach it: darktable's 0.45 of the
 /// nodes' spacing.
 const NEAR: f32 = 0.45;
+/// The dashed line at a reading's zone: its dashes and the gaps between them.
+const READING_DASH: f32 = 4.0;
+const READING_GAP: f32 = 3.0;
+/// How strongly an area's darkest to brightest zones are shaded.
+const SPAN_SHADE: f32 = 0.25;
 /// The tallest bin's height, as a share of the graph's: darktable's 0.96.
 const HISTOGRAM_TOP: f32 = 0.96;
 /// Where darktable warns that the mask overflows the bands: its 95th percentile above
@@ -116,6 +125,17 @@ impl MaskHistogram<'_> {
     }
 }
 
+/// What a reading Adjust photo mode reads at the place it shows, which the graph marks: a
+/// zone, and for an area the zones of its darkest and brightest pixels, all in EV.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EqualizerReading {
+    /// The zone at the place, its mean: a dashed line at it, a ring on the curve and the
+    /// bands within 0.45 EV of it highlighted, as darktable's cursor shows the exposure.
+    pub zone: f32,
+    /// An area's darkest and brightest zones, shaded; none for a point.
+    pub span: Option<[f32; 2]>,
+}
+
 /// What the user did to the graph this frame.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EqualizerAction {
@@ -146,6 +166,7 @@ pub struct Equalizer<'a> {
     failed: bool,
     smoothing: f32,
     histogram: Option<MaskHistogram<'a>>,
+    reading: Option<EqualizerReading>,
 }
 
 impl<'a> Equalizer<'a> {
@@ -160,6 +181,7 @@ impl<'a> Equalizer<'a> {
             failed: false,
             smoothing: SMOOTHING,
             histogram: None,
+            reading: None,
         }
     }
 
@@ -219,6 +241,18 @@ impl<'a> Equalizer<'a> {
     /// draws none and no warning.
     pub fn histogram(mut self, histogram: Option<MaskHistogram<'a>>) -> Self {
         self.histogram = histogram;
+        self
+    }
+
+    /// What the photo mode on reads at its place, which the graph marks (decision 139):
+    /// none draws nothing. A zone outside the graph's exposures draws no line or ring.
+    pub fn reading(mut self, reading: Option<EqualizerReading>) -> Self {
+        self.reading = reading.filter(|reading| {
+            reading.zone.is_finite()
+                && reading
+                    .span
+                    .is_none_or(|span| span.iter().all(|v| v.is_finite()))
+        });
         self
     }
 
@@ -543,6 +577,9 @@ impl Graph for Tone<'_, '_> {
             draw_histogram(painter, plot, histogram, fade(t.colors.graph_histogram));
             paint_warnings(painter, t, plot.area, histogram, fade);
         }
+        if let Some(reading) = self.equalizer.reading {
+            self.shade_reading(painter, t, reading, fade);
+        }
     }
 
     /// How far a drag reaches: a ring on the curve under the pointer.
@@ -552,15 +589,33 @@ impl Graph for Tone<'_, '_> {
         t: &Theme,
         pointer: Option<Pos2>,
         curve: &dyn Fn(f32) -> f32,
-        _: &dyn Fn(Color32) -> Color32,
+        fade: &dyn Fn(Color32) -> Color32,
     ) {
+        let radius = self.equalizer.smoothing / std::f32::consts::SQRT_2 * self.plot.per_ev();
         if let Some(p) = pointer {
-            let radius = self.equalizer.smoothing / std::f32::consts::SQRT_2 * self.plot.per_ev();
             painter.circle_stroke(
                 pos2(p.x, self.plot.y_at(curve(p.x))),
                 radius,
                 Stroke::new(RING_WIDTH, t.colors.text),
             );
+        }
+        // The place the photo mode reads: a dashed line at its zone, and where the pointer
+        // is not on the graph its ring, as under the pointer, on the curve.
+        let area = self.plot.area;
+        if let Some(reading) = self.equalizer.reading {
+            let x = self.plot.x_at(reading.zone);
+            if area.x_range().contains(x) {
+                let stroke = Stroke::new(RING_WIDTH, fade(t.colors.accent));
+                painter.add(Shape::dashed_line(
+                    &[pos2(x, area.top()), pos2(x, area.bottom())],
+                    stroke,
+                    READING_DASH,
+                    READING_GAP,
+                ));
+                if pointer.is_none() {
+                    painter.circle_stroke(pos2(x, self.plot.y_at(curve(x))), radius, stroke);
+                }
+            }
         }
     }
 
@@ -579,6 +634,37 @@ impl Graph for Tone<'_, '_> {
 }
 
 impl Tone<'_, '_> {
+    /// What the photo mode reads, under the curve: the bands within 0.45 EV of its zone
+    /// tinted, the nodes' spacing being 1 EV, and an area's darkest to brightest zones
+    /// shaded.
+    fn shade_reading(
+        &self,
+        painter: &Painter,
+        t: &Theme,
+        reading: EqualizerReading,
+        fade: &dyn Fn(Color32) -> Color32,
+    ) {
+        let plot = &self.plot;
+        let shade = |from: f32, to: f32, colour: Color32| {
+            let x = |exposure: f32| {
+                plot.x_at(exposure)
+                    .clamp(plot.area.left(), plot.area.right())
+            };
+            let rect = Rect::from_x_y_ranges(x(from)..=x(to), plot.area.y_range());
+            if rect.width() > 0.0 {
+                painter.rect_filled(rect, 0.0, fade(colour));
+            }
+        };
+        shade(
+            reading.zone - NEAR,
+            reading.zone + NEAR,
+            t.colors.accent_subtle,
+        );
+        if let Some([low, high]) = reading.span {
+            shade(low, high, t.colors.accent.gamma_multiply(SPAN_SHADE));
+        }
+    }
+
     /// The labels, the tone bars at the start and under the graph, its ground, grid and
     /// frame, and its ground line at 0 EV.
     fn draw_axes(
