@@ -209,7 +209,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the three tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
   - [x] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.
-  - [ ] 4. The tracks: Luminance and Chroma painted, Chroma following its wheel's Hue.
+  - [x] 4. The tracks: Luminance and Chroma painted, Chroma following its wheel's Hue.
   - [ ] 5. The tonal ranges' graph.
   - [ ] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
   - [ ] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.

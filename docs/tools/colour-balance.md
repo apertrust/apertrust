@@ -14,7 +14,7 @@ It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../por
 - Its six pickers, on the four hues and the two fulcrums, are darktable's `color_picker_apply` ([The pickers](#the-pickers); decision 79's 79.10), and Fit white point is the white fulcrum's, declared one-shot ([Fit white point](#fit-white-point)).
 - Contrast and its pivot are this tool's, not Exposure's (decision 2): darktable's parameters, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22), Contrast pivot on the page. A mid-tones lift is this tool's Mid-tones luminance, `midtones_Y`; darktable's brilliance is Brightness here (decisions 134 and 138).
 - The first step is row B1, measured and reported without a bound (decision 22).
-- Its page (decision 138): [The page](#the-page), built in seven steps, the first three done ([Steps](#steps)).
+- Its page (decision 138): [The page](#the-page), built in seven steps, the first four done ([Steps](#steps)).
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
@@ -39,7 +39,7 @@ Colour balance's page is the wireframe's board for Colour balance, three tabs, M
 
 - **Wheels:** four wheels, two by two, **Global**, **Shadows**, **Mid-tones** and **Highlights**, in tone order; under them the selected wheel's name, underlined on the wheel, and its **Luminance**, **Hue** (with its picker) and **Chroma** rows ([The wheels](#the-wheels)).
 - **Sliders:** the four as plain groups in tone order, each Luminance, Hue and Chroma.
-- **Both views** edit the same values (decision 31), and both paint the tracks as darktable does: Luminance black to white, Chroma grey to its wheel's hue, following that wheel's Hue, and Hue the hue track, unfilled.
+- **Both views** edit the same values (decision 31), and both paint the tracks as darktable does: Luminance black to white, Chroma from white, no chroma, to its wheel's hue, following that wheel's Hue, and Hue the hue track, unfilled. Each ramp lies over the control's whole range, as darktable's stops do, so a track over a soft range shows its part of it ([In the panel](#in-the-panel)).
 
 **Zones,** top to bottom:
 
@@ -103,7 +103,7 @@ One pull request each, each reviewed before the next, each leaving the tool usab
 1. **Built:** decision 138 and this page.
 2. **Built:** the page: the three tabs, the rows moved, renamed, grouped and ordered as above, the Colour grading tab as sliders; the ids renamed ([Controls](#controls)), the tool's title Colour balance (decision 135) among them, the source, its tests and this page renamed after it in a move commit of their own; the words in the four languages; the frame and definition tests, every control in one place.
 3. **Built:** Fit white point: the one-shot picker, `Picker::once`, and its text button at the line's start.
-4. **The tracks:** Luminance and Chroma painted, Chroma following its wheel's Hue ([Gaps](#gaps), 4).
+4. **Built:** the tracks: Luminance and Chroma painted, Chroma following its wheel's Hue, `Track::Chroma`.
 5. **The tonal ranges' graph:** `Widget::TonalRanges` and the weights' formula in `apertrust-color` ([Gaps](#gaps), 1).
 6. **The colour wheels:** `Widget::ColourWheels`, and the Show as switch on Colour grading, `show_as`'s opening view with it, Colour grading opening in Wheels.
 7. **The Show eyes:** the three `View` end items and the operation's view of each range ([Gaps](#gaps), 2).
@@ -129,7 +129,7 @@ Each control has its page's tab, group, label and id (decisions 136 and 138), th
 | Master | By tone › Brightness | Shadows, Mid-tones, Highlights (`brightness_shadows`, `brightness_mid_tones`, `brightness_highlights`) | the same, perceptual brilliance grading, master | `brilliance_shadows`, `brilliance_midtones`, `brilliance_highlights` | −100 % to 100 % | the range | 1 % | 0 | plain |
 | Master | Hue shift and contrast | Hue shift (`hue_shift`) | Hue shift, master | `hue_angle` | −180° to 180° | the range | 1° | 0 | plain |
 | Master | Hue shift and contrast | Contrast (`contrast`) | Contrast, master | `contrast` | −100 % to 100 % | ±50 % | 0.5 % | 0 | plain |
-| Colour grading | Global | Luminance, Hue, Chroma (`global_luminance`, `global_hue`, `global_chroma`) | the same, global offset, 4 ways | `global_Y`, `global_H`, `global_C` | −100 % to 100 %; 0° to 360°; 0 % to 100 % | ±5 %; the range; 0 % to 1 % | 0.05 %; 1°; 0.01 % | 0 | luminance, black to white; hue, unfilled; chroma, grey to the wheel's hue (step 4; built as saturation, drawn plain) |
+| Colour grading | Global | Luminance, Hue, Chroma (`global_luminance`, `global_hue`, `global_chroma`) | the same, global offset, 4 ways | `global_Y`, `global_H`, `global_C` | −100 % to 100 %; 0° to 360°; 0 % to 100 % | ±5 %; the range; 0 % to 1 % | 0.05 %; 1°; 0.01 % | 0 | luminance, black to white; hue, unfilled; chroma, white to the wheel's hue, following its Hue (`Track::Chroma`) |
 | Colour grading | Shadows | Luminance, Hue, Chroma (`shadows_luminance`, `shadows_hue`, `shadows_chroma`) | the same, shadows lift, 4 ways | `shadows_Y`, `shadows_H`, `shadows_C` | as Global's | the range; the range; 0 % to 50 % | 1 %; 1°; 0.5 % | 0 | as Global's |
 | Colour grading | Mid-tones | Luminance, Hue, Chroma (`mid_tones_luminance`, `mid_tones_hue`, `mid_tones_chroma`) | the same, power, 4 ways | `midtones_Y`, `midtones_H`, `midtones_C` | as Global's | ±25 %; the range; 0 % to 10 % | 0.1 %; 1°; 0.1 % | 0 | as Global's |
 | Colour grading | Highlights | Luminance, Hue, Chroma (`highlights_luminance`, `highlights_hue`, `highlights_chroma`) | the same, highlights gain, 4 ways | `highlights_Y`, `highlights_H`, `highlights_C` | as Global's | ±50 %; the range; 0 % to 20 % | 0.5 %; 1°; 0.1 % | 0 | as Global's |
@@ -250,11 +250,11 @@ So darktable UCS leaves neutral and moderately saturated colours where they were
 
 ## In the panel
 
-As built ([The page](#the-page)'s step 3).
+As built ([The page](#the-page)'s step 4).
 
 - **Tabs:** Master, Colour grading and Zones, the first shown at first; the tab shown is the app's for the run. Nothing shows under every tab.
 - **Groups:** By tone and Hue shift and contrast are collapsible, closed at first, By tone with a dot while a row in it is set; Colour grading's four groups, Global, Shadows, Mid-tones and Highlights, and Zones' two, Tonal ranges and White and pivot, are plain groups, open.
-- **Hues** are drawn on the hue track and unfilled, as darktable draws them, each with its picker's quad, and so are White point and Contrast pivot ([The pickers](#the-pickers)): the pipette, filled while its picker is on. The luminance and chroma tracks are drawn plain until the tracks step (`docs/gui.md`, What the renderer still lacks).
+- **Hues** are drawn on the hue track and unfilled, as darktable draws them, each with its picker's quad, and so are White point and Contrast pivot ([The pickers](#the-pickers)): the pipette, filled while its picker is on. A wheel's Luminance and Chroma are painted as darktable paints them (`colorbalancergb.c:1363-1389` and `:2070-2079`), each ramp at darktable's 20 stops over the control's whole range and drawn over its soft range, blended between the stops as darktable's are: Luminance's greys, black at −100 % and white at 100 %, so Global's ±5 % shows middle greys; Chroma `paint_chroma_slider`'s colours on sRGB, always, where darktable uses the display profile and falls back to sRGB: the design system's colours are authored in sRGB and converted to the display with the rest of the panel; from white at 0 % to the wheel's hue at 100 %, its chroma held where a channel would go negative, so Global's 0 % to 1 % is nearly white. Chroma follows its Hue's value shown, a change pending included, so a drag of the Hue recolours it at once. The colours are drawn opaque, as the design system's other tracks, where darktable draws them at 40 % over its slider's background. Master's rows, By tone's among them, are plain, as darktable's are.
 - **Fit white point** opens Master, a text button at its line's start, never lit: a press reads the whole photo once and sets White point, one history step where it changes the edit ([Fit white point](#fit-white-point)).
 - **The Show eyes** are left out until their step: Shadows fall-off, Mid-tones centre and Highlights fall-off are plain sliders.
 - **Saturation formula** is a dropdown with both of darktable's options, both ported.
@@ -268,8 +268,7 @@ What darktable's page has that the panel does not draw yet. A row the definition
 1. **The luminance ranges' graph,** darktable's read-only graph of the three masks, first under Luminance ranges on the Masks tab. The design system's closed registry has no such widget. Planned, step 5: the Tonal ranges graph, `Widget::TonalRanges` ([The tonal ranges' graph](#the-tonal-ranges-graph)).
 2. **The mask display** quads on Shadows fall-off, Mid-tones centre and Highlights fall-off, which show a range's mask on the photo as a checkerboard. The mask preview is a view mode ([README.md](README.md), rule 10). Planned, step 7 (decisions 107 and 138): a `View` end item on each, Show shadows, Show mid-tones and Show highlights, one view across the edit, the checkerboard fixed from the theme ([The Show eyes](#the-show-eyes)).
 3. **Mask preview settings,** darktable's last section label with its two checkerboard colours and size: darktable's settings, left off the page (decision 138). The Show eyes draw a fixed checkerboard from the theme, and a colour kind of setting is planned for later (decision 107).
-4. **Tracks:** darktable paints a wheel's chroma track in that wheel's hue, which a track following another control's value would need; the luminance and chroma bands are drawn plain meanwhile. Planned, step 4.
-5. **Tooltips with no message:** darktable's tabs' ("global grading", "selective color grading", "isolate luminances"), and a tool tooltip mentioning the first step's shift, which [README.md](README.md) asks for: a definition implies no message for either, so this document says it (B1).
+4. **Tooltips with no message:** darktable's tabs' ("global grading", "selective color grading", "isolate luminances"), and a tool tooltip mentioning the first step's shift, which [README.md](README.md) asks for: a definition implies no message for either, so this document says it (B1).
 
 darktable changes no row's range by mode in this module, so the renderer's missing per-mode ranges (`docs/gui.md`, What the renderer still lacks) do not touch it.
 

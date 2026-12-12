@@ -87,6 +87,8 @@ pub enum DefinitionError {
     Range(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("{0}: its slider's soft range is not in order inside its range")]
     SoftRange(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("{0}: its chroma track follows no hue of the tool's in degrees")]
+    TrackHue(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
         "{0}: its options are missing, repeated or not snake_case, or its default is none of them"
     )]

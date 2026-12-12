@@ -965,7 +965,14 @@ pub(super) fn slider_row(
         .mark(mark(shown.mark))
         .track(track(
             slider.track,
+            (min, max),
             shown.soft.or(slider.soft).unwrap_or((min, max)),
+            // The value shown, a change pending included, so a hue's drag recolours its
+            // chroma track at once.
+            |id| match control(state, id)?.value {
+                ControlValue::Number(value) => Some(value),
+                _ => None,
+            },
         ))
         .curve(curve(slider.curve))
         .wheel(page.wheel())

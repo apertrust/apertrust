@@ -72,6 +72,7 @@
 
 use std::collections::BTreeMap;
 
+use apertrust_color::colour_balance::{self, TRACK_STOPS};
 use apertrust_engine::session::{ControlValue, Mark, PickKeys};
 use apertrust_tools::{Controls, Curve, Track, Typed, messages};
 use apertrust_ui::Translator;
@@ -393,17 +394,63 @@ fn mark(mark: Option<Mark>) -> parts::Mark {
     }
 }
 
+/// darktable's track painted over a slider's whole range `(min, max)`, its colour stops
+/// `stops`, encoded sRGB, evenly spaced from `min` to `max`, as the part of it over `span`,
+/// what the track spans in the row's units: darktable's soft range shows the stops over
+/// it, blended between them as cairo blends (`_draw_baseline`).
+fn over_range(stops: &[[f32; 3]], (min, max): (f32, f32), (low, high): (f32, f32)) -> parts::Track {
+    let last = (stops.len() - 1) as f32;
+    // A value's place in stops: the span's ends, and the stops between them.
+    let at = |value: f32| ((value - min) / (max - min) * last).clamp(0.0, last);
+    let (from, to) = (at(low), at(high));
+    if to <= from {
+        return parts::Track::Plain;
+    }
+    let blended = |place: f32| {
+        let i = (place.floor() as usize).min(stops.len() - 2);
+        let t = place - i as f32;
+        let [a, b] = [stops[i], stops[i + 1]];
+        colour(std::array::from_fn(|c| a[c] + (b[c] - a[c]) * t))
+    };
+    let between = (from.floor() as usize + 1..=to.ceil() as usize)
+        .map(|i| i as f32)
+        .filter(|&i| i < to);
+    let places = std::iter::once(from).chain(between).chain([to]);
+    parts::Track::Gradient(
+        places
+            .map(|place| ((place - from) / (to - from), blended(place)))
+            .collect(),
+    )
+}
+
 /// The design system's track for a definition's, over `span`, what the track spans in the
-/// row's units: the lightness ramp's greys follow it. Saturation and luminance bands are
-/// not drawn yet, so those tracks are plain (`docs/gui.md`, the renderer's gaps).
-fn track(track: Track, (min, max): (f32, f32)) -> parts::Track {
+/// row's units, of a control whose range is `range`: the lightness ramp's greys follow
+/// the span, and darktable's luminance and chroma ramps lie over the range. A chroma
+/// track's hue is `value_of` its hue control, the value shown, plain while it has none.
+/// Saturation bands are not drawn yet, so those tracks are plain (`docs/gui.md`, the
+/// renderer's gaps).
+fn track(
+    track: Track,
+    range: (f32, f32),
+    (min, max): (f32, f32),
+    value_of: impl Fn(&str) -> Option<f32>,
+) -> parts::Track {
     match track {
         Track::Temperature => parts::Track::temperature(),
         // Neutral where 0 sits, its green below and its magenta above.
         Track::Tint => parts::Track::tint(-min / (max - min)),
         Track::Hue => parts::Track::hue(),
         Track::Lightness => lightness_ramp(min, max),
-        Track::Plain | Track::Saturation | Track::Luminance => parts::Track::Plain,
+        // darktable's greys, each its stop's fraction (`colorbalancergb.c:2070-2079`).
+        Track::Luminance => {
+            let greys: [[f32; 3]; TRACK_STOPS] =
+                std::array::from_fn(|i| [i as f32 / (TRACK_STOPS - 1) as f32; 3]);
+            over_range(&greys, range, (min, max))
+        }
+        Track::Chroma { hue } => value_of(hue).map_or(parts::Track::Plain, |hue| {
+            over_range(&colour_balance::chroma_track(hue), range, (min, max))
+        }),
+        Track::Plain | Track::Saturation => parts::Track::Plain,
     }
 }
 

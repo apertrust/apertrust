@@ -3129,6 +3129,82 @@ fn exposure_s_automatic_mode_in_the_light_theme() {
     photograph_automatic(Builtin::Light, "exposure-automatic-light");
 }
 
+/// The colours painted along slider `name`'s track, left to right: its band's top edge.
+fn track_colours(harness: &Harness<'_, Panel>, name: &str) -> Vec<egui::Color32> {
+    let row = harness.get_by_role_and_label(Role::Slider, name).rect();
+    let band = (harness.output().shapes.iter())
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Mesh(mesh) if row.contains_rect(mesh.calc_bounds()) => Some(mesh.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{name}'s track is plain"));
+    band.vertices.iter().step_by(2).map(|v| v.color).collect()
+}
+
+/// darktable's encoded sRGB `rgb` as the panel paints it, and `a` and `b` mixed at `t`.
+fn painted(rgb: [f32; 3]) -> egui::Color32 {
+    let [r, g, b] = rgb.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
+    egui::Color32::from_rgb(r, g, b)
+}
+
+fn mixed(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    std::array::from_fn(|c| a[c] + (b[c] - a[c]) * t)
+}
+
+/// Colour balance's wheels paint darktable's tracks over the parameters' whole ranges,
+/// as darktable's do, the part over each soft range drawn: Luminance's greys, black to
+/// white over Shadows' whole range and middle greys over Global's ±5 %, and Chroma from
+/// white to its wheel's hue. A change pending of the Hue recolours its Chroma's track at
+/// once, as darktable's `gui_changed` repaints it, and no other wheel's.
+#[test]
+fn colour_balance_paints_its_wheels_tracks_each_chroma_in_its_wheel_s_hue() {
+    use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
+    let tool: &'static dyn ProcessingTool = &ColourBalance;
+    let mut harness = panel(tool, untouched(tool));
+    harness.state_mut().panels.apply(&Change::Tab {
+        tool: "colour_balance",
+        tab: 1,
+    });
+    harness.set_size(egui::vec2(400.0, 1000.0));
+    harness.run();
+    let ends = |harness: &Harness<'_, Panel>, name: &str| {
+        let colours = track_colours(harness, name);
+        (colours[0], *colours.last().unwrap())
+    };
+    let grey = |v: u8| egui::Color32::from_rgb(v, v, v);
+    assert_eq!(ends(&harness, "Shadows luminance"), (grey(0), grey(255)));
+    // −5 % to +5 % of −100 % to 100 %: from 0.475 to 0.525.
+    assert_eq!(ends(&harness, "Global luminance"), (grey(121), grey(134)));
+    // Shadows' chroma spans 0 % to 50 %, its end halfway from the 10th stop to the 11th.
+    let shadows = |hue| {
+        let stops = chroma_track(hue);
+        let half = (TRACK_STOPS - 1) / 2;
+        (
+            painted(stops[0]),
+            painted(mixed(stops[half], stops[half + 1], 0.5)),
+        )
+    };
+    let red = ends(&harness, "Shadows chroma");
+    assert_eq!(red, shadows(0.0));
+    assert!(red.1.r() > red.1.g() && red.1.r() > red.1.b(), "{red:?}");
+    let highlights = track_colours(&harness, "Highlights chroma");
+
+    Pending::Control {
+        tool: "colour_balance",
+        control: "shadows_hue",
+        value: ControlValue::Number(240.0),
+    }
+    .show(tool, &mut harness.state_mut().state, &testing::image());
+    harness.run();
+    let blue = ends(&harness, "Shadows chroma");
+    assert_eq!(blue, shadows(240.0));
+    assert!(
+        blue.1.b() > blue.1.r() && blue.1.b() > blue.1.g(),
+        "{blue:?}"
+    );
+    assert_eq!(track_colours(&harness, "Highlights chroma"), highlights);
+}
+
 /// Where a slider's value is drawn: the painted text `value`'s left edge.
 fn value_x(harness: &Harness<'_, impl Sized>, value: &str) -> f32 {
     fn find(shape: &egui::Shape, value: &str) -> Option<f32> {
