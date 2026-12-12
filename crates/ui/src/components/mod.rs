@@ -43,6 +43,7 @@ mod checks;
 mod choice;
 mod collapsible_group;
 mod colour_swatch;
+mod colour_wheels;
 mod cursor_well;
 mod curve;
 mod curve_point;
@@ -110,6 +111,7 @@ pub use checks::{CheckGesture, Checks};
 pub use choice::{Choice, ChoiceAction, ChoiceBox, ChoiceStyle};
 pub use collapsible_group::{CollapsibleGroup, GroupOutput};
 pub use colour_swatch::ColourSwatch;
+pub use colour_wheels::{ColourWheel, ColourWheels, ColourWheelsAction};
 pub use cursor_well::{CursorWell, CursorWellAction, WellCursor, WellGroup, WellSetting};
 pub use curve::{Axis, Curve, CurveAction};
 pub use curve_point::CurvePoint;
@@ -157,7 +159,7 @@ pub use sheet::{
     COLUMN_LEAST, COLUMN_MOST, COLUMN_WIDTH, FOOTER, GridMessage, ImportWindow, Returned,
     SelectButton, Sheet, SheetCell, SheetOutput, Summary, grid_whole,
 };
-pub use show_as::{ShowAs, ShownAs};
+pub use show_as::{SecondView, ShowAs, ShownAs};
 pub use slider::{Mark, Quad, SliderAction, SliderCurve, SliderRow, Track, takes_digits};
 pub use swatches::{Swatch, SwatchFill, Swatches};
 pub use switch::Switch;

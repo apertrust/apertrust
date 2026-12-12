@@ -68,6 +68,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `works-on` | Lucide's `sun` |
 | `measures` | Lucide's `chart-column` |
 | `graph` | Lucide's `chart-spline`: Show as's second view, a graph |
+| `wheels` | Drawn for Apertrust: Show as's second view for Colour balance, a colour wheel with its point off the centre |
 | `eye` | Lucide's `eye`: a tool's view on the photo, the Tone equalizer's Show zones |
 | `input` | Lucide's `arrow-right-to-line` |
 | `process` | Lucide's `circle-dot` |

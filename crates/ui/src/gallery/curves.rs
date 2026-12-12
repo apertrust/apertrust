@@ -14,12 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The curves: Tone curve's, the tone equalizer's and the colour equalizer's hue curve.
+//! The curves: Tone curve's, the tone equalizer's and the colour equalizer's hue curve; and
+//! Colour balance's colour wheels.
 
 use egui::{Color32, Ui, vec2};
 
 use crate::components::{
-    Axis, Curve, CurveAction, Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram,
+    Axis, ColourWheel, ColourWheels, ColourWheelsAction, Curve, CurveAction, Equalizer,
+    EqualizerAction, HueCurve, HueCurveAction, MaskHistogram,
 };
 use crate::theme::Theme;
 
@@ -346,6 +348,10 @@ pub(super) struct CurvesDemo {
     overflowing: (Vec<f32>, [f32; 2]),
     /// The colour equalizer's hue nodes, red to magenta, in degrees.
     hue_nodes: Vec<f32>,
+    /// Colour balance's wheels, each its hue in degrees, its chroma and its luminance where
+    /// they lie on the wheel, and the one selected: the board's.
+    wheels: [[f32; 3]; 4],
+    wheel: usize,
 }
 
 impl Default for CurvesDemo {
@@ -367,6 +373,62 @@ impl Default for CurvesDemo {
             mask: mask_histogram(false),
             overflowing: mask_histogram(true),
             hue_nodes: vec![0.0, 0.0, 20.0, 45.0, 0.0, -30.0, 0.0, 0.0],
+            wheels: [
+                [36.0, 0.0, 0.0],
+                [216.0, 0.45, 0.2],
+                [0.0, 0.0, 0.0],
+                [42.0, 0.3, 0.0],
+            ],
+            wheel: 1,
         }
+    }
+}
+
+/// Colour balance's colour wheels, over stand-ins for the colours the tool paints: the hues
+/// round the ring, each chroma arc from white to its wheel's hue and the luminance arcs
+/// from black to white.
+pub(super) fn colour_wheels(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
+    let hue = |degrees: f32, saturation: f32| -> Color32 {
+        egui::ecolor::Hsva::new((degrees / 360.0).rem_euclid(1.0), saturation, 0.9, 1.0).into()
+    };
+    let ring: Vec<Color32> = (0..36).map(|k| hue(k as f32 * 10.0, 0.7)).collect();
+    let arcs: Vec<[(f32, Color32); 2]> = (demo.curves.wheels.iter())
+        .map(|&[degrees, ..]| [(0.0, Color32::WHITE), (1.0, hue(degrees, 0.7))])
+        .collect();
+    let luminance = [(0.0, Color32::BLACK), (1.0, Color32::WHITE)];
+    let names = ["Global", "Shadows", "Mid-tones", "Highlights"];
+    let wheels: [ColourWheel; 4] = std::array::from_fn(|k| {
+        let [hue, chroma, lum] = demo.curves.wheels[k];
+        ColourWheel {
+            name: names[k],
+            hue,
+            chroma,
+            luminance: lum,
+            chroma_arc: &arcs[k],
+            luminance_arc: &luminance,
+        }
+    });
+    let width = (ui.available_width() - t.spacing.l) / 2.0;
+    let actions = ui
+        .allocate_ui(vec2(width, 0.0), |ui| {
+            ColourWheels::new("Colour balance, colour wheels", &wheels, demo.curves.wheel)
+                .ring(&ring)
+                .show(ui)
+        })
+        .inner;
+    for action in actions {
+        match action {
+            ColourWheelsAction::Select(k) => demo.curves.wheel = k,
+            ColourWheelsAction::Point {
+                wheel, hue, chroma, ..
+            } => demo.curves.wheels[wheel][..2].copy_from_slice(&[hue, chroma]),
+            ColourWheelsAction::Chroma { wheel, chroma, .. } => {
+                demo.curves.wheels[wheel][1] = chroma;
+            }
+            ColourWheelsAction::Luminance {
+                wheel, luminance, ..
+            } => demo.curves.wheels[wheel][2] = luminance,
+        }
+        demo.last = format!("Colour wheels: {action:?}");
     }
 }

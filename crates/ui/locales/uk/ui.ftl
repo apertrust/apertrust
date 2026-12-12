@@ -97,6 +97,7 @@ section-tab-later = З'явиться в одній із наступних ве
 show-as = Показати як
 show-as-sliders = Показати як повзунки
 show-as-graph = Показати як графік
+show-as-wheels = Показати як кола
 show-as-one-view = Ця вкладка має один вигляд
 section-not-applied = Не застосовано
 section-rocker = Застосувати: { $section }
@@ -1716,6 +1717,9 @@ equalizer-overflows-highlights = Світлі тони знімка виходя
 equalizer-overflows-both = Тіні знімка виходять за смугу −8 EV, а світлі тони — за смугу +0 EV; «Підігнати зони» на вкладці «Зони» підганяє зони під смуги.
 zones-strip-name = { $tool }, гістограма зон
 tonal-ranges-name = { $tool }, графік тональних діапазонів
+colour-wheels-name = { $tool }, колірні кола
+colour-wheels-tip = Перетягніть точку кола, щоб задати відтінок і кольоровість, його ліву дугу — лише кольоровість, а праву дугу — світність. Клацання або перетягування кола вибирає його, а рядки під колами показують його значення.
+colour-wheels-keys = Tab переходить між колами, пробіл або Enter вибирає одне з них, а рядки під колами задають його значення.
 hue-curve-keys = Page Up і Page Down вибирають вузол, стрілки переміщують його, Delete скидає його, а Shift+Delete — усі.
 hue-curve-keys-mac = Page Up і Page Down (Fn+↑ і Fn+↓) вибирають вузол, стрілки переміщують його, Delete скидає його, а Shift+Delete — усі.
 

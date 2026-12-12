@@ -97,6 +97,7 @@ section-tab-later = Pojawi się w jednej z kolejnych wersji
 show-as = Pokaż jako
 show-as-sliders = Pokaż jako suwaki
 show-as-graph = Pokaż jako wykres
+show-as-wheels = Pokaż jako koła
 show-as-one-view = Ta karta ma jeden widok
 section-not-applied = Nie zastosowano
 section-rocker = Zastosuj: { $section }
@@ -1719,6 +1720,9 @@ equalizer-overflows-highlights = Światła zdjęcia wychodzą poza pasmo +0 EV; 
 equalizer-overflows-both = Cienie zdjęcia wychodzą poza pasmo −8 EV, a światła poza pasmo +0 EV; „Dopasuj strefy” na karcie Strefy dopasowuje strefy do pasm.
 zones-strip-name = { $tool }, histogram stref
 tonal-ranges-name = { $tool }, wykres zakresów tonalnych
+colour-wheels-name = { $tool }, koła kolorów
+colour-wheels-tip = Przeciągnij punkt koła, aby ustawić odcień i chromę, jego lewy łuk, aby ustawić samą chromę, a prawy łuk, aby ustawić luminancję. Kliknięcie lub przeciągnięcie koła zaznacza je, a wiersze pod kołami pokazują jego wartości.
+colour-wheels-keys = Tab przechodzi między kołami, Spacja lub Enter zaznacza jedno z nich, a wiersze pod kołami ustawiają jego wartości.
 hue-curve-keys = Page Up i Page Down wybierają węzeł, strzałki go przesuwają, Delete go resetuje, a Shift+Delete resetuje wszystkie.
 hue-curve-keys-mac = Page Up i Page Down (Fn+↑ i Fn+↓) wybierają węzeł, strzałki go przesuwają, Delete go resetuje, a Shift+Delete resetuje wszystkie.
 
