@@ -2575,3 +2575,12 @@ android-elsewhere-message = Виберіть знімок чи теку на ц�
 start-files-needed = { app-name } відкриває знімки там, де вони є, і зберігає кожне редагування поруч зі знімком, тож йому потрібен доступ до всіх файлів. Доки його немає, нічого не відкривається.
 start-files-allow = Дозволити доступ до всіх файлів…
 action-files-needed = Спершу дозвольте доступ до всіх файлів у вікні запуску
+
+## Why the system refused a file or a folder, ending a sentence in Import and Export.
+
+io-kind-not-found = його немає
+io-kind-permission-denied = доступ відхилено
+io-kind-storage-full = диск заповнений
+io-kind-read-only = диск лише для читання
+io-kind-timed-out = відповіді не дочекалися вчасно
+io-kind-other = система не назвала причини

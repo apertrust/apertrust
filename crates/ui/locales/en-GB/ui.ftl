@@ -3122,3 +3122,12 @@ android-elsewhere-message = Choose a photo or a folder on this tablet, its card 
 start-files-needed = { app-name } opens your photos where they are and keeps each edit beside its photo, so it needs access to all files. Until it has it, nothing opens.
 start-files-allow = Allow Access to All Files…
 action-files-needed = Allow access to all files first, in the start window
+
+## Why the system refused a file or a folder, ending a sentence in Import and Export.
+
+io-kind-not-found = it isn’t there
+io-kind-permission-denied = permission was refused
+io-kind-storage-full = the disk is full
+io-kind-read-only = the disk is read-only
+io-kind-timed-out = it took too long to answer
+io-kind-other = the system gave no reason

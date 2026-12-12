@@ -63,7 +63,7 @@ use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::{Icon, Locale, translator};
 use eframe::egui;
 
-use crate::format::{file_name, home_relative, naive, size};
+use crate::format::{file_name, home_relative, io_kind, naive, size};
 use crate::task::{self, Place, Shown};
 use crate::tool_panel::header::Head;
 use crate::tool_panel::utility;
@@ -1083,7 +1083,7 @@ pub fn problem_words(problem: &ImportProblem, words: &Translator, home: Option<&
                 Unwritable::NotAFolder => "import-problem-not-a-folder",
                 Unwritable::ReadOnly => "import-problem-read-only",
                 Unwritable::Unreadable(kind) => {
-                    args.set("why", kind.to_string());
+                    args.set("why", io_kind(words, *kind));
                     "import-problem-unreadable"
                 }
             }
