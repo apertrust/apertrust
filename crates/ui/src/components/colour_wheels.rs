@@ -39,9 +39,10 @@
 //! It knows no tool: the caller gives each wheel's values, already where they lie on the
 //! wheel, and the colours.
 
+use egui::epaint::PathStroke;
 use egui::{
-    Color32, FontFamily, FontId, Mesh, Painter, Pos2, Rect, Role, Sense, Shape, Stroke, Ui,
-    UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Color32, FontFamily, FontId, Painter, Pos2, Rect, Role, Sense, Shape, Stroke, Ui, UiBuilder,
+    Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::focus_ring;
@@ -68,11 +69,10 @@ const CHROMA_ARC: (f32, f32) = (235.0, 125.0);
 const LUMINANCE_ARC: (f32, f32) = (-55.0, 55.0);
 /// How far the hues are turned counter-clockwise from the right: where 0° lies.
 const TURN: f32 = 15.0;
-/// The arcs' width, and how many pieces each is drawn in; the ring is a slider track thick
-/// (`shape.track`), drawn as a mesh of `RING_STEPS` degrees a step.
+/// The arcs' width; the ring is a slider track thick (`shape.track`). Each is one path of
+/// points `PIXELS_APART` physical pixels apart on screen, so it is round at any size.
 const LINE: f32 = 3.0;
-const ARC_PIECES: usize = 12;
-const RING_STEPS: f32 = 3.0;
+const PIXELS_APART: f32 = 4.0;
 /// A tick's half length across its arc, its width and its dark edge's.
 const TICK: f32 = 5.0;
 const TICK_WIDTH: f32 = 2.0;
@@ -400,6 +400,11 @@ fn polar(radius: f32, degrees: f32) -> Vec2 {
     vec2(radius * cos, radius * sin)
 }
 
+/// The degrees, counter-clockwise from the right, at which `point` lies from `centre`.
+fn degrees_of(centre: Pos2, point: Pos2) -> f32 {
+    (centre.y - point.y).atan2(point.x - centre.x).to_degrees()
+}
+
 /// The colour at `place`, from 0 to 1, of a gradient's `stops`; none without any.
 fn along(stops: &[(f32, Color32)], place: f32) -> Option<Color32> {
     let after = stops.partition_point(|&(at, _)| at < place);
@@ -436,14 +441,15 @@ impl Drawn<'_> {
         self.centre + vec2(v.x, -v.y) * self.scale
     }
 
-    /// The arc of `radius` from `from` to `to` degrees, in `colour`.
-    fn arc(&self, radius: f32, (from, to): (f32, f32), colour: Color32) {
-        let steps = ((to - from).abs() / 2.0).ceil().max(1.0) as usize;
-        let points: Vec<Pos2> = (0..=steps)
+    /// The points of the circle of `radius` from `from` to `to` degrees, about
+    /// `PIXELS_APART` physical pixels apart on screen, both ends among them.
+    fn points(&self, radius: f32, (from, to): (f32, f32)) -> Vec<Pos2> {
+        let pixels = self.painter.ctx().pixels_per_point();
+        let length = (to - from).abs().to_radians() * radius * self.scale * pixels;
+        let steps = (length / PIXELS_APART).ceil().max(1.0) as usize;
+        (0..=steps)
             .map(|s| self.at(radius, from + (to - from) * s as f32 / steps as f32))
-            .collect();
-        let stroke = Stroke::new(LINE * self.scale, (self.fade)(colour));
-        self.painter.add(Shape::line(points, stroke));
+            .collect()
     }
 
     /// A line from `a` to `b` with round ends, `width` wide.
@@ -457,8 +463,9 @@ impl Drawn<'_> {
         }
     }
 
-    /// The hue ring, a slider track thick: a mesh whose vertices carry each hue's colour, so
-    /// it blends smoothly between them; plain without colours.
+    /// The hue ring, a slider track thick: one closed path with a gradient stroke, each
+    /// point's colour taken from its hue, so egui softens its edges as it does every stroke;
+    /// plain without colours.
     fn ring(&self, colours: &[Color32]) {
         let width = self.theme.shape.track * self.scale;
         if colours.is_empty() {
@@ -467,38 +474,43 @@ impl Drawn<'_> {
                 .circle_stroke(self.centre, RING * self.scale, stroke);
             return;
         }
-        let steps = (360.0 / RING_STEPS).round() as u32;
-        let mut mesh = Mesh::default();
-        for step in 0..=steps {
-            let degrees = 360.0 * step as f32 / steps as f32;
-            let colour = ring_colour(colours, degrees - TURN).unwrap_or(Color32::TRANSPARENT);
-            let colour = (self.fade)(colour);
-            let out = self.at(RING, degrees);
-            let along = (out - self.centre).normalized() * (width / 2.0);
-            mesh.colored_vertex(out + along, colour);
-            mesh.colored_vertex(out - along, colour);
-            if step > 0 {
-                let n = mesh.vertices.len() as u32;
-                mesh.add_triangle(n - 4, n - 3, n - 2);
-                mesh.add_triangle(n - 3, n - 1, n - 2);
-            }
-        }
-        self.painter.add(mesh);
+        let faded: Vec<Color32> = colours.iter().map(|&colour| (self.fade)(colour)).collect();
+        let centre = self.centre;
+        let stroke = PathStroke::new_uv(width, move |_, point| {
+            let degrees = degrees_of(centre, point);
+            ring_colour(&faded, degrees - TURN).unwrap_or(Color32::TRANSPARENT)
+        });
+        let mut points = self.points(RING, (0.0, 360.0));
+        // The last point is the first again: the path closes on it.
+        points.pop();
+        self.painter.add(Shape::closed_line(points, stroke));
     }
 
-    /// An arc over `span` in `stops`' colours along it, its ends round.
+    /// An arc over `span` in `stops`' colours along it, one path with a gradient stroke,
+    /// its ends round.
     fn ramp(&self, span: (f32, f32), stops: &[(f32, Color32)]) {
         let plain = self.theme.colors.divider;
-        let colour = |place: f32| along(stops, place).unwrap_or(plain);
-        let piece = (span.1 - span.0) / ARC_PIECES as f32;
-        for i in 0..ARC_PIECES {
-            let from = span.0 + i as f32 * piece;
-            let overlap = 0.4_f32.copysign(piece);
-            let place = (i as f32 + 0.5) / ARC_PIECES as f32;
-            self.arc(ARC, (from, from + piece + overlap), colour(place));
-        }
-        for (end, place) in [(span.0, 0.0), (span.1, 1.0)] {
-            let colour = (self.fade)(colour(place));
+        let faded: Vec<(f32, Color32)> = stops
+            .iter()
+            .map(|&(at, colour)| (at, (self.fade)(colour)))
+            .collect();
+        let plain = (self.fade)(plain);
+        let colour = {
+            let faded = faded.clone();
+            move |place: f32| along(&faded, place).unwrap_or(plain)
+        };
+        let centre = self.centre;
+        let (from, to) = span;
+        let stroke = PathStroke::new_uv(LINE * self.scale, move |_, point| {
+            let degrees = degrees_of(centre, point);
+            // How far along the span, the turn from its start taken the short way round.
+            let turned = (degrees - from + 180.0).rem_euclid(360.0) - 180.0;
+            colour((turned / (to - from)).clamp(0.0, 1.0))
+        });
+        self.painter
+            .add(Shape::line(self.points(ARC, span), stroke));
+        for (end, place) in [(from, 0.0), (to, 1.0)] {
+            let colour = along(&faded, place).unwrap_or(plain);
             self.painter
                 .circle_filled(self.at(ARC, end), LINE * self.scale / 2.0, colour);
         }

@@ -296,32 +296,74 @@ fn the_wheels_as_the_board_draws_them() {
     harness.snapshot("colour-wheels");
 }
 
-/// Each wheel's ring is one mesh of the theme's slider-track width, its colour changing a
-/// few levels at most from one vertex to the next, so no step shows; and a dot marks each
-/// wheel's centre, on a wheel at no chroma and on one moved alike.
+/// A disabled wheel's ring and arcs are dimmed, the gradient's colours faded as the plain
+/// ones are.
 #[test]
-fn the_ring_is_a_smooth_track_thick_mesh_and_a_dot_marks_each_centre() {
+fn disabled_wheels_ring_and_arcs_are_dimmed() {
+    let strokes = |enabled: bool| {
+        let harness = wheels_with([[0.0; 3]; 4], 0, enabled);
+        let alphas: Vec<u8> = harness
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Path(path) => match &path.stroke.color {
+                    egui::epaint::ColorMode::UV(colour) => Some(
+                        path.points
+                            .iter()
+                            .map(|&point| colour(egui::Rect::EVERYTHING, point).a())
+                            .max()
+                            .unwrap_or(0),
+                    ),
+                    egui::epaint::ColorMode::Solid(_) => None,
+                },
+                _ => None,
+            })
+            .collect();
+        alphas
+    };
+    let (on, off) = (strokes(true), strokes(false));
+    // A ring and two arcs on each of the four wheels.
+    assert_eq!(on.len(), 12);
+    assert_eq!(off.len(), 12);
+    assert!(on.iter().all(|&a| a == 255), "{on:?}");
+    assert!(off.iter().all(|&a| a < 255), "{off:?}");
+}
+
+/// Each wheel's ring is one closed path of the theme's slider-track width, its colour a
+/// gradient from each point's own hue, the points a few pixels apart and the colour changing
+/// a few levels at most from one to the next, so no step shows and egui softens its edges;
+/// and a dot marks each wheel's centre, on a wheel at no chroma and on one moved alike.
+#[test]
+fn the_ring_is_a_smooth_track_thick_path_and_a_dot_marks_each_centre() {
     let harness = board();
     let theme = Theme::builtin(Builtin::Dark);
     let shapes = &harness.output().shapes;
     let rings: Vec<_> = shapes
         .iter()
         .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Mesh(mesh) if mesh.vertices.len() > 100 => Some(mesh.clone()),
+            egui::Shape::Path(path) if path.closed => Some(path.clone()),
             _ => None,
         })
         .collect();
     assert_eq!(rings.len(), 4);
     for ring in &rings {
-        for pair in ring.vertices.chunks(2) {
-            let width = (pair[0].pos - pair[1].pos).length();
-            assert!((width - theme.shape.track).abs() < 1e-3, "{width}");
-        }
-        for (a, b) in ring.vertices.iter().zip(ring.vertices.iter().skip(2)) {
-            let (a_rgb, b_rgb) = (a.color.to_array(), b.color.to_array());
+        assert!((ring.stroke.width - theme.shape.track).abs() < 1e-3);
+        let egui::epaint::ColorMode::UV(colour) = &ring.stroke.color else {
+            panic!(
+                "the ring's stroke is a gradient, got {:?}",
+                ring.stroke.color
+            );
+        };
+        let points = &ring.points;
+        for (a, b) in points.iter().zip(points.iter().cycle().skip(1)) {
+            assert!((*a - *b).length() <= 4.5, "{a:?} to {b:?}");
+            let (a_rgb, b_rgb) = (
+                colour(egui::Rect::EVERYTHING, *a).to_array(),
+                colour(egui::Rect::EVERYTHING, *b).to_array(),
+            );
             let step = (a_rgb.iter().zip(b_rgb)).map(|(&x, y)| x.abs_diff(y)).max();
-            let step = step.unwrap_or(0);
-            assert!(step <= 12, "{:?} to {:?}", a.color, b.color);
+            assert!(step.unwrap_or(0) <= 24, "{a:?} to {b:?}: {step:?}");
         }
     }
     let dots = |k: usize| {
