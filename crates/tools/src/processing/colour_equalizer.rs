@@ -21,9 +21,9 @@
 //!
 //! - **Hue, Saturation and Brightness:** each tab darktable's graph of its curve's eight
 //!   nodes, red to magenta (`Widget::HueCurve`); Node placement under it on every tab.
-//! - **Options,** collapsible, under every tab: White level, Hue curve, Use guided filter,
-//!   and the guided filter's Hue analysis radius, Saturation threshold, Contrast and
-//!   Effect radius, shown only while it is in use.
+//! - **Options,** collapsible, under every tab: White level, Hue curve on the Hue tab
+//!   alone, Use guided filter, and the guided filter's Hue analysis radius, Saturation
+//!   threshold, Contrast and Effect radius, shown only while it is in use.
 //!
 //! Each control is one `colorequal` parameter, shown as darktable's slider shows it: the
 //! saturation and brightness nodes as 100 times the gain less 100, so 1 is 0 %; the
@@ -322,8 +322,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             .soft(-2.0, 2.0)
                             .end(End::Picker("white_level")),
                     ),
-                    // darktable shows it among its options on the Hue tab alone.
-                    Row::slider("smoothing_hue"),
+                    // darktable's `gui_changed` shows it on the Hue tab alone.
+                    Row::WhenTab {
+                        tab: "hue",
+                        rows: &[Row::slider("smoothing_hue")],
+                    },
                     Row::Toggle {
                         control: USE_FILTER,
                         end: &[],

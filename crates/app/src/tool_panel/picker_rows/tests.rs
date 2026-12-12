@@ -132,6 +132,7 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 pickers: &pickers,
                 panels: &crate::tool_panel::Panels::default(),
                 view: None,
+                tab: None,
                 graph: &[],
                 beside: &[],
                 controls: Default::default(),

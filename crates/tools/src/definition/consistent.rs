@@ -219,7 +219,8 @@ impl ProcessingDefinition {
             }
             | Row::WhenSetting {
                 setting: id, rows, ..
-            } = row
+            }
+            | Row::WhenTab { tab: id, rows } = row
                 && rows.is_empty()
             {
                 return Err(DefinitionError::Empty(id));
@@ -425,6 +426,12 @@ impl ProcessingDefinition {
                     });
                     if !shown {
                         return Err(DefinitionError::Hidden(control));
+                    }
+                }
+                Row::WhenTab { tab, .. } => {
+                    // A tab of the strip, which only a tool with a strip has.
+                    if !tab_ids.contains(tab) || self.tool.tabs.len() < 2 {
+                        return Err(DefinitionError::TabCondition(tab));
                     }
                 }
                 Row::WhenSetting { setting, is, rows } => {
@@ -1029,6 +1036,9 @@ pub(super) struct Where {
     group: Option<&'static str>,
     pub(super) modes: Vec<Condition>,
     settings: Vec<Condition>,
+    /// The tab whose being chosen shows it ([`Row::WhenTab`]), where the row is outside the
+    /// notebook.
+    when_tab: Option<&'static str>,
 }
 
 /// A control or a setting rows follow, and the values they show for.
@@ -1056,6 +1066,7 @@ impl Where {
     fn shows_wherever(&self, other: &Where) -> bool {
         let tab = self.tab.is_none() || self.tab == other.tab;
         let group = self.group.is_none() || self.group == other.group;
+        let when_tab = self.when_tab.is_none() || self.when_tab == other.when_tab;
         let within = |ours: &[Condition], theirs: &[Condition]| {
             ours.iter().all(|(control, is)| {
                 theirs
@@ -1063,7 +1074,10 @@ impl Where {
                     .any(|(other, its)| control == other && its.iter().all(|v| is.contains(v)))
             })
         };
-        tab && group && within(&self.modes, &other.modes) && within(&self.settings, &other.settings)
+        tab && group
+            && when_tab
+            && within(&self.modes, &other.modes)
+            && within(&self.settings, &other.settings)
     }
 
     /// Whether a row here is on a tab other than `other`'s and shows whenever its own tab
@@ -1074,6 +1088,7 @@ impl Where {
         self.tab.is_some()
             && self.tab != other.tab
             && self.group.is_none()
+            && self.when_tab.is_none()
             && self.modes.is_empty()
             && self.settings.is_empty()
     }
@@ -1096,6 +1111,7 @@ fn place<'d>(rows: &'d [Row], at: &Where, placed: &mut Vec<Placed<'d>>) {
                 ..
             }) => inside.group = Some(id),
             Row::When { control, is, .. } => inside.modes.push((control, is)),
+            Row::WhenTab { tab, .. } => inside.when_tab = Some(tab),
             Row::WhenSetting { setting, is, .. } => inside.settings.push((setting, is)),
             _ => {}
         }

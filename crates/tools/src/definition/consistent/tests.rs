@@ -3157,3 +3157,43 @@ fn a_tonal_ranges_graph_reads_three_percentages_each_with_a_row_of_its_own() {
         })
     );
 }
+
+/// Rows after the tabs that show on one tab only (`Row::WhenTab`): the tab is one of the
+/// strip's, and the rows are some.
+#[test]
+fn rows_follow_a_tab_of_the_strip() {
+    const ROWS: &[Row] = &[Row::Slider(Slider::new("detail"))];
+    let follow = |tab, rows: &'static [Row]| {
+        let after: &'static [Row] = Box::leak(Box::new([Row::WhenTab { tab, rows }]));
+        let tabs: &'static [Tab] = Box::leak(Box::new([
+            Tab {
+                id: Some("hue"),
+                rows: &[],
+            },
+            Tab {
+                id: Some("saturation"),
+                rows: &[],
+            },
+        ]));
+        let tool = ToolDefinition {
+            tabs,
+            before: &[],
+            after,
+            ..PAGE.tool
+        };
+        ProcessingDefinition { tool, ..PAGE }.check()
+    };
+    // The page's other controls have no rows here, which is all it lacks.
+    assert_eq!(
+        follow("saturation", ROWS),
+        Err(DefinitionError::Rows {
+            control: "amount",
+            rows: 0
+        })
+    );
+    assert_eq!(
+        follow("missing", ROWS),
+        Err(DefinitionError::TabCondition("missing"))
+    );
+    assert_eq!(follow("hue", &[]), Err(DefinitionError::Empty("hue")));
+}

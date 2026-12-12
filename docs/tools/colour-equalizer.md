@@ -21,7 +21,7 @@ darktable has two layouts, which a middle-click on its graph switches (`plugins/
 
 - **Tabs:** Hue, Saturation and Brightness, darktable's notebook, each darktable's graph of its curve's eight nodes from red to magenta ([The graph](#the-graph)), their only row.
 - **Under every tab:** Node placement, the nodes' hue moved together, after the tab's graph.
-- **Options,** collapsible, under every tab, after Node placement: White level, Hue curve, Use guided filter, then Hue analysis radius, Saturation threshold, Contrast and Effect radius, shown only while the guided filter is in use, as darktable's `gui_changed` shows them (`Row::When`). darktable shows Hue curve among its options on the Hue tab alone.
+- **Options,** collapsible, under every tab, after Node placement: White level, Hue curve, Use guided filter, then Hue analysis radius, Saturation threshold, Contrast and Effect radius, shown only while the guided filter is in use (`Row::When`). Hue curve shows on the Hue tab only (`Row::WhenTab`), where it acts. All as darktable's `gui_changed` shows them.
 
 ## The graph
 
@@ -99,7 +99,7 @@ Measured on the Radeon 780M (RADV):
 ## Design choices
 
 1. **darktable's default layout, the graph alone,** with no slider for each node: the graph sets every node by pointer, wheel and keys, and reads each out to a screen reader, so slider rows would only repeat it.
-2. **Options under every tab,** collapsible, where darktable's sliders layout makes them a fourth tab: the tool model holds rows outside the notebook (`after`), as darktable's graph layout draws them. Hue curve, which darktable shows among them only while the Hue tab is chosen, is there on every tab, after White level, so it is in one place whichever tab is chosen.
+2. **Options under every tab,** collapsible, where darktable's sliders layout makes them a fourth tab: the tool model holds rows outside the notebook (`after`), as darktable's graph layout draws them. Hue curve, which darktable shows among them only while the Hue tab is chosen (`gui_changed`: "Only show hue smoothing where effective"), is a row of the Hue tab alone (`Row::WhenTab`), after White level, so on that tab it is in its place and the group is the same one on every tab.
 3. **Node placement under every tab** (`after`), after the graph whose nodes it moves and before Options, as darktable draws it under its graph: each tab draws its own graph, so the graph sits under the tab strip.
 4. **The graph's height is each node's range,** so a hue node follows the pointer. darktable's drag sets a hue node to `(0.5 − y) · 349°` (`_area_set_value`), reaching ±174.5° at the graph's edges while it draws ±180° there.
 5. **The backgrounds run with the strip.** darktable's `_init_graph_backgrounds` runs each column's hue backwards, 270° to −90°, and writes red, green and blue into cairo's `RGB24`, which holds them blue first, two faults that nearly cancel. Here each column is the strip's hue.

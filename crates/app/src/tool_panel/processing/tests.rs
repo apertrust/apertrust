@@ -2689,6 +2689,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             pickers: &Pickers::NONE,
                             panels: &crate::tool_panel::Panels::default(),
                             view: None,
+                            tab: None,
                             graph: &[],
                             beside: &[],
                             controls: Default::default(),

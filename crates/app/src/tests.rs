@@ -95,6 +95,7 @@ mod browser_grid;
 mod browser_selection;
 mod browser_shown;
 mod clipping_warnings;
+mod colour_equalizer_page;
 mod context_menus;
 mod crop;
 mod crop_frame;
