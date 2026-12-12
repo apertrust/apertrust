@@ -37,8 +37,8 @@ fn main() {
         ..usvg::Options::default()
     };
     let text = fs::read_to_string(svg).unwrap_or_else(|e| panic!("{}: {e}", svg.display()));
-    let tree =
-        usvg::Tree::from_str(&text, &options).unwrap_or_else(|e| panic!("{}: {e}", svg.display()));
+    let tree = usvg::Tree::from_str(&text, &options, &usvg::Resolvers::default())
+        .unwrap_or_else(|e| panic!("{}: {e}", svg.display()));
     write(Path::new(one), &render(&tree, 1));
     write(Path::new(two), &render(&tree, 2));
 }

@@ -838,7 +838,12 @@ fn stroked_tree(icon: Icon, colour: &str, units: f32) -> Option<usvg::Tree> {
         // Every file of Lucide's grid sets its 2-unit stroke once, on the <svg> element.
         source = source.replace(r#"stroke-width="2""#, &format!(r#"stroke-width="{units}""#));
     }
-    usvg::Tree::from_str(&source, &usvg::Options::default()).ok()
+    usvg::Tree::from_str(
+        &source,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .ok()
 }
 
 /// Renders `tree` into `width` × `height` pixels, as large as fits in its proportions.
@@ -915,7 +920,12 @@ impl Picture {
         if cached.is_some() {
             return cached;
         }
-        let tree = usvg::Tree::from_str(self.source, &usvg::Options::default()).ok()?;
+        let tree = usvg::Tree::from_str(
+            self.source,
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )
+        .ok()?;
         let size = tree.size();
         let height = (pixels as f32 * size.height() / size.width())
             .round()
