@@ -31,7 +31,7 @@ fn synthetic_without_a_matrix(path: &Path) -> Result<(Metadata, Mosaic), Session
 /// writes user modified, kept, in the same change, as darktable's `gui_changed`; a
 /// Settings option writes its values as they are, with no follow writes, as
 /// `_preset_tune_callback`; and temperature and tint are unavailable on a camera with no
-/// colour matrix, the coefficients still live.
+/// colour matrix, where Colour calibration's default light hands White balance's over.
 #[test]
 fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() {
     use apertrust_tools::processing::white_balance::{self, WhiteBalance};
@@ -101,13 +101,19 @@ fn a_white_balance_coefficient_writes_user_modified_and_a_setting_writes_none() 
     driven.engine.load = loading(synthetic_without_a_matrix);
     let opened = driven.open(&path);
     let values = values(&opened);
-    assert_eq!(settings(values), (Some("as_shot"), preset("as_shot"), None));
+    // Colour calibration's defaults there adapt from a light of their own, darktable's
+    // custom light, From White balance being listed only with a matrix: White balance is
+    // handed over, as darktable 5.8 locks it, its Light as shot still.
+    let row = (values.tools[0].presets.iter()).find(|p| p.preset == "light_presets");
+    let matching = row.and_then(|row| row.matching.as_deref());
+    assert_eq!(matching, Some("from_colour_calibration"));
+    assert_eq!(settings(values), (None, preset("as_shot"), None));
     let views = &values.tools[0].views;
     assert!(
         views.len() == 2 && views.iter().all(|c| !c.available),
         "{views:?}"
     );
-    assert!(control(values, "white_balance", "red").available);
+    assert!(!control(values, "white_balance", "red").available);
     driven.writes();
     remove(&path);
 }

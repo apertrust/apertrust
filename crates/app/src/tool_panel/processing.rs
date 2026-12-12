@@ -208,6 +208,27 @@ pub(super) struct Page<'a> {
 }
 
 impl Page<'_> {
+    /// Why the control, coordinate or picker `id` can change nothing, in the tool's words,
+    /// where it is not `available` on a photo that takes edits and the session reports the
+    /// tool's reason (`ToolState::unavailable`): White balance's Temperature while Colour
+    /// calibration sets the light (decision 27). A photo open for viewing only refuses
+    /// every control for its own reason.
+    pub(super) fn why_unavailable(&self, id: &str, available: bool) -> Option<String> {
+        if !self.editable || available {
+            return None;
+        }
+        let tool = self.tool.definition().tool.id;
+        let reported = (self.state.unavailable.iter()).find(|reported| reported.id == id)?;
+        Some(self.words.text(&messages::unavailable(tool, reported.why)))
+    }
+
+    /// Why a preset row writing `controls` can change nothing, where it is not `enabled`:
+    /// the tool's reason for the first of them it gives one for, as White balance's Light
+    /// says on a monochrome raw.
+    fn why_row_unavailable(&self, controls: &[&str], enabled: bool) -> Option<String> {
+        (controls.iter()).find_map(|control| self.why_unavailable(control, enabled))
+    }
+
     /// The controls `rows` show now, each once, into `into`.
     fn shown(&self, rows: &[Row], into: &mut Vec<&'static str>) {
         for row in rows {
@@ -289,8 +310,16 @@ impl Rows for Page<'_> {
     }
 
     /// Whether the photo hides `row` (decision 88): it names controls, and the mirror
-    /// reports every one of them hidden on this photo (`ControlState::visible`).
+    /// reports every one of them hidden on this photo (`ControlState::visible`); or it is a
+    /// warning line none of whose warnings is on (decision 27).
     fn hidden(&self, row: &Row) -> bool {
+        if let Row::Line {
+            start: LineStart::Warning(ids),
+            ..
+        } = row
+        {
+            return super::line_rows::shown_warning(self.state, ids).is_none();
+        }
         let controls = row.controls();
         !controls.is_empty()
             && controls
@@ -525,8 +554,16 @@ fn preset_row(
         return;
     };
     let [label, full, promise] = messages::preset(tool, id).map(|message| words.text(&message));
-    let own = row.options.len();
-    let names: Vec<String> = (row.options.iter())
+    // The row's own options, one listed only while the values match it among them only
+    // then: White balance's From Colour calibration (decision 27).
+    let layout = row.layout;
+    let options: Vec<&'static str> = (row.options.iter().copied())
+        .filter(|&option| {
+            layout.only_matching != Some(option) || shown.matching.as_deref() == Some(option)
+        })
+        .collect();
+    let own = options.len();
+    let names: Vec<String> = (options.iter())
         .map(|option| words.text(&messages::preset_option(tool, id, option)))
         .chain((shown.listed.iter()).map(|listed| listed_words(words, tool, id, listed)))
         .collect();
@@ -534,10 +571,8 @@ fn preset_row(
     // them unless the row's layout puts them before one of its own. `order[i]` is what the
     // list's option `i` is among them, an own option by its place, a listed one after
     // those.
-    let layout = row.layout;
-    let position = |option: Option<&str>| {
-        option.and_then(|option| row.options.iter().position(|o| *o == option))
-    };
+    let position =
+        |option: Option<&str>| option.and_then(|option| options.iter().position(|o| *o == option));
     let first_listed = position(layout.listed_before).unwrap_or(own);
     let order: Vec<usize> = (0..first_listed)
         .chain(own..names.len())
@@ -549,7 +584,7 @@ fn preset_row(
     let tips: Vec<String> = match layout.tips {
         true => order
             .iter()
-            .map(|&at| match row.options.get(at) {
+            .map(|&at| match options.get(at) {
                 Some(option) => words.text(&messages::preset_option_promise(tool, id, option)),
                 None => {
                     let mut args = Args::new();
@@ -583,16 +618,21 @@ fn preset_row(
     let pickers = page.pickers;
     let can_pick = pickers.enabled && pickers.drawn.contains(&tool);
     let unavailable: Vec<usize> = (0..order.len())
-        .filter(|&i| match row.options.get(order[i]) {
+        .filter(|&i| match options.get(order[i]) {
             Some(option) => {
                 !shown.available.contains(option) || (picker_of(option).is_some() && !can_pick)
             }
-            None => !page.editable,
+            // A listed one the photo cannot have now, as White balance's camera presets
+            // while Colour calibration sets the light.
+            None => {
+                let listed = &shown.listed[order[i] - own];
+                !page.editable || shown.listed_unavailable.contains(&listed.id)
+            }
         })
         .collect();
     // An option that turns a picker on, disabled as its picker is, says why as its button
     // would: the photo opening, or open for viewing only.
-    let picker_disabled = (row.options.iter())
+    let picker_disabled = (options.iter())
         .any(|option| picker_of(option).is_some() && shown.available.contains(option) && !can_pick);
     let unavailable_tip = match pickers.why {
         Some(why) if picker_disabled => why.to_owned(),
@@ -600,7 +640,7 @@ fn preset_row(
     };
     let matching = shown.matching.as_deref().and_then(|matching| {
         let listed = || (shown.listed.iter()).position(|listed| listed.id == matching);
-        (row.options.iter().position(|&option| option == matching))
+        (options.iter().position(|&option| option == matching))
             .or_else(|| listed().map(|at| own + at))
             .and_then(shown_at)
     });
@@ -608,6 +648,12 @@ fn preset_row(
     let refused = (page.panels.refused(tool, id))
         .filter(|why| !why.0.is_empty())
         .map(|why| words.text(&messages::preset_refusal(tool, id, why.0)));
+    // A row with no option the photo can have can't run, so it is drawn disabled, saying
+    // why where the tool gives a reason.
+    let enabled = !shown.available.is_empty() || (page.editable && !shown.listed.is_empty());
+    let promise = page
+        .why_row_unavailable(row.controls, enabled)
+        .unwrap_or(promise);
     let mut chosen = Choice::new(&label, &names, matching)
         .name(&full)
         .promise(&promise)
@@ -616,8 +662,7 @@ fn preset_row(
         .none_chosen(&custom)
         .option_tips(&tips)
         .disabled_options(&unavailable, &unavailable_tip)
-        // A row with no option the photo can have can't run, so it is drawn disabled.
-        .enabled(!shown.available.is_empty() || (page.editable && !shown.listed.is_empty()));
+        .enabled(enabled);
     if !row.typed.is_empty() {
         chosen = chosen.typed(refused.as_deref());
     }
@@ -647,7 +692,7 @@ fn preset_row(
         let Some(chosen) = listed_at(chosen) else {
             return;
         };
-        let Some(&option) = row.options.get(chosen) else {
+        let Some(&option) = options.get(chosen) else {
             if let Some(listed) = shown.listed.get(chosen - own) {
                 changes.push(Change::ApplyPreset {
                     tool,
@@ -832,6 +877,8 @@ pub(super) fn slider_row(
         [label, full] = messages::turned(tool, id).map(|id| words.text(&id));
     }
     let unit = shown.unit.map(messages::unit_value);
+    // Why the tool refuses it, where it says, in place of its promise.
+    let promise = page.why_unavailable(id, shown.available).unwrap_or(promise);
     // The photo's value, as White balance's "As shot: 5139 K", ends the tooltip.
     let promise = if slider.default_noted {
         let note = default_note(words, tool, id, &shown, slider.decimals);
@@ -1069,15 +1116,8 @@ fn toggle_row(
         return;
     };
     let [label, full, promise] = words_of(words, tool, id, None);
-    // A control the tool gives a reason for says it while the tool refuses it on an editable
-    // photo, in place of its promise (`messages::control_unavailable`); a photo open for
-    // viewing only refuses every control for its own reason.
-    let why = messages::control_unavailable(tool, id);
-    let promise = if page.editable && !shown.available && words.has(&why) {
-        words.text(&why)
-    } else {
-        promise
-    };
+    // Why the tool refuses it, where it says, in place of its promise.
+    let promise = page.why_unavailable(id, shown.available).unwrap_or(promise);
     let after = shown
         .label_value
         .map(|value| label_value(words, tool, id, &value));

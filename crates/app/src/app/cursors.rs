@@ -25,7 +25,7 @@ use std::time::Instant;
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeKind, PhotoModeRef, PickKeys,
 };
-use apertrust_tools::AdjustDef;
+use apertrust_tools::{AdjustDef, messages};
 use apertrust_ui::components::PickerAction;
 use apertrust_ui::translator;
 use eframe::egui;
@@ -159,7 +159,8 @@ impl App {
 
     /// Keeps what the cursors' readiness reads of the photo up to date for this frame
     /// (decision 104): why no pick can be made, the photo still opening or open for
-    /// viewing only, as a tool's picker button says, and the photo open.
+    /// viewing only, as a tool's picker button says, the photo open, and the pickers their
+    /// tools refuse on the values shown, with why, as their buttons say (decision 27).
     pub(crate) fn follow_cursors(&mut self, ctx: &egui::Context) {
         let words = translator(ctx);
         let why = controls_opening(&self.mirror, &words);
@@ -167,6 +168,27 @@ impl App {
         self.shell.cursors.pick_photo = self.mirror.photo.asked().map(Path::to_owned);
         let mut tools = self.mirror.values.tools.iter();
         self.shell.cursors.pick_hidden = tools.find(|state| state.hidden).map(|state| state.tool);
+        let mut refused = Vec::new();
+        for state in &self.mirror.values.tools {
+            let Some(tool) =
+                (self.mirror.tools().iter()).find(|t| t.definition().tool.id == state.tool)
+            else {
+                continue;
+            };
+            for picker in tool.definition().pickers {
+                let reported = (state.actions.iter()).find(|action| action.id == picker.id);
+                if reported.is_none_or(|action| action.available) {
+                    continue;
+                }
+                let why = (state.unavailable.iter()).find(|why| why.id == picker.id);
+                let why = match why {
+                    Some(why) => words.text(&messages::unavailable(state.tool, why.why)),
+                    None => words.text("preset-option-unavailable"),
+                };
+                refused.push((state.tool, picker.id, why));
+            }
+        }
+        self.shell.cursors.pick_refused = refused;
     }
 
     /// Does what the person's choice of a cursor this frame asks of the photo modes

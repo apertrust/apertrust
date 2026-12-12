@@ -20,8 +20,8 @@
 //!
 //! - **The start** is nothing; a label, a plain group's words; a control's label,
 //!   darktable's reset label, a double-click, or Delete while it has the focus, resetting
-//!   the control; or a readout, a text with its tooltip and a swatch filling the line up
-//!   to the end items.
+//!   the control; a readout, a text with its tooltip and a swatch filling the line up
+//!   to the end items; or a warning, the warning row's sign and words.
 //! - **The end items** ([`EndItem`]) sit at the line's end, left to right in reading and
 //!   Tab order, `spacing.xs` apart: a picker's button, an icon button 18 by 18 with no
 //!   plate, a text button, or a menu button, an icon button opening a pull-down of the
@@ -35,7 +35,7 @@
 use egui::accesskit::Role;
 use egui::{Align, Color32, Key, Label, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 
-use super::{Button, ColourSwatch, IconButton, PickerAction, PickerButton, pull_down};
+use super::{Button, ColourSwatch, IconButton, PickerAction, PickerButton, WarningRow, pull_down};
 use crate::Tip as _;
 use crate::popup::{self, Entry};
 use crate::{Icon, theme};
@@ -59,6 +59,12 @@ pub enum LineStart<'a> {
         text: &'a str,
         promise: &'a str,
         swatch: Option<(Color32, &'a str)>,
+    },
+    /// A warning, translated, with its tooltip, drawn as a [`WarningRow`] in what the end
+    /// items leave, as White balance's doubled state's with its Fix (decision 27).
+    Warning {
+        text: &'a str,
+        tip: &'a str,
     },
 }
 
@@ -228,6 +234,9 @@ impl<'a> LineRow<'a> {
                     let room = inside.available_width();
                     ColourSwatch::new(colour, tip).width(room).show(&mut inside);
                 }
+            }
+            LineStart::Warning { text, tip } => {
+                WarningRow::new(text).tip(tip).show(&mut inside);
             }
         }
         let mut items = ui.new_child(

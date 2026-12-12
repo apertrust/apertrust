@@ -537,7 +537,8 @@ fn user_modified_remembers_and_writes_back_darktable_s_mod_coeff() {
 /// darktable's `gui_changed` and `_preset_tune_callback`: a coefficient writes user
 /// modified alone; the setting, taking each option from coefficients no option writes,
 /// writes the four coefficients Light's option writes, never itself, and Pick an area…
-/// and user modified none, on every photo.
+/// and user modified none, on every photo; on a monochrome raw Light offers nothing to
+/// compare with.
 #[test]
 fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {
     for image in images() {
@@ -547,6 +548,9 @@ fn a_coefficient_writes_user_modified_and_the_setting_its_coefficients() {
             let writes = WhiteBalance.follow(control, &values, &image);
             assert_eq!(writes.get("light"), Some(&ControlValue::Choice(USER)));
             assert_eq!(writes.iter().count(), 1);
+        }
+        if monochrome(&image) {
+            continue;
         }
         for (setting, option) in SETTINGS.iter().enumerate() {
             values.set("light", ControlValue::Choice(setting as u32));
@@ -834,4 +838,210 @@ fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
     );
     let defaults = WhiteBalance.defaults(&crate::testing::image());
     assert!(defaults.flag("prepare_for_colour_calibration"));
+}
+
+/// While Colour calibration adapts from a light of its own, White balance hands the light
+/// over, as darktable 5.8's `_update_controls_lock`: Light reads From Colour calibration
+/// whatever it holds; Temperature, Tint, the coefficients and the picker can change
+/// nothing, saying why, and keep their values; the camera's presets give none, while As
+/// shot, Custom's memory and Calibration reference still do. Colour calibration following
+/// White balance, or adapting from nothing, hands nothing over. Over every light and
+/// Prepare for Colour calibration on and off.
+#[test]
+fn colour_calibration_s_own_light_hands_the_light_over() {
+    let image = crate::testing::image();
+    let mut camera = image.camera.clone().unwrap();
+    camera.white_balance_presets = vec![apertrust_plugin::WhiteBalancePreset {
+        name: "daylight".to_owned(),
+        tuning: 0,
+        channels: [2.1, 1.0, 1.6, 0.0],
+    }]
+    .into();
+    let locked = ["temperature", "tint", "red", "green", "blue", PICKER.id];
+    for source in [
+        CatSource::None,
+        CatSource::FromWhiteBalance,
+        CatSource::OwnLight,
+    ] {
+        let image = ImageContext {
+            camera: Some(camera.clone()),
+            cat_source: source,
+            ..image.clone()
+        };
+        let handed = source == CatSource::OwnLight;
+        for prepare in [false, true] {
+            for light in [AS_SHOT, USER, D65] {
+                let mut values = WhiteBalance.defaults(&image);
+                values.set("light", ControlValue::Choice(light));
+                values.set(
+                    "prepare_for_colour_calibration",
+                    ControlValue::Bool(prepare),
+                );
+                let case = format!("{source:?}, prepare {prepare}, light {light}");
+                let matching = WhiteBalance.matching(SETTINGS_ROW, &values, &image);
+                assert_eq!(
+                    matching.as_deref() == Some("from_colour_calibration"),
+                    handed,
+                    "{case}"
+                );
+                for id in locked {
+                    assert_eq!(
+                        WhiteBalance.available(id, &values, &image),
+                        !handed,
+                        "{id}, {case}"
+                    );
+                    let why = WhiteBalance.unavailable(id, &values, &image);
+                    assert_eq!(why, handed.then_some("handed_over"), "{id}, {case}");
+                }
+                let daylight = WhiteBalance.preset(SETTINGS_ROW, "daylight", &image);
+                assert_eq!(daylight.is_none(), handed, "{case}");
+                for option in ["as_shot", "calibration_reference"] {
+                    let given = WhiteBalance.preset(SETTINGS_ROW, option, &image);
+                    assert!(given.is_some(), "{option}, {case}");
+                }
+                assert!(
+                    WhiteBalance
+                        .preset(SETTINGS_ROW, "from_colour_calibration", &image)
+                        .is_none(),
+                    "{case}"
+                );
+            }
+        }
+    }
+}
+
+/// The doubled state (decision 27), as darktable 5.8's `wb_applied_twice` and
+/// `wb_unprepared` find it: White balance ran with coefficients off the camera's
+/// reference, neither prepared (the late correction) nor at the D65 ones. Then White
+/// balance is applied twice while Colour calibration adapts from a light of its own, and
+/// not prepared while it follows White balance outside Calibration reference; Fix runs only
+/// then, and checks Prepare for Colour calibration. Over Colour calibration's light, its
+/// own, following or none, Prepare on and off, Calibration reference or not, coefficients
+/// at the D65 ones or not, and White balance run or not.
+#[test]
+fn prepare_unchecked_doubles_the_white_balance_as_darktable_finds_it() {
+    let d65 = [2.0, 1.0, 1.5];
+    let image = crate::testing::image();
+    let values = WhiteBalance.defaults(&image);
+    for source in [
+        CatSource::None,
+        CatSource::FromWhiteBalance,
+        CatSource::OwnLight,
+    ] {
+        for prepare in [false, true] {
+            for camera_reference in [false, true] {
+                for at_d65 in [false, true] {
+                    for ran in [false, true] {
+                        let coefficients = if at_d65 { d65 } else { [2.4, 1.0, 1.3] };
+                        let image = ImageContext {
+                            cat_source: source,
+                            applied_white_balance: apertrust_plugin::AppliedWhiteBalance {
+                                coefficients,
+                                d65: d65.map(f64::from),
+                                late_correction: prepare,
+                                camera_reference,
+                                ran,
+                            },
+                            ..image.clone()
+                        };
+                        let off = ran && !prepare && !at_d65;
+                        let twice = off && source == CatSource::OwnLight;
+                        let unprepared =
+                            off && source == CatSource::FromWhiteBalance && !camera_reference;
+                        let case = format!(
+                            "{source:?}, prepare {prepare}, reference {camera_reference}, \
+                             at D65 {at_d65}, ran {ran}"
+                        );
+                        let warns = |id| WhiteBalance.warning(id, &values, &image);
+                        assert_eq!(warns(APPLIED_TWICE), twice, "{case}");
+                        assert_eq!(warns(NOT_PREPARED), unprepared, "{case}");
+                        let fix = WhiteBalance.available(FIX, &values, &image);
+                        assert_eq!(fix, twice || unprepared, "{case}");
+                    }
+                }
+            }
+        }
+    }
+    let read = crate::PublishedValues::default();
+    let fixed = WhiteBalance
+        .action(FIX, &values, &read, &image)
+        .expect("Fix");
+    let mut prepared = Controls::new();
+    prepared.set("prepare_for_colour_calibration", ControlValue::Bool(true));
+    assert_eq!(fixed, prepared);
+}
+
+/// Without the camera's colour matrix, Temperature and Tint can change nothing, saying
+/// so, while Light, the coefficients and Prepare for Colour calibration still can, Light
+/// listing none of the camera's presets; on a monochrome raw nothing can, every row saying
+/// why, Light offering no option and none listed. A photo that is not a raw has no matrix either. Over every test photo, every
+/// light and whether Colour calibration sets the light.
+#[test]
+fn no_colour_matrix_and_a_monochrome_sensor_say_why_their_rows_are_unavailable() {
+    let ids = [
+        "light",
+        "red",
+        "green",
+        "blue",
+        "prepare_for_colour_calibration",
+        "temperature",
+        "tint",
+        PICKER.id,
+    ];
+    for (at, image) in images().into_iter().enumerate() {
+        let camera = image.camera.as_ref();
+        let mono = camera.is_some_and(|camera| camera.cfa.is_none());
+        let no_matrix = camera.and_then(|camera| camera.xyz_to_camera).is_none();
+        for source in [CatSource::None, CatSource::OwnLight] {
+            let image = ImageContext {
+                cat_source: source,
+                ..image.clone()
+            };
+            let mut values = WhiteBalance.defaults(&image);
+            for light in [AS_SHOT, USER] {
+                values.set("light", ControlValue::Choice(light));
+                for id in ids {
+                    let expected = if mono {
+                        Some(MONOCHROME)
+                    } else if source == CatSource::OwnLight
+                        && (matches!(id, "temperature" | "tint" | "red" | "green" | "blue")
+                            || id == PICKER.id)
+                    {
+                        Some(HANDED_OVER)
+                    } else if no_matrix && matches!(id, "temperature" | "tint") {
+                        Some(NO_MATRIX)
+                    } else {
+                        None
+                    };
+                    let case = format!("{id} on photo {at}, {source:?}, light {light}");
+                    assert_eq!(
+                        WhiteBalance.unavailable(id, &values, &image),
+                        expected,
+                        "{case}"
+                    );
+                    assert_eq!(
+                        WhiteBalance.available(id, &values, &image),
+                        expected.is_none(),
+                        "{case}"
+                    );
+                }
+                let memory = four(&values, true);
+                for option in SETTINGS {
+                    let applies = WhiteBalance.preset(SETTINGS_ROW, option, &image).is_some()
+                        || WhiteBalance
+                            .recall(SETTINGS_ROW, option, &memory, &image)
+                            .is_some();
+                    let offered = option != "picked_area";
+                    assert_eq!(applies, offered && !mono, "{option} on photo {at}");
+                }
+                if mono || no_matrix {
+                    assert!(
+                        WhiteBalance
+                            .listed(SETTINGS_ROW, &values, &image)
+                            .is_empty()
+                    );
+                }
+            }
+        }
+    }
 }

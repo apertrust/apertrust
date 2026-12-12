@@ -42,6 +42,9 @@ pub(crate) struct CursorsView {
     /// The tool the session reports hidden from the view (`Command::Hide`, for H's planned
     /// peek), whose picks wait for it, kept up to date as `pick_why` is.
     pub(crate) pick_hidden: Option<&'static str>,
+    /// The pickers their tools refuse on the values shown, with why, kept up to date as
+    /// `pick_why` is ([`cursors::Context::refused`]).
+    pub(crate) pick_refused: Vec<(&'static str, &'static str, String)>,
 }
 
 impl Default for CursorsView {
@@ -52,6 +55,7 @@ impl Default for CursorsView {
             pick_why: None,
             pick_photo: None,
             pick_hidden: None,
+            pick_refused: Vec::new(),
         }
     }
 }
@@ -66,6 +70,7 @@ impl Shell {
         let cx = cursors::Context {
             why: self.cursors.pick_why.as_deref(),
             hidden: self.cursors.pick_hidden,
+            refused: &self.cursors.pick_refused,
             settings: &self.tool_settings,
             photo: self.cursors.pick_photo.as_deref(),
             words: &words,
@@ -102,6 +107,7 @@ impl Shell {
         let cx = cursors::Context {
             why: self.cursors.pick_why.as_deref(),
             hidden: self.cursors.pick_hidden,
+            refused: &self.cursors.pick_refused,
             settings: &self.tool_settings,
             photo: self.cursors.pick_photo.as_deref(),
             words: &words,

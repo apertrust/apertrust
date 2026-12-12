@@ -77,6 +77,7 @@ use crate::definition::{
     Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, Track, Unit, View,
 };
 use crate::pick::{Patch, PickKeys, Picked, Reading, Readout, Shown};
+use crate::processing::white_balance;
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct ColourCalibration;
@@ -536,14 +537,24 @@ const READOUT: Row = Row::Line {
     }),
 };
 
+/// The doubled state's warning under Light (decision 27), shown only in that state:
+/// White balance applied twice, while this tool adapts from a light of its own and White
+/// balance's coefficients already balance the photo, with Show Tool opening White balance,
+/// whose own warning has Fix.
+const DOUBLED: Row = Row::Line {
+    start: LineStart::Warning(&[white_balance::APPLIED_TWICE]),
+    readout: None,
+    end: &[End::Show("white_balance")],
+};
+
 /// The readout's id and its texts: a light a daylight or a black body models at its
 /// temperature, one neither models, and one with no temperature to give.
 const CCT: &str = "cct";
 const CCT_TEXTS: [&str; 4] = ["daylight", "black_body", "invalid", "undefined"];
 
 /// The Adaptation tab, as the wireframe orders it over darktable's `gui_init` and
-/// `_update_illuminants`: with any adaptation but none, the illuminant (Light), the readout
-/// row, then the F source for F, the LED source for LED, the temperature, its track over
+/// `_update_illuminants`: with any adaptation but none, the illuminant (Light), the doubled
+/// state's warning while it holds, the readout row, then the F source for F, the LED source for LED, the temperature, its track over
 /// 3000 to 7000 K, for daylight and Planckian, and hue and chroma, chroma's track over 0 to
 /// 100 %, for custom; then the adaptation (Method), gamut compression, its track over 0 to
 /// 4, clipping, the Picker group and the colour checker. A hue has no direction, so
@@ -556,6 +567,7 @@ static CAT_TAB: [Row; 6] = [
         is: &ADAPTING,
         rows: &[
             list("light"),
+            DOUBLED,
             READOUT,
             Row::When {
                 control: "light",
@@ -906,6 +918,12 @@ impl ProcessingTool for ColourCalibration {
     /// still takes a value, which those lights ignore.
     fn available(&self, control: &str, values: &Controls, _: &ImageContext) -> bool {
         control != "method" || !forces_cat16(values)
+    }
+
+    /// White balance applied twice, as White balance's own warning says it
+    /// ([`white_balance::doubled`]).
+    fn warning(&self, id: &str, _: &Controls, image: &ImageContext) -> bool {
+        id == white_balance::APPLIED_TWICE && white_balance::doubled(image) == Some(id)
     }
 
     /// Each control off its default as its parameter, the value as it is, an illuminant and

@@ -20,8 +20,8 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, Computed, Control, ControlKind, End, Field, Gesture, MenuItem, PickerKind,
-    PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab, ToolCursor,
+    ActionEnd, Computed, Control, ControlKind, End, Field, Gesture, LineStart, MenuItem,
+    PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab, ToolCursor,
     ToolbarItem, View,
 };
 #[cfg(doc)]
@@ -562,10 +562,20 @@ impl ProcessingDefinition {
             .flat_map(|row| row.end().iter().filter_map(End::action))
     }
 
-    /// Every warning at its sliders' ends, in the page's order (decision 107).
+    /// Every warning at its sliders' ends (decision 107) and on its warning lines
+    /// ([`LineStart::Warning`]), in the page's order.
     pub fn warnings(&self) -> Vec<&'static str> {
         (self.rows())
-            .flat_map(|row| row.end().iter().filter_map(End::warning))
+            .flat_map(|row| {
+                let lines = match row {
+                    Row::Line {
+                        start: LineStart::Warning(ids),
+                        ..
+                    } => ids,
+                    _ => &[][..],
+                };
+                (lines.iter().copied()).chain(row.end().iter().filter_map(End::warning))
+            })
             .collect()
     }
 

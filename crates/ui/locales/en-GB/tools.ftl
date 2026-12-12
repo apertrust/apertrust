@@ -455,12 +455,14 @@ tool-white_balance-preset-light_presets-promise = The light the photo was taken 
 tool-white_balance-preset-light_presets-option-as_shot = As shot
 tool-white_balance-preset-light_presets-option-picked_area = Pick an area…
 tool-white_balance-preset-light_presets-option-custom = Custom
+tool-white_balance-preset-light_presets-option-from_colour_calibration = From Colour calibration
 tool-white_balance-preset-light_presets-option-calibration_reference = Calibration reference
 tool-white_balance-preset-light_presets-option-d65_late = As shot to reference
 tool-white_balance-preset-light_presets-option-as_shot-promise = The camera's white balance for this photo. Pasted onto another photo, it uses that photo's own.
 tool-white_balance-preset-light_presets-option-picked_area-promise = Drag over something that should be white or grey.
 tool-white_balance-preset-light_presets-option-custom-promise = Your own balance; brings back your last values for this photo.
 tool-white_balance-preset-light_presets-option-calibration_reference-promise = The camera's reference balance; set the light in Colour calibration.
+tool-white_balance-preset-light_presets-option-from_colour_calibration-promise = The light is set in Colour calibration. To set it here again, choose From White balance there.
 tool-white_balance-preset-light_presets-listed-promise = The camera's own { $name } setting.
 tool-white_balance-preset-light_presets-listed-daylight = Daylight
 tool-white_balance-preset-light_presets-listed-cloudy = Cloudy
@@ -655,8 +657,13 @@ tool-white_balance-control-light-option-unknown = Unknown
 tool-white_balance-control-prepare_for_colour_calibration-label = Prepare for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-full = Prepare the photo for Colour calibration
 tool-white_balance-control-prepare_for_colour_calibration-promise = Keeps these coefficients a reference for Colour calibration. Leave on; turn off only for coefficients measured on a D65 screen.
-# Its tooltip while it is disabled, as Light is Calibration reference.
-tool-white_balance-control-prepare_for_colour_calibration-unavailable = Calibration reference needs no preparation.
+# Why a row is disabled: Light is Calibration reference, with nothing to prepare;
+# Colour calibration sets the light, so these rows only prepare the raw; the camera has
+# no colour matrix; a monochrome sensor (decision 27).
+tool-white_balance-unavailable-calibration_reference = Calibration reference needs no preparation.
+tool-white_balance-unavailable-handed_over = The light is set in Colour calibration. These values only prepare the raw for demosaic.
+tool-white_balance-unavailable-no_matrix = Needs a colour profile for this camera; none is available yet.
+tool-white_balance-unavailable-monochrome = No white balance on a monochrome sensor.
 tool-white_balance-control-temperature-label = Temperature
 tool-white_balance-control-temperature-full = Light temperature
 tool-white_balance-control-temperature-promise = The colour temperature, in kelvin.
@@ -666,6 +673,14 @@ tool-white_balance-control-tint-promise = The colour tint of the light, from gre
 # The photo's own value, ending the tooltip; $value is it with its unit, "5139 K".
 tool-white_balance-control-temperature-default-note = As shot: { $value }
 tool-white_balance-control-tint-default-note = As shot: { $value }
+# The doubled state's one warning row under Tint (decision 27), its Fix at its end.
+tool-white_balance-warning-white_balance_applied_twice = White balance applied twice
+tool-white_balance-warning-white_balance_applied_twice-promise = Colour calibration adapts from its own light while these coefficients already balance the photo.
+tool-white_balance-warning-not_prepared_for_colour_calibration = Not prepared for Colour calibration
+tool-white_balance-warning-not_prepared_for_colour_calibration-promise = Colour calibration follows these multipliers, so the colours come out off.
+tool-white_balance-action-fix-label = Fix
+tool-white_balance-action-fix-full = Fix white balance
+tool-white_balance-action-fix-promise = Applies the light once. The photo's colours change; Undo brings them back. Leave it if these coefficients were measured on a D65 screen.
 tool-white_balance-collapsible-raw_multipliers = Raw multipliers
 tool-white_balance-control-red-label = Red
 tool-white_balance-control-red-full = Red multiplier
@@ -996,6 +1011,12 @@ tool-colour_calibration-picker-reference-label = Reference
 tool-colour_calibration-picker-reference-full = Set the reference from an area
 tool-colour_calibration-picker-reference-promise = Set the reference from an area
 tool-colour_calibration-picker-reference-hint = Drag over the area to keep as the reference
+# The doubled state's warning under Light (decision 27), with Show Tool.
+tool-colour_calibration-warning-white_balance_applied_twice = White balance applied twice
+tool-colour_calibration-warning-white_balance_applied_twice-promise = White balance's coefficients already balance the photo, and this light balances it again.
+tool-colour_calibration-show-white_balance-label = Show Tool
+tool-colour_calibration-show-white_balance-full = Show White balance
+tool-colour_calibration-show-white_balance-promise = Shows White balance, where it is fixed.
 
 # The Picker group's settings (decision 27), darktable's area colour mapping drawn as
 # Exposure's picker settings are, kept in settings and never in an edit, which the pickers read.
@@ -1020,7 +1041,7 @@ tool-colour_calibration-setting-target_chroma-full = Target chroma
 tool-colour_calibration-setting-target_chroma-promise = How colourful the picked area becomes; 0 is grey
 tool-colour_calibration-setting-include_the_mixer-label = Include the Mixer
 tool-colour_calibration-setting-include_the_mixer-full = Include the Mixer
-tool-colour_calibration-setting-include_the_mixer-promise = Picks with the Mixer's mix applied, so the area reaches the Target.
+tool-colour_calibration-setting-include_the_mixer-promise = Works out the pick with the Mixer's mix taken into account.
 
 tool-colour_calibration-collapsible-red = Red
 tool-colour_calibration-collapsible-green = Green

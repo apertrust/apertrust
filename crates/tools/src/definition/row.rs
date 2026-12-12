@@ -322,6 +322,13 @@ pub enum LineStart {
     Label(&'static str),
     /// A control, its label darktable's reset label, double-clicked to reset it.
     Control(&'static str),
+    /// A warning line (decision 27): the warning sign and the words of the first of these
+    /// warnings the tool's check reports on ([`crate::ProcessingTool::warning`]), the line
+    /// hidden while none is, as White balance's doubled state's under Tint. Each id
+    /// snake_case and unique among the tool's warnings, its words
+    /// `tool-<tool>-warning-<id>` and its tooltip `-promise`
+    /// ([`crate::messages::line_warning`]).
+    Warning(&'static [&'static str]),
 }
 
 /// What sits at a row's end (decision 107), a closed list; the next steps add the other
@@ -341,6 +348,12 @@ pub enum End {
     /// is on (decisions 107 and 124), as Rotate and perspective's Straighten, on a slider's
     /// end. One on a line is still drawn as coming later (#526).
     Mode(ModeEnd),
+    /// Show Tool: a text button showing another tool by its id, its section opened and
+    /// scrolled to, as Colour calibration's doubled state's warning shows White balance,
+    /// where it is fixed (decision 27). On a line's end; its words
+    /// `tool-<tool>-show-<tool shown>-label`, `-full` and `-promise`
+    /// ([`crate::messages::show`]).
+    Show(&'static str),
     /// A result the tool's operation computes from the photo, which the tool writes as one
     /// change (decision 107), as Rotate and perspective's Auto: on a line's end. An action
     /// of the tool's ([`crate::ProcessingDefinition::own_actions`]), `tool-<tool>-<id>` in
@@ -372,14 +385,16 @@ pub struct ComputeEnd {
 }
 
 impl End {
-    /// The picker's id, the action's, the warning's, the mode's or the compute's.
+    /// The picker's id, the action's, the warning's, the mode's, the compute's or the tool
+    /// shown's.
     pub fn id(&self) -> &'static str {
         match self {
             End::Picker(id)
             | End::Action(ActionEnd { id, .. })
             | End::Warning(id)
             | End::Mode(ModeEnd { id, .. })
-            | End::Compute(ComputeEnd { id, .. }) => id,
+            | End::Compute(ComputeEnd { id, .. })
+            | End::Show(id) => id,
         }
     }
 
@@ -387,7 +402,9 @@ impl End {
     pub fn picker(&self) -> Option<&'static str> {
         match self {
             End::Picker(id) => Some(id),
-            End::Action(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) => None,
+            End::Action(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) | End::Show(_) => {
+                None
+            }
         }
     }
 
@@ -395,7 +412,9 @@ impl End {
     pub fn action(&self) -> Option<&ActionEnd> {
         match self {
             End::Action(action) => Some(action),
-            End::Picker(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) => None,
+            End::Picker(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) | End::Show(_) => {
+                None
+            }
         }
     }
 
@@ -403,7 +422,7 @@ impl End {
     pub fn warning(&self) -> Option<&'static str> {
         match self {
             End::Warning(id) => Some(id),
-            End::Picker(_) | End::Action(_) | End::Mode(_) | End::Compute(_) => None,
+            End::Picker(_) | End::Action(_) | End::Mode(_) | End::Compute(_) | End::Show(_) => None,
         }
     }
 
@@ -411,7 +430,9 @@ impl End {
     pub fn mode(&self) -> Option<&ModeEnd> {
         match self {
             End::Mode(mode) => Some(mode),
-            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Compute(_) => None,
+            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Compute(_) | End::Show(_) => {
+                None
+            }
         }
     }
 
@@ -419,7 +440,17 @@ impl End {
     pub fn compute(&self) -> Option<&ComputeEnd> {
         match self {
             End::Compute(compute) => Some(compute),
-            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Mode(_) => None,
+            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Mode(_) | End::Show(_) => None,
+        }
+    }
+
+    /// The tool it shows, if it is a Show Tool's.
+    pub fn show(&self) -> Option<&'static str> {
+        match self {
+            End::Show(tool) => Some(tool),
+            End::Picker(_) | End::Action(_) | End::Warning(_) | End::Mode(_) | End::Compute(_) => {
+                None
+            }
         }
     }
 }

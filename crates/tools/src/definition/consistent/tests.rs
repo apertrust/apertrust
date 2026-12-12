@@ -1588,6 +1588,7 @@ fn a_preset_row_s_layout_names_its_own_options() {
     let laid = PresetLayout {
         listed_before: Some("crisp"),
         separator_before: Some("crisp"),
+        only_matching: Some("crisp"),
         tips: true,
     };
     assert_eq!(with(true, laid), Ok(()));
@@ -1601,6 +1602,10 @@ fn a_preset_row_s_layout_names_its_own_options() {
         },
         PresetLayout {
             separator_before: Some("sharp"),
+            ..laid
+        },
+        PresetLayout {
+            only_matching: Some("sharp"),
             ..laid
         },
     ] {

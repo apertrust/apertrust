@@ -137,13 +137,14 @@ pub fn option_unavailable(tool: &str, control: &str, option: &str) -> String {
     format!("tool-{tool}-control-{control}-option-{option}-unavailable")
 }
 
-/// What a control's tooltip says while it is drawn disabled, in place of its promise, where
-/// the tool gives one: `tool-<tool>-control-<control>-unavailable`, as White balance's
-/// Prepare for Colour calibration's "Calibration reference needs no preparation." The
-/// definition does not imply it: which controls are unavailable when is the tool's code,
-/// so the tool's tests ask for the ones it gives.
-pub fn control_unavailable(tool: &str, control: &str) -> String {
-    format!("tool-{tool}-control-{control}-unavailable")
+/// What a row's tooltip says while it is drawn disabled, in place of its promise, where
+/// the tool gives a reason ([`crate::ProcessingTool::unavailable`]):
+/// `tool-<tool>-unavailable-<reason>`, as White balance's Prepare for Colour calibration's
+/// "Calibration reference needs no preparation." The definition does not imply it: which
+/// rows are unavailable when, and why, is the tool's code, so the tool's tests ask for the
+/// ones it gives.
+pub fn unavailable(tool: &str, reason: &str) -> String {
+    format!("tool-{tool}-unavailable-{reason}")
 }
 
 /// A slider's label and full name while the photo is turned a quarter after its tool
@@ -340,6 +341,20 @@ pub fn action_states(tool: &str, action: &str) -> [String; 2] {
 /// screen readers: `tool-<tool>-warning-<id>`.
 pub fn warning(tool: &str, id: &str) -> String {
     format!("tool-{tool}-warning-{id}")
+}
+
+/// A warning line's words and its tooltip ([`crate::LineStart::Warning`], decision 27):
+/// `tool-<tool>-warning-<id>` and `-promise`.
+pub fn line_warning(tool: &str, id: &str) -> [String; 2] {
+    let words = warning(tool, id);
+    let promise = format!("{words}-promise");
+    [words, promise]
+}
+
+/// A Show Tool's label, its full name and its tooltip ([`crate::End::Show`], decision
+/// 27): `tool-<tool>-show-<shown>-label`, `-full` and `-promise`.
+pub fn show(tool: &str, shown: &str) -> [String; 3] {
+    ["label", "full", "promise"].map(|part| format!("tool-{tool}-show-{shown}-{part}"))
 }
 
 /// A computed value's label and promise ([`crate::Row::Computed`]):
@@ -612,6 +627,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
         for found in row.end().iter().filter_map(End::mode) {
             ids.extend([cursor(tool, found.id), cursor_how(tool, found.id)]);
         }
+        for found in row.end().iter().filter_map(End::show) {
+            ids.extend(show(tool, found));
+        }
         if let Row::Slider(slider) = row
             && slider.default_noted
         {
@@ -626,6 +644,9 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
             } => {
                 if let LineStart::Label(id) = start {
                     ids.push(group(tool, id));
+                }
+                if let LineStart::Warning(found) = start {
+                    ids.extend(found.iter().flat_map(|id| line_warning(tool, id)));
                 }
                 if let Some(found) = found {
                     for text in found.texts {

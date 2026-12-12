@@ -23,7 +23,7 @@ use std::ops::Range;
 
 use apertrust_base::wire::Id;
 use apertrust_plugin::{
-    AppliedWhiteBalance, Format, ImageContext, ImageDesc, Kernel, NotPorted, Operation,
+    AppliedWhiteBalance, CatSource, Format, ImageContext, ImageDesc, Kernel, NotPorted, Operation,
     OutputProfile, ParamError, ParamValues, Pass, PipeKind, Resource, Slot, Stage,
 };
 use serde::{Deserialize, Serialize};
@@ -1204,6 +1204,24 @@ fn applied_white_balance(
         }
     }
     Ok(applied)
+}
+
+/// Where Colour calibration takes the light it adapts from in `instances`, darktable's
+/// `_cat_source` (decision 27): the most of every instance's answer
+/// ([`Operation::cat_source`]), each asked with its parameters; none where none answers.
+/// What the session hands the tools for White balance's page.
+pub(crate) fn cat_source_in(
+    instances: &[Instance],
+    image: &ImageContext,
+) -> Result<CatSource, PlanError> {
+    let mut source = CatSource::None;
+    for instance in instances {
+        let params = resolve(instance, image)?;
+        if let Some(answer) = instance.operation.cat_source(&params, image) {
+            source = source.max(answer);
+        }
+    }
+    Ok(source)
 }
 
 /// The pipe's input profile (decision 26), darktable's `pipe->input_profile_info`: the

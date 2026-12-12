@@ -1092,6 +1092,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
                     listed,
                     custom: None,
                     heading,
+                    listed_unavailable: Vec::new(),
                 }
             })
             .collect();
@@ -1159,6 +1160,7 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
             turned: definition.follows_turn() && apertrust_engine::session::turned_by_exif(&image),
             stage: None,
             worked: Vec::new(),
+            unavailable: Vec::new(),
         }
     });
     Values {

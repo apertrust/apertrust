@@ -211,7 +211,7 @@ pub enum DefinitionError {
     WordsBy(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a row shows the picker {0}, which the tool lacks")]
     UnknownPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    #[error("a line holds no end item")]
+    #[error("a line holds no end item, or a warning line no warning")]
     EmptyLine,
     #[error(
         "the row {0} has end items not drawn there yet: a choice and a setting take none, and a slider's is a picker, a warning or a mode"

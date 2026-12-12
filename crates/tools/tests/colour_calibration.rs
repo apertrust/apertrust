@@ -976,6 +976,12 @@ fn shown(values: &Controls) -> Vec<&'static str> {
                     }
                 }
                 Row::Group(_) => {}
+                // The doubled state's warning, shown only while White balance is applied
+                // twice (decision 27), which these values alone never reach.
+                Row::Line {
+                    start: apertrust_tools::LineStart::Warning(_),
+                    ..
+                } => {}
                 // The readout row, the light's colour, the CCT and the picker.
                 Row::Line { .. } => out.push("readout"),
                 row => out.extend(row.controls()),

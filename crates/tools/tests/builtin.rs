@@ -22,12 +22,12 @@
 //! photo that hold together (decision 30), its lossless views are given and their
 //! coordinates' ranges keep their controls in theirs, its pickers are darktable's, its
 //! picker cursors are the ones `docs/cursors.md` names, every action it follows is one
-//! its tool runs, and every message its definition implies is in `crates/ui/locales`.
+//! its tool runs, every tool it shows is another built one, and every message its definition implies is in `crates/ui/locales`.
 
 use std::collections::BTreeSet;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{Camera, ImageContext, Pattern, WhiteBalancePreset};
+use apertrust_plugin::{Camera, CatSource, ImageContext, Pattern, WhiteBalancePreset};
 use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
@@ -166,6 +166,19 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
     );
 }
 
+/// Show Tool shows a built tool other than its own (decision 27).
+#[test]
+fn every_tool_a_show_tool_shows_is_another_built_tool() {
+    for tool in TOOLS {
+        let definition = tool.definition();
+        let own = definition.tool.id;
+        for shown in definition.rows().flat_map(Row::end).filter_map(End::show) {
+            let built = TOOLS.iter().any(|t| t.definition().tool.id == shown);
+            assert!(built && shown != own, "{own} shows {shown}");
+        }
+    }
+}
+
 /// Every action a tool follows is one its tool runs (decision 27): Crop's, Orientation's
 /// four turns, the only ones.
 #[test]
@@ -207,7 +220,7 @@ fn every_built_in_tool_is_accepted() {
 
 /// Decision 107's line row changed no page: each built tool's rows, groups' and modes'
 /// included, keep their order and their kinds, as the rows they replaced had them, a
-/// line by its shape (`pickers`, `buttons`, `action`) and a slider by whether a picker
+/// line by its shape (`pickers`, `buttons`, `action`, `warning`) and a slider by whether a picker
 /// ends it.
 #[test]
 fn every_built_in_tool_s_rows_keep_their_kinds() {
@@ -235,7 +248,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ("colorout", "choice"),
         (
             "white_balance",
-            "preset slider slider group slider slider slider toggle",
+            "preset slider slider warning group slider slider slider toggle",
         ),
         (
             "ashift",
@@ -249,7 +262,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "colour_calibration",
-            "when choice pickers when choice when choice when slider when slider \
+            "when choice warning pickers when choice when choice when slider when slider \
              slider choice slider toggle group setting when_setting setting setting setting \
              when_setting reference setting group setting setting setting group slider \
              slider slider toggle group slider \
@@ -311,6 +324,10 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             start: LineStart::Control(_),
             ..
         } => "buttons",
+        Row::Line {
+            start: LineStart::Warning(_),
+            ..
+        } => "warning",
         Row::Line {
             end: [End::Action(_)],
             ..
@@ -1319,17 +1336,42 @@ fn every_message_a_utility_s_rows_imply_is_translated() {
     assert!(missing.is_empty(), "no message for {missing:?}");
 }
 
-/// A control the tool gives a reason for while it is disabled has the reason's words
-/// (`messages::control_unavailable`), and is one the tool does disable.
+/// Every reason a tool gives for a disabled row has its words (`messages::unavailable`):
+/// White balance's, each in the state that gives it (decision 27).
 #[test]
-fn every_reason_a_tool_gives_for_a_disabled_control_is_translated() {
+fn every_reason_a_tool_gives_for_a_disabled_row_is_translated() {
     let known: BTreeSet<String> = apertrust_ui::i18n::message_ids().into_iter().collect();
-    // White balance's Prepare for Colour calibration, disabled in Calibration reference.
     let tool = &apertrust_tools::processing::white_balance::WhiteBalance;
-    let image = images().remove(1);
-    let mut values = tool.defaults(&image);
-    values.set("light", ControlValue::Choice(3));
-    assert!(!tool.available("prepare_for_colour_calibration", &values, &image));
-    let why = messages::control_unavailable("white_balance", "prepare_for_colour_calibration");
-    assert!(known.contains(&why), "no message for {why}");
+    let raw = images().remove(1);
+    let handed = ImageContext {
+        cat_source: CatSource::OwnLight,
+        ..raw.clone()
+    };
+    let mut camera = raw.camera.clone().expect("a raw");
+    camera.xyz_to_camera = None;
+    let no_matrix = ImageContext {
+        camera: Some(camera.clone()),
+        ..raw.clone()
+    };
+    camera.cfa = None;
+    let monochrome = ImageContext {
+        camera: Some(camera),
+        ..raw.clone()
+    };
+    let mut reference = tool.defaults(&raw);
+    reference.set("light", ControlValue::Choice(3));
+    let states = [
+        (&raw, &reference, "prepare_for_colour_calibration"),
+        (&handed, &tool.defaults(&handed), "temperature"),
+        (&handed, &tool.defaults(&handed), "red"),
+        (&handed, &tool.defaults(&handed), "spot"),
+        (&no_matrix, &tool.defaults(&no_matrix), "tint"),
+        (&monochrome, &tool.defaults(&monochrome), "light"),
+    ];
+    for (image, values, id) in states {
+        assert!(!tool.available(id, values, image), "{id} available");
+        let why = tool.unavailable(id, values, image).expect("a reason");
+        let why = messages::unavailable("white_balance", why);
+        assert!(known.contains(&why), "no message for {why}");
+    }
 }

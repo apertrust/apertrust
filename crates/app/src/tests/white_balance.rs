@@ -18,8 +18,12 @@
 //! `docs/tools/white-balance.md`, The page over darktable 5.8): Light with its picker ◎ at
 //! its end and no label above Temperature and Tint, its list in order, the camera's
 //! presets under their heading before Custom; Raw multipliers' Prepare for Colour
-//! calibration, disabled while Light is Calibration reference.
+//! calibration, disabled while Light is Calibration reference; the handed-over state,
+//! while Colour calibration sets the light; and the doubled state's warnings, White
+//! balance's with Fix and Colour calibration's with Show Tool, said once as the photo
+//! opens; and the page without a colour matrix and on a monochrome raw.
 
+use apertrust_plugin::{CatSource, ImageContext};
 use apertrust_tools::processing::white_balance::SETTINGS;
 
 use super::*;
@@ -48,15 +52,42 @@ fn light_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
 
 /// The session's values with White balance holding `set`, through the last command sent.
 fn report(harness: &mut Harness<'static, Bench>, set: &[(&str, ControlValue)]) {
+    report_on(harness, &crate::testing::tool_panel::preset_photo(), set);
+}
+
+/// The session's values with White balance holding `set` on `image`, through the last
+/// command sent.
+fn report_on(
+    harness: &mut Harness<'static, Bench>,
+    image: &ImageContext,
+    set: &[(&str, ControlValue)],
+) {
     let mut values = photo_values(0.0, harness.state().record.count());
     let at = values
         .tools
         .iter()
         .position(|tool| tool.tool == "white_balance");
     values.tools[at.expect("White balance among the tools")] =
-        crate::testing::tool_panel::white_balance(set);
+        crate::testing::tool_panel::white_balance_on(image, set);
     harness.state().queue(Event::Values(values));
     harness.run();
+}
+
+/// The camera's photo of [`light_bench`] while Colour calibration adapts from a light of
+/// its own (decision 27).
+fn handed_over() -> ImageContext {
+    ImageContext {
+        cat_source: CatSource::OwnLight,
+        ..crate::testing::tool_panel::preset_photo()
+    }
+}
+
+/// [`light_bench`] with White balance handed over to Colour calibration.
+fn handed_bench() -> Harness<'static, Bench> {
+    let mut harness = light_bench(&[]);
+    report_on(&mut harness, &handed_over(), &[]);
+    harness.state_mut().forget_sent();
+    harness
 }
 
 /// What Light's open list holds, top to bottom: each option by its words, a separator as
@@ -250,4 +281,470 @@ fn prepare_for_colour_calibration_is_disabled_in_calibration_reference_and_says_
             .query_by_label_contains("turn off only for coefficients measured on a D65 screen")
             .is_some()
     );
+}
+
+/// The words the handed-over rows say under the pointer.
+const HANDED_OVER: &str = "The light is set in Colour calibration.";
+
+/// While Colour calibration sets the light, Light reads From Colour calibration, listed
+/// first and only then; Pick an area… and the camera's presets are disabled, As shot,
+/// Custom and Calibration reference not.
+#[test]
+fn handed_over_light_reads_from_colour_calibration_listed_first() {
+    let mut harness = handed_bench();
+    let light = harness.get_by_role_and_label(Role::ComboBox, LIGHT);
+    assert_eq!(
+        light.accesskit_node().value().as_deref(),
+        Some("From Colour calibration")
+    );
+    assert_eq!(
+        list(&mut harness),
+        [
+            "From Colour calibration",
+            "As shot",
+            "Pick an area…",
+            "[Sony ILCE-7RM5]",
+            "Daylight",
+            "Cloudy",
+            "Custom",
+            "-",
+            "Calibration reference",
+        ]
+    );
+    let menu = harness.get_by_role(Role::Menu);
+    for (option, disabled) in [
+        ("As shot", false),
+        ("Pick an area…", true),
+        ("Daylight", true),
+        ("Cloudy", true),
+        ("Custom", false),
+        ("Calibration reference", false),
+    ] {
+        let item = menu.get_by_label(option);
+        assert_eq!(item.accesskit_node().is_disabled(), disabled, "{option}");
+    }
+}
+
+/// While Colour calibration sets the light, Temperature, Tint and the multipliers keep
+/// their numbers but are disabled, saying why under the pointer, and the picker ◎ is
+/// disabled too, a press on it sending nothing.
+#[test]
+fn handed_over_rows_keep_their_numbers_disabled_and_say_why() {
+    let mut harness = handed_bench();
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("white_balance", "raw_multipliers", true);
+    harness.run();
+    for slider in [
+        "Light temperature",
+        "Light tint",
+        "Red multiplier",
+        "Blue multiplier",
+    ] {
+        let node = harness.get_by_role_and_label(Role::Slider, slider);
+        assert!(node.accesskit_node().is_disabled(), "{slider}");
+        assert!(node.accesskit_node().numeric_value().is_some(), "{slider}");
+        node.hover();
+        harness.run();
+        harness.run();
+        assert!(
+            harness.query_by_label_contains(HANDED_OVER).is_some(),
+            "{slider}"
+        );
+        harness.get_by_role_and_label(Role::ComboBox, LIGHT).hover();
+        harness.run();
+    }
+    let picker = harness.get_by_label_contains(PICKER_BUTTON);
+    assert!(picker.accesskit_node().is_disabled());
+    picker.click();
+    harness.run();
+    assert!(picker_commands(&mut harness).is_empty());
+    // Prepare for Colour calibration stays enabled.
+    let prepare = harness.get_by_role_and_label(Role::Switch, PREPARE);
+    assert!(!prepare.accesskit_node().is_disabled());
+}
+
+/// Colour calibration's Light › From White balance hands the light back: the app sends it
+/// as Colour calibration's control, and once the session reports White balance no longer
+/// handed over, Light reads its own setting again, without From Colour calibration, and
+/// its rows are enabled.
+#[test]
+fn from_white_balance_in_colour_calibration_hands_the_light_back() {
+    let mut harness = handed_bench();
+    harness
+        .state_mut()
+        .shell
+        .set_section_open("colour_calibration", true);
+    harness.run();
+    let lights = harness.query_all_by_role_and_label(Role::ComboBox, LIGHT);
+    let calibration_light = lights.last().expect("Colour calibration's Light");
+    calibration_light.click();
+    harness.run();
+    harness.get_by_label("From White balance").click();
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    let from = apertrust_tools::processing::colour_calibration::ILLUMINANTS
+        .iter()
+        .position(|&light| light == "from_white_balance")
+        .expect("From White balance");
+    let wrote = sent.iter().any(|command| {
+        matches!(
+            command,
+            Command::SetControl { tool, control, value: ControlValue::Choice(choice), .. }
+                if tool == "colour_calibration" && control == "light" && *choice as usize == from
+        )
+    });
+    assert!(wrote, "{sent:?}");
+    report(&mut harness, &[]);
+    let mut lights = harness.query_all_by_role_and_label(Role::ComboBox, LIGHT);
+    let light = lights.next().expect("White balance's Light, first");
+    assert_eq!(light.accesskit_node().value().as_deref(), Some("As shot"));
+    let mut temperatures = harness.query_all_by_role_and_label(Role::Slider, "Light temperature");
+    let temperature = temperatures
+        .next()
+        .expect("White balance's Temperature, first");
+    assert!(!temperature.accesskit_node().is_disabled());
+    assert!(
+        !harness
+            .get_by_label_contains(PICKER_BUTTON)
+            .accesskit_node()
+            .is_disabled()
+    );
+}
+
+/// White balance's doubled state's warnings, by their words.
+const APPLIED_TWICE: &str = "White balance applied twice";
+const NOT_PREPARED: &str = "Not prepared for Colour calibration";
+
+/// Fix, by its full name.
+const FIX: &str = "Fix white balance";
+
+/// The warning row saying `words`, which screen readers hear with its explanation, apart
+/// from the live region that says it as the photo opens.
+fn warning_row<'h>(
+    harness: &'h Harness<'static, Bench>,
+    words: &'h str,
+) -> Option<egui_kittest::Node<'h>> {
+    (harness.query_all_by_label(words)).find(|node| node.accesskit_node().description().is_some())
+}
+
+/// The camera's photo of [`light_bench`] with White balance run unprepared, its
+/// coefficients off the camera's reference, while Colour calibration takes its light from
+/// `source` (decision 27).
+fn doubled(source: CatSource) -> ImageContext {
+    ImageContext {
+        cat_source: source,
+        applied_white_balance: apertrust_plugin::AppliedWhiteBalance {
+            coefficients: [2.4, 1.0, 1.3],
+            d65: [2.0, 1.0, 1.5],
+            late_correction: false,
+            camera_reference: false,
+            ran: true,
+        },
+        ..crate::testing::tool_panel::preset_photo()
+    }
+}
+
+/// The bench with White balance's section open in the Adjust tab and another photo open
+/// over the bench's, its first live values White balance's and Colour calibration's on the
+/// doubled photo of `source`, Prepare for Colour calibration unchecked, what the app sent
+/// so far looked at.
+fn doubled_bench(source: CatSource) -> Harness<'static, Bench> {
+    let mut harness = bench(OperatingSystem::Nix);
+    let bench = harness.state_mut();
+    bench.shell.choose_tab(ADJUST);
+    bench.shell.set_section_open("white_balance", true);
+    bench.open_folder_at("/photos", &["a.ARW"]);
+    harness.run();
+    let next = Photo {
+        open: 2,
+        ..photo_at(OPEN_PHOTO)
+    };
+    harness.state().queue(Event::Opened(next));
+    report_doubled(&mut harness, &doubled(source));
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The session's values with White balance's Prepare for Colour calibration unchecked and
+/// Colour calibration at its defaults, both on `image`, through the last command sent.
+fn report_doubled(harness: &mut Harness<'static, Bench>, image: &ImageContext) {
+    use crate::testing::tool_panel::{on_photo, untouched, white_balance_on};
+    use apertrust_tools::processing::colour_calibration::ColourCalibration;
+    let mut values = photo_values(0.0, harness.state().record.count());
+    for state in &mut values.tools {
+        match state.tool {
+            "white_balance" => {
+                let unchecked = ("prepare_for_colour_calibration", ControlValue::Bool(false));
+                *state = white_balance_on(image, &[unchecked]);
+            }
+            "colour_calibration" => {
+                *state = untouched(&ColourCalibration);
+                on_photo(&ColourCalibration, state, image);
+            }
+            _ => {}
+        }
+    }
+    harness.state().queue(Event::Values(values));
+    harness.run();
+}
+
+/// While Colour calibration adapts from a light of its own and White balance is not
+/// prepared, one warning row under Tint says White balance is applied twice, explaining
+/// under the pointer; its Fix, saying what it does, checks Prepare for Colour calibration
+/// in one change.
+#[test]
+fn applied_twice_warns_under_tint_and_fix_prepares_in_one_change() {
+    let mut harness = doubled_bench(CatSource::OwnLight);
+    assert!(warning_row(&harness, NOT_PREPARED).is_none());
+    let warning = warning_row(&harness, APPLIED_TWICE).expect("the warning row");
+    let line = warning.rect();
+    let tint = harness.get_by_role_and_label(Role::Slider, "Light tint");
+    // Raw multipliers' header, by every node it names.
+    let group = (harness.query_all_by_label_contains("Raw multipliers"))
+        .filter_map(|node| node.accesskit_node().bounding_box())
+        .map(|bounds| bounds.y0 as f32)
+        .fold(f32::MAX, f32::min);
+    assert!(tint.rect().max.y <= line.min.y);
+    assert!(line.max.y <= group && group < f32::MAX, "{line:?} {group}");
+    warning.hover();
+    harness.run();
+    harness.run();
+    let tip = "Colour calibration adapts from its own light while these coefficients already";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    let fix = harness.get_by_role_and_label(Role::Button, FIX);
+    assert!(fix.rect().min.y < line.max.y, "on the warning's line");
+    fix.hover();
+    harness.run();
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("Applies the light once.")
+            .is_some()
+    );
+    harness.get_by_role_and_label(Role::Button, FIX).click();
+    harness.run();
+    let sent = harness.state_mut().take_commands();
+    let prepares = |command: &Command| match command {
+        Command::SetControl {
+            tool,
+            control,
+            value,
+            ..
+        } => {
+            tool == "white_balance"
+                && control == "prepare_for_colour_calibration"
+                && *value == ControlValue::Bool(true)
+        }
+        Command::SetControls { tool, values } => {
+            tool == "white_balance"
+                && values
+                    == &[(
+                        "prepare_for_colour_calibration".to_owned(),
+                        ControlValue::Bool(true),
+                    )]
+        }
+        _ => false,
+    };
+    assert!(
+        matches!(sent.as_slice(), [one] if prepares(one)),
+        "{sent:?}"
+    );
+}
+
+/// While Colour calibration follows White balance and White balance is not prepared, the
+/// row says so, explaining under the pointer, with Fix.
+#[test]
+fn not_prepared_warns_while_colour_calibration_follows() {
+    let mut harness = doubled_bench(CatSource::FromWhiteBalance);
+    assert!(warning_row(&harness, APPLIED_TWICE).is_none());
+    let warning = warning_row(&harness, NOT_PREPARED).expect("the warning row");
+    warning.hover();
+    harness.run();
+    harness.run();
+    let tip = "Colour calibration follows these multipliers, so the colours come out off.";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    let fix = harness.get_by_role_and_label(Role::Button, FIX);
+    assert!(!fix.accesskit_node().is_disabled());
+}
+
+/// Outside the doubled state there is no warning row and no Fix, Prepare unchecked or
+/// not: Colour calibration adapting from nothing, or White balance prepared.
+#[test]
+fn no_warning_row_outside_the_doubled_state() {
+    let mut harness = doubled_bench(CatSource::None);
+    for absent in [APPLIED_TWICE, NOT_PREPARED] {
+        assert!(warning_row(&harness, absent).is_none(), "{absent}");
+    }
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_none());
+    let prepared = ImageContext {
+        applied_white_balance: apertrust_plugin::AppliedWhiteBalance {
+            late_correction: true,
+            ..doubled(CatSource::OwnLight).applied_white_balance
+        },
+        ..doubled(CatSource::OwnLight)
+    };
+    report_doubled(&mut harness, &prepared);
+    for absent in [APPLIED_TWICE, NOT_PREPARED] {
+        assert!(warning_row(&harness, absent).is_none(), "{absent}");
+    }
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_none());
+}
+
+/// Colour calibration shows White balance applied twice under its Light, explaining under
+/// the pointer, and its Show Tool, saying where it goes, shows White balance, where Fix is.
+#[test]
+fn colour_calibration_warns_under_light_and_show_tool_shows_white_balance() {
+    let mut harness = doubled_bench(CatSource::OwnLight);
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    let shell = &mut harness.state_mut().shell;
+    shell.set_section_open("white_balance", false);
+    shell.set_section_open("colour_calibration", true);
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_none());
+    let warning = warning_row(&harness, APPLIED_TWICE).expect("the warning row");
+    let light = harness.get_by_role_and_label(Role::ComboBox, LIGHT);
+    assert!(light.rect().max.y <= warning.rect().min.y);
+    warning.hover();
+    harness.run();
+    harness.run();
+    let tip = "White balance's coefficients already balance the photo, and this light";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    let show = harness.get_by_role_and_label(Role::Button, "Show White balance");
+    show.hover();
+    harness.run();
+    harness.run();
+    let tip = "Shows White balance, where it is fixed.";
+    assert!(harness.query_by_label_contains(tip).is_some());
+    harness
+        .get_by_role_and_label(Role::Button, "Show White balance")
+        .click();
+    harness.run();
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::Button, FIX).is_some());
+}
+
+/// The doubled state is said once as the photo opens, though both tools show it, and not
+/// again as later values arrive.
+#[test]
+fn the_doubled_state_is_said_once_as_the_photo_opens() {
+    let mut harness = doubled_bench(CatSource::OwnLight);
+    let shell = &harness.state().shell;
+    assert_eq!(shell.workspace.announced, APPLIED_TWICE);
+    assert!(shell.workspace.to_say.is_empty());
+    harness.state_mut().shell.workspace.announced.clear();
+    report_doubled(&mut harness, &doubled(CatSource::OwnLight));
+    assert_eq!(harness.state().shell.workspace.announced, "");
+}
+
+/// The camera's photo of [`light_bench`] with no colour matrix, its presets kept.
+fn no_matrix() -> ImageContext {
+    let mut image = crate::testing::tool_panel::preset_photo();
+    image.camera.as_mut().expect("a raw's").xyz_to_camera = None;
+    image
+}
+
+/// The camera's photo of [`light_bench`] from a monochrome sensor, with no colour filter
+/// array and no presets.
+fn monochrome() -> ImageContext {
+    let mut image = apertrust_tools::testing::image();
+    image.camera.as_mut().expect("a raw's").cfa = None;
+    image
+}
+
+/// [`light_bench`] on `image`, Raw multipliers open in a window tall enough for it.
+fn bench_on(image: &ImageContext) -> Harness<'static, Bench> {
+    let mut harness = light_bench(&[]);
+    harness.set_size(egui::vec2(1280.0, 1000.0));
+    report_on(&mut harness, image, &[]);
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("white_balance", "raw_multipliers", true);
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// Whether the node `role` names by `label` is disabled, and whether it says `why` under
+/// the pointer.
+fn disabled_saying(
+    harness: &mut Harness<'static, Bench>,
+    role: Role,
+    label: &str,
+    why: &str,
+) -> (bool, bool) {
+    let node = harness.get_by_role_and_label(role, label);
+    let disabled = node.accesskit_node().is_disabled();
+    node.hover();
+    harness.run();
+    harness.run();
+    let said = harness.query_by_label_contains(why).is_some();
+    // The pointer moves to another row, so the next one's tooltip is its own.
+    let away = match label {
+        LIGHT => harness.get_by_role_and_label(Role::Slider, "Light temperature"),
+        _ => harness.get_by_role_and_label(Role::ComboBox, LIGHT),
+    };
+    away.hover();
+    harness.run();
+    (disabled, said)
+}
+
+/// The words a row says without the camera's colour matrix.
+const NO_MATRIX: &str = "Needs a colour profile for this camera; none is available yet.";
+
+/// Without the camera's colour matrix, Temperature and Tint are disabled and say why under
+/// the pointer; Light, the multipliers and the picker ◎ stay enabled, and Light offers
+/// As shot, Pick an area…, Custom and Calibration reference, none of the camera's presets.
+#[test]
+fn no_colour_matrix_disables_temperature_and_tint_and_says_why() {
+    let mut harness = bench_on(&no_matrix());
+    for slider in ["Light temperature", "Light tint"] {
+        let said = disabled_saying(&mut harness, Role::Slider, slider, NO_MATRIX);
+        assert_eq!(said, (true, true), "{slider}");
+    }
+    for slider in ["Red multiplier", "Green multiplier", "Blue multiplier"] {
+        let node = harness.get_by_role_and_label(Role::Slider, slider);
+        assert!(!node.accesskit_node().is_disabled(), "{slider}");
+    }
+    let picker = harness.get_by_label_contains(PICKER_BUTTON);
+    assert!(!picker.accesskit_node().is_disabled());
+    assert_eq!(
+        list(&mut harness),
+        [
+            "As shot",
+            "Pick an area…",
+            "Custom",
+            "-",
+            "Calibration reference",
+        ]
+    );
+}
+
+/// On a monochrome raw every row of White balance is disabled, Light among them, each
+/// saying why under the pointer, and the picker ◎ too; a press on it sends nothing.
+#[test]
+fn a_monochrome_sensor_disables_every_row_and_says_why() {
+    const MONOCHROME: &str = "No white balance on a monochrome sensor";
+    let mut harness = bench_on(&monochrome());
+    let rows = [
+        (Role::ComboBox, LIGHT),
+        (Role::Slider, "Light temperature"),
+        (Role::Slider, "Light tint"),
+        (Role::Slider, "Red multiplier"),
+        (Role::Slider, "Green multiplier"),
+        (Role::Slider, "Blue multiplier"),
+        (Role::Switch, PREPARE),
+    ];
+    for (role, label) in rows {
+        let said = disabled_saying(&mut harness, role, label, MONOCHROME);
+        assert_eq!(said, (true, true), "{label}");
+    }
+    let picker = harness.get_by_label_contains(PICKER_BUTTON);
+    assert!(picker.accesskit_node().is_disabled());
+    picker.click();
+    harness.run();
+    assert!(picker_commands(&mut harness).is_empty());
 }

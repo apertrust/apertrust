@@ -111,6 +111,12 @@ pub struct PresetLayout {
     /// The row's own option a separator is drawn before, setting it and the ones after it
     /// apart. One of the row's options.
     pub separator_before: Option<&'static str>,
+    /// The row's own option listed only while the controls match it
+    /// ([`crate::ProcessingTool::matching`]), chosen, and never applied: a state the list
+    /// names, as White balance's From Colour calibration while Colour calibration sets the
+    /// light (decision 27). One of the row's options, which
+    /// [`crate::ProcessingTool::preset`] gives no values for.
+    pub only_matching: Option<&'static str>,
     /// Whether each option has a tooltip of its own, `tool-<tool>-preset-<preset>-option-<option>-promise`
     /// ([`crate::messages::preset_option_promise`]), and each listed option the row's one
     /// sentence, `-listed-promise`, its `$name` the option's label.
@@ -122,6 +128,7 @@ impl PresetLayout {
     pub const PLAIN: PresetLayout = PresetLayout {
         listed_before: None,
         separator_before: None,
+        only_matching: None,
         tips: false,
     };
 }

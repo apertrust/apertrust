@@ -285,6 +285,32 @@ pub struct ImageContext {
     /// it.
     #[serde(default)]
     pub applied_white_balance: AppliedWhiteBalance,
+    /// For a tool's pure functions alone: where Colour calibration takes the light it
+    /// adapts from, as the edit's instances give it, darktable's `_cat_source`, which
+    /// temperature's GUI asks through `dt_dev_cat_overrides_wb` (decision 27). The session
+    /// finds it ([`Operation::cat_source`](crate::Operation::cat_source)) for the context
+    /// it hands the tools, as it finds [`Self::applied_white_balance`]: White balance's
+    /// page reads it for its handed-over and doubled states. [`CatSource::None`] in every
+    /// plan: `prepare`, `defaults` and `geometry` never read it.
+    #[serde(default)]
+    pub cat_source: CatSource,
+}
+
+/// Where Colour calibration takes the light it adapts from, darktable's
+/// `dt_dev_cat_source_t` (`src/develop/develop.h`, darktable's master at the commit
+/// decision 27 names): ordered, the most of every instance's answer describing the whole
+/// pipe, as darktable's `_cat_source` takes it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum CatSource {
+    /// No instance adapts: darktable's `DT_DEV_CAT_NONE`.
+    #[default]
+    None,
+    /// An instance adapts from a light of its own, so White balance no longer sets the
+    /// light: darktable's `DT_DEV_CAT_OWN_ILLUMINANT`, `dt_dev_cat_overrides_wb`.
+    OwnLight,
+    /// An instance adapts from the light White balance applied: darktable's
+    /// `DT_DEV_CAT_FROM_WB`.
+    FromWhiteBalance,
 }
 
 /// What White balance applied to the image, as darktable's `dt_dev_wb_t` holds it
@@ -359,13 +385,20 @@ impl AppliedWhiteBalance {
         self.late_correction || self.camera_reference
     }
 
+    /// Whether the data are at the camera's reference, colour calibration's
+    /// `_dev_is_D65_chroma`: the late correction, or the coefficients within 1e-5 of the
+    /// D65 ones.
+    pub fn at_reference(&self) -> bool {
+        self.late_correction
+            || (0..3).all(|c| (self.coefficients[c] - self.d65[c] as f32).abs() < 1e-5)
+    }
+
     /// Colour calibration's `_get_d65_correction_ratios` for a colour raw: 1 where the
-    /// data are at the camera's reference (`_dev_is_D65_chroma`: the late correction, or
-    /// the coefficients within 1e-5 of the D65 ones); otherwise [`Self::correction`], where
-    /// the D65 ones are valid and some coefficient exceeds 1, else 1.
+    /// data are at the camera's reference ([`Self::at_reference`]); otherwise
+    /// [`Self::correction`], where the D65 ones are valid and some coefficient exceeds 1,
+    /// else 1.
     pub fn d65_correction_ratios(&self) -> [f32; 3] {
-        let at_reference = self.late_correction
-            || (0..3).all(|c| (self.coefficients[c] - self.d65[c] as f32).abs() < 1e-5);
+        let at_reference = self.at_reference();
         let valid = self.d65.iter().all(|&v| v > 0.0);
         let changed = self.coefficients.iter().any(|&v| v > 1.0);
         if !at_reference && valid && changed {
@@ -433,6 +466,7 @@ impl ImageContext {
             photo_mode: None,
             stage: None,
             applied_white_balance: AppliedWhiteBalance::NEUTRAL,
+            cat_source: CatSource::None,
         }
     }
 

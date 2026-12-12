@@ -1196,7 +1196,9 @@ pub struct ToolState {
     /// calibration's CCT and the light's colour.
     pub readouts: Vec<ReadoutState>,
     /// Every action at its rows' ends, a menu button's and its menu's among them, in the
-    /// page's order, with whether it can run (decision 107).
+    /// page's order, with whether it can run (decision 107); then every picker, by its id,
+    /// with whether it can start, as White balance's cannot while Colour calibration sets
+    /// the light (decision 27).
     pub actions: Vec<ActionState>,
     /// Every warning at its sliders' ends, in the page's order, with whether it shows
     /// (decision 107).
@@ -1226,6 +1228,22 @@ pub struct ToolState {
     /// in one through the tool's `field`, as one [`Command::SetControls`].
     #[serde(default)]
     pub worked: Vec<WorkedState>,
+    /// Why each control, coordinate and picker reported unavailable can change nothing,
+    /// where the tool says (`ProcessingTool::unavailable`), in the definition's order:
+    /// White balance's Temperature and Tint while Colour calibration sets the light
+    /// (decision 27). A panel's tooltip says it in place of the row's promise.
+    #[serde(default)]
+    pub unavailable: Vec<UnavailableState>,
+}
+
+/// Why a control, a coordinate or a picker can change nothing ([`ToolState::unavailable`]):
+/// its id and the tool's reason, `tool-<tool>-unavailable-<why>` its words.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UnavailableState {
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub id: Id,
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub why: Id,
 }
 
 /// A value a line of fields works out ([`apertrust_tools::FieldOf::Worked`]): what the
@@ -1331,6 +1349,12 @@ pub struct PresetState {
     /// takes their ids wherever the photo can be edited.
     #[serde(default)]
     pub listed: Vec<Listed>,
+    /// The ids of [`Self::listed`] the photo cannot have while the controls hold the values
+    /// reported with them, the tool giving no values for them (`ProcessingTool::preset`):
+    /// White balance's camera presets while Colour calibration sets the light (decision
+    /// 27). A panel draws them disabled, and [`Command::ApplyPreset`] refuses them.
+    #[serde(default)]
+    pub listed_unavailable: Vec<String>,
     /// The words over the listed options in the row's list (`ProcessingTool::listed_heading`),
     /// shown as given: the camera's maker and model over its white balance presets. `None`
     /// where the row lists none, the tool gives none, or it panics.

@@ -70,7 +70,7 @@ impl ProcessingDefinition {
     /// unique among the tool's actions and no control's, a slider's end item is a picker,
     /// a warning or a mode, a mode's and a compute's id snake_case, unique among the tool's
     /// modes and cursors or its actions, and either unported until it is built, a warning's id snake_case and unique among them and on a slider
-    /// alone, and a choice and a setting have none yet. Rows following a setting follow a choice setting of the tool,
+    /// alone or a warning line, a tool shown named by its id, and a choice and a setting have none yet. Rows following a setting follow a choice setting of the tool,
     /// shown wherever they are, for options it has, and hold no control and not it. A
     /// reference row's picker writes no control, and its two settings are the tool's,
     /// each once. A last
@@ -242,7 +242,9 @@ impl ProcessingDefinition {
                         ..
                     }) => return Err(DefinitionError::EitherCompute(id)),
                     End::Compute(ComputeEnd { id, unported, .. }) => (id, unported, &mut actions),
-                    End::Picker(_) | End::Action(_) | End::Warning(_) => continue,
+                    // A tool shown is named by its id.
+                    End::Show(tool) if !is_id(tool) => return Err(DefinitionError::Id(tool)),
+                    End::Picker(_) | End::Action(_) | End::Warning(_) | End::Show(_) => continue,
                 };
                 if !is_id(id) {
                     return Err(DefinitionError::Id(id));
@@ -293,6 +295,20 @@ impl ProcessingDefinition {
                     if end.is_empty() {
                         return Err(DefinitionError::EmptyLine);
                     }
+                    // A warning line's warnings are the tool's, as a slider's warning is.
+                    if let LineStart::Warning(ids) = start {
+                        if ids.is_empty() {
+                            return Err(DefinitionError::EmptyLine);
+                        }
+                        for id in *ids {
+                            if !is_id(id) {
+                                return Err(DefinitionError::Id(id));
+                            }
+                            if !warnings.insert(*id) {
+                                return Err(DefinitionError::DuplicateWarning(id));
+                            }
+                        }
+                    }
                     // A line's label shares a plain group's words, so its id is one.
                     if let LineStart::Label(id) = start {
                         if !is_id(id) {
@@ -307,7 +323,7 @@ impl ProcessingDefinition {
                 // kinds are drawn there.
                 Row::Slider(Slider {
                     control,
-                    end: Some(End::Action(_) | End::Compute(_)),
+                    end: Some(End::Action(_) | End::Compute(_) | End::Show(_)),
                     ..
                 }) => return Err(DefinitionError::EndNotDrawn(control)),
                 Row::Choice { control, end, .. } if !end.is_empty() => {
@@ -728,7 +744,11 @@ impl ProcessingDefinition {
         // The options its layout names are the row's own, and the listed ones need the
         // row to list.
         let layout = preset.layout;
-        let named = [layout.listed_before, layout.separator_before];
+        let named = [
+            layout.listed_before,
+            layout.separator_before,
+            layout.only_matching,
+        ];
         let layout_holds = named.iter().flatten().all(|o| preset.options.contains(o))
             && (layout.listed_before.is_none() || preset.listed);
         if !layout_holds {

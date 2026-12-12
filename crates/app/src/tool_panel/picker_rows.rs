@@ -283,6 +283,11 @@ pub(super) struct PickerWords<'a> {
     /// Why it cannot start with the tool's settings (`ProcessingTool::picker_ready`,
     /// decision 88).
     unready: Option<String>,
+    /// Whether the tool refuses it on the values shown, as the session reports it, and
+    /// why, where the tool says: White balance's while Colour calibration sets the light
+    /// (decision 27).
+    refused: bool,
+    why_refused: Option<String>,
 }
 
 impl PickerWords<'_> {
@@ -298,6 +303,11 @@ impl PickerWords<'_> {
             };
         } else if let Some(why) = &self.unready {
             button = button.disabled(why);
+        } else if self.refused {
+            button = match &self.why_refused {
+                Some(why) => button.disabled(why),
+                None => button.state(ButtonState::Disabled),
+            };
         }
         button
     }
@@ -339,6 +349,7 @@ impl<'a> Page<'a> {
             (None, None) => self.words.text(&full),
         };
         let promise = action.unwrap_or_else(|| self.words.text(&promise));
+        let refused = !self.allowed(id);
         Some((
             id,
             PickerWords {
@@ -350,6 +361,8 @@ impl<'a> Page<'a> {
                 enabled: self.pickers.enabled,
                 why: self.pickers.why,
                 unready,
+                refused,
+                why_refused: self.why_unavailable(id, !refused),
             },
         ))
     }

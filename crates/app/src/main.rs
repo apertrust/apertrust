@@ -1838,6 +1838,7 @@ impl eframe::App for App {
         // A held borrows Pan while it is down (decision 104).
         (self.shell.cursors.mode).hold_pan(keys.held.contains(&ActionId::CURSOR_PAN));
         self.follow_cursors(&ctx);
+        self.say_warnings(&ctx);
         let keyed = keys.pressed;
         let mut run = Vec::new();
         // The Tools panel runs the window's height under the Toolbar; the Browser runs
