@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn the_best_come_first() {
         let colour = found(Locale::EnGb, "colour");
-        // Colour calibration, Colour equalizer and Colour balance RGB start with it, in
+        // Colour calibration, Colour equalizer and Colour balance start with it, in
         // pipeline order; Input and Output colour profile have a word starting with it.
         assert_eq!(
             colour,

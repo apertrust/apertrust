@@ -28,7 +28,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Exposure (`exposure`) — darktable's exposure](#exposure-exposure--darktables-exposure)
 - [Colour calibration (`colour_calibration`) — darktable's channelmixerrgb](#colour-calibration-colour_calibration--darktables-channelmixerrgb)
 - [Tone equalizer (`tone_equalizer`) — darktable's toneequal](#tone-equalizer-tone_equalizer--darktables-toneequal)
-- [Colour balance RGB (`colour_balance`) — darktable's colorbalancergb](#colour-balance-rgb-colour_balance--darktables-colorbalancergb)
+- [Colour balance (`colour_balance`) — darktable's colorbalancergb](#colour-balance-colour_balance--darktables-colorbalancergb)
 - [Colour equalizer (`colorequal`) — darktable's colorequal](#colour-equalizer-colorequal--darktables-colorequal)
 - [Tone curve (`tone_curve`) — darktable's rgbcurve](#tone-curve-tone_curve--darktables-rgbcurve)
 - [Haze removal (`hazeremoval`) — darktable's hazeremoval](#haze-removal-hazeremoval--darktables-hazeremoval)
@@ -400,24 +400,24 @@ Operations: `toneequal`.
 | Follow edges (`follow_edges`) | `toneequal.feathering` | same value |
 | Zone steps (`zone_steps`) | `toneequal.quantization` | same value |
 
-### Colour balance RGB (`colour_balance`) — darktable's colorbalancergb
+### Colour balance (`colour_balance`) — darktable's colorbalancergb
 
 Operations: `colorbalancergb`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
 | Hue shift (`hue_shift`) | `colorbalancergb.hue_angle` | same value |
-| Global vibrance (`vibrance`) | `colorbalancergb.vibrance` | -60 → -0.6; 60 → 0.6 |
+| Vibrance (`vibrance`) | `colorbalancergb.vibrance` | -60 → -0.6; 60 → 0.6 |
 | Contrast (`contrast`) | `colorbalancergb.contrast` | -60 → -0.6; 60 → 0.6 |
-| Global chroma (`chroma`) | `colorbalancergb.chroma_global` | -60 → -0.6; 60 → 0.6 |
+| Chroma (`chroma`) | `colorbalancergb.chroma_global` | -60 → -0.6; 60 → 0.6 |
 | Shadows (`chroma_shadows`) | `colorbalancergb.chroma_shadows` | -60 → -0.6; 60 → 0.6 |
 | Mid-tones (`chroma_mid_tones`) | `colorbalancergb.chroma_midtones` | -60 → -0.6; 60 → 0.6 |
 | Highlights (`chroma_highlights`) | `colorbalancergb.chroma_highlights` | -60 → -0.6; 60 → 0.6 |
-| Global saturation (`saturation`) | `colorbalancergb.saturation_global` | -60 → -0.6; 60 → 0.6 |
+| Saturation (`saturation`) | `colorbalancergb.saturation_global` | -60 → -0.6; 60 → 0.6 |
 | Shadows (`saturation_shadows`) | `colorbalancergb.saturation_shadows` | -60 → -0.6; 60 → 0.6 |
 | Mid-tones (`saturation_mid_tones`) | `colorbalancergb.saturation_midtones` | -60 → -0.6; 60 → 0.6 |
 | Highlights (`saturation_highlights`) | `colorbalancergb.saturation_highlights` | -60 → -0.6; 60 → 0.6 |
-| Global brilliance (`brightness`) | `colorbalancergb.brilliance_global` | -60 → -0.6; 60 → 0.6 |
+| Brightness (`brightness`) | `colorbalancergb.brilliance_global` | -60 → -0.6; 60 → 0.6 |
 | Shadows (`brightness_shadows`) | `colorbalancergb.brilliance_shadows` | -60 → -0.6; 60 → 0.6 |
 | Mid-tones (`brightness_mid_tones`) | `colorbalancergb.brilliance_midtones` | -60 → -0.6; 60 → 0.6 |
 | Highlights (`brightness_highlights`) | `colorbalancergb.brilliance_highlights` | -60 → -0.6; 60 → 0.6 |
@@ -435,12 +435,12 @@ Operations: `colorbalancergb`.
 | Chroma (`mid_tones_chroma`) | `colorbalancergb.midtones_C` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 | Saturation formula (`saturation_formula`) | `colorbalancergb.saturation_formula` | one of: |
 | ↳ JzAzBz (2021) (`jzazbz`) | | `jzazbz` |
-| ↳ UCS (2022) (`ucs_22`) | | `ucs` |
+| ↳ UCS 22 (`ucs_22`) | | `ucs` |
 | Shadows fall-off (`shadows_fall_off`) | `colorbalancergb.shadows_weight` | 60 → 0.6; 150 → 1.5; 240 → 2.4 |
-| Mask middle-grey fulcrum (`mid_tones_centre`) | `colorbalancergb.mask_grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Mid-tones centre (`mid_tones_centre`) | `colorbalancergb.mask_grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 | Highlights fall-off (`highlights_fall_off`) | `colorbalancergb.highlights_weight` | 60 → 0.6; 150 → 1.5; 240 → 2.4 |
-| White fulcrum (`white_point`) | `colorbalancergb.white_fulcrum` | same value |
-| Contrast grey fulcrum (`contrast_pivot`) | `colorbalancergb.grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| White point (`white_point`) | `colorbalancergb.white_fulcrum` | same value |
+| Contrast pivot (`contrast_pivot`) | `colorbalancergb.grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 
 ### Colour equalizer (`colorequal`) — darktable's colorequal
 

@@ -277,7 +277,7 @@ fn a_sheet_raised_again_keeps_its_tab_and_scroll() {
     let mut harness = window(Mode::Touch, PORTRAIT);
     // A header in the scrolling part, under Scopes, which is pinned.
     let header = |harness: &Harness<'_, Bench>| {
-        let header = harness.get_by_role_and_label(Role::Button, "Colour balance RGB");
+        let header = harness.get_by_role_and_label(Role::Button, "Colour balance");
         header.rect().top()
     };
     let top = header(&harness);

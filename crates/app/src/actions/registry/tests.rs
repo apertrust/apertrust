@@ -804,12 +804,12 @@ fn every_enable_action_has_its_words_in_every_language() {
         (
             Locale::EnGb,
             "colour_balance",
-            "Turn Colour balance RGB on or off",
+            "Turn Colour balance on or off",
         ),
         (
             Locale::EnUs,
             "colour_balance",
-            "Turn Color balance RGB on or off",
+            "Turn Color balance on or off",
         ),
         (
             Locale::Uk,

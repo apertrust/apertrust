@@ -66,7 +66,7 @@ fn monochrome(id: &'static str, grey: [f32; 3]) -> Preset {
     }
 }
 
-/// Colour balance RGB's basic colourfulness: darktable UCS, its saturation graded
+/// Colour balance's basic colourfulness: darktable UCS, its saturation graded
 /// (`colorbalancergb.c`, `init_presets`).
 fn colourfulness(id: &'static str, [global, shadows, highlights]: [f32; 3]) -> Preset {
     use Dt::Number;

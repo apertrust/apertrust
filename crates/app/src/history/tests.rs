@@ -98,7 +98,7 @@ fn undo_and_redo_name_the_steps_as_history_does() {
     assert_eq!(undo(1, 1).as_deref(), Some("Exposure"));
     // A batch: its first tool and how many more; the part `GoTo` left of one alike.
     assert_eq!(undo(2, 3).as_deref(), Some("Exposure and 2 more"));
-    assert_eq!(undo(3, 2).as_deref(), Some("Colour balance RGB and 1 more"));
+    assert_eq!(undo(3, 2).as_deref(), Some("Colour balance and 1 more"));
     assert_eq!(undo(5, 1).as_deref(), Some("Reset"));
     // A batch with a note: its note.
     assert_eq!(undo(6, 2).as_deref(), Some("Style"));
@@ -146,7 +146,7 @@ fn redo_names_the_steps_it_puts_back_from_outside_the_log() {
         words(Some(&history), Locale::EnGb).redo
     };
     let one = vec![step(2, &["colour_balance"], None)];
-    assert_eq!(redo(one, 2, 1, 1).as_deref(), Some("Colour balance RGB"));
+    assert_eq!(redo(one, 2, 1, 1).as_deref(), Some("Colour balance"));
     let style = || Some(Note::Text("Warm film".to_owned()));
     let batch = batched(
         9,
@@ -2453,7 +2453,7 @@ fn dated(
 }
 
 /// A photo's history over two days, the end at `end`: yesterday Exposure and Grain;
-/// today a style, Warm film, on Colour balance RGB, Grain and Vignetting, one batch,
+/// today a style, Warm film, on Colour balance, Grain and Vignetting, one batch,
 /// steps 3 to 5, then Exposure again.
 fn styled(end: usize) -> History {
     let one =
@@ -2553,7 +2553,7 @@ fn a_batch_is_one_closed_group_of_its_steps() {
     assert_eq!(line.numbers(&tr).as_deref(), Some("3\u{2013}5"));
     assert_eq!(
         line.change.as_deref(),
-        Some("Colour balance RGB, Grain, Vignetting")
+        Some("Colour balance, Grain, Vignetting")
     );
     assert_eq!(line.tag.as_deref(), Some("Style"));
     assert_eq!(
@@ -2576,11 +2576,7 @@ fn a_batch_is_one_closed_group_of_its_steps() {
         .collect();
     assert_eq!(
         headings,
-        [
-            Some("Colour balance RGB"),
-            Some("Grain"),
-            Some("Vignetting")
-        ]
+        [Some("Colour balance"), Some("Grain"), Some("Vignetting")]
     );
     assert_eq!(by[..2], ["Warm film".to_owned(), "Style".to_owned()]);
     // A batch without a note: how many tools, in each language.
@@ -2827,7 +2823,7 @@ fn each_line_says_where_it_is_among_its_level_s() {
     assert_eq!(group.accesskit_node().data().size_of_set(), Some(3));
     assert_eq!(group.children().count(), 3);
     assert_eq!(position("Step 5: Vignetting"), Some(0));
-    assert_eq!(position("Step 3: Colour balance RGB"), Some(2));
+    assert_eq!(position("Step 3: Colour balance"), Some(2));
 }
 
 /// A heading over each day's steps: Today, Yesterday with its date, then the date

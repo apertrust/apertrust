@@ -90,7 +90,7 @@ impl Photo {
     }
 
     /// The photo after three changes by `edit`: Exposure, which gives it its default steps
-    /// first, Colour balance RGB and AgX as one, noted, and Exposure again; 13 steps, the
+    /// first, Colour balance and AgX as one, noted, and Exposure again; 13 steps, the
     /// end after the last.
     fn edited(name: &str) -> Photo {
         let photo = Photo::new(name);
@@ -396,7 +396,7 @@ fn each_move_writes_what_the_engine_s_log_functions_make() {
     let photo = Photo::edited("moves");
     let expect: [(Move, Expected); 10] = [
         (Move::Undo, |log| log.undo_end().map(|end| at(log, end))),
-        // Over the batch whole, Colour balance RGB and AgX.
+        // Over the batch whole, Colour balance and AgX.
         (Move::Undo, |log| log.undo_end().map(|end| at(log, end))),
         (Move::Redo, |log| log.redo_end().map(|end| at(log, end))),
         (Move::GoTo(11), |log| Some(at(log, 11))),

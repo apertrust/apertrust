@@ -27,7 +27,7 @@ use crate::tool_panel::page::draw_row;
 use crate::tool_panel::processing::{Page, section};
 use crate::tool_panel::*;
 use apertrust_engine::session::PhotoModeRef;
-use apertrust_tools::processing::colour_balance::ColourBalanceRgb;
+use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::testing::Sample;
@@ -937,7 +937,7 @@ fn colour_calibration_s_picker_group_with_a_reference() {
     }
 }
 
-/// Colour balance RGB as a section draws it, its pickers drawn, on its tab `tab`, the
+/// Colour balance as a section draws it, its pickers drawn, on its tab `tab`, the
 /// picker `on` on.
 struct Balanced {
     tab: usize,
@@ -945,7 +945,7 @@ struct Balanced {
     changes: Vec<Change>,
 }
 
-/// Colour balance RGB's section in `which` on its tab `tab`.
+/// Colour balance's section in `which` on its tab `tab`.
 fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
     let mut harness = harness()
         .with_size(egui::vec2(400.0, 670.0))
@@ -968,8 +968,8 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
                 let changes = section(
                     ui,
                     registry(),
-                    &ColourBalanceRgb,
-                    &untouched(&ColourBalanceRgb),
+                    &ColourBalance,
+                    &untouched(&ColourBalance),
                     Head {
                         open: true,
                         ..Head::default()
@@ -994,12 +994,12 @@ fn balanced(which: Builtin, tab: usize) -> Harness<'static, Balanced> {
     harness
 }
 
-/// Colour balance RGB's six quads, darktable's: the four hues' on the 4 ways tab and
-/// the two fulcrums' on the Masks tab, each named by its picker, its tooltip darktable's
+/// Colour balance's six quads, darktable's: the four hues' on the Colour grading tab and
+/// the white point's and the contrast pivot's on the Zones tab, each named by its picker, its tooltip darktable's
 /// words alone, as an area picker's has no line on choosing an area; a press sends `On`
 /// with the keys held, Ctrl (Cmd on the Mac) for a hue's own colour.
 #[test]
-fn colour_balance_rgb_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
+fn colour_balance_draws_its_six_pickers_and_a_press_sends_on_with_the_keys() {
     let quads = |harness: &Harness<'_, Balanced>| {
         harness
             .query_all_by_role(Role::Button)
@@ -1011,14 +1011,13 @@ fn colour_balance_rgb_draws_its_six_pickers_and_a_press_sends_on_with_the_keys()
     assert_eq!(
         quads(&harness),
         [
-            "Global offset hue: pick from the photo",
-            "Shadows lift hue: pick from the photo",
-            "Highlights gain hue: pick from the photo",
-            "Power hue: pick from the photo",
+            "Global hue: pick from the photo",
+            "Shadows hue: pick from the photo",
+            "Mid-tones hue: pick from the photo",
+            "Highlights hue: pick from the photo",
         ]
     );
-    let quad =
-        harness.get_by_role_and_label(Role::Button, "Global offset hue: pick from the photo");
+    let quad = harness.get_by_role_and_label(Role::Button, "Global hue: pick from the photo");
     let tip = quad.accesskit_node().description().unwrap_or_default();
     assert_eq!(
         tip,
@@ -1028,7 +1027,7 @@ fn colour_balance_rgb_draws_its_six_pickers_and_a_press_sends_on_with_the_keys()
     quad.click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::Button, "Power hue: pick from the photo")
+        .get_by_role_and_label(Role::Button, "Mid-tones hue: pick from the photo")
         .click_modifiers(Modifiers::COMMAND);
     harness.run();
     let pressed = |picker, command| Change::PhotoMode {
@@ -1048,19 +1047,19 @@ fn colour_balance_rgb_draws_its_six_pickers_and_a_press_sends_on_with_the_keys()
     assert_eq!(
         quads(&harness),
         [
-            "White fulcrum: pick from the photo",
-            "Contrast grey fulcrum: pick from the photo",
+            "White point: pick from the photo",
+            "Contrast pivot: pick from the photo",
         ]
     );
-    let quad = harness.get_by_role_and_label(Role::Button, "White fulcrum: pick from the photo");
+    let quad = harness.get_by_role_and_label(Role::Button, "White point: pick from the photo");
     let tip = quad.accesskit_node().description().unwrap_or_default();
     assert_eq!(tip, "Pick colour from the photo");
 }
 
-/// Colour balance RGB's 4 ways tab with its four quads, Global offset hue's on, in
-/// each theme.
+/// Colour balance's Colour grading tab with its four quads, Global hue's on, in each
+/// theme.
 #[test]
-fn colour_balance_rgb_s_pickers() {
+fn colour_balance_s_pickers() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
         let mut harness = balanced(which, 1);
@@ -1069,7 +1068,7 @@ fn colour_balance_rgb_s_pickers() {
             mode: "global_hue",
         });
         harness.run();
-        harness.snapshot(format!("colour-balance-rgb-pickers-{theme}"));
+        harness.snapshot(format!("colour-balance-pickers-{theme}"));
         results.extend_harness(&mut harness);
     }
 }

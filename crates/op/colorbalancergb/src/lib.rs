@@ -17,7 +17,7 @@
 
 //! Color balance rgb, ported from darktable (`src/iop/colorbalancergb.c`), with
 //! both saturation formulas: darktable UCS, darktable's default, and JzAzBz. In the first
-//! pass the Colour balance RGB tool, darktable's, drives it and owns every parameter
+//! pass the Colour balance tool, darktable's, drives it and owns every parameter
 //! (decision 2). See `docs/ports/colorbalancergb.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run

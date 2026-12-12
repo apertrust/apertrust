@@ -100,7 +100,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::exposure::Exposure,
     &processing::colour_calibration::ColourCalibration,
     &processing::tone_equalizer::ToneEqualizer,
-    &processing::colour_balance::ColourBalanceRgb,
+    &processing::colour_balance::ColourBalance,
     &processing::colour_equalizer::ColourEqualizer,
     &processing::tone_curve::ToneCurve,
     &processing::haze_removal::HazeRemoval,

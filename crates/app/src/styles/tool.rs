@@ -807,7 +807,7 @@ impl StylesTool<'_> {
     }
 
     /// A style's tooltip: the titles of the tools it sets, as the board writes them,
-    /// "Colour balance RGB, Vignetting".
+    /// "Colour balance, Vignetting".
     fn tools_tip(&self, style: &Listed) -> String {
         let titles: Vec<String> = (style.tools.iter().flatten())
             .map(|(tool, _)| (self.titles)(tool))

@@ -29,18 +29,18 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&ColourBalanceRgb.defaults(&image));
-    ColourBalanceRgb.bind(&values, &image, &Base::new(OPERATIONS, &image))
+    let values = values.off_defaults(&ColourBalance.defaults(&image));
+    ColourBalance.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 
 #[test]
 fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     DEFINITION.check().unwrap();
-    let (accepted, rejected) = check::accept(&[&ColourBalanceRgb], OPERATIONS);
+    let (accepted, rejected) = check::accept(&[&ColourBalance], OPERATIONS);
     assert!(rejected.is_empty(), "{rejected:?}");
     assert_eq!(accepted.len(), 1);
     for image in [crate::testing::image(), ImageContext::full(8, 8)] {
-        let problems = check::sweep(&ColourBalanceRgb, OPERATIONS, &image);
+        let problems = check::sweep(&ColourBalance, OPERATIONS, &image);
         assert!(problems.is_empty(), "{problems:?}");
     }
 }
@@ -91,6 +91,122 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
     assert_eq!(choices, ["jzazbz", "ucs"]);
     assert_eq!(FORMULAS.len(), choices.len());
     assert_eq!(default, UCS);
+}
+
+/// The controls under `rows`, in the page's order, each row's own and those of the groups
+/// inside it.
+fn shown(rows: &[Row]) -> Vec<&'static str> {
+    rows.iter()
+        .flat_map(|row| match row {
+            Row::Group(group) => shown(group.rows),
+            other => other.controls().to_vec(),
+        })
+        .collect()
+}
+
+const MASTER: [&str; 15] = [
+    "vibrance",
+    "chroma",
+    "saturation",
+    "brightness",
+    "chroma_shadows",
+    "chroma_mid_tones",
+    "chroma_highlights",
+    "saturation_shadows",
+    "saturation_mid_tones",
+    "saturation_highlights",
+    "brightness_shadows",
+    "brightness_mid_tones",
+    "brightness_highlights",
+    "hue_shift",
+    "contrast",
+];
+
+#[test]
+fn the_page_is_three_tabs_each_control_in_one_row_in_the_page_s_order() {
+    let tabs: Vec<_> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
+    assert_eq!(
+        tabs,
+        [Some("master"), Some("colour_grading"), Some("zones")]
+    );
+    let [master, grading, zones] = [0, 1, 2].map(|i| shown(DEFINITION.tool.tabs[i].rows));
+    assert_eq!(master, MASTER);
+    // The wheels in tone order, each Luminance, Hue and Chroma.
+    let wheels = ["global", "shadows", "mid_tones", "highlights"]
+        .map(|wheel| ["luminance", "hue", "chroma"].map(|control| format!("{wheel}_{control}")));
+    assert_eq!(grading, wheels.concat());
+    assert_eq!(
+        zones,
+        [
+            FORMULA,
+            "shadows_fall_off",
+            "mid_tones_centre",
+            "highlights_fall_off",
+            "white_point",
+            "contrast_pivot"
+        ]
+    );
+    // Every control is in exactly one row.
+    let mut every: Vec<&str> = [master, grading, zones].concat();
+    every.sort_unstable();
+    let mut controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
+    controls.sort_unstable();
+    assert_eq!(every, controls);
+    assert_eq!(controls.len(), CONTROLS.len());
+}
+
+/// A group's id, kind and the ids of the groups inside it.
+fn groups(rows: &'static [Row]) -> Vec<(&'static str, GroupKind, Vec<&'static str>)> {
+    rows.iter()
+        .filter_map(|row| match row {
+            Row::Group(group) => Some((
+                group.id,
+                group.kind,
+                groups(group.rows).iter().map(|(id, ..)| *id).collect(),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn by_tone_and_hue_shift_and_contrast_are_collapsible_groups_the_rest_plain() {
+    // Collapsible groups open as the app keeps them, closed at first (decision 100); the
+    // dot a closed group shows while a row in it is set is the panel's.
+    assert_eq!(
+        groups(DEFINITION.tool.tabs[0].rows),
+        [
+            (
+                "by_tone",
+                GroupKind::Collapsible,
+                vec!["chroma", "saturation", "brightness"]
+            ),
+            ("hue_shift_and_contrast", GroupKind::Collapsible, vec![]),
+        ]
+    );
+    let plain = |tab: usize| -> Vec<&str> {
+        let found = groups(DEFINITION.tool.tabs[tab].rows);
+        assert!(found.iter().all(|(_, kind, _)| *kind == GroupKind::Plain));
+        found.iter().map(|(id, ..)| *id).collect()
+    };
+    assert_eq!(plain(1), ["global", "shadows", "mid_tones", "highlights"]);
+    assert_eq!(plain(2), ["tonal_ranges", "white_and_pivot"]);
+    // Each By tone group holds its range's three rows, Shadows, Mid-tones, Highlights.
+    let Row::Group(by_tone) = &DEFINITION.tool.tabs[0].rows[4] else {
+        panic!("By tone follows Brightness");
+    };
+    for (group, kind) in by_tone
+        .rows
+        .iter()
+        .zip(["chroma", "saturation", "brightness"])
+    {
+        let Row::Group(group) = group else {
+            panic!("{kind} is a group");
+        };
+        let ids: Vec<&str> = shown(group.rows);
+        let expected = ["shadows", "mid_tones", "highlights"].map(|tone| format!("{kind}_{tone}"));
+        assert_eq!(ids, expected);
+    }
 }
 
 /// A slider darktable shows as a percentage: `set_digits(4)` then the "%" format,
@@ -149,7 +265,7 @@ const DARKTABLE: [DarktableSlider; 32] = [
 #[test]
 fn its_sliders_are_darktable_s() {
     let differences =
-        crate::testing::slider_differences(&ColourBalanceRgb, &DEFINITION.defaults(), &DARKTABLE);
+        crate::testing::slider_differences(&ColourBalance, &DEFINITION.defaults(), &DARKTABLE);
     assert!(differences.is_empty(), "{differences:#?}");
     // The factor each shows is the one its binding divides by.
     for p in &PARAMETERS {
@@ -206,7 +322,7 @@ fn at_its_defaults_it_sets_nothing() {
     let image = crate::testing::image();
     let base = Base::new(OPERATIONS, &image);
     assert!(
-        ColourBalanceRgb
+        ColourBalance
             .bind(&ToolValues::new(), &image, &base)
             .is_empty()
     );
@@ -253,10 +369,10 @@ fn reading(mean: [f32; 3], max: [f32; 3]) -> Reading {
 
 fn pick(picker: &str, reading: &Reading, command: bool) -> Option<Picked> {
     let image = crate::testing::image();
-    ColourBalanceRgb.pick(
+    ColourBalance.pick(
         picker,
         reading,
-        &ColourBalanceRgb.defaults(&image),
+        &ColourBalance.defaults(&image),
         &image,
         &[],
         None,

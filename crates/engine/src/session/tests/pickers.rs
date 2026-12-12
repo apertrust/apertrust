@@ -21,7 +21,7 @@
 //! and tool pickers: read at their operation, applied through their pick as a gesture,
 //! turning their tool on and off with it, and in the raw stage per CFA colour.
 
-use apertrust_tools::processing::colour_balance::ColourBalanceRgb;
+use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::orientation::Orientation;
 use apertrust_tools::{End, Picker, PickerKind, Space};
 
@@ -799,7 +799,7 @@ fn a_drag_is_one_change_completed_by_its_release_or_by_turning_off() {
 #[test]
 fn a_tool_picker_turns_its_tool_on_and_off_as_the_tool_changes_unless_it_keeps() {
     let path = scratch("picker-switched");
-    let mut driven = Driven::new(&[&Sample, &ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&Sample, &ColourBalance]);
     driven.open(&path);
     driven.writes();
     let enabled = |values: &Values| {
@@ -807,7 +807,7 @@ fn a_tool_picker_turns_its_tool_on_and_off_as_the_tool_changes_unless_it_keeps()
             .find(|m| m.tool == "colour_balance")
             .is_some_and(|m| m.enabled)
     };
-    // Colour balance RGB, switched and off: its picker turns it on, a change of its own.
+    // Colour balance, switched and off: its picker turns it on, a change of its own.
     let events = driven.run([on_picker("colour_balance", "global_hue", true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     assert!(enabled(values(&events)));
@@ -880,7 +880,7 @@ fn style(commands: Vec<Command>) -> Command {
 #[test]
 fn a_step_turns_off_the_picker_of_a_tool_its_commands_change() {
     let path = scratch("picker-step");
-    let mut driven = Driven::new(&[&Sample, &ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&Sample, &ColourBalance]);
     driven.open(&path);
     driven.writes();
     driven.run([on_tool("spread", true)]);
@@ -907,11 +907,11 @@ fn a_step_turns_off_the_picker_of_a_tool_its_commands_change() {
 }
 
 /// A `Step` on two tools ends only a picker that does not keep: Sample's `show`,
-/// darktable's keep-active, stays on through it, Colour balance RGB's picker does not.
+/// darktable's keep-active, stays on through it, Colour balance's picker does not.
 #[test]
 fn a_step_on_two_tools_leaves_a_keeping_picker_on() {
     let path = scratch("picker-step-keeps");
-    let mut driven = Driven::new(&[&Sample, &ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&Sample, &ColourBalance]);
     driven.open(&path);
     driven.writes();
     let both = |strength| {
@@ -945,12 +945,12 @@ fn a_step_on_two_tools_leaves_a_keeping_picker_on() {
 #[test]
 fn a_move_through_the_history_turns_off_the_picker_of_the_tool_it_changes() {
     let path = scratch("picker-history");
-    let mut driven = Driven::new(&[&Sample, &ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&Sample, &ColourBalance]);
     driven.open(&path);
     driven.writes();
     driven.run([set("grain", ControlValue::Number(20.0), true)]);
     driven.run([set("grain", ControlValue::Number(30.0), true)]);
-    // Colour balance RGB's picker on: Undo takes back Sample's change alone.
+    // Colour balance's picker on: Undo takes back Sample's change alone.
     driven.run([on_picker("colour_balance", "global_hue", true)]);
     driven.picked();
     driven.run([set("grain", ControlValue::Number(40.0), true)]);
@@ -3077,15 +3077,15 @@ fn a_one_shot_pick_that_changes_nothing_makes_no_step() {
 
 /// A one-shot pick of a switched tool that is off turns it on in the same step as its
 /// pick, held until then, never a step of its own, and where its pick writes nothing the
-/// step holds the turning on alone: Colour balance RGB's White fulcrum picker on an area
+/// step holds the turning on alone: Colour balance's White point picker on an area
 /// black at the operation's input, exposure's black set at 1, whose `log2` of 0 the
-/// session leaves out, makes one step of the tool turned on, White fulcrum as it was, and
+/// session leaves out, makes one step of the tool turned on, White point as it was, and
 /// Undo turns it off.
 #[test]
 fn a_one_shot_pick_turns_its_tool_on_in_its_own_step() {
     use crate::history::StepSource;
     let path = scratch("picker-once-switched");
-    let mut driven = Driven::new(&[&Sample, &ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&Sample, &ColourBalance]);
     driven.open(&path);
     // The black joins the next step, Sample's grain, after colour balance rgb.
     let ready = driven.run([
@@ -3387,7 +3387,7 @@ fn saved_steps(driven: &Driven, path: &Path) -> Vec<(crate::history::StepSource,
 #[test]
 fn a_one_shot_pick_ended_early_saves_its_turning_on_as_a_step_of_its_own() {
     use crate::history::StepSource;
-    let mut driven = Driven::new(&[&Sample, &ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&Sample, &ColourBalance]);
     let hue = || once("colour_balance", "global_hue", Region::Point([0.5, 0.5]));
     let auto = (StepSource::Auto, "colour_balance".to_owned());
     let other = scratch("picker-once-early-other");
@@ -3948,7 +3948,7 @@ fn colour_calibration_s_readout_follows_the_illuminant() {
     remove(&path);
 }
 
-/// Colour balance RGB's controls as `values` report them.
+/// Colour balance's controls as `values` report them.
 fn colour_balance(values: &Values) -> Controls {
     let tool = (values.tools.iter())
         .find(|tool| tool.tool == "colour_balance")
@@ -3960,7 +3960,7 @@ fn colour_balance(values: &Values) -> Controls {
     controls
 }
 
-/// `On` for Colour balance RGB's picker `id`, an area, `command` held.
+/// `On` for Colour balance's picker `id`, an area, `command` held.
 fn on_colour_balance(id: &'static str, command: bool) -> Command {
     picker(PhotoModeCommand::On {
         mode: PhotoModeRef::Tool {
@@ -3977,16 +3977,16 @@ fn on_colour_balance(id: &'static str, command: bool) -> Command {
     })
 }
 
-/// Colour balance RGB's Global offset hue picker on the tool off: `On` with Ctrl held
+/// Colour balance's Global hue picker on the tool off: `On` with Ctrl held
 /// turns it on and writes the area's own hue, darktable's below 0° here, wrapped onto 0°
 /// to 360°, and its chroma, as the tool's pick gives them for the reading the session
 /// measured, a step of source Auto after the turning on's; `On` again with no key held
 /// writes the opposite hue, half a turn away.
 #[test]
-fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
+fn colour_balance_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
     use crate::history::StepSource;
     let path = scratch("picker-colour-balance-hue");
-    let mut driven = Driven::new(&[&ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&ColourBalance]);
     let steps = |driven: &Driven| {
         let open = driven.engine.open.as_ref().unwrap();
         (open.history.log().steps().iter())
@@ -4011,7 +4011,7 @@ fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
             command,
             shift: false,
         };
-        let picked = ColourBalanceRgb
+        let picked = ColourBalance
             .pick(
                 "global_hue",
                 reading,
@@ -4057,12 +4057,12 @@ fn colour_balance_rgb_s_hue_picker_turns_it_on_and_writes_its_hue_wrapped() {
 }
 
 /// A press that leaves a one-kind picker's area where it is with other keys held is read
-/// again, its keys applied: Colour balance RGB's hue picker, given the area with no key,
+/// again, its keys applied: Colour balance's hue picker, given the area with no key,
 /// writes the area's own hue as Ctrl is held on the same area (decision 105).
 #[test]
 fn the_same_area_with_other_keys_is_applied_again() {
     let path = scratch("picker-same-area-keys");
-    let mut driven = Driven::new(&[&ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&ColourBalance]);
     driven.open(&path);
     driven.run([on_colour_balance("global_hue", false)]);
     driven.picked();
@@ -4089,7 +4089,7 @@ fn the_same_area_with_other_keys_is_applied_again() {
             command,
             shift: false,
         };
-        let picked = (ColourBalanceRgb)
+        let picked = (ColourBalance)
             .pick(
                 "global_hue",
                 reading,
@@ -4120,13 +4120,13 @@ fn the_same_area_with_other_keys_is_applied_again() {
     remove(&path);
 }
 
-/// Colour balance RGB's White fulcrum picker on an area that is black at the operation's
+/// Colour balance's White point picker on an area that is black at the operation's
 /// input, exposure's black set at 1: `log2` of its luminance, 0, is not finite, so the
 /// session writes nothing for it, and with the tool on already makes no step.
 #[test]
-fn colour_balance_rgb_s_white_fulcrum_of_a_black_area_writes_nothing() {
+fn colour_balance_s_white_point_of_a_black_area_writes_nothing() {
     let path = scratch("picker-colour-balance-black");
-    let mut driven = Driven::new(&[&ColourBalanceRgb]);
+    let mut driven = Driven::new(&[&ColourBalance]);
     let steps = |driven: &Driven| {
         let open = driven.engine.open.as_ref().unwrap();
         open.history.log().steps().len()
@@ -4159,7 +4159,7 @@ fn colour_balance_rgb_s_white_fulcrum_of_a_black_area_writes_nothing() {
         .unwrap();
     assert_eq!(reading.input.max, [0.0; 4], "{reading:?}");
     let image = &driven.engine.open.as_ref().unwrap().image;
-    let picked = (ColourBalanceRgb)
+    let picked = (ColourBalance)
         .pick(
             "white_point",
             reading,
