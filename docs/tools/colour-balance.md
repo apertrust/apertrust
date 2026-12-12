@@ -4,7 +4,7 @@ Tool `colour_balance` (decisions 135 and 136), version 2, its title Colour balan
 
 Its header's tooltip says what it is for (`tool-colour_balance-description`, [gui.md](../gui.md#the-headers-tooltip)): "Colour grading: shifts the colour of the shadows, mid-tones and highlights separately, each picked out by its zone. Reach for it to give a photo its colour mood."
 
-It is darktable's color balance rgb in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 138): three tabs, Master, Colour grading and Zones, in photographers' words ([The page](#the-page)), its processing and stored values darktable's. Master opens with Fit white point. Colour grading draws plain groups of sliders until the wheels come (step 6); the tonal ranges' graph and the Show eyes come with their steps ([Steps](#steps)).
+It is darktable's color balance rgb in the first pass (decision 2), a darktable tool with a page of Apertrust's own (decisions 131 and 138): three tabs, Master, Colour grading and Zones, in photographers' words ([The page](#the-page)), its processing and stored values darktable's. Master opens with Fit white point. Colour grading draws plain groups of sliders until the wheels come (step 6), and Zones' Tonal ranges opens with darktable's graph of the three zones; the Show eyes come with their step ([Steps](#steps)).
 
 It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../ports/colorbalancergb.md)). An unedited photo does not run it: it is planned while the tool is on, as in darktable, where color balance rgb is off until the user turns it on (decision 32). The tool owns every one of the operation's parameters; none is fixed.
 
@@ -14,7 +14,7 @@ It drives one operation, `colorbalancergb` ([../ports/colorbalancergb.md](../por
 - Its six pickers, on the four hues and the two fulcrums, are darktable's `color_picker_apply` ([The pickers](#the-pickers); decision 79's 79.10), and Fit white point is the white fulcrum's, declared one-shot ([Fit white point](#fit-white-point)).
 - Contrast and its pivot are this tool's, not Exposure's (decision 2): darktable's parameters, `contrast` as darktable's percentage and `grey_fulcrum` at its 18.45 % (decision 22), Contrast pivot on the page. A mid-tones lift is this tool's Mid-tones luminance, `midtones_Y`; darktable's brilliance is Brightness here (decisions 134 and 138).
 - The first step is row B1, measured and reported without a bound (decision 22).
-- Its page (decision 138): [The page](#the-page), built in seven steps, the first four done ([Steps](#steps)).
+- Its page (decision 138): [The page](#the-page), built in seven steps, the first five done ([Steps](#steps)).
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 
@@ -69,6 +69,12 @@ darktable's white fulcrum picker read over the whole photo, as a one-shot pick (
 
 `Widget::TonalRanges`, a read-only custom row that edits no control: darktable's graph of the three zones' weights (`dt_iop_tonecurve_draw` in `colorbalancergb.c`), over brightness, dark to light, with darktable's grey ramp under it, and the Mid-tones centre marked. It is drawn as the Tone equalizer's zones strip is (`Widget::ZonesHistogram`), its curves from the tool's values, pending ones included, so it follows a drag of Shadows fall-off, Mid-tones centre or Highlights fall-off. The weights are darktable's `opacity_masks`, computed on the CPU by `apertrust-color` beside the kernel's own, so the graph draws what the kernel applies.
 
+- **Its row** names the three controls it reads, Shadows fall-off, Mid-tones centre and Highlights fall-off, each with a slider of its own; `ProcessingDefinition::check` holds it to three percentages of the tool's and counts it as no row of theirs.
+- **The weights** are `apertrust_color::colour_balance::Zones`: darktable's `commit_params` slopes, `2 + 2 ×` each fall-off, the mid-tones' width from them and the mask grey fulcrum at darktable's power of 0.41, which puts 18.45 % halfway across. The operation's setup hands the kernel the same numbers, so the two cannot drift. The app samples each weight at darktable's 512 points (`LUT_ELEM`) over the brightness, 0 to 1.
+- **Drawn** at the Zones strip's height, on its `sunken` ground, the curves `curve_line` wide: the shadows' in `text_disabled`, the mid-tones' in `text_secondary` and the highlights' in `text`, as darktable dims its graph colour to a half and three quarters for the first two; the Mid-tones centre a hairline in `text_secondary` where the three meet, each at 0.5; under the graph, `spacing.xs` below it, the grey ramp `spacing.m` high, black to white, colours that are data.
+- **Left out of darktable's:** its opacity legend, a checkered column at the start fading from clear at the top to opaque at the foot. darktable marks no centre; the page does (decision 138).
+- **Screen readers** hear it as a label, "Colour balance, graph of the tonal ranges" (`tonal-ranges-name`); its three rows carry the values.
+
 ### The Show eyes
 
 Show shadows, Show mid-tones and Show highlights, `View` end items with the eye icon (decision 107), the views `shadows`, `mid_tones` and `highlights` of `colorbalancergb`, listed in its `Manifest::views`. Each shows darktable's mask display of its range (`colorbalancergb.c:908-935`): the rendered photo over a checkerboard by that range's weight, the photo where the range acts and the checkerboard where it does not. The checkerboard is fixed, from the theme, with none of darktable's mask preview settings (decision 107, rule 10); how its colours and size reach the kernel is the step's.
@@ -104,9 +110,9 @@ One pull request each, each reviewed before the next, each leaving the tool usab
 2. **Built:** the page: the three tabs, the rows moved, renamed, grouped and ordered as above, the Colour grading tab as sliders; the ids renamed ([Controls](#controls)), the tool's title Colour balance (decision 135) among them, the source, its tests and this page renamed after it in a move commit of their own; the words in the four languages; the frame and definition tests, every control in one place.
 3. **Built:** Fit white point: the one-shot picker, `Picker::once`, and its text button at the line's start.
 4. **Built:** the tracks: Luminance and Chroma painted, Chroma following its wheel's Hue, `Track::Chroma`.
-5. **The tonal ranges' graph:** `Widget::TonalRanges` and the weights' formula in `apertrust-color` ([Gaps](#gaps), 1).
+5. **Built:** the tonal ranges' graph: `Widget::TonalRanges` and the weights' formula in `apertrust-color` (`colour_balance::Zones`), which the operation's setup shares.
 6. **The colour wheels:** `Widget::ColourWheels`, and the Show as switch on Colour grading, `show_as`'s opening view with it, Colour grading opening in Wheels.
-7. **The Show eyes:** the three `View` end items and the operation's view of each range ([Gaps](#gaps), 2).
+7. **The Show eyes:** the three `View` end items and the operation's view of each range ([Gaps](#gaps), 1).
 
 ## Controls
 
@@ -250,11 +256,12 @@ So darktable UCS leaves neutral and moderately saturated colours where they were
 
 ## In the panel
 
-As built ([The page](#the-page)'s step 4).
+As built ([The page](#the-page)'s step 5).
 
 - **Tabs:** Master, Colour grading and Zones, the first shown at first; the tab shown is the app's for the run. Nothing shows under every tab.
 - **Groups:** By tone and Hue shift and contrast are collapsible, closed at first, By tone with a dot while a row in it is set; Colour grading's four groups, Global, Shadows, Mid-tones and Highlights, and Zones' two, Tonal ranges and White and pivot, are plain groups, open.
 - **Hues** are drawn on the hue track and unfilled, as darktable draws them, each with its picker's quad, and so are White point and Contrast pivot ([The pickers](#the-pickers)): the pipette, filled while its picker is on. A wheel's Luminance and Chroma are painted as darktable paints them (`colorbalancergb.c:1363-1389` and `:2070-2079`), each ramp at darktable's 20 stops over the control's whole range and drawn over its soft range, blended between the stops as darktable's are: Luminance's greys, black at −100 % and white at 100 %, so Global's ±5 % shows middle greys; Chroma `paint_chroma_slider`'s colours on sRGB, always, where darktable uses the display profile and falls back to sRGB: the design system's colours are authored in sRGB and converted to the display with the rest of the panel; from white at 0 % to the wheel's hue at 100 %, its chroma held where a channel would go negative, so Global's 0 % to 1 % is nearly white. Chroma follows its Hue's value shown, a change pending included, so a drag of the Hue recolours it at once. The colours are drawn opaque, as the design system's other tracks, where darktable draws them at 40 % over its slider's background. Master's rows, By tone's among them, are plain, as darktable's are.
+- **The tonal ranges' graph** opens Zones' Tonal ranges, read-only, its curves following the three rows' values shown, a drag's included ([The tonal ranges' graph](#the-tonal-ranges-graph)).
 - **Fit white point** opens Master, a text button at its line's start, never lit: a press reads the whole photo once and sets White point, one history step where it changes the edit ([Fit white point](#fit-white-point)).
 - **The Show eyes** are left out until their step: Shadows fall-off, Mid-tones centre and Highlights fall-off are plain sliders.
 - **Saturation formula** is a dropdown with both of darktable's options, both ported.
@@ -265,10 +272,9 @@ As built ([The page](#the-page)'s step 4).
 
 What darktable's page has that the panel does not draw yet. A row the definition cannot hold is left out of it until it can:
 
-1. **The luminance ranges' graph,** darktable's read-only graph of the three masks, first under Luminance ranges on the Masks tab. The design system's closed registry has no such widget. Planned, step 5: the Tonal ranges graph, `Widget::TonalRanges` ([The tonal ranges' graph](#the-tonal-ranges-graph)).
-2. **The mask display** quads on Shadows fall-off, Mid-tones centre and Highlights fall-off, which show a range's mask on the photo as a checkerboard. The mask preview is a view mode ([README.md](README.md), rule 10). Planned, step 7 (decisions 107 and 138): a `View` end item on each, Show shadows, Show mid-tones and Show highlights, one view across the edit, the checkerboard fixed from the theme ([The Show eyes](#the-show-eyes)).
-3. **Mask preview settings,** darktable's last section label with its two checkerboard colours and size: darktable's settings, left off the page (decision 138). The Show eyes draw a fixed checkerboard from the theme, and a colour kind of setting is planned for later (decision 107).
-4. **Tooltips with no message:** darktable's tabs' ("global grading", "selective color grading", "isolate luminances"), and a tool tooltip mentioning the first step's shift, which [README.md](README.md) asks for: a definition implies no message for either, so this document says it (B1).
+1. **The mask display** quads on Shadows fall-off, Mid-tones centre and Highlights fall-off, which show a range's mask on the photo as a checkerboard. The mask preview is a view mode ([README.md](README.md), rule 10). Planned, step 7 (decisions 107 and 138): a `View` end item on each, Show shadows, Show mid-tones and Show highlights, one view across the edit, the checkerboard fixed from the theme ([The Show eyes](#the-show-eyes)).
+2. **Mask preview settings,** darktable's last section label with its two checkerboard colours and size: darktable's settings, left off the page (decision 138). The Show eyes draw a fixed checkerboard from the theme, and a colour kind of setting is planned for later (decision 107).
+3. **Tooltips with no message:** darktable's tabs' ("global grading", "selective color grading", "isolate luminances"), and a tool tooltip mentioning the first step's shift, which [README.md](README.md) asks for: a definition implies no message for either, so this document says it (B1).
 
 darktable changes no row's range by mode in this module, so the renderer's missing per-mode ranges (`docs/gui.md`, What the renderer still lacks) do not touch it.
 

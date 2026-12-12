@@ -210,7 +210,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 2. The page: the three tabs, the rows moved, renamed, grouped and ordered, Colour grading as sliders, the ids renamed (decision 136), the tool named Colour balance (decision 135), the words in the four languages.
   - [x] 3. Fit white point, a one-shot pick of the white point's picker over the whole photo.
   - [x] 4. The tracks: Luminance and Chroma painted, Chroma following its wheel's Hue.
-  - [ ] 5. The tonal ranges' graph.
+  - [x] 5. The tonal ranges' graph.
   - [ ] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
   - [ ] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:

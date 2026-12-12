@@ -97,6 +97,7 @@ The defaults filled in are 0, but 1 for the fall-offs and 0.1845 for the fulcrum
   - midtones: `M = 1 / (1 + (rgb - RGB_norm))`; `midtones_Y' = 1 / (1 + midtones_Y)`
 - `shadows_weight' = 2 + 2 · shadows_weight`, likewise highlights; `midtones_weight = s² h² / (s² + h²)` from the primed weights.
 - `white_fulcrum' = 2^white_fulcrum`; `mask_grey_fulcrum' = mask_grey_fulcrum^0.4101205819200422`.
+- The two weights, the midtones weight and `mask_grey_fulcrum'` come from `apertrust_color::colour_balance::Zones`, which the Colour balance tool's graph of the zones draws from too, with `opacity_masks` as the kernel computes it (`Zones::weights`).
 - `L_white = Y_to_dt_UCS_L_star(white_fulcrum')`, the darktable UCS lightness of the white fulcrum, which darktable computes in `process`; the JzAzBz path ignores it.
 - Gamut LUT, 512 entries over hue in [-π, π), the formula's:
   - JzAzBz: for every RGB on a 92³ grid in [0, 1] of the working space, convert to JzAzBz and keep the largest Cz/Jz per hue bin, then a circular 5-tap box average.
