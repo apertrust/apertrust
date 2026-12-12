@@ -18,7 +18,7 @@ None of these is a selection: each is computed by the tool, and none is drawn or
 2. **A tool's tonal map is Zones:** the tone equalizer's, colour balance rgb's luminance ranges and, if it is ever shown, the guide Tones places its sliders by. A tab or group darktable names for that map is named Zones. A page holds one thing named Zones: the tone equalizer's page of Apertrust's own design has two tabs, Tones (the bands and Curve smoothing) and Zones (every control of the zones, Fit zones and the compensations first), and no Zones group ([0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)); colour balance's page of Apertrust's own design has a Zones tab, its saturation formula, Tonal ranges and White and pivot ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)).
 3. **Every show-mask button is the same eye button,** a `View` end item ([0107](0107-packed-lines-one-line-row-with-end-items.md)), named "Show" and what it shows. Its tooltip says what it shows on the photo.
 4. **Any other label names what it measures,** with no shared noun.
-5. **Two tools speak photographers' words** ([0131](0131-tones-a-tool-of-apertrusts-own.md)): the tone equalizer's page of Apertrust's own design, and colour balance's, whose page of Apertrust's own design takes them ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). A label that names darktable's maths, a filter, an estimator, a filter's parameter or a fulcrum names its effect, and darktable's word stays in its tooltip. Every other tool keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
+5. **Three tools speak photographers' words** ([0131](0131-tones-a-tool-of-apertrusts-own.md)): the tone equalizer's page of Apertrust's own design, colour balance's, whose page of Apertrust's own design takes them ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)), and the colour equalizer, whose page stays darktable's with its labels renamed. A label that names darktable's maths, a filter, an estimator, a filter's parameter or a fulcrum names its effect, and darktable's word stays in its tooltip. Every other tool keeps darktable's labels but for "mask" ([0029](0029-a-tool-is-darktables-page.md)).
 
 The names:
 
@@ -40,6 +40,13 @@ The names:
 | Colour balance RGB (rule 5) | Saturation formula: darktable UCS (2022) | UCS 22; JzAzBz (2021) keeps its name |
 | Colour balance RGB (rule 5) | The presets basic colorfulness: standard, natural skin, vibrant colors | Standard colour, Natural colour, Vibrant colour, the last two the names [0106](0106-presets-and-styles-as-appreset-and-apstyle-files.md)'s built-in styles give them |
 | Colour equalizer | The show-mask buttons on Saturation threshold and Effect radius | Show weighting, Show changes |
+| Colour equalizer (rule 5) | The tabs hue, saturation and brightness | Hue, Saturation, Lightness: HSL's three words, the ones photographers know for a range of colours; each node's full name follows its tab, as "Red lightness" |
+| Colour equalizer (rule 5) | Lavender (the seventh node) | Purple |
+| Colour equalizer (rule 5) | Node placement | Range shift |
+| Colour equalizer (rule 5) | White level | White point |
+| Colour equalizer (rule 5) | Hue curve | Curve smoothing, the Tone equalizer's word for the same job |
+| Colour equalizer (rule 5) | Use guided filter, Hue analysis radius, Contrast (the guided filter's) | Follow colour areas, Hue radius, Threshold sharpness; Saturation threshold and Effect radius keep their names |
+| Colour equalizer (rule 5) | The presets bleach bypass, Kodachrome 64 like, Kodak Portra 400 like, teal & orange | Bleach bypass, Kodachrome 64 look, Portra 400 look, Teal and orange, when presets come |
 | Highlight reconstruction | The show-mask buttons on Clipping threshold, Combine, Candidating and Strength | Show clipping, Show segments, Show candidates, Show added detail |
 | Demosaic | The show-mask buttons on Dual threshold, Contrast sensitivity and Corner boost | Show demosaic split, Show sharpened areas, Show radius |
 | Filmic RGB | Display highlight reconstruction mask | Show reconstructed areas |
@@ -50,7 +57,7 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 
 **What does not change:** stored values and the operations' parameters; control ids and action ids follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)); darktable's label paths in its shortcut files, mapped to the ids through each port's table; the meaning of `View` (one view across the edit, view state, never stored).
 
-**Built:** the tone equalizer's words, with its page. Colour balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The `View` end items are named so as they are built.
+**Built:** the tone equalizer's words, with its page. Colour balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The colour equalizer's still are darktable's, renamed in one pull request, planned, with their ids ([0136](0136-ids-follow-the-interfaces-english-words.md)). The `View` end items are named so as they are built.
 
 ## Options considered
 
@@ -64,6 +71,7 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 - **Guide.** The guided filter's word, which means nothing to a photographer.
 - **Fulcrum** for colour balance rgb's white point, contrast pivot and mid-tones centre: darktable's maths word, which a photographer does not use.
 - **Brilliance kept,** or **Colour brightness:** brilliance is an everyday word but not a photographer's, and a tone control elsewhere carries the same name with another meaning; colour brightness says greys stay put, which they do not.
+- **darktable's labels kept on the colour equalizer.** Brightness, node placement, hue curve and the guided filter's words name its maths, where Hue, Saturation and Lightness are the words photographers know for a range of colours; darktable's word stays in each tooltip.
 - **One shared noun for every show button,** such as "Show affected areas". It hides what each one shows; naming the thing shown says it in two words.
 
 ## Consequences
