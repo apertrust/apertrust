@@ -36,6 +36,20 @@ fn the_overlays_in_the_dark_theme() {
     photograph(Builtin::Dark, "overlay-dark");
 }
 
+/// A reading photo mode's marks (decision 139) over a light, a dark and a busy photo:
+/// darktable's exposure cursor at a tone raised, lowered and above 0 EV, hatched, and with
+/// nothing read; a fixed tone's pin; a fixed range.
+#[test]
+fn the_tone_marks_in_the_dark_theme() {
+    let size = egui::vec2(600.0, 900.0);
+    common::photograph_section(
+        Builtin::Dark,
+        size,
+        "overlay-tones-dark",
+        Gallery::show_tone_marks,
+    );
+}
+
 /// darktable's ten guide types (decision 92), each over a mid-grey photo 280 by 180 points,
 /// unflipped but for harmonious triangles and the golden spiral, flipped both ways beside
 /// their unflipped forms: the overlay's secondary line, the grid's at its lower opacities.

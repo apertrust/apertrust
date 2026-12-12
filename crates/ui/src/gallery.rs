@@ -44,7 +44,7 @@ use controls::{
     slider_markers, slider_tracks, slider_warnings,
 };
 use curves::CurvesDemo;
-use overlays::{overlays, picker_labels, pickers, view_marks};
+use overlays::{overlays, picker_labels, pickers, tone_marks, view_marks};
 use pointers::{hands, pointers, precise};
 use rows::{
     Fold, RowsDemo, fact_lists, field_wells, fields_row, fields_rows, line_rows, rails,
@@ -125,6 +125,12 @@ impl Gallery {
     pub fn show_overlays(&mut self, ui: &mut Ui) {
         let t = theme::theme(ui.ctx());
         overlays(ui, &t);
+    }
+
+    /// Draws the Tone marks section alone, as the snapshot tests photograph it.
+    pub fn show_tone_marks(&mut self, ui: &mut Ui) {
+        let t = theme::theme(ui.ctx());
+        tone_marks(ui, &t);
     }
 
     /// Draws the Pickers section's labels and badges alone, as the snapshot tests
@@ -408,6 +414,9 @@ impl Gallery {
         ui.add_space(t.spacing.l);
         heading(ui, "Pointers");
         pointers(ui, &t);
+        ui.add_space(t.spacing.l);
+        heading(ui, "Tone marks");
+        tone_marks(ui, &t);
     }
 }
 
