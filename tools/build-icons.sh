@@ -18,7 +18,8 @@
 # Renders the app icon's platform files from its SVG sources, into crates/app/assets/icons
 # (its README lists them): the macOS iconsets and .icns, the Windows sizes and .ico, the
 # Linux hicolor tree named after the app id, the mark's PNGs, the same set again for
-# Apertrust Nightly, and the .apxmp edit's Windows icon and .ico. Run it after an SVG
+# Apertrust Nightly, the .apxmp edit's Windows icon and .ico, and the icon set of the edit's
+# badge on macOS, in an asset catalog that tools/package.sh compiles. Run it after an SVG
 # changes and commit what it writes; packages and the window's icon take those files.
 # Rust only, through the app's `icons` example: no system tool is needed.
 set -euo pipefail

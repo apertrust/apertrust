@@ -23,7 +23,7 @@ The packages land in `target/package/<target>/out`. The version comes from the n
 
 | Platform | Needs | Packages |
 | --- | --- | --- |
-| macOS | Xcode's command-line tools; `rustup target add aarch64-apple-darwin x86_64-apple-darwin` for both chips | `Apertrust.app` and a disk image for each chip |
+| macOS | Xcode, for `actool` (the edit's icon), and its command-line tools; `rustup target add aarch64-apple-darwin x86_64-apple-darwin` for both chips | `Apertrust.app` and a disk image for each chip |
 | Windows | The MSVC toolchain with the Windows SDK; run the script from Git Bash | An NSIS installer and a portable zip |
 | Linux | An x86_64 or aarch64 system with binutils (`objdump`); the packages need its glibc or newer, so build for others on the oldest system they are for, as the nightly builds do on Ubuntu 22.04 | An AppImage, a `.deb`, an `.rpm` and a tarball laid out as a prefix |
 
@@ -68,7 +68,7 @@ The packages land in `target/package/<target>/out`. The version comes from the n
 | --- | --- |
 | `Packager.toml` | cargo-packager's configuration for every platform |
 | `nightly-identity.txt` | Apertrust Nightly's name, id and files, replacing Apertrust's for `--nightly` |
-| `macos/Info.plist` | The bundle's keys, merged over cargo-packager's |
+| `macos/Info.plist` | The bundle's keys, merged over cargo-packager's, among them the edit's type, drawn on the system's document page with the badge `EditBadge` of an asset catalog the script compiles |
 | `macos/dmg/` | The disk image's background and Finder layouts, Apertrust's and Apertrust Nightly's; `tools/build-dmg-background.sh` writes the background |
 | `windows/installer.nsi` | The installer's script, with the Open With entries and the uninstaller |
 | `linux/org.apertrust.Apertrust.desktop` | The desktop entry, with every raw format's MIME type |

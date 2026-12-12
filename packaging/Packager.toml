@@ -5,9 +5,10 @@
 # the repository's top folder, @VERSION@ the package's version (the release's X.Y.Z, with
 # +N, the count of commits, unless a packager sets APERTRUST_VERSION, and on Linux an
 # alpha's or a beta's stage as ~a or ~b after X.Y.Z), @BINARIES@ the folder of the release
-# binaries, @INFO_PLIST@ macos/Info.plist with its version filled in, and on Linux
-# @PREFIX@ the tarball's tree, laid out as a prefix, and @GLIBC@ the newest glibc the
-# binaries need. Never run cargo-packager on this file itself.
+# binaries, @INFO_PLIST@ macos/Info.plist with its version filled in, on macOS @ASSETS@ the
+# folder of the compiled asset catalog, and on Linux @PREFIX@ the tarball's tree, laid out
+# as a prefix, and @GLIBC@ the newest glibc the binaries need. Never run cargo-packager on
+# this file itself.
 
 # Named, so cargo-packager does not look for a Cargo.toml beside the filled-in copy.
 name = "apertrust"
@@ -48,13 +49,16 @@ icons = [
 # and the components' licences in full, each with its own notice (tools/credits.sh).
 # In the bundle's Contents/Resources, beside the executable on Windows, in
 # usr/lib/apertrust in the AppImage and the .deb, which also has them in
-# usr/share/doc/apertrust, the prefix's.
+# usr/share/doc/apertrust, the prefix's. The line marked macOS only is the bundle's asset
+# catalog with the edit's badge, which tools/package.sh compiles on macOS and leaves out
+# of the filled-in file elsewhere.
 resources = [
     { src = '@ROOT@/LICENSE', target = "LICENSE" },
     { src = '@ROOT@/CREDITS.md', target = "CREDITS.md" },
     { src = '@ROOT@/crates/ui/assets/fonts/OFL.txt', target = "licences/OFL.txt" },
     { src = '@ROOT@/crates/ui/assets/icons/LICENSE-Lucide', target = "licences/LICENSE-Lucide" },
     { src = '@ROOT@/licences/components.md', target = "licences/components.md" },
+    { src = '@ASSETS@/Assets.car', target = "Assets.car" }, # macOS only
 ]
 
 # Every extension rawler decodes (apertrust_raw::extensions(), held to it by

@@ -35,6 +35,9 @@
 # Intel, into target/package/aarch64-apple-darwin/out and x86_64-apple-darwin/out, for
 # each Rust target installed (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`);
 # --target packages one. The bundles and the images are signed ad hoc, not notarised.
+# The bundle's Resources also hold Assets.car, an asset catalog that actool compiles from
+# crates/app/assets/icons/png/macos/Assets.xcassets (Xcode's, which GitHub's macOS runners
+# select): the badge macOS draws on the page of the edit's document icon.
 # Each image's window gets its background and Finder's layout of it from packaging/macos/dmg,
 # added to the image cargo-packager made with hdiutil alone, so no Finder is driven.
 # --finder-layout also has create-dmg arrange the window in Finder first, which needs a
@@ -425,6 +428,28 @@ build() {
     cargo build --release --locked -p apertrust -p apertrust-cli "$@"
 }
 
+# The asset catalog's compiled form, Assets.car, in the folder $1 (macOS only): the edit's
+# badge, the icon set macos/Info.plist names in UTTypeIconBadgeName, which macOS draws on
+# its document icon's page. It is checked to hold the badge, as a catalog that compiles
+# with a warning may hold none.
+compile_assets() {
+    local badge=EditBadge
+    rm -rf "$1"
+    mkdir -p "$1"
+    xcrun actool --output-format human-readable-text --notices --warnings --errors \
+        --platform macosx --target-device mac \
+        --minimum-deployment-target "$MACOSX_DEPLOYMENT_TARGET" \
+        --compile "$1" crates/app/assets/icons/png/macos/Assets.xcassets
+    if ! assetutil --info "$1/Assets.car" | grep -q "\"Name\" : \"$badge\""; then
+        echo "error: $1/Assets.car holds no $badge, the edit's badge" >&2
+        exit 1
+    fi
+    if ! grep -q "<string>$badge</string>" packaging/macos/Info.plist; then
+        echo "error: packaging/macos/Info.plist does not name the badge $badge" >&2
+        exit 1
+    fi
+}
+
 # The target $1's platform and architecture as its packages name them, in the platform's
 # own words: macos-arm64 or macos-x86_64, windows-x64 or windows-arm64, linux-x86_64 or
 # linux-aarch64 (the AppImage's, the tarball's and RPM's words); with deb as $2, Debian's,
@@ -653,8 +678,16 @@ package() {
         fi
     fi
 
+    # The asset catalog is macOS's alone: its line of Packager.toml is left out elsewhere.
+    drop=
+    if [[ "$platform" = macos ]]; then
+        compile_assets "$stage/assets"
+    else
+        drop='/# macOS only$/d'
+    fi
     fill() {
-        with_identity "$1" | sed -e "s|@ROOT@|$root|g" -e "s|@VERSION@|$version|g" \
+        with_identity "$1" | sed ${drop:+-e "$drop"} -e "s|@ASSETS@|$stage/assets|g" \
+            -e "s|@ROOT@|$root|g" -e "s|@VERSION@|$version|g" \
             -e "s|@SHORT_VERSION@|$short|g" -e "s|@BUILD@|$build_number|g" \
             -e "s|@BINARIES@|$bin_dir|g" -e "s|@INFO_PLIST@|$stage/Info.plist|g" \
             -e "s|@STAGE@|$stage|g" -e "s|@PREFIX@|$prefix|g" -e "s|@GLIBC@|$glibc|g" >"$2"
