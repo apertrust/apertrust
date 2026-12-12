@@ -196,7 +196,7 @@ where
 
 /// Each listed raw's [`SourceShot`], in the listing's order, from its EXIF and not its
 /// pixels, read [`READERS`] at a time; `None` once `cancel` answers true. A cloud file not
-/// on the disk is not read, and a raw that cannot be read, or whose reading panics, has
+/// on the disk, as listed or as it is when its turn comes, is not read, and a raw that cannot be read, or whose reading panics, has
 /// nothing.
 fn shots(listed: &Listed, cancel: &(dyn Fn() -> bool + Sync)) -> Option<Vec<SourceShot>> {
     let local: Vec<usize> = (listed.files.iter().enumerate())
@@ -210,6 +210,10 @@ fn shots(listed: &Listed, cancel: &(dyn Fn() -> bool + Sync)) -> Option<Vec<Sour
         paths,
         READERS,
         |path| {
+            // Evicted since the listing: reading it would download it.
+            if raw_state(path).is_some_and(|state| !state.local) {
+                return SourceShot::default();
+            }
             #[cfg(any(test, feature = "testing"))]
             crate::testing::read(path);
             panic::catch_unwind(AssertUnwindSafe(|| {
