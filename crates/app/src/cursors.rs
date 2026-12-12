@@ -776,10 +776,7 @@ pub fn ready(entry: &Entry, cx: &Context) -> Result<(), String> {
             picker: of,
             values,
             photo,
-        } => {
-            *of == picker
-                && (values.iter().chain([photo])).any(|id| cx.settings.overridden(tool, id))
-        }
+        } => *of == picker && cx.settings.reference_overridden(tool, (values, photo)),
         _ => false,
     };
     if found.is_some_and(|found| found.definition().rows().any(given)) {

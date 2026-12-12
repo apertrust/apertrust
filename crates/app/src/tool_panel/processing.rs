@@ -639,8 +639,9 @@ fn computed_row(
 
 /// A preset row (decision 2), Blended as a tool's choice: it shows the option the
 /// session reports the controls hold, or Custom, which the list never offers; the options
-/// this photo cannot have are listed disabled. After its own options come those the
-/// session reports the photo lists (decision 27), each by its label ([`listed_words`]),
+/// this photo cannot have are listed disabled. After its own options, or before the one
+/// `PresetLayout::listed_before` names, come those the session reports the photo lists
+/// (decision 27), each by its label ([`listed_words`]),
 /// drawn disabled while the photo takes no edits, under the heading the session reports
 /// for them. Choosing one applies it. It stores nothing, so it has no marker and no reset
 /// of its own.
