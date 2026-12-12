@@ -3191,21 +3191,18 @@ fn track_colours(harness: &Harness<'_, Panel>, name: &str) -> Vec<egui::Color32>
     band.vertices.iter().step_by(2).map(|v| v.color).collect()
 }
 
-/// darktable's encoded sRGB `rgb` as the panel paints it, and `a` and `b` mixed at `t`.
+/// darktable's encoded sRGB `rgb` as the panel paints it.
 fn painted(rgb: [f32; 3]) -> egui::Color32 {
     let [r, g, b] = rgb.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
     egui::Color32::from_rgb(r, g, b)
 }
 
-fn mixed(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
-    std::array::from_fn(|c| a[c] + (b[c] - a[c]) * t)
-}
-
-/// Colour balance's wheels paint darktable's tracks over the parameters' whole ranges,
-/// as darktable's do, the part over each soft range drawn: Luminance's greys, black to
-/// white over Shadows' whole range and middle greys over Global's ±5 %, and Chroma from
-/// white to its wheel's hue. A change pending of the Hue recolours its Chroma's track at
-/// once, as darktable's `gui_changed` repaints it, and no other wheel's.
+/// Colour balance's wheels paint Luminance's greys over the parameters' whole ranges, as
+/// darktable's do, the part over each soft range drawn: black to white over Shadows'
+/// whole range and middle greys over Global's ±5 %. Every Chroma runs from white to its
+/// wheel's full hue over its slider's span, Global's 0 to 1 % as Shadows' 0 to 50 %. A
+/// change pending of the Hue recolours its Chroma's track at once, as darktable's
+/// `gui_changed` repaints it, and no other wheel's.
 #[test]
 fn colour_balance_paints_its_wheels_tracks_each_chroma_in_its_wheel_s_hue() {
     use apertrust_color::colour_balance::{TRACK_STOPS, chroma_track};
@@ -3225,15 +3222,19 @@ fn colour_balance_paints_its_wheels_tracks_each_chroma_in_its_wheel_s_hue() {
     assert_eq!(ends(&harness, "Shadows luminance"), (grey(0), grey(255)));
     // −5 % to +5 % of −100 % to 100 %: from 0.475 to 0.525.
     assert_eq!(ends(&harness, "Global luminance"), (grey(121), grey(134)));
-    // Shadows' chroma spans 0 % to 50 %, its end halfway from the 10th stop to the 11th.
+    // Each chroma, every hue at its default 0°, from white to the full hue over its span.
     let shadows = |hue| {
         let stops = chroma_track(hue);
-        let half = (TRACK_STOPS - 1) / 2;
-        (
-            painted(stops[0]),
-            painted(mixed(stops[half], stops[half + 1], 0.5)),
-        )
+        (painted(stops[0]), painted(stops[TRACK_STOPS - 1]))
     };
+    for name in [
+        "Global chroma",
+        "Shadows chroma",
+        "Mid-tones chroma",
+        "Highlights chroma",
+    ] {
+        assert_eq!(ends(&harness, name), shadows(0.0), "{name}");
+    }
     let red = ends(&harness, "Shadows chroma");
     assert_eq!(red, shadows(0.0));
     assert!(red.1.r() > red.1.g() && red.1.r() > red.1.b(), "{red:?}");

@@ -25,7 +25,7 @@ The tool is named Colour balance ([0135](0135-colour-balance-and-filmic-named-wi
 - **On each wheel:** the point inside the hue ring sets hue and chroma; the arc at its left sets chroma alone, tinted with the wheel's hue and white at none; the arc at its right sets luminance, light at the top, 0 at its middle. Each arc has a radial tick at its value; the point is ⊙ at neutral, an open circle once moved.
 - **Selection:** a click or a drag on a wheel selects it, its name underlined, and its Luminance, Hue (with its opposite-colour picker) and Chroma rows show under the wheels, under its name, following it as it moves. One wheel is selected at a time; the selection is view state, never a history step.
 - **Show as Sliders:** the four as plain groups in tone order, each Luminance, Hue and Chroma. Both views edit the same values ([0031](0031-views-and-curves-of-the-same-stored-values.md)).
-- **Tracks as darktable paints them,** in both views: Luminance black to white, Chroma white to its wheel's hue, following that wheel's Hue, and Hue the hue track.
+- **Tracks as darktable paints them,** in both views: Luminance black to white, Chroma white to its wheel's hue over the span shown, following that wheel's Hue, so Global's 0 % to 1 % shows its hue as the others do, and Hue the hue track.
 
 **Zones,** top to bottom:
 
@@ -96,6 +96,7 @@ The operation and its parameters keep darktable's names (`--param colorbalancerg
 - **Fit white point as a `Compute`:** the operation would compute a maximum the White point picker already reads, and the tool restate its pick's arithmetic; [0107](0107-packed-lines-one-line-row-with-end-items.md)'s rule 4 makes what a picker can do a picker, as RGB levels' Auto.
 - **The tonal ranges' graph from a readout of the operation:** the graph draws the controls' curves, not the photo, so it needs no GPU reading; computed from the values, it follows a drag at once.
 - **Show eyes as darktable's checkerboard colour and size settings:** [0107](0107-packed-lines-one-line-row-with-end-items.md)'s rule 10 fixes it from the theme.
+- **Chroma's ramp over the whole range, as darktable's:** Global's soft range is 0 % to 1 %, so its track shows only the first hundredth of the ramp, nearly white, and never the hue its Hue sets.
 - **Explanations inline:** the panel is 320 points wide; tooltips hold them, as on Exposure's and the Tone equalizer's pages.
 
 ## Consequences
