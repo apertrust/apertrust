@@ -17,6 +17,8 @@
 //! The harnesses the app's tests share, and the helpers several of their files use.
 
 use apertrust_base::settings::Overrides;
+use apertrust_engine::picker::DEFAULT_AREA;
+use apertrust_engine::session::PickerReading;
 use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_ui::testing::harness;
 
@@ -1574,6 +1576,55 @@ pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
     let command = pickers::pressed(SPOT_PICKER, on, PickKeys::default(), settings);
     bench.send_picker(command, &ctx);
     harness.run();
+}
+
+/// The photo's extent, 3:2.
+pub(super) const EXTENT: [u32; 2] = [6000, 4000];
+
+/// The bench on `os` in `mode` with a live photo [`EXTENT`] large and its frame, what the
+/// app sent so far looked at.
+pub(super) fn live(os: OperatingSystem, mode: Mode) -> Harness<'static, Bench> {
+    let settings = Settings {
+        mode,
+        ..Settings::default()
+    };
+    let mut harness = bench_with(os, &settings);
+    harness.state().open_sized(EXTENT);
+    harness.state().frame_shown(EXTENT);
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The whole photo's rectangle on the screen at Fit, where White balance's picker on
+/// [`live`]'s photo puts its node, which covers the photo area.
+pub(super) fn photo_rect() -> egui::Rect {
+    let mut harness = live(OperatingSystem::Nix, Mode::Standard);
+    spot_on(&mut harness);
+    let through = harness.state().record.count();
+    let reading = PickerReading {
+        through,
+        mode: SPOT_PICKER,
+        region: DEFAULT_AREA,
+        tool: None,
+        frame: None,
+    };
+    let reading = Some(reading);
+    harness.state().queue(Event::Picker { through, reading });
+    harness.run();
+    let node = harness.get_by(|node| node.role() == Role::Group && node.value().is_some());
+    node.rect()
+}
+
+/// `at` in the photo's coordinates, 0 to 1 across `photo`.
+pub(super) fn share(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
+    let p = (at - photo.min) / photo.size();
+    [p.x, p.y]
+}
+
+/// Whether `a` and `b` are the same point, to a thousandth of the photo.
+pub(super) fn near(a: [f32; 2], b: [f32; 2]) -> bool {
+    (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3
 }
 
 /// Rotate and perspective's Adjust photo mode (decision 124).
