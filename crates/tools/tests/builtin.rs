@@ -277,7 +277,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         (
             "colour_balance",
             "pickers slider slider slider slider group group slider slider slider group slider \
-             slider slider group slider slider slider group slider slider group slider \
+             slider slider group slider slider slider group slider slider custom group slider \
              slider+picker slider group slider slider+picker slider group slider \
              slider+picker slider group slider slider+picker slider choice group custom \
              slider slider slider group slider+picker slider+picker",

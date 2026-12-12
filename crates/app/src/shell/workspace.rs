@@ -931,12 +931,20 @@ impl Shell {
         groups.insert(group.to_owned(), open);
     }
 
-    /// How `tool`'s tabs with two views show now: as the user left it, sliders at first
-    /// (`docs/gui.md`, Show as).
+    /// How `tool`'s tabs with two views show now: as the user left it, at first in the
+    /// view the tool's definition opens them in, Colour balance's Colour grading in its
+    /// wheels and the others in their sliders (`docs/gui.md`, Show as).
     pub(crate) fn shown_as(&self, tool: &str) -> components::ShownAs {
-        match self.show_as_sliders.get(tool) {
-            Some(false) => components::ShownAs::Graph,
-            Some(true) | None => components::ShownAs::Sliders,
+        let sliders = self.show_as_sliders.get(tool).copied().unwrap_or_else(|| {
+            (apertrust_tools::TOOLS.iter())
+                .map(|found| found.definition())
+                .find(|definition| definition.tool.id == tool)
+                .is_none_or(|definition| definition.opens_in_sliders())
+        });
+        if sliders {
+            components::ShownAs::Sliders
+        } else {
+            components::ShownAs::Graph
         }
     }
 

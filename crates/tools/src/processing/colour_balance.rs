@@ -20,9 +20,10 @@
 //!
 //! - **Master:** Vibrance, Chroma, Saturation and Brightness; By tone, a collapsible group of the three grading sections, each for the
 //!   shadows, mid-tones and highlights; Hue shift and contrast, a collapsible group.
-//! - **Colour grading:** the four wheels, Global, Shadows, Mid-tones and Highlights, each as a
-//!   plain group of Luminance, Hue and Chroma sliders on darktable's tracks, Chroma's
-//!   following its Hue, the wheels themselves a later step.
+//! - **Colour grading:** the four wheels, Global, Shadows, Mid-tones and Highlights, shown as
+//!   colour wheels, the selected wheel's plain group under them, or as the four plain
+//!   groups of Luminance, Hue and Chroma sliders on darktable's tracks, Chroma's following
+//!   its Hue, by the Show as switch, opening in the wheels.
 //! - **Zones:** the saturation formula, darktable UCS by default and JzAzBz darktable's other
 //!   (decision 22); Tonal ranges, darktable's graph of the three zones' weights, then their
 //!   fall-offs and centre; White and pivot, the white point and the contrast pivot.
@@ -39,8 +40,8 @@
 //! Contrast pivot: a wheel's hue and chroma from an area, the opposite hue unless Ctrl is
 //! held, the white point from its maximum's luminance and the contrast pivot from its
 //! mean's ([`ColourBalance::pick`]). A seventh, Fit white point, is White point's picker
-//! declared one-shot, read over the whole photo (decision 138). Left out until their steps:
-//! the wheels and the Show eyes' views.
+//! declared one-shot, read over the whole photo (decision 138). Left out until their step:
+//! the Show eyes' views.
 
 use apertrust_color::colour_balance::conventional_hue;
 use apertrust_color::{WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, xyz_to_ych, ych_hue};
@@ -49,8 +50,9 @@ use apertrust_plugin::{ImageContext, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Face, Group, GroupKind,
-    LineStart, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab,
-    ToolCursor, ToolDefinition, Track, Unit, Widget,
+    LineStart, MenuEntry, MenuItem, OpensIn, Picker, PickerKind, Place, ProcessingDefinition,
+    Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab, Slider, Space, Surface, Tab, ToolCursor,
+    ToolDefinition, Track, Unit, Widget,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -218,6 +220,26 @@ static CONTROLS: [Control; 33] = [
         FULCRUM,
         Some(Unit::Percent),
     ),
+];
+
+/// The Colour grading tab, which offers Show as.
+const COLOUR_GRADING: &str = "colour_grading";
+
+/// The colour wheels' controls, in tone order, Global, Shadows, Mid-tones and Highlights,
+/// each wheel's Luminance, Hue and Chroma (`Widget::ColourWheels`).
+pub const WHEELS: [&str; 12] = [
+    "global_luminance",
+    "global_hue",
+    "global_chroma",
+    "shadows_luminance",
+    "shadows_hue",
+    "shadows_chroma",
+    "mid_tones_luminance",
+    "mid_tones_hue",
+    "mid_tones_chroma",
+    "highlights_luminance",
+    "highlights_hue",
+    "highlights_chroma",
 ];
 
 /// A wheel's luminance, on darktable's track from black to white, over its soft range.
@@ -407,11 +429,16 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     }),
                 ],
             },
-            // The four wheels as plain groups of sliders, in tone order; the wheels
-            // themselves are a later step (decision 138).
+            // The four wheels, in tone order, as darktable's sliders or as the colour
+            // wheels over the same controls (decisions 31 and 138): `show_as` lists the tab,
+            // opening in the wheels, which show the selected wheel's plain group under them.
             Tab {
-                id: Some("colour_grading"),
+                id: Some(COLOUR_GRADING),
                 rows: &[
+                    Row::Custom {
+                        widget: Widget::ColourWheels,
+                        controls: &WHEELS,
+                    },
                     Row::Group(Group {
                         id: "global",
                         kind: GroupKind::Plain,
@@ -496,7 +523,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Show as Sliders, checked while Colour grading shows its sliders (decision 138).
+        menus: &[MenuItem {
+            place: Place::Options,
+            section: Section::EDIT,
+            order: 200,
+            entry: MenuEntry::Action(SHOW_AS_SLIDERS),
+        }],
         toolbar: &[],
         cursors: &CURSORS,
         shortcuts: &[],
@@ -526,7 +559,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
-    show_as: &[],
+    show_as: &[ShowAsTab {
+        tab: COLOUR_GRADING,
+        opens_in: OpensIn::Second,
+    }],
     readouts: &[],
 };
 

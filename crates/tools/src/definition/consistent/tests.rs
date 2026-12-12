@@ -17,10 +17,10 @@
 use crate::definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
     Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Group,
-    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OperationReadout, Picker, Place,
-    PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
-    SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, Slider, Tab, ToolDefinition,
-    Track, Unit, View, ViewEnd, Widget, is_id,
+    GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout, Picker,
+    Place, PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
+    SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, ShowAsTab, Slider, Tab,
+    ToolDefinition, Track, Unit, View, ViewEnd, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -2184,42 +2184,42 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
         order: 200,
         entry: MenuEntry::Action(SHOW_AS_SLIDERS),
     }];
-    let with = |tabs: &'static [Tab],
-                show_as: &'static [&'static str],
-                menus: &'static [MenuItem]| ProcessingDefinition {
-        tool: ToolDefinition {
-            id: "look",
-            tabs,
-            before: &[],
-            after: &[],
-            reset: Reset::Tool,
-            presets: true,
-            open_at_first: false,
-            menus,
-            toolbar: &[],
-            cursors: &[],
-            shortcuts: &[],
-            lives: Lives::ToolsPanel,
-        },
-        version: 1,
-        layers: true,
-        auto: false,
-        switched: false,
-        always_on: false,
-        reads_stage: false,
-        copy_safe: true,
-        in_styles: false,
-        publishes: &[],
-        adjust: &[],
-        followed: &[],
-        follows_actions: &[],
-        show_as,
-        readouts: &[],
-        controls: &CONTROLS[..2],
-        preset_rows: &[],
-        views: &[],
-        pickers: &[],
-        facts: None,
+    let with = |tabs: &'static [Tab], show_as: &'static [ShowAsTab], menus: &'static [MenuItem]| {
+        ProcessingDefinition {
+            tool: ToolDefinition {
+                id: "look",
+                tabs,
+                before: &[],
+                after: &[],
+                reset: Reset::Tool,
+                presets: true,
+                open_at_first: false,
+                menus,
+                toolbar: &[],
+                cursors: &[],
+                shortcuts: &[],
+                lives: Lives::ToolsPanel,
+            },
+            version: 1,
+            layers: true,
+            auto: false,
+            switched: false,
+            always_on: false,
+            reads_stage: false,
+            copy_safe: true,
+            in_styles: false,
+            publishes: &[],
+            adjust: &[],
+            followed: &[],
+            follows_actions: &[],
+            show_as,
+            readouts: &[],
+            controls: &CONTROLS[..2],
+            preset_rows: &[],
+            views: &[],
+            pickers: &[],
+            facts: None,
+        }
     };
     static TWO: &[Tab] = &[
         Tab {
@@ -2256,15 +2256,20 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
             },
         ],
     }];
-    assert_eq!(with(TWO, &["bands"], MENU).check(), Ok(()));
+    static OFFERED: &[ShowAsTab] = &[sliders("bands")];
+    static OTHER: &[ShowAsTab] = &[sliders("other")];
+    static MISSING: &[ShowAsTab] = &[sliders("missing")];
+    static TWICE: &[ShowAsTab] = &[sliders("bands"), sliders("bands")];
+    static GRAPH: &[ShowAsTab] = &[sliders("graph")];
+    assert_eq!(with(TWO, OFFERED, MENU).check(), Ok(()));
     // The tab with no graph, a tab that is not there, one named twice, a graph whose slider
     // is on another tab, and a tool with no tab strip.
     for (tabs, show_as, tab) in [
-        (TWO, &["other"][..], "other"),
-        (TWO, &["missing"], "missing"),
-        (TWO, &["bands", "bands"], "bands"),
-        (GRAPH_ON_ANOTHER_TAB, &["graph"], "graph"),
-        (ONE, &["bands"], "bands"),
+        (TWO, OTHER, "other"),
+        (TWO, MISSING, "missing"),
+        (TWO, TWICE, "bands"),
+        (GRAPH_ON_ANOTHER_TAB, GRAPH, "graph"),
+        (ONE, OFFERED, "bands"),
     ] {
         assert_eq!(
             with(tabs, show_as, &[]).check(),
@@ -2276,6 +2281,245 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
     assert_eq!(
         with(TWO, &[], MENU).check(),
         Err(DefinitionError::UnknownMenuAction(SHOW_AS_SLIDERS))
+    );
+}
+
+/// A tab offering Show as, opening in its sliders.
+const fn sliders(tab: &'static str) -> ShowAsTab {
+    ShowAsTab {
+        tab,
+        opens_in: OpensIn::Sliders,
+    }
+}
+
+/// Four colour wheels' controls, each wheel's Luminance, Hue and Chroma, as Colour
+/// balance's, and a toggle.
+static WHEEL_CONTROLS: [Control; 13] = [
+    Control::number(
+        "a_luminance",
+        (-100.0, 100.0),
+        1.0,
+        0.0,
+        Some(Unit::Percent),
+    ),
+    Control::number("a_hue", (0.0, 360.0), 1.0, 0.0, Some(Unit::Degrees)),
+    Control::number("a_chroma", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
+    Control::number(
+        "b_luminance",
+        (-100.0, 100.0),
+        1.0,
+        0.0,
+        Some(Unit::Percent),
+    ),
+    Control::number("b_hue", (0.0, 360.0), 1.0, 0.0, Some(Unit::Degrees)),
+    Control::number("b_chroma", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
+    Control::number(
+        "c_luminance",
+        (-100.0, 100.0),
+        1.0,
+        0.0,
+        Some(Unit::Percent),
+    ),
+    Control::number("c_hue", (0.0, 360.0), 1.0, 0.0, Some(Unit::Degrees)),
+    Control::number("c_chroma", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
+    Control::number(
+        "d_luminance",
+        (-100.0, 100.0),
+        1.0,
+        0.0,
+        Some(Unit::Percent),
+    ),
+    Control::number("d_hue", (0.0, 360.0), 1.0, 0.0, Some(Unit::Degrees)),
+    Control::number("d_chroma", (0.0, 100.0), 1.0, 0.0, Some(Unit::Percent)),
+    Control::flag("show", false),
+];
+
+/// The wheels' controls in order, each wheel's Luminance, Hue and Chroma.
+const WHEELS: [&str; 12] = [
+    "a_luminance",
+    "a_hue",
+    "a_chroma",
+    "b_luminance",
+    "b_hue",
+    "b_chroma",
+    "c_luminance",
+    "c_hue",
+    "c_chroma",
+    "d_luminance",
+    "d_hue",
+    "d_chroma",
+];
+
+/// A wheel's plain group of its three sliders, as Colour grading's.
+const fn wheel(id: &'static str, controls: &'static [Row]) -> Row {
+    Row::Group(Group {
+        id,
+        kind: GroupKind::Plain,
+        rows: controls,
+    })
+}
+
+/// A tool of two tabs, the first `rows`, offering Show as on it, opening in its second
+/// view, as Colour balance's Colour grading.
+fn wheels_tool(rows: &'static [Row]) -> ProcessingDefinition {
+    let tabs: &'static [Tab] = Box::leak(Box::new([
+        Tab {
+            id: Some("grading"),
+            rows,
+        },
+        Tab {
+            id: Some("other"),
+            rows: &[Row::Toggle {
+                control: "show",
+                end: &[],
+            }],
+        },
+    ]));
+    ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs,
+            before: &[],
+            after: &[],
+            ..PAGE.tool
+        },
+        show_as: &[ShowAsTab {
+            tab: "grading",
+            opens_in: OpensIn::Second,
+        }],
+        controls: &WHEEL_CONTROLS,
+        ..PAGE
+    }
+}
+
+#[test]
+fn colour_wheels_are_four_wheels_each_a_plain_group_of_its_own() {
+    static A: &[Row] = &[
+        Row::slider("a_luminance"),
+        Row::slider("a_hue"),
+        Row::slider("a_chroma"),
+    ];
+    static B: &[Row] = &[
+        Row::slider("b_luminance"),
+        Row::slider("b_hue"),
+        Row::slider("b_chroma"),
+    ];
+    static C: &[Row] = &[
+        Row::slider("c_luminance"),
+        Row::slider("c_hue"),
+        Row::slider("c_chroma"),
+    ];
+    static D: &[Row] = &[
+        Row::slider("d_luminance"),
+        Row::slider("d_hue"),
+        Row::slider("d_chroma"),
+    ];
+    static GRADING: &[Row] = &[
+        Row::Custom {
+            widget: Widget::ColourWheels,
+            controls: &WHEELS,
+        },
+        wheel("a", A),
+        wheel("b", B),
+        wheel("c", C),
+        wheel("d", D),
+    ];
+    assert_eq!(wheels_tool(GRADING).check(), Ok(()));
+    assert_eq!(
+        Group::wheel(GRADING, &WHEELS[3..6]).map(|g| g.id),
+        Some("b")
+    );
+    // Its controls not as Colour balance's: in the wrong order, the hue last; three wheels;
+    // a toggle among them.
+    static OUT_OF_ORDER: [&str; 12] = [
+        "a_luminance",
+        "a_chroma",
+        "a_hue",
+        "b_luminance",
+        "b_hue",
+        "b_chroma",
+        "c_luminance",
+        "c_hue",
+        "c_chroma",
+        "d_luminance",
+        "d_hue",
+        "d_chroma",
+    ];
+    static THREE: [&str; 9] = [
+        "a_luminance",
+        "a_hue",
+        "a_chroma",
+        "b_luminance",
+        "b_hue",
+        "b_chroma",
+        "c_luminance",
+        "c_hue",
+        "c_chroma",
+    ];
+    for controls in [&OUT_OF_ORDER[..], &THREE[..]] {
+        let rows: &'static [Row] = Box::leak(Box::new([
+            Row::Custom {
+                widget: Widget::ColourWheels,
+                controls,
+            },
+            wheel("a", A),
+            wheel("b", B),
+            wheel("c", C),
+            wheel("d", D),
+        ]));
+        assert_eq!(
+            wheels_tool(rows).check(),
+            Err(DefinitionError::Widget(Widget::ColourWheels)),
+            "{controls:?}"
+        );
+    }
+    static TOGGLED: [&str; 12] = [
+        "a_luminance",
+        "a_hue",
+        "show",
+        "b_luminance",
+        "b_hue",
+        "b_chroma",
+        "c_luminance",
+        "c_hue",
+        "c_chroma",
+        "d_luminance",
+        "d_hue",
+        "d_chroma",
+    ];
+    let toggled: &'static [Row] = Box::leak(Box::new([
+        Row::Custom {
+            widget: Widget::ColourWheels,
+            controls: &TOGGLED,
+        },
+        wheel("a", A),
+        wheel("b", B),
+        wheel("c", C),
+        wheel("d", D),
+    ]));
+    let offering_none = ProcessingDefinition {
+        show_as: &[],
+        ..wheels_tool(toggled)
+    };
+    assert_eq!(
+        offering_none.check(),
+        Err(DefinitionError::Widget(Widget::ColourWheels))
+    );
+    // A wheel's sliders outside any plain group, which the wheels' view could not show.
+    static LOOSE: &[Row] = &[
+        Row::Custom {
+            widget: Widget::ColourWheels,
+            controls: &WHEELS,
+        },
+        Row::slider("a_luminance"),
+        Row::slider("a_hue"),
+        Row::slider("a_chroma"),
+        wheel("b", B),
+        wheel("c", C),
+        wheel("d", D),
+    ];
+    assert_eq!(
+        wheels_tool(LOOSE).check(),
+        Err(DefinitionError::ShowAs("grading"))
     );
 }
 

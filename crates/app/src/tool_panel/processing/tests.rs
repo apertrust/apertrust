@@ -2600,6 +2600,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             panels: &crate::tool_panel::Panels::default(),
                             view: None,
                             graph: &[],
+                            beside: &[],
                             controls: Default::default(),
                             readouts: &crate::readouts::Readouts::default(),
                         };

@@ -24,8 +24,8 @@ use super::shortcut::check_shortcuts;
 use super::{
     ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
     Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow,
-    ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, Slider, ToolDefinition, Track,
-    Unit, View, ViewEnd, Widget, check_menus, check_section, check_toolbar,
+    ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider,
+    ToolDefinition, Track, Unit, View, ViewEnd, Widget, check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{FieldOf, ShortcutDef, ToolCursor};
@@ -54,8 +54,9 @@ impl ProcessingDefinition {
     /// none at all where the tool's follow writes it ([`Self::followed`], each the tool's once,
     /// a fallback an option of its choice), each action it follows another tool's
     /// ([`Self::follows_actions`]),
-    /// besides, for a number, in one equalizer's row at most, the one widget allowed
-    /// beside a control's own rows, each preset row with options of its own or listed,
+    /// besides, for a number, in one band graph's or colour wheels' row at most, the one
+    /// widget allowed beside a control's own rows, the colour wheels over twelve numbers,
+    /// each wheel's Luminance, Hue and Chroma ([`Widget::ColourWheels`]), each preset row with options of its own or listed,
     /// writing controls the tool has, in one row at most and a list, each view
     /// covering number controls of the tool, each once, with a coordinate for each or
     /// fewer,
@@ -185,7 +186,7 @@ impl ProcessingDefinition {
             return Err(DefinitionError::Id(id));
         }
         let mut offered = BTreeSet::new();
-        for &tab in self.show_as {
+        for &ShowAsTab { tab, .. } in self.show_as {
             if !offered.insert(tab) || !self.shows_two_views(tab) {
                 return Err(DefinitionError::ShowAs(tab));
             }
@@ -249,6 +250,15 @@ impl ProcessingDefinition {
                     }))
             {
                 return Err(DefinitionError::Widget(Widget::TonalRanges));
+            }
+            // The colour wheels edit four wheels' Luminance, Hue and Chroma (decision 138).
+            if let Row::Custom {
+                widget: Widget::ColourWheels,
+                controls,
+            } = row
+                && !self.wheels_hold(controls)
+            {
+                return Err(DefinitionError::Widget(Widget::ColourWheels));
             }
             // A warning is a slider's alone, its id snake_case and the tool's once.
             if let Some(id) = row.end().iter().find_map(End::warning) {
@@ -559,14 +569,14 @@ impl ProcessingDefinition {
                     | (Row::Toggle { .. }, ControlKind::Bool { .. })
                     | (
                         Row::Custom {
-                            widget: Widget::Equalizer | Widget::HueCurve,
+                            widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
                             ..
                         },
                         ControlKind::Number { .. },
                     ) => true,
                     (
                         Row::Custom {
-                            widget: Widget::Equalizer | Widget::HueCurve,
+                            widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
                             ..
                         },
                         _,
@@ -609,13 +619,13 @@ impl ProcessingDefinition {
                 .collect();
             // A band graph over controls with rows of their own is a second view of them,
             // the tone equalizer's graph of its bands or the colour equalizer's of its
-            // nodes, so only their own rows count; one at most. They are the only widgets
-            // allowed so.
+            // nodes, and so are the colour wheels (decision 138), so only their own rows
+            // count; one at most. They are the only widgets allowed so.
             let (custom, own): (Vec<&Placed>, Vec<&Placed>) = all.iter().partition(|placed| {
                 matches!(
                     placed.row,
                     Row::Custom {
-                        widget: Widget::Equalizer | Widget::HueCurve,
+                        widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
                         ..
                     }
                 )
@@ -763,9 +773,10 @@ impl ProcessingDefinition {
         self.check_cursors()
     }
 
-    /// Whether the tab `tab` can be shown as sliders and as a graph ([`Self::show_as`]): the
-    /// tool has a tab strip, and the tab holds one band graph row, whose every control a
-    /// slider shows on the tab too.
+    /// Whether the tab `tab` can be shown as sliders and as a view of the tool's own
+    /// ([`Self::show_as`]): the tool has a tab strip, and the tab holds one band graph row
+    /// or colour wheels row, whose every control a slider shows on the tab too; each colour
+    /// wheel's in a plain group of its own ([`Group::wheel`]).
     fn shows_two_views(&self, tab: &str) -> bool {
         let rows = (self.tool.tabs.iter())
             .find(|found| found.id == Some(tab))
@@ -775,7 +786,7 @@ impl ProcessingDefinition {
                 matches!(
                     row,
                     Row::Custom {
-                        widget: Widget::Equalizer | Widget::HueCurve,
+                        widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,
                         ..
                     }
                 )
@@ -784,9 +795,40 @@ impl ProcessingDefinition {
         let [graph] = graphs[..] else {
             return false;
         };
+        let wheels_grouped = match graph {
+            Row::Custom {
+                widget: Widget::ColourWheels,
+                controls,
+            } => (controls.chunks(3)).all(|wheel| Group::wheel(rows, wheel).is_some()),
+            _ => true,
+        };
         self.tool.tabs.len() > 1
             && !graph.controls().is_empty()
             && (graph.controls().iter()).all(|control| shows_slider(rows, control))
+            && wheels_grouped
+    }
+
+    /// Whether `controls` are four colour wheels' ([`Widget::ColourWheels`]): twelve, each
+    /// wheel's Luminance, a percentage, its Hue, in degrees round the circle from 0° to
+    /// 360°, and its Chroma, a percentage from 0.
+    fn wheels_hold(&self, controls: &[&str]) -> bool {
+        let number = |id: &str, unit: Unit| {
+            (self.control(id)).and_then(|control| match control.kind {
+                ControlKind::Number { min, max, .. } if control.unit == Some(unit) => {
+                    Some((min, max))
+                }
+                _ => None,
+            })
+        };
+        controls.len() == 12
+            && controls.chunks(3).all(|wheel| {
+                let &[luminance, hue, chroma] = wheel else {
+                    return false;
+                };
+                number(luminance, Unit::Percent).is_some()
+                    && number(hue, Unit::Degrees) == Some((0.0, 360.0))
+                    && number(chroma, Unit::Percent).is_some_and(|(min, _)| min == 0.0)
+            })
     }
 
     /// Whether a picker's writes are controls of the tool and the settings it reads

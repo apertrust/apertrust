@@ -227,14 +227,17 @@ pub struct ProcessingDefinition {
     /// Never one of its own actions, which [`Self::check`] refuses. Crop lists Orientation's
     /// four turns; none for every other tool.
     pub follows_actions: &'static [ActionRef],
-    /// The tabs, by id, that offer the Show as switch (`docs/gui.md`, Show as): each holds
-    /// rows of sliders and one band graph or hue curve row ([`crate::Widget::Equalizer`],
-    /// [`crate::Widget::HueCurve`]) over the same controls, the sliders view showing the
-    /// first and the graph view the second, and every row the graph does not name in both.
-    /// [`Self::check`] proves each control of the graph has its slider on the tab. The tool
-    /// then has the action [`SHOW_AS_SLIDERS`] for its menus to name. None for every tool
-    /// but the Tone equalizer.
-    pub show_as: &'static [&'static str],
+    /// The tabs that offer the Show as switch (`docs/gui.md`, Show as), each with the view
+    /// it opens in: each holds rows of sliders and one view of the tool's own over the same
+    /// controls, a band graph or hue curve row ([`crate::Widget::Equalizer`],
+    /// [`crate::Widget::HueCurve`]) or the colour wheels ([`crate::Widget::ColourWheels`]),
+    /// the sliders view showing the first and the second view the second, and every row
+    /// the view does not name in both; the colour wheels show the selected wheel's plain
+    /// group beside them. [`Self::check`] proves each control of the view has its slider on
+    /// the tab, and each wheel its plain group. The tool then has the action
+    /// [`SHOW_AS_SLIDERS`] for its menus to name. The Tone equalizer's Tones, opening in
+    /// its sliders, and Colour balance's Colour grading, opening in its wheels.
+    pub show_as: &'static [ShowAsTab],
     /// What its operations measure of the photo for its page (decision 19; `docs/engine.md`,
     /// Readouts), each a readout of one of its operations, its id unique: a client asks
     /// for it by the tool, while a row drawing it shows, and the session resolves it to the
@@ -256,6 +259,26 @@ pub struct OperationReadout {
 /// while they are, `tool-<tool>-show_as_sliders` in the registry (decision 98). Reserved:
 /// no end item of such a tool may take it.
 pub const SHOW_AS_SLIDERS: &str = "show_as_sliders";
+
+/// A tab drawn two ways, as its sliders or as a view of the tool's own over them, and the
+/// view it opens in ([`ProcessingDefinition::show_as`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShowAsTab {
+    /// The tab, by id.
+    pub tab: &'static str,
+    /// The view it opens in while the app's view preference holds nothing for the tool.
+    pub opens_in: OpensIn,
+}
+
+/// The view a tab with two views opens in ([`ShowAsTab`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpensIn {
+    /// Its sliders, as the Tone equalizer's Tones.
+    Sliders,
+    /// Its view of the tool's own, as Colour balance's Colour grading opens in its wheels
+    /// (decision 138).
+    Second,
+}
 
 /// A control a tool's follow writes, declared (decision 126; [`ProcessingDefinition::followed`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -420,6 +443,18 @@ impl PhotoModeDef {
 }
 
 impl ProcessingDefinition {
+    /// Whether the tab `tab` offers the Show as switch ([`Self::show_as`]).
+    pub fn shows_as(&self, tab: &str) -> bool {
+        self.show_as.iter().any(|offered| offered.tab == tab)
+    }
+
+    /// Whether the tool's tabs with two views open in their sliders while the app's view
+    /// preference holds nothing for it: as the first tab [`Self::show_as`] lists opens,
+    /// sliders where it lists none.
+    pub fn opens_in_sliders(&self) -> bool {
+        (self.show_as.first()).is_none_or(|offered| offered.opens_in == OpensIn::Sliders)
+    }
+
     /// Whether the tool is on by default (decision 115): neither switched nor always on,
     /// one darktable has on for a new photo, or its workflow turns on, with an on/off
     /// button. Off, its operations are left out of the plan.
