@@ -190,7 +190,7 @@ unic-langid = "0.9.6"
 # trusted certificates built in, webpki-roots (CDLA-Permissive-2.0, allowed by deny.toml);
 # without its default `rustls`, which brings aws-lc-rs.
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
-wgpu = "30.0.1"
+wgpu = "31.0.1"
 # The app's Windows resources (crates/app/build.rs), through the SDK's own rc.exe; without
 # its `toml` feature, which reads a manifest's metadata the build script does not use.
 winresource = { version = "0.1.34", default-features = false }
