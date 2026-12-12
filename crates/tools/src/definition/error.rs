@@ -206,6 +206,12 @@ pub enum DefinitionError {
     },
     #[error("two photo modes are called {0}, pickers or Adjust photo modes")]
     DuplicatePhotoMode(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error(
+        "the photo mode {0} reads, so its presses are its places: Click and Area, and no secondary gesture"
+    )]
+    ReadingGestures(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error("the photo mode {0} takes the scroll, so it reads: a scroll acts on its reading")]
+    ScrollReads(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the picker {0} writes a control the tool lacks, or one twice")]
     PickerWrites(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the picker {0} reads a setting the tool lacks, or one twice")]
@@ -287,7 +293,7 @@ pub enum DefinitionError {
     #[error("two cursors turn on the photo mode {0}; a photo mode has one cursor at most")]
     CursorsOfPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
-        "the cursor {0} is in another group than its photo mode's: Pick for a picker's, Geometry for an Adjust photo mode's"
+        "the cursor {0} is in another group than its photo mode's: Pick for a picker's or an Adjust photo mode's that reads, Geometry for another Adjust photo mode's"
     )]
     CursorGroup(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the cursor {0} declares gestures, which its photo mode decides")]

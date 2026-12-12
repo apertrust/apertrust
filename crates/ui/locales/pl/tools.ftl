@@ -1164,6 +1164,8 @@ tool-tone_equalizer-view-zones-label = Pokaż strefy
 tool-tone_equalizer-view-zones-full = Pokaż strefy
 tool-tone_equalizer-view-zones-promise = Pokazuje strefy na zdjęciu zamiast wyniku (darktable: pokaż maskę ekspozycji).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: strefy
+tool-tone_equalizer-cursor-adjust_on_the_photo = Dostosuj na zdjęciu
+tool-tone_equalizer-cursor-adjust_on_the_photo-how = Pojawi się w jednej z kolejnych wersji: wskaż ton, aby zobaczyć go na wykresie, i przewijaj, aby podnieść lub obniżyć tony pod wskaźnikiem.
 
 ## Balans kolorów (docs/tools/colour-balance.md): terminy z polskiego tłumaczenia
 ## darktable.

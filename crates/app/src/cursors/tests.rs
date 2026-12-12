@@ -18,7 +18,8 @@ use super::*;
 
 /// The built-in registry: Select, Pan, then Pick with White balance's cursor before
 /// Exposure's two, Colour calibration's and Colour balance's four hue pickers', in
-/// its page's order, then Geometry with Crop's and Straighten's.
+/// its page's order, and the Tone equalizer's Adjust on the photo, which reads, then
+/// Geometry with Crop's and Straighten's.
 #[test]
 fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
     let groups: Vec<(CursorGroup, Vec<Cursor>)> = (registry().groups().iter())
@@ -44,6 +45,7 @@ fn the_registry_holds_phase_2_s_groups_in_the_well_s_order() {
                     tool("colour_balance", "shadows_hue"),
                     tool("colour_balance", "highlights_hue"),
                     tool("colour_balance", "mid_tones_hue"),
+                    tool("tone_equalizer", "adjust_on_the_photo"),
                 ]
             ),
             (

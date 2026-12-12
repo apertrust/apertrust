@@ -17,18 +17,19 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 
 ## Decision
 
-**An Adjust photo mode may read.** It names one of its tool's readouts, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. All of it is planned with #1474.
+**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration is built, the rest planned with #1474.
 
 ### The declaration
 
-- `AdjustDef::reads: Option<&'static str>`: the id of one of the tool's `ProcessingDefinition::readouts`, whose operation's manifest lists it as taking places (below). `None` for a mode that reads nothing, as Straighten and Crop's frame.
-- `AdjustDef::scroll: bool`: the mode takes the scroll over the photo, and ↑ ↓ on its fixed place ([Scroll and keys](#scroll-and-keys)).
+- `AdjustDef::reads: Option<&'static str>`: the id of a readout the mode's operation's manifest lists as taking places (below). It is not one of the tool's `ProcessingDefinition::readouts`, the whole-image readouts a client asks for by the tool and a compute reads every one of. `None` for a mode that reads nothing, as Straighten and Crop's frame.
+- `AdjustDef::scroll: bool`: the mode takes the scroll over the photo, and ↑ ↓ on its fixed place ([Scroll and keys](#scroll-and-keys)). A mode that takes it reads, since a scroll acts on the reading at its place.
 - A reading mode's presses are its places, never tool gestures. Its `gestures` list `Click` and `Area`: a click fixes a point, a drag an area. They are sent as the pickers' `Point` and `Area` ([The session](#the-session)), never as `Gesture`.
-- `ProcessingDefinition::check` holds the rest:
-  - `reads` names a readout of the tool's that takes places, of the mode's own operation;
-  - a reading mode declares no secondary gestures;
-  - a mode that reads declares `Click` and `Area` and nothing else.
-- **The Tone equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click, Area], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing, in both views, after the line's readouts, Zone and Change. Its cursor is in the well.
+- The checks hold the rest:
+  - `check::accept`: `reads` names a readout of the mode's own operation that takes places, by its manifest (`ToolError::ModeReadout`);
+  - `ProcessingDefinition::check`: a reading mode declares no secondary gestures, and `Click` and `Area` and nothing else (`DefinitionError::ReadingGestures`);
+  - `ProcessingDefinition::check`: a mode that takes the scroll reads (`DefinitionError::ScrollReads`);
+  - `ProcessingDefinition::check`: a reading mode's cursor is in the Pick group, beside the pickers, since it reads the photo under the pointer; every other Adjust photo mode's stays in Geometry.
+- **The Tone equalizer's mode:** `AdjustDef { id: "adjust_on_the_photo", operation: "toneequal", view: None, gestures: &[Click, Area], secondary: &[], guides: None, reads: Some("mask_at"), scroll: true }`. Its button, an `End::Mode`, ends the line under the bands or the graph, before Curve smoothing, in both views, after the line's readouts, Zone and Change. Its cursor is in the well's Pick group, with no key.
 
 ### The reading on the GPU
 
@@ -154,12 +155,14 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 - **Zone and Change in `ToolState`:** a values report on every pointer move, of view state that belongs to the photo mode.
 - **Each scroll a step, darktable's undo:** a run of scrolls would be a dozen steps in History, against the issue and darktable's own history item.
 - **A scroll at a place not yet read dropped,** darktable's way: a scroll in the same frame as the move that reached the place would be lost, and that is common at 60 frames a second.
+- **Its cursor in Geometry,** with every other Adjust photo mode's, or a group of its own: it reads the photo under the pointer as a picker does, so it sits with the pickers.
+- **`reads` naming one of the tool's `ProcessingDefinition::readouts`:** a compute waits for a reading of every one of those, and a reading at places comes only while the mode is on.
 - **The tool planned for reading while off:** the mask would need the operation's passes in the frame, against [0032](0032-tools-off-until-first-touched.md).
 
 ## Consequences
 
 - **[0019](0019-scopes-and-readouts-counted-on-the-gpu.md)**: a readout may take places, settling its open "readout with an argument".
-- **[0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)**: an Adjust photo mode may read. `PhotoGesture` gains `Scroll`, and `PhotoModeCommand` gains `Pointer`. `Point` and `Area` are taken by a reading mode. The marks' closed lists grow.
+- **[0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md)**: an Adjust photo mode may read, its cursor in Pick. `PhotoGesture` gains `Scroll`, and `PhotoModeCommand` gains `Pointer`. `Point` and `Area` are taken by a reading mode. The marks' closed lists grow.
 - **[0078](0078-undo-redo-and-the-edits-history.md)**'s merge rule ([history.md](../history.md#merging-consecutive-changes)): a scroll's target is its photo mode.
 - **[0104](0104-cursors-one-chosen-at-a-time-in-a-well-on-the-toolbar.md)**'s scroll ([cursors.md](../cursors.md#on-the-photo)): a mode that takes the scroll has it over the photo.
 - **[0137](0137-the-tone-equalizers-page-as-redesigned-tones-and-zones.md)**'s step 6 is this.
@@ -175,9 +178,9 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - The tool's write against darktable's bands for a table of zones, steps and smoothings.
   - In the app: the marks' snapshots, the scroll going to the mode and Ctrl+scroll zooming, and ↑ ↓ on the focused mark.
 - **Planned with #1474**, one commit each, in [tools/tone-equalizer.md](../tools/tone-equalizer.md#adjust-on-the-photo)'s order.
+- **The cursor's group:** Pick, beside the pickers, for a mode that reads ([The declaration](#the-declaration)).
 - **Put to the maintainer:**
-  - the cursor's group in the well: [0124](0124-photo-modes-pick-adjust-and-mask-one-on-at-a-time.md) puts every Adjust photo mode's cursor in Geometry;
   - whether a fixed place outlives its photo;
   - whether ↑ ↓ on a range bump its mean or raise it flat.
 
-  Until they are answered, the cursor sits in Geometry, as decision 124's check holds every Adjust photo mode's; a fixed place is cleared with its photo; and ↑ ↓ on a range bump its mean.
+  Until they are answered, a fixed place is cleared with its photo, and ↑ ↓ on a range bump its mean.

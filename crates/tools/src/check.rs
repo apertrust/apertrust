@@ -197,6 +197,18 @@ pub enum ToolError {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
         operation: Id,
     },
+    /// An Adjust photo mode reading a readout its operation's manifest does not list as
+    /// taking places (decision 139): one it lacks, another operation's, or a whole-image
+    /// one.
+    #[error("its photo mode {mode} reads {readout}, which {operation} does not measure at places")]
+    ModeReadout {
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        mode: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        readout: Id,
+        #[serde(deserialize_with = "apertrust_base::wire::id")]
+        operation: Id,
+    },
     /// A picker reading a mosaic other than in its operation's space or denoised, which
     /// darktable's 4-channel conversions and B-spline cannot (decision 79).
     #[error("its picker {0} reads a mosaic, which it can only in its own space and not denoised")]
@@ -349,11 +361,26 @@ fn admit(
         }
     }
     for adjust in definition.adjust {
-        if !owns.iter().any(|owned| owned.operation == adjust.operation) {
+        let operation = adjust.operation;
+        if !owns.iter().any(|owned| owned.operation == operation) {
             return Err(ToolError::AdjustOperation {
                 mode: adjust.id,
-                operation: adjust.operation,
+                operation,
             });
+        }
+        // A mode that reads measures its own operation at its places (decision 139).
+        if let Some(readout) = adjust.reads {
+            let at_places = (operations.iter())
+                .find(|candidate| candidate.manifest().id == operation)
+                .and_then(|found| found.manifest().readout(readout))
+                .is_some_and(|declared| declared.places > 0);
+            if !at_places {
+                return Err(ToolError::ModeReadout {
+                    mode: adjust.id,
+                    readout,
+                    operation,
+                });
+            }
         }
     }
     Ok(())
