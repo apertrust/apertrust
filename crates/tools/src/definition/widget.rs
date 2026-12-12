@@ -68,6 +68,13 @@ pub enum Widget {
     /// its bands, from its tool's readout ([`crate::ProcessingDefinition::readouts`]). It
     /// edits no control.
     ZonesHistogram,
+    /// Color balance rgb's graph of its three zones' weights over brightness, dark to
+    /// light, read-only (`dt_iop_tonecurve_draw`, `colorbalancergb.c:1450-1600`): its
+    /// controls are the shadows fall-off, the mid-tones centre and the highlights
+    /// fall-off, in that order, numbers in percent, darktable's `shadows_weight`,
+    /// `mask_grey_fulcrum` and `highlights_weight` times 100, each with a row of its own.
+    /// It draws their weights from the values shown and edits none.
+    TonalRanges,
     /// darktable's colour equalizer graph: its controls are a curve's nodes, numbers
     /// evenly spaced around the hue circle, red first; it draws them over their range,
     /// the tool's curve through them ([`crate::ProcessingTool::curve`] of the first) from
@@ -159,6 +166,7 @@ impl Widget {
             | Widget::ColourWheels
             | Widget::Equalizer
             | Widget::ZonesHistogram
+            | Widget::TonalRanges
             | Widget::HueCurve
             | Widget::Swatches => false,
         }

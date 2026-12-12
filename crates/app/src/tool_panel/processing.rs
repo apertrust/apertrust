@@ -43,7 +43,7 @@ use crate::mirror::pending::control;
 use crate::readouts::Readouts;
 use crate::settings::ToolSettings;
 
-use super::curves::{curve_row, equalizer_row, hue_curve_row, zones_strip_row};
+use super::curves::{curve_row, equalizer_row, hue_curve_row, tonal_ranges_row, zones_strip_row};
 use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{action_row, buttons_row, end_items, line_row, once_row, runs_with_icon};
 use super::page::{Rows, follows_setting, page};
@@ -442,6 +442,10 @@ impl Rows for Page<'_> {
                 widget: Widget::ZonesHistogram,
                 ..
             } => zones_strip_row(ui, words, tool, self.readouts),
+            Row::Custom {
+                widget: Widget::TonalRanges,
+                controls,
+            } => tonal_ranges_row(ui, words, tool, controls, state),
             Row::Custom {
                 widget: Widget::HueCurve,
                 controls,

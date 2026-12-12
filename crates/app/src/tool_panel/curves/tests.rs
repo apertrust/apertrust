@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use super::equalizer_curve;
-use crate::mirror::pending::control;
+use crate::mirror::pending::{Pending, control};
 use crate::testing::actions::registry;
 use crate::testing::tool_panel::{GRAPH, Panel, panel, set, untouched};
 use crate::tool_panel::header::Head;
@@ -24,10 +24,11 @@ use crate::tool_panel::processing::section;
 use crate::tool_panel::*;
 use apertrust_engine::session::ReadoutReading;
 use apertrust_plugin::{Histogram, ImageContext, Percentile, ReadoutValue};
+use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
 use apertrust_tools::processing::tone_curve::{self, ToneCurve};
 use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
-use apertrust_tools::{ProcessingDefinition, ProcessingTool};
+use apertrust_tools::{ProcessingDefinition, ProcessingTool, testing};
 use apertrust_ui::testing::harness;
 use apertrust_ui::{Builtin, Locale, Theme, theme};
 use egui::accesskit::Role;
@@ -938,4 +939,58 @@ fn a_hue_curve_whose_tool_panics_draws_no_curve_and_moves_nothing() {
         "{:?}",
         harness.state().changes
     );
+}
+
+const TONAL_RANGES: &str = "Colour balance, graph of the tonal ranges";
+
+/// The curves painted inside the graph named `name`, in the order they are painted: each
+/// one's points.
+fn curves_in(harness: &Harness<'_, Panel>, name: &str) -> Vec<Vec<egui::Pos2>> {
+    let graph = harness.get_by_label(name).rect().expand(1.0);
+    (harness.output().shapes.iter())
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Path(path) if graph.contains_rect(path.visual_bounding_rect()) => {
+                Some(path.points.clone())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Colour balance's Zones tab opens Tonal ranges with darktable's graph of the three
+/// zones' weights, from the values shown: a fall-off's change pending redraws the curves
+/// it weighs at once, the shadows' and the mid-tones', and leaves the highlights' as they
+/// were. At the defaults the shadows fall across the graph and the highlights rise.
+#[test]
+fn colour_balance_s_tonal_ranges_graph_follows_a_fall_off_pending() {
+    let tool: &'static dyn ProcessingTool = &ColourBalance;
+    let mut harness = panel(tool, untouched(tool));
+    harness.set_size(egui::vec2(400.0, 1000.0));
+    harness.run();
+    harness.get_by_role_and_label(Role::Tab, "Zones").click();
+    harness.run();
+    harness.run();
+    let top = |name: &str| harness.get_by_label(name).rect().top();
+    assert!(top(TONAL_RANGES) < top("Shadows fall-off"));
+    let before = curves_in(&harness, TONAL_RANGES);
+    assert_eq!(before.len(), 3, "{before:?}");
+    let [shadows, _, highlights] = &before[..] else {
+        unreachable!()
+    };
+    // y grows downwards: the shadows' weight is high at black and low at white.
+    assert!(shadows[0].y < shadows.last().unwrap().y);
+    assert!(highlights[0].y > highlights.last().unwrap().y);
+
+    Pending::Control {
+        tool: "colour_balance",
+        control: "shadows_fall_off",
+        value: ControlValue::Number(300.0),
+    }
+    .show(tool, &mut harness.state_mut().state, &testing::image());
+    harness.run();
+    let after = curves_in(&harness, TONAL_RANGES);
+    assert_eq!(after.len(), 3, "{after:?}");
+    assert_ne!(after[0], before[0]);
+    assert_ne!(after[1], before[1]);
+    assert_eq!(after[2], before[2]);
 }

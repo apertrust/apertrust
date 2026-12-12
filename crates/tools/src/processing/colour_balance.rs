@@ -24,7 +24,8 @@
 //!   plain group of Luminance, Hue and Chroma sliders on darktable's tracks, Chroma's
 //!   following its Hue, the wheels themselves a later step.
 //! - **Zones:** the saturation formula, darktable UCS by default and JzAzBz darktable's other
-//!   (decision 22); Tonal ranges, the three zones' fall-offs and centre; White and pivot, the white point and the contrast pivot.
+//!   (decision 22); Tonal ranges, darktable's graph of the three zones' weights, then their
+//!   fall-offs and centre; White and pivot, the white point and the contrast pivot.
 //!
 //! Each control is one `colorbalancergb` parameter, shown as darktable's slider shows it:
 //! its percentages as percentages, so the binding divides them by 100, and its degrees
@@ -39,7 +40,7 @@
 //! held, the white point from its maximum's luminance and the contrast pivot from its
 //! mean's ([`ColourBalance::pick`]). A seventh, Fit white point, is White point's picker
 //! declared one-shot, read over the whole photo (decision 138). Left out until their steps:
-//! the tonal ranges' graph, the wheels and the Show eyes' views.
+//! the wheels and the Show eyes' views.
 
 use apertrust_color::colour_balance::conventional_hue;
 use apertrust_color::{WorkingProfile, XYZ_D50_TO_D65_CAT16, apply, xyz_to_ych, ych_hue};
@@ -49,7 +50,7 @@ use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ChoiceStyle, Control, ControlKind, CursorDef, CursorGroup, End, Face, Group, GroupKind,
     LineStart, Picker, PickerKind, ProcessingDefinition, Reset, Row, Slider, Space, Surface, Tab,
-    ToolCursor, ToolDefinition, Track, Unit,
+    ToolCursor, ToolDefinition, Track, Unit, Widget,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -463,9 +464,17 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     Row::Group(Group {
                         id: "tonal_ranges",
                         kind: GroupKind::Plain,
-                        // darktable's graph of the three ranges comes first, once a widget
-                        // draws it.
+                        // darktable's graph of the three ranges first, over the three
+                        // rows that set them.
                         rows: &[
+                            Row::Custom {
+                                widget: Widget::TonalRanges,
+                                controls: &[
+                                    "shadows_fall_off",
+                                    "mid_tones_centre",
+                                    "highlights_fall_off",
+                                ],
+                            },
                             Row::slider("shadows_fall_off"),
                             Row::slider("mid_tones_centre"),
                             Row::slider("highlights_fall_off"),

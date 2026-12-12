@@ -94,11 +94,15 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
 }
 
 /// The controls under `rows`, in the page's order, each row's own and those of the groups
-/// inside it.
+/// inside it; the tonal ranges' graph, which only reads its controls, has none.
 fn shown(rows: &[Row]) -> Vec<&'static str> {
     rows.iter()
         .flat_map(|row| match row {
             Row::Group(group) => shown(group.rows),
+            Row::Custom {
+                widget: Widget::TonalRanges,
+                ..
+            } => Vec::new(),
             other => other.controls().to_vec(),
         })
         .collect()
@@ -153,6 +157,43 @@ fn the_page_is_three_tabs_each_control_in_one_row_in_the_page_s_order() {
     controls.sort_unstable();
     assert_eq!(every, controls);
     assert_eq!(controls.len(), CONTROLS.len());
+}
+
+/// Zones' Tonal ranges opens with darktable's graph of the three zones, over the shadows
+/// fall-off, the mid-tones centre and the highlights fall-off, in the order the graph
+/// reads them, then their three rows.
+#[test]
+fn tonal_ranges_opens_with_the_graph_of_its_three_rows() {
+    let zones = DEFINITION.tool.tabs[2].rows;
+    let tonal = zones.iter().find_map(|row| match row {
+        Row::Group(group) if group.id == "tonal_ranges" => Some(group.rows),
+        _ => None,
+    });
+    let three = [
+        "shadows_fall_off",
+        "mid_tones_centre",
+        "highlights_fall_off",
+    ];
+    let Some(
+        [
+            Row::Custom {
+                widget: Widget::TonalRanges,
+                controls,
+            },
+            rows @ ..,
+        ],
+    ) = tonal
+    else {
+        panic!("Tonal ranges opens with no graph");
+    };
+    assert_eq!(*controls, three);
+    let sliders: Vec<&str> = (rows.iter())
+        .map(|row| match row {
+            Row::Slider(slider) => slider.control,
+            _ => panic!("a row after the graph that is no slider"),
+        })
+        .collect();
+    assert_eq!(sliders, three);
 }
 
 /// A group's id, kind and the ids of the groups inside it.

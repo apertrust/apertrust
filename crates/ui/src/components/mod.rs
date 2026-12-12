@@ -83,6 +83,7 @@ mod tabs;
 mod tag;
 mod text_field;
 mod toggle_row;
+mod tonal_ranges;
 mod toolbar;
 mod tools_panel;
 mod value_field;
@@ -164,6 +165,7 @@ pub use tabs::Tabs;
 pub use tag::Tag;
 pub use text_field::{PathField, PathOutput, TextField, Variable};
 pub use toggle_row::ToggleRow;
+pub use tonal_ranges::TonalRanges;
 pub use toolbar::{
     CaptionStyle, Customising, EditMenu, HitAreas, MenuButtonStyle, SaveState, Toolbar,
     ToolbarAction, ToolbarButton, ToolbarEdit, ToolbarEntry, ToolbarMenu, ToolbarSpot,
