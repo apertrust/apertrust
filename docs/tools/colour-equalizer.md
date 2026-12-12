@@ -21,34 +21,46 @@ It is darktable's color equalizer in the first pass (decision 2): darktable's pa
 | Contrast (the guided filter's) | Threshold sharpness | `threshold_sharpness` |
 | Saturation threshold, Effect radius | Unchanged | `saturation_threshold`, `effect_radius` |
 
-**Show as, planned:** a switch at the tab strip's end on all three tabs, Graph, the default, as darktable opens, or Sliders, each tab's eight nodes as rows, red to magenta, their tracks painted as darktable's sliders layout paints them, following Range shift: grey to the node's hue on Saturation, the hues round the node's on Hue, dark to light in the node's hue on Lightness. Both views edit the same values (decision 31); the choice is a per-tool setting, never in the edit. ⋯ gains Show as Sliders, and a middle-click on the graph still switches, as in darktable.
+**Show as** (built; #749): a switch at the tab strip's end on all three tabs, Graph, the default, as darktable opens, or Sliders, each tab's eight nodes as rows, red to magenta, their tracks painted as darktable's sliders layout paints them ([The sliders' tracks](#the-sliders-tracks)). Both views edit the same values (decision 31); the choice is a per-tool setting, never in the edit (`[edit.show_as_sliders]`). ⋯ gains the checked item Show as Sliders. The tool lists the three tabs in `ProcessingDefinition::show_as`, each opening in its graph (`OpensIn::Second`), and each tab holds the eight sliders and the graph, of which the page draws one ([gui.md](../gui.md#show-as)).
 
 It drives one operation, `colorequal` ([../ports/colorequal.md](../ports/colorequal.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where color equalizer is off until the user turns it on (decision 32). The tool owns all 32 of the operation's parameters; none is fixed.
 
 **Status:** built, in `crates/tools/src/processing/colour_equalizer.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Colour balance and before Primaries (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_equalizer.rs`; [Results](#results) gives what they measured.
-- To come: Show as, decided above; Range shift's picker, which marks the picked hue on the graph; the show-mask quads; darktable's presets, with the presets API every tool shares ([To come](#to-come)).
+- To come: Range shift's picker, which marks the picked hue on the graph; the show-mask quads; darktable's presets, with the presets API every tool shares ([To come](#to-come)).
 
 **Switched** (decision 32; [README.md](README.md), rule 4). The Colour equalizer is off on a new photo, as darktable's color equalizer is, and renders nothing. No value of its is an identity: at darktable's defaults the guided filter's prefilter smooths the chromaticity the output is rebuilt from, and without the filter the curves still ripple between their nodes and the gamut mapping compresses saturations past 0.8 of the boundary (`docs/ports/colorequal.md`, Tool binding notes). Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. Its defaults are darktable's, the operation's own: on at its defaults, the operation runs at its own defaults, darktable's new instance.
 
 ## The page
 
-darktable has two layouts, which a middle-click on its graph switches (`plugins/darkroom/colorequal/show_sliders`): the graph alone, its default, or the graph with each tab's sliders and the options as a fourth tab. The page is darktable's default, the graph alone, laid out as the tool model holds darktable's rows outside its notebook (`before` and `after`, [gui.md](../gui.md)):
+darktable has two layouts, which a middle-click on its graph switches (`plugins/darkroom/colorequal/show_sliders`): the graph alone, its default, or the graph with each tab's sliders and the options as a fourth tab. The page opens in darktable's default, the graph, and Show as Sliders shows each tab's nodes as rows instead of the graph; either is laid out as the tool model holds darktable's rows outside its notebook (`before` and `after`, [gui.md](../gui.md)):
 
-- **Tabs:** Hue, Saturation and Lightness (darktable's Brightness), darktable's notebook, each darktable's graph of its curve's eight nodes from red to magenta ([The graph](#the-graph)), their only row.
+- **Tabs:** Hue, Saturation and Lightness (darktable's Brightness), darktable's notebook, each darktable's graph of its curve's eight nodes from red to magenta ([The graph](#the-graph)), or, shown as sliders, the eight nodes as rows ([The sliders' tracks](#the-sliders-tracks)); the same eight controls either way (decision 31).
 - **Under every tab:** Range shift, the nodes' hue moved together, after the tab's graph.
 - **Options,** collapsible, under every tab, after Range shift: White point, Curve smoothing, Follow colour areas, then Hue radius, Saturation threshold, Threshold sharpness and Effect radius, shown only while the guided filter is in use (`Row::When`). Curve smoothing shows on the Hue tab only (`Row::WhenTab`), where it acts. All as darktable's `gui_changed` shows them.
 
 ## The graph
 
-Each tab is darktable's graph of its curve, `Widget::HueCurve` over the tab's eight nodes ([gui.md](../gui.md#the-hue-curve)), their only row (decision 31): a node is set by the pointer, the wheel or the keys, and a screen reader reaches each as a slider with its value, range and step.
+Each tab is darktable's graph of its curve, `Widget::HueCurve` over the tab's eight nodes ([gui.md](../gui.md#the-hue-curve)), their second view beside their sliders, the one each tab opens in (decision 31; Show as): a node is set by the pointer, the wheel or the keys, and a screen reader reaches each as a slider with its value, range and step.
 
 - **Across,** the hue: each node at its hue, `k · 45° + Range shift` from red, red drawn again at the far end; under the graph a strip of each hue at the graph's saturation.
 - **Up,** the node's range, its default in the middle: −180° to +180° on Hue, −100 % to +100 % on Saturation and Lightness.
 - **The curve** is the operation's (`ProcessingTool::curve`), darktable's periodic RBF through the nodes, with Curve smoothing on Hue, clipped at no gain on the others, from `apertrust-color` as the operation's setup has it.
 - **Behind it,** darktable's backgrounds (`ProcessingTool::curve_paint`): on Hue each hue turned by the height, as a node there turns it; on Saturation from grey to full; on Lightness from black to 1.25 times the sliders' brightness.
 - **A press on a node** and a drag move it to the pointer's height; a double-click resets it, or every node of the tab off the nodes; the wheel steps the nearest node as a slider row's wheel does.
+
+## The sliders' tracks
+
+Shown as sliders, each tab has the eight nodes as rows, Red to Magenta, each a slider of its control as darktable shows it ([Controls](#controls)), two decimals, with the track painted as darktable paints it (`_init_sliders`, `_draw_sliders_saturation_gradient` and its hue and brightness siblings in `colorequal.c`), in the node's hue turned by Range shift as `_get_hue_node` turns it (`k · 45° + Range shift`, from red at 20° in darktable UCS), and repainted as Range shift moves. The colours are `_build_dt_UCS_HSB_gradients`' on sRGB, the same as the graph's (`apertrust_color::colour_equalizer::Gradients`), at 20 stops across the control's range as darktable's sliders hold:
+
+| Tab | Track, left to right |
+| --- | --- |
+| Hue | The hues round the node's, from half a turn before it to half a turn after, at the graph's saturation and the sliders' brightness (0.65) |
+| Saturation | Grey to the node's hue, at the sliders' brightness |
+| Lightness | Dark to light in the node's hue, at the graph's saturation, its brightness from 0.001 to 1 |
+
+The track is `Track::Node { channel, node, shift }` (`crates/tools/src/definition/widget.rs`), which follows the control `shift`, Range shift, as Colour balance's chroma follows its hue (`Track::Chroma`); `apertrust_tools::painted::stops` gives its colours, which the app lays over the row's range (`tool_panel::track`). The definition's check holds `shift` to a number in degrees. `a_colour_equalizer_node_s_track_is_darktable_s_and_follows_range_shift` (`painted.rs`) holds the colours to darktable's arithmetic at the green node with Range shift 0° and 12°.
 
 ## Controls
 
@@ -78,7 +90,7 @@ The promises, the tooltips, give the effect first, then darktable's word in brac
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/colorequal.c`, its params, `gui_init` and `_init_sliders`, and `dt_bauhaus_slider_from_params` in `src/develop/imageop_gui.c` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_equalizer/tests.rs`, holds the definition to this table, and the binding's factor and offset to darktable's. The nodes have no slider of their own: their graph draws each over darktable's range, steps it by darktable's step and rounds it to its digits.
+Audited against darktable's `src/iop/colorequal.c`, its params, `gui_init` and `_init_sliders`, and `dt_bauhaus_slider_from_params` in `src/develop/imageop_gui.c` ([README.md](README.md), Sliders against darktable). `its_sliders_are_darktable_s`, in `crates/tools/src/processing/colour_equalizer/tests.rs`, holds the definition to this table, and the binding's factor and offset to darktable's. The nodes' sliders, in Show as Sliders, take darktable's range, step and digits, and their graph draws each over the same range, steps it by the same step and rounds it to the same digits.
 
 | Sliders | darktable: range, soft range | Shown as | Digits | darktable's step, the control's | Differs |
 | --- | --- | --- | --- | --- | --- |
@@ -115,17 +127,16 @@ Measured on the Radeon 780M (RADV):
 
 ## Design choices
 
-1. **darktable's default layout, the graph alone,** with no slider for each node: the graph sets every node by pointer, wheel and keys, and reads each out to a screen reader, so slider rows would only repeat it. Show as's Sliders, planned, offers them as a second view.
+1. **darktable's default layout, the graph, first,** each tab opening in it: the graph sets every node by pointer, wheel and keys, and reads each out to a screen reader. Show as's Sliders offers the eight nodes as rows, a second view of the same controls, for those who set values by number.
 2. **Options under every tab,** collapsible, where darktable's sliders layout makes them a fourth tab: the tool model holds rows outside the notebook (`after`), as darktable's graph layout draws them. Curve smoothing, which darktable shows among them (as Hue curve) only while the Hue tab is chosen (`gui_changed`: "Only show hue smoothing where effective"), is a row of the Hue tab alone (`Row::WhenTab`), after White point, so on that tab it is in its place and the group is the same one on every tab.
 3. **Range shift under every tab** (`after`), after the graph whose nodes it moves and before Options, as darktable draws it under its graph: each tab draws its own graph, so the graph sits under the tab strip.
 4. **The graph's height is each node's range,** so a hue node follows the pointer. darktable's drag sets a hue node to `(0.5 − y) · 349°` (`_area_set_value`), reaching ±174.5° at the graph's edges while it draws ±180° there.
 5. **The backgrounds run with the strip.** darktable's `_init_graph_backgrounds` runs each column's hue backwards, 270° to −90°, and writes red, green and blue into cairo's `RGB24`, which holds them blue first, two faults that nearly cancel. Here each column is the strip's hue.
 6. **sRGB.** darktable paints the colours in the display's profile; they are painted in sRGB, darktable's own fallback (`dt_XYZ_to_sRGB`), until the display's colour reaches the panel.
-7. **No middle-click, Ctrl+click or Alt+wheel on the graph:** the page has the one layout, and the tab strip is the tool's.
+7. **Show as replaces darktable's middle-click on the graph,** which switches its two layouts. Show as is the switch at the tab strip's end and ⋯ › Show as Sliders. A middle-click on the graph switching it too, as in darktable, is planned (#1555); no Ctrl+click or Alt+wheel on the graph switches the view.
 
 ## To come
 
-- **The Show as switch,** decided above.
 - **Range shift's picker,** which only marks the picked hue on the graph (`_draw_color_picker`).
 - **The show-mask quads** of Saturation threshold and Effect radius, `View` end items named Show weighting and Show changes (decision 134), with the views on the photo (Phase 3).
 - **darktable's presets,** with the presets API.
