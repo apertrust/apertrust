@@ -713,8 +713,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
    limitations under the License.
 ````
 
-- moxcms 0.8.1
-- pxfm 0.1.30
+- moxcms 0.8.2
+- moxcms 0.9.3
+- pxfm 0.2.1
 
 ````text
                                  Apache License
