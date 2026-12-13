@@ -183,9 +183,9 @@ macro_rules! options {
     };
 }
 
-/// The pickers' line under the curve, Point then Area at its end.
+/// The line under the curve: the Input and Output readout, then Point and Area at its end.
 const PICKERS: Row = Row::Line {
-    start: LineStart::None,
+    start: LineStart::CurveReadout,
     readouts: &[],
     end: &[End::Picker(POINT), End::Picker(AREA)],
 };

@@ -193,6 +193,7 @@ pub fn section(
         graph: graph.unwrap_or(&[]),
         beside,
         controls: Default::default(),
+        curve_at: Default::default(),
     };
     let out = section.show(ui, |ui| {
         // While the photo opens, the tip over each row of controls on the edit, where they
@@ -278,6 +279,9 @@ pub(super) struct Page<'a> {
     /// (decision 77): not a group's header, a tool's setting nor the guides, which stay
     /// usable and keep their own tips.
     pub(super) controls: std::cell::RefCell<Vec<egui::Rect>>,
+    /// The point at hand on the curve drawn last on the page, its input and output, which a
+    /// curve readout under it shows (`LineStart::CurveReadout`): none with no point at hand.
+    pub(super) curve_at: std::cell::Cell<Option<(f32, f32)>>,
 }
 
 impl Page<'_> {

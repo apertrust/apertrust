@@ -237,6 +237,38 @@ fn a_new_pick_of_the_same_point_chooses_it_again() {
     );
 }
 
+/// The readout under the curve: a dash with no point at hand, the point under the pointer
+/// while it is over one, and the one a pick chose once it is not, in percent to a tenth.
+#[test]
+fn the_readout_shows_the_point_under_the_pointer_or_the_one_chosen() {
+    let mut state = untouched(&Curves);
+    let points = vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.5], [1.0, 1.0]];
+    set(
+        &mut state,
+        curves::LUMA,
+        ControlValue::Points(points),
+        Some(Mark::Kept),
+    );
+    let mut harness = panel(&Curves, state);
+    // Tall enough for the line under the curve.
+    harness.set_size(egui::vec2(400.0, 560.0));
+    harness.state_mut().on = Some(CURVES_AREA);
+    harness.run();
+    let shows = |harness: &Harness<'_, Panel>, input: &str, output: &str| {
+        harness.query_by_label(input).is_some() && harness.query_by_label(output).is_some()
+    };
+    assert!(shows(&harness, "Input –", "Output –"));
+    let plot = plot(&harness);
+    harness.hover_at(on(plot, 0.25, 0.3));
+    harness.run();
+    assert!(shows(&harness, "Input 25.0%", "Output 30.0%"));
+    let luma = curves_reading(curves::LUMA, [0.3, 0.5, 0.7], 0.5);
+    harness.state_mut().picked.apply(Some(&luma));
+    harness.hover_at(pos2(1.0, 1.0));
+    harness.run();
+    assert!(shows(&harness, "Input 50.0%", "Output 50.0%"));
+}
+
 #[test]
 fn an_end_moves_like_any_point() {
     let mut state = untouched(&Curves);

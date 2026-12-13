@@ -6,7 +6,7 @@ It is darktable's rgb curve in the first pass (decision 2), a darktable tool wit
 
 It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
-**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve. Planned: the readout, darktable's presets and the histogram, and the import of darktable's edits (decision 51).
+**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout. Planned: darktable's presets and the histogram, and the import of darktable's edits (decision 51).
 
 - Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
 - A tolerance marked proposed is open.
@@ -41,7 +41,7 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
 
 ### Under the curve
 
-- **The Input and Output readout** for the point under the pointer, or the one selected; a dash with neither. The labels never move, and the values sit in fixed boxes.
+- **The Input and Output readout** for the point under the pointer, or the one selected while the plot has focus or a pick's choice holds; a dash with neither. The labels never move, and the values sit in fixed boxes. In percent to a tenth, "Input 56.0%", on the curve's axes, at the line's start, the pickers at its end (`LineStart::CurveReadout`); it replaces the widget's own readout over the plot.
 - **Two pickers, icons only, their names in tooltips:** the two modes of darktable's "show color" picker, Point and Area, each a picker of one kind (decision 105). Only one is on at a time.
   - **Point** reads one spot.
   - **Area** reads a box, at the box's average. Its darkest to brightest tones are shaded on the curve, with a line at the average: the minimum and maximum of the tab's tone over the box, which the reduction measures in the tab's tone, as it measures a converted space ([pickers.md](../pickers.md#the-kernel)).
@@ -196,6 +196,6 @@ T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the f
 
 ## Phases
 
-- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
-- **Planned:** the readout; darktable's presets, with T29; the histogram, with T28; the import of darktable's edits as above (decision 51).
+- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen, and the readout; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
+- **Planned:** darktable's presets, with T29; the histogram, with T28; the import of darktable's edits as above (decision 51).
 - **Phase 4:** layers, with T20.

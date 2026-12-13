@@ -136,6 +136,7 @@ fn photograph_pickers(which: Builtin, name: &str) {
                 graph: &[],
                 beside: &[],
                 controls: Default::default(),
+                curve_at: Default::default(),
                 readouts: &crate::readouts::Readouts::default(),
             };
             let inside = egui::UiBuilder::new().max_rect(panel.shrink(12.0));

@@ -115,7 +115,7 @@ pub use collapsible_group::{CollapsibleGroup, GroupOutput};
 pub use colour_swatch::ColourSwatch;
 pub use colour_wheels::{ColourWheel, ColourWheels, ColourWheelsAction};
 pub use cursor_well::{CursorWell, CursorWellAction, WellCursor, WellGroup, WellSetting};
-pub use curve::{Axis, Curve, CurveAction};
+pub use curve::{Axis, Curve, CurveAction, percent};
 pub use curve_point::CurvePoint;
 pub use equalizer::{
     Equalizer, EqualizerAction, EqualizerReading, MaskHistogram, Raise, Settle, ZonesStrip,

@@ -278,6 +278,7 @@ darktable's colour pickers and its Colour picker, one API (decision 79; [pickers
 - [x] 79.9 Colour calibration's picker: the readout row with the CCT and the light's colour, its Picker group live and kept in settings, its closed group's dot, its pick toward the group's target and a reference picker that measures.
 - [x] 79.10 Colour balance's six pickers: the four hues', the area's opposite colour or with Ctrl its own, with its chroma, and the white and contrast grey fulcrums'.
 - [x] 79.11 AgX's five pickers: White point and Black point, Fit to photo setting both, Subject exposure and Subject brightness, with Fit margin live as the margin of White point's, Black point's and Fit to photo's.
+- [x] 79.12 Curves' Point and Area: each reads the tab shown at its `rgbcurve` instance in its tone, selects the curve point at the picked tone or adds one there, and marks its reading on the curve, with the Input and Output readout under it.
 - [ ] 79.14 Stored samples through the session.
 - [ ] 79.15 The scopes restricted to the Colour picker's selection.
 - [ ] 79.16 The Colour picker, hidden by default, its place to be decided: the live sample, numbered stored samples, statistics and colour modes, samples on the photo; with it 105.5, a click for a point and a drag for an area, and the live sample's Point or Area choice.
@@ -392,7 +393,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
-- [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers, readout and histogram planned.
+- [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers and readout built, histogram planned.
 - [ ] Sigmoid and Filmic RGB as tone mappers, one per edit (their processing is ported; decision 33).
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
 - [ ] Diffuse or sharpen, and sharpen.

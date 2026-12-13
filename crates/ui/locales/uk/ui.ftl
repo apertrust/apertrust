@@ -1706,7 +1706,12 @@ history-points =
 ## Крива
 
 curve-point = Точка { $index }: вхід { $input }%, вихід { $output }%
-curve-point-value = Вхід { $input }%, вихід { $output }%
+curve-readout-input = Вхід { $value }%
+curve-readout-output = Вихід { $value }%
+curve-readout-input-none = Вхід –
+curve-readout-output-none = Вихід –
+curve-readout-input-promise = Вхід точки під вказівником або вибраної
+curve-readout-output-promise = Вихід, який крива дає цій точці
 curve-black-point = { $control }: точка чорного
 curve-white-point = { $control }: точка білого
 curve-keys = Page Up і Page Down вибирають точку, стрілки переміщують її, Insert або + додає точку, Delete видаляє її, а Shift+Delete — усі.

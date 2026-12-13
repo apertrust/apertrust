@@ -48,15 +48,16 @@
 //!   keys once the plot has focus.
 //!
 //! A drag reports every change and once more, marked done, on release, so history merges
-//! it into one step. While the pointer is over the plot, or it has focus or a pick's
-//! choice holds, the point at hand (or the pointer) shows its input and output in a corner.
+//! it into one step. It reports the point at hand too ([`Curve::show_at`]), whose input
+//! and output the caller's readout shows: the point dragged or under the pointer, else the
+//! chosen one while it has focus or a pick's choice holds.
 
 use egui::accesskit::{Action, ActionData};
 use egui::epaint::Mesh;
 use egui::os::OperatingSystem;
 use egui::{
-    Color32, Event, EventFilter, FontId, Id, InputState, Key, Pos2, Rect, Response, Role, Sense,
-    Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Color32, Event, EventFilter, Id, InputState, Key, Pos2, Rect, Response, Role, Sense, Shape,
+    Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
 use super::steps::take_presses;
@@ -85,8 +86,6 @@ const HANDLE_ABOVE: f32 = 1.0;
 const HANDLE_BELOW: f32 = 2.0;
 /// How faint the histogram is: a share of the secondary text's colour.
 const HISTOGRAM_OPACITY: f32 = 0.12;
-/// The readout's backing, translucent so the curve and histogram show through it.
-const READOUT_OPACITY: f32 = 0.7;
 /// How dim a disabled curve is, as a disabled slider row.
 const DISABLED: f32 = 0.6;
 /// How strong a reading's shading is: a share of the accent.
@@ -308,10 +307,10 @@ impl<'a> Curve<'a> {
 
     /// The point at the input `x` chosen, as a pick chooses the point it added or found,
     /// shown chosen while `x` is given, and for the keys once the plot has focus, by a
-    /// click or Tab: once the curve has a point there, and once for each pick given in
-    /// turn, its `x` with the [`Curve::reading`] it comes with, so the keys may choose
-    /// another while it is still given. It takes no focus, which stays where it is: on the
-    /// photo, for a picker on it, whose arrows move its area there (decision 79).
+    /// click or Tab: once the curve has a point
+    /// there, and once for each pick given in turn, its `x` with the [`Curve::reading`] it
+    /// comes with, so the keys may choose another while it is still given. It takes no focus, which stays where it is: on the photo, for a
+    /// picker on it, whose arrows move its area there (decision 79).
     pub fn choose(mut self, x: f32) -> Self {
         self.choose = Some(x);
         self
@@ -324,6 +323,13 @@ impl<'a> Curve<'a> {
     }
 
     pub fn show(self, ui: &mut Ui) -> Option<CurveAction> {
+        self.show_at(ui).0
+    }
+
+    /// [`Curve::show`], with the point at hand, whose input and output a readout shows: the
+    /// point dragged or under the pointer, else the chosen one while the plot has focus or
+    /// a pick's choice holds ([`Curve::choose`]); none with neither.
+    pub fn show_at(self, ui: &mut Ui) -> (Option<CurveAction>, Option<(f32, f32)>) {
         // A value that is not a number would draw nowhere and break the limits: read it as
         // the axis's start, or a white point as its end.
         let finite = |v: f32, or: f32| if v.is_finite() { v } else { or };
@@ -349,7 +355,7 @@ impl<'a> Curve<'a> {
         clippy::too_many_lines,
         reason = "one widget's drawing and its input, in the order egui needs them"
     )]
-    fn draw(self, ui: &mut Ui) -> Option<CurveAction> {
+    fn draw(self, ui: &mut Ui) -> (Option<CurveAction>, Option<(f32, f32)>) {
         let t = theme(ui.ctx());
         let tr = translator(ui.ctx());
         let id = ui.make_persistent_id(("curve", self.name));
@@ -687,6 +693,21 @@ impl<'a> Curve<'a> {
             }
         }
 
+        // The point at hand: dragged or under the pointer, else the chosen one while
+        // focused or while a pick's choice holds, the focus left on the photo.
+        let pointer = under_pointer(ui, frame, Some(id))
+            .then(|| ui.input(|i| i.pointer.hover_pos()))
+            .flatten()
+            .filter(|_| self.enabled);
+        let hovered = pointer.and_then(|p| self.point_near(&plot, p));
+        let dragged = state.drag.map(|d| d.index).filter(|&i| i < n);
+        let focused = response.has_focus();
+        let picked = pick.is_some() && state.chosen == pick;
+        let at_hand = dragged
+            .or(hovered)
+            .or(state.selected.filter(|_| focused || picked))
+            .and_then(|i| self.points.get(i).copied());
+
         // Drawing.
         if ui.is_rect_visible(outer) {
             let painter = ui.painter();
@@ -749,49 +770,6 @@ impl<'a> Curve<'a> {
                 .collect();
             inside.line(line, Stroke::new(t.sizes.curve_line, fade(t.colors.text)));
 
-            // The readout, under the points so it never hides one: the point dragged or
-            // under the pointer, else the pointer, else the chosen point while focused or
-            // while a pick's choice holds, the focus left on the photo. Its
-            // backing is translucent, so the curve and histogram show through.
-            let pointer = under_pointer(ui, frame, Some(id))
-                .then(|| ui.input(|i| i.pointer.hover_pos()))
-                .flatten()
-                .filter(|_| self.enabled);
-            let hovered = pointer.and_then(|p| self.point_near(&plot, p));
-            let dragged = state.drag.map(|d| d.index).filter(|&i| i < n);
-            let focused = response.has_focus();
-            let picked = pick.is_some() && state.chosen == pick;
-            let readout = dragged
-                .or(hovered)
-                .map(|i| self.points[i])
-                .or_else(|| pointer.map(|p| plot.values(p)))
-                .or_else(|| {
-                    state
-                        .selected
-                        .filter(|_| focused || picked)
-                        .map(|i| self.points[i])
-                });
-            if let Some((x, y)) = readout {
-                let galley = painter.layout_no_wrap(
-                    value_text(&tr, x, y),
-                    FontId::proportional(t.text.small),
-                    t.colors.text_secondary,
-                );
-                // In the top-left corner, unless what it describes is there.
-                let at = plot.at((x, y));
-                let corner = if at.x < plot.area.center().x && at.y < plot.area.center().y {
-                    plot.area.right_bottom() - galley.size()
-                } else {
-                    plot.area.left_top()
-                };
-                inside.rect_filled(
-                    Rect::from_min_size(corner, galley.size()).expand(t.spacing.xxs),
-                    t.shape.radius_small,
-                    t.colors.sunken.gamma_multiply(READOUT_OPACITY),
-                );
-                inside.galley(corner, galley, t.colors.text_secondary);
-            }
-
             for (i, &point) in self.points.iter().enumerate() {
                 CurvePoint {
                     hovered: hovered == Some(i),
@@ -836,7 +814,7 @@ impl<'a> Curve<'a> {
             CurveAction::Move { .. } => 3,
             CurveAction::BlackPoint { .. } | CurveAction::WhitePoint { .. } => 4,
         });
-        actions.into_iter().next()
+        (actions.into_iter().next(), at_hand)
     }
 
     /// The curve's output at the input `x`, within 0 to 1.
@@ -1208,17 +1186,10 @@ fn point_id(curve: Id, index: usize) -> Id {
     curve.with(("point", index))
 }
 
-/// A value in percent, to a tenth, as the messages show it.
-fn percent(v: f32) -> f64 {
+/// A value in percent, to a tenth, as the messages show it, a point's name and a readout
+/// under the curve: 0.3 reads 30.0, never 30.000001.
+pub fn percent(v: f32) -> f64 {
     (f64::from(v) * 1000.0).round() / 10.0
-}
-
-/// "Input 42%, output 51%", in the language's numbers: the readout.
-fn value_text(tr: &Translator, x: f32, y: f32) -> String {
-    let mut args = Args::new();
-    args.set("input", percent(x));
-    args.set("output", percent(y));
-    tr.text_with("curve-point-value", Some(&args))
 }
 
 /// "Point 3: input 42%, output 51%": a point's name for screen readers, counted from 1.

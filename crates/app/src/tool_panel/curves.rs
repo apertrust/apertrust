@@ -69,7 +69,8 @@ pub(super) fn equalizer_curve(
 /// renders (`ProcessingTool::curve`), straight lines if it says none. Moving, adding and
 /// removing a point set the whole list; a double-click or Delete on an end puts it back at
 /// its corner, never removing it, so a curve keeps two. Resetting the curve resets its
-/// control. While one of the tool's pickers is on, its latest pick's reading of this curve
+/// control. Its point at hand, dragged, under the pointer or chosen, is the readout's under
+/// it ([`Page::curve_at`]). While one of the tool's pickers is on, its latest pick's reading of this curve
 /// is marked on it (`Shown::curve`), and the point it chose chosen, for the keys once the
 /// plot has focus; the focus stays on the photo.
 pub(super) fn curve_row(
@@ -107,8 +108,11 @@ pub(super) fn curve_row(
             .choose(mark.point);
     }
     let mut points = points.clone();
-    // The handles come with the controls they set; this curve draws none.
-    let done = match curve.show(ui) {
+    // The handles come with the controls they set; this curve draws none. The point at
+    // hand goes to the readout under it.
+    let (action, at) = curve.show_at(ui);
+    page.curve_at.set(at);
+    let done = match action {
         Some(CurveAction::Move { index, x, y, done }) if index < points.len() => {
             points[index] = [x, y];
             done

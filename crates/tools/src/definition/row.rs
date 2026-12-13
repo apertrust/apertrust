@@ -379,6 +379,12 @@ pub enum LineStart {
     /// `tool-<tool>-warning-<id>` and its tooltip `-promise`
     /// ([`crate::messages::line_warning`]).
     Warning(&'static [&'static str]),
+    /// The Input and Output of the point at hand on the tab's curve row (`Widget::Curve`)
+    /// above it, as Curves' line of pickers starts: the point dragged or under the
+    /// pointer, else the one chosen, a dash with neither, each label at a fixed place and
+    /// its value in a fixed box (`docs/tools/curves.md`, Under the curve). Its words are
+    /// the app's, `curve-readout-input` and `-output`.
+    CurveReadout,
 }
 
 /// What sits at a row's end (decision 107), a closed list; the next steps add the other

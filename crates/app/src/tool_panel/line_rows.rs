@@ -30,6 +30,7 @@ use apertrust_ui::components::{
     self as parts, ActionRow, ButtonsAction, ButtonsRow, EndAction, EndItem, LineAction, LineRow,
     PickerAction,
 };
+use apertrust_ui::i18n::{Args, decimals};
 use apertrust_ui::{Translator, popup};
 use eframe::egui;
 
@@ -776,9 +777,33 @@ pub(crate) fn warnings_said(
     said
 }
 
+/// The Input and Output of `at`, the point at hand on the curve above, in percent to a
+/// tenth, each a dash with none, each as wide as its widest so the labels never move
+/// (`LineStart::CurveReadout`; `docs/tools/curves.md`, Under the curve).
+fn curve_readout(words: &Translator, at: Option<(f32, f32)>) -> [ReadoutWords; 2] {
+    let text = |id: &str, value: Option<f32>| match value {
+        Some(value) => {
+            let mut args = Args::new();
+            args.set("value", decimals(parts::percent(value), 1));
+            words.text_with(id, Some(&args))
+        }
+        None => words.text(&format!("{id}-none")),
+    };
+    let readout = |id: &str, value: Option<f32>| ReadoutWords {
+        text: text(id, value),
+        promise: words.text(&format!("{id}-promise")),
+        swatch: None,
+        widest: vec![text(id, Some(1.0)), text(id, None)],
+    };
+    [
+        readout("curve-readout-input", at.map(|(x, _)| x)),
+        readout("curve-readout-output", at.map(|(_, y)| y)),
+    ]
+}
+
 /// A line of darktable's widgets packed in a box, of any shape the three rows before it
 /// did not draw (decision 107): its start, a plain group's words, a control's reset label,
-/// readouts or a warning, and its end items, pickers, actions, a photo mode's button and
+/// readouts, Curves' readout or a warning, and its end items, pickers, actions, a photo mode's button and
 /// Show Tool, as a `LineRow`.
 pub(super) fn line_row(
     ui: &mut egui::Ui,
@@ -807,9 +832,12 @@ pub(super) fn line_row(
             .map(|id| messages::line_warning(tool, id).map(|id| page.words.text(&id))),
         _ => None,
     };
-    let shown: Vec<ReadoutWords> = (readouts.iter())
+    let mut shown: Vec<ReadoutWords> = (readouts.iter())
         .filter_map(|def| readout_words(page, tool, def))
         .collect();
+    if matches!(start, LineStart::CurveReadout) {
+        shown.extend(curve_readout(page.words, page.curve_at.get()));
+    }
     let shown = (!shown.is_empty()).then_some(shown);
     let line_start = match (&warning, &control_words, &label, &shown) {
         (Some([text, tip]), ..) => parts::LineStart::Warning { text, tip },
