@@ -15,12 +15,12 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use crate::definition::{
-    ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Control, ControlKind,
-    Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields, Followed, Gesture,
-    Group, GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OpensIn, OperationReadout,
-    Picker, Place, PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef, Reset, Rewrite, Row,
-    SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, ShowAsTab, Slider, Tab,
-    ToolDefinition, Track, Unit, View, ViewEnd, Widget, is_id,
+    ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd, Control,
+    ControlKind, Coordinate, Cut, DefinitionError, End, Face, Fact, Field, FieldOf, Fields,
+    Followed, Gesture, Group, GroupKind, LineStart, Lives, MenuEntry, MenuItem, ModeEnd, OpensIn,
+    OperationReadout, Picker, Place, PresetLayout, PresetRow, ProcessingDefinition, ReadoutDef,
+    Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, ShortcutDef, ShowAsTab,
+    Slider, Tab, ToolDefinition, Track, Unit, View, ViewEnd, Widget, is_id,
 };
 use crate::testing::definition::{
     CHART, CONTRAST, CONTROLS, DEFINITION, FINE_TUNING, HIGHLIGHTS, LEVEL, MODE, PAGE,
@@ -608,12 +608,17 @@ fn an_action_is_a_row_of_no_control_each_once() {
         end: Box::leak(Box::new([button("auto_tune")])),
     };
     assert_eq!(buttons.controls(), ["contrast"]);
-    // `tabs` is the tool's tabs' action, never an end item's.
-    let reserved = [action_line!("tabs")];
-    assert_eq!(
-        page(with_mode(&reserved)).check(),
-        Err(DefinitionError::ReservedAction("tabs"))
-    );
+    // `tabs` is the tool's tabs' action and `auto_adjust` its wand's (decision 143), never
+    // an end item's.
+    for (reserved, id) in [
+        ([action_line!("tabs")], "tabs"),
+        ([action_line!("auto_adjust")], "auto_adjust"),
+    ] {
+        assert_eq!(
+            page(with_mode(&reserved)).check(),
+            Err(DefinitionError::ReservedAction(id))
+        );
+    }
     let clash = [buttons, action_line!("auto_tune")];
     assert_eq!(
         page(with_mode(&clash)).check(),
@@ -721,6 +726,53 @@ fn a_readout_takes_a_line_s_label_s_place() {
     ] {
         assert!(ids.iter().any(|found| found == id), "{id}: {ids:?}");
     }
+}
+
+/// An auto adjust that picks reads one of the tool's own pickers (decision 143): one it
+/// declares holds, one it lacks, or another tool's of the same id but other flags, is
+/// refused, and its words are the wand's.
+#[test]
+fn an_auto_adjust_picks_with_a_picker_of_the_tool_s() {
+    static OTHER: Picker = Picker {
+        output: true,
+        ..LEVEL
+    };
+    static PICKERS: [Picker; 1] = [LEVEL];
+    const CONTRAST_SLIDER: Row = Row::Slider(Slider::new("contrast"));
+    let quad: &'static [Row] = with_mode(&[
+        Row::Setting(CHART),
+        Row::Slider(Slider::new("contrast").end(End::Picker("level"))),
+    ]);
+    let adjusting =
+        |pickers: &'static [Picker], rows, picker: &'static Picker| ProcessingDefinition {
+            pickers,
+            auto_adjust: Some(AutoAdjust::Pick(picker)),
+            ..page(rows)
+        };
+    let holds = adjusting(&PICKERS, quad, &PICKERS[0]);
+    assert_eq!(holds.check(), Ok(()));
+    let ids = crate::messages::of(&holds);
+    assert!(
+        ids.iter().any(|id| id == "tool-page-auto_adjust"),
+        "{ids:?}"
+    );
+    assert_eq!(
+        adjusting(&[], with_mode(&[CONTRAST_SLIDER]), &PICKERS[0]).check(),
+        Err(DefinitionError::AutoAdjustPicker("level"))
+    );
+    assert_eq!(
+        adjusting(&PICKERS, quad, &OTHER).check(),
+        Err(DefinitionError::AutoAdjustPicker("level"))
+    );
+    // A tool with none has no words for it.
+    let none = crate::messages::of(&ProcessingDefinition {
+        pickers: &PICKERS,
+        ..page(quad)
+    });
+    assert!(
+        !none.iter().any(|id| id.ends_with("-auto_adjust")),
+        "{none:?}"
+    );
 }
 
 #[test]
@@ -2334,7 +2386,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         },
         version: 1,
         layers: true,
-        auto: false,
+        auto_adjust: None,
         switched: false,
         always_on: false,
         reads_stage: false,
@@ -2424,7 +2476,7 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
             },
             version: 1,
             layers: true,
-            auto: false,
+            auto_adjust: None,
             switched: false,
             always_on: false,
             reads_stage: false,
@@ -2802,7 +2854,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         },
         version: 1,
         layers: true,
-        auto: false,
+        auto_adjust: None,
         switched: false,
         always_on: false,
         reads_stage: false,

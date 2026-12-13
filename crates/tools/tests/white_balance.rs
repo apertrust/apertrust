@@ -884,7 +884,7 @@ fn w7_each_golden_sidecar_s_values_bind_darktable_s_parameters() {
 fn w8_it_works_on_the_background_only() {
     let definition = WhiteBalance.definition();
     assert!(!definition.layers);
-    assert!(!definition.auto);
+    assert!(definition.auto_adjust.is_none());
 }
 
 /// W9: temperature and tint are unavailable without the camera's colour matrix (decision

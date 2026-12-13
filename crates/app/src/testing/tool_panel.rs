@@ -444,6 +444,12 @@ pub(crate) fn panel(
                         open: panel.open,
                         options: panel.options.clone(),
                         enabled: true,
+                        unready: crate::auto_adjust::unready(
+                            panel.tool,
+                            &values(&panel.state),
+                            &panel.image,
+                            &[],
+                        ),
                         ..Head::default()
                     },
                     &panel.panels,
@@ -715,7 +721,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     },
     version: 1,
     layers: true,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,

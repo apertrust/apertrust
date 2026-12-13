@@ -316,7 +316,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 3,
     layers: true,
     // Automatic mode is its one automatic way (decision 88).
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,

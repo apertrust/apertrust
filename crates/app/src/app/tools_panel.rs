@@ -620,9 +620,18 @@ fn panel_body(
                     // A new crop at the last aspect chosen ([`crop::shown`]).
                     let image = mirror.tool_image(id);
                     let tool_state = &*crop::shown(tool_state, &shell.tool_settings, &image);
+                    // Its wand's reason, for the values shown (decision 143).
+                    let unready = (tool.definition().auto_adjust.is_some())
+                        .then(|| {
+                            let values = crate::mirror::pending::values(tool_state);
+                            let settings = shell.tool_settings.of(id);
+                            crate::auto_adjust::unready(*tool, &values, &image, &settings)
+                        })
+                        .flatten();
                     let head = tool_panel::header::Head {
                         enabled: true,
                         photo: mirror.photo.open(),
+                        unready,
                         ..shell.head(&ctx, &tool.definition().tool, state, peek)
                     };
                     let groups = |group: &str| shell.group_open(id, group);

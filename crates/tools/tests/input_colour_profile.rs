@@ -423,7 +423,7 @@ fn i3_every_option_not_ported_is_refused() {
 fn i6_it_is_never_offered_on_a_layer() {
     let definition = InputColourProfile.definition();
     assert!(!definition.layers);
-    assert!(!definition.auto);
+    assert!(definition.auto_adjust.is_none());
 }
 
 // I5: darktable's match.

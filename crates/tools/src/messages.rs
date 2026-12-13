@@ -62,9 +62,11 @@ pub fn fact(darktable: &str) -> String {
     id
 }
 
-/// Auto's tooltip, which names its target: `tool-<tool>-auto`.
-pub fn auto(tool: &str) -> String {
-    format!("tool-{tool}-auto")
+/// A tool's auto adjust (decision 143): `tool-<tool>-auto_adjust`, the action its wand
+/// runs and its name, and the wand's tooltip, which names what it sets, as Exposure's
+/// "Set the exposure from the photo".
+pub fn auto_adjust(tool: &str) -> String {
+    format!("tool-{tool}-{}", crate::AUTO_ADJUST)
 }
 
 /// A tab's title: `tool-<tool>-tab-<tab>`.
@@ -585,10 +587,10 @@ fn preset_row_of(tool: &str, row: &PresetRow) -> Vec<String> {
 }
 
 /// Every message the definition implies, each once: its title, its description, its
-/// action turning it on or off unless it is always on ([`enable`]), Auto's
-/// tooltip if it has Auto, each titled tab, each group's title, plain or collapsible, a row
-/// of pickers' label among the plain ones', or its readouts' texts with their tooltips and
-/// their swatches', the words of each row that has its own, each
+/// action turning it on or off unless it is always on ([`enable`]), its auto adjust's
+/// words if it has one ([`auto_adjust`]), each titled tab, each group's title, plain or
+/// collapsible, a row of pickers' label among the plain ones', or its readouts' texts with
+/// their tooltips and their swatches', the words of each row that has its own, each
 /// setting's words and options, with each option's promise where a picker's words follow
 /// the setting, each action's words, each control's label, full name and promise, the
 /// default note of each slider that ends its tooltip with one, each option, each view's coordinate's label, full name and promise, as a control's, each
@@ -604,8 +606,8 @@ pub fn of(definition: &ProcessingDefinition) -> Vec<String> {
     if !definition.always_on {
         ids.push(enable(tool));
     }
-    if definition.auto {
-        ids.push(auto(tool));
+    if definition.auto_adjust.is_some() {
+        ids.push(auto_adjust(tool));
     }
     ids.extend(
         definition

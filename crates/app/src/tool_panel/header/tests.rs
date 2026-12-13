@@ -24,7 +24,7 @@ use apertrust_engine::session::ToolState;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
 use apertrust_tools::processing::vignetting::Vignetting;
-use apertrust_tools::testing::Sample;
+use apertrust_tools::testing::{LIFTING_BRIGHT, Lifting, Sample};
 use apertrust_tools::{ProcessingTool, messages};
 use apertrust_ui::{Locale, Theme, Translator, translator};
 use egui::accesskit::{Role, Toggled};
@@ -138,8 +138,9 @@ fn without_a_presets_folder_or_options_both_are_disabled_and_there_is_no_auto() 
         harness.run();
     }
     assert!(harness.state().changes.is_empty());
-    // A tool's header draws no Auto yet.
+    // Exposure has no auto adjust yet (decision 143), so no wand.
     assert!(harness.query_by_label("Auto").is_none());
+    assert!(harness.query_by_label("Auto adjust Exposure").is_none());
 }
 
 /// `tool`'s section with ⋯ holding what the shell gives it (`menus::options`), the
@@ -543,4 +544,64 @@ fn a_rocker_s_click_is_said_with_its_tool() {
         enable_said(&words, "vignette", false),
         "Vignetting turned off"
     );
+}
+
+/// The wand named as `testing::Lifting`'s, whose words are their message ids.
+const WAND: &str = "Auto adjust tool-lifting-title";
+
+/// A tool with an auto adjust has a wand, left of ↺, its tooltip what it sets, its click
+/// the tool's auto adjust (decision 143); a tool with none has no wand.
+#[test]
+fn a_tool_with_an_auto_adjust_has_a_wand_before_reset_running_it() {
+    let mut harness = panel(&Lifting, untouched(&Lifting));
+    harness.run();
+    let wand = harness.get_by_role_and_label(Role::Button, WAND);
+    assert!(!wand.accesskit_node().is_disabled());
+    let tip = wand.accesskit_node().description().unwrap_or_default();
+    assert_eq!(tip, messages::auto_adjust("lifting"));
+    let reset = harness.get_by_role_and_label(Role::Button, "Reset tool-lifting-title");
+    assert!(wand.rect().right() <= reset.rect().left());
+    wand.click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::AutoAdjust { tool: "lifting" }]
+    );
+    let mut harness = panel(&Sample, untouched(&Sample));
+    harness.run();
+    assert!(
+        harness
+            .query_by_label("Auto adjust tool-sample-title")
+            .is_none()
+    );
+}
+
+/// The wand is drawn disabled, taking no click, with why in its tooltip: where the tool
+/// gives a reason for the values shown, and while the photo takes no edits, as the
+/// pickers say.
+#[test]
+fn the_wand_is_disabled_with_its_reason() {
+    let mut bright = untouched(&Lifting);
+    set(&mut bright, "brightness", ControlValue::Number(2.5), None);
+    let mut harness = panel(&Lifting, bright);
+    harness.run();
+    let wand = harness.get_by_role_and_label(Role::Button, WAND);
+    assert!(wand.accesskit_node().is_disabled());
+    let tip = wand.accesskit_node().description().unwrap_or_default();
+    assert_eq!(tip, LIFTING_BRIGHT);
+    wand.click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
+
+    let why = "Opening IMG_2041…";
+    let mut harness = panel(&Lifting, untouched(&Lifting));
+    harness.state_mut().why = Some(why);
+    harness.state_mut().editable = false;
+    harness.run();
+    let wand = harness.get_by_role_and_label(Role::Button, WAND);
+    assert!(wand.accesskit_node().is_disabled());
+    assert_eq!(wand.accesskit_node().description().as_deref(), Some(why));
+    wand.click();
+    harness.run();
+    assert!(harness.state().changes.is_empty());
 }

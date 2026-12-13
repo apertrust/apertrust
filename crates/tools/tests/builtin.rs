@@ -992,7 +992,7 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     },
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,

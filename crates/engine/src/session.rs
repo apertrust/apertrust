@@ -110,6 +110,7 @@
 //! inside the margin renders nothing; at Fit and Small every frame is the whole photo at
 //! Fit. Each pipeline's render is cut into submissions of bounded GPU time (decision 112).
 
+mod auto_adjust;
 mod batch;
 mod cache;
 mod cards;
@@ -270,6 +271,7 @@ fn changed_tool(command: &Command) -> Option<Option<String>> {
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
@@ -336,6 +338,7 @@ fn history_move(command: &Command) -> Option<HistoryMove> {
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
@@ -1430,6 +1433,10 @@ impl Engine {
                         }
                     })
                 }
+                // Each tool's auto adjust, its steps made as its last pick is handled.
+                Command::AutoAdjust { tools } => self
+                    .auto_adjust(tools, &mut events)
+                    .map(|effect| turn.merge_picker(&effect)),
                 Command::CancelJob { job } => self.cancel_job(job),
                 Command::RetryJob { job } => self.retry(job),
                 Command::Export {
@@ -1939,6 +1946,7 @@ impl Engine {
                 | Command::WarpInterpolator(_)
                 | Command::LowerSlowDrags(_)
                 | Command::PhotoMode(_)
+                | Command::AutoAdjust { .. }
                 | Command::CancelJob { .. }
                 | Command::RetryJob { .. }
                 | Command::Export { .. }
@@ -2201,6 +2209,7 @@ impl Engine {
             | Command::Hide { .. }
             | Command::ShowView(_)
             | Command::PhotoMode(_)
+            | Command::AutoAdjust { .. }
             | Command::CancelJob { .. }
             | Command::RetryJob { .. }
             | Command::Export { .. }

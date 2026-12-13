@@ -86,6 +86,7 @@ tools-panel-position = Розташування
 
 ## Кнопки в заголовку розділу; $section — назва розділу
 
+section-auto-adjust = Автоналаштування: { $section }
 section-reset = Скинути: { $section }
 section-presets = Пресети: { $section }
 section-options = Параметри: { $section }

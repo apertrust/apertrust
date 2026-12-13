@@ -161,8 +161,12 @@ pub struct ProcessingDefinition {
     pub version: u32,
     /// Whether the tool works on a masked layer.
     pub layers: bool,
-    /// Whether the tool has an Auto. The header draws no button for it.
-    pub auto: bool,
+    /// Its auto adjust (decision 143; `docs/gui.md`, A section's header): how it adjusts
+    /// itself from the photo in one click, writing its controls as its own picker or wand
+    /// would, over what is there, run from its header's wand and the Toolbar's Auto adjust
+    /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's
+    /// yet. [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`.
+    pub auto_adjust: Option<AutoAdjust>,
     /// Whether the tool is switched (decision 32): one darktable leaves off on a new
     /// photo, off until a command writes one of its controls, then on with darktable's
     /// defaults for the rest until its reset turns it off. It owns no parameter of an
@@ -279,6 +283,11 @@ pub struct OperationReadout {
 /// while they are, `tool-<tool>-show_as_sliders` in the registry (decision 98). Reserved:
 /// no end item of such a tool may take it.
 pub const SHOW_AS_SLIDERS: &str = "show_as_sliders";
+
+/// The action of a tool with an auto adjust that its header's wand runs,
+/// `tool-<tool>-auto_adjust` in the registry (decision 143). Reserved, as `tabs` is: no end
+/// item of any tool may take it.
+pub const AUTO_ADJUST: &str = "auto_adjust";
 
 /// A tab drawn two ways, as its sliders or as a view of the tool's own over them, and the
 /// view it opens in ([`ProcessingDefinition::show_as`]).
@@ -406,6 +415,25 @@ impl Picker {
     /// the only settings the session takes with a picker's commands, which the app sends.
     pub fn reads(pickers: &[Picker], setting: &str) -> bool {
         (pickers.iter()).any(|picker| picker.settings.contains(&setting))
+    }
+}
+
+/// How a tool adjusts itself from the photo (decision 143;
+/// [`ProcessingDefinition::auto_adjust`]), as one change of source Auto. Later kinds, such
+/// as a compute the tool already has, come with the tools that need them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoAdjust {
+    /// One of the tool's pickers read once over the whole photo, never shown on it, its
+    /// pick applied as a one-shot pick's (`PhotoModeCommand::Once`).
+    Pick(&'static Picker),
+}
+
+impl AutoAdjust {
+    /// The operation it reads, which places the tool in the pipeline's order.
+    pub fn operation(&self) -> &'static str {
+        match self {
+            AutoAdjust::Pick(picker) => picker.operation,
+        }
     }
 }
 

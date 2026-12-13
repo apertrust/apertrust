@@ -72,7 +72,7 @@ pub(super) struct Pickers {
     /// The reduction at a tool picker's operation, made as the first turns on.
     probe: Option<Reducer<Probed>>,
     /// Why the pickers failed, which turns them off for the session.
-    failed: Option<String>,
+    pub(super) failed: Option<String>,
     /// Readings to hand over, in the order of the commands they measured: those that
     /// needed no GPU, of a region that misses what it reads, and those arrived while one
     /// measured before them is still on its way.
@@ -97,7 +97,7 @@ pub(super) struct Pickers {
     /// The newest drag released, which completes it and every one before it.
     released: u64,
     /// The drag whose picks wrote changes the writer has yet to be handed.
-    gesture: Option<u64>,
+    pub(super) gesture: Option<u64>,
     /// A tool picker's commands that complete a change, `On`, `Switch`, `Reset` or a
     /// move's release, with no answer yet, each by its number and its drag, oldest first.
     /// One is answered by the first write handed over once its drag is complete, released
@@ -105,6 +105,9 @@ pub(super) struct Pickers {
     /// nothing to write ([`Engine::settle`]), so a client always gets a `Saved` through it,
     /// and never one before its pick reaches the edit ([`Pickers::owed_through`]).
     pub(super) owed: Vec<(u64, u64)>,
+    /// An auto adjust under way, its tools' one-shot picks' steps held for its end
+    /// ([`super::Command::AutoAdjust`]).
+    pub(super) auto_adjust: Option<super::auto_adjust::Run>,
 }
 
 /// The picker on, and whether it measures its area rather than its point.
@@ -123,7 +126,7 @@ struct Active {
 /// Where a tool's picker turning on reads: its kept place of the kind asked, as `On`
 /// starts it, or a one-shot pick's region.
 #[derive(Debug, Clone, Copy)]
-enum Start {
+pub(super) enum Start {
     Kept { area: bool },
     Once(Region),
 }
@@ -311,7 +314,8 @@ pub(super) struct PickerEffect {
 }
 
 impl Pickers {
-    /// The active picker off, with what is on its way of it: nothing sent.
+    /// The active picker off, with what is on its way of it, and an auto adjust under way
+    /// with its owed answer: nothing sent.
     pub(super) fn clear(&mut self) {
         self.active = None;
         self.sent = None;
@@ -319,6 +323,10 @@ impl Pickers {
         self.frame = None;
         self.ready.clear();
         self.gesture = None;
+        if self.auto_adjust.take().is_some() {
+            self.owed
+                .retain(|&(_, drag)| drag != super::auto_adjust::RUN_END);
+        }
         if let Some(reducer) = &mut self.reducer {
             reducer.discard();
         }
@@ -684,8 +692,8 @@ impl Engine {
                 settings,
                 channel,
             } => {
-                let start = Start::Kept { area };
-                return self.picker_on(picker, start, keys, settings, channel, events);
+                let (start, command) = (Start::Kept { area }, self.applied);
+                return self.picker_on(picker, start, command, keys, settings, channel, events);
             }
             PhotoModeCommand::Once {
                 mode: picker,
@@ -694,8 +702,8 @@ impl Engine {
                 settings,
                 channel,
             } => {
-                let start = Start::Once(region);
-                return self.picker_on(picker, start, keys, settings, channel, events);
+                let (start, command) = (Start::Once(region), self.applied);
+                return self.picker_on(picker, start, command, keys, settings, channel, events);
             }
             command => command,
         };
@@ -799,26 +807,27 @@ impl Engine {
         Ok(effect)
     }
 
-    /// [`PhotoModeCommand::On`], and [`PhotoModeCommand::Once`] as `start` says.
+    /// [`PhotoModeCommand::On`], and [`PhotoModeCommand::Once`] as `start` says, for the
+    /// command numbered `command`, which a refused pick names.
     #[expect(
         clippy::too_many_lines,
         reason = "turning one picker on, step by step (decision 79)"
     )]
-    fn picker_on(
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a picker's start as its command gives it, and the command"
+    )]
+    pub(super) fn picker_on(
         &mut self,
         picker: PhotoModeRef,
         start: Start,
+        command: u64,
         keys: PickKeys,
         settings: Vec<(&'static str, ControlValue)>,
         channel: Option<&'static str>,
         events: &mut Vec<Event>,
     ) -> Result<PickerEffect, SessionError> {
-        if !self.live() {
-            return Err(SessionError::NotLive);
-        }
-        if let Some(failed) = &self.pickers.failed {
-            return Err(SessionError::Pickers(failed.clone()));
-        }
+        self.pickers_usable()?;
         let once = matches!(start, Start::Once(_));
         // The Colour picker's picker writes nothing: no one-shot pick of it.
         if once && picker == PhotoModeRef::ColourPicker {
@@ -838,15 +847,8 @@ impl Engine {
             mode: name,
         } = picker
         {
+            self.edit_pickable()?;
             let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
-            if let Some(view_only) = &open.view_only {
-                return Err(SessionError::ViewOnly(view_only.clone()));
-            }
-            // What it would read is the view's while `Hide` hides a tool, and it writes
-            // the edit (decision 78).
-            if !open.hidden.is_empty() {
-                return Err(SessionError::Hidden);
-            }
             let found = edit::tool(&self.tools, id).map_err(|_| SessionError::UnknownPhotoMode)?;
             let declared = found
                 .definition()
@@ -886,9 +888,12 @@ impl Engine {
                     }
                 }
             }
+            // An auto adjust under way ends before its tool turns on, what it wrote a
+            // change of its own.
+            self.auto_adjust_end();
             // Owed an answer from here, its drag still to come: no write handed over
             // while it turns on, the drag under way's or the picker it replaces', answers it.
-            let owed = (self.applied, self.pickers.drag + 1);
+            let owed = (command, self.pickers.drag + 1);
             self.pickers.owed.push(owed);
             // A drag under way is saved before the tool turns on, never with it.
             if self.pickers.gesture.take().is_some() {
@@ -956,7 +961,7 @@ impl Engine {
                     measured: None,
                     // Its first reading is applied, darktable's forced `changed`.
                     due: Some(Due {
-                        command: self.applied,
+                        command,
                         drag: self.pickers.drag,
                         keys,
                     }),
@@ -1110,8 +1115,10 @@ impl Engine {
 
     /// Turns the active picker off, as [`PhotoModeCommand::Off`] does, as another photo
     /// opens and as the photo closes: a `Picker` with no reading where one was on, and a
-    /// pick's gesture under way closed, its edit handed to the writer.
+    /// pick's gesture under way closed, its edit handed to the writer, as an auto adjust
+    /// under way is.
     pub(super) fn picker_off(&mut self, events: &mut Vec<Event>) {
+        let mut stepped = self.auto_adjust_end();
         if self.pickers.active.is_some() {
             let gesture = self.pickers.gesture.is_some();
             let owed = !self.pickers.owed.is_empty();
@@ -1121,10 +1128,11 @@ impl Engine {
                 reading: None,
             });
             self.answer(gesture, owed);
-            // The step a gesture under way made, so a client's history and Undo follow it.
-            if gesture {
-                events.extend(self.history_event());
-            }
+            stepped |= gesture;
+        }
+        // The step a gesture under way made, so a client's history and Undo follow it.
+        if stepped {
+            events.extend(self.history_event());
         }
     }
 
@@ -1504,6 +1512,10 @@ impl Engine {
     /// last write failed is written again; one with a change of its own still unsaved, as
     /// a slider's gesture under way, waits for that change's save, which answers it.
     fn settle(&mut self) {
+        // An auto adjust's picks are saved at its end, one change.
+        if self.auto_adjusting() {
+            return;
+        }
         let settled = self.pickers.settled();
         // What the drag's picks changed, one step of source Auto, as the log the writer is
         // handed holds only steps.
@@ -1519,8 +1531,9 @@ impl Engine {
 
     /// Before a command on the edit: a one-shot pick's turning on still held, its reading
     /// still to come, saved as a step of its own of source Auto, so the command's step
-    /// never takes it in.
+    /// never takes it in; an auto adjust under way ends, what it wrote such a step.
     pub(super) fn save_held_once(&mut self) {
+        self.auto_adjust_end();
         let once = (self.pickers.active).is_some_and(|active| active.once.is_some());
         if once && self.pickers.gesture.take().is_some() {
             self.save_picks();
@@ -1532,6 +1545,7 @@ impl Engine {
     /// held is a step of its own, which the move takes back or puts back, saved and sent
     /// with the move's.
     pub(super) fn once_off(&mut self, events: &mut Vec<Event>) {
+        self.auto_adjust_end();
         if (self.pickers.active).is_some_and(|active| active.once.is_some()) {
             if self.pickers.gesture.take().is_some() {
                 self.step(StepSource::Auto, None);
@@ -1542,10 +1556,14 @@ impl Engine {
 
     /// Turns a one-shot pick's picker off once its one reading is handled
     /// ([`PhotoModeCommand::Once`]): applied, with nothing to apply, or missing what it
-    /// reads, the step its drag made sent before the picker's end.
+    /// reads, the step its drag made sent before the picker's end; an auto adjust's goes on
+    /// to its next tool.
     fn once_over(&mut self, events: &mut Vec<Event>) {
         let once = (self.pickers.active).is_some_and(|active| active.once.is_some());
         if once && self.pickers.complete(self.pickers.drag) {
+            if self.auto_adjust_picked(events) {
+                return;
+            }
             events.extend(self.history_event());
             self.picker_off(events);
         }
@@ -1822,6 +1840,7 @@ impl Engine {
     /// a `Picker` with no reading where one was on: the frames go on without them.
     pub(super) fn pickers_fail(&mut self, error: String, events: &mut Vec<Event>) {
         tracing::error!(target: "pipe", "pickers off: {error}");
+        let ended = self.auto_adjust_end();
         let on = self.pickers.active.is_some();
         let gesture = self.pickers.gesture.is_some();
         let owed = !self.pickers.owed.is_empty();
@@ -1837,13 +1856,37 @@ impl Engine {
             });
         }
         self.answer(gesture, owed);
-        // The step a gesture under way made, as `picker_off` sends it.
-        if gesture {
+        // The step a gesture under way or an auto adjust made, as `picker_off` sends it.
+        if gesture || ended {
             events.extend(self.history_event());
         }
     }
 
     /// Whether the photo is live (decision 77): open, its raw uploaded, no open under way.
+    /// Whether a picker may start: the photo live and the pickers not failed.
+    pub(super) fn pickers_usable(&self) -> Result<(), SessionError> {
+        if !self.live() {
+            return Err(SessionError::NotLive);
+        }
+        match &self.pickers.failed {
+            Some(failed) => Err(SessionError::Pickers(failed.clone())),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether a pick that writes the edit may start: the edit neither view-only nor with
+    /// a tool `Hide` hides, whose pick would read the view's (decision 78).
+    pub(super) fn edit_pickable(&self) -> Result<(), SessionError> {
+        let open = self.open.as_ref().ok_or(SessionError::NotLive)?;
+        if let Some(view_only) = &open.view_only {
+            return Err(SessionError::ViewOnly(view_only.clone()));
+        }
+        if !open.hidden.is_empty() {
+            return Err(SessionError::Hidden);
+        }
+        Ok(())
+    }
+
     pub(super) fn live(&self) -> bool {
         self.opening.is_none() && (self.open.as_ref()).is_some_and(|open| open.raw.input.is_some())
     }
@@ -1947,7 +1990,7 @@ fn ready(
 }
 
 /// Refuses settings that none of `pickers` reads ([`Picker::reads`]).
-fn check_settings(
+pub(super) fn check_settings(
     pickers: &[Picker],
     settings: &[(&'static str, ControlValue)],
 ) -> Result<(), SessionError> {

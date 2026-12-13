@@ -16,13 +16,17 @@
 
 //! For the tool layer's tests, in this crate and, with the `testing` feature, in
 //! others: [`Sample`], a tool [`crate::TOOLS`] never holds, with
-//! [`Following`], Sample with follow writes, a small synthetic photo's image context, and
+//! [`Following`], Sample with follow writes, [`Lifting`] and [`Leveling`], tools with an
+//! auto adjust, a small synthetic photo's image context, and
 //! darktable's sliders, which each tool's slider table is held to
 //! ([`slider_differences`]); and, in this crate alone, the fixtures the tests of a tool's
 //! definition share (`definition`).
 
+mod auto_adjusting;
 #[cfg(test)]
 pub(crate) mod definition;
+
+pub use auto_adjusting::{LIFTING_BRIGHT, Leveling, Lifting};
 
 use apertrust_plugin::{Camera, ImageContext, Pattern, Value};
 
@@ -169,7 +173,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     },
     version: 1,
     layers: true,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,
@@ -924,7 +928,7 @@ static FAULTY: ProcessingDefinition = ProcessingDefinition {
     ),
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,
@@ -1227,7 +1231,7 @@ static DEFAULTLESS: ProcessingDefinition = ProcessingDefinition {
     ),
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,
@@ -1297,7 +1301,7 @@ static TWIN: ProcessingDefinition = ProcessingDefinition {
     ),
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,

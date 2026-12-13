@@ -25,7 +25,7 @@ use apertrust_engine::session::{
     ControlValue, LabelValue, Listed, ListedLabel, Mark, PhotoModeRef, ToolState,
 };
 use apertrust_tools::{
-    ActionEnd, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, LineStart,
+    ActionEnd, AutoAdjust, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, LineStart,
     ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
     messages,
 };
@@ -70,6 +70,10 @@ use super::{Change, Panels, curve, mark, shown_as, track, widen};
 #[expect(
     clippy::too_many_arguments,
     reason = "the app's own state for the section, each part apart"
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one tool's section: its header's parts, each a few lines, then its page"
 )]
 pub fn section(
     ui: &mut egui::Ui,
@@ -121,7 +125,7 @@ pub fn section(
     // its defaults, which its rocker turns on, nor on an untouched always-on tool.
     let resettable = state.edited;
     let about = about(&words, id, definition.facts.as_ref());
-    let (photo, layout) = (head.photo, head.layout);
+    let (photo, layout, unready) = (head.photo, head.layout, head.unready);
     let reset = editable && resettable;
     let presets = head.presets.clone().filter(|_| editable);
     let applied = Applied::of(state);
@@ -199,6 +203,10 @@ pub fn section(
     if definition.tool.strip() && !definition.tool.before.is_empty() {
         section = section.above_tabs(|ui| above_tabs(ui, &page, &mut above));
     }
+    if let Some(auto_adjust) = definition.auto_adjust {
+        let (tip, enabled) = wand(&page, auto_adjust, unready);
+        section = section.auto_adjust(tip, enabled);
+    }
     let out = section.show(ui, |ui| {
         // While the photo opens, the tip over each row of controls on the edit, where they
         // were drawn last frame, asked before theirs: egui shows one tooltip a layer, the
@@ -243,6 +251,7 @@ pub fn section(
             },
             Pressed::Tab(tab) => Change::Tab { tool: id, tab },
             Pressed::Reset => Change::ResetTool { tool: id },
+            Pressed::AutoAdjust => Change::AutoAdjust { tool: id },
             Pressed::Run(action) => Change::Run(action),
             Pressed::Preset(chosen) => match crate::presets::Item::of(&chosen) {
                 Some(item) => Change::Preset { tool: id, item },
@@ -253,6 +262,35 @@ pub fn section(
         });
     }
     changes
+}
+
+/// The tool's wand, for its auto adjust `auto_adjust` (decision 143): its tooltip, and
+/// whether it can run. What stops it is what [`Page::picker_blocked`] says of a picker:
+/// the pickers off, with why; else the tool's own reason, `unready`
+/// ([`crate::auto_adjust::unready`]), in its words; else, for one that picks, what stops
+/// its picker. Where nothing stops it, or nothing words why, its tooltip says what it
+/// sets (`tool-<tool>-auto_adjust`).
+fn wand(
+    page: &Page,
+    auto_adjust: AutoAdjust,
+    unready: Option<Option<&'static str>>,
+) -> (String, bool) {
+    let blocked = if !page.editable || !page.pickers.enabled {
+        Some(page.pickers.why.map(str::to_owned))
+    } else if let Some(why) = unready {
+        Some(why.map(|id| page.words.text(id)))
+    } else {
+        match auto_adjust {
+            AutoAdjust::Pick(picker) => page.picker_blocked(picker.id),
+        }
+    };
+    let enabled = blocked.is_none();
+    let id = page.tool.definition().tool.id;
+    let tip = blocked.flatten();
+    (
+        tip.unwrap_or_else(|| page.words.text(&messages::auto_adjust(id))),
+        enabled,
+    )
 }
 
 /// What a processing tool's rows are drawn from: the words, the tool, the values the

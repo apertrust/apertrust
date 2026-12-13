@@ -72,6 +72,9 @@ impl App {
             Ask::ApplyEdit => self.apply_copied(ctx),
             Ask::ToolAction { tool, action } => self.tool_action(tool, action, ctx),
             Ask::Enable(tool) => self.enable(tool, ctx),
+            Ask::AutoAdjust(tool) => {
+                self.change(crate::tool_panel::Change::AutoAdjust { tool }, ctx)
+            }
             Ask::OpenRecent(path) => self.open_folder(path),
             Ask::Close => self.close(),
             Ask::ShowLog => {

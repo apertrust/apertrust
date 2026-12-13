@@ -74,7 +74,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             },
             version: 1,
             layers: true,
-            auto: false,
+            auto_adjust: None,
             switched: false,
             always_on: false,
             reads_stage: false,

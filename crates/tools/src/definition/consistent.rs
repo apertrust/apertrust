@@ -22,10 +22,11 @@ use std::collections::BTreeSet;
 use super::control::points_hold;
 use super::shortcut::check_shortcuts;
 use super::{
-    ActionEnd, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind, DefinitionError, End, Face,
-    Gesture, Group, GroupKind, LineStart, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, ModeEnd, Picker,
-    PresetRow, ProcessingDefinition, ReadoutDef, Rewrite, Row, SHOW_AS_SLIDERS, ShowAsTab, Slider,
-    ToolDefinition, Track, Unit, View, ViewEnd, Widget, check_menus, check_section, check_toolbar,
+    AUTO_ADJUST, ActionEnd, AutoAdjust, ChoiceStyle, ComputeEnd, Computed, Control, ControlKind,
+    DefinitionError, End, Face, Gesture, Group, GroupKind, LineStart, MOST_IN_SUBMENU,
+    MOST_ON_TOOLBAR, ModeEnd, Picker, PresetRow, ProcessingDefinition, ReadoutDef, Rewrite, Row,
+    SHOW_AS_SLIDERS, ShowAsTab, Slider, ToolDefinition, Track, Unit, View, ViewEnd, Widget,
+    check_menus, check_section, check_toolbar,
 };
 #[cfg(doc)]
 use super::{AdjustDef, FieldOf, ShortcutDef, ToolCursor};
@@ -70,9 +71,11 @@ impl ProcessingDefinition {
     /// tool and reads its settings, each once, its words following a choice setting of the
     /// tool if any, and is in exactly one place: a row's end item, a reference row, or a
     /// drawn preset row's option that turns it on, an option of the row named once; a
-    /// one-shot one ([`Picker::once`]) on a line's end, an icon or a text. A
+    /// one-shot one ([`Picker::once`]) on a line's end, an icon or a text. An auto adjust
+    /// that picks reads one of the tool's pickers ([`AutoAdjust::Pick`]). A
     /// line holds at least one end item, each action at a row's end has a snake_case id
-    /// unique among the tool's actions and no control's, a slider's end item is a picker,
+    /// unique among the tool's actions, no control's and not a reserved one, `tabs` or
+    /// [`AUTO_ADJUST`], a slider's end item is a picker,
     /// a warning or a mode, a mode's and a compute's id snake_case, unique among the tool's
     /// modes and cursors or its actions, and either unported until it is built, a warning's id snake_case and unique among them and on a slider
     /// alone or a warning line, a tool shown named by its id, and a choice and a setting have none yet. Rows following a setting follow a choice setting of the tool,
@@ -364,7 +367,8 @@ impl ProcessingDefinition {
                     if !is_id(id) {
                         return Err(DefinitionError::Id(id));
                     }
-                    if *id == "tabs" || (*id == SHOW_AS_SLIDERS && !self.show_as.is_empty()) {
+                    let reserved = *id == "tabs" || *id == AUTO_ADJUST;
+                    if reserved || (*id == SHOW_AS_SLIDERS && !self.show_as.is_empty()) {
                         return Err(DefinitionError::ReservedAction(id));
                     }
                     if !actions.insert(*id) {
@@ -771,6 +775,12 @@ impl ProcessingDefinition {
         // A scroll acts on the reading at its place, so a mode that takes it reads.
         if let Some(adjust) = (self.adjust.iter()).find(|a| a.scroll && a.reads.is_none()) {
             return Err(DefinitionError::ScrollReads(adjust.id));
+        }
+        // An auto adjust picks with a picker of the tool's own (decision 143).
+        if let Some(AutoAdjust::Pick(picker)) = self.auto_adjust
+            && !self.pickers.contains(picker)
+        {
+            return Err(DefinitionError::AutoAdjustPicker(picker.id));
         }
         for picker in self.pickers {
             self.check_picker(picker, &settings)?;

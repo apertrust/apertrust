@@ -205,7 +205,7 @@ fn f2_auto_turns_a_raw_as_its_exif_says() {
 fn f4_it_works_on_the_background_only() {
     let definition = Orientation.definition();
     assert!(!definition.layers);
-    assert!(!definition.auto);
+    assert!(definition.auto_adjust.is_none());
 }
 
 /// F5: darktable's orientations by their `$DESCRIPTION`s, in its enum's order from -1

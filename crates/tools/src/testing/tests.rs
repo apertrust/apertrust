@@ -415,3 +415,30 @@ fn the_keyed_tool_s_shortcut_is_on_its_button() {
     );
     assert_eq!(definition.own_actions(), [("boost", false)]);
 }
+
+/// The tools with an auto adjust hold together, Lifting's not ready over 2 EV, and
+/// Leveling's pick writes ten times its input's mean grey.
+#[test]
+fn the_auto_adjusting_tools_hold_and_pick() {
+    for tool in [&Lifting as &dyn ProcessingTool, &Leveling] {
+        assert_eq!(
+            tool.definition().check(),
+            Ok(()),
+            "{}",
+            tool.definition().tool.id
+        );
+    }
+    let image = image();
+    let mut values = Lifting.defaults(&image);
+    assert_eq!(Lifting.auto_adjust_ready(&values, &image, &[]), Ok(()));
+    values.set("brightness", ControlValue::Number(2.5));
+    let unready = Lifting.auto_adjust_ready(&values, &image, &[]);
+    assert_eq!(unready.map_err(|reason| reason.0), Err(LIFTING_BRIGHT));
+    let keys = PickKeys::default();
+    let grey = reading([0.1; 3], Some([0.09; 3]));
+    let lifted = Lifting.pick("brightness", &grey, &values, &image, &[], None, None, keys);
+    assert_eq!(lifted.unwrap().writes.number("brightness"), 3.5);
+    let levels = Leveling.defaults(&image);
+    let level = Leveling.pick("level", &grey, &levels, &image, &[], None, None, keys);
+    assert!((level.unwrap().writes.number("level") - 1.0).abs() < 1e-6);
+}

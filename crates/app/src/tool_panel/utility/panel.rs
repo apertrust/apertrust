@@ -204,7 +204,7 @@ pub fn route_settings<T: UtilityTool>(
 
 /// A press of `definition`'s header as the app takes it into `out`: a registry action
 /// run, its section opened or closed, and an item of its presets. ↺ is carried out by
-/// [`section`], a utility has no tabs, and an item of its own is the utility's to take
+/// [`section`], a utility has no tabs nor wand, and an item of its own is the utility's to take
 /// ([`UtilityTool::pressed`]).
 pub fn pressed(definition: &'static ToolDefinition, pressed: Pressed, out: &mut Asked) {
     match pressed {
@@ -214,7 +214,7 @@ pub fn pressed(definition: &'static ToolDefinition, pressed: Pressed, out: &mut 
             let item = presets::Item::of(&id);
             out.presets.extend(item.map(|item| (definition.id, item)));
         }
-        Pressed::Reset | Pressed::Tab(_) | Pressed::Own(_) => {}
+        Pressed::Reset | Pressed::AutoAdjust | Pressed::Tab(_) | Pressed::Own(_) => {}
     }
 }
 

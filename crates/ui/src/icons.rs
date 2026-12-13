@@ -50,6 +50,8 @@ pub enum Icon {
     UpDown,
     /// Auto.
     Wand,
+    /// Auto adjust (decision 143): a processing tool's wand in its header, left of ↺.
+    WandSparkles,
     Reset,
     Presets,
     /// A field's button that chooses a folder, as the Export tool's path has: an open
@@ -298,13 +300,14 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 144] = [
+    pub const ALL: [Icon; 145] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
         Icon::Back,
         Icon::UpDown,
         Icon::Wand,
+        Icon::WandSparkles,
         Icon::Reset,
         Icon::Presets,
         Icon::ChooseFolder,
@@ -541,6 +544,7 @@ impl Icon {
             Icon::Back => derived!("back", "chevron-left", 12.0),
             Icon::UpDown => derived!("up-down", "chevrons-up-down", 12.0),
             Icon::Wand => derived!("wand", "wand", 14.0),
+            Icon::WandSparkles => derived!("wand-sparkles", "wand-sparkles", 14.0),
             Icon::Reset => derived!("reset", "rotate-ccw", 14.0),
             Icon::Presets => derived!("presets", "menu", 14.0),
             Icon::ChooseFolder => derived!("folder-open", "folder-open", 14.0),

@@ -820,6 +820,34 @@ fn every_enable_action_has_its_words_in_every_language() {
     }
 }
 
+/// Decision 143: a tool with an auto adjust has `tool-<tool>-auto_adjust`, generated from
+/// its definition, with no default keys, in the view's scope, running its auto adjust as
+/// its wand does while the photo takes edits; a tool with none has no such action, and no
+/// built-in tool has one yet.
+#[test]
+fn a_tool_with_an_auto_adjust_has_an_action_running_it() {
+    use apertrust_tools::testing::{Leveling, Lifting, Sample};
+    let made = auto_adjust_actions_of(&[&Sample, &Lifting, &Leveling]);
+    let ids: Vec<&str> = made.iter().map(|action| action.id.0).collect();
+    assert_eq!(
+        ids,
+        ["tool-lifting-auto_adjust", "tool-leveling-auto_adjust"]
+    );
+    let lifting = &made[0];
+    assert_eq!(lifting.message, lifting.id.0);
+    assert!(lifting.keys.is_empty());
+    assert_eq!(lifting.scope, Scope::View(View::Edit));
+    assert_eq!(lifting.trigger, Trigger::Press);
+    assert_eq!(lifting.emits, Emit::Intent(Intent::AutoAdjust("lifting")));
+    assert!(lifting.enabled(&everything()));
+    let viewing = State {
+        editable: false,
+        ..everything()
+    };
+    assert!(!lifting.enabled(&viewing));
+    assert!(auto_adjust_actions_of(apertrust_tools::TOOLS).is_empty());
+}
+
 /// A tool with a tab that shows as sliders or as a graph has `tool-<tool>-show_as_sliders`,
 /// checked while that tab shows its sliders, which its ⋯ item runs, in every
 /// language; no other tool has one.

@@ -100,21 +100,6 @@ fn readings(events: &[Event]) -> Vec<&Option<PickerReading>> {
 }
 
 impl Driven {
-    /// The pickers' readings still on their way, picked up as the thread picks them up,
-    /// looking at the GPU between commands.
-    pub(super) fn picked(&mut self) -> Vec<Event> {
-        let start = Instant::now();
-        let mut events = Vec::new();
-        loop {
-            events.extend(self.engine.picked());
-            if !self.engine.pickers.pending() {
-                return events;
-            }
-            assert!(start.elapsed() < TEST_WAIT, "no reading");
-            std::thread::sleep(POLL_INTERVAL);
-        }
-    }
-
     /// The one reading that `commands` bring, measured on the frame shown.
     fn reading(&mut self, commands: impl IntoIterator<Item = Command>) -> PickerReading {
         let events = self.run(commands);
@@ -1250,7 +1235,7 @@ static SPOT: ProcessingDefinition = ProcessingDefinition {
     ),
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,
@@ -1791,7 +1776,7 @@ static CONFIGURED: ProcessingDefinition = ProcessingDefinition {
     ),
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,
@@ -3668,7 +3653,7 @@ static SWITCHED: ProcessingDefinition = ProcessingDefinition {
     ),
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: true,
     always_on: false,
     reads_stage: false,

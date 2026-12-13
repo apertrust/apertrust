@@ -65,16 +65,16 @@ use apertrust_plugin::{ImageContext, Operation, ParamValues, PlaceStats, Readout
 use serde::{Deserialize, Serialize};
 
 pub use definition::{
-    ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Control,
-    ControlError, ControlKind, Coordinate, CursorDef, CursorGroup, CursorGroupDef, Curve, Cut,
-    DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture,
-    Group, GroupKind, LineStart, Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS,
-    MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, NodeChannel, OpensIn,
-    OperationReadout, PhotoModeDef, Picker, PickerKind, Place, PresetLayout, PresetRow,
-    ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS,
-    Section, Separator, SettingRow, SettingWords, ShortcutDef, ShowAsTab, Slider, Space, Surface,
-    Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, ViewEnd, Widget, Word,
-    check_menus, check_section, check_toolbar, slider_step,
+    AUTO_ADJUST, ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd,
+    Computed, Control, ControlError, ControlKind, Coordinate, CursorDef, CursorGroup,
+    CursorGroupDef, Curve, Cut, DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf,
+    FieldRow, Fields, Followed, Gesture, Group, GroupKind, LineStart, Listed, ListedLabel, Lives,
+    MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem,
+    ModeEnd, NodeChannel, OpensIn, OperationReadout, PhotoModeDef, Picker, PickerKind, Place,
+    PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite,
+    Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords, ShortcutDef, ShowAsTab,
+    Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View,
+    ViewEnd, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, PlaceRead, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
@@ -729,6 +729,23 @@ pub trait ProcessingTool: Send + Sync {
         true
     }
 
+    /// Whether the tool can run its auto adjust now ([`ProcessingDefinition::auto_adjust`],
+    /// decision 143), with its controls holding `values`, every control, the edit's over
+    /// the defaults, on the photo `image`, and its pickers' settings as the client keeps
+    /// them, `settings`; where it cannot, why, as Exposure's in Automatic mode. Pure, as
+    /// [`Self::bind`] is: a client draws the wand disabled with the reason's words as its
+    /// tooltip, and the session skips the tool in `Command::AutoAdjust`. An auto adjust
+    /// that picks is also not ready where its picker is not ([`Self::picker_ready`]).
+    /// Ready, as provided.
+    fn auto_adjust_ready(
+        &self,
+        _values: &Controls,
+        _image: &ImageContext,
+        _settings: &[(&str, ControlValue)],
+    ) -> Result<(), Reason> {
+        Ok(())
+    }
+
     /// Whether the warning `id` at a slider's end ([`End::Warning`]) or on a warning line
     /// ([`LineStart::Warning`]) shows while the tool's controls hold `values`, every
     /// control, the edit's over the defaults, on the photo `image` (decision 107), as AgX's
@@ -811,6 +828,12 @@ pub fn switched_from(mut values: ToolValues, rendered: bool) -> ToolValues {
     values.set_enabled(rendered);
     values
 }
+
+/// Why a tool cannot run its auto adjust now ([`ProcessingTool::auto_adjust_ready`],
+/// decision 143): the id of a message in the tool's words, which its wand's tooltip says,
+/// as Exposure's in Automatic mode, "Automatic mode already sets the exposure".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reason(pub &'static str);
 
 /// When darktable's panel updates its memory of a tool ([`ProcessingTool::remember`],
 /// decision 27).

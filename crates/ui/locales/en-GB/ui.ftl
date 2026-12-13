@@ -116,6 +116,7 @@ tools-panel-position = Position
 
 ## A section's header buttons; $section is the section's title
 
+section-auto-adjust = Auto adjust { $section }
 section-reset = Reset { $section }
 section-presets = { $section } presets
 section-options = { $section } options

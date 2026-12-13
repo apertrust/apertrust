@@ -69,7 +69,7 @@ Exposure's page is the wireframe's board for the Exposure tool, making Exposure 
 **Steps,** one pull request each, each reviewed before the next, each leaving the tool usable:
 
 1. **Built:** the camera's rows: `ProcessingTool::visible` and `label_value`, `ControlState::visible` and `label_value`, `ToggleRow::value`, the renderer and the messages.
-2. **Built:** automatic mode's page: Mode segmented, listing Manual alone on an image that is not a raw, Automatic drawn disabled with its reason (a `Segmented` option disabled); Meter at, Place at and Exposure applied; Black level correction's tooltip; `auto: false`, Exposure gone from the Auto list.
+2. **Built:** automatic mode's page: Mode segmented, listing Manual alone on an image that is not a raw, Automatic drawn disabled with its reason (a `Segmented` option disabled); Meter at, Place at and Exposure applied; Black level correction's tooltip; Exposure gone from decision 28's Auto list.
 3. **Built:** Picker target with Middle grey and Lightness: `PickerTarget`, `tools.exposure.picker_target`, `Row::WhenSetting`, a tooltip per option in `Choice`, `Picker::words_by`; Area exposure mapping, area mode and measure mode removed; the pick by target; E52. Reference listed but disabled until step 4.
 4. **Built:** the reference: Reference choosable in Picker target, the `reference` picker, `Row::Reference` and `ReferenceRow`, its two settings, `picker_ready` in the tools, the session and the app, the picker turned off when it stops being ready, the check that its photo is still there, and ⋯; E53 and E54.
 5. **Built:** the warnings: `Shown::warnings`, `Reading::input_maximum`, `Row::PickWarnings`, the warning row (`WarningRow`) and the live region.

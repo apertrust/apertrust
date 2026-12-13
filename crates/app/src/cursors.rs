@@ -430,6 +430,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
@@ -507,6 +508,7 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
         | Change::Action { tool, .. }
         | Change::Compute { tool, .. }
         | Change::Once { tool, .. }
+        | Change::AutoAdjust { tool }
         | Change::ApplyPreset { tool, .. }
         | Change::Typed { tool, .. }
         | Change::Field { tool, .. } => Some(tool),

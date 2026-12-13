@@ -377,9 +377,21 @@ pub(super) fn every_command() -> Vec<Command> {
             mode: PhotoModeRef::ColourPicker,
             region: Region::Area([0.0, 0.0, 1.0, 1.0]),
             keys,
-            settings,
+            settings: settings.clone(),
             channel: None,
         }),
+        Command::AutoAdjust {
+            tools: vec![
+                AutoAdjustTool {
+                    tool: "exposure",
+                    settings,
+                },
+                AutoAdjustTool {
+                    tool: "agx",
+                    settings: Vec::new(),
+                },
+            ],
+        },
         Command::CancelJob { job: job() },
         Command::RetryJob { job: job() },
         Command::Export {
@@ -475,7 +487,7 @@ pub(super) fn every_command() -> Vec<Command> {
 }
 
 /// How many variants [`command_variant`] counts.
-pub(super) const COMMAND_VARIANTS: usize = 47;
+pub(super) const COMMAND_VARIANTS: usize = 48;
 
 /// Each command's variant, `None` for the tests' own. A new variant takes the next index
 /// and raises the count.
@@ -528,6 +540,7 @@ fn command_variant(command: &Command) -> Option<usize> {
         Command::Readouts(_) => 44,
         Command::Compute { .. } => 45,
         Command::ShowView(_) => 46,
+        Command::AutoAdjust { .. } => 47,
         Command::Test(_) => return None,
     })
 }
@@ -2446,6 +2459,15 @@ fn every_command_states_its_access() {
                 settings: Vec::new(),
                 channel: None,
             }),
+            Access::EditOpenPhoto,
+        ),
+        (
+            Command::AutoAdjust {
+                tools: vec![AutoAdjustTool {
+                    tool: "exposure",
+                    settings: Vec::new(),
+                }],
+            },
             Access::EditOpenPhoto,
         ),
         (Command::CancelJob { job: job() }, Access::Organise),

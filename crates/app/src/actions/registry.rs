@@ -158,6 +158,7 @@ impl Action {
             | Intent::Pan { .. }
             | Intent::ToolAction { .. }
             | Intent::Enable(_)
+            | Intent::AutoAdjust(_)
             | Intent::Section(_)
             | Intent::SectionHelp
             | Intent::HelpHere
@@ -2198,8 +2199,9 @@ pub struct Registry {
 
 impl Registry {
     /// The registry as the app starts: [`ACTIONS`], the tools' own actions, those turning
-    /// each tool on or off, the tools' cursors' and the built-in workspaces', Default then
-    /// Essentials. A person's own workspaces come through [`Registry::add_workspace`].
+    /// each tool on or off, their wands' ([`auto_adjust_actions_of`]), the tools' cursors'
+    /// and the built-in workspaces', Default then Essentials. A person's own workspaces
+    /// come through [`Registry::add_workspace`].
     pub fn new() -> Registry {
         let mut registry = Registry {
             made: Vec::new(),
@@ -2212,6 +2214,7 @@ impl Registry {
         }
         let made = (tool_actions().into_iter())
             .chain(enable_actions())
+            .chain(auto_adjust_actions_of(apertrust_tools::TOOLS))
             .chain(show_as_actions())
             .chain(cursor_actions())
             .chain(crate::workspaces::builtin_ids().map(made_for));
@@ -2453,6 +2456,31 @@ fn enable_actions() -> Vec<Action> {
                 trigger: Trigger::Press,
                 available: tool_action_available,
                 emits: Emit::Intent(Intent::Enable(definition.tool.id)),
+            }
+        })
+        .collect()
+}
+
+/// The wands of `tools` with an auto adjust as registry actions (decision 143), the built-in
+/// tools' made once as the app starts from their definitions: `tool-<tool>-auto_adjust`,
+/// its words its id's message, what its wand's tooltip says it sets, no default keys, in
+/// the view's scope. Each runs its tool's auto adjust as its wand does
+/// ([`Intent::AutoAdjust`]), while the photo takes edits and no modal dialog is open. No
+/// built-in tool declares one yet.
+fn auto_adjust_actions_of(tools: &[&'static dyn ProcessingTool]) -> Vec<Action> {
+    (tools.iter())
+        .map(|tool| tool.definition())
+        .filter(|definition| definition.auto_adjust.is_some())
+        .map(|definition| {
+            let id = intern(&apertrust_tools::messages::auto_adjust(definition.tool.id));
+            Action {
+                id: ActionId(id),
+                message: id,
+                keys: Cow::Borrowed(&[]),
+                scope: Scope::View(View::Edit),
+                trigger: Trigger::Press,
+                available: tool_action_available,
+                emits: Emit::Intent(Intent::AutoAdjust(definition.tool.id)),
             }
         })
         .collect()

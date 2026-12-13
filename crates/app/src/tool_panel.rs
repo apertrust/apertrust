@@ -208,6 +208,9 @@ pub enum Change {
         picker: &'static str,
         keys: PickKeys,
     },
+    /// The tool's wand: its auto adjust, sent as `Command::AutoAdjust` with its pickers'
+    /// settings as the app keeps them (decision 143).
+    AutoAdjust { tool: &'static str },
     /// One of the tool's settings, kept by the app in its settings, never in the edit
     /// (decision 29): `done` on the last change of a gesture, when the app sends those of
     /// the tool's settings its pickers read as `PhotoModeCommand::Settings`, where they

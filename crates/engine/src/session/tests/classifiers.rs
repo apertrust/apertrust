@@ -40,6 +40,7 @@ const OFF_EDIT: &[&str] = &[
     "Hide",
     "ShowView",
     "PhotoMode",
+    "AutoAdjust",
     "CancelJob",
     "RetryJob",
     "Export",
