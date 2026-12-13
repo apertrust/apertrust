@@ -178,6 +178,32 @@ fn a_style_on_three_photos_one_open_is_one_batch_in_three_sidecars() {
     remove(&active);
 }
 
+/// A photo a batch's job hands over as the device is lost is routed all the same, to the
+/// writer, since no live photo takes it, and the batch ends (decision 145).
+#[test]
+fn a_batch_photo_handed_over_as_the_device_is_lost_is_still_routed() {
+    let active = scratch("batch-lost");
+    let mut driven = Driven::new(TOOLS);
+    driven.open(&active);
+    let others = photos(&active, "lost", 2);
+    let named = [vec![active.clone()], others.clone()].concat();
+    let events = driven.run([warm(40.0, &named)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    // The first photo handed over, held for the engine thread's next turn.
+    let route = next_route(&mut driven);
+    driven.engine.batches.routes.push(route);
+    driven.gpu.device.destroy();
+    let _ = driven.gpu.device.poll(wgpu::PollType::Poll);
+    let reason = driven.gpu.lost().expect("the device is lost").to_owned();
+    let taken = driven.engine.applied + 1;
+    driven.engine.device_lost(&reason, 1, taken);
+    assert!(driven.engine.batches.routes.is_empty());
+    // The job is answered, and goes on to the end.
+    let heard = until_ended(&mut driven);
+    assert!(ended(&heard).is_some(), "{heard:?}");
+    remove(&active);
+}
+
 /// A photo whose edit opens for viewing only, a newer Apertrust's, is skipped and named,
 /// its file untouched; the others change, and the command is not refused.
 #[test]

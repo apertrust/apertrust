@@ -817,6 +817,47 @@ fn the_engine_stopping_ends_the_jobs_and_the_open_under_way() {
     assert_eq!(m.apply(Event::Failed(SessionError::Stopped)), []);
 }
 
+/// A lost device leaves the engine running, so a job it runs keeps its phase until its own
+/// end event, where the engine stopping ends every job as failed.
+#[test]
+fn a_lost_device_leaves_the_jobs_to_their_own_end() {
+    use apertrust_engine::jobs::Queue;
+    use apertrust_ui::components::JobPhase;
+    let words = apertrust_ui::Translator::new(apertrust_ui::Locale::EnGb);
+    let id = crate::testing::jobs::ids(1)[0];
+    let mut m = mirror();
+    m.apply(crate::testing::jobs::added(id, Queue::UserExport, Some(1)));
+    let before = m.jobs.view(&words)[0].phase;
+    assert_ne!(before, JobPhase::Failed);
+    m.apply(Event::Failed(SessionError::DeviceLost(
+        "destroyed".to_owned(),
+    )));
+    assert_eq!(m.jobs.view(&words)[0].phase, before);
+}
+
+/// An open asked for after the loss of the device was told is refused with the loss, which
+/// ends the open as the loss's own telling does, so the Viewer stops saying it is opening.
+#[test]
+fn an_open_refused_for_a_lost_device_ends_the_open_under_way() {
+    let mut m = mirror();
+    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.apply(Event::Failed(SessionError::Refused {
+        command: 2,
+        error: Box::new(SessionError::DeviceLost("destroyed".to_owned())),
+    }));
+    assert!(matches!(m.photo, PhotoState::Failed { .. }));
+    // Another refusal leaves an open under way alone.
+    let mut m = mirror();
+    m.opening(PathBuf::from("/photos/b.ARW"), 2, Instant::now());
+    m.apply(Event::Failed(SessionError::Refused {
+        command: 3,
+        error: Box::new(SessionError::NotRetryable {
+            job: crate::testing::jobs::ids(1)[0],
+        }),
+    }));
+    assert!(matches!(m.photo, PhotoState::Opening { .. }));
+}
+
 #[test]
 fn a_refused_try_again_leaves_nothing_for_quitting_to_wait_for() {
     let id = crate::testing::jobs::ids(1)[0];

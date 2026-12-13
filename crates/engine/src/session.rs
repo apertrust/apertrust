@@ -391,6 +391,8 @@ struct Engine {
     /// 123), which each photo's image context takes as it arrives, and an export's
     /// ([`Command::WarpInterpolator`]).
     warp_interpolator: WarpInterpolator,
+    /// Whether the device's loss has been told, and its photo closed (decision 145).
+    lost_told: bool,
     /// Whether a slow slider drag at Fit renders at a lower scale, `engine.lower_slow_drags`
     /// (decision 132), as the client last gave it ([`Command::LowerSlowDrags`]).
     lower_slow_drags: bool,
@@ -969,6 +971,7 @@ impl Engine {
             })
             .collect();
         let engine = Engine {
+            lost_told: false,
             gpu,
             operations,
             tools,
@@ -1200,11 +1203,58 @@ impl Engine {
     fn recover(&mut self, panic: &(dyn std::any::Any + Send), taken: u64) -> Vec<Event> {
         self.applied = self.applied.max(taken);
         let picking = self.pickers.on();
-        let through = self.applied;
         // Its edit is dropped unsaved: the selection reads its sidecar as listed.
         self.close();
         let message = panic_message(panic);
-        let mut events = vec![Event::Failed(SessionError::Panicked(message))];
+        self.start_again(SessionError::Panicked(message), picking)
+    }
+
+    /// A turn whose device is lost (`reason`; decision 145): nothing more computes or
+    /// draws, so the first such turn saves the photo's edit, which no GPU holds, closes
+    /// the photo and tells it once, and every command of the turns after is refused with
+    /// it. `taken` counts the turn's commands as applied.
+    fn device_lost(&mut self, reason: &str, commands: usize, taken: u64) -> Vec<Event> {
+        let refused: Vec<Event> = (taken - commands as u64 + 1..=taken)
+            .map(|command| {
+                Event::Failed(SessionError::Refused {
+                    command,
+                    error: Box::new(SessionError::DeviceLost(reason.to_owned())),
+                })
+            })
+            .collect();
+        self.applied = self.applied.max(taken);
+        let mut events = Vec::new();
+        if !std::mem::replace(&mut self.lost_told, true) {
+            let picking = self.pickers.on();
+            // What the edit holds is written, though the photo can no longer be drawn.
+            events = self.save_unsaved();
+            self.close();
+            // A fitted frame owed to a detail one is owed to no photo now: its wait would
+            // never end, the loop finding it due at every turn.
+            self.view.overview_behind = None;
+            self.view.overview_retry = None;
+            events.extend(self.start_again(SessionError::DeviceLost(reason.to_owned()), picking));
+        }
+        events.extend(refused);
+        // The photos a batch's job hands over meanwhile, which no live photo takes now: handed
+        // to the writer, so the job goes on to its end.
+        events.extend(self.take_routes());
+        events.extend(self.start_batches());
+        events
+    }
+
+    /// Whether the device is lost and the session has not yet said so: its next turn is
+    /// the one that does, though no command is waiting for it.
+    fn loss_untold(&self) -> bool {
+        self.gpu.lost().is_some() && !self.lost_told
+    }
+
+    /// The session empty again after `failure` ended the photo: the failure told, the
+    /// colour picker off, the view the session holds, which the turn may have told in
+    /// events now lost, and the selection as the photo's close left it.
+    fn start_again(&mut self, failure: SessionError, picking: bool) -> Vec<Event> {
+        let through = self.applied;
+        let mut events = vec![Event::Failed(failure)];
         if picking {
             events.push(Event::Picker {
                 through,

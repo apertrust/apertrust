@@ -1773,6 +1773,7 @@ fn every_event() -> Vec<Event> {
             },
             SessionError::Panicked("index out of bounds".to_owned()),
             SessionError::Stopped,
+            SessionError::DeviceLost("Unknown: ring gfx timeout".to_owned()),
             SessionError::NoPhoto,
             SessionError::UnknownField {
                 field: "dc:subject".to_owned(),
@@ -2029,7 +2030,7 @@ fn batch_event_variant(event: &BatchEvent) -> usize {
 }
 
 /// How many variants [`session_error_variant`] counts.
-const SESSION_ERROR_VARIANTS: usize = 53;
+const SESSION_ERROR_VARIANTS: usize = 54;
 
 /// Each session error's variant; a new one takes the next index and raises the count.
 fn session_error_variant(error: &SessionError) -> usize {
@@ -2087,6 +2088,7 @@ fn session_error_variant(error: &SessionError) -> usize {
         SessionError::NotComputed { .. } => 50,
         SessionError::UnknownView { .. } => 51,
         SessionError::ViewOff { .. } => 52,
+        SessionError::DeviceLost(_) => 53,
     }
 }
 

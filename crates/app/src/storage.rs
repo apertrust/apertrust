@@ -229,7 +229,9 @@ impl Mirror {
                 }
             }
             // The engine thread has ended: no Clear will end.
-            Event::Failed(SessionError::Stopped | SessionError::Panicked(_)) => {
+            Event::Failed(
+                SessionError::Stopped | SessionError::Panicked(_) | SessionError::DeviceLost(_),
+            ) => {
                 self.clears.clear();
             }
             _ => {}

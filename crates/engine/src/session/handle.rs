@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use apertrust_library::ops::LibraryEvent;
 use apertrust_plugin::{Operation, WarpInterpolator};
@@ -295,6 +295,13 @@ impl Session {
                         .flatten()
                         .min()
                     };
+                    // A loss met within a turn, as a reading's poll finds it, is told by the
+                    // next, though nothing else is due.
+                    let wait = if engine.loss_untold() {
+                        Some(Duration::ZERO)
+                    } else {
+                        wait
+                    };
                     let first = if carried.is_some() {
                         carried.take()
                     } else if let Some(wait) = wait.filter(|_| !stopping.load(Ordering::Relaxed)) {
@@ -375,7 +382,12 @@ impl Session {
                     }
                     // The commands the turn takes, which count as applied should it panic.
                     let taken = engine.applied + batch.len() as u64;
-                    let work = || engine.turn(batch, staged);
+                    let lost = engine.gpu.lost().map(str::to_owned);
+                    let work = || match &lost {
+                        // Nothing more runs on the device, wgpu panicking at its every call.
+                        Some(reason) => engine.device_lost(reason, batch.len(), taken),
+                        None => engine.turn(batch, staged),
+                    };
                     let events = match catch_unwind(AssertUnwindSafe(work)) {
                         Ok(events) => events,
                         Err(panic) => engine.recover(panic.as_ref(), taken),
