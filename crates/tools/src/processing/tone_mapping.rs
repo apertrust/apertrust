@@ -23,7 +23,8 @@
 //! under the method's prefix, `agx_`.
 //!
 //! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`,
-//!   [`ToneMapping::curve_strip`]);
+//!   [`ToneMapping::curve_strip`]), the histogram of what the curve reads of the photo
+//!   behind it, the operation's [`INPUT_HISTOGRAM`] readout;
 //!   Fit to photo (a line with its picker), White point and Black point with
 //!   their pickers, Contrast, and the Highlight and Shadow roll-offs; then the closed
 //!   groups Look (gain, shadow lift, brightness) and Curve (the subject's exposure and
@@ -78,9 +79,9 @@ use apertrust_plugin::{ImageContext, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind, LineStart,
-    MenuEntry, MenuItem, Picker, PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition,
-    Published, Range, Reset, Row, Section, Slider, Space, Tab, ToolDefinition, Unit, Widget,
-    slider_step,
+    MenuEntry, MenuItem, OperationReadout, Picker, PickerKind, Place, PresetLayout, PresetRow,
+    ProcessingDefinition, Published, Range, Reset, Row, Section, Slider, Space, Tab,
+    ToolDefinition, Unit, Widget, slider_step,
 };
 use crate::painted::Primary;
 use crate::pick::{PickKeys, Picked, Reading, Shown};
@@ -99,6 +100,10 @@ const TONE_MAPPING: &str = "tone_mapping";
 
 /// The operation it drives, AgX's.
 const AGX: &str = "agx";
+
+/// The readout of what AgX's curve reads of the photo, by its id: each channel's curve
+/// input, the histogram the strip draws behind the curve (decision 19).
+pub const INPUT_HISTOGRAM: &str = "input_histogram";
 
 /// darktable's `RAD_2_DEG`, 180/π, as its slider's f32 factor holds it.
 const RAD_2_DEG: f32 = (180.0 / std::f64::consts::PI) as f32;
@@ -482,7 +487,8 @@ const fn rotation_row(control: &'static str, primary: Primary, reverse: bool) ->
 /// point, the curve's contrast and roll-offs, then Look and Curve, closed at first, the
 /// curve's rows most-used first.
 static TONES: [Row; 9] = [
-    // darktable's show curve, read-only, drawn from all the tool's values (decision 141).
+    // darktable's show curve, read-only, drawn from all the tool's values, the histogram of
+    // its readout behind it (decision 141).
     Row::Custom {
         widget: Widget::AgxCurve,
         controls: &[],
@@ -711,7 +717,11 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     mapping: &[],
     follows_actions: &[],
     show_as: &[],
-    readouts: &[],
+    // The histogram of what the curve reads, behind the strip (decision 19).
+    readouts: &[OperationReadout {
+        id: INPUT_HISTOGRAM,
+        operation: AGX,
+    }],
 };
 
 /// Every parameter of `agx`: the tool is darktable's and owns them all, each with its
