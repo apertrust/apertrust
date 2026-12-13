@@ -636,10 +636,8 @@ pub enum ButtonIcon {
     Crop,
     /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
     Eye,
-    /// The Adjust tab's sliders: the Tone equalizer's Adjust on the photo, until its own
-    /// icon is drawn.
-    Adjust,
-    /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]).
+    /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]),
+    /// and the Tone equalizer's Adjust on the photo, which reads the spot under the pointer.
     PickPoint,
     /// A dashed square: a picker reading an area, Curves' Area.
     PickArea,
