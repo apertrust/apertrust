@@ -6,12 +6,29 @@ Its header's tooltip says what it is for (`tool-colorequal-description`, [gui.md
 
 It is darktable's color equalizer in the first pass (decision 2): darktable's page in its default layout, each curve's nodes on its graph, its controls in `gui_init`'s order under darktable's labels in British spelling (decision 29).
 
+**Its words, decided** (decision 134, rule 5; planned): its labels speak photographers' words, darktable's word kept in each tooltip after the effect, as "Slides all eight colour ranges round the hue circle together (darktable: node placement)". The ids follow the labels (decision 136), the tool's `colour_equalizer`; the operation and its parameters keep darktable's names.
+
+| darktable | Apertrust | Id |
+| --- | --- | --- |
+| The tabs hue, saturation, brightness | Hue, Saturation, Lightness | `hue`, `saturation`, `lightness` |
+| A node, as hue: red | Red hue, Red saturation, Red lightness | `red_hue`, `red_saturation`, `red_lightness`, and so for each node |
+| Lavender (the seventh node) | Purple | `purple_hue`, … |
+| Node placement | Range shift | `range_shift` |
+| White level | White point | `white_point` |
+| Hue curve | Curve smoothing | `curve_smoothing` |
+| Use guided filter | Follow colour areas | `follow_colour_areas` |
+| Hue analysis radius | Hue radius | `hue_radius` |
+| Contrast (the guided filter's) | Threshold sharpness | `threshold_sharpness` |
+| Saturation threshold, Effect radius | Unchanged | `saturation_threshold`, `effect_radius` |
+
+**Show as, planned:** a switch at the tab strip's end on all three tabs, Graph, the default, as darktable opens, or Sliders, each tab's eight nodes as rows, red to magenta, their tracks painted as darktable's sliders layout paints them, following Range shift: grey to the node's hue on Saturation, the hues round the node's on Hue, dark to light in the node's hue on Lightness. Both views edit the same values (decision 31); the choice is a per-tool setting, never in the edit. ⋯ gains Show as Sliders, and a middle-click on the graph still switches, as in darktable.
+
 It drives one operation, `colorequal` ([../ports/colorequal.md](../ports/colorequal.md)), which an unedited photo does not run. The operation is planned while the tool is on, as in darktable, where color equalizer is off until the user turns it on (decision 32). The tool owns all 32 of the operation's parameters; none is fixed.
 
 **Status:** built, in `crates/tools/src/processing/colour_equalizer.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Colour balance and before Primaries (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_equalizer.rs`; [Results](#results) gives what they measured.
-- To come: Node placement's picker, which marks the picked hue on the graph; the show-mask quads; darktable's presets, with the presets API every tool shares ([To come](#to-come)).
+- To come: the words and Show as, decided above; Node placement's picker, which marks the picked hue on the graph; the show-mask quads; darktable's presets, with the presets API every tool shares ([To come](#to-come)).
 
 **Switched** (decision 32; [README.md](README.md), rule 4). The Colour equalizer is off on a new photo, as darktable's color equalizer is, and renders nothing. No value of its is an identity: at darktable's defaults the guided filter's prefilter smooths the chromaticity the output is rebuilt from, and without the filter the curves still ripple between their nodes and the gamut mapping compresses saturations past 0.8 of the boundary (`docs/ports/colorequal.md`, Tool binding notes). Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. Its defaults are darktable's, the operation's own: on at its defaults, the operation runs at its own defaults, darktable's new instance.
 
@@ -35,7 +52,7 @@ Each tab is darktable's graph of its curve, `Widget::HueCurve` over the tab's ei
 
 ## Controls
 
-Each control is one `colorequal` parameter, shown as darktable's slider shows it: a saturation or brightness node as 100 times its gain less 100, so darktable's 1 is 0 %; Saturation threshold as 100 times its parameter; every other control as it is. The binding goes back as darktable's slider does with a typed value, `(value − offset) / factor` in f32. Control ids are darktable's parameter names until decision 136's rename, planned, gives them the labels' words.
+Each control is one `colorequal` parameter, shown as darktable's slider shows it: a saturation or brightness node as 100 times its gain less 100, so darktable's 1 is 0 %; Saturation threshold as 100 times its parameter; every other control as it is. The binding goes back as darktable's slider does with a typed value, `(value − offset) / factor` in f32. Control ids are darktable's parameter names until the rename, planned, gives them the new labels' words (Its words, above).
 
 | Control | Parameter | Shown as | Range | Soft range: the track's span | Step | Default |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -98,7 +115,7 @@ Measured on the Radeon 780M (RADV):
 
 ## Design choices
 
-1. **darktable's default layout, the graph alone,** with no slider for each node: the graph sets every node by pointer, wheel and keys, and reads each out to a screen reader, so slider rows would only repeat it.
+1. **darktable's default layout, the graph alone,** with no slider for each node: the graph sets every node by pointer, wheel and keys, and reads each out to a screen reader, so slider rows would only repeat it. Show as's Sliders, planned, offers them as a second view.
 2. **Options under every tab,** collapsible, where darktable's sliders layout makes them a fourth tab: the tool model holds rows outside the notebook (`after`), as darktable's graph layout draws them. Hue curve, which darktable shows among them only while the Hue tab is chosen (`gui_changed`: "Only show hue smoothing where effective"), is a row of the Hue tab alone (`Row::WhenTab`), after White level, so on that tab it is in its place and the group is the same one on every tab.
 3. **Node placement under every tab** (`after`), after the graph whose nodes it moves and before Options, as darktable draws it under its graph: each tab draws its own graph, so the graph sits under the tab strip.
 4. **The graph's height is each node's range,** so a hue node follows the pointer. darktable's drag sets a hue node to `(0.5 − y) · 349°` (`_area_set_value`), reaching ±174.5° at the graph's edges while it draws ±180° there.
@@ -108,6 +125,7 @@ Measured on the Radeon 780M (RADV):
 
 ## To come
 
+- **The words and the Show as switch,** decided above.
 - **Node placement's picker,** which only marks the picked hue on the graph (`_draw_color_picker`).
 - **The show-mask quads** of Saturation threshold and Effect radius, `View` end items named Show weighting and Show changes (decision 134), with the views on the photo (Phase 3).
 - **darktable's presets,** with the presets API.
