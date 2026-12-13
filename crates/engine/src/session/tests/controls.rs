@@ -776,7 +776,7 @@ fn an_action_whose_tool_s_rule_panics_reads_available_and_is_warned_of_once() {
 /// a `SetControl` of Reverse all: Set from above can run only while it is off.
 #[test]
 fn agx_s_actions_follow_reverse_all() {
-    use apertrust_tools::processing::agx::Agx;
+    use apertrust_tools::processing::tone_mapping::Agx;
     let path = scratch("agx-actions");
     let mut driven = Driven::new(&[&Agx]);
     let available = |values: &Values, id: &str| -> bool {

@@ -4425,7 +4425,7 @@ fn auto_tuned(reading: &apertrust_tools::pick::Reading, scaling: f32) -> (f64, f
 #[test]
 fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_step() {
     use crate::history::StepSource;
-    use apertrust_tools::processing::agx::Agx;
+    use apertrust_tools::processing::tone_mapping::Agx;
     let path = scratch("picker-agx-range");
     let mut driven = Driven::new(&[&Agx]);
     driven.open(&path);

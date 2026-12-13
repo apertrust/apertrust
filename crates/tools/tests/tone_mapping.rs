@@ -44,7 +44,7 @@ use apertrust_operations::OPERATIONS;
 use apertrust_operations::agx::Agx as AgxOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 use apertrust_tools::pick::{PickKeys, Reading, Stats};
-use apertrust_tools::processing::agx::{
+use apertrust_tools::processing::tone_mapping::{
     Agx, BASE_PRIMARIES, BLACK, BLACK_PARAM, FLAGS, PARAMETERS, PIVOT, PIVOT_PARAM, Parameter,
     SCALING, WHITE, WHITE_PARAM, pivot_ev,
 };
@@ -840,7 +840,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::processing::agx::Agx,
+    tool: &apertrust_tools::processing::tone_mapping::Agx,
     letter: "A",
 };
 

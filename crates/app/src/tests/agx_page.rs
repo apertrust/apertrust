@@ -20,7 +20,7 @@
 //! the tool's ⋯ with no button on the page (`docs/tools/agx.md`).
 
 use super::*;
-use apertrust_tools::processing::agx::Agx;
+use apertrust_tools::processing::tone_mapping::Agx;
 
 /// The Tools panel on the Adjust tab with AgX's section open.
 fn agx_panel(folder: &crate::testing::settings::Folder) -> Harness<'static, ToolsPanel> {
