@@ -2221,12 +2221,12 @@ zones-strip-name = { $tool }, zones' histogram
 # Its full name, what screen readers say.
 tonal-ranges-name = { $tool }, graph of the tonal ranges
 
-## AgX's strip: its tone curve over the input range, read-only
+## AgX's strip: its tone curve over the input range, read-only, the photo's light behind it
 
 # Its full name, what screen readers say.
 agx-curve-name = { $tool }, graph of the tone curve
 # Its tooltip.
-agx-curve-tip = The curve AgX applies, from the black point on the left to the white point on the right. The dots mark the subject and where the straight part ends on each side; a side drawn in the warning colour has lost its S shape. It shows the tool's values, not the photo.
+agx-curve-tip = The curve AgX applies, from the black point on the left to the white point on the right, over the photo's colour channels as the curve reads them. The dots mark the subject and where the straight part ends on each side; a side drawn in the warning colour has lost its S shape.
 
 ## Colour balance's colour wheels; $tool is the tool's title
 

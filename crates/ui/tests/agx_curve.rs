@@ -15,7 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! AgX's strip, driven as a screen reader finds it through AccessKit (`docs/gui.md`,
-//! Testing), and a photograph of it in each theme.
+//! Testing), and a photograph of it in each theme, without the photo's light behind the
+//! curve and with it.
 
 use apertrust_ui::components::{AgxCurve, CurveEnd};
 use apertrust_ui::testing::harness;
@@ -38,8 +39,26 @@ fn s_curve() -> Vec<f32> {
     (0..=200).map(|k| s_at(k as f32 / 200.0)).collect()
 }
 
+/// A photo's light as the curve reads it: most of it either side of the subject, little
+/// in the deep shadows, some clipped past the white point into the last bin.
+fn light() -> Vec<f32> {
+    (0..256)
+        .map(|k| {
+            let x = (k as f32 + 0.5) / 256.0;
+            let bump = |at: f32, width: f32| (-((x - at) / width).powi(2)).exp();
+            let clipped = if k == 255 { 0.4 } else { 0.0 };
+            bump(0.55, 0.12) + 0.5 * bump(0.75, 0.05) + clipped
+        })
+        .collect()
+}
+
 /// The strip with the subject and the ends of the straight part on the curve, `fallback` on the shadows' side where it has lost its S shape there.
 fn strip(theme: Builtin, fallback: bool) -> Harness<'static> {
+    strip_over(theme, fallback, None)
+}
+
+/// [`strip`], with `histogram` behind the curve where there is one.
+fn strip_over(theme: Builtin, fallback: bool, histogram: Option<Vec<f32>>) -> Harness<'static> {
     let samples = s_curve();
     let mut harness = harness()
         .with_size(vec2(320.0, 150.0))
@@ -52,7 +71,11 @@ fn strip(theme: Builtin, fallback: bool) -> Harness<'static> {
             };
             let ends = (end(0.45, fallback), end(0.75, false));
             let subject = [0.6, s_at(0.6)];
-            AgxCurve::new(NAME, &samples, subject, ends).show(ui);
+            let mut curve = AgxCurve::new(NAME, &samples, subject, ends);
+            if let Some(bins) = &histogram {
+                curve = curve.histogram(bins, [0.5 / 256.0, 255.5 / 256.0]);
+            }
+            curve.show(ui);
         });
     harness.run();
     harness
@@ -100,6 +123,21 @@ fn the_strip_as_the_board_draws_it() {
         (Builtin::Light, "agx-curve-light"),
     ] {
         let mut harness = strip(theme, true);
+        harness.snapshot(name);
+        results.extend_harness(&mut harness);
+    }
+}
+
+/// The strip with the photo's light behind the curve, in the dark and light themes: the
+/// histogram filled in the graphs' histogram colour, under the curve and its dots.
+#[test]
+fn the_strip_draws_the_photo_s_light_behind_the_curve() {
+    let mut results = SnapshotResults::new();
+    for (theme, name) in [
+        (Builtin::Dark, "agx-curve-histogram-dark"),
+        (Builtin::Light, "agx-curve-histogram-light"),
+    ] {
+        let mut harness = strip_over(theme, false, Some(light()));
         harness.snapshot(name);
         results.extend_harness(&mut harness);
     }

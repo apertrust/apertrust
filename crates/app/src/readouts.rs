@@ -16,15 +16,15 @@
 
 //! The readouts in the app (decision 19; `docs/engine.md`, Readouts): what the engine
 //! measures of the photo for a tool's page, as the tone equalizer's graph and Zones strip
-//! draw its mask's histogram.
+//! draw its mask's histogram, and AgX's strip the histogram of what its curve reads.
 //!
 //! - **What it keeps:** each readout's latest reading, by tool and readout, dropped with
 //!   the photo it measured.
 //! - **What it asks:** the session counts only what [`Command::Readouts`] names, so the app
 //!   asks for the readouts the Tools panel draws now ([`wanted`]): a tool's, while its
 //!   section is open in the tab shown and its selected tab holds a row drawing one, the
-//!   band graph while the tab shows as the graph; asked again as that changes
-//!   ([`Readouts::ask`]).
+//!   band graph while the tab shows as the graph, the Zones strip, or AgX's strip; asked
+//!   again as that changes ([`Readouts::ask`]).
 
 use apertrust_engine::session::{Command, ReadoutId, ReadoutReading};
 use apertrust_plugin::{Histogram, ReadoutValue};
@@ -81,8 +81,8 @@ impl Readouts {
     }
 }
 
-/// Whether `row` draws its tool's readout: the band graph, shown as `shown` says, or the
-/// Zones strip.
+/// Whether `row` draws its tool's readout: the band graph, shown as `shown` says, the
+/// Zones strip, or AgX's strip.
 pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
     match row {
         Row::Custom {
@@ -90,7 +90,7 @@ pub fn draws_readout(row: &Row, shown: ShownAs) -> bool {
             ..
         } => shown == ShownAs::Graph,
         Row::Custom {
-            widget: Widget::ZonesHistogram,
+            widget: Widget::ZonesHistogram | Widget::AgxCurve,
             ..
         } => true,
         _ => false,
@@ -161,6 +161,7 @@ fn flattened(rows: &'static [Row]) -> Vec<&'static Row> {
 #[cfg(test)]
 mod tests {
     use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+    use apertrust_tools::processing::tone_mapping::ToneMapping;
 
     use super::*;
 
@@ -183,6 +184,22 @@ mod tests {
         assert_eq!(asked(true, 0, ShownAs::Sliders), []);
         assert_eq!(asked(true, 1, ShownAs::Sliders), [mask()]);
         assert_eq!(asked(false, 1, ShownAs::Graph), []);
+    }
+
+    /// Tone mapping's readout is asked for while its section is open on Tones, whose strip
+    /// draws it; never on Colours, nor a closed section.
+    #[test]
+    fn tone_mapping_s_readout_is_asked_for_while_its_strip_shows() {
+        let tools: [&dyn ProcessingTool; 1] = [&ToneMapping];
+        let asked =
+            |open: bool, tab: usize| wanted(&tools, |_| open, |_| tab, |_| ShownAs::Sliders);
+        let strip = ReadoutId {
+            tool: "tone_mapping".to_owned(),
+            readout: "input_histogram".to_owned(),
+        };
+        assert_eq!(asked(true, 0), [strip]);
+        assert_eq!(asked(true, 1), []);
+        assert_eq!(asked(false, 0), []);
     }
 
     /// The session is asked once per change of what the panel draws, and a reading keeps

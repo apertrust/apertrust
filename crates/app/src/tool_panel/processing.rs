@@ -568,7 +568,7 @@ impl Rows for Page<'_> {
             Row::Custom {
                 widget: Widget::AgxCurve,
                 ..
-            } => agx_curve_row(ui, words, tool, state),
+            } => agx_curve_row(ui, words, tool, state, self.readouts),
             Row::Custom {
                 widget: Widget::HueCurve,
                 controls,

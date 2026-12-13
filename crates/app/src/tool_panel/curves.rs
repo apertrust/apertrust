@@ -18,14 +18,16 @@
 //! graph of a tone equalizer's bands (`Widget::Equalizer`) and of one of a colour
 //! equalizer's curves (`Widget::HueCurve`), each drawn through the curve the tool says the
 //! operation renders, the tool's code guarded on the UI thread; and darktable's read-only
-//! graph of color balance rgb's zones (`Widget::TonalRanges`) and AgX's strip of its tone
-//! curve (`Widget::AgxCurve`), each from its tool's values alone.
+//! graph of color balance rgb's zones (`Widget::TonalRanges`), from its tool's values alone,
+//! and AgX's strip of its tone curve (`Widget::AgxCurve`), from its tool's values with the
+//! histogram of its readout behind it.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_color::colour_balance::Zones;
 use apertrust_color::tone_equalizer;
 use apertrust_engine::session::{ControlValue, PhotoModeRef, ToolState};
+use apertrust_plugin::Histogram;
 use apertrust_tools::{
     ControlKind, Controls, MAX_POINTS, ProcessingDefinition, ProcessingTool, Row, Slider, messages,
 };
@@ -328,13 +330,15 @@ const AGX_CURVE_SAMPLES: usize = 201;
 
 /// AgX's strip of its tone curve (`Widget::AgxCurve`): the curve the operation renders and
 /// the marks on it, from the tool's values shown, a change pending included, so a drag
-/// redraws it at once, the tool's code guarded on the UI thread. Read only; its tooltip
-/// says what it shows.
+/// redraws it at once, the tool's code guarded on the UI thread; behind the curve, the
+/// histogram of the tool's readout as `readouts` last measured it, none until then. Read
+/// only; its tooltip says what it shows.
 pub(super) fn agx_curve_row(
     ui: &mut egui::Ui,
     words: &Translator,
     tool: &dyn ProcessingTool,
     state: &ToolState,
+    readouts: &Readouts,
 ) {
     let values = pending::values(state);
     let Ok(Some((strip, samples))) = catch_unwind(AssertUnwindSafe(|| {
@@ -356,14 +360,17 @@ pub(super) fn agx_curve_row(
         at: end.at,
         fallback: end.fallback,
     };
-    AgxCurve::new(
+    let measured = measured(tool, readouts);
+    let mut curve = AgxCurve::new(
         &name,
         &samples,
         strip.subject,
         (end(strip.shadows), end(strip.highlights)),
-    )
-    .show(ui)
-    .tip(words.text("agx-curve-tip"));
+    );
+    if let Some((histogram, bins)) = &measured {
+        curve = curve.histogram(bins, histogram.range);
+    }
+    curve.show(ui).tip(words.text("agx-curve-tip"));
 }
 
 /// A readout's histogram as the graphs draw it: its first channel's counts, its range,
@@ -384,15 +391,28 @@ impl Drawn {
     }
 }
 
-/// The histogram of `tool`'s first readout as `readouts` last measured it: none until
-/// then, or where it lacks a channel or the percentiles the warnings read.
-fn histogram_of(tool: &dyn ProcessingTool, readouts: &Readouts) -> Option<Drawn> {
+/// The histogram of `tool`'s first readout as `readouts` last measured it, with its first
+/// channel's counts as a graph draws them: none until then, or where it lacks a channel.
+fn measured<'r>(
+    tool: &dyn ProcessingTool,
+    readouts: &'r Readouts,
+) -> Option<(&'r Histogram, Vec<f32>)> {
     let definition = tool.definition();
     let readout = definition.readouts.first()?;
     let histogram = readouts.histogram(definition.tool.id, readout.id)?;
     let channel = histogram.channels.first()?;
+    Some((
+        histogram,
+        channel.iter().map(|&count| count as f32).collect(),
+    ))
+}
+
+/// The histogram of `tool`'s first readout as `readouts` last measured it ([`measured`]):
+/// none until then, or where it lacks a channel or the percentiles the warnings read.
+fn histogram_of(tool: &dyn ProcessingTool, readouts: &Readouts) -> Option<Drawn> {
+    let (histogram, bins) = measured(tool, readouts)?;
     Some(Drawn {
-        bins: channel.iter().map(|&count| count as f32).collect(),
+        bins,
         range: histogram.range,
         percentiles: [histogram.percentile(0.05)?, histogram.percentile(0.95)?],
     })
