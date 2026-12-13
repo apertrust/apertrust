@@ -775,7 +775,7 @@ fn a_slider_dragged_over_the_graph_lights_no_node() {
 }
 
 /// A node is drawn in the accent only while a drag moves it, the node the drag reaches: not
-/// as the keys choose it, the graph focused, nor once the drag ends, where the tone curve
+/// as the keys choose it, the graph focused, nor once the drag ends, where a curve
 /// keeps its chosen point lit (`docs/gui.md`, A graph's point).
 #[test]
 fn a_node_is_the_accent_only_while_dragged() {

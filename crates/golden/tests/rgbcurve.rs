@@ -142,9 +142,9 @@ fn the_identity_curve_changes_only_negative_channels() {
     // of 0 or less leaves the pixel as it is. In the modes that put each channel through
     // a curve, independent and linked without a norm, a channel below the first node
     // takes its y, so a negative channel becomes 0, as in darktable. The operation at
-    // its defaults is therefore no no-op on out-of-gamut pixels in those modes; the
-    // Tone curve's binding owns that invariant (`docs/ports/rgbcurve.md`, Tool
-    // binding notes).
+    // its defaults is therefore no no-op on out-of-gamut pixels in those modes; Curves'
+    // binding owns that invariant, running those setups only off their defaults
+    // (`docs/ports/rgbcurve.md`, Tool binding notes).
     let identity = [Curve::identity(), Curve::identity(), Curve::identity()];
     let pixels = sweep();
     for settings in every_mode(identity) {

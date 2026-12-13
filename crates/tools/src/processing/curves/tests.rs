@@ -1,0 +1,398 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+use apertrust_operations::OPERATIONS;
+use apertrust_operations::rgbcurve::{self, Mode, Norm};
+use apertrust_plugin::{Kind, ParamValues};
+
+use super::*;
+use crate::check;
+
+fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
+    let image = crate::testing::image();
+    let mut values = ToolValues::new();
+    for (control, value) in set {
+        values.set(control, value.clone());
+    }
+    let values = values.off_defaults(&Curves.defaults(&image));
+    Curves.bind(&values, &image, &Base::new(OPERATIONS, &image))
+}
+
+fn points(points: &[[f32; 2]]) -> ControlValue {
+    ControlValue::Points(points.to_vec())
+}
+
+/// The instances `settings` set.
+fn instances(settings: &[Setting]) -> Vec<u32> {
+    let mut instances: Vec<u32> = settings.iter().map(|setting| setting.instance).collect();
+    instances.sort_unstable();
+    instances.dedup();
+    instances
+}
+
+/// `rgbcurve`'s settings for what the binding sets of `instance`, every other parameter at
+/// its default.
+fn operation_settings(settings: &[Setting], instance: u32) -> rgbcurve::Settings {
+    let operation = apertrust_operations::operation(RGB_CURVE).unwrap();
+    let mut params = ParamValues::new();
+    for setting in settings.iter().filter(|s| s.instance == instance) {
+        params.set(setting.param, setting.value);
+    }
+    rgbcurve::settings(&operation.schema().resolve(&params).unwrap())
+}
+
+fn nodes(settings: &rgbcurve::Settings, c: usize) -> Vec<[f32; 2]> {
+    let nodes = settings.curves[c].nodes.iter();
+    nodes.map(|node| [node.x, node.y]).collect()
+}
+
+/// darktable's "contrast | medium (linear)" preset's nodes (`rgbcurve.c`, `init_presets`).
+const MEDIUM: [[f32; 2]; 7] = [
+    [0.0, 0.0],
+    [0.08, 0.06],
+    [0.17, 0.14],
+    [0.5, 0.5],
+    [0.83, 0.86],
+    [0.92, 0.94],
+    [1.0, 1.0],
+];
+
+/// darktable's "contrast compression" preset's red nodes, its points closest to black.
+const COMPRESSION: [[f32; 2]; 6] = [
+    [0.0, 0.0],
+    [0.003862, 0.007782],
+    [0.076613, 0.156182],
+    [0.169355, 0.290352],
+    [0.774194, 0.773852],
+    [1.0, 1.0],
+];
+
+#[test]
+fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
+    Curves.definition().check().unwrap();
+    let (accepted, rejected) = check::accept(&[&Curves], OPERATIONS);
+    assert!(rejected.is_empty(), "{rejected:?}");
+    assert_eq!(accepted.len(), 1);
+    let problems = check::sweep(&Curves, OPERATIONS, &crate::testing::image());
+    assert!(problems.is_empty(), "{problems:?}");
+    // It owns every parameter of each of rgb curve's three instances, each once.
+    let schema = apertrust_operations::operation(RGB_CURVE).unwrap().schema();
+    for instance in 0..3 {
+        let own: Vec<&str> = (OWNS.iter())
+            .filter(|owned| owned.instance == instance)
+            .map(|owned| owned.param)
+            .collect();
+        let params: Vec<&str> = schema.params.iter().map(|param| param.name).collect();
+        assert_eq!(own, params, "instance {instance}");
+    }
+}
+
+#[test]
+fn it_has_no_slider_as_darktable_s_rgb_curve_has_none() {
+    // darktable's rgb curve draws its curve, lists and a toggle (`src/iop/rgbcurve.c`,
+    // `gui_init`): `docs/tools/curves.md`'s slider table is empty.
+    let differences = crate::testing::slider_differences(&Curves, &DEFINITION.defaults(), &[]);
+    assert!(differences.is_empty(), "{differences:#?}");
+}
+
+#[test]
+fn luma_s_instance_binds_every_value_and_the_others_only_off_their_defaults() {
+    assert!(bind(&[]).is_empty());
+    // A straight Luma curve still binds Luma's instance whole, at its values.
+    let straight_luma = [[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]];
+    let settings = bind(&[(LUMA, points(&straight_luma))]);
+    assert_eq!(instances(&settings), [0]);
+    let luma = operation_settings(&settings, 0);
+    assert_eq!(luma.mode, Mode::Linked);
+    assert!(!luma.compensate_middle_grey);
+    assert_eq!(luma.preserve_colors, Norm::Luminance);
+    assert_eq!(nodes(&luma, 0), straight_luma);
+    assert_eq!(luma.curves[0].interpolation, Interpolation::MonotoneHermite);
+    // Preserve colours alone binds Luma's instance with it.
+    let settings = bind(&[(PRESERVE, ControlValue::Choice(1))]);
+    assert_eq!(operation_settings(&settings, 0).preserve_colors, Norm::Max);
+    // RGB's and the channels' instances run off their defaults only.
+    for (set, runs) in [
+        (vec![(RGB, points(&straight_luma))], &[0][..]),
+        (vec![(RGB, points(&MEDIUM))], &[0, 1]),
+        (vec![(RGB_SHAPE, ControlValue::Choice(0))], &[0, 1]),
+        (vec![(RGB_MIDDLE_GREY, ControlValue::Bool(true))], &[0, 1]),
+        (vec![(GREEN, points(&MEDIUM))], &[0, 2]),
+        (vec![(BLUE_SHAPE, ControlValue::Choice(1))], &[0, 2]),
+        (
+            vec![(CHANNELS_MIDDLE_GREY, ControlValue::Bool(true))],
+            &[0, 2],
+        ),
+        // A first point off (0, 0) is off the straight line.
+        (vec![(RED, points(&[[0.1, 0.1], [1.0, 1.0]]))], &[0, 2]),
+    ] {
+        assert_eq!(instances(&bind(&set)), runs, "{set:?}");
+    }
+    for settings in bind(&[(RGB, points(&MEDIUM)), (BLUE, points(&MEDIUM))]) {
+        check::setting(&Curves, OPERATIONS, &settings).unwrap();
+    }
+}
+
+#[test]
+fn each_instance_binds_its_setup_and_its_curves() {
+    let settings = bind(&[
+        (RGB, points(&MEDIUM)),
+        (RGB_SHAPE, ControlValue::Choice(1)),
+        (GREEN, points(&COMPRESSION)),
+        (BLUE_SHAPE, ControlValue::Choice(0)),
+        (CHANNELS_MIDDLE_GREY, ControlValue::Bool(true)),
+    ]);
+    let rgb = operation_settings(&settings, 1);
+    assert_eq!(rgb.mode, Mode::Linked);
+    assert_eq!(rgb.preserve_colors, Norm::None);
+    assert_eq!(nodes(&rgb, 0), MEDIUM);
+    assert_eq!(rgb.curves[0].interpolation, Interpolation::CatmullRom);
+    assert!(!rgb.compensate_middle_grey);
+    let channels = operation_settings(&settings, 2);
+    assert_eq!(channels.mode, Mode::Independent);
+    assert!(channels.compensate_middle_grey);
+    assert_eq!(nodes(&channels, 0), CORNERS);
+    assert_eq!(nodes(&channels, 1), COMPRESSION);
+    assert_eq!(nodes(&channels, 2), CORNERS);
+    let types: Vec<Interpolation> = (channels.curves.iter())
+        .map(|curve| curve.interpolation)
+        .collect();
+    assert_eq!(
+        types,
+        [
+            Interpolation::MonotoneHermite,
+            Interpolation::MonotoneHermite,
+            Interpolation::CubicSpline
+        ]
+    );
+}
+
+#[test]
+fn each_option_is_rgb_curve_s_value_of_darktable_s_name() {
+    let schema = apertrust_operations::operation(RGB_CURVE).unwrap().schema();
+    let choices = |param: &str| match schema.param(param).map(|param| param.kind) {
+        Some(Kind::Choice { choices, .. }) => choices,
+        _ => panic!("{param} is a choice"),
+    };
+    for ((option, value), shape) in SHAPE_VALUES.iter().zip(SHAPES) {
+        assert_eq!(*option, shape);
+        let darktable = ["cubic_spline", "catmull_rom", "monotone_hermite"][*value as usize];
+        assert_eq!(choices("curve_type_0")[*value as usize], darktable);
+    }
+    for ((option, value), norm) in NORM_VALUES.iter().zip(NORMS) {
+        assert_eq!(*option, norm);
+        assert_eq!(choices("preserve_colors")[*value as usize], norm);
+    }
+}
+
+#[test]
+fn middle_grey_in_the_centre_moves_its_instance_s_points_to_the_new_scale() {
+    let image = crate::testing::image();
+    let profile = WorkingProfile::linear_rec2020();
+    let mut values = DEFINITION.defaults();
+    values.set(RED, points(&MEDIUM));
+    values.set(RGB, points(&MEDIUM));
+    values.set(CHANNELS_MIDDLE_GREY, ControlValue::Bool(true));
+    let on = Curves.follow(CHANNELS_MIDDLE_GREY, &values, &image);
+    // Red, Green and Blue move, RGB does not.
+    let mut moved: Vec<&str> = on.iter().map(|(id, _)| id).collect();
+    moved.sort_unstable();
+    assert_eq!(moved, [BLUE, GREEN, RED]);
+    let Some(ControlValue::Points(red)) = on.get(RED) else {
+        panic!("red moves");
+    };
+    for (moved, &[x, y]) in red.iter().zip(&MEDIUM) {
+        let want = [x, y].map(|v| match v {
+            0.0 | 1.0 => v,
+            _ => profile.compensate_middle_grey(v),
+        });
+        assert_eq!(*moved, want);
+    }
+    assert_eq!(on.get(GREEN), Some(&points(&CORNERS)));
+    // Turned off, they come back within f32's rounding.
+    values.set(RED, points(red));
+    values.set(CHANNELS_MIDDLE_GREY, ControlValue::Bool(false));
+    let Some(ControlValue::Points(back)) = Curves
+        .follow(CHANNELS_MIDDLE_GREY, &values, &image)
+        .get(RED)
+        .cloned()
+    else {
+        panic!("red moves back");
+    };
+    for (back, point) in back.iter().zip(&MEDIUM) {
+        assert!((back[0] - point[0]).abs() < 1e-5 && (back[1] - point[1]).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn a_point_the_new_scale_brings_closer_than_the_gap_goes() {
+    // darktable's contrast compression, made linear: its point at 0.003862 falls within
+    // the gap of black, so it goes, and the curve stays one the control takes.
+    let image = crate::testing::image();
+    let mut values = DEFINITION.defaults();
+    values.set(LUMA, points(&COMPRESSION));
+    values.set(LUMA_MIDDLE_GREY, ControlValue::Bool(false));
+    let off = Curves.follow(LUMA_MIDDLE_GREY, &values, &image);
+    let Some(ControlValue::Points(moved)) = off.get(LUMA) else {
+        panic!("luma moves");
+    };
+    assert_eq!(moved.len(), COMPRESSION.len() - 1);
+    assert!(points_hold(moved), "{moved:?}");
+    assert_eq!(
+        apart(&[[0.0, 0.0], [0.001, 0.5], [0.999, 0.6], [1.0, 1.0]]),
+        [[0.0, 0.0], [1.0, 1.0]]
+    );
+}
+
+#[test]
+fn a_curve_draws_through_its_points_by_its_tab_s_shape() {
+    let mut values = DEFINITION.defaults();
+    let straight_one = [[0.0, 0.0], [0.3, 0.3], [1.0, 1.0]];
+    values.set(RGB, points(&straight_one));
+    let identity = Curves.curve(RGB, &values).unwrap();
+    assert_eq!(identity(0.123), 0.123);
+    for shape in 0..3 {
+        values.set(BLUE, points(&MEDIUM));
+        values.set(BLUE_SHAPE, ControlValue::Choice(shape));
+        let drawn = Curves.curve(BLUE, &values).unwrap();
+        for [x, y] in MEDIUM {
+            assert!((drawn(x) - y).abs() < 1e-6, "{shape}: {x}");
+        }
+    }
+    assert!(Curves.curve(LUMA_SHAPE, &values).is_none());
+}
+
+/// darktable's rgb curve instance at `setup`: `curve_autoscale` and `preserve_colors`,
+/// each curve through `curves` with its `curve_type`, and `compensate_middle_grey`, every
+/// other node at darktable's stored zero.
+fn stored(
+    (autoscale, preserve): (u32, u32),
+    curves: [(&[[f32; 2]], u32); 3],
+    compensate: bool,
+) -> ParamValues {
+    let mut stored = ParamValues::new();
+    for (c, (nodes, kind)) in curves.into_iter().enumerate() {
+        for (k, [x_param, y_param]) in NODES[c].iter().enumerate() {
+            let [x, y] = nodes.get(k).copied().unwrap_or([0.0, 0.0]);
+            stored.set(x_param, Value::Float(x));
+            stored.set(y_param, Value::Float(y));
+        }
+        stored.set(COUNTS[c], Value::Int(nodes.len() as i64));
+        stored.set(TYPES[c], Value::Choice(kind));
+    }
+    stored.set("curve_autoscale", Value::Choice(autoscale));
+    stored.set("compensate_middle_grey", Value::Bool(compensate));
+    stored.set("preserve_colors", Value::Choice(preserve));
+    stored
+}
+
+/// Every value darktable can store in each of Curves' setups comes back from `unbind`
+/// then `bind` (decision 51), but what the setup never reads: a linked instance's green
+/// and blue curves, an independent one's preserve colours, the nodes past a count.
+#[test]
+fn darktable_s_values_round_trip_through_each_tab() {
+    let image = crate::testing::image();
+    let reads = |_: &str, param: &str, stored: &ParamValues| read_by_setup(param, stored);
+    let mut problems = Vec::new();
+    let unread: [(&[[f32; 2]], u32); 2] = [(&MEDIUM, 0), (&COMPRESSION, 1)];
+    for kind in 0..3 {
+        for compensate in [false, true] {
+            for (curve, other) in [(&MEDIUM[..], &COMPRESSION[..]), (&COMPRESSION, &MEDIUM)] {
+                let curves = [(curve, kind), unread[0], unread[1]];
+                for setup in (1..=6).map(|norm| (LINKED, norm)) {
+                    let mut params = Params::new();
+                    params.set(RGB_CURVE, 0, stored(setup, curves, compensate));
+                    problems.extend(check::round_trip(
+                        &Curves, OPERATIONS, &params, &image, &reads,
+                    ));
+                }
+                // RGB's, bent so its instance runs, beside Luma's.
+                let mut params = Params::new();
+                params.set(RGB_CURVE, 0, stored((LINKED, 1), curves, false));
+                params.set(RGB_CURVE, 1, stored((LINKED, NONE), curves, compensate));
+                problems.extend(check::round_trip(
+                    &Curves, OPERATIONS, &params, &image, &reads,
+                ));
+                // Red, Green and Blue's, each curve its own, preserve colours unread.
+                let channels = [(curve, kind), (other, 2 - kind), (&MEDIUM[..], 1)];
+                let mut params = Params::new();
+                params.set(RGB_CURVE, 2, stored((INDEPENDENT, 4), channels, compensate));
+                problems.extend(check::round_trip(
+                    &Curves, OPERATIONS, &params, &image, &reads,
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+#[test]
+fn a_straight_channel_instance_at_darktable_s_defaults_does_not_come_back() {
+    // Curves does not run RGB's or the channels' instance at its defaults (decision 140),
+    // so darktable's instance at its defaults imports as its tab at the defaults and is
+    // not bound again: the round trip's departure, in pixels with a negative channel.
+    let image = crate::testing::image();
+    let reads = |_: &str, param: &str, stored: &ParamValues| read_by_setup(param, stored);
+    let corners: [(&[[f32; 2]], u32); 3] = [(&CORNERS, 2), (&CORNERS, 2), (&CORNERS, 2)];
+    let mut params = Params::new();
+    params.set(RGB_CURVE, 2, stored((INDEPENDENT, 1), corners, false));
+    let controls = Curves.unbind(&params).unwrap();
+    let defaults = DEFINITION.defaults();
+    assert!(
+        controls
+            .iter()
+            .all(|(id, value)| defaults.get(id) == Some(value))
+    );
+    let problems = check::round_trip(&Curves, OPERATIONS, &params, &image, &reads);
+    assert!(
+        problems.iter().all(|p| p.contains("curve_autoscale")),
+        "{problems:#?}"
+    );
+}
+
+#[test]
+fn darktable_s_setup_names_curves_instance() {
+    let curves: [(&[[f32; 2]], u32); 3] = [(&MEDIUM, 2), (&CORNERS, 2), (&CORNERS, 2)];
+    for (setup, instance) in [
+        ((LINKED, 1), 0),
+        ((LINKED, 6), 0),
+        ((LINKED, NONE), 1),
+        ((INDEPENDENT, 1), 2),
+        ((INDEPENDENT, NONE), 2),
+    ] {
+        let stored = stored(setup, curves, false);
+        assert_eq!(
+            Curves.instance_of(RGB_CURVE, &stored),
+            instance,
+            "{setup:?}"
+        );
+    }
+}
+
+#[test]
+fn nodes_no_curve_holds_are_unbound() {
+    let close = [[0.0, 0.0], [0.5, 0.5], [0.501, 0.6], [1.0, 1.0]];
+    let curves: [(&[[f32; 2]], u32); 3] = [(&close, 2), (&CORNERS, 2), (&CORNERS, 2)];
+    let mut params = Params::new();
+    params.set(RGB_CURVE, 0, stored((LINKED, 1), curves, false));
+    assert_eq!(
+        Curves.unbind(&params),
+        Err(Unbound::Value {
+            control: LUMA,
+            param: COUNTS[0],
+        })
+    );
+}

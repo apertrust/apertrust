@@ -268,7 +268,7 @@ fn a_disabled_graph_ignores_the_pointer_and_the_wheel() {
 }
 
 /// A node is drawn in the accent only while a drag moves it, not once the drag ends and it
-/// stays the chosen node with the graph focused, where the tone curve keeps its chosen
+/// stays the chosen node with the graph focused, where a curve keeps its chosen
 /// point lit (`docs/gui.md`, A graph's point).
 #[test]
 fn a_node_is_the_accent_only_while_dragged() {

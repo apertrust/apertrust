@@ -30,13 +30,13 @@ use apertrust_plugin::ImageContext;
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_calibration::ColourCalibration;
+use apertrust_tools::processing::curves::Curves;
 use apertrust_tools::processing::demosaic::Demosaic;
 use apertrust_tools::processing::exposure::Exposure;
 use apertrust_tools::processing::highlight_reconstruction::HighlightReconstruction;
 use apertrust_tools::processing::input_colour_profile::InputColourProfile;
 use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
 use apertrust_tools::processing::primaries::Primaries;
-use apertrust_tools::processing::tone_curve::ToneCurve;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
@@ -1787,35 +1787,28 @@ fn a_control_under_another_label_in_each_mode_shows_each_mode_s_words() {
 }
 
 #[test]
-fn the_tabs_to_come_are_disabled_and_advanced_holds_preserve_colours() {
-    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+fn curves_draws_a_curve_on_each_of_its_five_tabs_and_no_row_for_preserve_colours() {
+    let mut harness = panel(&Curves, untouched(&Curves));
     harness.run();
-    for name in ["RGB", "Red", "Green", "Blue"] {
-        let tab = harness.get_by_role_and_label(Role::Tab, name);
-        assert!(tab.accesskit_node().is_disabled(), "{name}");
-        tab.click();
+    harness.get_by_role_and_label(Role::ListBox, "Curves, Luma");
+    for (tab, name) in ["RGB", "Red", "Green", "Blue"].into_iter().enumerate() {
+        let node = harness.get_by_role_and_label(Role::Tab, name);
+        assert!(!node.accesskit_node().is_disabled(), "{name}");
+        node.click();
         harness.run();
+        assert_eq!(
+            harness.state().changes.last(),
+            Some(&Change::Tab {
+                tool: "curves",
+                tab: tab + 1
+            })
+        );
+        harness.run();
+        harness.get_by_role_and_label(Role::ListBox, &format!("Curves, {name}"));
     }
-    assert!(harness.state().changes.is_empty());
-    harness.get_by_role_and_label(Role::Tab, "Advanced").click();
-    harness.run();
-    assert_eq!(
-        harness.state().changes,
-        [Change::Tab {
-            tool: "tone_curve",
-            tab: 5
-        }]
-    );
-    harness.run();
-    let preserve =
-        harness.get_by_role_and_label(Role::ComboBox, "Preserve colours in the Luma curve");
-    assert_eq!(
-        preserve.accesskit_node().value().as_deref(),
-        Some("Luminance")
-    );
     assert!(
         harness
-            .query_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+            .query_by_role_and_label(Role::ComboBox, "Preserve colours in the Luma curve")
             .is_none()
     );
 }

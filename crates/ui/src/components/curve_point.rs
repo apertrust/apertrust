@@ -22,7 +22,7 @@
 //! state and never decides the look itself ([`CurvePoint::paint`]): a dot in the slider
 //! handle's colour with its outline at rest, a point larger under the pointer and while
 //! dragged, in the accent while lit, and the focus ring round a chosen point while the
-//! widget has the focus and focus rings show. The tone curve lights its chosen point; an
+//! widget has the focus and focus rings show. A curve lights its chosen point; an
 //! equalizer lights a node only while a drag moves it. Its size is the theme's
 //! (`sizes.curve_point`), larger in Touch mode ([`CurvePoint::size`]). It holds no hit
 //! area: each widget keeps its own.
@@ -43,7 +43,7 @@ pub struct CurvePoint {
     /// The widget's selected point, while it has the focus or is dragged: the focus ring
     /// round it while the widget has the focus.
     pub chosen: bool,
-    /// Drawn in the accent: the tone curve's chosen point, an equalizer's node only while
+    /// Drawn in the accent: a curve's chosen point, an equalizer's node only while
     /// a drag moves it.
     pub lit: bool,
     /// The widget has the focus, so a chosen point shows the focus ring.

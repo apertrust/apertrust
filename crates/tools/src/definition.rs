@@ -51,7 +51,8 @@ mod widget;
 
 pub(crate) use consistent::{Placed, hidden_setting, is_id, shows_setting};
 pub use control::{
-    Control, ControlKind, Curve, MAX_POINTS, MIN_GAP, Range, Slider, Unit, slider_step,
+    Control, ControlKind, Curve, MAX_POINTS, MIN_GAP, MIN_POINTS, Range, Slider, Unit, points_hold,
+    slider_step,
 };
 pub use cursor::{CursorDef, CursorGroup, CursorGroupDef, Gesture, Surface, ToolCursor};
 pub use error::{ControlError, DefinitionError};

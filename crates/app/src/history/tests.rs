@@ -2243,12 +2243,12 @@ fn a_line_says_what_changed_and_which_way() {
     };
     assert_eq!(said("exposure", vec![choice]), shown("Mode"));
     let curve = ControlChange {
-        control: "luma_points",
-        before: ControlValue::Points(Vec::new()),
-        after: ControlValue::Points(vec![[0.5, 0.6]]),
+        control: "luma",
+        before: ControlValue::Points(vec![[0.0, 0.0], [1.0, 1.0]]),
+        after: ControlValue::Points(vec![[0.0, 0.0], [0.5, 0.6], [1.0, 1.0]]),
         mark: [None, Some(Mark::Kept)],
     };
-    let curved = said("tone_curve", vec![curve]).expect("its label");
+    let curved = said("curves", vec![curve]).expect("its label");
     assert!(!curved.contains(['↑', '↓']), "{curved}");
     // Several: how many, in each language.
     let two = vec![

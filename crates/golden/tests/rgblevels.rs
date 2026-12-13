@@ -169,7 +169,7 @@ fn the_default_levels_change_only_the_darkest_and_out_of_gamut_pixels() {
     // independent and linked without a norm, a channel at or below 0 becomes 0, and with
     // a norm, a pixel whose norm is at or below 0 becomes black, both as in darktable.
     // The operation at its defaults is therefore no no-op on out-of-gamut pixels and the
-    // darkest ones; the Tone curve's binding owns that invariant
+    // darkest ones; its tool's binding will own that invariant
     // (`docs/ports/rgblevels.md`, Tool binding notes).
     let luminance = WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1];
     let entry = |v: f32| table_step(v).map_or(v, |step| step / 65536.0);

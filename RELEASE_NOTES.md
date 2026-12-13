@@ -24,7 +24,7 @@ Apertrust 0.1.0 is the first release of Apertrust, a free, non-destructive raw p
 - AgX, the tone mapper a new photo starts with.
 - Tone equalizer, to brighten or darken tones by zones while keeping local contrast, on two tabs: Tones and Zones. (#1480, #1482, #1484)
 - Haze removal.
-- Tone curve, a luminance curve with Preserve colours. (#1312)
+- Curves: Luma, RGB, Red, Green and Blue curves on five tabs, all applied at once. (#1312, #1535)
 - Colour balance, on three tabs: Master, Colour grading, with groups for the whole photo, shadows, mid-tones and highlights, and Zones. Its colour wheels come in a later version. (#1492)
 - Colour equalizer, with its Hue, Saturation and Brightness tabs. (#537, #745)
 - RGB primaries.

@@ -104,10 +104,7 @@ fn everything() -> Settings {
         },
         workspace: "portraits".to_owned(),
         edit: ViewState {
-            sections: BTreeMap::from([
-                ("exposure".to_owned(), false),
-                ("tone_curve".to_owned(), true),
-            ]),
+            sections: BTreeMap::from([("exposure".to_owned(), false), ("curves".to_owned(), true)]),
             groups: BTreeMap::from([(
                 "exposure".to_owned(),
                 BTreeMap::from([
@@ -518,8 +515,8 @@ area_exposure_mapping = true
 deflicker = false
 
 [edit.sections]
+curves = true
 exposure = false
-tone_curve = true
 
 [edit.show_as_sliders]
 tone_equalizer = false

@@ -64,11 +64,12 @@ pub(super) fn equalizer_curve(
     }))
 }
 
-/// A curve of points: the points from the mirror between the curve's ends, (0, 0) and
-/// (1, 1), drawn through the curve the tool says it renders (`ProcessingTool::curve`),
-/// straight lines if it says none. Moving, adding and removing a point set the whole list,
-/// which holds the points between the ends; the ends stay where they are, so moving one
-/// sends nothing. Resetting the curve resets its control.
+/// A curve of points: the points from the mirror, its ends among them, which start at the
+/// corners and move like the rest (decision 31), drawn through the curve the tool says it
+/// renders (`ProcessingTool::curve`), straight lines if it says none. Moving, adding and
+/// removing a point set the whole list; a double-click or Delete on an end puts it back at
+/// its corner, never removing it, so a curve keeps two. Resetting the curve resets its
+/// control.
 pub(super) fn curve_row(
     ui: &mut egui::Ui,
     words: &Translator,
@@ -85,17 +86,12 @@ pub(super) fn curve_row(
         return;
     };
     let full = words.text(&messages::full(definition.tool.id, id));
-    // The widget's points are the ends with the control's between them: its point i is
-    // the control's i − 1.
-    let pairs: Vec<(f32, f32)> = std::iter::once((0.0, 0.0))
-        .chain(points.iter().map(|&[x, y]| (x, y)))
-        .chain(std::iter::once((1.0, 1.0)))
-        .collect();
-    let between = |index: usize| (1..=points.len()).contains(&index).then(|| index - 1);
+    let pairs: Vec<(f32, f32)> = points.iter().map(|&[x, y]| (x, y)).collect();
     let values = pending::values(state);
     let drawn = tool.curve(id, &values);
     let mut curve = Curve::new(&full, &pairs)
-        .max_points(MAX_POINTS + 2)
+        .corners()
+        .max_points(MAX_POINTS)
         .enabled(shown.available);
     if let Some(drawn) = &drawn {
         curve = curve.function(drawn.as_ref());
@@ -104,22 +100,16 @@ pub(super) fn curve_row(
     let mut points = points.clone();
     // The handles come with the controls they set; this curve draws none.
     let done = match curve.show(ui) {
-        Some(CurveAction::Move { index, x, y, done }) => {
-            let Some(i) = between(index) else {
-                return;
-            };
-            points[i] = [x, y];
+        Some(CurveAction::Move { index, x, y, done }) if index < points.len() => {
+            points[index] = [x, y];
             done
         }
         Some(CurveAction::Add { x, y }) => {
             points.insert(points.partition_point(|p| p[0] < x), [x, y]);
             true
         }
-        Some(CurveAction::Remove(index)) => {
-            let Some(i) = between(index) else {
-                return;
-            };
-            points.remove(i);
+        Some(CurveAction::Remove(index)) if index < points.len() => {
+            points.remove(index);
             true
         }
         Some(CurveAction::Reset) => {

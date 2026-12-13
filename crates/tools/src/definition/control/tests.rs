@@ -94,17 +94,16 @@ fn values_out_of_range_or_of_another_kind_are_refused() {
     ));
     assert!(control("mode").check(&ControlValue::Choice(2)).is_err());
     let curve = control("curve");
-    let full: Vec<[f32; 2]> = (1..=MAX_POINTS).map(|k| [k as f32 * 0.05, 0.5]).collect();
+    let full: Vec<[f32; 2]> = (0..MAX_POINTS).map(|k| [k as f32 * 0.05, 0.5]).collect();
     let mut over = full.clone();
     over.push([0.97, 0.5]);
-    // The ends are the curve's: a point at either, or closer to one than the gap.
+    // Its ends are points like the rest, so a curve holds two at least.
     for points in [
-        vec![[0.0, 0.0]],
-        vec![[1.0, 1.0]],
-        vec![[0.002, 0.5]],
-        vec![[0.998, 0.5]],
+        Vec::new(),
+        vec![[0.5, 0.5]],
+        vec![[0.0, 0.0], [0.002, 0.5]],
         vec![[0.5, 0.0], [0.4, 1.0]],
-        vec![[0.5, 1.5]],
+        vec![[0.0, 0.0], [0.5, 1.5]],
         vec![[0.5, 0.5], [0.502, 0.5]],
         over,
     ] {
@@ -113,7 +112,12 @@ fn values_out_of_range_or_of_another_kind_are_refused() {
             "{points:?}"
         );
     }
-    for points in [Vec::new(), vec![[0.0025, 0.0]], vec![[0.5, 0.5]], full] {
+    for points in [
+        vec![[0.0, 0.0], [1.0, 1.0]],
+        vec![[0.0, 0.0], [0.0025, 0.0]],
+        vec![[0.4, 0.5], [0.6, 0.5]],
+        full,
+    ] {
         assert!(
             curve.check(&ControlValue::Points(points.clone())).is_ok(),
             "{points:?}"
@@ -132,7 +136,7 @@ fn text_reads_back_exactly() {
             "curve",
             ControlValue::Points(vec![[0.25, 0.2], [0.75, 0.8]]),
         ),
-        ("curve", ControlValue::Points(Vec::new())),
+        ("curve", ControlValue::Points(vec![[0.0, 0.1], [1.0, 0.9]])),
     ] {
         let control = control(id);
         let text = control.text(&value);
@@ -160,10 +164,16 @@ fn a_saved_value_out_of_range_is_clamped() {
         control("curve").clamp(ControlValue::Points(vec![[0.25, -0.1], [0.75, 1.2]])),
         Ok(ControlValue::Points(vec![[0.25, 0.0], [0.75, 1.0]]))
     );
-    // A point brought onto an end is still refused.
+    // A point brought within the gap of the one before it is still refused, as is one
+    // point alone.
     assert!(
         control("curve")
-            .clamp(ControlValue::Points(vec![[-0.1, 0.0]]))
+            .clamp(ControlValue::Points(vec![[-0.1, 0.0], [0.0, 0.5]]))
+            .is_err()
+    );
+    assert!(
+        control("curve")
+            .clamp(ControlValue::Points(vec![[0.5, 0.5]]))
             .is_err()
     );
     assert!(control("mode").clamp(ControlValue::Choice(5)).is_err());

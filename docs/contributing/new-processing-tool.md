@@ -441,7 +441,7 @@ Every row is a variant of `Row` in `crates/tools/src/definition/row.rs`:
 | `When { control, is, rows }` | Rows shown only while a choice or toggle holds one of `is`'s values | Demosaic's rows per method |
 | `WhenTab { tab, rows }` | Rows shown only while a tab of the strip is chosen, among the rows outside the notebook | The Colour equalizer's Curve smoothing, on its Hue tab |
 | `WhenSetting { .. }` | Rows shown while a tool setting holds an option | Exposure's Lightness and Reference, under Picker target |
-| `Custom { widget, controls }` | A painted widget from the closed `Widget` list | Curves' `Curve` (planned), the tone equalizer's `Equalizer` |
+| `Custom { widget, controls }` | A painted widget from the closed `Widget` list | Curves' `Curve`, the tone equalizer's `Equalizer` |
 | `Preset { preset, style }` | A preset row: one choice whose options write several controls | White balance's Light |
 | `Setting(SettingRow)` | One of darktable's own settings for the tool, kept in the app's settings, never the edit | Colour calibration's checker, the tone equalizer's mask display |
 | `Line { start, readout, end }` | darktable's packed line: a start (none, a label, or a control) and end items (`End::Picker`, `End::Action`), drawn in three shapes for now: a label or a readout with picker buttons at its end; a control's reset label with icon action buttons that write it; one text action alone, drawn disabled until it runs (decision 107) | AgX's Fit to photo and buttons, Orientation's rotate and flip, the tests' `testing::Sample` |

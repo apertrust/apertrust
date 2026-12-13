@@ -19,7 +19,7 @@
 use apertrust_base::wire::Id;
 use serde::{Deserialize, Serialize};
 
-use super::{MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, Place, Widget};
+use super::{MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, Place, Widget};
 
 /// A value a control cannot take.
 #[derive(Debug, Clone, PartialEq, thiserror::Error, Serialize, Deserialize)]
@@ -47,7 +47,7 @@ pub enum ControlError {
         option: String,
     },
     #[error(
-        "{control} takes up to {MAX_POINTS} points between its ends, left to right, {MIN_GAP} apart"
+        "{control} takes {MIN_POINTS} to {MAX_POINTS} points, its ends among them, left to right, {MIN_GAP} apart"
     )]
     Points {
         #[serde(deserialize_with = "apertrust_base::wire::id")]
@@ -96,7 +96,7 @@ pub enum DefinitionError {
     #[error("{0}: an option marked unported is none of its options, or is its default")]
     Unported(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
-        "{0}: its default points are not up to {MAX_POINTS} between its ends, left to right, {MIN_GAP} apart"
+        "{0}: its default points are not {MIN_POINTS} to {MAX_POINTS}, left to right, {MIN_GAP} apart"
     )]
     Points(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("{0}: only a number has a unit")]

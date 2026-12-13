@@ -192,12 +192,22 @@ tool-colour_equalizer-control-follow_colour_areas-label = Follow color areas
 tool-colour_equalizer-control-follow_colour_areas-full = Follow color areas
 tool-colour_equalizer-picker-white_point-promise = Pick color from the photo
 
-## Tone curve
+## Curves
 
-tool-tone_curve-control-luma_points-promise = Moves each tone to the height you draw it at. Keeps colors. A straight line = untouched.
-tool-tone_curve-control-preserve_colour-label = Preserve colors
-tool-tone_curve-control-preserve_colour-full = Preserve colors in the Luma curve
-tool-tone_curve-control-preserve_colour-promise = What the Luma curve acts on in each pixel, scaling its three channels alike so its color stays.
+tool-curves-description = Reshapes the photo’s tones and colors with curves, brightening or darkening any range of them. Reach for it to fine-tune contrast or tint a range of tones.
+tool-curves-control-luma-promise = Moves each tone to the height you draw it at. Keeps colors. A straight line = untouched.
+tool-curves-control-luma_middle_grey_in_centre-label = Middle gray in the center
+tool-curves-control-luma_middle_grey_in_centre-full = Luma middle gray in the center
+tool-curves-control-luma_middle_grey_in_centre-promise = Scales the curve so middle gray sits at its center; the photo stays as it is (darktable: compensate middle gray).
+tool-curves-control-rgb_middle_grey_in_centre-label = Middle gray in the center
+tool-curves-control-rgb_middle_grey_in_centre-full = RGB middle gray in the center
+tool-curves-control-rgb_middle_grey_in_centre-promise = Scales the curve so middle gray sits at its center; the photo stays as it is (darktable: compensate middle gray).
+tool-curves-control-channels_middle_grey_in_centre-label = Middle gray in the center
+tool-curves-control-channels_middle_grey_in_centre-full = Channels’ middle gray in the center
+tool-curves-control-channels_middle_grey_in_centre-promise = Scales the red, green and blue curves so middle gray sits at their center; the photo stays as it is (darktable: compensate middle gray).
+tool-curves-control-preserve_colours-label = Preserve colors
+tool-curves-control-preserve_colours-full = Preserve colors in the Luma curve
+tool-curves-control-preserve_colours-promise = What the Luma curve acts on in each pixel, scaling its three channels alike so its color stays.
 
 ## Grain
 

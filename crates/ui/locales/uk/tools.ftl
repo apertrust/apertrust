@@ -1345,30 +1345,81 @@ tool-colour_balance-cursor-mid_tones_hue-how = Клацніть область �
 tool-colour_balance-cursor-highlights_hue = Піпетка: Відтінок світлих тонів
 tool-colour_balance-cursor-highlights_hue-how = Клацніть область або обведіть її перетягуванням
 
-## Тонова крива (docs/tools/tone-curve.md)
+## Криві (docs/tools/curves.md)
 
-tool-tone_curve-title = Тонова крива
-    .search = Крива RGB
-tool-tone_curve-description = Змінює тони знімка кривою, освітлюючи чи затемнюючи будь-який їх діапазон. Скористайтеся нею, щоб точно налаштувати контраст.
-tool-tone_curve-enable = Увімкнути або вимкнути: { tool-tone_curve-title }
-tool-tone_curve-tab-luma = Яскравість
-tool-tone_curve-tab-rgb = RGB
-tool-tone_curve-tab-red = Червоний
-tool-tone_curve-tab-green = Зелений
-tool-tone_curve-tab-blue = Синій
-tool-tone_curve-tab-advanced = Додатково
-tool-tone_curve-control-luma_points-label = Яскравість
-tool-tone_curve-control-luma_points-full = Тонова крива, яскравість
-tool-tone_curve-control-luma_points-promise = Переносить кожен тон на висоту, на якій ви його намалювали. Зберігає кольори. Пряма лінія = без змін.
-tool-tone_curve-control-preserve_colour-label = Збереження кольорів
-tool-tone_curve-control-preserve_colour-full = Збереження кольорів у кривій яскравості
-tool-tone_curve-control-preserve_colour-promise = Те, на що діє крива яскравості в кожному пікселі, змінюючи три його канали однаково, щоб колір лишався.
-tool-tone_curve-control-preserve_colour-option-luminance = Світність
-tool-tone_curve-control-preserve_colour-option-max_rgb = Максимум RGB
-tool-tone_curve-control-preserve_colour-option-average_rgb = Середнє RGB
-tool-tone_curve-control-preserve_colour-option-sum_rgb = Сума RGB
-tool-tone_curve-control-preserve_colour-option-norm_rgb = Норма RGB
-tool-tone_curve-control-preserve_colour-option-basic_power = Базовий степеневий
+tool-curves-title = Криві
+    .search = rgb curve|крива rgb|тонова крива|крива|контраст
+tool-curves-description = Змінює тони й кольори знімка кривими, освітлюючи чи затемнюючи будь-який їх діапазон. Скористайтеся ними, щоб точно налаштувати контраст або тонувати діапазон тонів.
+tool-curves-enable = Увімкнути або вимкнути: { tool-curves-title }
+tool-curves-tab-luma = Яскравість
+tool-curves-tab-rgb = RGB
+tool-curves-tab-red = Червоний
+tool-curves-tab-green = Зелений
+tool-curves-tab-blue = Синій
+tool-curves-collapsible-options = Опції
+tool-curves-control-luma-label = Яскравість
+tool-curves-control-luma-full = Криві, яскравість
+tool-curves-control-luma-promise = Переносить кожен тон на висоту, на якій ви його намалювали. Зберігає кольори. Пряма лінія = без змін.
+tool-curves-control-rgb-label = RGB
+tool-curves-control-rgb-full = Криві, RGB
+tool-curves-control-rgb-promise = Переносить червоний, зелений і синій кожного пікселя однаково на висоту, на якій ви їх намалювали. Пряма лінія = без змін.
+tool-curves-control-red-label = Червоний
+tool-curves-control-red-full = Криві, червоний
+tool-curves-control-red-promise = Переносить червоний кожного пікселя на висоту, на якій ви його намалювали. Пряма лінія = без змін.
+tool-curves-control-green-label = Зелений
+tool-curves-control-green-full = Криві, зелений
+tool-curves-control-green-promise = Переносить зелений кожного пікселя на висоту, на якій ви його намалювали. Пряма лінія = без змін.
+tool-curves-control-blue-label = Синій
+tool-curves-control-blue-full = Криві, синій
+tool-curves-control-blue-promise = Переносить синій кожного пікселя на висоту, на якій ви його намалювали. Пряма лінія = без змін.
+tool-curves-control-luma_curve_shape-label = Форма кривої
+tool-curves-control-luma_curve_shape-full = Форма кривої яскравості
+tool-curves-control-luma_curve_shape-promise = Як крива вигинається між своїми точками (darktable: метод інтерполяції).
+tool-curves-control-luma_curve_shape-option-smooth = Плавна
+tool-curves-control-luma_curve_shape-option-balanced = Збалансована
+tool-curves-control-luma_curve_shape-option-no_overshoot = Без виходу за межі
+tool-curves-control-rgb_curve_shape-label = Форма кривої
+tool-curves-control-rgb_curve_shape-full = Форма кривої RGB
+tool-curves-control-rgb_curve_shape-promise = Як крива вигинається між своїми точками (darktable: метод інтерполяції).
+tool-curves-control-rgb_curve_shape-option-smooth = Плавна
+tool-curves-control-rgb_curve_shape-option-balanced = Збалансована
+tool-curves-control-rgb_curve_shape-option-no_overshoot = Без виходу за межі
+tool-curves-control-red_curve_shape-label = Форма кривої
+tool-curves-control-red_curve_shape-full = Форма червоної кривої
+tool-curves-control-red_curve_shape-promise = Як крива вигинається між своїми точками (darktable: метод інтерполяції).
+tool-curves-control-red_curve_shape-option-smooth = Плавна
+tool-curves-control-red_curve_shape-option-balanced = Збалансована
+tool-curves-control-red_curve_shape-option-no_overshoot = Без виходу за межі
+tool-curves-control-green_curve_shape-label = Форма кривої
+tool-curves-control-green_curve_shape-full = Форма зеленої кривої
+tool-curves-control-green_curve_shape-promise = Як крива вигинається між своїми точками (darktable: метод інтерполяції).
+tool-curves-control-green_curve_shape-option-smooth = Плавна
+tool-curves-control-green_curve_shape-option-balanced = Збалансована
+tool-curves-control-green_curve_shape-option-no_overshoot = Без виходу за межі
+tool-curves-control-blue_curve_shape-label = Форма кривої
+tool-curves-control-blue_curve_shape-full = Форма синьої кривої
+tool-curves-control-blue_curve_shape-promise = Як крива вигинається між своїми точками (darktable: метод інтерполяції).
+tool-curves-control-blue_curve_shape-option-smooth = Плавна
+tool-curves-control-blue_curve_shape-option-balanced = Збалансована
+tool-curves-control-blue_curve_shape-option-no_overshoot = Без виходу за межі
+tool-curves-control-luma_middle_grey_in_centre-label = Середній сірий у центрі
+tool-curves-control-luma_middle_grey_in_centre-full = Середній сірий у центрі кривої яскравості
+tool-curves-control-luma_middle_grey_in_centre-promise = Масштабує криву так, щоб середній сірий був у її центрі; знімок лишається таким самим (darktable: компенсувати середній сірий).
+tool-curves-control-rgb_middle_grey_in_centre-label = Середній сірий у центрі
+tool-curves-control-rgb_middle_grey_in_centre-full = Середній сірий у центрі кривої RGB
+tool-curves-control-rgb_middle_grey_in_centre-promise = Масштабує криву так, щоб середній сірий був у її центрі; знімок лишається таким самим (darktable: компенсувати середній сірий).
+tool-curves-control-channels_middle_grey_in_centre-label = Середній сірий у центрі
+tool-curves-control-channels_middle_grey_in_centre-full = Середній сірий у центрі кривих каналів
+tool-curves-control-channels_middle_grey_in_centre-promise = Масштабує червону, зелену й синю криві так, щоб середній сірий був у їхньому центрі; знімок лишається таким самим (darktable: компенсувати середній сірий).
+tool-curves-control-preserve_colours-label = Збереження кольорів
+tool-curves-control-preserve_colours-full = Збереження кольорів у кривій яскравості
+tool-curves-control-preserve_colours-promise = Те, на що діє крива яскравості в кожному пікселі, змінюючи три його канали однаково, щоб колір лишався.
+tool-curves-control-preserve_colours-option-luminance = Світність
+tool-curves-control-preserve_colours-option-max_rgb = Максимум RGB
+tool-curves-control-preserve_colours-option-average_rgb = Середнє RGB
+tool-curves-control-preserve_colours-option-sum_rgb = Сума RGB
+tool-curves-control-preserve_colours-option-norm_rgb = Норма RGB
+tool-curves-control-preserve_colours-option-basic_power = Базовий степеневий
 
 ## Видалення серпанку (docs/tools/haze-removal.md): терміни з українського перекладу
 ## darktable.

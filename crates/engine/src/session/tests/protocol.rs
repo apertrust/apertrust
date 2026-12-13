@@ -779,7 +779,7 @@ fn every_event() -> Vec<Event> {
                     ControlState {
                         control: "curve",
                         value: ControlValue::Points(vec![[0.0, 0.0], [0.5, 0.625], [1.0, 1.0]]),
-                        default: ControlValue::Points(Vec::new()),
+                        default: ControlValue::Points(vec![[0.0, 0.0], [1.0, 1.0]]),
                         mark: None,
                         available: true,
                         options: Vec::new(),

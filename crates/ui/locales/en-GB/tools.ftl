@@ -1415,31 +1415,84 @@ tool-colour_balance-cursor-mid_tones_hue-how = Click an area, or drag one
 tool-colour_balance-cursor-highlights_hue = Highlights hue picker
 tool-colour_balance-cursor-highlights_hue-how = Click an area, or drag one
 
-## Tone curve (docs/tools/tone-curve.md)
+## Curves (docs/tools/curves.md): darktable's rgb curve on five tabs applied at once,
+## its labels and tooltips in British English. A full name says which tab a short label
+## is on.
 
-tool-tone_curve-title = Tone curve
-    .search = rgb curve
-tool-tone_curve-description = Reshapes the photo’s tones with a curve, brightening or darkening any range of them. Reach for it to fine-tune contrast.
-tool-tone_curve-enable = Turn { tool-tone_curve-title } on or off
-tool-tone_curve-tab-luma = Luma
-tool-tone_curve-tab-rgb = RGB
-tool-tone_curve-tab-red = Red
-tool-tone_curve-tab-green = Green
-tool-tone_curve-tab-blue = Blue
-tool-tone_curve-tab-advanced = Advanced
-tool-tone_curve-control-luma_points-label = Luma
-# The curve's name for screen readers.
-tool-tone_curve-control-luma_points-full = Tone curve, Luma
-tool-tone_curve-control-luma_points-promise = Moves each tone to the height you draw it at. Keeps colours. A straight line = untouched.
-tool-tone_curve-control-preserve_colour-label = Preserve colours
-tool-tone_curve-control-preserve_colour-full = Preserve colours in the Luma curve
-tool-tone_curve-control-preserve_colour-promise = What the Luma curve acts on in each pixel, scaling its three channels alike so its colour stays.
-tool-tone_curve-control-preserve_colour-option-luminance = Luminance
-tool-tone_curve-control-preserve_colour-option-max_rgb = Max RGB
-tool-tone_curve-control-preserve_colour-option-average_rgb = Average RGB
-tool-tone_curve-control-preserve_colour-option-sum_rgb = Sum RGB
-tool-tone_curve-control-preserve_colour-option-norm_rgb = Norm RGB
-tool-tone_curve-control-preserve_colour-option-basic_power = Basic power
+tool-curves-title = Curves
+    .search = rgb curve|tone curve|curve|contrast
+tool-curves-description = Reshapes the photo’s tones and colours with curves, brightening or darkening any range of them. Reach for it to fine-tune contrast or tint a range of tones.
+tool-curves-enable = Turn { tool-curves-title } on or off
+tool-curves-tab-luma = Luma
+tool-curves-tab-rgb = RGB
+tool-curves-tab-red = Red
+tool-curves-tab-green = Green
+tool-curves-tab-blue = Blue
+tool-curves-collapsible-options = Options
+tool-curves-control-luma-label = Luma
+# A curve's name for screen readers.
+tool-curves-control-luma-full = Curves, Luma
+tool-curves-control-luma-promise = Moves each tone to the height you draw it at. Keeps colours. A straight line = untouched.
+tool-curves-control-rgb-label = RGB
+tool-curves-control-rgb-full = Curves, RGB
+tool-curves-control-rgb-promise = Moves the red, green and blue of each pixel alike to the height you draw them at. A straight line = untouched.
+tool-curves-control-red-label = Red
+tool-curves-control-red-full = Curves, Red
+tool-curves-control-red-promise = Moves each pixel’s red to the height you draw it at. A straight line = untouched.
+tool-curves-control-green-label = Green
+tool-curves-control-green-full = Curves, Green
+tool-curves-control-green-promise = Moves each pixel’s green to the height you draw it at. A straight line = untouched.
+tool-curves-control-blue-label = Blue
+tool-curves-control-blue-full = Curves, Blue
+tool-curves-control-blue-promise = Moves each pixel’s blue to the height you draw it at. A straight line = untouched.
+tool-curves-control-luma_curve_shape-label = Curve shape
+tool-curves-control-luma_curve_shape-full = Luma curve shape
+tool-curves-control-luma_curve_shape-promise = How the curve bends between its points (darktable: interpolation method).
+tool-curves-control-luma_curve_shape-option-smooth = Smooth
+tool-curves-control-luma_curve_shape-option-balanced = Balanced
+tool-curves-control-luma_curve_shape-option-no_overshoot = No overshoot
+tool-curves-control-rgb_curve_shape-label = Curve shape
+tool-curves-control-rgb_curve_shape-full = RGB curve shape
+tool-curves-control-rgb_curve_shape-promise = How the curve bends between its points (darktable: interpolation method).
+tool-curves-control-rgb_curve_shape-option-smooth = Smooth
+tool-curves-control-rgb_curve_shape-option-balanced = Balanced
+tool-curves-control-rgb_curve_shape-option-no_overshoot = No overshoot
+tool-curves-control-red_curve_shape-label = Curve shape
+tool-curves-control-red_curve_shape-full = Red curve shape
+tool-curves-control-red_curve_shape-promise = How the curve bends between its points (darktable: interpolation method).
+tool-curves-control-red_curve_shape-option-smooth = Smooth
+tool-curves-control-red_curve_shape-option-balanced = Balanced
+tool-curves-control-red_curve_shape-option-no_overshoot = No overshoot
+tool-curves-control-green_curve_shape-label = Curve shape
+tool-curves-control-green_curve_shape-full = Green curve shape
+tool-curves-control-green_curve_shape-promise = How the curve bends between its points (darktable: interpolation method).
+tool-curves-control-green_curve_shape-option-smooth = Smooth
+tool-curves-control-green_curve_shape-option-balanced = Balanced
+tool-curves-control-green_curve_shape-option-no_overshoot = No overshoot
+tool-curves-control-blue_curve_shape-label = Curve shape
+tool-curves-control-blue_curve_shape-full = Blue curve shape
+tool-curves-control-blue_curve_shape-promise = How the curve bends between its points (darktable: interpolation method).
+tool-curves-control-blue_curve_shape-option-smooth = Smooth
+tool-curves-control-blue_curve_shape-option-balanced = Balanced
+tool-curves-control-blue_curve_shape-option-no_overshoot = No overshoot
+tool-curves-control-luma_middle_grey_in_centre-label = Middle grey in the centre
+tool-curves-control-luma_middle_grey_in_centre-full = Luma middle grey in the centre
+tool-curves-control-luma_middle_grey_in_centre-promise = Scales the curve so middle grey sits at its centre; the photo stays as it is (darktable: compensate middle gray).
+tool-curves-control-rgb_middle_grey_in_centre-label = Middle grey in the centre
+tool-curves-control-rgb_middle_grey_in_centre-full = RGB middle grey in the centre
+tool-curves-control-rgb_middle_grey_in_centre-promise = Scales the curve so middle grey sits at its centre; the photo stays as it is (darktable: compensate middle gray).
+tool-curves-control-channels_middle_grey_in_centre-label = Middle grey in the centre
+tool-curves-control-channels_middle_grey_in_centre-full = Channels’ middle grey in the centre
+tool-curves-control-channels_middle_grey_in_centre-promise = Scales the red, green and blue curves so middle grey sits at their centre; the photo stays as it is (darktable: compensate middle gray).
+tool-curves-control-preserve_colours-label = Preserve colours
+tool-curves-control-preserve_colours-full = Preserve colours in the Luma curve
+tool-curves-control-preserve_colours-promise = What the Luma curve acts on in each pixel, scaling its three channels alike so its colour stays.
+tool-curves-control-preserve_colours-option-luminance = Luminance
+tool-curves-control-preserve_colours-option-max_rgb = Max RGB
+tool-curves-control-preserve_colours-option-average_rgb = Average RGB
+tool-curves-control-preserve_colours-option-sum_rgb = Sum RGB
+tool-curves-control-preserve_colours-option-norm_rgb = Norm RGB
+tool-curves-control-preserve_colours-option-basic_power = Basic power
 
 ## Haze removal (docs/tools/haze-removal.md): darktable's haze removal, its labels and
 ## tooltips in British English.

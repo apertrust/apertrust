@@ -43,8 +43,9 @@ use apertrust_tools::{
 };
 use apertrust_ui::{Locale, Translator};
 
-/// An operation parameter, `(operation, parameter)`.
-type Key = (&'static str, &'static str);
+/// An operation parameter of one instance, `(operation, parameter, instance)` (decision
+/// 140).
+type Key = (&'static str, &'static str, u32);
 
 /// A control set alone to one value, and what each parameter it moves then holds.
 struct Probe {
@@ -107,7 +108,11 @@ fn values_of(control: &Control) -> Vec<ControlValue> {
             .map(ControlValue::Choice)
             .collect(),
         ControlKind::Bool { .. } => vec![ControlValue::Bool(false), ControlValue::Bool(true)],
-        ControlKind::Points { .. } => vec![ControlValue::Points(vec![[0.5, 0.75]])],
+        ControlKind::Points { .. } => vec![ControlValue::Points(vec![
+            [0.0, 0.0],
+            [0.5, 0.75],
+            [1.0, 1.0],
+        ])],
     }
 }
 
@@ -133,7 +138,7 @@ fn bound(
 /// The parameter `key` as `settings` leave it: set, or the operation's own for the photo.
 fn held(settings: &[Setting], key: Key, base: &Base) -> Option<Value> {
     (settings.iter())
-        .find(|set| (set.operation, set.param) == key)
+        .find(|set| (set.operation, set.param, set.instance) == key)
         .map(|set| set.value)
         .or_else(|| base.get(key.0, key.1))
 }
@@ -157,7 +162,7 @@ fn probe(tool: &dyn ProcessingTool, image: &ImageContext, base: &Base) -> Result
         let keys: BTreeSet<Key> = (tried.iter().map(|(_, settings)| settings))
             .chain([&untouched])
             .flatten()
-            .map(|set| (set.operation, set.param))
+            .map(|set| (set.operation, set.param, set.instance))
             .collect();
         let params: Vec<Key> = keys
             .into_iter()
@@ -182,7 +187,7 @@ fn probe(tool: &dyn ProcessingTool, image: &ImageContext, base: &Base) -> Result
         });
     }
     let moved: BTreeSet<Key> = controls.iter().flat_map(|c| c.params.clone()).collect();
-    let key = |owned: &Owned| (owned.operation, owned.param);
+    let key = |owned: &Owned| (owned.operation, owned.param, owned.instance);
     let fixed: Vec<Key> = tool.fixed().iter().map(key).collect();
     let unmoved = (tool.owns().iter().map(key))
         .filter(|owned| !moved.contains(owned) && !fixed.contains(owned))
@@ -235,8 +240,12 @@ fn as_is(value: &ControlValue, param: Option<Value>) -> bool {
     }
 }
 
+/// A parameter as `operation.parameter`, its instance after it where it is not the first.
 fn key_text(key: Key) -> String {
-    format!("`{}.{}`", key.0, key.1)
+    match key.2 {
+        0 => format!("`{}.{}`", key.0, key.1),
+        instance => format!("`{}.{}` of instance {instance}", key.0, key.1),
+    }
 }
 
 /// A control as the page names it, its English label and its id: `Exposure (`exposure`)`.

@@ -15,7 +15,7 @@ The OpenCL kernel is `data/kernels/rgbcurve.cl`, with `color_conversion.h` and `
 
 Ported. Every mode is in Slang (`crates/op/rgbcurve`), with its manifest and schema: linked and independent channels, the three interpolations, all seven ways of preserving colours, and middle grey compensated or not.
 
-The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves is to run it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)).
+The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves runs it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)).
 
 Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most, and a tenth of two instances, the engine's several instances of one operation (decision 140), on an RTX 5060, mean 0.0055, max 1.83 (Results).
 

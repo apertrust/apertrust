@@ -46,7 +46,7 @@ fn a_definition_holds_together() {
     DEFINITION.check().unwrap();
     assert_eq!(
         DEFINITION.defaults().get("curve"),
-        Some(&ControlValue::Points(Vec::new()))
+        Some(&ControlValue::Points(vec![[0.0, 0.0], [1.0, 1.0]]))
     );
 }
 

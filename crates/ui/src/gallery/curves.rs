@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! The curves: Tone curve's, the tone equalizer's and the colour equalizer's hue curve; and
+//! The curves: Curves', the tone equalizer's and the colour equalizer's hue curve; and
 //! Colour balance's colour wheels; and AgX's strip of its tone curve.
 
 use egui::{Color32, Ui, vec2};
@@ -27,7 +27,7 @@ use crate::theme::Theme;
 
 use super::Demo;
 
-/// Tone curve's luminance curve, its handles the curve's ends, over a histogram; its red
+/// Curves' Luma curve, its handles the curve's ends, over a histogram; its red
 /// curve on a logarithmic axis, with levels; and its green curve, disabled.
 pub(super) fn curves(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
     let width = (ui.available_width() - 2.0 * t.spacing.l) / 3.0;
@@ -44,7 +44,7 @@ pub(super) fn curves(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             ui.spacing_mut().item_spacing.x = t.spacing.l;
             let luma_action = ui
                 .allocate_ui(vec2(width, width + t.sizes.row), |ui| {
-                    Curve::new("Tone curve, Luma", &demo.curves.curve)
+                    Curve::new("Curves, Luma", &demo.curves.curve)
                         .function(&|x| luma.at(x))
                         .ends(black, white)
                         .histogram(&demo.curves.histogram)
@@ -54,7 +54,7 @@ pub(super) fn curves(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 .inner;
             let red_action = ui
                 .allocate_ui(vec2(width, width + t.sizes.row), |ui| {
-                    Curve::new("Tone curve, Red", &demo.curves.red_curve)
+                    Curve::new("Curves, Red", &demo.curves.red_curve)
                         .function(&|x| red.at(x))
                         .levels(demo.curves.red_levels.0, demo.curves.red_levels.1)
                         .axis(Axis::Log(32.0))
@@ -63,7 +63,7 @@ pub(super) fn curves(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 })
                 .inner;
             ui.allocate_ui(vec2(width, width + t.sizes.row), |ui| {
-                Curve::new("Tone curve, Green", &green)
+                Curve::new("Curves, Green", &green)
                     .levels(0.0, 1.0)
                     .enabled(false)
                     .show(ui)
@@ -104,7 +104,7 @@ pub(super) fn curves(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
                 *levels = (0.0, 1.0);
             }
         }
-        demo.last = format!("Tone curve, {name}: {action:?}");
+        demo.last = format!("Curves, {name}: {action:?}");
     }
 }
 
@@ -332,7 +332,7 @@ fn mask_histogram(overflowing: bool) -> (Vec<f32>, [f32; 2]) {
     (bins, percentiles)
 }
 
-/// The curves' sample values: Tone curve's luminance curve, the points between its ends,
+/// The curves' sample values: Curves' Luma curve, the points between its ends,
 /// and a histogram; its red curve, on a logarithmic axis, with levels.
 #[derive(Clone, Debug)]
 pub(super) struct CurvesDemo {

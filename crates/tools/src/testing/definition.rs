@@ -66,7 +66,9 @@ pub(crate) static CONTROLS: &[Control] = &[
     Control::flag("preserve", true),
     Control {
         id: "curve",
-        kind: ControlKind::Points { default: &[] },
+        kind: ControlKind::Points {
+            default: &[[0.0, 0.0], [1.0, 1.0]],
+        },
         unit: None,
         unported: false,
     },

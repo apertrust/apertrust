@@ -826,7 +826,7 @@ fn a_tab_with_nothing_behind_it_is_disabled_and_says_so() {
         .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
         .build_ui_state(
             |ui, actions: &mut Vec<SectionAction>| {
-                let out = Section::new("Tone curve", true)
+                let out = Section::new("Curves", true)
                     .edits()
                     .tabs(&["Luma", "RGB", "Advanced"], 0)
                     .disabled_tabs(&[1], "Coming in a later version")
@@ -901,7 +901,7 @@ fn calibration_tabs(locale: Locale) -> Vec<String> {
 }
 
 /// A crowded strip of seven tabs, the names of the seven darktable's color calibration
-/// has, which the strip's rules are tried on: Tone curve's six where the locale is the
+/// has, which the strip's rules are tried on: Curves' five where the locale is the
 /// pseudo-locale's, whose words come from the translations.
 fn crowded_tabs(locale: Locale) -> Vec<String> {
     match locale {
@@ -910,8 +910,8 @@ fn crowded_tabs(locale: Locale) -> Vec<String> {
             .to_vec(),
         Locale::Pseudo => {
             let words = apertrust_ui::Translator::new(locale);
-            ["luma", "rgb", "red", "green", "blue", "advanced"]
-                .map(|tab| words.text(&format!("tool-tone_curve-tab-{tab}")))
+            ["luma", "rgb", "red", "green", "blue"]
+                .map(|tab| words.text(&format!("tool-curves-tab-{tab}")))
                 .to_vec()
         }
         _ => ["CAT", "R", "G", "B", "Colourfulness", "Brightness", "Grey"]
@@ -976,20 +976,22 @@ fn each_tab_is_as_wide_as_its_name_from_the_row_s_start() {
     assert_eq!(tab_rects(&harness, &names).0, tabs);
 }
 
-/// The Tone curve's six tabs in English.
-fn tone_curve_tabs() -> Vec<String> {
+/// Curves' five tabs in English and a sixth, Advanced, to crowd the bar.
+fn six_tabs() -> Vec<String> {
     let words = apertrust_ui::Translator::new(Locale::EnGb);
-    ["luma", "rgb", "red", "green", "blue", "advanced"]
-        .map(|tab| words.text(&format!("tool-tone_curve-tab-{tab}")))
-        .to_vec()
+    ["luma", "rgb", "red", "green", "blue"]
+        .map(|tab| words.text(&format!("tool-curves-tab-{tab}")))
+        .into_iter()
+        .chain(["Advanced".to_owned()])
+        .collect()
 }
 
-/// At the Tools panel's 320 points seven crowded tabs and the Tone curve's English tabs
+/// At the Tools panel's 320 points seven crowded tabs and six English tabs
 /// are too wide with 8 points at each end: the padding gives way, all tabs alike, and
 /// every name stays whole.
 #[test]
 fn at_the_tools_panel_s_usual_width_the_padding_gives_way_before_the_names() {
-    for names in [crowded_tabs(Locale::EnGb), tone_curve_tabs()] {
+    for names in [crowded_tabs(Locale::EnGb), six_tabs()] {
         let mut wide = tabbed(names.clone(), 600.0, Locale::EnGb);
         wide.run();
         let (natural, _) = tab_rects(&wide, &names);

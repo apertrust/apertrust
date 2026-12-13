@@ -247,7 +247,9 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
         },
         Control {
             id: "curve",
-            kind: ControlKind::Points { default: &[] },
+            kind: ControlKind::Points {
+                default: &[[0.0, 0.0], [1.0, 1.0]],
+            },
             unit: None,
             unported: false,
         },
@@ -410,17 +412,17 @@ fn an_edit_records_the_build_that_wrote_it() {
 }
 
 #[test]
-fn a_curve_with_no_points_between_its_ends_reads_back() {
+fn a_curve_of_its_two_ends_moved_reads_back() {
     let mut edit = Edit::default();
     edit.set_control(
         &Look,
         "curve",
-        ControlValue::Points(Vec::new()),
+        ControlValue::Points(vec![[0.0, 0.1], [1.0, 0.9]]),
         &apertrust_tools::testing::image(),
     )
     .unwrap();
     let xml = to_xml(&edit, OPERATIONS, TOOLS, BUILD);
-    assert!(xml.contains(r#"control:curve="""#), "{xml}");
+    assert!(xml.contains(r#"control:curve="0,0.1 1,0.9""#), "{xml}");
     let loaded = from_xml(&xml, OPERATIONS, TOOLS, &[]).unwrap();
     assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
     assert_eq!(loaded.edit, edit);
@@ -561,8 +563,8 @@ fn an_older_tool_version_is_migrated_and_an_unknown_one_reported() {
     assert_eq!(loaded.newer, Some(Newer::Tool("lens".to_owned())));
 }
 
-/// A tool Apertrust has retired, as the Tone curve's `tone_curve` once RGB curve
-/// replaces it, was written by an older build: left out with a warning, never newer.
+/// A tool Apertrust has retired, once it is released, was written by an older build:
+/// left out with a warning, never newer.
 #[test]
 fn a_retired_tool_is_left_out_with_a_warning_and_is_not_newer() {
     let xml = version_1(r#"apertrust:tool="lens" apertrust:toolVersion="4" c:amount="1""#)

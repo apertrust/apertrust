@@ -649,7 +649,7 @@ fn the_default_tools_are_darktable_s_for_a_new_raw_in_its_history_order() {
             "flip"
         ]
     );
-    // Then those darktable's workflow auto-applies, in the pipe's order; Tone curve, which
+    // Then those darktable's workflow auto-applies, in the pipe's order; Curves, which
     // no preset applies, has none, nor has any switched tool.
     let rest = &lines[7..];
     assert_eq!(rest, ["exposure", "colour_calibration", "agx"], "{lines:?}");

@@ -518,11 +518,14 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
         ControlKind::Bool { .. } => vec![ControlValue::Bool(false), ControlValue::Bool(true)],
         ControlKind::Points { default } => vec![
             ControlValue::Points(default.to_vec()),
-            ControlValue::Points(vec![[0.5, 0.75]]),
-            ControlValue::Points(vec![[0.0025, 0.1], [0.997, 0.9]]),
+            ControlValue::Points(vec![[0.0, 0.0], [0.5, 0.75], [1.0, 1.0]]),
+            ControlValue::Points(vec![[0.0, 0.1], [0.0025, 0.1], [0.997, 0.9], [1.0, 0.9]]),
             ControlValue::Points(
-                (1..=MAX_POINTS)
-                    .map(|k| [k as f32 / 19.0, 1.0 - k as f32 / 19.0])
+                (0..MAX_POINTS)
+                    .map(|k| {
+                        let x = k as f32 / (MAX_POINTS - 1) as f32;
+                        [x, 1.0 - x]
+                    })
                     .collect(),
             ),
         ],

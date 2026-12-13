@@ -38,6 +38,6 @@ A page of Apertrust's own ([0131](0131-tones-a-tool-of-apertrusts-own.md)) may l
 
 ## Consequences
 
-- `apertrust-tools`: `ProcessingDefinition::followed` and `Followed`, their use in `check` and `check::sweep`; `ProcessingDefinition::kept` and its use in `check` and `check::sweep`, Curves' `preserve_colours` its first, planned with Curves; Rotate and perspective's controls as [its page](../tools/rotate-and-perspective.md#controls) lists them, `followed` holding its four margins and `cropmode` with the fallback `off`; Crop's `followed` holding its four margins with `Rewrite::Any`.
+- `apertrust-tools`: `ProcessingDefinition::followed` and `Followed`, their use in `check` and `check::sweep`; `ProcessingDefinition::kept` and its use in `check` and `check::sweep`, Curves' `preserve_colours` its first; Rotate and perspective's controls as [its page](../tools/rotate-and-perspective.md#controls) lists them, `followed` holding its four margins and `cropmode` with the fallback `off`; Crop's `followed` holding its four margins with `Rewrite::Any`.
 - The engine: `Edit::follow` accepts a listed control's fallback written while following that control, and any value of one listed `Any` after a change of it alone, and nothing else of the kind.
 - [tools/README.md](../tools/README.md) rule 13 states the rule; `docs/engine.md` (Follow writes) describes the check and the fallback.

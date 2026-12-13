@@ -74,8 +74,7 @@ effects = ["scopes"]
 raw = ["scopes"]
 
 # Each tab's tools top to bottom, in editing order, Raw's in processing order. AgX stands
-# for the edit's tone mapper; the Tone curve has RGB curve's place until RGB curve replaces
-# it. Detail is drawn disabled until its first tool.
+# for the edit's tone mapper. Detail is drawn disabled until its first tool.
 [order]
 photos = ["collections", "metadata", "styles", "export"]
 adjust = [
@@ -86,7 +85,7 @@ adjust = [
     "agx",
     "tone_equalizer",
     "hazeremoval",
-    "tone_curve",
+    "curves",
     "colour_balance",
     "colour_equalizer",
     "primaries",
