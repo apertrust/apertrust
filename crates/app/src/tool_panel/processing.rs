@@ -1182,6 +1182,7 @@ pub(super) fn slider_row(
             value: ControlValue::Number(shown_as(value, slider.decimals, min, max)),
             done,
         }),
+        Some(SliderAction::Cancel { .. }) => changes.push(Change::Cancel { tool }),
         Some(SliderAction::Reset) => changes.push(Change::Reset { tool, control }),
         Some(SliderAction::ToggleKeep) => changes.push(Change::Keep {
             tool,

@@ -142,7 +142,7 @@ fn esc_ends_straighten_but_not_while_a_field_is_being_typed_in() {
     told_on(&mut harness);
     (harness.get_by_role_and_label(Role::Slider, "Rotation")).focus();
     harness.run();
-    harness.key_press(Key::Enter);
+    harness.event(egui::Event::Text("1".to_owned()));
     harness.run();
     assert!(harness.ctx.text_edit_focused());
     harness.key_press(Key::Escape);

@@ -726,7 +726,14 @@ impl<'a> Choice<'a> {
             Some(Answer::Typed(text)) if self.typed && can => {
                 action = Some(ChoiceAction::Typed(text));
             }
-            Some(Answer::Typed(_) | Answer::Dismissed) | None => {}
+            Some(
+                Answer::Typed(_)
+                | Answer::Dismissed
+                | Answer::Live(_)
+                | Answer::Set(_)
+                | Answer::Cancelled,
+            )
+            | None => {}
         }
         // Whatever is cut shows whole in the tooltip, before the promise.
         let tip: Vec<&str> = [

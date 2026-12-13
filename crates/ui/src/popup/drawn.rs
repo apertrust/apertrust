@@ -60,7 +60,7 @@ use egui::{
     Response, Sense, Stroke, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 
-use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, words};
+use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, slider, words};
 use crate::Tip as _;
 use crate::access_key::underlined;
 use crate::{Icon, Mode, Theme, fonts, theme};
@@ -130,6 +130,7 @@ impl Popups {
         restore: Option<Id>,
         pointer: Option<Pos2>,
         pass: u64,
+        slider: Option<slider::State>,
     ) {
         // Opened again in place of itself, it still gives the focus back to what had it
         // first, not to one of its own lines.
@@ -147,6 +148,7 @@ impl Popups {
         });
         let path = match (request.kind, expanded) {
             // The checked option, else the first that can be chosen.
+            (Kind::Slider, _) => vec![None],
             (Kind::Dropdown, _) => vec![
                 top.iter()
                     .position(
@@ -170,6 +172,7 @@ impl Popups {
                 shown: None,
                 filter: String::new(),
                 finger: false,
+                slider,
             },
         ));
     }
@@ -183,8 +186,19 @@ impl Popups {
             let at = self.native.iter().position(|(open, _)| *open == id)?;
             self.native.remove(at).1.restore
         };
+        // A slider's last live value is overtaken by how it closed.
+        self.answers
+            .retain(|(old, answer)| *old != id || !matches!(answer, Answer::Live(_)));
         self.answers.push((id, answer));
         Some(restore)
+    }
+
+    /// A slider popup's `value` moved, still open: the answer of this frame, in place of
+    /// the last.
+    pub(super) fn live(&mut self, id: Id, value: f64) {
+        self.answers
+            .retain(|(old, answer)| *old != id || !matches!(answer, Answer::Live(_)));
+        self.answers.push((id, Answer::Live(value)));
     }
 
     pub(super) fn any_open(&self) -> bool {
@@ -254,6 +268,8 @@ struct Open {
     /// Whether a finger went down on one of its levels in Touch mode and is not yet lifted
     /// nor held into a long press: lifted, it takes the line under it.
     finger: bool,
+    /// A slider popup's state.
+    slider: Option<slider::State>,
 }
 
 impl Open {
@@ -305,6 +321,9 @@ fn settle(ctx: &Context, id: Id, state: Open, closing: Option<Closing>) {
 }
 
 fn run(ctx: &Context, id: Id, open: &mut Open) -> Option<Closing> {
+    if open.request.kind == Kind::Slider {
+        return run_slider(ctx, id, open);
+    }
     let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
     if let Some(Some(at)) = press
         && !open.request.inside.contains(at)
@@ -325,6 +344,19 @@ fn run(ctx: &Context, id: Id, open: &mut Open) -> Option<Closing> {
     }
     focus(id, ctx, open);
     None
+}
+
+/// A slider popup: drawn, and the pointer applied; its value moving is told as it does.
+fn run_slider(ctx: &Context, id: Id, open: &mut Open) -> Option<Closing> {
+    let Some(state) = open.slider.as_mut() else {
+        return Some((Answer::Dismissed, false));
+    };
+    let (closing, live) = state.run(ctx, id);
+    open.rects = vec![state.frame()];
+    if let Some(value) = live {
+        with(ctx, |popups| popups.live(id, value));
+    }
+    closing
 }
 
 /// Before a frame: clears the last frame's answers, takes the service's since then as this
@@ -374,6 +406,18 @@ fn take_keys(ctx: &Context, input: &mut RawInput) {
 /// What `events`, the popup's keys, do to it, in order.
 fn keys(open: &mut Open, events: Vec<Event>) -> Option<Closing> {
     open.hover = None;
+    if open.request.kind == Kind::Slider {
+        let state = open.slider.as_ref()?;
+        return events.into_iter().find_map(|event| match event {
+            Event::Key {
+                key,
+                pressed: true,
+                repeat: false,
+                ..
+            } => state.key(key).map(|answer| (answer, true)),
+            _ => None,
+        });
+    }
     if open.request.kind == Kind::Dropdown {
         return dropdown_keys(open, events);
     }
@@ -817,6 +861,15 @@ fn point(ctx: &Context, open: &mut Open, pointer: Pointer) -> Option<Closing> {
 /// Puts the focus on the chosen line of the deepest level, or, in a submenu the pointer
 /// opened, on the line it opened from.
 fn focus(id: Id, ctx: &Context, open: &Open) {
+    if open.request.kind == Kind::Slider {
+        let track = slider::State::track_id(id);
+        ctx.memory_mut(|m| {
+            if m.focused() != Some(track) {
+                m.request_focus(track);
+            }
+        });
+        return;
+    }
     let mut target = None;
     let mut entries = open.request.entries.as_slice();
     for chosen in &open.path {

@@ -501,6 +501,7 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
     use crate::tool_panel::Change;
     match change {
         Change::Set { tool, .. }
+        | Change::Cancel { tool }
         | Change::Reset { tool, .. }
         | Change::Keep { tool, .. }
         | Change::ResetTool { tool }

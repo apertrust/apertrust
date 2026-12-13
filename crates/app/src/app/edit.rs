@@ -79,6 +79,13 @@ impl App {
     /// Sends a change of the edit's values ([`sent`]) and shows it at once until a report
     /// includes it.
     fn send_change(&mut self, change: Change, ctx: &egui::Context) {
+        // The tool as shown before a gesture's first change is what its cancel puts back.
+        match &change {
+            Change::Set {
+                tool, done: false, ..
+            } => self.mirror.gesture_continues(tool),
+            _ => self.mirror.gesture_ends(),
+        }
         let Some((command, shown)) = sent(change) else {
             return;
         };
@@ -108,6 +115,7 @@ impl App {
         let edits = matches!(
             change,
             Change::Set { .. }
+                | Change::Cancel { .. }
                 | Change::Reset { .. }
                 | Change::Keep { .. }
                 | Change::ResetTool { .. }
@@ -154,6 +162,17 @@ impl App {
             Change::ResetTool { tool: crop::CROP } => {
                 crop::remember(&mut self.shell.tool_settings, crop::ORIGINAL);
                 self.send_change(change, ctx);
+            }
+            // A slider popup's cancel: the tool goes back to how it was shown before the
+            // gesture, until a report includes the cancel; no gesture under way sends nothing.
+            Change::Cancel { tool } => {
+                if let Some(before) = self.mirror.gesture_cancelled(tool) {
+                    let command = Command::CancelGesture {
+                        tool: tool.to_owned(),
+                    };
+                    let number = self.send_edit(command, ctx);
+                    self.pend(number, Pending::Cancelled { tool, before });
+                }
             }
             change @ (Change::Set { .. }
             | Change::Reset { .. }

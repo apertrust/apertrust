@@ -194,11 +194,10 @@ fn esc_in_a_slider_s_value_field_puts_the_value_back() {
         .get_by_role_and_label(Role::Slider, "Exposure")
         .focus();
     harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
-    assert!(harness.ctx.text_edit_focused());
+    // A digit typed on the track opens its field holding it.
     harness.event(egui::Event::Text("42".to_owned()));
     harness.run();
+    assert!(harness.ctx.text_edit_focused());
     harness.key_press(Key::Escape);
     harness.run();
     assert_eq!(exposure_slider(&harness), before);
@@ -385,7 +384,7 @@ fn esc_ends_a_picker_from_any_focus_but_a_field_being_typed_in() {
     spot_on(&mut harness);
     (harness.get_by_role_and_label(Role::Slider, "Exposure")).focus();
     harness.run();
-    harness.key_press(Key::Enter);
+    harness.event(egui::Event::Text("1".to_owned()));
     harness.run();
     assert!(harness.ctx.text_edit_focused());
     harness.key_press(Key::Escape);

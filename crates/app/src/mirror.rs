@@ -182,6 +182,9 @@ pub struct Mirror {
     pub values: Values,
     /// What the Tools panel draws of `values`.
     shown: Shown,
+    /// The tool a gesture of `done: false` changes is under way on, as it was shown before
+    /// the first of them, which a slider popup's cancel puts back (decision 42).
+    gesture: Option<(&'static str, Box<ToolState>)>,
     /// The photo left, while [`Shown::Held`] shows its values, until the next photo's
     /// metadata ([`Mirror::held`]).
     held: Option<Box<Photo>>,
@@ -322,6 +325,7 @@ impl Mirror {
             photo: PhotoState::None,
             values: untouched.clone(),
             shown: Shown::Nothing,
+            gesture: None,
             held: None,
             switched: None,
             plain: None,
@@ -675,12 +679,35 @@ impl Mirror {
         self.values = self.untouched.clone();
         self.values_changed();
         self.pending.clear();
+        self.gesture = None;
         self.history = None;
         self.photo_modes.left_photo();
         self.pickers.forget();
         self.picked.forget();
         self.scopes.forget();
         self.readouts.forget();
+    }
+
+    /// A change of `done: false` on `tool` is about to be sent: the tool as shown is what a
+    /// cancel of the gesture puts back, kept from its first change.
+    pub fn gesture_continues(&mut self, tool: &'static str) {
+        if self.gesture.as_ref().is_some_and(|(held, _)| *held == tool) {
+            return;
+        }
+        let state = self.values.tools.iter().find(|state| state.tool == tool);
+        self.gesture = state.map(|state| (tool, Box::new(state.clone())));
+    }
+
+    /// Any other change of the edit: no gesture is under way.
+    pub fn gesture_ends(&mut self) {
+        self.gesture = None;
+    }
+
+    /// The gesture under way on `tool` is cancelled: the tool as it was shown before it, if
+    /// one is under way.
+    pub fn gesture_cancelled(&mut self, tool: &'static str) -> Option<Box<ToolState>> {
+        let (held, before) = self.gesture.take()?;
+        (held == tool).then_some(before)
     }
 
     /// Shows `pending`, sent as command `number`, until a report includes it. Only this

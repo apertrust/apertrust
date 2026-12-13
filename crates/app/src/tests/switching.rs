@@ -204,12 +204,9 @@ fn a_value_typed_before_a_switch_never_reaches_the_next_photo() {
     mirror.apply(Event::Opened(photo(1)));
     mirror.apply(Event::Values(photo_values(1.5, 1)));
     harness.run();
-    // The track focused by a click, then Enter opens its field, and "2" is typed.
+    // The track focused by a click, then "2" typed on it opens its field holding it.
     let slider = harness.get_by_role_and_label(Role::Slider, "Exposure");
     slider.click();
-    harness.run();
-    harness.key_press(egui::Key::Enter);
-    harness.run();
     harness.run();
     harness.event(egui::Event::Text("2".to_owned()));
     harness.run();

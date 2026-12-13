@@ -137,6 +137,7 @@ mod scopes_section;
 mod second_start;
 mod select_mode;
 mod settings_kept;
+mod slider_popup;
 mod start_window;
 mod straighten;
 mod straighten_gestures;

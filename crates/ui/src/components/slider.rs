@@ -37,7 +37,7 @@
 //!   small text, its end 5 points from the row's end. It is never cut: the label is, at its
 //!   end with …, whole in its tooltip. Under the pointer it takes the `hover` band and an
 //!   I-beam. A click on it, a digit, a minus sign or the decimal separator typed on the
-//!   focused track, or Enter there, opens the value field in its place, the number alone
+//!   focused track opens the value field in its place, the number alone
 //!   with no `+`, selected, or replaced by the character typed. It takes a number only, for
 //!   now (`ValueField::number_only`); Enter, Tab or a click elsewhere sets it, clamped to
 //!   the range, Escape puts it back, and so does leaving it empty or with a sign or a
@@ -70,8 +70,11 @@
 //! growing with the track's span as darktable's does, and never less than the last decimal
 //! shown. Arrow keys step (Shift ten steps, Ctrl a tenth, Option on the Mac), Home and End
 //! go to the track's ends, Delete or a double-click on the label or the track resets, and
-//! Enter opens the value field until darktable's popup comes (planned: decision 42;
-//! `docs/gui.md`, The slider popup). A row given a [`Wheel`] takes the scroll wheel as
+//! Enter, a right-click on the row (a Control-click on the Mac), Shift+F10, the Menu key and
+//! a screen reader's ShowContextMenu open darktable's fine control, the slider popup
+//! ([`crate::popup::slider`]; decision 42; `docs/gui.md`, The slider popup), which reports
+//! `Set { done: false }` as the value follows the pointer, `Set { done: true }` as it closes
+//! keeping it and `Cancel` as it closes putting back the value it opened with. A row given a [`Wheel`] takes the scroll wheel as
 //! darktable's slider does, a notch a key's step, each sent done as a key's is, and takes
 //! the focus with it ([`super::wheel`]). Tab goes through the row as it reads: the marker,
 //! the quad, the value field while it is open, then the track. Screen readers hear the
@@ -90,7 +93,6 @@ use egui::{
     vec2,
 };
 
-use super::keep_keys;
 use super::steps::take_presses;
 use super::value_field::number_char;
 use super::wheel::{key_scale, notches};
@@ -98,8 +100,10 @@ use super::{
     ButtonState, IconButton, PickerAction, PickerButton, ValueField, Wheel, field_inset,
     focus_ring, focus_ring_centred, marker, paint_keep_marker, truncated, under_pointer,
 };
+use super::{context_click, keep_keys, menu_asked};
 use crate::Tip as _;
 use crate::pointer::{self, Pointer};
+use crate::popup;
 use crate::touch;
 use crate::{Icon, Mode, Theme, theme, translator};
 
@@ -186,6 +190,23 @@ pub enum SliderCurve {
     },
 }
 
+impl PartialEq for SliderCurve {
+    fn eq(&self, other: &SliderCurve) -> bool {
+        match (self, other) {
+            (SliderCurve::Linear, SliderCurve::Linear)
+            | (SliderCurve::Log10, SliderCurve::Log10) => true,
+            (
+                SliderCurve::Custom { set, get },
+                SliderCurve::Custom {
+                    set: other_set,
+                    get: other_get,
+                },
+            ) => std::ptr::fn_addr_eq(*set, *other_set) && std::ptr::fn_addr_eq(*get, *other_get),
+            (SliderCurve::Linear | SliderCurve::Log10 | SliderCurve::Custom { .. }, _) => false,
+        }
+    }
+}
+
 impl SliderCurve {
     /// The place along the track of a value at `position` in its span, darktable's
     /// `curve(position, DT_BAUHAUS_SET)`, held to the track.
@@ -263,6 +284,9 @@ pub enum SliderAction {
     Set { value: f64, done: bool },
     /// Back to the default, which the caller holds.
     Reset,
+    /// The slider popup closed putting back `value`, the one it opened with, after its
+    /// value had moved: the caller puts the control back as it was before the gesture.
+    Cancel { value: f64 },
     /// Keep the slider, or release it.
     ToggleKeep,
     /// The quad was pressed.
@@ -457,6 +481,19 @@ impl<'a> SliderRow<'a> {
             vec2(ui.available_width(), t.sizes.slider_row),
             Sense::hover(),
         );
+        // Under every part of the row, so a right-click on the row but its buttons, which
+        // sit above it, opens the popup.
+        let row_response = ui.interact(
+            row,
+            id.with("row"),
+            if self.enabled {
+                Sense::CLICK
+            } else {
+                Sense::hover()
+            },
+        );
+        let popup_id = id.with("popup");
+        let mut asked = self.enabled && context_click(ui.ctx(), &row_response);
         let fade = |c: Color32| {
             if self.enabled {
                 c
@@ -539,12 +576,14 @@ impl<'a> SliderRow<'a> {
         let value_id = id.with("value");
         let open_id = id.with("open");
         let text_id = id.with("value-text");
-        // The value field opens on Enter or on a character that starts a number, typed on
-        // the focused track: the field, focused at once, holds the number selected, so
+        // The value field opens on a character that starts a number, typed on the focused
+        // track (Enter opens the popup, a click on the value the field): the field, focused at once, holds the number selected, so
         // that character, which it reads in the same frame, takes its place.
         let separator = tr.decimal_separator();
         let starts_number = |c: char| number_char(c, separator);
         let mut keyed_open = false;
+        // The popup asked for by a key or a screen reader, not the pointer.
+        let mut keyed_popup = false;
 
         // In Touch mode a finger drags the whole row, under the top line's parts, which so
         // still take its taps (decision 94): sideways it moves the value from where it is,
@@ -587,8 +626,17 @@ impl<'a> SliderRow<'a> {
         // added after the top line's parts, so that Tab reaches it last, as it reads; egui
         // decides what the pointer did to it as the frame begins, so that is read here.
         let pointer = ui.ctx().read_response(id);
+        // A right-click, or on the Mac a Control-click, asks for the popup and sets nothing.
+        let asks = self.enabled
+            && pointer
+                .as_ref()
+                .is_some_and(|pointer| context_click(ui.ctx(), pointer));
+        asked |= asks;
+        let secondary = ui.input(|i| {
+            i.pointer.secondary_down() || i.pointer.button_released(PointerButton::Secondary)
+        });
         if self.enabled {
-            if let Some(pointer) = &pointer {
+            if let Some(pointer) = pointer.as_ref().filter(|_| !asks && !secondary) {
                 if pointer.double_clicked() || double_tapped {
                     actions.push(SliderAction::Reset);
                 } else if let Some(at) = pointer.interact_pointer_pos() {
@@ -660,15 +708,15 @@ impl<'a> SliderRow<'a> {
                 if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
                     actions.push(SliderAction::Reset);
                 }
-                // Enter is consumed, or the field, focused at once, would take it as its end.
-                let entered = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
+                // Enter opens the popup; it is consumed, or the field would take it as its end.
+                keyed_popup |= ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
                 let typed = ui.input(|i| {
                     i.events.iter().any(|event| {
                         matches!(event, Event::Text(text)
                             if text.chars().next().is_some_and(starts_number))
                     })
                 });
-                keyed_open = entered || typed;
+                keyed_open = typed;
             }
             // The wheel over the row, as darktable's `_widget_scroll`: a notch a step, as a
             // key's, and the focus with it; none while the value field is open.
@@ -725,11 +773,13 @@ impl<'a> SliderRow<'a> {
         // The value field, open from a click on the value too, until it loses the focus. A
         // click opens it on the next frame: egui takes the focus from a widget a click
         // lands beside, and the field, new under the pointer, is beside it this frame.
-        let clicked = self.enabled
-            && ui
-                .ctx()
-                .read_response(text_id)
-                .is_some_and(|text| text.clicked());
+        let text = ui.ctx().read_response(text_id);
+        let text_asks = self.enabled
+            && text
+                .as_ref()
+                .is_some_and(|text| context_click(ui.ctx(), text));
+        asked |= text_asks;
+        let clicked = self.enabled && !text_asks && text.is_some_and(|text| text.clicked());
         let was = ui.data(|d| d.get_temp::<Field>(open_id));
         if clicked {
             ui.data_mut(|d| d.insert_temp(open_id, Field::Clicked));
@@ -809,6 +859,7 @@ impl<'a> SliderRow<'a> {
 
         // The label: a double-click resets. No focus stop: the marker after it is one.
         let label = ui.interact(places.label, id.with("label"), Sense::CLICK);
+        asked |= self.enabled && context_click(ui.ctx(), &label);
         if self.enabled && label.double_clicked() {
             actions.push(SliderAction::Reset);
         }
@@ -935,6 +986,8 @@ impl<'a> SliderRow<'a> {
         let track = ui.interact(places.track, id, sense);
         touch::disabled(&track, !self.enabled);
         track.widget_info(|| WidgetInfo::slider(self.enabled, shown, self.name));
+        // Shift+F10, the Menu key and a screen reader's ShowContextMenu ask for the popup.
+        keyed_popup |= self.enabled && menu_asked(ui.ctx(), &track);
         let heard = written(&tr, shown, self.decimals, signed, self.unit);
         let mac = ui.ctx().os() == OperatingSystem::Mac;
         ui.ctx().accesskit_node_builder(id, |node| {
@@ -1006,47 +1059,15 @@ impl<'a> SliderRow<'a> {
             }
 
             let line = places.line;
-            match &self.track {
-                Track::Plain => {
-                    painter.rect_filled(line, t.shape.track / 2.0, fade(t.colors.slider_track));
-                }
-                Track::Gradient(stops) => {
-                    painter.add(gradient(line, stops, self.enabled));
-                }
-            }
-            if self.fill {
-                // From 0's place on a linear track, darktable's origin, to the value's on the
-                // curve (`_draw_baseline`).
-                let (origin, value) = fill_ends(low, high, shown);
-                let value = self.curve.set(value);
-                // From the track's very end where 0 is held there, rounded as the track is:
-                // the marker's travel stops short of the end, which would leave it unfilled.
-                let r = (t.shape.track / 2.0).round() as u8;
-                let (a, corners) = if origin == 0.0 {
-                    let corners = CornerRadius {
-                        nw: r,
-                        sw: r,
-                        ..CornerRadius::ZERO
-                    };
-                    (line.left(), corners)
-                } else if origin == 1.0 {
-                    let corners = CornerRadius {
-                        ne: r,
-                        se: r,
-                        ..CornerRadius::ZERO
-                    };
-                    (line.right(), corners)
-                } else {
-                    (x_at(travel, origin), CornerRadius::ZERO)
-                };
-                let b = x_at(travel, value);
-                let moved = Rect::from_x_y_ranges(a.min(b)..=a.max(b), line.y_range());
-                let colour = match self.track {
-                    Track::Plain => t.colors.slider_fill,
-                    Track::Gradient(_) => Color32::from_white_alpha(166),
-                };
-                painter.rect_filled(moved, corners, fade(colour));
-            }
+            let shape = Line {
+                line,
+                travel,
+                track: &self.track,
+                fill: self.fill,
+                curve: self.curve,
+                enabled: self.enabled,
+            };
+            paint_line(painter, &t, &shape, (low, high), shown, fade);
             if let Some(before) = self.before_match {
                 let tick =
                     Rect::from_center_size(pos2(x_of(before), line.center().y), vec2(2.0, 14.0));
@@ -1115,9 +1136,60 @@ impl<'a> SliderRow<'a> {
             }));
         }
 
-        // One action a frame: resetting wins over setting, setting over the rest.
+        // The slider popup: opened by the ways above, drawn and answered in the frame it
+        // opens in, as a dropdown is. Its live values and its end are this row's actions.
+        let opened_id = id.with("opened");
+        if self.enabled && (asked || keyed_popup) && !popup::is_open(ui.ctx(), popup_id) {
+            let spec = popup::slider::Spec {
+                row,
+                label: places.label,
+                value_at: places.value,
+                strip: places.track,
+                line: places.line,
+                text: self.label.to_owned(),
+                name: self.name.to_owned(),
+                value: self.value,
+                low,
+                high,
+                min,
+                max,
+                decimals: self.decimals,
+                step,
+                unit: self.unit.map(str::to_owned),
+                signed,
+                track: self.track.clone(),
+                fill: self.fill,
+                curve: self.curve,
+                keyboard: keyed_popup && !asked,
+            };
+            let request = popup::Request::slider(row, self.name, spec).opened_by(id);
+            ui.data_mut(|d| d.insert_temp(opened_id, self.value));
+            popup::open(ui.ctx(), popup_id, request);
+        }
+        if popup::is_open(ui.ctx(), popup_id) {
+            popup::show(ui.ctx());
+        }
+        match popup::answer(ui.ctx(), popup_id) {
+            Some(popup::Answer::Live(value)) => {
+                actions.push(SliderAction::Set { value, done: false });
+            }
+            Some(popup::Answer::Set(value)) => {
+                actions.push(SliderAction::Set { value, done: true });
+            }
+            Some(popup::Answer::Cancelled) => {
+                let value = ui
+                    .data(|d| d.get_temp::<f64>(opened_id))
+                    .unwrap_or(self.value);
+                actions.push(SliderAction::Cancel { value });
+            }
+            Some(popup::Answer::Chosen(_) | popup::Answer::Typed(_) | popup::Answer::Dismissed)
+            | None => {}
+        }
+
+        // One action a frame: resetting wins over cancelling and setting, which never share one.
         actions.sort_by_key(|a| match a {
             SliderAction::Reset => 0,
+            SliderAction::Cancel { .. } => 1,
             SliderAction::Set { .. } => 1,
             SliderAction::ToggleKeep => 2,
             SliderAction::Quad | SliderAction::Picker(_) => 3,
@@ -1303,9 +1375,8 @@ pub(super) fn taking_finger_scroll<R>(
     out
 }
 
-/// The key that opens the value field on the focused track, as screen readers are told it
-/// and as the app's actions spell it: Return on the Mac, Enter elsewhere. It opens
-/// darktable's popup once that comes (decision 42).
+/// The key that opens the slider popup on the focused track, as screen readers are told it
+/// and as the app's actions spell it: Return on the Mac, Enter elsewhere (decision 42).
 fn open_key(mac: bool) -> &'static str {
     if mac { "Return" } else { "Enter" }
 }
@@ -1313,7 +1384,7 @@ fn open_key(mac: bool) -> &'static str {
 /// A value as darktable's `dt_bauhaus_slider_get_text` writes it: its decimals in the
 /// language's format, `+` before zero and above while `signed`, then its unit through
 /// `unit`, the message that places it, such as `unit-ev-value`.
-fn written(
+pub(crate) fn written(
     tr: &crate::Translator,
     value: f64,
     decimals: usize,
@@ -1328,6 +1399,79 @@ fn written(
             tr.text_with(unit, Some(&args))
         }
         None => number,
+    }
+}
+
+/// How a track is drawn: its line, the marker's travel along it, its look, and whether it
+/// fills.
+pub(crate) struct Line<'a> {
+    /// The track as drawn, `shape.track` thick.
+    pub line: Rect,
+    /// Where the marker's centre runs along it.
+    pub travel: Rangef,
+    pub track: &'a Track,
+    pub fill: bool,
+    pub curve: SliderCurve,
+    pub enabled: bool,
+}
+
+/// Draws the track `shape` of a span `(low, high)` with its fill up to `shown`, as the
+/// row and the slider popup draw it; `fade` dims it on a disabled row.
+pub(crate) fn paint_line(
+    painter: &egui::Painter,
+    t: &Theme,
+    shape: &Line<'_>,
+    (low, high): (f64, f64),
+    shown: f64,
+    fade: impl Fn(Color32) -> Color32,
+) {
+    let Line {
+        line,
+        travel,
+        track,
+        curve,
+        ..
+    } = *shape;
+    match track {
+        Track::Plain => {
+            painter.rect_filled(line, t.shape.track / 2.0, fade(t.colors.slider_track));
+        }
+        Track::Gradient(stops) => {
+            painter.add(gradient(line, stops, shape.enabled));
+        }
+    }
+    if shape.fill {
+        // From 0's place on a linear track, darktable's origin, to the value's on the
+        // curve (`_draw_baseline`).
+        let (origin, value) = fill_ends(low, high, shown);
+        let value = curve.set(value);
+        // From the track's very end where 0 is held there, rounded as the track is:
+        // the marker's travel stops short of the end, which would leave it unfilled.
+        let r = (t.shape.track / 2.0).round() as u8;
+        let (a, corners) = if origin == 0.0 {
+            let corners = CornerRadius {
+                nw: r,
+                sw: r,
+                ..CornerRadius::ZERO
+            };
+            (line.left(), corners)
+        } else if origin == 1.0 {
+            let corners = CornerRadius {
+                ne: r,
+                se: r,
+                ..CornerRadius::ZERO
+            };
+            (line.right(), corners)
+        } else {
+            (x_at(travel, origin), CornerRadius::ZERO)
+        };
+        let b = x_at(travel, value);
+        let moved = Rect::from_x_y_ranges(a.min(b)..=a.max(b), line.y_range());
+        let colour = match track {
+            Track::Plain => t.colors.slider_fill,
+            Track::Gradient(_) => Color32::from_white_alpha(166),
+        };
+        painter.rect_filled(moved, corners, fade(colour));
     }
 }
 

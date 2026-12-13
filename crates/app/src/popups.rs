@@ -36,7 +36,7 @@ use egui_winit::winit::raw_window_handle::HasWindowHandle;
 /// The service the app installs on the Mac: it takes every plain list and holds it for
 /// [`show`].
 #[derive(Clone, Default)]
-struct Native {
+pub(crate) struct Native {
     asked: Arc<Mutex<Vec<(Id, Request)>>>,
 }
 
@@ -154,7 +154,7 @@ fn menu(request: &Request, look: &Look) -> PopUpMenu {
         ],
         over: match request.kind {
             Kind::Dropdown => request.checked(),
-            Kind::PullDown => None,
+            Kind::PullDown | Kind::Slider => None,
         },
         appearance: look.appearance,
         scale,

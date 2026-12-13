@@ -73,7 +73,9 @@ fn slider(
                 state.shortcut |= ui.input(|i| i.key_pressed(Key::ArrowRight));
                 if let Some(action) = action {
                     match action {
-                        SliderAction::Set { value, .. } => state.value = value,
+                        SliderAction::Set { value, .. } | SliderAction::Cancel { value } => {
+                            state.value = value;
+                        }
                         SliderAction::Reset => state.value = 0.0,
                         SliderAction::ToggleKeep => {
                             state.mark = if state.mark == Mark::Kept {
@@ -251,7 +253,7 @@ fn a_soft_range_is_the_track_s_span_until_a_value_beyond_it_widens_it() {
     harness.run();
     assert!(near(value(&harness), -1.0), "{}", value(&harness));
     // A typed value reaches the range, and the track widens to show it, from −1 to 3.
-    type_value(&mut harness, "Exposure", "3", Key::Enter);
+    type_value(&mut harness, "3", Key::Enter);
     assert!(near(value(&harness), 3.0), "{}", value(&harness));
     drag_to(&mut harness, 0.75);
     assert!(near(value(&harness), 2.0), "{}", value(&harness));
@@ -383,7 +385,7 @@ fn a_key_s_step_grows_with_the_track_s_span_as_darktable_s_zoom_step() {
     let value = press(&mut harness, Modifiers::NONE, Key::ArrowRight);
     assert!(near(value, 0.01), "{value}");
     // Typed to 4, the track spans −1 to 4, a top of 4: darktable steps by 0.05 there.
-    type_value(&mut harness, "Exposure", "4", Key::Enter);
+    type_value(&mut harness, "4", Key::Enter);
     let value = press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     assert!(near(value, 3.95), "{value}");
     // Reset, the track spans its rest again, and the step with it.
@@ -446,7 +448,7 @@ fn a_reset_from_outside_keeps_the_widened_span_as_darktable_s_gui_update_does() 
     // track keeps −1 to 3.
     let mut harness = slider(Locale::EnGb, Some(-1.0..=1.0));
     harness.run();
-    type_value(&mut harness, "Exposure", "3", Key::Enter);
+    type_value(&mut harness, "3", Key::Enter);
     harness.state_mut().value = 0.0;
     harness.run();
     drag_to(&mut harness, 1.0);
@@ -493,7 +495,7 @@ fn a_dragged_or_typed_value_is_rounded_to_the_decimals_shown_not_to_the_step() {
     let value = harness.state().value;
     assert!(near(value, (value * 100.0).round() / 100.0), "{value}");
     assert!((value - 0.8).abs() < 0.02, "{value}");
-    type_value(&mut harness, "Exposure", "1.234", Key::Enter);
+    type_value(&mut harness, "1.234", Key::Enter);
     assert!(
         near(harness.state().value, 1.23),
         "{}",
@@ -991,12 +993,11 @@ fn clicking_beside_a_toggle_row_s_switch_toggles_it() {
     assert!(!*harness.state());
 }
 
-/// Types a value as the keyboard does: Enter on the focused track opens its field, the
-/// number selected, `text` replaces it, then `end`.
-fn type_value(harness: &mut Harness<'_, Exposure>, slider: &str, text: &str, end: Key) {
-    harness.get_by_role_and_label(Role::Slider, slider).focus();
-    harness.run();
-    harness.key_press(Key::Enter);
+/// Types a value: a click on the value opens its field (Enter opens the popup instead),
+/// the number selected, `text` replaces it, then `end`.
+fn type_value(harness: &mut Harness<'_, Exposure>, text: &str, end: Key) {
+    let (_, value) = resting_value(harness);
+    click_at(harness, value.center());
     harness.run();
     harness.event(egui::Event::Text(text.to_owned()));
     harness.run();
@@ -1008,14 +1009,14 @@ fn type_value(harness: &mut Harness<'_, Exposure>, slider: &str, text: &str, end
 fn a_typed_value_commits_on_enter_and_snaps_to_the_step() {
     let mut harness = exposure(Locale::EnGb);
     harness.run();
-    type_value(&mut harness, "Exposure", "1.505 EV", Key::Enter);
+    type_value(&mut harness, "1.505 EV", Key::Enter);
     assert!(
         near(harness.state().value, 1.51),
         "{}",
         harness.state().value
     );
     // Out of range: clamped.
-    type_value(&mut harness, "Exposure", "−9", Key::Enter);
+    type_value(&mut harness, "−9", Key::Enter);
     assert!(
         near(harness.state().value, -4.0),
         "{}",
@@ -1027,7 +1028,7 @@ fn a_typed_value_commits_on_enter_and_snaps_to_the_step() {
 fn a_typed_value_takes_the_language_s_decimal_comma() {
     let mut harness = exposure(Locale::Uk);
     harness.run();
-    type_value(&mut harness, "Exposure", "1,5", Key::Enter);
+    type_value(&mut harness, "1,5", Key::Enter);
     assert!(
         near(harness.state().value, 1.5),
         "{}",
@@ -1039,7 +1040,7 @@ fn a_typed_value_takes_the_language_s_decimal_comma() {
 fn escape_cancels_a_typed_value() {
     let mut harness = exposure(Locale::EnGb);
     harness.run();
-    type_value(&mut harness, "Exposure", "3", Key::Escape);
+    type_value(&mut harness, "3", Key::Escape);
     assert!(
         near(harness.state().value, 0.0),
         "{}",
@@ -1050,13 +1051,11 @@ fn escape_cancels_a_typed_value() {
     assert!(harness.query_by_role(Role::TextInput).is_none());
 }
 
-/// Opens Exposure's field from the keyboard, its number selected.
+/// Opens Exposure's field, its number selected, with a click on its value: Enter opens the
+/// slider popup.
 fn open_by_keyboard(harness: &mut Harness<'_, Exposure>) {
-    harness
-        .get_by_role_and_label(Role::Slider, "Exposure")
-        .focus();
-    harness.run();
-    harness.key_press(Key::Enter);
+    let (_, value) = resting_value(harness);
+    click_at(harness, value.center());
     harness.run();
 }
 
@@ -1327,7 +1326,7 @@ fn a_typed_negative_zero_sets_zero() {
         let mut harness = exposure(Locale::EnGb);
         harness.state_mut().value = 0.42;
         harness.run();
-        type_value(&mut harness, "Exposure", text, Key::Enter);
+        type_value(&mut harness, text, Key::Enter);
         let Some(SliderAction::Set { value, done: true }) = harness.state().last else {
             panic!("{text:?}: {:?}", harness.state().last);
         };
@@ -1363,11 +1362,8 @@ fn the_open_field_is_named_with_the_slider_s_unit() {
                 row.show(ui);
             });
         harness.run();
-        harness
-            .get_by_role_and_label(Role::Slider, "Exposure")
-            .focus();
-        harness.run();
-        harness.key_press(Key::Enter);
+        let (_, value) = resting_value(&harness);
+        click_at(&mut harness, value.center());
         harness.run();
         assert_eq!(
             focused(&harness),
@@ -1385,17 +1381,17 @@ fn a_typed_number_is_clamped_to_the_range_and_widens_the_track_past_the_soft_ran
     let mut harness = slider(Locale::EnGb, Some(-1.0..=1.0));
     harness.run();
     let value = |harness: &Harness<'_, Exposure>| harness.state().value;
-    type_value(&mut harness, "Exposure", "2.5", Key::Enter);
+    type_value(&mut harness, "2.5", Key::Enter);
     assert!(near(value(&harness), 2.5), "{}", value(&harness));
     // The track spans −1 to 2.5.
     drag_to(&mut harness, 0.0);
     assert!(near(value(&harness), -1.0), "{}", value(&harness));
     drag_to(&mut harness, 1.0);
     assert!(near(value(&harness), 2.5), "{}", value(&harness));
-    type_value(&mut harness, "Exposure", "12", Key::Enter);
+    type_value(&mut harness, "12", Key::Enter);
     assert!(near(value(&harness), 4.0), "{}", value(&harness));
     assert_eq!(resting_value(&harness).0, "+4.00");
-    type_value(&mut harness, "Exposure", "−12", Key::Enter);
+    type_value(&mut harness, "−12", Key::Enter);
     assert!(near(value(&harness), -4.0), "{}", value(&harness));
     assert_eq!(resting_value(&harness).0, "−4.00");
 }
@@ -1595,32 +1591,6 @@ fn translator_field(locale: Locale) -> String {
     let mut args = apertrust_ui::i18n::Args::new();
     args.set("control", "Exposure");
     Translator::new(locale).text_with("field-value", Some(&args))
-}
-
-#[test]
-fn enter_on_the_track_opens_the_value_field_ready_to_type() {
-    let mut harness = exposure(Locale::EnGb);
-    harness.run();
-    harness
-        .get_by_role_and_label(Role::Slider, "Exposure")
-        .focus();
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
-    let field = (Role::TextInput, "Exposure: exact value".to_owned());
-    assert_eq!(focused(&harness), field);
-    // The number selected: typed without selecting it, the value replaces it and commits
-    // on the next Enter.
-    harness.event(egui::Event::Text("1.5".to_owned()));
-    harness.run();
-    assert_eq!(focused(&harness), field);
-    harness.key_press(Key::Enter);
-    harness.run();
-    assert!(
-        near(harness.state().value, 1.5),
-        "{}",
-        harness.state().value
-    );
 }
 
 /// Two slider rows as a section stacks them, with no spacing between them, at the
@@ -1827,9 +1797,7 @@ fn at_the_narrowest_the_label_is_cut_and_the_value_stays_whole() {
     assert!(harness.query_by_label(tip).is_some(), "{tip}");
     // Opened, the field is as wide as its number with its padding, more than 54, and
     // holds it whole, 5 points from its end.
-    harness.get_by_role(Role::Slider).focus();
-    harness.run();
-    harness.key_press(Key::Enter);
+    click_at(&mut harness, value_at.center());
     harness.run();
     let (field, held) = open_field(&harness);
     assert_eq!(held, "10000.00");
@@ -1848,9 +1816,8 @@ fn at_the_narrowest_the_label_is_cut_and_the_value_stays_whole() {
     // A value that fits a value field keeps its 54 points.
     let mut harness = feathering(50.0);
     harness.run();
-    harness.get_by_role(Role::Slider).focus();
-    harness.run();
-    harness.key_press(Key::Enter);
+    let (_, value) = resting_value(&harness);
+    click_at(&mut harness, value.center());
     harness.run();
     assert_eq!(open_field(&harness).0.width(), t.sizes.value_column);
 }
@@ -1893,12 +1860,7 @@ fn a_value_field_s_text_keeps_its_padding_typing_included() {
     let mut harness = exposure(Locale::EnGb);
     harness.run();
     let (_, resting) = resting_value(&harness);
-    harness
-        .get_by_role_and_label(Role::Slider, "Exposure")
-        .focus();
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    open_by_keyboard(&mut harness);
     let (field, _) = open_field(&harness);
     let (text, _) = value_text(&harness, field);
     assert!(
@@ -2026,12 +1988,8 @@ fn value_at<State>(harness: &Harness<'_, State>, row: usize) -> egui::Rect {
 
 /// Opens Exposure's field from the keyboard and types `text` into it, setting nothing.
 fn start_typing(harness: &mut Harness<'_, Rows>, text: &str) {
-    harness
-        .get_by_role_and_label(Role::Slider, "Exposure")
-        .focus();
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    let at = value_at(harness, 0).center();
+    click_at(harness, at);
     harness.event(egui::Event::Text(text.to_owned()));
     harness.run();
     assert_eq!(open_field(harness).1, text);
@@ -2132,7 +2090,7 @@ fn enter_and_escape_in_the_field_give_the_focus_back_to_the_track() {
     let mut harness = exposure(Locale::EnGb);
     harness.run();
     let track = (Role::Slider, "Exposure".to_owned());
-    type_value(&mut harness, "Exposure", "1.5", Key::Enter);
+    type_value(&mut harness, "1.5", Key::Enter);
     assert_eq!(focused(&harness), track);
     harness.key_press(Key::ArrowRight);
     harness.run();
@@ -2141,7 +2099,7 @@ fn enter_and_escape_in_the_field_give_the_focus_back_to_the_track() {
         "{}",
         harness.state().value
     );
-    type_value(&mut harness, "Exposure", "3", Key::Escape);
+    type_value(&mut harness, "3", Key::Escape);
     assert_eq!(focused(&harness), track);
     assert!(near(harness.state().value, 1.51));
 }
@@ -2254,12 +2212,7 @@ fn nothing_in_a_value_field_turns_the_accent_while_its_value_is_edited() {
     harness.drop_at(at);
     harness.run();
     // Typed in: the selection neutral, the text and the cursor in the text colour.
-    harness
-        .get_by_role_and_label(Role::Slider, "Exposure")
-        .focus();
-    harness.run();
-    harness.key_press(Key::Enter);
-    harness.run();
+    open_by_keyboard(&mut harness);
     let (field, _) = open_field(&harness);
     let drawn = colours_in(&harness, field);
     assert!(drawn.contains(&c.field_selection), "the selection shows");
@@ -2366,12 +2319,13 @@ fn tab_follows_the_slider_rows_reading_order() {
     }
     back.reverse();
     assert_eq!(back, rows[..rows.len() - 1]);
-    // Open, the field is a stop before the track; leaving it closes it again.
+    // Open, the field is a stop before the track, a digit typed on the track opens it;
+    // leaving it closes it again.
     harness
         .get_by_role_and_label(Role::Slider, "Contrast")
         .focus();
     harness.run();
-    harness.key_press(Key::Enter);
+    harness.event(egui::Event::Text("1".to_owned()));
     harness.run();
     assert_eq!(
         focused(&harness),

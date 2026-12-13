@@ -260,7 +260,7 @@ fn escape_closes_what_has_the_keys_before_the_search() {
     assert!(!popup::any_open(&harness.ctx));
     assert!(open(&harness), "the list's Escape closed the search");
 
-    // A found tool's value field: Exposure's, opened by Enter on its slider.
+    // A found tool's value field: Exposure's, opened by a digit typed on its slider.
     find_field(&harness).focus();
     harness.run();
     harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
@@ -272,7 +272,7 @@ fn escape_closes_what_has_the_keys_before_the_search() {
         .get_by_role_and_label(Role::Slider, "Exposure")
         .focus();
     harness.run();
-    harness.key_press(Key::Enter);
+    harness.event(egui::Event::Text("1".to_owned()));
     harness.run();
     assert!(harness.ctx.text_edit_focused());
     harness.key_press(Key::Escape);

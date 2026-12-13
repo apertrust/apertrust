@@ -774,7 +774,11 @@ pub(crate) fn context_popup(
     match answer {
         popup::Answer::Chosen(chosen) => super::chosen(bound.registry, &chosen),
         // A menu takes no typed text.
-        popup::Answer::Dismissed | popup::Answer::Typed(_) => None,
+        popup::Answer::Dismissed
+        | popup::Answer::Typed(_)
+        | popup::Answer::Live(_)
+        | popup::Answer::Set(_)
+        | popup::Answer::Cancelled => None,
     }
 }
 
