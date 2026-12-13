@@ -1992,6 +1992,7 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 - Moving Middle grey in the centre rescales the curves of its instance as darktable's does (`Edit::follow`), the ends kept exact; a point the rescale brings closer than the gap to the one before is dropped.
 - Its mapping table (decision 51) maps the shapes, Middle grey in the centre and Preserve colours to their `rgbcurve` parameters; `unbind` reads the points from the nodes, and `instance_of` places a darktable instance by its autoscale and norm. darktable nodes closer than the gap are refused (`Unbound`).
 - Each tab's curve is drawn as darktable's graph draws it (`curves::drawn`); `LumaCurve` restates the Luma curve as `rgbcurve` renders it, the tests' reference.
+- Point and Area (`curves::POINT`, `AREA`), `Space::Tone`, keep-active: each reads at the shown tab's instance (`picker_instance`), luminance on Luma and the mean of the three on RGB as the fourth channel (`tone`), the channel on Red, Green and Blue; its pick selects the point within `curves::NEAR` of the tone, or adds one at the height the curve renders there, taking out first an untouched point the last pick added, and marks the tone on the curve (`Shown::curve`).
 - T7's bound, 0.063, is measured at 0.0623 on contrast compression; T4 fails with Preserve colours on sum or norm (decision 30).
 
 #### Haze removal

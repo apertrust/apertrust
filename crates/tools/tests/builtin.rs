@@ -291,8 +291,8 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "curves",
-            "custom custom custom custom custom group when_tab choice toggle when_tab choice toggle \
-             when_tab choice toggle when_tab choice toggle when_tab choice toggle",
+            "custom custom custom custom custom pickers group when_tab choice toggle when_tab choice \
+             toggle when_tab choice toggle when_tab choice toggle when_tab choice toggle",
         ),
         ("hazeremoval", "slider slider"),
         (
@@ -367,7 +367,9 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
 /// readout row, AgX's Auto tune levels' on its line of pickers; Exposure's and Colour
 /// calibration's reference pickers are on their reference rows (decision 88), White
 /// balance's at the end of Light, its ◎ (decision 27), and Colour balance's Fit white
-/// point, White point's declared one-shot, on a line of its own (decision 138).
+/// point, White point's declared one-shot, on a line of its own (decision 138). Curves'
+/// Point and Area, the two modes of darktable's show colour picker, are on the line under
+/// its curve (decision 105).
 #[test]
 fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
     let pickers: Vec<(&str, Vec<&str>)> = TOOLS
@@ -410,6 +412,7 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
                 ]
             ),
             ("colour_equalizer", vec!["white_point"]),
+            ("curves", vec!["point", "area"]),
         ]
     );
     // Every slider's end item picks, which `ProcessingDefinition::check` holds them to;

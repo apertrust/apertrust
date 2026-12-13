@@ -132,6 +132,25 @@ pub struct Shown {
     pub settings: Vec<(&'static str, ControlValue)>,
     /// What went wrong with the pick, each on its own (decision 88).
     pub warnings: PickWarnings,
+    /// Where the tone read sits on one of the tool's curves, as Curves' pickers mark it on
+    /// their tab's curve; `None` for a pick that marks none.
+    pub curve: Option<CurveMark>,
+}
+
+/// Where a pick's tone sits on a curve of the tool's (decision 135; `docs/tools/curves.md`,
+/// Under the curve): on its curve control's axis, 0 to 1, the darkest, average and
+/// brightest tone read, one value for a point, and the point the pick selected or added
+/// there, by its input.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CurveMark {
+    /// The curve control, the tab's curve.
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub curve: Id,
+    pub low: f32,
+    pub mean: f32,
+    pub high: f32,
+    /// The input of the point selected or added, which a client chooses on the curve.
+    pub point: f32,
 }
 
 /// The warnings a pick gave, independent (decision 88): an area of clipped pixels can also

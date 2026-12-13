@@ -51,7 +51,7 @@ use apertrust_plugin::{
 };
 use apertrust_raw::DateTime;
 use apertrust_tools::check::ToolError;
-use apertrust_tools::pick::{Patch, PickWarnings, Readout, Short};
+use apertrust_tools::pick::{CurveMark, Patch, PickWarnings, Readout, Short};
 use apertrust_tools::{ControlError, DefinitionError, PickerKind, Unit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -944,6 +944,13 @@ fn every_event() -> Vec<Event> {
                                 black: false,
                             }),
                         },
+                        curve: Some(CurveMark {
+                            curve: "luma",
+                            low: 0.25,
+                            mean: 0.5,
+                            high: 0.75,
+                            point: 0.5,
+                        }),
                     }),
                 }),
                 frame: Some(FrameReading {

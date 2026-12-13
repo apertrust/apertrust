@@ -640,6 +640,7 @@ impl ProcessingTool for Exposure {
             }),
             settings: Vec::new(),
             warnings: PickWarnings::default(),
+            curve: None,
         };
         let exposure = values.number("exposure");
         let bias = taken_off(

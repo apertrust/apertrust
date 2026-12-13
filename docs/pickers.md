@@ -447,6 +447,8 @@ pub struct Shown {
     pub settings: Vec<(&'static str, ControlValue)>,
     /// Clipped pixels, and a pick held short of its target.
     pub warnings: PickWarnings,
+    /// Where the tone read sits on one of the tool's curves.
+    pub curve: Option<CurveMark>,
 }
 
 pub struct Patch {
@@ -469,6 +471,7 @@ Pure, as `bind` and `follow` are, so the tool's tests drive it with readings and
 - **`Row::PickWarnings { picker }`,** the last pick's warning lines ([gui.md](gui.md#the-rows)), naming a picker of the tool that writes controls, once (`ProcessingDefinition::check`, `PickWarnings`); its words are shared (`messages::PICK_WARNINGS`) but for the picker's own on a black moved (`messages::short_black`).
 - **`Shown`** has `warnings: PickWarnings { clipped: bool, short: Option<Short { exposure, reached, target, black }> }`, independent, so a pick can give both; `black` says the pick moved the black too, which the short warning's tooltip adds. The app keeps them per tool as it keeps the patch, cleared by the same commands, and for a picker with a `Row::PickWarnings` the live region says the warnings first, then each control the pick changed (`pickers::pick_warning_words`, `pickers::said`).
 - **`Reading`** has `input_maximum: [f32; 3]`, what each of red, green and blue of the operation's input reaches where the sensor saturated (`ImageDesc::maximum`), which the session fills in from the plan as it measures.
+- **`Shown`** has `curve: Option<CurveMark { curve, low, mean, high, point }>`, built with Curves' pickers (79.12): the tab's curve control, the darkest, average and brightest tone read on its axis, one tone for a point, and the input of the point the pick selected or added, which the panel marks on the curve and selects.
 - **`Reading`** has `input_profile: Option<[[f32; 3]; 3]>`, the pipe's input profile's RGB to XYZ D50, darktable's `matrix_in` of `pipe->input_profile_info`: what colorin reports for the profile the edit chose (`Operation::input_profile`, decision 26), which the session fills in from the plan's instances as it measures; `None` without colorin. Exposure's picker reads its area through it.
 
 ### The first pass's pickers

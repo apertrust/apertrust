@@ -6,7 +6,7 @@ It is darktable's rgb curve in the first pass (decision 2), a darktable tool wit
 
 It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
-**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table and `rgbcurve`'s decoder of darktable's values. Planned: darktable's presets, the pickers, the readout and the histogram, and the import of darktable's edits (decision 51).
+**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers' pick and reading (`Curves::pick`). Planned: the pickers in the panel, the readout, darktable's presets and the histogram, and the import of darktable's edits (decision 51).
 
 - Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
 - A tolerance marked proposed is open.
@@ -46,6 +46,12 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
   - **Point** reads one spot.
   - **Area** reads a box, at the box's average. Its darkest to brightest tones are shaded on the curve, with a line at the average: the minimum and maximum of the tab's tone over the box, which the reduction measures in the tab's tone, as it measures a converted space ([pickers.md](../pickers.md#the-kernel)).
   - **Assisted selection,** Apertrust's own: each picker selects the curve point at the picked tone, or adds one there, ready to drag or nudge with ↑ and ↓. Adding a point reshapes the segments beside it slightly, which is accepted: at most 0.063 of the axis, measured on T4's curves with No overshoot (T7).
+    - **Selects** the point within 0.025 of the tone on the axis, the nearest; and where the tone is outside the ends, or the curve holds 20 points, the nearest point.
+    - **Adds** one strictly between the ends at the height the curve renders there, so the photo moves the least: with Middle grey in the centre on, `rgbcurve` runs through the nodes made linear, which the line drawn does not (below), so the point may sit a little off the line drawn before it, which then runs through it. On the straight line the curve stays straight.
+    - **A drag leaves one point,** where it ends: a pick first takes out the point the last pick added while nothing has moved it, exactly at the last tone and exactly at the curve's height there without it.
+      Any later pick does the same, so two clicks on the photo in a row leave one point, the second's; a point added by a pick stays once it is moved.
+    - **Turning a picker on** applies its first reading, at the last or default box, as every picker's does (decision 79): it turns Curves on (decision 32) and adds or selects a point there, one history step.
+    - **Stays on** while the curve is worked, as darktable's show color is keep-active (`rgbcurve.c:1502`), so a point picked can be dragged with the picker on.
   - **What they read:** on Red, Green and Blue that channel alone; on Luma luminance; on RGB the mean of the three. They read at the input of the shown tab's instance, at its place whether or not it runs (decision 140), on the curve's axes.
   - **On:** only the icon turns the accent colour, with no plate behind it.
 
@@ -158,7 +164,7 @@ Where a row fails, its proposed bound stays in an ignored test while it is open,
 | T4 | Holds on the ramp with luminance, max RGB, average RGB and basic power. **With sum RGB and norm RGB it fails**, as T17 says it must (below) |
 | T5 | Holds on the sweep with every option, for T4's curves: a channel spread of at most 1.2e-7 |
 | T6 | Holds on the ramp, for T4's curves and a steep S: every grey's output in order, and none past the heights of the points either side |
-| T7 | Holds. On the straight line, the tool's output within 1e-5 of the straight curve's. On a curve, with No overshoot, at most 0.0623 of the axis (below), within the bound of 0.063 |
+| T7 | Holds, by a point added and by each picker. On the straight line, the tool's output within 1e-5 of the straight curve's, 2.4e-6 by the pickers. On a curve, with No overshoot, at most 0.0623 of the axis (below), within the bound of 0.063, the same by the pickers, which add where the point added does or select a point within reach |
 | T8 | Holds, exactly: removing the only point between the ends renders as the straight curve; setting it again, as Undo does, renders as before; resetting the control leaves it on at darktable's defaults, and resetting the tool renders as no edit |
 | T11 | Holds: one point, 21 points, x out of order or 0.002 apart, a coordinate outside 0 to 1 and NaN are refused; 20 points, with every preserve colours option, bind to nodes `rgbcurve`'s setup takes. The widget's own tests hold that it never sends what is refused |
 | T16 | Holds: curves to 0 and to 1 between their ends, a falling curve, points the gap apart, a step from 0 to 1 and the ends at the opposite corners, with every preserve colours option, render finite at the tool's output and in the frame, on the sweep and the extended ramp |
@@ -182,11 +188,12 @@ Where a row fails, its proposed bound stays in an ignored test while it is open,
 
 - At most 0.0623 of the axis on contrast compression at 0.5, 0.050 and 0.046 on the one point at 0.5 and 0.9, and 0.0100023 on contrast high at 0.9.
 - At 0.1, at most 0.0065 on every curve; at 0.9, at most 0.0064 on the other three. Medium and high have a point at 0.5 already.
+- By the pickers the same, but where a point is within reach of the tone, which they select, adding nothing: medium's and high's points at 0.08, 0.5 and 0.92, and compression's near 0.1.
 
 T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the four other options.
 
 ## Phases
 
-- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
-- **Planned:** darktable's presets, with T29; then the pickers, the readout and the histogram, with T28; the import of darktable's edits as above (decision 51).
+- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers' pick, read at each tab's instance in its tone; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
+- **Planned:** the pickers in the panel and the readout; darktable's presets, with T29; the histogram, with T28; the import of darktable's edits as above (decision 51).
 - **Phase 4:** layers, with T20.

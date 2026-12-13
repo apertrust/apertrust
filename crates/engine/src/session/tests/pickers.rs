@@ -21,7 +21,9 @@
 //! and tool pickers: read at their operation, applied through their pick as a gesture,
 //! turning their tool on and off with it, and in the raw stage per CFA colour.
 
+use apertrust_color::WorkingProfile;
 use apertrust_tools::processing::colour_balance::ColourBalance;
+use apertrust_tools::processing::curves::Curves;
 use apertrust_tools::processing::orientation::Orientation;
 use apertrust_tools::{End, Picker, PickerKind, Space};
 
@@ -1092,6 +1094,145 @@ fn a_picker_reads_at_its_instance_s_place_whether_or_not_it_runs() {
     assert_eq!(place("rgbcurve", 3), Some(3));
     assert_eq!(place("agx", 1), Some(4));
     assert_eq!(place("exposure", 0), None);
+}
+
+/// `On` for Curves' Area on the tab `tab`.
+fn on_curves(tab: &'static str) -> Command {
+    picker(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
+            tool: "curves",
+            mode: "area",
+        },
+        area: true,
+        keys: PickKeys::default(),
+        settings: Vec::new(),
+        channel: Some(tab),
+    })
+}
+
+/// Curves' pickers read on each tab at that tab's instance (decision 140), whether or not
+/// it runs: Luma at instance 0's input, RGB after Luma's curve, Red, Green and Blue after
+/// RGB's; Luma's tone luminance and RGB's the mean of the three, the others their channel,
+/// each marked on its tab's curve.
+#[test]
+fn curves_pickers_read_each_tab_at_its_instance_in_its_tone() {
+    static TOOLS: [&dyn ProcessingTool; 1] = [&Curves];
+    let path = scratch("picker-curves");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    let read = |driven: &mut Driven, tab: &'static str| {
+        let events = driven.run([on_curves(tab)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        let picked = driven.picked();
+        latest(&picked).clone()
+    };
+    let luminance = WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1];
+    let dot = |w: [f32; 3], m: [f32; 4]| w[0] * m[0] + w[1] * m[1] + w[2] * m[2];
+    let close = |a: f32, b: f32| (a - b).abs() <= 1e-4 * b.abs().max(1.0);
+    let luma = read(&mut driven, "luma");
+    let input = luma.input.unwrap();
+    assert!(
+        close(input.mean[3], dot(luminance, input.mean)),
+        "{input:?}"
+    );
+    let mark = luma.picked.as_ref().and_then(|shown| shown.curve).unwrap();
+    assert_eq!(
+        (mark.curve, mark.mean),
+        ("luma", input.mean[3].clamp(0.0, 1.0))
+    );
+    // Straight, RGB's instance does not run, and its tab reads where it would: Luma's
+    // output, which is its input while Luma's curve is straight.
+    let rgb = read(&mut driven, "rgb").input.unwrap();
+    assert!(close(rgb.mean[3], dot([1.0 / 3.0; 3], rgb.mean)), "{rgb:?}");
+    assert!((0..3).all(|c| close(rgb.mean[c], input.mean[c])), "{rgb:?}");
+    // Luma's curve bent, RGB's tab reads after it. The photo's values reach past 1, where
+    // the curve is extrapolated, so the reading moves, either way.
+    let bent = || ControlValue::Points(vec![[0.0, 0.0], [0.25, 0.6], [1.0, 1.0]]);
+    driven.run([Command::SetControl {
+        tool: "curves".to_owned(),
+        control: "luma".to_owned(),
+        value: bent(),
+        done: true,
+    }]);
+    let rgb = read(&mut driven, "rgb").input.unwrap();
+    let moved = |a: Stats, b: Stats, c: usize| (a.mean[c] - b.mean[c]).abs() > 1e-3;
+    assert!((0..3).all(|c| moved(rgb, input, c)), "{rgb:?} {input:?}");
+    // RGB's curve bent too, Red, Green and Blue's tabs read after it, each its channel.
+    driven.run([Command::SetControl {
+        tool: "curves".to_owned(),
+        control: "rgb".to_owned(),
+        value: bent(),
+        done: true,
+    }]);
+    for (c, tab) in ["red", "green", "blue"].into_iter().enumerate() {
+        let part = read(&mut driven, tab);
+        let channels = part.input.unwrap();
+        assert!(moved(channels, rgb, c), "{tab}: {channels:?} {rgb:?}");
+        let mark = part.picked.as_ref().and_then(|shown| shown.curve).unwrap();
+        assert_eq!(mark.curve, tab);
+        assert_eq!(mark.mean, channels.mean[c].clamp(0.0, 1.0), "{tab}");
+    }
+    // Luma's tab still reads before every curve.
+    let again = read(&mut driven, "luma").input.unwrap();
+    assert!(
+        (0..4).all(|c| close(again.mean[c], input.mean[c])),
+        "{again:?}"
+    );
+    remove(&path);
+}
+
+/// A reading still on its way as the tab changes read the tab before: it is dropped and
+/// read again at the new tab's instance, in its tone, so Luma's reading never lands in
+/// RGB's curve.
+#[test]
+fn a_reading_on_its_way_as_the_tab_changes_is_read_again_on_the_new_tab() {
+    static TOOLS: [&dyn ProcessingTool; 1] = [&Curves];
+    let path = scratch("picker-curves-tab-change");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    driven.run([on_curves("luma")]);
+    driven.picked();
+    let curve = |driven: &Driven, id: &str| {
+        let open = driven.engine.open.as_ref().unwrap();
+        let curves = open.edit.tool("curves").unwrap();
+        curves.get(id).cloned()
+    };
+    let luma = curve(&driven, "luma");
+    // A step on Luma, its reading on its way as RGB's tab is shown.
+    driven.run([moved([0.1, 0.1], [0.4, 0.5], true)]);
+    driven.run([picker(PhotoModeCommand::Channel {
+        channel: Some("rgb"),
+    })]);
+    let picked = driven.picked();
+    let part = latest(&picked);
+    assert_eq!(
+        part.picked
+            .as_ref()
+            .and_then(|shown| shown.curve)
+            .unwrap()
+            .curve,
+        "rgb"
+    );
+    // The area's tones: RGB's, the mean of the three, and Luma's, which the photo tells
+    // apart. Luma's curve stays straight, so both tabs read the same channels.
+    let input = part.input.unwrap();
+    let dot = |w: [f32; 3], m: [f32; 4]| w[0] * m[0] + w[1] * m[1] + w[2] * m[2];
+    let close = |a: f32, b: f32| (a - b).abs() <= 1e-4 * b.abs().max(1.0);
+    let luminance = WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1];
+    let (rgb_tone, luma_tone) = (dot([1.0 / 3.0; 3], input.mean), dot(luminance, input.mean));
+    assert!(!close(rgb_tone, luma_tone), "{input:?}");
+    // RGB's curve has one point, at RGB's tone, none at Luma's; Luma's is as it was before
+    // the step.
+    let Some(ControlValue::Points(rgb)) = curve(&driven, "rgb") else {
+        panic!("RGB's curve");
+    };
+    let inner: Vec<_> = rgb.iter().filter(|p| p[0] > 0.0 && p[0] < 1.0).collect();
+    assert!(
+        matches!(inner[..], [p] if close(p[0], rgb_tone)),
+        "{rgb:?}: RGB's tone {rgb_tone}, Luma's {luma_tone}"
+    );
+    assert_eq!(curve(&driven, "luma"), luma);
+    remove(&path);
 }
 
 /// A tool with one area picker on temperature's input, the mosaic, as White balance's
