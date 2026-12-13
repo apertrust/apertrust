@@ -133,6 +133,36 @@ pub struct CurvePaint {
     pub columns: usize,
 }
 
+/// What AgX's strip draws ([`ProcessingTool::curve_strip`], [`Widget::AgxCurve`]): the
+/// curve over the input range and the marks darktable's show curve draws on it
+/// (`_agx_draw_curve`, `agx.c`). Plain data: the curve's inputs run from 0 at the black
+/// point to 1 at the white point, its outputs display-encoded, from 0 to 1.
+pub struct CurveStrip {
+    /// The black point and the white point, in EV from mid-grey.
+    pub range: [f32; 2],
+    /// The power that takes the curve's output to linear output, where darktable puts its
+    /// guide lines.
+    pub gamma: f32,
+    /// The curve the operation renders.
+    pub curve: Box<dyn Fn(f32) -> f32>,
+    /// The subject, darktable's pivot, as an input and an output.
+    pub subject: [f32; 2],
+    /// Where the straight part ends in the shadows (darktable's toe start) and in the
+    /// highlights (its shoulder start).
+    pub shadows: StripEnd,
+    pub highlights: StripEnd,
+}
+
+/// Where the curve's straight part ends at one side ([`CurveStrip`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StripEnd {
+    /// The place, an input and an output.
+    pub at: [f32; 2],
+    /// Whether the curve has lost its S shape on this side and a fallback takes over,
+    /// which darktable overdraws in the warning colour.
+    pub fallback: bool,
+}
+
 /// The contract between the engine's session and a tool (decision 28).
 pub trait ProcessingTool: Send + Sync {
     fn definition(&self) -> &'static ProcessingDefinition;
@@ -267,6 +297,13 @@ pub trait ProcessingTool: Send + Sync {
     /// operation renders. `None`, as provided, joins the points with straight lines; a
     /// band graph draws them in the warning colour, as no curve fits its bands.
     fn curve(&self, _control: &str, _values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
+        None
+    }
+
+    /// What the read-only strip of [`Widget::AgxCurve`] draws while the tool's controls
+    /// hold `values`: the curve the operation renders and the marks on it. `None`, as
+    /// provided, for a tool with no such strip.
+    fn curve_strip(&self, _values: &Controls) -> Option<CurveStrip> {
         None
     }
 

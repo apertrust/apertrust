@@ -3183,6 +3183,26 @@ fn a_zones_histogram_needs_a_readout_of_its_tool() {
     assert_eq!(declared.check(), Ok(()));
 }
 
+/// AgX's strip draws what its tool gives from all its values, so it names no control.
+#[test]
+fn an_agx_strip_names_no_control() {
+    let strip = |controls: &'static [&'static str]| {
+        page(with_mode(Box::leak(Box::new([
+            Row::Custom {
+                widget: Widget::AgxCurve,
+                controls,
+            },
+            Row::Slider(Slider::new("contrast")),
+        ]))))
+        .check()
+    };
+    assert_eq!(strip(&[]), Ok(()));
+    assert_eq!(
+        strip(&["contrast"]),
+        Err(DefinitionError::Widget(Widget::AgxCurve))
+    );
+}
+
 /// The tonal ranges' graph reads three percentages of its tool's, each with a row of its
 /// own: it edits none, so it is no row of theirs.
 #[test]

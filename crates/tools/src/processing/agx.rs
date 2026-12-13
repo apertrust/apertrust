@@ -19,7 +19,8 @@
 //! first pass (decision 2), the tone mapper of the Adjust tab, on a page of Apertrust's
 //! own (decision 141) in two tabs.
 //!
-//! - **Tones:** Fit to photo (a line with its picker), White point and Black point with
+//! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`, [`Agx::curve_strip`]);
+//!   Fit to photo (a line with its picker), White point and Black point with
 //!   their pickers, Contrast, and the Highlight and Shadow roll-offs; then the closed
 //!   groups Look (gain, shadow lift, brightness) and Curve (the subject's exposure and
 //!   brightness with their pickers, where the straight parts start, the output's white
@@ -72,11 +73,13 @@ use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind, LineStart,
     MenuEntry, MenuItem, Picker, PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition,
-    Published, Range, Reset, Row, Section, Slider, Space, Tab, ToolDefinition, Unit, slider_step,
+    Published, Range, Reset, Row, Section, Slider, Space, Tab, ToolDefinition, Unit, Widget,
+    slider_step,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
-    Base, ControlValue, Controls, Owned, ProcessingTool, PublishedValues, Setting, ToolValues,
+    Base, ControlValue, Controls, CurveStrip, Owned, ProcessingTool, PublishedValues, Setting,
+    StripEnd, ToolValues,
 };
 
 pub struct Agx;
@@ -434,10 +437,15 @@ const fn rotation_row(control: &'static str) -> Row {
     Row::Slider(Slider::new(control).decimals(1).no_fill())
 }
 
-/// Tones: Fit to photo's line, White point and Black point, the curve's contrast and
-/// roll-offs, then Look and Curve, closed at first, the curve's rows most-used first. The
-/// read-only strip comes over them with a later step (`docs/tools/agx.md`, Steps).
-static TONES: [Row; 8] = [
+/// Tones: the read-only strip of the curve, Fit to photo's line, White point and Black
+/// point, the curve's contrast and roll-offs, then Look and Curve, closed at first, the
+/// curve's rows most-used first.
+static TONES: [Row; 9] = [
+    // darktable's show curve, read-only, drawn from all the tool's values (decision 141).
+    Row::Custom {
+        widget: Widget::AgxCurve,
+        controls: &[],
+    },
     // darktable's auto tune levels: its labelled line with its picker setting both
     // exposures. Match Exposure, its read exposure, is an item of the tool's ⋯ with no
     // button, reading Exposure's effective exposure.
@@ -719,6 +727,43 @@ impl ProcessingTool for Agx {
             COPY_FROM_BEFORE => !values.flag(REVERSE_ALL) && !values.flag(ADJUSTMENTS),
             _ => true,
         }
+    }
+
+    /// What the strip on Tones draws, darktable's show curve (`_agx_draw_curve`, `agx.c`):
+    /// the curve the operation renders ([`Curve::new`], what [`Self::warning`] reads too)
+    /// from the values shown, the subject, and where the straight part ends at each side
+    /// ([`Curve::toe`] and [`Curve::shoulder`]'s transitions).
+    fn curve_strip(&self, values: &Controls) -> Option<CurveStrip> {
+        let settings = curve_settings(values);
+        let curve = Curve::new(&settings);
+        // A curve the operation refuses, as at Subject brightness 0 % with a high Curve
+        // gamma, has marks that are no numbers: no strip then.
+        let marks = [curve.gamma, curve.pivot_x, curve.pivot_y];
+        let ends = [&curve.toe, &curve.shoulder].map(|s| [s.transition_x, s.transition_y]);
+        if !marks
+            .iter()
+            .chain(ends.as_flattened())
+            .all(|v| v.is_finite())
+        {
+            return None;
+        }
+        let end = |segment: &apertrust_color::agx_curve::Segment| StripEnd {
+            at: [segment.transition_x, segment.transition_y],
+            fallback: segment.fallback,
+        };
+        Some(CurveStrip {
+            // The points as set, never rebuilt from the curve's range, which f32 can leave
+            // a hair under a whole EV.
+            range: [
+                settings.range_black_relative_ev,
+                settings.range_white_relative_ev,
+            ],
+            gamma: curve.gamma,
+            subject: [curve.pivot_x, curve.pivot_y],
+            shadows: end(&curve.toe),
+            highlights: end(&curve.shoulder),
+            curve: Box::new(move |x| curve.eval(x)),
+        })
     }
 
     /// darktable's warning quads on Toe power and Shoulder power (`agx.c:1727-1735`):

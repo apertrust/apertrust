@@ -18,7 +18,8 @@
 //! graph of a tone equalizer's bands (`Widget::Equalizer`) and of one of a colour
 //! equalizer's curves (`Widget::HueCurve`), each drawn through the curve the tool says the
 //! operation renders, the tool's code guarded on the UI thread; and darktable's read-only
-//! graph of color balance rgb's zones (`Widget::TonalRanges`), from its values alone.
+//! graph of color balance rgb's zones (`Widget::TonalRanges`) and AgX's strip of its tone
+//! curve (`Widget::AgxCurve`), each from its tool's values alone.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -28,12 +29,12 @@ use apertrust_engine::session::{ControlValue, ToolState};
 use apertrust_tools::{
     ControlKind, Controls, MAX_POINTS, ProcessingDefinition, ProcessingTool, Row, Slider, messages,
 };
-use apertrust_ui::Translator;
 use apertrust_ui::components::{
-    Curve, CurveAction, Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram,
-    TonalRanges, Wheel, ZonesStrip,
+    AgxCurve, Curve, CurveAction, CurveEnd, Equalizer, EqualizerAction, HueCurve, HueCurveAction,
+    MaskHistogram, TonalRanges, Wheel, ZonesStrip,
 };
 use apertrust_ui::i18n::Args;
+use apertrust_ui::{Tip as _, Translator};
 use eframe::egui;
 
 use crate::mirror::pending::{self, control};
@@ -313,6 +314,51 @@ pub(super) fn tonal_ranges_row(
     let name = words.text_with("tonal-ranges-name", Some(&args));
     let [s, m, h] = &weights;
     TonalRanges::new(&name, [s, m, h], zones.fulcrum).show(ui);
+}
+
+/// How many points AgX's strip samples the curve at: darktable's 200 steps and one.
+const AGX_CURVE_SAMPLES: usize = 201;
+
+/// AgX's strip of its tone curve (`Widget::AgxCurve`): the curve the operation renders and
+/// the marks on it, from the tool's values shown, a change pending included, so a drag
+/// redraws it at once, the tool's code guarded on the UI thread. Read only; its tooltip
+/// says what it shows.
+pub(super) fn agx_curve_row(
+    ui: &mut egui::Ui,
+    words: &Translator,
+    tool: &dyn ProcessingTool,
+    state: &ToolState,
+) {
+    let values = pending::values(state);
+    let Ok(Some((strip, samples))) = catch_unwind(AssertUnwindSafe(|| {
+        let strip = tool.curve_strip(&values)?;
+        let samples: Vec<f32> = (0..AGX_CURVE_SAMPLES)
+            .map(|k| (strip.curve)(k as f32 / (AGX_CURVE_SAMPLES - 1) as f32))
+            .collect();
+        Some((strip, samples))
+    })) else {
+        return;
+    };
+    let mut args = Args::new();
+    args.set(
+        "tool",
+        words.text(&messages::title(tool.definition().tool.id)),
+    );
+    let name = words.text_with("agx-curve-name", Some(&args));
+    let end = |end: apertrust_tools::StripEnd| CurveEnd {
+        at: end.at,
+        fallback: end.fallback,
+    };
+    AgxCurve::new(
+        &name,
+        &samples,
+        strip.range,
+        strip.gamma,
+        strip.subject,
+        (end(strip.shadows), end(strip.highlights)),
+    )
+    .show(ui)
+    .tip(words.text("agx-curve-tip"));
 }
 
 /// A readout's histogram as the graphs draw it: its first channel's counts, its range,

@@ -105,6 +105,10 @@ learn-colour-cast = Fix a color cast
 
 colour-wheels-name = { $tool }, color wheels
 
+## AgX's strip
+
+agx-curve-tip = The curve AgX applies, from the black point on the left to the white point on the right. The dots mark the subject and where the straight part ends on each side; a side drawn in the warning color has lost its S shape. It shows the tool's values, not the photo.
+
 ## Settings › Editing
 
 setting-tools-panel-two-views-open-in-help = How tools with sliders and a graph or color wheels open. Graphs includes Color balance's wheels.
