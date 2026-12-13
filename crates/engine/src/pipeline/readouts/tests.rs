@@ -282,6 +282,26 @@ fn key(pipeline: &Pipeline, readout: &str) -> u64 {
     pipeline.readout_key(MANIFEST.id, readout).expect("planned")
 }
 
+/// The pipeline of `instances` over `pixels`, `size`, the fitted viewport at the image's
+/// size, rendered.
+fn rendered(
+    gpu: &GpuContext,
+    instances: &[Instance],
+    pixels: &[[f32; 3]],
+    size: [u32; 2],
+) -> Pipeline {
+    let [width, height] = size;
+    let pipe = Pipe::Viewport { width, height };
+    let image = ImageContext::full(width, height);
+    let input = ImageDesc::rgba(width, height);
+    let plan = plan(instances, &image, input, pipe, &Limits::of(gpu)).expect("a plan");
+    let rgba: Vec<[f32; 4]> = pixels.iter().map(|&[r, g, b]| [r, g, b, 1.0]).collect();
+    let input = GpuImage::upload(gpu, width, height, &rgba).expect("it uploads");
+    let mut pipeline = pollster::block_on(Pipeline::new(gpu, plan, input)).expect("it builds");
+    pipeline.render(gpu).expect("it renders");
+    pipeline
+}
+
 /// The counts of each readout `pipeline` recorded since the last call, by readout.
 fn counts(gpu: &GpuContext, pipeline: &mut Pipeline) -> Vec<(&'static str, Vec<u32>)> {
     (pipeline.take_counted().into_iter())
