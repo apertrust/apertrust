@@ -159,6 +159,7 @@ impl Action {
             | Intent::ToolAction { .. }
             | Intent::Enable(_)
             | Intent::AutoAdjust(_)
+            | Intent::AutoAdjustChecked
             | Intent::Section(_)
             | Intent::SectionHelp
             | Intent::HelpHere
@@ -286,6 +287,12 @@ pub fn why_unavailable(id: ActionId, state: &State) -> Option<&'static str> {
         return Some(crate::help::NO_ALERT);
     }
     if let Some(why) = state.samples_why.filter(|_| id == ActionId::SAMPLE_PHOTOS) {
+        return Some(why);
+    }
+    if let Some(why) = state
+        .auto_adjust_why
+        .filter(|_| id == ActionId::AUTO_ADJUST)
+    {
         return Some(why);
     }
     state
@@ -2075,6 +2082,18 @@ pub static ACTIONS: &[Action] = &[
         &[],
         ClipWarning::Shadows,
     ),
+    // The Toolbar's Auto adjust (decision 143): every checked tool's auto adjust at once, one
+    // change. No default key; the App's fact says whether a photo is live and a checked tool
+    // can run ([`App::shell_state`]).
+    Action {
+        id: ActionId::AUTO_ADJUST,
+        message: "action-auto-adjust",
+        keys: Cow::Borrowed(&[]),
+        scope: Scope::View(View::Edit),
+        trigger: Trigger::Press,
+        available: |s| s.can.contains(ActionId::AUTO_ADJUST) && on_main_window(s) && !s.modal,
+        emits: Emit::Intent(Intent::AutoAdjustChecked),
+    },
     // View › Guides: Guides on G, darktable's key, then the types and the flips.
     Action {
         id: ActionId::GUIDES,
@@ -2159,7 +2178,7 @@ pub static ACTIONS: &[Action] = &[
 /// its tool offers it with (`ToolDefinition::toolbar`); Import… is here until the Import
 /// tool offers it. The rating's and the colour labels' actions are not: the caption, the
 /// Browser's cells, the keys and the menus reach them (decision 110).
-pub const ICONS: [(ActionId, Icon); 16] = [
+pub const ICONS: [(ActionId, Icon); 17] = [
     (ActionId::IMPORT, Icon::Import),
     // At the left, Browser Position's default; drawn where the Browser is ([`browser_icon`]).
     (ActionId::BROWSER, Icon::BrowserLeft),
@@ -2171,6 +2190,7 @@ pub const ICONS: [(ActionId, Icon); 16] = [
     (ActionId::TOOLS_PANEL, Icon::ToolsPanelRight),
     (ActionId::GUIDES, Icon::Guides),
     (ActionId::CLIPPING, Icon::ClipWarnings),
+    (ActionId::AUTO_ADJUST, Icon::WandSparkles),
     (ActionId::OPEN, Icon::Photo),
     (ActionId::OPEN_FOLDER, Icon::ChooseFolder),
     (ActionId::SETTINGS, Icon::Settings),

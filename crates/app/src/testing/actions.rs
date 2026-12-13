@@ -74,6 +74,7 @@ pub(crate) fn everything() -> State {
         unreadable: false,
         discard_why: None,
         samples_why: None,
+        auto_adjust_why: None,
         exportable: true,
         text: false,
         select: Selectable {

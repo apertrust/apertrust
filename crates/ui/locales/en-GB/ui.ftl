@@ -1916,6 +1916,15 @@ toolbar-guides-menu = Right-click for the guide type
 # The chevron beside Clipping warnings on the Toolbar, opening its list: Highlights and
 # Shadows.
 toolbar-clipping-options = Clipping warnings options
+# Auto adjust on the Toolbar (decision 143; docs/gui.md, Auto adjust): its words, its
+# chevron's name, which opens the list of tools it runs, and why it cannot run: no photo is
+# live, the photo is open for viewing only, or no checked tool can adjust it now.
+action-auto-adjust = Auto adjust
+    .toolbar = Auto adjust
+toolbar-auto-adjust-options = Auto adjust options
+action-auto-adjust-not-live = Auto adjust is available once a photo has opened
+action-auto-adjust-view-only = A photo open for viewing only cannot be changed
+action-auto-adjust-none = No checked tool can adjust this photo
 # The space bar, as a shortcut names it: "Space", "Ctrl+Space".
 key-space = Space
 

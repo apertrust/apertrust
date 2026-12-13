@@ -82,7 +82,7 @@ fn toolbar(
 }
 
 /// The common actions' names, in the panel's order.
-const ACTIONS: [&str; 12] = [
+const ACTIONS: [&str; 13] = [
     "Browser",
     "Grid",
     "Import…",
@@ -90,6 +90,7 @@ const ACTIONS: [&str; 12] = [
     "Reset",
     "Undo",
     "Redo",
+    "Auto adjust",
     "Guides",
     "Copy edit",
     "Apply edit",
@@ -122,6 +123,7 @@ fn the_toolbar_reports_its_actions_with(labels: bool) {
             ToolbarAction::Button("reset"),
             ToolbarAction::Button("undo"),
             ToolbarAction::Button("redo"),
+            ToolbarAction::Button("auto-adjust"),
             ToolbarAction::Button("guides"),
             ToolbarAction::Button("copy-edit"),
             ToolbarAction::Button("apply-edit"),
@@ -313,7 +315,7 @@ fn a_placed_clipping_warnings_keeps_its_place_and_its_hit_areas() {
             other => panic!("{other:?} is no toolbar menu"),
         })
         .collect();
-    assert_eq!(asked, [Some(13), Some(13)]);
+    assert_eq!(asked, [Some(14), Some(14)]);
 }
 
 #[test]
@@ -390,6 +392,7 @@ fn labels_stand_under_their_icons_in_a_taller_toolbar() {
         "action-reset",
         "action-undo",
         "action-redo",
+        "action-auto-adjust",
         "action-guides",
         "action-copy-edit",
         "action-apply-edit",
@@ -546,7 +549,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
     wide.run();
     // Every action, with its word where labels are on; no ».
     let full = shown(&wide);
-    assert_eq!(full.len(), 12);
+    assert_eq!(full.len(), 13);
     let labelled = |width: f32| if labels { width > 32.0 } else { width == 32.0 };
     assert!(full.iter().all(|(_, w)| labelled(*w)), "{labels}: {full:?}");
     assert!(wide.query_by_label("More actions").is_none());
@@ -593,6 +596,7 @@ fn a_narrowing_toolbar_folds_its_actions_into_more_with(labels: bool, caption: b
             vec!["Guides"],
             vec!["Reset"],
             vec!["Export…"],
+            vec!["Auto adjust"],
             vec!["Import…"],
             vec!["Grid"],
             vec!["Browser"],
@@ -1148,32 +1152,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [986, 978, 972, 540, 481, 423],
-            [783, 775, 769, 495, 461, 403],
+            [1060, 1052, 1046, 540, 481, 423],
+            [828, 820, 814, 495, 461, 403],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [1111, 1103, 1097, 665, 606, 548],
-            [908, 900, 894, 620, 586, 528],
+            [1185, 1177, 1171, 665, 606, 548],
+            [953, 945, 939, 620, 586, 528],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [1100, 1092, 1086, 654, 595, 537],
-            [897, 889, 883, 609, 575, 517],
+            [1174, 1166, 1160, 654, 595, 537],
+            [942, 934, 928, 609, 575, 517],
         ),
         (
             Locale::Uk,
             None,
-            [1199, 1191, 1185, 625, 564, 480],
-            [810, 802, 796, 522, 488, 403],
+            [1257, 1249, 1243, 625, 564, 480],
+            [855, 847, 841, 522, 488, 403],
         ),
         (
             Locale::Pl,
             None,
-            [1171, 1163, 1157, 588, 506, 433],
-            [798, 790, 784, 510, 476, 403],
+            [1229, 1221, 1215, 588, 506, 433],
+            [843, 835, 829, 510, 476, 403],
         ),
     ];
     for (locale, menu, on, off) in cases {
@@ -1983,7 +1987,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
     );
     assert_eq!(*harness.state(), vec![ToolbarAction::MoveWindow]);
     // A right-click on it, between its faces too, asks for the toolbar menu on the well,
-    // the list's ninth entry (decision 92).
+    // the list's tenth entry (decision 92).
     for at in [between, select.center()] {
         harness.state_mut().clear();
         right_click(&mut harness, at);
@@ -1991,7 +1995,7 @@ fn the_cursors_well_is_the_toolbar_s_and_never_moves_the_window() {
             [ToolbarAction::ContextMenu(menu)] => menu,
             ref other => panic!("{other:?}"),
         };
-        assert_eq!(menu.entry, Some(8));
+        assert_eq!(menu.entry, Some(9));
     }
 }
 
@@ -2081,8 +2085,8 @@ fn a_right_click_anywhere_asks_for_the_toolbar_menu_with_what_is_under_it() {
             ("Import…", 2),
             ("Reset", 4),
             ("Undo", 5),
-            ("Guides", 12),
-            ("Apply edit", 15),
+            ("Guides", 13),
+            ("Apply edit", 16),
         ];
         for (name, _) in buttons {
             let control = harness.get_by_label(name).rect().center();

@@ -949,7 +949,7 @@ fn what_cannot_be_read_is_skipped() {
 }
 
 /// The Toolbar's default list (decision 92), in both built-in workspaces.
-const TOOLBAR: [&str; 18] = [
+const TOOLBAR: [&str; 19] = [
     "browser",
     "browser-grid",
     "import",
@@ -957,6 +957,7 @@ const TOOLBAR: [&str; 18] = [
     "reset",
     "undo",
     "redo",
+    "auto-adjust",
     "flexible-space",
     "cursors",
     "jobs",

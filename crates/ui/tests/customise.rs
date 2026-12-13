@@ -203,6 +203,7 @@ fn screen_readers_meet_a_list_box_of_options_and_done() {
             "Reset",
             "Undo",
             "Redo",
+            "Auto adjust",
             "Flexible space",
             "Cursors",
             "Jobs",
@@ -219,7 +220,7 @@ fn screen_readers_meet_a_list_box_of_options_and_done() {
     let undo = option(&harness, "Undo");
     // AccessKit's are zero-based, the size on the list box.
     assert_eq!(undo.accesskit_node().position_in_set(), Some(5));
-    assert_eq!(list.accesskit_node().size_of_set(), Some(18));
+    assert_eq!(list.accesskit_node().size_of_set(), Some(19));
     assert_eq!(undo.accesskit_node().is_selected(), Some(true));
     assert_eq!(
         option(&harness, "Redo").accesskit_node().is_selected(),
@@ -266,7 +267,7 @@ fn each_key_reports_its_edit() {
             None,
             Modifiers::NONE,
             Key::ArrowLeft,
-            ToolbarEdit::Select(17),
+            ToolbarEdit::Select(18),
         ),
         (
             Some(3),
@@ -281,7 +282,7 @@ fn each_key_reports_its_edit() {
             ToolbarEdit::Select(4),
         ),
         (Some(3), Modifiers::NONE, Key::Home, ToolbarEdit::Select(0)),
-        (Some(3), Modifiers::NONE, Key::End, ToolbarEdit::Select(17)),
+        (Some(3), Modifiers::NONE, Key::End, ToolbarEdit::Select(18)),
         (
             Some(3),
             Modifiers::ALT,
@@ -383,7 +384,7 @@ fn clicks_select_and_right_clicks_ask_for_the_menu() {
         matches!(
             harness.state().actions[..],
             [ToolbarAction::Edit(ToolbarEdit::Menu(EditMenu {
-                at: ToolbarSpot::Entry(8),
+                at: ToolbarSpot::Entry(9),
                 ..
             }))]
         ),
@@ -428,7 +429,7 @@ fn a_drag_moves_an_item_to_the_gap_under_its_release() {
     harness.run();
     let undo = option(&harness, "Undo").rect();
     let guides = option(&harness, "Guides").rect();
-    // Let go just before Guides' centre: the gap before Guides, place 12.
+    // Let go just before Guides' centre: the gap before Guides, place 13.
     drag(
         &mut harness,
         undo.center(),
@@ -436,7 +437,7 @@ fn a_drag_moves_an_item_to_the_gap_under_its_release() {
     );
     assert_eq!(
         harness.state().edits(),
-        [ToolbarEdit::Move { from: 5, to: 11 }]
+        [ToolbarEdit::Move { from: 5, to: 12 }]
     );
     harness.state_mut().actions.clear();
     drag(
@@ -602,6 +603,7 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
         "Reset",
         "Undo",
         "Redo",
+        "Auto adjust",
         "Guides",
     ]
     .iter())
@@ -620,7 +622,7 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
     .collect();
     harness.state_mut().customised = true;
     harness.run();
-    assert_eq!(options(&harness).len(), 18);
+    assert_eq!(options(&harness).len(), 19);
     let marked: Vec<String> = (harness.query_all_by_role(Role::ListBoxOption))
         .filter(|node| {
             let description = node.accesskit_node().description();
@@ -640,6 +642,7 @@ fn a_narrow_toolbar_marks_what_more_takes_at_rest() {
         "Reset",
         "Undo",
         "Redo",
+        "Auto adjust",
         "Guides",
         "Copy edit",
         "Apply edit",

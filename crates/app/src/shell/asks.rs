@@ -62,6 +62,9 @@ pub(crate) enum Ask {
     /// A tool's `tool-<tool>-auto_adjust`: its auto adjust run as its wand runs it
     /// (decision 143).
     AutoAdjust(&'static str),
+    /// The Toolbar's Auto adjust: every checked tool's auto adjust that can run, in one
+    /// command (decision 143).
+    AutoAdjustChecked,
     /// Open Recent: the folder its item showed opened, though the list has changed since.
     OpenRecent(PathBuf),
     /// File › Close: what is open closed.
@@ -107,7 +110,7 @@ impl Ask {
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
     /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
-    /// action, a tool's enable, a tool's auto adjust, Open Recent, Close, Show Log, Help,
+    /// action, a tool's enable, a tool's auto adjust, the Toolbar's Auto adjust, Open Recent, Close, Show Log, Help,
     /// Get Sample Photos, Grid off and the View off, Help and Grid off asked outside an
     /// action, by a tool's ⋯ or Esc in Grid say, at the frame's end. At the end of the
     /// frame: Open…,
@@ -132,17 +135,18 @@ impl Ask {
             Ask::ToolAction { .. } => (When::AfterAction, 10),
             Ask::Enable(_) => (When::AfterAction, 11),
             Ask::AutoAdjust(_) => (When::AfterAction, 12),
-            Ask::OpenRecent(_) => (When::AfterAction, 13),
-            Ask::Close => (When::AfterAction, 14),
-            Ask::ShowLog => (When::AfterAction, 15),
-            Ask::Help(_) => (When::AfterAction, 16),
-            Ask::GetSamples => (When::AfterAction, 17),
-            Ask::GridOff => (When::AfterAction, 18),
-            Ask::ViewOff => (When::AfterAction, 19),
-            Ask::Open => (When::FrameEnd, 20),
-            Ask::OpenFolder => (When::FrameEnd, 21),
-            Ask::ImportFolder(_) => (When::FrameEnd, 22),
-            Ask::Locate(_) => (When::FrameEnd, 23),
+            Ask::AutoAdjustChecked => (When::AfterAction, 13),
+            Ask::OpenRecent(_) => (When::AfterAction, 14),
+            Ask::Close => (When::AfterAction, 15),
+            Ask::ShowLog => (When::AfterAction, 16),
+            Ask::Help(_) => (When::AfterAction, 17),
+            Ask::GetSamples => (When::AfterAction, 18),
+            Ask::GridOff => (When::AfterAction, 19),
+            Ask::ViewOff => (When::AfterAction, 20),
+            Ask::Open => (When::FrameEnd, 21),
+            Ask::OpenFolder => (When::FrameEnd, 22),
+            Ask::ImportFolder(_) => (When::FrameEnd, 23),
+            Ask::Locate(_) => (When::FrameEnd, 24),
         }
     }
 }
@@ -201,6 +205,8 @@ mod tests {
             Ask::Close,
             Ask::OpenRecent(PathBuf::from("/photos/Wedding")),
             Ask::Enable("vignette"),
+            Ask::AutoAdjustChecked,
+            Ask::AutoAdjust("lifting"),
             Ask::ToolAction {
                 tool: "flip",
                 action: "rotate_cw",
@@ -240,6 +246,8 @@ mod tests {
                 "ApplyEdit",
                 r#"ToolAction { tool: "flip", action: "rotate_cw" }"#,
                 r#"Enable("vignette")"#,
+                r#"AutoAdjust("lifting")"#,
+                "AutoAdjustChecked",
                 r#"OpenRecent("/photos/Wedding")"#,
                 "Close",
                 "ShowLog",

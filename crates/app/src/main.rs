@@ -452,6 +452,8 @@ enum FromToolbar {
     Jobs,
     /// The save warning was pressed: why the edit is not saved shows, with Try Again.
     NotSaved,
+    /// A tool checked or unchecked in Auto adjust's list, by its id (decision 143).
+    AutoAdjustTool(&'static str),
     /// A cursor chosen in the cursors' well, by its face or its line in its group's list,
     /// as its action's `on` chooses it.
     Cursor(cursors::Cursor),
@@ -535,6 +537,9 @@ struct Shell {
     guides: bool,
     /// Which guides, and their flip, kept app-wide: `guides.type` and `guides.flip`.
     guide: settings::Guides,
+    /// The tools unchecked in the Toolbar's Auto adjust list, kept app-wide:
+    /// `auto_adjust.skipped` (decision 143).
+    auto_adjust_skipped: Vec<String>,
     /// The viewer bar's Overlays button: the set its face last hid, for the run, and what it
     /// said (decision 133).
     overlays: overlays::Overlays,
@@ -750,6 +755,7 @@ impl Shell {
             sheet: SheetRest::default(),
             guides: false,
             guide: settings.guides,
+            auto_adjust_skipped: settings.auto_adjust_skipped.clone(),
             overlays: overlays::Overlays::default(),
             proof_margin: false,
             zoom: shell::ZoomView::default(),
@@ -1335,10 +1341,16 @@ impl App {
         let styles = styles::can_create(&self.mirror) && self.shell.presets.styles().is_some();
         // It asks first, but where the folder is there, into the Pictures folder (decision 129).
         let samples_why = samples::why_not(ctx.os(), self.places.pictures.as_deref());
+        let editable = takes && self.mirror.live();
+        let auto_adjust_why = auto_adjust::why_not(
+            editable,
+            self.view_only(),
+            !self.auto_adjust_tools().is_empty(),
+        );
         let mut state = State {
             shown: !self.mirror.folder.order().is_empty(),
             waiting: self.mirror.photo.asked().is_some() && !self.mirror.live(),
-            editable: takes && self.mirror.live(),
+            editable,
             tool_actions: crop::action_bits(
                 &self.mirror.values.tools,
                 &self.shell.tool_settings,
@@ -1348,6 +1360,7 @@ impl App {
             unreadable: options.unreadable,
             discard_why: history::discard_why(options),
             samples_why,
+            auto_adjust_why,
             exportable: selection::exportable(&self.mirror),
             // The photos selected, the active one at least while there is one.
             photos: (self.mirror.selected_count())
@@ -1372,6 +1385,7 @@ impl App {
                 styles::can_apply(self.shell.copied.as_ref(), &self.mirror),
             ),
             (ActionId::CLOSE, opened(&self.mirror)),
+            (ActionId::AUTO_ADJUST, auto_adjust_why.is_none()),
             (
                 ActionId::NEXT_PHOTO,
                 selection::stepped(true, &self.mirror).is_some(),
@@ -1893,6 +1907,7 @@ impl eframe::App for App {
             Some(FromToolbar::Edit(edit)) => edited = Some(edit),
             Some(FromToolbar::Window(gesture)) => window = Some(gesture),
             Some(FromToolbar::Menu(asked)) => toolbar_asked = Some(asked),
+            Some(FromToolbar::AutoAdjustTool(tool)) => self.shell.toggle_auto_adjust(tool),
             Some(FromToolbar::Jobs) => {
                 let place = self.shell.jobs_window.position;
                 jobs::spinner(&self.jobs_view, &mut self.dialogs, place, &ctx);

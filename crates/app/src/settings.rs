@@ -279,6 +279,9 @@ pub struct Settings {
     pub viewer: Viewer,
     /// The guides drawn over the photo while Guides is on.
     pub guides: Guides,
+    /// The tools unchecked in the Toolbar's Auto adjust list, by id, `auto_adjust.skipped`
+    /// (decision 143): ids this build has no tool for stay.
+    pub auto_adjust_skipped: Vec<String>,
     /// The workspace the Tools panel shows, by id, as kept: one with no workspace stays
     /// until another is chosen (decision 96).
     pub workspace: String,
@@ -484,6 +487,11 @@ impl Default for Settings {
             panel_width: None,
             viewer: Viewer::default(),
             guides: Guides::default(),
+            auto_adjust_skipped: AUTO_ADJUST_SKIPPED
+                .default()
+                .iter()
+                .map(|id| (*id).to_owned())
+                .collect(),
             workspace: WORKSPACE.default().to_owned(),
             edit: ViewState::default(),
             scopes: ScopeView {
@@ -563,6 +571,7 @@ impl Settings {
                 kind: store.get(&GUIDES_TYPE),
                 flip: store.get(&GUIDES_FLIP),
             },
+            auto_adjust_skipped: store.get(&AUTO_ADJUST_SKIPPED),
             workspace: store.get(&WORKSPACE),
             edit: ViewState {
                 sections: store.get(&EDIT_SECTIONS),
@@ -754,6 +763,9 @@ impl Settings {
         }
         if s.guides.flip != was.guides.flip {
             store.set(&GUIDES_FLIP, s.guides.flip);
+        }
+        if s.auto_adjust_skipped != was.auto_adjust_skipped {
+            store.set(&AUTO_ADJUST_SKIPPED, s.auto_adjust_skipped.clone());
         }
         if s.workspace != was.workspace {
             store.set(&WORKSPACE, s.workspace.clone());

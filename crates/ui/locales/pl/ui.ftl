@@ -1504,6 +1504,12 @@ action-guides-flip-both = W poziomie i pionie
 guides-flip-unavailable = Odwracać można tylko trójkąty harmoniczne i złote prowadnice
 toolbar-guides-menu = Kliknij prawym przyciskiem, aby wybrać typ prowadnic
 toolbar-clipping-options = Opcje ostrzeżeń o przycięciu
+action-auto-adjust = Automatyczne dostosowanie
+    .toolbar = Auto
+toolbar-auto-adjust-options = Opcje automatycznego dostosowania
+action-auto-adjust-not-live = Automatyczne dostosowanie jest dostępne po otwarciu zdjęcia
+action-auto-adjust-view-only = Zdjęcia otwartego tylko do podglądu nie można zmienić
+action-auto-adjust-none = Żadne zaznaczone narzędzie nie może dostosować tego zdjęcia
 key-space = Spacja
 
 ## Tytuły menu; menu aplikacji nazywa się app-name

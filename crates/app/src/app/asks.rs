@@ -75,6 +75,7 @@ impl App {
             Ask::AutoAdjust(tool) => {
                 self.change(crate::tool_panel::Change::AutoAdjust { tool }, ctx)
             }
+            Ask::AutoAdjustChecked => self.auto_adjust_checked(ctx),
             Ask::OpenRecent(path) => self.open_folder(path),
             Ask::Close => self.close(),
             Ask::ShowLog => {

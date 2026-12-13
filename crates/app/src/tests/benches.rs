@@ -1373,9 +1373,10 @@ pub(super) fn well<S>(harness: &Harness<'_, S>) -> egui::Rect {
 /// An empty point of the Toolbar: between Redo, the last action at its start, and the
 /// cursors' well.
 pub(super) fn empty_point(harness: &Harness<'_, Bench>) -> egui::Pos2 {
-    let redo = harness.get_by_label("Redo").rect();
+    // The last button before the well, Auto adjust, whose chevron is drawn beside it.
+    let last = harness.get_by_label("Auto adjust options").rect();
     let well = well(harness);
-    egui::pos2((redo.right() + well.left()) / 2.0, redo.center().y)
+    egui::pos2((last.right() + well.left()) / 2.0, last.center().y)
 }
 
 /// Presses `key` with `modifiers` and lets it go, in one frame, as egui-winit hands over

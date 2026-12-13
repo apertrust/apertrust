@@ -102,6 +102,7 @@ fn everything() -> Settings {
             kind: apertrust_ui::guides::Guide::GoldenSpiral,
             flip: apertrust_ui::guides::GuideFlip::Both,
         },
+        auto_adjust_skipped: vec!["exposure".to_owned(), "colour_balance".to_owned()],
         workspace: "portraits".to_owned(),
         edit: ViewState {
             sections: BTreeMap::from([("exposure".to_owned(), false), ("curves".to_owned(), true)]),
@@ -330,6 +331,8 @@ fn the_schema_s_defaults_are_those_the_app_had() {
                 kind: apertrust_ui::guides::Guide::RulesOfThirds,
                 flip: apertrust_ui::guides::GuideFlip::None,
             },
+            // Every tool with an auto adjust checked.
+            auto_adjust_skipped: Vec::new(),
             workspace: "default".to_owned(),
             edit: ViewState {
                 sections: BTreeMap::new(),
@@ -495,6 +498,9 @@ locale = \"pl\"
 scale = 1.3
 theme = \"high-contrast\"
 workspace = \"portraits\"
+
+[auto_adjust]
+skipped = [\"exposure\", \"colour_balance\"]
 
 [browser]
 columns = 2
