@@ -36,10 +36,10 @@ use crate::values::{ControlValue, Controls};
 pub struct ToolDefinition {
     /// snake_case ASCII and permanent: every saved edit, the CLI and scripts name it.
     pub id: &'static str,
-    /// One untitled tab draws no tab strip.
+    /// One untitled tab draws no tab strip ([`Self::strip`]).
     pub tabs: &'static [Tab],
-    /// Rows darktable draws outside its notebook, shown whichever tab is open: these
-    /// before the tab's rows, as the colour equalizer's Range shift.
+    /// Rows outside every tab, shown whichever tab is open: these above the tab strip, as
+    /// Tone mapping's Method row (decision 142), or before a lone tab's rows.
     pub before: &'static [Row],
     /// And these after them.
     pub after: &'static [Row],
@@ -90,6 +90,12 @@ pub enum Lives {
 }
 
 impl ToolDefinition {
+    /// Whether its page draws a tab strip: it has more than one tab. A lone tab draws none,
+    /// its rows showing with those before and after it.
+    pub fn strip(&self) -> bool {
+        self.tabs.len() > 1
+    }
+
     /// A processing tool's declaration with a processing tool's defaults: its page `tabs`
     /// and no rows before or after them, its own reset, the presets button, no context menu
     /// items, toolbar items, cursors or default shortcuts, and closed at first, as every

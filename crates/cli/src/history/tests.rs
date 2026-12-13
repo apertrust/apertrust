@@ -95,7 +95,10 @@ impl Photo {
     fn edited(name: &str) -> Photo {
         let photo = Photo::new(name);
         photo.edit(&["exposure.exposure=1"], None);
-        let both = ["colour_balance.contrast=20", "agx.subject_exposure=-1"];
+        let both = [
+            "colour_balance.contrast=20",
+            "tone_mapping.agx_subject_exposure=-1",
+        ];
         photo.edit(&both, Some("Warmer look"));
         photo.edit(&["exposure.exposure=0.5"], None);
         photo
@@ -143,7 +146,10 @@ fn edit_gives_a_photo_with_no_history_its_default_steps_first() {
     assert_eq!((log.end(), log.defaults()), (11, 10));
     assert!(log.steps()[9].clock < log.steps()[10].clock);
     let unapplied: Vec<String> = log.unapplied(0).into_iter().collect();
-    assert_eq!(unapplied, ["agx", "colour_calibration", "exposure"]);
+    assert_eq!(
+        unapplied,
+        ["colour_calibration", "exposure", "tone_mapping"]
+    );
     assert_eq!(mine(&photo.edits()), log.steps()[10].clock);
     photo.edit(&["exposure.exposure=2"], None);
     assert_eq!(photo.log().steps().len(), 12);
@@ -216,7 +222,7 @@ fn clear_at_original_applies_the_tools_not_applied() {
     assert_eq!(reset.note, Some(Note::reset()));
     assert_eq!(
         tools_of(&Log::from_steps(vec![reset.clone()], 1)),
-        ["agx", "colour_calibration", "exposure"]
+        ["colour_calibration", "exposure", "tone_mapping"]
     );
     assert!(log.unapplied(log.end()).is_empty());
 }
@@ -356,7 +362,7 @@ fn enable_at_original_is_one_step_of_its_tool() {
     );
     assert!(step.change.entries().iter().all(Entry::is_empty));
     let unapplied: Vec<String> = log.unapplied(log.end()).into_iter().collect();
-    assert_eq!(unapplied, ["agx", "colour_calibration"]);
+    assert_eq!(unapplied, ["colour_calibration", "tone_mapping"]);
     // Listed with its on/off row's change, Exposure off before it, on after.
     let steps = Described::default().steps(&log, TOOLS, OPERATIONS, &ImageContext::full(0, 0));
     assert_eq!(steps[7].changes[0].enabled, Some([false, true]));
@@ -507,7 +513,7 @@ fn refused_moves_leave_the_file_as_it_is() {
     let fresh = &log.steps()[defaults.len()..];
     assert_eq!(
         tools_of(&Log::from_steps(fresh.to_vec(), 0)),
-        ["agx", "colour_balance", "exposure"]
+        ["colour_balance", "exposure", "tone_mapping"]
     );
     assert!(fresh.iter().all(|step| step.note == Some(Note::discard())));
     assert!(fresh[0].batch.is_some() && fresh.iter().all(|s| s.batch == fresh[0].batch));
@@ -532,7 +538,7 @@ fn undo_stops_above_a_default_step_redo_applied() {
     let photo = Photo::new("afresh");
     // An edit as read with AgX not applied: its end before AgX's default step, the last.
     let defaults = default_tools(TOOLS, OPERATIONS);
-    assert_eq!(defaults.last(), Some(&"agx"));
+    assert_eq!(defaults.last(), Some(&"tone_mapping"));
     let clock = Clock::now(None, MachineId::current());
     let mut read = Log::default();
     read.add_defaults(&defaults, clock);
@@ -559,11 +565,11 @@ fn undo_stops_above_a_default_step_redo_applied() {
     let listed = listing("IMG.ARW", &described, made.log.end());
     // The end's line, past the Defaults group, tagged as a default step.
     let line = (listed.lines())
-        .find(|line| line.contains("agx · default"))
+        .find(|line| line.contains("tone_mapping · default"))
         .unwrap_or_default();
     assert!(line.starts_with('>'), "{listed}");
     assert!(
-        line.contains(&format!(" {steps}  agx · default  ")),
+        line.contains(&format!(" {steps}  tone_mapping · default  ")),
         "{listed}"
     );
 }
@@ -607,7 +613,10 @@ fn discard_keeps_default_steps_not_applied_in_an_unreadable_history() {
             assert_eq!(written.end(), end);
             assert_eq!(written.fold(), read.edit);
             let unapplied: Vec<String> = written.unapplied(end).into_iter().collect();
-            assert_eq!(unapplied, ["agx", "colour_calibration", "exposure"]);
+            assert_eq!(
+                unapplied,
+                ["colour_calibration", "exposure", "tone_mapping"]
+            );
         } else {
             assert!(written.steps().is_empty());
         }
@@ -693,7 +702,10 @@ fn the_listing_says_what_each_step_changed_newest_first() {
         told(
             StepSource::Assistant,
             2,
-            vec![tool("agx", &[("subject_exposure", Some((0.0, -1.0)))])],
+            vec![tool(
+                "tone_mapping",
+                &[("agx_subject_exposure", Some((0.0, -1.0)))],
+            )],
         ),
     ];
     for step in &mut batch {
@@ -725,18 +737,18 @@ fn the_listing_says_what_each_step_changed_newest_first() {
     assert_eq!(
         listing("IMG.ARW", &steps, 8),
         "IMG.ARW: 9 steps, the end at step 8; times in UTC
-    9  Reset                        2026-11-14 10:05
+    9  Reset                                  2026-11-14 10:05
        1 undone: the next edit drops it
->   8  white_balance · auto         2026-11-14 10:04
-    7  sigmoid contrast             no date
+>   8  white_balance · auto                   2026-11-14 10:04
+    7  sigmoid contrast                       no date
   5–6  2 steps · assistant · \"Warmer look\"
-    6    agx subject_exposure ↓     2026-11-14 10:02
-    5    colour_balance 2 controls  2026-11-14 10:02
-    4  exposure ↑                   2026-11-14 10:01
+    6    tone_mapping agx_subject_exposure ↓  2026-11-14 10:02
+    5    colour_balance 2 controls            2026-11-14 10:02
+    4  exposure ↑                             2026-11-14 10:01
   1–3  defaults: 3 tools every photo runs
-    3    exposure                   2026-11-14 10:00
-    2    demosaic                   2026-11-14 10:00
-    1    rawprepare                 2026-11-14 10:00
+    3    exposure                             2026-11-14 10:00
+    2    demosaic                             2026-11-14 10:00
+    1    rawprepare                           2026-11-14 10:00
     0  Original
 "
     );
@@ -746,7 +758,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
     let listed = listing("IMG.ARW", &steps, 2);
     assert!(
         listed.contains(
-            "  1–3  defaults: 3 tools every photo runs\n    3    exposure                   \
+            "  1–3  defaults: 3 tools every photo runs\n    3    exposure                             \
              2026-11-14 10:00\n         7 undone: the next edit drops 6 and keeps 1 below it, \
              of tools on by default\n>   2    demosaic"
         ),

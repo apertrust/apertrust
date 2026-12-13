@@ -4396,7 +4396,7 @@ fn colour_balance_s_white_point_of_a_black_area_writes_nothing() {
 /// AgX's control `id` set to `value`, done.
 fn set_agx(id: &str, value: f32) -> Command {
     Command::SetControl {
-        tool: "agx".to_owned(),
+        tool: "tone_mapping".to_owned(),
         control: id.to_owned(),
         value: ControlValue::Number(value),
         done: true,
@@ -4417,7 +4417,7 @@ fn auto_tuned(reading: &apertrust_tools::pick::Reading, scaling: f32) -> (f64, f
     (white, black)
 }
 
-/// AgX's Fit to photo, `On` for its `fit_to_photo` picker: one step of the tool, source Auto,
+/// AgX's Fit to photo, `On` for its `agx_fit_to_photo` picker: one step of the tool, source Auto,
 /// writing white and black relative exposure from the reading the session measured at
 /// AgX's input, within 1e-5 EV of darktable's arithmetic, and the pivot, set at +6.4 EV,
 /// clamped into the new range, kept. Fit margin set by `SetControl` scales
@@ -4425,9 +4425,9 @@ fn auto_tuned(reading: &apertrust_tools::pick::Reading, scaling: f32) -> (f64, f
 #[test]
 fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_step() {
     use crate::history::StepSource;
-    use apertrust_tools::processing::agx::Agx;
+    use apertrust_tools::processing::tone_mapping::ToneMapping;
     let path = scratch("picker-agx-range");
-    let mut driven = Driven::new(&[&Agx]);
+    let mut driven = Driven::new(&[&ToneMapping]);
     driven.open(&path);
     // Exposure at −1 EV, so the photo spans mid-grey at AgX's input and neither exposure
     // is held at darktable's bounds.
@@ -4438,18 +4438,18 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
             value: Value::Float(-1.0),
             instance: 0,
         },
-        set_agx("subject_exposure", 6.4),
+        set_agx("agx_subject_exposure", 6.4),
     ]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let before = sources(&driven);
-    let mut events = driven.run([on_picker("agx", "fit_to_photo", true)]);
+    let mut events = driven.run([on_picker("tone_mapping", "agx_fit_to_photo", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
     let after = sources(&driven);
     assert_eq!(after[..before.len()], before[..]);
     assert_eq!(
         after[before.len()..],
-        [(StepSource::Auto, "agx".to_owned())]
+        [(StepSource::Auto, "tone_mapping".to_owned())]
     );
     let step = {
         use crate::history::{Change, Entry};
@@ -4459,13 +4459,17 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
             other => panic!("{other:?}"),
         }
     };
-    let reading = *driven.engine.pickers.latest_reading("agx").unwrap();
+    let reading = *driven
+        .engine
+        .pickers
+        .latest_reading("tone_mapping")
+        .unwrap();
     let (white, black) = auto_tuned(&reading, 10.0);
     assert!(white > 0.1 && black < -0.1, "{white}, {black}: {reading:?}");
     let shown = values(&events);
     let (got_white, got_black) = (
-        number(shown, "agx", "white_point"),
-        number(shown, "agx", "black_point"),
+        number(shown, "tone_mapping", "agx_white_point"),
+        number(shown, "tone_mapping", "agx_black_point"),
     );
     assert!(
         (f64::from(got_white) - white).abs() <= 1e-5,
@@ -4477,11 +4481,14 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
     );
     // The synthetic photo's brightest reads below +6.4 EV: the pivot is held at white.
     assert!(white < 6.4, "{white}");
-    assert_eq!(number(shown, "agx", "subject_exposure"), got_white);
+    assert_eq!(
+        number(shown, "tone_mapping", "agx_subject_exposure"),
+        got_white
+    );
     for (control, value) in [
-        ("white_point", got_white),
-        ("black_point", got_black),
-        ("subject_exposure", got_white),
+        ("agx_white_point", got_white),
+        ("agx_black_point", got_black),
+        ("agx_subject_exposure", got_white),
     ] {
         assert_eq!(step.number(control), Some(value), "{control}");
         assert_eq!(step.mark(control), Some(apertrust_tools::Mark::Kept));
@@ -4489,20 +4496,24 @@ fn agx_s_auto_tune_levels_writes_both_exposures_and_the_clamped_pivot_as_one_ste
 
     // Fit margin at +50 %: no write into the range, then a range half as wide
     // again as unscaled at the next pick.
-    let events = driven.run([set_agx("fit_margin", 50.0)]);
+    let events = driven.run([set_agx("agx_fit_margin", 50.0)]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let shown = values(&events);
-    assert_eq!(number(shown, "agx", "white_point"), got_white);
-    assert_eq!(number(shown, "agx", "black_point"), got_black);
-    let mut events = driven.run([on_picker("agx", "fit_to_photo", true)]);
+    assert_eq!(number(shown, "tone_mapping", "agx_white_point"), got_white);
+    assert_eq!(number(shown, "tone_mapping", "agx_black_point"), got_black);
+    let mut events = driven.run([on_picker("tone_mapping", "agx_fit_to_photo", true)]);
     events.extend(driven.picked());
     assert!(failures(&events).is_empty(), "{events:?}");
-    let reading = *driven.engine.pickers.latest_reading("agx").unwrap();
+    let reading = *driven
+        .engine
+        .pickers
+        .latest_reading("tone_mapping")
+        .unwrap();
     let (white, black) = auto_tuned(&reading, 50.0);
     let shown = values(&events);
     let (got_white, got_black) = (
-        number(shown, "agx", "white_point"),
-        number(shown, "agx", "black_point"),
+        number(shown, "tone_mapping", "agx_white_point"),
+        number(shown, "tone_mapping", "agx_black_point"),
     );
     assert!(
         (f64::from(got_white) - white).abs() <= 1e-5,

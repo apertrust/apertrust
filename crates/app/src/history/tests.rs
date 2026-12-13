@@ -63,13 +63,16 @@ fn undo_and_redo_name_the_steps_as_history_does() {
         vec![
             step(2, &["exposure"], None),
             step(3, &["colour_balance"], None),
-            step(4, &["agx"], None),
+            step(4, &["tone_mapping"], None),
         ],
     ));
-    steps.push(step(5, &["exposure", "agx"], Some(Note::reset())));
+    steps.push(step(5, &["exposure", "tone_mapping"], Some(Note::reset())));
     steps.extend(batched(
         8,
-        vec![step(6, &["exposure"], style()), step(7, &["agx"], style())],
+        vec![
+            step(6, &["exposure"], style()),
+            step(7, &["tone_mapping"], style()),
+        ],
     ));
     steps.push(step(
         8,
@@ -87,7 +90,7 @@ fn undo_and_redo_name_the_steps_as_history_does() {
             step(11, &["rgblevels"], None),
             step(12, &["exposure"], None),
             step(13, &["rgblevels"], None),
-            step(14, &["agx"], None),
+            step(14, &["tone_mapping"], None),
         ],
     ));
     let named = |undo, redo| {
@@ -150,7 +153,10 @@ fn redo_names_the_steps_it_puts_back_from_outside_the_log() {
     let style = || Some(Note::Text("Warm film".to_owned()));
     let batch = batched(
         9,
-        vec![step(2, &["exposure"], style()), step(3, &["agx"], style())],
+        vec![
+            step(2, &["exposure"], style()),
+            step(3, &["tone_mapping"], style()),
+        ],
     );
     assert_eq!(redo(batch.clone(), 2, 2, 1).as_deref(), Some("Warm film"));
     let across = redo(batch, 2, 2, 12);
@@ -167,7 +173,7 @@ fn a_step_is_named_in_the_interface_s_language() {
         vec![
             step(2, &["exposure"], None),
             step(3, &["colour_balance"], None),
-            step(4, &["agx"], None),
+            step(4, &["tone_mapping"], None),
         ],
     ));
     let undo = |first, count, locale| {
@@ -446,7 +452,7 @@ fn the_default_steps_are_the_defaults_group_numbered_from_1() {
     assert_eq!(
         shown,
         [
-            (Some(10), "AgX", None),
+            (Some(10), "Tone mapping", None),
             (Some(9), "Colour calibration", None),
             (Some(8), "Exposure", None),
             (Some(7), "Orientation", None),
@@ -458,7 +464,7 @@ fn the_default_steps_are_the_defaults_group_numbered_from_1() {
             (Some(1), "Raw black/white point", None),
         ]
     );
-    assert_eq!(lines[0].tool, Some("agx"));
+    assert_eq!(lines[0].tool, Some("tone_mapping"));
     let all = lines_in(Some(&history), Locale::EnGb);
     assert_eq!(all[0].number(), Some(n + 5));
     // At end 0 the group is undone, greyed, and Original chosen; with the end inside it
@@ -1823,11 +1829,11 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowRight);
     harness.run();
-    assert!(shows(&harness, "Step 10: AgX"));
+    assert!(shows(&harness, "Step 10: Tone mapping"));
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowRight);
     harness.run();
-    assert!(focused(&harness, "Step 10: AgX"));
+    assert!(focused(&harness, "Step 10: Tone mapping"));
     harness.key_press(egui::Key::ArrowDown);
     harness.run();
     assert!(focused(&harness, "Step 9: Colour calibration"));
@@ -1844,7 +1850,7 @@ fn the_arrows_move_between_lines_and_enter_goes_to_the_step() {
     assert!(focused(&harness, group));
     harness.key_press(egui::Key::ArrowLeft);
     harness.run();
-    assert!(!shows(&harness, "Step 10: AgX"));
+    assert!(!shows(&harness, "Step 10: Tone mapping"));
     assert!(focused(&harness, group));
 }
 
@@ -2400,7 +2406,7 @@ fn the_rail_and_the_undone_mark_show_where_the_edit_stands() {
     };
     assert_eq!(node_of(&closed, "Defaults"), group(false, true));
     let defaults = HashSet::from([GroupKey::Defaults]);
-    assert_eq!(node_of(&defaults, "AgX"), RailNode::Undone);
+    assert_eq!(node_of(&defaults, "Tone mapping"), RailNode::Undone);
     assert_eq!(node_of(&defaults, "Original"), RailNode::End);
     assert_eq!(at_0.undone, n + 5);
     let mut harness = photo_scene(3);

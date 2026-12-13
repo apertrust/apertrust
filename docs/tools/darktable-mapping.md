@@ -20,7 +20,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Highlight reconstruction (`highlights`) — darktable's highlights](#highlight-reconstruction-highlights--darktables-highlights)
 - [Demosaic (`demosaic`) — darktable's demosaic](#demosaic-demosaic--darktables-demosaic)
 - [Input colour profile (`colorin`) — darktable's colorin](#input-colour-profile-colorin--darktables-colorin)
-- [AgX (`agx`) — darktable's agx](#agx-agx--darktables-agx)
+- [Tone mapping (`tone_mapping`) — darktable's agx](#tone-mapping-tone_mapping--darktables-agx)
 - [Output colour profile (`colorout`) — darktable's colorout](#output-colour-profile-colorout--darktables-colorout)
 - [White balance (`white_balance`) — darktable's temperature](#white-balance-white_balance--darktables-temperature)
 - [Rotate and perspective (`ashift`) — darktable's ashift](#rotate-and-perspective-ashift--darktables-ashift)
@@ -135,49 +135,49 @@ Fixed: `colorin.intent`, `colorin.blue_mapping`.
 
 Owned, moved by no control probed alone: `colorin.type_work`.
 
-### AgX (`agx`) — darktable's agx
+### Tone mapping (`tone_mapping`) — darktable's agx
 
 Operations: `agx`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| White point (`white_point`) | `agx.curve_pivot_x` | 4.1 → 0.70922; 10 → 0.5; 16 → 0.384615 |
-| White point (`white_point`) | `agx.range_white_relative_ev` | same value |
-| Black point (`black_point`) | `agx.curve_pivot_x` | -16 → 0.711111; -4.1 → 0.386792 |
-| Black point (`black_point`) | `agx.range_black_relative_ev` | same value |
-| Contrast (`contrast`) | `agx.curve_contrast_around_pivot` | same value |
-| Highlight roll-off (`highlight_roll_off`) | `agx.curve_shoulder_power` | same value |
-| Shadow roll-off (`shadow_roll_off`) | `agx.curve_toe_power` | same value |
-| Gain (`gain`) | `agx.look_slope` | same value |
-| Shadow lift (`shadow_lift`) | `agx.look_lift` | same value |
-| Brightness (`brightness`) | `agx.look_brightness` | same value |
-| Subject exposure (`subject_exposure`) | `agx.curve_pivot_x` | -12 → 0; 12 → 1 |
-| Subject brightness (`subject_brightness`) | `agx.curve_pivot_y_linear_output` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Highlights start (`highlights_start`) | `agx.curve_linear_ratio_above_pivot` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Shadows start (`shadows_start`) | `agx.curve_linear_ratio_below_pivot` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Output white (`output_white`) | `agx.curve_target_display_white_ratio` | 36 → 0.36; 60 → 0.6; 84 → 0.84 |
-| Output black (`output_black`) | `agx.curve_target_display_black_ratio` | 3 → 0.03; 7.5 → 0.075; 12 → 0.12 |
-| Keep S-shape (`keep_s_shape`) | `agx.auto_gamma` | same value |
-| Curve gamma (`curve_gamma`) | `agx.curve_gamma` | same value |
-| Saturation (`saturation`) | `agx.look_saturation` | 200 → 2; 500 → 5; 800 → 8 |
-| Keep hues (`keep_hues`) | `agx.look_original_hue_mix_ratio` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
-| Colour adjustments (`colour_adjustments`) | `agx.disable_primaries_adjustments` | same value |
-| Red fade (`red_fade`) | `agx.red_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Red hue shift (`red_hue_shift`) | `agx.red_rotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
-| Green fade (`green_fade`) | `agx.green_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Green hue shift (`green_hue_shift`) | `agx.green_rotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
-| Blue fade (`blue_fade`) | `agx.blue_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Blue hue shift (`blue_hue_shift`) | `agx.blue_rotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
-| Reverse all (`reverse_all`) | `agx.completely_reverse_primaries` | same value |
-| Restore all (`restore_all`) | `agx.master_outset_ratio` | 40 → 0.4; 160 → 1.6 |
-| Hue back all (`hue_back_all`) | `agx.master_unrotation_ratio` | 40 → 0.4; 100 → 1; 160 → 1.6 |
-| Red restore (`red_restore`) | `agx.red_outset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Red hue back (`red_hue_back`) | `agx.red_unrotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
-| Green restore (`green_restore`) | `agx.green_outset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Green hue back (`green_hue_back`) | `agx.green_unrotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
-| Blue restore (`blue_restore`) | `agx.blue_outset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
-| Blue hue back (`blue_hue_back`) | `agx.blue_unrotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
-| Base primaries (`base_primaries`) | `agx.base_primaries` | one of: |
+| White point (`agx_white_point`) | `agx.curve_pivot_x` | 4.1 → 0.70922; 10 → 0.5; 16 → 0.384615 |
+| White point (`agx_white_point`) | `agx.range_white_relative_ev` | same value |
+| Black point (`agx_black_point`) | `agx.curve_pivot_x` | -16 → 0.711111; -4.1 → 0.386792 |
+| Black point (`agx_black_point`) | `agx.range_black_relative_ev` | same value |
+| Contrast (`agx_contrast`) | `agx.curve_contrast_around_pivot` | same value |
+| Highlight roll-off (`agx_highlight_roll_off`) | `agx.curve_shoulder_power` | same value |
+| Shadow roll-off (`agx_shadow_roll_off`) | `agx.curve_toe_power` | same value |
+| Gain (`agx_gain`) | `agx.look_slope` | same value |
+| Shadow lift (`agx_shadow_lift`) | `agx.look_lift` | same value |
+| Brightness (`agx_brightness`) | `agx.look_brightness` | same value |
+| Subject exposure (`agx_subject_exposure`) | `agx.curve_pivot_x` | -12 → 0; 12 → 1 |
+| Subject brightness (`agx_subject_brightness`) | `agx.curve_pivot_y_linear_output` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Highlights start (`agx_highlights_start`) | `agx.curve_linear_ratio_above_pivot` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Shadows start (`agx_shadows_start`) | `agx.curve_linear_ratio_below_pivot` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Output white (`agx_output_white`) | `agx.curve_target_display_white_ratio` | 36 → 0.36; 60 → 0.6; 84 → 0.84 |
+| Output black (`agx_output_black`) | `agx.curve_target_display_black_ratio` | 3 → 0.03; 7.5 → 0.075; 12 → 0.12 |
+| Keep S-shape (`agx_keep_s_shape`) | `agx.auto_gamma` | same value |
+| Curve gamma (`agx_curve_gamma`) | `agx.curve_gamma` | same value |
+| Saturation (`agx_saturation`) | `agx.look_saturation` | 200 → 2; 500 → 5; 800 → 8 |
+| Keep hues (`agx_keep_hues`) | `agx.look_original_hue_mix_ratio` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
+| Colour adjustments (`agx_colour_adjustments`) | `agx.disable_primaries_adjustments` | same value |
+| Red fade (`agx_red_fade`) | `agx.red_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Red hue shift (`agx_red_hue_shift`) | `agx.red_rotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
+| Green fade (`agx_green_fade`) | `agx.green_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Green hue shift (`agx_green_hue_shift`) | `agx.green_rotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
+| Blue fade (`agx_blue_fade`) | `agx.blue_inset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Blue hue shift (`agx_blue_hue_shift`) | `agx.blue_rotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
+| Reverse all (`agx_reverse_all`) | `agx.completely_reverse_primaries` | same value |
+| Restore all (`agx_restore_all`) | `agx.master_outset_ratio` | 40 → 0.4; 160 → 1.6 |
+| Hue back all (`agx_hue_back_all`) | `agx.master_unrotation_ratio` | 40 → 0.4; 100 → 1; 160 → 1.6 |
+| Red restore (`agx_red_restore`) | `agx.red_outset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Red hue back (`agx_red_hue_back`) | `agx.red_unrotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
+| Green restore (`agx_green_restore`) | `agx.green_outset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Green hue back (`agx_green_hue_back`) | `agx.green_unrotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
+| Blue restore (`agx_blue_restore`) | `agx.blue_outset` | 20 → 0.2; 50 → 0.5; 79 → 0.79 |
+| Blue hue back (`agx_blue_hue_back`) | `agx.blue_unrotation` | -18 → -0.314159; 0 → 0; 18 → 0.314159 |
+| Base primaries (`agx_base_primaries`) | `agx.base_primaries` | one of: |
 | ↳ Export profile (`export_profile`) | | not ported |
 | ↳ Working profile (`working_profile`) | | `working_profile` |
 | ↳ Rec2020 (`rec2020`) | | `rec2020` |
@@ -185,7 +185,9 @@ Operations: `agx`.
 | ↳ Adobe RGB (compatible) (`adobe_rgb`) | | `adobe_rgb` |
 | ↳ sRGB (`srgb`) | | `srgb` |
 
-Moving no operation parameter when set alone: Fit margin (`fit_margin`).
+Moving no operation parameter when set alone: Fit margin (`agx_fit_margin`).
+
+Only their default ported: Method (`method`).
 
 ### Output colour profile (`colorout`) — darktable's colorout
 

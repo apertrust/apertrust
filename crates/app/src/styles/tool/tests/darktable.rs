@@ -21,7 +21,7 @@
 //! controls by the tool's own tables, so a test holds every built-in style to its preset
 //! control by control.
 
-use apertrust_tools::processing::{agx, colour_balance};
+use apertrust_tools::processing::{colour_balance, tone_mapping};
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
 
 /// A parameter's value as darktable's preset sets it.
@@ -94,7 +94,7 @@ fn punchy() -> Preset {
         / (2.2 * 1e-6f32.max(at_default).powf(2.2 - 1.0));
     Preset {
         id: "punchy",
-        tool: "agx",
+        tool: "tone_mapping",
         params: vec![
             ("curve_shoulder_power", Number(1.5)),
             ("curve_gamma", Number(gamma)),
@@ -187,8 +187,8 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .expect("a parameter");
             (found.control, found.scale)
         }
-        "agx" => {
-            let found = (agx::PARAMETERS.iter())
+        "tone_mapping" => {
+            let found = (tone_mapping::PARAMETERS.iter())
                 .find(|p| p.param == param)
                 .expect("a parameter");
             (found.control, found.shown(1.0))

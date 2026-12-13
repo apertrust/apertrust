@@ -869,7 +869,7 @@ impl ProcessingDefinition {
             } => (controls.chunks(3)).all(|wheel| Group::wheel(rows, wheel).is_some()),
             _ => true,
         };
-        self.tool.tabs.len() > 1
+        self.tool.strip()
             && !graph.controls().is_empty()
             && (graph.controls().iter()).all(|control| shows_slider(rows, control))
             && wheels_grouped
@@ -1048,7 +1048,7 @@ impl ToolDefinition {
     /// tab draws no tab strip, so its rows show beside those before and after it.
     pub(crate) fn placed(&self) -> Vec<Placed<'static>> {
         let mut placed = Vec::new();
-        let strip = self.tabs.len() > 1;
+        let strip = self.strip();
         let tabs = self.tabs.iter().enumerate();
         let all = std::iter::once((None, self.before))
             .chain(tabs.map(|(i, tab)| (strip.then_some(i), tab.rows)))

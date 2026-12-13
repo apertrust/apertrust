@@ -213,14 +213,29 @@ pub struct Note {
 }
 
 /// The one page drawer (decision 93): draws the page of `rows`' tool, the rows before its
-/// tabs', its tab `tab`'s, then those after, every tool's alike, one container, the tool's
-/// body. Returns what the user did in `changes`.
+/// tabs' where it has no tab strip, its tab `tab`'s, then those after, every tool's alike,
+/// one container, the tool's body. Returns what the user did in `changes`.
 pub fn page(ui: &mut egui::Ui, rows: &dyn Rows, tab: usize, changes: &mut Vec<Change>) {
     let definition = rows.definition();
     let tab = definition.tabs.get(tab).map_or(&[][..], |tab| tab.rows);
+    let before = if definition.strip() {
+        &[][..]
+    } else {
+        definition.before
+    };
     let top = ui.cursor().top();
-    for list in [definition.before, tab, definition.after] {
+    for list in [before, tab, definition.after] {
         draw_list(ui, rows, list, top, changes);
+    }
+}
+
+/// The rows before the tabs of `rows`' tool where it has a tab strip, drawn above it, as
+/// Tone mapping's Method row (decision 142); [`page`] draws the rest. Returns what the user
+/// did in `changes`.
+pub fn above_tabs(ui: &mut egui::Ui, rows: &dyn Rows, changes: &mut Vec<Change>) {
+    let definition = rows.definition();
+    if definition.strip() {
+        draw_rows(ui, rows, definition.before, changes);
     }
 }
 

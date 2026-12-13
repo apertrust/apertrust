@@ -19,7 +19,7 @@
 //! (`_calculate_tone_mapping_params`, `_get_primaries_params`) and the matrices
 //! `process()` builds (`_create_matrices`). See `docs/ports/agx.md`.
 //!
-//! The curve is `apertrust_color::agx_curve`'s, which the AgX tool's pickers are to
+//! The curve is `apertrust_color::agx_curve`'s, which Tone mapping's AgX pickers
 //! share. The matrices are computed in f64 and rounded once.
 
 #![allow(

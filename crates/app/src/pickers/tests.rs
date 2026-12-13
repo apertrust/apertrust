@@ -2279,7 +2279,7 @@ fn the_input_patch_goes_as_the_tool_s_values_change_from_outside_a_pick() {
         (Command::Truncate { after: None }, false),
         (Command::DiscardHistory, false),
         (tool("exposure"), false),
-        (tool("agx"), true),
+        (tool("tone_mapping"), true),
         (set, true),
     ] {
         let mut picked = picked();
@@ -2323,7 +2323,7 @@ fn a_patch_taken_away_is_not_brought_back_by_a_pick_from_before() {
     picked.sent(
         8,
         Picked::clears(&Command::ResetTool {
-            tool: "agx".to_owned(),
+            tool: "tone_mapping".to_owned(),
         }),
     );
     picked.apply(Some(&picked_as(7, 61.0)));
@@ -2342,10 +2342,14 @@ fn a_patch_taken_away_is_not_brought_back_by_a_pick_from_before() {
         note: None,
         commands,
     };
-    let two = step(vec![reset("agx"), reset("exposure"), reset("agx")]);
+    let two = step(vec![
+        reset("tone_mapping"),
+        reset("exposure"),
+        reset("tone_mapping"),
+    ]);
     assert_eq!(Picked::clears(&two), Some(None));
-    let one = step(vec![reset("agx"), reset("agx")]);
-    assert_eq!(Picked::clears(&one), Some(Some("agx".to_owned())));
+    let one = step(vec![reset("tone_mapping"), reset("tone_mapping")]);
+    assert_eq!(Picked::clears(&one), Some(Some("tone_mapping".to_owned())));
     assert_eq!(Picked::clears(&step(Vec::new())), None);
 }
 

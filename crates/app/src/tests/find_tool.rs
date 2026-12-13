@@ -554,14 +554,14 @@ fn groups_opened_in_the_search_are_the_search_s() {
     let folder = crate::testing::settings::Folder::new("find-tool-groups");
     let (_, settings) = Keeper::open(folder.storage());
     let mut shell = Shell::new(&settings, Locale::EnGb, OperatingSystem::Mac);
-    shell.set_group_open("agx", "look", true);
+    shell.set_group_open("tone_mapping", "agx_look", true);
     shell.toggle_find();
-    assert!(shell.group_open("agx", "look"));
-    shell.toggle_group("agx", "look");
+    assert!(shell.group_open("tone_mapping", "agx_look"));
+    shell.toggle_group("tone_mapping", "agx_look");
     shell.toggle_group("tone_equalizer", "zones");
-    assert!(!shell.group_open("agx", "look"));
+    assert!(!shell.group_open("tone_mapping", "agx_look"));
     shell.toggle_find();
-    assert!(shell.group_open("agx", "look"));
+    assert!(shell.group_open("tone_mapping", "agx_look"));
     assert_eq!(shell.groups.get("tone_equalizer"), None);
 }
 

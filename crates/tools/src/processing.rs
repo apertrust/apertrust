@@ -17,7 +17,6 @@
 //! The processing tools, which edit the photo through operations (decision 93), one
 //! module each, listed in [`TOOLS`](crate::TOOLS).
 
-pub mod agx;
 pub mod colour_balance;
 pub mod colour_calibration;
 pub mod colour_equalizer;
@@ -36,6 +35,7 @@ pub mod raw_black_white_point;
 pub mod rotate_and_perspective;
 pub mod soften;
 pub mod tone_equalizer;
+pub mod tone_mapping;
 pub mod tones;
 pub mod vignetting;
 pub mod white_balance;

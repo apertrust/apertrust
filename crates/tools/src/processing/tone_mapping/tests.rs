@@ -31,8 +31,8 @@ fn bind(set: &[(&str, ControlValue)]) -> Vec<Setting> {
     for (control, value) in set {
         values.set(control, value.clone());
     }
-    let values = values.off_defaults(&Agx.defaults(&image));
-    Agx.bind(&values, &image, &Base::new(OPERATIONS, &image))
+    let values = values.off_defaults(&ToneMapping.defaults(&image));
+    ToneMapping.bind(&values, &image, &Base::new(OPERATIONS, &image))
 }
 
 /// What `settings` sets `param` to.
@@ -46,11 +46,11 @@ fn value(settings: &[Setting], param: &str) -> Option<Value> {
 #[test]
 fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     DEFINITION.check().unwrap();
-    let (accepted, rejected) = check::accept(&[&Agx], OPERATIONS);
+    let (accepted, rejected) = check::accept(&[&ToneMapping], OPERATIONS);
     assert!(rejected.is_empty(), "{rejected:?}");
     assert_eq!(accepted.len(), 1);
     for image in [crate::testing::image(), ImageContext::full(8, 8)] {
-        let problems = check::sweep(&Agx, OPERATIONS, &image);
+        let problems = check::sweep(&ToneMapping, OPERATIONS, &image);
         assert!(problems.is_empty(), "{problems:?}");
     }
 }
@@ -70,52 +70,52 @@ fn shown_in(rows: &[Row]) -> Vec<&'static str> {
 #[test]
 fn its_page_is_tones_and_colours_in_the_pages_order() {
     let tabs: Vec<Option<&str>> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
-    assert_eq!(tabs, [Some("tones"), Some("colours")]);
+    assert_eq!(tabs, [Some("agx_tones"), Some("agx_colours")]);
     let [tones, colours] = [0, 1].map(|at| shown_in(DEFINITION.tool.tabs[at].rows));
     assert_eq!(
         tones,
         [
-            "white_point",
-            "black_point",
-            "contrast",
-            "highlight_roll_off",
-            "shadow_roll_off",
-            "gain",
-            "shadow_lift",
-            "brightness",
-            "subject_exposure",
-            "subject_brightness",
-            "highlights_start",
-            "shadows_start",
-            "output_white",
-            "output_black",
-            "keep_s_shape",
-            "curve_gamma",
-            "fit_margin",
+            "agx_white_point",
+            "agx_black_point",
+            "agx_contrast",
+            "agx_highlight_roll_off",
+            "agx_shadow_roll_off",
+            "agx_gain",
+            "agx_shadow_lift",
+            "agx_brightness",
+            "agx_subject_exposure",
+            "agx_subject_brightness",
+            "agx_highlights_start",
+            "agx_shadows_start",
+            "agx_output_white",
+            "agx_output_black",
+            "agx_keep_s_shape",
+            "agx_curve_gamma",
+            "agx_fit_margin",
         ]
     );
     assert_eq!(
         colours,
         [
-            "saturation",
-            "keep_hues",
-            "colour_adjustments",
-            "red_fade",
-            "red_hue_shift",
-            "green_fade",
-            "green_hue_shift",
-            "blue_fade",
-            "blue_hue_shift",
-            "reverse_all",
-            "restore_all",
-            "hue_back_all",
-            "red_restore",
-            "red_hue_back",
-            "green_restore",
-            "green_hue_back",
-            "blue_restore",
-            "blue_hue_back",
-            "base_primaries",
+            "agx_saturation",
+            "agx_keep_hues",
+            "agx_colour_adjustments",
+            "agx_red_fade",
+            "agx_red_hue_shift",
+            "agx_green_fade",
+            "agx_green_hue_shift",
+            "agx_blue_fade",
+            "agx_blue_hue_shift",
+            "agx_reverse_all",
+            "agx_restore_all",
+            "agx_hue_back_all",
+            "agx_red_restore",
+            "agx_red_hue_back",
+            "agx_green_restore",
+            "agx_green_hue_back",
+            "agx_blue_restore",
+            "agx_blue_hue_back",
+            "agx_base_primaries",
         ]
     );
     // Every control is on the page once, and the controls are listed in its order.
@@ -125,6 +125,34 @@ fn its_page_is_tones_and_colours_in_the_pages_order() {
         .collect();
     let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
     assert_eq!(controls, shown);
+}
+
+/// The Method row is the one row above the tabs (decision 142): a segmented choice of the
+/// method, a control of the tool alone, its one option AgX and its default, binding no
+/// parameter at any value.
+#[test]
+fn the_method_row_is_above_the_tabs_with_agx_its_one_option() {
+    assert!(matches!(
+        DEFINITION.tool.before,
+        [Row::Choice {
+            control: METHOD,
+            style: ChoiceStyle::Segmented,
+            end: [],
+        }]
+    ));
+    assert!(DEFINITION.tool.after.is_empty());
+    let method = DEFINITION.control(METHOD).expect("the method");
+    assert_eq!(
+        method.kind,
+        ControlKind::Choice {
+            options: &["agx"],
+            default: 0,
+            unported: &[],
+        }
+    );
+    assert_eq!(DEFINITION.defaults().choice(METHOD), 0);
+    assert!(OWNS.iter().all(|owned| owned.param != METHOD));
+    assert!(bind(&[(METHOD, ControlValue::Choice(0))]).is_empty());
 }
 
 /// The strip is Tones' first row, over Fit to photo's line, and Colours has none: a custom
@@ -165,7 +193,7 @@ fn tones_first_row_is_the_strip_and_colours_has_none() {
 /// renders, restated from `settings` the way `curve_settings` is not: darktable's
 /// parameters, never the controls' units.
 fn strip_matches(values: &Controls, settings: &CurveSettings, tolerance: f32, what: &str) {
-    let strip = Agx.curve_strip(values).expect("AgX draws a strip");
+    let strip = ToneMapping.curve_strip(values).expect("AgX draws a strip");
     let curve = Curve::new(settings);
     for k in 0..=200 {
         let x = k as f32 / 200.0;
@@ -241,9 +269,9 @@ fn a_curve_with_marks_that_are_no_numbers_draws_no_strip() {
         (OUTPUT, ControlValue::Number(0.0)),
         (CURVE_GAMMA, ControlValue::Number(10.0)),
     ]);
-    assert!(Agx.curve_strip(&singular).is_none());
+    assert!(ToneMapping.curve_strip(&singular).is_none());
     let finite = values_with(&[(OUTPUT, ControlValue::Number(0.0))]);
-    assert!(Agx.curve_strip(&finite).is_some());
+    assert!(ToneMapping.curve_strip(&finite).is_some());
 }
 
 /// It follows the controls it depends on: Contrast steepens the curve at the subject, a
@@ -256,7 +284,7 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
         for &(id, value) in set {
             values.set(id, ControlValue::Number(value));
         }
-        let strip = Agx.curve_strip(&values).unwrap();
+        let strip = ToneMapping.curve_strip(&values).unwrap();
         let samples: Vec<f32> = (0..=20).map(|k| (strip.curve)(k as f32 / 20.0)).collect();
         (samples, strip.subject, strip.shadows.fallback)
     };
@@ -265,7 +293,7 @@ fn the_strip_follows_the_curve_s_controls_and_no_others() {
     let narrow = draw(&[(BLACK, -2.0)]);
     assert_ne!(narrow.1, base.1);
     assert!(narrow.2 && !base.2);
-    assert_eq!(draw(&[("saturation", 150.0)]), base);
+    assert_eq!(draw(&[("agx_saturation", 150.0)]), base);
 }
 
 /// Look and Curve close Tones, Per colour closes Colours, each closed at first, and
@@ -284,11 +312,11 @@ fn its_groups_are_look_curve_and_per_colour() {
     assert_eq!(
         groups,
         [
-            ("look", collapsible),
-            ("curve", collapsible),
-            ("per_colour", collapsible),
-            ("before_curve", plain),
-            ("after_curve", plain),
+            ("agx_look", collapsible),
+            ("agx_curve", collapsible),
+            ("agx_per_colour", collapsible),
+            ("agx_before_curve", plain),
+            ("agx_after_curve", plain),
         ]
     );
     // Tones' rows before its groups are open: the line, both points, the three curve rows.
@@ -301,28 +329,28 @@ fn its_groups_are_look_curve_and_per_colour() {
     assert_eq!(
         open,
         [
-            "white_point",
-            "black_point",
-            "contrast",
-            "highlight_roll_off",
-            "shadow_roll_off"
+            "agx_white_point",
+            "agx_black_point",
+            "agx_contrast",
+            "agx_highlight_roll_off",
+            "agx_shadow_roll_off"
         ]
     );
     let per_colour = DEFINITION.tool.tabs[1].rows.last().unwrap();
     let Row::Group(group) = per_colour else {
         panic!("{per_colour:?}");
     };
-    assert_eq!(group.id, "per_colour");
+    assert_eq!(group.id, "agx_per_colour");
     // Colour adjustments, the rows it shows, then Base primaries last.
     assert!(matches!(
         group.rows,
         [
             Row::InvertedToggle {
-                control: "colour_adjustments",
+                control: "agx_colour_adjustments",
                 ..
             },
             Row::When {
-                control: "colour_adjustments",
+                control: "agx_colour_adjustments",
                 ..
             },
             Row::Choice {
@@ -339,7 +367,7 @@ fn its_groups_are_look_curve_and_per_colour() {
 fn colour_adjustments_stores_darktable_s_disable_adjustments_and_binds_it_as_it_is() {
     assert_eq!(
         FLAGS[1],
-        ("colour_adjustments", "disable_primaries_adjustments")
+        ("agx_colour_adjustments", "disable_primaries_adjustments")
     );
     // On, the default, is the parameter off.
     assert!(!DEFINITION.defaults().flag(ADJUSTMENTS));
@@ -371,7 +399,12 @@ fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
         .collect();
     assert_eq!(
         place,
-        ["saturation", "keep_hues", "colour_style", "per_colour"]
+        [
+            "agx_saturation",
+            "agx_keep_hues",
+            "agx_colour_style",
+            "agx_per_colour"
+        ]
     );
     let [Row::Preset { style, end, .. }] = colours
         .iter()
@@ -382,7 +415,9 @@ fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
     };
     assert_eq!(*style, ChoiceStyle::List);
     assert!(end.is_empty());
-    let row = DEFINITION.preset("colour_style").expect("its preset row");
+    let row = DEFINITION
+        .preset("agx_colour_style")
+        .expect("its preset row");
     assert_eq!(
         row.options,
         [
@@ -395,7 +430,9 @@ fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
             "unmodified"
         ]
     );
-    assert_eq!(row.controls.len(), DEFINITION.controls.len());
+    // Every control but the method, which a colour style never changes.
+    assert_eq!(row.controls.len(), DEFINITION.controls.len() - 1);
+    assert!(!row.controls.contains(&METHOD));
     assert!(row.layout.tips && !row.listed && row.pickers.is_empty());
     assert!(!row.follows && row.typed.is_empty() && !row.custom);
     assert_eq!(DEFINITION.preset_rows.len(), 1);
@@ -411,20 +448,26 @@ fn match_exposure_is_in_the_options_with_no_button() {
     assert_eq!(item.place, Place::Options);
     assert_eq!(item.section, Section::EDIT);
     assert!(item.order > 100, "{}", item.order);
-    assert_eq!(item.entry, MenuEntry::Action("match_exposure"));
+    assert_eq!(item.entry, MenuEntry::Action("agx_match_exposure"));
     let actions: Vec<(&str, bool)> = DEFINITION
         .action_ends()
         .map(|end| (end.id, end.unported))
         .collect();
     assert_eq!(
         actions,
-        [("match_exposure", false), ("copy_from_before", false)]
+        [
+            ("agx_match_exposure", false),
+            ("agx_copy_from_before", false)
+        ]
     );
     // Reset primaries' three actions are Colour style's options now, which are no
     // action of the tool's: the row's list holds them.
     assert_eq!(
         DEFINITION.own_actions(),
-        [("match_exposure", false), ("copy_from_before", false)]
+        [
+            ("agx_match_exposure", false),
+            ("agx_copy_from_before", false)
+        ]
     );
     let hidden: Vec<&ActionEnd> = DEFINITION
         .action_ends()
@@ -483,7 +526,7 @@ fn it_owns_every_parameter_of_the_operation_each_with_its_control() {
             );
         }
     }
-    let Kind::Choice { default, choices } = schema.param(BASE_PRIMARIES).unwrap().kind else {
+    let Kind::Choice { default, choices } = schema.param(BASE_PRIMARIES_PARAM).unwrap().kind else {
         panic!("the base primaries are a choice");
     };
     assert_eq!(choices, PRIMARIES);
@@ -505,7 +548,11 @@ fn it_owns_every_parameter_of_the_operation_each_with_its_control() {
 fn at_its_defaults_it_sets_nothing() {
     let image = crate::testing::image();
     let base = Base::new(OPERATIONS, &image);
-    assert!(Agx.bind(&ToolValues::new(), &image, &base).is_empty());
+    assert!(
+        ToneMapping
+            .bind(&ToolValues::new(), &image, &base)
+            .is_empty()
+    );
     let defaults: Vec<(&str, ControlValue)> =
         CONTROLS.iter().map(|c| (c.id, c.default())).collect();
     assert!(bind(&defaults).is_empty());
@@ -515,11 +562,11 @@ fn at_its_defaults_it_sets_nothing() {
 fn a_percentage_sets_its_parameter_over_100_and_degrees_in_radians() {
     let number = ControlValue::Number;
     let settings = bind(&[
-        ("saturation", number(140.0)),
-        ("contrast", number(2.5)),
-        ("red_hue_shift", number(-15.0)),
+        ("agx_saturation", number(140.0)),
+        ("agx_contrast", number(2.5)),
+        ("agx_red_hue_shift", number(-15.0)),
         (BASE_PRIMARIES, ControlValue::Choice(5)),
-        ("reverse_all", ControlValue::Bool(true)),
+        ("agx_reverse_all", ControlValue::Bool(true)),
     ]);
     assert_eq!(
         value(&settings, "look_saturation"),
@@ -533,7 +580,10 @@ fn a_percentage_sets_its_parameter_over_100_and_degrees_in_radians() {
         value(&settings, "red_rotation"),
         Some(Value::Float(-15.0 / RAD_2_DEG))
     );
-    assert_eq!(value(&settings, BASE_PRIMARIES), Some(Value::Choice(5)));
+    assert_eq!(
+        value(&settings, BASE_PRIMARIES_PARAM),
+        Some(Value::Choice(5))
+    );
     assert_eq!(
         value(&settings, "completely_reverse_primaries"),
         Some(Value::Bool(true))
@@ -568,7 +618,10 @@ fn the_pivot_keeps_its_exposure_as_the_range_moves() {
     let at = pivot_x(pivot_ev(0.6529, -9.12, 4.85), -9.12, 4.85);
     assert!((at - 0.6529).abs() <= f32::EPSILON);
     // The range's other controls leave it alone.
-    assert_eq!(value(&bind(&[("gain", number(1.2))]), PIVOT_PARAM), None);
+    assert_eq!(
+        value(&bind(&[("agx_gain", number(1.2))]), PIVOT_PARAM),
+        None
+    );
 }
 
 #[test]
@@ -620,34 +673,34 @@ const DARKTABLE: [DarktableSlider; 32] = [
     DarktableSlider::new(BLACK, (-20.0, -0.1), 2).soft(-20.0, -1.0),
     percent(SCALING, (-0.5, 2.0)).soft(-0.5, 0.5),
     DarktableSlider::new(PIVOT, UNIT, 2).shown_as(16.5, -10.0),
-    percent("subject_brightness", UNIT),
-    DarktableSlider::new("contrast", (0.1, 10.0), 2).soft(0.1, 5.0),
-    DarktableSlider::new("highlight_roll_off", (0.0, 10.0), 2).soft(1.0, 5.0),
-    DarktableSlider::new("shadow_roll_off", (0.0, 10.0), 2).soft(1.0, 5.0),
-    percent("highlights_start", UNIT),
-    percent("output_white", (0.2, 1.0)).soft(0.5, 1.0),
-    percent("shadows_start", UNIT),
-    percent("output_black", (0.0, 0.15)).soft(0.0, 0.025),
-    DarktableSlider::new("curve_gamma", (0.01, 100.0), 2).soft(1.0, 5.0),
-    DarktableSlider::new("gain", (0.0, 10.0), 2).soft(0.0, 2.0),
-    DarktableSlider::new("shadow_lift", (-1.0, 1.0), 2).soft(-0.5, 0.5),
-    DarktableSlider::new("brightness", (0.0, 100.0), 2).soft(0.0, 2.0),
-    percent("saturation", (0.0, 10.0)).soft(0.0, 2.0),
-    percent("keep_hues", UNIT),
-    percent("red_fade", PURITY),
-    degrees("red_hue_shift"),
-    percent("green_fade", PURITY),
-    degrees("green_hue_shift"),
-    percent("blue_fade", PURITY),
-    degrees("blue_hue_shift"),
-    percent("restore_all", (0.0, 2.0)),
-    percent("hue_back_all", (0.0, 2.0)),
-    percent("red_restore", PURITY),
-    degrees("red_hue_back"),
-    percent("green_restore", PURITY),
-    degrees("green_hue_back"),
-    percent("blue_restore", PURITY),
-    degrees("blue_hue_back"),
+    percent("agx_subject_brightness", UNIT),
+    DarktableSlider::new("agx_contrast", (0.1, 10.0), 2).soft(0.1, 5.0),
+    DarktableSlider::new("agx_highlight_roll_off", (0.0, 10.0), 2).soft(1.0, 5.0),
+    DarktableSlider::new("agx_shadow_roll_off", (0.0, 10.0), 2).soft(1.0, 5.0),
+    percent("agx_highlights_start", UNIT),
+    percent("agx_output_white", (0.2, 1.0)).soft(0.5, 1.0),
+    percent("agx_shadows_start", UNIT),
+    percent("agx_output_black", (0.0, 0.15)).soft(0.0, 0.025),
+    DarktableSlider::new("agx_curve_gamma", (0.01, 100.0), 2).soft(1.0, 5.0),
+    DarktableSlider::new("agx_gain", (0.0, 10.0), 2).soft(0.0, 2.0),
+    DarktableSlider::new("agx_shadow_lift", (-1.0, 1.0), 2).soft(-0.5, 0.5),
+    DarktableSlider::new("agx_brightness", (0.0, 100.0), 2).soft(0.0, 2.0),
+    percent("agx_saturation", (0.0, 10.0)).soft(0.0, 2.0),
+    percent("agx_keep_hues", UNIT),
+    percent("agx_red_fade", PURITY),
+    degrees("agx_red_hue_shift"),
+    percent("agx_green_fade", PURITY),
+    degrees("agx_green_hue_shift"),
+    percent("agx_blue_fade", PURITY),
+    degrees("agx_blue_hue_shift"),
+    percent("agx_restore_all", (0.0, 2.0)),
+    percent("agx_hue_back_all", (0.0, 2.0)),
+    percent("agx_red_restore", PURITY),
+    degrees("agx_red_hue_back"),
+    percent("agx_green_restore", PURITY),
+    degrees("agx_green_hue_back"),
+    percent("agx_blue_restore", PURITY),
+    degrees("agx_blue_hue_back"),
 ];
 
 /// darktable's pivot slider for the input range from `black` to `white`: 0 to 1 shown
@@ -660,7 +713,8 @@ const fn pivot_slider(black: f32, white: f32) -> DarktableSlider {
 /// darktable).
 #[test]
 fn its_sliders_are_darktable_s() {
-    let differences = crate::testing::slider_differences(&Agx, &DEFINITION.defaults(), &DARKTABLE);
+    let differences =
+        crate::testing::slider_differences(&ToneMapping, &DEFINITION.defaults(), &DARKTABLE);
     assert!(differences.is_empty(), "{differences:#?}");
     assert_eq!(DARKTABLE[3], pivot_slider(-10.0, 6.5));
     // The factor each shows is the one its binding divides by.
@@ -710,12 +764,12 @@ fn its_pickers_are_darktable_s() {
         matches!(
             line,
             Row::Line {
-                start: LineStart::Label("fit_to_photo"),
+                start: LineStart::Label("agx_fit_to_photo"),
                 readouts: [],
                 end: [
-                    End::Picker("fit_to_photo"),
+                    End::Picker("agx_fit_to_photo"),
                     End::Action(ActionEnd {
-                        id: "match_exposure",
+                        id: "agx_match_exposure",
                         face: Face::Hidden,
                         menu: [],
                         reads: [EXPOSURE_READ],
@@ -736,18 +790,23 @@ fn copy_from_before_copies_the_primaries_before_the_curve_after_it() {
     let image = crate::testing::image();
     let mut values = DEFINITION.defaults();
     let before = [
-        ("red_fade", 12.0),
-        ("green_fade", 33.0),
-        ("blue_fade", 7.5),
-        ("red_hue_shift", -4.3),
-        ("green_hue_shift", 2.0),
-        ("blue_hue_shift", 29.9),
+        ("agx_red_fade", 12.0),
+        ("agx_green_fade", 33.0),
+        ("agx_blue_fade", 7.5),
+        ("agx_red_hue_shift", -4.3),
+        ("agx_green_hue_shift", 2.0),
+        ("agx_blue_hue_shift", 29.9),
     ];
     for (id, value) in before {
         values.set(id, ControlValue::Number(value));
     }
-    let writes = Agx
-        .action("copy_from_before", &values, &PublishedValues::new(), &image)
+    let writes = ToneMapping
+        .action(
+            "agx_copy_from_before",
+            &values,
+            &PublishedValues::new(),
+            &image,
+        )
         .unwrap();
     let written: Vec<(&str, f32)> = writes
         .iter()
@@ -759,14 +818,14 @@ fn copy_from_before_copies_the_primaries_before_the_curve_after_it() {
     assert_eq!(
         written,
         [
-            ("blue_hue_back", 29.9),
-            ("blue_restore", 7.5),
-            ("green_hue_back", 2.0),
-            ("green_restore", 33.0),
-            ("hue_back_all", 100.0),
-            ("red_hue_back", -4.3),
-            ("red_restore", 12.0),
-            ("restore_all", 100.0),
+            ("agx_blue_hue_back", 29.9),
+            ("agx_blue_restore", 7.5),
+            ("agx_green_hue_back", 2.0),
+            ("agx_green_restore", 33.0),
+            ("agx_hue_back_all", 100.0),
+            ("agx_red_hue_back", -4.3),
+            ("agx_red_restore", 12.0),
+            ("agx_restore_all", 100.0),
         ]
     );
     // Each copy binds to its original's parameter to the bit, as darktable copies it.
@@ -789,7 +848,8 @@ fn copy_from_before_copies_the_primaries_before_the_curve_after_it() {
         Some(Value::Float(1.0))
     );
     assert!(
-        Agx.action("no_such_action", &values, &PublishedValues::new(), &image)
+        ToneMapping
+            .action("no_such_action", &values, &PublishedValues::new(), &image)
             .is_none()
     );
 }
@@ -805,7 +865,7 @@ fn an_action_the_tool_lacks_runs_nothing() {
         "primaries_smooth",
         "primaries_unmodified",
     ] {
-        let none = Agx.action(action, &values, &PublishedValues::new(), &image);
+        let none = ToneMapping.action(action, &values, &PublishedValues::new(), &image);
         assert!(none.is_none(), "{action}");
     }
 }
@@ -827,8 +887,8 @@ fn match_exposure_sets_the_range_from_the_effective_exposure() {
                 values.set(PIVOT, ControlValue::Number(pivot));
                 let mut read = PublishedValues::new();
                 read.set(EXPOSURE_READ, e);
-                let writes = Agx
-                    .action("match_exposure", &values, &read, &image)
+                let writes = ToneMapping
+                    .action("agx_match_exposure", &values, &read, &image)
                     .unwrap();
                 let scale = 1.0 + f64::from(s / 100.0);
                 let e = f64::from(e);
@@ -860,8 +920,8 @@ fn match_exposure_sets_the_range_from_the_effective_exposure() {
         values.set(SCALING, ControlValue::Number(s));
         let mut read = PublishedValues::new();
         read.set(EXPOSURE_READ, e);
-        let writes = Agx
-            .action("match_exposure", &values, &read, &image)
+        let writes = ToneMapping
+            .action("agx_match_exposure", &values, &read, &image)
             .unwrap();
         (writes.number(BLACK), writes.number(WHITE))
     };
@@ -871,7 +931,12 @@ fn match_exposure_sets_the_range_from_the_effective_exposure() {
     assert_eq!(ends(30.0, 200.0).1, 20.0);
     // No effective exposure read: nothing written.
     let values = DEFINITION.defaults();
-    let none = Agx.action("match_exposure", &values, &PublishedValues::new(), &image);
+    let none = ToneMapping.action(
+        "agx_match_exposure",
+        &values,
+        &PublishedValues::new(),
+        &image,
+    );
     assert!(none.unwrap().is_empty());
 }
 
@@ -888,8 +953,8 @@ fn the_curve_s_warnings_follow_its_fallback() {
             values.set(id, ControlValue::Number(value));
         }
         let curve = Curve::new(&curve_settings(&values));
-        let toe = Agx.warning(SHADOW_ROLL_OFF, &values, &image);
-        let shoulder = Agx.warning(HIGHLIGHT_ROLL_OFF, &values, &image);
+        let toe = ToneMapping.warning(SHADOW_ROLL_OFF, &values, &image);
+        let shoulder = ToneMapping.warning(HIGHLIGHT_ROLL_OFF, &values, &image);
         assert_eq!(
             (toe, shoulder),
             (curve.toe.fallback, curve.shoulder.fallback)
@@ -903,10 +968,10 @@ fn the_curve_s_warnings_follow_its_fallback() {
     // A narrow range: below the pivot the toe's, above it the shoulder's.
     assert_eq!(warned(&[(BLACK, -2.0)]), (true, false));
     assert_eq!(warned(&[(WHITE, 2.0)]), (false, true));
-    assert!(!Agx.warning("other", &DEFINITION.defaults(), &image));
+    assert!(!ToneMapping.warning("other", &DEFINITION.defaults(), &image));
     assert_eq!(
         DEFINITION.warnings(),
-        ["highlight_roll_off", "shadow_roll_off"]
+        ["agx_highlight_roll_off", "agx_shadow_roll_off"]
     );
 }
 
@@ -917,15 +982,15 @@ fn copy_from_before_is_unavailable_while_reverse_all_is_on_or_colour_adjustments
     let image = crate::testing::image();
     for (reverse, disable) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut values = DEFINITION.defaults();
-        values.set("reverse_all", ControlValue::Bool(reverse));
-        values.set("colour_adjustments", ControlValue::Bool(disable));
-        let available = Agx.available("copy_from_before", &values, &image);
+        values.set("agx_reverse_all", ControlValue::Bool(reverse));
+        values.set("agx_colour_adjustments", ControlValue::Bool(disable));
+        let available = ToneMapping.available("agx_copy_from_before", &values, &image);
         assert_eq!(available, !reverse && !disable, "{reverse} {disable}");
         // Every control can change something.
         assert!(
             CONTROLS
                 .iter()
-                .all(|c| Agx.available(c.id, &values, &image))
+                .all(|c| ToneMapping.available(c.id, &values, &image))
         );
     }
 }
@@ -946,12 +1011,12 @@ fn the_pivot_s_slider_is_darktable_s_at_every_input_range() {
         values.set(WHITE, ControlValue::Number(white));
         let mut darktable = DARKTABLE;
         darktable[3] = pivot_slider(black, white);
-        let differences = crate::testing::slider_differences(&Agx, &values, &darktable);
+        let differences = crate::testing::slider_differences(&ToneMapping, &values, &darktable);
         assert!(
             differences.is_empty(),
             "{black} to {white}: {differences:#?}"
         );
-        let range = Agx.range(PIVOT, &values).unwrap();
+        let range = ToneMapping.range(PIVOT, &values).unwrap();
         assert_eq!(
             (range.min, range.max, range.soft),
             (black, white, (black, white)),
@@ -999,7 +1064,7 @@ fn values_with(set: &[(&'static str, ControlValue)]) -> Controls {
 fn pick(picker: &str, reading: &Reading, values: &Controls) -> Option<Picked> {
     let image = crate::testing::image();
     let keys = PickKeys::default();
-    Agx.pick(picker, reading, values, &image, &[], None, None, keys)
+    ToneMapping.pick(picker, reading, values, &image, &[], None, None, keys)
 }
 
 /// The controls `picked` writes, sorted.
@@ -1043,7 +1108,7 @@ fn number(picked: &Picked, control: &str) -> f64 {
 /// Black and white relative exposure from readings whose minimum and maximum differ by
 /// channel, the minimum's smallest and the maximum's largest, scaled by Dynamic range
 /// scaling at −50 %, 0, +10 % and +200 %, within 1e-5 EV of darktable's arithmetic
-/// in f64; Fit to photo's `fit_to_photo` writing both. The pivot, at 0 EV, stays inside
+/// in f64; Fit to photo's `agx_fit_to_photo` writing both. The pivot, at 0 EV, stays inside
 /// each range, so none writes it.
 #[test]
 fn black_and_white_are_darktable_s_from_the_extremes_scaled() {
@@ -1212,8 +1277,8 @@ fn the_pivot_output_picker_keeps_the_curve_s_linear_output_and_never_writes_the_
             // The pivot at +1 EV, contrast 2.5: the curve before the pick.
             let values = values_with(&[
                 (PIVOT, ControlValue::Number(1.0)),
-                ("contrast", ControlValue::Number(2.5)),
-                ("keep_s_shape", ControlValue::Bool(auto_gamma)),
+                ("agx_contrast", ControlValue::Number(2.5)),
+                ("agx_keep_s_shape", ControlValue::Bool(auto_gamma)),
             ]);
             let picked = pick(OUTPUT, &flat(rgb), &values).unwrap();
             assert_eq!(written(&picked), sorted(vec![PIVOT, OUTPUT]));
@@ -1308,7 +1373,7 @@ fn the_per_colour_tracks_are_darktable_s_stops_for_each_primary_and_direction() 
         ("blue", Primary::Blue, 240.0),
     ] {
         for (suffix, attenuate) in [("fade", true), ("restore", false)] {
-            let id = format!("{colour}_{suffix}");
+            let id = format!("agx_{colour}_{suffix}");
             let slider = track(&id);
             assert_eq!(
                 slider.track,
@@ -1337,7 +1402,7 @@ fn the_per_colour_tracks_are_darktable_s_stops_for_each_primary_and_direction() 
             }
         }
         for (suffix, reverse) in [("hue_shift", false), ("hue_back", true)] {
-            let id = format!("{colour}_{suffix}");
+            let id = format!("agx_{colour}_{suffix}");
             let slider = track(&id);
             assert_eq!(slider.track, Track::AgxHue { primary, reverse }, "{id}");
             assert_eq!(slider.soft, None, "{id}");
@@ -1363,7 +1428,7 @@ fn the_per_colour_tracks_are_darktable_s_stops_for_each_primary_and_direction() 
             }
         }
     }
-    for id in ["restore_all", "hue_back_all"] {
+    for id in ["agx_restore_all", "agx_hue_back_all"] {
         assert_eq!(track(id).track, Track::Plain, "{id}");
     }
 }
@@ -1382,13 +1447,13 @@ fn the_tracks_ends_are_the_colour_white_and_the_hues_either_side() {
         [stops[0].1, stops[19].1]
     };
     let near = |a: [f32; 3], b: [f32; 3]| (0..3).all(|c| (a[c] - b[c]).abs() < 1e-5);
-    assert!(near(ends("green_fade")[0], [0.0, 1.0, 0.0]));
-    assert!(near(ends("green_fade")[1], [1.0; 3]));
-    assert!(near(ends("blue_restore")[0], [1.0; 3]));
-    assert!(near(ends("blue_restore")[1], [0.0, 0.0, 1.0]));
+    assert!(near(ends("agx_green_fade")[0], [0.0, 1.0, 0.0]));
+    assert!(near(ends("agx_green_fade")[1], [1.0; 3]));
+    assert!(near(ends("agx_blue_restore")[0], [1.0; 3]));
+    assert!(near(ends("agx_blue_restore")[1], [0.0, 0.0, 1.0]));
     // Red, 60° below 0° and 60° above, saturation 0.7: magenta then yellow.
-    assert!(near(ends("red_hue_shift")[0], [1.0, 0.3, 1.0]));
-    assert!(near(ends("red_hue_shift")[1], [1.0, 1.0, 0.3]));
-    assert!(near(ends("red_hue_back")[0], [1.0, 1.0, 0.3]));
-    assert!(near(ends("red_hue_back")[1], [1.0, 0.3, 1.0]));
+    assert!(near(ends("agx_red_hue_shift")[0], [1.0, 0.3, 1.0]));
+    assert!(near(ends("agx_red_hue_shift")[1], [1.0, 1.0, 0.3]));
+    assert!(near(ends("agx_red_hue_back")[0], [1.0, 1.0, 0.3]));
+    assert!(near(ends("agx_red_hue_back")[1], [1.0, 0.3, 1.0]));
 }

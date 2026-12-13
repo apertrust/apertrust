@@ -15,11 +15,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! AgX (`docs/tools/agx.md`): darktable's AgX as the user edits with it, in the
-//! first pass (decision 2), the tone mapper of the Adjust tab, on a page of Apertrust's
-//! own (decision 141) in two tabs.
+//! Tone mapping (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
+//! tab, its methods darktable's tone mappers, chosen on the Method row above its tabs
+//! ([`METHOD`], a control of the tool alone). AgX is its one method so far
+//! (`docs/tools/agx.md`): darktable's AgX as the user edits with it, in the first pass
+//! (decision 2), on a page of Apertrust's own (decision 141) in two tabs, each of its ids
+//! under the method's prefix, `agx_`.
 //!
-//! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`, [`Agx::curve_strip`]);
+//! - **Tones:** the read-only strip of the curve (`Widget::AgxCurve`,
+//!   [`ToneMapping::curve_strip`]);
 //!   Fit to photo (a line with its picker), White point and Black point with
 //!   their pickers, Contrast, and the Highlight and Shadow roll-offs; then the closed
 //!   groups Look (gain, shadow lift, brightness) and Curve (the subject's exposure and
@@ -42,8 +46,8 @@
 //! darktable's for the range (decision 30): it holds black to white relative exposure, its
 //! track the same, and steps by darktable's step for the range's width; a subject the
 //! range's move leaves outside is clamped to the range's end and stored in the same
-//! change, as `_update_pivot_x` stores it. A control's id is its English label's; the
-//! binding maps it to the parameter's name, [`PARAMETERS`] and [`FLAGS`] holding both.
+//! change, as `_update_pivot_x` stores it. A control's id is its English label's under
+//! `agx_`; the binding maps it to the parameter's name, [`PARAMETERS`] and [`FLAGS`] holding both.
 //!
 //! It drives `agx`, which every photo runs, so each control starts at the operation's
 //! default (rule 4 of `docs/tools/README.md`), darktable's scene-referred defaults, and
@@ -52,13 +56,13 @@
 //! and binds nothing. The base primaries' export profile is not ported: it is drawn
 //! disabled and refused.
 //!
-//! The five pickers pick as darktable's `color_picker_apply` does ([`Agx::pick`]): the
+//! The five pickers pick as darktable's `color_picker_apply` does ([`ToneMapping::pick`]): the
 //! quads on White point and Black point, Fit to photo setting both, and the quads on
 //! Subject exposure and Subject brightness. Match Exposure, an item of the tool's ⋯ with
 //! no button, sets the range from Exposure's published effective exposure; Copy from before
-//! copies the primaries before the curve to after it ([`Agx::action`]), unavailable while
-//! Reverse all is on or Colour adjustments is off ([`Agx::available`]). Colour style's
-//! options each write darktable's whole preset of their name (`colour_style`), one
+//! copies the primaries before the curve to after it ([`ToneMapping::action`]), unavailable while
+//! Reverse all is on or Colour adjustments is off ([`ToneMapping::available`]). Colour style's
+//! options each write darktable's whole preset of their name (`agx_colour_style`), one
 //! change, and the row shows the one whose values the tool holds, else Custom; the
 //! presets menu's built-in presets (decision 106) are still to come.
 
@@ -85,12 +89,15 @@ use crate::{
     StripEnd, ToolValues, Track,
 };
 
-pub struct Agx;
+pub struct ToneMapping;
 
 mod colour_style;
 use colour_style::COLOUR_STYLE;
 
-/// The operation it drives.
+/// The tool's id.
+const TONE_MAPPING: &str = "tone_mapping";
+
+/// The operation it drives, AgX's.
 const AGX: &str = "agx";
 
 /// darktable's `RAD_2_DEG`, 180/π, as its slider's f32 factor holds it.
@@ -105,14 +112,14 @@ const ROTATION: f32 = 0.5236;
 
 /// White point and Black point, darktable's white and black relative exposure, the input
 /// range, in EV around mid-grey, and the `agx` parameters they store, darktable's names.
-pub const WHITE: &str = "white_point";
-pub const BLACK: &str = "black_point";
+pub const WHITE: &str = "agx_white_point";
+pub const BLACK: &str = "agx_black_point";
 pub const WHITE_PARAM: &str = "range_white_relative_ev";
 pub const BLACK_PARAM: &str = "range_black_relative_ev";
 
 /// Subject exposure, darktable's pivot relative exposure, stored in EV around mid-grey, as
 /// darktable's slider shows `curve_pivot_x`, its parameter ([`pivot_x`]).
-pub const PIVOT: &str = "subject_exposure";
+pub const PIVOT: &str = "agx_subject_exposure";
 pub const PIVOT_PARAM: &str = "curve_pivot_x";
 
 /// Fit margin, darktable's dynamic range scaling: the margin its pickers and Match Exposure
@@ -120,11 +127,12 @@ pub const PIVOT_PARAM: &str = "curve_pivot_x";
 /// reads it, so the operation has no parameter for it and the binding sets none. Moving it
 /// writes nothing into the range, where darktable's `gui_changed` rescales it
 /// (`docs/tools/agx.md`, Deliberate differences).
-pub const SCALING: &str = "fit_margin";
+pub const SCALING: &str = "agx_fit_margin";
 
 /// The base primaries, by the operation's choices, darktable's order; the export
-/// profile is not ported.
-pub const BASE_PRIMARIES: &str = "base_primaries";
+/// profile is not ported. The control stores the `agx` parameter of darktable's name.
+pub const BASE_PRIMARIES: &str = "agx_base_primaries";
+pub const BASE_PRIMARIES_PARAM: &str = "base_primaries";
 pub const PRIMARIES: [&str; 6] = [
     "export_profile",
     "working_profile",
@@ -142,9 +150,9 @@ pub const FLAGS: [(&str, &str); 3] = [
     (ADJUSTMENTS, "disable_primaries_adjustments"),
     (REVERSE_ALL, "completely_reverse_primaries"),
 ];
-const KEEP_S_SHAPE: &str = "keep_s_shape";
-const ADJUSTMENTS: &str = "colour_adjustments";
-const REVERSE_ALL: &str = "reverse_all";
+const KEEP_S_SHAPE: &str = "agx_keep_s_shape";
+const ADJUSTMENTS: &str = "agx_colour_adjustments";
+const REVERSE_ALL: &str = "agx_reverse_all";
 
 /// A number control's parameter, and what the control shows of it: the parameter times
 /// `factor`, 100 where darktable's slider shows a percentage, `RAD_2_DEG` for a rotation
@@ -183,44 +191,44 @@ pub static PARAMETERS: [Parameter; 30] = [
     shown_as(CONTRAST, "curve_contrast_around_pivot", 1.0),
     shown_as(HIGHLIGHT_ROLL_OFF, "curve_shoulder_power", 1.0),
     shown_as(SHADOW_ROLL_OFF, "curve_toe_power", 1.0),
-    shown_as("gain", "look_slope", 1.0),
-    shown_as("shadow_lift", "look_lift", 1.0),
-    shown_as("brightness", "look_brightness", 1.0),
+    shown_as("agx_gain", "look_slope", 1.0),
+    shown_as("agx_shadow_lift", "look_lift", 1.0),
+    shown_as("agx_brightness", "look_brightness", 1.0),
     shown_as(OUTPUT, "curve_pivot_y_linear_output", 100.0),
     shown_as(HIGHLIGHTS_START, "curve_linear_ratio_above_pivot", 100.0),
     shown_as(SHADOWS_START, "curve_linear_ratio_below_pivot", 100.0),
     shown_as(OUTPUT_WHITE, "curve_target_display_white_ratio", 100.0),
     shown_as(OUTPUT_BLACK, "curve_target_display_black_ratio", 100.0),
     shown_as(CURVE_GAMMA, "curve_gamma", 1.0),
-    shown_as("saturation", "look_saturation", 100.0),
-    shown_as("keep_hues", "look_original_hue_mix_ratio", 100.0),
-    shown_as("red_fade", "red_inset", 100.0),
-    shown_as("red_hue_shift", "red_rotation", RAD_2_DEG),
-    shown_as("green_fade", "green_inset", 100.0),
-    shown_as("green_hue_shift", "green_rotation", RAD_2_DEG),
-    shown_as("blue_fade", "blue_inset", 100.0),
-    shown_as("blue_hue_shift", "blue_rotation", RAD_2_DEG),
-    shown_as("restore_all", "master_outset_ratio", 100.0),
-    shown_as("hue_back_all", "master_unrotation_ratio", 100.0),
-    shown_as("red_restore", "red_outset", 100.0),
-    shown_as("red_hue_back", "red_unrotation", RAD_2_DEG),
-    shown_as("green_restore", "green_outset", 100.0),
-    shown_as("green_hue_back", "green_unrotation", RAD_2_DEG),
-    shown_as("blue_restore", "blue_outset", 100.0),
-    shown_as("blue_hue_back", "blue_unrotation", RAD_2_DEG),
+    shown_as("agx_saturation", "look_saturation", 100.0),
+    shown_as("agx_keep_hues", "look_original_hue_mix_ratio", 100.0),
+    shown_as("agx_red_fade", "red_inset", 100.0),
+    shown_as("agx_red_hue_shift", "red_rotation", RAD_2_DEG),
+    shown_as("agx_green_fade", "green_inset", 100.0),
+    shown_as("agx_green_hue_shift", "green_rotation", RAD_2_DEG),
+    shown_as("agx_blue_fade", "blue_inset", 100.0),
+    shown_as("agx_blue_hue_shift", "blue_rotation", RAD_2_DEG),
+    shown_as("agx_restore_all", "master_outset_ratio", 100.0),
+    shown_as("agx_hue_back_all", "master_unrotation_ratio", 100.0),
+    shown_as("agx_red_restore", "red_outset", 100.0),
+    shown_as("agx_red_hue_back", "red_unrotation", RAD_2_DEG),
+    shown_as("agx_green_restore", "green_outset", 100.0),
+    shown_as("agx_green_hue_back", "green_unrotation", RAD_2_DEG),
+    shown_as("agx_blue_restore", "blue_outset", 100.0),
+    shown_as("agx_blue_hue_back", "blue_unrotation", RAD_2_DEG),
 ];
 
-const CONTRAST: &str = "contrast";
-const HIGHLIGHT_ROLL_OFF: &str = "highlight_roll_off";
-const SHADOW_ROLL_OFF: &str = "shadow_roll_off";
-/// Subject brightness, darktable's pivot target output, which the `subject_brightness`
+const CONTRAST: &str = "agx_contrast";
+const HIGHLIGHT_ROLL_OFF: &str = "agx_highlight_roll_off";
+const SHADOW_ROLL_OFF: &str = "agx_shadow_roll_off";
+/// Subject brightness, darktable's pivot target output, which the `agx_subject_brightness`
 /// picker writes with the subject.
-const OUTPUT: &str = "subject_brightness";
-const HIGHLIGHTS_START: &str = "highlights_start";
-const SHADOWS_START: &str = "shadows_start";
-const OUTPUT_WHITE: &str = "output_white";
-const OUTPUT_BLACK: &str = "output_black";
-const CURVE_GAMMA: &str = "curve_gamma";
+const OUTPUT: &str = "agx_subject_brightness";
+const HIGHLIGHTS_START: &str = "agx_highlights_start";
+const SHADOWS_START: &str = "agx_shadows_start";
+const OUTPUT_WHITE: &str = "agx_output_white";
+const OUTPUT_BLACK: &str = "agx_output_black";
+const CURVE_GAMMA: &str = "agx_curve_gamma";
 
 /// The pivot's exposure as darktable's slider shows `curve_pivot_x`: its position in the
 /// range, times the range's width plus its black, in f32 as darktable computes it.
@@ -293,20 +301,38 @@ const EXPOSURE_READ: Published = Published {
     id: "effective_exposure",
 };
 
-/// darktable's hard ranges are the controls', in the units its sliders show; its soft
-/// ranges are the rows' (`Slider::soft`). Every default is the operation's, darktable's
-/// scene-referred default (`reload_defaults`).
-static CONTROLS: [Control; 36] = [
+/// The Method row's control, a control of the tool alone (decision 126): the method the
+/// edit uses, the default AgX. It binds no parameter; while AgX is the only method nothing
+/// writes it (decision 142).
+pub const METHOD: &str = "method";
+
+/// The methods, the tone mappers ported, AgX first and the default.
+const METHODS: [&str; 1] = ["agx"];
+
+/// The method first, then AgX's controls: darktable's hard ranges are the controls', in
+/// the units its sliders show; its soft ranges are the rows' (`Slider::soft`). Every
+/// default is the operation's, darktable's scene-referred default (`reload_defaults`).
+static CONTROLS: [Control; 37] = [
+    Control {
+        id: METHOD,
+        kind: ControlKind::Choice {
+            options: &METHODS,
+            default: 0,
+            unported: &[],
+        },
+        unit: None,
+        unported: false,
+    },
     number(WHITE, (0.1, 20.0), 1.0, 0.1, 6.5, Some(Unit::Ev)),
     number(BLACK, (-20.0, -0.1), 1.0, 0.1, -10.0, Some(Unit::Ev)),
     number(CONTRAST, (0.1, 10.0), 1.0, 0.05, 3.0, None),
     number(HIGHLIGHT_ROLL_OFF, (0.0, 10.0), 1.0, 0.05, 3.3, None),
     number(SHADOW_ROLL_OFF, (0.0, 10.0), 1.0, 0.05, 1.5, None),
-    number("gain", (0.0, 10.0), 1.0, 0.01, 1.0, None),
-    number("shadow_lift", (-1.0, 1.0), 1.0, 0.005, 0.0, None),
-    number("brightness", (0.0, 100.0), 1.0, 0.01, 1.0, None),
+    number("agx_gain", (0.0, 10.0), 1.0, 0.01, 1.0, None),
+    number("agx_shadow_lift", (-1.0, 1.0), 1.0, 0.005, 0.0, None),
+    number("agx_brightness", (0.0, 100.0), 1.0, 0.01, 1.0, None),
     // Every subject any range gives: its range for the tool's values is the input range,
-    // black to white, as darktable's slider has it (`Agx::range`).
+    // black to white, as darktable's slider has it (`ToneMapping::range`).
     number(PIVOT, (-20.0, 20.0), 1.0, 0.1, 0.0, Some(Unit::Ev)),
     percent(OUTPUT, 0.18),
     percent(HIGHLIGHTS_START, 0.0),
@@ -329,27 +355,27 @@ static CONTROLS: [Control; 36] = [
     ),
     Control::flag(KEEP_S_SHAPE, false),
     number(CURVE_GAMMA, (0.01, 100.0), 1.0, 0.05, 2.2, None),
-    // Read by the pickers alone, so it binds no parameter (`Agx::bind`).
+    // Read by the pickers alone, so it binds no parameter (`ToneMapping::bind`).
     number(SCALING, (-0.5, 2.0), 100.0, 0.5, 0.1, Some(Unit::Percent)),
     number(
-        "saturation",
+        "agx_saturation",
         (0.0, 10.0),
         100.0,
         1.0,
         1.0,
         Some(Unit::Percent),
     ),
-    percent("keep_hues", 0.6),
+    percent("agx_keep_hues", 0.6),
     Control::flag(ADJUSTMENTS, false),
-    purity("red_fade", INSETS[0]),
-    rotation("red_hue_shift", ROTATIONS[0]),
-    purity("green_fade", INSETS[1]),
-    rotation("green_hue_shift", ROTATIONS[1]),
-    purity("blue_fade", INSETS[2]),
-    rotation("blue_hue_shift", ROTATIONS[2]),
+    purity("agx_red_fade", INSETS[0]),
+    rotation("agx_red_hue_shift", ROTATIONS[0]),
+    purity("agx_green_fade", INSETS[1]),
+    rotation("agx_green_hue_shift", ROTATIONS[1]),
+    purity("agx_blue_fade", INSETS[2]),
+    rotation("agx_blue_hue_shift", ROTATIONS[2]),
     Control::flag(REVERSE_ALL, false),
     number(
-        "restore_all",
+        "agx_restore_all",
         (0.0, 2.0),
         100.0,
         1.0,
@@ -357,19 +383,19 @@ static CONTROLS: [Control; 36] = [
         Some(Unit::Percent),
     ),
     number(
-        "hue_back_all",
+        "agx_hue_back_all",
         (0.0, 2.0),
         100.0,
         1.0,
         0.0,
         Some(Unit::Percent),
     ),
-    purity("red_restore", OUTSETS[0]),
-    rotation("red_hue_back", ROTATIONS[0]),
-    purity("green_restore", OUTSETS[1]),
-    rotation("green_hue_back", ROTATIONS[1]),
-    purity("blue_restore", OUTSETS[2]),
-    rotation("blue_hue_back", ROTATIONS[2]),
+    purity("agx_red_restore", OUTSETS[0]),
+    rotation("agx_red_hue_back", ROTATIONS[0]),
+    purity("agx_green_restore", OUTSETS[1]),
+    rotation("agx_green_hue_back", ROTATIONS[1]),
+    purity("agx_blue_restore", OUTSETS[2]),
+    rotation("agx_blue_hue_back", ROTATIONS[2]),
     Control {
         id: BASE_PRIMARIES,
         kind: ControlKind::Choice {
@@ -400,7 +426,7 @@ const fn warned(control: &'static str, warning: &'static str) -> Row {
 /// order: white or black relative exposure from the area's largest maximum or smallest
 /// minimum, and Auto tune levels' both at once, the subject kept within the new range; the
 /// subject from the mean's luminance, and with Subject brightness also the output that
-/// keeps the curve's linear output there ([`Agx::pick`]). Each takes its control's id,
+/// keeps the curve's linear output there ([`ToneMapping::pick`]). Each takes its control's id,
 /// Fit to photo's its own.
 static PICKERS: [Picker; 5] = [
     picker(WHITE, &[WHITE, PIVOT]),
@@ -411,7 +437,7 @@ static PICKERS: [Picker; 5] = [
 ];
 
 /// Fit to photo, darktable's auto tune levels: its line's id and its picker's.
-const FIT_TO_PHOTO: &str = "fit_to_photo";
+const FIT_TO_PHOTO: &str = "agx_fit_to_photo";
 
 /// A denoised area picker of the tool's input writing `writes`.
 const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
@@ -486,20 +512,20 @@ static TONES: [Row; 9] = [
     warned(SHADOW_ROLL_OFF, SHADOW_ROLL_OFF),
     // A grade after the curve; Exposure is the first place to brighten.
     Row::Group(Group {
-        id: "look",
+        id: "agx_look",
         kind: GroupKind::Collapsible,
         rows: &[
-            Row::soft_slider("gain", 0.0, 2.0),
-            Row::soft_slider("shadow_lift", -0.5, 0.5),
-            Row::soft_slider("brightness", 0.0, 2.0),
+            Row::soft_slider("agx_gain", 0.0, 2.0),
+            Row::soft_slider("agx_shadow_lift", -0.5, 0.5),
+            Row::soft_slider("agx_brightness", 0.0, 2.0),
         ],
     }),
     // The curve's own parameters, most-used first.
     Row::Group(Group {
-        id: "curve",
+        id: "agx_curve",
         kind: GroupKind::Collapsible,
         rows: &[
-            // The subject's track spans the input range, here its default (`Agx::range`).
+            // The subject's track spans the input range, here its default (`ToneMapping::range`).
             picked(PIVOT, PIVOT, (-10.0, 6.5)),
             Row::Slider(Slider::new(OUTPUT).end(End::Picker(OUTPUT))),
             Row::slider(HIGHLIGHTS_START),
@@ -523,13 +549,13 @@ static TONES: [Row; 9] = [
 ];
 
 /// What Match Exposure runs: darktable's read exposure.
-const MATCH_EXPOSURE: &str = "match_exposure";
+const MATCH_EXPOSURE: &str = "agx_match_exposure";
 
 /// Colours: Saturation and Keep hues, then Per colour, closed at first, holding Colour
 /// adjustments, the rows below it while it is on, and Base primaries last.
 static COLOURS: [Row; 4] = [
-    Row::soft_slider("saturation", 0.0, 200.0),
-    Row::slider("keep_hues"),
+    Row::soft_slider("agx_saturation", 0.0, 200.0),
+    Row::slider("agx_keep_hues"),
     // darktable's primaries presets and Reset primaries, over its whole presets.
     Row::Preset {
         preset: COLOUR_STYLE,
@@ -537,7 +563,7 @@ static COLOURS: [Row; 4] = [
         end: &[],
     },
     Row::Group(Group {
-        id: "per_colour",
+        id: "agx_per_colour",
         kind: GroupKind::Collapsible,
         rows: &[
             // darktable's disable adjustments, drawn the other way round: the stored value
@@ -551,19 +577,19 @@ static COLOURS: [Row; 4] = [
                 is: &["false"],
                 rows: &[
                     Row::Group(Group {
-                        id: "before_curve",
+                        id: "agx_before_curve",
                         kind: GroupKind::Plain,
                         rows: &[
-                            purity_row("red_fade", Primary::Red, true),
-                            rotation_row("red_hue_shift", Primary::Red, false),
-                            purity_row("green_fade", Primary::Green, true),
-                            rotation_row("green_hue_shift", Primary::Green, false),
-                            purity_row("blue_fade", Primary::Blue, true),
-                            rotation_row("blue_hue_shift", Primary::Blue, false),
+                            purity_row("agx_red_fade", Primary::Red, true),
+                            rotation_row("agx_red_hue_shift", Primary::Red, false),
+                            purity_row("agx_green_fade", Primary::Green, true),
+                            rotation_row("agx_green_hue_shift", Primary::Green, false),
+                            purity_row("agx_blue_fade", Primary::Blue, true),
+                            rotation_row("agx_blue_hue_shift", Primary::Blue, false),
                         ],
                     }),
                     Row::Group(Group {
-                        id: "after_curve",
+                        id: "agx_after_curve",
                         kind: GroupKind::Plain,
                         rows: &[
                             // darktable's button on Reverse all's line, insensitive while it
@@ -582,14 +608,14 @@ static COLOURS: [Row; 4] = [
                                 control: REVERSE_ALL,
                                 is: &["false"],
                                 rows: &[
-                                    Row::slider("restore_all"),
-                                    Row::slider("hue_back_all"),
-                                    purity_row("red_restore", Primary::Red, false),
-                                    rotation_row("red_hue_back", Primary::Red, true),
-                                    purity_row("green_restore", Primary::Green, false),
-                                    rotation_row("green_hue_back", Primary::Green, true),
-                                    purity_row("blue_restore", Primary::Blue, false),
-                                    rotation_row("blue_hue_back", Primary::Blue, true),
+                                    Row::slider("agx_restore_all"),
+                                    Row::slider("agx_hue_back_all"),
+                                    purity_row("agx_red_restore", Primary::Red, false),
+                                    rotation_row("agx_red_hue_back", Primary::Red, true),
+                                    purity_row("agx_green_restore", Primary::Green, false),
+                                    rotation_row("agx_green_hue_back", Primary::Green, true),
+                                    purity_row("agx_blue_restore", Primary::Blue, false),
+                                    rotation_row("agx_blue_hue_back", Primary::Blue, true),
                                 ],
                             },
                         ],
@@ -605,22 +631,28 @@ static COLOURS: [Row; 4] = [
     }),
 ];
 
-const COPY_FROM_BEFORE: &str = "copy_from_before";
+const COPY_FROM_BEFORE: &str = "agx_copy_from_before";
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: AGX,
+        id: TONE_MAPPING,
         tabs: &[
             Tab {
-                id: Some("tones"),
+                id: Some("agx_tones"),
                 rows: &TONES,
             },
             Tab {
-                id: Some("colours"),
+                id: Some("agx_colours"),
                 rows: &COLOURS,
             },
         ],
-        before: &[],
+        // The Method row: its segments the methods, with no label, above the tabs
+        // (decision 142).
+        before: &[Row::Choice {
+            control: METHOD,
+            style: ChoiceStyle::Segmented,
+            end: &[],
+        }],
         after: &[],
         reset: Reset::Tool,
         presets: true,
@@ -693,7 +725,7 @@ const fn owns() -> [Owned; 35] {
         owns[i] = Owned::new(AGX, PARAMETERS[i].param);
         i += 1;
     }
-    owns[30] = Owned::new(AGX, BASE_PRIMARIES);
+    owns[30] = Owned::new(AGX, BASE_PRIMARIES_PARAM);
     owns[31] = Owned::new(AGX, FLAGS[0].1);
     owns[32] = Owned::new(AGX, FLAGS[1].1);
     owns[33] = Owned::new(AGX, FLAGS[2].1);
@@ -701,7 +733,7 @@ const fn owns() -> [Owned; 35] {
     owns
 }
 
-impl ProcessingTool for Agx {
+impl ProcessingTool for ToneMapping {
     fn definition(&self) -> &'static ProcessingDefinition {
         &DEFINITION
     }
@@ -710,7 +742,7 @@ impl ProcessingTool for Agx {
         &OWNS
     }
 
-    /// Colour style's option `option`: darktable's preset of its name (`colour_style`).
+    /// Colour style's option `option`: darktable's preset of its name (`agx_colour_style`).
     fn preset(&self, preset: &str, option: &str, _: &ImageContext) -> Option<Controls> {
         (preset == COLOUR_STYLE)
             .then(|| colour_style::writes(option))
@@ -777,11 +809,11 @@ impl ProcessingTool for Agx {
     }
 
     /// darktable's warning quads on Toe power and Shoulder power (`agx.c:1727-1735`):
-    /// **`toe`** while the toe, **`shoulder`** while the shoulder, has lost its S shape and
-    /// the power fallback takes over, darktable's `need_convex_toe` and
-    /// `need_concave_shoulder` (`agx.c:903`, `:948`), from the curve the operation renders
-    /// ([`Curve::new`]). Shown whatever darktable's preference to hide them says (decision
-    /// 107).
+    /// **`agx_shadow_roll_off`** while the toe, **`agx_highlight_roll_off`** while the
+    /// shoulder, has lost its S shape and the power fallback takes over, darktable's
+    /// `need_convex_toe` and `need_concave_shoulder` (`agx.c:903`, `:948`), from the curve
+    /// the operation renders ([`Curve::new`]). Shown whatever darktable's preference to hide
+    /// them says (decision 107).
     fn warning(&self, id: &str, values: &Controls, _: &ImageContext) -> bool {
         let curve = || Curve::new(&curve_settings(values));
         match id {
@@ -793,14 +825,14 @@ impl ProcessingTool for Agx {
 
     /// darktable's buttons on the values shown:
     ///
-    /// - **`match_exposure`,** darktable's read exposure,
+    /// - **`agx_match_exposure`,** darktable's read exposure,
     ///   `_adjust_relative_exposure_from_exposure_params` (`agx.c:1042-1052`), with `e`
     ///   Exposure's effective exposure, read, and `s` Fit margin over 100: black `(−8 + 0.5 e) · (1 + s)` held to −20 to −0.1 EV in
     ///   f32, and white `(4 + 0.8 e) · (1 + s)` held to 0.1 to 20 EV in f64, as darktable's
     ///   `0.8` is a double, then taken to f32. The pivot keeps its exposure, clamped into the
     ///   new range, as a pick keeps it (`keep_pivot`). Curve gamma is never written
     ///   (decision 63). With no effective exposure read, it writes nothing;
-    /// - **`copy_from_before`,** `_set_post_curve_primaries_from_pre_callback`
+    /// - **`agx_copy_from_before`,** `_set_post_curve_primaries_from_pre_callback`
     ///   (`agx.c:2123-2140`): both masters 100 %, each purity boost its primary's
     ///   attenuation and each reverse rotation its rotation, as shown, so each parameter is
     ///   darktable's to the bit: a boost and its attenuation, a reverse rotation and its
@@ -827,7 +859,7 @@ impl ProcessingTool for Agx {
                 keep_pivot(&mut writes, values.number(PIVOT), black, white);
             }
             COPY_FROM_BEFORE => {
-                for master in ["restore_all", "hue_back_all"] {
+                for master in ["agx_restore_all", "agx_hue_back_all"] {
                     writes.set(master, ControlValue::Number(100.0));
                 }
                 for colour in ["red", "green", "blue"] {
@@ -865,7 +897,7 @@ impl ProcessingTool for Agx {
             settings.push(Setting::new(AGX, PIVOT_PARAM, Value::Float(at)));
         }
         if let Some(base) = values.choice(BASE_PRIMARIES) {
-            settings.push(Setting::new(AGX, BASE_PRIMARIES, Value::Choice(base)));
+            settings.push(Setting::new(AGX, BASE_PRIMARIES_PARAM, Value::Choice(base)));
         }
         for (control, param) in FLAGS {
             if let Some(on) = values.flag(control) {
@@ -878,16 +910,16 @@ impl ProcessingTool for Agx {
     /// darktable's `color_picker_apply` (`agx.c:2657-2690`), on the area at the
     /// operation's input, working RGB, with `s` Fit margin over 100:
     ///
-    /// - **`black_point`** `log2(max(ε, m) / 0.18) · (1 + s)` of `m` the minimum's
+    /// - **`agx_black_point`** `log2(max(ε, m) / 0.18) · (1 + s)` of `m` the minimum's
     ///   smallest channel, held to −20 to −0.1 EV (`_apply_auto_black_exposure`);
-    ///   **`white_point`** the same of the maximum's largest, held to 0.1 to 20 EV
-    ///   (`_apply_auto_white_exposure`); **`fit_to_photo`** both
+    ///   **`agx_white_point`** the same of the maximum's largest, held to 0.1 to 20 EV
+    ///   (`_apply_auto_white_exposure`); **`agx_fit_to_photo`** both
     ///   (`_apply_auto_tune_exposure`). The pivot keeps its exposure, clamped into the new
     ///   range, as `_update_pivot_x` keeps it; it is stored in EV, so it is written only
     ///   where the clamp moves it.
-    /// - **`subject_exposure`** at `log2(max(ε, Y) / 0.18)` of the mean's luminance
+    /// - **`agx_subject_exposure`** at `log2(max(ε, Y) / 0.18)` of the mean's luminance
     ///   through the working profile, held within the range (`_apply_auto_pivot_x`);
-    ///   **`subject_brightness`** the
+    ///   **`agx_subject_brightness`** the
     ///   same, and Subject brightness the curve of the values before the pick gives at the
     ///   new pivot's place, raised to the curve's gamma (`_apply_auto_pivot_xy`): Curve y
     ///   gamma, or while Keep the pivot on the diagonal is on the gamma the curve computes,
@@ -969,9 +1001,9 @@ fn keep_pivot(writes: &mut Controls, pivot: f32, black: f32, white: f32) {
     }
 }
 
-/// The control of `colour`'s primary `part`: `red_inset`, `blue_unrotation`.
+/// The control of `colour`'s primary `part`: `agx_red_fade`, `agx_blue_hue_back`.
 fn control_of(colour: &str, part: &str) -> &'static str {
-    let id = format!("{colour}_{part}");
+    let id = format!("agx_{colour}_{part}");
     let found = CONTROLS.iter().find(|control| control.id == id);
     found.expect("a primary's control").id
 }

@@ -6,7 +6,7 @@ Status: ported.
 
 - **Code:** the kernel is `slang/filmicrgb.slang` in `crates/op/filmicrgb`, its setup `src/setup.rs`, its manifest and schema `src/lib.rs`.
 - **Coverage:** everything darktable offers a new instance: the five colour sciences, v3 (2019) to v7 (2023), darktable's default; every norm, the legacy euclidean one included; the hard, soft and safe curves of the toe and the shoulder; the display targets, custom middle grey; and the highlight reconstruction, its noise in all three distributions, its wavelets in RGB and its iterations on ratios. Only spline v1 and v2 return `NotPorted`: no widget sets them, and only a params version 5 edit holds them (Parameter versions).
-- **Planning:** in `OPERATIONS` at darktable's v5.0 place, working space 46.0, with `default_enabled` off: nothing plans it until an edit can choose it as its tone mapper (decision 33, planned with the Filmic RGB tool).
+- **Planning:** in `OPERATIONS` at darktable's v5.0 place, working space 46.0, with `default_enabled` off: nothing plans it until an edit can choose it as its tone mapper (decision 33, planned with the Filmic method of Tone mapping, decision 142).
 - **Checks:** the eight golden cases pass, and the gradient check passes on every case and on the synthetic sweep (Gradients). Checked on the Apple M4 and the AMD Radeon 780M (below).
 
 Golden results, Apple M4, each case a one-instance plan of the engine (decision 15):
@@ -43,7 +43,7 @@ Filmic rgb is one of darktable's three scene-referred tone mappers, beside sigmo
 
 Algorithmically, a logarithmic encoding maps the scene's black and white relative exposures to [0, 1]; a spline, linear over a latitude around middle grey with polynomial or rational toe and shoulder, maps that to display values, which a power ("hardness") takes to linear display light. Five colour sciences say how the curve meets colour: per channel or on a norm of the pixel, with a desaturation at the extremes (v3 to v5), or with a gamut mapping in Filmlight's Yrg against the display (v6, v7). Highlight reconstruction inpaints clipped areas with noise and diffuses it with an à trous B-spline wavelet decomposition, in RGB and then on the pixels' ratios.
 
-In the first pass it is the Filmic RGB tool, a tone mapper of its own in the Default workspace's Adjust tab, one tone mapper per edit (decision 2; `docs/tools/README.md`, Filmic RGB).
+In the first pass it is the Filmic method of Tone mapping, the one tool over the tone mappers in the Default workspace's Adjust tab, one tone mapper per edit (decisions 2, 135 and 142; `docs/tools/README.md`, Tone mappers).
 
 ## Pipeline
 
@@ -215,7 +215,7 @@ Bindings 12 and 13 swap scratch buffers from scale to scale, as darktable's `LF_
 
 While reconstruction is off, `prepare` gives `main` alone, with two scratch buffers of 16 bytes for the bindings it then never reads.
 
-**The reconstruction's cost:** 71 whole-image passes over image-sized buffers, about 0.55 s a render of 3908×2602 on the M4. It is measured when the Filmic RGB tool is built (Phase 3): each scale's vertical blurs are fused if that pays, and the passes are skipped when the count of clipped pixels is under darktable's 10, read through a readout (decision 19).
+**The reconstruction's cost:** 71 whole-image passes over image-sized buffers, about 0.55 s a render of 3908×2602 on the M4. It is measured when the Filmic method is built (Phase 3): each scale's vertical blurs are fused if that pays, and the passes are skipped when the count of clipped pixels is under darktable's 10, read through a readout (decision 19).
 
 ## Neighbourhood and scale
 
@@ -259,11 +259,11 @@ While reconstruction is off, `prepare` gives `main` alone, with two scratch buff
 - **The B-spline sums, the noise's functions and the GPU's `pow`, `log₂` and `exp`** (Precision): the last bits.
 - **Spline v1 and v2 are refused** (`NotPorted`, Parameter versions): only a version 5 edit holds them.
 - **The whole image at every pipe's scale** (Neighbourhood and scale), where darktable's darkroom processes the visible region: principle 2's same processing at each scale, not a departure from darktable's export.
-- **Not ported (GUI only):** the mask display, the graph, the pickers and auto tune, the auto hardness and the dynamic range scaling, which act on parameters in the interface; they belong to the Filmic RGB tool.
+- **Not ported (GUI only):** the mask display, the graph, the pickers and auto tune, the auto hardness and the dynamic range scaling, which act on parameters in the interface; they belong to Tone mapping's Filmic method.
 
 ## Tool binding notes
 
-In the first pass the Filmic RGB tool is darktable's page (`docs/tools/README.md`, Filmic RGB): content tabs Scene, Reconstruct, Look, Display and Options, darktable's controls under its labels.
+In the first pass the Filmic method's page of Tone mapping is darktable's (`docs/tools/README.md`, Tone mappers): content tabs Scene, Reconstruct, Look, Display and Options, darktable's controls under its labels, their ids under the prefix `filmic_` (decision 142).
 
 - **Units:** the tool stores darktable's values and units (EV, percentages as darktable stores them, the hardness as a power). Interface behaviours darktable runs on a change (`gui_changed`): with Auto adjust hardness on, the hardness follows `_compute_output_power` whenever the exposures, the grey or the scaling move; Dynamic range scaling scales both exposures by `(new − old) / (old + 100)`; a new grey source moves both exposures by `log₂(old / new)`; moving Threshold or Transition turns reconstruction on. They are the tool's to reproduce, since the operation never reads `auto_hardness` or `security_factor`.
 - **Defaults and presets:** a new instance's values are darktable's (`Operation::defaults`, with `reload_defaults`'s exposure shift on raws). darktable's only preset, "scene-referred default", auto-applied in its filmic workflow, stores the defaults (NULL params).
