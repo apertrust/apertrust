@@ -419,6 +419,59 @@ pub const CASES: &[Case] = &[
         reference: Reference::Release,
     },
     Case {
+        // Curves' Luma tab as darktable sets it up (docs/tools/curves.md): linked,
+        // preserving colours by luminance, middle grey compensated, its ends moved to
+        // (0, 0.04) and (1, 0.96).
+        name: "curves-luma",
+        operation: "rgbcurve",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/curves-luma.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
+    Case {
+        // Curves' RGB tab: linked, preserving none, a centripetal spline, its black end
+        // lifted to (0, 0.02) and its white end lowered to (1, 0.95).
+        name: "curves-rgb",
+        operation: "rgbcurve",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/curves-rgb.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
+    Case {
+        // Curves' Red, Green and Blue tabs: independent, green's ends at (0, 0.03) and
+        // (0.97, 1), blue's white end at (1, 0.9) through a cubic spline.
+        name: "curves-channels",
+        operation: "rgbcurve",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/curves-channels.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
+    Case {
+        // Every tab at once (T22): the three cases' instances, Luma's, RGB's, then Red,
+        // Green and Blue's, `multi_priority` 0 to 2, in darktable's order.
+        name: "curves-tabs",
+        operation: "rgbcurve",
+        image: "mire1.cr2",
+        xmp: include_str!("../cases/curves-tabs.xmp"),
+        disable: &[],
+        unmask_like: None,
+        conf: &[],
+        tolerance: Tolerance::DARKTABLE,
+        reference: Reference::Release,
+    },
+    Case {
         // Test 0054-rgblevels-linked: linked, preserve colours by luminance, levels
         // 0.0116, 0.355 and 0.621 (power 1.34). No later module to disable.
         name: "rgblevels",

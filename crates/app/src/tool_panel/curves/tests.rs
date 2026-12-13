@@ -26,7 +26,7 @@ use apertrust_engine::session::ReadoutReading;
 use apertrust_plugin::{Histogram, ImageContext, Percentile, ReadoutValue};
 use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
-use apertrust_tools::processing::tone_curve::{self, ToneCurve};
+use apertrust_tools::processing::curves::{self, Curves};
 use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, testing};
 use apertrust_ui::testing::harness;
@@ -40,7 +40,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 /// value pair lies on it.
 fn plot(harness: &Harness<'_, Panel>) -> egui::Rect {
     harness
-        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .get_by_role_and_label(Role::ListBox, "Curves, Luma")
         .rect()
         .shrink(Theme::default().spacing.s)
 }
@@ -56,8 +56,8 @@ fn on(plot: egui::Rect, x: f32, y: f32) -> egui::Pos2 {
 fn luma_set(change: &Change) -> (&[[f32; 2]], bool) {
     match change {
         Change::Set {
-            tool: "tone_curve",
-            control: "luma_points",
+            tool: "curves",
+            control: curves::LUMA,
             value: ControlValue::Points(points),
             done,
         } => (points, *done),
@@ -71,10 +71,10 @@ fn near(a: [f32; 2], b: [f32; 2]) -> bool {
 
 #[test]
 fn pressing_on_the_curve_adds_a_point_and_dragging_moves_it() {
-    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+    let mut harness = panel(&Curves, untouched(&Curves));
     harness.run();
     let plot = plot(&harness);
-    // A press away from the diagonal adds a point there, kept between the ends.
+    // A press away from the diagonal adds a point there, between the ends.
     let (from, to) = (on(plot, 0.25, 0.45), on(plot, 0.3, 0.6));
     harness.hover_at(from);
     harness.run();
@@ -85,15 +85,16 @@ fn pressing_on_the_curve_adds_a_point_and_dragging_moves_it() {
     harness.drop_at(to);
     harness.run();
     let changes = &harness.state().changes;
-    // The control holds the points between the ends, which it does not store.
+    // The control holds every point, the ends among them.
     let (added, done) = luma_set(&changes[0]);
     assert!(done, "adding is a step of its own");
-    assert_eq!(added.len(), 1);
-    assert!(near(added[0], [0.25, 0.45]), "{added:?}");
+    assert_eq!(added.len(), 3);
+    assert_eq!([added[0], added[2]], curves::CORNERS);
+    assert!(near(added[1], [0.25, 0.45]), "{added:?}");
     // Dragging it on, the same press, moves the new point; its release ends the step.
     let (moved, done) = luma_set(changes.last().unwrap());
     assert!(done);
-    assert!(near(moved[0], [0.3, 0.6]), "{moved:?}");
+    assert!(near(moved[1], [0.3, 0.6]), "{moved:?}");
     assert!(changes[1..changes.len() - 1].iter().all(|c| !luma_set(c).1));
     // Screen readers hear the points, the ends among them.
     harness.get_by(|node| {
@@ -105,98 +106,109 @@ fn pressing_on_the_curve_adds_a_point_and_dragging_moves_it() {
 }
 
 #[test]
-fn the_curve_s_ends_stay_where_they_are() {
-    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+fn an_end_moves_like_any_point() {
+    let mut state = untouched(&Curves);
+    // High on the plot, inside the panel's window.
+    let inside = ControlValue::Points(vec![[0.1, 0.7], [0.9, 0.8]]);
+    set(&mut state, curves::LUMA, inside, Some(Mark::Kept));
+    let mut harness = panel(&Curves, state);
     harness.run();
     let plot = plot(&harness);
-    // Dragged, with the pointer, and moved, with the keys: nothing is sent. While the
-    // button is down the curve keeps asking to move the end, so the frames are stepped.
-    for (from, to) in [((0.0, 0.0), (0.2, 0.3)), ((1.0, 1.0), (0.8, 0.6))] {
-        let (from, to) = (on(plot, from.0, from.1), on(plot, to.0, to.1));
-        harness.hover_at(from);
-        harness.run();
-        harness.drag_at(from);
-        harness.step();
-        harness.hover_at(to);
-        harness.step();
-        harness.drop_at(to);
-        harness.run();
-    }
+    let (from, to) = (on(plot, 0.1, 0.7), on(plot, 0.2, 0.75));
+    harness.hover_at(from);
+    harness.run();
+    harness.drag_at(from);
+    harness.run();
+    harness.hover_at(to);
+    harness.run();
+    harness.drop_at(to);
+    harness.run();
+    let (moved, done) = luma_set(harness.state().changes.last().unwrap());
+    assert!(done);
+    assert_eq!(moved.len(), 2);
+    assert!(near(moved[0], [0.2, 0.75]), "{moved:?}");
+}
+
+#[test]
+fn delete_on_an_end_puts_it_back_at_its_corner() {
+    let mut state = untouched(&Curves);
+    let moved = ControlValue::Points(vec![[0.1, 0.2], [0.5, 0.6], [0.9, 0.8]]);
+    set(&mut state, curves::LUMA, moved, Some(Mark::Kept));
+    let mut harness = panel(&Curves, state);
+    harness.run();
     harness
-        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .get_by_role_and_label(Role::ListBox, "Curves, Luma")
         .focus();
     harness.run();
-    for key in [Key::Home, Key::End] {
+    for key in [Key::Home, Key::Delete, Key::End, Key::Delete] {
         harness.key_press(key);
         harness.run();
-        harness.key_press(Key::ArrowLeft);
-        harness.run();
-        harness.key_press(Key::ArrowDown);
-        harness.run();
-        harness.key_press(Key::Delete);
-        harness.run();
     }
-    assert!(
-        harness.state().changes.is_empty(),
-        "{:?}",
-        harness.state().changes
+    let changes = &harness.state().changes;
+    assert_eq!(changes.len(), 2, "{changes:?}");
+    assert_eq!(
+        luma_set(&changes[0]).0,
+        [[0.0, 0.0], [0.5, 0.6], [0.9, 0.8]]
+    );
+    // The panel draws each change as it sends it, so the second keeps the first.
+    assert_eq!(
+        luma_set(&changes[1]).0,
+        [[0.0, 0.0], [0.5, 0.6], [1.0, 1.0]]
     );
 }
 
 #[test]
 fn a_point_on_the_straight_curve_keeps_it_straight() {
-    let mut harness = panel(&ToneCurve, untouched(&ToneCurve));
+    let mut harness = panel(&Curves, untouched(&Curves));
     harness.run();
     harness
-        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .get_by_role_and_label(Role::ListBox, "Curves, Luma")
         .focus();
     harness.run();
     // Insert adds a point midway, on the curve drawn: the diagonal itself.
     harness.key_press(Key::Insert);
     harness.run();
     let (added, _) = luma_set(&harness.state().changes[0]);
-    assert_eq!(added.len(), 1);
-    assert!(tone_curve::straight(added), "{added:?}");
+    assert_eq!(added.len(), 3);
+    assert!(curves::straight(added), "{added:?}");
 }
 
 #[test]
 fn resetting_the_curve_straightens_it() {
-    let mut state = untouched(&ToneCurve);
-    let bent = ControlValue::Points(vec![[0.25, 0.35]]);
-    set(&mut state, "luma_points", bent.clone(), Some(Mark::Kept));
-    let mut harness = panel(&ToneCurve, state);
+    let mut state = untouched(&Curves);
+    let bent = ControlValue::Points(vec![[0.0, 0.0], [0.25, 0.35], [1.0, 1.0]]);
+    set(&mut state, curves::LUMA, bent.clone(), Some(Mark::Kept));
+    let mut harness = panel(&Curves, state);
     harness.run();
     harness
-        .get_by_role_and_label(Role::ListBox, "Tone curve, Luma")
+        .get_by_role_and_label(Role::ListBox, "Curves, Luma")
         .focus();
     harness.run();
     harness.key_press_modifiers(Modifiers::SHIFT, Key::Delete);
     harness.run();
     let reset = Change::Reset {
-        tool: "tone_curve",
-        control: "luma_points",
+        tool: "curves",
+        control: curves::LUMA,
     };
     assert_eq!(harness.state().changes, std::slice::from_ref(&reset));
     assert_eq!(
-        control(&harness.state().state, "luma_points")
-            .unwrap()
-            .value,
-        ControlValue::Points(Vec::new())
+        control(&harness.state().state, curves::LUMA).unwrap().value,
+        ControlValue::Points(curves::CORNERS.to_vec())
     );
     // The header's reset resets the tool, the curve with it.
     set(
         &mut harness.state_mut().state,
-        "luma_points",
+        curves::LUMA,
         bent,
         Some(Mark::Kept),
     );
     harness.state_mut().changes.clear();
     harness.run();
-    harness.get_by_label("Reset Tone curve").click();
+    harness.get_by_label("Reset Curves").click();
     harness.run();
     assert_eq!(
         harness.state().changes,
-        [Change::ResetTool { tool: "tone_curve" }]
+        [Change::ResetTool { tool: "curves" }]
     );
 }
 
@@ -582,27 +594,33 @@ fn fit_zones_runs_once_the_zones_reading_has_come() {
     );
 }
 
-/// Tone curve's section with a curve drawn, on Luma, and open on Advanced, in every
-/// theme and the pseudo-locale, as wide as the Tools panel at its narrowest, where its
-/// six tabs are tightest.
-fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
-    let mut luma = untouched(&ToneCurve);
+/// Curves' section with a curve drawn, on Luma, and on RGB with its Options open, in
+/// every theme and the pseudo-locale, as wide as the Tools panel at its narrowest, where
+/// its five tabs are tightest.
+fn photograph_curves(which: Builtin, locale: Locale, name: &str) {
+    let mut luma = untouched(&Curves);
     set(
         &mut luma,
-        "luma_points",
-        ControlValue::Points(vec![[0.17, 0.11], [0.5, 0.5], [0.83, 0.89]]),
+        curves::LUMA,
+        ControlValue::Points(vec![
+            [0.0, 0.0],
+            [0.17, 0.11],
+            [0.5, 0.5],
+            [0.83, 0.89],
+            [1.0, 1.0],
+        ]),
         Some(Mark::Kept),
     );
     // A switched tool, on once its curve moved, as the session reports it (decision 32).
     (luma.enabled, luma.off) = (true, false);
     let mut panels = [Panels::default(), Panels::default()];
     panels[1].apply(&Change::Tab {
-        tool: "tone_curve",
-        tab: 5,
+        tool: "curves",
+        tab: 1,
     });
     let states = [luma.clone(), luma];
     let mut harness = harness()
-        .with_size(egui::vec2(320.0, 520.0))
+        .with_size(egui::vec2(320.0, 820.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
             apertrust_ui::set_locale(ctx, locale);
@@ -613,12 +631,12 @@ fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
                 .rect_filled(ui.ctx().content_rect(), 0.0, panel);
             ui.spacing_mut().item_spacing.y = 0.0;
             for (i, (state, panels)) in states.iter().zip(&panels).enumerate() {
-                let groups = |_: &str| GROUP_OPEN;
+                let groups = move |_: &str| i == 1;
                 ui.push_id(i, |ui| {
                     section(
                         ui,
                         registry(),
-                        &ToneCurve,
+                        &Curves,
                         state,
                         Head {
                             open: true,
@@ -640,32 +658,28 @@ fn photograph_tone_curve(which: Builtin, locale: Locale, name: &str) {
 }
 
 #[test]
-fn tone_curve_in_the_dark_theme() {
-    photograph_tone_curve(Builtin::Dark, Locale::EnGb, "tone-curve-dark");
+fn curves_in_the_dark_theme() {
+    photograph_curves(Builtin::Dark, Locale::EnGb, "curves-dark");
 }
 
 #[test]
-fn tone_curve_in_the_grey_theme() {
-    photograph_tone_curve(Builtin::Grey, Locale::EnGb, "tone-curve-grey");
+fn curves_in_the_grey_theme() {
+    photograph_curves(Builtin::Grey, Locale::EnGb, "curves-grey");
 }
 
 #[test]
-fn tone_curve_in_the_light_theme() {
-    photograph_tone_curve(Builtin::Light, Locale::EnGb, "tone-curve-light");
+fn curves_in_the_light_theme() {
+    photograph_curves(Builtin::Light, Locale::EnGb, "curves-light");
 }
 
 #[test]
-fn tone_curve_in_the_high_contrast_theme() {
-    photograph_tone_curve(
-        Builtin::HighContrast,
-        Locale::EnGb,
-        "tone-curve-high-contrast",
-    );
+fn curves_in_the_high_contrast_theme() {
+    photograph_curves(Builtin::HighContrast, Locale::EnGb, "curves-high-contrast");
 }
 
 #[test]
-fn tone_curve_in_the_pseudo_locale() {
-    photograph_tone_curve(Builtin::Dark, Locale::Pseudo, "tone-curve-pseudo");
+fn curves_in_the_pseudo_locale() {
+    photograph_curves(Builtin::Dark, Locale::Pseudo, "curves-pseudo");
 }
 
 const CURVE: &str = "Colour equalizer, curve";

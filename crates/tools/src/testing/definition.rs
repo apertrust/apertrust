@@ -66,7 +66,9 @@ pub(crate) static CONTROLS: &[Control] = &[
     Control::flag("preserve", true),
     Control {
         id: "curve",
-        kind: ControlKind::Points { default: &[] },
+        kind: ControlKind::Points {
+            default: &[[0.0, 0.0], [1.0, 1.0]],
+        },
         unit: None,
         unported: false,
     },
@@ -124,6 +126,8 @@ pub(crate) static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],
@@ -241,6 +245,8 @@ pub(crate) static PAGE: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

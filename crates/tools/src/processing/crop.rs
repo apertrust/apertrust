@@ -345,6 +345,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             rewrite: Rewrite::Any,
         },
     ],
+    kept: &[],
+    mapping: &[],
     follows_actions: &TURNS,
     show_as: &[],
     readouts: &[],

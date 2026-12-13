@@ -24,10 +24,11 @@
 use std::collections::BTreeSet;
 
 use apertrust_base::wire::Id;
-use apertrust_plugin::{ImageContext, Operation, ParamError, Stage, Value};
+use apertrust_plugin::{ImageContext, Operation, ParamError, ParamValues, Stage, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::definition::{Computed, ControlKind, DefinitionError, MAX_POINTS, Row, Space};
+use crate::mapping::Params;
 use crate::{
     Base, Control, ControlValue, Controls, Owned, ProcessingTool, Range, Setting, ToolValues,
 };
@@ -517,11 +518,14 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
         ControlKind::Bool { .. } => vec![ControlValue::Bool(false), ControlValue::Bool(true)],
         ControlKind::Points { default } => vec![
             ControlValue::Points(default.to_vec()),
-            ControlValue::Points(vec![[0.5, 0.75]]),
-            ControlValue::Points(vec![[0.0025, 0.1], [0.997, 0.9]]),
+            ControlValue::Points(vec![[0.0, 0.0], [0.5, 0.75], [1.0, 1.0]]),
+            ControlValue::Points(vec![[0.0, 0.1], [0.0025, 0.1], [0.997, 0.9], [1.0, 0.9]]),
             ControlValue::Points(
-                (1..=MAX_POINTS)
-                    .map(|k| [k as f32 / 19.0, 1.0 - k as f32 / 19.0])
+                (0..MAX_POINTS)
+                    .map(|k| {
+                        let x = k as f32 / (MAX_POINTS - 1) as f32;
+                        [x, 1.0 - x]
+                    })
                     .collect(),
             ),
         ],
@@ -535,8 +539,10 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
 /// other controls of the tool, or the control itself at its declared fallback or, where it
 /// declares [`crate::Rewrite::Any`], at any value (decision 126), each within its range,
 /// and some value must make them write each followed control in no row
-/// ([`crate::ProcessingDefinition::followed`]). Over the same states each number's range
-/// must hold (decision 30's rules). Returns what fails, empty when the binding holds.
+/// ([`crate::ProcessingDefinition::followed`]); some value of each control kept with no
+/// row ([`crate::ProcessingDefinition::kept`]) must bind a parameter (decision 126). Over
+/// the same states each number's range must hold (decision 30's rules). Returns what
+/// fails, empty when the binding holds.
 pub fn sweep(
     tool: &dyn ProcessingTool,
     operations: &[&dyn Operation],
@@ -552,6 +558,7 @@ pub fn sweep(
     let mut tries: Vec<(String, ToolValues)> = Vec::new();
     let mut written = BTreeSet::new();
     for control in definition.controls {
+        let mut binds = false;
         for value in sweep_values(control) {
             let mut values = ToolValues::new();
             let what = format!("{} {}", control.id, control.text(&value));
@@ -561,7 +568,16 @@ pub fn sweep(
             problems.extend(follows.problems);
             written.extend(follows.written);
             values.set(control.id, value);
+            let off = values.off_defaults(&defaults);
+            binds |= !off.is_empty() && !tool.bind(&off, image, &base).is_empty();
             tries.push((what, values));
+        }
+        // A control kept with no row is there for what it binds (decision 126).
+        if definition.kept.contains(&control.id) && !binds {
+            problems.push(format!(
+                "{}: {} is kept with no row and binds nothing",
+                definition.tool.id, control.id
+            ));
         }
     }
     // A followed control in no row is shown by its follow writes alone, so some value
@@ -766,6 +782,64 @@ fn follow_problems(
         ));
     }
     Follows { problems, written }
+}
+
+/// What is wrong with `tool`'s round trip through darktable's values `params` (decision
+/// 51; `docs/tools/README.md`, rule 15): the tool's controls from
+/// [`ProcessingTool::unbind`], on, bound again, must give back each instance `params`
+/// hold, every parameter its setup reads by `reads` (an operation, a parameter and the
+/// instance's stored values) at its stored value, a parameter the binding leaves unset at
+/// its operation's default for the photo. A value the setup never reads renders nothing
+/// and is not kept (decision 51), so `reads` leaves it out. Empty when it holds.
+pub fn round_trip(
+    tool: &dyn ProcessingTool,
+    operations: &[&dyn Operation],
+    params: &Params,
+    image: &ImageContext,
+    reads: &dyn Fn(&str, &str, &ParamValues) -> bool,
+) -> Vec<String> {
+    let definition = tool.definition();
+    let id = definition.tool.id;
+    let controls = match tool.unbind(params) {
+        Ok(controls) => controls,
+        Err(unbound) => return vec![format!("{id}: {unbound}")],
+    };
+    let mut values = ToolValues::new();
+    for (control, value) in controls.iter() {
+        values.set(control, value.clone());
+    }
+    values.set_on(definition, true);
+    let values = values.off_defaults(&tool.defaults(image));
+    let base = Base::new(operations, image);
+    let settings = tool.bind(&values, image, &base);
+    let mut problems = Vec::new();
+    for ((operation, instance), stored) in params.iter() {
+        let Some(found) = operations.iter().find(|op| op.manifest().id == operation) else {
+            problems.push(format!("{id}: no operation {operation}"));
+            continue;
+        };
+        let stored = match found.schema().resolve(stored) {
+            Ok(stored) => stored,
+            Err(error) => {
+                problems.push(format!("{id}: {operation} {instance}: {error}"));
+                continue;
+            }
+        };
+        let mut bound = base.params(operation).cloned().unwrap_or_default();
+        let own = settings.iter();
+        for setting in own.filter(|s| s.operation == operation && s.instance == instance) {
+            bound.set(setting.param, setting.value);
+        }
+        for (param, value) in stored.iter() {
+            if reads(operation, param, &stored) && bound.get(param) != Some(value) {
+                problems.push(format!(
+                    "{id}: {operation} {instance}'s {param} stored {value:?} comes back {:?}",
+                    bound.get(param)
+                ));
+            }
+        }
+    }
+    problems
 }
 
 #[cfg(test)]

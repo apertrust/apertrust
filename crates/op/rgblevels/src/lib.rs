@@ -22,7 +22,7 @@
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run
 //! it, and the session plans it only while a tool's binding sets one of its
-//! parameters: the Tone curve tool's, if its handles stay on it (decision 28).
+//! parameters, none yet: RGB levels' tool is planned (decision 28).
 
 mod setup;
 

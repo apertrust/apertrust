@@ -289,7 +289,11 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
             "slider slider slider slider slider slider slider slider custom slider slider slider slider slider slider slider slider custom slider slider slider slider slider slider slider slider custom slider group slider+picker when_tab slider toggle \
              when slider slider slider slider",
         ),
-        ("tone_curve", "custom choice"),
+        (
+            "curves",
+            "custom custom custom custom custom group when_tab choice toggle when_tab choice toggle \
+             when_tab choice toggle when_tab choice toggle when_tab choice toggle",
+        ),
         ("hazeremoval", "slider slider"),
         (
             "primaries",
@@ -614,14 +618,14 @@ fn only_rotate_and_perspective_s_sliders_follow_the_turn() {
 
 /// The switched tools (decision 32): those darktable leaves off on a new photo, no
 /// `default_enabled` and no auto-applied preset, each over operations an unedited photo
-/// does not run; the Tone curve, darktable's rgbcurve, among them; and Tones, a tool over
+/// does not run; Curves, darktable's rgbcurve, among them; and Tones, a tool over
 /// an operation of Apertrust's own, switched by decision 131.
 const SWITCHED: [&str; 12] = [
     "ashift",
     "tone_equalizer",
     "colour_balance",
     "colour_equalizer",
-    "tone_curve",
+    "curves",
     "hazeremoval",
     "primaries",
     "grain",
@@ -989,6 +993,8 @@ static LISTING: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

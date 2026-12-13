@@ -25,8 +25,8 @@ use crate::testing::settings::Folder;
 
 /// The Default workspace's tabs and their tools as decision 38 records them, top to
 /// bottom, by tool id, those still to build included: Adjust in editing order, with the
-/// edit's tone mapper, one of AgX, Sigmoid and Filmic RGB, at its place, and the Tone curve
-/// at RGB curve's until RGB curve replaces it; Raw in processing order. The Photos tab
+/// edit's tone mapper, one of AgX, Sigmoid and Filmic RGB, at its place; Raw in processing
+/// order. The Photos tab
 /// holds Collections, pinned ([`DEFAULT_PINNED`]), then Styles, then the Export tool, its
 /// last (decisions 73, 90 and 106); History its section alone.
 const DECISION_38: [(&str, &[&str]); 7] = [
@@ -44,7 +44,7 @@ const DECISION_38: [(&str, &[&str]); 7] = [
             "tone_equalizer",
             "bilat",
             "hazeremoval",
-            "tone_curve",
+            "curves",
             "rgblevels",
             "colour_balance",
             "colour_equalizer",
@@ -443,7 +443,7 @@ fn the_hidden_tab_lists_the_hidden_tools_in_processing_order() {
         "colour_calibration",
         "primaries",
         "colour_equalizer",
-        "tone_curve",
+        "curves",
         "grain",
         "soften",
         "vignette",

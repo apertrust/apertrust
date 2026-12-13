@@ -83,6 +83,8 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             publishes: &[],
             adjust: &[],
             followed: &[],
+            kept: &[],
+            mapping: &[],
             follows_actions: &[],
             show_as: &[],
             readouts: &[],
@@ -543,6 +545,33 @@ fn a_sweep_takes_a_followed_choice_s_fallback_and_finds_one_never_written() {
     );
 }
 
+/// A control kept with no row is there for what it binds (decision 126): one that binds
+/// nothing at any value is found.
+#[test]
+fn a_sweep_finds_a_kept_control_that_binds_nothing() {
+    let image = testing::image();
+    let kept = |sets: Vec<Setting>| {
+        let mut tool = fake("kept", &[Owned::new("exposure", "exposure")], sets);
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            controls: Box::leak(Box::new([
+                Control::number("amount", (0.0, 1.0), 0.01, 0.0, None),
+                Control::number("level", (0.0, 1.0), 0.01, 0.0, None),
+            ])),
+            kept: &["level"],
+            mapping: &[],
+            ..*tool.definition
+        }));
+        tool.definition.check().unwrap();
+        sweep(&tool, OPERATIONS, &image)
+    };
+    let exposure = Setting::new("exposure", "exposure", Value::Float(0.5));
+    assert!(kept(vec![exposure]).is_empty());
+    assert_eq!(
+        kept(Vec::new()),
+        ["kept: level is kept with no row and binds nothing"]
+    );
+}
+
 /// Sample's coarseness reaches up to 100 % plus the bias (decision 30): a bias of 20 %
 /// leaves 150 % outside, which the clamp writes at 120 %, and nothing else.
 #[test]
@@ -697,4 +726,59 @@ fn a_sweep_finds_a_binding_that_sets_what_it_does_not_own_or_too_much() {
         vec![Setting::new("grain", "strength", Value::Float(50.0))],
     );
     assert!(sweep(&fine, OPERATIONS, &image).is_empty());
+}
+
+/// [`testing::Mapped`] with its binding losing `strength`, as a hand-written part that
+/// disagrees with the table would.
+struct Lossy;
+
+impl ProcessingTool for Lossy {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        testing::Mapped.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        testing::Mapped.owns()
+    }
+
+    fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
+        let mut settings = testing::Mapped.bind(values, image, base);
+        settings.retain(|setting| setting.param != "strength");
+        settings
+    }
+}
+
+fn mapped_params(strength: f32, compensate: bool) -> Params {
+    let mut grain = ParamValues::new();
+    grain.set("strength", Value::Float(strength));
+    grain.set("midtones_bias", Value::Float(50.0));
+    let mut curve = ParamValues::new();
+    curve.set("compensate_middle_grey", Value::Bool(compensate));
+    curve.set("curve_type_0", Value::Choice(0));
+    let mut params = Params::new();
+    params.set("grain", 0, grain);
+    params.set("rgbcurve", 1, curve);
+    params
+}
+
+/// darktable's values come back from a binding that is its table, the parameters the
+/// tool does not bind at their defaults; a binding that loses a value fails, and a value
+/// `reads` leaves out is not compared (decision 51).
+#[test]
+fn a_round_trip_gives_back_every_value_the_setup_reads() {
+    let image = testing::image();
+    let every = |_: &str, _: &str, _: &ParamValues| true;
+    let params = mapped_params(40.0, true);
+    assert_eq!(
+        round_trip(&testing::Mapped, OPERATIONS, &params, &image, &every),
+        Vec::<String>::new()
+    );
+    let lost = round_trip(&Lossy, OPERATIONS, &params, &image, &every);
+    assert_eq!(lost.len(), 1, "{lost:?}");
+    assert!(lost[0].contains("strength"), "{lost:?}");
+    let not_read = |_: &str, param: &str, _: &ParamValues| param != "strength";
+    assert!(round_trip(&Lossy, OPERATIONS, &params, &image, &not_read).is_empty());
+    // At grain's default the lost value comes back as the default all the same.
+    let at_default = mapped_params(25.0, false);
+    assert!(round_trip(&Lossy, OPERATIONS, &at_default, &image, &every).is_empty());
 }

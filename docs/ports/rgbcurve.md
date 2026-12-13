@@ -15,7 +15,7 @@ The OpenCL kernel is `data/kernels/rgbcurve.cl`, with `color_conversion.h` and `
 
 Ported. Every mode is in Slang (`crates/op/rgbcurve`), with its manifest and schema: linked and independent channels, the three interpolations, all seven ways of preserving colours, and middle grey compensated or not.
 
-The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves is to run it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)).
+The operation is in `OPERATIONS` with `default_enabled` off. An unedited photo does not run it, and the session plans it only while a tool's binding sets one of its parameters (decision 28). Curves runs it as up to three instances, one for each of darktable's setups (decision 140; [Tool binding notes](#tool-binding-notes)).
 
 Golden result: nine cases on test 0060's mire1.cr2, 3908×2602, Apple M4, ΔE2000 mean 0.0007 to 0.0038, max 0.47 at most, and a tenth of two instances, the engine's several instances of one operation (decision 140), on an RTX 5060, mean 0.0055, max 1.83 (Results).
 
@@ -57,6 +57,8 @@ The defaults are darktable's (`init`): an identity curve per channel, (0, 0) to 
 | Version | Change | Migration |
 | --- | --- | --- |
 | 1 | The only version (`DT_MODULE_INTROSPECTION(1, …)`); no `legacy_params` | None |
+
+`Operation::darktable_params` reads version 1 (`src/darktable.rs`, decision 51), every field as darktable stores it, and refuses any other version or size. The golden harness reads its cases' sidecars through it.
 
 ## Setup on the CPU (`commit_params`, `_generate_curve_lut`)
 
@@ -229,6 +231,17 @@ The largest, `rgbcurve-luminance`'s 0.47, is in very dark saturated blues (lumin
 
 The same run gives `rgbcurve` and `rgbcurve-luminance`, its two instances alone, the ΔE2000 the Apple M4 gives above, at 0.85 ms a pass each. The two instances in the other order miss darktable's render by a mean of 10.1, so the case checks their order. Its max is above either instance's alone: the first instance's small differences pass through the second's steep curves.
 
+### Curves' tabs
+
+`curves-luma`, `curves-rgb` and `curves-channels` are Curves' three setups as darktable sets them up, each with its curves' ends moved off the corners, and `curves-tabs` all three as instances 0, 1 and 2 (decisions 31 and 140; [Golden cases](#golden-cases)). Curves' `unbind` then `bind` gives back each case's parameters (`ports::rgbcurve`'s tests), so their ΔE is Curves'. On the NVIDIA GeForce RTX 5060 (Vulkan, Linux), two runs alike, `Tolerance::DARKTABLE`:
+
+| Case | ΔE2000 mean | p95 | max | Pixels over max | GPU time, one render | Gradient check |
+| --- | --- | --- | --- | --- | --- | --- |
+| `curves-luma` | 0.0015 | 0.0046 | 0.0369 | 0 | 0.85 ms, 1 pass | passes, 4 parameters, relative error ≤ 1.3e-5 |
+| `curves-rgb` | 0.0036 | 0.0103 | 0.0523 | 0 | 0.84 ms, 1 pass | passes, 4 parameters, relative error ≤ 4.1e-5 |
+| `curves-channels` | 0.0029 | 0.0082 | 0.0280 | 0 | 0.85 ms, 1 pass | passes, 4 parameters, relative error ≤ 4.7e-5 |
+| `curves-tabs` | 0.0039 | 0.0115 | 0.0990 | 0 | 2.53 ms, 3 passes | the single cases' |
+
 ### On the Radeon 780M
 
 On the AMD Radeon 780M (Vulkan through RADV, Linux, a Ryzen 7 8845HS), against references rendered by darktable's official `Darktable-5.6.2-x86_64.AppImage` (decision 103): `apertrust-golden run` with one round of one iteration and no warm-up, so each time is a single render's GPU time, not a median, and `gradient`. Every case passes its tolerance with no pixel over its max.
@@ -269,6 +282,15 @@ All nine run the operation where test 0060 does, at darktable's 42 on scene-refe
 
 `rgbcurve-instances` holds two instances of the module (decision 140): `rgbcurve-luminance`'s entry as `multi_priority` 0, then `rgbcurve`'s, test 0060's independent curves, as a second entry of `multi_priority` 1, with an `iop_order_list`, darktable's v3.0 order with `rgbcurve,1` after `rgbcurve,0`, so darktable runs them in that order. The harness reads each instance's active entry (`xmp::instance_params`) and plans them as the engine plans a tool's instances, numbered in that order (`ports::plan_instances`). Its gradients are the single cases'.
 
+Curves' cases are the same sidecar with their own entries, written to Curves' setups:
+
+| Case | Setup | Curves | Interpolation | Middle grey compensated |
+| --- | --- | --- | --- | --- |
+| `curves-luma` | linked, luminance: the Luma tab | (0, 0.04), (0.25, 0.2), (0.5, 0.55), (0.8, 0.85), (1, 0.96) | monotone Hermite | yes |
+| `curves-rgb` | linked, none: the RGB tab | (0, 0.02), (0.18, 0.25), (0.6, 0.7), (1, 0.95) | Catmull-Rom | no |
+| `curves-channels` | independent: Red, Green and Blue | red (0, 0), (0.3, 0.4), (1, 1); green (0, 0.03), (0.5, 0.45), (0.97, 1); blue (0, 0), (0.4, 0.3), (1, 0.9) | monotone Hermite, monotone Hermite, cubic spline | no |
+| `curves-tabs` | the three, `multi_priority` 0, 1 and 2, in that order | as above | as above | as above |
+
 ### Tolerance
 
 `Tolerance::DARKTABLE` (mean ΔE2000 ≤ 0.767, max ≤ 2.3) for every case.
@@ -283,7 +305,7 @@ All nine run the operation where test 0060 does, at darktable's 42 on scene-refe
   - every interpolation passes through its nodes; the Hermite form equals darktable's `spline_cubic_val`; the natural spline's ends; Catmull-Rom's tangents; monotone Hermite stays monotone over a step; darktable's refusals;
   - the identity is exact at its nodes; compensated nodes become linear (0.5 to 0.1842); the extrapolation of y = x² has power 2;
   - the uniform's layout; the schema's defaults are darktable's, and every parameter reaches the settings; nodes out of order are `NotPorted`.
-- **In `ports/rgbcurve.rs`:** test 0060's stored params read as darktable stores them; every case has kernel inputs and four gradient slots inside its curves.
+- **In `ports/rgbcurve.rs`:** test 0060's stored params read as darktable stores them; every case has kernel inputs and four gradient slots inside its curves; each Curves case is what Curves binds, its instances placed by `instance_of` and given back by `unbind` then `bind`.
 
 ## Changes after the reference release
 

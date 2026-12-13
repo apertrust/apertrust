@@ -46,7 +46,7 @@ fn a_definition_holds_together() {
     DEFINITION.check().unwrap();
     assert_eq!(
         DEFINITION.defaults().get("curve"),
-        Some(&ControlValue::Points(Vec::new()))
+        Some(&ControlValue::Points(vec![[0.0, 0.0], [1.0, 1.0]]))
     );
 }
 
@@ -145,6 +145,63 @@ fn a_control_in_two_rows_is_one_per_mode_never_two_at_once() {
             rows: 2
         })
     );
+}
+
+/// A control an instance's tabs share has a row on each of them, one shown at a time
+/// (decision 140): on two tabs, or after the tabs while each of two is chosen.
+#[test]
+fn a_control_has_a_row_on_each_tab_that_shares_it() {
+    const DETAIL: Row = Row::Slider(Slider::new("detail"));
+    let on_both = page(&[]);
+    let on_both = ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs: Box::leak(Box::new([
+                Tab {
+                    id: Some("main"),
+                    rows: Box::leak(Box::new([
+                        MODE,
+                        DETAIL,
+                        PER_MODE[0].clone(),
+                        PER_MODE[1].clone(),
+                    ])),
+                },
+                Tab {
+                    id: Some("fine"),
+                    rows: &[FINE_TUNING, DETAIL],
+                },
+            ])),
+            ..on_both.tool
+        },
+        ..on_both
+    };
+    assert_eq!(on_both.check(), Ok(()));
+    const AFTER: &[Row] = &[
+        Row::Toggle {
+            control: "mask",
+            end: &[],
+        },
+        Row::WhenTab {
+            tab: "main",
+            rows: &[DETAIL],
+        },
+        Row::WhenTab {
+            tab: "fine",
+            rows: &[DETAIL],
+        },
+    ];
+    let after = page(Box::leak(Box::new([
+        MODE,
+        PER_MODE[0].clone(),
+        PER_MODE[1].clone(),
+    ])));
+    let after = ProcessingDefinition {
+        tool: ToolDefinition {
+            after: AFTER,
+            ..after.tool
+        },
+        ..after
+    };
+    assert_eq!(after.check(), Ok(()));
 }
 
 #[test]
@@ -2285,6 +2342,8 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         publishes: &[],
         adjust: &[],
         followed: &[],
+        kept: &[],
+        mapping: &[],
         follows_actions: &[],
         show_as: &[],
         readouts: &[],
@@ -2373,6 +2432,8 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
             publishes: &[],
             adjust: &[],
             followed: &[],
+            kept: &[],
+            mapping: &[],
             follows_actions: &[],
             show_as,
             readouts: &[],
@@ -2749,6 +2810,8 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         publishes: &[],
         adjust: &[],
         followed: &[],
+        kept: &[],
+        mapping: &[],
         follows_actions: &[],
         show_as: &[],
         readouts: &[],
@@ -3112,6 +3175,66 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
     };
     assert_eq!(with_mode.fallback("mode"), Some(ControlValue::Choice(1)));
     assert_eq!(DEFINITION.fallback("mode"), None);
+}
+
+/// A control kept with no row (decision 126) is the tool's, listed once, and has no row.
+#[test]
+fn a_control_kept_with_no_row_is_the_tool_s_once_and_rowless() {
+    let tabs: &'static [Tab] = Box::leak(Box::new([Tab {
+        id: None,
+        rows: Box::leak(Box::new([ROWS[1].clone()])),
+    }]));
+    let rowless = |kept: &'static [&'static str]| ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs,
+            ..DEFINITION.tool
+        },
+        adjust: &[],
+        kept,
+        ..DEFINITION
+    };
+    rowless(&["exposure"]).check().unwrap();
+    for (kept, wrong) in [
+        (&["lens"][..], "lens"),
+        (&["exposure", "exposure"], "exposure"),
+        // `mode` has its row.
+        (&["exposure", "mode"], "mode"),
+    ] {
+        let kept: &'static [&'static str] = Box::leak(kept.to_vec().into_boxed_slice());
+        assert_eq!(rowless(kept).check(), Err(DefinitionError::Kept(wrong)));
+    }
+}
+
+/// A mapping row names a control of the tool with a transfer of its kind, a choice's
+/// pairing every option once with a stored value of its own (decision 51).
+#[test]
+fn a_mapping_row_fits_its_control() {
+    use crate::mapping::{Map, Mapping};
+    use crate::testing::MAPPED;
+    MAPPED.check().unwrap();
+    let with = |control: &'static str, map: Map| ProcessingDefinition {
+        mapping: Box::leak(Box::new([Mapping {
+            control,
+            param: crate::Owned::new("grain", "strength"),
+            map,
+        }])),
+        ..MAPPED
+    };
+    let missing = &[("smooth", 0), ("balanced", 1)];
+    let twice = &[("smooth", 0), ("balanced", 1), ("no_overshoot", 1)];
+    for (control, map) in [
+        ("lens", Map::Same),
+        ("shape", Map::Same),
+        ("middle_grey", Map::Choice(missing)),
+        ("strength", Map::Choice(missing)),
+        ("shape", Map::Choice(missing)),
+        ("shape", Map::Choice(twice)),
+    ] {
+        assert_eq!(
+            with(control, map).check(),
+            Err(DefinitionError::Mapping(control))
+        );
+    }
 }
 
 /// An icon of each of two states is an action's face (`Face::Either`), each state worded

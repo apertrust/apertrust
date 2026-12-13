@@ -35,6 +35,8 @@ struct Tone {
     white: f32,
     /// The handles are the curve's ends, rather than levels.
     ends: bool,
+    /// No handles: the first and last points are the ends, at the corners by default.
+    corners: bool,
     log: bool,
     enabled: bool,
     histogram: Option<Vec<f32>>,
@@ -82,6 +84,7 @@ fn tone_in(
         black: 0.0,
         white: 1.0,
         ends: false,
+        corners: false,
         log: false,
         enabled: true,
         histogram: None,
@@ -99,10 +102,12 @@ fn tone_in(
         })
         .build_ui_state(
             |ui, state: &mut Tone| {
-                let mut curve = Curve::new("Tone curve", &state.points)
+                let mut curve = Curve::new("Curves, Luma", &state.points)
                     .max_points(5)
                     .enabled(state.enabled);
-                curve = if state.ends {
+                curve = if state.corners {
+                    curve.corners()
+                } else if state.ends {
                     curve.ends(state.black, state.white)
                 } else {
                     curve.levels(state.black, state.white)
@@ -136,7 +141,7 @@ fn tone_with(points: &[(f32, f32)], setup: impl FnOnce(&mut Tone)) -> Harness<'s
 /// The plot's square: its frame, less the inset that keeps the points inside it.
 fn area(harness: &Harness<'_, Tone>) -> Rect {
     harness
-        .get_by_role_and_label(Role::ListBox, "Tone curve")
+        .get_by_role_and_label(Role::ListBox, "Curves, Luma")
         .rect()
         .shrink(Theme::builtin(Builtin::Dark).spacing.s)
 }
@@ -342,7 +347,7 @@ fn the_gap_holds_in_f32_wherever_the_neighbour_sits() {
     for k in 0..24 {
         let next = 0.31 + k as f32 * 0.0271;
         let mut harness = tone(&[(0.0, 0.0), (0.3, 0.3), (next, 0.6), (1.0, 1.0)]);
-        focus(&mut harness, Role::ListBox, "Tone curve");
+        focus(&mut harness, Role::ListBox, "Curves, Luma");
         press(&mut harness, Modifiers::NONE, Key::PageDown);
         for _ in 0..8 {
             press(&mut harness, Modifiers::SHIFT, Key::ArrowRight);
@@ -387,10 +392,45 @@ fn a_double_click_removes_a_point_but_never_the_first_or_last() {
     assert_eq!(harness.state().actions.len(), 1);
 }
 
+/// A curve whose first and last points are its ends, as Curves' are (decision 31): a
+/// double-click or Delete on one puts it back at its corner, and never removes it.
+#[test]
+fn an_end_at_a_corner_goes_back_to_it_and_is_never_removed() {
+    let moved = [(0.1, 0.2), (0.5, 0.6), (0.9, 0.8)];
+    let mut harness = tone_with(&moved, |tone| tone.corners = true);
+    assert!(double_click(&mut harness, |h| point(h, 1)));
+    let back = CurveAction::Move {
+        index: 0,
+        x: 0.0,
+        y: 0.0,
+        done: true,
+    };
+    assert_eq!(harness.state().actions, [back]);
+    // At its corner already, it does nothing.
+    assert!(double_click(&mut harness, |h| point(h, 1)));
+    assert_eq!(harness.state().actions.len(), 1);
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
+    press(&mut harness, Modifiers::NONE, Key::End);
+    press(&mut harness, Modifiers::NONE, Key::Delete);
+    assert_eq!(
+        harness.state().last(),
+        Some(CurveAction::Move {
+            index: 2,
+            x: 1.0,
+            y: 1.0,
+            done: true,
+        })
+    );
+    assert_eq!(harness.state().points, [(0.0, 0.0), (0.5, 0.6), (1.0, 1.0)]);
+    // A point between them still goes.
+    assert!(double_click(&mut harness, |h| point(h, 2)));
+    assert_eq!(harness.state().last(), Some(CurveAction::Remove(1)));
+}
+
 #[test]
 fn keys_choose_a_point_and_move_it() {
     let mut harness = tone(&THREE);
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::PageDown);
     assert_eq!(
         point(&harness, 2).accesskit_node().is_selected(),
@@ -509,7 +549,7 @@ fn the_keys_act_in_order_with_their_own_modifiers() {
     let mut wrong = Vec::new();
     for (presses, held, to, shortcut) in cases {
         let mut harness = tone(&THREE);
-        focus(&mut harness, Role::ListBox, "Tone curve");
+        focus(&mut harness, Role::ListBox, "Curves, Luma");
         press_together(&mut harness, presses, held);
         let (points, kept) = (&harness.state().points, harness.state().shortcut);
         let near =
@@ -570,7 +610,7 @@ fn a_handle_s_keys_act_in_order_with_their_own_modifiers() {
     let mut wrong = Vec::new();
     for (from, presses, held, to, shortcut) in cases {
         let mut harness = tone_with(&IDENTITY, |tone| tone.white = from);
-        focus(&mut harness, Role::Slider, "Tone curve: white point");
+        focus(&mut harness, Role::Slider, "Curves, Luma: white point");
         press_together(&mut harness, presses, held);
         let (white, kept) = (harness.state().white, harness.state().shortcut);
         if (white - to).abs() > 1e-5 || kept != shortcut {
@@ -583,7 +623,7 @@ fn a_handle_s_keys_act_in_order_with_their_own_modifiers() {
 #[test]
 fn on_a_logarithmic_axis_an_arrow_moves_one_coordinate() {
     let mut harness = tone_with(&THREE, |tone| tone.log = true);
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::PageDown);
     press(&mut harness, Modifiers::NONE, Key::ArrowUp);
     let (x, y) = harness.state().points[1];
@@ -596,7 +636,7 @@ fn on_a_logarithmic_axis_an_arrow_moves_one_coordinate() {
 #[test]
 fn a_held_key_moves_again_but_adds_and_removes_once() {
     let mut harness = tone(&IDENTITY);
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     hold(&mut harness, Key::Insert, 4);
     assert_eq!(harness.state().points.len(), 3);
     // The new point is chosen, and moves with every repeat.
@@ -611,7 +651,7 @@ fn a_held_key_moves_again_but_adds_and_removes_once() {
 #[test]
 fn insert_and_plus_add_points_midway_up_to_the_most() {
     let mut harness = tone(&IDENTITY);
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::Insert);
     assert_eq!(
         harness.state().last(),
@@ -634,7 +674,7 @@ fn insert_and_plus_add_points_midway_up_to_the_most() {
 #[test]
 fn delete_removes_the_chosen_point_and_shift_delete_all_of_them() {
     let mut harness = tone(&THREE);
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::Delete);
     assert_eq!(harness.state().last(), None, "the first point stays");
     press(&mut harness, Modifiers::NONE, Key::PageDown);
@@ -657,7 +697,7 @@ fn the_handles_drag_the_black_and_white_points() {
     let mut harness = tone(&IDENTITY);
     let area = area(&harness);
     let black = harness
-        .get_by_role_and_label(Role::Slider, "Tone curve: black point")
+        .get_by_role_and_label(Role::Slider, "Curves, Luma: black point")
         .rect()
         .center();
     harness.hover_at(black);
@@ -679,7 +719,7 @@ fn the_handles_drag_the_black_and_white_points() {
     ));
     // Levels keep 0.05 apart.
     let black = harness
-        .get_by_role_and_label(Role::Slider, "Tone curve: black point")
+        .get_by_role_and_label(Role::Slider, "Curves, Luma: black point")
         .rect()
         .center();
     drag(&mut harness, black, pos2(area.right() + 30.0, black.y));
@@ -694,7 +734,7 @@ fn the_handles_drag_the_black_and_white_points() {
 #[test]
 fn the_handles_take_the_slider_keys_and_a_double_click_resets_them() {
     let mut harness = tone(&IDENTITY);
-    focus(&mut harness, Role::Slider, "Tone curve: white point");
+    focus(&mut harness, Role::Slider, "Curves, Luma: white point");
     press(&mut harness, Modifiers::NONE, Key::ArrowLeft);
     let Some(CurveAction::WhitePoint { value, done: true }) = harness.state().last() else {
         panic!("{:?}", harness.state().actions);
@@ -710,7 +750,7 @@ fn the_handles_take_the_slider_keys_and_a_double_click_resets_them() {
     assert!(harness.state().white - harness.state().black >= 0.05);
     assert!(harness.state().white < 0.05 + 1e-6);
     assert!(double_click(&mut harness, |h| {
-        h.get_by_role_and_label(Role::Slider, "Tone curve: white point")
+        h.get_by_role_and_label(Role::Slider, "Curves, Luma: white point")
     }));
     assert_eq!(harness.state().white, 1.0);
 }
@@ -718,7 +758,7 @@ fn the_handles_take_the_slider_keys_and_a_double_click_resets_them() {
 #[test]
 fn a_screen_reader_steps_sets_and_hears_a_handle() {
     let mut harness = tone(&IDENTITY);
-    let black = || "Tone curve: black point";
+    let black = || "Curves, Luma: black point";
     harness
         .get_by_role_and_label(Role::Slider, black())
         .increment_accesskit();
@@ -746,7 +786,7 @@ fn points_tell_screen_readers_where_they_are() {
     harness.get_by_role_and_label(Role::ListBoxOption, "Point 2: input 42.5%, output 51%");
     let harness = tone_in(&points, Locale::Uk, Builtin::Dark, |_| {});
     harness.get_by_role_and_label(Role::ListBoxOption, "Точка 2: вхід 42,5%, вихід 51%");
-    harness.get_by_role_and_label(Role::Slider, "Tone curve: точка чорного");
+    harness.get_by_role_and_label(Role::Slider, "Curves, Luma: точка чорного");
 }
 
 /// The strip under the plot grows with the marker, a point over it and two under it: 14
@@ -763,7 +803,7 @@ fn the_handle_strip_holds_the_marker_in_each_mode() {
             })
             .build_ui_state(
                 |ui, allocated: &mut Rect| {
-                    let curve = Curve::new("Tone curve", &IDENTITY).levels(0.1, 0.9);
+                    let curve = Curve::new("Curves, Luma", &IDENTITY).levels(0.1, 0.9);
                     *allocated = ui.scope(|ui| curve.show(ui)).response.rect;
                 },
                 Rect::NOTHING,
@@ -772,7 +812,7 @@ fn the_handle_strip_holds_the_marker_in_each_mode() {
         let allocated = *harness.state();
         assert_eq!(allocated.height(), allocated.width() + strip, "{mode:?}");
         let plot = harness
-            .get_by_role_and_label(Role::ListBox, "Tone curve")
+            .get_by_role_and_label(Role::ListBox, "Curves, Luma")
             .rect();
         let strip = Rect::from_x_y_ranges(allocated.x_range(), plot.bottom()..=allocated.bottom());
         // Whatever is painted under the plot is a handle, and lies in the strip.
@@ -805,7 +845,7 @@ fn when_the_handles_are_the_ends_every_point_can_go() {
     let mut harness = ends(&[(0.3, 0.2), (0.7, 0.8)], 0.1, 0.9);
     assert!(double_click(&mut harness, |h| point(h, 1)));
     assert_eq!(harness.state().last(), Some(CurveAction::Remove(0)));
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::Home);
     press(&mut harness, Modifiers::NONE, Key::Delete);
     assert_eq!(harness.state().last(), Some(CurveAction::Remove(0)));
@@ -835,7 +875,7 @@ fn when_the_handles_are_the_ends_points_and_handles_keep_their_order() {
     let first = harness.state().points[0].0;
     assert!(near(first, 0.4), "{first}");
     let black = harness
-        .get_by_role_and_label(Role::Slider, "Tone curve: black point")
+        .get_by_role_and_label(Role::Slider, "Curves, Luma: black point")
         .rect()
         .center();
     drag(&mut harness, black, pos2(at(area, 0.6, 0.0).x, black.y));
@@ -843,7 +883,7 @@ fn when_the_handles_are_the_ends_points_and_handles_keep_their_order() {
     assert!(black > 0.3, "{black}");
     assert!(just_apart(black, first), "{black} {first}");
     // The white handle stops the gap short of the last point.
-    focus(&mut harness, Role::Slider, "Tone curve: white point");
+    focus(&mut harness, Role::Slider, "Curves, Luma: white point");
     press(&mut harness, Modifiers::NONE, Key::Home);
     assert!(just_apart(0.7, harness.state().white));
 }
@@ -855,17 +895,17 @@ fn a_disabled_curve_ignores_input() {
     click_at(&mut harness, at(area, 0.3, 0.8));
     drag(&mut harness, at(area, 0.5, 0.5), at(area, 0.6, 0.9));
     let black = harness
-        .get_by_role_and_label(Role::Slider, "Tone curve: black point")
+        .get_by_role_and_label(Role::Slider, "Curves, Luma: black point")
         .rect()
         .center();
     drag(&mut harness, black, black + vec2(60.0, 0.0));
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::Insert);
     press(&mut harness, Modifiers::NONE, Key::ArrowUp);
     assert_eq!(harness.state().actions, []);
     assert!(
         harness
-            .get_by_role_and_label(Role::ListBox, "Tone curve")
+            .get_by_role_and_label(Role::ListBox, "Curves, Luma")
             .accesskit_node()
             .is_disabled()
     );
@@ -879,10 +919,10 @@ fn values_that_are_not_numbers_do_not_break_the_curve() {
             tone.black = f32::NAN;
         },
     );
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::PageDown);
     press(&mut harness, Modifiers::NONE, Key::ArrowRight);
-    focus(&mut harness, Role::Slider, "Tone curve: white point");
+    focus(&mut harness, Role::Slider, "Curves, Luma: white point");
     press(&mut harness, Modifiers::NONE, Key::Home);
     for action in &harness.state().actions {
         if let CurveAction::Move { x, y, .. } = action {
@@ -911,19 +951,19 @@ fn the_curve_in_use_in_the_pseudo_locale() {
             );
         },
     );
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     press(&mut harness, Modifiers::NONE, Key::PageDown);
     harness.remove_cursor();
     harness.run();
     harness.snapshot("curve-in-use-pseudo");
 }
 
-/// A curve whose handles are its ends and that has no points yet, as Tone curve starts,
-/// focused: with no point to choose, the plot shows the focus.
+/// A curve whose handles are its ends and that has no points yet, focused: with no point
+/// to choose, the plot shows the focus.
 #[test]
 fn an_empty_curve_shows_its_focus() {
     let mut harness = ends(&[], 0.0, 1.0);
-    focus(&mut harness, Role::ListBox, "Tone curve");
+    focus(&mut harness, Role::ListBox, "Curves, Luma");
     harness.remove_cursor();
     harness.run();
     harness.snapshot("curve-empty-focused");

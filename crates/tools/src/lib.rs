@@ -45,6 +45,7 @@ pub mod about;
 pub mod check;
 mod definition;
 pub mod help;
+pub mod mapping;
 pub mod messages;
 pub mod painted;
 pub mod photo_modes;
@@ -67,13 +68,13 @@ pub use definition::{
     ActionEnd, ActionRef, AdjustDef, ButtonIcon, ChoiceStyle, ComputeEnd, Computed, Control,
     ControlError, ControlKind, Coordinate, CursorDef, CursorGroup, CursorGroupDef, Curve, Cut,
     DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf, FieldRow, Fields, Followed, Gesture,
-    Group, GroupKind, LineStart, Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MOST_IN_SUBMENU,
-    MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, NodeChannel, OpensIn, OperationReadout,
-    PhotoModeDef, Picker, PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition,
-    Published, Range, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator,
-    SettingRow, SettingWords, ShortcutDef, ShowAsTab, Slider, Space, Surface, Tab, ToolCursor,
-    ToolDefinition, ToolbarItem, Track, Typed, Unit, View, ViewEnd, Widget, Word, check_menus,
-    check_section, check_toolbar, slider_step,
+    Group, GroupKind, LineStart, Listed, ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS,
+    MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem, ModeEnd, NodeChannel, OpensIn,
+    OperationReadout, PhotoModeDef, Picker, PickerKind, Place, PresetLayout, PresetRow,
+    ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite, Row, SHOW_AS_SLIDERS,
+    Section, Separator, SettingRow, SettingWords, ShortcutDef, ShowAsTab, Slider, Space, Surface,
+    Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View, ViewEnd, Widget, Word,
+    check_menus, check_section, check_toolbar, slider_step,
 };
 use photo_modes::{OperationGesture, PlaceRead, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};
@@ -83,7 +84,7 @@ pub use values::{ControlValue, Controls, Mark, PublishedValues, ToolValues};
 /// Raw black/white point, Highlight reconstruction, Demosaic, AgX and Output colour
 /// profile, in the Profile tab's order, Input colour profile among them after Demosaic;
 /// then White balance, Rotate and perspective, Orientation, Exposure, Colour calibration, Tone equalizer, Colour
-/// balance RGB, Tone curve, which becomes RGB curve, Haze removal, then Primaries,
+/// balance RGB, the Colour equalizer, Curves, Haze removal, then Primaries,
 /// Grain, Soften and Vignetting, as the Tools panel's Profile and Adjust tabs listed them
 /// in earlier builds, then Crop, then Tones, Apertrust's own (decision 131); the order
 /// the Tools panel shows them in is the app's (decision 38). The first pass's other tools
@@ -103,7 +104,7 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
     &processing::tone_equalizer::ToneEqualizer,
     &processing::colour_balance::ColourBalance,
     &processing::colour_equalizer::ColourEqualizer,
-    &processing::tone_curve::ToneCurve,
+    &processing::curves::Curves,
     &processing::haze_removal::HazeRemoval,
     &processing::primaries::Primaries,
     &processing::grain::Grain,
@@ -116,9 +117,9 @@ pub const TOOLS: &[&dyn ProcessingTool] = &[
 /// The ids of the tools Apertrust has retired (decision 43): an older build wrote
 /// their values, so an edit holding one loses them with a warning and still opens for
 /// editing, where a tool neither built in nor retired is a newer Apertrust's and opens
-/// the photo for viewing only. A tool removed or renamed joins the list, as the Tone
-/// curve's `tone_curve` will once RGB curve replaces it (decision 2), and leaves it when
-/// a tool takes its id again. Empty until then.
+/// the photo for viewing only. A tool removed or renamed joins the list once Apertrust
+/// is released, and leaves it when a tool takes its id again; before the first release
+/// a tool is replaced with no migration, as Curves replaced the Tone curve. Empty.
 pub const RETIRED: &[&str] = &[];
 
 /// What a hue curve graph paints behind its curve ([`ProcessingTool::curve_paint`]):
@@ -199,6 +200,22 @@ pub trait ProcessingTool: Send + Sync {
     /// of them to its default explicitly. A control relative to the photo's default is
     /// written over `base`.
     fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting>;
+
+    /// The controls darktable's values `params` give, the reverse of [`Self::bind`], for
+    /// the import of darktable's edits (decision 51): its mapping table's
+    /// ([`mapping::unbind`]), and a tool whose binding does more than its table writes that
+    /// part by hand around it. [`check::round_trip`] holds the two together.
+    fn unbind(&self, params: &mapping::Params) -> Result<Controls, mapping::Unbound> {
+        mapping::unbind(self.definition(), params)
+    }
+
+    /// The tool's instance of `operation` that darktable's instance holding `params` is,
+    /// for a tool over several instances of one operation (decision 140), by the setup
+    /// `params` hold, as Curves takes a linked rgb curve preserving colours to Luma's: 0,
+    /// the first, for every other tool.
+    fn instance_of(&self, _operation: &str, _params: &ParamValues) -> u32 {
+        0
+    }
 
     /// Whether the control can change anything on this photo while the tool's controls
     /// hold `values`, every control, the edit's over the defaults: true unless the photo
@@ -747,6 +764,13 @@ pub trait ProcessingTool: Send + Sync {
     /// keeps them: false, as provided. Pure, from the settings alone, as
     /// [`Self::picker_ready`] is.
     fn group_active(&self, _group: &str, _settings: &[(&str, ControlValue)]) -> bool {
+        false
+    }
+
+    /// Whether the tab `tab` shows a dot after its name, saying what it holds is set, as
+    /// Curves' tab whose curve is off the straight line, while the tool's controls hold
+    /// `values`: false, as provided.
+    fn tab_set(&self, _tab: &str, _values: &Controls) -> bool {
         false
     }
 

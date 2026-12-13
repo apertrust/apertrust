@@ -1343,30 +1343,81 @@ tool-colour_balance-cursor-mid_tones_hue-how = Kliknij obszar lub zaznacz go prz
 tool-colour_balance-cursor-highlights_hue = Próbnik: Odcień świateł
 tool-colour_balance-cursor-highlights_hue-how = Kliknij obszar lub zaznacz go przeciągnięciem
 
-## Krzywa tonalna (docs/tools/tone-curve.md)
+## Krzywe (docs/tools/curves.md)
 
-tool-tone_curve-title = Krzywa tonalna
-    .search = krzywa rgb
-tool-tone_curve-description = Zmienia tony zdjęcia krzywą, rozjaśniając lub przyciemniając dowolny ich zakres. Sięgnij po nią, by dopracować kontrast.
-tool-tone_curve-enable = Włącz lub wyłącz: { tool-tone_curve-title }
-tool-tone_curve-tab-luma = Jasność
-tool-tone_curve-tab-rgb = RGB
-tool-tone_curve-tab-red = Czerwony
-tool-tone_curve-tab-green = Zielony
-tool-tone_curve-tab-blue = Niebieski
-tool-tone_curve-tab-advanced = Zaawansowane
-tool-tone_curve-control-luma_points-label = Jasność
-tool-tone_curve-control-luma_points-full = Krzywa tonalna, jasność
-tool-tone_curve-control-luma_points-promise = Przenosi każdy ton na wysokość, na której go narysujesz. Zachowuje kolory. Linia prosta = bez zmian.
-tool-tone_curve-control-preserve_colour-label = Zachowaj kolory
-tool-tone_curve-control-preserve_colour-full = Zachowanie kolorów w krzywej jasności
-tool-tone_curve-control-preserve_colour-promise = To, na co działa krzywa jasności w każdym pikselu, zmieniając jego trzy kanały jednakowo, aby kolor pozostał.
-tool-tone_curve-control-preserve_colour-option-luminance = Luminancja
-tool-tone_curve-control-preserve_colour-option-max_rgb = Maksimum RGB
-tool-tone_curve-control-preserve_colour-option-average_rgb = Średnia RGB
-tool-tone_curve-control-preserve_colour-option-sum_rgb = Suma RGB
-tool-tone_curve-control-preserve_colour-option-norm_rgb = Norma RGB
-tool-tone_curve-control-preserve_colour-option-basic_power = Potęga podstawowa
+tool-curves-title = Krzywe
+    .search = rgb curve|krzywa rgb|krzywa tonalna|krzywa|kontrast
+tool-curves-description = Zmienia tony i kolory zdjęcia krzywymi, rozjaśniając lub przyciemniając dowolny ich zakres. Sięgnij po nie, by dopracować kontrast lub zabarwić zakres tonów.
+tool-curves-enable = Włącz lub wyłącz: { tool-curves-title }
+tool-curves-tab-luma = Jasność
+tool-curves-tab-rgb = RGB
+tool-curves-tab-red = Czerwony
+tool-curves-tab-green = Zielony
+tool-curves-tab-blue = Niebieski
+tool-curves-collapsible-options = Opcje
+tool-curves-control-luma-label = Jasność
+tool-curves-control-luma-full = Krzywe, jasność
+tool-curves-control-luma-promise = Przenosi każdy ton na wysokość, na której go narysujesz. Zachowuje kolory. Linia prosta = bez zmian.
+tool-curves-control-rgb-label = RGB
+tool-curves-control-rgb-full = Krzywe, RGB
+tool-curves-control-rgb-promise = Przenosi czerwony, zielony i niebieski każdego piksela jednakowo na wysokość, na której je narysujesz. Linia prosta = bez zmian.
+tool-curves-control-red-label = Czerwony
+tool-curves-control-red-full = Krzywe, czerwony
+tool-curves-control-red-promise = Przenosi czerwony każdego piksela na wysokość, na której go narysujesz. Linia prosta = bez zmian.
+tool-curves-control-green-label = Zielony
+tool-curves-control-green-full = Krzywe, zielony
+tool-curves-control-green-promise = Przenosi zielony każdego piksela na wysokość, na której go narysujesz. Linia prosta = bez zmian.
+tool-curves-control-blue-label = Niebieski
+tool-curves-control-blue-full = Krzywe, niebieski
+tool-curves-control-blue-promise = Przenosi niebieski każdego piksela na wysokość, na której go narysujesz. Linia prosta = bez zmian.
+tool-curves-control-luma_curve_shape-label = Kształt krzywej
+tool-curves-control-luma_curve_shape-full = Kształt krzywej jasności
+tool-curves-control-luma_curve_shape-promise = Jak krzywa wygina się między swoimi punktami (darktable: metoda interpolacji).
+tool-curves-control-luma_curve_shape-option-smooth = Gładki
+tool-curves-control-luma_curve_shape-option-balanced = Zrównoważony
+tool-curves-control-luma_curve_shape-option-no_overshoot = Bez przestrzeleń
+tool-curves-control-rgb_curve_shape-label = Kształt krzywej
+tool-curves-control-rgb_curve_shape-full = Kształt krzywej RGB
+tool-curves-control-rgb_curve_shape-promise = Jak krzywa wygina się między swoimi punktami (darktable: metoda interpolacji).
+tool-curves-control-rgb_curve_shape-option-smooth = Gładki
+tool-curves-control-rgb_curve_shape-option-balanced = Zrównoważony
+tool-curves-control-rgb_curve_shape-option-no_overshoot = Bez przestrzeleń
+tool-curves-control-red_curve_shape-label = Kształt krzywej
+tool-curves-control-red_curve_shape-full = Kształt krzywej czerwonej
+tool-curves-control-red_curve_shape-promise = Jak krzywa wygina się między swoimi punktami (darktable: metoda interpolacji).
+tool-curves-control-red_curve_shape-option-smooth = Gładki
+tool-curves-control-red_curve_shape-option-balanced = Zrównoważony
+tool-curves-control-red_curve_shape-option-no_overshoot = Bez przestrzeleń
+tool-curves-control-green_curve_shape-label = Kształt krzywej
+tool-curves-control-green_curve_shape-full = Kształt krzywej zielonej
+tool-curves-control-green_curve_shape-promise = Jak krzywa wygina się między swoimi punktami (darktable: metoda interpolacji).
+tool-curves-control-green_curve_shape-option-smooth = Gładki
+tool-curves-control-green_curve_shape-option-balanced = Zrównoważony
+tool-curves-control-green_curve_shape-option-no_overshoot = Bez przestrzeleń
+tool-curves-control-blue_curve_shape-label = Kształt krzywej
+tool-curves-control-blue_curve_shape-full = Kształt krzywej niebieskiej
+tool-curves-control-blue_curve_shape-promise = Jak krzywa wygina się między swoimi punktami (darktable: metoda interpolacji).
+tool-curves-control-blue_curve_shape-option-smooth = Gładki
+tool-curves-control-blue_curve_shape-option-balanced = Zrównoważony
+tool-curves-control-blue_curve_shape-option-no_overshoot = Bez przestrzeleń
+tool-curves-control-luma_middle_grey_in_centre-label = Szarość średnia w środku
+tool-curves-control-luma_middle_grey_in_centre-full = Szarość średnia w środku krzywej jasności
+tool-curves-control-luma_middle_grey_in_centre-promise = Skaluje krzywą tak, by szarość średnia była w jej środku; zdjęcie pozostaje bez zmian (darktable: kompensacja szarości średniej).
+tool-curves-control-rgb_middle_grey_in_centre-label = Szarość średnia w środku
+tool-curves-control-rgb_middle_grey_in_centre-full = Szarość średnia w środku krzywej RGB
+tool-curves-control-rgb_middle_grey_in_centre-promise = Skaluje krzywą tak, by szarość średnia była w jej środku; zdjęcie pozostaje bez zmian (darktable: kompensacja szarości średniej).
+tool-curves-control-channels_middle_grey_in_centre-label = Szarość średnia w środku
+tool-curves-control-channels_middle_grey_in_centre-full = Szarość średnia w środku krzywych kanałów
+tool-curves-control-channels_middle_grey_in_centre-promise = Skaluje krzywe czerwoną, zieloną i niebieską tak, by szarość średnia była w ich środku; zdjęcie pozostaje bez zmian (darktable: kompensacja szarości średniej).
+tool-curves-control-preserve_colours-label = Zachowaj kolory
+tool-curves-control-preserve_colours-full = Zachowanie kolorów w krzywej jasności
+tool-curves-control-preserve_colours-promise = To, na co działa krzywa jasności w każdym pikselu, zmieniając jego trzy kanały jednakowo, aby kolor pozostał.
+tool-curves-control-preserve_colours-option-luminance = Luminancja
+tool-curves-control-preserve_colours-option-max_rgb = Maksimum RGB
+tool-curves-control-preserve_colours-option-average_rgb = Średnia RGB
+tool-curves-control-preserve_colours-option-sum_rgb = Suma RGB
+tool-curves-control-preserve_colours-option-norm_rgb = Norma RGB
+tool-curves-control-preserve_colours-option-basic_power = Potęga podstawowa
 
 ## Usuwanie zamglenia (docs/tools/haze-removal.md): terminy z polskiego tłumaczenia
 ## darktable.

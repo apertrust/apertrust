@@ -15,7 +15,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The curve: points on a square plot, the curve through them, and black and white point
-//! handles under it. The Tone curve tool draws its curves with it; the tone equalizer's and
+//! handles under it. Curves draws its curves with it; the tone equalizer's and
 //! the colour equalizer's graphs are widgets of their own, `Equalizer` and `HueCurve`.
 //!
 //! It knows nothing of splines or of what the axes measure. It is given the points, x and y
@@ -27,7 +27,8 @@
 //! - **Pointer:** pressing on the curve adds a point on it, and pressing on empty space
 //!   adds one there; either can be dragged at once. Dragging a point moves it, kept between
 //!   its neighbours; a double-click removes it. The first and last points stay, unless the
-//!   handles are the curve's ends.
+//!   handles are the curve's ends; where they are the ends at the corners
+//!   ([`Curve::corners`]), a double-click or Delete puts one back at its corner.
 //! - **Keys:** Tab focuses the plot. Page Up and Page Down choose the previous and the next
 //!   point, Home and End the first and the last. The arrow keys move the chosen point, by a
 //!   hundredth of the plot unless the caller sets the step (Shift ten steps, Ctrl a tenth,
@@ -183,11 +184,12 @@ pub struct Curve<'a> {
     histogram: Option<&'a [f32]>,
     max_points: usize,
     step: f32,
+    corners: bool,
     enabled: bool,
 }
 
 impl<'a> Curve<'a> {
-    /// `name` is the curve's full, translated name, unique in its tool ("Tone curve,
+    /// `name` is the curve's full, translated name, unique in its tool ("Curves,
     /// Red"): what screen readers say, and the curve's id. `points` are (x, y) from 0 to 1,
     /// in increasing x.
     pub fn new(name: &'a str, points: &'a [(f32, f32)]) -> Self {
@@ -201,6 +203,7 @@ impl<'a> Curve<'a> {
             histogram: None,
             max_points: usize::MAX,
             step: STEP,
+            corners: false,
             enabled: true,
         }
     }
@@ -272,6 +275,15 @@ impl<'a> Curve<'a> {
     /// a hundredth unless set.
     pub fn step(mut self, step: f32) -> Self {
         self.step = step;
+        self
+    }
+
+    /// The first and last points are the curve's ends, at its corners by default: a
+    /// double-click or Delete on one puts it back at its corner, (0, 0) or (1, 1), as a
+    /// move, where it never goes, as darktable's right-click on an end node of its rgb
+    /// curve does.
+    pub fn corners(mut self) -> Self {
+        self.corners = true;
         self
     }
 
@@ -400,9 +412,7 @@ impl<'a> Curve<'a> {
                 .interact_pointer_pos()
                 .map(|p| self.clamped(index, plot.values(p + drag.offset)));
             if response.double_clicked() {
-                if self.removable(index) {
-                    actions.push(CurveAction::Remove(index));
-                }
+                actions.extend(self.removed(index));
             } else if response.dragged() || response.drag_stopped() {
                 let done = response.drag_stopped();
                 let (x, y) = to.unwrap_or(self.points[index]);
@@ -519,10 +529,10 @@ impl<'a> Curve<'a> {
                 state.drag = None;
                 state.added = None;
                 actions.push(CurveAction::Reset);
-            } else if remove && let Some(index) = state.selected.filter(|&i| self.removable(i)) {
+            } else if remove && let Some(action) = state.selected.and_then(|i| self.removed(i)) {
                 state.drag = None;
                 state.added = None;
-                actions.push(CurveAction::Remove(index));
+                actions.push(action);
             }
         }
 
@@ -798,6 +808,27 @@ impl<'a> Curve<'a> {
     fn removable(&self, index: usize) -> bool {
         let n = self.points.len();
         index < n && (self.end_handles().is_some() || (index > 0 && index + 1 < n))
+    }
+
+    /// What a double-click or Delete on point `index` does: removes it where it may go;
+    /// with [`Self::corners`], puts the first or last back at its corner, where it is not
+    /// there yet; else nothing.
+    fn removed(&self, index: usize) -> Option<CurveAction> {
+        if self.removable(index) {
+            return Some(CurveAction::Remove(index));
+        }
+        let last = self.points.len().checked_sub(1)?;
+        let corner = match index {
+            0 => 0.0,
+            i if i == last => 1.0,
+            _ => return None,
+        };
+        (self.corners && self.points[index] != (corner, corner)).then_some(CurveAction::Move {
+            index,
+            x: corner,
+            y: corner,
+            done: true,
+        })
     }
 
     /// Where the points may lie in x: the plot, or between the handles when they are the

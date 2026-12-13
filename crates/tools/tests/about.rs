@@ -170,9 +170,9 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
             "quasi-linear, RGB, scene-referred",
         ],
     ),
-    // The Luma curve becomes RGB curve's linked curve, and drives `rgbcurve`.
+    // darktable's rgb curve, its setups on five tabs.
     (
-        "tone_curve",
+        "curves",
         "rgbcurve.c",
         [
             "corrective and creative",

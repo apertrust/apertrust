@@ -17,7 +17,7 @@ testing = []
 # Its settings part alone, for the types of the tools' settings' generated statics
 # (decisions 29 and 43).
 apertrust-base.workspace = true
-# RGB curve's curve maths, for the Tone curve's panel, and darktable's illuminants, for
+# RGB curve's curve maths, for Curves' graph and middle grey, and darktable's illuminants, for
 # Colour calibration's defaults and follow writes; Exposure's pick's Lab;
 # White balance's maths later.
 apertrust-color.workspace = true

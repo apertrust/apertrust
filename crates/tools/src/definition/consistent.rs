@@ -29,6 +29,7 @@ use super::{
 };
 #[cfg(doc)]
 use super::{AdjustDef, FieldOf, ShortcutDef, ToolCursor};
+use crate::mapping::{Map, Mapping};
 
 /// snake_case ASCII: a lowercase letter, then lowercase letters, digits and single
 /// underscores, not ending in one. Message ids join ids with hyphens, so none can
@@ -138,6 +139,16 @@ impl ProcessingDefinition {
             if !holds || !followed.insert(found.control) {
                 return Err(DefinitionError::Followed(found.control));
             }
+        }
+        // Each kept control is the tool's, once.
+        let mut kept = BTreeSet::new();
+        for &id in self.kept {
+            if self.control(id).is_none() || !kept.insert(id) {
+                return Err(DefinitionError::Kept(id));
+            }
+        }
+        if let Some(row) = self.mapping.iter().find(|row| !self.maps(row)) {
+            return Err(DefinitionError::Mapping(row.control));
         }
         // An action it follows is another tool's: its own action writes what it writes.
         if let Some(own) = (self.follows_actions.iter()).find(|found| found.tool == self.tool.id) {
@@ -697,9 +708,14 @@ impl ProcessingDefinition {
                         })
                     })
             };
-            // Or in no row at all, where the tool's follow writes it (decision 126).
+            // Or in no row at all, where the tool's follow writes it, or where it keeps a
+            // value a page of its own leaves out, which then has no row (decision 126).
             let followed = || self.followed.iter().any(|f| f.control == control.id);
-            if (rows.is_empty() && !viewed() && !preset_shown() && !followed()) || !apart {
+            let kept = self.kept.contains(&control.id);
+            if kept && !rows.is_empty() {
+                return Err(DefinitionError::Kept(control.id));
+            }
+            if (rows.is_empty() && !viewed() && !preset_shown() && !followed() && !kept) || !apart {
                 return Err(DefinitionError::Rows {
                     control: control.id,
                     rows: rows.len(),
@@ -857,6 +873,27 @@ impl ProcessingDefinition {
             && !graph.controls().is_empty()
             && (graph.controls().iter()).all(|control| shows_slider(rows, control))
             && wheels_grouped
+    }
+
+    /// Whether a mapping row's transfer fits its control: [`Map::Same`] a number or a flag,
+    /// [`Map::Choice`] a choice whose every option it pairs once with a stored value of its
+    /// own.
+    fn maps(&self, row: &Mapping) -> bool {
+        let Some(control) = self.control(row.control) else {
+            return false;
+        };
+        match (row.map, control.kind) {
+            (Map::Same, ControlKind::Number { .. } | ControlKind::Bool { .. }) => true,
+            (Map::Choice(pairs), ControlKind::Choice { options, .. }) => {
+                let ids: BTreeSet<&str> = pairs.iter().map(|(id, _)| *id).collect();
+                let stored: BTreeSet<u32> = pairs.iter().map(|(_, value)| *value).collect();
+                pairs.len() == options.len()
+                    && ids.len() == pairs.len()
+                    && stored.len() == pairs.len()
+                    && options.iter().all(|option| ids.contains(option))
+            }
+            _ => false,
+        }
     }
 
     /// Whether `controls` are four colour wheels' ([`Widget::ColourWheels`]): twelve, each
@@ -1070,7 +1107,9 @@ type Condition = (&'static str, &'static [&'static str]);
 
 impl Placed<'_> {
     /// Whether the two rows are never shown at once: one follows a control for values
-    /// the other follows it for none of.
+    /// the other follows it for none of, or they are on two tabs, or shown only while two
+    /// tabs are chosen, as a control an instance's tabs share has a row on each (decision
+    /// 140).
     fn apart(&self, other: &Placed) -> bool {
         let apart = |ours: &[Condition], theirs: &[Condition]| {
             ours.iter().any(|(control, is)| {
@@ -1079,7 +1118,13 @@ impl Placed<'_> {
                     .any(|(other, its)| control == other && is.iter().all(|v| !its.contains(v)))
             })
         };
-        apart(&self.at.modes, &other.at.modes) || apart(&self.at.settings, &other.at.settings)
+        let (ours, theirs) = (&self.at, &other.at);
+        let tabs = matches!((ours.tab, theirs.tab), (Some(a), Some(b)) if a != b);
+        let when_tabs = matches!((ours.when_tab, theirs.when_tab), (Some(a), Some(b)) if a != b);
+        apart(&ours.modes, &theirs.modes)
+            || apart(&ours.settings, &theirs.settings)
+            || tabs
+            || when_tabs
     }
 }
 

@@ -75,6 +75,7 @@ fn every_collapsible_group_keeps_its_id() {
             ("colour_calibration", "red"),
             ("colour_equalizer", "options"),
             ("crop", "margins"),
+            ("curves", "options"),
             ("demosaic", "capture_sharpen_controls"),
             ("export", "global"),
             ("export", "metadata"),

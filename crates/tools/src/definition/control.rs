@@ -61,18 +61,20 @@ pub enum ControlKind {
     Bool {
         default: bool,
     },
-    /// A curve's points between its ends, (0, 0) and (1, 1), which the curve holds and
-    /// the control does not store: up to [`MAX_POINTS`] of them, each coordinate from 0 to
-    /// 1, x increasing from left to right by at least [`MIN_GAP`], from the ends too. None
-    /// is the straight curve.
+    /// A curve's points, its ends among them, stored and movable like the rest (decision
+    /// 31): [`MIN_POINTS`] to [`MAX_POINTS`] of them, each coordinate from 0 to 1, x
+    /// increasing from left to right by at least [`MIN_GAP`].
     Points {
         default: &'static [[f32; 2]],
     },
 }
 
-/// The most points a curve takes between its ends: darktable's RGB curve's 20 nodes
-/// (`DT_IOP_RGBCURVE_MAXNODES`), less the two ends.
-pub const MAX_POINTS: usize = 18;
+/// The fewest points a curve keeps: its two ends, which are never removed (decision 31).
+pub const MIN_POINTS: usize = 2;
+
+/// The most points a curve takes, its ends among them: darktable's RGB curve's 20 nodes
+/// (`DT_IOP_RGBCURVE_MAXNODES`).
+pub const MAX_POINTS: usize = 20;
 
 /// How close in x two of a curve's points may come: darktable's RGB curve keeps its nodes
 /// this far apart (`DT_IOP_RGBCURVE_MIN_X_DISTANCE`), and so does the design system's
@@ -371,20 +373,18 @@ pub fn slider_step(min: f32, max: f32, factor: f32) -> f32 {
     }
 }
 
-/// Whether `points` lie between a curve's ends: up to [`MAX_POINTS`], each coordinate
-/// from 0 to 1, x increasing by at least [`MIN_GAP`] from the end at 0, through the
-/// points, to the end at 1, measured in f32 as the curve widget measures it.
-pub(super) fn points_hold(points: &[[f32; 2]]) -> bool {
-    let xs: Vec<f32> = std::iter::once(0.0)
-        .chain(points.iter().map(|point| point[0]))
-        .chain(std::iter::once(1.0))
-        .collect();
-    points.len() <= MAX_POINTS
+/// Whether `points` are a curve's, its ends among them: [`MIN_POINTS`] to
+/// [`MAX_POINTS`], each coordinate from 0 to 1, x increasing by at least [`MIN_GAP`],
+/// measured in f32 as the curve widget measures it.
+pub fn points_hold(points: &[[f32; 2]]) -> bool {
+    (MIN_POINTS..=MAX_POINTS).contains(&points.len())
         && points
             .iter()
             .flatten()
             .all(|coordinate| (0.0..=1.0).contains(coordinate))
-        && xs.windows(2).all(|pair| pair[1] - pair[0] >= MIN_GAP)
+        && points
+            .windows(2)
+            .all(|pair| pair[1][0] - pair[0][0] >= MIN_GAP)
 }
 
 impl Control {

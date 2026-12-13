@@ -305,6 +305,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             rewrite: Rewrite::Fallback("off"),
         },
     ],
+    kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

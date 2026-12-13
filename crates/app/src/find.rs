@@ -239,12 +239,12 @@ mod tests {
         // alias.
         assert_eq!(found(Locale::Uk, "експоз"), ["exposure"]);
         assert_eq!(found(Locale::Uk, "exposure"), ["exposure"]);
-        assert_eq!(found(Locale::Uk, "крива rgb"), ["tone_curve"]);
+        assert_eq!(found(Locale::Uk, "крива rgb"), ["curves"]);
         assert_eq!(found(Locale::Uk, "smog"), ["hazeremoval"]);
         // Polish: the name, the English name, darktable's name and a translated alias.
         assert_eq!(found(Locale::Pl, "ekspoz"), ["exposure"]);
         assert_eq!(found(Locale::Pl, "vignetting"), ["vignette"]);
-        assert_eq!(found(Locale::Pl, "krzywa rgb"), ["tone_curve"]);
+        assert_eq!(found(Locale::Pl, "krzywa rgb"), ["curves"]);
         assert_eq!(found(Locale::Pl, "obrót"), ["ashift", "flip"]);
     }
 

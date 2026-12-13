@@ -39,7 +39,7 @@ use apertrust_ui::{Translator, translator};
 use eframe::egui;
 
 use crate::actions::Registry;
-use crate::mirror::pending::control;
+use crate::mirror::pending::{self, control};
 use crate::readouts::Readouts;
 use crate::settings::ToolSettings;
 
@@ -104,6 +104,17 @@ pub fn section(
         .filter(|&i| definition.tool.tabs[i].rows.is_empty())
         .collect();
     let later_tip = words.text("section-tab-later");
+    // A dot on each tab the tool says holds something set, for the values shown, a change
+    // pending included (`ProcessingTool::tab_set`); the tool's code runs on the UI thread,
+    // so one that panics draws none.
+    let values = pending::values(state);
+    let set: Vec<usize> = (definition.tool.tabs.iter().filter_map(|tab| tab.id))
+        .enumerate()
+        .filter(|&(_, tab)| {
+            catch_unwind(AssertUnwindSafe(|| tool.tab_set(tab, &values))).unwrap_or(false)
+        })
+        .map(|(i, _)| i)
+        .collect();
 
     // ↺ only while the tool holds the person's changes, on or off (decision 115): never on
     // one at its defaults, which its rocker turns off, on one on by default turned off at
@@ -159,7 +170,8 @@ pub fn section(
     if tabs.len() > 1 {
         section = section
             .tabs(&tabs, selected)
-            .disabled_tabs(&later, &later_tip);
+            .disabled_tabs(&later, &later_tip)
+            .marked_tabs(&set);
         if !definition.show_as.is_empty() {
             section = section
                 .show_as(shown, two)

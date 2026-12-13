@@ -128,6 +128,8 @@ section-toggle = Open or close { $section }. Hold H over it to see the photo wit
 section-tabs = { $section } tabs
 # The tooltip of a tab drawn disabled because nothing is behind it yet.
 section-tab-later = Coming in a later version
+# What screen readers say of a tab whose dot says its content is set.
+section-tab-set = Set
 # The Show as switch at a tab strip's end (docs/gui.md, Show as): its group's name for screen
 # readers, each view's button, and the tooltip of the switch on a tab that has one view.
 show-as = Show as

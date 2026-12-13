@@ -387,7 +387,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
-- [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13).
+- [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers, readout and histogram planned.
 - [ ] Sigmoid and Filmic RGB as tone mappers, one per edit (their processing is ported; decision 33).
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
 - [ ] Diffuse or sharpen, and sharpen.
@@ -422,10 +422,11 @@ darktable's edits imported one edit at a time, as much of each as Apertrust can 
   Tested by a fixture of each version, holding the values darktable 5.6.2 migrates it to, and by every golden case's sidecar decoding to the parameters the case renders today.
 - [ ] 51.2 The other operations' decoders, one pull request per operation or a few small ones, with the same tests:
   - the raw stage first: `temperature` at 5.6.2's versions and master's 5, and `channelmixerrgb` at 5.6.2's and master's 4, its colourfulness of versions 1 and 2 refused as `NotPorted` (decision 27), both built;
+  - `rgbcurve` at its one version, 1, built;
   - then every other ported operation.
 
   Each `ports/*.rs` of the golden harness then reads its case through its operation's decoder.
-- [ ] 51.3 The mapping table and the pattern tool, Grain, whose binding is a table alone, its decoder landing first among 51.2's: `Mapping`, `Map` (`Same`, `View`, `Choice`), `mapping::bind`, `mapping::unbind` and `Unbound` in `apertrust-tools`' `mapping` module, with `ProcessingDefinition::mapping`. Grain's `bind` and its provided `ProcessingTool::unbind` are both derived from its table. Tested by `check::round_trip`, darktable's values to Apertrust's and back, `bind(unbind(p)) == p`, over each row's range and choices and every decoded fixture; and by Grain's invariants, unchanged.
+- [ ] 51.3 The mapping table and the pattern tool, Grain (the table's types, `ProcessingTool::unbind`, `ProcessingTool::instance_of` and `check::round_trip` built, with Curves' table; Grain's planned), whose binding is a table alone, its decoder landing first among 51.2's: `Mapping`, `Map` (`Same`, `View`, `Choice`), `mapping::bind`, `mapping::unbind` and `Unbound` in `apertrust-tools`' `mapping` module, with `ProcessingDefinition::mapping`. Grain's `bind` and its provided `ProcessingTool::unbind` are both derived from its table. Tested by `check::round_trip`, darktable's values to Apertrust's and back, `bind(unbind(p)) == p`, over each row's range and choices and every decoded fixture; and by Grain's invariants, unchanged.
 - [ ] 51.4 Every other tool's table, a few tools a pull request, each `bind` derived from its table but for its hand-written parts (follow writes, values from the photo, a parameter relative to `base`), with each tool's `check::round_trip`. Tested by an ignored test in `apertrust-golden` over every golden sidecar's parameters.
 - [ ] 51.5 `docs/tools/darktable-mapping.md`, the import's contract, generated from every tool's table in place of probing its binding (the probing generator and the file built), the test still failing when the file is stale.
 - [ ] 51.6 Reading darktable's history: `apertrust_library::darktable::history`, giving a `DarktableHistory` of its entries up to `history_end`. Each entry is a `DarktableEntry` with `operation`, `version`, `params`, `enabled`, `multi_priority`, `multi_name` and `blend` (`Blend`, from `blendop_params`' `mask_mode`), and the history has its `order` (`ModuleOrder`, from `iop_order_version` and `iop_order_list`). `DarktableHistory::end_state` keeps the last entry of each instance. Tested by fixtures: an end before the last entry, a module off, two instances, a mask, a custom order, compressed and plain parameters. An ignored test reads every `.xmp` of darktable's integration tests.
@@ -744,7 +745,7 @@ What the migration brings over from darktable, one module each. "Processing" is 
 | colour calibration | [x] | [x] | 2 |
 | tone equalizer | [x] but the guided filters | [x] | 2 |
 | colour balance rgb | [x] | [x] | 2 |
-| rgb curve | [x] | [ ] Curves | 3 |
+| rgb curve | [x] | [x] Curves | 3 |
 | rgb levels | [x] | [ ] | 3 |
 | grain | [x] | [x] | 2 |
 | vignetting | [x] without dithering | [x] | 2 |

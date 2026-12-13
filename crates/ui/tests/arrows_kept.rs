@@ -103,18 +103,18 @@ const CASES: [Case; 11] = [
     },
     Case {
         role: Role::ListBox,
-        name: "Tone curve",
+        name: "Curves, Luma",
         key: Key::ArrowUp,
         job: Job::Reports,
-        show: |ui| Curve::new("Tone curve", &POINTS).show(ui).is_some(),
+        show: |ui| Curve::new("Curves, Luma", &POINTS).show(ui).is_some(),
     },
     Case {
         role: Role::Slider,
-        name: "Tone curve: black point",
+        name: "Curves, Luma: black point",
         key: Key::ArrowRight,
         job: Job::Reports,
         show: |ui| {
-            let curve = Curve::new("Tone curve", &POINTS).levels(0.0, 1.0);
+            let curve = Curve::new("Curves, Luma", &POINTS).levels(0.0, 1.0);
             curve.show(ui).is_some()
         },
     },

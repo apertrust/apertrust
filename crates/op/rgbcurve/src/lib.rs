@@ -17,17 +17,19 @@
 
 //! RGB curve, ported from darktable (`src/iop/rgbcurve.c`): linked or independent
 //! channels, every interpolation, every way of preserving colours, middle grey
-//! compensated or not. The Tone curve tool's curves (`docs/tools/README.md`). See
-//! `docs/ports/rgbcurve.md`.
+//! compensated or not. Curves' curves, up to three instances of it (`docs/tools/curves.md`;
+//! decision 140). See `docs/ports/rgbcurve.md`.
 //!
 //! It is in `OPERATIONS` with `default_enabled` off: an unedited photo does not run
 //! it, and the session plans it only while a tool's binding sets one of its
-//! parameters, the Tone curve tool's (decision 28).
+//! parameters, Curves' (decision 28).
 
+mod darktable;
 mod setup;
 
 use apertrust_color::WorkingProfile;
 pub use apertrust_color::curve::{Interpolation, Knot, MAX_NODES};
+use apertrust_plugin::darktable::{DarktableParams, DarktableParamsError};
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
     ParamValues, Provenance, Schema, Slot as PipelineSlot, Stage,
@@ -213,6 +215,14 @@ impl Operation for RgbCurve {
             prepared.params(),
             vec![prepared.knots()],
         ))
+    }
+
+    /// darktable's parameters at version 1, the only one it stores.
+    fn darktable_params(
+        &self,
+        params: &DarktableParams,
+    ) -> Result<ParamValues, DarktableParamsError> {
+        darktable::params(params)
     }
 }
 
