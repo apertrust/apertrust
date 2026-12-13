@@ -22,7 +22,7 @@
 # and a tarball, each with the app, the CLI and the licences, into
 # target/package/<target>/out.
 #
-#   tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]
+#   tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly] [--snap]
 #   tools/package.sh --android [--nightly]
 #
 # --nightly packages Apertrust Nightly, a development build that installs and keeps its
@@ -30,6 +30,10 @@
 # are built with APERTRUST_NIGHTLY=1 and named apertrust-nightly and apertrust-nightly-cli,
 # and the packages take the name, the id and the files packaging/nightly-identity.txt
 # gives.
+#
+# --snap (Linux) also packs the snap (decision 144; docs/packaging.md, Linux, the snap) from
+# the tarball with snapcraft, which builds it in LXD, as apertrust-<version>-linux-amd64.snap
+# or -linux-arm64.snap.
 #
 # On macOS it packages each architecture apart, a disk image for Apple silicon and one for
 # Intel, into target/package/aarch64-apple-darwin/out and x86_64-apple-darwin/out, for
@@ -86,10 +90,12 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 
 usage() {
     cat <<'EOF'
-usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly]
+usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly] [--snap]
        tools/package.sh --android [--nightly]
        tools/package.sh --check-versions
 
+--snap (Linux) also packs the snap from the tarball with snapcraft, built in LXD,
+      for this machine's architecture alone.
 --android builds the release APK, signed with the key these name:
   APERTRUST_ANDROID_KEYSTORE        the keystore
   APERTRUST_ANDROID_KEY_ALIAS       its key's alias
@@ -103,6 +109,7 @@ EOF
 
 finder_layout=false
 nightly=false
+snap=false
 android=false
 check_versions=false
 only=
@@ -112,6 +119,7 @@ while [[ $# -gt 0 ]]; do
     --check-versions) check_versions=true ;;
     --finder-layout) finder_layout=true ;;
     --nightly) nightly=true ;;
+    --snap) snap=true ;;
     --target)
         only=${2:?--target needs a target triple}
         shift
@@ -424,6 +432,18 @@ if [[ "$platform" = linux ]]; then
     fi
 fi
 
+if [[ "$snap" = true ]]; then
+    if [[ "$platform" != linux ]]; then
+        echo "error: --snap packs Linux's snap, which needs a Linux computer" >&2
+        exit 1
+    fi
+    if ! command -v snapcraft >/dev/null; then
+        echo "error: snapcraft is needed for --snap, with LXD to build in:" >&2
+        echo "  sudo snap install snapcraft --classic; sudo snap install lxd; sudo lxd init --auto" >&2
+        exit 1
+    fi
+fi
+
 build() {
     cargo build --release --locked -p apertrust -p apertrust-cli "$@"
 }
@@ -576,6 +596,32 @@ apprun() {
         exit 1
     fi
     chmod 755 "$file"
+}
+
+# The snap, packed beside the tarball in $out (Linux, --snap): packaging/linux/snap/
+# snapcraft.yaml filled in with the package's binaries, desktop id and grade and the
+# tarball it unpacks, in a folder of its own that snapcraft builds in LXD, then named as the
+# other packages are, its version the .deb's. The snap is always `apertrust`: Apertrust
+# Nightly's is its grade devel build, for the store's edge channel.
+pack_snap() {
+    local arch=${1#linux-} dir=$stage/snap grade=stable
+    if [[ "$nightly" = true ]]; then
+        grade=devel
+    fi
+    rm -rf "$dir"
+    mkdir -p "$dir/snap/local" "$dir/snap/gui"
+    cp "$out/$base.tar.gz" "$dir/"
+    cp crates/app/assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png \
+        "$dir/snap/gui/icon.png"
+    cp packaging/linux/snap/xdg-env.sh "$dir/snap/local/"
+    sed -e "s|@BINARY@|$package|g" -e "s|@ID@|$id|g" \
+        -e "s|@GRADE@|$grade|g" -e "s|@VERSION@|$version|g" -e "s|@ARCH@|$arch|g" \
+        -e "s|@TARBALL@|$base.tar.gz|g" packaging/linux/snap/snapcraft.yaml \
+        >"$dir/snap/snapcraft.yaml"
+    # snapcraft packs in LXD, which sees only the project folder, so the snap is packed
+    # there under snapcraft's own name and moved to $out.
+    (cd "$dir" && snapcraft pack)
+    mv "$dir/apertrust_${version}_$arch.snap" "$out/$package-$version-linux-$arch.snap"
 }
 
 package() {
@@ -734,6 +780,9 @@ package() {
             -o "$out/$base.rpm"
         # The tarball, for ~/.local or /usr/local.
         tar -C "$stage/tarball" -czf "$out/$base.tar.gz" "$base"
+        if [[ "$snap" = true ]]; then
+            pack_snap "$deb_name"
+        fi
         ;;
     windows)
         rename_package -setup.exe "$base-setup.exe"

@@ -101,6 +101,8 @@ tools/package.sh [--finder-layout] [--nightly] # this platform's packages into t
                                            # --nightly: Apertrust Nightly's, as the nightly builds are
                                            # (install: cargo install --locked cargo-packager --version 0.11.8;
                                            # on Linux, cargo-generate-rpm --version 0.21.1 too)
+tools/package.sh --snap [--nightly]        # on Linux, the snap too, from the tarball, as apertrust[-nightly]-<version>-linux-amd64.snap
+                                           # (snapcraft and LXD: docs/packaging.md, Building one)
 tools/package.sh --android [--nightly]     # the experimental Android app's APK, from any desktop, signed with the key
                                            # APERTRUST_ANDROID_KEYSTORE names, else the debug APK (docs/packaging.md, Android)
                                            # (install: cargo install --locked cargo-ndk --version 4.1.2; the NDK and SDK)
