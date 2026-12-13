@@ -3234,7 +3234,8 @@ fn exposure_in_the_pseudo_locale() {
 /// Exposure's automatic mode as the board draws it (decision 88), open, one under
 /// another: on a raw with the exposure it computed; on an image that is not a raw
 /// holding Manual, Manual drawn as chosen and Automatic disabled; and there holding
-/// Automatic, pasted, chosen and disabled with Manual live.
+/// Automatic, pasted, chosen and disabled with Manual live. The wand is disabled where
+/// Automatic is chosen (decision 143).
 fn photograph_automatic(which: Builtin, name: &str) {
     let mut raw = untouched(&Exposure);
     set(&mut raw, "mode", ControlValue::Choice(1), Some(Mark::Kept));
@@ -3260,6 +3261,12 @@ fn photograph_automatic(which: Builtin, name: &str) {
                         state,
                         Head {
                             open: true,
+                            unready: crate::auto_adjust::unready(
+                                &Exposure,
+                                &values(state),
+                                &ImageContext::full(1, 1),
+                                &[],
+                            ),
                             ..Head::default()
                         },
                         &Panels::default(),

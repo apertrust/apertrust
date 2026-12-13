@@ -822,8 +822,8 @@ fn every_enable_action_has_its_words_in_every_language() {
 
 /// Decision 143: a tool with an auto adjust has `tool-<tool>-auto_adjust`, generated from
 /// its definition, with no default keys, in the view's scope, running its auto adjust as
-/// its wand does while the photo takes edits; a tool with none has no such action, and no
-/// built-in tool has one yet.
+/// its wand does while the photo takes edits; a tool with none has no such action, and
+/// Exposure's is the one built-in tool's.
 #[test]
 fn a_tool_with_an_auto_adjust_has_an_action_running_it() {
     use apertrust_tools::testing::{Leveling, Lifting, Sample};
@@ -845,7 +845,9 @@ fn a_tool_with_an_auto_adjust_has_an_action_running_it() {
         ..everything()
     };
     assert!(!lifting.enabled(&viewing));
-    assert!(auto_adjust_actions_of(apertrust_tools::TOOLS).is_empty());
+    let built_in = auto_adjust_actions_of(apertrust_tools::TOOLS);
+    let ids: Vec<&str> = built_in.iter().map(|action| action.id.0).collect();
+    assert_eq!(ids, ["tool-exposure-auto_adjust"]);
 }
 
 /// A tool with a tab that shows as sliders or as a graph has `tool-<tool>-show_as_sliders`,
@@ -917,8 +919,8 @@ fn f10_opens_the_menu() {
 
 /// Decision 98: the registry holds every action, in its order, each found by its id and
 /// by its text: [`ACTIONS`], each tool's own, those turning each tool on or off, the
-/// tools' cursors', with their keys, and the built-in workspaces'; a workspace added
-/// after them is held once, however often it is added.
+/// tools' wands', the tools' cursors', with their keys, and the built-in workspaces'; a
+/// workspace added after them is held once, however often it is added.
 #[test]
 fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
     let shown = |a: &Action| {
@@ -935,6 +937,7 @@ fn the_registry_holds_every_action_in_its_order_found_by_its_id() {
     };
     let made = (tool_actions().into_iter())
         .chain(enable_actions())
+        .chain(auto_adjust_actions_of(apertrust_tools::TOOLS))
         .chain(show_as_actions())
         .chain(cursor_actions())
         .chain(crate::workspaces::builtin_ids().map(made_for));

@@ -23,7 +23,7 @@
 //!   deflicker: the exposure that puts a percentile of the raw's histogram at a level
 //!   below the white point, worked out from each photo, so a series comes out matched.
 //!   An image that is not a raw lists manual alone, and an edit holding automatic renders
-//!   there as manual. Exposure has no Auto: automatic mode is its one automatic way.
+//!   there as manual.
 //! - **In manual mode:** Exposure, darktable's slider, `exposure.exposure` itself, −18 to
 //!   +18 EV, its default the photo's: +0.7 EV on a colour raw, 0 otherwise (decision 30),
 //!   with its picker; Undo exposure compensation, whether the camera's exposure compensation is undone;
@@ -43,6 +43,9 @@
 //!   exposure that maps the area to Target's lightness, its tooltip and its hint
 //!   over the photo following Target (decision 88). Its cursor, `exposure`, with
 //!   no key, picks with it from a click or a drag on the photo (decision 104).
+//! - **Its auto adjust,** from the wand in its header: its picker read once over the
+//!   whole photo, toward Target (decision 143); not ready in automatic mode
+//!   ([`ProcessingTool::auto_adjust_ready`]), nor where the picker is not.
 //!
 //! It drives `exposure`, which every photo runs, and owns every parameter of it. Contrast
 //! and its pivot, which it once bound through colour balance rgb, are the Colour balance
@@ -62,8 +65,8 @@ use crate::definition::{
 use crate::pick::{Patch, PickKeys, PickWarnings, Picked, Reading, Short, Shown};
 use crate::transfer::Transfer;
 use crate::{
-    Base, ControlValue, Controls, LabelValue, Owned, ProcessingTool, Setting, ToolValues,
-    ValueFormat,
+    AutoAdjust, Base, ControlValue, Controls, LabelValue, Owned, ProcessingTool, Reason, Setting,
+    ToolValues, ValueFormat,
 };
 
 pub struct Exposure;
@@ -74,6 +77,10 @@ const EXPOSURE: &str = "exposure";
 /// darktable's modes, `dt_iop_exposure_mode_t`, as the operation's choices.
 const MODES: [&str; 2] = ["manual", "automatic"];
 const AUTOMATIC: u32 = 1;
+
+/// Why its auto adjust is not ready in automatic mode, "Automatic mode already sets the
+/// exposure" (decision 143).
+pub const AUTO_ADJUST_AUTOMATIC: &str = "tool-exposure-auto_adjust-automatic";
 
 /// The fact it publishes for AgX's Match Exposure (decision 107): its effective exposure
 /// ([`Exposure::publish`]).
@@ -315,8 +322,8 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     },
     version: 3,
     layers: true,
-    // Automatic mode is its one automatic way (decision 88).
-    auto_adjust: None,
+    // Its picker read once over the whole photo, toward Picker target (decision 143).
+    auto_adjust: Some(AutoAdjust::Pick(&PICKER)),
     switched: false,
     always_on: false,
     reads_stage: false,
@@ -744,6 +751,21 @@ impl ProcessingTool for Exposure {
         picker != PICKER.id
             || PickerTarget::of(setting(PICKER_TARGET)) != PickerTarget::Reference
             || matches!(setting(REFERENCE_LIGHTNESS), Some(ControlValue::Number(_)))
+    }
+
+    /// Not in automatic mode, which already sets the exposure, never switching the mode
+    /// (decision 143). Toward Reference with none set its picker is not ready
+    /// ([`ProcessingTool::picker_ready`]), which stops it too, with the picker's reason.
+    fn auto_adjust_ready(
+        &self,
+        values: &Controls,
+        _: &ImageContext,
+        _: &[(&str, ControlValue)],
+    ) -> Result<(), Reason> {
+        if values.choice("mode") == AUTOMATIC {
+            return Err(Reason(AUTO_ADJUST_AUTOMATIC));
+        }
+        Ok(())
     }
 }
 

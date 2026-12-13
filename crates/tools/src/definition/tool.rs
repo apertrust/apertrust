@@ -164,8 +164,8 @@ pub struct ProcessingDefinition {
     /// Its auto adjust (decision 143; `docs/gui.md`, A section's header): how it adjusts
     /// itself from the photo in one click, writing its controls as its own picker or wand
     /// would, over what is there, run from its header's wand and the Toolbar's Auto adjust
-    /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's
-    /// yet. [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`.
+    /// through `Command::AutoAdjust`; none for a tool with none, every built-in tool's but
+    /// Exposure's. [`Self::check`] holds a [`AutoAdjust::Pick`] to one of its `pickers`.
     pub auto_adjust: Option<AutoAdjust>,
     /// Whether the tool is switched (decision 32): one darktable leaves off on a new
     /// photo, off until a command writes one of its controls, then on with darktable's

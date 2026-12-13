@@ -90,6 +90,7 @@ use std::time::Duration;
 mod accent;
 mod agx_page;
 mod arrows_kept;
+mod auto_adjust;
 mod benches;
 mod bottom_sheet;
 mod browser_grid;

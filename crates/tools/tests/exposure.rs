@@ -752,6 +752,46 @@ fn e54_the_reference_picker_writes_nothing() {
     }
 }
 
+// E55 and E56: auto adjust (decision 143). E55, its writes against a one-shot pick's, is
+// the session's (`crates/engine/src/session/tests/auto_adjust.rs`).
+
+/// E56: auto adjust is Exposure's picker, which writes Exposure, read once over the whole
+/// photo; not ready in automatic mode, with its own reason, which has its words, and not
+/// ready toward Reference with none set, as its picker is not; ready in manual mode
+/// toward Middle grey, Lightness and a reference set.
+#[test]
+fn e56_auto_adjust_is_not_ready_in_automatic_mode_nor_toward_no_reference() {
+    use apertrust_tools::{AutoAdjust, Reason};
+    let Some(AutoAdjust::Pick(picker)) = Exposure.definition().auto_adjust else {
+        panic!("E56: Exposure's auto adjust picks");
+    };
+    assert_eq!(picker.id, "exposure");
+    assert!(picker.writes.contains(&"exposure"));
+    let image = raw_context(1, 1, 0.0);
+    let manual = Exposure.defaults(&image);
+    let mut automatic = manual.clone();
+    automatic.set("mode", ControlValue::Choice(1));
+    let reference = |set: Option<f32>| {
+        let mut settings = vec![("picker_target", ControlValue::Choice(2))];
+        settings.extend(set.map(|l| ("reference_lightness", ControlValue::Number(l))));
+        settings
+    };
+    let middle_grey = picker_target(exposure::PickerTarget::MiddleGrey, 50.0);
+    let lightness = picker_target(exposure::PickerTarget::Lightness, 70.0);
+    for settings in [&middle_grey[..], &lightness[..], &reference(Some(62.0))] {
+        assert_eq!(
+            Exposure.auto_adjust_ready(&manual, &image, settings),
+            Ok(())
+        );
+        assert!(Exposure.picker_ready(picker.id, settings), "{settings:?}");
+        let why = Exposure.auto_adjust_ready(&automatic, &image, settings);
+        assert_eq!(why, Err(Reason(exposure::AUTO_ADJUST_AUTOMATIC)));
+    }
+    assert!(!Exposure.picker_ready(picker.id, &reference(None)));
+    let known = apertrust_ui::i18n::message_ids();
+    assert!(known.iter().any(|id| id == exposure::AUTO_ADJUST_AUTOMATIC));
+}
+
 // E9: darktable's golden case.
 
 /// E9: Exposure and Black level correction set to the golden exposure case's values as

@@ -280,11 +280,15 @@ fn picker_target_lists_middle_grey_lightness_and_reference() {
 }
 
 /// Automatic mode's page as redesigned (decision 88): Mode a Manual | Automatic switch,
-/// no Auto beside it, and automatic's rows Percentile, Target level and the computed
-/// exposure, then Black level correction with darktable's four decimals.
+/// no Auto beside it, its auto adjust its picker's (decision 143), and automatic's rows
+/// Percentile, Target level and the computed exposure, then Black level correction with
+/// darktable's four decimals.
 #[test]
 fn its_mode_is_a_switch_and_it_has_no_auto() {
-    assert!(DEFINITION.auto_adjust.is_none());
+    assert!(matches!(
+        DEFINITION.auto_adjust,
+        Some(AutoAdjust::Pick(picker)) if picker.id == PICKER.id
+    ));
     let mode = DEFINITION
         .rows()
         .find(|row| row.controls() == ["mode"])
