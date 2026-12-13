@@ -127,6 +127,34 @@ fn its_page_is_tones_and_colours_in_the_pages_order() {
     assert_eq!(controls, shown);
 }
 
+/// The Method row is the one row above the tabs (decision 142): a segmented choice of the
+/// method, a control of the tool alone, its one option AgX and its default, binding no
+/// parameter at any value.
+#[test]
+fn the_method_row_is_above_the_tabs_with_agx_its_one_option() {
+    assert!(matches!(
+        DEFINITION.tool.before,
+        [Row::Choice {
+            control: METHOD,
+            style: ChoiceStyle::Segmented,
+            end: [],
+        }]
+    ));
+    assert!(DEFINITION.tool.after.is_empty());
+    let method = DEFINITION.control(METHOD).expect("the method");
+    assert_eq!(
+        method.kind,
+        ControlKind::Choice {
+            options: &["agx"],
+            default: 0,
+            unported: &[],
+        }
+    );
+    assert_eq!(DEFINITION.defaults().choice(METHOD), 0);
+    assert!(OWNS.iter().all(|owned| owned.param != METHOD));
+    assert!(bind(&[(METHOD, ControlValue::Choice(0))]).is_empty());
+}
+
 /// The strip is Tones' first row, over Fit to photo's line, and Colours has none: a custom
 /// row of no control, so it stores nothing and sends nothing.
 #[test]
@@ -402,7 +430,9 @@ fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
             "unmodified"
         ]
     );
-    assert_eq!(row.controls.len(), DEFINITION.controls.len());
+    // Every control but the method, which a colour style never changes.
+    assert_eq!(row.controls.len(), DEFINITION.controls.len() - 1);
+    assert!(!row.controls.contains(&METHOD));
     assert!(row.layout.tips && !row.listed && row.pickers.is_empty());
     assert!(!row.follows && row.typed.is_empty() && !row.custom);
     assert_eq!(DEFINITION.preset_rows.len(), 1);

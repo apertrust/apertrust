@@ -51,7 +51,7 @@ use super::header::{Applied, Head, Pressed, about, header, pressed, rocker};
 use super::line_rows::{
     EndWords, action_row, buttons_row, end_items, line_row, once_row, runs_with_icon,
 };
-use super::page::{Rows, follows_setting, page};
+use super::page::{Rows, above_tabs, follows_setting, page};
 use super::picker_rows::{Pickers, pick_warnings_row, pickers_row, reference_row};
 use super::{Change, Panels, curve, mark, shown_as, track, widen};
 
@@ -129,18 +129,6 @@ pub fn section(
     args.set("section", title.as_str());
     let rocker_name = words.text_with("section-rocker", Some(&args));
     let rocker = rocker(applied, &rocker_name).enabled(editable);
-    // The rocker says whether the tool is applied; the header says it only where the
-    // rocker is no button, an always-on tool the photo does not run.
-    let mut section = header(&definition.tool, &title, "", "", reset, Some(about), head)
-        .slot(Slot::Rocker(rocker))
-        .not_applied(applied == Applied::Unapplied);
-    if let Some(menu) = presets {
-        let words = std::sync::Arc::clone(&words);
-        section = section.presets(true).presets_menu(move || {
-            let listed = crate::presets::read(&menu.folder, tool);
-            crate::presets::entries(tool, state, &listed, &menu, &words)
-        });
-    }
     // The selected tab's two views, where it has them: the switch is lit for the view shown,
     // and drawn disabled on a tab with one.
     let rows = (definition.tool.tabs.get(selected)).map_or(&[][..], |tab| tab.rows);
@@ -167,18 +155,7 @@ pub fn section(
         Some(controls) if wheels => colour_wheels::selected(controls, panels.wheel(id)),
         _ => &[],
     };
-    if tabs.len() > 1 {
-        section = section
-            .tabs(&tabs, selected)
-            .disabled_tabs(&later, &later_tip)
-            .marked_tabs(&set);
-        if !definition.show_as.is_empty() {
-            section = section
-                .show_as(shown, two)
-                .second_view(colour_wheels::second_view(definition));
-        }
-    }
-    let mut changes = Vec::new();
+    let (mut changes, mut above) = (Vec::new(), Vec::new());
     let page = Page {
         words: &words,
         tool,
@@ -195,6 +172,33 @@ pub fn section(
         controls: Default::default(),
         curve_at: Default::default(),
     };
+    // The rocker says whether the tool is applied; the header says it only where the
+    // rocker is no button, an always-on tool the photo does not run.
+    let mut section = header(&definition.tool, &title, "", "", reset, Some(about), head)
+        .slot(Slot::Rocker(rocker))
+        .not_applied(applied == Applied::Unapplied);
+    if let Some(menu) = presets {
+        let words = std::sync::Arc::clone(&words);
+        section = section.presets(true).presets_menu(move || {
+            let listed = crate::presets::read(&menu.folder, tool);
+            crate::presets::entries(tool, state, &listed, &menu, &words)
+        });
+    }
+    if definition.tool.strip() {
+        section = section
+            .tabs(&tabs, selected)
+            .disabled_tabs(&later, &later_tip)
+            .marked_tabs(&set);
+        if !definition.show_as.is_empty() {
+            section = section
+                .show_as(shown, two)
+                .second_view(colour_wheels::second_view(definition));
+        }
+    }
+    // The rows before its tabs, above them (decision 142).
+    if definition.tool.strip() && !definition.tool.before.is_empty() {
+        section = section.above_tabs(|ui| above_tabs(ui, &page, &mut above));
+    }
     let out = section.show(ui, |ui| {
         // While the photo opens, the tip over each row of controls on the edit, where they
         // were drawn last frame, asked before theirs: egui shows one tooltip a layer, the
@@ -220,6 +224,7 @@ pub fn section(
         let rows = page.controls.take();
         ui.ctx().data_mut(|data| data.insert_temp(rows_id, rows));
     });
+    changes.splice(0..0, above);
     applied.say(ui.ctx(), &out, &words);
     if let Some(shown) = out.show_as {
         changes.push(Change::ShowAs { tool: id, shown });

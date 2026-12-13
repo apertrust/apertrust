@@ -129,6 +129,49 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
     }
 }
 
+/// The Method row comes first under Tone mapping's header, above its tabs (decision 142):
+/// one segment, AgX, chosen, its tooltip saying what AgX is for. On Tones it is over the
+/// first rows, and it stays on Colours; pressing the chosen segment sends nothing.
+#[test]
+fn the_tones_tab_shows_the_method_row_first() {
+    let folder = crate::testing::settings::Folder::new("agx-page-method");
+    let mut harness = agx_panel(&folder);
+    let top = |h: &Harness<'_, ToolsPanel>, role, label: &str| {
+        h.get_by_role_and_label(role, label).rect().top()
+    };
+    let header = top(&harness, Role::Button, "Tone mapping");
+    let method = top(&harness, Role::RadioGroup, "Method");
+    // The segments on the Method row's line, Scopes' view buttons apart.
+    let row = harness
+        .get_by_role_and_label(Role::RadioGroup, "Method")
+        .rect();
+    let segments: Vec<String> = harness
+        .get_all_by_role(Role::RadioButton)
+        .filter(|segment| row.contains(segment.rect().center()))
+        .map(|segment| segment.accesskit_node().label().unwrap_or_default())
+        .collect();
+    assert_eq!(segments, ["AgX"]);
+    let agx = harness.get_by_role_and_label(Role::RadioButton, "AgX");
+    assert_eq!(
+        agx.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+    assert!(header < method);
+    assert!(method < top(&harness, Role::Tab, "Tones"));
+    assert!(method < top(&harness, Role::Slider, "White point"));
+    harness.get_by_role_and_label(Role::Tab, "Colours").click();
+    harness.run();
+    let method = top(&harness, Role::RadioGroup, "Method");
+    assert!(method < top(&harness, Role::Tab, "Colours"));
+    assert!(method < top(&harness, Role::Slider, "Look saturation"));
+    harness.state_mut().forget_sent();
+    harness
+        .get_by_role_and_label(Role::RadioButton, "AgX")
+        .click();
+    harness.run();
+    assert!(harness.state().commands().is_empty());
+}
+
 /// Colour adjustments shows on at the defaults, where darktable's disable adjustments is
 /// off (the press writing the control the other way is `agx_draws_tones_and_colours_…`'s,
 /// at the panel's level, where changes are seen).
@@ -217,6 +260,11 @@ fn colour_style(harness: &Harness<'static, Bench>) -> Option<String> {
 fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
     let mut harness = colours_bench(&[]);
     assert_eq!(colour_style(&harness).as_deref(), Some("Default"));
+    // Under the Method row, the row is below the bench's height until scrolled to.
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Colour style")
+        .scroll_to_me();
+    harness.run();
     harness
         .get_by_role_and_label(Role::ComboBox, "Colour style")
         .click();

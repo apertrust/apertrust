@@ -47,7 +47,7 @@ pub(super) const OPTIONS: [&str; 7] = [
     "unmodified",
 ];
 
-/// The controls an option writes: every control of the tool, as the presets set every
+/// The controls an option writes: every control of AgX's, as the presets set every
 /// parameter the page shows.
 pub(super) const WRITTEN: [&str; 36] = [
     WHITE,

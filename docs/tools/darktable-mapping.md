@@ -187,6 +187,8 @@ Operations: `agx`.
 
 Moving no operation parameter when set alone: Fit margin (`agx_fit_margin`).
 
+Only their default ported: Method (`method`).
+
 ### Output colour profile (`colorout`) — darktable's colorout
 
 Operations: `colorout`.

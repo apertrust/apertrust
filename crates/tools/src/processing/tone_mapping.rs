@@ -16,7 +16,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Tone mapping (decision 142): the tone mappers as one tool, the tone mapper of the Adjust
-//! tab, its methods darktable's tone mappers. AgX is its one method so far
+//! tab, its methods darktable's tone mappers, chosen on the Method row above its tabs
+//! ([`METHOD`], a control of the tool alone). AgX is its one method so far
 //! (`docs/tools/agx.md`): darktable's AgX as the user edits with it, in the first pass
 //! (decision 2), on a page of Apertrust's own (decision 141) in two tabs, each of its ids
 //! under the method's prefix, `agx_`.
@@ -300,10 +301,28 @@ const EXPOSURE_READ: Published = Published {
     id: "effective_exposure",
 };
 
-/// darktable's hard ranges are the controls', in the units its sliders show; its soft
-/// ranges are the rows' (`Slider::soft`). Every default is the operation's, darktable's
-/// scene-referred default (`reload_defaults`).
-static CONTROLS: [Control; 36] = [
+/// The Method row's control, a control of the tool alone (decision 126): the method the
+/// edit uses, the default AgX. It binds no parameter; while AgX is the only method nothing
+/// writes it (decision 142).
+pub const METHOD: &str = "method";
+
+/// The methods, the tone mappers ported, AgX first and the default.
+const METHODS: [&str; 1] = ["agx"];
+
+/// The method first, then AgX's controls: darktable's hard ranges are the controls', in
+/// the units its sliders show; its soft ranges are the rows' (`Slider::soft`). Every
+/// default is the operation's, darktable's scene-referred default (`reload_defaults`).
+static CONTROLS: [Control; 37] = [
+    Control {
+        id: METHOD,
+        kind: ControlKind::Choice {
+            options: &METHODS,
+            default: 0,
+            unported: &[],
+        },
+        unit: None,
+        unported: false,
+    },
     number(WHITE, (0.1, 20.0), 1.0, 0.1, 6.5, Some(Unit::Ev)),
     number(BLACK, (-20.0, -0.1), 1.0, 0.1, -10.0, Some(Unit::Ev)),
     number(CONTRAST, (0.1, 10.0), 1.0, 0.05, 3.0, None),
@@ -627,7 +646,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 rows: &COLOURS,
             },
         ],
-        before: &[],
+        // The Method row: its segments the methods, with no label, above the tabs
+        // (decision 142).
+        before: &[Row::Choice {
+            control: METHOD,
+            style: ChoiceStyle::Segmented,
+            end: &[],
+        }],
         after: &[],
         reset: Reset::Tool,
         presets: true,

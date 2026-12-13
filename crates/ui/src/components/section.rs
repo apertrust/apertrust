@@ -27,7 +27,8 @@
 //! options ([`Section::utility_presets`]). A title that would
 //! run under the buttons is cut at its end with …, whole in the tooltip and for screen
 //! readers. A closed section is its header alone, with no summary of what is set. An open
-//! section shows its tabs, if it has any, and its body. Holding H over a section, or with its
+//! section shows what is above its tabs ([`Section::above_tabs`]), its tabs, if it has any,
+//! and its body. Holding H over a section, or with its
 //! header in focus, shows the photo without it: the section reports that it is peeking, and
 //! the app asks the engine. The section never reads the key itself: the app's actions
 //! registry says whether it is held ([`Section::peek`]), so the key can be rebound.
@@ -168,6 +169,8 @@ pub struct Section<'a> {
     found: Option<(String, bool)>,
     /// What starts its header, in place of the chevron ([`Self::slot`]).
     slot: Option<Slot<'a>>,
+    /// What it draws above its tabs while open ([`Self::above_tabs`]).
+    above_tabs: Option<Body<'a>>,
 }
 
 impl Section<'_> {
@@ -213,6 +216,7 @@ impl<'a> Section<'a> {
             movable: false,
             found: None,
             slot: None,
+            above_tabs: None,
         }
     }
 
@@ -244,6 +248,14 @@ impl<'a> Section<'a> {
     pub fn tabs(mut self, tabs: &'a [&'a str], selected: usize) -> Self {
         self.tabs = tabs;
         self.tab = selected;
+        self
+    }
+
+    /// What a section with tabs draws above them while open, under its header and inside
+    /// the body's margins: rows shown whichever tab is open, as Tone mapping's Method row
+    /// (decision 142). A section with no tabs draws it nowhere: its rows are its body's.
+    pub fn above_tabs(mut self, above: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.above_tabs = Some(Box::new(above));
         self
     }
 
@@ -798,13 +810,30 @@ impl<'a> Section<'a> {
         {
             let margin = Section::body_margin(&t);
             if !self.tabs.is_empty() {
-                // The tabs start on the header's bottom edge, whatever the item spacing,
-                // and hang out by their padding so the first name sits on the content's
-                // edge.
+                // What is above the tabs starts 4 points under the header, as a body with
+                // no tabs does, and the tabs right under it.
+                let mut start = header.bottom();
+                if let Some(above) = self.above_tabs {
+                    egui::Frame::new()
+                        .inner_margin(Margin {
+                            left: margin as i8,
+                            right: margin as i8,
+                            top: t.spacing.xs as i8,
+                            bottom: 0,
+                        })
+                        .show(ui, |ui| {
+                            ui.set_width(width - 2.0 * margin);
+                            above(ui);
+                        });
+                    start = ui.cursor().top();
+                }
+                // The tabs start on the header's bottom edge, or under what is above them,
+                // whatever the item spacing, and hang out by their padding so the first
+                // name sits on the content's edge.
                 let hang = t.spacing.m;
                 let strip = Rect::from_min_max(
-                    pos2(header.left() + margin - hang, header.bottom()),
-                    pos2(header.right() - margin, header.bottom() + t.sizes.row),
+                    pos2(header.left() + margin - hang, start),
+                    pos2(header.right() - margin, start + t.sizes.row),
                 );
                 // The switch takes the strip's end, the tabs and their line stopping before it.
                 let tabs_end = match self.show_as {
