@@ -25,6 +25,7 @@
 pub mod cases;
 pub mod darktable;
 pub mod delta_e;
+pub mod finite_differences;
 pub mod heatmap;
 pub mod pfm;
 pub mod ports;
