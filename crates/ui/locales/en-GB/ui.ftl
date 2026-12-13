@@ -2207,7 +2207,7 @@ tonal-ranges-name = { $tool }, graph of the tonal ranges
 # Their full name, what screen readers say.
 colour-wheels-name = { $tool }, colour wheels
 # Their tooltip.
-colour-wheels-tip = Drag a wheel's point for hue and chroma, its left arc for chroma alone and its right arc for luminance. A click or a drag on a wheel selects it, and the rows under the wheels show its values.
+colour-wheels-tip = Drag a wheel's point for hue and chroma, its left arc for chroma alone and its right arc for luminance. A click or a drag on a wheel selects it, and the rows under the wheels show its values. Double-click a wheel to reset it.
 # What the keys do, for screen readers, with the keys spelt as printed on them.
 colour-wheels-keys = Tab moves between the wheels, Space or Enter selects one, and the rows under the wheels set its values.
 

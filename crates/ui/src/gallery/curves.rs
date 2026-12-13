@@ -428,6 +428,7 @@ pub(super) fn colour_wheels(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
             ColourWheelsAction::Luminance {
                 wheel, luminance, ..
             } => demo.curves.wheels[wheel][2] = luminance,
+            ColourWheelsAction::Reset(k) => demo.curves.wheels[k] = [0.0; 3],
         }
         demo.last = format!("Colour wheels: {action:?}");
     }

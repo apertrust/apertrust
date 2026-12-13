@@ -17,7 +17,8 @@
 //! Colour balance's colour wheels (`Widget::ColourWheels`, decision 138): the row drawn
 //! from the values shown, a change pending included, each wheel's chroma and luminance
 //! placed over its slider's span and painted as its slider's track; a drag sent as
-//! `SetControl` gestures whose release is one history step; and the wheel selected, the
+//! `SetControl` gestures whose release is one history step; a double-click's reset of a
+//! wheel's three controls, one history step too; and the wheel selected, the
 //! app's view state for the run ([`super::Panels::wheel`]), whose plain group the page
 //! shows under the wheels.
 
@@ -131,7 +132,8 @@ impl Shown {
 /// The colour wheels over `controls`, four wheels' Luminance, Hue and Chroma, each named by
 /// its plain group's title. A point's drag sets the wheel's Hue and Chroma, an arc's its
 /// Chroma or Luminance, each rounded to its own row's decimals, the release ending the
-/// gesture as one history step; a press selects the wheel.
+/// gesture as one history step; a press selects the wheel, and a double-click resets its
+/// three controls as one history step.
 pub(super) fn row(
     ui: &mut egui::Ui,
     page: &Page,
@@ -249,6 +251,11 @@ pub(super) fn row(
                 if done || value != shown.luminance.value {
                     changes.push(set(id, value, done));
                 }
+            }
+            ColourWheelsAction::Reset(wheel) => {
+                let resets = (selected(controls, wheel).iter())
+                    .map(|&control| Change::Reset { tool, control });
+                changes.extend(one_step(resets.collect()));
             }
         }
     }

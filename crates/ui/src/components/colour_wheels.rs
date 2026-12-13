@@ -29,7 +29,8 @@
 //!   the ring, moves it with the pointer, setting hue and chroma; a drag of an arc moves its
 //!   value with the pointer's height, the arc's own height its whole span. A press moves
 //!   nothing, so a click only selects. A drag reports each change and once more, done, on
-//!   release, so history merges it into one step.
+//!   release, so history merges it into one step. A double-click on a wheel resets its hue,
+//!   chroma and luminance, as a slider's resets its value.
 //! - **Keys:** each wheel is a focus stop, as a radio button is, and Space or Enter selects
 //!   it; the rows under the wheels, which show the selected wheel's values, take the keys
 //!   for them.
@@ -136,6 +137,8 @@ pub enum ColourWheelsAction {
         luminance: f32,
         done: bool,
     },
+    /// The wheel's hue, chroma and luminance back to their defaults, by a double-click.
+    Reset(usize),
 }
 
 pub struct ColourWheels<'a> {
@@ -307,6 +310,12 @@ impl<'a> ColourWheels<'a> {
                 && !actions.contains(&ColourWheelsAction::Select(k))
             {
                 actions.push(ColourWheelsAction::Select(k));
+            }
+            // A double-click resets the wheel and ends the drag its second press began, so a
+            // slip of the pointer between press and release moves nothing back.
+            if self.enabled && response.double_clicked() {
+                drag = None;
+                actions.push(ColourWheelsAction::Reset(k));
             }
             response.tip(tip.as_str());
         }
