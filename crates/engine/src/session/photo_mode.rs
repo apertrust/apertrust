@@ -142,7 +142,11 @@ impl Engine {
                     if *area || !settings.is_empty() || channel.is_some() {
                         return Err(SessionError::NotPick);
                     }
-                    return Ok(self.adjust_on(Some(declared), events));
+                    let mut effect = self.adjust_on(Some(declared), events);
+                    if self.reading_tool_on(declared)? {
+                        (effect.values, effect.render, effect.save) = (true, true, true);
+                    }
+                    return Ok(effect);
                 }
             }
             PhotoModeCommand::Once {
@@ -496,6 +500,26 @@ impl Engine {
         let found = edit::tool(&self.tools, tool).ok()?;
         let definition = found.definition();
         Some((definition.tool.id, definition.adjust_mode(mode)?))
+    }
+
+    /// A reading Adjust photo mode `adjust` turning on turns its tool on where it is off,
+    /// as a picker's `On` does ([`Self::turn_tool_on`]), so it reads at once (decision
+    /// 139): on a live photo that takes a pick, any other left as it is, the mode on all
+    /// the same. Whether the edit changed. Every other Adjust photo mode leaves its tool
+    /// to its first gesture (decision 124).
+    fn reading_tool_on(
+        &mut self,
+        (tool, adjust): (&'static str, &'static AdjustDef),
+    ) -> Result<bool, SessionError> {
+        if adjust.reads.is_none() || !self.live() || self.edit_pickable().is_err() {
+            return Ok(false);
+        }
+        let found = edit::tool(&self.tools, tool)?;
+        let on = (self.open.as_ref()).is_some_and(|open| open.edit.is_on(found));
+        if on {
+            return Ok(false);
+        }
+        self.turn_tool_on(found, false)
     }
 
     /// `adjust` the Adjust photo mode on, or none, a picker on turned off first: the

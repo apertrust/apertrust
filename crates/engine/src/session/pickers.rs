@@ -1085,11 +1085,12 @@ impl Engine {
     }
 
     /// `found` on where it is off, as its picker turning on turns it on, darktable's module
-    /// turned on with its picker: a slider's gesture under way ends as a step of its own
-    /// source first; a tool the history leaves not applied it applies, a step of its tool,
-    /// as darktable's picker turning its module on is a history item, saved with the log,
-    /// made now unless `held`, as a one-shot pick holds it for its pick. Whether the edit
-    /// changed: the caller's turn saves the change as a step of source Auto.
+    /// turned on with its picker, and a reading Adjust photo mode's too (decision 139): a
+    /// slider's gesture under way ends as a step of its own source first; a tool the
+    /// history leaves not applied it applies, a step of its tool, as darktable's picker
+    /// turning its module on is a history item, saved with the log, made now unless `held`,
+    /// as a one-shot pick holds it for its pick. Whether the edit changed: the caller's
+    /// turn saves the change as a step of source Auto.
     pub(super) fn turn_tool_on(
         &mut self,
         found: &dyn apertrust_tools::ProcessingTool,

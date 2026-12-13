@@ -18,7 +18,8 @@
 //! equalizer's on the photo: a run of scrolls one history step, whatever bands each
 //! writes, that Undo takes back whole; a scroll before its place's reading applied as the
 //! reading arrives, from that reading; a moved place dropping it; the first scroll while
-//! the tool is off one `Enable` step writing no band; a scroll with no place refused.
+//! the tool is off one `Enable` step writing no band; a scroll with no place refused; and
+//! the mode turned on while the tool is off turning it on, one step, as a picker does.
 
 use apertrust_color::tone_equalizer;
 use apertrust_tools::processing::tone_equalizer::{BANDS, ToneEqualizer};
@@ -55,21 +56,21 @@ fn scroll(at: Option<[f32; 2]>, steps: i32, size: StepSize) -> Command {
     })
 }
 
-/// A photo open with the Tone equalizer, `on` or off, its Adjust on the photo on.
+/// A photo open with the Tone equalizer, `on` or off, its Adjust on the photo on: turned
+/// on with the photo open, which turns the tool on, or before it opens, which leaves it off.
 fn adjusting(name: &str, on_first: bool) -> (PathBuf, Driven) {
     let path = scratch(name);
     let mut driven = Driven::new(EQUALIZING);
-    driven.open(&path);
-    let mut commands = Vec::new();
-    if on_first {
-        commands.push(Command::Enable {
-            tool: "tone_equalizer".into(),
-            on: true,
-        });
+    if !on_first {
+        let events = driven.run([on()]);
+        assert!(failures(&events).is_empty(), "{events:?}");
     }
-    commands.push(on());
-    let events = driven.run(commands);
-    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.open(&path);
+    if on_first {
+        let events = driven.run([on()]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+    }
+    assert_eq!(driven.equalizing(), on_first);
     (path, driven)
 }
 
@@ -236,6 +237,35 @@ fn the_first_scroll_while_off_turns_the_tool_on() {
     driven.run([scroll(Some([0.5, 0.5]), 1, StepSize::Normal)]);
     driven.turns();
     assert_ne!(driven.bands(), [0.0; 9]);
+    remove(&path);
+}
+
+/// Turning the mode on while the tool is off turns the tool on, as a picker's `On` does:
+/// one step of the tool, writing no band; turning the mode off leaves it on, and turning it
+/// on again with the tool on makes no step.
+#[test]
+fn turning_the_mode_on_turns_the_tool_on() {
+    let path = scratch("mode-on-tool-off");
+    let mut driven = Driven::new(EQUALIZING);
+    driven.open(&path);
+    let steps = driven.steps();
+    assert!(!driven.equalizing());
+
+    let events = driven.run([on()]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.equalizing());
+    assert_eq!(driven.steps(), steps + 1);
+    assert_eq!(driven.bands(), [0.0; 9]);
+    let step = history(&events).steps.last().expect("a step").clone();
+    assert_eq!(step.changes[0].tool, "tone_equalizer");
+    assert_eq!(step.source, StepSource::Auto, "as a picker's turning on");
+
+    let events = driven.run([Command::PhotoMode(PhotoModeCommand::Off)]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(driven.equalizing(), "the mode off leaves the tool on");
+    let events = driven.run([on()]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(driven.steps(), steps + 1);
     remove(&path);
 }
 

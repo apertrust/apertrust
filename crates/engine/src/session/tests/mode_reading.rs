@@ -443,8 +443,9 @@ fn the_marks_are_the_tool_s_at_the_places_read() {
 fn nothing_is_read_while_the_tool_is_off() {
     let path = scratch("mode-reading-off");
     let mut driven = Driven::new(EQUALIZING);
-    driven.open(&path);
+    // On before the photo opens, the mode leaves the tool off.
     driven.run([on(ADJUST)]);
+    driven.open(&path);
     let samples = driven.engine.seams.readout_samples;
     let events = driven.run([pointer(Some([0.5, 0.5]))]);
     assert_eq!(driven.engine.seams.readout_samples, samples);
