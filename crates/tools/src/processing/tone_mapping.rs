@@ -63,9 +63,11 @@
 //! no button, sets the range from Exposure's published effective exposure; Copy from before
 //! copies the primaries before the curve to after it ([`ToneMapping::action`]), unavailable while
 //! Reverse all is on or Colour adjustments is off ([`ToneMapping::available`]). Colour style's
-//! options each write darktable's whole preset of their name (`agx_colour_style`), one
+//! options each write the primaries of darktable's Reset primaries item of their name
+//! (`agx_colour_style`) and nothing of the curve, the look, Saturation or Keep hues, one
 //! change, and the row shows the one whose values the tool holds, else Custom; the
-//! presets menu's built-in presets (decision 106) are still to come.
+//! presets menu's built-in presets, which write the curve and look too (decision 106), are
+//! still to come.
 
 #![allow(
     clippy::excessive_precision,
@@ -562,7 +564,7 @@ const MATCH_EXPOSURE: &str = "agx_match_exposure";
 static COLOURS: [Row; 4] = [
     Row::soft_slider("agx_saturation", 0.0, 200.0),
     Row::slider("agx_keep_hues"),
-    // darktable's primaries presets and Reset primaries, over its whole presets.
+    // darktable's Reset primaries menu: the primaries alone, never the curve or the look.
     Row::Preset {
         preset: COLOUR_STYLE,
         style: ChoiceStyle::List,
@@ -752,7 +754,8 @@ impl ProcessingTool for ToneMapping {
         &OWNS
     }
 
-    /// Colour style's option `option`: darktable's preset of its name (`agx_colour_style`).
+    /// Colour style's option `option`: the primaries of darktable's Reset primaries item of
+    /// its name (`agx_colour_style`).
     fn preset(&self, preset: &str, option: &str, _: &ImageContext) -> Option<Controls> {
         (preset == COLOUR_STYLE)
             .then(|| colour_style::writes(option))

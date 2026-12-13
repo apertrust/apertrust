@@ -216,7 +216,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, now the AgX method's page of Tone mapping (decisions 141 and 142; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
-  - [x] 3. Colour style: a preset row over darktable's primaries presets, with Custom, tested against darktable's preset values.
+  - [x] 3. Colour style: a preset row over darktable's Reset primaries menu, with Custom, tested against darktable's values.
   - [x] 4. The read-only strip: the curve as the operation renders it from Black point to White point, the subject and where the straight part ends, from the tool's values.
   - [x] 5. The per-colour tracks painted as darktable paints them.
   - [x] 6. The photo's light behind the strip: `agx`'s `input_histogram` readout (decision 19), each channel as the curve reads it.

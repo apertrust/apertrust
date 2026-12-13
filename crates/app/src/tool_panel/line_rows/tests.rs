@@ -263,33 +263,25 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
     harness
 }
 
-/// Colour style is a list on Colours, Default to Unmodified in darktable's order, its
+/// Colour style is a list on Colours, darktable's Reset primaries items in its order, its
 /// row naming the option the values hold; choosing Smooth sends it as one change, one
 /// history step, for the session to write.
 #[test]
-fn colour_style_lists_the_seven_options_and_choosing_one_sends_it() {
+fn colour_style_lists_the_three_options_and_choosing_one_sends_it() {
     let mut harness = primaried(Builtin::Dark);
     // At the defaults it shows Default.
     let row = harness.get_by_role_and_label(Role::ComboBox, "Colour style");
-    assert_eq!(row.accesskit_node().value().as_deref(), Some("Default"));
+    assert_eq!(
+        row.accesskit_node().value().as_deref(),
+        Some("Blender-like")
+    );
     row.click();
     harness.run();
     let items: Vec<String> = harness
         .get_all_by_role(Role::MenuItemCheckBox)
         .filter_map(|node| node.accesskit_node().label())
         .collect();
-    assert_eq!(
-        items,
-        [
-            "Default",
-            "Blender-like",
-            "Blender-like punchy",
-            "Sigmoid-like",
-            "Sigmoid-like smooth",
-            "Smooth",
-            "Unmodified"
-        ]
-    );
+    assert_eq!(items, ["Blender-like", "Smooth", "Unmodified"]);
     harness.get_by_label("Smooth").click();
     harness.run();
     assert_eq!(

@@ -252,14 +252,15 @@ fn colour_style(harness: &Harness<'static, Bench>) -> Option<String> {
     row.accesskit_node().value().as_deref().map(str::to_owned)
 }
 
-/// Colour style, through the frame (decision 120): at the defaults it shows Default;
-/// choosing Blender-like sends one `ApplyPreset` and nothing else; once the session
-/// reports the controls that option wrote the row shows Blender-like, and once one of
-/// them moves, Contrast alike with a Per colour slider, it shows Custom.
+/// Colour style, through the frame (decision 120): at the defaults it shows Blender-like;
+/// choosing Smooth sends one `ApplyPreset` and nothing else; once the session reports the
+/// controls that option wrote the row shows Smooth, and once one of them moves, a Per
+/// colour slider, it shows Custom, but not while a control it does not write moves, Contrast
+/// or Keep hues.
 #[test]
 fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
     let mut harness = colours_bench(&[]);
-    assert_eq!(colour_style(&harness).as_deref(), Some("Default"));
+    assert_eq!(colour_style(&harness).as_deref(), Some("Blender-like"));
     // Under the Method row, the row is below the bench's height until scrolled to.
     harness
         .get_by_role_and_label(Role::ComboBox, "Colour style")
@@ -269,35 +270,32 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
         .get_by_role_and_label(Role::ComboBox, "Colour style")
         .click();
     harness.run();
-    harness.get_by_label("Blender-like").click();
+    harness.get_by_label("Smooth").click();
     harness.run();
     let applied = Command::ApplyPreset {
         tool: "tone_mapping".to_owned(),
         preset: "agx_colour_style".to_owned(),
-        option: "blender_like".to_owned(),
+        option: "smooth".to_owned(),
     };
     assert_eq!(harness.state().commands(), [applied]);
 
     // The session writes the option's values and reports them.
     let image = apertrust_tools::testing::image();
     let writes = ToneMapping
-        .preset("agx_colour_style", "blender_like", &image)
+        .preset("agx_colour_style", "smooth", &image)
         .unwrap();
     let held: Vec<(&str, ControlValue)> = writes.iter().map(|(c, v)| (c, v.clone())).collect();
     report_agx(&mut harness, &held);
-    assert_eq!(colour_style(&harness).as_deref(), Some("Blender-like"));
-    for (control, moved) in [
-        ("agx_contrast", ControlValue::Number(2.0)),
-        ("agx_red_hue_shift", ControlValue::Number(10.0)),
+    assert_eq!(colour_style(&harness).as_deref(), Some("Smooth"));
+    for (control, moved, shown) in [
+        ("agx_contrast", 2.0, "Smooth"),
+        ("agx_keep_hues", 10.0, "Smooth"),
+        ("agx_red_hue_shift", 10.0, "Custom"),
     ] {
         let mut moved_held = held.clone();
-        moved_held.push((control, moved));
+        moved_held.push((control, ControlValue::Number(moved)));
         report_agx(&mut harness, &moved_held);
-        assert_eq!(
-            colour_style(&harness).as_deref(),
-            Some("Custom"),
-            "{control}"
-        );
+        assert_eq!(colour_style(&harness).as_deref(), Some(shown), "{control}");
     }
 }
 

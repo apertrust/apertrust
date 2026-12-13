@@ -224,10 +224,9 @@ fn strip_matches(values: &Controls, settings: &CurveSettings, tolerance: f32, wh
     assert_eq!(strip.highlights.fallback, curve.shoulder.fallback, "{what}");
 }
 
-/// The curve the strip draws is the curve the operation renders: at the defaults, and for
-/// each Colour style option, every control that option writes laid over the defaults, each
-/// against darktable's own preset values for the curve (`colour_style::style`, the values
-/// `init_presets` builds), at 201 inputs, and with the marks.
+/// The curve the strip draws is the curve the operation renders, at 201 inputs, and with
+/// the marks: at the defaults, and still the defaults' with each Colour style option laid
+/// over them, which writes no control the curve reads.
 #[test]
 fn the_strip_draws_the_curve_the_operation_renders() {
     let defaults = DEFINITION.defaults();
@@ -238,26 +237,7 @@ fn the_strip_draws_the_curve_the_operation_renders() {
         for (control, value) in colour_style::writes(option).unwrap().iter() {
             values.set(control, value.clone());
         }
-        let style = colour_style::style(option).unwrap();
-        let black = style.range_black_relative_ev;
-        let white = style.range_white_relative_ev;
-        let settings = CurveSettings {
-            range_black_relative_ev: black,
-            range_white_relative_ev: white,
-            // Every preset's pivot is at 0 EV, where `curve_pivot_x` is `-black / (white - black)`.
-            curve_pivot_x: -black / (white - black),
-            curve_pivot_y_linear_output: style.curve_pivot_y_linear_output,
-            curve_contrast_around_pivot: style.curve_contrast_around_pivot,
-            curve_linear_ratio_below_pivot: style.curve_linear_ratio_below_pivot,
-            curve_linear_ratio_above_pivot: style.curve_linear_ratio_above_pivot,
-            curve_toe_power: style.curve_toe_power,
-            curve_shoulder_power: style.curve_shoulder_power,
-            curve_gamma: style.curve_gamma,
-            auto_gamma: style.auto_gamma,
-            curve_target_display_black_ratio: style.curve_target_display_black_ratio,
-            curve_target_display_white_ratio: style.curve_target_display_white_ratio,
-        };
-        strip_matches(&values, &settings, 1e-4, option);
+        strip_matches(&values, &settings, 1e-6, option);
     }
 }
 
@@ -406,8 +386,9 @@ fn colour_adjustments_stores_darktable_s_disable_adjustments_and_binds_it_as_it_
 }
 
 /// Colour style is a preset row on Colours, after Saturation and Keep hues and before Per
-/// colour, over darktable's seven presets, whose ids are their labels in snake_case, each
-/// with a tooltip, writing every control of the tool and never listing a photo's own.
+/// colour, over darktable's three Reset primaries items, whose ids are their labels in
+/// snake_case, each with a tooltip, writing the primaries alone and never listing a
+/// photo's own.
 #[test]
 fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
     let colours = DEFINITION.tool.tabs[1].rows;
@@ -440,21 +421,12 @@ fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
     let row = DEFINITION
         .preset("agx_colour_style")
         .expect("its preset row");
-    assert_eq!(
-        row.options,
-        [
-            "default",
-            "blender_like",
-            "blender_like_punchy",
-            "sigmoid_like",
-            "sigmoid_like_smooth",
-            "smooth",
-            "unmodified"
-        ]
-    );
-    // Every control but the method, which a colour style never changes.
-    assert_eq!(row.controls.len(), DEFINITION.controls.len() - 1);
-    assert!(!row.controls.contains(&METHOD));
+    assert_eq!(row.options, ["blender_like", "smooth", "unmodified"]);
+    // The primaries alone: no control of Tones, nor Saturation, Keep hues or the method.
+    assert_eq!(row.controls.len(), 17);
+    for control in ["agx_saturation", "agx_keep_hues", "agx_contrast", METHOD] {
+        assert!(!row.controls.contains(&control), "{control}");
+    }
     assert!(row.layout.tips && !row.listed && row.pickers.is_empty());
     assert!(!row.follows && row.typed.is_empty() && !row.custom);
     assert_eq!(DEFINITION.preset_rows.len(), 1);
