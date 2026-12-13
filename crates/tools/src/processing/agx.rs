@@ -768,13 +768,6 @@ impl ProcessingTool for Agx {
             fallback: segment.fallback,
         };
         Some(CurveStrip {
-            // The points as set, never rebuilt from the curve's range, which f32 can leave
-            // a hair under a whole EV.
-            range: [
-                settings.range_black_relative_ev,
-                settings.range_white_relative_ev,
-            ],
-            gamma: curve.gamma,
             subject: [curve.pivot_x, curve.pivot_y],
             shadows: end(&curve.toe),
             highlights: end(&curve.shoulder),

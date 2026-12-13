@@ -342,8 +342,6 @@ pub(super) fn agx_curve_row(
     AgxCurve::new(
         &name,
         &samples,
-        strip.range,
-        strip.gamma,
         strip.subject,
         (end(strip.shadows), end(strip.highlights)),
     )
