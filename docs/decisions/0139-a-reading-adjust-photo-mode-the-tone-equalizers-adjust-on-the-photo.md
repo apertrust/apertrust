@@ -137,7 +137,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - `ReadoutDef::mode: Option<&'static str>` marks a readout of a photo mode's reading. Its value comes from `ProcessingTool::readout`, which gains `reading: Option<&PlaceStats>`, the place shown. It goes out in `ModeReading::readouts`, a dash while the mode is off or nothing is shown.
   - A readout with no `mode` goes out with the tool's state, as now.
   - The Tone equalizer's two: `zone`, the place's mean, and `change`, the curve's correction there in EV (`tone_equalizer::Curve`).
-- **The graph:** the app hands `Equalizer` the place shown, its mean as the dashed line and a ring on the curve, the band within 0.45 EV highlighted, darktable's `area_active_node`; for an area also its least to greatest, shaded. It does this for the tool whose mode the fact shows. The widget draws numbers on its axis and knows no tool.
+- **The graph:** the app hands `Equalizer` the place shown, its mean as the dashed line and a ring on the curve, a point nothing more; for an area also the band within 0.45 EV highlighted, darktable's `area_active_node`, and its least to greatest, shaded. It does this for the tool whose mode the fact shows. The widget draws numbers on its axis and knows no tool.
 
 ## Options considered
 
