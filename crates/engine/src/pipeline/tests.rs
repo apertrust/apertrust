@@ -2036,3 +2036,22 @@ fn a_drag_s_cost_sums_its_passes_last_times_split_at_the_downscale() {
     let rebuilt = pollster::block_on(pipeline.update(&gpu, other.clone())).expect("it builds");
     assert_eq!(rebuilt.drag_cost(&other, 0), None, "rebuilt");
 }
+
+/// What a pass with no time is taken to cost follows its size: a 66-pixel tile's pass is
+/// a few hundred to a chunk, the viewport's pass of a 1605 × 1070 image a chunk's half,
+/// and a 61 MP pass more than a chunk, so a chunk of its own.
+#[test]
+fn an_untimed_pass_costs_by_its_size() {
+    let groups = |width: u64, height: u64| width.div_ceil(16) * height.div_ceil(16);
+    let tile = untimed_ms(groups(66, 66));
+    assert!((200.0..2000.0).contains(&(CHUNK_BOUND / tile)), "{tile}");
+    let viewport = untimed_ms(groups(1605, 1070));
+    assert!(
+        viewport > 0.25 * CHUNK_BOUND && viewport < CHUNK_BOUND,
+        "{viewport}"
+    );
+    assert!(untimed_ms(groups(9504, 6336)) > CHUNK_BOUND);
+    // Many tiles' passes in the times the planner takes, a few chunks.
+    let times = vec![Some(tile); 191_821];
+    assert!(chunks(&times, CHUNK_BOUND).len() < 1_000);
+}

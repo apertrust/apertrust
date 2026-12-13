@@ -42,7 +42,7 @@ pub(crate) use builder::bound_scratch;
 use builder::{AtSize, AxisAt, Planning, build, resample_place};
 #[cfg(test)]
 use builder::{full_resolution_part, row_bytes};
-pub use chunks::{CHUNK_BOUND, Chunking, chunks};
+pub use chunks::{CHUNK_BOUND, Chunking, UNTIMED_MS_PER_MPIXEL, chunks, untimed_ms};
 pub(crate) use chunks::{InFlight, Parts};
 use chunks::{Part, TOUCH, Touched};
 pub(crate) use describe::mebibytes;
@@ -350,6 +350,14 @@ struct CompiledDispatch {
 }
 
 impl CompiledPass {
+    /// What the pass is taken to cost before it has a time ([`untimed_ms`]).
+    fn untimed_ms(&self) -> f64 {
+        let groups = (self.dispatches.iter())
+            .map(|dispatch| u64::from(dispatch.workgroups.0) * u64::from(dispatch.workgroups.1))
+            .sum();
+        untimed_ms(groups)
+    }
+
     /// Whether its last time still holds for `pass` of `op` dispatched as `dispatches`:
     /// a pass whose dispatches change size, as at a new viewport size, has no time until
     /// it runs again (decision 112).
@@ -1273,7 +1281,11 @@ impl Pipeline {
         let cut = match self.chunking {
             Chunking::Whole => Vec::new(),
             Chunking::Bounded(bound) => {
-                let times: Vec<Option<f64>> = run.iter().map(|&pass| self.times[pass]).collect();
+                // A pass with no time yet, as in a new plan's first render or on a device
+                // without timestamp queries, takes the time its size gives it.
+                let times: Vec<Option<f64>> = (run.iter())
+                    .map(|&pass| self.times[pass].or_else(|| Some(self.passes[pass].untimed_ms())))
+                    .collect();
                 chunks(&times, bound)
             }
         };
