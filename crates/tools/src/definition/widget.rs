@@ -131,6 +131,12 @@ pub enum Widget {
     /// `mask_grey_fulcrum` and `highlights_weight` times 100, each with a row of its own.
     /// It draws their weights from the values shown and edits none.
     TonalRanges,
+    /// AgX's read-only strip (decision 141): the tone curve as the operation renders it
+    /// over the input range, from Black point to White point, with the subject, and where
+    /// the straight part ends at each side, marked as darktable's show curve draws them
+    /// (`_agx_draw_curve`, `agx.c`). It names no control: the tool gives what it draws
+    /// ([`crate::ProcessingTool::curve_strip`]) from all its values, and it edits none.
+    AgxCurve,
     /// darktable's colour equalizer graph: its controls are a curve's nodes, numbers
     /// evenly spaced around the hue circle, red first; it draws them over their range,
     /// the tool's curve through them ([`crate::ProcessingTool::curve`] of the first) from
@@ -223,6 +229,7 @@ impl Widget {
             | Widget::Equalizer
             | Widget::ZonesHistogram
             | Widget::TonalRanges
+            | Widget::AgxCurve
             | Widget::HueCurve
             | Widget::Swatches => false,
         }

@@ -256,6 +256,16 @@ impl ProcessingDefinition {
             {
                 return Err(DefinitionError::Widget(Widget::TonalRanges));
             }
+            // AgX's strip draws what its tool gives from all its values (decision 141), so
+            // it names no control.
+            if let Row::Custom {
+                widget: Widget::AgxCurve,
+                controls,
+            } = row
+                && !controls.is_empty()
+            {
+                return Err(DefinitionError::Widget(Widget::AgxCurve));
+            }
             // The colour wheels edit four wheels' Luminance, Hue and Chroma (decision 138).
             if let Row::Custom {
                 widget: Widget::ColourWheels,

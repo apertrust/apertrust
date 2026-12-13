@@ -126,6 +126,156 @@ fn its_page_is_tones_and_colours_in_the_pages_order() {
     assert_eq!(controls, shown);
 }
 
+/// The strip is Tones' first row, over Fit to photo's line, and Colours has none: a custom
+/// row of no control, so it stores nothing and sends nothing.
+#[test]
+fn tones_first_row_is_the_strip_and_colours_has_none() {
+    let [tones, colours] = [0, 1].map(|at| DEFINITION.tool.tabs[at].rows);
+    assert!(matches!(
+        tones[0],
+        Row::Custom {
+            widget: Widget::AgxCurve,
+            controls: &[],
+        }
+    ));
+    assert!(matches!(
+        tones[1],
+        Row::Line {
+            start: LineStart::Label(FIT_TO_PHOTO),
+            ..
+        }
+    ));
+    let strips = |rows: &[Row]| {
+        let custom = |row: &Row| {
+            matches!(
+                row,
+                Row::Custom {
+                    widget: Widget::AgxCurve,
+                    ..
+                }
+            )
+        };
+        rows.iter().filter(|row| custom(row)).count()
+    };
+    assert_eq!((strips(tones), strips(colours)), (1, 0));
+}
+
+/// What the strip draws, from the controls `values` hold, against the curve the operation
+/// renders, restated from `settings` the way `curve_settings` is not: darktable's
+/// parameters, never the controls' units.
+fn strip_matches(values: &Controls, settings: &CurveSettings, tolerance: f32, what: &str) {
+    let strip = Agx.curve_strip(values).expect("AgX draws a strip");
+    let curve = Curve::new(settings);
+    for k in 0..=200 {
+        let x = k as f32 / 200.0;
+        let (drawn, rendered) = ((strip.curve)(x), curve.eval(x));
+        assert!(
+            (drawn - rendered).abs() <= tolerance,
+            "{what}: {drawn} != {rendered} at {x}"
+        );
+    }
+    let near = |a: f32, b: f32| (a - b).abs() <= tolerance;
+    assert!(
+        near(strip.range[0], settings.range_black_relative_ev),
+        "{what}"
+    );
+    assert!(
+        near(strip.range[1], settings.range_white_relative_ev),
+        "{what}"
+    );
+    assert!(near(strip.gamma, curve.gamma), "{what}");
+    for (drawn, rendered) in [
+        (strip.subject, [curve.pivot_x, curve.pivot_y]),
+        (
+            strip.shadows.at,
+            [curve.toe.transition_x, curve.toe.transition_y],
+        ),
+        (
+            strip.highlights.at,
+            [curve.shoulder.transition_x, curve.shoulder.transition_y],
+        ),
+    ] {
+        assert!(
+            near(drawn[0], rendered[0]) && near(drawn[1], rendered[1]),
+            "{what}"
+        );
+    }
+    assert_eq!(strip.shadows.fallback, curve.toe.fallback, "{what}");
+    assert_eq!(strip.highlights.fallback, curve.shoulder.fallback, "{what}");
+}
+
+/// The curve the strip draws is the curve the operation renders: at the defaults, and for
+/// each Colour style option, every control that option writes laid over the defaults, each
+/// against darktable's own preset values for the curve (`colour_style::style`, the values
+/// `init_presets` builds), at 201 inputs, and with the marks.
+#[test]
+fn the_strip_draws_the_curve_the_operation_renders() {
+    let defaults = DEFINITION.defaults();
+    let settings = darktable_curve(pivot_x(0.0, -10.0, 6.5), 3.0, false);
+    strip_matches(&defaults, &settings, 1e-6, "the defaults");
+    for option in colour_style::OPTIONS {
+        let mut values = defaults.clone();
+        for (control, value) in colour_style::writes(option).unwrap().iter() {
+            values.set(control, value.clone());
+        }
+        let style = colour_style::style(option).unwrap();
+        let black = style.range_black_relative_ev;
+        let white = style.range_white_relative_ev;
+        let settings = CurveSettings {
+            range_black_relative_ev: black,
+            range_white_relative_ev: white,
+            // Every preset's pivot is at 0 EV, where `curve_pivot_x` is `-black / (white - black)`.
+            curve_pivot_x: -black / (white - black),
+            curve_pivot_y_linear_output: style.curve_pivot_y_linear_output,
+            curve_contrast_around_pivot: style.curve_contrast_around_pivot,
+            curve_linear_ratio_below_pivot: style.curve_linear_ratio_below_pivot,
+            curve_linear_ratio_above_pivot: style.curve_linear_ratio_above_pivot,
+            curve_toe_power: style.curve_toe_power,
+            curve_shoulder_power: style.curve_shoulder_power,
+            curve_gamma: style.curve_gamma,
+            auto_gamma: style.auto_gamma,
+            curve_target_display_black_ratio: style.curve_target_display_black_ratio,
+            curve_target_display_white_ratio: style.curve_target_display_white_ratio,
+        };
+        strip_matches(&values, &settings, 1e-4, option);
+    }
+}
+
+/// A curve the operation refuses, at Subject brightness 0 % and Curve gamma 10, has marks
+/// that are no numbers: the strip is not drawn, and is again once the curve is finite.
+#[test]
+fn a_curve_with_marks_that_are_no_numbers_draws_no_strip() {
+    let singular = values_with(&[
+        (OUTPUT, ControlValue::Number(0.0)),
+        (CURVE_GAMMA, ControlValue::Number(10.0)),
+    ]);
+    assert!(Agx.curve_strip(&singular).is_none());
+    let finite = values_with(&[(OUTPUT, ControlValue::Number(0.0))]);
+    assert!(Agx.curve_strip(&finite).is_some());
+}
+
+/// It follows the controls it depends on: Contrast steepens the curve at the subject, a
+/// narrower range moves the subject along it and turns the shadows' fallback on, and a
+/// control it does not depend on (Saturation) leaves it as it was.
+#[test]
+fn the_strip_follows_the_curve_s_controls_and_no_others() {
+    let draw = |set: &[(&'static str, f32)]| {
+        let mut values = DEFINITION.defaults();
+        for &(id, value) in set {
+            values.set(id, ControlValue::Number(value));
+        }
+        let strip = Agx.curve_strip(&values).unwrap();
+        let samples: Vec<f32> = (0..=20).map(|k| (strip.curve)(k as f32 / 20.0)).collect();
+        (samples, strip.subject, strip.shadows.fallback)
+    };
+    let base = draw(&[]);
+    assert_ne!(draw(&[(CONTRAST, 2.0)]).0, base.0);
+    let narrow = draw(&[(BLACK, -2.0)]);
+    assert_ne!(narrow.1, base.1);
+    assert!(narrow.2 && !base.2);
+    assert_eq!(draw(&[("saturation", 150.0)]), base);
+}
+
 /// Look and Curve close Tones, Per colour closes Colours, each closed at first, and
 /// Before the curve and After the curve are plain groups inside Per colour, in that
 /// order, Base primaries last.

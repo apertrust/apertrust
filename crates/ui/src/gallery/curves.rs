@@ -15,13 +15,13 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The curves: Tone curve's, the tone equalizer's and the colour equalizer's hue curve; and
-//! Colour balance's colour wheels.
+//! Colour balance's colour wheels; and AgX's strip of its tone curve.
 
 use egui::{Color32, Ui, vec2};
 
 use crate::components::{
-    Axis, ColourWheel, ColourWheels, ColourWheelsAction, Curve, CurveAction, Equalizer,
-    EqualizerAction, HueCurve, HueCurveAction, MaskHistogram,
+    AgxCurve, Axis, ColourWheel, ColourWheels, ColourWheelsAction, Curve, CurveAction, CurveEnd,
+    Equalizer, EqualizerAction, HueCurve, HueCurveAction, MaskHistogram,
 };
 use crate::theme::Theme;
 
@@ -432,4 +432,30 @@ pub(super) fn colour_wheels(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         }
         demo.last = format!("Colour wheels: {action:?}");
     }
+}
+
+/// AgX's strip of its tone curve, read-only: over the input range −10 to +6.5 EV, a curve
+/// with its subject and the two ends of its straight part, and the same with its shadows'
+/// side drawn in the warning colour, where it has lost its S shape.
+pub(super) fn agx_curve(ui: &mut Ui, t: &Theme) {
+    let logistic = |x: f32| 1.0 / (1.0 + (-9.0 * (x - 0.6)).exp());
+    let at = |x: f32| (logistic(x) - logistic(0.0)) / (logistic(1.0) - logistic(0.0));
+    let samples: Vec<f32> = (0..=200).map(|k| at(k as f32 / 200.0)).collect();
+    let end = |x: f32, fallback| CurveEnd {
+        at: [x, at(x)],
+        fallback,
+    };
+    let width = (ui.available_width() - t.spacing.l) / 2.0;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = t.spacing.l;
+        for (name, fallback) in [
+            ("AgX, tone curve", false),
+            ("AgX, tone curve, warned", true),
+        ] {
+            ui.allocate_ui(vec2(width, 0.0), |ui| {
+                let ends = (end(0.45, fallback), end(0.75, false));
+                AgxCurve::new(name, &samples, [-10.0, 6.5], 2.2, [0.6, at(0.6)], ends).show(ui);
+            });
+        }
+    });
 }

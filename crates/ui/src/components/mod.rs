@@ -30,6 +30,7 @@
 
 mod about;
 mod action_row;
+mod agx_curve;
 mod alert;
 mod band_graph;
 mod batch_bar;
@@ -95,6 +96,7 @@ mod wheel;
 
 pub use about::{About, Place};
 pub use action_row::ActionRow;
+pub use agx_curve::{AgxCurve, CurveEnd};
 pub use alert::{AlertBody, AlertResponse, ButtonOrder};
 pub use batch_bar::{BatchBar, BatchBarOutput};
 pub use bottom_sheet::{SheetHandle, SheetHeights, SheetRest};
