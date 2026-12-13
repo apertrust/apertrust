@@ -12,7 +12,7 @@ Apertrust has to be installable on macOS, Windows and Linux, as its programs, th
 
 - **macOS**: `Apertrust.app` and a disk image, the app and the CLI in `Contents/MacOS`, macOS 11 at least, signed ad hoc with the hardened runtime until a Developer ID and notarisation come.
 - **Windows**: an NSIS installer for the person installing, needing no administrator, and a portable zip.
-- **Linux**: an AppImage, a `.deb`, an `.rpm` and a tarball laid out as a prefix, the `.deb` and the `.rpm` installing into `/usr` from the tarball's tree and depending on the libraries the app loads at run time, by Debian's package names and by RPM's library capabilities, so one `.rpm` serves Fedora, RHEL and openSUSE. Flatpak follows, through Flathub.
+- **Linux**: an AppImage, a `.deb`, an `.rpm` and a tarball laid out as a prefix, the `.deb` and the `.rpm` installing into `/usr` from the tarball's tree and depending on the libraries the app loads at run time, by Debian's package names and by RPM's library capabilities, so one `.rpm` serves Fedora, RHEL and openSUSE. Flatpak follows, through Flathub, and a Snap beside it, built by snapcraft from the tarball ([0144](0144-a-snap-on-linux-beside-flatpak.md)).
 
 **The Linux packages are built on Ubuntu 22.04** (glibc 2.35), in a container on the runner, not on the runner's newer system: a binary needs the glibc it was linked against or newer, so the oldest base of the systems they are for gives one package of each that runs on Ubuntu 22.04 and later, Debian 12 and later, Fedora, openSUSE and RHEL 10. RHEL 9, with glibc 2.34, is left out.
 
@@ -60,4 +60,4 @@ Every package ships the GPL, `CREDITS.md`, the components' licences in full (`li
 - The Windows app is a windowed program, so no console opens beside it; started from a terminal it attaches to that terminal's console, so `--version`, `-d` logs and errors print there ([packaging.md](../packaging.md), Windows). The CLI stays a console program.
 - The nightly builds package Apertrust Nightly, which installs beside Apertrust, each package on its own platform (`tools/package.sh --nightly`, `nightly-builds.yml`).
 - Android's package is outside cargo-packager, which has no Android target: a Gradle project in `packaging/android/` with cargo-ndk, run by `tools/package.sh --android` (planned, [0122](0122-apertrust-on-android.md)).
-- Planned: a release workflow that builds every package on its own platform; a Developer ID and notarisation on macOS, a code-signing certificate on Windows, Flatpak on Linux ([packaging.md](../packaging.md)).
+- Planned: a release workflow that builds every package on its own platform; a Developer ID and notarisation on macOS, a code-signing certificate on Windows, Flatpak on Linux, and the Snap's publishing to the Snap Store ([0144](0144-a-snap-on-linux-beside-flatpak.md); [packaging.md](../packaging.md)).

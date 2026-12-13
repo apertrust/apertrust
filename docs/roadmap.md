@@ -384,6 +384,7 @@ Each job reports everything its row in the jobs window shows, in its own events,
 - [x] Packages built by one tool, cargo-packager, from one config (decision 68; [packaging.md](packaging.md)): an app bundle and a disk image for each architecture on macOS, Apple silicon and Intel, an NSIS installer and a portable zip on Windows, an AppImage, a `.deb`, an `.rpm` (cargo-generate-rpm's) and a tarball on Linux, built on Ubuntu 22.04's glibc, each with the CLI and the licences, and the raw file types on every platform. Built and checked on the Mac; the Linux packages built in an Ubuntu 22.04 container and installed in containers of Ubuntu, Debian, Fedora and openSUSE; signed ad hoc, not notarised.
 - [ ] Nightly builds, Apertrust Nightly, which installs beside Apertrust, each package on its own platform (`nightly-builds.yml`; [packaging.md](packaging.md#nightly-builds)): written, done once a run on main has built and published every package, verifying Windows' and Linux's.
 - [ ] A release workflow for version tags, building every package on its own platform.
+- [ ] A Snap on Linux beside Flatpak (decision 144; [packaging.md](packaging.md)): `apertrust`, one name with Apertrust Nightly's build on its `edge` channel, strict on `core24`, built by `tools/package.sh --snap` from the tarball, the name registered in the Snap Store. Then nightlies published to `edge` and releases to `stable` from CI with a store token, and the store listing at the first release.
 
 ## Phase 3: core editing complete
 
@@ -614,7 +615,7 @@ Goal: reach and polish.
 
 - [ ] `apertrust-cli serve` and a web client with frame streaming, editing from a browser on a home server, from the same server; its pointers as CSS pointers from the same art (decision 130).
 - [ ] HDR display, managed by the system.
-- [ ] Signed installers: a notarised macOS app with a Developer ID, a code-signed Windows installer and MSIX, and Flatpak.
+- [ ] Signed installers: a notarised macOS app with a Developer ID, a code-signed Windows installer and MSIX, and Flatpak beside the Snap (decision 144).
 
 ## Later, with no phase yet
 

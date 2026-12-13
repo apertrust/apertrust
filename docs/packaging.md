@@ -177,7 +177,7 @@ Every desktop package holds `apertrust-cli` beside the app; Android's APK holds 
 - **Windows**: `apertrust-cli.exe` in the install folder, `%LOCALAPPDATA%\Programs\Apertrust`, or in the zip's folder; add the folder to the user's `Path` to run it anywhere.
 - **Linux**: `/usr/bin/apertrust-cli` from the `.deb` or the `.rpm`, on the `PATH`; the tarball's `bin/apertrust-cli`. The AppImage starts the app; its CLI is in `usr/bin` once extracted with `--appimage-extract`.
 
-Planned with MCP (Phase 6; decision 108): `apertrust-mcp`, the MCP server an agent's client launches, beside `apertrust-cli` in every package, in the same places. In Flatpak and Snap the assistants' channel is a socket file in a runtime folder the sandbox shares, decided with those packages ([session-protocol.md](session-protocol.md#the-local-channel)).
+Planned with MCP (Phase 6; decision 108): `apertrust-mcp`, the MCP server an agent's client launches, beside `apertrust-cli` in every package, in the same places. In Flatpak and the Snap the assistants' channel is a socket file in a runtime folder the sandbox shares, decided with the Flatpak and, for the Snap, with MCP itself (decision 144; [session-protocol.md](session-protocol.md#the-local-channel)).
 
 ## Android, experimental
 
@@ -391,7 +391,7 @@ What the later steps of decision 122 make of the APKs above (Android, experiment
 
 - **macOS**: a Developer ID Application certificate (the Apple Developer Program) for `macos.signingIdentity`, and notarisation through `notarytool`, which cargo-packager runs once the certificate and an App Store Connect API key are given as `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`; the ticket is then stapled to the disk image.
 - **Windows**: a code-signing certificate (an organisation's, or a cloud signing service's) for the installer and both executables, through `windows.certificateThumbprint` or `windows.signCommand`. An MSIX package for the Microsoft Store is planned beside the installer.
-- **Linux**: Flatpak, through Flathub, with its runtime giving the platform's libraries; the desktop file, the metadata and the icons here are already named after the app id it needs.
+- **Linux**: Flatpak, through Flathub, with its runtime giving the platform's libraries; the desktop file, the metadata and the icons here are already named after the app id it needs. Beside it, the Snap's publishing (decision 144): the one name `apertrust`, registered in the Snap Store, nightlies published to `edge` and releases to `stable` from CI with a store token, and the store listing at the first release; the store signs each snap, so it needs no certificate of Apertrust's.
 - **CI**: a release workflow for version tags, building every package on its own platform as the nightly builds do and publishing `SHA256SUMS` beside them the same way, for `tools/install.sh`, comes next.
 
 ## Known gaps
