@@ -40,8 +40,8 @@ use apertrust_library::clock::ClockError;
 use apertrust_library::ops::{
     EditState, Fix, FolderPreview, FreeSpace, ImportCause, ImportFate, ImportPhotos, ImportPreview,
     ImportProblem, ImportResult, ImportSettings, ImportedPhoto, LeftOut, OnSource, PhotoPreview,
-    Problem as ImportProblemKind, RawThumbnails, Row, SamplesFailure, Source, SourceFile,
-    SourceShot, SourceState, Thumbnail, Unreadable, Unwritable, Uses, Volume,
+    Problem as ImportProblemKind, RawThumbnails, Row, SamplesFailure, Source, SourceFailure,
+    SourceFile, SourceShot, SourceState, Thumbnail, Unreadable, Unwritable, Uses, Volume,
 };
 use apertrust_library::sidecar::{Newer, Problem, Reason, SidecarError};
 use apertrust_library::summary::{Facts, Summed};
@@ -1424,7 +1424,7 @@ fn every_event() -> Vec<Event> {
         }),
         Event::Library(LibraryEvent::SourceFailed {
             open: 9,
-            reason: "/Volumes/EOS_DIGITAL is not there".to_owned(),
+            failure: SourceFailure::Missing,
         }),
         Event::Library(LibraryEvent::SourceChecked {
             open: 9,

@@ -16,8 +16,10 @@
 
 //! How the app writes paths, sizes and dates in its words, one place for each rule
 //! (decision 119): a file's name, a folder's last part, a path under the person's home as
-//! `~/…`, a size on disk, a clock's date and time.
+//! `~/…`, a size on disk, a clock's date and time, and why the system refused a file or a
+//! folder.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use apertrust_engine::session::library::DateTime;
@@ -33,6 +35,20 @@ pub fn file_name(path: &Path) -> String {
 /// none, a root's (`D:\`, `/`): [`apertrust_base::fs::file_name`] as a `String`.
 pub fn last_part(path: &Path) -> String {
     apertrust_base::fs::file_name(path).into_owned()
+}
+
+/// Why the system refused a file or a folder, in the person's language: the kinds a
+/// person can act on (`io-kind-<id>`), any other as the system gave no reason.
+pub fn io_kind(words: &Translator, kind: ErrorKind) -> String {
+    let id = match kind {
+        ErrorKind::NotFound => "not-found",
+        ErrorKind::PermissionDenied => "permission-denied",
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => "storage-full",
+        ErrorKind::ReadOnlyFilesystem => "read-only",
+        ErrorKind::TimedOut => "timed-out",
+        _ => "other",
+    };
+    words.text(&format!("io-kind-{id}"))
 }
 
 /// A path as shown: under the person's home as `~/…`.
@@ -65,6 +81,28 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    #[test]
+    fn why_the_system_refused_is_worded_in_each_language_by_its_kind() {
+        use apertrust_ui::Locale;
+        let kinds = [
+            (ErrorKind::NotFound, "it isn’t there"),
+            (ErrorKind::PermissionDenied, "permission was refused"),
+            (ErrorKind::StorageFull, "the disk is full"),
+            (ErrorKind::QuotaExceeded, "the disk is full"),
+            (ErrorKind::ReadOnlyFilesystem, "the disk is read-only"),
+            (ErrorKind::TimedOut, "it took too long to answer"),
+            (ErrorKind::BrokenPipe, "the system gave no reason"),
+        ];
+        let en = Translator::new(Locale::EnGb);
+        for (kind, said) in kinds {
+            assert_eq!(io_kind(&en, kind), said, "{kind:?}");
+            for locale in [Locale::Uk, Locale::Pl] {
+                let words = io_kind(&Translator::new(locale), kind);
+                assert!(!words.starts_with("io-kind-") && words != said, "{kind:?}");
+            }
+        }
+    }
 
     #[test]
     fn a_file_name_is_empty_where_a_last_part_is_the_whole_path() {

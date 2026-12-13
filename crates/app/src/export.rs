@@ -91,7 +91,7 @@ use apertrust_ui::{Icon, Theme, Translator, theme, tr, translator};
 use eframe::egui::{self, RichText, Ui, vec2};
 
 use crate::actions::ActionId;
-use crate::format::{file_name, home_relative};
+use crate::format::{file_name, home_relative, io_kind};
 use crate::presets::{self, Item, Line, Listed, Menu, Settings};
 use crate::tool_panel::Change;
 use crate::tool_panel::header::{Head, Pressed};
@@ -1762,7 +1762,7 @@ fn problem_of(
             Blocked::Unreadable(_) => "export-problem-unreadable",
         };
         let kind = match why {
-            Blocked::Unreadable(kind) => kind.to_string(),
+            Blocked::Unreadable(kind) => io_kind(words, *kind),
             _ => String::new(),
         };
         Some(Problem {

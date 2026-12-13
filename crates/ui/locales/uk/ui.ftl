@@ -2411,6 +2411,11 @@ import-why-empty-card = На { $source } немає знімків.
 import-why-empty-folder = У { $source } немає знімків.
 import-why-removed = { $source } від’єднано.
 import-why-failed = Не вдається прочитати { $source }: { $reason }
+import-failure-relative = немає повного шляху
+import-failure-missing = його немає
+import-failure-not-a-folder = це не тека
+import-failure-gone = воно зникло під час читання
+import-failure-stopped = перелік зупинився без відповіді
 
 ## Панель і нижній рядок аркуша імпорту (docs/gui.md, The Import sheet, The footer):
 ## лічильники, кнопки вибору, що каже сітка, коли показувати нічого, два рядки підсумку і
@@ -2582,3 +2587,12 @@ android-elsewhere-message = Виберіть знімок чи теку на ц�
 start-files-needed = { app-name } відкриває знімки там, де вони є, і зберігає кожне редагування поруч зі знімком, тож йому потрібен доступ до всіх файлів. Доки його немає, нічого не відкривається.
 start-files-allow = Дозволити доступ до всіх файлів…
 action-files-needed = Спершу дозвольте доступ до всіх файлів у вікні запуску
+
+## Why the system refused a file or a folder, ending a sentence in Import and Export.
+
+io-kind-not-found = його немає
+io-kind-permission-denied = доступ відхилено
+io-kind-storage-full = диск заповнений
+io-kind-read-only = диск лише для читання
+io-kind-timed-out = відповіді не дочекалися вчасно
+io-kind-other = система не назвала причини

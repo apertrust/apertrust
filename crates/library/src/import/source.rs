@@ -215,6 +215,45 @@ pub enum Error {
     Stopped { path: PathBuf },
 }
 
+impl Error {
+    /// What it says, without the path, as a code a client words.
+    pub fn failure(&self) -> SourceFailure {
+        match self {
+            Error::Relative { .. } => SourceFailure::Relative,
+            Error::Missing { .. } => SourceFailure::Missing,
+            Error::NotAFolder { .. } => SourceFailure::NotAFolder,
+            Error::Unreadable { source, .. } => SourceFailure::Unreadable(source.kind()),
+            Error::Gone { .. } => SourceFailure::Gone,
+            Error::Stopped { .. } => SourceFailure::Stopped,
+        }
+    }
+}
+
+/// Why a source could not be listed, as a code a client words in its language, the
+/// source's path apart: [`LibraryEvent::SourceFailed`]'s kind.
+///
+/// [`LibraryEvent::SourceFailed`]: crate::ops::LibraryEvent::SourceFailed
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[serde(tag = "type", content = "data")]
+pub enum SourceFailure {
+    #[error("no absolute folder")]
+    Relative,
+    #[error("not there")]
+    Missing,
+    #[error("not a folder")]
+    NotAFolder,
+    /// The system would not say, for this reason.
+    #[error("cannot be read: {0}")]
+    #[serde(with = "apertrust_base::wire::error_kind")]
+    Unreadable(io::ErrorKind),
+    /// It went away while it was read: a card pulled out.
+    #[error("went away while it was read")]
+    Gone,
+    /// The reading thread ended without an answer.
+    #[error("the listing stopped without an answer")]
+    Stopped,
+}
+
 /// Lists the source `source`, a folder: where it is on a card, by `mount` its volume's
 /// mount point ([`mount_point`]), the card's `DCIM` whole; else the folder alone, or with
 /// every folder under it where `subfolders`. On a thread of its own, waited for while

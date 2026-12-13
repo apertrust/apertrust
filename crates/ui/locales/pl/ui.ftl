@@ -2415,6 +2415,11 @@ import-why-empty-card = Brak zdjęć na { $source }.
 import-why-empty-folder = Brak zdjęć w { $source }.
 import-why-removed = Wysunięto { $source }.
 import-why-failed = Nie można odczytać { $source }: { $reason }
+import-failure-relative = brak pełnej ścieżki
+import-failure-missing = nie ma go
+import-failure-not-a-folder = to nie folder
+import-failure-gone = zniknęło podczas odczytu
+import-failure-stopped = wyświetlanie listy zatrzymało się bez odpowiedzi
 
 ## Pasek i stopka arkusza importu (docs/gui.md, The Import sheet, The footer): liczniki,
 ## przyciski zaznaczania, co mówi siatka, gdy nie ma nic do pokazania, dwa wiersze
@@ -2586,3 +2591,12 @@ android-elsewhere-message = Wybierz zdjęcie lub folder na tym tablecie, jego ka
 start-files-needed = { app-name } otwiera zdjęcia tam, gdzie są, i zapisuje każdą edycję obok zdjęcia, więc potrzebuje dostępu do wszystkich plików. Dopóki go nie ma, nic się nie otworzy.
 start-files-allow = Zezwól na dostęp do wszystkich plików…
 action-files-needed = Najpierw zezwól na dostęp do wszystkich plików w oknie startowym
+
+## Why the system refused a file or a folder, ending a sentence in Import and Export.
+
+io-kind-not-found = nie ma go
+io-kind-permission-denied = odmówiono dostępu
+io-kind-storage-full = dysk jest pełny
+io-kind-read-only = dysk jest tylko do odczytu
+io-kind-timed-out = nie doczekano się odpowiedzi
+io-kind-other = system nie podał przyczyny

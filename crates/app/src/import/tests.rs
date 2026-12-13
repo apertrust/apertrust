@@ -30,6 +30,7 @@ use crate::testing::import::{
     LISTING, Told, anna_s_tool, answer, at, before, card, checked, file, forty, last_preview,
     listed, on_the_card, preview_into, ready_in, settings, subfolders, taken, today, volumes,
 };
+use apertrust_ui::Locale;
 
 /// A list of the commands sent, numbered from 1, and what sends to it.
 fn sender(sent: &mut Vec<Command>) -> impl FnMut(Command) -> u64 + '_ {
@@ -652,20 +653,40 @@ fn a_source_still_there_whose_listing_fails_says_why() {
         name: "EOS_DIGITAL".to_owned(),
         card: true,
     }));
-    let reason = "the card could not be read".to_owned();
     tell(
         &mut harness,
         LibraryEvent::SourceFailed {
             open: LISTING,
-            reason,
+            failure: library::SourceFailure::Unreadable(std::io::ErrorKind::PermissionDenied),
         },
     );
     assert!(!harness.state().sheet.listing().gone());
     let button = primary(&harness, "Import 0 photos");
     assert_eq!(
         button.accesskit_node().description().as_deref(),
-        Some("EOS_DIGITAL can’t be listed: the card could not be read")
+        Some("EOS_DIGITAL can’t be listed: permission was refused")
     );
+}
+
+#[test]
+fn each_way_a_listing_fails_is_worded_in_the_language() {
+    use library::SourceFailure::{Gone, Missing, NotAFolder, Relative, Stopped, Unreadable};
+    let en = Translator::new(Locale::EnGb);
+    let kinds = [
+        (Relative, "it has no full path"),
+        (Missing, "it isn’t there"),
+        (NotAFolder, "it isn’t a folder"),
+        (Unreadable(std::io::ErrorKind::NotFound), "it isn’t there"),
+        (Gone, "it went away while it was read"),
+        (Stopped, "the listing stopped without an answer"),
+    ];
+    for (failure, said) in kinds {
+        assert_eq!(failure_words(&en, failure), said, "{failure:?}");
+        for locale in [Locale::Uk, Locale::Pl] {
+            let words = failure_words(&Translator::new(locale), failure);
+            assert!(!words.starts_with("import-failure-") && words != said);
+        }
+    }
 }
 
 #[test]
@@ -987,12 +1008,11 @@ fn an_empty_card_a_folder_and_a_card_removed_say_so_and_cannot_import() {
     assert!(harness.query_all_by_label("No photos in Wedding.").count() >= 2);
     let mut harness = bench(Some(card()));
     tell(&mut harness, listed(LISTING, vec![file("A.CR3", 1)], false));
-    let reason = "/Volumes/EOS_DIGITAL is not there".to_owned();
     tell(
         &mut harness,
         LibraryEvent::SourceFailed {
             open: LISTING,
-            reason,
+            failure: library::SourceFailure::Missing,
         },
     );
     assert!(

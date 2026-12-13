@@ -51,7 +51,8 @@ use std::time::UNIX_EPOCH;
 
 use apertrust_engine::session::library::{
     DateTime, ImportPhotos, ImportPreview, ImportProblem, ImportSettings, OnSource, Problem, Row,
-    SourceFile, SourceShot, SourceState, Thumbnail, Trees, Unwritable, browser_order,
+    SourceFailure, SourceFile, SourceShot, SourceState, Thumbnail, Trees, Unwritable,
+    browser_order,
 };
 use apertrust_engine::session::{Command, LibraryCommand, LibraryEvent};
 use apertrust_export::variables::{MAX_DEPTH, PatternError};
@@ -63,7 +64,7 @@ use apertrust_ui::i18n::{Args, Translator};
 use apertrust_ui::{Icon, Locale, translator};
 use eframe::egui;
 
-use crate::format::{file_name, home_relative, naive, size};
+use crate::format::{file_name, home_relative, io_kind, naive, size};
 use crate::task::{self, Place, Shown};
 use crate::tool_panel::header::Head;
 use crate::tool_panel::utility;
@@ -148,8 +149,8 @@ pub struct Listing {
     taken: bool,
     /// The folder listed, as Source chose it.
     source: PathBuf,
-    /// Why the source could not be listed, in the library's plain words.
-    failed: Option<String>,
+    /// Why the source could not be listed.
+    failed: Option<SourceFailure>,
     /// The source folder was gone as its listing failed: removed, as a card pulled out.
     gone: bool,
     /// The check whose `SourceChecked` are kept: the listing's own, 1, then one more for
@@ -302,8 +303,8 @@ impl Listing {
             }
             // Whether the source is still there, asked once: a card pulled out is removed,
             // one left in failed for another reason.
-            LibraryEvent::SourceFailed { reason, .. } => {
-                self.failed = Some(reason.clone());
+            LibraryEvent::SourceFailed { failure, .. } => {
+                self.failed = Some(*failure);
                 self.gone = !self.source.exists();
             }
             LibraryEvent::SourceChecked {
@@ -531,9 +532,9 @@ impl Listing {
         self.number.is_some() && self.failed.is_none() && !(self.listed && self.checked)
     }
 
-    /// Why the source could not be listed, in the library's plain words.
-    pub fn failed(&self) -> Option<&str> {
-        self.failed.as_deref()
+    /// Why the source could not be listed.
+    pub fn failed(&self) -> Option<SourceFailure> {
+        self.failed
     }
 
     /// Whether the source folder was gone as its listing failed.
@@ -817,8 +818,8 @@ impl ImportSheet {
         };
         let mut args = Args::new();
         args.set("source", source.name.clone());
-        if let Some(reason) = self.listing.failed() {
-            args.set("reason", reason.to_owned());
+        if let Some(failure) = self.listing.failed() {
+            args.set("reason", failure_words(words, failure));
             let id = if self.listing.gone() {
                 "import-why-removed"
             } else {
@@ -941,6 +942,19 @@ pub struct Footer {
 /// destination and whether its folder is new, several or there already, its tooltip the
 /// destination whole and the disk, empty with nothing checked; the second the photos imported
 /// before that will be copied again, in `warning`, else that nothing on the source changes.
+/// Why a source could not be listed, in words that end the sentence naming it.
+fn failure_words(words: &Translator, failure: SourceFailure) -> String {
+    let id = match failure {
+        SourceFailure::Unreadable(kind) => return io_kind(words, kind),
+        SourceFailure::Relative => "import-failure-relative",
+        SourceFailure::Missing => "import-failure-missing",
+        SourceFailure::NotAFolder => "import-failure-not-a-folder",
+        SourceFailure::Gone => "import-failure-gone",
+        SourceFailure::Stopped => "import-failure-stopped",
+    };
+    words.text(id)
+}
+
 /// The primary button's reason, where it cannot press, takes the second line's place.
 pub fn footer(
     words: &Translator,
@@ -1083,7 +1097,7 @@ pub fn problem_words(problem: &ImportProblem, words: &Translator, home: Option<&
                 Unwritable::NotAFolder => "import-problem-not-a-folder",
                 Unwritable::ReadOnly => "import-problem-read-only",
                 Unwritable::Unreadable(kind) => {
-                    args.set("why", kind.to_string());
+                    args.set("why", io_kind(words, *kind));
                     "import-problem-unreadable"
                 }
             }
