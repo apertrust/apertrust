@@ -147,6 +147,63 @@ fn a_control_in_two_rows_is_one_per_mode_never_two_at_once() {
     );
 }
 
+/// A control an instance's tabs share has a row on each of them, one shown at a time
+/// (decision 140): on two tabs, or after the tabs while each of two is chosen.
+#[test]
+fn a_control_has_a_row_on_each_tab_that_shares_it() {
+    const DETAIL: Row = Row::Slider(Slider::new("detail"));
+    let on_both = page(&[]);
+    let on_both = ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs: Box::leak(Box::new([
+                Tab {
+                    id: Some("main"),
+                    rows: Box::leak(Box::new([
+                        MODE,
+                        DETAIL,
+                        PER_MODE[0].clone(),
+                        PER_MODE[1].clone(),
+                    ])),
+                },
+                Tab {
+                    id: Some("fine"),
+                    rows: &[FINE_TUNING, DETAIL],
+                },
+            ])),
+            ..on_both.tool
+        },
+        ..on_both
+    };
+    assert_eq!(on_both.check(), Ok(()));
+    const AFTER: &[Row] = &[
+        Row::Toggle {
+            control: "mask",
+            end: &[],
+        },
+        Row::WhenTab {
+            tab: "main",
+            rows: &[DETAIL],
+        },
+        Row::WhenTab {
+            tab: "fine",
+            rows: &[DETAIL],
+        },
+    ];
+    let after = page(Box::leak(Box::new([
+        MODE,
+        PER_MODE[0].clone(),
+        PER_MODE[1].clone(),
+    ])));
+    let after = ProcessingDefinition {
+        tool: ToolDefinition {
+            after: AFTER,
+            ..after.tool
+        },
+        ..after
+    };
+    assert_eq!(after.check(), Ok(()));
+}
+
 #[test]
 fn rows_follow_only_a_choice_or_a_toggle_for_values_it_holds() {
     let follow = |control, is| {

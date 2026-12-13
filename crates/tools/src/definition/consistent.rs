@@ -1070,7 +1070,9 @@ type Condition = (&'static str, &'static [&'static str]);
 
 impl Placed<'_> {
     /// Whether the two rows are never shown at once: one follows a control for values
-    /// the other follows it for none of.
+    /// the other follows it for none of, or they are on two tabs, or shown only while two
+    /// tabs are chosen, as a control an instance's tabs share has a row on each (decision
+    /// 140).
     fn apart(&self, other: &Placed) -> bool {
         let apart = |ours: &[Condition], theirs: &[Condition]| {
             ours.iter().any(|(control, is)| {
@@ -1079,7 +1081,13 @@ impl Placed<'_> {
                     .any(|(other, its)| control == other && is.iter().all(|v| !its.contains(v)))
             })
         };
-        apart(&self.at.modes, &other.at.modes) || apart(&self.at.settings, &other.at.settings)
+        let (ours, theirs) = (&self.at, &other.at);
+        let tabs = matches!((ours.tab, theirs.tab), (Some(a), Some(b)) if a != b);
+        let when_tabs = matches!((ours.when_tab, theirs.when_tab), (Some(a), Some(b)) if a != b);
+        apart(&ours.modes, &theirs.modes)
+            || apart(&ours.settings, &theirs.settings)
+            || tabs
+            || when_tabs
     }
 }
 
