@@ -636,6 +636,12 @@ fn setting_row(
                     let value = shown_as(value, setting.decimals, min, max);
                     set(ControlValue::Number(value), done);
                 }
+                // A setting keeps no gesture to cancel: the popup's cancel writes back the
+                // value it opened with.
+                Some(SliderAction::Cancel { value }) => {
+                    let value = shown_as(value, setting.decimals, min, max);
+                    set(ControlValue::Number(value), true);
+                }
                 Some(SliderAction::Reset) => set(ControlValue::Number(default), true),
                 _ => {}
             }

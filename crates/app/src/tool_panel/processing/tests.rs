@@ -91,12 +91,10 @@ fn drag_to(harness: &mut Harness<'static, Panel>, name: &str, at: f32) -> Contro
     }
 }
 
-/// Types `text` into the slider `name`'s value field as the keyboard does: Enter on its
-/// focused track opens the field, its number selected, then Enter sets it.
+/// Types `text` into the slider `name`'s value field as the keyboard does: typed on its
+/// focused track it opens the field holding it, then Enter sets it.
 fn type_into(harness: &mut Harness<'_, Panel>, name: &str, text: &str) {
     harness.get_by_role_and_label(Role::Slider, name).focus();
-    harness.run();
-    harness.key_press(Key::Enter);
     harness.run();
     harness.event(egui::Event::Text(text.to_owned()));
     harness.run();

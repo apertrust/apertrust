@@ -1,0 +1,349 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! The slider popup (decisions 40 and 42; `docs/gui.md`, The slider popup): a right-click on
+//! the row, or Shift+F10 on its track, opens a square over the row; the value follows the
+//! pointer live, a release keeps it, a press outside or Escape puts back what it opened
+//! with, and a popup that never moved says nothing.
+
+use apertrust_ui::components::{SliderAction, SliderRow};
+use apertrust_ui::testing::harness;
+use apertrust_ui::{Builtin, Locale, Theme};
+use egui::accesskit::Role;
+use egui::{Event, Modifiers, PointerButton, Pos2, pos2, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+/// A slider, and every action it reported.
+struct Exposure {
+    value: f64,
+    actions: Vec<SliderAction>,
+}
+
+fn exposure() -> Harness<'static, Exposure> {
+    let mut harness = harness()
+        .with_size(vec2(400.0, 300.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui_state(
+            |ui, state: &mut Exposure| {
+                ui.add_space(100.0);
+                ui.set_max_width(160.0);
+                let action = SliderRow::new("Exposure", state.value, -4.0..=4.0)
+                    .step(0.01)
+                    .decimals(2)
+                    .show(ui);
+                if let Some(action) = action {
+                    match action {
+                        SliderAction::Set { value, .. } | SliderAction::Cancel { value } => {
+                            state.value = value;
+                        }
+                        SliderAction::Reset => state.value = 0.0,
+                        SliderAction::ToggleKeep | SliderAction::Quad | SliderAction::Picker(_) => {
+                        }
+                    }
+                    state.actions.push(action);
+                }
+            },
+            Exposure {
+                value: 1.0,
+                actions: Vec::new(),
+            },
+        );
+    harness.run();
+    harness
+}
+
+fn track(harness: &Harness<'_, Exposure>) -> egui::Rect {
+    harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .rect()
+}
+
+fn button(harness: &mut Harness<'_, Exposure>, at: Pos2, button: PointerButton, pressed: bool) {
+    harness.hover_at(at);
+    harness.run();
+    harness.event(Event::PointerButton {
+        pos: at,
+        button,
+        pressed,
+        modifiers: Modifiers::NONE,
+    });
+    harness.run();
+}
+
+/// Opens the popup with a right-click on the track and leaves the pointer there.
+fn open(harness: &mut Harness<'_, Exposure>) -> Pos2 {
+    let at = track(harness).center();
+    harness.hover_at(at);
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: at,
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    harness.run();
+    at
+}
+
+fn is_open(harness: &Harness<'_, Exposure>) -> bool {
+    harness
+        .query_by_role_and_label(Role::Group, "Exposure")
+        .is_some()
+}
+
+#[test]
+fn a_right_click_on_the_row_opens_the_popup_and_sets_nothing() {
+    let mut harness = exposure();
+    open(&mut harness);
+    assert!(is_open(&harness));
+    assert!(harness.state().actions.is_empty());
+}
+
+#[test]
+fn the_value_follows_the_pointer_live_and_a_release_keeps_it() {
+    let mut harness = exposure();
+    let at = open(&mut harness);
+    let to = at + vec2(60.0, 0.0);
+    button(&mut harness, to, PointerButton::Primary, true);
+    assert!(
+        matches!(
+            harness.state().actions.last(),
+            Some(SliderAction::Set { done: false, .. })
+        ),
+        "{:?}",
+        harness.state().actions
+    );
+    let held = harness.state().value;
+    assert!(held > 1.0, "{held}");
+    button(&mut harness, to, PointerButton::Primary, false);
+    assert!(!is_open(&harness));
+    assert!(
+        matches!(
+            harness.state().actions.last(),
+            Some(SliderAction::Set { done: true, .. })
+        ),
+        "{:?}",
+        harness.state().actions
+    );
+    assert!((harness.state().value - held).abs() < 0.5);
+}
+
+#[test]
+fn escape_after_a_move_puts_back_the_value_it_opened_with() {
+    let mut harness = exposure();
+    let at = open(&mut harness);
+    button(
+        &mut harness,
+        at + vec2(60.0, 0.0),
+        PointerButton::Primary,
+        true,
+    );
+    assert!(harness.state().value > 1.0);
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(!is_open(&harness));
+    assert_eq!(
+        harness.state().actions.last(),
+        Some(&SliderAction::Cancel { value: 1.0 })
+    );
+    assert_eq!(harness.state().value, 1.0);
+}
+
+#[test]
+fn a_popup_that_never_moved_says_nothing() {
+    let mut harness = exposure();
+    open(&mut harness);
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(!is_open(&harness));
+    assert!(harness.state().actions.is_empty());
+    assert_eq!(harness.state().value, 1.0);
+}
+
+#[test]
+fn a_press_outside_cancels() {
+    let mut harness = exposure();
+    let at = open(&mut harness);
+    // The pointer crossing the fan's lines moves the value, no button held.
+    harness.hover_at(at + vec2(60.0, 0.0));
+    harness.run();
+    assert!(harness.state().value > 1.0, "{}", harness.state().value);
+    // Well beyond the square, which is as wide as the row.
+    button(
+        &mut harness,
+        pos2(380.0, 20.0),
+        PointerButton::Primary,
+        true,
+    );
+    assert!(!is_open(&harness));
+    assert_eq!(
+        harness.state().actions.last(),
+        Some(&SliderAction::Cancel { value: 1.0 })
+    );
+}
+
+#[test]
+fn shift_f10_on_the_focused_track_opens_it_and_enter_keeps_the_value_unmoved_as_nothing() {
+    let mut harness = exposure();
+    harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
+    harness.run();
+    assert!(is_open(&harness));
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    assert!(!is_open(&harness));
+    assert!(harness.state().actions.is_empty());
+}
+
+#[test]
+fn the_focus_goes_back_to_the_track_after_a_key_but_stays_where_a_press_outside_leaves_it() {
+    for escape in [true, false] {
+        let mut harness = harness()
+            .with_size(vec2(400.0, 300.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui(|ui| {
+                ui.set_max_width(160.0);
+                SliderRow::new("Exposure", 1.0, -4.0..=4.0).show(ui);
+                ui.add_space(100.0);
+                ui.text_edit_singleline(&mut String::new()).widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Elsewhere")
+                });
+            });
+        harness.run();
+        harness
+            .get_by_role_and_label(Role::Slider, "Exposure")
+            .focus();
+        harness.run();
+        harness.key_press_modifiers(Modifiers::SHIFT, egui::Key::F10);
+        harness.run();
+        // Something else takes the focus while the popup is open, as a press on it does.
+        harness.get_by_label("Elsewhere").focus();
+        harness.run();
+        if escape {
+            harness.key_press(egui::Key::Escape);
+        } else {
+            harness.event(Event::PointerButton {
+                pos: pos2(380.0, 20.0),
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        harness.run();
+        let on_track = harness
+            .get_all_by_role_and_label(Role::Slider, "Exposure")
+            .any(|slider| slider.accesskit_node().is_focused());
+        assert_eq!(on_track, escape, "escape: {escape}");
+    }
+}
+
+#[test]
+fn a_disabled_row_opens_nothing() {
+    let mut harness = harness()
+        .with_size(vec2(400.0, 300.0))
+        .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+        .build_ui(|ui| {
+            SliderRow::new("Exposure", 1.0, -4.0..=4.0)
+                .enabled(false)
+                .show(ui);
+        });
+    harness.run();
+    let at = harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .rect()
+        .center();
+    harness.event(Event::PointerMoved(at));
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: at,
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        harness.run();
+    }
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Group, "Exposure")
+            .is_none()
+    );
+}
+
+/// The popup open over `value` of Exposure, the pointer on its track, `row_y` points down
+/// the window, in the theme `which` and the language `locale`.
+fn photograph(which: Builtin, locale: Locale, row_y: f32, name: &str) {
+    let mut harness = harness()
+        .with_size(vec2(320.0, 300.0))
+        .with_context_setup(move |ctx| {
+            apertrust_ui::install(ctx, Theme::builtin(which));
+            apertrust_ui::set_locale(ctx, locale);
+        })
+        .build_ui(move |ui| {
+            ui.add_space(row_y);
+            ui.set_max_width(240.0);
+            SliderRow::new("Exposure", 1.0, -4.0..=4.0)
+                .step(0.01)
+                .decimals(2)
+                .unit("unit-ev-value")
+                .show(ui);
+        });
+    harness.run();
+    let at = harness
+        .get_by_role_and_label(Role::Slider, "Exposure")
+        .rect()
+        .center();
+    harness.hover_at(at);
+    harness.run();
+    for pressed in [true, false] {
+        harness.event(Event::PointerButton {
+            pos: at,
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    harness.run();
+    harness.hover_at(at + vec2(30.0, 40.0));
+    harness.run();
+    harness.snapshot(name);
+}
+
+#[test]
+fn the_popup_in_the_dark_theme() {
+    photograph(Builtin::Dark, Locale::EnGb, 60.0, "slider-popup-dark");
+}
+
+#[test]
+fn the_popup_in_the_light_theme() {
+    photograph(Builtin::Light, Locale::EnGb, 60.0, "slider-popup-light");
+}
+
+#[test]
+fn the_popup_in_the_pseudo_locale() {
+    photograph(Builtin::Dark, Locale::Pseudo, 60.0, "slider-popup-pseudo");
+}
+
+/// A row near the window's bottom: the popup moves up to stay whole.
+#[test]
+fn a_row_near_the_bottom_opens_the_popup_moved_up() {
+    photograph(Builtin::Dark, Locale::EnGb, 250.0, "slider-popup-bottom");
+}

@@ -37,6 +37,7 @@
 
 mod drawn;
 mod filter;
+pub mod slider;
 
 use std::sync::Arc;
 
@@ -249,6 +250,12 @@ pub enum Kind {
     /// that can be chosen and match. On the Mac it is AppKit's pop-up menu, the chosen
     /// option over the control, with AppKit's type-select in place of the filter.
     Dropdown,
+    /// darktable's fine control for a slider (decision 42): a square over the slider's row
+    /// with the fan, the value following the pointer, drawn on every platform since it holds
+    /// a control. Its answers are [`Answer::Live`] as the value moves, then [`Answer::Set`]
+    /// as it closes keeping it or [`Answer::Cancelled`] as it closes putting back the value
+    /// it opened with; one that never moved closes with [`Answer::Dismissed`].
+    Slider,
 }
 
 /// A popup to show: its entries, where it hangs from and its name for screen readers.
@@ -278,6 +285,9 @@ pub struct Request {
     /// darktable's does, and answers any other text ([`Answer::Typed`]).
     /// Always drawn: AppKit's list has no field to type in.
     pub typed: bool,
+    /// What a [`Kind::Slider`] popup draws, plain data: the row's rectangles, the value,
+    /// the span and the track's look. None for every other kind.
+    pub slider: Option<Box<slider::Spec>>,
 }
 
 impl Request {
@@ -292,6 +302,7 @@ impl Request {
             expanded: None,
             opener: None,
             typed: false,
+            slider: None,
         }
     }
 
@@ -307,6 +318,22 @@ impl Request {
             expanded: None,
             opener: None,
             typed: false,
+            slider: None,
+        }
+    }
+
+    /// The slider popup of the row at `anchor`, drawn from `spec`.
+    pub fn slider(anchor: Rect, name: impl Into<String>, spec: slider::Spec) -> Self {
+        Request {
+            kind: Kind::Slider,
+            anchor,
+            inside: anchor,
+            name: name.into(),
+            entries: Vec::new(),
+            expanded: None,
+            opener: None,
+            typed: false,
+            slider: Some(Box::new(spec)),
         }
     }
 
@@ -382,7 +409,7 @@ impl Request {
 }
 
 /// How a popup closed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Answer {
     /// An item was chosen, by its id.
     Chosen(String),
@@ -391,6 +418,13 @@ pub enum Answer {
     /// A dropdown that takes typed text ([`Request::typed`]) closed on Enter with this
     /// text, the words of no enabled option it lists, for the control to read.
     Typed(String),
+    /// A slider popup's value moved, still open: the last this frame. It is the one answer
+    /// that comes before the popup closes.
+    Live(f64),
+    /// A slider popup closed keeping this value.
+    Set(f64),
+    /// A slider popup closed putting back the value it opened with, after it had moved.
+    Cancelled,
 }
 
 /// A popup service that shows some requests itself (decision 40): on the Mac the app's,
@@ -450,8 +484,9 @@ pub fn open(ctx: &Context, id: Id, request: Request) {
     }
     let pointer = ctx.input(|i| i.pointer.hover_pos());
     let pass = ctx.cumulative_pass_nr();
+    let state = (request.slider.as_deref()).map(|spec| slider::State::new(spec.clone(), ctx));
     drawn::with(ctx, |popups| {
-        popups.open(id, request, restore, pointer, pass)
+        popups.open(id, request, restore, pointer, pass, state)
     });
     ctx.request_repaint();
 }

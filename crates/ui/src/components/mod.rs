@@ -164,6 +164,7 @@ pub use sheet::{
     SelectButton, Sheet, SheetCell, SheetOutput, Summary, grid_whole,
 };
 pub use show_as::{SecondView, ShowAs, ShownAs, TwoViewsOpenIn};
+pub(crate) use slider::{Line, paint_line, written};
 pub use slider::{Mark, Quad, SliderAction, SliderCurve, SliderRow, Track, takes_digits};
 pub use swatches::{Swatch, SwatchFill, Swatches};
 pub use switch::Switch;

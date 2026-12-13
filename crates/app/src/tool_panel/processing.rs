@@ -1144,6 +1144,9 @@ pub(super) fn slider_row(
             value: ControlValue::Number(shown_as(value, slider.decimals, min, max)),
             done,
         }),
+        // The popup's cancel puts the value back in the session's edit, which comes with
+        // the change that sends it.
+        Some(SliderAction::Cancel { .. }) => {}
         Some(SliderAction::Reset) => changes.push(Change::Reset { tool, control }),
         Some(SliderAction::ToggleKeep) => changes.push(Change::Keep {
             tool,

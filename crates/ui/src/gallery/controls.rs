@@ -259,7 +259,10 @@ pub(super) fn slider_markers(ui: &mut Ui, demo: &mut ControlsDemo) {
                 .decimals(2)
                 .unit(EV)
                 .show(ui);
-            if let Some(SliderAction::Set { value: set, .. }) = action {
+            if let Some(
+                SliderAction::Set { value: set, .. } | SliderAction::Cancel { value: set },
+            ) = action
+            {
                 *value = set;
             }
         }
@@ -343,7 +346,7 @@ pub(super) fn slider_curves(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
             .decimals(0)
             .curve(SliderCurve::Log10)
             .show(ui);
-        if let Some(SliderAction::Set { value, .. }) = action {
+        if let Some(SliderAction::Set { value, .. } | SliderAction::Cancel { value }) = action {
             *focal = value;
         }
         let action = SliderRow::new("Aspect adjust", *aspect, 0.5..=2.0)
@@ -353,7 +356,7 @@ pub(super) fn slider_curves(ui: &mut Ui, t: &Theme, demo: &mut ControlsDemo) {
                 get: log2_get,
             })
             .show(ui);
-        if let Some(SliderAction::Set { value, .. }) = action {
+        if let Some(SliderAction::Set { value, .. } | SliderAction::Cancel { value }) = action {
             *aspect = value;
         }
     });
@@ -440,6 +443,8 @@ struct DemoSlider {
     value: f64,
     default: f64,
     mark: Mark,
+    /// The value and mark before a popup's live changes, which a cancel puts back.
+    before: Option<(f64, Mark)>,
 }
 
 impl DemoSlider {
@@ -448,14 +453,25 @@ impl DemoSlider {
             value,
             default,
             mark,
+            before: None,
         }
     }
 
     fn apply(&mut self, action: SliderAction) {
         match action {
-            SliderAction::Set { value, .. } => {
+            SliderAction::Set { value, done } => {
+                if !done {
+                    self.before.get_or_insert((self.value, self.mark));
+                } else {
+                    self.before = None;
+                }
                 self.value = value;
                 self.mark = Mark::Kept;
+            }
+            SliderAction::Cancel { value } => {
+                let (_, mark) = self.before.take().unwrap_or((value, self.mark));
+                self.value = value;
+                self.mark = mark;
             }
             SliderAction::Reset => {
                 self.value = self.default;

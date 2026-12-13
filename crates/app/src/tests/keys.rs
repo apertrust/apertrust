@@ -684,12 +684,12 @@ fn holding_h_still_peeks_but_not_while_typing_nor_in_a_dialog() {
     harness.key_up(Key::H);
     harness.run();
 
-    // An H typed in a value field is typing: Enter on the slider opens its field.
+    // An H typed in a value field is typing: a digit typed on the slider opens its field.
     harness
         .get_by_role_and_label(Role::Slider, "Brightness")
         .focus();
     harness.run();
-    harness.key_press(Key::Enter);
+    harness.event(egui::Event::Text("1".to_owned()));
     harness.run();
     assert!(harness.query_by_label("Brightness: exact value").is_some());
     harness.hover_at(header.center());

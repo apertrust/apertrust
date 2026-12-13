@@ -333,8 +333,8 @@ marker-keep = Zablokuj: { $control }
 field-value = { $control }: dokładna wartość
 field-value-in = { $control }, w { $unit }
 slider-before-match = Przed Dopasowaniem: { $value }
-slider-value-tip = Kliknij lub naciśnij Enter na suwaku, aby wpisać wartość.
-slider-value-tip-mac = Kliknij lub naciśnij Return na suwaku, aby wpisać wartość.
+slider-value-tip = Kliknij wartość, aby ją wpisać. Kliknij prawym przyciskiem lub naciśnij Enter na suwaku, aby dostroić.
+slider-value-tip-mac = Kliknij wartość, aby ją wpisać. Kliknij prawym przyciskiem lub naciśnij Return na suwaku, aby dostroić.
 
 ## Motywy
 

@@ -591,7 +591,7 @@ pub(super) fn shell(ui: &mut Ui, t: &Theme, demo: &mut Demo) {
         Some(Answer::Chosen(id)) => demo.last = format!("Menu: {id}"),
         Some(Answer::Dismissed) => demo.last = "Menu: dismissed".to_owned(),
         Some(Answer::Typed(text)) => demo.last = format!("Menu: typed {text}"),
-        None => {}
+        Some(Answer::Live(_) | Answer::Set(_) | Answer::Cancelled) | None => {}
     }
     ui.add_space(t.spacing.s);
     let image = crate::tr(&ctx, "layer-image");

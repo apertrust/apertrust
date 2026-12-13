@@ -436,8 +436,8 @@ field-value-in = { $control }, in { $unit }
 slider-before-match = Before Match: { $value }
 # The tooltip of a slider's value, shown with its unit, which a click makes a field; on
 # the Mac the key is Return, as its keyboard names it.
-slider-value-tip = Click, or press Enter on the slider, to type a value.
-slider-value-tip-mac = Click, or press Return on the slider, to type a value.
+slider-value-tip = Click the value to type one. Right-click, or press Enter on the slider, to fine-tune.
+slider-value-tip-mac = Click the value to type one. Right-click, or press Return on the slider, to fine-tune.
 
 ## Themes
 
