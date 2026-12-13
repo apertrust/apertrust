@@ -285,7 +285,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
              slider slider slider group slider+picker slider+picker",
         ),
         (
-            "colorequal",
+            "colour_equalizer",
             "custom custom custom slider group slider+picker when_tab slider toggle when slider \
              slider slider slider",
         ),
@@ -399,7 +399,7 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
                     "fit_white_point",
                 ]
             ),
-            ("colorequal", vec!["white_level"]),
+            ("colour_equalizer", vec!["white_point"]),
         ]
     );
     // Every slider's end item picks, which `ProcessingDefinition::check` holds them to;
@@ -546,7 +546,7 @@ fn the_built_in_tools_carry_darktable_s_copy_and_style_flags() {
         "agx",
         "colour_calibration",
         "colour_balance",
-        "colorequal",
+        "colour_equalizer",
         "tone_equalizer",
         "hazeremoval",
         "primaries",
@@ -614,7 +614,7 @@ const SWITCHED: [&str; 12] = [
     "ashift",
     "tone_equalizer",
     "colour_balance",
-    "colorequal",
+    "colour_equalizer",
     "tone_curve",
     "hazeremoval",
     "primaries",

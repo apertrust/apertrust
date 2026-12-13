@@ -161,7 +161,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "colorequal",
+        "colour_equalizer",
         "colorequal.c",
         [
             "corrective and creative",

@@ -19,23 +19,27 @@
 //! default layout, each curve's nodes on its graph, its controls in `gui_init`'s order
 //! under its labels.
 //!
-//! - **Hue, Saturation and Brightness:** each tab darktable's graph of its curve's eight
-//!   nodes, red to magenta (`Widget::HueCurve`); Node placement under it on every tab.
-//! - **Options,** collapsible, under every tab: White level, Hue curve on the Hue tab
-//!   alone, Use guided filter, and the guided filter's Hue analysis radius, Saturation
-//!   threshold, Contrast and Effect radius, shown only while it is in use.
+//! - **Hue, Saturation and Lightness** (darktable's Brightness): each tab darktable's
+//!   graph of its curve's eight nodes, red to magenta, the seventh Purple (darktable's
+//!   lavender) (`Widget::HueCurve`); Range shift (darktable's node placement) under it
+//!   on every tab.
+//! - **Options,** collapsible, under every tab: White point (darktable's white level),
+//!   Curve smoothing (its hue curve) on the Hue tab alone, Follow colour areas (use
+//!   guided filter), and the guided filter's Hue radius (hue analysis radius),
+//!   Saturation threshold, Threshold sharpness (contrast) and Effect radius, shown only
+//!   while it is in use.
 //!
 //! Each control is one `colorequal` parameter, shown as darktable's slider shows it: the
-//! saturation and brightness nodes as 100 times the gain less 100, so 1 is 0 %; the
+//! saturation and lightness nodes as 100 times the gain less 100, so 1 is 0 %; the
 //! saturation threshold as a percentage; the rest as they are. It is switched (decision
 //! 32), as darktable leaves color equalizer off on a new photo and no value of its is
 //! an identity: off, it renders nothing; any write of a control turns it on, with
 //! darktable's defaults for the others, until its reset turns it off.
 //!
 //! The graph is the nodes' only row (decision 31): its curve the operation's, from
-//! `apertrust-color`, its colours darktable's. White level's picker is in the definition,
+//! `apertrust-color`, its colours darktable's. White point's picker is in the definition,
 //! as darktable's page has it; the renderer draws its quad once what it runs is built.
-//! Left out until the renderer can draw them: Node placement's picker, which only marks a
+//! Left out until the renderer can draw them: Range shift's picker, which only marks a
 //! hue on the graph, and the show-mask quads of Saturation threshold and Effect radius,
 //! the display's (`docs/tools/README.md`, rule 12).
 
@@ -61,7 +65,10 @@ pub struct ColourEqualizer;
 const COLOR_EQUAL: &str = "colorequal";
 
 /// The guided filter's toggle, whose rows show only while it is on.
-pub const USE_FILTER: &str = "use_filter";
+pub const FOLLOW_COLOUR_AREAS: &str = "follow_colour_areas";
+
+/// The operation's parameter it writes, darktable's.
+const USE_FILTER: &str = "use_filter";
 
 /// A number control's parameter, and what the control shows of it: darktable's
 /// `parameter × factor + offset`.
@@ -87,98 +94,98 @@ impl Parameter {
 }
 
 /// A parameter shown as it is.
-const fn plain(control: &'static str) -> Parameter {
+const fn plain(control: &'static str, param: &'static str) -> Parameter {
     Parameter {
         control,
-        param: control,
+        param,
         factor: 1.0,
         offset: 0.0,
     }
 }
 
-/// A saturation or brightness node's gain, shown as a percentage less 100: darktable's
+/// A saturation or lightness node's gain, shown as a percentage less 100: darktable's
 /// default 1 is 0 %.
-const fn gain(control: &'static str) -> Parameter {
+const fn gain(control: &'static str, param: &'static str) -> Parameter {
     Parameter {
         control,
-        param: control,
+        param,
         factor: 100.0,
         offset: -100.0,
     }
 }
 
 /// Every number control's parameter, in the page's order: the nodes tab by tab, then
-/// Node placement and the options, White level and Hue curve first. The controls are darktable's parameter
-/// names.
+/// Range shift and the options, White point and Curve smoothing first. Each control is
+/// named by its label (decision 136), its `param` darktable's.
 pub static PARAMETERS: [Parameter; 31] = [
-    plain("hue_red"),
-    plain("hue_orange"),
-    plain("hue_yellow"),
-    plain("hue_green"),
-    plain("hue_cyan"),
-    plain("hue_blue"),
-    plain("hue_lavender"),
-    plain("hue_magenta"),
-    gain("sat_red"),
-    gain("sat_orange"),
-    gain("sat_yellow"),
-    gain("sat_green"),
-    gain("sat_cyan"),
-    gain("sat_blue"),
-    gain("sat_lavender"),
-    gain("sat_magenta"),
-    gain("bright_red"),
-    gain("bright_orange"),
-    gain("bright_yellow"),
-    gain("bright_green"),
-    gain("bright_cyan"),
-    gain("bright_blue"),
-    gain("bright_lavender"),
-    gain("bright_magenta"),
-    plain("hue_shift"),
-    plain("white_level"),
-    plain("smoothing_hue"),
-    plain("chroma_size"),
+    plain("red_hue", "hue_red"),
+    plain("orange_hue", "hue_orange"),
+    plain("yellow_hue", "hue_yellow"),
+    plain("green_hue", "hue_green"),
+    plain("cyan_hue", "hue_cyan"),
+    plain("blue_hue", "hue_blue"),
+    plain("purple_hue", "hue_lavender"),
+    plain("magenta_hue", "hue_magenta"),
+    gain("red_saturation", "sat_red"),
+    gain("orange_saturation", "sat_orange"),
+    gain("yellow_saturation", "sat_yellow"),
+    gain("green_saturation", "sat_green"),
+    gain("cyan_saturation", "sat_cyan"),
+    gain("blue_saturation", "sat_blue"),
+    gain("purple_saturation", "sat_lavender"),
+    gain("magenta_saturation", "sat_magenta"),
+    gain("red_lightness", "bright_red"),
+    gain("orange_lightness", "bright_orange"),
+    gain("yellow_lightness", "bright_yellow"),
+    gain("green_lightness", "bright_green"),
+    gain("cyan_lightness", "bright_cyan"),
+    gain("blue_lightness", "bright_blue"),
+    gain("purple_lightness", "bright_lavender"),
+    gain("magenta_lightness", "bright_magenta"),
+    plain("range_shift", "hue_shift"),
+    plain("white_point", "white_level"),
+    plain("curve_smoothing", "smoothing_hue"),
+    plain("hue_radius", "chroma_size"),
     Parameter {
-        control: "threshold",
+        control: "saturation_threshold",
         param: "threshold",
         factor: 100.0,
         offset: 0.0,
     },
-    plain("contrast"),
-    plain("param_size"),
+    plain("threshold_sharpness", "contrast"),
+    plain("effect_radius", "param_size"),
 ];
 
 /// Each curve's nodes, red to magenta, as its graph shows them.
 const HUES: [&str; NODES] = [
-    "hue_red",
-    "hue_orange",
-    "hue_yellow",
-    "hue_green",
-    "hue_cyan",
-    "hue_blue",
-    "hue_lavender",
-    "hue_magenta",
+    "red_hue",
+    "orange_hue",
+    "yellow_hue",
+    "green_hue",
+    "cyan_hue",
+    "blue_hue",
+    "purple_hue",
+    "magenta_hue",
 ];
 const SATURATIONS: [&str; NODES] = [
-    "sat_red",
-    "sat_orange",
-    "sat_yellow",
-    "sat_green",
-    "sat_cyan",
-    "sat_blue",
-    "sat_lavender",
-    "sat_magenta",
+    "red_saturation",
+    "orange_saturation",
+    "yellow_saturation",
+    "green_saturation",
+    "cyan_saturation",
+    "blue_saturation",
+    "purple_saturation",
+    "magenta_saturation",
 ];
-const BRIGHTNESSES: [&str; NODES] = [
-    "bright_red",
-    "bright_orange",
-    "bright_yellow",
-    "bright_green",
-    "bright_cyan",
-    "bright_blue",
-    "bright_lavender",
-    "bright_magenta",
+const LIGHTNESSES: [&str; NODES] = [
+    "red_lightness",
+    "orange_lightness",
+    "yellow_lightness",
+    "green_lightness",
+    "cyan_lightness",
+    "blue_lightness",
+    "purple_lightness",
+    "magenta_lightness",
 ];
 
 /// One of the three curves, darktable's channels.
@@ -186,16 +193,16 @@ const BRIGHTNESSES: [&str; NODES] = [
 enum Channel {
     Hue,
     Saturation,
-    Brightness,
+    Lightness,
 }
 
 impl Channel {
     /// The curve whose first node is `control`.
     fn of(control: &str) -> Option<Self> {
         match control {
-            "hue_red" => Some(Channel::Hue),
-            "sat_red" => Some(Channel::Saturation),
-            "bright_red" => Some(Channel::Brightness),
+            "red_hue" => Some(Channel::Hue),
+            "red_saturation" => Some(Channel::Saturation),
+            "red_lightness" => Some(Channel::Lightness),
             _ => None,
         }
     }
@@ -204,7 +211,7 @@ impl Channel {
         match self {
             Channel::Hue => &HUES,
             Channel::Saturation => &SATURATIONS,
-            Channel::Brightness => &BRIGHTNESSES,
+            Channel::Lightness => &LIGHTNESSES,
         }
     }
 }
@@ -219,7 +226,7 @@ const fn hue(id: &'static str) -> Control {
     Control::number(id, (-180.0, 180.0), 1.0, 0.0, Some(Unit::Degrees))
 }
 
-/// A saturation or brightness node, −100 % to +100 % (darktable's gain of 0 to 2),
+/// A saturation or lightness node, −100 % to +100 % (darktable's gain of 0 to 2),
 /// darktable's default 0 % (1).
 const fn node_gain(id: &'static str) -> Control {
     Control::number(id, (-100.0, 100.0), 1.0, 0.0, Some(Unit::Percent))
@@ -229,38 +236,44 @@ const fn node_gain(id: &'static str) -> Control {
 /// ranges are the rows' (`Slider::soft`). Each step is darktable's, what its slider steps
 /// by over its soft range (`dt_bauhaus_slider_get_step`), which a key steps by here.
 static CONTROLS: [Control; 32] = [
-    hue("hue_red"),
-    hue("hue_orange"),
-    hue("hue_yellow"),
-    hue("hue_green"),
-    hue("hue_cyan"),
-    hue("hue_blue"),
-    hue("hue_lavender"),
-    hue("hue_magenta"),
-    node_gain("sat_red"),
-    node_gain("sat_orange"),
-    node_gain("sat_yellow"),
-    node_gain("sat_green"),
-    node_gain("sat_cyan"),
-    node_gain("sat_blue"),
-    node_gain("sat_lavender"),
-    node_gain("sat_magenta"),
-    node_gain("bright_red"),
-    node_gain("bright_orange"),
-    node_gain("bright_yellow"),
-    node_gain("bright_green"),
-    node_gain("bright_cyan"),
-    node_gain("bright_blue"),
-    node_gain("bright_lavender"),
-    node_gain("bright_magenta"),
-    Control::number("hue_shift", (-23.0, 23.0), 0.1, 0.0, Some(Unit::Degrees)),
-    Control::number("white_level", (-2.0, 16.0), 0.01, 1.0, Some(Unit::Ev)),
-    Control::number("smoothing_hue", (0.05, 2.0), 0.01, 1.0, None),
-    Control::flag(USE_FILTER, true),
-    Control::number("chroma_size", (1.0, 10.0), 0.1, 1.5, Some(Unit::Pixels)),
-    Control::number("threshold", (0.0, 30.0), 0.1, 10.0, Some(Unit::Percent)),
-    Control::number("contrast", (-1.0, 1.0), 0.01, 0.0, None),
-    Control::number("param_size", (1.0, 128.0), 1.0, 1.0, Some(Unit::Pixels)),
+    hue("red_hue"),
+    hue("orange_hue"),
+    hue("yellow_hue"),
+    hue("green_hue"),
+    hue("cyan_hue"),
+    hue("blue_hue"),
+    hue("purple_hue"),
+    hue("magenta_hue"),
+    node_gain("red_saturation"),
+    node_gain("orange_saturation"),
+    node_gain("yellow_saturation"),
+    node_gain("green_saturation"),
+    node_gain("cyan_saturation"),
+    node_gain("blue_saturation"),
+    node_gain("purple_saturation"),
+    node_gain("magenta_saturation"),
+    node_gain("red_lightness"),
+    node_gain("orange_lightness"),
+    node_gain("yellow_lightness"),
+    node_gain("green_lightness"),
+    node_gain("cyan_lightness"),
+    node_gain("blue_lightness"),
+    node_gain("purple_lightness"),
+    node_gain("magenta_lightness"),
+    Control::number("range_shift", (-23.0, 23.0), 0.1, 0.0, Some(Unit::Degrees)),
+    Control::number("white_point", (-2.0, 16.0), 0.01, 1.0, Some(Unit::Ev)),
+    Control::number("curve_smoothing", (0.05, 2.0), 0.01, 1.0, None),
+    Control::flag(FOLLOW_COLOUR_AREAS, true),
+    Control::number("hue_radius", (1.0, 10.0), 0.1, 1.5, Some(Unit::Pixels)),
+    Control::number(
+        "saturation_threshold",
+        (0.0, 30.0),
+        0.1,
+        10.0,
+        Some(Unit::Percent),
+    ),
+    Control::number("threshold_sharpness", (-1.0, 1.0), 0.01, 0.0, None),
+    Control::number("effect_radius", (1.0, 128.0), 1.0, 1.0, Some(Unit::Pixels)),
 ];
 
 /// darktable's graph of a curve's nodes, `controls`, red to magenta (decision 31): the
@@ -277,17 +290,17 @@ const fn decimals(control: &'static str, decimals: u8) -> Row {
     Row::Slider(Slider::new(control).decimals(decimals))
 }
 
-/// darktable's picker on White level (`DT_COLOR_PICKER_AREA`): the area's brightest
+/// darktable's picker on White point (`DT_COLOR_PICKER_AREA`): the area's brightest
 /// luminance, in EV, its `log2f` of the maximum's Y (`color_picker_apply`).
 static PICKERS: [Picker; 1] = [Picker {
-    id: "white_level",
+    id: "white_point",
     operation: COLOR_EQUAL,
     kind: PickerKind::Area,
     denoise: false,
     output: false,
     space: Space::Operation,
     keep: false,
-    writes: &["white_level"],
+    writes: &["white_point"],
     settings: &[],
     words_by: None,
     once: None,
@@ -295,7 +308,7 @@ static PICKERS: [Picker; 1] = [Picker {
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
-        id: "colorequal",
+        id: "colour_equalizer",
         tabs: &[
             Tab {
                 id: Some("hue"),
@@ -306,39 +319,39 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 rows: &[graph(&SATURATIONS)],
             },
             Tab {
-                id: Some("brightness"),
-                rows: &[graph(&BRIGHTNESSES)],
+                id: Some("lightness"),
+                rows: &[graph(&LIGHTNESSES)],
             },
         ],
         before: &[],
         after: &[
-            decimals("hue_shift", 0),
+            decimals("range_shift", 0),
             Row::Group(Group {
                 id: "options",
                 kind: GroupKind::Collapsible,
                 rows: &[
                     Row::Slider(
-                        Slider::new("white_level")
+                        Slider::new("white_point")
                             .soft(-2.0, 2.0)
-                            .end(End::Picker("white_level")),
+                            .end(End::Picker("white_point")),
                     ),
                     // darktable's `gui_changed` shows it on the Hue tab alone.
                     Row::WhenTab {
                         tab: "hue",
-                        rows: &[Row::slider("smoothing_hue")],
+                        rows: &[Row::slider("curve_smoothing")],
                     },
                     Row::Toggle {
-                        control: USE_FILTER,
+                        control: FOLLOW_COLOUR_AREAS,
                         end: &[],
                     },
                     Row::When {
-                        control: USE_FILTER,
+                        control: FOLLOW_COLOUR_AREAS,
                         is: &["true"],
                         rows: &[
-                            decimals("chroma_size", 1),
-                            decimals("threshold", 1),
-                            decimals("contrast", 3),
-                            decimals("param_size", 1),
+                            decimals("hue_radius", 1),
+                            decimals("saturation_threshold", 1),
+                            decimals("threshold_sharpness", 3),
+                            decimals("effect_radius", 1),
                         ],
                     },
                 ],
@@ -404,7 +417,7 @@ impl ProcessingTool for ColourEqualizer {
     }
 
     /// Each control off its default sets its parameter, as darktable's slider does with
-    /// a typed value; the guided filter's toggle sets `use_filter`.
+    /// a typed value; Follow colour areas sets `use_filter`.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
         let mut settings: Vec<Setting> = PARAMETERS
             .iter()
@@ -417,14 +430,14 @@ impl ProcessingTool for ColourEqualizer {
                 ))
             })
             .collect();
-        if let Some(on) = values.flag(USE_FILTER) {
+        if let Some(on) = values.flag(FOLLOW_COLOUR_AREAS) {
             settings.push(Setting::new(COLOR_EQUAL, USE_FILTER, Value::Bool(on)));
         }
         settings
     }
 
     /// The curve darktable's graph draws through a tab's nodes (`_iop_colorequalizer_draw`):
-    /// its periodic RBF, with Hue curve's smoothing on the Hue tab and clipped at a gain of
+    /// its periodic RBF, with Curve smoothing on the Hue tab and clipped at a gain of
     /// 0 on the others, as the operation renders it, at a hue in degrees from the red
     /// node, in the nodes' units.
     fn curve(&self, control: &str, values: &Controls) -> Option<Box<dyn Fn(f32) -> f32>> {
@@ -441,13 +454,13 @@ impl ProcessingTool for ColourEqualizer {
             Channel::Hue => (
                 periodic_rbf(
                     &nodes.map(apertrust_color::deg_to_rad),
-                    PI / parameter("smoothing_hue")?,
+                    PI / parameter("curve_smoothing")?,
                     0.0,
                     false,
                 ),
                 f32::to_degrees,
             ),
-            Channel::Saturation | Channel::Brightness => {
+            Channel::Saturation | Channel::Lightness => {
                 (periodic_rbf(&nodes, PI, 0.0, true), |gain| {
                     gain * 100.0 - 100.0
                 })
@@ -458,14 +471,14 @@ impl ProcessingTool for ColourEqualizer {
         }))
     }
 
-    /// Node placement, which moves the nodes along the hue, over 360°.
+    /// Range shift, which moves the nodes along the hue, over 360°.
     fn curve_offset(&self, control: &str, values: &Controls) -> Option<f32> {
-        Channel::of(control).map(|_| value_of(values, "hue_shift") / 360.0)
+        Channel::of(control).map(|_| value_of(values, "range_shift") / 360.0)
     }
 
     /// darktable's colours for a tab's graph (`_init_graph_backgrounds`, and the gradient
     /// under it): the strip each hue at the graph's saturation; on Hue each hue turned by
-    /// the height, as a node there turns it, on Saturation from grey to full, on Brightness
+    /// the height, as a node there turns it, on Saturation from grey to full, on Lightness
     /// from black to 1.25 times the sliders' brightness. Each column is the strip's hue,
     /// where darktable's runs backwards in a buffer it fills in the wrong channel order.
     fn curve_paint(&self, control: &str, _values: &Controls) -> Option<CurvePaint> {
@@ -473,7 +486,7 @@ impl ProcessingTool for ColourEqualizer {
         let channel = Channel::of(control)?;
         let paint = PAINT.get_or_init(|| {
             let gradients = Gradients::srgb();
-            [Channel::Hue, Channel::Saturation, Channel::Brightness]
+            [Channel::Hue, Channel::Saturation, Channel::Lightness]
                 .map(|channel| paint(&gradients, channel))
         });
         Some(paint[channel as usize].clone())
@@ -507,7 +520,7 @@ fn paint(gradients: &Gradients, channel: Channel) -> CurvePaint {
                 let hsb = match channel {
                     Channel::Hue => [hue + (y - 0.5) * 2.0 * PI, s, SLIDER_BRIGHTNESS],
                     Channel::Saturation => [hue, s * y, SLIDER_BRIGHTNESS],
-                    Channel::Brightness => [hue, s, 1.25 * SLIDER_BRIGHTNESS * y],
+                    Channel::Lightness => [hue, s, 1.25 * SLIDER_BRIGHTNESS * y],
                 };
                 gradients.colour(hsb)
             })

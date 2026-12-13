@@ -116,7 +116,7 @@ impl<'a> HueCurve<'a> {
     }
 
     /// Where the first node sits across the graph, a share of its width, 0 unless set: the
-    /// colour equalizer's Node placement over 360°.
+    /// colour equalizer's Range shift over 360°.
     pub fn offset(mut self, offset: f32) -> Self {
         if offset.is_finite() {
             self.offset = offset;

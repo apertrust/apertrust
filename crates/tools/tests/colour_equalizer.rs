@@ -47,7 +47,9 @@ use apertrust_engine::pipeline::Pipe;
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::colorequal::ColorEqual;
 use apertrust_plugin::{ImageContext, ImageDesc, Operation, Value};
-use apertrust_tools::processing::colour_equalizer::{ColourEqualizer, PARAMETERS, USE_FILTER};
+use apertrust_tools::processing::colour_equalizer::{
+    ColourEqualizer, FOLLOW_COLOUR_AREAS, PARAMETERS,
+};
 use apertrust_tools::{ControlValue, TOOLS};
 use golden::synthetic;
 
@@ -140,26 +142,26 @@ fn h1_on_the_corpus() {
 // H2: each control moved, then reset.
 
 /// Moves of every kind of control: a write of a node at its default, which turns the
-/// tool on, a hue node, a saturation node, a brightness node with node placement, the
-/// hue curve with the white level, and the guided filter off, then its settings with it
+/// tool on, a hue node, a saturation node, a lightness node with range shift, curve
+/// smoothing with the white point, and the guided filter off, then its settings with it
 /// on. Each changes the frame.
 const MOVES: [&[(&str, f32)]; 7] = [
-    &[("hue_red", 0.0)],
-    &[("hue_green", 30.0)],
-    &[("sat_blue", 40.0)],
-    &[("bright_orange", 50.0), ("hue_shift", 10.0)],
+    &[("red_hue", 0.0)],
+    &[("green_hue", 30.0)],
+    &[("blue_saturation", 40.0)],
+    &[("orange_lightness", 50.0), ("range_shift", 10.0)],
     &[
-        ("hue_yellow", -20.0),
-        ("smoothing_hue", 0.5),
-        ("white_level", -1.0),
+        ("yellow_hue", -20.0),
+        ("curve_smoothing", 0.5),
+        ("white_point", -1.0),
     ],
-    &[(USE_FILTER, 0.0), ("sat_red", -50.0)],
+    &[(FOLLOW_COLOUR_AREAS, 0.0), ("red_saturation", -50.0)],
     &[
-        ("sat_cyan", 60.0),
-        ("chroma_size", 3.0),
-        ("threshold", 5.0),
-        ("contrast", 0.5),
-        ("param_size", 8.0),
+        ("cyan_saturation", 60.0),
+        ("hue_radius", 3.0),
+        ("saturation_threshold", 5.0),
+        ("threshold_sharpness", 0.5),
+        ("effect_radius", 8.0),
     ],
 ];
 
@@ -171,8 +173,8 @@ fn h2_a_control_moved_and_reset_renders_as_on_and_the_tool_reset_as_no_edit() {
 // H3: the order controls were set in.
 
 const PAIRS: [[(&str, f32); 2]; 2] = [
-    [("hue_green", 30.0), ("sat_blue", 40.0)],
-    [("bright_orange", 50.0), (USE_FILTER, 0.0)],
+    [("green_hue", 30.0), ("blue_saturation", 40.0)],
+    [("orange_lightness", 50.0), (FOLLOW_COLOUR_AREAS, 0.0)],
 ];
 
 #[test]
@@ -214,12 +216,12 @@ fn h4_the_golden_cases_values_bind_to_darktable_s_parameters() {
             edit.set_control(&ColourEqualizer, p.control, value, &common::photo())
                 .unwrap();
         }
-        let Some(Value::Bool(filter)) = theirs.get(USE_FILTER) else {
-            panic!("{name}: {USE_FILTER}");
+        let Some(Value::Bool(filter)) = theirs.get("use_filter") else {
+            panic!("{name}: use_filter");
         };
         edit.set_control(
             &ColourEqualizer,
-            USE_FILTER,
+            FOLLOW_COLOUR_AREAS,
             ControlValue::Bool(filter),
             &common::photo(),
         )

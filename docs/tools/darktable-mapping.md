@@ -29,7 +29,7 @@ APERTRUST_BLESS=1 cargo test -p apertrust-tools --test darktable_mapping
 - [Colour calibration (`colour_calibration`) — darktable's channelmixerrgb](#colour-calibration-colour_calibration--darktables-channelmixerrgb)
 - [Tone equalizer (`tone_equalizer`) — darktable's toneequal](#tone-equalizer-tone_equalizer--darktables-toneequal)
 - [Colour balance (`colour_balance`) — darktable's colorbalancergb](#colour-balance-colour_balance--darktables-colorbalancergb)
-- [Colour equalizer (`colorequal`) — darktable's colorequal](#colour-equalizer-colorequal--darktables-colorequal)
+- [Colour equalizer (`colour_equalizer`) — darktable's colorequal](#colour-equalizer-colour_equalizer--darktables-colorequal)
 - [Tone curve (`tone_curve`) — darktable's rgbcurve](#tone-curve-tone_curve--darktables-rgbcurve)
 - [Haze removal (`hazeremoval`) — darktable's hazeremoval](#haze-removal-hazeremoval--darktables-hazeremoval)
 - [Primaries (`primaries`) — darktable's primaries](#primaries-primaries--darktables-primaries)
@@ -442,44 +442,44 @@ Operations: `colorbalancergb`.
 | White point (`white_point`) | `colorbalancergb.white_fulcrum` | same value |
 | Contrast pivot (`contrast_pivot`) | `colorbalancergb.grey_fulcrum` | 20 → 0.2; 50 → 0.5; 80 → 0.8 |
 
-### Colour equalizer (`colorequal`) — darktable's colorequal
+### Colour equalizer (`colour_equalizer`) — darktable's colorequal
 
 Operations: `colorequal`.
 
 | Control | darktable parameter | Value |
 | --- | --- | --- |
-| Red (`hue_red`) | `colorequal.hue_red` | same value |
-| Orange (`hue_orange`) | `colorequal.hue_orange` | same value |
-| Yellow (`hue_yellow`) | `colorequal.hue_yellow` | same value |
-| Green (`hue_green`) | `colorequal.hue_green` | same value |
-| Cyan (`hue_cyan`) | `colorequal.hue_cyan` | same value |
-| Blue (`hue_blue`) | `colorequal.hue_blue` | same value |
-| Lavender (`hue_lavender`) | `colorequal.hue_lavender` | same value |
-| Magenta (`hue_magenta`) | `colorequal.hue_magenta` | same value |
-| Red (`sat_red`) | `colorequal.sat_red` | -60 → 0.4; 60 → 1.6 |
-| Orange (`sat_orange`) | `colorequal.sat_orange` | -60 → 0.4; 60 → 1.6 |
-| Yellow (`sat_yellow`) | `colorequal.sat_yellow` | -60 → 0.4; 60 → 1.6 |
-| Green (`sat_green`) | `colorequal.sat_green` | -60 → 0.4; 60 → 1.6 |
-| Cyan (`sat_cyan`) | `colorequal.sat_cyan` | -60 → 0.4; 60 → 1.6 |
-| Blue (`sat_blue`) | `colorequal.sat_blue` | -60 → 0.4; 60 → 1.6 |
-| Lavender (`sat_lavender`) | `colorequal.sat_lavender` | -60 → 0.4; 60 → 1.6 |
-| Magenta (`sat_magenta`) | `colorequal.sat_magenta` | -60 → 0.4; 60 → 1.6 |
-| Red (`bright_red`) | `colorequal.bright_red` | -60 → 0.4; 60 → 1.6 |
-| Orange (`bright_orange`) | `colorequal.bright_orange` | -60 → 0.4; 60 → 1.6 |
-| Yellow (`bright_yellow`) | `colorequal.bright_yellow` | -60 → 0.4; 60 → 1.6 |
-| Green (`bright_green`) | `colorequal.bright_green` | -60 → 0.4; 60 → 1.6 |
-| Cyan (`bright_cyan`) | `colorequal.bright_cyan` | -60 → 0.4; 60 → 1.6 |
-| Blue (`bright_blue`) | `colorequal.bright_blue` | -60 → 0.4; 60 → 1.6 |
-| Lavender (`bright_lavender`) | `colorequal.bright_lavender` | -60 → 0.4; 60 → 1.6 |
-| Magenta (`bright_magenta`) | `colorequal.bright_magenta` | -60 → 0.4; 60 → 1.6 |
-| Node placement (`hue_shift`) | `colorequal.hue_shift` | same value |
-| White level (`white_level`) | `colorequal.white_level` | same value |
-| Hue curve (`smoothing_hue`) | `colorequal.smoothing_hue` | same value |
-| Use guided filter (`use_filter`) | `colorequal.use_filter` | same value |
-| Hue analysis radius (`chroma_size`) | `colorequal.chroma_size` | same value |
-| Saturation threshold (`threshold`) | `colorequal.threshold` | 6 → 0.06; 15 → 0.15; 24 → 0.24 |
-| Contrast (`contrast`) | `colorequal.contrast` | same value |
-| Effect radius (`param_size`) | `colorequal.param_size` | same value |
+| Red (`red_hue`) | `colorequal.hue_red` | same value |
+| Orange (`orange_hue`) | `colorequal.hue_orange` | same value |
+| Yellow (`yellow_hue`) | `colorequal.hue_yellow` | same value |
+| Green (`green_hue`) | `colorequal.hue_green` | same value |
+| Cyan (`cyan_hue`) | `colorequal.hue_cyan` | same value |
+| Blue (`blue_hue`) | `colorequal.hue_blue` | same value |
+| Purple (`purple_hue`) | `colorequal.hue_lavender` | same value |
+| Magenta (`magenta_hue`) | `colorequal.hue_magenta` | same value |
+| Red (`red_saturation`) | `colorequal.sat_red` | -60 → 0.4; 60 → 1.6 |
+| Orange (`orange_saturation`) | `colorequal.sat_orange` | -60 → 0.4; 60 → 1.6 |
+| Yellow (`yellow_saturation`) | `colorequal.sat_yellow` | -60 → 0.4; 60 → 1.6 |
+| Green (`green_saturation`) | `colorequal.sat_green` | -60 → 0.4; 60 → 1.6 |
+| Cyan (`cyan_saturation`) | `colorequal.sat_cyan` | -60 → 0.4; 60 → 1.6 |
+| Blue (`blue_saturation`) | `colorequal.sat_blue` | -60 → 0.4; 60 → 1.6 |
+| Purple (`purple_saturation`) | `colorequal.sat_lavender` | -60 → 0.4; 60 → 1.6 |
+| Magenta (`magenta_saturation`) | `colorequal.sat_magenta` | -60 → 0.4; 60 → 1.6 |
+| Red (`red_lightness`) | `colorequal.bright_red` | -60 → 0.4; 60 → 1.6 |
+| Orange (`orange_lightness`) | `colorequal.bright_orange` | -60 → 0.4; 60 → 1.6 |
+| Yellow (`yellow_lightness`) | `colorequal.bright_yellow` | -60 → 0.4; 60 → 1.6 |
+| Green (`green_lightness`) | `colorequal.bright_green` | -60 → 0.4; 60 → 1.6 |
+| Cyan (`cyan_lightness`) | `colorequal.bright_cyan` | -60 → 0.4; 60 → 1.6 |
+| Blue (`blue_lightness`) | `colorequal.bright_blue` | -60 → 0.4; 60 → 1.6 |
+| Purple (`purple_lightness`) | `colorequal.bright_lavender` | -60 → 0.4; 60 → 1.6 |
+| Magenta (`magenta_lightness`) | `colorequal.bright_magenta` | -60 → 0.4; 60 → 1.6 |
+| Range shift (`range_shift`) | `colorequal.hue_shift` | same value |
+| White point (`white_point`) | `colorequal.white_level` | same value |
+| Curve smoothing (`curve_smoothing`) | `colorequal.smoothing_hue` | same value |
+| Follow colour areas (`follow_colour_areas`) | `colorequal.use_filter` | same value |
+| Hue radius (`hue_radius`) | `colorequal.chroma_size` | same value |
+| Saturation threshold (`saturation_threshold`) | `colorequal.threshold` | 6 → 0.06; 15 → 0.15; 24 → 0.24 |
+| Threshold sharpness (`threshold_sharpness`) | `colorequal.contrast` | same value |
+| Effect radius (`effect_radius`) | `colorequal.param_size` | same value |
 
 ### Tone curve (`tone_curve`) — darktable's rgbcurve
 

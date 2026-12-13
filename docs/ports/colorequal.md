@@ -49,16 +49,16 @@ darktable params version 4, 128 bytes: `threshold`, `smoothing_hue`, `contrast`,
 | Name | darktable field | Type | Range | Default | Meaning | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
 | `threshold` | `threshold` | float | 0 to 0.3 | 0.1 | "saturation threshold": the saturation weights' inflection, `−0.015 + 0.3 · (5 · threshold)²`, 6% at the default | Colour equalizer: Saturation threshold |
-| `smoothing_hue` | `smoothing_hue` | float | 0.05 to 2 | 1 | "hue curve": the hue curve's sharpness, its basis width `π / smoothing_hue` | Colour equalizer: Hue curve |
-| `contrast` | `contrast` | float | −1 to 1 | 0 | "contrast": the saturation weights' steepness, `60 + 40 · contrast` | Colour equalizer: Contrast |
-| `white_level` | `white_level` | float | −2 to 16 | 1 | "white level", in EV: the luminance `2^white_level` whose L* is UCS's white | Colour equalizer: White level |
-| `chroma_size` | `chroma_size` | float | 1 to 10 | 1.5 | "hue analysis radius", pixels at full resolution: the prefilter's σ is half of it | Colour equalizer: Hue analysis radius |
+| `smoothing_hue` | `smoothing_hue` | float | 0.05 to 2 | 1 | "hue curve": the hue curve's sharpness, its basis width `π / smoothing_hue` | Colour equalizer: Curve smoothing |
+| `contrast` | `contrast` | float | −1 to 1 | 0 | "contrast": the saturation weights' steepness, `60 + 40 · contrast` | Colour equalizer: Threshold sharpness |
+| `white_level` | `white_level` | float | −2 to 16 | 1 | "white level", in EV: the luminance `2^white_level` whose L* is UCS's white | Colour equalizer: White point |
+| `chroma_size` | `chroma_size` | float | 1 to 10 | 1.5 | "hue analysis radius", pixels at full resolution: the prefilter's σ is half of it | Colour equalizer: Hue radius |
 | `param_size` | `param_size` | float | 1 to 128 | 1 | "effect radius", pixels at full resolution: the guide's σ is half of it | Colour equalizer: Effect radius |
-| `use_filter` | `use_filter` | boolean | | true | "use guided filter" | Colour equalizer: Use guided filter |
+| `use_filter` | `use_filter` | boolean | | true | "use guided filter" | Colour equalizer: Follow colour areas |
 | `sat_red` … `sat_magenta` | `sat_red` … | float | 0 to 2 | 1 | The saturation curve's eight nodes, gains (1 none) | Colour equalizer: Saturation tab |
 | `hue_red` … `hue_magenta` | `hue_red` … | float | −180 to 180 | 0 | The hue curve's eight nodes, offsets in degrees | Colour equalizer: Hue tab |
-| `bright_red` … `bright_magenta` | `bright_red` … | float | 0 to 2 | 1 | The brightness curve's eight nodes, gains (1 none) | Colour equalizer: Brightness tab |
-| `hue_shift` | `hue_shift` | float | −23 to 23 | 0 | "node placement", degrees: every node's hue moved by it | Colour equalizer: Node placement |
+| `bright_red` … `bright_magenta` | `bright_red` … | float | 0 to 2 | 1 | The brightness curve's eight nodes, gains (1 none) | Colour equalizer: Lightness tab |
+| `hue_shift` | `hue_shift` | float | −23 to 23 | 0 | "node placement", degrees: every node's hue moved by it | Colour equalizer: Range shift |
 
 The nodes sit at hues `k · 45° + hue_shift + 20°` in darktable UCS, red first (`ANGLE_SHIFT`: sRGB red lies at 20°).
 
@@ -173,7 +173,7 @@ Without the filter, one per-pixel pass, `main`, binding three 16-byte placeholde
 
 ## Tool binding notes
 
-In the first pass (decision 2) the Colour equalizer tool is darktable's and owns every parameter (`docs/tools/README.md`): content tabs Hue, Saturation and Brightness, each its eight nodes (`hue_<c>` in degrees; `sat_<c>` and `bright_<c>` shown as percentages less 100, so 1 is 0 %), darktable's curve graph a lossless view of them, Node placement (`hue_shift`, in degrees, with its picker) under it on every tab; the Options group: White level (`white_level`, EV, soft range −2 to +2, with its picker), Hue curve (`smoothing_hue`, shown on the Hue tab only), Use guided filter (`use_filter`), Hue analysis radius (`chroma_size`, px), Saturation threshold (`threshold`, %, its show-mask quad), Contrast (`contrast`) and Effect radius (`param_size`, px, its show-mask quad), the last four shown only with the guided filter. darktable's presets, all version 4 and with the guided filter: bleach bypass, Kodachrome 64 like (effect radius 19), Kodak Portra 400 like (node placement −23°), teal & orange (hue curve 0.52).
+In the first pass (decision 2) the Colour equalizer tool is darktable's and owns every parameter (`docs/tools/README.md`), its labels in photographers' words (decision 134, rule 5; `docs/tools/colour-equalizer.md`): content tabs Hue, Saturation and Lightness, each its eight nodes (`red_hue` … for `hue_<c>` in degrees; `red_saturation` … and `red_lightness` … for `sat_<c>` and `bright_<c>`, shown as percentages less 100, so 1 is 0 %; Purple for darktable's lavender), darktable's curve graph a lossless view of them, Range shift (`range_shift` for `hue_shift`, in degrees, with its picker) under it on every tab; the Options group: White point (`white_point` for `white_level`, EV, soft range −2 to +2, with its picker), Curve smoothing (`curve_smoothing` for `smoothing_hue`, shown on the Hue tab only), Follow colour areas (`follow_colour_areas` for `use_filter`), Hue radius (`hue_radius` for `chroma_size`, px), Saturation threshold (`saturation_threshold` for `threshold`, %, its show-mask quad), Threshold sharpness (`threshold_sharpness` for `contrast`) and Effect radius (`effect_radius` for `param_size`, px, its show-mask quad), the last four shown only with the guided filter. darktable's presets, all version 4 and with the guided filter: bleach bypass, Kodachrome 64 like (effect radius 19), Kodak Portra 400 like (node placement −23°), teal & orange (hue curve 0.52).
 
 - **What is an identity:** none. At darktable's defaults the guided filter's prefilter smooths the chromaticity the output is rebuilt from, wherever the saturation is past the threshold (up to half a pixel's largest channel on a test image of patches); without the filter the curves through nodes at 1 still dip to 0.99854 between the nodes, the gamut mapping compresses every saturation past 0.8 of the boundary, and negative XYZ is clipped (`no_setting_is_an_identity`). So the Colour equalizer tool is switched (decision 32): untouched while off, its controls at darktable's defaults, any change turning it on with them and its reset turning it off.
 - **Derivatives:** the hue, saturation and brightness curves' red nodes and the white level are the gradient slots (Gradients).

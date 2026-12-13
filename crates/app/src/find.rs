@@ -266,7 +266,7 @@ mod tests {
             colour,
             [
                 "colour_calibration",
-                "colorequal",
+                "colour_equalizer",
                 "colour_balance",
                 "colorin",
                 "colorout"

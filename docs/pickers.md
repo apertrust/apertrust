@@ -497,7 +497,7 @@ Each tool's picker, as the reference release declares and applies it. Every one 
 | Tool | Pickers | Brings |
 | --- | --- | --- |
 | Filmic RGB | Grey, white and black of the scene, and Auto tune levels, darktable's quad on an empty combobox used as a label, a line row with its label and the picker at its end as AgX's (decision 107); area, denoised (`filmicrgb.c:4365-4420`, `:2701-2714`) | Nothing new |
-| Colour equalizer | The hue shift's quad, point or area, denoised, in JzCzhz, keep-active, showing the hue on the graph; White level's, area (`colorequal.c:3003-3012`, `:3094`, `:2541-2560`) | `Space::Jzczhz` |
+| Colour equalizer | Range shift's quad (darktable's node placement), point or area, denoised, in JzCzhz, keep-active, showing the hue on the graph; White point's (darktable's white level), area (`colorequal.c:3003-3012`, `:3094`, `:2541-2560`) | `Space::Jzczhz` |
 | Blending (Phase 4) | Show colour, point or area, output too, keep-active, and set the range from the area, each in the blend space (`blend_gui.c:2578-2595`, `:1757`) | `Space::Lch` and `Space::Hsl`; a layer's instance in `PhotoModeRef` |
 | Colour calibration's colour checker | Its patches' means through the chart's frame | Many boxes in one reading |
 

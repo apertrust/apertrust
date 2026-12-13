@@ -86,7 +86,7 @@ fn it_owns_every_parameter_of_the_operation_each_with_one_control() {
         panic!("the guided filter is a flag");
     };
     assert_eq!(
-        DEFINITION.control(USE_FILTER).unwrap().kind,
+        DEFINITION.control(FOLLOW_COLOUR_AREAS).unwrap().kind,
         ControlKind::Bool { default }
     );
 }
@@ -108,39 +108,39 @@ const HUE: (f32, f32) = (-180.0, 180.0);
 /// `gui_init` and `_init_sliders`), in its parameters' units:
 /// `docs/tools/colour-equalizer.md`'s slider table.
 const DARKTABLE: [DarktableSlider; 31] = [
-    shown("hue_red", HUE, 2),
-    shown("hue_orange", HUE, 2),
-    shown("hue_yellow", HUE, 2),
-    shown("hue_green", HUE, 2),
-    shown("hue_cyan", HUE, 2),
-    shown("hue_blue", HUE, 2),
-    shown("hue_lavender", HUE, 2),
-    shown("hue_magenta", HUE, 2),
-    gain("sat_red"),
-    gain("sat_orange"),
-    gain("sat_yellow"),
-    gain("sat_green"),
-    gain("sat_cyan"),
-    gain("sat_blue"),
-    gain("sat_lavender"),
-    gain("sat_magenta"),
-    gain("bright_red"),
-    gain("bright_orange"),
-    gain("bright_yellow"),
-    gain("bright_green"),
-    gain("bright_cyan"),
-    gain("bright_blue"),
-    gain("bright_lavender"),
-    gain("bright_magenta"),
+    shown("red_hue", HUE, 2),
+    shown("orange_hue", HUE, 2),
+    shown("yellow_hue", HUE, 2),
+    shown("green_hue", HUE, 2),
+    shown("cyan_hue", HUE, 2),
+    shown("blue_hue", HUE, 2),
+    shown("purple_hue", HUE, 2),
+    shown("magenta_hue", HUE, 2),
+    gain("red_saturation"),
+    gain("orange_saturation"),
+    gain("yellow_saturation"),
+    gain("green_saturation"),
+    gain("cyan_saturation"),
+    gain("blue_saturation"),
+    gain("purple_saturation"),
+    gain("magenta_saturation"),
+    gain("red_lightness"),
+    gain("orange_lightness"),
+    gain("yellow_lightness"),
+    gain("green_lightness"),
+    gain("cyan_lightness"),
+    gain("blue_lightness"),
+    gain("purple_lightness"),
+    gain("magenta_lightness"),
     // `set_digits(0)` after the "°" format.
-    shown("hue_shift", (-23.0, 23.0), 0),
-    shown("white_level", (-2.0, 16.0), 2).soft(-2.0, 2.0),
-    shown("smoothing_hue", (0.05, 2.0), 2),
-    shown("chroma_size", (1.0, 10.0), 1),
+    shown("range_shift", (-23.0, 23.0), 0),
+    shown("white_point", (-2.0, 16.0), 2).soft(-2.0, 2.0),
+    shown("curve_smoothing", (0.05, 2.0), 2),
+    shown("hue_radius", (1.0, 10.0), 1),
     // `set_digits(3)`, then the "%" format's factor of 100 takes two of them.
-    shown("threshold", (0.0, 0.3), 1).shown_as(100.0, 0.0),
-    shown("contrast", (-1.0, 1.0), 3),
-    shown("param_size", (1.0, 128.0), 1),
+    shown("saturation_threshold", (0.0, 0.3), 1).shown_as(100.0, 0.0),
+    shown("threshold_sharpness", (-1.0, 1.0), 3),
+    shown("effect_radius", (1.0, 128.0), 1),
 ];
 
 #[test]
@@ -178,17 +178,17 @@ fn its_sliders_are_darktable_s() {
     }
 }
 
-/// darktable's picker on White level (`colorequal.c`, `gui_init` and
+/// darktable's picker on White point (its white level) (`colorequal.c`, `gui_init` and
 /// `color_picker_apply`), an area writing its value.
 #[test]
 fn its_pickers_are_darktable_s() {
     let darktable = [DarktablePicker {
-        id: "white_level",
-        slider: "white_level",
+        id: "white_point",
+        slider: "white_point",
         kind: PickerKind::Area,
         denoise: false,
         output: false,
-        writes: &["white_level"],
+        writes: &["white_point"],
         settings: &[],
     }];
     assert_eq!(crate::testing::pickers_on_sliders(&DEFINITION), darktable);
@@ -212,12 +212,12 @@ fn at_its_defaults_it_sets_nothing() {
 fn a_node_s_percentage_sets_its_gain_and_the_rest_bind_as_shown() {
     let number = ControlValue::Number;
     let settings = bind(&[
-        ("hue_green", number(-12.5)),
-        ("sat_blue", number(25.0)),
-        ("bright_red", number(-40.0)),
-        ("threshold", number(5.0)),
-        ("white_level", number(-1.5)),
-        (USE_FILTER, ControlValue::Bool(false)),
+        ("green_hue", number(-12.5)),
+        ("blue_saturation", number(25.0)),
+        ("red_lightness", number(-40.0)),
+        ("saturation_threshold", number(5.0)),
+        ("white_point", number(-1.5)),
+        (FOLLOW_COLOUR_AREAS, ControlValue::Bool(false)),
     ]);
     let value = |param: &str| {
         settings
@@ -230,7 +230,7 @@ fn a_node_s_percentage_sets_its_gain_and_the_rest_bind_as_shown() {
     assert_eq!(value("bright_red"), Some(Value::Float(0.6)));
     assert_eq!(value("threshold"), Some(Value::Float(0.05)));
     assert_eq!(value("white_level"), Some(Value::Float(-1.5)));
-    assert_eq!(value(USE_FILTER), Some(Value::Bool(false)));
+    assert_eq!(value("use_filter"), Some(Value::Bool(false)));
     assert_eq!(settings.len(), 6);
 }
 
@@ -247,13 +247,13 @@ fn values(set: &[(&'static str, f32)]) -> Controls {
 fn each_tab_s_curve_is_the_one_the_operation_renders() {
     use apertrust_operations::colorequal::{Curves, LUT_SIZE, Settings};
     let shown = values(&[
-        ("hue_green", 30.0),
-        ("hue_blue", -45.0),
-        ("smoothing_hue", 0.5),
-        ("sat_red", 40.0),
-        ("sat_cyan", -100.0),
-        ("bright_orange", 25.0),
-        ("hue_shift", 10.0),
+        ("green_hue", 30.0),
+        ("blue_hue", -45.0),
+        ("curve_smoothing", 0.5),
+        ("red_saturation", 40.0),
+        ("cyan_saturation", -100.0),
+        ("orange_lightness", 25.0),
+        ("range_shift", 10.0),
     ]);
     let mut settings = Settings::default();
     settings.hue[3] = 30.0;
@@ -265,52 +265,54 @@ fn each_tab_s_curve_is_the_one_the_operation_renders() {
     settings.hue_shift = 10.0;
     let tables = Curves::new(&settings);
     // The operation's table at the UCS hue a conventional hue `degrees` from red has,
-    // Node placement turning the nodes from where the graph's curve counts.
+    // Range shift turning the nodes from where the graph's curve counts.
     let rendered =
         |table: &[f32], degrees: f32| lookup_gamut(table, ucs_hue(degrees + settings.hue_shift));
     assert_eq!(tables.hue.len(), LUT_SIZE);
     for degrees in (0..72).map(|k| k as f32 * 5.0) {
-        let hue = ColourEqualizer.curve("hue_red", &shown).unwrap()(degrees);
+        let hue = ColourEqualizer.curve("red_hue", &shown).unwrap()(degrees);
         let expected = rendered(&tables.hue, degrees).to_degrees();
         assert!(
             (hue - expected).abs() < 0.1,
             "hue at {degrees}°: {hue} {expected}"
         );
-        let saturation = ColourEqualizer.curve("sat_red", &shown).unwrap()(degrees);
+        let saturation = ColourEqualizer.curve("red_saturation", &shown).unwrap()(degrees);
         let expected = rendered(&tables.saturation, degrees) * 100.0 - 100.0;
         assert!(
             (saturation - expected).abs() < 0.1,
             "{degrees}°: {saturation} {expected}"
         );
-        let brightness = ColourEqualizer.curve("bright_red", &shown).unwrap()(degrees);
+        let lightness = ColourEqualizer.curve("red_lightness", &shown).unwrap()(degrees);
         let expected = rendered(&tables.brightness, degrees) * 100.0 - 100.0;
         assert!(
-            (brightness - expected).abs() < 0.1,
-            "{degrees}°: {brightness} {expected}"
+            (lightness - expected).abs() < 0.1,
+            "{degrees}°: {lightness} {expected}"
         );
     }
     // Through the nodes, at their hues, and clipped at no saturation.
-    let hue = ColourEqualizer.curve("hue_red", &shown).unwrap();
+    let hue = ColourEqualizer.curve("red_hue", &shown).unwrap();
     assert!((hue(135.0) - 30.0).abs() < 0.5, "{}", hue(135.0));
-    let saturation = ColourEqualizer.curve("sat_red", &shown).unwrap();
+    let saturation = ColourEqualizer.curve("red_saturation", &shown).unwrap();
     assert!((saturation(0.0) - 40.0).abs() < 1.0, "{}", saturation(0.0));
     assert!(saturation(180.0) >= -100.0);
     // Only a curve's first node names its graph.
-    assert!(ColourEqualizer.curve("hue_green", &shown).is_none());
+    assert!(ColourEqualizer.curve("green_hue", &shown).is_none());
     assert_eq!(
-        ColourEqualizer.curve_offset("sat_red", &shown),
+        ColourEqualizer.curve_offset("red_saturation", &shown),
         Some(10.0 / 360.0)
     );
-    assert_eq!(ColourEqualizer.curve_offset("hue_shift", &shown), None);
+    assert_eq!(ColourEqualizer.curve_offset("range_shift", &shown), None);
 }
 
 #[test]
 fn each_tab_paints_its_strip_and_a_background_of_its_own() {
     let none = Controls::new();
-    let hue = ColourEqualizer.curve_paint("hue_red", &none).unwrap();
-    let saturation = ColourEqualizer.curve_paint("sat_red", &none).unwrap();
-    let brightness = ColourEqualizer.curve_paint("bright_red", &none).unwrap();
-    for paint in [&hue, &saturation, &brightness] {
+    let hue = ColourEqualizer.curve_paint("red_hue", &none).unwrap();
+    let saturation = ColourEqualizer
+        .curve_paint("red_saturation", &none)
+        .unwrap();
+    let lightness = ColourEqualizer.curve_paint("red_lightness", &none).unwrap();
+    for paint in [&hue, &saturation, &lightness] {
         assert_eq!(paint.strip.len(), PAINT_COLUMNS);
         assert_eq!(paint.columns, PAINT_COLUMNS);
         assert_eq!(paint.background.len(), PAINT_COLUMNS * PAINT_ROWS);
@@ -323,9 +325,9 @@ fn each_tab_paints_its_strip_and_a_background_of_its_own() {
         hue.background[middle..middle + PAINT_COLUMNS],
         hue.strip[..]
     );
-    // Grey at the foot of the Saturation tab's, black at the Brightness tab's.
+    // Grey at the foot of the Saturation tab's, black at the Lightness tab's.
     let foot = (PAINT_ROWS - 1) * PAINT_COLUMNS;
     let [r, g, b] = saturation.background[foot + 10];
     assert!((r - g).abs() < 2e-3 && (g - b).abs() < 2e-3, "{r} {g} {b}");
-    assert!(brightness.background[foot + 10].iter().all(|&c| c < 1e-3));
+    assert!(lightness.background[foot + 10].iter().all(|&c| c < 1e-3));
 }

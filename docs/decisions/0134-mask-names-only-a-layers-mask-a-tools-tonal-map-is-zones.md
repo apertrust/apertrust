@@ -57,7 +57,7 @@ Tooltips, header tooltips and the band graph's warnings follow the same rule: th
 
 **What does not change:** stored values and the operations' parameters; control ids and action ids follow the new labels ([0136](0136-ids-follow-the-interfaces-english-words.md)); darktable's label paths in its shortcut files, mapped to the ids through each port's table; the meaning of `View` (one view across the edit, view state, never stored).
 
-**Built:** the tone equalizer's words, with its page. Colour balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The colour equalizer's still are darktable's, renamed in one pull request, planned, with their ids ([0136](0136-ids-follow-the-interfaces-english-words.md)). The `View` end items are named so as they are built.
+**Built:** the tone equalizer's words, with its page. Colour balance's labels still say "mask", "fulcrum" and "brilliance" in `crates/ui/locales/*/tools.ftl`; they are renamed with its page's step 2 ([0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md)). The colour equalizer's words are built, with their ids ([0136](0136-ids-follow-the-interfaces-english-words.md)): its tabs, nodes and options in Hue, Saturation and Lightness, Purple, Range shift and the rest of the table, in en-GB, en-US, Ukrainian and Polish, each tooltip giving the effect, then darktable's word; its presets' names wait for the presets. The `View` end items are named so as they are built.
 
 ## Options considered
 

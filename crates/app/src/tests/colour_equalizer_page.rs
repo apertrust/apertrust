@@ -15,36 +15,36 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! The Colour equalizer's page through the app's frame: its Options group is one group
-//! under every tab, and its Hue curve row shows in it on the Hue tab alone, as darktable's
+//! under every tab, and its Curve smoothing row shows in it on the Hue tab alone, as darktable's
 //! `gui_changed` shows it (`docs/tools/colour-equalizer.md`).
 
 use super::*;
 
-/// Whether the Hue curve slider is drawn, with the tool's Options group open and the tab
+/// Whether the Curve smoothing slider is drawn, with the tool's Options group open and the tab
 /// `tab` chosen on the Adjust tab of the Tools panel.
-fn hue_curve_on(tab: &str) -> bool {
-    let folder = crate::testing::settings::Folder::new("colour-equalizer-hue-curve");
+fn curve_smoothing_on(tab: &str) -> bool {
+    let folder = crate::testing::settings::Folder::new("colour-equalizer-curve-smoothing");
     let mut harness = tools_panel(&folder);
     let shell = &mut harness.state_mut().shell;
     shell.choose_tab(ADJUST);
-    shell.set_section_open("colorequal", true);
-    shell.toggle_group("colorequal", "options");
+    shell.set_section_open("colour_equalizer", true);
+    shell.toggle_group("colour_equalizer", "options");
     harness.run();
     if tab != "Hue" {
         harness.get_by_role_and_label(Role::Tab, tab).click();
         harness.run();
     }
     // Options is there on every tab, whichever row it holds.
-    harness.get_by_role_and_label(Role::Slider, "White level");
+    harness.get_by_role_and_label(Role::Slider, "White point");
     harness
-        .query_by_role_and_label(Role::Slider, "Hue curve")
+        .query_by_role_and_label(Role::Slider, "Curve smoothing")
         .is_some()
 }
 
 #[test]
-fn hue_curve_shows_on_the_hue_tab_only() {
+fn curve_smoothing_shows_on_the_hue_tab_only() {
     assert_eq!(
-        ["Hue", "Saturation", "Brightness"].map(hue_curve_on),
+        ["Hue", "Saturation", "Lightness"].map(curve_smoothing_on),
         [true, false, false]
     );
 }

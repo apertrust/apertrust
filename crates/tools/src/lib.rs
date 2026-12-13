@@ -281,7 +281,7 @@ pub trait ProcessingTool: Send + Sync {
 
     /// Where a hue curve graph's first node, `control`, sits across the graph while the
     /// tool's controls hold `values`, a share of its width from 0, the others evenly spaced
-    /// after it around the hue circle: the colour equalizer's Node placement over 360°.
+    /// after it around the hue circle: the colour equalizer's Range shift over 360°.
     /// The curve [`Self::curve`] gives runs from that node. `None`, as provided, for 0.
     fn curve_offset(&self, _control: &str, _values: &Controls) -> Option<f32> {
         None
