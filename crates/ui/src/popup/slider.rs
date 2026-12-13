@@ -194,10 +194,10 @@ pub fn value_at(spec: &Spec, geometry: &Geometry, opened: f32, at: Vec2) -> f64 
 }
 
 /// Whether the pointer's offset from the line through the value, `now`, has crossed it
-/// since `before`, which is none (0) until a first move: the sign changed, but not by the
-/// jump past half the track a wrap makes, darktable's `mouse_line_distance` test.
+/// since `before`: the sign changed, but not by the jump past half the track a wrap makes,
+/// darktable's `mouse_line_distance` test. A pointer that has not moved crosses nothing.
 pub fn picks_up(before: f32, now: f32) -> bool {
-    before != 0.0 && ((before * now <= 0.0) ^ ((before - now).abs() > 0.5))
+    before != now && ((before * now <= 0.0) ^ ((before - now).abs() > 0.5))
 }
 
 /// Whether a pointer `outside` points beyond the popup cancels it: more than 50 points, or
@@ -256,9 +256,15 @@ pub struct State {
     value: f64,
     /// The last value reported live, which a change is reported against.
     reported: f64,
-    /// The pointer's offset from the line through the value it opened with last frame, 0
-    /// before a move.
-    line: f32,
+    /// The pointer's offset from the line through the value it opened with last frame,
+    /// none before the first.
+    line: Option<f32>,
+    /// Half the marker's width, in the track's fractions: how near the line the pointer
+    /// opening the popup counts as on it.
+    reach: f32,
+    /// Opened by the pointer on the marker, within `reach` of the line: its first move
+    /// either way picks the value up (deviation 18).
+    on_the_marker: bool,
     /// Whether the value follows the pointer: a button pressed, or the line crossed.
     active: bool,
     /// Whether the pointer has been inside, for a popup opened by keyboard.
@@ -280,7 +286,11 @@ impl State {
             position: spec.curve.set(fraction(spec.value, spec.low, spec.high)),
             value: spec.value,
             reported: spec.value,
-            line: 0.0,
+            line: None,
+            reach: marker(ctx).size(&theme(ctx).sizes).x
+                / 2.0
+                / geometry.travel.span().max(f32::EPSILON),
+            on_the_marker: false,
             active: false,
             entered: false,
             moved: false,
@@ -392,10 +402,16 @@ impl State {
         }
         let scale = scale(&self.spec);
         let off = offset_at(&self.geometry, self.position, scale, at - self.content.min);
-        if held || picks_up(self.line, off) {
+        let picked = self
+            .line
+            .is_some_and(|before| picks_up(before, off) || (self.on_the_marker && before != off));
+        if held || picked {
             self.active = true;
         }
-        self.line = off;
+        if self.line.is_none() {
+            self.on_the_marker = !self.spec.keyboard && off.abs() <= self.reach;
+        }
+        self.line = Some(off);
         if self.active {
             self.follow(at);
         }
@@ -624,8 +640,10 @@ mod tests {
 
     #[test]
     fn a_line_is_picked_up_where_the_pointer_crosses_it() {
-        assert!(!picks_up(0.0, 0.2));
         assert!(!picks_up(0.1, 0.2));
+        // A pointer that has not moved crosses nothing, on the line or off it.
+        assert!(!picks_up(0.0, 0.0));
+        assert!(!picks_up(-0.1, -0.1));
         assert!(picks_up(0.1, -0.1));
         // A jump past half the track is a wrap, not a crossing.
         assert!(!picks_up(0.4, -0.4));
