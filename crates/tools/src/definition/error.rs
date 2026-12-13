@@ -239,7 +239,7 @@ pub enum DefinitionError {
     )]
     EndNotDrawn(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
-        "the readout {0}: a line with a label too, no texts, an id named twice or not snake_case"
+        "the readout {0}: a line with a label too, no texts, an id named twice or not snake_case, or of no reading Adjust photo mode of its tool's or with no dash"
     )]
     Readout(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(

@@ -56,6 +56,7 @@ use crate::gpu::GpuContext;
 use crate::pipeline::{self, Instance, PlanError};
 use crate::readback::Readback;
 use crate::scopes::Profile;
+use crate::session::ReadoutState;
 
 /// Generated from `slang/picker.slang`.
 pub const KERNEL: Kernel = Kernel {
@@ -135,6 +136,11 @@ pub struct ModeReading {
     pub pointer: Option<PlaceReading>,
     /// The place a click or a drag fixed.
     pub fixed: Option<PlaceReading>,
+    /// What its tool's readouts of the reading show (`ReadoutDef::mode`), of the place
+    /// shown ([`Self::shown`]), in the definition's order: the Tone equalizer's Zone and
+    /// Change, their dash while nothing is read.
+    #[serde(default)]
+    pub readouts: Vec<ReadoutState>,
 }
 
 impl ModeReading {

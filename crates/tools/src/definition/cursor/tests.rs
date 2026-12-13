@@ -59,7 +59,7 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
         Row::Slider(Slider::new("contrast").end(End::Picker("level"))),
         Row::Line {
             start: LineStart::None,
-            readout: None,
+            readouts: &[],
             end: &[
                 End::Picker("dot"),
                 End::Picker("shown"),

@@ -141,6 +141,7 @@ pub(super) fn marks(values: Option<&Controls>, under_way: Option<&OperationGestu
             style: Style::Crop,
             grabs: values.choice("cropmode") == ORIGINAL_FORMAT,
             label: None,
+            tones: None,
         });
     }
     if let Some(&OperationGesture::Drag {
@@ -155,6 +156,7 @@ pub(super) fn marks(values: Option<&Controls>, under_way: Option<&OperationGestu
             style: Style::Normal,
             grabs: false,
             label: None,
+            tones: None,
         });
     }
     marks

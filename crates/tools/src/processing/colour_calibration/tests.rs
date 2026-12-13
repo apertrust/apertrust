@@ -489,7 +489,7 @@ fn option(control: &str, option: &str) -> ControlValue {
 fn cct(set: &[(&'static str, ControlValue)]) -> Readout {
     let image = ImageContext::full(8, 8);
     ColourCalibration
-        .readout(CCT, &values_of(set, &image), &image)
+        .readout(CCT, &values_of(set, &image), &image, None)
         .unwrap()
 }
 
@@ -540,13 +540,18 @@ fn the_readout_is_darktable_s_cct_and_the_light_s_colour() {
     // As shot in camera reads the camera's light at its reference, as follow does.
     let image = crate::testing::image();
     let values = values_of(&[("light", option("light", "as_shot"))], &image);
-    let shot = ColourCalibration.readout(CCT, &values, &image).unwrap();
+    let shot = ColourCalibration
+        .readout(CCT, &values, &image, None)
+        .unwrap();
     let xy = camera_light(&image).unwrap();
     assert_eq!(shot.swatch, Some(illuminants::illuminant_xy_to_rgb(xy)));
     // Another readout is none.
     let image = ImageContext::full(8, 8);
     let values = ColourCalibration.defaults(&image);
-    assert_eq!(ColourCalibration.readout("other", &values, &image), None);
+    assert_eq!(
+        ColourCalibration.readout("other", &values, &image, None),
+        None
+    );
 }
 
 /// The closed Picker group shows its dot while Target is not Neutral, whatever the

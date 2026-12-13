@@ -135,11 +135,13 @@ pub enum Row {
     /// tool's controls and is never stored (`docs/tools/README.md`, rule 10).
     Line {
         start: LineStart,
-        /// A text and a swatch the tool computes from its values
-        /// ([`crate::ProcessingTool::readout`]), at the row's start in place of a label,
-        /// the swatch a square before the text in a line of pickers and filling the row up
-        /// to the end items in any other.
-        readout: Option<ReadoutDef>,
+        /// Texts and a swatch the tool computes ([`crate::ProcessingTool::readout`]), at the
+        /// row's start in place of a label, each at a fixed place as wide as its widest text
+        /// and number, so the one after it never moves: Colour calibration's one, its
+        /// swatch a square before the text in a line of pickers and filling the row up to
+        /// the end items in any other, and the Tone equalizer's Zone and Change of its
+        /// photo mode's reading ([`ReadoutDef::mode`], decision 139).
+        readouts: &'static [ReadoutDef],
         end: &'static [End],
     },
     /// A computed value: a number the tool's operation computes from the photo for the
@@ -228,13 +230,13 @@ pub enum FactEnd {
     ShowInFolder,
 }
 
-/// A readout at a line's start ([`Row::Line::readout`]): a text the tool
-/// computes from its values, one of several by what they describe, with a number, and a
-/// swatch of a colour they give, as darktable's "CCT: 5003 K (daylight)" beside the
-/// illuminant's colour (`channelmixerrgb.c:4472-4491`). Its id is unique among the tool's
-/// readouts. Each text's words are `tool-<tool>-readout-<id>-<text>`, its number the
-/// variable `$value`, and its tooltip `-promise` after them; the swatch's tooltip is
-/// `tool-<tool>-readout-<id>-swatch` ([`crate::messages::readout`]).
+/// A readout at a line's start ([`Row::Line::readouts`]): a text the tool computes, one of
+/// several by what they describe, with a number, and a swatch of a colour they give, as
+/// darktable's "CCT: 5003 K (daylight)" beside the illuminant's colour
+/// (`channelmixerrgb.c:4472-4491`). Its id is unique among the tool's readouts. Each text's
+/// words are `tool-<tool>-readout-<id>-<text>`, its number the variable `$value`, and its
+/// tooltip `-promise` after them; the swatch's tooltip is `tool-<tool>-readout-<id>-swatch`
+/// ([`crate::messages::readout`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadoutDef {
     pub id: &'static str,
@@ -244,6 +246,18 @@ pub struct ReadoutDef {
     pub decimals: u8,
     /// Whether a swatch follows the text.
     pub swatch: bool,
+    /// The tool's reading Adjust photo mode whose reading it shows, at the place shown
+    /// (decision 139), as the Tone equalizer's Zone and Change; `None` for one the tool
+    /// computes from its values alone, which goes out with its state. One of a mode has
+    /// the text [`ReadoutDef::NONE`], its dash, which a client shows while the mode is off
+    /// or nothing is read.
+    pub mode: Option<&'static str>,
+}
+
+impl ReadoutDef {
+    /// The text of a readout of a mode's reading while nothing is read: a dash, darktable's
+    /// "? EV" (decision 139).
+    pub const NONE: &'static str = "none";
 }
 
 /// A titled set of rows inside a tool's tab (decision 100), of one of two kinds, as a tool
@@ -594,6 +608,9 @@ pub enum ButtonIcon {
     Crop,
     /// An eye: the Tone equalizer's Show zones, a view of the tool's own on the photo.
     Eye,
+    /// The Adjust tab's sliders: the Tone equalizer's Adjust on the photo, until its own
+    /// icon is drawn.
+    Adjust,
 }
 
 impl Row {

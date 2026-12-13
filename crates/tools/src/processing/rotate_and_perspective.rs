@@ -54,7 +54,7 @@ use crate::definition::{
     Curve, End, Face, Followed, Gesture, Group, GroupKind, LineStart, ModeEnd,
     ProcessingDefinition, Rewrite, Row, Slider, Surface, Tab, ToolCursor, ToolDefinition, Unit,
 };
-use crate::photo_modes::{Mark, OperationGesture, Stage};
+use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Stage};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct RotateAndPerspective;
@@ -201,7 +201,7 @@ static ROWS: [Row; 4] = [
     },
     Row::Line {
         start: LineStart::Label("structure"),
-        readout: None,
+        readouts: &[],
         end: &[
             mode("vertical", ButtonIcon::StructureVertical),
             mode("horizontal", ButtonIcon::StructureHorizontal),
@@ -464,6 +464,7 @@ impl ProcessingTool for RotateAndPerspective {
         mode: &str,
         values: Option<&Controls>,
         under_way: Option<&OperationGesture>,
+        _read: &[PlaceRead],
         _image: &ImageContext,
     ) -> Vec<Mark> {
         if mode != STRAIGHTEN {

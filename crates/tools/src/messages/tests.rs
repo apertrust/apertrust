@@ -319,7 +319,7 @@ fn an_action_implies_its_words() {
                     Row::Slider(Slider::new("white")),
                     Row::Line {
                         start: LineStart::None,
-                        readout: None,
+                        readouts: &[],
                         end: &[End::Action(ActionEnd {
                             id: "auto_tune",
                             face: Face::Text,

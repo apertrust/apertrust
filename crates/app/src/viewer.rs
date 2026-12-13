@@ -22,6 +22,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use apertrust_engine::session::photo_modes::PhotoGesture;
 use apertrust_engine::session::{Command, Frame, PhotoModeKind, PhotoModeRef};
 use apertrust_engine::view::{FramePlace, Placement};
 use apertrust_tools::{AdjustDef, PickerKind};
@@ -37,7 +38,7 @@ use eframe::egui::{self, os::OperatingSystem};
 use crate::actions::{ActionId, Bound, State};
 use crate::menus::{Opened, context_popup};
 use crate::mirror::{self, PhotoState, Picture};
-use crate::photo_modes::adjust;
+use crate::photo_modes::{adjust, reading};
 use crate::{
     App, STATUS_FOR, ZOOM_MENU, batch_notice, collections, crop, cursors, exposure, fade,
     file_name, menus, overlays, photo_stop, pickers, rating, same_place, selection, tool_views,
@@ -357,6 +358,9 @@ impl App {
         // mode on, but while A is held (`docs/gui.md`, Panning; `docs/cursors.md`, On the
         // photo).
         let press = self.shell.cursors.mode.press(self.taking());
+        // A reading photo mode that takes the scroll has it over the photo, before it pans
+        // (decision 139).
+        let scrolled = self.scrolled(ui, placed.as_ref(), viewed.as_ref(), ppp, open);
         if let (Some(room), Some(placed)) = (&room, &placed)
             && open
         {
@@ -462,6 +466,7 @@ impl App {
             message: message.or_else(|| failure.cloned()),
             picking,
             adjusting,
+            scrolled,
         }
     }
 
@@ -485,6 +490,7 @@ impl App {
             message,
             picking,
             adjusting,
+            scrolled,
             ..
         } = drawn;
         // Where the view is: the photo stop's ring after a key, and the position marks in
@@ -615,7 +621,11 @@ impl App {
         if let (Some(response), Some((area, photo, pixels, _)), Some(adjust)) =
             (adjusting, *picking, self.adjusting())
         {
-            self.adjust_on_photo(ui, response, adjust, area, photo, pixels);
+            if adjust.reads.is_some() {
+                self.reading_on_photo(ui, response, area, photo, pixels, scrolled);
+            } else {
+                self.adjust_on_photo(ui, response, adjust, area, photo, pixels);
+            }
         }
         // The View on named on the photo (decision 107).
         if let (Some((tool, view)), Some((area, photo, ..))) =
@@ -628,6 +638,27 @@ impl App {
             zoom_live_region(ui, slot.left_top(), &self.shell.zoom.said);
         }
         asked
+    }
+
+    /// The scroll a reading Adjust photo mode that takes it has over the photo `placed`, the
+    /// whole photo's rectangle where the view `viewed` places it (decision 139): taken from
+    /// the input before the photo pans with it. What the mode kept of a photo it is no
+    /// longer on goes with it.
+    fn scrolled(
+        &self,
+        ui: &egui::Ui,
+        placed: Option<&Placed>,
+        viewed: Option<&Placement>,
+        ppp: f32,
+        open: bool,
+    ) -> Vec<PhotoGesture> {
+        let reads = self.reading().filter(|adjust| adjust.scroll);
+        let (Some(placed), Some(viewed), Some(_), true) = (placed, viewed, reads, open) else {
+            reading::let_go(ui.ctx());
+            return Vec::new();
+        };
+        let photo = whole_photo(placed.photo, viewed, ppp);
+        reading::take_scroll(ui, placed.photo, photo)
     }
 
     /// The Adjust photo mode `adjust` on, over the photo area `area` that `response` reads,
@@ -647,7 +678,6 @@ impl App {
             self.shell.cursors.mode.press(self.taking()),
             cursors::Press::Pan
         );
-        let image = self.mirror.photo.image();
         let marks = crop::shown_marks(&self.mirror, &self.shell.tool_settings);
         let marks = &*marks;
         let on = adjust::Adjusting {
@@ -694,17 +724,8 @@ impl App {
             self.photo_mode_off(cursors::Ended::Asked, ui.ctx());
         }
         let steps = (!left).then_some(gestures.into_iter().chain(nudged));
-        for step in steps.into_iter().flatten() {
-            let Some(number) = self.send_gesture(&step) else {
-                continue;
-            };
-            if let Some(mode) = self.mirror.photo_modes.active() {
-                (self.adjust_said).sent(number, &step, mode, &self.mirror.values);
-            }
-        }
-        let tools = self.mirror.tools();
-        (self.adjust_said).update(&self.mirror.values, tools, &image, &words);
-        adjust::live_region(ui, area.left_bottom(), self.adjust_said.text());
+        self.send_steps(steps.into_iter().flatten());
+        self.say_adjusted(ui, area.left_bottom());
     }
 
     /// The active colour picker over the photo area `area`, the whole photo's rectangle on
@@ -883,6 +904,9 @@ struct Drawn {
     /// The area that takes the Adjust photo mode's presses, while one that takes them is
     /// on and the photo is live ([`adjust::press_area`]).
     adjusting: Option<egui::Response>,
+    /// The scroll a reading photo mode on took from the input, a gesture for each run of
+    /// notches ([`reading::take_scroll`]).
+    scrolled: Vec<PhotoGesture>,
 }
 
 /// What the Viewer draws of a frame at `place`, with an overview of `overview` pixels

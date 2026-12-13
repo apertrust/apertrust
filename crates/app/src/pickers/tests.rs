@@ -165,6 +165,7 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                 let pickers = tool_panel::picker_rows::Pickers {
                     drawn: &["sample"],
                     on: scene.mirror.active(),
+                    readouts: &[],
                     enabled: true,
                     why: None,
                     ..tool_panel::picker_rows::Pickers::NONE

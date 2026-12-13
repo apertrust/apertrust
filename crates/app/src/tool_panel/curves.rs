@@ -39,6 +39,7 @@ use eframe::egui;
 use crate::mirror::pending::{self, control};
 use crate::readouts::Readouts;
 
+use super::processing::Page;
 use super::{Change, shown_as};
 
 /// The curve a band graph draws through the bands from `start` EV to +0 EV, sampled: the
@@ -152,13 +153,12 @@ const EQUALIZER_SAMPLES: usize = 256;
 /// moves nothing, as a pending change's `view` and `unview` are guarded.
 pub(super) fn equalizer_row(
     ui: &mut egui::Ui,
-    words: &Translator,
-    tool: &dyn ProcessingTool,
+    page: &Page<'_>,
     controls: &[&'static str],
-    state: &ToolState,
-    readouts: &Readouts,
     changes: &mut Vec<Change>,
 ) {
+    let (words, tool, state) = (page.words, page.tool, page.state);
+    let (readouts, reading) = (page.readouts, page.pickers.reading);
     let definition = tool.definition();
     let id = definition.tool.id;
     // Each band as the mirror shows it, with its range, its row's decimals and its step.
@@ -186,6 +186,7 @@ pub(super) fn equalizer_row(
     let histogram = histogram_of(tool, readouts);
     let mut graph = Equalizer::new(&name, &bands, &names)
         .histogram(histogram.as_ref().map(Drawn::histogram))
+        .reading(reading)
         .step(shown[0].step)
         .decimals(usize::from(shown[0].decimals))
         .enabled(shown.iter().any(|band| band.available));

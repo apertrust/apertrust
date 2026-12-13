@@ -26,7 +26,7 @@ fn with_menus(menus: &[MenuItem]) -> ProcessingDefinition {
     let rows = [
         Row::Line {
             start: LineStart::Control("contrast"),
-            readout: None,
+            readouts: &[],
             end: Box::leak(Box::new([button("rotate")])),
         },
         action_line!("auto_tune"),

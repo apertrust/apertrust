@@ -393,7 +393,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                     // First, since Saturation and Brightness depend on the white point.
                     Row::Line {
                         start: LineStart::None,
-                        readout: None,
+                        readouts: &[],
                         end: &[End::Picker(FIT_WHITE_POINT)],
                     },
                     Row::soft_slider("vibrance", -50.0, 50.0),

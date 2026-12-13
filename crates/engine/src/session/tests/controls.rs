@@ -703,7 +703,7 @@ static UNRULY: ProcessingDefinition = ProcessingDefinition {
                 Row::Slider(Slider::new("amount").end(apertrust_tools::End::Warning("odd"))),
                 Row::Line {
                     start: apertrust_tools::LineStart::None,
-                    readout: None,
+                    readouts: &[],
                     end: &[apertrust_tools::End::Action(apertrust_tools::ActionEnd {
                         id: "act",
                         face: apertrust_tools::Face::Text,

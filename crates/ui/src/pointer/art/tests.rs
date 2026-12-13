@@ -54,6 +54,7 @@ fn the_source_follows_the_platform() {
         Pointer::Resize(Resize::Column),
         Pointer::NotAllowed,
         Pointer::NoDrop,
+        Pointer::Hidden,
     ];
     for platform in [
         Platform::Mac,

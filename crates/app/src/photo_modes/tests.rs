@@ -125,6 +125,7 @@ fn the_marks_shown_are_the_fact_s_for_the_photo_mode_shown() {
         style: Style::Crop,
         grabs: true,
         label: None,
+        tones: None,
     };
     let mut mirror = Mirror::default();
     let with = Some(PhotoModeOn {
@@ -167,12 +168,14 @@ fn photograph_the_marks(which: apertrust_ui::Builtin, name: &str) {
             style: Style::Crop,
             grabs: true,
             label: None,
+            tones: None,
         },
         Mark {
             shape: Shape::Line([[0.1, 0.7], [0.75, 0.35]]),
             style: Style::Normal,
             grabs: false,
             label: None,
+            tones: None,
         },
     ];
     photograph(which, name, marks, Photographed::default());
@@ -328,6 +331,7 @@ fn the_guides_go_in_the_box_round_the_first_frame() {
         style,
         grabs: true,
         label: None,
+        tones: None,
     };
     let tilted = vec![[0.2, 0.1], [0.9, 0.2], [0.8, 0.9], [0.1, 0.8]];
     let marks = [

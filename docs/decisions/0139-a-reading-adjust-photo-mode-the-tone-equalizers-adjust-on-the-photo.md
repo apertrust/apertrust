@@ -17,7 +17,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
 
 ## Decision
 
-**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU, the session's places and readings, and the scroll in the tool and the session are built, the rest planned with #1474.
+**An Adjust photo mode may read.** It names a readout of its operation's, one that takes places. While it is on, the session keeps its places, as a picker keeps its region: the pointer's place, and one fixed place. The operation's readout is measured at those places, on the GPU, at the operation's place in the live viewport pipe. The readings go out in the `PhotoMode` fact. A scroll is a gesture the tool turns into writes, worked from the reading at the scroll's place. Its declaration, the reading on the GPU, the session's places and readings, the scroll in the tool and the session, the line's readouts, the tool's marks, the overlay's drawing of them and the app's part, the pointer, the clicks and drags, the scroll, ↑ ↓ and the graph's reading, are built (#1474).
 
 ### The declaration
 
@@ -78,7 +78,6 @@ This decision settles how the code carries it. The UX itself is the issue's and 
       /// The place a click or a drag fixed.
       pub fixed: Option<PlaceReading>,
       /// The tool's readouts that show the reading (`ReadoutDef::mode`), of the place shown.
-      /// Planned with the line's readouts.
       pub readouts: Vec<ReadoutState>,
   }
   pub struct PlaceReading {
@@ -90,7 +89,7 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   ```
 
   - **The place shown** is `ModeReading::shown()`, one function for the session and the app: the pointer's while it is over the photo, else the fixed one's, else none, the issue's dash.
-  - **When the fact goes out:** as a reading arrives and as a place moves; planned with the line's readouts, after each change of the tool too, since Change follows the bands.
+  - **When the fact goes out:** as a reading arrives, as a place moves, and after each change of the tool, since Change follows the bands.
 
 ### Scroll and keys
 
@@ -129,10 +128,10 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - `Shape::Pointer`, drawn at the live pointer while it is over the photo, the system pointer hidden, so it never lags a round trip. A held pan's hand replaces it.
   - `Shape::Point([f32; 2])`.
   - `Style::Tone`: darktable's exposure cursor, its sizes in points at every zoom. An outer disc of 16 points in the grey of the tone as it is, hatched above 0 EV; an inner disc of 8 in the grey after the change; a crosshair and a level line; an arc at the left, 45° a EV, rising for a raise; the label on a plate shaded from the tone after, its text darktable's `match_color_to_background`. Each grey is `(2^EV)^(1/2.2)`, darktable's.
-  - `Style::Pin`: a fixed tone, its ring in the tone's grey and its label, as the wireframe draws it.
+  - `Style::Pin`: a fixed tone, the tone's discs in a white ring, with its label, as the wireframe draws it.
   - `Style::Range`: a fixed range, the pickers' area mark, dashed, with its label.
 - **The tones a mark shows:** `Mark::tones: Option<Tones { before, after }>`, in EV, which `Tone` and `Pin` read. These greys are the photo's own tones, which the overlay may draw ([gui.md](../gui.md#on-photo-overlays)). With no reading the discs stay empty and the label is a dash.
-- **The words:** a mark's label, the zone "−6.3 EV", or an area's darkest, average and brightest, is the tool's `MarkLabel`, translated by the client.
+- **The words:** a mark's label, the zone "−6.3 EV", or an area's darkest to brightest, "−1.8 to −0.4 EV", its average too for screen readers, is the tool's `MarkLabel`, translated by the client.
 - **The readouts on the line:**
   - `Row::Line` takes `readouts: &[ReadoutDef]`, each at a fixed place, as wide as its widest text and number in every language. Colour calibration's line holds one.
   - `ReadoutDef::mode: Option<&'static str>` marks a readout of a photo mode's reading. Its value comes from `ProcessingTool::readout`, which gains `reading: Option<&PlaceStats>`, the place shown. It goes out in `ModeReading::readouts`, a dash while the mode is off or nothing is shown.
@@ -181,5 +180,5 @@ This decision settles how the code carries it. The UX itself is the issue's and 
   - In the session: places kept through a rotation, a scroll waiting for its reading, the first scroll while off turning the tool on, and a run of scrolls one step that Undo takes back whole.
   - The tool's write against darktable's bands for a table of zones, steps and smoothings.
   - In the app: the marks' snapshots, the scroll going to the mode and Ctrl+scroll zooming, and ↑ ↓ on the focused mark.
-- **Planned with #1474**, one commit each, in [tools/tone-equalizer.md](../tools/tone-equalizer.md#adjust-on-the-photo)'s order.
+- **Built with #1474**, one commit each, in [tools/tone-equalizer.md](../tools/tone-equalizer.md#adjust-on-the-photo)'s order.
 - **The cursor's group:** Pick, beside the pickers, for a mode that reads ([The declaration](#the-declaration)).

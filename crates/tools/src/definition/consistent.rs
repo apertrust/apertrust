@@ -538,23 +538,36 @@ impl ProcessingDefinition {
                 }
                 _ => {}
             }
-            // A readout stands in the label's place, its id and its texts' ids its words'.
+            // Readouts stand in the label's place, their ids and their texts' ids their
+            // words'. One of a photo mode's reading shows a reading Adjust photo mode of
+            // the tool's, with a dash for no reading (decision 139).
             if let Row::Line {
                 start,
-                readout: Some(readout),
+                readouts: found,
                 ..
             } = row
             {
-                let ReadoutDef { id, texts, .. } = *readout;
-                let named =
-                    |text: &&str| is_id(text) && texts.iter().filter(|t| *t == text).count() == 1;
-                if matches!(start, LineStart::Label(_))
-                    || !is_id(id)
-                    || texts.is_empty()
-                    || !texts.iter().all(named)
-                    || !readouts.insert(id)
-                {
-                    return Err(DefinitionError::Readout(id));
+                for readout in *found {
+                    let ReadoutDef {
+                        id, texts, mode, ..
+                    } = *readout;
+                    let named = |text: &&str| {
+                        is_id(text) && texts.iter().filter(|t| *t == text).count() == 1
+                    };
+                    let reads = mode.is_none_or(|mode| {
+                        self.adjust_mode(mode)
+                            .is_some_and(|adjust| adjust.reads.is_some())
+                            && texts.contains(&ReadoutDef::NONE)
+                    });
+                    if matches!(start, LineStart::Label(_))
+                        || !is_id(id)
+                        || texts.is_empty()
+                        || !texts.iter().all(named)
+                        || !reads
+                        || !readouts.insert(id)
+                    {
+                        return Err(DefinitionError::Readout(id));
+                    }
                 }
             }
             if let Some(picker) = row.pickers().find(|id| self.picker(id).is_none()) {

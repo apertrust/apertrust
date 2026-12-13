@@ -531,4 +531,98 @@ fn fit_zones_keeps_each_control_within_its_range() {
     }
 }
 
+/// Adjust on the photo's line (decision 139): Zone is the zone read at the place shown, a
+/// point's or an area's mean, and Change the correction the curve through the bands makes
+/// there, darktable's `pixel_correction` in EV, over bands raised, lowered and flat, at
+/// zones across the bands and past them, where the curve holds its ends.
+#[test]
+fn zone_and_change_read_the_place_shown() {
+    let image = crate::testing::image();
+    let raised = shown(&[
+        (BANDS[2], ControlValue::Number(1.5)),
+        (BANDS[6], ControlValue::Number(-0.75)),
+        (CURVE_SMOOTHING, ControlValue::Number(0.5)),
+    ]);
+    let flat = shown(&[]);
+    let point = |zone| PlaceStats {
+        mean: zone,
+        min: zone,
+        max: zone,
+    };
+    let area = PlaceStats {
+        mean: -4.6,
+        min: -7.0,
+        max: -1.5,
+    };
+    for (case, values) in [("raised", &raised), ("flat", &flat)] {
+        let bands = BANDS.map(|band| value_of(values, band));
+        let curve = tone_equalizer::Curve::new(&bands, sigma(values)).unwrap();
+        for stats in [-9.0, -6.0, -4.25, -1.0, 0.0, 1.5]
+            .map(point)
+            .into_iter()
+            .chain([area])
+        {
+            let read = |readout| ToneEqualizer.readout(readout, values, &image, Some(&stats));
+            let ev = |value: f32| {
+                Some(Readout {
+                    text: EV,
+                    value: Some(value),
+                    swatch: None,
+                })
+            };
+            assert_eq!(read(ZONE), ev(stats.mean), "{case} {stats:?}");
+            let change = curve.ev(f64::from(stats.mean)) as f32;
+            assert_eq!(read(CHANGE), ev(change), "{case} {stats:?}");
+        }
+    }
+    // The bands raise at −6 EV and lower at −2 EV.
+    let change = |zone| {
+        let stats = point(zone);
+        ToneEqualizer
+            .readout(CHANGE, &raised, &image, Some(&stats))
+            .unwrap()
+            .value
+            .unwrap()
+    };
+    assert!(
+        change(-6.0) > 0.5 && change(-2.0) < -0.25,
+        "{} {}",
+        change(-6.0),
+        change(-2.0)
+    );
+}
+
+/// With nothing read, or a reading that is no number, Zone and Change are a dash
+/// (decision 139); a readout the tool lacks is none.
+#[test]
+fn zone_and_change_are_a_dash_with_no_reading() {
+    let image = crate::testing::image();
+    let values = shown(&[]);
+    let dash = Some(Readout {
+        text: ReadoutDef::NONE,
+        value: None,
+        swatch: None,
+    });
+    let nan = PlaceStats {
+        mean: f32::NAN,
+        min: f32::NAN,
+        max: f32::NAN,
+    };
+    for readout in [ZONE, CHANGE] {
+        assert_eq!(ToneEqualizer.readout(readout, &values, &image, None), dash);
+        assert_eq!(
+            ToneEqualizer.readout(readout, &values, &image, Some(&nan)),
+            dash
+        );
+    }
+    assert_eq!(ToneEqualizer.readout("cct", &values, &image, None), None);
+    // Both on the line under the bands, of Adjust on the photo, and none with the tool's
+    // state.
+    let ids = |readouts: Vec<&ReadoutDef>| readouts.iter().map(|r| r.id).collect::<Vec<_>>();
+    let readouts = DEFINITION.mode_readouts(ADJUST_ON_THE_PHOTO).collect();
+    assert_eq!(ids(readouts), [ZONE, CHANGE]);
+    assert_eq!(DEFINITION.value_readouts().count(), 0);
+}
+
+mod on_photo;
 mod scroll;

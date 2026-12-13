@@ -1133,11 +1133,11 @@ fn untouched(tools: &[&dyn ProcessingTool]) -> Values {
         }
         // Its readouts for the defaults, as the session will report them, so a row of
         // pickers shows its text and swatch while the photo opens.
-        let readouts = (definition.readouts())
+        let readouts = (definition.value_readouts())
             .map(|readout| ReadoutState {
                 id: readout.id,
                 readout: catch_unwind(AssertUnwindSafe(|| {
-                    tool.readout(readout.id, &defaults, &image)
+                    tool.readout(readout.id, &defaults, &image, None)
                 }))
                 .unwrap_or_default(),
             })

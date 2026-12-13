@@ -1281,7 +1281,8 @@ pub struct ToolState {
     pub views: Vec<CoordinateState>,
     /// Every computed value, in the definition's order (decision 87).
     pub computed: Vec<ComputedState>,
-    /// Every readout of its lines of pickers, in the definition's order: Colour
+    /// Every readout of its lines, in the definition's order, but those of a photo mode's
+    /// reading, which go out with it ([`crate::picker::ModeReading::readouts`]): Colour
     /// calibration's CCT and the light's colour.
     pub readouts: Vec<ReadoutState>,
     /// Every action at its rows' ends, a menu button's and its menu's among them, in the
@@ -1371,9 +1372,10 @@ pub struct ActionState {
     pub on: Option<bool>,
 }
 
-/// A readout at a line of pickers' start ([`apertrust_tools::ReadoutDef`]): what the tool
-/// gives for the values reported ([`ProcessingTool::readout`]), on the photo's image
-/// context, as its preset rows' matching is; `None` where it gives none, or panics.
+/// A readout at a line's start ([`apertrust_tools::ReadoutDef`]): what the tool gives for
+/// the values reported ([`ProcessingTool::readout`]), on the photo's image context, as its
+/// preset rows' matching is, and for one of a photo mode's reading at the place shown;
+/// `None` where it gives none, or panics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReadoutState {
     #[serde(deserialize_with = "apertrust_base::wire::id")]

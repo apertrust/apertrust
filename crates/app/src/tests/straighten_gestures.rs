@@ -18,8 +18,6 @@
 //! Photo modes): its presses sent as `Gesture` drags, the secondary press its own, and its
 //! marks drawn where the session's fact puts them.
 
-use apertrust_engine::picker::DEFAULT_AREA;
-use apertrust_engine::session::PickerReading;
 use apertrust_engine::session::photo_modes::{Keys, Mark, PhotoGesture, Shape, Style};
 use apertrust_ui::Mode;
 use apertrust_ui::testing::{long_press, touch};
@@ -27,61 +25,12 @@ use egui::{PointerButton, TouchPhase};
 
 use super::*;
 
-/// The photo's extent, 3:2.
-const EXTENT: [u32; 2] = [6000, 4000];
-
-/// The bench on `os` in `mode` with a live photo [`EXTENT`] large and its frame, what the
-/// app sent so far looked at.
-fn live(os: OperatingSystem, mode: Mode) -> Harness<'static, Bench> {
-    let settings = Settings {
-        mode,
-        ..Settings::default()
-    };
-    let mut harness = bench_with(os, &settings);
-    harness.state().open_sized(EXTENT);
-    harness.state().frame_shown(EXTENT);
-    harness.run();
-    harness.state_mut().forget_sent();
-    harness
-}
-
 /// [`live`] with Straighten on, as the session tells it.
 fn straightening(os: OperatingSystem, mode: Mode) -> Harness<'static, Bench> {
     let mut harness = live(os, mode);
     told_on(&mut harness);
     harness.state_mut().forget_sent();
     harness
-}
-
-/// The whole photo's rectangle on the screen at Fit, where White balance's picker on
-/// [`live`]'s photo puts its node, which covers the photo area.
-fn photo_rect() -> egui::Rect {
-    let mut harness = live(OperatingSystem::Nix, Mode::Standard);
-    spot_on(&mut harness);
-    let through = harness.state().record.count();
-    let reading = PickerReading {
-        through,
-        mode: SPOT_PICKER,
-        region: DEFAULT_AREA,
-        tool: None,
-        frame: None,
-    };
-    let reading = Some(reading);
-    harness.state().queue(Event::Picker { through, reading });
-    harness.run();
-    let node = harness.get_by(|node| node.role() == Role::Group && node.value().is_some());
-    node.rect()
-}
-
-/// `at` in the photo's coordinates, 0 to 1 across `photo`.
-fn share(photo: egui::Rect, at: egui::Pos2) -> [f32; 2] {
-    let p = (at - photo.min) / photo.size();
-    [p.x, p.y]
-}
-
-/// Whether `a` and `b` are the same point, to a thousandth of the photo.
-fn near(a: [f32; 2], b: [f32; 2]) -> bool {
-    (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3
 }
 
 /// The values the session reports through command `through`, every tool untouched but
@@ -459,6 +408,7 @@ fn crop([left, top, right, bottom]: [f32; 4]) -> Mark {
         style: Style::Crop,
         grabs: true,
         label: None,
+        tones: None,
     }
 }
 
@@ -519,6 +469,7 @@ fn the_pointer_over_a_frame_is_what_a_press_grabs() {
         style: Style::Frame,
         grabs: true,
         label: None,
+        tones: None,
     };
     told_marks(&mut harness, adjust, vec![frame]);
     let at = |x: f32, y: f32| photo.min + egui::vec2(x * photo.width(), y * photo.height());
@@ -576,6 +527,7 @@ fn a_secondary_drag_from_a_corner_holds_no_handle() {
         style: Style::Frame,
         grabs: true,
         label: None,
+        tones: None,
     };
     for (button, held) in [
         (
@@ -631,6 +583,7 @@ fn screen_readers_name_the_crop_area_and_the_line_where_they_lie() {
         style: Style::Normal,
         grabs: false,
         label: None,
+        tones: None,
     };
     let marks = vec![crop([0.25, 0.2, 0.75, 0.8]), line];
     told_marks(

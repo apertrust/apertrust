@@ -94,7 +94,8 @@ pub fn source(pointer: Pointer, env: &PointerEnv) -> Source {
         | Pointer::Move
         | Pointer::Resize(_)
         | Pointer::NotAllowed
-        | Pointer::NoDrop => false,
+        | Pointer::NoDrop
+        | Pointer::Hidden => false,
     };
     if env.art && drawn {
         Source::Art
@@ -291,7 +292,8 @@ fn draw(pointer: Pointer, pixels: u32, palette: Palette) -> Option<(tiny_skia::P
         | Pointer::Move
         | Pointer::Resize(_)
         | Pointer::NotAllowed
-        | Pointer::NoDrop => return None,
+        | Pointer::NoDrop
+        | Pointer::Hidden => return None,
     };
     let drawn = paint(art, pixels, &hex(palette.outline), &hex(palette.fill))?;
     let to_pixel = |unit: f32| (unit * pixels as f32 / GRID).round() as u32;

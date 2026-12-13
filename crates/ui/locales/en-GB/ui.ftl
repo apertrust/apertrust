@@ -2317,6 +2317,8 @@ photo-mark-crop = Crop area
 photo-mark-frame = Crop frame
 photo-mark-line = Line
 photo-mark-outline = Outline
+photo-mark-tone = Fixed tone
+photo-mark-range = Fixed range of tones
 photo-mark-at = from { $left }%, { $top }% to { $right }%, { $bottom }%
 # Why a picker turned off: another photo opened; the photo closed; a control of its tool
 # changed, $control its label; a tool changed, $tool its name; its tool turned off; its

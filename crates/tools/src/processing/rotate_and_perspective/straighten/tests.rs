@@ -281,7 +281,7 @@ fn a_drag_back_at_its_press_writes_the_values_it_began_with() {
 fn its_marks_are_the_crop_area_and_the_line_drawn() {
     let image = photo();
     let marks = |values: Option<&Controls>, under_way: Option<&OperationGesture>| {
-        RotateAndPerspective.marks(STRAIGHTEN, values, under_way, &image)
+        RotateAndPerspective.marks(STRAIGHTEN, values, under_way, &[], &image)
     };
     for (cropmode, grabs) in [
         (ORIGINAL_FORMAT, true),
@@ -297,6 +297,7 @@ fn its_marks_are_the_crop_area_and_the_line_drawn() {
                 style: Style::Crop,
                 grabs,
                 label: None,
+                tones: None,
             }]
         );
     }
@@ -309,11 +310,12 @@ fn its_marks_are_the_crop_area_and_the_line_drawn() {
             style: Style::Normal,
             grabs: false,
             label: None,
+            tones: None,
         }]
     );
     assert_eq!(marks(None, Some(&drag([0.2, 0.3], [0.6, 0.4], false))), []);
     assert_eq!(
-        RotateAndPerspective.marks("vertical", None, Some(&line), &image),
+        RotateAndPerspective.marks("vertical", None, Some(&line), &[], &image),
         []
     );
 }

@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! What is drawn over the photo: on-photo overlays, view marks and the pickers with their
-//! labels.
+//! What is drawn over the photo: on-photo overlays, a reading photo mode's tone marks, view
+//! marks and the pickers with their labels.
 
 use egui::emath::GuiRounding as _;
 use egui::{Align2, Color32, FontId, RichText, Sense, Ui, pos2, vec2};
@@ -106,6 +106,53 @@ pub(super) fn overlays(ui: &mut Ui, t: &Theme) {
                 let at = pos2(0.76, 0.5);
                 o.point(at, Point::Active, photo.sample(at), Weight::Normal);
                 o.focus_circle(at, o.reach(Point::Active, Weight::Normal), Weight::Normal);
+            },
+        ),
+    ];
+    over_photos(ui, t, &rows);
+}
+
+/// A reading photo mode's marks (decision 139), each row over a light, a dark and a busy
+/// photo: darktable's exposure cursor at a tone raised, at one lowered, at one above 0 EV,
+/// hatched, and with nothing read; a fixed tone's pin, read and not; and a fixed range.
+pub(super) fn tone_marks(ui: &mut Ui, t: &Theme) {
+    use crate::overlay::Tones;
+
+    fn tones(before: f32, after: f32) -> Option<Tones> {
+        Some(Tones { before, after })
+    }
+
+    let rows: [(&str, bool, OverPhoto); 6] = [
+        ("The cursor at a tone raised by 1.2 EV", false, |o, _, _| {
+            o.tone(pos2(0.32, 0.5), tones(-5.0, -3.8), "−5.0 EV");
+        }),
+        ("At a tone lowered by 0.6 EV", false, |o, _, _| {
+            o.tone(pos2(0.32, 0.5), tones(-1.4, -2.0), "−1.4 EV");
+        }),
+        (
+            "At a tone above 0 EV, hatched, lowered by 1 EV",
+            false,
+            |o, _, _| {
+                o.tone(pos2(0.32, 0.5), tones(1.5, 0.5), "1.5 EV");
+            },
+        ),
+        ("With nothing read: empty, and a dash", false, |o, _, _| {
+            o.tone(pos2(0.32, 0.5), None, "–");
+        }),
+        ("A fixed tone, read and not", false, |o, _, _| {
+            o.pin(pos2(0.18, 0.3), tones(-6.3, -5.9), "−6.3 EV");
+            o.pin(pos2(0.18, 0.72), None, "–");
+        }),
+        (
+            "A fixed range, its darkest to brightest zones",
+            false,
+            |o, _, _| {
+                let area = egui::Rect::from_min_max(pos2(0.12, 0.38), pos2(0.7, 0.86));
+                let shown = egui::Rect::from_min_max(
+                    o.to_screen(pos2(0.0, 0.0)),
+                    o.to_screen(pos2(1.0, 1.0)),
+                );
+                o.range(area, "−1.8 to −0.4 EV", shown);
             },
         ),
     ];

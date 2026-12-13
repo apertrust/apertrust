@@ -86,7 +86,7 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 3. Built: the zones' histogram: the `mask_histogram` readout, drawn on the Tones graph and the Zones strip with the warnings.
 4. Built: Fit zones, the `Compute` end item over that readout, and the warnings' tooltip naming it.
 5. Built: Show zones, the `View` end item and the Viewer's view of the zones.
-6. Adjust on the photo: the pointer's zone, scrolling on the photo, a fixed tone or range and ↑ ↓ ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
+6. Built: Adjust on the photo: the pointer's zone, scrolling on the photo, a fixed tone or range and ↑ ↓ ([0139](0139-a-reading-adjust-photo-mode-the-tone-equalizers-adjust-on-the-photo.md)).
 
 ## Options considered
 
@@ -101,7 +101,7 @@ The operation and its parameters keep darktable's names (`--param toneequal.expo
 
 ## Consequences
 
-- **The docs:** [tools/tone-equalizer.md](../tools/tone-equalizer.md) holds the page as redesigned, its controls under the new names and its steps; [tools/README.md](../tools/README.md) names it among the darktable tools with a page of their own and in its table; [gui.md](../gui.md) describes the Show as switch and the Tone equalizer's planned end items; [roadmap.md](../roadmap.md) lists the steps; [ports/toneequal.md](../ports/toneequal.md) points to the page from its tool binding notes. Decisions 29, 31, 107, 131 and 134 point here.
+- **The docs:** [tools/tone-equalizer.md](../tools/tone-equalizer.md) holds the page as redesigned, its controls under the new names and its steps; [tools/README.md](../tools/README.md) names it among the darktable tools with a page of their own and in its table; [gui.md](../gui.md) describes the Show as switch and the Tone equalizer's end items; [roadmap.md](../roadmap.md) lists the steps; [ports/toneequal.md](../ports/toneequal.md) points to the page from its tool binding notes. Decisions 29, 31, 107, 131 and 134 point here.
 - **The code** follows in the steps above; until step 2 the page is darktable's, as built.
 - **Unchanged:** the operation, its parameters and every golden case; edits from darktable render as now. The tool's version stays 2: before the first release the ids are renamed with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
 - **Out of scope:** porting the guided filters, the presets menu itself, the switch on the colour equalizer, and colour balance's page and renames, decided in [0138](0138-colour-balances-page-as-redesigned-master-colour-grading-and-zones.md).

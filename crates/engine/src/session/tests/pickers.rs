@@ -3966,7 +3966,7 @@ fn colour_calibration_s_readout_follows_the_illuminant() {
             operations,
             &open.image,
         );
-        ColourCalibration.readout("cct", &colour_calibration(values), &image)
+        ColourCalibration.readout("cct", &colour_calibration(values), &image, None)
     };
     let opened = driven.open(&path);
     let first = readout(values(&opened));

@@ -552,14 +552,24 @@ impl ProcessingDefinition {
     }
 
     /// The readouts of its lines ([`Row::Line`]), in the rows' order.
-    pub fn readouts(&self) -> impl Iterator<Item = &ReadoutDef> {
-        self.rows().filter_map(|row| match row {
-            Row::Line {
-                readout: Some(readout),
-                ..
-            } => Some(readout),
-            _ => None,
+    pub fn readouts(&self) -> impl Iterator<Item = &'static ReadoutDef> {
+        self.rows().flat_map(|row| match row {
+            Row::Line { readouts, .. } => *readouts,
+            _ => &[],
         })
+    }
+
+    /// The readouts of its lines its tool computes from its values, which go out with its
+    /// state: every one but those of a photo mode's reading ([`ReadoutDef::mode`]).
+    pub fn value_readouts(&self) -> impl Iterator<Item = &'static ReadoutDef> {
+        self.readouts().filter(|readout| readout.mode.is_none())
+    }
+
+    /// The readouts of its lines that show the reading of its photo mode `mode` (decision
+    /// 139), which go out with that photo mode's reading.
+    pub fn mode_readouts(&self, mode: &str) -> impl Iterator<Item = &'static ReadoutDef> {
+        self.readouts()
+            .filter(move |readout| readout.mode == Some(mode))
     }
 
     /// The coordinate called `id`: its view, and its place among the view's coordinates.

@@ -240,6 +240,8 @@ fn targeted_with(
                 let pickers = Pickers {
                     drawn: PICKING,
                     on: targeted.on,
+                    readouts: &[],
+                    reading: None,
                     enabled: true,
                     why: None,
                     settings: &targeted.settings,

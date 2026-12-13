@@ -22,11 +22,12 @@ use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::processing::section;
 use crate::tool_panel::*;
-use apertrust_engine::session::ToolState;
+use apertrust_engine::session::{PhotoModeRef, ReadoutState, ToolState};
 use apertrust_plugin::ImageContext;
+use apertrust_tools::pick::Readout;
 use apertrust_tools::processing::agx::Agx;
 use apertrust_tools::processing::exposure::Exposure;
-use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+use apertrust_tools::processing::tone_equalizer::{self, ToneEqualizer};
 use apertrust_tools::testing;
 use apertrust_tools::{ProcessingDefinition, ProcessingTool, PublishedValues};
 use apertrust_ui::testing::harness;
@@ -396,6 +397,77 @@ fn tab_meets_auto_tune_levels_then_read_exposure() {
     assert_eq!(met[at + 1], "Read exposure", "{met:?}");
 }
 
+/// The Tone equalizer's line under the bands (decision 139): Zone and Change as its
+/// photo mode's reading reports them while Adjust on the photo is on, each at a fixed
+/// place, so Change stays where it is as Zone's number changes; their dash while the mode
+/// is off, whatever an earlier reading said, and while it is on and nothing is read; then
+/// the mode's button, in both views.
+#[test]
+fn the_tone_equalizer_s_line_shows_zone_and_change_of_its_photo_mode() {
+    let mode = PhotoModeRef::Tool {
+        tool: "tone_equalizer",
+        mode: tone_equalizer::ADJUST_ON_THE_PHOTO,
+    };
+    let ev = |value| {
+        Some(Readout {
+            text: "ev",
+            value: Some(value),
+            swatch: None,
+        })
+    };
+    let reported = |zone, change| {
+        vec![
+            ReadoutState {
+                id: tone_equalizer::ZONE,
+                readout: ev(zone),
+            },
+            ReadoutState {
+                id: tone_equalizer::CHANGE,
+                readout: ev(change),
+            },
+        ]
+    };
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.run();
+    let left = |harness: &Harness<'_, _>, label: &str| harness.get_by_label(label).rect();
+    // Off: the dash, whatever readings the panel was handed.
+    harness.state_mut().mode_readouts = reported(-6.3, 0.4);
+    harness.run();
+    let zone = left(&harness, "Zone –");
+    let change = left(&harness, "Change –");
+    assert!(zone.right() <= change.left(), "{zone:?} {change:?}");
+    let button = harness.get_by_role_and_label(Role::Button, "Adjust on the photo");
+    assert!(change.right() <= button.rect().left());
+    // On, read: Zone and Change in the language's numbers, Change at the same place for
+    // any Zone.
+    harness.state_mut().on = Some(mode);
+    harness.run();
+    let placed = left(&harness, "Change 0.40 EV").left();
+    harness.get_by_label("Zone −6.3 EV");
+    harness.state_mut().mode_readouts = reported(-12.0, -1.25);
+    harness.run();
+    harness.get_by_label("Zone −12.0 EV");
+    assert_eq!(left(&harness, "Change −1.25 EV").left(), placed);
+    // On with nothing read: the dash again.
+    harness.state_mut().mode_readouts = vec![
+        ReadoutState {
+            id: tone_equalizer::ZONE,
+            readout: None,
+        },
+        ReadoutState {
+            id: tone_equalizer::CHANGE,
+            readout: None,
+        },
+    ];
+    harness.run();
+    harness.get_by_label("Zone –");
+    harness.get_by_label("Change –");
+    // The graph's view draws the line too.
+    harness.state_mut().shown = apertrust_ui::components::ShownAs::Graph;
+    harness.run();
+    harness.get_by_label("Zone –");
+}
+
 /// A View end item, the Tone equalizer's Show zones: drawn disabled while its tool is off,
 /// pressed it asks for its view, and pressed again while on it asks for none (decision
 /// 107).
@@ -431,4 +503,36 @@ fn show_zones_asks_for_its_view_and_again_for_none() {
         ..on
     };
     assert_eq!(press(shown), (false, vec![asked(None)]));
+}
+
+/// The Tone equalizer's graph marks the zone its photo mode reads: a dashed line in the
+/// accent across the graph, none while nothing is read.
+#[test]
+fn the_tone_equalizer_s_graph_marks_the_zone_its_photo_mode_reads() {
+    let accent = apertrust_ui::Theme::default().colors.accent;
+    let dashes = |harness: &Harness<'_, _>| {
+        let mut dashes = 0;
+        let mut count = |shape: &egui::Shape| {
+            if matches!(shape, egui::Shape::LineSegment { stroke, .. } if stroke.color == accent) {
+                dashes += 1;
+            }
+        };
+        for clipped in &harness.output().shapes {
+            match &clipped.shape {
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(&mut count),
+                shape => count(shape),
+            }
+        }
+        dashes
+    };
+    let mut harness = panel(&ToneEqualizer, untouched(&ToneEqualizer));
+    harness.state_mut().shown = apertrust_ui::components::ShownAs::Graph;
+    harness.run();
+    assert_eq!(dashes(&harness), 0);
+    harness.state_mut().mode_reading = Some(apertrust_ui::components::EqualizerReading {
+        zone: -3.5,
+        span: None,
+    });
+    harness.run();
+    assert!(dashes(&harness) > 0);
 }

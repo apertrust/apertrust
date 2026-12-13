@@ -282,7 +282,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                 // The doubled state's one warning row, shown only in that state, with Fix.
                 Row::Line {
                     start: LineStart::Warning(&[APPLIED_TWICE, NOT_PREPARED]),
-                    readout: None,
+                    readouts: &[],
                     end: &[End::Action(ActionEnd {
                         id: FIX,
                         face: Face::Text,

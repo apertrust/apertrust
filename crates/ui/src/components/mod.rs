@@ -115,7 +115,9 @@ pub use colour_wheels::{ColourWheel, ColourWheels, ColourWheelsAction};
 pub use cursor_well::{CursorWell, CursorWellAction, WellCursor, WellGroup, WellSetting};
 pub use curve::{Axis, Curve, CurveAction};
 pub use curve_point::CurvePoint;
-pub use equalizer::{Equalizer, EqualizerAction, MaskHistogram, Raise, Settle, ZonesStrip};
+pub use equalizer::{
+    Equalizer, EqualizerAction, EqualizerReading, MaskHistogram, Raise, Settle, ZonesStrip,
+};
 pub use fact_list::{Fact, FactCut, FactEnd, FactList, FactListOutput, FactMarks, Marks};
 pub use field_well::{FieldOutput, FieldWell};
 pub use fields_row::{FieldsRow, RowField};
@@ -136,7 +138,7 @@ pub use jobs::{
     RowMenu, failure_line, kind_icon,
 };
 pub use learn::{Learn, LearnGroup, LearnLink};
-pub use line_row::{EndAction, EndItem, LineAction, LineRow, LineStart};
+pub use line_row::{EndAction, EndItem, LineAction, LineReadout, LineRow, LineStart};
 pub use marker::{Marker, marker, set_marker};
 pub use patches::{Patch, Patches};
 pub use photo_frame::{
@@ -183,7 +185,7 @@ pub use viewer_bar::{
     Overlays, Toggle, ViewerBar, ViewerBarAction, Zoom, percent_label, zoom_label,
 };
 pub use warning_row::WarningRow;
-pub use wheel::{Wheel, set_wheel_scrolls_panel, wheel_scrolls_panel};
+pub use wheel::{Wheel, in_notches, key_scale, set_wheel_scrolls_panel, wheel_scrolls_panel};
 
 use egui::accesskit::HasPopup;
 use egui::text::LayoutJob;

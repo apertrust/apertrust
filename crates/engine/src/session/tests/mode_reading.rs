@@ -19,16 +19,18 @@
 //! image's coordinates through a rotation and mapped into a cropped photo's window; its
 //! reading after a move with no frame, one sample-only render a turn; none while its
 //! tool is off; a moved place unread until its own reading, a move within a pixel still
-//! read; reading on as the viewport grows; the places cleared as the mode turns off; the fixed place dropped with its photo;
-//! `Pointer` refused with no such mode on.
+//! read; reading on as the viewport grows; the places cleared as the mode turns off; the
+//! fixed place dropped with its photo; `Pointer` refused with no such mode on; the tool's
+//! marks at the places read.
 
 use apertrust_plugin::ReadoutPlace;
+use apertrust_tools::photo_modes::{Mark, Shape, Style};
 use apertrust_tools::processing::crop::Crop;
 use apertrust_tools::processing::rotate_and_perspective::RotateAndPerspective;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
 
 use super::*;
-use crate::picker::Place;
+use crate::picker::{PhotoModeOn, Place};
 
 static EQUALIZING: &[&dyn ProcessingTool] = &[&ToneEqualizer];
 static ROTATING: &[&dyn ProcessingTool] = &[&RotateAndPerspective, &ToneEqualizer];
@@ -127,6 +129,14 @@ fn told(events: &[Event]) -> Option<&ModeReading> {
     })?
 }
 
+/// The photo mode the last `PhotoMode` fact in `events` tells.
+fn told_on(events: &[Event]) -> Option<&PhotoModeOn> {
+    events.iter().rev().find_map(|e| match e {
+        Event::PhotoMode { on, .. } => Some(on.as_ref()),
+        _ => None,
+    })?
+}
+
 /// What the last fact in `events` read at `place`, the pointer's or the fixed one.
 fn stats(place: Option<&PlaceReading>) -> Option<PlaceStats> {
     place?.stats
@@ -179,6 +189,58 @@ fn a_pointer_s_move_is_read_with_no_frame_rendered() {
     let left = told(&events).expect("told");
     assert_eq!((left.pointer, left.shown()), (None, None));
     assert_eq!(driven.engine.seams.readout_samples, samples + 1);
+    remove(&path);
+}
+
+/// What the tool's readout `id` shows in `reading`, as the fact tells it.
+fn shows(reading: &ModeReading, id: &str) -> Option<apertrust_tools::pick::Readout> {
+    let state = reading.readouts.iter().find(|state| state.id == id);
+    state.expect("each of the line's readouts").readout
+}
+
+/// The line's Zone and Change ride in the fact (decision 139): a dash before the place is
+/// read, then Zone the zone read there and Change the tool's correction at it; a change of
+/// the bands tells them again with the same zone, Change following the bands.
+#[test]
+fn zone_and_change_follow_the_reading_and_the_bands() {
+    use apertrust_tools::ReadoutDef;
+    use apertrust_tools::processing::tone_equalizer::{BANDS, CHANGE, ZONE};
+    let (path, mut driven) = adjusting("mode-reading-line", EQUALIZING);
+    let events = driven.run([pointer(Some([0.5, 0.5]))]);
+    let unread = told(&events).expect("told");
+    let ids: Vec<&str> = unread.readouts.iter().map(|state| state.id).collect();
+    assert_eq!(ids, [ZONE, CHANGE]);
+    for id in [ZONE, CHANGE] {
+        let dash = shows(unread, id).expect("its dash");
+        assert_eq!((dash.text, dash.value), (ReadoutDef::NONE, None));
+    }
+    let events = driven.mode_readings();
+    let read = told(&events).expect("its reading").clone();
+    let zone = stats(read.pointer.as_ref()).expect("read");
+    let open = driven.engine.open.as_ref().expect("open");
+    let image = open.image.clone();
+    let expected = |id, values: &Controls| ToneEqualizer.readout(id, values, &image, Some(&zone));
+    let values = open.edit.every(&ToneEqualizer, &open.image);
+    assert_eq!(shows(&read, ZONE), expected(ZONE, &values));
+    assert_eq!(shows(&read, ZONE).and_then(|r| r.value), Some(zone.mean));
+    assert_eq!(shows(&read, CHANGE), expected(CHANGE, &values));
+
+    // The band nearest the zone read, so Change must move with it.
+    let nearest = BANDS[(zone.mean.round() + 8.0).clamp(0.0, 8.0) as usize];
+    let events = driven.run([Command::SetControl {
+        tool: "tone_equalizer".into(),
+        control: nearest.into(),
+        value: ControlValue::Number(1.5),
+        done: true,
+    }]);
+    let open = driven.engine.open.as_ref().expect("open");
+    let values = open.edit.every(&ToneEqualizer, &open.image);
+    let changed = told(&events).expect("told again as the bands change");
+    // Its zone as it was read, its place unmoved; Change from the bands now.
+    assert_eq!(stats(changed.pointer.as_ref()), Some(zone));
+    assert_eq!(shows(changed, ZONE), shows(&read, ZONE));
+    assert_eq!(shows(changed, CHANGE), expected(CHANGE, &values));
+    assert_ne!(shows(changed, CHANGE), shows(&read, CHANGE), "Change moved");
     remove(&path);
 }
 
@@ -316,6 +378,61 @@ fn a_cropped_photo_s_places_are_read_in_crop_s_window() {
         stats(read.pointer.as_ref()).is_some() && stats(read.fixed.as_ref()).is_some(),
         "{read:?}"
     );
+    remove(&path);
+}
+
+/// The fact's marks are the tool's at the places read, mapped through a crop after its
+/// operation: the fixed point's pin where it was clicked and the pointer's cursor, each
+/// with the zone read there as its tones; then a fixed area's range round it.
+#[test]
+fn the_marks_are_the_tool_s_at_the_places_read() {
+    let (path, mut driven) = adjusting("mode-reading-marks", CROPPING);
+    for (control, value) in [("cx", 20.0), ("cy", 15.0)] {
+        let events = driven.run([Command::SetControl {
+            tool: "crop".to_owned(),
+            control: control.to_owned(),
+            value: ControlValue::Number(value),
+            done: true,
+        }]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+    }
+    let close = |a: [f32; 2], b: [f32; 2]| (0..2).all(|i| (a[i] - b[i]).abs() < 1e-3);
+    driven.run([pointer(Some([0.05, 0.05])), point([0.7, 0.4])]);
+    let events = driven.mode_readings();
+    let on = told_on(&events).expect("the photo mode");
+    let read = on.reading.as_ref().expect("its reading");
+    let zone = |place: Option<&PlaceReading>| stats(place).expect("read").mean;
+    let [pin, cursor] = &on.marks[..] else {
+        panic!("{:?}", on.marks);
+    };
+    let Shape::Point(at) = pin.shape else {
+        panic!("{pin:?}");
+    };
+    assert!(close(at, [0.7, 0.4]), "{at:?}");
+    assert_eq!(pin.style, Style::Pin);
+    let before = |mark: &Mark| mark.tones.map(|tones| tones.before);
+    assert_eq!(before(pin), Some(zone(read.fixed.as_ref())));
+    assert_eq!(
+        (&cursor.shape, cursor.style),
+        (&Shape::Pointer, Style::Tone)
+    );
+    assert_eq!(before(cursor), Some(zone(read.pointer.as_ref())));
+
+    driven.run([pointer(None), area([0.1, 0.2], [0.6, 0.5])]);
+    let events = driven.mode_readings();
+    let on = told_on(&events).expect("the photo mode");
+    let [range] = &on.marks[..] else {
+        panic!("{:?}", on.marks);
+    };
+    let Shape::Outline(corners) = &range.shape else {
+        panic!("{range:?}");
+    };
+    let want = [[0.1, 0.2], [0.6, 0.2], [0.6, 0.5], [0.1, 0.5]];
+    assert!(
+        corners.len() == 4 && corners.iter().zip(want).all(|(&a, b)| close(a, b)),
+        "{corners:?}"
+    );
+    assert_eq!(range.style, Style::Range);
     remove(&path);
 }
 

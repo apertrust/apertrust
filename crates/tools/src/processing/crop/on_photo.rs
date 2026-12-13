@@ -226,6 +226,7 @@ pub fn marks(values: Option<&Controls>, image: &ImageContext) -> Vec<Mark> {
         style: Style::Frame,
         grabs: true,
         label: Some(label(&values, image)),
+        tones: None,
     }]
 }
 

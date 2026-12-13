@@ -381,7 +381,7 @@ fn its_pickers_are_darktable_s() {
             line,
             Row::Line {
                 start: LineStart::Label("auto_tune_levels"),
-                readout: None,
+                readouts: [],
                 end: [
                     End::Picker("range"),
                     End::Action(ActionEnd {

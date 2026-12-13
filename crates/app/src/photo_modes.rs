@@ -22,7 +22,9 @@
 //! photo [`mod@adjust`]'s.
 
 use apertrust_engine::session::photo_modes::Mark;
-use apertrust_engine::session::{PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef};
+use apertrust_engine::session::{
+    ModeReading, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, ReadoutState,
+};
 use apertrust_tools::{AdjustDef, PhotoModeDef, ProcessingTool};
 
 /// A photo mode on as the app shows it: which, and of what kind.
@@ -40,6 +42,12 @@ pub struct Mirror {
     told: Option<On>,
     /// Its marks, an Adjust photo mode's controls on the photo.
     marks: Vec<Mark>,
+    /// A reading Adjust photo mode's readouts of its reading, its tool's line's Zone and
+    /// Change (decision 139).
+    readouts: Vec<ReadoutState>,
+    /// A reading Adjust photo mode's readings at its places, which its graph and its pointer
+    /// read (decision 139).
+    reading: Option<ModeReading>,
     /// The commands the latest fact is through.
     through: Option<u64>,
     /// The photo mode the app turned on, or off (`None`), by its command's number, until a
@@ -63,6 +71,37 @@ impl Mirror {
         match self.asked {
             Some((_, asked)) if asked != self.told => &[],
             _ => &self.marks,
+        }
+    }
+
+    /// The readouts of the reading of the photo mode on (decision 139), as the session's
+    /// latest fact gives them: none while the app asked for another one, or none, that no
+    /// fact shows yet, so its tool's line shows its dash.
+    pub fn readouts(&self) -> &[ReadoutState] {
+        match self.asked {
+            Some((_, asked)) if asked != self.told => &[],
+            _ => &self.readouts,
+        }
+    }
+
+    /// The zone a reading Adjust photo mode reads at the place shown, and an area's
+    /// darkest and brightest, which the Tone equalizer's graph marks (decision 139): none
+    /// where nothing is read there.
+    pub fn zone(&self) -> Option<apertrust_ui::components::EqualizerReading> {
+        let stats = self.reading()?.shown()?.stats?;
+        Some(apertrust_ui::components::EqualizerReading {
+            zone: stats.mean,
+            span: (stats.max > stats.min).then_some([stats.min, stats.max]),
+        })
+    }
+
+    /// A reading Adjust photo mode's readings at its places (decision 139), as the session's
+    /// latest fact gives them: none while the app asked for another photo mode, or none,
+    /// that no fact shows yet.
+    pub fn reading(&self) -> Option<&ModeReading> {
+        match self.asked {
+            Some((_, asked)) if asked != self.told => None,
+            _ => self.reading.as_ref(),
         }
     }
 
@@ -117,7 +156,10 @@ impl Mirror {
             mode: on.mode,
             kind: on.kind,
         });
-        self.marks = on.map(|on| on.marks).unwrap_or_default();
+        (self.marks, self.readouts, self.reading) = on.map_or_else(Default::default, |on| {
+            let readouts = (on.reading.as_ref()).map(|reading| reading.readouts.clone());
+            (on.marks, readouts.unwrap_or_default(), on.reading)
+        });
         self.through = Some(through);
     }
 
@@ -138,6 +180,8 @@ impl Mirror {
         if picks(self.told) {
             self.told = None;
             self.marks.clear();
+            self.readouts.clear();
+            self.reading = None;
         }
     }
 }
@@ -174,6 +218,7 @@ fn declared(tools: &[&dyn ProcessingTool], mode: PhotoModeRef) -> Option<PhotoMo
 }
 
 pub mod adjust;
+pub mod reading;
 
 #[cfg(test)]
 mod tests;

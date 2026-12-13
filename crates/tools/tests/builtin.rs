@@ -27,7 +27,8 @@
 use std::collections::BTreeSet;
 
 use apertrust_operations::OPERATIONS;
-use apertrust_plugin::{Camera, CatSource, ImageContext, Pattern, WhiteBalancePreset};
+use apertrust_plugin::{Camera, CatSource, ImageContext, Pattern, PlaceStats, WhiteBalancePreset};
+use apertrust_tools::photo_modes::{PlaceRead, Placed};
 use apertrust_tools::processing::white_balance::CAMERA_PRESET_NAMES;
 use apertrust_tools::utility::UTILITIES;
 use apertrust_tools::{
@@ -271,8 +272,9 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "tone_equalizer",
-            "slider slider slider slider slider slider slider slider slider custom slider \
-             pickers custom slider when slider choice when slider slider choice when slider slider",
+            "slider slider slider slider slider slider slider slider slider custom pickers \
+             slider pickers custom slider when slider choice when slider slider choice when \
+             slider slider",
         ),
         (
             "colour_balance",
@@ -1319,14 +1321,30 @@ fn every_message_a_definition_implies_is_translated() {
         }
         // A step's summary in the History tab is the tool's code's, so each tool that
         // gives one needs its words.
-        // So are a mark's words on the photo.
+        // So are a mark's words on the photo, a reading mode's with a place of each kind,
+        // read and not.
+        let stats = Some(PlaceStats {
+            mean: -4.0,
+            min: -6.0,
+            max: -2.0,
+        });
+        let read = [
+            (
+                Placed::Area([[0.2, 0.2], [0.4, 0.2], [0.4, 0.4], [0.2, 0.4]]),
+                stats,
+            ),
+            (Placed::Point([0.5, 0.5]), stats),
+            (Placed::Pointer, stats),
+            (Placed::Pointer, None),
+        ]
+        .map(|(place, stats)| PlaceRead { place, stats });
         for image in &images {
             let defaults = tool.defaults(image);
             if let Some((id, _)) = tool.summary(&defaults, image) {
                 wanted.push(id.to_owned());
             }
             for adjust in definition.adjust {
-                for mark in tool.marks(adjust.id, Some(&defaults), None, image) {
+                for mark in tool.marks(adjust.id, Some(&defaults), None, &read, image) {
                     let lines = mark.label.into_iter().flat_map(|label| label.lines);
                     wanted.extend(lines.map(|line| line.id));
                 }

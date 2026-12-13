@@ -111,14 +111,14 @@ pub(crate) fn report_worked(tool: &dyn ProcessingTool, state: &mut ToolState) {
         .collect();
 }
 
-/// Each readout of the tool's lines of pickers as the session reports it for the values
-/// `state` shows on the sample photo.
+/// Each readout of the tool's lines as the session reports it with its state for the
+/// values `state` shows on the sample photo: none of a photo mode's reading.
 pub(crate) fn report_readouts(tool: &dyn ProcessingTool, state: &mut ToolState) {
     let (image, values) = (testing::image(), values(state));
-    state.readouts = (tool.definition().readouts())
+    state.readouts = (tool.definition().value_readouts())
         .map(|readout| apertrust_engine::session::ReadoutState {
             id: readout.id,
-            readout: tool.readout(readout.id, &values, &image),
+            readout: tool.readout(readout.id, &values, &image, None),
         })
         .collect();
 }
@@ -383,6 +383,10 @@ pub(crate) struct Panel {
     pub(crate) changes: Vec<Change>,
     /// The picker on, and why the pickers cannot be pressed.
     pub(crate) on: Option<PhotoModeRef>,
+    /// The readouts of the reading of the photo mode on, as the session reports them.
+    pub(crate) mode_readouts: Vec<apertrust_engine::session::ReadoutState>,
+    /// The zone that reading shows at its place, which the graph marks.
+    pub(crate) mode_reading: Option<apertrust_ui::components::EqualizerReading>,
     pub(crate) why: Option<&'static str>,
     /// ⋯'s entries, as the shell gives them; none by default.
     pub(crate) options: Vec<popup::Entry>,
@@ -410,6 +414,8 @@ pub(crate) fn panel(
                 let pickers = Pickers {
                     drawn: &["sample", "white_balance"],
                     on: panel.on,
+                    readouts: &panel.mode_readouts,
+                    reading: panel.mode_reading,
                     enabled: panel.why.is_none(),
                     why: panel.why,
                     ..Pickers::NONE
@@ -485,6 +491,8 @@ pub(crate) fn panel(
                 shown: Default::default(),
                 changes: Vec::new(),
                 on: None,
+                mode_readouts: Vec::new(),
+                mode_reading: None,
                 why: None,
                 options: Vec::new(),
                 editable: true,

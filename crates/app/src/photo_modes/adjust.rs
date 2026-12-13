@@ -55,7 +55,7 @@ use apertrust_ui::pointer::{self, Pointer, Resize};
 use apertrust_ui::touch::{self, Secondary};
 use apertrust_ui::{Mode, Translator};
 use eframe::egui::{self, Key, PointerButton, Pos2, Rect, Response, Sense, pos2};
-use egui::accesskit::Role;
+use egui::accesskit::{Action, Role};
 
 use crate::pickers;
 
@@ -465,13 +465,14 @@ pub fn held(ctx: &egui::Context) -> Option<Grip> {
 
 /// Whether `at`, on the screen, is on a mark of `marks` a press grabs, placed over `photo`:
 /// inside an outline, or within [`NEAR_LINE`] of a line.
-fn grabs(marks: &[Mark], photo: Rect, at: Pos2) -> bool {
+pub(super) fn grabs(marks: &[Mark], photo: Rect, at: Pos2) -> bool {
     let screen = |[x, y]: [f32; 2]| overlay::to_screen(photo, pos2(x, y));
     let place = |points: &[[f32; 2]]| -> Vec<Pos2> { points.iter().map(|&p| screen(p)).collect() };
     (marks.iter())
         .filter(|mark| mark.grabs)
         .any(|mark| match &mark.shape {
             Shape::Outline(corners) => inside(&place(corners), at),
+            Shape::Pointer | Shape::Point(_) => false,
             Shape::Line(ends) => {
                 let [a, b] = ends.map(screen);
                 let along = b - a;
@@ -523,6 +524,9 @@ pub fn paint(
                 .line([at(*from), at(*to)])
                 .circle(at(*from), LINE_END)
                 .circle(at(*to), LINE_END),
+            // A reading photo mode's cursor and pin, drawn by its own painter
+            // ([`super::reading::paint`]).
+            Shape::Pointer | Shape::Point(_) => continue,
         };
         overlay.stroke(&drawn);
     }
@@ -542,7 +546,7 @@ pub fn paint(
 /// `label`'s lines in `words`, each message with its numbers; `spoken`, for screen
 /// readers, each by its `-spoken` message where the locale has one, "4179 by 2786
 /// pixels" for "4179 × 2786 px".
-fn label_lines(label: &MarkLabel, words: &Translator, spoken: bool) -> Vec<String> {
+pub(super) fn label_lines(label: &MarkLabel, words: &Translator, spoken: bool) -> Vec<String> {
     (label.lines.iter())
         .map(|line| {
             let mut args = Args::new();
@@ -578,21 +582,28 @@ fn bounds(corners: &[[f32; 2]]) -> Rect {
 
 /// Names `marks` to screen readers, each a node over where it is drawn inside `area`, the
 /// photo area shown, placed over `photo`, the whole photo: by its style, a crop area, a
-/// frame, a line or an outline, its value its label's words where it has them, else where
-/// it lies in percent of the photo, a line's from its start to its end, an outline's from
-/// its box's top left to its bottom right. A frame's node takes the focus, after the
-/// photo's, and the arrows ([`nudge`]). A mark wholly out of the part shown has none.
+/// frame, a fixed tone or range of tones, a line or an outline, its value its label's
+/// words where it has them, else where it lies in percent of the photo, a line's from its
+/// start to its end, an outline's from its box's top left to its bottom right. A frame's
+/// node takes the focus, after the photo's, and the arrows ([`nudge`]). A mark wholly out
+/// of the part shown has none, and so has one at the pointer, which screen readers follow.
 pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
     let words = apertrust_ui::translator(ui.ctx());
     let percent = |share: f32| words.format_number(f64::from((share * 100.0).round()), 0, false);
     for (i, mark) in marks.iter().enumerate() {
         let name = match (&mark.shape, mark.style) {
+            // At the live pointer, which screen readers follow already.
+            (Shape::Pointer, _) => continue,
             (_, Style::Crop) => "photo-mark-crop",
             (_, Style::Frame) => "photo-mark-frame",
+            (_, Style::Range) => "photo-mark-range",
+            (_, Style::Tone | Style::Pin) | (Shape::Point(_), Style::Normal) => "photo-mark-tone",
             (Shape::Line(_), Style::Normal) => "photo-mark-line",
             (Shape::Outline(_), Style::Normal) => "photo-mark-outline",
         };
         let [start, end] = match &mark.shape {
+            Shape::Pointer => continue,
+            Shape::Point(point) => [*point, *point],
             Shape::Line(ends) => *ends,
             Shape::Outline(corners) if corners.is_empty() => continue,
             Shape::Outline(corners) => {
@@ -617,6 +628,21 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
             };
             keep_keys(ui.ctx(), frame_id(), keeps);
             ui.interact(rect, frame_id(), Sense::focusable_noninteractive())
+        } else if matches!(mark.style, Style::Pin | Style::Range) {
+            // A reading mode's fixed place takes the focus after the photo's, and ↑ ↓
+            // ([`super::reading::keys`]), where a click or a drag has just fixed it.
+            let keeps = egui::EventFilter {
+                vertical_arrows: true,
+                ..Default::default()
+            };
+            keep_keys(ui.ctx(), super::reading::fixed_id(), keeps);
+            let response = ui.interact(
+                rect,
+                super::reading::fixed_id(),
+                Sense::focusable_noninteractive(),
+            );
+            super::reading::focus_fixed(ui.ctx(), &response);
+            response
         } else {
             ui.interact(rect, id().with(("mark", i)), Sense::hover())
         };
@@ -633,7 +659,15 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
             None => words.text_with("photo-mark-at", Some(&args)),
         };
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Group, true, &label));
-        (ui.ctx()).accesskit_node_builder(response.id, |node| node.set_value(value));
+        let fixed = matches!(mark.style, Style::Pin | Style::Range);
+        (ui.ctx()).accesskit_node_builder(response.id, |node| {
+            node.set_value(value);
+            // A fixed place's ↑ ↓, as a screen reader offers them ([`super::reading::keys`]).
+            if fixed {
+                node.add_action(Action::Increment);
+                node.add_action(Action::Decrement);
+            }
+        });
     }
 }
 

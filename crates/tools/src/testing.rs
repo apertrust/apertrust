@@ -33,7 +33,7 @@ use crate::definition::{
     Separator, SettingRow, ShortcutDef, Slider, Space, Tab, ToolDefinition, Typed, Unit, View,
     slider_step,
 };
-use crate::photo_modes::{Mark, OperationGesture, Shape, Stage, Style};
+use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
 use crate::{
@@ -136,7 +136,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
                             Row::Slider(Slider::new("coarseness").decimals(0)),
                             Row::Line {
                                 start: LineStart::Label("measure"),
-                                readout: None,
+                                readouts: &[],
                                 end: &[End::Picker("spread"), End::Picker("show")],
                             },
                         ],
@@ -385,6 +385,7 @@ impl ProcessingTool for Sample {
         mode: &str,
         _: Option<&Controls>,
         under_way: Option<&OperationGesture>,
+        _: &[PlaceRead],
         _: &ImageContext,
     ) -> Vec<Mark> {
         match (mode, under_way) {
@@ -393,6 +394,7 @@ impl ProcessingTool for Sample {
                 style: Style::Normal,
                 grabs: false,
                 label: None,
+                tones: None,
             }],
             _ => Vec::new(),
         }
@@ -1038,7 +1040,7 @@ static KEYED: ProcessingDefinition = ProcessingDefinition {
                     },
                     Row::Line {
                         start: LineStart::None,
-                        readout: None,
+                        readouts: &[],
                         end: &[End::Action(ActionEnd {
                             id: "boost",
                             face: Face::Text,

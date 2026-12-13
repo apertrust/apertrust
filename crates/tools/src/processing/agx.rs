@@ -515,7 +515,7 @@ static SETTINGS: [Row; 5] = [
             // camera button setting them from Exposure's effective exposure.
             Row::Line {
                 start: LineStart::Label("auto_tune_levels"),
-                readout: None,
+                readouts: &[],
                 end: &[
                     End::Picker("range"),
                     End::Action(ActionEnd {
@@ -601,7 +601,7 @@ static PRIMARIES_PAGE: [Row; 3] = [
             // Blender-like, Smooth and Unmodified.
             Row::Line {
                 start: LineStart::Label("reset_primaries"),
-                readout: None,
+                readouts: &[],
                 end: &[End::Action(ActionEnd {
                     id: "reset_primaries",
                     face: Face::Icon(ButtonIcon::PrimariesMenu),

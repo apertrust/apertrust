@@ -474,7 +474,7 @@ fn fit_white_point_is_white_point_s_picker_declared_one_shot_first_on_master() {
         DEFINITION.tool.tabs[0].rows[0],
         Row::Line {
             start: LineStart::None,
-            readout: None,
+            readouts: &[],
             end: [End::Picker(FIT_WHITE_POINT)],
         }
     ));

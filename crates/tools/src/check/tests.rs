@@ -426,7 +426,7 @@ fn a_view_is_one_its_operation_lists() {
             Row::Slider(Slider::new("amount")),
             Row::Line {
                 start: LineStart::None,
-                readout: None,
+                readouts: &[],
                 end,
             },
         ]));

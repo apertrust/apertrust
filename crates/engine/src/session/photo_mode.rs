@@ -32,16 +32,19 @@
 //! reading at its place, waiting for that reading where it is not current (`scroll`).
 
 use std::borrow::Cow;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use apertrust_plugin::{Geometry, ImageContext, PhotoModeView};
-use apertrust_tools::photo_modes::{At, Keys, Mark, OperationGesture, Shape, Stage};
+use apertrust_plugin::{Geometry, ImageContext, PhotoModeView, PlaceStats};
+use apertrust_tools::photo_modes::{
+    At, Keys, Mark, OperationGesture, PlaceRead, Placed, Shape, Stage,
+};
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::history::Target;
 use super::pickers::{PickerEffect, spanned};
 use super::tool_view::ViewOn;
-use super::{Command, Effect, Engine, Event, Open, SessionError, StepSource, values};
+use super::{Command, Effect, Engine, Event, Open, ReadoutState, SessionError, StepSource, values};
 use crate::edit;
 use crate::picker::{
     ModeReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, Place,
@@ -213,12 +216,14 @@ impl Engine {
         self.photo_modes.scroll = None;
     }
 
-    /// What the reading Adjust photo mode on read of `operation`'s `readout` at its places
+    /// What the reading Adjust photo mode `adjust` of the tool `id` read at its places
     /// (decision 139): each place as drawn in the photo's coordinates, through the live
     /// frame's geometries, with what its newest reading read there where that was counted
     /// at the place and the operation is planned, not while its tool is off; no place with
-    /// no photo open.
-    fn mode_reading(&self, operation: &str, readout: &str) -> ModeReading {
+    /// no photo open. Then its tool's readouts of the reading at the place shown
+    /// ([`Self::mode_readouts`]).
+    fn mode_reading(&self, id: &str, adjust: &AdjustDef, readout: &str) -> ModeReading {
+        let operation = adjust.operation;
         let read = self.readouts.mode_read(operation, readout);
         let planned = (self.open.as_ref())
             .and_then(|open| open.viewport.pipeline.as_ref())
@@ -233,11 +238,44 @@ impl Engine {
                 stats: read.and_then(|read| read.stats[index]),
             })
         };
-        ModeReading {
+        let mut reading = ModeReading {
             through: read.map_or(0, |read| read.through),
             pointer: at(0),
             fixed: at(1),
-        }
+            readouts: Vec::new(),
+        };
+        let shown = reading.shown().and_then(|place| place.stats);
+        reading.readouts = self.mode_readouts(id, adjust.id, shown.as_ref());
+        reading
+    }
+
+    /// Each readout of the tool `id`'s lines that shows its photo mode `mode`'s reading
+    /// (`ReadoutDef::mode`), as the tool gives it for `shown`, what was read at the place
+    /// shown, and its controls now, the edit's over the defaults: Change follows the bands.
+    /// With no photo open, or where the tool's code panics, each reads none.
+    fn mode_readouts(&self, id: &str, mode: &str, shown: Option<&PlaceStats>) -> Vec<ReadoutState> {
+        let Ok(tool) = edit::tool(&self.tools, id) else {
+            return Vec::new();
+        };
+        let definition = tool.definition();
+        let read = self.open.as_ref().and_then(|open| {
+            let values = open.edit.every(tool, &open.image);
+            let image =
+                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+            catch_unwind(AssertUnwindSafe(|| {
+                (definition.mode_readouts(mode))
+                    .map(|readout| tool.readout(readout.id, &values, &image, shown))
+                    .collect::<Vec<_>>()
+            }))
+            .ok()
+        });
+        (definition.mode_readouts(mode))
+            .enumerate()
+            .map(|(i, readout)| ReadoutState {
+                id: readout.id,
+                readout: read.as_ref().and_then(|read| read[i]),
+            })
+            .collect()
     }
 
     /// [`PhotoModeCommand::Gesture`], sent at `at`: what the Adjust photo mode on's tool
@@ -399,9 +437,15 @@ impl Engine {
     }
 
     /// The Adjust photo mode on's marks, its tool's controls on the photo
-    /// (`ProcessingTool::marks`), mapped forward to the photo as the viewport shows it, a
-    /// point that is not a number leaving its mark out; none while no photo is live.
-    fn adjust_marks(&self, id: &str, adjust: &AdjustDef) -> Vec<Mark> {
+    /// (`ProcessingTool::marks`), given a reading mode's places as `reading` has them
+    /// ([`Around::read`]), mapped forward to the photo as the viewport shows it, a point
+    /// that is not a number leaving its mark out; none while no photo is live.
+    fn adjust_marks(
+        &self,
+        id: &str,
+        adjust: &AdjustDef,
+        reading: Option<&ModeReading>,
+    ) -> Vec<Mark> {
         let (Some(open), true) = (&self.open, self.live()) else {
             return Vec::new();
         };
@@ -412,7 +456,14 @@ impl Engine {
         let values = (open.edit.is_on(tool)).then(|| open.edit.every(tool, &open.image));
         let under_way = (self.photo_modes.drag.as_ref()).map(|drag| drag.under_way);
         let image = values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
-        let marks = tool.marks(adjust.id, values.as_ref(), under_way.as_ref(), &image);
+        let read = reading.map_or_else(Vec::new, |reading| around.read(reading));
+        let marks = tool.marks(
+            adjust.id,
+            values.as_ref(),
+            under_way.as_ref(),
+            &read,
+            &image,
+        );
         let finite = |point: &[f32; 2]| point.iter().all(|v| v.is_finite());
         (marks.into_iter())
             .map(|mark| Mark {
@@ -421,12 +472,16 @@ impl Engine {
                     Shape::Outline(corners) => {
                         Shape::Outline(corners.into_iter().map(|c| around.forward(c)).collect())
                     }
+                    Shape::Pointer => Shape::Pointer,
+                    Shape::Point(point) => Shape::Point(around.forward(point)),
                 },
                 ..mark
             })
             .filter(|mark| match &mark.shape {
                 Shape::Line(ends) => ends.iter().all(finite),
                 Shape::Outline(corners) => corners.iter().all(finite),
+                Shape::Pointer => true,
+                Shape::Point(point) => finite(point),
             })
             .collect()
     }
@@ -510,14 +565,15 @@ impl Engine {
             });
         }
         let (tool, adjust) = self.photo_modes.adjust?;
+        let reading = (adjust.reads).map(|readout| self.mode_reading(tool, adjust, readout));
         Some(PhotoModeOn {
             mode: PhotoModeRef::Tool {
                 tool,
                 mode: adjust.id,
             },
             kind: PhotoModeKind::Adjust,
-            marks: self.adjust_marks(tool, adjust),
-            reading: (adjust.reads).map(|readout| self.mode_reading(adjust.operation, readout)),
+            marks: self.adjust_marks(tool, adjust, reading.as_ref()),
+            reading,
         })
     }
 
@@ -607,6 +663,28 @@ impl Around {
     /// input: as many of its pixels as of the photo's at full resolution.
     fn border(&self, border: [f32; 2]) -> [f32; 2] {
         share(pixels(border, self.extent), self.stage.input)
+    }
+
+    /// A reading mode's places as its tool's marks read them (decision 139), the fixed one
+    /// first, then the pointer's, whose mark is drawn over it: each in the operation's
+    /// output, back through every map after it from the photo, an area by its corners
+    /// clockwise from the top left, with what was read there.
+    fn read(&self, reading: &ModeReading) -> Vec<PlaceRead> {
+        let output = |point: [f32; 2]| self.at(point).output;
+        let fixed = reading.fixed.map(|place| PlaceRead {
+            place: match place.region {
+                Region::Point(point) => Placed::Point(output(point)),
+                Region::Area([left, top, right, bottom]) => Placed::Area(
+                    [[left, top], [right, top], [right, bottom], [left, bottom]].map(output),
+                ),
+            },
+            stats: place.stats,
+        });
+        let pointer = (reading.pointer).map(|place| PlaceRead {
+            place: Placed::Pointer,
+            stats: place.stats,
+        });
+        fixed.into_iter().chain(pointer).collect()
     }
 
     /// A point 0 to 1 across the operation's output on the photo: forward through every

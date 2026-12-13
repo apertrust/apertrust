@@ -76,9 +76,9 @@ pub(crate) fn finer(os: OperatingSystem, m: Modifiers) -> bool {
 }
 
 /// What a key's step is multiplied by with `m` held, darktable's multipliers: Shift ten,
-/// the finer modifier a tenth ([`finer`]), else one. None where `m` leaves the key to the
+/// the finer modifier a tenth (`finer`), else one. None where `m` leaves the key to the
 /// app: Cmd or Ctrl on the Mac, Alt elsewhere.
-pub(crate) fn key_scale(os: OperatingSystem, m: Modifiers) -> Option<f64> {
+pub fn key_scale(os: OperatingSystem, m: Modifiers) -> Option<f64> {
     let app = if os == OperatingSystem::Mac {
         m.command || m.mac_cmd || m.ctrl
     } else {
@@ -229,7 +229,7 @@ struct Turning {
 /// mouse wheel's click; a trackpad's points darktable's way (`_scroll_attenuate` on the
 /// Mac), 0.06 × points^0.7, so a move of 55 points in one event is a notch and small ones
 /// count for more, a notch in about 20 points of two.
-fn in_notches(unit: MouseWheelUnit, delta: Vec2) -> f32 {
+pub fn in_notches(unit: MouseWheelUnit, delta: Vec2) -> f32 {
     match unit {
         MouseWheelUnit::Line | MouseWheelUnit::Page => delta.x + delta.y,
         MouseWheelUnit::Point => {

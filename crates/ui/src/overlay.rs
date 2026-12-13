@@ -17,7 +17,8 @@
 //! On-photo overlays (`docs/gui.md`, On-photo overlays): the one line every mark on the
 //! photo is drawn with, darktable's picker line (`src/views/darkroom.c:331-470` at the
 //! reference release), and the handles, the point picker, the label and the focus ring
-//! drawn with it.
+//! drawn with it; and a reading photo mode's marks, darktable's exposure cursor among them
+//! (`tone`).
 //!
 //! An [`Overlay`] is made for a frame from the photo's rectangle on screen and the zoom,
 //! the points one frame pixel spans. Marks are given in the photo's coordinates, 0 to 1
@@ -35,6 +36,10 @@ use egui::{
 
 use crate::components::focus_shows;
 use crate::{Icon, Theme, pointer};
+
+mod tone;
+
+pub use tone::Tones;
 
 /// How a mark is drawn (`docs/gui.md`, the three weights).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

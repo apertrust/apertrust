@@ -57,6 +57,9 @@ pub enum Pointer {
     /// A press picks or draws at one pixel: the open-centred crosshair, its badge in the
     /// image, Apertrust's art.
     Precise { badge: Option<Badge> },
+    /// None: the photo draws its own, as a reading photo mode's cursor, at the pointer
+    /// (`docs/gui.md`, On-photo overlays).
+    Hidden,
 }
 
 /// Which way a [`Pointer::Resize`] resizes.
@@ -138,6 +141,7 @@ impl Pointer {
             Pointer::Hand { closed: false } => CursorIcon::Grab,
             Pointer::Hand { closed: true } => CursorIcon::Grabbing,
             Pointer::Precise { badge: _ } => CursorIcon::Crosshair,
+            Pointer::Hidden => CursorIcon::None,
         }
     }
 }

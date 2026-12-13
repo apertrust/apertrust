@@ -106,7 +106,7 @@ fn its_page_is_in_the_tool_s_own_order() {
         rows[2],
         Row::Line {
             start: LineStart::Label("structure"),
-            readout: None,
+            readouts: &[],
             end,
         } if end.len() == 4
     ));

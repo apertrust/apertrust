@@ -267,6 +267,43 @@ pub struct Mark {
     /// none where a client leaves them out.
     #[serde(default)]
     pub label: Option<MarkLabel>,
+    /// The tones it shows, as a reading Adjust photo mode's `Tone` and `Pin` read them
+    /// (decision 139); none with no reading, and for every other mark.
+    #[serde(default)]
+    pub tones: Option<Tones>,
+}
+
+/// A tone a mark shows, in EV (decision 139): `before`, the zone at the place as it is,
+/// and `after`, that zone with the tool's correction there. The overlay draws each as
+/// darktable's cursor does, a grey of `(2^EV)^(1/2.2)`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Tones {
+    pub before: f32,
+    pub after: f32,
+}
+
+/// One place of a reading Adjust photo mode and what was read there, as
+/// [`crate::ProcessingTool::marks`] reads it (decision 139).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlaceRead {
+    pub place: Placed,
+    /// `None` until read at this place, while the tool is off, or where the place misses
+    /// the image.
+    pub stats: Option<PlaceStats>,
+}
+
+/// Where a reading Adjust photo mode's place is, in its operation's output, 0 to 1 across
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Placed {
+    /// The pointer's, over the photo: a client draws its mark at the live pointer
+    /// ([`Shape::Pointer`]), so it needs no point.
+    Pointer,
+    /// A point a click fixed.
+    Point([f32; 2]),
+    /// An area a drag fixed, its corners clockwise from the top left as the photo shows
+    /// it.
+    Area([[f32; 2]; 4]),
 }
 
 /// A mark's words, a line each, top to bottom: each a message id a client translates and
@@ -292,6 +329,11 @@ pub enum Shape {
     Line([[f32; 2]; 2]),
     /// A closed outline through its corners in order, as a crop area's.
     Outline(Vec<[f32; 2]>),
+    /// At the pointer while it is over the photo, drawn by a client where the pointer is
+    /// now, so it never lags a round trip, the system pointer hidden (decision 139).
+    Pointer,
+    /// One point, as a fixed tone's.
+    Point([f32; 2]),
 }
 
 /// How a mark is drawn: the overlay's closed list.
@@ -307,6 +349,15 @@ pub enum Style {
     /// at each corner and on each edge, as darktable's crop darkens and outlines its own
     /// (`crop.c:1528-1548`).
     Frame,
+    /// darktable's exposure cursor (`toneequal.c`, `gui_post_expose`), at a `Pointer`:
+    /// the tone as it is and after the change from its [`Mark::tones`], the change as an
+    /// arc, the zone its label (decision 139).
+    Tone,
+    /// A fixed tone, at a `Point`: its ring in the tone's grey and its label.
+    Pin,
+    /// A fixed range, an `Outline`: the pickers' area, dashed, its darkest to brightest
+    /// zones its label.
+    Range,
 }
 
 #[cfg(test)]
