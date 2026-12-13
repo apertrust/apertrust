@@ -120,6 +120,7 @@ One completed change makes a step of each tool it touched: a gesture ending with
 | `ApplyStyle` or `ApplyEdit` naming several photos (built, decision 109) | On each photo it changes, the steps the command makes on one, every one with the command's batch id ([A batch on several photos](#a-batch-on-several-photos)) |
 | `Set` (unowned parameters) | None until the next change, where it is a step of its own in that change's batch |
 | `PhotoMode(Once)`, a one-shot pick (decision 79), from a script, the MCP or an assistant | One, its tool's, of source Auto: the tool's turning on, where it needs one, with the pick's writes; none where neither changes anything ([pickers.md](pickers.md#a-one-shot-pick)). Planned (decision 108), from an agent, of source Assistant with the request's note |
+| `AutoAdjust { tools }`, planned ([decision 143](decisions/0143-auto-adjust-a-wand-per-tool-and-one-toolbar-button-for-all.md)) | One for each tool it writes, of source Auto, in a batch where there are several, so one Undo takes back the whole run; never merged; none where nothing changes |
 | `CancelGesture` | None ([decision 42](decisions/0042-numbers-shown-typed-and-stored.md)) |
 | `Undo`, `Redo`, `GoTo`, `Compress`, `Truncate` | None: they move the end or rewrite the log; Compress writes the styles applied on a list-only step of its own where the list is not empty ([The styles applied](#the-styles-applied)) |
 
