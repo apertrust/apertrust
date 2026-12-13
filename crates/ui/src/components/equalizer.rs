@@ -894,7 +894,27 @@ pub(super) fn gradient(rect: Rect, across: bool) -> Mesh {
 /// The histogram as darktable fills it: from the graph's foot through each bin at its
 /// exposure, the tallest at 0.96 of the graph.
 fn draw_histogram(painter: &Painter, plot: &Plot, histogram: MaskHistogram, colour: Color32) {
-    let bins = histogram.bins;
+    let place = |exposure| plot.x_at(exposure);
+    fill_histogram(
+        painter,
+        plot.area,
+        (histogram.bins, histogram.range),
+        &place,
+        colour,
+    );
+}
+
+/// A histogram filled as darktable fills the tone equalizer's: from `area`'s foot through
+/// each of `bins`, evenly spaced over `range`, its first's value and its last's, at the
+/// place across `x_at` gives a value, held inside `area`, the tallest at 0.96 of its
+/// height. Nothing for fewer than two bins or none counted.
+pub(super) fn fill_histogram(
+    painter: &Painter,
+    area: Rect,
+    (bins, range): (&[f32], [f32; 2]),
+    x_at: &dyn Fn(f32) -> f32,
+    colour: Color32,
+) {
     let tallest = bins
         .iter()
         .copied()
@@ -903,22 +923,17 @@ fn draw_histogram(painter: &Painter, plot: &Plot, histogram: MaskHistogram, colo
     if bins.len() < 2 || tallest <= 0.0 {
         return;
     }
-    let [low, high] = histogram.range;
-    let foot = plot.area.bottom();
+    let [low, high] = range;
+    let foot = area.bottom();
     let at = |k: usize| {
-        let exposure = low + (high - low) * k as f32 / (bins.len() - 1) as f32;
+        let value = low + (high - low) * k as f32 / (bins.len() - 1) as f32;
         let count = if bins[k].is_finite() {
             bins[k].max(0.0)
         } else {
             0.0
         };
-        let x = plot
-            .x_at(exposure)
-            .clamp(plot.area.left(), plot.area.right());
-        pos2(
-            x,
-            foot - count / tallest * HISTOGRAM_TOP * plot.area.height(),
-        )
+        let x = x_at(value).clamp(area.left(), area.right());
+        pos2(x, foot - count / tallest * HISTOGRAM_TOP * area.height())
     };
     let mut mesh = Mesh::default();
     for k in 0..bins.len() - 1 {
