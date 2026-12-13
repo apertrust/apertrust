@@ -167,124 +167,117 @@ tool-demosaic-control-cs_center-label = Різкий центр
 tool-demosaic-control-cs_center-full = Збільшення різкості знімка, різкий центр
 tool-demosaic-control-cs_center-promise = Коригування того, що ми вважаємо різким центром зображення.
 
-## AgX (docs/tools/agx.md): терміни з українського перекладу darktable; розділ Look
-## тут «Вигляд», де переклад darktable має «Крива».
+## AgX (docs/tools/agx.md): сторінка AgX власного дизайну Apertrust, Тони й Кольори
+## (рішення 141). Підказка спершу каже, що робить елемент, потім дає слово darktable
+## з його українського перекладу.
 
 tool-agx-title = AgX
     .search = AgX|tone mapping|view transform|display transform
 tool-agx-description = Вміщує світло, яке вловила камера, у те, що може показати екран чи відбиток, з природними світлами й кольорами. Типовий засіб тонального відображення, натхненний AgX із Blender.
 tool-agx-enable = Увімкнути або вимкнути: { tool-agx-title }
-tool-agx-tab-settings = Налаштування
-tool-agx-tab-primaries = Основні кольори
-tool-agx-group-input_exposure_range = Вхідний діапазон експозиції
-tool-agx-group-basic_curve_parameters = Основні параметри кривої
-tool-agx-group-before_tone_mapping = До тонального відображення
-tool-agx-group-after_tone_mapping = Після тонального відображення
-tool-agx-collapsible-show_curve = Показати криву
-tool-agx-collapsible-advanced_curve_parameters = Додаткові параметри кривої
+tool-agx-tab-tones = Тони
+tool-agx-tab-colours = Кольори
 tool-agx-collapsible-look = Вигляд
-tool-agx-control-range_white_relative_ev-label = Відносна експозиція білого
-tool-agx-control-range_white_relative_ev-full = Відносна експозиція білого
-tool-agx-control-range_white_relative_ev-promise = Відносна експозиція вище середнього сірого (точка білого).
-tool-agx-control-range_black_relative_ev-label = Відносна експозиція чорного
-tool-agx-control-range_black_relative_ev-full = Відносна експозиція чорного
-tool-agx-control-range_black_relative_ev-promise = Відносна експозиція нижче середнього сірого (точка чорного).
-tool-agx-control-dynamic_range_scaling-label = Масштабування динамічного діапазону
-tool-agx-control-dynamic_range_scaling-full = Масштабування динамічного діапазону
-tool-agx-control-dynamic_range_scaling-promise = Симетрично збільшити або зменшити обчислений динамічний діапазон. Корисно для створення запасу безпеки для екстремальних яскравостей.
-tool-agx-group-auto_tune_levels = Автоналаштування рівнів
-tool-agx-picker-range-label = Автоналаштування рівнів
-tool-agx-picker-range-full = Автоналаштування рівнів: узяти зі знімка
-tool-agx-picker-range-promise = Встановлює відносну експозицію чорного та білого за виділеною ділянкою.
-tool-agx-action-read_exposure-label = Зчитування експозиції
-tool-agx-action-read_exposure-full = Зчитування експозиції
-tool-agx-action-read_exposure-promise = Зчитування експозиції з метаданих та інструмента Експозиція.
-tool-agx-control-curve_pivot_x-label = Відносна експозиція опорної точки
-tool-agx-control-curve_pivot_x-full = Відносна експозиція опорної точки
-tool-agx-control-curve_pivot_x-promise = Встановити вхідну експозицію опорної точки в EV відносно середнього сірого.
-tool-agx-control-curve_pivot_y_linear_output-label = Цільовий вихід опорної точки
-tool-agx-control-curve_pivot_y_linear_output-full = Цільовий вихід опорної точки
-tool-agx-control-curve_pivot_y_linear_output-promise = Затемнити або освітлити опорну точку (показник степеня лінійного виходу).
-tool-agx-picker-white-full = Відносна експозиція білого: узяти зі знімка
-tool-agx-picker-white-promise = Бере точку білого.
-tool-agx-picker-black-full = Відносна експозиція чорного: узяти зі знімка
-tool-agx-picker-black-promise = Бере точку чорного.
-tool-agx-picker-pivot-full = Відносна експозиція опорної точки: узяти зі знімка
-tool-agx-picker-pivot-promise = Задає опорну точку відносно середньо-сірого за середньою яскравістю виділеної ділянки.
-tool-agx-picker-pivot_output-full = Цільовий вихід опорної точки: узяти зі знімка
-tool-agx-picker-pivot_output-promise = Задає опорну точку відносно середньо-сірого за середньою яскравістю виділеної ділянки і коригує вихід за типовим відображенням середньо-сірого в середньо-сірий.
-tool-agx-control-curve_contrast_around_pivot-label = Контраст
-tool-agx-control-curve_contrast_around_pivot-full = Контраст кривої
-tool-agx-control-curve_contrast_around_pivot-promise = Нахил лінійної ділянки навколо точки опори.
-tool-agx-control-curve_shoulder_power-label = Показник степеню верхньої частини кривої
-tool-agx-control-curve_shoulder_power-full = Показник степеню верхньої частини кривої
-tool-agx-control-curve_shoulder_power-promise = Контраст у світлих тонах. Вищі значення утримують нахил майже постійним довше, ціною більш різкого падіння поблизу білого.
-tool-agx-control-curve_toe_power-label = Показник степеню нижньої частини кривої
-tool-agx-control-curve_toe_power-full = Показник степеню нижньої частини кривої
-tool-agx-control-curve_toe_power-promise = Контраст у тінях. Вищі значення утримують нахил майже постійним довше, ціною більш різкого падіння поблизу чорного.
-tool-agx-warning-shoulder =
-    Показник степеню верхньої частини кривої неможливо застосувати, оскільки
-    крива втратила свою S-подібну форму через поточні налаштування
-    відносної експозиції білого, контрастності та опорної точки.
+tool-agx-collapsible-curve = Крива
+tool-agx-collapsible-per_colour = За кольорами
+tool-agx-group-before_curve = До кривої
+tool-agx-group-after_curve = Після кривої
+# Fit to photo's line: darktable's auto tune levels, its picker setting both points.
+tool-agx-group-fit_to_photo = Підібрати до знімка
+tool-agx-picker-fit_to_photo-label = Підібрати до знімка
+tool-agx-picker-fit_to_photo-full = Підібрати до знімка: узяти зі знімка
+tool-agx-picker-fit_to_photo-promise = Встановлює точки білого та чорного за виділеною ділянкою (darktable: автоналаштування рівнів).
+# Match Exposure, in the tool's options: darktable's read exposure.
+tool-agx-action-match_exposure-label = Узгодити з Експозицією
+tool-agx-action-match_exposure-full = Узгодити з Експозицією
+tool-agx-action-match_exposure-promise = Встановлює точки білого та чорного за інструментом Експозиція, для знімка, у якого Експозиція змінилася після встановлення діапазону (darktable: зчитування експозиції).
+# The pickers on the quads.
+tool-agx-picker-white_point-full = Точка білого: узяти зі знімка
+tool-agx-picker-white_point-promise = Бере точку білого з виділеної ділянки.
+tool-agx-picker-black_point-full = Точка чорного: узяти зі знімка
+tool-agx-picker-black_point-promise = Бере точку чорного з виділеної ділянки.
+tool-agx-picker-subject_exposure-full = Експозиція об’єкта: узяти зі знімка
+tool-agx-picker-subject_exposure-promise = Задає експозицію об’єкта за середньою яскравістю виділеної ділянки.
+tool-agx-picker-subject_brightness-full = Яскравість об’єкта: узяти зі знімка
+tool-agx-picker-subject_brightness-promise = Задає експозицію об’єкта за середньою яскравістю виділеної ділянки, а яскравість об’єкта — такою, яку крива до вибору дає за цієї експозиції.
+tool-agx-control-white_point-label = Точка білого
+tool-agx-control-white_point-full = Точка білого
+tool-agx-control-white_point-promise = Наскільки вище середнього сірого лежить точка білого, в EV: світліше за неї обрізається до білого (darktable: відносна експозиція білого).
+tool-agx-control-black_point-label = Точка чорного
+tool-agx-control-black_point-full = Точка чорного
+tool-agx-control-black_point-promise = Наскільки нижче середнього сірого лежить точка чорного, в EV: темніше за неї обрізається до чорного (darktable: відносна експозиція чорного).
+tool-agx-control-contrast-label = Контраст
+tool-agx-control-contrast-full = Контраст кривої
+tool-agx-control-contrast-promise = Наскільки крута крива навколо об’єкта: вищі значення дають виразніші середні тони.
+tool-agx-control-highlight_roll_off-label = Згладжування світлих тонів
+tool-agx-control-highlight_roll_off-full = Згладжування світлих тонів
+tool-agx-control-highlight_roll_off-promise = Як світлі тони плавно переходять у біле. Вищі значення утримують нахил майже постійним довше, ціною більш різкого падіння поблизу білого (darktable: показник степеню верхньої частини кривої).
+tool-agx-control-shadow_roll_off-label = Згладжування тіней
+tool-agx-control-shadow_roll_off-full = Згладжування тіней
+tool-agx-control-shadow_roll_off-promise = Як тіні плавно переходять у чорне. Вищі значення утримують нахил майже постійним довше, ціною більш різкого падіння поблизу чорного (darktable: показник степеню нижньої частини кривої).
+tool-agx-warning-highlight_roll_off =
+    Згладжування світлих тонів неможливо застосувати, оскільки крива втратила
+    свою S-подібну форму через поточні налаштування точки білого, контрасту та
+    яскравості об’єкта.
     Щоб знову ввімкнути, виконайте одне з наступного:
-    – збільшити контрастність
-    – збільшити цільовий вихід опорної точки
-    – збільшити відносну експозицію білого
-    – збільшити гамму кривої Y (у розділі додаткових параметрів кривої)
-tool-agx-warning-toe =
-    Показник степеню нижньої частини кривої неможливо застосувати, оскільки
-    крива втратила свою S-подібну форму через поточні налаштування
-    відносної експозиції чорного, контрастності та опорної точки.
+    – збільшити контраст
+    – збільшити яскравість об’єкта
+    – збільшити точку білого
+    – збільшити гамму кривої (у групі «Крива»)
+tool-agx-warning-shadow_roll_off =
+    Згладжування тіней неможливо застосувати, оскільки крива втратила
+    свою S-подібну форму через поточні налаштування точки чорного, контрасту та
+    яскравості об’єкта.
     Щоб знову ввімкнути, виконайте одне з наступного:
-    – збільшити контрастність
-    – зменшити цільовий вихід опорної точки
-    – зменшити відносну експозицію чорного (зробити більш негативною)
-    – зменшити гамму кривої Y (у розділі додаткових параметрів кривої)
-tool-agx-control-curve_linear_ratio_above_pivot-label = Початок верхньої частини кривої
-tool-agx-control-curve_linear_ratio_above_pivot-full = Початок верхньої частини кривої
-tool-agx-control-curve_linear_ratio_above_pivot-promise = Довжина лінійної частини кривої вище точки опори. Може обрізати найсвітліші ділянки.
-tool-agx-control-curve_target_display_white_ratio-label = Цільова яскравість білого
-tool-agx-control-curve_target_display_white_ratio-full = Цільова яскравість білого
-tool-agx-control-curve_target_display_white_ratio-promise = Максимальна степінь лінійного виходу.
-tool-agx-control-curve_linear_ratio_below_pivot-label = Початок нижньої частини кривої
-tool-agx-control-curve_linear_ratio_below_pivot-full = Початок нижньої частини кривої
-tool-agx-control-curve_linear_ratio_below_pivot-promise = Довжина лінійної частини кривої нижче точки опори. Може призводити до втрати деталей в тінях.
-tool-agx-control-curve_target_display_black_ratio-label = Цільова яскравість чорного
-tool-agx-control-curve_target_display_black_ratio-full = Цільова яскравість чорного
-tool-agx-control-curve_target_display_black_ratio-promise = Підняти для вицвілого вигляду.
-tool-agx-control-auto_gamma-label = Тримати точку опори на діагоналі
-tool-agx-control-auto_gamma-full = Тримати точку опори на діагоналі
-tool-agx-control-auto_gamma-promise = Автоматично налаштовує гамму, намагаючись зробити так, щоб крива завжди залишалася S-подібною (за умови, що контрастність достатньо висока), щоб елементи керування нижньою та верхньою частинами кривої залишалися ефективними.
-tool-agx-control-curve_gamma-label = Гамма кривої Y
-tool-agx-control-curve_gamma-full = Гамма кривої Y
-tool-agx-control-curve_gamma-promise = Зміщує представлення (але не показник степеня виходу) опорної точки вздовж осі Y кривої. Контраст безпосередньо навколо опорної точки не змінюється, але змінюється в тінях і світлих ділянках; можливо, вам доведеться протидіяти цьому за допомогою повзунка контрасту або елементів керування нижньою та верхньою частинами кривої.
-tool-agx-control-look_slope-label = Нахил
-tool-agx-control-look_slope-full = Нахил вигляду
-tool-agx-control-look_slope-promise = Зменшити або збільшити контрастність і яскравість.
-tool-agx-control-look_lift-label = Підйом
-tool-agx-control-look_lift-full = Підйом вигляду
-tool-agx-control-look_lift-promise = Поглибити або підняти тіні.
-tool-agx-control-look_brightness-label = Яскравість
-tool-agx-control-look_brightness-full = Яскравість вигляду
-tool-agx-control-look_brightness-promise = Збільшити або зменшити яскравість.
-tool-agx-control-look_saturation-label = Насиченість
-tool-agx-control-look_saturation-full = Насиченість вигляду
-tool-agx-control-look_saturation-promise = Зменшити або збільшити насиченість.
-tool-agx-control-look_original_hue_mix_ratio-label = Збереження відтінків
-tool-agx-control-look_original_hue_mix_ratio-full = Збереження відтінків
-tool-agx-control-look_original_hue_mix_ratio-promise = Збільшити, щоб наблизити відтінки до оригіналу.
-tool-agx-control-base_primaries-label = Основні кольори
-tool-agx-control-base_primaries-full = Основні кольори
-tool-agx-control-base_primaries-promise = Основні кольори колірного простору для використання як основи для наведених нижче коригувань. Профіль експорту використовує профіль, встановлений в інструменті Вихідний колірний профіль.
-tool-agx-control-base_primaries-option-export_profile = Профіль експорту
-tool-agx-control-base_primaries-option-working_profile = Робочий профіль
-tool-agx-control-base_primaries-option-rec2020 = Rec2020
-tool-agx-control-base_primaries-option-display_p3 = Display P3
-tool-agx-control-base_primaries-option-adobe_rgb = Adobe RGB (сумісний)
-tool-agx-control-base_primaries-option-srgb = sRGB
-tool-agx-control-disable_primaries_adjustments-label = Вимкнути коригування
-tool-agx-control-disable_primaries_adjustments-full = Вимкнути коригування основних кольорів
-tool-agx-control-disable_primaries_adjustments-promise = Вимкнути налаштування чистоти та обертання, застосувати лише криву. Зверніть увагу, що ці налаштування є основою AgX: без них результати майже завжди будуть гіршими, особливо з яскравим, насиченим освітленням (наприклад, світлодіодами). Це в основному призначено для експериментів.
+    – збільшити контраст
+    – зменшити яскравість об’єкта
+    – зменшити точку чорного (зробити більш негативною)
+    – зменшити гамму кривої (у групі «Крива»)
+tool-agx-control-gain-label = Підсилення
+tool-agx-control-gain-full = Підсилення вигляду
+tool-agx-control-gain-promise = Освітлює або затемнює і змінює контраст після кривої. Експозиція — перше місце, де слід освітлювати (darktable: нахил вигляду).
+tool-agx-control-shadow_lift-label = Підйом тіней
+tool-agx-control-shadow_lift-full = Підйом тіней вигляду
+tool-agx-control-shadow_lift-promise = Поглиблює або піднімає тіні після кривої. Експозиція — перше місце, де слід освітлювати (darktable: підйом вигляду).
+tool-agx-control-brightness-label = Яскравість
+tool-agx-control-brightness-full = Яскравість вигляду
+tool-agx-control-brightness-promise = Збільшує або зменшує яскравість після кривої. Експозиція — перше місце, де слід освітлювати (darktable: яскравість вигляду).
+tool-agx-control-subject_exposure-label = Експозиція об’єкта
+tool-agx-control-subject_exposure-full = Експозиція об’єкта
+tool-agx-control-subject_exposure-promise = Де лежить об’єкт, в EV від середнього сірого: крива обертається навколо нього (darktable: відносна експозиція опорної точки).
+tool-agx-control-subject_brightness-label = Яскравість об’єкта
+tool-agx-control-subject_brightness-full = Яскравість об’єкта
+tool-agx-control-subject_brightness-promise = Наскільки яскравим виходить об’єкт, як частка білого: затемнює або освітлює його (darktable: цільовий вихід опорної точки).
+tool-agx-control-highlights_start-label = Початок світлих тонів
+tool-agx-control-highlights_start-full = Початок світлих тонів
+tool-agx-control-highlights_start-promise = Де крива починає згинатися у світлі тони: довжина, на яку вона лишається прямою вище об’єкта. Може обрізати найсвітліші ділянки (darktable: початок верхньої частини кривої).
+tool-agx-control-shadows_start-label = Початок тіней
+tool-agx-control-shadows_start-full = Початок тіней
+tool-agx-control-shadows_start-promise = Де крива починає згинатися в тіні: довжина, на яку вона лишається прямою нижче об’єкта. Може призводити до втрати деталей в тінях (darktable: початок нижньої частини кривої).
+tool-agx-control-output_white-label = Біле на виході
+tool-agx-control-output_white-full = Біле на виході
+tool-agx-control-output_white-promise = Найсвітліше, до чого сягає крива, як частка білого (darktable: цільова яскравість білого).
+tool-agx-control-output_black-label = Чорне на виході
+tool-agx-control-output_black-full = Чорне на виході
+tool-agx-control-output_black-promise = Найтемніше, до чого сягає крива, як частка білого. Підніміть для вицвілого вигляду (darktable: цільова яскравість чорного).
+tool-agx-control-keep_s_shape-label = Зберігати S-подібність
+tool-agx-control-keep_s_shape-full = Зберігати S-подібність
+tool-agx-control-keep_s_shape-promise = Автоматично налаштовує гамму кривої, намагаючись зробити так, щоб крива завжди залишалася S-подібною (за умови, що контраст достатньо високий), щоб згладжування залишалося ефективним (darktable: тримати точку опори на діагоналі).
+tool-agx-control-curve_gamma-label = Гамма кривої
+tool-agx-control-curve_gamma-full = Гамма кривої
+tool-agx-control-curve_gamma-promise = Зміщує представлення (але не показник степеня виходу) об’єкта вздовж вертикальної осі кривої. Контраст безпосередньо навколо об’єкта не змінюється, але змінюється в тінях і світлих ділянках; можливо, вам доведеться протидіяти цьому контрастом або згладжуванням (darktable: гамма кривої Y).
+tool-agx-control-fit_margin-label = Запас підбору
+tool-agx-control-fit_margin-full = Запас підбору
+tool-agx-control-fit_margin-promise = Розширює або звужує діапазон, який обчислюють «Підібрати до знімка», піпетки та «Узгодити з Експозицією», як запас безпеки для екстремального світла; сам по собі нічого не змінює (darktable: масштабування динамічного діапазону).
+tool-agx-control-saturation-label = Насиченість
+tool-agx-control-saturation-full = Насиченість вигляду
+tool-agx-control-saturation-promise = Зменшує або збільшує насиченість.
+tool-agx-control-keep_hues-label = Збереження відтінків
+tool-agx-control-keep_hues-full = Збереження відтінків
+tool-agx-control-keep_hues-promise = Збільште, щоб наблизити відтінки до оригіналу (darktable: збереження відтінків).
+tool-agx-control-colour_adjustments-label = Коригування кольорів
+tool-agx-control-colour_adjustments-full = Коригування кольорів
+tool-agx-control-colour_adjustments-promise = Увімкнено: застосовуються послаблення, відновлення та зсуви відтінків нижче, які є основою AgX; вимкнено: без них, лишаються крива, вигляд і насиченість. Без них результати майже завжди гірші, особливо з яскравим, насиченим освітленням (наприклад, світлодіодами); вимкнення переважно для експериментів (darktable: вимкнути коригування, показано навпаки).
 tool-agx-action-reset_primaries-label = Скинути основні кольори
 tool-agx-action-reset_primaries-full = Скинути основні кольори
 tool-agx-action-reset_primaries-promise = Скинути основні кольори до попередньо визначеної конфігурації.
@@ -298,54 +291,63 @@ tool-agx-action-primaries_smooth-promise = Плавні основні коль�
 tool-agx-action-primaries_unmodified-label = Незмінені
 tool-agx-action-primaries_unmodified-full = Скинути основні кольори: незмінені
 tool-agx-action-primaries_unmodified-promise = Основні кольори Rec. 2020 як є, без ослаблення, обертання та підсилення чистоти.
-tool-agx-control-red_inset-label = Послаблення червоного
-tool-agx-control-red_inset-full = Послаблення червоного
-tool-agx-control-red_inset-promise = Збільшення призведе до швидшого знебарвлення червоних відтінків у світлих тонах.
-tool-agx-control-red_rotation-label = Обертання червоного
-tool-agx-control-red_rotation-full = Обертання червоного
-tool-agx-control-red_rotation-promise = Зміщення червоного в бік жовтого (+) або мадженти (−).
-tool-agx-control-green_inset-label = Послаблення зеленого
-tool-agx-control-green_inset-full = Послаблення зеленого
-tool-agx-control-green_inset-promise = Збільшення призведе до швидшого знебарвлення зелених відтінків у світлих тонах.
-tool-agx-control-green_rotation-label = Обертання зеленого
-tool-agx-control-green_rotation-full = Обертання зеленого
-tool-agx-control-green_rotation-promise = Зміщення зеленого в бік ціану (+) або жовтого (−).
-tool-agx-control-blue_inset-label = Послаблення синього
-tool-agx-control-blue_inset-full = Послаблення синього
-tool-agx-control-blue_inset-promise = Збільшення призведе до швидшого знебарвлення синіх відтінків у світлих тонах.
-tool-agx-control-blue_rotation-label = Обертання синього
-tool-agx-control-blue_rotation-full = Обертання синього
-tool-agx-control-blue_rotation-promise = Зміщення синього в бік мадженти (+) або ціану (−).
-tool-agx-control-completely_reverse_primaries-label = Повернути все назад
-tool-agx-control-completely_reverse_primaries-full = Повернути все назад
-tool-agx-control-completely_reverse_primaries-promise = Повністю відновити чистоту, скасувати всі обертання та приховати елементи керування нижче. Зніміть прапорець, щоб відновити попередній стан.
-tool-agx-action-set_from_above-label = Встановити зі значень вище
-tool-agx-action-set_from_above-full = Встановити зі значень вище
-tool-agx-action-set_from_above-promise = Встановити параметри для повного скасування модифікацій основних кольорів, але дозволити подальше редагування.
-tool-agx-control-master_outset_ratio-label = Головне підсилення чистоти
-tool-agx-control-master_outset_ratio-full = Головне підсилення чистоти
-tool-agx-control-master_outset_ratio-promise = Загальне підсилення чистоти.
-tool-agx-control-master_unrotation_ratio-label = Основний реверс обертання
-tool-agx-control-master_unrotation_ratio-full = Основний реверс обертання
-tool-agx-control-master_unrotation_ratio-promise = Загальний коефіцієнт зворотного обертання.
-tool-agx-control-red_outset-label = Підсилення чистоти червоного
-tool-agx-control-red_outset-full = Підсилення чистоти червоного
-tool-agx-control-red_outset-promise = Відновити чистоту червоного, переважно в середніх тонах і тінях.
-tool-agx-control-red_unrotation-label = Зворотне обертання червоного
-tool-agx-control-red_unrotation-full = Зворотне обертання червоного
-tool-agx-control-red_unrotation-promise = Скасувати колірний зсув у червоних тонах.
-tool-agx-control-green_outset-label = Підсилення чистоти зеленого
-tool-agx-control-green_outset-full = Підсилення чистоти зеленого
-tool-agx-control-green_outset-promise = Відновити чистоту зеленого, переважно в середніх тонах і тінях.
-tool-agx-control-green_unrotation-label = Зворотне обертання зеленого
-tool-agx-control-green_unrotation-full = Зворотне обертання зеленого
-tool-agx-control-green_unrotation-promise = Скасувати колірний зсув у зелених тонах.
-tool-agx-control-blue_outset-label = Підсилення чистоти синього
-tool-agx-control-blue_outset-full = Підсилення чистоти синього
-tool-agx-control-blue_outset-promise = Відновити чистоту синього, переважно в середніх тонах і тінях.
-tool-agx-control-blue_unrotation-label = Зворотне обертання синього
-tool-agx-control-blue_unrotation-full = Зворотне обертання синього
-tool-agx-control-blue_unrotation-promise = Скасувати колірний зсув у синіх тонах.
+tool-agx-control-red_fade-label = Послаблення червоного
+tool-agx-control-red_fade-full = Послаблення червоного
+tool-agx-control-red_fade-promise = Збільшення призведе до швидшого знебарвлення червоних відтінків у світлих тонах (darktable: послаблення червоного).
+tool-agx-control-red_hue_shift-label = Зсув відтінку червоного
+tool-agx-control-red_hue_shift-full = Зсув відтінку червоного
+tool-agx-control-red_hue_shift-promise = Зміщення червоного в бік жовтого (+) або мадженти (−) (darktable: обертання червоного).
+tool-agx-control-green_fade-label = Послаблення зеленого
+tool-agx-control-green_fade-full = Послаблення зеленого
+tool-agx-control-green_fade-promise = Збільшення призведе до швидшого знебарвлення зелених відтінків у світлих тонах (darktable: послаблення зеленого).
+tool-agx-control-green_hue_shift-label = Зсув відтінку зеленого
+tool-agx-control-green_hue_shift-full = Зсув відтінку зеленого
+tool-agx-control-green_hue_shift-promise = Зміщення зеленого в бік ціану (+) або жовтого (−) (darktable: обертання зеленого).
+tool-agx-control-blue_fade-label = Послаблення синього
+tool-agx-control-blue_fade-full = Послаблення синього
+tool-agx-control-blue_fade-promise = Збільшення призведе до швидшого знебарвлення синіх відтінків у світлих тонах (darktable: послаблення синього).
+tool-agx-control-blue_hue_shift-label = Зсув відтінку синього
+tool-agx-control-blue_hue_shift-full = Зсув відтінку синього
+tool-agx-control-blue_hue_shift-promise = Зміщення синього в бік мадженти (+) або ціану (−) (darktable: обертання синього).
+tool-agx-control-reverse_all-label = Повернути все назад
+tool-agx-control-reverse_all-full = Повернути все назад
+tool-agx-control-reverse_all-promise = Повністю відновлює чистоту, скасовує всі зсуви відтінків та приховує елементи керування нижче. Зніміть прапорець, щоб відновити попередній стан.
+tool-agx-action-copy_from_before-label = Копіювати з до кривої
+tool-agx-action-copy_from_before-full = Копіювати з до кривої
+tool-agx-action-copy_from_before-promise = Встановлює відновлення та повернення відтінків так, щоб скасувати послаблення та зсуви відтінків до кривої, але дозволяє подальше редагування (darktable: встановити зі значень вище).
+tool-agx-control-restore_all-label = Відновити все
+tool-agx-control-restore_all-full = Відновити все
+tool-agx-control-restore_all-promise = Загальне відновлення чистоти (darktable: головне підсилення чистоти).
+tool-agx-control-hue_back_all-label = Повернути всі відтінки
+tool-agx-control-hue_back_all-full = Повернути всі відтінки
+tool-agx-control-hue_back_all-promise = Загальна частка скасованих зсувів відтінків (darktable: основний реверс обертання).
+tool-agx-control-red_restore-label = Відновлення червоного
+tool-agx-control-red_restore-full = Відновлення червоного
+tool-agx-control-red_restore-promise = Відновлює чистоту червоного, переважно в середніх тонах і тінях (darktable: підсилення чистоти червоного).
+tool-agx-control-red_hue_back-label = Повернення відтінку червоного
+tool-agx-control-red_hue_back-full = Повернення відтінку червоного
+tool-agx-control-red_hue_back-promise = Скасовує колірний зсув у червоних тонах (darktable: зворотне обертання червоного).
+tool-agx-control-green_restore-label = Відновлення зеленого
+tool-agx-control-green_restore-full = Відновлення зеленого
+tool-agx-control-green_restore-promise = Відновлює чистоту зеленого, переважно в середніх тонах і тінях (darktable: підсилення чистоти зеленого).
+tool-agx-control-green_hue_back-label = Повернення відтінку зеленого
+tool-agx-control-green_hue_back-full = Повернення відтінку зеленого
+tool-agx-control-green_hue_back-promise = Скасовує колірний зсув у зелених тонах (darktable: зворотне обертання зеленого).
+tool-agx-control-blue_restore-label = Відновлення синього
+tool-agx-control-blue_restore-full = Відновлення синього
+tool-agx-control-blue_restore-promise = Відновлює чистоту синього, переважно в середніх тонах і тінях (darktable: підсилення чистоти синього).
+tool-agx-control-blue_hue_back-label = Повернення відтінку синього
+tool-agx-control-blue_hue_back-full = Повернення відтінку синього
+tool-agx-control-blue_hue_back-promise = Скасовує колірний зсув у синіх тонах (darktable: зворотне обертання синього).
+tool-agx-control-base_primaries-label = Основні кольори
+tool-agx-control-base_primaries-full = Основні кольори
+tool-agx-control-base_primaries-promise = Основні кольори колірного простору для використання як основи для наведених нижче коригувань. Профіль експорту використовує профіль, встановлений в інструменті Вихідний колірний профіль.
+tool-agx-control-base_primaries-option-export_profile = Профіль експорту
+tool-agx-control-base_primaries-option-working_profile = Робочий профіль
+tool-agx-control-base_primaries-option-rec2020 = Rec2020
+tool-agx-control-base_primaries-option-display_p3 = Display P3
+tool-agx-control-base_primaries-option-adobe_rgb = Adobe RGB (сумісний)
+tool-agx-control-base_primaries-option-srgb = sRGB
 
 ## Вхідний колірний профіль (docs/tools/input-colour-profile.md): слова darktable з uk.po;
 ## обіцянки двох профілів і опис — чернетки Apertrust.
@@ -807,7 +809,7 @@ tool-exposure-computed-computed_exposure-label = Застосована експ
 tool-exposure-computed-computed_exposure-promise = Експозиція, яку автоматичний режим обчислив для цього знімка за його гістограмою
 tool-exposure-control-black_level-label = Корекція рівня чорного
 tool-exposure-control-black_level-full = Корекція рівня чорного
-tool-exposure-control-black_level-promise = Для підняття обрізаних чорних, а не для глибших чорних: використовуйте відносну експозицію чорного в AgX
+tool-exposure-control-black_level-promise = Для підняття обрізаних чорних, а не для глибших чорних: використовуйте точку чорного в AgX
 tool-exposure-collapsible-picker = Піпетка
 tool-exposure-setting-picker_target-label = Ціль
 tool-exposure-setting-picker_target-full = Ціль піпетки

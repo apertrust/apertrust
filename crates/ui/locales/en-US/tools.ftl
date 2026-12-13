@@ -25,13 +25,18 @@ tool-demosaic-control-cs_center-promise = Adjust to the sharp image center.
 
 ## AgX
 
-tool-agx-control-range_white_relative_ev-promise = Relative exposure above mid-gray (white point).
-tool-agx-control-range_black_relative_ev-promise = Relative exposure below mid-gray (black point).
-tool-agx-control-curve_pivot_x-promise = Set the pivot's input exposure in EV relative to mid-gray.
+# Words that American English spells differently (docs/tools/agx.md).
+tool-agx-tab-colours = Colors
+tool-agx-collapsible-per_colour = Per color
+tool-agx-control-white_point-promise = How far above mid-gray the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure).
+tool-agx-control-black_point-promise = How far below mid-gray the black point is, in EV: darker than this is clipped to black (darktable: black relative exposure).
+tool-agx-control-subject_exposure-promise = Where the subject sits, in EV from mid-gray: the curve turns around it (darktable: pivot relative exposure).
+tool-agx-control-colour_adjustments-label = Color adjustments
+tool-agx-control-colour_adjustments-full = Color adjustments
+tool-agx-control-red_hue_back-promise = Reverses the color shift in reds (darktable: red reverse rotation).
+tool-agx-control-green_hue_back-promise = Reverses the color shift in greens (darktable: green reverse rotation).
+tool-agx-control-blue_hue_back-promise = Reverses the color shift in blues (darktable: blue reverse rotation).
 tool-agx-control-base_primaries-promise = Color space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output color profile.
-tool-agx-control-red_unrotation-promise = Reverse the color shift in reds.
-tool-agx-control-green_unrotation-promise = Reverse the color shift in greens.
-tool-agx-control-blue_unrotation-promise = Reverse the color shift in blues.
 
 ## Input color profile
 
@@ -204,10 +209,6 @@ tool-vignette-control-center_x-promise = Horizontal offset of center of the effe
 tool-vignette-control-center_y-label = Vertical center
 tool-vignette-control-center_y-full = Vertical center
 tool-vignette-control-center_y-promise = Vertical offset of center of the effect.
-
-# Pickers' words that American English spells differently.
-tool-agx-picker-pivot-promise = Sets the pivot relative to mid-gray from the average luminance of the selected area.
-tool-agx-picker-pivot_output-promise = Sets the pivot relative to mid-gray from the average luminance of the selected area, and adjusts the output by the default mid-gray to mid-gray mapping.
 
 ## What each tool and utility is for (docs/gui.md, The header's tooltip)
 

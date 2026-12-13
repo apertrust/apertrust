@@ -88,6 +88,7 @@ use std::path::Path;
 use std::time::Duration;
 
 mod accent;
+mod agx_page;
 mod arrows_kept;
 mod benches;
 mod bottom_sheet;

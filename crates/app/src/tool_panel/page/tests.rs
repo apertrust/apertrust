@@ -59,9 +59,9 @@ fn every_collapsible_group_keeps_its_id() {
     assert_eq!(
         kept,
         [
-            ("agx", "advanced_curve_parameters"),
+            ("agx", "curve"),
             ("agx", "look"),
-            ("agx", "show_curve"),
+            ("agx", "per_colour"),
             ("ashift", "manual_perspective"),
             ("colour_balance", "by_tone"),
             ("colour_balance", "hue_shift_and_contrast"),

@@ -474,7 +474,10 @@ impl Rows for Page<'_> {
             Row::Choice { control, style, .. } => {
                 choice_row(ui, words, definition, control, *style, state, changes);
             }
-            Row::Toggle { control, end } => toggle_row(ui, self, control, end, changes),
+            Row::Toggle { control, end } => toggle_row(ui, self, control, end, false, changes),
+            Row::InvertedToggle { control, end } => {
+                toggle_row(ui, self, control, end, true, changes)
+            }
             Row::Custom {
                 widget: Widget::Curve,
                 controls: [points, ..],
@@ -1260,6 +1263,7 @@ fn toggle_row(
     page: &Page,
     id: &'static str,
     end: &[End],
+    inverted: bool,
     changes: &mut Vec<Change>,
 ) {
     let (words, state) = (page.words, page.state);
@@ -1267,9 +1271,12 @@ fn toggle_row(
     let Some(shown) = control(state, id) else {
         return;
     };
-    let ControlValue::Bool(value) = shown.value else {
+    let ControlValue::Bool(stored) = shown.value else {
         return;
     };
+    // An inverted row shows the opposite of the stored value and writes the opposite of
+    // what it was set to ([`Row::InvertedToggle`]).
+    let value = stored != inverted;
     let [label, full, promise] = words_of(words, tool, id, None);
     // Why the tool refuses it, where it says, in place of its promise.
     let promise = page.why_unavailable(id, shown.available).unwrap_or(promise);
@@ -1292,7 +1299,7 @@ fn toggle_row(
         changes.push(Change::Set {
             tool,
             control: id,
-            value: ControlValue::Bool(on),
+            value: ControlValue::Bool(on != inverted),
             done: true,
         });
     }

@@ -1273,7 +1273,7 @@ fn automatic_mode_s_page_has_the_board_s_words() {
     );
     assert_eq!(
         text(messages::promise("exposure", "black_level")),
-        "For lifting clipped blacks, not for deeper blacks: use AgX's black relative exposure"
+        "For lifting clipped blacks, not for deeper blacks: use AgX's Black point"
     );
 }
 

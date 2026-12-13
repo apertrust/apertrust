@@ -1,0 +1,167 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! AgX's page of Apertrust's own through the app's frame (decision 141): two tabs,
+//! Tones and Colours, Look, Curve and Per colour closed at first, Colour adjustments
+//! drawn the other way round from the control it stores, and Match Exposure an item of
+//! the tool's ⋯ with no button on the page (`docs/tools/agx.md`).
+
+use super::*;
+
+/// The Tools panel on the Adjust tab with AgX's section open.
+fn agx_panel(folder: &crate::testing::settings::Folder) -> Harness<'static, ToolsPanel> {
+    let mut harness = tools_panel(folder);
+    let shell = &mut harness.state_mut().shell;
+    shell.choose_tab(ADJUST);
+    shell.set_section_open("agx", true);
+    harness.run();
+    harness
+}
+
+/// Whether `label` is drawn, as a slider, a switch or a button.
+fn drawn(harness: &Harness<'_, ToolsPanel>, label: &str) -> bool {
+    harness.query_by_label(label).is_some()
+}
+
+/// The two tabs, and each tab's closed groups: Look and Curve on Tones, Per colour on
+/// Colours, their rows drawn once opened and the everyday rows from the start.
+#[test]
+fn agx_has_two_tabs_and_its_groups_closed_at_first() {
+    let folder = crate::testing::settings::Folder::new("agx-page-tabs");
+    let mut harness = agx_panel(&folder);
+    // Tones: the everyday rows, and the closed groups' titles.
+    for label in [
+        "White point",
+        "Black point",
+        "Curve contrast",
+        "Highlight roll-off",
+    ] {
+        assert!(drawn(&harness, label), "{label}");
+    }
+    assert!(drawn(&harness, "Shadow roll-off"));
+    for group in ["Look", "Curve"] {
+        let button = harness.get_by_role_and_label(Role::Button, group);
+        assert_eq!(button.accesskit_node().data().is_expanded(), Some(false));
+    }
+    for hidden in ["Look gain", "Subject exposure", "Fit margin", "Curve gamma"] {
+        assert!(!drawn(&harness, hidden), "{hidden}");
+    }
+    // Opened, Curve holds its rows, Curve gamma only while Keep S-shape is off.
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("agx", "look", true);
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("agx", "curve", true);
+    harness.run();
+    for label in [
+        "Look gain",
+        "Look shadow lift",
+        "Look brightness",
+        "Subject exposure",
+        "Subject brightness",
+        "Highlights start",
+        "Shadows start",
+        "Output white",
+        "Output black",
+        "Keep S-shape",
+        "Curve gamma",
+        "Fit margin",
+    ] {
+        assert!(drawn(&harness, label), "{label}");
+    }
+    // The old words are gone.
+    for old in [
+        "White relative exposure",
+        "Pivot relative exposure",
+        "Settings",
+    ] {
+        assert!(!drawn(&harness, old), "{old}");
+    }
+
+    harness.get_by_role_and_label(Role::Tab, "Colours").click();
+    harness.run();
+    for label in ["Look saturation", "Keep hues"] {
+        assert!(drawn(&harness, label), "{label}");
+    }
+    let per_colour = harness.get_by_role_and_label(Role::Button, "Per colour");
+    assert_eq!(
+        per_colour.accesskit_node().data().is_expanded(),
+        Some(false)
+    );
+    for hidden in ["Colour adjustments", "Red fade", "Base primaries"] {
+        assert!(!drawn(&harness, hidden), "{hidden}");
+    }
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("agx", "per_colour", true);
+    harness.run();
+    for label in [
+        "Colour adjustments",
+        "Red fade",
+        "Red hue shift",
+        "Blue fade",
+        "Reverse all",
+        "Red restore",
+        "Blue hue back",
+        "Base primaries",
+        "Before the curve",
+        "After the curve",
+    ] {
+        assert!(drawn(&harness, label), "{label}");
+    }
+}
+
+/// Colour adjustments shows on at the defaults, where darktable's disable adjustments is
+/// off (the press writing the control the other way is `agx_draws_tones_and_colours_…`'s,
+/// at the panel's level, where changes are seen).
+#[test]
+fn colour_adjustments_is_drawn_on_where_darktable_s_disable_adjustments_is_off() {
+    let folder = crate::testing::settings::Folder::new("agx-page-adjustments");
+    let mut harness = agx_panel(&folder);
+    harness.get_by_role_and_label(Role::Tab, "Colours").click();
+    harness
+        .state_mut()
+        .shell
+        .set_group_open("agx", "per_colour", true);
+    harness.run();
+    let switch = harness.get_by_role_and_label(Role::Switch, "Colour adjustments");
+    assert_eq!(
+        switch.accesskit_node().data().toggled(),
+        Some(egui::accesskit::Toggled::True)
+    );
+}
+
+/// Match Exposure is an item of AgX's ⋯, after Reset, and Fit to photo's line holds its
+/// picker alone: no button for it on the page.
+#[test]
+fn match_exposure_is_in_the_options_and_not_on_the_page() {
+    let folder = crate::testing::settings::Folder::new("agx-page-match");
+    let mut harness = agx_panel(&folder);
+    assert!(drawn(&harness, "Fit to photo"));
+    assert!(!drawn(&harness, "Match Exposure"));
+    harness
+        .get_by_role_and_label(Role::Button, "AgX options")
+        .click();
+    harness.run();
+    let top = |h: &Harness<'_, ToolsPanel>, words: &str| {
+        h.get_by_role_and_label(Role::MenuItem, words).rect().top()
+    };
+    assert!(top(&harness, "Reset") < top(&harness, "Match Exposure"));
+}

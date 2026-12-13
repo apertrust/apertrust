@@ -188,124 +188,115 @@ tool-demosaic-control-cs_center-label = Sharp centre
 tool-demosaic-control-cs_center-full = Capture sharpen sharp centre
 tool-demosaic-control-cs_center-promise = Adjust to the sharp image centre.
 
-## AgX (docs/tools/agx.md): darktable's AgX, its labels and tooltips in British English.
-## A full name says which group a short label is in, as darktable's shortcuts do.
+## AgX (docs/tools/agx.md): AgX's page of Apertrust's own, Tones and Colours (decision 141), its labels
+## and tooltips in British English. A tooltip gives the effect first, then darktable's word. A full
+## name says which group a short label is in, as darktable's shortcuts do.
 
 tool-agx-title = AgX
     .search = AgX|tone mapping|view transform|display transform
 tool-agx-description = Fits the light the camera caught into what a screen or a print can show, with natural highlights and colours. The default tone mapper, inspired by Blender’s AgX.
 tool-agx-enable = Turn { tool-agx-title } on or off
-tool-agx-tab-settings = Settings
-tool-agx-tab-primaries = Primaries
-tool-agx-group-input_exposure_range = Input exposure range
-tool-agx-group-basic_curve_parameters = Basic curve parameters
-tool-agx-group-before_tone_mapping = Before tone mapping
-tool-agx-group-after_tone_mapping = After tone mapping
-tool-agx-collapsible-show_curve = Show curve
-tool-agx-collapsible-advanced_curve_parameters = Advanced curve parameters
+tool-agx-tab-tones = Tones
+tool-agx-tab-colours = Colours
 tool-agx-collapsible-look = Look
-tool-agx-control-range_white_relative_ev-label = White relative exposure
-tool-agx-control-range_white_relative_ev-full = White relative exposure
-tool-agx-control-range_white_relative_ev-promise = Relative exposure above mid-grey (white point).
-tool-agx-control-range_black_relative_ev-label = Black relative exposure
-tool-agx-control-range_black_relative_ev-full = Black relative exposure
-tool-agx-control-range_black_relative_ev-promise = Relative exposure below mid-grey (black point).
-tool-agx-control-dynamic_range_scaling-label = Dynamic range scaling
-tool-agx-control-dynamic_range_scaling-full = Dynamic range scaling
-tool-agx-control-dynamic_range_scaling-promise = Symmetrically increase or decrease the computed dynamic range. Useful to give a safety margin to extreme luminances.
-# darktable's labelled line with its picker setting both exposures, a row of pickers.
-tool-agx-group-auto_tune_levels = Auto tune levels
-tool-agx-picker-range-label = Auto tune levels
-tool-agx-picker-range-full = Auto tune levels: pick from the photo
-tool-agx-picker-range-promise = Sets black and white relative exposure using the selected area.
-tool-agx-action-read_exposure-label = Read exposure
-tool-agx-action-read_exposure-full = Read exposure
-tool-agx-action-read_exposure-promise = Read exposure from the metadata and the Exposure tool.
-tool-agx-control-curve_pivot_x-label = Pivot relative exposure
-tool-agx-control-curve_pivot_x-full = Pivot relative exposure
-tool-agx-control-curve_pivot_x-promise = Set the pivot's input exposure in EV relative to mid-grey.
-tool-agx-control-curve_pivot_y_linear_output-label = Pivot target output
-tool-agx-control-curve_pivot_y_linear_output-full = Pivot target output
-tool-agx-control-curve_pivot_y_linear_output-promise = Darken or brighten the pivot (linear output power).
-# The pickers on the quads: darktable's quad tooltips.
-tool-agx-picker-white-full = White relative exposure: pick from the photo
-tool-agx-picker-white-promise = Picks the white point.
-tool-agx-picker-black-full = Black relative exposure: pick from the photo
-tool-agx-picker-black-promise = Picks the black point.
-tool-agx-picker-pivot-full = Pivot relative exposure: pick from the photo
-tool-agx-picker-pivot-promise = Sets the pivot relative to mid-grey from the average luminance of the selected area.
-tool-agx-picker-pivot_output-full = Pivot target output: pick from the photo
-tool-agx-picker-pivot_output-promise = Sets the pivot relative to mid-grey from the average luminance of the selected area, and adjusts the output by the default mid-grey to mid-grey mapping.
-tool-agx-control-curve_contrast_around_pivot-label = Contrast
-tool-agx-control-curve_contrast_around_pivot-full = Curve contrast
-tool-agx-control-curve_contrast_around_pivot-promise = Slope of the linear section around the pivot.
-tool-agx-control-curve_shoulder_power-label = Shoulder power
-tool-agx-control-curve_shoulder_power-full = Shoulder power
-tool-agx-control-curve_shoulder_power-promise = Contrast in highlights. Higher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white.
-tool-agx-control-curve_toe_power-label = Toe power
-tool-agx-control-curve_toe_power-full = Toe power
-tool-agx-control-curve_toe_power-promise = Contrast in shadows. Higher values keep the slope nearly constant for longer, at the cost of a more sudden drop near black.
-tool-agx-warning-shoulder =
-    Shoulder power cannot be applied because the curve has lost its S shape
-    due to the current settings for white relative exposure, contrast and pivot.
+tool-agx-collapsible-curve = Curve
+tool-agx-collapsible-per_colour = Per colour
+tool-agx-group-before_curve = Before the curve
+tool-agx-group-after_curve = After the curve
+# Fit to photo's line: darktable's auto tune levels, its picker setting both points.
+tool-agx-group-fit_to_photo = Fit to photo
+tool-agx-picker-fit_to_photo-label = Fit to photo
+tool-agx-picker-fit_to_photo-full = Fit to photo: pick from the photo
+tool-agx-picker-fit_to_photo-promise = Sets White point and Black point from the selected area (darktable: auto tune levels).
+# Match Exposure, in the tool's options: darktable's read exposure.
+tool-agx-action-match_exposure-label = Match Exposure
+tool-agx-action-match_exposure-full = Match Exposure
+tool-agx-action-match_exposure-promise = Sets White point and Black point from the Exposure tool, for a photo whose Exposure changed after the range was set (darktable: read exposure).
+# The pickers on the quads.
+tool-agx-picker-white_point-full = White point: pick from the photo
+tool-agx-picker-white_point-promise = Picks the white point from the selected area.
+tool-agx-picker-black_point-full = Black point: pick from the photo
+tool-agx-picker-black_point-promise = Picks the black point from the selected area.
+tool-agx-picker-subject_exposure-full = Subject exposure: pick from the photo
+tool-agx-picker-subject_exposure-promise = Sets the subject’s exposure from the average luminance of the selected area.
+tool-agx-picker-subject_brightness-full = Subject brightness: pick from the photo
+tool-agx-picker-subject_brightness-promise = Sets the subject’s exposure from the average luminance of the selected area, and Subject brightness to what the curve before the pick gives at that exposure.
+tool-agx-control-white_point-label = White point
+tool-agx-control-white_point-full = White point
+tool-agx-control-white_point-promise = How far above mid-grey the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure).
+tool-agx-control-black_point-label = Black point
+tool-agx-control-black_point-full = Black point
+tool-agx-control-black_point-promise = How far below mid-grey the black point is, in EV: darker than this is clipped to black (darktable: black relative exposure).
+tool-agx-control-contrast-label = Contrast
+tool-agx-control-contrast-full = Curve contrast
+tool-agx-control-contrast-promise = How steep the curve is around the subject: higher is punchier mid-tones.
+tool-agx-control-highlight_roll_off-label = Highlight roll-off
+tool-agx-control-highlight_roll_off-full = Highlight roll-off
+tool-agx-control-highlight_roll_off-promise = How the highlights ease into white. Higher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white (darktable: shoulder power).
+tool-agx-control-shadow_roll_off-label = Shadow roll-off
+tool-agx-control-shadow_roll_off-full = Shadow roll-off
+tool-agx-control-shadow_roll_off-promise = How the shadows ease into black. Higher values keep the slope nearly constant for longer, at the cost of a more sudden drop near black (darktable: toe power).
+tool-agx-warning-highlight_roll_off =
+    Highlight roll-off cannot be applied because the curve has lost its S shape
+    due to the current settings for White point, Contrast and Subject brightness.
     To re-enable it, do one of the following:
-    – increase contrast
-    – increase pivot target output
-    – increase white relative exposure
-    – increase curve y gamma (in the Advanced curve parameters section)
-tool-agx-warning-toe =
-    Toe power cannot be applied because the curve has lost its S shape
-    due to the current settings for black relative exposure, contrast and pivot.
+    – increase Contrast
+    – increase Subject brightness
+    – increase White point
+    – increase Curve gamma (in Curve)
+tool-agx-warning-shadow_roll_off =
+    Shadow roll-off cannot be applied because the curve has lost its S shape
+    due to the current settings for Black point, Contrast and Subject brightness.
     To re-enable it, do one of the following:
-    – increase contrast
-    – decrease pivot target output
-    – decrease black relative exposure (make it more negative)
-    – decrease curve y gamma (in the Advanced curve parameters section)
-tool-agx-control-curve_linear_ratio_above_pivot-label = Shoulder start
-tool-agx-control-curve_linear_ratio_above_pivot-full = Shoulder start
-tool-agx-control-curve_linear_ratio_above_pivot-promise = Length to keep the curve linear above the pivot. May clip highlights.
-tool-agx-control-curve_target_display_white_ratio-label = Target white
-tool-agx-control-curve_target_display_white_ratio-full = Target white
-tool-agx-control-curve_target_display_white_ratio-promise = Maximum linear output power.
-tool-agx-control-curve_linear_ratio_below_pivot-label = Toe start
-tool-agx-control-curve_linear_ratio_below_pivot-full = Toe start
-tool-agx-control-curve_linear_ratio_below_pivot-promise = Length to keep the curve linear below the pivot. May crush shadows.
-tool-agx-control-curve_target_display_black_ratio-label = Target black
-tool-agx-control-curve_target_display_black_ratio-full = Target black
-tool-agx-control-curve_target_display_black_ratio-promise = Raise for a faded look.
-tool-agx-control-auto_gamma-label = Keep the pivot on the diagonal
-tool-agx-control-auto_gamma-full = Keep the pivot on the diagonal
-tool-agx-control-auto_gamma-promise = Adjusts the gamma automatically, trying to make sure the curve always remains S-shaped (given that contrast is high enough), so the toe and shoulder controls remain effective.
-tool-agx-control-curve_gamma-label = Curve y gamma
-tool-agx-control-curve_gamma-full = Curve y gamma
-tool-agx-control-curve_gamma-promise = Shifts the representation (but not the output power) of the pivot along the y axis of the curve. Immediate contrast around the pivot is not affected, but shadows and highlights are; you may have to counteract it with the contrast slider or with the toe and shoulder controls.
-tool-agx-control-look_slope-label = Slope
-tool-agx-control-look_slope-full = Look slope
-tool-agx-control-look_slope-promise = Decrease or increase contrast and brightness.
-tool-agx-control-look_lift-label = Lift
-tool-agx-control-look_lift-full = Look lift
-tool-agx-control-look_lift-promise = Deepen or lift shadows.
-tool-agx-control-look_brightness-label = Brightness
-tool-agx-control-look_brightness-full = Look brightness
-tool-agx-control-look_brightness-promise = Increase or decrease brightness.
-tool-agx-control-look_saturation-label = Saturation
-tool-agx-control-look_saturation-full = Look saturation
-tool-agx-control-look_saturation-promise = Decrease or increase saturation.
-tool-agx-control-look_original_hue_mix_ratio-label = Preserve hue
-tool-agx-control-look_original_hue_mix_ratio-full = Preserve hue
-tool-agx-control-look_original_hue_mix_ratio-promise = Increase to bring hues closer to the original.
-tool-agx-control-base_primaries-label = Base primaries
-tool-agx-control-base_primaries-full = Base primaries
-tool-agx-control-base_primaries-promise = Colour space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output colour profile.
-tool-agx-control-base_primaries-option-export_profile = Export profile
-tool-agx-control-base_primaries-option-working_profile = Working profile
-tool-agx-control-base_primaries-option-rec2020 = Rec2020
-tool-agx-control-base_primaries-option-display_p3 = Display P3
-tool-agx-control-base_primaries-option-adobe_rgb = Adobe RGB (compatible)
-tool-agx-control-base_primaries-option-srgb = sRGB
-tool-agx-control-disable_primaries_adjustments-label = Disable adjustments
-tool-agx-control-disable_primaries_adjustments-full = Disable primaries adjustments
-tool-agx-control-disable_primaries_adjustments-promise = Disable purity adjustments and rotations, only applying the curve. Note that those adjustments are at the heart of AgX: without them the results are almost always going to be worse, especially with bright, saturated lights (e.g. LEDs). Mainly intended to be used for experimenting.
+    – increase Contrast
+    – decrease Subject brightness
+    – decrease Black point (make it more negative)
+    – decrease Curve gamma (in Curve)
+tool-agx-control-gain-label = Gain
+tool-agx-control-gain-full = Look gain
+tool-agx-control-gain-promise = Brightens or darkens, and changes contrast, after the curve. Exposure is the first place to brighten (darktable: look slope).
+tool-agx-control-shadow_lift-label = Shadow lift
+tool-agx-control-shadow_lift-full = Look shadow lift
+tool-agx-control-shadow_lift-promise = Deepens or lifts the shadows after the curve. Exposure is the first place to brighten (darktable: look lift).
+tool-agx-control-brightness-label = Brightness
+tool-agx-control-brightness-full = Look brightness
+tool-agx-control-brightness-promise = Increases or decreases brightness after the curve. Exposure is the first place to brighten (darktable: look brightness).
+tool-agx-control-subject_exposure-label = Subject exposure
+tool-agx-control-subject_exposure-full = Subject exposure
+tool-agx-control-subject_exposure-promise = Where the subject sits, in EV from mid-grey: the curve turns around it (darktable: pivot relative exposure).
+tool-agx-control-subject_brightness-label = Subject brightness
+tool-agx-control-subject_brightness-full = Subject brightness
+tool-agx-control-subject_brightness-promise = How bright the subject comes out, as a share of white: darkens or brightens it (darktable: pivot target output).
+tool-agx-control-highlights_start-label = Highlights start
+tool-agx-control-highlights_start-full = Highlights start
+tool-agx-control-highlights_start-promise = Where the curve starts to bend into the highlights: the length it stays straight above the subject. May clip highlights (darktable: shoulder start).
+tool-agx-control-shadows_start-label = Shadows start
+tool-agx-control-shadows_start-full = Shadows start
+tool-agx-control-shadows_start-promise = Where the curve starts to bend into the shadows: the length it stays straight below the subject. May crush shadows (darktable: toe start).
+tool-agx-control-output_white-label = Output white
+tool-agx-control-output_white-full = Output white
+tool-agx-control-output_white-promise = The brightest the curve goes, as a share of white (darktable: target white).
+tool-agx-control-output_black-label = Output black
+tool-agx-control-output_black-full = Output black
+tool-agx-control-output_black-promise = The darkest the curve goes, as a share of white. Raise for a faded look (darktable: target black).
+tool-agx-control-keep_s_shape-label = Keep S-shape
+tool-agx-control-keep_s_shape-full = Keep S-shape
+tool-agx-control-keep_s_shape-promise = Adjusts Curve gamma automatically, trying to make sure the curve always remains S-shaped (given that Contrast is high enough), so the roll-offs remain effective (darktable: keep the pivot on the diagonal).
+tool-agx-control-curve_gamma-label = Curve gamma
+tool-agx-control-curve_gamma-full = Curve gamma
+tool-agx-control-curve_gamma-promise = Shifts the representation (but not the output power) of the subject along the curve’s vertical axis. Immediate contrast around the subject is not affected, but shadows and highlights are; you may have to counteract it with Contrast or the roll-offs (darktable: curve y gamma).
+tool-agx-control-fit_margin-label = Fit margin
+tool-agx-control-fit_margin-full = Fit margin
+tool-agx-control-fit_margin-promise = Widens or narrows the range that Fit to photo, the pickers and Match Exposure compute, as a safety margin for extreme light; moving it changes nothing by itself (darktable: dynamic range scaling).
+tool-agx-control-saturation-label = Saturation
+tool-agx-control-saturation-full = Look saturation
+tool-agx-control-saturation-promise = Decreases or increases saturation.
+tool-agx-control-keep_hues-label = Keep hues
+tool-agx-control-keep_hues-full = Keep hues
+tool-agx-control-keep_hues-promise = Increase to bring hues closer to the original (darktable: preserve hue).
+tool-agx-control-colour_adjustments-label = Colour adjustments
+tool-agx-control-colour_adjustments-full = Colour adjustments
+tool-agx-control-colour_adjustments-promise = On applies the fades, restores and hue shifts below, which are at the heart of AgX; off leaves them out, keeping the curve, Look and Saturation. Without them the results are almost always worse, especially with bright, saturated lights (e.g. LEDs); off is mainly for experimenting (darktable: disable adjustments, shown the other way round).
 tool-agx-action-reset_primaries-label = Reset primaries
 tool-agx-action-reset_primaries-full = Reset primaries
 tool-agx-action-reset_primaries-promise = Reset primaries to a predefined configuration.
@@ -319,54 +310,63 @@ tool-agx-action-primaries_smooth-promise = Sigmoid’s smooth primaries, over th
 tool-agx-action-primaries_unmodified-label = Unmodified
 tool-agx-action-primaries_unmodified-full = Reset primaries: Unmodified
 tool-agx-action-primaries_unmodified-promise = Rec. 2020’s primaries as they are, with no attenuation, rotation or purity boost.
-tool-agx-control-red_inset-label = Red attenuation
-tool-agx-control-red_inset-full = Red attenuation
-tool-agx-control-red_inset-promise = Increase to desaturate reds in highlights faster.
-tool-agx-control-red_rotation-label = Red rotation
-tool-agx-control-red_rotation-full = Red rotation
-tool-agx-control-red_rotation-promise = Shift the red primary towards yellow (+) or magenta (−).
-tool-agx-control-green_inset-label = Green attenuation
-tool-agx-control-green_inset-full = Green attenuation
-tool-agx-control-green_inset-promise = Increase to desaturate greens in highlights faster.
-tool-agx-control-green_rotation-label = Green rotation
-tool-agx-control-green_rotation-full = Green rotation
-tool-agx-control-green_rotation-promise = Shift the green primary towards cyan (+) or yellow (−).
-tool-agx-control-blue_inset-label = Blue attenuation
-tool-agx-control-blue_inset-full = Blue attenuation
-tool-agx-control-blue_inset-promise = Increase to desaturate blues in highlights faster.
-tool-agx-control-blue_rotation-label = Blue rotation
-tool-agx-control-blue_rotation-full = Blue rotation
-tool-agx-control-blue_rotation-promise = Shift the blue primary towards magenta (+) or cyan (−).
-tool-agx-control-completely_reverse_primaries-label = Reverse all
-tool-agx-control-completely_reverse_primaries-full = Reverse all
-tool-agx-control-completely_reverse_primaries-promise = Completely restore purity, undo all rotations, and hide the controls below. Uncheck to restore the previous state.
-tool-agx-action-set_from_above-label = Set from above
-tool-agx-action-set_from_above-full = Set from above
-tool-agx-action-set_from_above-promise = Set parameters to completely reverse primaries modifications, but allow subsequent editing.
-tool-agx-control-master_outset_ratio-label = Master purity boost
-tool-agx-control-master_outset_ratio-full = Master purity boost
-tool-agx-control-master_outset_ratio-promise = Overall purity boost.
-tool-agx-control-master_unrotation_ratio-label = Master rotation reversal
-tool-agx-control-master_unrotation_ratio-full = Master rotation reversal
-tool-agx-control-master_unrotation_ratio-promise = Overall unrotation ratio.
-tool-agx-control-red_outset-label = Red purity boost
-tool-agx-control-red_outset-full = Red purity boost
-tool-agx-control-red_outset-promise = Restore the purity of red, mostly in mid-tones and shadows.
-tool-agx-control-red_unrotation-label = Red reverse rotation
-tool-agx-control-red_unrotation-full = Red reverse rotation
-tool-agx-control-red_unrotation-promise = Reverse the colour shift in reds.
-tool-agx-control-green_outset-label = Green purity boost
-tool-agx-control-green_outset-full = Green purity boost
-tool-agx-control-green_outset-promise = Restore the purity of green, mostly in mid-tones and shadows.
-tool-agx-control-green_unrotation-label = Green reverse rotation
-tool-agx-control-green_unrotation-full = Green reverse rotation
-tool-agx-control-green_unrotation-promise = Reverse the colour shift in greens.
-tool-agx-control-blue_outset-label = Blue purity boost
-tool-agx-control-blue_outset-full = Blue purity boost
-tool-agx-control-blue_outset-promise = Restore the purity of blue, mostly in mid-tones and shadows.
-tool-agx-control-blue_unrotation-label = Blue reverse rotation
-tool-agx-control-blue_unrotation-full = Blue reverse rotation
-tool-agx-control-blue_unrotation-promise = Reverse the colour shift in blues.
+tool-agx-control-red_fade-label = Red fade
+tool-agx-control-red_fade-full = Red fade
+tool-agx-control-red_fade-promise = Increase to desaturate reds in highlights faster (darktable: red attenuation).
+tool-agx-control-red_hue_shift-label = Red hue shift
+tool-agx-control-red_hue_shift-full = Red hue shift
+tool-agx-control-red_hue_shift-promise = Shifts the red primary towards yellow (+) or magenta (−) (darktable: red rotation).
+tool-agx-control-green_fade-label = Green fade
+tool-agx-control-green_fade-full = Green fade
+tool-agx-control-green_fade-promise = Increase to desaturate greens in highlights faster (darktable: green attenuation).
+tool-agx-control-green_hue_shift-label = Green hue shift
+tool-agx-control-green_hue_shift-full = Green hue shift
+tool-agx-control-green_hue_shift-promise = Shifts the green primary towards cyan (+) or yellow (−) (darktable: green rotation).
+tool-agx-control-blue_fade-label = Blue fade
+tool-agx-control-blue_fade-full = Blue fade
+tool-agx-control-blue_fade-promise = Increase to desaturate blues in highlights faster (darktable: blue attenuation).
+tool-agx-control-blue_hue_shift-label = Blue hue shift
+tool-agx-control-blue_hue_shift-full = Blue hue shift
+tool-agx-control-blue_hue_shift-promise = Shifts the blue primary towards magenta (+) or cyan (−) (darktable: blue rotation).
+tool-agx-control-reverse_all-label = Reverse all
+tool-agx-control-reverse_all-full = Reverse all
+tool-agx-control-reverse_all-promise = Completely restores purity, undoes all hue shifts, and hides the controls below. Uncheck to restore the previous state.
+tool-agx-action-copy_from_before-label = Copy from before
+tool-agx-action-copy_from_before-full = Copy from before
+tool-agx-action-copy_from_before-promise = Sets the restores and hue backs to undo the fades and hue shifts before the curve, but allows further editing (darktable: set from above).
+tool-agx-control-restore_all-label = Restore all
+tool-agx-control-restore_all-full = Restore all
+tool-agx-control-restore_all-promise = Overall restore of purity (darktable: master purity boost).
+tool-agx-control-hue_back_all-label = Hue back all
+tool-agx-control-hue_back_all-full = Hue back all
+tool-agx-control-hue_back_all-promise = Overall ratio of the hue shifts undone (darktable: master rotation reversal).
+tool-agx-control-red_restore-label = Red restore
+tool-agx-control-red_restore-full = Red restore
+tool-agx-control-red_restore-promise = Restores the purity of red, mostly in mid-tones and shadows (darktable: red purity boost).
+tool-agx-control-red_hue_back-label = Red hue back
+tool-agx-control-red_hue_back-full = Red hue back
+tool-agx-control-red_hue_back-promise = Reverses the colour shift in reds (darktable: red reverse rotation).
+tool-agx-control-green_restore-label = Green restore
+tool-agx-control-green_restore-full = Green restore
+tool-agx-control-green_restore-promise = Restores the purity of green, mostly in mid-tones and shadows (darktable: green purity boost).
+tool-agx-control-green_hue_back-label = Green hue back
+tool-agx-control-green_hue_back-full = Green hue back
+tool-agx-control-green_hue_back-promise = Reverses the colour shift in greens (darktable: green reverse rotation).
+tool-agx-control-blue_restore-label = Blue restore
+tool-agx-control-blue_restore-full = Blue restore
+tool-agx-control-blue_restore-promise = Restores the purity of blue, mostly in mid-tones and shadows (darktable: blue purity boost).
+tool-agx-control-blue_hue_back-label = Blue hue back
+tool-agx-control-blue_hue_back-full = Blue hue back
+tool-agx-control-blue_hue_back-promise = Reverses the colour shift in blues (darktable: blue reverse rotation).
+tool-agx-control-base_primaries-label = Base primaries
+tool-agx-control-base_primaries-full = Base primaries
+tool-agx-control-base_primaries-promise = Colour space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output colour profile.
+tool-agx-control-base_primaries-option-export_profile = Export profile
+tool-agx-control-base_primaries-option-working_profile = Working profile
+tool-agx-control-base_primaries-option-rec2020 = Rec2020
+tool-agx-control-base_primaries-option-display_p3 = Display P3
+tool-agx-control-base_primaries-option-adobe_rgb = Adobe RGB (compatible)
+tool-agx-control-base_primaries-option-srgb = sRGB
 
 ## Input colour profile (docs/tools/input-colour-profile.md): darktable's input color
 ## profile, its labels and its profiles' names in British English. darktable's tooltips
@@ -849,7 +849,7 @@ tool-exposure-computed-computed_exposure-label = Exposure applied
 tool-exposure-computed-computed_exposure-promise = The exposure automatic mode computed for this photo from its histogram
 tool-exposure-control-black_level-label = Black level correction
 tool-exposure-control-black_level-full = Black level correction
-tool-exposure-control-black_level-promise = For lifting clipped blacks, not for deeper blacks: use AgX's black relative exposure
+tool-exposure-control-black_level-promise = For lifting clipped blacks, not for deeper blacks: use AgX's Black point
 # Picker target, under Exposure, in place of darktable's area exposure mapping (decision
 # 88): what the picker makes of the area picked, each option's tooltip saying what it does.
 tool-exposure-collapsible-picker = Picker

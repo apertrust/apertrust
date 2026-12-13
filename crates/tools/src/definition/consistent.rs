@@ -592,7 +592,7 @@ impl ProcessingDefinition {
                 };
                 let fits = match (row, control.kind) {
                     (Row::Slider(_), ControlKind::Number { .. })
-                    | (Row::Toggle { .. }, ControlKind::Bool { .. })
+                    | (Row::Toggle { .. } | Row::InvertedToggle { .. }, ControlKind::Bool { .. })
                     | (
                         Row::Custom {
                             widget: Widget::Equalizer | Widget::HueCurve | Widget::ColourWheels,

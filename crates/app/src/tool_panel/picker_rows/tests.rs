@@ -1117,11 +1117,11 @@ fn colour_balance_s_pickers() {
     }
 }
 
-/// AgX's five pickers, darktable's: the quads on white and black relative exposure, on
-/// the pivot and on its target output, and Auto tune levels' button at the end of its
-/// labelled row, each named by its picker, its tooltip darktable's words; a press sends
-/// `On` with the keys held. Dynamic range scaling, the pickers' margin, is live, and
-/// Read exposure still drawn disabled.
+/// AgX's five pickers, darktable's: Fit to photo's button at the end of its labelled row,
+/// the quads on White point and Black point, on Subject exposure and on Subject
+/// brightness, each named by its picker, its tooltip the effect first, then darktable's
+/// word; a press sends `On` with the keys held. Fit margin, the pickers' margin, is live,
+/// and Match Exposure, run from ⋯, has no button.
 #[test]
 fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
     let mut harness = toned(Builtin::Dark);
@@ -1133,11 +1133,11 @@ fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
     assert_eq!(
         pickers,
         [
-            "White relative exposure: pick from the photo",
-            "Black relative exposure: pick from the photo",
-            "Auto tune levels: pick from the photo",
-            "Pivot relative exposure: pick from the photo",
-            "Pivot target output: pick from the photo",
+            "Fit to photo: pick from the photo",
+            "White point: pick from the photo",
+            "Black point: pick from the photo",
+            "Subject exposure: pick from the photo",
+            "Subject brightness: pick from the photo",
         ]
     );
     let tip = |harness: &Harness<'_, Toned>, label: &str| {
@@ -1145,25 +1145,24 @@ fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
         node.accesskit_node().description().unwrap_or_default()
     };
     assert_eq!(
-        tip(&harness, "White relative exposure: pick from the photo"),
-        "Picks the white point."
+        tip(&harness, "White point: pick from the photo"),
+        "Picks the white point from the selected area."
     );
     assert_eq!(
-        tip(&harness, "Auto tune levels: pick from the photo"),
-        "Sets black and white relative exposure using the selected area."
+        tip(&harness, "Fit to photo: pick from the photo"),
+        "Sets White point and Black point from the selected area (darktable: auto tune levels)."
     );
-    assert!(harness.query_by_label("Auto tune levels").is_some());
-    let slider = harness.get_by_role_and_label(Role::Slider, "Dynamic range scaling");
+    assert!(harness.query_by_label("Fit to photo").is_some());
+    let slider = harness.get_by_role_and_label(Role::Slider, "Fit margin");
     assert!(!slider.accesskit_node().is_disabled());
-    let read = harness.get_by_role_and_label(Role::Button, "Read exposure");
-    assert!(!read.accesskit_node().is_disabled());
+    assert!(harness.query_by_label("Match Exposure").is_none());
 
     harness
-        .get_by_role_and_label(Role::Button, "White relative exposure: pick from the photo")
+        .get_by_role_and_label(Role::Button, "White point: pick from the photo")
         .click();
     harness.run();
     harness
-        .get_by_role_and_label(Role::Button, "Auto tune levels: pick from the photo")
+        .get_by_role_and_label(Role::Button, "Fit to photo: pick from the photo")
         .click_modifiers(Modifiers::COMMAND);
     harness.run();
     let pressed = |picker, command| Change::PhotoMode {
@@ -1177,22 +1176,22 @@ fn agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys() {
     };
     assert_eq!(
         harness.state().changes,
-        [pressed("white", false), pressed("range", true)]
+        [pressed("white_point", false), pressed("fit_to_photo", true)]
     );
 }
 
-/// AgX's Settings tab with its pickers drawn, Auto tune levels' on, in each theme.
+/// AgX's Tones tab with its pickers drawn, Fit to photo's on, in each theme.
 #[test]
-fn agx_s_settings_with_its_pickers() {
+fn agx_s_tones_with_its_pickers() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
         let mut harness = toned(which);
         harness.state_mut().on = Some(PhotoModeRef::Tool {
             tool: "agx",
-            mode: "range",
+            mode: "fit_to_photo",
         });
         harness.run();
-        harness.snapshot(format!("agx-settings-pickers-{theme}"));
+        harness.snapshot(format!("agx-tones-pickers-{theme}"));
         results.extend_harness(&mut harness);
     }
 }

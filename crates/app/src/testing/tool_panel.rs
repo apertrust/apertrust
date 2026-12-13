@@ -562,7 +562,7 @@ pub(crate) const GRAPH: &str = "Tone equalizer, curve";
 pub(crate) const THEMES: [(Builtin, &str); 2] =
     [(Builtin::Dark, "dark"), (Builtin::Light, "light")];
 
-/// AgX as a section draws it, its pickers drawn, on its Settings tab, the picker `on`
+/// AgX as a section draws it, its pickers drawn, on its Tones tab, the picker `on`
 /// on.
 pub(crate) struct Toned {
     pub(crate) on: Option<PhotoModeRef>,
@@ -571,10 +571,10 @@ pub(crate) struct Toned {
     pub(crate) state: ToolState,
 }
 
-/// AgX's section in `which`, open on Settings.
+/// AgX's section in `which`, open on Tones, its groups open.
 pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
     let mut harness = harness()
-        .with_size(egui::vec2(400.0, 620.0))
+        .with_size(egui::vec2(400.0, 860.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(
             |ui, toned: &mut Toned| {
@@ -596,7 +596,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
                         ..Head::default()
                     },
                     &Panels::default(),
-                    &|_: &str| GROUP_OPEN,
+                    &|_: &str| true,
                     apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,

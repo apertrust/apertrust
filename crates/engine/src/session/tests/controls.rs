@@ -791,15 +791,15 @@ fn agx_s_actions_follow_reverse_all() {
     }
     let reverse = |on| Command::SetControl {
         tool: "agx".to_owned(),
-        control: "completely_reverse_primaries".to_owned(),
+        control: "reverse_all".to_owned(),
         value: ControlValue::Bool(on),
         done: true,
     };
     let events = driven.run([reverse(true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert!(!available(values(&events), "set_from_above"));
+    assert!(!available(values(&events), "copy_from_before"));
     let events = driven.run([reverse(false)]);
-    assert!(available(values(&events), "set_from_above"));
+    assert!(available(values(&events), "copy_from_before"));
     // The toe's and the shoulder's warnings, off at the defaults, on as Contrast falls.
     let warned = |values: &Values| -> Vec<(&'static str, bool)> {
         (values.tools[0].warnings.iter())
@@ -808,19 +808,19 @@ fn agx_s_actions_follow_reverse_all() {
     };
     assert_eq!(
         warned(values(&events)),
-        [("shoulder", false), ("toe", false)]
+        [("highlight_roll_off", false), ("shadow_roll_off", false)]
     );
     let events = driven.run([Command::SetControl {
         tool: "agx".to_owned(),
-        control: "curve_contrast_around_pivot".to_owned(),
+        control: "contrast".to_owned(),
         value: ControlValue::Number(0.5),
         done: true,
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
     let mut contrast = Agx.definition().defaults();
-    contrast.set("curve_contrast_around_pivot", ControlValue::Number(0.5));
+    contrast.set("contrast", ControlValue::Number(0.5));
     let image = &driven.engine.open.as_ref().unwrap().image;
-    let expected: Vec<(&str, bool)> = ["shoulder", "toe"]
+    let expected: Vec<(&str, bool)> = ["highlight_roll_off", "shadow_roll_off"]
         .map(|id| (id, Agx.warning(id, &contrast, image)))
         .to_vec();
     assert_eq!(warned(values(&events)), expected);
