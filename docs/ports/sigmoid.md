@@ -6,7 +6,7 @@ Status: **ported.**
 
 - **Where:** the kernel is `slang/sigmoid.slang` in `crates/op/sigmoid`, its setup `src/setup.rs`, its manifest and schema `src/lib.rs`.
 - **What:** every setting of params version 3: both colour processings (per channel, darktable's default, and RGB ratio), the hue preservation and the primaries section with all five base primaries, so `prepare` returns `NotPorted` for nothing. Where darktable's f32 curve breaks down at the ranges' corners, the kernel renders its breakdown.
-- **In the pipeline:** in `OPERATIONS` at darktable's v5.0 place, working space 45.3, with `default_enabled` off. Nothing plans it until an edit can choose it as its tone mapper (decision 33), planned with the Sigmoid tool.
+- **In the pipeline:** in `OPERATIONS` at darktable's v5.0 place, working space 45.3, with `default_enabled` off. Nothing plans it until an edit can choose it as its tone mapper (decision 33), planned with the Sigmoid method of Tone mapping (decision 142).
 - **Checks:** the five golden cases pass, and the gradient check passes on every case and on the synthetic sweep (Gradients). Checked on the Apple M4 and the AMD Radeon 780M, the 780M's means larger, still inside the tolerance (below).
 
 Golden results, Apple M4:
@@ -47,7 +47,7 @@ Algorithmically it is a generalised log-logistic curve, `white · (F / (P + F))^
 - **Per channel** (darktable's default): in a space whose primaries are inset towards white and rotated, with the middle channel's hue partly restored.
 - **RGB ratio:** to the channels' mean, scaling the pixel, with a hyperbolic chroma compression into the display's range.
 
-In the first pass it is the Sigmoid tool, a tone mapper of its own in the Default workspace's Adjust tab, one tone mapper per edit (decision 2; `docs/tools/README.md`, Sigmoid).
+In the first pass it is the Sigmoid method of Tone mapping, the one tool over the tone mappers in the Default workspace's Adjust tab, one tone mapper per edit (decisions 2 and 142; `docs/tools/README.md`, Tone mappers).
 
 ## Pipeline
 
@@ -290,11 +290,11 @@ None that change results. `sigmoid.cl` computes the per-channel curve on a `floa
   - The setup refuses with the determinant in f64 and uses the zero matrix, as the AgX port does for its singular outbound settings (`docs/ports/agx.md`) and the rgb primaries port for its own (`docs/ports/primaries.md`).
   - The size: black against darktable's undefined values, a few f32 steps of a rotation wide, and on the first surface at none of the rotation sliders' values (tenths of a degree). The output is constant there, so its derivatives are 0. RGB ratio reads no matrix and is unchanged.
 - **Params version 4 refused**, where darktable silently renders its defaults.
-- **Not ported (GUI only):** the tool's widgets and their soft ranges, which belong to the Sigmoid tool.
+- **Not ported (GUI only):** the tool's widgets and their soft ranges, which belong to Tone mapping's Sigmoid method.
 
 ## Tool binding notes
 
-In the first pass (decisions 2 and 29) the Sigmoid tool is darktable's page (`docs/tools/README.md`, Sigmoid): no content tabs. Its controls, in darktable's `gui_init` order and under its labels:
+In the first pass (decisions 2 and 29) the Sigmoid method's page of Tone mapping is darktable's (`docs/tools/README.md`, Tone mappers): no content tabs. Its controls, in darktable's `gui_init` order and under its labels, their ids under the prefix `sigmoid_` (decision 142):
 
 - On the page: Contrast (`middle_grey_contrast`, soft range 0.7 to 3, three digits), Skew (`contrast_skewness`), Colour processing (per channel, RGB ratio), Preserve hue (`hue_preservation`, as %, shown only for per channel).
 - **Primaries**, a collapsible group shown only for per channel: Base primaries (the five), red, green and blue attenuation (`*_inset` shown as %, factor 100, soft range 0 to 50%, one digit) and rotation (`*_rotation` shown in degrees, factor 180/π, one digit), Recover purity (`purity`, %, no digits).
@@ -316,7 +316,7 @@ The scene-referred default is darktable's auto-applied preset in its sigmoid wor
 
 Green and blue rotations turned opposite each other (green −21.97° and blue +21.97° over Display P3, ∓19.42° over sRGB, or any pair as far apart) black the per-channel image out (Precision; darktable shows values far outside the display there), and close to it colours are boosted without bound. Of the sliders' values (tenths of a degree) none reaches it, and the nearest give matrix entries of about 1e3. The defaults, rotations 0, are far from it, and Rec2020, the working profile and Adobe RGB never reach it.
 
-The operation at its defaults is no identity; as a tone mapper it needs none. At most one tone mapper runs on the background, the one the edit chooses, on every raw and on another image once its tool is touched (decisions 33 and 111), and the tool at its defaults is darktable's scene-referred default. An edit choosing it is planned with the Sigmoid tool.
+The operation at its defaults is no identity; as a tone mapper it needs none. At most one tone mapper runs on the background, the one the edit chooses, on every raw and on another image once its tool is touched (decisions 33 and 111), and the tool at its defaults is darktable's scene-referred default. An edit choosing it is planned with Tone mapping's Sigmoid method (decision 142).
 
 ## Gradients
 

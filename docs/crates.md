@@ -1511,7 +1511,7 @@ The GPU's memory as its driver reports it, which wgpu does not (decision 117): a
 | sigmoid | every mode: per channel with the primaries and hue preservation, and RGB ratio |
 | filmicrgb | filmic rgb: every colour science (v3 to v7), every norm and curve, and the highlight reconstruction's wavelets in whole-image passes, run whole with everything before them; spline v1 and v2, only in older edits, refused |
 
-Sigmoid and filmic rgb are planned for an edit that chooses either as its tone mapper (decision 2).
+Sigmoid and filmic rgb are planned as Tone mapping's methods, an edit choosing one on its Method row (decisions 33 and 142).
 
 **Built:** `apertrust-op-ashift`, rotate and perspective (`docs/ports/ashift.md`): its manifest and schema, `defaults` from the photo's focal length and crop factor, `commit`, darktable's `commit_params`, and its identity test, `AshiftGeometry` with darktable's region and point maps and a tile's region holding every mirrored tap, `prepare`'s uniforms with the inverse homography's tangents by dual numbers (`Dual`), and its kernel, darktable's `process` per pixel through `apertrust-color`'s warp interpolators, with its derivative entry points, four sweeps of forward mode for `ashift_backward`; `Ashift` is the operation, in `OPERATIONS` at camera RGB 15. Its GPU tests, `tests/gpu.rs`, hold its positions to `backward`, its samples to `pixel4c` and its plan at the identity to one without it. Not on an unedited photo: Rotate and perspective's tool plans it (`apertrust-tools`), as do the golden harness (`--add`) and `apertrust-cli preview --change`, which times a drag.
 

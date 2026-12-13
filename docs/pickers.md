@@ -8,7 +8,7 @@ A colour picker reads the colour of a point or an area of the photo. A tool's pi
 
 | Client | What it needs |
 | --- | --- |
-| A tool's pickers | Exposure, White balance, Colour calibration, Colour balance, AgX, Curves and RGB levels in the first pass, then Filmic RGB and the Colour equalizer; each reads its operation's input, or its output too, and writes its controls as one step. Curves' Point and Area, darktable's show colour's two modes, select the curve point at the picked tone or add one there, the add written as one step, and draw the reading on its graph (decision 135; [tools/curves.md](tools/curves.md#under-the-curve)) |
+| A tool's pickers | Exposure, White balance, Colour calibration, Colour balance, AgX, Curves and RGB levels in the first pass, then Tone mapping's Filmic method and the Colour equalizer; each reads its operation's input, or its output too, and writes its controls as one step. Curves' Point and Area, darktable's show colour's two modes, select the curve point at the picked tone or add one there, the add written as one step, and draw the reading on its graph (decision 135; [tools/curves.md](tools/curves.md#under-the-curve)) |
 | The Colour picker | darktable's color picker utility: the colour under a point or an area of the photo as it is shown, the live sample and stored samples, statistics and colour modes, samples shown on the photo, the scopes restricted to the area |
 | Pickers that only show | blending's "show colour", the Colour equalizer's hue: drawn on the tool's graph, writing nothing. |
 | Later | Blending's pickers on a layer (Phase 4), in LCh, HSL or JzCzhz; Colour calibration's colour checker, its patches' means; the assistant and MCP, picking an area by its coordinates |
@@ -501,7 +501,7 @@ Each tool's picker, as the reference release declares and applies it. Every one 
 
 | Tool | Pickers | Brings |
 | --- | --- | --- |
-| Filmic RGB | Grey, white and black of the scene, and Auto tune levels, darktable's quad on an empty combobox used as a label, a line row with its label and the picker at its end as AgX's (decision 107); area, denoised (`filmicrgb.c:4365-4420`, `:2701-2714`) | Nothing new |
+| Tone mapping's Filmic | Grey, white and black of the scene, and Auto tune levels, darktable's quad on an empty combobox used as a label, a line row with its label and the picker at its end as AgX's (decision 107); area, denoised (`filmicrgb.c:4365-4420`, `:2701-2714`) | Nothing new |
 | Colour equalizer | Range shift's quad (darktable's node placement), point or area, denoised, in JzCzhz, keep-active, showing the hue on the graph; White point's (darktable's white level), area (`colorequal.c:3003-3012`, `:3094`, `:2541-2560`) | `Space::Jzczhz` |
 | Blending (Phase 4) | Show colour, point or area, output too, keep-active, and set the range from the area, each in the blend space (`blend_gui.c:2578-2595`, `:1757`) | `Space::Lch` and `Space::Hsl`; a layer's instance in `PhotoModeRef` |
 | Colour calibration's colour checker | Its patches' means through the chart's frame | Many boxes in one reading |
@@ -784,7 +784,7 @@ Phase 2 ([roadmap.md](roadmap.md#pickers)), one pull request each, each reviewed
 
 The viewer bar's Done (decision 94) is a pull request of its own, needing nothing else; the long press's reset and Touch mode's words are built with Touch mode.
 
-**Later, with their tools:** Filmic RGB's pickers (Phase 3); the colour equalizer's, with `Space::Jzczhz`, after its tool (Phase 3); Colour calibration's colour checker, many boxes in one reading (Phase 3); masks' overlays on 79.4's primitives and blending's pickers, with `Space::Lch` and `Space::Hsl` and a layer's instance in `PhotoModeRef` (Phase 4); picking by coordinates through MCP (Phase 6).
+**Later, with their tools:** Tone mapping's Filmic pickers (Phase 3); the colour equalizer's, with `Space::Jzczhz`, after its tool (Phase 3); Colour calibration's colour checker, many boxes in one reading (Phase 3); masks' overlays on 79.4's primitives and blending's pickers, with `Space::Lch` and `Space::Hsl` and a layer's instance in `PhotoModeRef` (Phase 4); picking by coordinates through MCP (Phase 6).
 
 ## Open questions
 

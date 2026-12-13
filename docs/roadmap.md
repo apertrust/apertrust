@@ -213,12 +213,16 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 5. The tonal ranges' graph.
   - [x] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
   - [x] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
-- [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, the tool still named AgX (decision 141; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
+- [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, now the AgX method's page of Tone mapping (decisions 141 and 142; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
   - [x] 3. Colour style: a preset row over darktable's primaries presets, with Custom, tested against darktable's preset values.
   - [x] 4. The read-only strip: the curve as the operation renders it from Black point to White point, the subject and where the straight part ends, from the tool's values alone.
   - [x] 5. The per-colour tracks painted as darktable paints them.
+- [ ] Tone mapping: one tool with a Method row, the tone mappers its methods, AgX the first (decision 142; [tools/README.md](tools/README.md#tone-mappers)), one pull request each:
+  - [x] 1. The decision and the docs.
+  - [ ] 2. The tool: `tone_mapping` in place of `agx`, its Method row a segmented choice of one segment, AgX, `method` a control of the tool alone binding no parameter, AgX's ids under the prefix `agx_`, the words in the four languages, the workspaces' lists and the tests.
+  - [ ] 3. With the second method: switching, one history step, each method keeping its values, the methods not chosen left out of the plan; presets under method headings; darktable's tone mapper on as the method; the Default tone mapper setting in Settings › Processing › New edits.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.
@@ -394,7 +398,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [x] Haze removal, Primaries and Soften (built ahead of this phase).
 - [ ] Local contrast and Bloom (their processing is ported).
 - [ ] RGB levels as a tool, and Curves, over up to three `rgbcurve` instances (decisions 135 and 140), their processing ported, with their pickers (79.12 and 79.13); Curves built, its pickers and readout built, histogram planned.
-- [ ] Sigmoid and Filmic RGB as tone mappers, one per edit (their processing is ported; decision 33).
+- [ ] Sigmoid and Filmic as Tone mapping's methods, one per edit (their processing is ported; decisions 33 and 142).
 - [ ] Lens correction (from the corrections the raw carries, then Lensfun's), chromatic aberrations and crop.
 - [ ] Diffuse or sharpen, and sharpen.
 - [ ] Presets and styles, as `.appreset` and `.apstyle` files (decision 106):
@@ -414,7 +418,7 @@ Goal: usable for daily editing, and the editor sets the sliders for a goal. Migr
 - [ ] "Mask" only for a layer's mask in every tool's words: the Tone equalizer's Zones (decision 134); Colour balance's page has it (decision 138).
 - [ ] Every tool, control and option id the interface's English words in snake_case, one mechanical pull request after White balance's camera presets and its processing on darktable's master, so the ids are settled before they become permanent (decision 136).
 - [ ] Every tool's values stored as darktable's sliders round them, so the processing gets darktable's parameters bit for bit.
-- [ ] Software GPUs: large images' scratch bound in windows (decision 15), lifting the size limits of Local contrast, Bloom, Soften, Colour equalizer, Filmic RGB and Haze removal.
+- [ ] Software GPUs: large images' scratch bound in windows (decision 15), lifting the size limits of Local contrast, Bloom, Soften, Colour equalizer, Filmic and Haze removal.
 
 ### Importing darktable's edits
 

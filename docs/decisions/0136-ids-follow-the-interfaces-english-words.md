@@ -20,6 +20,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 4. An id starts with a letter (`is_id`), so a label that starts with a number or a sign puts its first word before it, the sign spelled: `−8 EV` → `ev_minus_8`, `+0 EV` → `ev_0`, `2 px` → `px_2`, `8-bit output` → `output_8_bit`, `Rotate −90°` → `rotate_minus_90`.
 5. **A label repeated within one tool** takes the control's full name, the name its action and tooltip show: `Hue: red` → `hue_red`, `Red, input R` → `red_input_r`, `Shadows chroma` → `shadows_chroma`. Two options of one label, Demosaic's Bayer and X-Trans passthroughs, take `_x_trans` on the X-Trans one.
 6. **The label is the one decided,** where a decided page renames it before it is built (White balance's Light, decision 27; decision 134's words; Colour balance, decision 135), and the one an upright photo shows, where a label changes with the photo (Rotate and perspective's lens shifts).
+7. **A method's ids carry the method's prefix,** where one tool holds several methods' pages that share labels: Tone mapping's AgX page `agx_white_point`, `agx_contrast`, `agx_look`, its options excepted ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)).
 
 **What keeps its own names:**
 
@@ -28,7 +29,7 @@ A tool's, control's and option's id is what a person types and reads outside the
 - **darktable's words stay findable:** Find Tool… and the Tools panel's search match darktable's module names and aliases, and each tool's page maps its ids to darktable's parameters.
 - **White balance's camera presets** (`CAMERA_PRESETS`) already follow darktable's preset names.
 
-**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the Tone equalizer's, Colour balance's, the Colour equalizer's and AgX's, renamed with their pages', the tables' Now column giving the ids they replaced. The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
+**Built:** White balance's and Colour calibration's ids, renamed with their page's labels ahead of the page, the Tone equalizer's, Colour balance's, the Colour equalizer's and AgX's, renamed with their pages', the tables' Now column giving the ids they replaced, AgX's built without the `agx_` prefix and under the tool `agx` until Tone mapping's step 2 ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)). The other tools' ids are still darktable's; their rename is one mechanical pull request, planned (Consequences).
 
 ### The rename
 
@@ -104,46 +105,46 @@ Tool: `demosaic`, unchanged.
 
 #### AgX
 
-Tool: `agx`, unchanged. Its labels are its page's of Apertrust's own ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)), renamed with that page.
+Tool: `agx` → `tone_mapping`, AgX its method `agx` ([0142](0142-tone-mapping-one-tool-with-a-method-row.md)). Its labels are its page's of Apertrust's own ([0141](0141-agxs-page-as-redesigned-tones-and-colours.md)), renamed with that page, and every id of the page takes the method's prefix, `agx_`, its options excepted.
 
 | Control or option | Now | Becomes |
 | --- | --- | --- |
-| White point | `range_white_relative_ev` | `white_point` |
-| Black point | `range_black_relative_ev` | `black_point` |
-| Contrast | `curve_contrast_around_pivot` | `contrast` |
-| Highlight roll-off | `curve_shoulder_power` | `highlight_roll_off` |
-| Shadow roll-off | `curve_toe_power` | `shadow_roll_off` |
-| Gain | `look_slope` | `gain` |
-| Shadow lift | `look_lift` | `shadow_lift` |
-| Brightness | `look_brightness` | `brightness` |
-| Subject exposure | `curve_pivot_x` | `subject_exposure` |
-| Subject brightness | `curve_pivot_y_linear_output` | `subject_brightness` |
-| Highlights start | `curve_linear_ratio_above_pivot` | `highlights_start` |
-| Shadows start | `curve_linear_ratio_below_pivot` | `shadows_start` |
-| Output white | `curve_target_display_white_ratio` | `output_white` |
-| Output black | `curve_target_display_black_ratio` | `output_black` |
-| Keep S-shape | `auto_gamma` | `keep_s_shape` |
-| Fit margin | `dynamic_range_scaling` | `fit_margin` |
-| Saturation | `look_saturation` | `saturation` |
-| Keep hues | `look_original_hue_mix_ratio` | `keep_hues` |
-| Colour adjustments | `disable_primaries_adjustments` | `colour_adjustments` |
-| Red fade² | `red_inset` | `red_fade` |
-| Red hue shift² | `red_rotation` | `red_hue_shift` |
-| Green fade² | `green_inset` | `green_fade` |
-| Green hue shift² | `green_rotation` | `green_hue_shift` |
-| Blue fade² | `blue_inset` | `blue_fade` |
-| Blue hue shift² | `blue_rotation` | `blue_hue_shift` |
-| Reverse all | `completely_reverse_primaries` | `reverse_all` |
-| Restore all | `master_outset_ratio` | `restore_all` |
-| Hue back all | `master_unrotation_ratio` | `hue_back_all` |
-| Red restore² | `red_outset` | `red_restore` |
-| Red hue back² | `red_unrotation` | `red_hue_back` |
-| Green restore² | `green_outset` | `green_restore` |
-| Green hue back² | `green_unrotation` | `green_hue_back` |
-| Blue restore² | `blue_outset` | `blue_restore` |
-| Blue hue back² | `blue_unrotation` | `blue_hue_back` |
+| White point | `range_white_relative_ev` | `agx_white_point` |
+| Black point | `range_black_relative_ev` | `agx_black_point` |
+| Contrast | `curve_contrast_around_pivot` | `agx_contrast` |
+| Highlight roll-off | `curve_shoulder_power` | `agx_highlight_roll_off` |
+| Shadow roll-off | `curve_toe_power` | `agx_shadow_roll_off` |
+| Gain | `look_slope` | `agx_gain` |
+| Shadow lift | `look_lift` | `agx_shadow_lift` |
+| Brightness | `look_brightness` | `agx_brightness` |
+| Subject exposure | `curve_pivot_x` | `agx_subject_exposure` |
+| Subject brightness | `curve_pivot_y_linear_output` | `agx_subject_brightness` |
+| Highlights start | `curve_linear_ratio_above_pivot` | `agx_highlights_start` |
+| Shadows start | `curve_linear_ratio_below_pivot` | `agx_shadows_start` |
+| Output white | `curve_target_display_white_ratio` | `agx_output_white` |
+| Output black | `curve_target_display_black_ratio` | `agx_output_black` |
+| Keep S-shape | `auto_gamma` | `agx_keep_s_shape` |
+| Fit margin | `dynamic_range_scaling` | `agx_fit_margin` |
+| Saturation | `look_saturation` | `agx_saturation` |
+| Keep hues | `look_original_hue_mix_ratio` | `agx_keep_hues` |
+| Colour adjustments | `disable_primaries_adjustments` | `agx_colour_adjustments` |
+| Red fade² | `red_inset` | `agx_red_fade` |
+| Red hue shift² | `red_rotation` | `agx_red_hue_shift` |
+| Green fade² | `green_inset` | `agx_green_fade` |
+| Green hue shift² | `green_rotation` | `agx_green_hue_shift` |
+| Blue fade² | `blue_inset` | `agx_blue_fade` |
+| Blue hue shift² | `blue_rotation` | `agx_blue_hue_shift` |
+| Reverse all | `completely_reverse_primaries` | `agx_reverse_all` |
+| Restore all | `master_outset_ratio` | `agx_restore_all` |
+| Hue back all | `master_unrotation_ratio` | `agx_hue_back_all` |
+| Red restore² | `red_outset` | `agx_red_restore` |
+| Red hue back² | `red_unrotation` | `agx_red_hue_back` |
+| Green restore² | `green_outset` | `agx_green_restore` |
+| Green hue back² | `green_unrotation` | `agx_green_hue_back` |
+| Blue restore² | `blue_outset` | `agx_blue_restore` |
+| Blue hue back² | `blue_unrotation` | `agx_blue_hue_back` |
 
-`curve_gamma` (Curve gamma) and `base_primaries` with its options keep their ids. Colour adjustments' id names what the row shows; its stored value is the inverse, darktable's. Tabs and groups: the tabs `settings` → `tones` and `primaries` → `colours`; the groups `advanced_curve_parameters` → `curve`, `before_tone_mapping` → `before_curve` and `after_tone_mapping` → `after_curve`, and the line `auto_tune_levels` → `fit_to_photo`; `look` keeps its id, `per_colour` is new, and `input_exposure_range`, `basic_curve_parameters` and `show_curve` go. The preset row `colour_style`, with the options `default`, `blender_like`, `blender_like_punchy`, `sigmoid_like`, `sigmoid_like_smooth`, `smooth` and `unmodified`, replaces Reset primaries' menu `reset_primaries` and its actions `primaries_blender_like`, `primaries_smooth` and `primaries_unmodified`. The pickers take their controls' ids (`white` → `white_point`, `black` → `black_point`, `pivot` → `subject_exposure`, `pivot_output` → `subject_brightness`), and `range` becomes `fit_to_photo`; the warnings take their rows' (`shoulder` → `highlight_roll_off`, `toe` → `shadow_roll_off`); the actions `read_exposure` → `match_exposure` and `set_from_above` → `copy_from_before`.
+`curve_gamma` (Curve gamma) becomes `agx_curve_gamma`, and `base_primaries` `agx_base_primaries`, its options keeping theirs. Colour adjustments' id names what the row shows; its stored value is the inverse, darktable's. Tabs and groups: the tabs `settings` → `agx_tones` and `primaries` → `agx_colours`; the groups `advanced_curve_parameters` → `agx_curve`, `look` → `agx_look`, `before_tone_mapping` → `agx_before_curve` and `after_tone_mapping` → `agx_after_curve`, and the line `auto_tune_levels` → `agx_fit_to_photo`; `agx_per_colour` is new, and `input_exposure_range`, `basic_curve_parameters` and `show_curve` go. The preset row `agx_colour_style`, with the options `default`, `blender_like`, `blender_like_punchy`, `sigmoid_like`, `sigmoid_like_smooth`, `smooth` and `unmodified`, replaces Reset primaries' menu `reset_primaries` and its actions `primaries_blender_like`, `primaries_smooth` and `primaries_unmodified`. The pickers take their controls' ids (`white` → `agx_white_point`, `black` → `agx_black_point`, `pivot` → `agx_subject_exposure`, `pivot_output` → `agx_subject_brightness`), and `range` becomes `agx_fit_to_photo`; the warnings take their rows' (`shoulder` → `agx_highlight_roll_off`, `toe` → `agx_shadow_roll_off`); the actions `read_exposure` → `agx_match_exposure` and `set_from_above` → `agx_copy_from_before`.
 
 #### Input colour profile
 
