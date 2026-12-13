@@ -14,7 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! [`file_name`], a file's name or the whole path where it has none, needs no feature; the
+//! [`file_name`], a file's name or the whole path where it has none, and [`home_dir`], the
+//! person's home folder, need no feature; the
 //! safe write (decision 53), with no `unsafe`, comes with the `fs` feature.
 #![cfg_attr(
     any(feature = "fs", test),
@@ -45,6 +46,7 @@ crash only ever shows a complete file under a photo's name:
 use std::borrow::Cow;
 use std::path::Path;
 
+mod home;
 #[cfg(any(feature = "fs", test))]
 mod temporary;
 #[cfg(any(feature = "fs", test))]
@@ -52,6 +54,7 @@ mod uncached;
 #[cfg(any(feature = "fs", test))]
 mod write;
 
+pub use home::home_dir;
 #[cfg(any(feature = "fs", test))]
 pub use temporary::{STALE_AFTER, create, is_temporary_name, remove_if_stale};
 #[cfg(any(feature = "fs", test))]

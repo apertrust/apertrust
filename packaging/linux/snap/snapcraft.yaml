@@ -1,0 +1,61 @@
+# Apertrust's snap (docs/packaging.md, Linux, the snap; decision 144), a template that
+# tools/package.sh --snap fills in with the package's identity, version and architecture and the
+# tarball's file name, then packs with snapcraft. The snap holds what the tarball holds,
+# which the dump part unpacks; nothing is compiled for it.
+name: apertrust
+title: Apertrust
+version: "@VERSION@"
+# The summary and the description come from the AppStream metadata, the text Flathub and
+# Linux's software centres show too (parse-info below).
+adopt-info: apertrust
+license: GPL-3.0-or-later
+contact: https://github.com/apertrust/apertrust/issues
+issues: https://github.com/apertrust/apertrust/issues
+source-code: https://github.com/apertrust/apertrust
+website: https://apertrust.org
+base: core24
+grade: "@GRADE@"
+# The store's icon, Apertrust's on every channel; the desktop file keeps its own id's.
+icon: snap/gui/icon.png
+confinement: strict
+
+platforms:
+  "@ARCH@":
+    build-on: ["@ARCH@"]
+    build-for: ["@ARCH@"]
+
+# The platform's libraries are the snap's runtime, never shipped here (decision 5): the
+# gnome extension wires gnome-46-2404 (libxkbcommon-x11, libXcursor, libXi) beside core24's
+# (libxkbcommon, libdbus) and, through gpu-2404, mesa-2404 (the Vulkan loader, libwayland,
+# libX11, libxcb and Mesa's drivers).
+#
+# The extension's launcher points XDG_CONFIG_HOME at the per-revision $SNAP_USER_DATA, which
+# snapd copies at every refresh; the command chain's last link puts the settings back in
+# $SNAP_USER_COMMON, as the cache is, so that the platform's folders land there.
+apps:
+  apertrust:
+    command: bin/@BINARY@
+    command-chain: [snap/command-chain/xdg-env.sh]
+    extensions: [gnome]
+    desktop: usr/share/applications/@ID@.desktop
+    plugs: [home, network, removable-media]
+  apertrust-cli:
+    command: bin/@BINARY@-cli
+    command-chain: [snap/command-chain/xdg-env.sh]
+    extensions: [gnome]
+    plugs: [home, network, removable-media]
+
+parts:
+  apertrust:
+    plugin: dump
+    source: "@TARBALL@"
+    # The tarball's share/ is a prefix's; snapcraft finds the desktop file's icon, and the
+    # system the desktop, MIME and icon files, under usr/share.
+    organize:
+      share: usr/share
+    parse-info: [usr/share/metainfo/@ID@.metainfo.xml]
+  xdg-env:
+    plugin: dump
+    source: snap/local
+    organize:
+      xdg-env.sh: snap/command-chain/xdg-env.sh

@@ -26,7 +26,7 @@ A free, non-destructive, cross-platform raw photo editor ([docs/principles.md](d
 - [UI wireframe](https://claude.ai/artifact/V4r2xReSqn344AQstUgeiK): the current design of the whole interface. Where it differs from the tools document or `ui-conventions`, follow the wireframe.
 - [CONTRIBUTING.md](CONTRIBUTING.md) (an issue first for a feature, a port or a large change; one small change per pull request), [AI_POLICY.md](AI_POLICY.md) (AI-assisted work under the same rules, the contributor accountable for every line; decision 67), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [GOVERNANCE.md](GOVERNANCE.md).
 - [docs/dependencies.md](docs/dependencies.md): how a dependency is chosen (Rust first, decision 5; a GPLv3-compatible licence; on crates.io) and tracked, the main libraries and why, the licence.
-- [docs/packaging.md](docs/packaging.md): the packages on each platform, built by `tools/package.sh` with cargo-packager from `packaging/Packager.toml` and, for the `.rpm`, cargo-generate-rpm (decision 68), what they hold, how to build one, and opening an unsigned one.
+- [docs/packaging.md](docs/packaging.md): the packages on each platform, built by `tools/package.sh` with cargo-packager from `packaging/Packager.toml`, cargo-generate-rpm for the `.rpm` (decision 68) and snapcraft for the snap from `packaging/linux/snap/snapcraft.yaml` (decision 144); what they hold, how to build one, and opening an unsigned one.
 - The API docs: rustdoc's, built by `tools/build-api-docs.sh` into `target/doc`. `docs/` holds only the design docs, written by hand.
 - Working material stays out of this repository (decision 67): research, deliberation, session reports, product ideas, usability-test notes. What is decided is recorded here.
 - `AGENTS.local.md`, git-ignored, holds this checkout's personal notes (paths, machines, GPUs, preferences) and private pointers; read it when it exists (harnesses that follow `@` imports load it here: @AGENTS.local.md).
@@ -101,6 +101,8 @@ tools/package.sh [--finder-layout] [--nightly] # this platform's packages into t
                                            # --nightly: Apertrust Nightly's, as the nightly builds are
                                            # (install: cargo install --locked cargo-packager --version 0.11.8;
                                            # on Linux, cargo-generate-rpm --version 0.21.1 too)
+tools/package.sh --snap [--nightly]        # on Linux, the snap too, from the tarball, as apertrust[-nightly]-<version>-linux-amd64.snap
+                                           # (snapcraft and LXD: docs/packaging.md, Building one)
 tools/package.sh --android [--nightly]     # the experimental Android app's APK, from any desktop, signed with the key
                                            # APERTRUST_ANDROID_KEYSTORE names, else the debug APK (docs/packaging.md, Android)
                                            # (install: cargo install --locked cargo-ndk --version 4.1.2; the NDK and SDK)

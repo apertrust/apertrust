@@ -100,7 +100,10 @@ fn run_status(
         command.env("APERTRUST_USER_DATA_DIR", variable);
     }
     if let Some(home) = home {
-        command.env("HOME", home).env_remove("XDG_CONFIG_HOME");
+        command
+            .env("HOME", home)
+            .env_remove("SNAP_REAL_HOME")
+            .env_remove("XDG_CONFIG_HOME");
     }
     let Output { status, stderr, .. } = command.output().expect("the CLI runs");
     (String::from_utf8_lossy(&stderr).into_owned(), status.code())

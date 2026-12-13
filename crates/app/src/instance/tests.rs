@@ -655,6 +655,26 @@ fn the_hash_is_of_the_canonical_path() {
     }
 }
 
+/// Outside a snap the abstract name is `apertrust-<uid>-<hash>`; inside one, with
+/// `SNAP_INSTANCE_NAME` set and not empty, it sits under the snap's own prefix.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_snap_instance_name_prefixes_the_socket_name() {
+    use channel::socket::name;
+    let path = Path::new("/home/ana/.config/apertrust");
+    let plain = format!("apertrust-1000-{}", channel::hash(path));
+    assert_eq!(name(path, 1000, None), plain);
+    assert_eq!(name(path, 1000, Some("")), plain);
+    assert_eq!(
+        name(path, 1000, Some("apertrust")),
+        format!("snap.apertrust.{plain}")
+    );
+    assert_eq!(
+        name(path, 1000, Some("apertrust-nightly")),
+        format!("snap.apertrust-nightly.{plain}")
+    );
+}
+
 fn paths(names: &[&str]) -> Vec<PathBuf> {
     names.iter().map(PathBuf::from).collect()
 }

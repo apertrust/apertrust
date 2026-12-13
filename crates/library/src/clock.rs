@@ -236,10 +236,9 @@ impl MachineId {
         *CURRENT.get_or_init(|| match GIVEN.get() {
             Some((system, user)) => MachineId::worked_out(Ok(system.clone()), user),
             None => {
-                // std's home folder, not base's: the library takes only base's `fs` part.
-                // Both read `HOME`, then the account's entry, on Unix, and the profile on
-                // Windows.
-                let home = std::env::home_dir().unwrap_or_default();
+                // The real home, not a snap's per-revision `$HOME`, which would change the
+                // id at every refresh (decision 144).
+                let home = apertrust_base::fs::home_dir().unwrap_or_default();
                 MachineId::worked_out(system_machine_id(), &home.to_string_lossy())
             }
         })

@@ -77,7 +77,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use directories::{BaseDirs, ProjectDirs};
+use directories::ProjectDirs;
 
 /// The flags that name the user data folder: `--user-data-dir`, as Chromium's, VS Code's
 /// and Electron's, then its aliases, `--config-dir` and darktable's `--configdir`, so that
@@ -277,7 +277,7 @@ impl Folders {
             variable: std::env::var_os(VARIABLE),
             cache_variable: std::env::var_os(CACHE_VARIABLE),
             platform,
-            home: BaseDirs::new().map(|dirs| dirs.home_dir().to_owned()),
+            home: crate::fs::home_dir(),
         };
         choose(given, cache, system, std::env::current_dir, writes)
     }

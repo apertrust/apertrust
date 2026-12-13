@@ -334,7 +334,6 @@ dependencies = [
  "apertrust-raw",
  "apertrust-tools",
  "clap",
- "directories",
  "pollster",
  "tracing",
  "wgpu",

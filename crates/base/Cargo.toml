@@ -34,7 +34,7 @@ fs = ["dep:tempfile", "dep:rustix"]
 cache = ["fs"]
 # darktable's variables and the person's folders they read (decision 85), for the export's
 # path and the import's patterns: the export and the library.
-variables = ["dep:thiserror"]
+variables = ["dep:directories", "dep:thiserror"]
 # The downloader (decision 129): a pinned file fetched, resumed, retried and checked
 # against its size and SHA-256, and a short answer read, over HTTPS with rustls on ring,
 # for the crates that download alone.

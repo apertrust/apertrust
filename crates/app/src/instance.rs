@@ -25,9 +25,11 @@
 //! - **The channel,** on Windows and Linux alone: a named pipe, `\\.\pipe\apertrust-<hash>`,
 //!   the first instance of its name and open to the user's own account alone
 //!   (`apertrust-display`), or an abstract Unix socket, `apertrust-<uid>-<hash>`, which has
-//!   no file. `<hash>` is the first 16 hex digits of BLAKE3 over the canonical path. Each
-//!   end checks that the other runs as its own user: the instance drops another user's
-//!   connection unanswered, and a second start sends nothing to another user's server.
+//!   no file, named `snap.<SNAP_INSTANCE_NAME>.apertrust-<uid>-<hash>` inside a snap, which
+//!   may bind only names under its own prefix (decision 144). `<hash>` is the first 16 hex
+//!   digits of BLAKE3 over the canonical path. Each end checks that the other runs as its
+//!   own user: the instance drops another user's connection unanswered, and a second start
+//!   sends nothing to another user's server.
 //! - **A second start** sends a [`HandOff`]: the format, its arguments, its paths made
 //!   absolute, its working folder, its activation token and its flags for one run. The
 //!   answer is [`Answer::Taken`] or [`Answer::Refused`] with the reason; another format is
@@ -1075,11 +1077,22 @@ mod channel {
 
         pub type Stream = UnixStream;
 
-        /// The socket's address for the folder `canonical` and `user`:
-        /// `apertrust-<uid>-<hash>` in the abstract namespace.
+        /// The socket's address for the folder `canonical` and `user`, in the abstract
+        /// namespace: `apertrust-<uid>-<hash>`, or inside a snap, which may bind only names
+        /// under its own prefix, `snap.<SNAP_INSTANCE_NAME>.apertrust-<uid>-<hash>`.
         pub fn address(canonical: &Path, user: u32) -> io::Result<SocketAddr> {
+            let snap = std::env::var("SNAP_INSTANCE_NAME").ok();
+            SocketAddr::from_abstract_name(name(canonical, user, snap.as_deref()))
+        }
+
+        /// The abstract name for the folder `canonical` and `user`, in the snap `snap` names
+        /// when it is set and not empty.
+        pub fn name(canonical: &Path, user: u32, snap: Option<&str>) -> String {
             let name = format!("apertrust-{user}-{}", super::hash(canonical));
-            SocketAddr::from_abstract_name(name)
+            match snap.filter(|snap| !snap.is_empty()) {
+                Some(snap) => format!("snap.{snap}.{name}"),
+                None => name,
+            }
         }
 
         /// Connects to the instance on `canonical` and checks that its server runs as

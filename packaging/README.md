@@ -16,6 +16,7 @@ The first run downloads cargo-packager's own tools: create-dmg on macOS, NSIS on
 ```sh
 tools/package.sh                              # this platform's packages
 tools/package.sh --nightly                    # Apertrust Nightly's, as the nightly builds are
+tools/package.sh --snap                       # on Linux, the snap too, with snapcraft and LXD
 APERTRUST_VERSION=0.2.0 tools/package.sh      # with a version of your own
 ```
 
@@ -25,7 +26,7 @@ The packages land in `target/package/<target>/out`. The version comes from the n
 | --- | --- | --- |
 | macOS | Xcode, for `actool` (the edit's icon), and its command-line tools; `rustup target add aarch64-apple-darwin x86_64-apple-darwin` for both chips | `Apertrust.app` and a disk image for each chip |
 | Windows | The MSVC toolchain with the Windows SDK; run the script from Git Bash | An NSIS installer and a portable zip |
-| Linux | An x86_64 or aarch64 system with binutils (`objdump`); the packages need its glibc or newer, so build for others on the oldest system they are for, as the nightly builds do on Ubuntu 22.04 | An AppImage, a `.deb`, an `.rpm` and a tarball laid out as a prefix |
+| Linux | An x86_64 or aarch64 system with binutils (`objdump`); the packages need its glibc or newer, so build for others on the oldest system they are for, as the nightly builds do on Ubuntu 22.04 | An AppImage, a `.deb`, an `.rpm`, a snap (with `--snap`) and a tarball laid out as a prefix |
 
 - **macOS:** `--target aarch64-apple-darwin` or `--target x86_64-apple-darwin` packages one chip. `--finder-layout` also has create-dmg arrange the disk image's window in Finder first; it needs a logged-in session.
 - **Windows:** the installer installs for the person, needing no administrator, into `%LOCALAPPDATA%\Programs\Apertrust`.
@@ -51,6 +52,14 @@ The packages land in `target/package/<target>/out`. The version comes from the n
 
   To try one without installing it on your system, install it in a container of that system, `podman run --rm -it -v "$PWD:/pkg" ubuntu:22.04`, for instance.
 
+- **Linux, the snap** (built with `--snap`), unsigned, so `--dangerous`; its two content snaps come from the store:
+
+  ```sh
+  sudo snap install --dangerous apertrust-*-linux-amd64.snap
+  apertrust.apertrust-cli gpu
+  sudo snap connect apertrust:removable-media    # a card under /media, until the store grants it
+  ```
+
 - **Linux, the tarball** into `~/.local`, for the menu entry, the icons and Open With:
 
   ```sh
@@ -74,6 +83,7 @@ The packages land in `target/package/<target>/out`. The version comes from the n
 | `linux/org.apertrust.Apertrust.desktop` | The desktop entry, with every raw format's MIME type |
 | `linux/org.apertrust.Apertrust.metainfo.xml` | The AppStream metadata |
 | `linux/org.apertrust.Apertrust.mime.xml` | MIME types for the raw formats shared-mime-info does not name |
+| `linux/snap/` | The snap's recipe, `snapcraft.yaml`, a template `--snap` fills in; `xdg-env.sh`, the last link of its apps' command chain; and `listing.md`, the store page's fields and where each is kept |
 | `linux/rpm.toml` | cargo-generate-rpm's configuration for the `.rpm`, which cargo-packager does not make |
 
 The app icon's PNGs, `.icns` and `.ico`, Apertrust Nightly's too, are made from its SVGs by `tools/build-icons.sh`.

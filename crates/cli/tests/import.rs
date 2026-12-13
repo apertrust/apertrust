@@ -95,6 +95,7 @@ impl Folder {
             .arg(self.0.join("user"))
             .args(args)
             .env("HOME", &home)
+            .env_remove("SNAP_REAL_HOME")
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env_remove("XDG_PICTURES_DIR")
             .env_remove("RUST_LOG")
