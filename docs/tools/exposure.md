@@ -60,7 +60,7 @@ Exposure's page is the wireframe's board for the Exposure tool, making Exposure 
 | Warnings, inline, one line each, in the warning colour, both where both hold, in this order | "The area has clipped pixels", tooltip "Its lightness reads low: pick an area with no clipped highlights"; "Exposure at +18 EV: the area is L 12 %, not 50 %", its tooltip what limited the pick ("Exposure reached its end of +18 EV"), adding "Black level was moved to keep black below white" only where the pick moved the black |
 | Undo exposure compensation | The label with the camera's bias, "−⅔ EV", after it in `text_secondary` |
 | Undo highlight protection | The label with the exposure it gives back, "+1.0 EV" |
-| Black level correction | Tooltip "For lifting clipped blacks, not for deeper blacks: use AgX's black relative exposure" |
+| Black level correction | Tooltip "For lifting clipped blacks, not for deeper blacks: use AgX's Black point" |
 | Mode's Automatic, disabled | Tooltip "Automatic needs a raw photo's histogram" |
 | Automatic | Meter at = Percentile, Place at = Target level, their tooltips starting with darktable's names; Exposure applied = the computed exposure |
 
@@ -128,7 +128,7 @@ These are the tooltips (`tool-exposure-control-<control>-promise`), each turned 
 | Control | Tooltip | Rows |
 | --- | --- | --- |
 | Exposure | Adjusts the exposure correction. | E4, E6 to E9 |
-| Black level correction | For lifting clipped blacks, not for deeper blacks: use AgX's black relative exposure | E30 |
+| Black level correction | For lifting clipped blacks, not for deeper blacks: use AgX's Black point | E30 |
 | Undo exposure compensation | Undoes the exposure compensation set on the camera (darktable's Compensate camera exposure). | E31 |
 | Undo highlight protection | darktable's, naming its Highlight preservation mode | E33 |
 | Mode | Manual sets the exposure by hand. Automatic sets it from each photo's raw histogram, to even out the exposure of a series. Its Automatic, disabled on an image that is not a raw: "Automatic needs a raw photo's histogram" | E32, E36 |

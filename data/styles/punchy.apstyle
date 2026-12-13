@@ -12,11 +12,11 @@
       <rdf:Description
         apertrust:tool="agx"
         apertrust:toolVersion="1"
-        control:curve_contrast_around_pivot="2.4535246"
-        control:curve_shoulder_power="1.5"
+        control:contrast="2.4535246"
+        control:highlight_roll_off="1.5"
         control:curve_gamma="2.4"
-        control:look_brightness="0.5486968"
-        control:look_saturation="140"/>
+        control:brightness="0.5486968"
+        control:saturation="140"/>
      </rdf:li>
     </rdf:Seq>
    </apertrust:tools>

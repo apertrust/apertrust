@@ -59,6 +59,14 @@ pub enum Row {
         /// from above.
         end: &'static [End],
     },
+    /// A boolean control drawn the other way round: on while the control is off, as AgX's
+    /// Colour adjustments shows darktable's disable adjustments. The edit stores the
+    /// control as it is, so `true` is a toggle drawn off; a press writes the opposite of
+    /// what it shows. In every other way a [`Row::Toggle`].
+    InvertedToggle {
+        control: &'static str,
+        end: &'static [End],
+    },
     /// A titled set of rows, darktable's section label or its collapsible section
     /// (decision 100): a [`Group`] of either kind, holding its rows.
     Group(Group),
@@ -583,6 +591,10 @@ pub enum Face {
     /// Crop's frame's way up. A press runs the action whatever the state. Each state has
     /// words of its own ([`crate::messages::action_states`]), the button's name.
     Either(ButtonIcon, ButtonIcon),
+    /// No button on the page: the action is run from the tool's ⋯ (`ToolDefinition::menus`),
+    /// a shortcut or a script, as AgX's Match Exposure. It sits at the end of the line
+    /// whose controls it writes.
+    Hidden,
 }
 
 /// The design system's icons an action's face can name, a closed registry as [`Widget`]
@@ -640,6 +652,7 @@ impl Row {
             Row::Slider(slider) => std::slice::from_ref(&slider.control),
             Row::Choice { control, .. }
             | Row::Toggle { control, .. }
+            | Row::InvertedToggle { control, .. }
             | Row::Line {
                 start: LineStart::Control(control),
                 ..
@@ -671,6 +684,7 @@ impl Row {
             | Row::Choice { end, .. }
             | Row::Preset { end, .. }
             | Row::Toggle { end, .. }
+            | Row::InvertedToggle { end, .. }
             | Row::Setting(SettingRow { end, .. }) => end,
             _ => &[],
         }

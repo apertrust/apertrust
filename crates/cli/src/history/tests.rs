@@ -95,7 +95,7 @@ impl Photo {
     fn edited(name: &str) -> Photo {
         let photo = Photo::new(name);
         photo.edit(&["exposure.exposure=1"], None);
-        let both = ["colour_balance.contrast=20", "agx.curve_pivot_x=-1"];
+        let both = ["colour_balance.contrast=20", "agx.subject_exposure=-1"];
         photo.edit(&both, Some("Warmer look"));
         photo.edit(&["exposure.exposure=0.5"], None);
         photo
@@ -693,7 +693,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
         told(
             StepSource::Assistant,
             2,
-            vec![tool("agx", &[("curve_pivot_x", Some((0.0, -1.0)))])],
+            vec![tool("agx", &[("subject_exposure", Some((0.0, -1.0)))])],
         ),
     ];
     for step in &mut batch {
@@ -730,7 +730,7 @@ fn the_listing_says_what_each_step_changed_newest_first() {
 >   8  white_balance · auto         2026-11-14 10:04
     7  sigmoid contrast             no date
   5–6  2 steps · assistant · \"Warmer look\"
-    6    agx curve_pivot_x ↓        2026-11-14 10:02
+    6    agx subject_exposure ↓     2026-11-14 10:02
     5    colour_balance 2 controls  2026-11-14 10:02
     4  exposure ↑                   2026-11-14 10:01
   1–3  defaults: 3 tools every photo runs

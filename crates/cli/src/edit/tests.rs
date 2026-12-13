@@ -173,30 +173,17 @@ fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
     };
     // Black raised past the pivot at −5 EV.
     let mut edit = Edit::default();
-    let raised = flags(
-        &["agx.curve_pivot_x=-5", "agx.range_black_relative_ev=-4"],
-        &[],
-    );
+    let raised = flags(&["agx.subject_exposure=-5", "agx.black_point=-4"], &[]);
     apply(&mut edit, &raised, OPERATIONS, TOOLS).unwrap();
     assert_eq!(pivot(&edit), (Some(-4.0), Some(Mark::Kept)));
     // Black reset from −15 EV to its default of −10, past the pivot at −12.
     let mut edit = Edit::default();
-    let lowered = flags(
-        &["agx.range_black_relative_ev=-15", "agx.curve_pivot_x=-12"],
-        &[],
-    );
+    let lowered = flags(&["agx.black_point=-15", "agx.subject_exposure=-12"], &[]);
     apply(&mut edit, &lowered, OPERATIONS, TOOLS).unwrap();
     edit.keep(edit::tool(TOOLS, "agx").unwrap(), PIVOT, false)
         .unwrap();
     let image = ImageContext::full(0, 0);
-    reset_control(
-        &mut edit,
-        OPERATIONS,
-        TOOLS,
-        "agx.range_black_relative_ev",
-        &image,
-    )
-    .unwrap();
+    reset_control(&mut edit, OPERATIONS, TOOLS, "agx.black_point", &image).unwrap();
     assert_eq!(pivot(&edit), (Some(-10.0), Some(Mark::Kept)));
 }
 

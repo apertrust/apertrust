@@ -16,46 +16,48 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! AgX (`docs/tools/agx.md`): darktable's AgX as the user edits with it, in the
-//! first pass (decision 2), the tone mapper of the Adjust tab: darktable's page, its
-//! controls in `gui_init`'s order under its labels.
+//! first pass (decision 2), the tone mapper of the Adjust tab, on a page of Apertrust's
+//! own (decision 141) in two tabs.
 //!
-//! - **Settings:** the input exposure range, white and black relative exposure and
-//!   dynamic range scaling, with Auto tune levels and Read exposure on one line; the basic
-//!   curve
-//!   parameters, the pivot, contrast and the shoulder's and toe's powers; then darktable's
-//!   collapsible sections, Show curve, Advanced curve parameters and Look.
-//! - **Primaries:** the base primaries and Disable adjustments; while adjustments are on,
-//!   Reset primaries, each primary's attenuation and rotation before tone mapping, Reverse
-//!   all with Set from above at its end, and while Reverse all is off the purity boosts and
-//!   reverse rotations after it.
+//! - **Tones:** Fit to photo (a line with its picker), White point and Black point with
+//!   their pickers, Contrast, and the Highlight and Shadow roll-offs; then the closed
+//!   groups Look (gain, shadow lift, brightness) and Curve (the subject's exposure and
+//!   brightness with their pickers, where the straight parts start, the output's white
+//!   and black, Keep S-shape, Curve gamma and Fit margin).
+//! - **Colours:** Saturation and Keep hues; then the closed group Per colour: Colour
+//!   adjustments, drawn the other way round from darktable's disable adjustments, and
+//!   while it is on Reset primaries, Before the curve (each primary's fade and hue shift),
+//!   After the curve (Reverse all with Copy from before at its end, and while Reverse all
+//!   is off the restores and hue backs), and last Base primaries.
 //!
-//! Each control is one `agx` parameter, its id the parameter's name, shown as darktable's
-//! slider shows it: its percentages as percentages, so the binding divides them by 100,
-//! its rotations in degrees, and the pivot in EV against the range, as darktable's slider
-//! shows `curve_pivot_x` with the range's width as its factor and its black as its offset.
-//! The tool stores the pivot in EV and writes `curve_pivot_x` from it and the range, so
-//! moving the range keeps the pivot's exposure, as darktable's `_update_pivot_x` does. Its
-//! slider is darktable's for the range (decision 30): it holds black to white relative
-//! exposure, its track the same, and steps by darktable's step for the range's width; a
-//! pivot the range's move leaves outside is clamped to the range's end and stored in the
-//! same change, as `_update_pivot_x` stores it.
+//! Each control is shown as darktable's slider shows its parameter: its percentages as
+//! percentages, so the binding divides them by 100, its rotations in degrees, and the
+//! subject's exposure in EV against the range, as darktable's slider shows
+//! `curve_pivot_x` with the range's width as its factor and its black as its offset. The
+//! tool stores it in EV and writes `curve_pivot_x` from it and the range, so moving the
+//! range keeps the subject's exposure, as darktable's `_update_pivot_x` does. Its slider is
+//! darktable's for the range (decision 30): it holds black to white relative exposure, its
+//! track the same, and steps by darktable's step for the range's width; a subject the
+//! range's move leaves outside is clamped to the range's end and stored in the same
+//! change, as `_update_pivot_x` stores it. A control's id is its English label's; the
+//! binding maps it to the parameter's name, [`PARAMETERS`] and [`FLAGS`] holding both.
 //!
 //! It drives `agx`, which every photo runs, so each control starts at the operation's
 //! default (rule 4 of `docs/tools/README.md`), darktable's scene-referred defaults, and
-//! the binding sets a parameter only while its control is off it, the pivot's while it or
-//! the range is. Dynamic range scaling, which only darktable's pickers and Read exposure
-//! read, is stored and binds nothing: the pickers' margin. The base primaries' export
-//! profile is not ported: it is drawn disabled and refused.
+//! the binding sets a parameter only while its control is off it, the subject's while it
+//! or the range is. Fit margin, which only the pickers and Match Exposure read, is stored
+//! and binds nothing. The base primaries' export profile is not ported: it is drawn
+//! disabled and refused.
 //!
-//! darktable's five pickers pick as its `color_picker_apply` does ([`Agx::pick`]): the
-//! quads on white and black relative exposure, Auto tune levels setting both, a row of
-//! its own with its picker at the end, and the quads on the pivot and its target output.
-//! Read exposure sets the range from Exposure's published effective exposure; Reset
-//! primaries opens a menu of darktable's three primaries to start from, Blender-like, Smooth
-//! and Unmodified, each one change; Set from above copies the primaries before tone mapping
-//! to after it ([`Agx::action`]), unavailable while Reverse all or Disable adjustments is on
-//! ([`Agx::available`]). Show curve is empty until a read-only graph row
-//! exists. darktable's presets wait for the presets menu's built-in presets (decision 106).
+//! The five pickers pick as darktable's `color_picker_apply` does ([`Agx::pick`]): the
+//! quads on White point and Black point, Fit to photo setting both, and the quads on
+//! Subject exposure and Subject brightness. Match Exposure, an item of the tool's ⋯ with
+//! no button, sets the range from Exposure's published effective exposure; Reset primaries
+//! opens a menu of darktable's three primaries to start from, Blender-like, Smooth and
+//! Unmodified, each one change; Copy from before copies the primaries before the curve to
+//! after it ([`Agx::action`]), unavailable while Reverse all is on or Colour adjustments
+//! is off ([`Agx::available`]). darktable's presets wait for the presets menu's built-in
+//! presets (decision 106).
 
 #![allow(
     clippy::excessive_precision,
@@ -69,8 +71,8 @@ use apertrust_plugin::{ImageContext, Value};
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
     ActionEnd, ButtonIcon, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind,
-    LineStart, Picker, PickerKind, ProcessingDefinition, Published, Range, Reset, Row, Slider,
-    Space, Tab, ToolDefinition, Unit, slider_step,
+    LineStart, MenuEntry, MenuItem, Picker, PickerKind, Place, ProcessingDefinition, Published,
+    Range, Reset, Row, Section, Slider, Space, Tab, ToolDefinition, Unit, slider_step,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -92,20 +94,24 @@ const RAD_2_DEG: f32 = (180.0 / std::f64::consts::PI) as f32;
 )]
 const ROTATION: f32 = 0.5236;
 
-/// White and black relative exposure, the input range, in EV around mid-grey.
-pub const WHITE: &str = "range_white_relative_ev";
-pub const BLACK: &str = "range_black_relative_ev";
+/// White point and Black point, darktable's white and black relative exposure, the input
+/// range, in EV around mid-grey, and the `agx` parameters they store, darktable's names.
+pub const WHITE: &str = "white_point";
+pub const BLACK: &str = "black_point";
+pub const WHITE_PARAM: &str = "range_white_relative_ev";
+pub const BLACK_PARAM: &str = "range_black_relative_ev";
 
-/// The pivot relative exposure, stored in EV around mid-grey, as darktable's slider shows
-/// `curve_pivot_x`, its parameter ([`pivot_x`]).
-pub const PIVOT: &str = "curve_pivot_x";
+/// Subject exposure, darktable's pivot relative exposure, stored in EV around mid-grey, as
+/// darktable's slider shows `curve_pivot_x`, its parameter ([`pivot_x`]).
+pub const PIVOT: &str = "subject_exposure";
+pub const PIVOT_PARAM: &str = "curve_pivot_x";
 
-/// Dynamic range scaling: the margin darktable's pickers and Read exposure add to the
-/// range they compute, stored in the edit as darktable stores it. No render reads it, so
-/// the operation has no parameter for it and the binding sets none. Moving it writes
-/// nothing into the range, where darktable's `gui_changed` rescales it
+/// Fit margin, darktable's dynamic range scaling: the margin its pickers and Match Exposure
+/// add to the range they compute, stored in the edit as darktable stores it. No render
+/// reads it, so the operation has no parameter for it and the binding sets none. Moving it
+/// writes nothing into the range, where darktable's `gui_changed` rescales it
 /// (`docs/tools/agx.md`, Deliberate differences).
-pub const SCALING: &str = "dynamic_range_scaling";
+pub const SCALING: &str = "fit_margin";
 
 /// The base primaries, by the operation's choices, darktable's order; the export
 /// profile is not ported.
@@ -119,12 +125,17 @@ pub const PRIMARIES: [&str; 6] = [
     "srgb",
 ];
 
-/// The toggles, each one `agx` parameter.
-pub const FLAGS: [&str; 3] = [
-    "auto_gamma",
-    "disable_primaries_adjustments",
-    "completely_reverse_primaries",
+/// The toggles, each a control and the `agx` parameter it stores. Colour adjustments
+/// stores darktable's `disable_primaries_adjustments` as it is, and its row draws the
+/// opposite ([`Row::InvertedToggle`]).
+pub const FLAGS: [(&str, &str); 3] = [
+    (KEEP_S_SHAPE, "auto_gamma"),
+    (ADJUSTMENTS, "disable_primaries_adjustments"),
+    (REVERSE_ALL, "completely_reverse_primaries"),
 ];
+const KEEP_S_SHAPE: &str = "keep_s_shape";
+const ADJUSTMENTS: &str = "colour_adjustments";
+const REVERSE_ALL: &str = "reverse_all";
 
 /// A number control's parameter, and what the control shows of it: the parameter times
 /// `factor`, 100 where darktable's slider shows a percentage, `RAD_2_DEG` for a rotation
@@ -148,47 +159,59 @@ impl Parameter {
     }
 }
 
-const fn shown_as(id: &'static str, factor: f32) -> Parameter {
+const fn shown_as(control: &'static str, param: &'static str, factor: f32) -> Parameter {
     Parameter {
-        control: id,
-        param: id,
+        control,
+        param,
         factor,
     }
 }
 
 /// Every number control's parameter but the pivot's, in the page's order.
 pub static PARAMETERS: [Parameter; 30] = [
-    shown_as(WHITE, 1.0),
-    shown_as(BLACK, 1.0),
-    shown_as("curve_pivot_y_linear_output", 100.0),
-    shown_as("curve_contrast_around_pivot", 1.0),
-    shown_as("curve_shoulder_power", 1.0),
-    shown_as("curve_toe_power", 1.0),
-    shown_as("curve_linear_ratio_above_pivot", 100.0),
-    shown_as("curve_target_display_white_ratio", 100.0),
-    shown_as("curve_linear_ratio_below_pivot", 100.0),
-    shown_as("curve_target_display_black_ratio", 100.0),
-    shown_as("curve_gamma", 1.0),
-    shown_as("look_slope", 1.0),
-    shown_as("look_lift", 1.0),
-    shown_as("look_brightness", 1.0),
-    shown_as("look_saturation", 100.0),
-    shown_as("look_original_hue_mix_ratio", 100.0),
-    shown_as("red_inset", 100.0),
-    shown_as("red_rotation", RAD_2_DEG),
-    shown_as("green_inset", 100.0),
-    shown_as("green_rotation", RAD_2_DEG),
-    shown_as("blue_inset", 100.0),
-    shown_as("blue_rotation", RAD_2_DEG),
-    shown_as("master_outset_ratio", 100.0),
-    shown_as("master_unrotation_ratio", 100.0),
-    shown_as("red_outset", 100.0),
-    shown_as("red_unrotation", RAD_2_DEG),
-    shown_as("green_outset", 100.0),
-    shown_as("green_unrotation", RAD_2_DEG),
-    shown_as("blue_outset", 100.0),
-    shown_as("blue_unrotation", RAD_2_DEG),
+    shown_as(WHITE, WHITE_PARAM, 1.0),
+    shown_as(BLACK, BLACK_PARAM, 1.0),
+    shown_as(CONTRAST, "curve_contrast_around_pivot", 1.0),
+    shown_as(HIGHLIGHT_ROLL_OFF, "curve_shoulder_power", 1.0),
+    shown_as(SHADOW_ROLL_OFF, "curve_toe_power", 1.0),
+    shown_as("gain", "look_slope", 1.0),
+    shown_as("shadow_lift", "look_lift", 1.0),
+    shown_as("brightness", "look_brightness", 1.0),
+    shown_as(OUTPUT, "curve_pivot_y_linear_output", 100.0),
+    shown_as(HIGHLIGHTS_START, "curve_linear_ratio_above_pivot", 100.0),
+    shown_as(SHADOWS_START, "curve_linear_ratio_below_pivot", 100.0),
+    shown_as(OUTPUT_WHITE, "curve_target_display_white_ratio", 100.0),
+    shown_as(OUTPUT_BLACK, "curve_target_display_black_ratio", 100.0),
+    shown_as(CURVE_GAMMA, "curve_gamma", 1.0),
+    shown_as("saturation", "look_saturation", 100.0),
+    shown_as("keep_hues", "look_original_hue_mix_ratio", 100.0),
+    shown_as("red_fade", "red_inset", 100.0),
+    shown_as("red_hue_shift", "red_rotation", RAD_2_DEG),
+    shown_as("green_fade", "green_inset", 100.0),
+    shown_as("green_hue_shift", "green_rotation", RAD_2_DEG),
+    shown_as("blue_fade", "blue_inset", 100.0),
+    shown_as("blue_hue_shift", "blue_rotation", RAD_2_DEG),
+    shown_as("restore_all", "master_outset_ratio", 100.0),
+    shown_as("hue_back_all", "master_unrotation_ratio", 100.0),
+    shown_as("red_restore", "red_outset", 100.0),
+    shown_as("red_hue_back", "red_unrotation", RAD_2_DEG),
+    shown_as("green_restore", "green_outset", 100.0),
+    shown_as("green_hue_back", "green_unrotation", RAD_2_DEG),
+    shown_as("blue_restore", "blue_outset", 100.0),
+    shown_as("blue_hue_back", "blue_unrotation", RAD_2_DEG),
 ];
+
+const CONTRAST: &str = "contrast";
+const HIGHLIGHT_ROLL_OFF: &str = "highlight_roll_off";
+const SHADOW_ROLL_OFF: &str = "shadow_roll_off";
+/// Subject brightness, darktable's pivot target output, which the `subject_brightness`
+/// picker writes with the subject.
+const OUTPUT: &str = "subject_brightness";
+const HIGHLIGHTS_START: &str = "highlights_start";
+const SHADOWS_START: &str = "shadows_start";
+const OUTPUT_WHITE: &str = "output_white";
+const OUTPUT_BLACK: &str = "output_black";
+const CURVE_GAMMA: &str = "curve_gamma";
 
 /// The pivot's exposure as darktable's slider shows `curve_pivot_x`: its position in the
 /// range, times the range's width plus its black, in f32 as darktable computes it.
@@ -268,7 +291,7 @@ struct Primaries {
     unrotations: [f32; 3],
 }
 
-/// What Read exposure reads: Exposure's effective exposure (decision 107).
+/// What Match Exposure reads: Exposure's effective exposure (decision 107).
 const EXPOSURE_READ: Published = Published {
     tool: "exposure",
     id: "effective_exposure",
@@ -351,54 +374,77 @@ fn shown_for(param: f32, factor: f32) -> f32 {
 static CONTROLS: [Control; 36] = [
     number(WHITE, (0.1, 20.0), 1.0, 0.1, 6.5, Some(Unit::Ev)),
     number(BLACK, (-20.0, -0.1), 1.0, 0.1, -10.0, Some(Unit::Ev)),
-    // Read by the pickers alone, so it binds no parameter (`Agx::bind`).
-    number(SCALING, (-0.5, 2.0), 100.0, 0.5, 0.1, Some(Unit::Percent)),
-    // Every pivot any range gives: its range for the tool's values is the input range,
+    number(CONTRAST, (0.1, 10.0), 1.0, 0.05, 3.0, None),
+    number(HIGHLIGHT_ROLL_OFF, (0.0, 10.0), 1.0, 0.05, 3.3, None),
+    number(SHADOW_ROLL_OFF, (0.0, 10.0), 1.0, 0.05, 1.5, None),
+    number("gain", (0.0, 10.0), 1.0, 0.01, 1.0, None),
+    number("shadow_lift", (-1.0, 1.0), 1.0, 0.005, 0.0, None),
+    number("brightness", (0.0, 100.0), 1.0, 0.01, 1.0, None),
+    // Every subject any range gives: its range for the tool's values is the input range,
     // black to white, as darktable's slider has it (`Agx::range`).
     number(PIVOT, (-20.0, 20.0), 1.0, 0.1, 0.0, Some(Unit::Ev)),
-    percent("curve_pivot_y_linear_output", 0.18),
+    percent(OUTPUT, 0.18),
+    percent(HIGHLIGHTS_START, 0.0),
+    percent(SHADOWS_START, 0.0),
     number(
-        "curve_contrast_around_pivot",
-        (0.1, 10.0),
-        1.0,
-        0.05,
-        3.0,
-        None,
-    ),
-    number("curve_shoulder_power", (0.0, 10.0), 1.0, 0.05, 3.3, None),
-    number("curve_toe_power", (0.0, 10.0), 1.0, 0.05, 1.5, None),
-    percent("curve_linear_ratio_above_pivot", 0.0),
-    number(
-        "curve_target_display_white_ratio",
+        OUTPUT_WHITE,
         (0.2, 1.0),
         100.0,
         0.5,
         1.0,
         Some(Unit::Percent),
     ),
-    percent("curve_linear_ratio_below_pivot", 0.0),
     number(
-        "curve_target_display_black_ratio",
+        OUTPUT_BLACK,
         (0.0, 0.15),
         100.0,
         0.01,
         0.0,
         Some(Unit::Percent),
     ),
-    Control::flag("auto_gamma", false),
-    number("curve_gamma", (0.01, 100.0), 1.0, 0.05, 2.2, None),
-    number("look_slope", (0.0, 10.0), 1.0, 0.01, 1.0, None),
-    number("look_lift", (-1.0, 1.0), 1.0, 0.005, 0.0, None),
-    number("look_brightness", (0.0, 100.0), 1.0, 0.01, 1.0, None),
+    Control::flag(KEEP_S_SHAPE, false),
+    number(CURVE_GAMMA, (0.01, 100.0), 1.0, 0.05, 2.2, None),
+    // Read by the pickers alone, so it binds no parameter (`Agx::bind`).
+    number(SCALING, (-0.5, 2.0), 100.0, 0.5, 0.1, Some(Unit::Percent)),
     number(
-        "look_saturation",
+        "saturation",
         (0.0, 10.0),
         100.0,
         1.0,
         1.0,
         Some(Unit::Percent),
     ),
-    percent("look_original_hue_mix_ratio", 0.6),
+    percent("keep_hues", 0.6),
+    Control::flag(ADJUSTMENTS, false),
+    purity("red_fade", INSETS[0]),
+    rotation("red_hue_shift", ROTATIONS[0]),
+    purity("green_fade", INSETS[1]),
+    rotation("green_hue_shift", ROTATIONS[1]),
+    purity("blue_fade", INSETS[2]),
+    rotation("blue_hue_shift", ROTATIONS[2]),
+    Control::flag(REVERSE_ALL, false),
+    number(
+        "restore_all",
+        (0.0, 2.0),
+        100.0,
+        1.0,
+        1.0,
+        Some(Unit::Percent),
+    ),
+    number(
+        "hue_back_all",
+        (0.0, 2.0),
+        100.0,
+        1.0,
+        0.0,
+        Some(Unit::Percent),
+    ),
+    purity("red_restore", OUTSETS[0]),
+    rotation("red_hue_back", ROTATIONS[0]),
+    purity("green_restore", OUTSETS[1]),
+    rotation("green_hue_back", ROTATIONS[1]),
+    purity("blue_restore", OUTSETS[2]),
+    rotation("blue_hue_back", ROTATIONS[2]),
     Control {
         id: BASE_PRIMARIES,
         kind: ControlKind::Choice {
@@ -409,44 +455,14 @@ static CONTROLS: [Control; 36] = [
         unit: None,
         unported: false,
     },
-    Control::flag("disable_primaries_adjustments", false),
-    purity("red_inset", INSETS[0]),
-    rotation("red_rotation", ROTATIONS[0]),
-    purity("green_inset", INSETS[1]),
-    rotation("green_rotation", ROTATIONS[1]),
-    purity("blue_inset", INSETS[2]),
-    rotation("blue_rotation", ROTATIONS[2]),
-    Control::flag("completely_reverse_primaries", false),
-    number(
-        "master_outset_ratio",
-        (0.0, 2.0),
-        100.0,
-        1.0,
-        1.0,
-        Some(Unit::Percent),
-    ),
-    number(
-        "master_unrotation_ratio",
-        (0.0, 2.0),
-        100.0,
-        1.0,
-        0.0,
-        Some(Unit::Percent),
-    ),
-    purity("red_outset", OUTSETS[0]),
-    rotation("red_unrotation", ROTATIONS[0]),
-    purity("green_outset", OUTSETS[1]),
-    rotation("green_unrotation", ROTATIONS[1]),
-    purity("blue_outset", OUTSETS[2]),
-    rotation("blue_unrotation", ROTATIONS[2]),
 ];
 
-/// An exposure or the pivot, with darktable's picker `picker`, over its soft range.
+/// An exposure or the subject, with darktable's picker `picker`, over its soft range.
 const fn picked(control: &'static str, picker: &'static str, (min, max): (f32, f32)) -> Row {
     Row::Slider(Slider::new(control).end(End::Picker(picker)).soft(min, max))
 }
 
-/// A power over darktable's soft range, 1 to 5, with its warning quad `warning`.
+/// A roll-off over darktable's soft range, 1 to 5, with its warning quad `warning`.
 const fn warned(control: &'static str, warning: &'static str) -> Row {
     Row::Slider(
         Slider::new(control)
@@ -455,21 +471,22 @@ const fn warned(control: &'static str, warning: &'static str) -> Row {
     )
 }
 
-/// Pivot target output, which the `pivot_output` picker writes with the pivot.
-const OUTPUT: &str = "curve_pivot_y_linear_output";
-
 /// darktable's pickers (`DT_COLOR_PICKER_AREA | DT_COLOR_PICKER_DENOISE`), in `gui_init`'s
 /// order: white or black relative exposure from the area's largest maximum or smallest
-/// minimum, and Auto tune levels' both at once, the pivot kept within the new range; the
-/// pivot from the mean's luminance, and with Pivot target output also the output that
-/// keeps the curve's linear output there ([`Agx::pick`]).
+/// minimum, and Auto tune levels' both at once, the subject kept within the new range; the
+/// subject from the mean's luminance, and with Subject brightness also the output that
+/// keeps the curve's linear output there ([`Agx::pick`]). Each takes its control's id,
+/// Fit to photo's its own.
 static PICKERS: [Picker; 5] = [
-    picker("white", &[WHITE, PIVOT]),
-    picker("black", &[BLACK, PIVOT]),
-    picker("range", &[WHITE, BLACK, PIVOT]),
-    picker("pivot", &[PIVOT]),
-    picker("pivot_output", &[PIVOT, OUTPUT]),
+    picker(WHITE, &[WHITE, PIVOT]),
+    picker(BLACK, &[BLACK, PIVOT]),
+    picker(FIT_TO_PHOTO, &[WHITE, BLACK, PIVOT]),
+    picker(PIVOT, &[PIVOT]),
+    picker(OUTPUT, &[PIVOT, OUTPUT]),
 ];
+
+/// Fit to photo, darktable's auto tune levels: its line's id and its picker's.
+const FIT_TO_PHOTO: &str = "fit_to_photo";
 
 /// A denoised area picker of the tool's input writing `writes`.
 const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
@@ -488,186 +505,184 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
     }
 }
 
-/// A primary's attenuation or purity boost, unfilled, as darktable's `set_feedback(0)`
-/// draws it.
+/// A colour's fade or restore, unfilled, as darktable's `set_feedback(0)` draws it.
 const fn purity_row(control: &'static str) -> Row {
     Row::Slider(Slider::new(control).no_fill())
 }
 
-/// A primary's rotation, unfilled, with one decimal.
+/// A colour's hue shift or hue back, unfilled, with one decimal.
 const fn rotation_row(control: &'static str) -> Row {
     Row::Slider(Slider::new(control).decimals(1).no_fill())
 }
 
-/// darktable's Settings page: the exposure box and the basic curve box under their section
-/// labels, then its three collapsible sections, as `gui_init` builds them without the
-/// optional curve tab.
-static SETTINGS: [Row; 5] = [
-    Row::Group(Group {
-        id: "input_exposure_range",
-        kind: GroupKind::Plain,
-        rows: &[
-            picked(WHITE, "white", (1.0, 10.0)),
-            picked(BLACK, "black", (-20.0, -1.0)),
-            // darktable sets only its soft maximum, 0.5; its soft minimum is its hard one.
-            Row::soft_slider(SCALING, -50.0, 50.0),
-            // darktable's labelled line with its picker setting both exposures, then its
-            // camera button setting them from Exposure's effective exposure.
-            Row::Line {
-                start: LineStart::Label("auto_tune_levels"),
-                readouts: &[],
-                end: &[
-                    End::Picker("range"),
-                    End::Action(ActionEnd {
-                        id: "read_exposure",
-                        face: Face::Icon(ButtonIcon::Camera),
-                        menu: &[],
-                        reads: &[EXPOSURE_READ],
-                        unported: false,
-                    }),
-                ],
-            },
+/// Tones: Fit to photo's line, White point and Black point, the curve's contrast and
+/// roll-offs, then Look and Curve, closed at first, the curve's rows most-used first. The
+/// read-only strip comes over them with a later step (`docs/tools/agx.md`, Steps).
+static TONES: [Row; 8] = [
+    // darktable's auto tune levels: its labelled line with its picker setting both
+    // exposures. Match Exposure, its read exposure, is an item of the tool's ⋯ with no
+    // button, reading Exposure's effective exposure.
+    Row::Line {
+        start: LineStart::Label(FIT_TO_PHOTO),
+        readouts: &[],
+        end: &[
+            End::Picker(FIT_TO_PHOTO),
+            End::Action(ActionEnd {
+                id: MATCH_EXPOSURE,
+                face: Face::Hidden,
+                menu: &[],
+                reads: &[EXPOSURE_READ],
+                unported: false,
+            }),
         ],
-    }),
-    Row::Group(Group {
-        id: "basic_curve_parameters",
-        kind: GroupKind::Plain,
-        rows: &[
-            // The pivot's track spans the input range, here its default (`Agx::range`).
-            picked(PIVOT, "pivot", (-10.0, 6.5)),
-            Row::Slider(Slider::new(OUTPUT).end(End::Picker("pivot_output"))),
-            Row::soft_slider("curve_contrast_around_pivot", 0.1, 5.0),
-            // darktable's warning quads, shown while the curve has lost its S shape.
-            warned("curve_shoulder_power", "shoulder"),
-            warned("curve_toe_power", "toe"),
-        ],
-    }),
-    // darktable's read-only graph of the curve, once a definition can name one.
-    Row::Group(Group {
-        id: "show_curve",
-        kind: GroupKind::Collapsible,
-        rows: &[],
-    }),
-    Row::Group(Group {
-        id: "advanced_curve_parameters",
-        kind: GroupKind::Collapsible,
-        rows: &[
-            Row::slider("curve_linear_ratio_above_pivot"),
-            Row::soft_slider("curve_target_display_white_ratio", 50.0, 100.0),
-            Row::slider("curve_linear_ratio_below_pivot"),
-            Row::soft_slider("curve_target_display_black_ratio", 0.0, 2.5),
-            Row::Toggle {
-                control: "auto_gamma",
-                end: &[],
-            },
-            // darktable hides the gamma while it keeps the pivot on the diagonal.
-            Row::When {
-                control: "auto_gamma",
-                is: &["false"],
-                rows: &[Row::soft_slider("curve_gamma", 1.0, 5.0)],
-            },
-        ],
-    }),
+    },
+    picked(WHITE, WHITE, (1.0, 10.0)),
+    picked(BLACK, BLACK, (-20.0, -1.0)),
+    Row::soft_slider(CONTRAST, 0.1, 5.0),
+    // darktable's warning quads, shown while the curve has lost its S shape.
+    warned(HIGHLIGHT_ROLL_OFF, HIGHLIGHT_ROLL_OFF),
+    warned(SHADOW_ROLL_OFF, SHADOW_ROLL_OFF),
+    // A grade after the curve; Exposure is the first place to brighten.
     Row::Group(Group {
         id: "look",
         kind: GroupKind::Collapsible,
         rows: &[
-            Row::soft_slider("look_slope", 0.0, 2.0),
-            Row::soft_slider("look_lift", -0.5, 0.5),
-            Row::soft_slider("look_brightness", 0.0, 2.0),
-            Row::soft_slider("look_saturation", 0.0, 200.0),
-            Row::slider("look_original_hue_mix_ratio"),
+            Row::soft_slider("gain", 0.0, 2.0),
+            Row::soft_slider("shadow_lift", -0.5, 0.5),
+            Row::soft_slider("brightness", 0.0, 2.0),
+        ],
+    }),
+    // The curve's own parameters, most-used first.
+    Row::Group(Group {
+        id: "curve",
+        kind: GroupKind::Collapsible,
+        rows: &[
+            // The subject's track spans the input range, here its default (`Agx::range`).
+            picked(PIVOT, PIVOT, (-10.0, 6.5)),
+            Row::Slider(Slider::new(OUTPUT).end(End::Picker(OUTPUT))),
+            Row::slider(HIGHLIGHTS_START),
+            Row::slider(SHADOWS_START),
+            Row::soft_slider(OUTPUT_WHITE, 50.0, 100.0),
+            Row::soft_slider(OUTPUT_BLACK, 0.0, 2.5),
+            Row::Toggle {
+                control: KEEP_S_SHAPE,
+                end: &[],
+            },
+            // darktable hides the gamma while it keeps the pivot on the diagonal.
+            Row::When {
+                control: KEEP_S_SHAPE,
+                is: &["false"],
+                rows: &[Row::soft_slider(CURVE_GAMMA, 1.0, 5.0)],
+            },
+            // darktable sets only its soft maximum, 0.5; its soft minimum is its hard one.
+            Row::soft_slider(SCALING, -50.0, 50.0),
         ],
     }),
 ];
 
-/// darktable's Primaries page: the base and Disable adjustments, then, while adjustments
-/// are on, the rest, the purity boosts and reverse rotations while Reverse all is off.
-static PRIMARIES_PAGE: [Row; 3] = [
-    Row::Choice {
-        control: BASE_PRIMARIES,
-        style: ChoiceStyle::List,
-        end: &[],
-    },
-    Row::Toggle {
-        control: "disable_primaries_adjustments",
-        end: &[],
-    },
-    Row::When {
-        control: "disable_primaries_adjustments",
-        is: &["false"],
+/// What Match Exposure runs: darktable's read exposure.
+const MATCH_EXPOSURE: &str = "match_exposure";
+
+/// Colours: Saturation and Keep hues, then Per colour, closed at first, holding Colour
+/// adjustments, the rows below it while it is on, and Base primaries last.
+static COLOURS: [Row; 3] = [
+    Row::soft_slider("saturation", 0.0, 200.0),
+    Row::slider("keep_hues"),
+    Row::Group(Group {
+        id: "per_colour",
+        kind: GroupKind::Collapsible,
         rows: &[
-            // darktable's labelled line with its menu of three primaries to start from:
-            // Blender-like, Smooth and Unmodified.
-            Row::Line {
-                start: LineStart::Label("reset_primaries"),
-                readouts: &[],
-                end: &[End::Action(ActionEnd {
-                    id: "reset_primaries",
-                    face: Face::Icon(ButtonIcon::PrimariesMenu),
-                    menu: &RESET_PRIMARIES,
-                    reads: &[],
-                    unported: false,
-                })],
+            // darktable's disable adjustments, drawn the other way round: the stored value
+            // is darktable's, the row is on while it is off.
+            Row::InvertedToggle {
+                control: ADJUSTMENTS,
+                end: &[],
             },
-            Row::Group(Group {
-                id: "before_tone_mapping",
-                kind: GroupKind::Plain,
+            Row::When {
+                control: ADJUSTMENTS,
+                is: &["false"],
                 rows: &[
-                    purity_row("red_inset"),
-                    rotation_row("red_rotation"),
-                    purity_row("green_inset"),
-                    rotation_row("green_rotation"),
-                    purity_row("blue_inset"),
-                    rotation_row("blue_rotation"),
-                ],
-            }),
-            Row::Group(Group {
-                id: "after_tone_mapping",
-                kind: GroupKind::Plain,
-                rows: &[
-                    // darktable's button on Reverse all's line, insensitive while it is on.
-                    Row::Toggle {
-                        control: "completely_reverse_primaries",
+                    // darktable's labelled line with its menu of three primaries to start
+                    // from: Blender-like, Smooth and Unmodified. Colour style replaces it.
+                    Row::Line {
+                        start: LineStart::Label("reset_primaries"),
+                        readouts: &[],
                         end: &[End::Action(ActionEnd {
-                            id: "set_from_above",
-                            face: Face::Text,
-                            menu: &[],
+                            id: "reset_primaries",
+                            face: Face::Icon(ButtonIcon::PrimariesMenu),
+                            menu: &RESET_PRIMARIES,
                             reads: &[],
                             unported: false,
                         })],
                     },
-                    Row::When {
-                        control: "completely_reverse_primaries",
-                        is: &["false"],
+                    Row::Group(Group {
+                        id: "before_curve",
+                        kind: GroupKind::Plain,
                         rows: &[
-                            Row::slider("master_outset_ratio"),
-                            Row::slider("master_unrotation_ratio"),
-                            purity_row("red_outset"),
-                            rotation_row("red_unrotation"),
-                            purity_row("green_outset"),
-                            rotation_row("green_unrotation"),
-                            purity_row("blue_outset"),
-                            rotation_row("blue_unrotation"),
+                            purity_row("red_fade"),
+                            rotation_row("red_hue_shift"),
+                            purity_row("green_fade"),
+                            rotation_row("green_hue_shift"),
+                            purity_row("blue_fade"),
+                            rotation_row("blue_hue_shift"),
                         ],
-                    },
+                    }),
+                    Row::Group(Group {
+                        id: "after_curve",
+                        kind: GroupKind::Plain,
+                        rows: &[
+                            // darktable's button on Reverse all's line, insensitive while it
+                            // is on.
+                            Row::Toggle {
+                                control: REVERSE_ALL,
+                                end: &[End::Action(ActionEnd {
+                                    id: COPY_FROM_BEFORE,
+                                    face: Face::Text,
+                                    menu: &[],
+                                    reads: &[],
+                                    unported: false,
+                                })],
+                            },
+                            Row::When {
+                                control: REVERSE_ALL,
+                                is: &["false"],
+                                rows: &[
+                                    Row::slider("restore_all"),
+                                    Row::slider("hue_back_all"),
+                                    purity_row("red_restore"),
+                                    rotation_row("red_hue_back"),
+                                    purity_row("green_restore"),
+                                    rotation_row("green_hue_back"),
+                                    purity_row("blue_restore"),
+                                    rotation_row("blue_hue_back"),
+                                ],
+                            },
+                        ],
+                    }),
                 ],
-            }),
+            },
+            Row::Choice {
+                control: BASE_PRIMARIES,
+                style: ChoiceStyle::List,
+                end: &[],
+            },
         ],
-    },
+    }),
 ];
+
+const COPY_FROM_BEFORE: &str = "copy_from_before";
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: AGX,
         tabs: &[
             Tab {
-                id: Some("settings"),
-                rows: &SETTINGS,
+                id: Some("tones"),
+                rows: &TONES,
             },
             Tab {
-                id: Some("primaries"),
-                rows: &PRIMARIES_PAGE,
+                id: Some("colours"),
+                rows: &COLOURS,
             },
         ],
         before: &[],
@@ -675,7 +690,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Match Exposure, darktable's read exposure, after Reset (decision 141).
+        menus: &[MenuItem {
+            place: Place::Options,
+            section: Section::EDIT,
+            order: 200,
+            entry: MenuEntry::Action(MATCH_EXPOSURE),
+        }],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],
@@ -715,16 +736,16 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
 static OWNS: [Owned; 35] = owns();
 
 const fn owns() -> [Owned; 35] {
-    let mut owns = [Owned::new(AGX, PIVOT); 35];
+    let mut owns = [Owned::new(AGX, PIVOT_PARAM); 35];
     let mut i = 0;
     while i < PARAMETERS.len() {
         owns[i] = Owned::new(AGX, PARAMETERS[i].param);
         i += 1;
     }
     owns[30] = Owned::new(AGX, BASE_PRIMARIES);
-    owns[31] = Owned::new(AGX, FLAGS[0]);
-    owns[32] = Owned::new(AGX, FLAGS[1]);
-    owns[33] = Owned::new(AGX, FLAGS[2]);
+    owns[31] = Owned::new(AGX, FLAGS[0].1);
+    owns[32] = Owned::new(AGX, FLAGS[1].1);
+    owns[33] = Owned::new(AGX, FLAGS[2].1);
     // owns[34] is the pivot's.
     owns
 }
@@ -757,15 +778,12 @@ impl ProcessingTool for Agx {
         })
     }
 
-    /// Set from above can run only while the primaries after tone mapping are shown and
+    /// Copy from before can run only while the primaries after tone mapping are shown and
     /// act, darktable's `post_curve_primaries_available` (`agx.c:1744-1746`): neither
     /// Reverse all nor Disable adjustments on. Every control can change something.
     fn available(&self, id: &str, values: &Controls, _: &ImageContext) -> bool {
         match id {
-            "set_from_above" => {
-                !values.flag("completely_reverse_primaries")
-                    && !values.flag("disable_primaries_adjustments")
-            }
+            COPY_FROM_BEFORE => !values.flag(REVERSE_ALL) && !values.flag(ADJUSTMENTS),
             _ => true,
         }
     }
@@ -779,20 +797,20 @@ impl ProcessingTool for Agx {
     fn warning(&self, id: &str, values: &Controls, _: &ImageContext) -> bool {
         let curve = || Curve::new(&curve_settings(values));
         match id {
-            "toe" => curve().toe.fallback,
-            "shoulder" => curve().shoulder.fallback,
+            SHADOW_ROLL_OFF => curve().toe.fallback,
+            HIGHLIGHT_ROLL_OFF => curve().shoulder.fallback,
             _ => false,
         }
     }
 
     /// darktable's buttons on the values shown:
     ///
-    /// - **`read_exposure`,** `_adjust_relative_exposure_from_exposure_params`
-    ///   (`agx.c:1042-1052`), with `e` Exposure's effective exposure, read, and `s` Dynamic
-    ///   range scaling over 100: black `(−8 + 0.5 e) · (1 + s)` held to −20 to −0.1 EV in
+    /// - **`match_exposure`,** darktable's read exposure,
+    ///   `_adjust_relative_exposure_from_exposure_params` (`agx.c:1042-1052`), with `e`
+    ///   Exposure's effective exposure, read, and `s` Fit margin over 100: black `(−8 + 0.5 e) · (1 + s)` held to −20 to −0.1 EV in
     ///   f32, and white `(4 + 0.8 e) · (1 + s)` held to 0.1 to 20 EV in f64, as darktable's
     ///   `0.8` is a double, then taken to f32. The pivot keeps its exposure, clamped into the
-    ///   new range, as a pick keeps it (`keep_pivot`). Curve y gamma is never written
+    ///   new range, as a pick keeps it (`keep_pivot`). Curve gamma is never written
     ///   (decision 63). With no effective exposure read, it writes nothing;
     /// - **Reset primaries' menu,** `primaries_blender_like`, `primaries_smooth` and
     ///   `primaries_unmodified` (`primaries`): adjustments on, Reverse all off, the base
@@ -813,7 +831,7 @@ impl ProcessingTool for Agx {
     ) -> Option<Controls> {
         let mut writes = Controls::new();
         match action {
-            "read_exposure" => {
+            MATCH_EXPOSURE => {
                 let Some(e) = read.get(&EXPOSURE_READ) else {
                     return Some(writes);
                 };
@@ -825,16 +843,16 @@ impl ProcessingTool for Agx {
                 writes.set(WHITE, ControlValue::Number(white));
                 keep_pivot(&mut writes, values.number(PIVOT), black, white);
             }
-            "set_from_above" => {
-                for master in ["master_outset_ratio", "master_unrotation_ratio"] {
+            COPY_FROM_BEFORE => {
+                for master in ["restore_all", "hue_back_all"] {
                     writes.set(master, ControlValue::Number(100.0));
                 }
                 for colour in ["red", "green", "blue"] {
-                    let [outset, unrotation, inset, rotation] =
-                        ["outset", "unrotation", "inset", "rotation"]
+                    let [restore, hue_back, fade, hue_shift] =
+                        ["restore", "hue_back", "fade", "hue_shift"]
                             .map(|part| control_of(colour, part));
-                    writes.set(outset, ControlValue::Number(values.number(inset)));
-                    writes.set(unrotation, ControlValue::Number(values.number(rotation)));
+                    writes.set(restore, ControlValue::Number(values.number(fade)));
+                    writes.set(hue_back, ControlValue::Number(values.number(hue_shift)));
                 }
             }
             id => {
@@ -843,10 +861,7 @@ impl ProcessingTool for Agx {
                     .iter()
                     .position(|option| *option == primaries.base)?;
                 writes.set(BASE_PRIMARIES, ControlValue::Choice(base as u32));
-                for flag in [
-                    "disable_primaries_adjustments",
-                    "completely_reverse_primaries",
-                ] {
+                for flag in [ADJUSTMENTS, REVERSE_ALL] {
                     writes.set(flag, ControlValue::Bool(false));
                 }
                 let mut number = |id: &'static str, param: f32| {
@@ -854,14 +869,14 @@ impl ProcessingTool for Agx {
                     writes.set(id, ControlValue::Number(shown_for(param, factor)));
                     Some(())
                 };
-                number("master_outset_ratio", primaries.master_outset)?;
-                number("master_unrotation_ratio", primaries.master_unrotation)?;
+                number("restore_all", primaries.master_outset)?;
+                number("hue_back_all", primaries.master_unrotation)?;
                 for (at, colour) in ["red", "green", "blue"].into_iter().enumerate() {
                     for (part, values) in [
-                        ("inset", primaries.insets),
-                        ("rotation", primaries.rotations),
-                        ("outset", primaries.outsets),
-                        ("unrotation", primaries.unrotations),
+                        ("fade", primaries.insets),
+                        ("hue_shift", primaries.rotations),
+                        ("restore", primaries.outsets),
+                        ("hue_back", primaries.unrotations),
                     ] {
                         number(control_of(colour, part), values[at])?;
                     }
@@ -874,7 +889,7 @@ impl ProcessingTool for Agx {
     /// Each number off its default sets its parameter, the value shown over its factor;
     /// the pivot sets `curve_pivot_x` while it or the range is off its default, from all
     /// three; each toggle and the base primaries set theirs. None, at the defaults, sets
-    /// anything. Dynamic range scaling, which only the pickers read, sets nothing.
+    /// anything. Fit margin, which only the pickers read, sets nothing.
     fn bind(&self, values: &ToolValues, _image: &ImageContext, _base: &Base) -> Vec<Setting> {
         let mut settings: Vec<Setting> = PARAMETERS
             .iter()
@@ -890,31 +905,33 @@ impl ProcessingTool for Agx {
             let defaults = DEFINITION.defaults();
             let of = |id| values.number(id).unwrap_or_else(|| defaults.number(id));
             let at = pivot_x(of(PIVOT), of(BLACK), of(WHITE));
-            settings.push(Setting::new(AGX, PIVOT, Value::Float(at)));
+            settings.push(Setting::new(AGX, PIVOT_PARAM, Value::Float(at)));
         }
         if let Some(base) = values.choice(BASE_PRIMARIES) {
             settings.push(Setting::new(AGX, BASE_PRIMARIES, Value::Choice(base)));
         }
-        for flag in FLAGS {
-            if let Some(on) = values.flag(flag) {
-                settings.push(Setting::new(AGX, flag, Value::Bool(on)));
+        for (control, param) in FLAGS {
+            if let Some(on) = values.flag(control) {
+                settings.push(Setting::new(AGX, param, Value::Bool(on)));
             }
         }
         settings
     }
 
     /// darktable's `color_picker_apply` (`agx.c:2657-2690`), on the area at the
-    /// operation's input, working RGB, with `s` Dynamic range scaling over 100:
+    /// operation's input, working RGB, with `s` Fit margin over 100:
     ///
-    /// - **`black`** `log2(max(ε, m) / 0.18) · (1 + s)` of `m` the minimum's smallest
-    ///   channel, held to −20 to −0.1 EV (`_apply_auto_black_exposure`); **`white`** the
-    ///   same of the maximum's largest, held to 0.1 to 20 EV (`_apply_auto_white_exposure`);
-    ///   **`range`** both (`_apply_auto_tune_exposure`). The pivot keeps its exposure,
-    ///   clamped into the new range, as `_update_pivot_x` keeps it; it is stored in EV, so
-    ///   it is written only where the clamp moves it.
-    /// - **`pivot`** at `log2(max(ε, Y) / 0.18)` of the mean's luminance through the working
-    ///   profile, held within the range (`_apply_auto_pivot_x`); **`pivot_output`** the
-    ///   same, and Pivot target output the curve of the values before the pick gives at the
+    /// - **`black_point`** `log2(max(ε, m) / 0.18) · (1 + s)` of `m` the minimum's
+    ///   smallest channel, held to −20 to −0.1 EV (`_apply_auto_black_exposure`);
+    ///   **`white_point`** the same of the maximum's largest, held to 0.1 to 20 EV
+    ///   (`_apply_auto_white_exposure`); **`fit_to_photo`** both
+    ///   (`_apply_auto_tune_exposure`). The pivot keeps its exposure, clamped into the new
+    ///   range, as `_update_pivot_x` keeps it; it is stored in EV, so it is written only
+    ///   where the clamp moves it.
+    /// - **`subject_exposure`** at `log2(max(ε, Y) / 0.18)` of the mean's luminance
+    ///   through the working profile, held within the range (`_apply_auto_pivot_x`);
+    ///   **`subject_brightness`** the
+    ///   same, and Subject brightness the curve of the values before the pick gives at the
     ///   new pivot's place, raised to the curve's gamma (`_apply_auto_pivot_xy`): Curve y
     ///   gamma, or while Keep the pivot on the diagonal is on the gamma the curve computes,
     ///   which darktable's `gui_changed` keeps in `p->curve_gamma`. The curve's linear
@@ -944,29 +961,29 @@ impl ProcessingTool for Agx {
         let scaling = 1.0 + values.number(SCALING) / 100.0;
         let mut writes = Controls::new();
         match picker {
-            "black" | "white" | "range" => {
+            BLACK | WHITE | FIT_TO_PHOTO => {
                 let [r, g, b, _] = reading.input.min;
                 let picked_black = (relative_ev(r.min(g).min(b)) * scaling).clamp(-20.0, -0.1);
                 let [r, g, b, _] = reading.input.max;
                 let picked_white = (relative_ev(r.max(g).max(b)) * scaling).clamp(0.1, 20.0);
                 let (mut black, mut white) = (black, white);
-                if picker != "white" {
+                if picker != WHITE {
                     black = picked_black;
                     writes.set(BLACK, ControlValue::Number(black));
                 }
-                if picker != "black" {
+                if picker != BLACK {
                     white = picked_white;
                     writes.set(WHITE, ControlValue::Number(white));
                 }
                 keep_pivot(&mut writes, pivot, black, white);
             }
-            "pivot" | "pivot_output" => {
+            PIVOT | OUTPUT => {
                 let [r, g, b, _] = reading.input.mean;
                 let luminance = WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1];
                 let y = luminance[0] * r + luminance[1] * g + luminance[2] * b;
                 let picked = relative_ev(y).clamp(black, white);
                 writes.set(PIVOT, ControlValue::Number(picked));
-                if picker == "pivot_output" {
+                if picker == OUTPUT {
                     // darktable raises to `p->curve_gamma`, which its `gui_changed` keeps at
                     // the gamma the curve computes while Keep the pivot on the diagonal is
                     // on; Curve y gamma here keeps its value, so the curve's own is taken.
@@ -1023,15 +1040,15 @@ fn curve_settings(values: &Controls) -> CurveSettings {
         range_white_relative_ev: white,
         curve_pivot_x: pivot_x(values.number(PIVOT), black, white),
         curve_pivot_y_linear_output: param(OUTPUT),
-        curve_contrast_around_pivot: param("curve_contrast_around_pivot"),
-        curve_linear_ratio_below_pivot: param("curve_linear_ratio_below_pivot"),
-        curve_linear_ratio_above_pivot: param("curve_linear_ratio_above_pivot"),
-        curve_toe_power: param("curve_toe_power"),
-        curve_shoulder_power: param("curve_shoulder_power"),
-        curve_gamma: param("curve_gamma"),
-        auto_gamma: values.flag("auto_gamma"),
-        curve_target_display_black_ratio: param("curve_target_display_black_ratio"),
-        curve_target_display_white_ratio: param("curve_target_display_white_ratio"),
+        curve_contrast_around_pivot: param(CONTRAST),
+        curve_linear_ratio_below_pivot: param(SHADOWS_START),
+        curve_linear_ratio_above_pivot: param(HIGHLIGHTS_START),
+        curve_toe_power: param(SHADOW_ROLL_OFF),
+        curve_shoulder_power: param(HIGHLIGHT_ROLL_OFF),
+        curve_gamma: param(CURVE_GAMMA),
+        auto_gamma: values.flag(KEEP_S_SHAPE),
+        curve_target_display_black_ratio: param(OUTPUT_BLACK),
+        curve_target_display_white_ratio: param(OUTPUT_WHITE),
     }
 }
 

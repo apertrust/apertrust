@@ -90,10 +90,10 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 2. AgX's buttons:
    - a press runs `ProcessingTool::action`;
    - end items with their availability;
-   - Reset primaries with its menu, and Set from above at the end of Reverse all's row;
-   - Read exposure through Exposure's published `effective_exposure`;
-   - the toe and shoulder warnings;
-   - Auto tune levels and Read exposure back on one line, as darktable has them.
+   - Reset primaries with its menu, and Copy from before (darktable's set from above) at the end of Reverse all's row;
+   - Match Exposure (darktable's read exposure) through Exposure's published `effective_exposure`, an item of the tool's ⋯ with no button (decision 141);
+   - the roll-offs' warnings (darktable's toe and shoulder);
+   - Fit to photo (darktable's auto tune levels) on a line with its picker.
 3. `Row::Fields`, with Export's pixels line moved to it.
 4. The rest with each tool's port: `Compute`, `Mode` and the Geometry group, `View`, the tab strip's end items and the colour kind of setting.
 

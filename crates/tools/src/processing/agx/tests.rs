@@ -54,16 +54,83 @@ fn the_definition_holds_and_its_binding_sweeps_inside_the_schema() {
     }
 }
 
+/// The controls of `rows`, in the order the page shows them.
+fn shown_in(rows: &[Row]) -> Vec<&'static str> {
+    rows.iter()
+        .flat_map(|row| {
+            let own = row.controls().iter().copied();
+            own.chain(shown_in(row.rows())).collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The page is the board's (decision 141): Tones, then Colours, each row where the page
+/// puts it, and the controls in the page's order.
 #[test]
-fn its_page_is_darktable_s_in_gui_init_s_order() {
+fn its_page_is_tones_and_colours_in_the_pages_order() {
+    let tabs: Vec<Option<&str>> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
+    assert_eq!(tabs, [Some("tones"), Some("colours")]);
+    let [tones, colours] = [0, 1].map(|at| shown_in(DEFINITION.tool.tabs[at].rows));
+    assert_eq!(
+        tones,
+        [
+            "white_point",
+            "black_point",
+            "contrast",
+            "highlight_roll_off",
+            "shadow_roll_off",
+            "gain",
+            "shadow_lift",
+            "brightness",
+            "subject_exposure",
+            "subject_brightness",
+            "highlights_start",
+            "shadows_start",
+            "output_white",
+            "output_black",
+            "keep_s_shape",
+            "curve_gamma",
+            "fit_margin",
+        ]
+    );
+    assert_eq!(
+        colours,
+        [
+            "saturation",
+            "keep_hues",
+            "colour_adjustments",
+            "red_fade",
+            "red_hue_shift",
+            "green_fade",
+            "green_hue_shift",
+            "blue_fade",
+            "blue_hue_shift",
+            "reverse_all",
+            "restore_all",
+            "hue_back_all",
+            "red_restore",
+            "red_hue_back",
+            "green_restore",
+            "green_hue_back",
+            "blue_restore",
+            "blue_hue_back",
+            "base_primaries",
+        ]
+    );
+    // Every control is on the page once, and the controls are listed in its order.
     let shown: Vec<&str> = DEFINITION
         .rows()
         .flat_map(|row| row.controls().iter().copied())
         .collect();
     let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
     assert_eq!(controls, shown);
-    let tabs: Vec<Option<&str>> = DEFINITION.tool.tabs.iter().map(|tab| tab.id).collect();
-    assert_eq!(tabs, [Some("settings"), Some("primaries")]);
+}
+
+/// Look and Curve close Tones, Per colour closes Colours, each closed at first, and
+/// Before the curve and After the curve are plain groups inside Per colour, in that
+/// order, Base primaries last.
+#[test]
+fn its_groups_are_look_curve_and_per_colour() {
     let groups: Vec<(&str, GroupKind)> = DEFINITION
         .rows()
         .filter_map(|row| match row {
@@ -75,15 +142,88 @@ fn its_page_is_darktable_s_in_gui_init_s_order() {
     assert_eq!(
         groups,
         [
-            ("input_exposure_range", plain),
-            ("basic_curve_parameters", plain),
-            ("show_curve", collapsible),
-            ("advanced_curve_parameters", collapsible),
             ("look", collapsible),
-            ("before_tone_mapping", plain),
-            ("after_tone_mapping", plain),
+            ("curve", collapsible),
+            ("per_colour", collapsible),
+            ("before_curve", plain),
+            ("after_curve", plain),
         ]
     );
+    // Tones' rows before its groups are open: the line, both points, the three curve rows.
+    let open: Vec<&str> = DEFINITION.tool.tabs[0]
+        .rows
+        .iter()
+        .take_while(|row| !matches!(row, Row::Group(_)))
+        .flat_map(|row| row.controls().iter().copied())
+        .collect();
+    assert_eq!(
+        open,
+        [
+            "white_point",
+            "black_point",
+            "contrast",
+            "highlight_roll_off",
+            "shadow_roll_off"
+        ]
+    );
+    let per_colour = DEFINITION.tool.tabs[1].rows.last().unwrap();
+    let Row::Group(group) = per_colour else {
+        panic!("{per_colour:?}");
+    };
+    assert_eq!(group.id, "per_colour");
+    // Colour adjustments, the rows it shows, then Base primaries last.
+    assert!(matches!(
+        group.rows,
+        [
+            Row::InvertedToggle {
+                control: "colour_adjustments",
+                ..
+            },
+            Row::When {
+                control: "colour_adjustments",
+                ..
+            },
+            Row::Choice {
+                control: BASE_PRIMARIES,
+                ..
+            },
+        ]
+    ));
+}
+
+/// Colour adjustments stores darktable's disable adjustments as it is, on by default
+/// where the parameter is off, and its toggle is drawn inverted.
+#[test]
+fn colour_adjustments_stores_darktable_s_disable_adjustments_and_binds_it_as_it_is() {
+    assert_eq!(
+        FLAGS[1],
+        ("colour_adjustments", "disable_primaries_adjustments")
+    );
+    // On, the default, is the parameter off.
+    assert!(!DEFINITION.defaults().flag(ADJUSTMENTS));
+    let off = bind(&[(ADJUSTMENTS, ControlValue::Bool(true))]);
+    assert_eq!(
+        value(&off, "disable_primaries_adjustments"),
+        Some(Value::Bool(true))
+    );
+    let rows: Vec<&Row> = DEFINITION
+        .rows()
+        .filter(|row| row.controls() == [ADJUSTMENTS])
+        .collect();
+    assert!(matches!(rows[..], [Row::InvertedToggle { .. }]), "{rows:?}");
+}
+
+/// Match Exposure is an item of the tool's ⋯, after Reset, with no button on the page:
+/// a hidden action on Fit to photo's line, reading Exposure's effective exposure.
+#[test]
+fn match_exposure_is_in_the_options_with_no_button() {
+    let [item] = DEFINITION.tool.menus else {
+        panic!("{:?}", DEFINITION.tool.menus);
+    };
+    assert_eq!(item.place, Place::Options);
+    assert_eq!(item.section, Section::EDIT);
+    assert!(item.order > 100, "{}", item.order);
+    assert_eq!(item.entry, MenuEntry::Action("match_exposure"));
     let actions: Vec<(&str, bool)> = DEFINITION
         .action_ends()
         .map(|end| (end.id, end.unported))
@@ -91,29 +231,35 @@ fn its_page_is_darktable_s_in_gui_init_s_order() {
     assert_eq!(
         actions,
         [
-            ("read_exposure", false),
+            ("match_exposure", false),
             ("reset_primaries", false),
-            ("set_from_above", false)
+            ("copy_from_before", false)
         ]
     );
     assert_eq!(
         DEFINITION.own_actions(),
         [
-            ("read_exposure", false),
+            ("match_exposure", false),
             ("primaries_blender_like", false),
             ("primaries_smooth", false),
             ("primaries_unmodified", false),
-            ("set_from_above", false)
+            ("copy_from_before", false)
         ]
     );
+    let hidden: Vec<&ActionEnd> = DEFINITION
+        .action_ends()
+        .filter(|end| end.face == Face::Hidden)
+        .collect();
+    assert_eq!(hidden.len(), 1);
+    assert_eq!(hidden[0].reads, [EXPOSURE_READ]);
     assert!(!DEFINITION.layers && !DEFINITION.auto);
 }
 
-/// The tool owns every parameter of `agx`, each with its control of the same name,
-/// and each number control's range and default are its parameter's, shown as its
+/// The tool owns every parameter of `agx`, each with its control, and each number
+/// control's range and default are its parameter's, shown as its
 /// slider shows them, within an f32 step: 29.462451 % over 100 is not always
 /// darktable's 0.29462451 to the bit, and the binding never writes a default. The
-/// pivot's range is the widest any range gives it, and dynamic range scaling has no
+/// pivot's range is the widest any range gives it, and Fit margin has no
 /// parameter.
 #[test]
 fn it_owns_every_parameter_of_the_operation_each_with_its_control() {
@@ -123,8 +269,13 @@ fn it_owns_every_parameter_of_the_operation_each_with_its_control() {
     owned.sort_unstable();
     params.sort_unstable();
     assert_eq!(owned, params);
-    for param in &params {
-        assert!(DEFINITION.control(param).is_some(), "{param}");
+    // Each parameter has its control: a number's in PARAMETERS, a toggle's in FLAGS.
+    let mut controls: Vec<&str> = PARAMETERS.iter().map(|p| p.control).collect();
+    controls.extend(FLAGS.map(|(control, _)| control));
+    controls.extend([BASE_PRIMARIES, PIVOT]);
+    assert_eq!(controls.len(), params.len());
+    for control in &controls {
+        assert!(DEFINITION.control(control).is_some(), "{control}");
     }
     assert!(schema.param(SCALING).is_none());
     for p in &PARAMETERS {
@@ -157,14 +308,14 @@ fn it_owns_every_parameter_of_the_operation_each_with_its_control() {
     };
     assert_eq!(choices, PRIMARIES);
     assert_eq!(DEFINITION.defaults().choice(BASE_PRIMARIES), default);
-    for flag in FLAGS {
-        let Kind::Bool { default } = schema.param(flag).unwrap().kind else {
-            panic!("{flag} is a boolean");
+    for (control, param) in FLAGS {
+        let Kind::Bool { default } = schema.param(param).unwrap().kind else {
+            panic!("{param} is a boolean");
         };
-        assert_eq!(DEFINITION.defaults().flag(flag), default, "{flag}");
+        assert_eq!(DEFINITION.defaults().flag(control), default, "{control}");
     }
     // The pivot's default, 0 EV over the default range, is the schema's 10 / 16.5.
-    let Kind::Float { default, .. } = schema.param(PIVOT).unwrap().kind else {
+    let Kind::Float { default, .. } = schema.param(PIVOT_PARAM).unwrap().kind else {
         panic!("the pivot is a float");
     };
     assert_eq!(pivot_x(0.0, -10.0, 6.5), default);
@@ -184,11 +335,11 @@ fn at_its_defaults_it_sets_nothing() {
 fn a_percentage_sets_its_parameter_over_100_and_degrees_in_radians() {
     let number = ControlValue::Number;
     let settings = bind(&[
-        ("look_saturation", number(140.0)),
-        ("curve_contrast_around_pivot", number(2.5)),
-        ("red_rotation", number(-15.0)),
+        ("saturation", number(140.0)),
+        ("contrast", number(2.5)),
+        ("red_hue_shift", number(-15.0)),
         (BASE_PRIMARIES, ControlValue::Choice(5)),
-        ("completely_reverse_primaries", ControlValue::Bool(true)),
+        ("reverse_all", ControlValue::Bool(true)),
     ]);
     assert_eq!(
         value(&settings, "look_saturation"),
@@ -216,7 +367,7 @@ fn a_percentage_sets_its_parameter_over_100_and_degrees_in_radians() {
 #[test]
 fn the_pivot_keeps_its_exposure_as_the_range_moves() {
     let number = ControlValue::Number;
-    let pivot = |set: &[(&str, ControlValue)]| match value(&bind(set), PIVOT) {
+    let pivot = |set: &[(&str, ControlValue)]| match value(&bind(set), PIVOT_PARAM) {
         Some(Value::Float(at)) => at,
         other => panic!("{other:?}"),
     };
@@ -237,7 +388,7 @@ fn the_pivot_keeps_its_exposure_as_the_range_moves() {
     let at = pivot_x(pivot_ev(0.6529, -9.12, 4.85), -9.12, 4.85);
     assert!((at - 0.6529).abs() <= f32::EPSILON);
     // The range's other controls leave it alone.
-    assert_eq!(value(&bind(&[("look_slope", number(1.2))]), PIVOT), None);
+    assert_eq!(value(&bind(&[("gain", number(1.2))]), PIVOT_PARAM), None);
 }
 
 #[test]
@@ -255,10 +406,10 @@ fn the_export_profile_is_refused() {
     }
 }
 
-/// Dynamic range scaling is ported over darktable's whole range and binds nothing: no
+/// Fit margin is ported over darktable's whole range and binds nothing: no
 /// render reads it.
 #[test]
-fn dynamic_range_scaling_is_ported_and_binds_nothing() {
+fn fit_margin_is_ported_and_binds_nothing() {
     let scaling = DEFINITION.control(SCALING).unwrap();
     assert!(!scaling.unported);
     for shown in [-50.0, 20.0, 200.0] {
@@ -289,34 +440,34 @@ const DARKTABLE: [DarktableSlider; 32] = [
     DarktableSlider::new(BLACK, (-20.0, -0.1), 2).soft(-20.0, -1.0),
     percent(SCALING, (-0.5, 2.0)).soft(-0.5, 0.5),
     DarktableSlider::new(PIVOT, UNIT, 2).shown_as(16.5, -10.0),
-    percent("curve_pivot_y_linear_output", UNIT),
-    DarktableSlider::new("curve_contrast_around_pivot", (0.1, 10.0), 2).soft(0.1, 5.0),
-    DarktableSlider::new("curve_shoulder_power", (0.0, 10.0), 2).soft(1.0, 5.0),
-    DarktableSlider::new("curve_toe_power", (0.0, 10.0), 2).soft(1.0, 5.0),
-    percent("curve_linear_ratio_above_pivot", UNIT),
-    percent("curve_target_display_white_ratio", (0.2, 1.0)).soft(0.5, 1.0),
-    percent("curve_linear_ratio_below_pivot", UNIT),
-    percent("curve_target_display_black_ratio", (0.0, 0.15)).soft(0.0, 0.025),
+    percent("subject_brightness", UNIT),
+    DarktableSlider::new("contrast", (0.1, 10.0), 2).soft(0.1, 5.0),
+    DarktableSlider::new("highlight_roll_off", (0.0, 10.0), 2).soft(1.0, 5.0),
+    DarktableSlider::new("shadow_roll_off", (0.0, 10.0), 2).soft(1.0, 5.0),
+    percent("highlights_start", UNIT),
+    percent("output_white", (0.2, 1.0)).soft(0.5, 1.0),
+    percent("shadows_start", UNIT),
+    percent("output_black", (0.0, 0.15)).soft(0.0, 0.025),
     DarktableSlider::new("curve_gamma", (0.01, 100.0), 2).soft(1.0, 5.0),
-    DarktableSlider::new("look_slope", (0.0, 10.0), 2).soft(0.0, 2.0),
-    DarktableSlider::new("look_lift", (-1.0, 1.0), 2).soft(-0.5, 0.5),
-    DarktableSlider::new("look_brightness", (0.0, 100.0), 2).soft(0.0, 2.0),
-    percent("look_saturation", (0.0, 10.0)).soft(0.0, 2.0),
-    percent("look_original_hue_mix_ratio", UNIT),
-    percent("red_inset", PURITY),
-    degrees("red_rotation"),
-    percent("green_inset", PURITY),
-    degrees("green_rotation"),
-    percent("blue_inset", PURITY),
-    degrees("blue_rotation"),
-    percent("master_outset_ratio", (0.0, 2.0)),
-    percent("master_unrotation_ratio", (0.0, 2.0)),
-    percent("red_outset", PURITY),
-    degrees("red_unrotation"),
-    percent("green_outset", PURITY),
-    degrees("green_unrotation"),
-    percent("blue_outset", PURITY),
-    degrees("blue_unrotation"),
+    DarktableSlider::new("gain", (0.0, 10.0), 2).soft(0.0, 2.0),
+    DarktableSlider::new("shadow_lift", (-1.0, 1.0), 2).soft(-0.5, 0.5),
+    DarktableSlider::new("brightness", (0.0, 100.0), 2).soft(0.0, 2.0),
+    percent("saturation", (0.0, 10.0)).soft(0.0, 2.0),
+    percent("keep_hues", UNIT),
+    percent("red_fade", PURITY),
+    degrees("red_hue_shift"),
+    percent("green_fade", PURITY),
+    degrees("green_hue_shift"),
+    percent("blue_fade", PURITY),
+    degrees("blue_hue_shift"),
+    percent("restore_all", (0.0, 2.0)),
+    percent("hue_back_all", (0.0, 2.0)),
+    percent("red_restore", PURITY),
+    degrees("red_hue_back"),
+    percent("green_restore", PURITY),
+    degrees("green_hue_back"),
+    percent("blue_restore", PURITY),
+    degrees("blue_hue_back"),
 ];
 
 /// darktable's pivot slider for the input range from `black` to `white`: 0 to 1 shown
@@ -341,10 +492,9 @@ fn its_sliders_are_darktable_s() {
 
 /// darktable's pickers (`agx.c:1823`, `:1832`, `:2043`, `:2052`, `:2072`), each a
 /// denoised area: white and black relative exposure and Auto tune levels' both, the
-/// pivot kept within the new range (`:1103-1160`, `:1021-1040`), and the pivot, with
-/// its target output too (`:1171-1220`). Auto tune levels' is on a line of pickers of
-/// its own under its label, as darktable's line has it (`:2068-2076`), and Read
-/// exposure, on that line in darktable, is still an action of its own.
+/// subject kept within the new range (`:1103-1160`, `:1021-1040`), and the subject, with
+/// its brightness too (`:1171-1220`). Fit to photo's, darktable's auto tune levels, is on
+/// a line of pickers of its own under its label (`:2068-2076`).
 #[test]
 fn its_pickers_are_darktable_s() {
     const fn area(
@@ -363,15 +513,15 @@ fn its_pickers_are_darktable_s() {
         }
     }
     let darktable = [
-        area("white", WHITE, &[WHITE, PIVOT]),
-        area("black", BLACK, &[BLACK, PIVOT]),
-        area("range", "", &[WHITE, BLACK, PIVOT]),
-        area("pivot", PIVOT, &[PIVOT]),
-        area("pivot_output", OUTPUT, &[PIVOT, OUTPUT]),
+        area(WHITE, WHITE, &[WHITE, PIVOT]),
+        area(BLACK, BLACK, &[BLACK, PIVOT]),
+        area(FIT_TO_PHOTO, "", &[WHITE, BLACK, PIVOT]),
+        area(PIVOT, PIVOT, &[PIVOT]),
+        area(OUTPUT, OUTPUT, &[PIVOT, OUTPUT]),
     ];
     assert_eq!(crate::testing::pickers_on_sliders(&DEFINITION), darktable);
-    // Auto tune levels' line: its label, its picker, then Read exposure's camera, as
-    // darktable's line has them.
+    // Fit to photo's line: its label, its picker, then Match Exposure, which has no
+    // button: it is run from the tool's ⋯.
     let line = DEFINITION
         .rows()
         .find(|row| matches!(row, Row::Line { .. }))
@@ -380,13 +530,13 @@ fn its_pickers_are_darktable_s() {
         matches!(
             line,
             Row::Line {
-                start: LineStart::Label("auto_tune_levels"),
+                start: LineStart::Label("fit_to_photo"),
                 readouts: [],
                 end: [
-                    End::Picker("range"),
+                    End::Picker("fit_to_photo"),
                     End::Action(ActionEnd {
-                        id: "read_exposure",
-                        face: Face::Icon(ButtonIcon::Camera),
+                        id: "match_exposure",
+                        face: Face::Hidden,
                         menu: [],
                         reads: [EXPOSURE_READ],
                         unported: false,
@@ -398,26 +548,26 @@ fn its_pickers_are_darktable_s() {
     );
 }
 
-/// Set from above writes darktable's `_set_post_curve_primaries_from_pre_callback`: both
+/// Copy from before writes darktable's `_set_post_curve_primaries_from_pre_callback`: both
 /// masters 100 %, the boosts the attenuations and the reverse rotations the rotations,
 /// each bound to darktable's parameter, the copy of the one before it, to the bit.
 #[test]
-fn set_from_above_copies_the_primaries_before_tone_mapping_after_it() {
+fn copy_from_before_copies_the_primaries_before_the_curve_after_it() {
     let image = crate::testing::image();
     let mut values = DEFINITION.defaults();
     let before = [
-        ("red_inset", 12.0),
-        ("green_inset", 33.0),
-        ("blue_inset", 7.5),
-        ("red_rotation", -4.3),
-        ("green_rotation", 2.0),
-        ("blue_rotation", 29.9),
+        ("red_fade", 12.0),
+        ("green_fade", 33.0),
+        ("blue_fade", 7.5),
+        ("red_hue_shift", -4.3),
+        ("green_hue_shift", 2.0),
+        ("blue_hue_shift", 29.9),
     ];
     for (id, value) in before {
         values.set(id, ControlValue::Number(value));
     }
     let writes = Agx
-        .action("set_from_above", &values, &PublishedValues::new(), &image)
+        .action("copy_from_before", &values, &PublishedValues::new(), &image)
         .unwrap();
     let written: Vec<(&str, f32)> = writes
         .iter()
@@ -429,14 +579,14 @@ fn set_from_above_copies_the_primaries_before_tone_mapping_after_it() {
     assert_eq!(
         written,
         [
-            ("blue_outset", 7.5),
-            ("blue_unrotation", 29.9),
-            ("green_outset", 33.0),
-            ("green_unrotation", 2.0),
-            ("master_outset_ratio", 100.0),
-            ("master_unrotation_ratio", 100.0),
-            ("red_outset", 12.0),
-            ("red_unrotation", -4.3),
+            ("blue_hue_back", 29.9),
+            ("blue_restore", 7.5),
+            ("green_hue_back", 2.0),
+            ("green_restore", 33.0),
+            ("hue_back_all", 100.0),
+            ("red_hue_back", -4.3),
+            ("red_restore", 12.0),
+            ("restore_all", 100.0),
         ]
     );
     // Each copy binds to its original's parameter to the bit, as darktable copies it.
@@ -448,6 +598,7 @@ fn set_from_above_copies_the_primaries_before_tone_mapping_after_it() {
     let settings = bind(&set);
     for colour in ["red", "green", "blue"] {
         for (after, before) in [("outset", "inset"), ("unrotation", "rotation")] {
+            // The parameters keep darktable's names.
             let after = value(&settings, &format!("{colour}_{after}"));
             assert_eq!(after, value(&settings, &format!("{colour}_{before}")));
         }
@@ -518,26 +669,23 @@ fn reset_primaries_menu_writes_darktable_s_primaries() {
         ),
     ];
     let mut values = DEFINITION.defaults();
-    values.set("disable_primaries_adjustments", ControlValue::Bool(true));
-    values.set("completely_reverse_primaries", ControlValue::Bool(true));
-    values.set("look_saturation", ControlValue::Number(150.0));
+    values.set("colour_adjustments", ControlValue::Bool(true));
+    values.set("reverse_all", ControlValue::Bool(true));
+    values.set("saturation", ControlValue::Number(150.0));
     for (id, base, insets, rotations, outset, unrotation, outsets, unrotations) in cases {
         let writes = Agx
             .action(id, &values, &PublishedValues::new(), &image)
             .unwrap();
         assert_eq!(writes.choice(BASE_PRIMARIES), base, "{id}");
-        assert!(!writes.flag("disable_primaries_adjustments"), "{id}");
-        assert!(!writes.flag("completely_reverse_primaries"), "{id}");
-        assert_eq!(writes.get("look_saturation"), None, "{id}");
-        let mut expected = vec![
-            ("master_outset_ratio", outset),
-            ("master_unrotation_ratio", unrotation),
-        ];
+        assert!(!writes.flag("colour_adjustments"), "{id}");
+        assert!(!writes.flag("reverse_all"), "{id}");
+        assert_eq!(writes.get("saturation"), None, "{id}");
+        let mut expected = vec![("restore_all", outset), ("hue_back_all", unrotation)];
         for (at, colour) in ["red", "green", "blue"].into_iter().enumerate() {
-            expected.push((control_of(colour, "inset"), insets[at]));
-            expected.push((control_of(colour, "rotation"), rotations[at]));
-            expected.push((control_of(colour, "outset"), outsets[at]));
-            expected.push((control_of(colour, "unrotation"), unrotations[at]));
+            expected.push((control_of(colour, "fade"), insets[at]));
+            expected.push((control_of(colour, "hue_shift"), rotations[at]));
+            expected.push((control_of(colour, "restore"), outsets[at]));
+            expected.push((control_of(colour, "hue_back"), unrotations[at]));
         }
         // 3 choices and toggles and 14 numbers.
         assert_eq!(writes.iter().count(), 3 + expected.len(), "{id}");
@@ -576,11 +724,11 @@ fn reset_primaries_menu_writes_darktable_s_primaries() {
 /// Read exposure is darktable's `_adjust_relative_exposure_from_exposure_params`,
 /// restated in f64: black `(−8 + 0.5 e) · (1 + s)` and white `(4 + 0.8 e) · (1 + s)`,
 /// each held to its range, at effective exposures of −2, 0, +0.7 and +3 EV, and at
-/// the ends, and Dynamic range scaling at −50 %, +10 % and +200 %; the pivot kept at its
+/// the ends, and Fit margin at −50 %, +10 % and +200 %; the pivot kept at its
 /// exposure, clamped into the new range as `_update_pivot_x` keeps it; nothing written
 /// with no effective exposure read.
 #[test]
-fn read_exposure_sets_the_range_from_the_effective_exposure() {
+fn match_exposure_sets_the_range_from_the_effective_exposure() {
     let image = crate::testing::image();
     for e in [-2.0f32, 0.0, 0.7, 3.0, -5.0, 16.0, 30.0] {
         for s in [-50.0f32, 10.0, 200.0] {
@@ -590,7 +738,9 @@ fn read_exposure_sets_the_range_from_the_effective_exposure() {
                 values.set(PIVOT, ControlValue::Number(pivot));
                 let mut read = PublishedValues::new();
                 read.set(EXPOSURE_READ, e);
-                let writes = Agx.action("read_exposure", &values, &read, &image).unwrap();
+                let writes = Agx
+                    .action("match_exposure", &values, &read, &image)
+                    .unwrap();
                 let scale = 1.0 + f64::from(s / 100.0);
                 let e = f64::from(e);
                 let black = ((-8.0 + 0.5 * e) * scale).clamp(-20.0, f64::from(-0.1f32));
@@ -621,7 +771,9 @@ fn read_exposure_sets_the_range_from_the_effective_exposure() {
         values.set(SCALING, ControlValue::Number(s));
         let mut read = PublishedValues::new();
         read.set(EXPOSURE_READ, e);
-        let writes = Agx.action("read_exposure", &values, &read, &image).unwrap();
+        let writes = Agx
+            .action("match_exposure", &values, &read, &image)
+            .unwrap();
         (writes.number(BLACK), writes.number(WHITE))
     };
     assert_eq!(ends(-5.0, 10.0).1, 0.1);
@@ -630,7 +782,7 @@ fn read_exposure_sets_the_range_from_the_effective_exposure() {
     assert_eq!(ends(30.0, 200.0).1, 20.0);
     // No effective exposure read: nothing written.
     let values = DEFINITION.defaults();
-    let none = Agx.action("read_exposure", &values, &PublishedValues::new(), &image);
+    let none = Agx.action("match_exposure", &values, &PublishedValues::new(), &image);
     assert!(none.unwrap().is_empty());
 }
 
@@ -641,15 +793,14 @@ fn read_exposure_sets_the_range_from_the_effective_exposure() {
 #[test]
 fn the_curve_s_warnings_follow_its_fallback() {
     let image = crate::testing::image();
-    const CONTRAST: &str = "curve_contrast_around_pivot";
     let warned = |set: &[(&'static str, f32)]| {
         let mut values = DEFINITION.defaults();
         for &(id, value) in set {
             values.set(id, ControlValue::Number(value));
         }
         let curve = Curve::new(&curve_settings(&values));
-        let toe = Agx.warning("toe", &values, &image);
-        let shoulder = Agx.warning("shoulder", &values, &image);
+        let toe = Agx.warning(SHADOW_ROLL_OFF, &values, &image);
+        let shoulder = Agx.warning(HIGHLIGHT_ROLL_OFF, &values, &image);
         assert_eq!(
             (toe, shoulder),
             (curve.toe.fallback, curve.shoulder.fallback)
@@ -664,19 +815,22 @@ fn the_curve_s_warnings_follow_its_fallback() {
     assert_eq!(warned(&[(BLACK, -2.0)]), (true, false));
     assert_eq!(warned(&[(WHITE, 2.0)]), (false, true));
     assert!(!Agx.warning("other", &DEFINITION.defaults(), &image));
-    assert_eq!(DEFINITION.warnings(), ["shoulder", "toe"]);
+    assert_eq!(
+        DEFINITION.warnings(),
+        ["highlight_roll_off", "shadow_roll_off"]
+    );
 }
 
 /// Set from above can run only while the primaries after tone mapping act, darktable's
 /// `post_curve_primaries_available`: not while Reverse all or Disable adjustments is on.
 #[test]
-fn set_from_above_is_unavailable_while_reverse_all_or_disable_adjustments_is_on() {
+fn copy_from_before_is_unavailable_while_reverse_all_is_on_or_colour_adjustments_is_off() {
     let image = crate::testing::image();
     for (reverse, disable) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut values = DEFINITION.defaults();
-        values.set("completely_reverse_primaries", ControlValue::Bool(reverse));
-        values.set("disable_primaries_adjustments", ControlValue::Bool(disable));
-        let available = Agx.available("set_from_above", &values, &image);
+        values.set("reverse_all", ControlValue::Bool(reverse));
+        values.set("colour_adjustments", ControlValue::Bool(disable));
+        let available = Agx.available("copy_from_before", &values, &image);
         assert_eq!(available, !reverse && !disable, "{reverse} {disable}");
         // Every control can change something.
         assert!(
@@ -774,7 +928,7 @@ fn sorted(mut ids: Vec<&str>) -> Vec<&str> {
 /// darktable's `_epsilon`, widened.
 const WIDE_EPSILON: f64 = 1e-6;
 
-/// darktable's black or white of `v` at Dynamic range scaling `scaling` in percent,
+/// darktable's black or white of `v` at Fit margin `scaling` in percent,
 /// restated in f64: `clamp(log2(max(ε, v) / 0.18) · (1 + s), low, high)`
 /// (`agx.c:1103-1133`).
 fn darktable_exposure(v: f32, scaling: f32, (low, high): (f64, f64)) -> f64 {
@@ -800,7 +954,7 @@ fn number(picked: &Picked, control: &str) -> f64 {
 /// Black and white relative exposure from readings whose minimum and maximum differ by
 /// channel, the minimum's smallest and the maximum's largest, scaled by Dynamic range
 /// scaling at −50 %, 0, +10 % and +200 %, within 1e-5 EV of darktable's arithmetic
-/// in f64; Auto tune levels' `range` writing both. The pivot, at 0 EV, stays inside
+/// in f64; Fit to photo's `fit_to_photo` writing both. The pivot, at 0 EV, stays inside
 /// each range, so none writes it.
 #[test]
 fn black_and_white_are_darktable_s_from_the_extremes_scaled() {
@@ -811,9 +965,9 @@ fn black_and_white_are_darktable_s_from_the_extremes_scaled() {
         let black = darktable_exposure(0.0042, scaling, DARKTABLE_BLACK);
         let white = darktable_exposure(3.7, scaling, DARKTABLE_WHITE);
         for (picker, want) in [
-            ("black", vec![(BLACK, black)]),
-            ("white", vec![(WHITE, white)]),
-            ("range", vec![(BLACK, black), (WHITE, white)]),
+            (BLACK, vec![(BLACK, black)]),
+            (WHITE, vec![(WHITE, white)]),
+            (FIT_TO_PHOTO, vec![(BLACK, black), (WHITE, white)]),
         ] {
             let picked = pick(picker, &area, &values).unwrap();
             let ids = want.iter().map(|(id, _)| *id).collect();
@@ -839,21 +993,21 @@ fn black_and_white_are_darktable_s_from_the_extremes_scaled() {
 fn a_pick_floors_at_epsilon_and_reaches_darktable_s_bounds() {
     let at = |scaling: f32| values_with(&[(SCALING, ControlValue::Number(scaling))]);
     let exposure = |picker: &str, v: f32, scaling: f32| {
-        let control = if picker == "black" { BLACK } else { WHITE };
+        let control = if picker == BLACK { BLACK } else { WHITE };
         number(&pick(picker, &flat([v; 3]), &at(scaling)).unwrap(), control)
     };
-    let floored = exposure("black", 0.0, 0.0);
+    let floored = exposure(BLACK, 0.0, 0.0);
     let expected = (WIDE_EPSILON / 0.18).log2();
     assert!((floored - expected).abs() <= 1e-5, "{floored}");
     assert!(floored > -20.0, "{floored} is not held at the bound");
-    assert_eq!(exposure("black", -0.3, 0.0), floored);
+    assert_eq!(exposure(BLACK, -0.3, 0.0), floored);
     for (picker, v, scaling, bound) in [
-        ("black", 0.0, 200.0, -20.0),
-        ("black", 0.18, 10.0, -0.1),
-        ("black", 1.0, 10.0, -0.1),
-        ("white", 1e6, 10.0, 20.0),
-        ("white", 0.18, 10.0, 0.1),
-        ("white", 0.0, 10.0, 0.1),
+        (BLACK, 0.0, 200.0, -20.0),
+        (BLACK, 0.18, 10.0, -0.1),
+        (BLACK, 1.0, 10.0, -0.1),
+        (WHITE, 1e6, 10.0, 20.0),
+        (WHITE, 0.18, 10.0, 0.1),
+        (WHITE, 0.0, 10.0, 0.1),
     ] {
         let got = exposure(picker, v, scaling);
         assert_eq!(
@@ -862,7 +1016,7 @@ fn a_pick_floors_at_epsilon_and_reaches_darktable_s_bounds() {
             "{picker} of {v} at {scaling} %"
         );
         let darktable = match picker {
-            "black" => darktable_exposure(v, scaling, DARKTABLE_BLACK),
+            BLACK => darktable_exposure(v, scaling, DARKTABLE_BLACK),
             _ => darktable_exposure(v, scaling, DARKTABLE_WHITE),
         };
         assert!(
@@ -880,24 +1034,24 @@ fn the_pivot_is_written_only_where_the_new_range_clamps_it() {
     let pivot_at = |ev: f32| values_with(&[(PIVOT, ControlValue::Number(ev))]);
     // A white of log2(1.5 / 0.18) · 1.1, about 3.4 EV.
     let bright = flat([1.5; 3]);
-    let picked = pick("white", &bright, &pivot_at(2.0)).unwrap();
+    let picked = pick(WHITE, &bright, &pivot_at(2.0)).unwrap();
     assert_eq!(written(&picked), [WHITE]);
-    let picked = pick("white", &bright, &pivot_at(5.0)).unwrap();
+    let picked = pick(WHITE, &bright, &pivot_at(5.0)).unwrap();
     assert_eq!(written(&picked), sorted(vec![WHITE, PIVOT]));
     assert_eq!(picked.writes.number(PIVOT), picked.writes.number(WHITE));
     // A black of log2(0.01 / 0.18) · 1.1, about −4.6 EV.
     let dark = flat([0.01; 3]);
-    let picked = pick("black", &dark, &pivot_at(-4.0)).unwrap();
+    let picked = pick(BLACK, &dark, &pivot_at(-4.0)).unwrap();
     assert_eq!(written(&picked), [BLACK]);
-    let picked = pick("black", &dark, &pivot_at(-8.0)).unwrap();
+    let picked = pick(BLACK, &dark, &pivot_at(-8.0)).unwrap();
     assert_eq!(written(&picked), sorted(vec![BLACK, PIVOT]));
     assert_eq!(picked.writes.number(PIVOT), picked.writes.number(BLACK));
     // Both at once: the pivot held at the end it fell past.
     let area = reading([0.2; 3], [0.01; 3], [1.5; 3]);
-    let picked = pick("range", &area, &pivot_at(5.0)).unwrap();
+    let picked = pick(FIT_TO_PHOTO, &area, &pivot_at(5.0)).unwrap();
     assert_eq!(written(&picked), sorted(vec![WHITE, BLACK, PIVOT]));
     assert_eq!(picked.writes.number(PIVOT), picked.writes.number(WHITE));
-    let picked = pick("range", &area, &pivot_at(1.0)).unwrap();
+    let picked = pick(FIT_TO_PHOTO, &area, &pivot_at(1.0)).unwrap();
     assert_eq!(written(&picked), sorted(vec![WHITE, BLACK]));
 }
 
@@ -918,7 +1072,7 @@ fn the_pivot_picker_sets_the_mean_s_exposure_within_the_range() {
         ([30.0, 20.0, 25.0], Some(4.0)),
         ([0.001, 0.002, 0.001], Some(-6.0)),
     ] {
-        let picked = pick("pivot", &flat(rgb), &values).unwrap();
+        let picked = pick(PIVOT, &flat(rgb), &values).unwrap();
         assert_eq!(written(&picked), [PIVOT]);
         let y = darktable_luminance(rgb);
         let darktable = (y.max(WIDE_EPSILON) / 0.18).log2().clamp(-6.0, 4.0);
@@ -953,7 +1107,7 @@ fn darktable_curve(pivot_x: f32, contrast: f32, auto_gamma: bool) -> CurveSettin
     }
 }
 
-/// Pivot target output: the pivot moved to the area's exposure, and the output the
+/// Subject brightness's picker: the pivot moved to the area's exposure, and the output the
 /// curve made from the values before the pick, so with the old pivot, gives the new
 /// pivot's place, raised to darktable's `p->curve_gamma` (`_apply_auto_pivot_xy`,
 /// `agx.c:1171-1200`), within 1e-5 EV and 1e-5 in the parameter of darktable's
@@ -969,10 +1123,10 @@ fn the_pivot_output_picker_keeps_the_curve_s_linear_output_and_never_writes_the_
             // The pivot at +1 EV, contrast 2.5: the curve before the pick.
             let values = values_with(&[
                 (PIVOT, ControlValue::Number(1.0)),
-                ("curve_contrast_around_pivot", ControlValue::Number(2.5)),
-                ("auto_gamma", ControlValue::Bool(auto_gamma)),
+                ("contrast", ControlValue::Number(2.5)),
+                ("keep_s_shape", ControlValue::Bool(auto_gamma)),
             ]);
-            let picked = pick("pivot_output", &flat(rgb), &values).unwrap();
+            let picked = pick(OUTPUT, &flat(rgb), &values).unwrap();
             assert_eq!(written(&picked), sorted(vec![PIVOT, OUTPUT]));
             let y = darktable_luminance(rgb);
             let ev = (y.max(WIDE_EPSILON) / 0.18).log2().clamp(-10.0, 6.5);

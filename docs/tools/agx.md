@@ -8,9 +8,9 @@ It is darktable's AgX in the first pass (decision 2), the tone mapper of the Def
 
 It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every photo runs, and owns all 35 of its parameters, each with its control. Its defaults are the operation's, darktable's scene-referred defaults ([README.md](README.md), rule 4), so an untouched tool sets nothing.
 
-**Status:** built with darktable's page, in `crates/tools/src/processing/agx.rs`; its page of Apertrust's own is planned, in five steps, the first, decision 141 and this page, done ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/agx.rs`; its page of Apertrust's own is built in its first two of five steps, decision 141 and the page's tabs, rows, groups, names and words, the rest planned ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
 
-- **Until step 2** it has darktable's page, as built ([In the panel](#in-the-panel)): the Settings and Primaries tabs, the controls in `gui_init`'s order under darktable's labels in British spelling, and darktable's three collapsible sections as collapsible groups, each row shown where darktable's `gui_changed` shows it (decision 29). Its ids are then the operation's parameter names, the Parameter column of [Controls](#controls).
+- **As built** ([In the panel](#in-the-panel)) it has the page below: the Tones and Colours tabs and the groups Look, Curve and Per colour, each row shown where darktable's `gui_changed` shows it (decision 29), the ids the English labels' (decision 136), [Controls](#controls) giving each beside the parameter it stores. The read-only strip, Colour style and the painted tracks follow.
 - Its rows are tests in `crates/tools/tests/agx.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/`: its page in `processing/tests.rs`, its pickers in `picker_rows/tests.rs` and its actions in `line_rows/tests.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - One tone mapper per edit, with sigmoid and filmic rgb as tools, is planned separately; the tool's name is open ([Open questions](#open-questions)).
@@ -18,7 +18,7 @@ It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every
 
 ## The page
 
-AgX's page is the wireframe's board for AgX, two tabs, Tones and Colours, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 141). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, Colour style, the read-only strip and the painted tracks. Where this page and the board differ, the board wins. Planned: steps 2 to 5.
+AgX's page is the wireframe's board for AgX, two tabs, Tones and Colours, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 141). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, Colour style, the read-only strip and the painted tracks. Where this page and the board differ, the board wins. Built, step 2: the tabs, rows, groups, names and words; planned, steps 3 to 5: Colour style, the strip and the tracks.
 
 **The page follows how often each job comes:**
 
@@ -101,7 +101,7 @@ Every one of these jobs is on a tab's first view, with no group to open.
 One pull request each, a commit per piece, each reviewed before the next:
 
 1. **Built:** decision 141 and this page.
-2. The page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed (decision 136); the words in the four languages; the frame and definition tests.
+2. **Built:** the page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed (decision 136); the words in the four languages; the frame and definition tests.
 3. Colour style: the preset row over darktable's primaries presets, with Custom, and its tests against darktable's preset values.
 4. The read-only strip (Gaps, 1), drawn from the tool's curve.
 5. The painted tracks (Gaps, 5), with the painted track Primaries and Colour balance already use (`apertrust_tools::painted`).
@@ -110,7 +110,7 @@ One pull request each, a commit per piece, each reviewed before the next:
 
 Each control is one `agx` parameter, shown as darktable's slider shows it: a percentage the parameter times 100, a hue shift in degrees, the parameter times 180/π, as darktable's `RAD_2_DEG` factor in f32, and Subject exposure in EV against the range ([below](#subject-exposure)). The binding divides back.
 
-Each control has its tab, group, label and id (decisions 136 and 141), darktable's label beside it. The ids are planned with step 2; until then each is its parameter's name.
+Each control has its tab, group, label and id (decisions 136 and 141), darktable's label beside it. The id is the English label's in snake_case; the operation's parameters and `--param agx.PARAM` keep darktable's names.
 
 **Tones:**
 
@@ -168,7 +168,7 @@ Its slider is darktable's for the range (`ProcessingTool::range`, decision 30):
 - It steps by darktable's step for the range's width (`slider_step`): 0.1 EV at the default 16.5 EV, 0.5 EV over the widest 40, 0.01 below 3.16.
 - The definition's range, −20 to +20 EV, is the widest any range gives; its track and step are those at the defaults.
 
-A subject that a move of the range leaves outside is clamped to the range's nearer end and stored, kept, in the same change, as darktable's `_update_pivot_x` stores it. So lowering Black point past the subject and raising it again leaves the subject where the clamp put it, as in darktable. A subject outside the range is refused ([A7](#invariants)). The binding still keeps it inside the range, for any value an edit holds.
+A subject that a move of the range leaves outside is clamped to the range's nearer end and stored, kept, in the same change, as darktable's `_update_pivot_x` stores it. So raising Black point past the subject and lowering it again leaves the subject where the clamp put it, as in darktable. A subject outside the range is refused ([A7](#invariants)). The binding still keeps it inside the range, for any value an edit holds.
 
 ### Fit margin
 
@@ -180,15 +180,15 @@ darktable's dynamic range scaling, the safety margin of its pickers and read exp
 
 ### The pickers
 
-darktable's five, each an area picker, denoised, reading the operation's input, working RGB, linear Rec2020 (`DT_COLOR_PICKER_AREA | DT_COLOR_PICKER_DENOISE`), and `Agx::pick` writing what darktable's `color_picker_apply` writes (`agx.c:2657-2690`), each pick one step. `s` is Fit margin over 100 and ε darktable's `_epsilon`, 10⁻⁶. Their ids are planned with step 2; the built ids are in brackets.
+darktable's five, each an area picker, denoised, reading the operation's input, working RGB, linear Rec2020 (`DT_COLOR_PICKER_AREA | DT_COLOR_PICKER_DENOISE`), and `Agx::pick` writing what darktable's `color_picker_apply` writes (`agx.c:2657-2690`), each pick one step. `s` is Fit margin over 100 and ε darktable's `_epsilon`, 10⁻⁶.
 
 | Picker | Where | Writes |
 | --- | --- | --- |
-| `white_point` (`white`) | The quad on White point, "Picks the white point." | `log2(max(ε, m) / 0.18) · (1 + s)` of `m` the area's largest maximum of red, green and blue, held to 0.1 to 20 EV (`_apply_auto_white_exposure`) |
-| `black_point` (`black`) | The quad on Black point, "Picks the black point." | The same of the area's smallest minimum, held to −20 to −0.1 EV (`_apply_auto_black_exposure`) |
-| `fit_to_photo` (`range`) | Fit to photo, a labelled line with its picker at the end, a line row of pickers (`Row::Line`) | Both (`_apply_auto_tune_exposure`) |
-| `subject_exposure` (`pivot`) | The quad on Subject exposure | The subject at `log2(max(ε, Y) / 0.18)` of the mean's luminance through the working profile, held within Black point and White point (`_apply_auto_pivot_x`) |
-| `subject_brightness` (`pivot_output`) | The quad on Subject brightness | The subject as `subject_exposure` sets it, and Subject brightness the curve made from the values before the pick, with the old subject, gives at the new subject's place, raised to the curve's gamma, so the curve's linear output there, before the look, stays what it was; with Keep S-shape on the gamma moves with the subject, so a look off its defaults moves the area (`_apply_auto_pivot_xy`) |
+| `white_point` | The quad on White point, "Picks the white point." | `log2(max(ε, m) / 0.18) · (1 + s)` of `m` the area's largest maximum of red, green and blue, held to 0.1 to 20 EV (`_apply_auto_white_exposure`) |
+| `black_point` | The quad on Black point, "Picks the black point." | The same of the area's smallest minimum, held to −20 to −0.1 EV (`_apply_auto_black_exposure`) |
+| `fit_to_photo` | Fit to photo, a labelled line with its picker at the end, a line row of pickers (`Row::Line`) | Both (`_apply_auto_tune_exposure`) |
+| `subject_exposure` | The quad on Subject exposure | The subject at `log2(max(ε, Y) / 0.18)` of the mean's luminance through the working profile, held within Black point and White point (`_apply_auto_pivot_x`) |
+| `subject_brightness` | The quad on Subject brightness | The subject as `subject_exposure` sets it, and Subject brightness the curve made from the values before the pick, with the old subject, gives at the new subject's place, raised to the curve's gamma, so the curve's linear output there, before the look, stays what it was; with Keep S-shape on the gamma moves with the subject, so a look off its defaults moves the area (`_apply_auto_pivot_xy`) |
 
 - **After `white_point`, `black_point` or `fit_to_photo`** the subject keeps its exposure, held within the new range, as `_update_pivot_x` keeps it. The tool stores Subject exposure in EV, so the pick writes it only where the range's move clamps it.
 - **The curve** for Subject brightness is `apertrust-color`'s `agx_curve`, the one the operation renders, made from the tool's values as the binding maps them: the subject's place in the range, the percentages over 100, the gamma computed where Keep S-shape is on. The power is the curve's gamma too: Curve gamma, or while Keep S-shape is on the gamma the curve computes, which darktable's `gui_changed` keeps in `p->curve_gamma` (`agx.c:1798-1804`) and this tool, never writing Curve gamma, takes from the curve.
@@ -197,11 +197,11 @@ darktable's five, each an area picker, denoised, reading the operation's input, 
 
 ### The actions
 
-darktable's three buttons, each an `Action` end item that writes controls, one change and one history step, and is never stored (decision 107). Built under darktable's labels and places; step 2 moves and renames them:
+darktable's three buttons, each an `Action` end item that writes controls, one change and one history step, and is never stored (decision 107). Built, with Match Exposure and Copy from before renamed and Match Exposure moved to ⋯ (decision 141):
 
-- **Match Exposure** (`match_exposure`, built as `read_exposure`), darktable's read exposure, an item of the tool's ⋯ from step 2, where it is built as darktable's camera button at the end of Auto tune levels' line, after its picker: `_adjust_relative_exposure_from_exposure_params` (`agx.c:1042-1052`). It reads Exposure's published `effective_exposure` `e`, the exposure shown less what the operation takes off it, the stored one in Automatic mode too, and nothing else of the edit, and with `s` Fit margin sets Black point `(−8 + 0.5 e) · (1 + s)` held to −20 to −0.1 EV, in f32, and White point `(4 + 0.8 e) · (1 + s)` held to 0.1 to 20 EV, in f64 as darktable's `0.8` is a double. The subject keeps its exposure, clamped into the new range, as a pick keeps it; Curve gamma is never written (decision 63). With no effective exposure read it writes nothing.
+- **Match Exposure** (`match_exposure`), darktable's read exposure, an item of the tool's ⋯ (`ToolDefinition::menus`), its action declared with `Face::Hidden` at the end of Fit to photo's line, so it has no button but keeps its reads and its availability: `_adjust_relative_exposure_from_exposure_params` (`agx.c:1042-1052`). It reads Exposure's published `effective_exposure` `e`, the exposure shown less what the operation takes off it, the stored one in Automatic mode too, and nothing else of the edit, and with `s` Fit margin sets Black point `(−8 + 0.5 e) · (1 + s)` held to −20 to −0.1 EV, in f32, and White point `(4 + 0.8 e) · (1 + s)` held to 0.1 to 20 EV, in f64 as darktable's `0.8` is a double. The subject keeps its exposure, clamped into the new range, as a pick keeps it; Curve gamma is never written (decision 63). With no effective exposure read it writes nothing.
 - **Reset primaries,** built, darktable's labelled line with its menu button (`agx.c:2280-2288`): a menu of Blender-like, Smooth and Unmodified (`:2100-2121`), each its own action, `primaries_blender_like`, `primaries_smooth` and `primaries_unmodified`, writing darktable's `_set_blenderlike_primaries`, `_set_smooth_primaries` and `_set_unmodified_primaries` (`:317-397`): Colour adjustments on, Reverse all off, the base primaries, Rec2020 or for Smooth the working profile, and every per-colour control, in the controls' units. Each binds to darktable's parameter to the bit where a value of its control reaches it, else one f32 step from it, A4's bound. Colour style's options replace it with step 3 ([Colour style](#colour-style)).
-- **Copy from before** (`copy_from_before`, built as `set_from_above`), darktable's set from above, a text button at the end of Reverse all's row (`agx.c:2339-2356`): `_set_post_curve_primaries_from_pre_callback` (`:2123-2140`), Restore all and Hue back all to 100 %, each restore its fade and each hue back its hue shift, as shown, each its parameter's copy to the bit. Unavailable while Reverse all is on or Colour adjustments is off, darktable's `post_curve_primaries_available` (`:1744-1746`): drawn disabled at once as Reverse all turns on, and its registry action rests.
+- **Copy from before** (`copy_from_before`), darktable's set from above, a text button at the end of Reverse all's row (`agx.c:2339-2356`): `_set_post_curve_primaries_from_pre_callback` (`:2123-2140`), Restore all and Hue back all to 100 %, each restore its fade and each hue back its hue shift, as shown, each its parameter's copy to the bit. Unavailable while Reverse all is on or Colour adjustments is off, darktable's `post_curve_primaries_available` (`:1744-1746`): drawn disabled at once as Reverse all turns on, and its registry action rests.
 
 ### Colour style
 
@@ -227,14 +227,9 @@ Shadow roll-off and Highlight roll-off show darktable's warning sign before thei
 
 - **The base primaries' Export profile** is listed, drawn disabled and refused, as the operation returns `NotPorted` for it until AgX reads the image context's output profile (decision 26).
 
-The promises, the tooltips, are darktable's in British English as built, "Relative exposure above mid-grey (white point)", "Contrast in highlights. Higher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white", and the like; with step 2 each gives the effect first, then darktable's word. Where a short label is ambiguous, its full name says which group it is in. A script sends `SetControl { tool: "agx", control: "subject_exposure", value: 1.0, done: true }` from step 2, `control: "curve_pivot_x"` until then: the subject at +1 EV over mid-grey.
+The promises, the tooltips, start from darktable's and give the effect first, then darktable's word: "How far above mid-grey the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure)", "How the highlights ease into white. Higher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white (darktable: shoulder power)", and the like. Where a short label is ambiguous, its full name says which group it is in. A script sends `SetControl { tool: "agx", control: "subject_exposure", value: 1.0, done: true }`: the subject at +1 EV over mid-grey.
 
-The Ukrainian and Polish words are darktable's translations as built, drafts awaiting native review like every locale's; step 2 gives the page's names in both. Two Polish ones built need it most:
-
-- "Ustal z góry" for Set from above, darktable's, which reads as "decide in advance".
-- "Potęga zaokrąglenia" for Shoulder power, which beside the toe's "Potęga dolnego zaokrąglenia" lacks its "górnego".
-
-The Polish file departs from darktable's po twice, as its header says: a typo fixed in Blue purity boost, and "(hue)" dropped from Preserve hue.
+The Ukrainian and Polish words are the page's own, drafts awaiting native review like every locale's.
 
 **Operation parameters in an edit.** The tool owns every `agx` parameter, so `apertrust-cli --param` refuses them. An edit that holds one as an operation parameter loses it with a warning when read ("the tool agx owns it now; left out") and stays editable.
 
@@ -242,7 +237,7 @@ The Polish file departs from darktable's po twice, as its header says: a typo fi
 
 ### Sliders against darktable
 
-Audited against darktable's `src/iop/agx.c`, its params and `gui_init`, and against its panel as darktable draws it (the Settings tab's top: white relative exposure 6.50 EV, black −10.00 EV, dynamic range scaling +10.00 %, pivot relative exposure +0.00 EV, pivot target output 18.00 %, contrast 3.00, shoulder power 3.30, toe power 1.50; [README.md](README.md), Sliders against darktable). The rows are darktable's sliders under the page's labels, darktable's in brackets.
+Audited against darktable's `src/iop/agx.c`, its params and `gui_init`, and against its panel as darktable draws it (darktable's Settings tab's top: white relative exposure 6.50 EV, black −10.00 EV, dynamic range scaling +10.00 %, pivot relative exposure +0.00 EV, pivot target output 18.00 %, contrast 3.00, shoulder power 3.30, toe power 1.50; [README.md](README.md), Sliders against darktable). The rows are darktable's sliders under the page's labels, darktable's in brackets.
 
 `its_sliders_are_darktable_s`, in `crates/tools/src/processing/agx/tests.rs`, holds the definition to this table at the defaults, and `the_pivot_s_slider_is_darktable_s_at_every_input_range` Subject exposure's to darktable's at four other input ranges, from −20 to +20 EV down to −1 to +2 EV.
 
@@ -339,24 +334,22 @@ The sliders: none differs from darktable's, Subject exposure's at the defaults a
 
 ## In the panel
 
-As built, darktable's page until step 2, under darktable's labels:
+As built, the page of [The page](#the-page):
 
-- **Two tabs,** Settings and Primaries. On Settings, the Input exposure range label, its three sliders, and Auto tune levels' line, its picker and then Read exposure's camera at its end, in that Tab order (`tab_meets_auto_tune_levels_then_read_exposure`); the Basic curve parameters label and its five sliders, Toe and Shoulder power with their warnings (`toe_power_s_warning_follows_a_pending_change`, `agx-settings-line-dark`, `-light`); then the three collapsible groups, closed at first: Show curve, drawn disabled, its tooltip saying it is to come, as a tab with no rows; Advanced curve parameters, the gamma hidden while Keep the pivot on the diagonal is on; Look.
-- **Dynamic range scaling** is live, at +10.00 % by default.
-- **The pickers:** a quad on White and Black relative exposure, Pivot relative exposure and Pivot target output, and Auto tune levels' button, each named "…: pick from the photo", its tooltip darktable's words; a press sends `On` with the keys held (`agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys`). The Settings tab is photographed with Auto tune levels' picker on, Read exposure's camera after it (`agx-settings-pickers-dark`, `-light`).
-- **On Primaries,** the base primaries list, Export profile drawn disabled, and Disable adjustments; while adjustments are on, Reset primaries' line with its menu button (`reset_primaries_opens_its_menu_and_smooth_sends_its_writes`), the Before tone mapping label and its six sliders, the After tone mapping label, Reverse all with Set from above after its switch, and while Reverse all is off the eight sliders after it (`agx_draws_darktable_s_page_its_actions_disabled`, `agx-primaries-dark`, `-light`, `agx-primaries-menu-dark`).
-- **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then the layout's items; from step 2, Match Exposure too.
-
-Step 2 replaces these tests and snapshots with the page's, every row in one place.
+- **Two tabs,** Tones and Colours (`agx_draws_tones_and_colours_its_actions_disabled`, `agx_has_two_tabs_and_its_groups_closed_at_first`). On Tones, Fit to photo's line with its picker, the rows in the page's order and, in that Tab order, no button after the picker (`tab_meets_fit_to_photo_s_picker_then_white_point`); the roll-offs with their warnings (`shadow_roll_off_s_warning_follows_a_pending_change`, `agx-tones-line-dark`, `-light`); then Look and Curve, closed at first, Curve gamma hidden while Keep S-shape is on.
+- **Fit margin** is live, at +10.00 % by default.
+- **The pickers:** a quad on White point, Black point, Subject exposure and Subject brightness, and Fit to photo's button, each named "…: pick from the photo", its tooltip what it sets from the selected area, Fit to photo's with darktable's word; a press sends `On` with the keys held (`agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys`). Tones is photographed with Fit to photo's picker on (`agx-tones-pickers-dark`, `-light`).
+- **On Colours,** Saturation and Keep hues, then Per colour, closed at first: Colour adjustments, drawn on while darktable's disable adjustments is off, its press storing the other value (`agx_draws_tones_and_colours_its_actions_disabled`, `colour_adjustments_is_drawn_on_where_darktable_s_disable_adjustments_is_off`); while it is on, Reset primaries' line with its menu button (`reset_primaries_opens_its_menu_and_smooth_sends_its_writes`), Before the curve's six sliders, After the curve with Reverse all and Copy from before after its switch, and while Reverse all is off the eight sliders after it; Base primaries last, Export profile drawn disabled (`agx-colours-dark`, `-light`, `agx-colours-menu-dark`).
+- **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then Match Exposure (`match_exposure_is_in_the_options_and_not_on_the_page`).
 
 ## Gaps
 
 What darktable's page has or does that the panel does not yet:
 
-1. **The curve's graph.** darktable draws the tone mapping curve, read-only, with its pivot, toe and shoulder, in its show curve section. Built, Show curve is a collapsible group drawn disabled and closed, its tooltip saying it is to come. Planned, step 4: the read-only strip at the top of Tones, the photo's light against White point and Black point, the subject and the curve's shape, a custom widget of the design system's registry drawing `ProcessingTool::curve` for no control, with the operation's curve restated, as the Tone curve's `LumaCurve` is, held to the kernel by a row; Show curve goes with step 2.
+1. **The curve's graph.** darktable draws the tone mapping curve, read-only, with its pivot, toe and shoulder, in its show curve section. The page has no Show curve group. Planned, step 4: the read-only strip at the top of Tones, the photo's light against White point and Black point, the subject and the curve's shape, a custom widget of the design system's registry drawing `ProcessingTool::curve` for no control, with the operation's curve restated, as the Tone curve's `LumaCurve` is, held to the kernel by a row.
 2. **Fit margin's write into the range.** Moving darktable's dynamic range scaling rescales black and white relative exposure by `(1 + new) / (1 + previous)`, keeping the pivot's exposure: a write between two quantities that depends on the value it replaces, so the order controls were set in would matter, which rule 13 and decision 30 leave out. Here it is the pickers' and Match Exposure's margin only, darktable's computation of the range, with no write into the range when it moves, so the order controls were set in never matters (principle 5): a deliberate difference ([below](#deliberate-differences)).
 3. **Keep S-shape's write.** While it is on, darktable's `gui_changed` and `color_picker_apply` write curve y gamma, hidden, to the gamma it computes, so turning it off leaves that gamma; here Curve gamma keeps the value it had, after a move and after a pick, a deliberate difference ([below](#deliberate-differences)).
-4. **The actions,** built: read exposure on auto tune levels' line, Reset primaries' menu and set from above at Reverse all's end, as darktable has them ([The actions](#the-actions)). With step 2 Match Exposure moves to ⋯, and with step 3 Colour style replaces Reset primaries.
+4. **The actions,** built: Match Exposure in ⋯, Reset primaries' menu and Copy from before at Reverse all's end ([The actions](#the-actions)). With step 3 Colour style replaces Reset primaries.
 5. **The per-colour painted tracks,** darktable's gradients of each colour's hue and purity, planned, step 5, with the painted track Primaries (`docs/tools/primaries.md`) and Colour balance (`docs/tools/colour-balance.md`) already use.
 6. **The curve's warnings,** built: a `Warning` end item on the two roll-offs, with no preference to hide them ([The curve's warnings](#the-curves-warnings)).
 7. **darktable's presets** wait for the presets menu's built-in presets, its phase 2 (decision 106); Colour style takes their primaries with step 3.
@@ -372,19 +365,19 @@ darktable's optional curve tab and its preference to show Look always open are p
 - **Fit margin writes nothing into the range** ([Gaps](#gaps), 2): it is the pickers' and Match Exposure's margin only, where darktable's dynamic range scaling rescales black and white relative exposure as it moves.
 - **The curve's warnings always shown** ([The curve's warnings](#the-curves-warnings); decision 107): no preference hides them, where darktable's `plugins/darkroom/agx/enable_curve_warnings` can. Their tooltips keep darktable's words, but for its last line, which sends people to show curve's graph, not built yet ([Gaps](#gaps), 1), and the toe's cause, black relative exposure where darktable's says white.
 - **Reset primaries' three items are actions of their own** (decision 107), as built: `tool-agx-primaries_blender_like`, `-primaries_smooth` and `-primaries_unmodified`, each reachable by a shortcut, where darktable defines only the button, `reset primaries`, whose menu a shortcut opens. With step 3 they become Colour style's options, each a dropdown item of its row's action (decision 98).
-- **Match Exposure in ⋯** (decision 141): darktable's read exposure is a camera button on auto tune levels' line.
+- **Match Exposure in ⋯** (decision 141): darktable's read exposure is a camera button on auto tune levels' line; here an item of ⋯ with no button.
 
 ## Design choices
 
-- **Control ids:** the page's labels in snake_case (decisions 136 and 141), [Controls](#controls) giving each, renamed with step 2; until then, the operation's parameter names, as darktable's history names them, `curve_pivot_x` for Subject exposure among them. `--param agx.PARAM` keeps darktable's parameter names.
-- **Colour adjustments:** the control `colour_adjustments` stores darktable's `disable_primaries_adjustments` as it is, and its toggle is drawn on while that is off, so the edit and darktable's history agree and the row says what it does.
+- **Control ids:** the page's labels in snake_case (decisions 136 and 141), [Controls](#controls) giving each. `--param agx.PARAM` and the operation keep darktable's parameter names, `curve_pivot_x` for Subject exposure among them.
+- **Colour adjustments:** the control `colour_adjustments` stores darktable's `disable_primaries_adjustments` as it is, and its toggle (`Row::InvertedToggle`) is drawn on while that is off, so the edit and darktable's history agree and the row says what it does.
 - **Subject exposure's range:** darktable's, the input range, its track the same and its step darktable's for the width, through `ProcessingTool::range`. A subject a range's move leaves outside is clamped and stored (decision 30).
 - **Fit margin:** a control binding no parameter, which only the pickers and Match Exposure read. darktable stores it in the edit, so it is no setting, and the operation has no parameter for it; darktable's write into the range is refused by rule 13 ([Gaps](#gaps), 2).
 - **The pickers:** darktable's five, each writing what its `color_picker_apply` writes; Subject exposure stored in EV, so a pick of the range writes it only where the new range clamps it; Subject brightness from `apertrust-color`'s curve, the operation's own, so a grey picked keeps its brightness in the frame with the look at its defaults ([A9](#invariants)).
-- **Fit to photo:** one line row (`Row::Line`), its label, then the `fit_to_photo` picker. Built as Auto tune levels, with Read exposure after the picker, an icon `Action` reading `Published { tool: "exposure", id: "effective_exposure" }`, as darktable's line; from step 2 that action is Match Exposure, an item of the tool's ⋯ (`ToolDefinition::menus`).
-- **The actions:** `Action` end items where darktable's lines have them, as built: Read exposure's camera (`camera`, derived from Lucide's `camera`), Reset primaries a line of its label and a menu button (`ActionEnd::menu`, `primaries-menu`, derived from Lucide's `list-restart`), and Set from above a text button at the end of Reverse all's toggle row. Each runs `Agx::action` on the values shown; Copy from before's availability is `Agx::available`.
-- **The warnings:** `End::Warning` at the two roll-offs' ends, `highlight_roll_off` and `shadow_roll_off` from step 2, built as `shoulder` and `toe`, `Agx::warning` the curve's own `fallback`, so the sign shows exactly when the operation renders the fallback.
-- **The strip:** built, Show curve is a collapsible group with no rows, which `ProcessingDefinition::check` takes, drawn disabled and closed with a titled tab's "to come" tooltip (`CollapsibleGroup::disabled`); the read-only strip replaces it with step 4.
+- **Fit to photo:** one line row (`Row::Line`), its label, then the `fit_to_photo` picker. Match Exposure's action, reading `Published { tool: "exposure", id: "effective_exposure" }`, sits at its end with `Face::Hidden`, no button, run from the tool's ⋯ (`ToolDefinition::menus`).
+- **The actions:** `Action` end items where darktable's lines have them, Match Exposure hidden (`Face::Hidden`), Reset primaries a line of its label and a menu button (`ActionEnd::menu`, `primaries-menu`, derived from Lucide's `list-restart`), and Copy from before a text button at the end of Reverse all's toggle row. Each runs `Agx::action` on the values shown; Copy from before's availability is `Agx::available`.
+- **The warnings:** `End::Warning` at the two roll-offs' ends, `highlight_roll_off` and `shadow_roll_off`, `Agx::warning` the curve's own `fallback`, so the sign shows exactly when the operation renders the fallback.
+- **The strip:** none yet; the read-only strip of step 4 is the top of Tones.
 - **A4's bound:** bit for bit wherever the binding's `value / factor` reaches darktable's parameter from some value of the control. One f32 step for the three it reaches from none, each proved so and each reached by darktable's slider path, with the frame they render measured. Bindings that round as darktable's slider does are planned before the end of Phase 3 ([Invariants](#invariants)).
 - **Rows:** A0 to A9. No first step, since every photo runs AgX; a row for Subject exposure's coordinates, one for what is not ported, one for its range following the input range, one for Fit margin and one for the pickers.
 - **In `TOOLS`:** after Raw black/white point, Highlight reconstruction and Demosaic, and before Output colour profile. The Default workspace's Adjust tab lists it after Exposure (decision 38, `TAB_TOOLS`).

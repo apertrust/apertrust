@@ -227,6 +227,7 @@ fn edits(row: &Row) -> Option<&'static str> {
         Row::Slider(slider) => Some(slider.control),
         Row::Choice { control, .. }
         | Row::Toggle { control, .. }
+        | Row::InvertedToggle { control, .. }
         | Row::When { control, .. }
         | Row::Line {
             start: LineStart::Control(control),

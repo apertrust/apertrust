@@ -163,7 +163,7 @@ fn every_fact_an_action_reads_is_a_built_tool_s() {
     }
     assert_eq!(
         read,
-        [("agx", "read_exposure", "exposure", "effective_exposure")]
+        [("agx", "match_exposure", "exposure", "effective_exposure")]
     );
 }
 
@@ -240,11 +240,11 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ("colorin", "choice choice choice"),
         (
             "agx",
-            "group slider+picker slider+picker slider pickers group slider+picker \
-             slider+picker slider slider slider group group slider slider slider slider \
-             toggle when slider group slider slider slider slider slider choice toggle \
-             when action group slider slider slider slider slider slider group toggle \
-             when slider slider slider slider slider slider slider slider",
+            "pickers slider+picker slider+picker slider slider slider group slider slider \
+             slider group slider+picker slider+picker slider slider slider slider toggle \
+             when slider slider slider slider group toggle when action group slider slider \
+             slider slider slider slider group toggle when slider slider slider slider slider \
+             slider slider slider choice",
         ),
         ("colorout", "choice"),
         (
@@ -314,7 +314,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         }) => "slider+picker",
         Row::Slider(_) => "slider",
         Row::Choice { .. } => "choice",
-        Row::Toggle { .. } => "toggle",
+        Row::Toggle { .. } | Row::InvertedToggle { .. } => "toggle",
         Row::Group(_) => "group",
         Row::When { .. } => "when",
         Row::WhenSetting { .. } => "when_setting",
@@ -382,7 +382,13 @@ fn the_built_in_tools_declare_darktable_s_pickers_on_their_sliders() {
         [
             (
                 "agx",
-                vec!["white", "black", "range", "pivot", "pivot_output"]
+                vec![
+                    "white_point",
+                    "black_point",
+                    "fit_to_photo",
+                    "subject_exposure",
+                    "subject_brightness"
+                ]
             ),
             ("white_balance", vec!["spot"]),
             ("exposure", vec!["exposure", "reference"]),

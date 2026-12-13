@@ -75,7 +75,7 @@ const EXPOSURE: &str = "exposure";
 const MODES: [&str; 2] = ["manual", "automatic"];
 const AUTOMATIC: u32 = 1;
 
-/// The fact it publishes for AgX's Read exposure (decision 107): its effective exposure
+/// The fact it publishes for AgX's Match Exposure (decision 107): its effective exposure
 /// ([`Exposure::publish`]).
 pub const EFFECTIVE_EXPOSURE: &str = "effective_exposure";
 
@@ -334,7 +334,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     // src/iop/exposure.c's flags: neither `IOP_FLAGS_UNSAFE_COPY` nor `_INCLUDE_IN_STYLES`.
     copy_safe: true,
     in_styles: false,
-    // Its effective exposure, which AgX's Read exposure reads (decision 107).
+    // Its effective exposure, which AgX's Match Exposure reads (decision 107).
     publishes: &[EFFECTIVE_EXPOSURE],
     adjust: &[],
     followed: &[],

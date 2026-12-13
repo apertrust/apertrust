@@ -105,7 +105,7 @@ Every one of these jobs is on a tab's first view, with no group to open. Each ta
 - the pickers take their controls' ids, `white_point`, `black_point`, `subject_exposure` and `subject_brightness`, and Fit to photo's is `fit_to_photo`, its line's label too; the warnings take their rows', `highlight_roll_off` and `shadow_roll_off`;
 - the actions `match_exposure` and `copy_from_before`, from `read_exposure` and `set_from_above`.
 
-The operation and its parameters keep darktable's names (`--param agx.curve_pivot_x`).
+The operation and its parameters keep darktable's names, `curve_pivot_x` for Subject exposure among them.
 
 **The tool's name stays AgX.** The board titles it Tone mapping, one tool over every tone mapper with a Method row; that is decided with the second tone mapper's port and open until then ([tools/agx.md](../tools/agx.md#open-questions)).
 
@@ -123,12 +123,12 @@ The operation and its parameters keep darktable's names (`--param agx.curve_pivo
 ## Consequences
 
 - **The docs:** [tools/agx.md](../tools/agx.md) holds the page as redesigned, its controls under the new names with darktable's word for each, and its steps; [tools/README.md](../tools/README.md) names it among the darktable tools with a page of their own; [gui.md](../gui.md) names its rows in its examples and its read-only strip among the widgets to come; [roadmap.md](../roadmap.md) lists the steps; [ports/agx.md](../ports/agx.md) points to the page. Decisions 29, 131, 134 and 136 point here.
-- **Built:** step 1. The steps, one pull request each, a commit per piece, each reviewed before the next:
+- **Built:** steps 1 and 2. The steps, one pull request each, a commit per piece, each reviewed before the next:
   1. This record and the docs.
   2. The page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed; the words in British English, American English, Ukrainian and Polish, Exposure's Black level correction tooltip naming Black point among them; the frame and definition tests.
   3. Colour style: the preset row over darktable's primaries presets, with Custom, and its tests against darktable's preset values.
   4. The read-only strip, drawn from the tool's curve (`apertrust-color`'s `agx_curve`, the one the operation renders).
   5. The painted tracks, with the painted track Primaries and Colour balance already use (`apertrust_tools::painted`).
-- **Until step 2** the page is darktable's, as built.
+- **Until steps 3 to 5** the page has no Colour style row, no strip on Tones and plain tracks.
 - **Unchanged:** the operation, its parameters and every golden case; edits from darktable render as now. The tool's version stays 1: before the first release the ids are renamed with no migration ([0136](0136-ids-follow-the-interfaces-english-words.md)).
 - **Out of scope:** dragging the strip's white and black marks to set White point and Black point, a widget of its own after this; the Method row and the other tone mappers; darktable's presets menu for the whole tool ([Gaps](../tools/agx.md#gaps), 7); the curve at a high Curve gamma and the input derivatives, issues of their own.

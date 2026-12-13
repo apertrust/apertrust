@@ -17,7 +17,7 @@
 //! AgX's invariants (`docs/tools/agx.md`, Invariants), one test per row, each named
 //! after its row: A0 to A9, the rows a first-pass table has (decision 22) but the first
 //! step, since every photo runs AgX, with the pivot's coordinates, what is not ported,
-//! the pivot's range following the input range (decision 30), Dynamic range scaling,
+//! the pivot's range following the input range (decision 30), Fit margin,
 //! which binds nothing, and the pickers. The synthetic ramp and sweep and the small raw
 //! run on CI's software GPUs, A3, A4's parameters, A6 and A7 on the CPU. The
 //! raw.pixls.us corpus runs locally, with `APERTRUST_RAW_CORPUS` naming it:
@@ -45,7 +45,8 @@ use apertrust_operations::agx::Agx as AgxOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 use apertrust_tools::pick::{PickKeys, Reading, Stats};
 use apertrust_tools::processing::agx::{
-    Agx, BASE_PRIMARIES, BLACK, FLAGS, PARAMETERS, PIVOT, Parameter, SCALING, WHITE, pivot_ev,
+    Agx, BASE_PRIMARIES, BLACK, BLACK_PARAM, FLAGS, PARAMETERS, PIVOT, PIVOT_PARAM, Parameter,
+    SCALING, WHITE, WHITE_PARAM, pivot_ev,
 };
 use apertrust_tools::{Base, ControlError, ControlValue, Mark, ProcessingTool, Row, TOOLS};
 
@@ -77,7 +78,7 @@ impl common::Measure for Frame {
 fn value_of(control: &str, value: f32) -> ControlValue {
     if control == BASE_PRIMARIES {
         ControlValue::Choice(value as u32)
-    } else if FLAGS.contains(&control) {
+    } else if FLAGS.iter().any(|(flag, _)| *flag == control) {
         ControlValue::Bool(value != 0.0)
     } else {
         ControlValue::Number(value)
@@ -197,19 +198,16 @@ fn a0_on_the_corpus() {
 const MOVES: [&[(&str, f32)]; 7] = [
     &[(WHITE, 8.0)],
     &[(PIVOT, 1.0)],
-    &[
-        ("curve_contrast_around_pivot", 2.0),
-        ("curve_toe_power", 2.5),
-    ],
-    &[("look_saturation", 140.0), ("look_lift", 0.05)],
+    &[("contrast", 2.0), ("shadow_roll_off", 2.5)],
+    &[("saturation", 140.0), ("shadow_lift", 0.05)],
     &[(BASE_PRIMARIES, 5.0)],
-    &[("disable_primaries_adjustments", 1.0)],
+    &[("colour_adjustments", 1.0)],
     &[
         (BLACK, -8.0),
-        ("auto_gamma", 1.0),
-        ("red_rotation", 10.0),
-        ("completely_reverse_primaries", 1.0),
-        ("master_unrotation_ratio", 50.0),
+        ("keep_s_shape", 1.0),
+        ("red_hue_shift", 10.0),
+        ("reverse_all", 1.0),
+        ("hue_back_all", 50.0),
     ],
 ];
 
@@ -256,8 +254,8 @@ fn a1_a_control_moved_and_reset_renders_as_no_edit() {
 /// primaries with a primary.
 const PAIRS: [[(&str, f32); 2]; 3] = [
     [(WHITE, 8.0), (PIVOT, 1.0)],
-    [("look_slope", 1.2), (BLACK, -7.0)],
-    [(BASE_PRIMARIES, 4.0), ("green_inset", 40.0)],
+    [("gain", 1.2), (BLACK, -7.0)],
+    [(BASE_PRIMARIES, 4.0), ("green_fade", 40.0)],
 ];
 
 /// One pipeline sets `first`, then both; another sets `second`, then both: the two
@@ -318,10 +316,10 @@ const FIELDS: [&str; 36] = [
     "look_brightness",
     "look_saturation",
     "look_original_hue_mix_ratio",
-    BLACK,
-    WHITE,
-    SCALING,
-    PIVOT,
+    BLACK_PARAM,
+    WHITE_PARAM,
+    "dynamic_range_scaling",
+    PIVOT_PARAM,
     "curve_pivot_y_linear_output",
     "curve_contrast_around_pivot",
     "curve_linear_ratio_below_pivot",
@@ -367,11 +365,11 @@ fn darktable_params(case: &golden::cases::Case) -> Vec<(&'static str, Value)> {
     FIELDS
         .iter()
         .zip(words)
-        .filter(|(name, _)| **name != SCALING)
+        .filter(|(name, _)| **name != "dynamic_range_scaling")
         .map(|(&name, word)| {
             let value = if name == BASE_PRIMARIES {
                 Value::Choice(u32::from_le_bytes(word))
-            } else if FLAGS.contains(&name) {
+            } else if FLAGS.iter().any(|(_, param)| *param == name) {
                 Value::Bool(i32::from_le_bytes(word) != 0)
             } else {
                 Value::Float(f32::from_le_bytes(word))
@@ -395,7 +393,7 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
         edit.set_control(&Agx, p.control, shown, &common::photo())
             .unwrap();
     }
-    let pivot = pivot_ev(float(PIVOT), float(BLACK), float(WHITE));
+    let pivot = pivot_ev(float(PIVOT_PARAM), float(BLACK_PARAM), float(WHITE_PARAM));
     edit.set_control(&Agx, PIVOT, ControlValue::Number(pivot), &common::photo())
         .unwrap();
     let Value::Choice(base) = field(BASE_PRIMARIES) else {
@@ -408,11 +406,11 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
         &common::photo(),
     )
     .unwrap();
-    for flag in FLAGS {
-        let Value::Bool(on) = field(flag) else {
-            panic!("{flag} is a toggle");
+    for (control, param) in FLAGS {
+        let Value::Bool(on) = field(param) else {
+            panic!("{param} is a toggle");
         };
-        edit.set_control(&Agx, flag, ControlValue::Bool(on), &common::photo())
+        edit.set_control(&Agx, control, ControlValue::Bool(on), &common::photo())
             .unwrap();
     }
     edit
@@ -610,9 +608,9 @@ fn a5_the_pivot_keeps_its_exposure_as_the_range_moves() {
         let mut direct = bench.instances(&Edit::default(), Frame);
         let agx = direct.iter_mut().find(|i| id(i) == AGX).unwrap();
         agx.params = ParamValues::new();
-        agx.params.set(PIVOT, Value::Float(expected));
-        agx.params.set(BLACK, Value::Float(black));
-        agx.params.set(WHITE, Value::Float(white));
+        agx.params.set(PIVOT_PARAM, Value::Float(expected));
+        agx.params.set(BLACK_PARAM, Value::Float(black));
+        agx.params.set(WHITE_PARAM, Value::Float(white));
         let theirs = bench.render(&direct);
         assert!(exact(&ours, &theirs), "A5 at {set:?}");
     }
@@ -642,7 +640,7 @@ fn a7_the_pivot_s_range_follows_the_input_range_and_a_move_clamps_it() {
         .all()
         .unwrap();
     let agx = instances.iter().find(|i| id(i) == AGX).unwrap();
-    assert_eq!(agx.params.get(PIVOT), Some(Value::Float(0.0)));
+    assert_eq!(agx.params.get(PIVOT_PARAM), Some(Value::Float(0.0)));
     let refused = change(&mut edit, PIVOT, number(-5.0)).unwrap_err();
     assert_eq!(
         refused,
@@ -687,13 +685,13 @@ fn a6_what_is_not_ported_is_refused() {
     assert_eq!(edit, Edit::default());
 }
 
-// A8: Dynamic range scaling.
+// A8: Fit margin.
 
-/// A8: Dynamic range scaling, which only the pickers read, moved to 20 % and reset changes
+/// A8: Fit margin, which only the pickers read, moved to 20 % and reset changes
 /// no parameter, no cache key and no frame, and is stored in the edit, read back as
 /// written: its move writes nothing into the range, where darktable's rescales it.
 #[test]
-fn a8_dynamic_range_scaling_is_stored_and_changes_nothing_else() {
+fn a8_fit_margin_is_stored_and_changes_nothing_else() {
     use apertrust_engine::sidecar;
     let (picture, image) = ramp();
     let mut bench = Bench::picture(&picture, image, Pipe::Export);
@@ -769,7 +767,7 @@ fn picked(picker: &str, area: &[[f32; 4]], image: &ImageContext) -> Edit {
     edit
 }
 
-/// `log2(v / 0.18) · 1.1`, in f64: an exposure at the default Dynamic range scaling,
+/// `log2(v / 0.18) · 1.1`, in f64: an exposure at the default Fit margin,
 /// +10 %.
 fn scaled(v: f32) -> f64 {
     (f64::from(v) / 0.18).log2() * 1.1
@@ -778,7 +776,7 @@ fn scaled(v: f32) -> f64 {
 /// A9 on the ramp (proposed tolerances, 1e-4 EV and 1e-4 output): a white pick over its
 /// brightest EV writes `log2(max / 0.18) · 1.1` of its largest channel there, as the image
 /// enters AgX; a black pick over its darkest EV the same of its smallest minimum; and a
-/// Pivot target output pick over a flat grey keeps that grey's output in the frame where
+/// Subject brightness pick over a flat grey keeps that grey's output in the frame where
 /// it was before the pick, for the ramp's mid-grey and its 2⁻⁴.
 #[test]
 fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
@@ -795,8 +793,8 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
         .fold(f32::MAX, f32::min);
     let stored =
         |edit: &Edit, control: &str| f64::from(edit.tool(AGX).unwrap().number(control).unwrap());
-    let white = stored(&picked("white", brightest, &image), WHITE);
-    let black = stored(&picked("black", darkest, &image), BLACK);
+    let white = stored(&picked(WHITE, brightest, &image), WHITE);
+    let black = stored(&picked(BLACK, darkest, &image), BLACK);
     let (want_white, want_black) = (scaled(largest), scaled(smallest));
     println!(
         "A9: white {white} for {want_white}, black {black} for {want_black}, from {largest} \
@@ -817,7 +815,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
     let mut off = 0.0_f32;
     // The appended mid-grey, and the ramp's 2⁻⁴.
     for at in [steps, 16 * 12] {
-        let edit = picked("pivot_output", &scene[at..=at], &image);
+        let edit = picked("subject_brightness", &scene[at..=at], &image);
         let values = edit.tool(AGX).unwrap();
         assert!(
             values.number(PIVOT).is_some_and(|ev| ev != 0.0),
@@ -835,7 +833,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
             );
         }
     }
-    println!("A9: Pivot target output's grey within {off:.1e} of its output before");
+    println!("A9: Subject brightness's grey within {off:.1e} of its output before");
 }
 
 // Off (decision 115): the tool on by default turned off.

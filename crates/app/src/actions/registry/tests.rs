@@ -641,11 +641,11 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     assert_eq!(
         ids,
         [
-            "tool-agx-read_exposure",
+            "tool-agx-match_exposure",
             "tool-agx-primaries_blender_like",
             "tool-agx-primaries_smooth",
             "tool-agx-primaries_unmodified",
-            "tool-agx-set_from_above",
+            "tool-agx-copy_from_before",
             "tool-white_balance-fix",
             "tool-ashift-auto",
             "tool-flip-rotate_ccw",
@@ -693,15 +693,15 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     ] {
         assert!(!rotate.enabled(&rest), "{rest:?}");
     }
-    // Read exposure runs, once ported (decision 107).
+    // Match Exposure runs, once ported (decision 107).
     let read = registry()
-        .named("tool-agx-read_exposure")
-        .expect("Read exposure");
+        .named("tool-agx-match_exposure")
+        .expect("Match Exposure");
     assert_eq!(
         read.emits,
         Emit::Intent(Intent::ToolAction {
             tool: "agx",
-            action: "read_exposure"
+            action: "match_exposure"
         })
     );
     assert!(read.enabled(&everything()));

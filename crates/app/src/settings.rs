@@ -79,7 +79,7 @@
 //! exposure = false
 //!
 //! [edit.groups.agx]
-//! advanced_curve_parameters = true
+//! curve = true
 //!
 //! [edit.show_as_sliders]
 //! tone_equalizer = false

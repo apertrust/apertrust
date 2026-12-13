@@ -2521,15 +2521,15 @@ fn input_colour_profile_in_the_dark_theme() {
     results.extend_harness(&mut harness);
 }
 
-/// AgX's page as darktable draws it: on Settings, Read exposure drawn disabled until
-/// what it runs is built, dynamic range scaling live, and the three collapsible groups, Show curve disabled, Advanced curve
-/// parameters showing the gamma only while the pivot is not kept on the diagonal; on
-/// Primaries, while adjustments are on, Reset primaries' menu button, and the primaries
-/// before tone mapping, Reverse all with Set from above at its end, which runs on the
-/// values shown and is disabled at once as Reverse all turns on, and while Reverse all
-/// is off the purity boosts after it.
+/// AgX's page (decision 141): on Tones, Fit to photo's picker and no button for Match
+/// Exposure, White point and Black point live, and Look and Curve closed, Curve showing
+/// Curve gamma only while Keep S-shape is off; on Colours, Colour adjustments drawn on
+/// where darktable's disable adjustments is off, while it is on Reset primaries' menu
+/// button, the colours before the curve, Reverse all with Copy from before at its end,
+/// which runs on the values shown and is disabled at once as Reverse all turns on, and
+/// while Reverse all is off the restores after it.
 #[test]
-fn agx_draws_darktable_s_page_its_actions_disabled() {
+fn agx_draws_tones_and_colours_its_actions_disabled() {
     let mut harness = panel(&Agx, untouched(&Agx));
     harness.set_size(egui::vec2(400.0, 1600.0));
     harness.run();
@@ -2537,55 +2537,49 @@ fn agx_draws_darktable_s_page_its_actions_disabled() {
         .get_all_by_role(Role::Tab)
         .map(|tab| tab.accesskit_node().label().unwrap_or_default())
         .collect();
-    assert_eq!(tabs, ["Settings", "Primaries"]);
+    assert_eq!(tabs, ["Tones", "Colours"]);
     let disabled = |harness: &Harness<'_, Panel>, role, label: &str| {
         harness
             .get_by_role_and_label(role, label)
             .accesskit_node()
             .is_disabled()
     };
-    assert!(!disabled(&harness, Role::Button, "Read exposure"));
-    assert!(!disabled(&harness, Role::Slider, "Dynamic range scaling"));
-    assert!(!disabled(&harness, Role::Slider, "White relative exposure"));
-    assert!(!disabled(&harness, Role::Slider, "Pivot relative exposure"));
-    for group in ["Advanced curve parameters", "Look"] {
+    // Match Exposure has no button: it is run from the tool's ⋯.
+    assert!(harness.query_by_label("Match Exposure").is_none());
+    assert!(!disabled(&harness, Role::Slider, "White point"));
+    assert!(!disabled(&harness, Role::Slider, "Black point"));
+    for group in ["Look", "Curve"] {
         assert!(!disabled(&harness, Role::Button, group), "{group}");
     }
-    // Show curve has nothing behind it yet, so it is disabled, as a tab with no rows.
-    assert!(disabled(&harness, Role::Button, "Show curve"));
-    assert!(harness.query_by_label("Curve y gamma").is_none());
+    assert!(harness.query_by_label("Curve gamma").is_none());
 
-    // Kept open by the shell, Show curve stays closed; the advanced parameters open.
-    for group in ["show_curve", "advanced_curve_parameters"] {
-        harness.state_mut().groups.insert(group, true);
-    }
+    // Opened by the shell, Curve shows its rows.
+    harness.state_mut().groups.insert("curve", true);
     harness.run();
-    let show_curve = harness.get_by_role_and_label(Role::Button, "Show curve");
-    assert_eq!(
-        show_curve.accesskit_node().data().is_expanded(),
-        Some(false)
-    );
-    assert!(harness.query_by_label("Curve y gamma").is_some());
+    assert!(!disabled(&harness, Role::Slider, "Subject exposure"));
+    assert!(!disabled(&harness, Role::Slider, "Fit margin"));
+    assert!(harness.query_by_label("Curve gamma").is_some());
     set(
         &mut harness.state_mut().state,
-        "auto_gamma",
+        "keep_s_shape",
         ControlValue::Bool(true),
         None,
     );
     harness.run();
-    assert!(harness.query_by_label("Curve y gamma").is_none());
+    assert!(harness.query_by_label("Curve gamma").is_none());
 
     harness.state_mut().panels.apply(&Change::Tab {
         tool: "agx",
         tab: 1,
     });
+    harness.state_mut().groups.insert("per_colour", true);
     harness.run();
     assert!(!disabled(&harness, Role::Button, "Reset primaries"));
-    assert!(!disabled(&harness, Role::Button, "Set from above"));
-    assert!(harness.query_by_label("Red attenuation").is_some());
-    assert!(harness.query_by_label("Red purity boost").is_some());
+    assert!(!disabled(&harness, Role::Button, "Copy from before"));
+    assert!(harness.query_by_label("Red fade").is_some());
+    assert!(harness.query_by_label("Red restore").is_some());
     harness
-        .get_by_role_and_label(Role::Button, "Set from above")
+        .get_by_role_and_label(Role::Button, "Copy from before")
         .click();
     harness.run();
     let pressed = harness.state().changes.last();
@@ -2594,38 +2588,56 @@ fn agx_draws_darktable_s_page_its_actions_disabled() {
             pressed,
             Some(Change::Action {
                 tool: "agx",
-                action: "set_from_above",
+                action: "copy_from_before",
                 ..
             })
         ),
         "{pressed:?}"
     );
-    // Reverse all on: Set from above is disabled at once, on the change pending.
+    // Reverse all on: Copy from before is disabled at once, on the change pending.
     harness
         .get_by_role_and_label(Role::Switch, "Reverse all")
         .click();
     harness.run();
-    assert!(harness.query_by_label("Red purity boost").is_none());
-    assert!(disabled(&harness, Role::Button, "Set from above"));
+    assert!(harness.query_by_label("Red restore").is_none());
+    assert!(disabled(&harness, Role::Button, "Copy from before"));
     let state = &harness.state().state;
-    let shown = state.actions.iter().find(|a| a.id == "set_from_above");
+    let shown = state.actions.iter().find(|a| a.id == "copy_from_before");
     assert_eq!(shown.map(|a| a.available), Some(false));
     // So is its registry action, as the mirror shows the change pending.
     let mirrored = crate::actions::tool_action_bits(std::slice::from_ref(state));
     let at = (crate::actions::tool_actions().iter())
-        .position(|a| a.id.0 == "tool-agx-set_from_above")
+        .position(|a| a.id.0 == "tool-agx-copy_from_before")
         .unwrap();
     assert_eq!(mirrored & (1 << at), 0);
-    set(
-        &mut harness.state_mut().state,
-        "disable_primaries_adjustments",
-        ControlValue::Bool(true),
-        None,
+    // Colour adjustments is drawn on, its stored value off; a press stores it on, and the
+    // rows it showed go, Base primaries staying.
+    let switch = harness.get_by_role_and_label(Role::Switch, "Colour adjustments");
+    assert_eq!(
+        switch.accesskit_node().data().toggled(),
+        Some(egui::accesskit::Toggled::True)
     );
+    harness
+        .get_by_role_and_label(Role::Switch, "Colour adjustments")
+        .click();
     harness.run();
-    for gone in ["Red attenuation", "Reset primaries", "Set from above"] {
+    let pressed = harness.state().changes.last();
+    assert!(
+        matches!(
+            pressed,
+            Some(Change::Set {
+                tool: "agx",
+                control: "colour_adjustments",
+                value: ControlValue::Bool(true),
+                ..
+            })
+        ),
+        "{pressed:?}"
+    );
+    for gone in ["Red fade", "Reset primaries", "Copy from before"] {
         assert!(harness.query_by_label(gone).is_none(), "{gone}");
     }
+    assert!(harness.query_by_label("Base primaries").is_some());
     assert!(harness.state().changes.iter().all(|change| matches!(
         change,
         Change::Tab { .. } | Change::Group { .. } | Change::Action { .. } | Change::Set { .. }
@@ -3312,33 +3324,33 @@ fn value_x(harness: &Harness<'_, impl Sized>, value: &str) -> f32 {
         .unwrap_or_else(|| panic!("no {value}"))
 }
 
-/// Toe power's warning shows at once on a change pending that makes the curve fall
-/// back, its message darktable's, heard as the slider's description, and Shoulder
-/// power's value stays where it was drawn without it; the Settings tab with the toe's
-/// warning on, in each theme.
+/// Shadow roll-off's warning shows at once on a change pending that makes the curve fall
+/// back, its message darktable's under the page's names, heard as the slider's
+/// description, and Highlight roll-off's value stays where it was drawn without it; the
+/// Tones tab with the shadows' warning on, in each theme.
 #[test]
-fn toe_power_s_warning_follows_a_pending_change() {
+fn shadow_roll_off_s_warning_follows_a_pending_change() {
     let mut harness = panel(&Agx, untouched(&Agx));
     harness.set_size(egui::vec2(400.0, 700.0));
     harness.run();
-    let slider = harness.get_by_role_and_label(Role::Slider, "Toe power");
+    let slider = harness.get_by_role_and_label(Role::Slider, "Shadow roll-off");
     let promise = slider.accesskit_node().description().unwrap_or_default();
-    assert!(promise.starts_with("Contrast in shadows"), "{promise}");
+    assert!(promise.starts_with("How the shadows ease"), "{promise}");
     let (toe, shoulder) = (value_x(&harness, "1.50"), value_x(&harness, "3.30"));
     let state = &mut harness.state_mut().state;
     Pending::Control {
         tool: "agx",
-        control: "range_black_relative_ev",
+        control: "black_point",
         value: ControlValue::Number(-2.0),
     }
     .show(&Agx, state, &testing::image());
     let warned = |id| state.warnings.iter().any(|w| w.id == id && w.on);
-    assert!(warned("toe") && !warned("shoulder"));
+    assert!(warned("shadow_roll_off") && !warned("highlight_roll_off"));
     harness.run();
-    let slider = harness.get_by_role_and_label(Role::Slider, "Toe power");
+    let slider = harness.get_by_role_and_label(Role::Slider, "Shadow roll-off");
     let message = slider.accesskit_node().description().unwrap_or_default();
     assert!(
-        message.starts_with("Toe power cannot be applied"),
+        message.starts_with("Shadow roll-off cannot be applied"),
         "{message}"
     );
     assert_eq!(value_x(&harness, "1.50"), toe);
@@ -3349,12 +3361,12 @@ fn toe_power_s_warning_follows_a_pending_change() {
         let mut harness = toned(which);
         Pending::Control {
             tool: "agx",
-            control: "range_black_relative_ev",
+            control: "black_point",
             value: ControlValue::Number(-2.0),
         }
         .show(&Agx, &mut harness.state_mut().state, &testing::image());
         harness.run();
-        harness.snapshot(format!("agx-settings-line-{theme}"));
+        harness.snapshot(format!("agx-tones-line-{theme}"));
         results.extend_harness(&mut harness);
     }
 }

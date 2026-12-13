@@ -828,7 +828,7 @@ fn raw_multipliers_ends_with_prepare_for_colour_calibration() {
     let ids: Vec<&str> = (group.expect("Raw multipliers").rows.iter())
         .map(|row| match row {
             Row::Slider(slider) => slider.control,
-            Row::Toggle { control, .. } => *control,
+            Row::Toggle { control, .. } | Row::InvertedToggle { control, .. } => *control,
             _ => "other",
         })
         .collect();

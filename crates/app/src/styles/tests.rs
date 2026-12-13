@@ -82,7 +82,7 @@ fn touched_edit() -> Vec<ToolState> {
         moved("grain", "strength", 40.0),
         moved("exposure", "exposure", 1.2),
         moved("white_balance", "red", 1.5),
-        moved("agx", "curve_pivot_y_linear_output", 0.25),
+        moved("agx", "subject_brightness", 0.25),
         vignette_off(),
     ])
 }
@@ -457,7 +457,7 @@ fn copied_edit() -> Vec<ToolState> {
         moved("white_balance", "red", 1.5),
         marked("rawprepare"),
         moved("exposure", "exposure", 1.2),
-        moved("agx", "curve_pivot_y_linear_output", 0.25),
+        moved("agx", "subject_brightness", 0.25),
         switched_on("grain"),
         vignette_off(),
     ])

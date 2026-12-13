@@ -466,6 +466,8 @@ impl<'a> Page<'a> {
     pub(super) fn end_words(&self, ctx: &egui::Context, end: &[End]) -> Vec<EndWords> {
         let tool = self.tool.definition().tool.id;
         end.iter()
+            // An action with no button is run from the tool's ⋯, never drawn.
+            .filter(|item| !matches!(item.action(), Some(action) if action.face == Face::Hidden))
             .filter_map(|item| match *item {
                 End::Picker(id) => self.once_words(id).or_else(|| {
                     self.button(ctx, id)
@@ -529,7 +531,7 @@ impl<'a> Page<'a> {
                         Face::Either(..) => {
                             messages::action_states(tool, action.id).map(|id| self.words.text(&id))
                         }
-                        Face::Icon(_) | Face::Text => [String::new(), String::new()],
+                        Face::Icon(_) | Face::Text | Face::Hidden => [String::new(), String::new()],
                     };
                     let on = (self.state.actions.iter())
                         .find(|state| state.id == action.id)
@@ -596,7 +598,8 @@ fn face_item<'w>(
     enabled: bool,
 ) -> EndItem<'w> {
     match face {
-        Face::Text => EndItem::Text {
+        // A hidden action has no end item: `end_words` leaves it out.
+        Face::Text | Face::Hidden => EndItem::Text {
             label,
             name,
             promise: Some(promise),
@@ -683,7 +686,7 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                 icon: icon(match action.face {
                     Face::Icon(face) => face,
                     // A menu button is an icon's (`ProcessingDefinition::check`).
-                    Face::Text | Face::Either(..) => ButtonIcon::PrimariesMenu,
+                    Face::Text | Face::Either(..) | Face::Hidden => ButtonIcon::PrimariesMenu,
                 }),
                 name: full,
                 promise: Some(promise),
@@ -718,7 +721,7 @@ pub(super) fn end_items<'w>(words: &'w [EndWords]) -> Vec<EndItem<'w>> {
                     promise: Some(promise),
                     enabled: *enabled,
                 },
-                Face::Text => EndItem::Text {
+                Face::Text | Face::Hidden => EndItem::Text {
                     label,
                     name: full,
                     promise: Some(promise),

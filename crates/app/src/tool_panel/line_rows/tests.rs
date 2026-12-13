@@ -183,15 +183,15 @@ fn orientation_draws_its_buttons_and_a_click_runs_one() {
 /// Set from above's writes as the app sends them: every control it writes, in one
 /// `SetControls`, one change and one history step.
 #[test]
-fn set_from_above_is_sent_as_one_change() {
+fn copy_from_before_is_sent_as_one_change() {
     let mut values = values(&untouched(&Agx));
-    values.set("red_inset", ControlValue::Number(20.0));
+    values.set("red_fade", ControlValue::Number(20.0));
     let image = testing::image();
     let writes = action_writes(
         &[&Agx],
         &[],
         "agx",
-        "set_from_above",
+        "copy_from_before",
         &values,
         &image,
         false,
@@ -200,16 +200,25 @@ fn set_from_above_is_sent_as_one_change() {
         panic!("{writes:?}");
     };
     assert_eq!(writes.iter().count(), 8);
-    assert_eq!(writes.get("red_outset"), Some(&ControlValue::Number(20.0)));
+    assert_eq!(writes.get("red_restore"), Some(&ControlValue::Number(20.0)));
     // Nothing on a photo open for viewing only.
-    let viewing = action_writes(&[&Agx], &[], "agx", "set_from_above", &values, &image, true);
+    let viewing = action_writes(
+        &[&Agx],
+        &[],
+        "agx",
+        "copy_from_before",
+        &values,
+        &image,
+        true,
+    );
     assert!(viewing.is_empty());
 }
 
-/// AgX's Primaries tab in `which`, its changes shown as the app's mirror shows them.
+/// AgX's Colours tab in `which`, Per colour open, its changes shown as the app's mirror
+/// shows them.
 fn primaried(which: Builtin) -> Harness<'static, Toned> {
     let mut harness = harness()
-        .with_size(egui::vec2(400.0, 620.0))
+        .with_size(egui::vec2(400.0, 820.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(
             |ui, toned: &mut Toned| {
@@ -231,7 +240,7 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
                         ..Head::default()
                     },
                     &panels,
-                    &|_: &str| GROUP_OPEN,
+                    &|_: &str| true,
                     apertrust_ui::components::ShownAs::Sliders,
                     true,
                     None,
@@ -297,14 +306,14 @@ fn reset_primaries_opens_its_menu_and_smooth_sends_its_writes() {
     assert_eq!(writes, [("agx", smooth)]);
 }
 
-/// AgX's Primaries tab, Reset primaries' menu button and Set from above at Reverse
+/// AgX's Colours tab, Reset primaries' menu button and Copy from before at Reverse
 /// all's end, in each theme, and the menu open in the dark one.
 #[test]
-fn agx_s_primaries() {
+fn agx_s_colours() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (which, theme) in THEMES {
         let mut harness = primaried(which);
-        harness.snapshot(format!("agx-primaries-{theme}"));
+        harness.snapshot(format!("agx-colours-{theme}"));
         results.extend_harness(&mut harness);
     }
     let mut harness = primaried(Builtin::Dark);
@@ -312,16 +321,16 @@ fn agx_s_primaries() {
         .get_by_role_and_label(Role::Button, "Reset primaries")
         .click();
     harness.run();
-    harness.snapshot("agx-primaries-menu-dark");
+    harness.snapshot("agx-colours-menu-dark");
     results.extend_harness(&mut harness);
 }
 
-/// Read exposure reads Exposure's effective exposure as the panel shows Exposure, and
-/// sets the range from it as darktable does: with Exposure at +1 EV and Compensate
-/// camera exposure on, on a photo whose camera biased it +0.7 EV, from 0.3 EV, one
-/// change. A press on its button sends its action.
+/// Match Exposure reads Exposure's effective exposure as the panel shows Exposure, and
+/// sets the range from it as darktable's read exposure does: with Exposure at +1 EV and
+/// Compensate camera exposure on, on a photo whose camera biased it +0.7 EV, from 0.3 EV,
+/// one change. It has no button on the page: it is run from ⋯.
 #[test]
-fn read_exposure_sets_the_range_from_exposure_s_effective_exposure() {
+fn match_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     let mut image = testing::image();
     let camera = image.camera.as_mut().unwrap();
     camera.exposure_bias = 0.7;
@@ -331,7 +340,7 @@ fn read_exposure_sets_the_range_from_exposure_s_effective_exposure() {
     set(&mut exposure, "camera_bias", ControlValue::Bool(true), None);
     let states = [untouched(&Agx), exposure];
     let tools: &[&dyn ProcessingTool] = &[&Agx, &Exposure];
-    let read = published(tools, &states, "agx", "read_exposure", &image);
+    let read = published(tools, &states, "agx", "match_exposure", &image);
     let fact = apertrust_tools::Published {
         tool: "exposure",
         id: "effective_exposure",
@@ -343,45 +352,30 @@ fn read_exposure_sets_the_range_from_exposure_s_effective_exposure() {
         tools,
         &states,
         "agx",
-        "read_exposure",
+        "match_exposure",
         &values,
         &image,
         false,
     );
-    let scaling = 1.0 + values.number("dynamic_range_scaling") / 100.0;
+    let scaling = 1.0 + values.number("fit_margin") / 100.0;
     let black = (-8.0 + 0.5 * e) * scaling;
     let white = ((4.0 + 0.8 * f64::from(e)) * f64::from(scaling)) as f32;
     let mut expected = apertrust_tools::Controls::new();
-    expected.set("range_black_relative_ev", ControlValue::Number(black));
-    expected.set("range_white_relative_ev", ControlValue::Number(white));
+    expected.set("black_point", ControlValue::Number(black));
+    expected.set("white_point", ControlValue::Number(white));
     assert_eq!(writes, [("agx", expected)]);
-    // Only what an action declares it reads: nothing for Set from above.
-    let none = published(tools, &states, "agx", "set_from_above", &image);
+    // Only what an action declares it reads: nothing for Copy from before.
+    let none = published(tools, &states, "agx", "copy_from_before", &image);
     assert_eq!(none, PublishedValues::new());
 
-    let mut harness = toned(Builtin::Dark);
-    harness
-        .get_by_role_and_label(Role::Button, "Read exposure")
-        .click();
-    harness.run();
-    let pressed = harness.state().changes.last();
-    assert!(
-        matches!(
-            pressed,
-            Some(Change::Action {
-                tool: "agx",
-                action: "read_exposure",
-                ..
-            })
-        ),
-        "{pressed:?}"
-    );
+    let harness = toned(Builtin::Dark);
+    assert!(harness.query_by_label("Match Exposure").is_none());
 }
 
-/// On AgX's Settings tab, Tab meets Auto tune levels' picker and then Read exposure, the
-/// reading order of darktable's line.
+/// On AgX's Tones tab, Tab meets Fit to photo's picker and no button for Match Exposure
+/// after it: the next stop is White point's.
 #[test]
-fn tab_meets_auto_tune_levels_then_read_exposure() {
+fn tab_meets_fit_to_photo_s_picker_then_white_point() {
     let mut harness = toned(Builtin::Dark);
     let mut met = Vec::new();
     for _ in 0..20 {
@@ -392,9 +386,13 @@ fn tab_meets_auto_tune_levels_then_read_exposure() {
     }
     let at = met
         .iter()
-        .position(|label| label == "Auto tune levels: pick from the photo")
+        .position(|label| label == "Fit to photo: pick from the photo")
         .unwrap_or_else(|| panic!("{met:?}"));
-    assert_eq!(met[at + 1], "Read exposure", "{met:?}");
+    assert!(met[at + 1].ends_with("White point"), "{met:?}");
+    assert!(
+        !met.iter().any(|label| label == "Match Exposure"),
+        "{met:?}"
+    );
 }
 
 /// The Tone equalizer's line under the bands (decision 139): Zone and Change as its
