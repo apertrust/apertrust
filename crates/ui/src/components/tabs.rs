@@ -19,7 +19,8 @@
 //! underlined (a tool's content tabs, a scope's views). When the row is too narrow for
 //! them, that room shrinks first, then the names in proportion to their widths, none below
 //! its first two characters and an ellipsis ([`super::shrink`]), each cut at its end with
-//! one, on one line.
+//! one, on one line. A tab may show a dot after its name, saying its content is set
+//! ([`Tabs::marked`]).
 
 use egui::{FontFamily, FontId, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
@@ -27,7 +28,7 @@ use super::shrink::{Shrinkable, shares};
 use super::{focus_ring, truncated};
 use crate::Tip as _;
 use crate::touch;
-use crate::{fonts, theme};
+use crate::{fonts, theme, translator};
 
 pub struct Tabs<'a> {
     name: &'a str,
@@ -36,12 +37,17 @@ pub struct Tabs<'a> {
     /// The tabs that cannot be chosen, by index, and their tooltip.
     disabled: &'a [usize],
     disabled_tip: &'a str,
+    /// The tabs that show a dot after their name, by index.
+    marked: &'a [usize],
     /// How far the row reaches out before the content's edge (see [`Tabs::hang`]).
     hang: f32,
 }
 
 /// The line under the chosen tab's name: thin, so the accent stays quiet.
 const UNDERLINE: f32 = 1.0;
+
+/// The dot after a marked tab's name, as a closed group's after its title.
+const DOT_RADIUS: f32 = 2.5;
 
 impl<'a> Tabs<'a> {
     /// `name` is the tab list's name for screen readers; the tabs are translated.
@@ -52,6 +58,7 @@ impl<'a> Tabs<'a> {
             selected,
             disabled: &[],
             disabled_tip: "",
+            marked: &[],
             hang: 0.0,
         }
     }
@@ -69,6 +76,13 @@ impl<'a> Tabs<'a> {
     pub fn disabled(mut self, tabs: &'a [usize], tip: &'a str) -> Self {
         self.disabled = tabs;
         self.disabled_tip = tip;
+        self
+    }
+
+    /// The tabs, by index, whose content is set, as the caller reads it: a dot after the
+    /// name, as a closed group shows after its title, and "set" to screen readers.
+    pub fn marked(mut self, tabs: &'a [usize]) -> Self {
+        self.marked = tabs;
         self
     }
 
@@ -106,25 +120,35 @@ impl<'a> Tabs<'a> {
         // when it hasn't. Only then do the names shrink, in proportion to their widths, as
         // a dropdown row's label and option share theirs (darktable's `label / (label +
         // value)`), none below its first two characters and an ellipsis.
+        // A marked tab's dot keeps its room after the name, whatever the names shrink to.
+        let dot_room = 2.0 * DOT_RADIUS + t.spacing.xs;
+        let dot = |i: usize| {
+            if self.marked.contains(&i) {
+                dot_room
+            } else {
+                0.0
+            }
+        };
+        let dots: f32 = (0..self.tabs.len()).map(dot).sum();
+        let room = row.width() - dots;
         let names_width: f32 = names.iter().map(|name| name.width).sum();
         let ends = 2.0 * self.tabs.len() as f32;
-        let (padding, name_widths) = if names_width + ends * t.spacing.xs <= row.width() {
+        let (padding, name_widths) = if names_width + ends * t.spacing.xs <= room {
             (
-                ((row.width() - names_width) / ends).min(t.spacing.m),
+                ((room - names_width) / ends).min(t.spacing.m),
                 names.iter().map(|name| name.width).collect(),
             )
         } else {
-            (
-                t.spacing.xs,
-                shares(&names, row.width() - ends * t.spacing.xs),
-            )
+            (t.spacing.xs, shares(&names, room - ends * t.spacing.xs))
         };
+        let set = translator(ui.ctx()).text("section-tab-set");
         let mut start = row.left();
         let mut chosen = None;
         for (i, ((&name, whole), &name_width)) in
             self.tabs.iter().zip(&names).zip(&name_widths).enumerate()
         {
-            let width = name_width + 2.0 * padding;
+            let marked = dot(i);
+            let width = name_width + marked + 2.0 * padding;
             let rect = Rect::from_min_size(pos2(start, row.top()), vec2(width, height));
             start += width;
             let enabled = !self.disabled.contains(&i);
@@ -155,10 +179,15 @@ impl<'a> Tabs<'a> {
                 .layout_job(truncated(name, font(on), room, colour));
             let elided = galley.elided;
             let label = galley.size();
-            ui.painter_at(rect)
-                .galley(rect.center() - label / 2.0, galley, colour);
+            let at = rect.center() - vec2(marked / 2.0, 0.0) - label / 2.0;
+            ui.painter_at(rect).galley(at, galley, colour);
+            if marked > 0.0 {
+                let centre = pos2(at.x + label.x + t.spacing.xs + DOT_RADIUS, rect.center().y);
+                ui.painter_at(rect)
+                    .circle_filled(centre, DOT_RADIUS, colour);
+            }
             if on {
-                let x = rect.center().x;
+                let x = rect.center().x - marked / 2.0;
                 let half = (label.x / 2.0 + t.spacing.xs).min(width / 2.0);
                 ui.painter().rect_filled(
                     Rect::from_min_max(
@@ -173,6 +202,10 @@ impl<'a> Tabs<'a> {
                 focus_ring(ui.painter(), rect.shrink(2.0), &t);
             }
             response.widget_info(|| WidgetInfo::selected(Role::Tab, enabled, on, name));
+            if marked > 0.0 {
+                ui.ctx()
+                    .accesskit_node_builder(response.id, |node| node.set_description(set.clone()));
+            }
             let response = match (enabled, elided) {
                 (true, false) => response,
                 (true, true) => response.tip(name),

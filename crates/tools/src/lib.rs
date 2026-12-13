@@ -767,6 +767,13 @@ pub trait ProcessingTool: Send + Sync {
         false
     }
 
+    /// Whether the tab `tab` shows a dot after its name, saying what it holds is set, as
+    /// Curves' tab whose curve is off the straight line, while the tool's controls hold
+    /// `values`: false, as provided.
+    fn tab_set(&self, _tab: &str, _values: &Controls) -> bool {
+        false
+    }
+
     /// Values saved by version `from`, brought up to this version. A tool raises its
     /// version, and migrates, whenever a control's meaning or its binding changes, so an
     /// old edit keeps its look.

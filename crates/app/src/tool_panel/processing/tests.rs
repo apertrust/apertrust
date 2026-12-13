@@ -1813,6 +1813,28 @@ fn curves_draws_a_curve_on_each_of_its_five_tabs_and_no_row_for_preserve_colours
     );
 }
 
+/// The dot on a tab is the tool's to say, from the values shown: Curves' on each tab
+/// whose curve is off the straight line, the others' none.
+#[test]
+fn a_tab_whose_curve_is_bent_shows_its_dot() {
+    let mut state = untouched(&Curves);
+    let bent = ControlValue::Points(vec![[0.0, 0.0], [0.5, 0.7], [1.0, 1.0]]);
+    set(&mut state, "green", bent, Some(Mark::Kept));
+    let diagonal = ControlValue::Points(vec![[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]]);
+    set(&mut state, "rgb", diagonal, Some(Mark::Kept));
+    let mut harness = panel(&Curves, state);
+    harness.run();
+    for name in ["Luma", "RGB", "Red", "Green", "Blue"] {
+        let tab = harness.get_by_role_and_label(Role::Tab, name);
+        let said = tab
+            .accesskit_node()
+            .description()
+            .map(|said| said.to_string());
+        let expected = (name == "Green").then(|| "Set".to_owned());
+        assert_eq!(said, expected, "{name}");
+    }
+}
+
 #[test]
 fn colour_balance_draws_its_three_tabs_master_colour_grading_and_zones() {
     let tool: &'static dyn ProcessingTool = &ColourBalance;

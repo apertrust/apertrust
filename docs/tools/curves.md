@@ -6,7 +6,7 @@ It is darktable's rgb curve in the first pass (decision 2), a darktable tool wit
 
 It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
-**Status:** built: the five tabs over three instances, movable ends, the Options, the mapping table and `rgbcurve`'s decoder of darktable's values. Planned: the dot on a tab off the straight line, darktable's presets, the pickers, the readout and the histogram, and the import of darktable's edits (decision 51).
+**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table and `rgbcurve`'s decoder of darktable's values. Planned: darktable's presets, the pickers, the readout and the histogram, and the import of darktable's edits (decision 51).
 
 - Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
 - A tolerance marked proposed is open.
@@ -28,7 +28,7 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
 
 - **Luma's instance runs while the tool is on; RGB's and Red, Green and Blue's only while one of their values is off darktable's defaults** (decision 140): a curve off the straight line, a Curve shape or their Middle grey in the centre changed. A curve is straight while it is the identity: its first point at (0, 0) and every point on the diagonal, x equal to y. Red, Green and Blue's instance runs while any of the three tabs is off its defaults.
 - **A straight curve in a channel setup is not a no-op:** RGB's and Red, Green and Blue's instances turn negative channels to 0 (the port's [identity curve](../ports/rgbcurve.md#tool-binding-notes)), as darktable's do. So such an instance that starts or stops running with a straight curve, by its Curve shape or Middle grey in the centre, changes only pixels with a negative channel.
-- **A tab whose curve is off the straight line shows a dot.**
+- **A tab whose curve is off the straight line shows a dot** after its name (`ProcessingTool::tab_set`); a Curve shape or Middle grey in the centre changed alone shows none.
 
 ### The graph
 
@@ -186,6 +186,6 @@ T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the f
 
 ## Phases
 
-- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values; rows T0, T1, T4 to T8, T11, T16, T17, T21 and T23 to T27 ([Results](#results)).
-- **Planned:** the dot on a tab off the straight line and darktable's presets, with T29; T22, against darktable; then the pickers, the readout and the histogram, with T28; the import of darktable's edits as above (decision 51).
+- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values; rows T0, T1, T4 to T8, T11, T16, T17, T21 and T23 to T27 ([Results](#results)).
+- **Planned:** darktable's presets, with T29; T22, against darktable; then the pickers, the readout and the histogram, with T28; the import of darktable's edits as above (decision 51).
 - **Phase 4:** layers, with T20.

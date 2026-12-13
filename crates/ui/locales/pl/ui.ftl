@@ -94,6 +94,7 @@ section-options-later = Pojawi się w jednej z kolejnych wersji
 section-toggle = Otwórz lub zamknij: { $section }. Przytrzymaj H nad sekcją, aby zobaczyć zdjęcie bez niej.
 section-tabs = Karty: { $section }
 section-tab-later = Pojawi się w jednej z kolejnych wersji
+section-tab-set = Zmieniono
 show-as = Pokaż jako
 show-as-sliders = Pokaż jako suwaki
 show-as-graph = Pokaż jako wykres

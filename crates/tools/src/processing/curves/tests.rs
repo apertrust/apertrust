@@ -275,6 +275,27 @@ fn a_curve_draws_through_its_points_by_its_tab_s_shape() {
     assert!(Curves.curve(LUMA_SHAPE, &values).is_none());
 }
 
+#[test]
+fn a_tab_shows_its_dot_while_its_curve_is_off_the_straight_line() {
+    let mut values = DEFINITION.defaults();
+    let tabs = [LUMA, RGB, RED, GREEN, BLUE];
+    assert!(tabs.iter().all(|tab| !Curves.tab_set(tab, &values)));
+    // Points on the diagonal keep it straight; a shape or Middle grey alone sets no dot.
+    values.set(RGB, points(&[[0.0, 0.0], [0.3, 0.3], [1.0, 1.0]]));
+    values.set(GREEN_SHAPE, ControlValue::Choice(0));
+    values.set(CHANNELS_MIDDLE_GREY, ControlValue::Bool(true));
+    assert!(tabs.iter().all(|tab| !Curves.tab_set(tab, &values)));
+    values.set(GREEN, points(&MEDIUM));
+    values.set(LUMA, points(&[[0.0, 0.1], [1.0, 1.0]]));
+    for tab in tabs {
+        assert_eq!(
+            Curves.tab_set(tab, &values),
+            [LUMA, GREEN].contains(&tab),
+            "{tab}"
+        );
+    }
+}
+
 /// darktable's rgb curve instance at `setup`: `curve_autoscale` and `preserve_colors`,
 /// each curve through `curves` with its `curve_type`, and `compensate_middle_grey`, every
 /// other node at darktable's stored zero.

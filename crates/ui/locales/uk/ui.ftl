@@ -94,6 +94,7 @@ section-options-later = З'явиться в одній із наступних 
 section-toggle = Відкрити або закрити: { $section }. Утримуйте H над розділом, щоб побачити знімок без нього.
 section-tabs = Вкладки: { $section }
 section-tab-later = З'явиться в одній із наступних версій
+section-tab-set = Змінено
 show-as = Показати як
 show-as-sliders = Показати як повзунки
 show-as-graph = Показати як графік

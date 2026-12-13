@@ -850,6 +850,45 @@ fn a_tab_with_nothing_behind_it_is_disabled_and_says_so() {
     assert_eq!(*harness.state(), vec![SectionAction::Tab(2)]);
 }
 
+#[test]
+fn a_marked_tab_shows_a_dot_after_its_name_and_says_it_is_set() {
+    let names = ["Luma", "RGB", "Red"];
+    let tabs = |marked: &'static [usize]| {
+        let mut harness = harness()
+            .with_size(egui::vec2(400.0, 120.0))
+            .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::default()))
+            .build_ui(move |ui| {
+                Section::new("Curves", true)
+                    .edits()
+                    .tabs(&names, 0)
+                    .marked_tabs(marked)
+                    .show(ui, |_| {});
+            });
+        harness.run();
+        let rects: Vec<egui::Rect> = (names.iter())
+            .map(|name| harness.get_by_role_and_label(Role::Tab, name).rect())
+            .collect();
+        let said: Vec<Option<String>> = (names.iter())
+            .map(|name| {
+                let tab = harness.get_by_role_and_label(Role::Tab, name);
+                tab.accesskit_node()
+                    .description()
+                    .map(|said| said.to_string())
+            })
+            .collect();
+        (rects, said)
+    };
+    let (plain, unsaid) = tabs(&[]);
+    let (marked, said) = tabs(&[1]);
+    assert_eq!(unsaid, [None, None, None]);
+    assert_eq!(said, [None, Some("Set".to_owned()), None]);
+    // The dot takes its room in the marked tab, the others as wide as before.
+    let dot = marked[1].width() - plain[1].width();
+    assert!((dot - 9.0).abs() < 0.01, "{plain:?} {marked:?}");
+    assert_eq!(marked[0], plain[0]);
+    assert!((marked[2].width() - plain[2].width()).abs() < 0.01);
+}
+
 /// A tool section with `tabs`, at `width` in the Tools panel's body, and the tab chosen.
 fn tabbed(tabs: Vec<String>, width: f32, locale: Locale) -> Harness<'static, usize> {
     harness()

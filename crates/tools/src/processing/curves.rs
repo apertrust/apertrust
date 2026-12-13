@@ -470,6 +470,11 @@ impl ProcessingTool for Curves {
         let knots = drawn(points, interpolation(values.choice(shape)))?;
         Some(Box::new(move |x| curve::evaluate(&knots, x)))
     }
+
+    /// A tab's dot: its curve, the tab's id, off the straight line.
+    fn tab_set(&self, tab: &str, values: &Controls) -> bool {
+        matches!(values.get(tab), Some(ControlValue::Points(points)) if !straight(points))
+    }
 }
 
 /// Whether every value of `setup`'s instance in `every`, every control, is at its
