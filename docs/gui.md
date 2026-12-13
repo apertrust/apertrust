@@ -5591,10 +5591,10 @@ The widgets drawn with egui's painter rather than built from other components. E
 
 ### The curve
 
-`Curve` (`crates/ui/src/components/curve.rs`) edits points on a square plot, its side the width it is given: Curves' five curves in the first pass (decision 135). Planned with Curves: a curve's ends are points like the rest, stored and movable, a curve keeping two, a double-click on an end resetting it to its corner, as darktable's right-click does (decision 31), and the Input and Output readout sits under the plot in fixed boxes ([tools/curves.md](tools/curves.md#under-the-curve)).
+`Curve` (`crates/ui/src/components/curve.rs`) edits points on a square plot, its side the width it is given: Curves' five curves in the first pass (decision 135). A curve's ends are points like the rest, stored and movable, a curve keeping two, a double-click on an end resetting it to its corner, as darktable's right-click does (decision 31; `Curve::corners`). Planned with Curves' pickers: the Input and Output readout under the plot in fixed boxes ([tools/curves.md](tools/curves.md#under-the-curve)).
 
 - **What it is given:** its full name; the points, x and y from 0 to 1 in increasing x; the curve to draw, as samples or a function to sample, or straight lines between the points when it is given neither, so it knows no spline.
-  - Optionally: black and white point handles, a histogram of the input behind the curve, an axis scale for display (linear, darktable's logarithmic graph scale, or any mapping with its inverse), the most points it takes, the key step (`Curve::step`), and whether it is enabled. A disabled curve is dimmed and ignores input.
+  - Optionally: black and white point handles, or ends at the corners (`corners`), a histogram of the input behind the curve, an axis scale for display (linear, darktable's logarithmic graph scale, or any mapping with its inverse), the most points it takes, the key step (`Curve::step`), and whether it is enabled. A disabled curve is dimmed and ignores input.
   - A value that is not a number is read as the axis's start (a white point as its end), so it never breaks the limits.
 - **The handles** come in two kinds:
   - `levels(black, white)`: input levels that move on their own, at least 0.05 apart; the curve's first and last points stay. darktable's rgblevels keeps each 0.05 from its grey point, which lies between them; with no grey point here, the two keep 0.05 apart.
@@ -5605,10 +5605,10 @@ The widgets drawn with egui's painter rather than built from other components. E
 - **Pointer:**
   - Pressing on the curve adds a point on it, at the curve's height: with straight lines that changes nothing until it moves, but an interpolating curve may reshape the segments beside it (Curves' row T7). Pressing on empty space adds a point there. Either is dragged at once if the button stays down, so a press and drag places the point in one gesture.
   - Dragging a point moves it between its neighbours, and never makes it jump to the pointer.
-  - A double-click on a point removes it, but on an end, which it resets to its corner (planned with Curves). Dragging a point off the plot does not: the plot clamps it.
+  - A double-click on a point removes it, but on an end at a corner (`corners`), which it resets to its corner. Dragging a point off the plot does not: the plot clamps it.
 - **Keys** (the table under [Keyboard and actions](#keyboard-and-actions)):
   - Page Up and Page Down, Home and End choose points; the arrows move the chosen point, a hundredth of the plot, Shift ten, Ctrl a tenth (0.001), Option on the Mac, as the slider row, unless a tool sets another step.
-  - Insert or + adds, Delete removes, Shift+Delete resets the curve, removing every point as Delete removes one; other keys with Ctrl are left to the app. Planned with Curves, where a curve's ends are points: Delete on an end resets it to its corner, as a double-click does, and Shift+Delete resets the curve to its two points at the corners, so a curve keeps two.
+  - Insert or + adds, Delete removes, Shift+Delete resets the curve, removing every point as Delete removes one; other keys with Ctrl are left to the app. Where a curve's ends are points at the corners, Delete on an end resets it to its corner, as a double-click does, and Shift+Delete resets the curve to its two points at the corners, so a curve keeps two.
   - Moving repeats while a key is held; adding, removing and resetting happen once a press.
   - Each handle is a slider of its own, after the plot in the focus order, with the slider's keys but Enter, as it has no value field.
 - **No exact values in the first pass,** as darktable's curves have none: the readout shows them, read-only and with no popup.

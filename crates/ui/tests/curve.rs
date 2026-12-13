@@ -35,6 +35,8 @@ struct Tone {
     white: f32,
     /// The handles are the curve's ends, rather than levels.
     ends: bool,
+    /// No handles: the first and last points are the ends, at the corners by default.
+    corners: bool,
     log: bool,
     enabled: bool,
     histogram: Option<Vec<f32>>,
@@ -82,6 +84,7 @@ fn tone_in(
         black: 0.0,
         white: 1.0,
         ends: false,
+        corners: false,
         log: false,
         enabled: true,
         histogram: None,
@@ -102,7 +105,9 @@ fn tone_in(
                 let mut curve = Curve::new("Tone curve", &state.points)
                     .max_points(5)
                     .enabled(state.enabled);
-                curve = if state.ends {
+                curve = if state.corners {
+                    curve.corners()
+                } else if state.ends {
                     curve.ends(state.black, state.white)
                 } else {
                     curve.levels(state.black, state.white)
@@ -385,6 +390,41 @@ fn a_double_click_removes_a_point_but_never_the_first_or_last() {
     }
     assert_eq!(harness.state().points, IDENTITY.to_vec());
     assert_eq!(harness.state().actions.len(), 1);
+}
+
+/// A curve whose first and last points are its ends, as Curves' are (decision 31): a
+/// double-click or Delete on one puts it back at its corner, and never removes it.
+#[test]
+fn an_end_at_a_corner_goes_back_to_it_and_is_never_removed() {
+    let moved = [(0.1, 0.2), (0.5, 0.6), (0.9, 0.8)];
+    let mut harness = tone_with(&moved, |tone| tone.corners = true);
+    assert!(double_click(&mut harness, |h| point(h, 1)));
+    let back = CurveAction::Move {
+        index: 0,
+        x: 0.0,
+        y: 0.0,
+        done: true,
+    };
+    assert_eq!(harness.state().actions, [back]);
+    // At its corner already, it does nothing.
+    assert!(double_click(&mut harness, |h| point(h, 1)));
+    assert_eq!(harness.state().actions.len(), 1);
+    focus(&mut harness, Role::ListBox, "Tone curve");
+    press(&mut harness, Modifiers::NONE, Key::End);
+    press(&mut harness, Modifiers::NONE, Key::Delete);
+    assert_eq!(
+        harness.state().last(),
+        Some(CurveAction::Move {
+            index: 2,
+            x: 1.0,
+            y: 1.0,
+            done: true,
+        })
+    );
+    assert_eq!(harness.state().points, [(0.0, 0.0), (0.5, 0.6), (1.0, 1.0)]);
+    // A point between them still goes.
+    assert!(double_click(&mut harness, |h| point(h, 2)));
+    assert_eq!(harness.state().last(), Some(CurveAction::Remove(1)));
 }
 
 #[test]
