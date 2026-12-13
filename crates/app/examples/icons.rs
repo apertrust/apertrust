@@ -226,8 +226,12 @@ fn at([full, small]: &[usvg::Tree; 2], size: u32) -> Vec<u8> {
 
 fn load(path: &Path) -> usvg::Tree {
     let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    usvg::Tree::from_str(&text, &usvg::Options::default())
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    usvg::Tree::from_str(
+        &text,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
 /// The SVG scaled to fit `width` by `height` pixels, centred, as a PNG file.

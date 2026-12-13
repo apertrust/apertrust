@@ -23,8 +23,12 @@ fn every_file_follows_the_icon_rules() {
     for icon in Icon::ALL {
         let name = icon.name();
         let source = icon.source();
-        let tree = usvg::Tree::from_str(source, &usvg::Options::default())
-            .unwrap_or_else(|e| panic!("{name}.svg: {e}"));
+        let tree = usvg::Tree::from_str(
+            source,
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )
+        .unwrap_or_else(|e| panic!("{name}.svg: {e}"));
         // Lucide's 24-unit box, but for the app icon's, the caret's and Windows' caption
         // buttons', which are their size.
         let side = if icon.keeps_its_box() {
@@ -132,7 +136,12 @@ fn a_picture_keeps_its_colours_and_its_proportions() {
     let ctx = egui::Context::default();
     let texture = Picture::new("test", source).texture(&ctx, 40).unwrap();
     assert_eq!(texture.resolution(), [40, 20]);
-    let tree = usvg::Tree::from_str(source, &usvg::Options::default()).unwrap();
+    let tree = usvg::Tree::from_str(
+        source,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .unwrap();
     let image = rasterise(&tree, 40, 20).unwrap();
     assert_eq!(image.pixels()[40 * 10 + 5], Color32::from_rgb(255, 0, 0));
     assert_eq!(image.pixels()[40 * 10 + 35], Color32::from_rgb(0, 0, 255));

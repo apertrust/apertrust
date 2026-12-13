@@ -231,7 +231,12 @@ fn hex(colour: Color32) -> String {
 /// The base as `pixels` square pixels, its layers painted `outline` and `fill`, premultiplied.
 fn paint(art: &Art, pixels: u32, outline: &str, fill: &str) -> Option<tiny_skia::Pixmap> {
     let source = art.source.replace(OUTLINE, outline).replace(FILL, fill);
-    let tree = usvg::Tree::from_str(&source, &usvg::Options::default()).ok()?;
+    let tree = usvg::Tree::from_str(
+        &source,
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .ok()?;
     icons::render_pixmap(&tree, pixels, pixels)
 }
 

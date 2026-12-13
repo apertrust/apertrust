@@ -151,7 +151,7 @@ rawler = "0.8.0"
 # GTK backend (decision 5).
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal", "wayland"] }
 # SVG icons only: no text, system fonts or bitmap images.
-resvg = { version = "0.50.0", default-features = false }
+resvg = { version = "0.51.0", default-features = false }
 # The checked copy's read past the system's cache on Unix (apertrust-base's fs): macOS's
 # `F_NOCACHE` and `F_FULLFSYNC`, Linux's `posix_fadvise`, with no `unsafe`; tempfile
 # builds it already.

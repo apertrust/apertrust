@@ -194,6 +194,10 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - fdeflate 0.3.7: MIT OR Apache-2.0
 - fearless_simd 1.3.0: Apache-2.0 OR MIT
 - fearless_simd_macros 0.1.0: Apache-2.0 OR MIT
+- filtra 0.1.1: Apache-2.0 OR MIT
+- filtra_core 0.1.1: Apache-2.0 OR MIT
+- filtra_kernels 0.1.1: Apache-2.0 OR MIT
+- filtra_types 0.1.1: Apache-2.0 OR MIT
 - fixed_decimal 0.7.3: Unicode-3.0
 - fixedbitset 0.5.7: MIT OR Apache-2.0
 - flate2 1.1.11: MIT OR Apache-2.0
@@ -407,7 +411,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - regex-automata 0.4.18: MIT OR Apache-2.0
 - regex-syntax 0.8.11: MIT OR Apache-2.0
 - renderdoc-sys 1.1.0: MIT OR Apache-2.0
-- resvg 0.50.0: Apache-2.0 OR MIT
+- resvg 0.51.0: Apache-2.0 OR MIT
 - rfd 0.18.0: MIT
 - rgb 0.8.53: MIT
 - ring 0.17.14: Apache-2.0 AND ISC
@@ -506,7 +510,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - ureq 3.6.0: MIT OR Apache-2.0
 - ureq-proto 0.7.2: MIT OR Apache-2.0
 - url 2.5.9: MIT OR Apache-2.0
-- usvg 0.50.0: Apache-2.0 OR MIT
+- usvg 0.51.0: Apache-2.0 OR MIT
 - utf8-zero 0.8.1: MIT OR Apache-2.0
 - utf8_iter 1.1.0: Apache-2.0 OR MIT
 - utf8parse 0.2.2: Apache-2.0 OR MIT
