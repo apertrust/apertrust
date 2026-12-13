@@ -39,7 +39,7 @@ use golden::darktable::{DarktableCli, Reference, Size};
 use golden::delta_e::{self, Stats, Tolerance};
 use golden::ports::KernelInputs;
 use golden::raw_stage::{Automatic, RawStage, Skip, SkipKind, skip};
-use golden::{heatmap, pfm::Image, ports, raw_stage, render, synthetic};
+use golden::{finite_differences, heatmap, pfm::Image, ports, raw_stage, render, synthetic};
 
 /// Largest relative difference between a gradient kernel and finite differences that
 /// still passes.
@@ -92,7 +92,7 @@ enum Command {
     },
     /// Check each Slang kernel's derivative entry points, with the sum of the output's
     /// RGB as the loss: reverse mode against central finite differences of the forward
-    /// pass, and against forward mode.
+    /// pass, one-sided at a bound of a parameter's range, and against forward mode.
     Gradient {
         cases: Vec<String>,
         /// Step of the finite differences, in each parameter's own units, for every
@@ -694,13 +694,12 @@ fn gradient(
                 .map(|pixel| f64::from(pixel[index]))
                 .collect();
             let forward = forward_along(index)?;
-            let plus = loss(&ports::perturbed_inputs(case, index, step)?)?;
-            let minus = loss(&ports::perturbed_inputs(case, index, -step)?)?;
-            let numeric: Vec<f64> = plus
-                .iter()
-                .zip(&minus)
-                .map(|(p, m)| (p - m) / (2.0 * f64::from(step)))
-                .collect();
+            let mut losses = Vec::new();
+            for probe in finite_differences::probes(case, index, step)? {
+                let inputs = ports::perturbed_inputs(case, index, probe.steps * step)?;
+                losses.push((probe.weight, loss(&inputs)?));
+            }
+            let numeric = finite_differences::derivative(&losses, step);
             let explained = explain.then_some((source.pixels.as_slice(), &*describe));
             all_passed &= report_gradient(name, &reverse, &forward, &numeric, explained);
         }
@@ -908,18 +907,14 @@ fn gradient_plan(
     let mut passed = true;
     for (index, name) in parameters.iter().enumerate() {
         let mut losses = Vec::new();
-        for delta in [step, -step] {
-            let values = ports::perturbed_values(case, index, delta)?;
+        for probe in finite_differences::probes(case, index, step)? {
+            let values = ports::perturbed_values(case, index, probe.steps * step)?;
             let plan = case_plan(gpu, case, vec![values], &context, desc)?;
             pipeline = pollster::block_on(pipeline.update(gpu, plan))?;
             pipeline.render(gpu)?;
-            losses.push(rgb_sums(&pipeline.output().download(gpu)?));
+            losses.push((probe.weight, rgb_sums(&pipeline.output().download(gpu)?)));
         }
-        let numeric: Vec<f64> = losses[0]
-            .iter()
-            .zip(&losses[1])
-            .map(|(p, m)| (p - m) / (2.0 * f64::from(step)))
-            .collect();
+        let numeric = finite_differences::derivative(&losses, step);
         let reverse: Vec<f64> = per_pixel_reverse
             .iter()
             .map(|pixel| f64::from(pixel[index]))
@@ -931,7 +926,7 @@ fn gradient_plan(
 }
 
 /// One parameter's gradient check, printed: reverse mode summed over the pixels against
-/// central finite differences, and against forward mode pixel by pixel, the gap
+/// finite differences, and against forward mode pixel by pixel, the gap
 /// explained over `explain`'s input when given. Whether both pass.
 fn report_gradient(
     name: &str,

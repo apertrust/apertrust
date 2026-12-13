@@ -76,7 +76,10 @@ use grain::{grain_gradient, grain_inputs, grain_prepare, grain_settings};
 use hazeremoval::hazeremoval_settings;
 use primaries::{PRIMARIES_GRADIENT, primaries_inputs, primaries_settings};
 use rgbcurve::{rgbcurve_gradient, rgbcurve_inputs, rgbcurve_instances, rgbcurve_prepare};
-use rgblevels::{rgblevels_gradient, rgblevels_inputs, rgblevels_prepare};
+use rgblevels::{
+    rgblevels_gradient, rgblevels_in_range, rgblevels_inputs, rgblevels_perturbed,
+    rgblevels_prepare,
+};
 use sigmoid::{sigmoid_gradient, sigmoid_inputs, sigmoid_prepare};
 use soften::{SOFTEN_GRADIENT, soften_settings};
 use toneequal::{TONEEQUAL_GRADIENT, toneequal_perturbed, toneequal_settings};
@@ -417,7 +420,25 @@ pub fn sweep_blind(case: &Case, parameter: &str) -> Option<&'static str> {
                  reverse mode agree",
             )
         }
+        // The black point at 0, the bottom of its range (docs/ports/rgblevels.md,
+        // Gradients).
+        "rgblevels" if case.name == "rgblevels-average" && parameter == "black" => Some(
+            "black is 0, the bottom of its range, so finite differences step above it alone, \
+             up to two steps, past the sweep's darkest level, 1e-3, and straddle the kink of \
+             every pixel there, where forward and reverse mode agree",
+        ),
         _ => None,
+    }
+}
+
+/// Whether gradient parameter `index` moved by `delta` keeps a value its operation's
+/// setup accepts, so that finite differences may render it; at a bound they step into
+/// the range alone (`finite_differences::probes`). Every value is in range for an
+/// operation that declares none.
+pub fn perturbed_in_range(case: &Case, index: usize, delta: f32) -> Result<bool> {
+    match case.operation {
+        "rgblevels" => rgblevels_in_range(case, index, delta),
+        _ => Ok(true),
     }
 }
 
@@ -489,16 +510,7 @@ pub fn perturbed_inputs(case: &Case, index: usize, delta: f32) -> Result<KernelI
             *prepared.value_mut(slot) += delta;
             Ok(rgbcurve_inputs(&prepared))
         }
-        "rgblevels" => {
-            // The kernel takes the levels themselves, darktable's units.
-            let mut prepared = rgblevels_prepare(case)?;
-            let slot = *prepared
-                .gradient
-                .get(index)
-                .with_context(|| format!("no rgblevels gradient parameter {index}"))?;
-            *prepared.value_mut(slot) += delta;
-            Ok(rgblevels_inputs(&prepared))
-        }
+        "rgblevels" => Ok(rgblevels_inputs(&rgblevels_perturbed(case, index, delta)?)),
         "vignette" => {
             // The kernel takes darktable's parameters, in darktable's units.
             let mut prepared = vignette_prepare(case)?;

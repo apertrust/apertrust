@@ -104,6 +104,35 @@ pub(super) fn rgblevels_prepare(case: &Case) -> Result<rgblevels::Prepared> {
     Ok(prepared)
 }
 
+/// The case's prepared levels with gradient parameter `index` moved by `delta`, in the
+/// kernel's units, the levels themselves.
+pub(super) fn rgblevels_perturbed(
+    case: &Case,
+    index: usize,
+    delta: f32,
+) -> Result<rgblevels::Prepared> {
+    let mut prepared = rgblevels_prepare(case)?;
+    let slot = *prepared
+        .gradient
+        .get(index)
+        .with_context(|| format!("no rgblevels gradient parameter {index}"))?;
+    *prepared.value_mut(slot) += delta;
+    Ok(prepared)
+}
+
+/// Whether the moved levels keep darktable's invariant, which `prepare` refuses levels
+/// outside of: a black below 0 lets a norm of 0 lie above black, where the kernel's
+/// ratio divides by it.
+pub(super) fn rgblevels_in_range(case: &Case, index: usize, delta: f32) -> Result<bool> {
+    let moved = rgblevels_perturbed(case, index, delta)?;
+    let settings = rgblevels::Settings {
+        mode: moved.mode,
+        preserve_colors: moved.preserve_colors,
+        levels: moved.levels,
+    };
+    Ok(rgblevels::prepare(&settings, &WorkingProfile::linear_rec2020()).is_ok())
+}
+
 pub(super) fn rgblevels_inputs(prepared: &rgblevels::Prepared) -> KernelInputs {
     KernelInputs {
         params: prepared.params(),
