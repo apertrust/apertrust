@@ -48,6 +48,11 @@ pub enum Space {
     Hsl,
     /// JzCzhz, through the working profile's matrix.
     Jzczhz,
+    /// The stage's three channels and, as the fourth, the tone the tool's channel tab reads
+    /// ([`crate::ProcessingTool::tone`]), a weighted sum of the three, for an RGB stage: so
+    /// its minimum and maximum over an area are the tone's own, which no channel's give, as
+    /// Curves' Area shades them, luminance on Luma, the mean of the three on RGB.
+    Tone,
 }
 
 /// Options that each write several of the tool's controls, as White balance's Mode

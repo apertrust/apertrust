@@ -467,6 +467,7 @@ fn fit_white_point_is_white_point_s_picker_declared_one_shot_first_on_master() {
         Picker {
             id: FIT_WHITE_POINT,
             once: Some(Face::Text),
+            icon: None,
             ..*white_point
         }
     );

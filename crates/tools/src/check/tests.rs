@@ -243,6 +243,7 @@ fn a_picker_reads_an_operation_its_tool_drives_a_mosaic_as_it_is() {
         settings: &[],
         words_by: None,
         once: None,
+        icon: None,
     };
     assert_eq!(picking(&exposure, pick), []);
     let elsewhere = Picker {

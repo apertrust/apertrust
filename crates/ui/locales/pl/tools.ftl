@@ -1418,6 +1418,14 @@ tool-curves-control-preserve_colours-option-average_rgb = Średnia RGB
 tool-curves-control-preserve_colours-option-sum_rgb = Suma RGB
 tool-curves-control-preserve_colours-option-norm_rgb = Norma RGB
 tool-curves-control-preserve_colours-option-basic_power = Potęga podstawowa
+tool-curves-picker-point-label = Punkt
+tool-curves-picker-point-full = Wskaż punkt
+tool-curves-picker-point-promise = Znajduje ton miejsca na krzywej i zaznacza tam punkt, dodając go, jeśli go tam nie ma
+tool-curves-picker-point-what = Kliknij miejsce, aby znaleźć jego ton na krzywej.
+tool-curves-picker-point-what-touch = Dotknij miejsca, aby znaleźć jego ton na krzywej.
+tool-curves-picker-area-label = Obszar
+tool-curves-picker-area-full = Wskaż obszar
+tool-curves-picker-area-promise = Zacienia tony obszaru na krzywej i zaznacza punkt w ich średniej, dodając go, jeśli go tam nie ma
 
 ## Usuwanie zamglenia (docs/tools/haze-removal.md): terminy z polskiego tłumaczenia
 ## darktable.

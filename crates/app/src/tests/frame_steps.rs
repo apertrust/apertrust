@@ -36,7 +36,7 @@ fn the_picker_on_is_followed_before_the_drain_and_again_after_it() {
     let bench = harness.state_mut();
     let settings = bench.shell.tool_settings.of("white_balance");
     let on = PickerAction::On { area: true };
-    let command = pickers::pressed(SPOT_PICKER, on, PickKeys::default(), settings);
+    let command = pickers::pressed(SPOT_PICKER, on, PickKeys::default(), settings, None);
     let number = bench.send_picker(command, &ctx);
     bench.queue(Event::Failed(SessionError::Refused {
         command: number,

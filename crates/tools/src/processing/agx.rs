@@ -427,6 +427,7 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
         settings: &[],
         words_by: None,
         once: None,
+        icon: None,
     }
 }
 

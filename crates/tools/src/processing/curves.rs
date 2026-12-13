@@ -28,6 +28,10 @@
 //!   instance's points to the new scale ([`ProcessingTool::follow`]), as darktable's
 //!   `gui_changed` does, so the photo does not change.
 //! - **Preserve colours** is Luma's instance's norm, kept with no row (decision 126).
+//! - **Point and Area,** its pickers, read the shown tab's tone at the input of its
+//!   instance, at its place whether or not it runs (decision 140): luminance on Luma, the
+//!   mean of the three on RGB, the channel on Red, Green and Blue. Each selects the curve
+//!   point at that tone, or adds one there on the curve as it renders.
 //!
 //! It is switched (decision 32), as darktable leaves rgb curve off on a new photo. On,
 //! Luma's instance runs at every value it holds, `rgbcurve`'s own defaults while all are
@@ -40,10 +44,12 @@ use apertrust_plugin::{ImageContext, ParamValues, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ChoiceStyle, Control, ControlKind, Group, GroupKind, MIN_GAP, ProcessingDefinition, Reset, Row,
-    Tab, ToolDefinition, Widget, points_hold,
+    ButtonIcon, ChoiceStyle, Control, ControlKind, End, Group, GroupKind, LineStart, MAX_POINTS,
+    MIN_GAP, Picker, PickerKind, ProcessingDefinition, Reset, Row, Space, Tab, ToolDefinition,
+    Widget, points_hold,
 };
 use crate::mapping::{self, Map, Mapping, Params, Unbound};
+use crate::pick::{CurveMark, PickKeys, Picked, Reading, Shown};
 use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Setting, ToolValues};
 
 pub struct Curves;
@@ -177,6 +183,41 @@ macro_rules! options {
     };
 }
 
+/// The line under the curve: the Input and Output readout, then Point and Area at its end.
+const PICKERS: Row = Row::Line {
+    start: LineStart::CurveReadout,
+    readouts: &[],
+    end: &[End::Picker(POINT), End::Picker(AREA)],
+};
+
+/// The pickers: the two modes of darktable's "show color" picker, each a picker of one
+/// kind (decision 105), reading the shown tab's tone ([`Curves::tone`]) at its instance
+/// ([`Curves::picker_instance`]), writing the curve whose point they add.
+pub const POINT: &str = "point";
+pub const AREA: &str = "area";
+
+const fn picker(id: &'static str, kind: PickerKind, icon: ButtonIcon) -> Picker {
+    Picker {
+        id,
+        operation: RGB_CURVE,
+        kind,
+        denoise: false,
+        output: false,
+        space: Space::Tone,
+        // As darktable's: on while the curve is worked, its point dragged after a pick.
+        keep: true,
+        writes: &[LUMA, RGB, RED, GREEN, BLUE],
+        settings: &[],
+        words_by: None,
+        once: None,
+        icon: Some(icon),
+    }
+}
+
+/// A picked tone this close to a point, on the axis, selects that point rather than adding
+/// one beside it.
+pub const NEAR: f32 = 0.025;
+
 const fn curve_control(id: &'static str) -> Control {
     Control {
         id,
@@ -219,17 +260,20 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             curve_tab!(BLUE),
         ],
         before: &[],
-        after: &[Row::Group(Group {
-            id: "options",
-            kind: GroupKind::Collapsible,
-            rows: &[
-                options!(LUMA, LUMA_SHAPE, LUMA_MIDDLE_GREY),
-                options!(RGB, RGB_SHAPE, RGB_MIDDLE_GREY),
-                options!(RED, RED_SHAPE, CHANNELS_MIDDLE_GREY),
-                options!(GREEN, GREEN_SHAPE, CHANNELS_MIDDLE_GREY),
-                options!(BLUE, BLUE_SHAPE, CHANNELS_MIDDLE_GREY),
-            ],
-        })],
+        after: &[
+            PICKERS,
+            Row::Group(Group {
+                id: "options",
+                kind: GroupKind::Collapsible,
+                rows: &[
+                    options!(LUMA, LUMA_SHAPE, LUMA_MIDDLE_GREY),
+                    options!(RGB, RGB_SHAPE, RGB_MIDDLE_GREY),
+                    options!(RED, RED_SHAPE, CHANNELS_MIDDLE_GREY),
+                    options!(GREEN, GREEN_SHAPE, CHANNELS_MIDDLE_GREY),
+                    options!(BLUE, BLUE_SHAPE, CHANNELS_MIDDLE_GREY),
+                ],
+            }),
+        ],
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
@@ -263,7 +307,10 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     ],
     preset_rows: &[],
     views: &[],
-    pickers: &[],
+    pickers: &[
+        picker(POINT, PickerKind::Point, ButtonIcon::PickPoint),
+        picker(AREA, PickerKind::Area, ButtonIcon::PickArea),
+    ],
     // darktable's `description()` in src/iop/rgbcurve.c at the reference release.
     facts: Some(Facts {
         purpose: Purpose::CorrectiveAndCreative,
@@ -463,18 +510,205 @@ impl ProcessingTool for Curves {
         let Some(ControlValue::Points(points)) = values.get(control) else {
             return None;
         };
-        if straight(points) {
-            // Exactly the diagonal, so a point added on it keeps the curve straight.
-            return Some(Box::new(|x| x));
+        drawn_curve(points, values.choice(shape))
+    }
+
+    /// The shown tab's instance: Luma's 0, RGB's 1, Red, Green and Blue's 2.
+    fn picker_instance(&self, _: &str, channel: Option<&str>) -> u32 {
+        setup_of_curve(tab(channel)).instance
+    }
+
+    /// Luminance on Luma, the working space's, as Luma's instance preserves it; the mean of
+    /// the three on RGB; none on Red, Green and Blue, which read their channel.
+    fn tone(&self, _: &str, channel: Option<&str>) -> Option<[f32; 3]> {
+        match tab(channel) {
+            LUMA => Some(WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1]),
+            RGB => Some([1.0 / 3.0; 3]),
+            _ => None,
         }
-        let knots = drawn(points, interpolation(values.choice(shape)))?;
-        Some(Box::new(move |x| curve::evaluate(&knots, x)))
+    }
+
+    /// Assisted selection (`docs/tools/curves.md`, Under the curve): the shown tab's tone,
+    /// on its curve's axis, selects the point within [`NEAR`] of it, or adds one there on
+    /// the curve as it renders, strictly between the ends while the curve has room, else
+    /// selects the nearest. A point the last pick added that nothing has moved goes first, so a
+    /// drag leaves one point, where it ends. What it shows is the tone's mark on the curve.
+    fn pick(
+        &self,
+        picker: &str,
+        reading: &Reading,
+        values: &Controls,
+        _: &ImageContext,
+        _: &[(&str, ControlValue)],
+        channel: Option<&str>,
+        last: Option<&Reading>,
+        _: PickKeys,
+    ) -> Option<Picked> {
+        let curve = tab(channel);
+        let setup = setup_of_curve(curve);
+        let shape = setup
+            .curves
+            .iter()
+            .find(|(c, _)| *c == curve)
+            .map(|&(_, shape)| values.choice(shape))?;
+        let middle_grey = values.flag(setup.middle_grey);
+        let tone = Tone::of(curve, middle_grey);
+        let Some(ControlValue::Points(stored)) = values.get(curve) else {
+            return None;
+        };
+        let mut points = stored.clone();
+        if let Some(last) = last {
+            forget(&mut points, tone.at(last.input.mean), shape, middle_grey);
+        }
+        let mean = tone.at(reading.input.mean);
+        let (low, high) = match picker {
+            POINT => (mean, mean),
+            _ => (tone.at(reading.input.min), tone.at(reading.input.max)),
+        };
+        let point = assist(&mut points, mean, shape, middle_grey);
+        let mut writes = Controls::new();
+        if points != *stored {
+            writes.set(curve, ControlValue::Points(points));
+        }
+        Some(Picked {
+            writes,
+            shown: Shown {
+                curve: Some(CurveMark {
+                    curve,
+                    low,
+                    mean,
+                    high,
+                    point,
+                }),
+                ..Shown::default()
+            },
+        })
     }
 
     /// A tab's dot: its curve, the tab's id, off the straight line.
     fn tab_set(&self, tab: &str, values: &Controls) -> bool {
         matches!(values.get(tab), Some(ControlValue::Points(points)) if !straight(points))
     }
+}
+
+/// The tab `channel` names, Luma for none or another.
+fn tab(channel: Option<&str>) -> &'static str {
+    [LUMA, RGB, RED, GREEN, BLUE]
+        .into_iter()
+        .find(|&curve| Some(curve) == channel)
+        .unwrap_or(LUMA)
+}
+
+/// The setup whose instance draws `curve`.
+fn setup_of_curve(curve: &str) -> &'static Setup {
+    SETUPS
+        .iter()
+        .find(|setup| setup.curves.iter().any(|&(c, _)| c == curve))
+        .unwrap_or(&SETUPS[0])
+}
+
+/// What a pick of a tab reads: the fourth channel, its tone, on Luma and RGB, the channel on
+/// Red, Green and Blue, on the curve's axis, middle grey compensated while its instance's
+/// Middle grey in the centre is on.
+struct Tone {
+    channel: usize,
+    middle_grey: bool,
+}
+
+impl Tone {
+    fn of(curve: &str, middle_grey: bool) -> Self {
+        let channel = match curve {
+            RED => 0,
+            GREEN => 1,
+            BLUE => 2,
+            _ => 3,
+        };
+        Tone {
+            channel,
+            middle_grey,
+        }
+    }
+
+    /// `values`' tone on the axis, 0 to 1.
+    fn at(&self, values: [f32; 4]) -> f32 {
+        let v = values[self.channel];
+        let v = if self.middle_grey {
+            WorkingProfile::linear_rec2020().compensate_middle_grey(v)
+        } else {
+            v
+        };
+        if v.is_finite() {
+            v.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// The curve through `points` drawn with Curve shape's option `shape`: the identity exactly
+/// while they are straight, so a point added on it keeps the curve straight.
+fn drawn_curve(points: &[[f32; 2]], shape: u32) -> Option<Box<dyn Fn(f32) -> f32>> {
+    if straight(points) {
+        return Some(Box::new(|x| x));
+    }
+    let knots = drawn(points, interpolation(shape))?;
+    Some(Box::new(move |x| curve::evaluate(&knots, x)))
+}
+
+/// The height at `x` of the curve through `points` as `rgbcurve` renders it, with Curve
+/// shape's option `shape`, on the axes of Middle grey in the centre `middle_grey`: where a
+/// pick adds a point, so the photo moves the least (T7). Off, it is the curve drawn; on,
+/// `rgbcurve` runs through the nodes made linear, which the curve drawn does not, so the
+/// point may sit a little off the line drawn before it, which then runs through it.
+fn height(points: &[[f32; 2]], shape: u32, middle_grey: bool, x: f32) -> Option<f32> {
+    if !middle_grey || straight(points) {
+        return drawn_curve(points, shape).map(|curve| curve(x).clamp(0.0, 1.0));
+    }
+    let profile = WorkingProfile::linear_rec2020();
+    let linear: Vec<[f32; 2]> = (points.iter())
+        .map(|p| p.map(|v| profile.uncompensate_middle_grey(v)))
+        .collect();
+    let knots = drawn(&linear, interpolation(shape))?;
+    let y = curve::evaluate(&knots, profile.uncompensate_middle_grey(x));
+    Some(profile.compensate_middle_grey(y).clamp(0.0, 1.0))
+}
+
+/// Takes out of `points` the one a pick at the tone `x` added, while nothing has moved it:
+/// a point between the ends exactly at `x`, at exactly the curve's [`height`] there without
+/// it.
+fn forget(points: &mut Vec<[f32; 2]>, x: f32, shape: u32, middle_grey: bool) {
+    let last = points.len().saturating_sub(1);
+    let Some(i) = (1..last).find(|&i| points[i][0] == x) else {
+        return;
+    };
+    let mut without = points.clone();
+    let [_, y] = without.remove(i);
+    if height(&without, shape, middle_grey, x) == Some(y) {
+        *points = without;
+    }
+}
+
+/// Selects the point of `points` at the tone `x`, adding one at the curve's [`height`]
+/// where none is within [`NEAR`] and the curve has room between its ends: the input of the
+/// point selected.
+fn assist(points: &mut Vec<[f32; 2]>, x: f32, shape: u32, middle_grey: bool) -> f32 {
+    let nearest = points
+        .iter()
+        .map(|p| p[0])
+        .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()))
+        .unwrap_or(x);
+    let (Some(first), Some(last)) = (points.first(), points.last()) else {
+        return nearest;
+    };
+    let inside = first[0] < x && x < last[0];
+    if (nearest - x).abs() <= NEAR || !inside || points.len() >= MAX_POINTS {
+        return nearest;
+    }
+    let Some(y) = height(points, shape, middle_grey, x) else {
+        return nearest;
+    };
+    points.insert(points.partition_point(|p| p[0] < x), [x, y]);
+    x
 }
 
 /// Whether every value of `setup`'s instance in `every`, every control, is at its

@@ -343,6 +343,7 @@ static PICKERS: [Picker; 1] = [Picker {
     settings: &[],
     words_by: None,
     once: None,
+    icon: None,
 }];
 
 static DEFINITION: ProcessingDefinition = ProcessingDefinition {

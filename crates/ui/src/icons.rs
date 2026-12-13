@@ -84,6 +84,10 @@ pub enum Icon {
     /// Colour balance's four hue picker cursors: the pipette with a triangle (decision
     /// 104).
     PickColourBalanceRgb,
+    /// A crosshair: a picker that reads one spot, Curves' Point.
+    PickPoint,
+    /// A dashed square: a picker that reads an area, Curves' Area.
+    PickArea,
     /// A quad's line: draw on the photo.
     Line,
     Undo,
@@ -294,7 +298,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 142] = [
+    pub const ALL: [Icon; 144] = [
         Icon::Chevron,
         Icon::ChevronDown,
         Icon::ChevronEnd,
@@ -317,6 +321,8 @@ impl Icon {
         Icon::PickExposureReference,
         Icon::PickColourCalibration,
         Icon::PickColourBalanceRgb,
+        Icon::PickPoint,
+        Icon::PickArea,
         Icon::Line,
         Icon::Undo,
         Icon::Redo,
@@ -555,6 +561,8 @@ impl Icon {
                 derived!("pick-colour-calibration", "pipette", 16.0)
             }
             Icon::PickColourBalanceRgb => derived!("pick-colour-balance-rgb", "pipette", 16.0),
+            Icon::PickPoint => derived!("pick-point", "crosshair", 14.0),
+            Icon::PickArea => derived!("pick-area", "square-dashed", 14.0),
             Icon::Line => own!("line", 14.0),
             Icon::Undo => derived!("undo", "undo-2", 16.0),
             Icon::Redo => derived!("redo", "redo-2", 16.0),

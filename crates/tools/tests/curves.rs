@@ -48,6 +48,7 @@ use apertrust_engine::pipeline::{Instance, Pipe};
 use apertrust_operations::OPERATIONS;
 use apertrust_operations::rgbcurve;
 use apertrust_plugin::{ImageContext, ParamValues};
+use apertrust_tools::pick::{PickKeys, Reading, Stats};
 use apertrust_tools::processing::curves::{
     self, BLUE, BLUE_SHAPE, CHANNELS_MIDDLE_GREY, CORNERS, Curves, GREEN, GREEN_SHAPE, LUMA,
     LUMA_MIDDLE_GREY, LUMA_SHAPE, LUMINANCE, LumaCurve, NORMS, PRESERVE, RED, RED_SHAPE, RGB,
@@ -672,6 +673,98 @@ fn t7_adding_a_point_on_a_curve_moves_it_within_its_bound() {
         .filter(|&(_, _, moved)| moved > 0.063)
         .collect();
     assert!(failures.is_empty(), "T7: {failures:?}");
+}
+
+/// The points each picker leaves on the Luma curve through `points`, with middle grey in the
+/// centre, picking the grey whose lightness is `x`: Point's and Area's.
+fn picked_points(points: &[[f32; 2]], x: f32) -> Vec<Vec<[f32; 2]>> {
+    let image = common::photo();
+    let mut values = Curves.defaults(&image);
+    values.set(LUMA_MIDDLE_GREY, ControlValue::Bool(true));
+    values.set(LUMA, ControlValue::Points(points.to_vec()));
+    let v = profile().uncompensate_middle_grey(x);
+    let stats = Stats {
+        mean: [v; 4],
+        min: [v; 4],
+        max: [v; 4],
+    };
+    let reading = Reading {
+        input: stats,
+        output: None,
+        input_maximum: [1.0; 3],
+        input_profile: None,
+    };
+    [curves::POINT, curves::AREA]
+        .map(|picker| {
+            let picked = Curves
+                .pick(
+                    picker,
+                    &reading,
+                    &values,
+                    &image,
+                    &[],
+                    Some(LUMA),
+                    None,
+                    PickKeys::default(),
+                )
+                .expect("a pick");
+            match picked.writes.get(LUMA) {
+                Some(ControlValue::Points(added)) => added.clone(),
+                _ => points.to_vec(),
+            }
+        })
+        .to_vec()
+}
+
+#[test]
+fn t7_a_point_each_picker_adds_on_the_identity_changes_nothing() {
+    let (picture, image) = ramp();
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    for x in [0.1, 0.5, 0.9] {
+        for added in picked_points(&CORNERS, x) {
+            assert_eq!(added.len(), 3, "{added:?}");
+            let after = bench.curve(&added, LUMINANCE, Measure::Tool);
+            let worst = picture
+                .pixels
+                .iter()
+                .zip(&after.pixels)
+                .flat_map(|(before, after)| {
+                    (0..3).map(move |c| (after[c] - before[c]).abs() / before[c].abs().max(1.0))
+                })
+                .fold(0.0_f32, f32::max);
+            println!("T7 by a picker on the identity at {x}: at most {worst:.1e} off");
+            assert!(
+                worst <= 1e-5,
+                "T7 by a picker on the identity at {x}: {worst}"
+            );
+        }
+    }
+}
+
+#[test]
+fn t7_a_point_each_picker_adds_on_a_curve_moves_it_within_its_bound() {
+    let (picture, image) = ramp();
+    let mut bench = Bench::picture(&picture, image, Pipe::Export);
+    let mut failures = Vec::new();
+    for (name, points) in CURVES {
+        let before = bench.curve(points, LUMINANCE, Measure::Tool);
+        for x in [0.1_f32, 0.5, 0.9] {
+            for added in picked_points(points, x) {
+                let after = bench.curve(&added, LUMINANCE, Measure::Tool);
+                let moved = before
+                    .pixels
+                    .iter()
+                    .zip(&after.pixels)
+                    .map(|(&b, &a)| (axis(a) - axis(b)).abs())
+                    .fold(0.0_f32, f32::max);
+                println!("T7 by a picker, {name}, at {x}: the curve moves at most {moved:.2e}");
+                if moved > 0.063 {
+                    failures.push((name, x, moved));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "T7 by a picker: {failures:?}");
 }
 
 // T8: removing a point.

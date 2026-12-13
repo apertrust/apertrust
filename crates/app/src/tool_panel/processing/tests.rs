@@ -2757,6 +2757,7 @@ fn every_row_s_value_is_drawn_whole_and_its_label_cut_before_it() {
                             graph: &[],
                             beside: &[],
                             controls: Default::default(),
+                            curve_at: Default::default(),
                             readouts: &crate::readouts::Readouts::default(),
                         };
                         ui.push_id(definition.tool.id, |ui| {

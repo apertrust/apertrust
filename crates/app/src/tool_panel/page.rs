@@ -310,7 +310,7 @@ pub(super) fn draw_row(
             | Row::Setting(_)
             | Row::Fields(_)
             | Row::Line {
-                start: LineStart::None | LineStart::Label(_),
+                start: LineStart::None | LineStart::Label(_) | LineStart::CurveReadout,
                 ..
             }
             | Row::Computed(_)

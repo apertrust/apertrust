@@ -932,7 +932,7 @@ fn values_that_are_not_numbers_do_not_break_the_curve() {
 }
 
 /// The curve in use: the second point chosen with the keys, so it is drawn in the accent
-/// with the focus ring, and its values in the corner, in the pseudo-locale.
+/// with the focus ring, in the pseudo-locale; its values are the caller's readout's.
 #[test]
 fn the_curve_in_use_in_the_pseudo_locale() {
     let mut harness = tone_in(

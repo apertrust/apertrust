@@ -361,6 +361,7 @@ const PICKER: Picker = Picker {
     settings: &[PICKER_TARGET, "lightness", REFERENCE_LIGHTNESS],
     words_by: Some(PICKER_TARGET),
     once: None,
+    icon: None,
 };
 
 /// Its picker cursor (decision 104; `docs/cursors.md`): the second door to Exposure's
@@ -409,6 +410,7 @@ const REFERENCE_PICKER: Picker = Picker {
     settings: &[],
     words_by: None,
     once: None,
+    icon: None,
 };
 
 /// Every parameter of `exposure`: the tool is darktable's and owns them all.
@@ -638,6 +640,7 @@ impl ProcessingTool for Exposure {
             }),
             settings: Vec::new(),
             warnings: PickWarnings::default(),
+            curve: None,
         };
         let exposure = values.number("exposure");
         let bias = taken_off(

@@ -41,7 +41,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_plugin::{Format, ImageContext, ImageDesc};
 use apertrust_tools::pick::Picked;
-use apertrust_tools::{ControlValue, Controls, Picker, PickerKind};
+use apertrust_tools::{ControlValue, Controls, Picker, PickerKind, Space};
 
 use crate::compute::ComputeError;
 use crate::edit::{self, EditError, panic_message};
@@ -135,6 +135,12 @@ struct OnTool {
     picker: &'static Picker,
     /// The channel tab the tool shows.
     channel: Option<&'static str>,
+    /// The instance of its operation it reads at, for that tab
+    /// (`ProcessingTool::picker_instance`, decision 140).
+    instance: u32,
+    /// The weights of the tone it reads as the fourth channel there, for a `Space::Tone`
+    /// picker (`ProcessingTool::tone`).
+    tone: Option<[f32; 3]>,
     /// What its last measurement at the operation read: [`Probing::key`].
     measured: Option<u64>,
     /// The next reading to apply, with the command that asked for it.
@@ -252,6 +258,8 @@ struct Target {
     /// The mosaic's pattern, for a mosaic.
     cfa: Option<Cfa>,
     denoise: bool,
+    /// The weights of the tone read as the fourth channel (`Space::Tone`).
+    tone: Option<[f32; 3]>,
     bounds: [u32; 4],
 }
 
@@ -277,6 +285,7 @@ impl Probing {
                     Some(cfa) => Layout::Mosaic(cfa),
                     None => Layout::Rgba {
                         denoise: target.denoise,
+                        tone: target.tone,
                     },
                 },
                 boxes: std::slice::from_ref(&target.bounds),
@@ -360,8 +369,8 @@ impl Pickers {
             || self.probe.as_ref().is_some_and(Reducer::pending)
     }
 
-    /// Drops the readings on their way, of a frame a GPU error dropped: the next render
-    /// measures again at the operation.
+    /// Drops the readings on their way, of a frame a GPU error dropped, or read on the tab
+    /// shown before: the next measurement reads again at the operation.
     pub(super) fn discard(&mut self) {
         // The newest reading to apply, the one due or on its way, is asked for again, by
         // the next measurement, which stands for all of them: whether its drag is
@@ -527,13 +536,11 @@ pub(super) fn probing(
     let active = pickers.active?;
     let on = active.tool?;
     let operation = on.picker.operation;
-    let op = plan
-        .operations
-        .iter()
-        .position(|planned| planned.id == operation)?;
-    let before = instances
-        .iter()
-        .position(|instance| instance.operation.manifest().id == operation)?;
+    let planned = (plan.operations.iter()).map(|planned| (planned.id, planned.instance));
+    let op = place(planned, operation, on.instance).filter(|&op| op < plan.operations.len())?;
+    let bound =
+        (instances.iter()).map(|instance| (instance.operation.manifest().id, instance.number));
+    let before = place(bound, operation, on.instance)?;
     // A one-shot pick measures for its one reading alone.
     if active.once.is_some() && on.due.is_none() {
         return None;
@@ -599,12 +606,16 @@ pub(super) fn probing(
             size: [desc.width, desc.height],
             cfa,
             denoise: on.picker.denoise,
+            tone: on.tone,
             bounds: picker::boxed(at, desc, image)?,
         })
     };
     let targets: Option<Vec<Target>> = sides.iter().map(|(desc, _)| target(desc)).collect();
     let mut hasher = DefaultHasher::new();
     (op, on.picker.denoise, on.picker.output).hash(&mut hasher);
+    (on.tone)
+        .map(|tone| tone.map(f32::to_bits))
+        .hash(&mut hasher);
     for ((_, key), target) in sides.iter().zip(targets.iter().flatten()) {
         (key, target.bounds).hash(&mut hasher);
     }
@@ -640,10 +651,28 @@ impl Engine {
                 return Ok(PickerEffect::default());
             }
             PhotoModeCommand::Channel { channel } => {
+                let on = (self.pickers.active).and_then(|active| active.tool);
+                let place = on.and_then(|on| {
+                    let tool = edit::tool(&self.tools, on.tool).ok()?;
+                    Some(read_at(tool, on.picker, channel))
+                });
+                let mut changed = false;
                 if let Some(on) = (self.pickers.active.as_mut()).and_then(|a| a.tool.as_mut()) {
+                    changed = on.channel != channel;
                     on.channel = channel;
+                    // Read at the tab's own instance, and its tone, from its next reading on.
+                    (on.instance, on.tone) = place.unwrap_or_default();
                 }
-                return Ok(PickerEffect::default());
+                // A reading on its way read the tab before: dropped, and the one held asked
+                // again at the new tab's instance, so it never lands in this tab's curve.
+                let stale = changed && self.pickers.pending();
+                if stale {
+                    self.pickers.discard();
+                }
+                return Ok(PickerEffect {
+                    moved: stale,
+                    ..Default::default()
+                });
             }
             PhotoModeCommand::Settings { tool, settings } => {
                 return self.picker_settings(tool, settings, events);
@@ -837,11 +866,10 @@ impl Engine {
             // Planned with the photo's own context: the Adjust photo mode on ends as the
             // picker turns on (decision 124).
             let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
-            let planned = bound
-                .instances
-                .iter()
-                .any(|instance| instance.operation.manifest().id == declared.operation);
-            if !planned {
+            let (instance, tone) = read_at(found, declared, channel);
+            let numbered = (bound.instances.iter())
+                .map(|instance| (instance.operation.manifest().id, instance.number));
+            if place(numbered, declared.operation, instance).is_none() {
                 return Err(SessionError::UnknownPhotoMode);
             }
             turned = Some(Geometries::of(&bound.instances, &open.image)?);
@@ -923,6 +951,8 @@ impl Engine {
                     tool: found.definition().tool.id,
                     picker: declared,
                     channel,
+                    instance,
+                    tone,
                     measured: None,
                     // Its first reading is applied, darktable's forced `changed`.
                     due: Some(Due {
@@ -1852,6 +1882,41 @@ fn read_once(region: Region, kind: Option<PickerKind>, aspect: f32) -> Region {
         }
         Region::Point(at) => Region::Point(picker::clamped(at)),
     }
+}
+
+/// What `picker` of `tool` reads while the tool shows the channel tab `channel`: the
+/// instance of its operation, and for a `Space::Tone` picker the tone's weights.
+fn read_at(
+    tool: &dyn apertrust_tools::ProcessingTool,
+    picker: &Picker,
+    channel: Option<&str>,
+) -> (u32, Option<[f32; 3]>) {
+    let tone = (picker.space == Space::Tone)
+        .then(|| tool.tone(picker.id, channel))
+        .flatten();
+    (tool.picker_instance(picker.id, channel), tone)
+}
+
+/// Where instance `number` of `operation` reads among `planned`, each an operation's id
+/// and its instance's number in the order they run: its own index where it runs, else the
+/// index of the first after it, whose input is its input at its place whether or not it
+/// runs (decision 140), past the last where none follows. `None` where no instance of the
+/// operation runs.
+pub(super) fn place<'a>(
+    planned: impl Iterator<Item = (&'a str, u32)>,
+    operation: &str,
+    number: u32,
+) -> Option<usize> {
+    let mut after = None;
+    for (i, (id, n)) in planned.enumerate() {
+        if id == operation {
+            if n >= number {
+                return Some(i);
+            }
+            after = Some(i + 1);
+        }
+    }
+    after
 }
 
 /// What a reading at the operation waiting for a staging buffer passes on to the newer one

@@ -1493,6 +1493,17 @@ tool-curves-control-preserve_colours-option-average_rgb = Average RGB
 tool-curves-control-preserve_colours-option-sum_rgb = Sum RGB
 tool-curves-control-preserve_colours-option-norm_rgb = Norm RGB
 tool-curves-control-preserve_colours-option-basic_power = Basic power
+# The pickers under the curve (docs/tools/curves.md, Under the curve): darktable's "show
+# color" picker's two modes, icons only, each selecting the curve's point at the tone
+# picked, or adding one there.
+tool-curves-picker-point-label = Point
+tool-curves-picker-point-full = Pick a point
+tool-curves-picker-point-promise = Finds a spot’s tone on the curve and selects the point there, adding one where there is none
+tool-curves-picker-point-what = Click a spot to find its tone on the curve.
+tool-curves-picker-point-what-touch = Tap a spot to find its tone on the curve.
+tool-curves-picker-area-label = Area
+tool-curves-picker-area-full = Pick an area
+tool-curves-picker-area-promise = Shades an area’s tones on the curve and selects the point at their average, adding one where there is none
 
 ## Haze removal (docs/tools/haze-removal.md): darktable's haze removal, its labels and
 ## tooltips in British English.

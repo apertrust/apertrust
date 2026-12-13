@@ -391,6 +391,7 @@ const PICKER: Picker = Picker {
     settings: &[],
     words_by: None,
     once: None,
+    icon: None,
 };
 
 /// Its picker cursor (decision 104; `docs/cursors.md`): the picker's second door, which

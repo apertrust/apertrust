@@ -24,7 +24,8 @@
 //
 // - picker_rgba: each workgroup takes 64 × 64 pixels of one box, each invocation 4 × 4 of
 //   them, 16 apart, added row by row, each pixel first blurred by darktable's B-spline
-//   where its box asks for denoise; the workgroup adds its 256 invocations' sums as a
+//   where its box asks for denoise, its fourth channel the tone where one is asked
+//   (Space::Tone); the workgroup adds its 256 invocations' sums as a
 //   tree in workgroup memory and writes one partial, at its index among every box's
 //   workgroups.
 // - picker_mosaic: the same over photosites, each added to the channel of its CFA
@@ -91,6 +92,9 @@ struct PickerParams
     uint4 pattern;
     // Each position's CFA colour, row by row, four to a vector: 0 red, 1 green, 2 blue.
     uint4 colours[9];
+    // The tone read as an RGBA pixel's fourth channel, Space::Tone: the weights of its red,
+    // green and blue, then 1 where it is read, else 0 and the pixel's own fourth channel.
+    float4 tone;
 };
 
 struct Params
@@ -242,6 +246,8 @@ void picker_rgba(uint3 group: SV_GroupID, uint3 local: SV_GroupThreadID, uint in
                 if (at.x < p.box.bounds.z && at.y < p.box.bounds.w)
                 {
                     float4 v = denoise ? blurred(at) : pixel(at.x, at.y);
+                    if (params.picker.tone.w != 0.0)
+                        v.w = dot(v.xyz, params.picker.tone.xyz);
                     sum = sum + v;
                     low = min(low, v);
                     high = max(high, v);

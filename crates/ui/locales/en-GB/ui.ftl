@@ -2173,8 +2173,15 @@ history-points =
 # A point's name for screen readers, with where it is: VoiceOver reads a list item's name
 # alone. $index counts from 1; $input and $output are percentages.
 curve-point = Point { $index }: input { $input }%, output { $output }%
-# Shown over the curve while it is in use.
-curve-point-value = Input { $input }%, output { $output }%
+# The readout under Curves' curve (docs/tools/curves.md, Under the curve): the input and
+# output of the point under the pointer, or the one chosen, in percent to a tenth, or a
+# dash with neither; each label stays where it is.
+curve-readout-input = Input { $value }%
+curve-readout-output = Output { $value }%
+curve-readout-input-none = Input –
+curve-readout-output-none = Output –
+curve-readout-input-promise = The input of the point under the pointer, or of the one chosen
+curve-readout-output-promise = The output the curve gives that point
 curve-black-point = { $control }: black point
 curve-white-point = { $control }: white point
 # What the keys do, for screen readers, with the keys spelt as printed on them.

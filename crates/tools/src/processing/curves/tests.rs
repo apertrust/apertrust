@@ -417,3 +417,187 @@ fn nodes_no_curve_holds_are_unbound() {
         })
     );
 }
+
+/// A reading whose input's mean is `mean`, its minimum half of it and its maximum twice it.
+fn reading(mean: [f32; 4]) -> Reading {
+    Reading {
+        input: crate::pick::Stats {
+            mean,
+            min: mean.map(|v| v / 2.0),
+            max: mean.map(|v| v * 2.0),
+        },
+        output: None,
+        input_maximum: [1.0; 3],
+        input_profile: None,
+    }
+}
+
+/// `picker`'s pick of `reading` on the tab `tab` over `values`, after the last `last`.
+fn pick(
+    picker: &str,
+    reading: &Reading,
+    values: &Controls,
+    tab: &str,
+    last: Option<&Reading>,
+) -> Picked {
+    let image = crate::testing::image();
+    Curves
+        .pick(
+            picker,
+            reading,
+            values,
+            &image,
+            &[],
+            Some(tab),
+            last,
+            PickKeys::default(),
+        )
+        .unwrap()
+}
+
+fn mark(picked: &Picked) -> CurveMark {
+    picked.shown.curve.unwrap()
+}
+
+#[test]
+fn a_pick_on_each_tab_reads_its_channel_at_its_instance() {
+    let tabs = [
+        (LUMA, 0, 3),
+        (RGB, 1, 3),
+        (RED, 2, 0),
+        (GREEN, 2, 1),
+        (BLUE, 2, 2),
+    ];
+    let values = DEFINITION.defaults();
+    let read = reading([0.1, 0.2, 0.3, 0.4]);
+    for (tab, instance, channel) in tabs {
+        for picker in [POINT, AREA] {
+            assert_eq!(Curves.picker_instance(picker, Some(tab)), instance, "{tab}");
+            let mark = mark(&pick(picker, &read, &values, tab, None));
+            assert_eq!(mark.curve, tab);
+            assert_eq!(mark.mean, read.input.mean[channel], "{tab}, {picker}");
+        }
+    }
+    // Luma's tone is luminance, RGB's the mean of the three; Red, Green and Blue read their
+    // channel, with no tone.
+    let luminance = WorkingProfile::linear_rec2020().rgb_to_xyz_d50[1];
+    assert_eq!(Curves.tone(POINT, Some(LUMA)), Some(luminance));
+    assert_eq!(Curves.tone(AREA, Some(RGB)), Some([1.0 / 3.0; 3]));
+    assert!(
+        [RED, GREEN, BLUE]
+            .iter()
+            .all(|&tab| Curves.tone(POINT, Some(tab)).is_none())
+    );
+    // With no tab, Luma's.
+    assert_eq!(Curves.picker_instance(POINT, None), 0);
+    assert_eq!(Curves.tone(POINT, None), Some(luminance));
+}
+
+#[test]
+fn area_marks_its_darkest_to_brightest_and_point_its_one_tone() {
+    let values = DEFINITION.defaults();
+    let read = reading([0.2, 0.2, 0.2, 0.2]);
+    let area = mark(&pick(AREA, &read, &values, RED, None));
+    assert_eq!([area.low, area.mean, area.high], [0.1, 0.2, 0.4]);
+    let point = mark(&pick(POINT, &read, &values, RED, None));
+    assert_eq!([point.low, point.mean, point.high], [0.2; 3]);
+    // On the curve's axes: middle grey compensated while its instance's toggle is on.
+    let mut values = values;
+    values.set(CHANNELS_MIDDLE_GREY, ControlValue::Bool(true));
+    let compensated = mark(&pick(POINT, &read, &values, GREEN, None));
+    let profile = WorkingProfile::linear_rec2020();
+    assert_eq!(compensated.mean, profile.compensate_middle_grey(0.2));
+}
+
+#[test]
+fn a_pick_adds_a_point_on_the_curve_as_it_renders() {
+    let mut values = DEFINITION.defaults();
+    // On the straight line the curve stays straight, the identity.
+    let picked = pick(POINT, &reading([0.0, 0.0, 0.0, 0.3]), &values, LUMA, None);
+    let added = vec![[0.0, 0.0], [0.3, 0.3], [1.0, 1.0]];
+    assert_eq!(picked.writes.get(LUMA), Some(&ControlValue::Points(added)));
+    assert_eq!(mark(&picked).point, 0.3);
+    // On a curve, at the height it draws there.
+    values.set(RED, points(&MEDIUM));
+    let before = Curves.curve(RED, &values).unwrap();
+    let picked = pick(AREA, &reading([0.6, 0.0, 0.0, 0.0]), &values, RED, None);
+    let Some(ControlValue::Points(added)) = picked.writes.get(RED) else {
+        panic!("{picked:?}");
+    };
+    assert_eq!(added.len(), MEDIUM.len() + 1);
+    assert!(added.contains(&[0.6, before(0.6)]), "{added:?}");
+    assert!(points_hold(added));
+    // With Middle grey in the centre, at the height Luma's instance renders, through the
+    // nodes made linear, rather than the one drawn.
+    let one = [[0.0, 0.0], [0.25, 0.35], [1.0, 1.0]];
+    values.set(LUMA, points(&one));
+    values.set(LUMA_MIDDLE_GREY, ControlValue::Bool(true));
+    let tone = WorkingProfile::linear_rec2020().uncompensate_middle_grey(0.5);
+    let picked = pick(POINT, &reading([0.0, 0.0, 0.0, tone]), &values, LUMA, None);
+    let Some(ControlValue::Points(added)) = picked.writes.get(LUMA) else {
+        panic!("{picked:?}");
+    };
+    let [x, y] = added[2];
+    let rendered = LumaCurve::new(&one).unwrap().at(x);
+    assert!((y - rendered).abs() < 1e-6, "{y} against {rendered}");
+    let drawn = Curves.curve(LUMA, &values).unwrap();
+    assert!((y - drawn(x)).abs() > 1e-3, "the curve drawn is another");
+}
+
+#[test]
+fn a_pick_near_a_point_or_outside_the_ends_selects_one() {
+    let mut values = DEFINITION.defaults();
+    let near = [[0.0, 0.0], [0.5, 0.6], [1.0, 1.0]];
+    values.set(LUMA, points(&near));
+    let picked = pick(POINT, &reading([0.0, 0.0, 0.0, 0.52]), &values, LUMA, None);
+    assert!(picked.writes.is_empty(), "{picked:?}");
+    assert_eq!(mark(&picked).point, 0.5);
+    // An end moved in leaves the tones past it to the end.
+    values.set(LUMA, points(&[[0.2, 0.0], [1.0, 1.0]]));
+    let picked = pick(POINT, &reading([0.0, 0.0, 0.0, 0.1]), &values, LUMA, None);
+    assert!(picked.writes.is_empty(), "{picked:?}");
+    assert_eq!(mark(&picked).point, 0.2);
+    // A full curve takes no more: the nearest point.
+    let full: Vec<[f32; 2]> = (0..MAX_POINTS)
+        .map(|k| {
+            let x = k as f32 / (MAX_POINTS - 1) as f32;
+            [x, x]
+        })
+        .collect();
+    let third = full[2][0];
+    values.set(LUMA, ControlValue::Points(full));
+    // 0.08 is more than the reach from both points beside it, 0.0263 and 0.0274.
+    let picked = pick(POINT, &reading([0.0, 0.0, 0.0, 0.08]), &values, LUMA, None);
+    assert!(picked.writes.is_empty(), "{picked:?}");
+    assert_eq!(mark(&picked).point, third);
+}
+
+#[test]
+fn a_drag_leaves_one_point_where_it_ends_and_a_moved_point_stays() {
+    let mut values = DEFINITION.defaults();
+    values.set(GREEN, points(&MEDIUM));
+    let first = reading([0.0, 0.45, 0.0, 0.0]);
+    let picked = pick(AREA, &first, &values, GREEN, None);
+    let Some(ControlValue::Points(once)) = picked.writes.get(GREEN).cloned() else {
+        panic!("{picked:?}");
+    };
+    values.set(GREEN, ControlValue::Points(once.clone()));
+    // The next step takes the point the first added out before it adds its own.
+    let second = reading([0.0, 0.65, 0.0, 0.0]);
+    let picked = pick(AREA, &second, &values, GREEN, Some(&first));
+    let Some(ControlValue::Points(twice)) = picked.writes.get(GREEN) else {
+        panic!("{picked:?}");
+    };
+    assert_eq!(twice.len(), MEDIUM.len() + 1);
+    assert!(twice.iter().all(|p| p[0] != 0.45) && twice.iter().any(|p| p[0] == 0.65));
+    // Once moved, the point is the photographer's, and stays.
+    let moved: Vec<[f32; 2]> = (once.iter())
+        .map(|&[x, y]| if x == 0.45 { [x, y + 0.05] } else { [x, y] })
+        .collect();
+    values.set(GREEN, ControlValue::Points(moved));
+    let picked = pick(AREA, &second, &values, GREEN, Some(&first));
+    let Some(ControlValue::Points(kept)) = picked.writes.get(GREEN) else {
+        panic!("{picked:?}");
+    };
+    assert_eq!(kept.len(), MEDIUM.len() + 2);
+}

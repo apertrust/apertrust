@@ -1709,7 +1709,12 @@ history-points =
 ## Krzywa
 
 curve-point = Punkt { $index }: wejście { $input }%, wyjście { $output }%
-curve-point-value = Wejście { $input }%, wyjście { $output }%
+curve-readout-input = Wejście { $value }%
+curve-readout-output = Wyjście { $value }%
+curve-readout-input-none = Wejście –
+curve-readout-output-none = Wyjście –
+curve-readout-input-promise = Wejście punktu pod wskaźnikiem lub wybranego
+curve-readout-output-promise = Wyjście, jakie krzywa daje temu punktowi
 curve-black-point = { $control }: punkt czerni
 curve-white-point = { $control }: punkt bieli
 curve-keys = Page Up i Page Down wybierają punkt, strzałki go przesuwają, Insert lub + dodaje punkt, Delete go usuwa, a Shift+Delete usuwa wszystkie.

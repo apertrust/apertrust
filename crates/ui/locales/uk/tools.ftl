@@ -1420,6 +1420,14 @@ tool-curves-control-preserve_colours-option-average_rgb = Середнє RGB
 tool-curves-control-preserve_colours-option-sum_rgb = Сума RGB
 tool-curves-control-preserve_colours-option-norm_rgb = Норма RGB
 tool-curves-control-preserve_colours-option-basic_power = Базовий степеневий
+tool-curves-picker-point-label = Точка
+tool-curves-picker-point-full = Вибрати точку
+tool-curves-picker-point-promise = Знаходить тон місця на кривій і вибирає там точку, додаючи її, якщо там немає
+tool-curves-picker-point-what = Клацніть місце, щоб знайти його тон на кривій.
+tool-curves-picker-point-what-touch = Торкніться місця, щоб знайти його тон на кривій.
+tool-curves-picker-area-label = Область
+tool-curves-picker-area-full = Вибрати область
+tool-curves-picker-area-promise = Затіняє тони області на кривій і вибирає точку на їхньому середньому, додаючи її, якщо там немає
 
 ## Видалення серпанку (docs/tools/haze-removal.md): терміни з українського перекладу
 ## darktable.

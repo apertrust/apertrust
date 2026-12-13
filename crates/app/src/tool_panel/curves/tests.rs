@@ -22,8 +22,9 @@ use crate::tool_panel::header::Head;
 use crate::tool_panel::picker_rows::Pickers;
 use crate::tool_panel::processing::section;
 use crate::tool_panel::*;
-use apertrust_engine::session::ReadoutReading;
+use apertrust_engine::session::{PhotoModeRef, PickerReading, ReadoutReading, Region, ToolReading};
 use apertrust_plugin::{Histogram, ImageContext, Percentile, ReadoutValue};
+use apertrust_tools::pick::{CurveMark, Shown, Stats};
 use apertrust_tools::processing::colour_balance::ColourBalance;
 use apertrust_tools::processing::colour_equalizer::ColourEqualizer;
 use apertrust_tools::processing::curves::{self, Curves};
@@ -103,6 +104,169 @@ fn pressing_on_the_curve_adds_a_point_and_dragging_moves_it() {
                 .label()
                 .is_some_and(|label| label.starts_with("Point 3:"))
     });
+}
+
+/// The reading of Curves' Area whose pick marked `low` to `high`, `mean` their average,
+/// on the curve `curve`, and chose its point at `point`.
+fn curves_reading(curve: &'static str, [low, mean, high]: [f32; 3], point: f32) -> PickerReading {
+    let stats = Stats {
+        mean: [mean; 4],
+        min: [low; 4],
+        max: [high; 4],
+    };
+    PickerReading {
+        through: 3,
+        mode: CURVES_AREA,
+        region: Region::Area([0.2, 0.2, 0.4, 0.4]),
+        tool: Some(ToolReading {
+            input: Some(stats),
+            output: None,
+            picked: Some(Shown {
+                curve: Some(CurveMark {
+                    curve,
+                    low,
+                    mean,
+                    high,
+                    point,
+                }),
+                ..Shown::default()
+            }),
+        }),
+        frame: None,
+    }
+}
+
+const CURVES_AREA: PhotoModeRef = PhotoModeRef::Tool {
+    tool: "curves",
+    mode: curves::AREA,
+};
+
+/// A pick chooses the point it chose on its tab's curve while its picker is on, taking no
+/// focus, which stays on the photo for the picker's keys; once the plot has focus, ↑ moves
+/// that point. A pick of another tab's curve chooses nothing on this one.
+#[test]
+fn a_pick_chooses_its_point_without_taking_the_focus() {
+    let mut state = untouched(&Curves);
+    let points = vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.5], [1.0, 1.0]];
+    set(
+        &mut state,
+        curves::LUMA,
+        ControlValue::Points(points),
+        Some(Mark::Kept),
+    );
+    let mut harness = panel(&Curves, state);
+    harness.state_mut().on = Some(CURVES_AREA);
+    let focused =
+        |harness: &Harness<'_, Panel>| harness.query_by(|node| node.is_focused()).is_some();
+    let other = curves_reading(curves::RGB, [0.1, 0.25, 0.4], 0.25);
+    harness.state_mut().picked.apply(Some(&other));
+    harness.run();
+    assert!(!focused(&harness));
+    let luma = curves_reading(curves::LUMA, [0.3, 0.5, 0.7], 0.5);
+    harness.state_mut().picked.apply(Some(&luma));
+    harness.run();
+    assert!(!focused(&harness));
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert!(harness.state().changes.is_empty());
+    harness
+        .get_by_role_and_label(Role::ListBox, "Curves, Luma")
+        .focus();
+    harness.run();
+    // The plot focused, screen readers are on the chosen point, its active descendant.
+    let point = harness
+        .query_by(|node| node.is_focused())
+        .and_then(|node| node.accesskit_node().label().map(|label| label.to_string()))
+        .unwrap_or_default();
+    assert!(point.starts_with("Point 3:"), "{point}");
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    let (moved, done) = luma_set(harness.state().changes.last().unwrap());
+    assert!(done);
+    assert_eq!(moved[2][0], 0.5);
+    assert!(moved[2][1] > 0.5, "{moved:?}");
+}
+
+/// A new pick that chooses the point an earlier one chose chooses it again, over a point
+/// the keys chose since.
+#[test]
+fn a_new_pick_of_the_same_point_chooses_it_again() {
+    let mut state = untouched(&Curves);
+    let points = vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.5], [1.0, 1.0]];
+    set(
+        &mut state,
+        curves::LUMA,
+        ControlValue::Points(points),
+        Some(Mark::Kept),
+    );
+    let mut harness = panel(&Curves, state);
+    harness.state_mut().on = Some(CURVES_AREA);
+    let chosen = |harness: &Harness<'_, Panel>| {
+        harness
+            .query_by(|node| node.is_focused())
+            .and_then(|node| node.accesskit_node().label().map(|label| label.to_string()))
+            .unwrap_or_default()
+    };
+    let first = curves_reading(curves::LUMA, [0.3, 0.5, 0.7], 0.5);
+    harness.state_mut().picked.apply(Some(&first));
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ListBox, "Curves, Luma")
+        .focus();
+    harness.run();
+    assert!(
+        chosen(&harness).starts_with("Point 3:"),
+        "{}",
+        chosen(&harness)
+    );
+    harness.key_press(Key::PageUp);
+    harness.run();
+    assert!(
+        chosen(&harness).starts_with("Point 2:"),
+        "{}",
+        chosen(&harness)
+    );
+    // Another box, its average near the same point: that point chosen again.
+    let second = curves_reading(curves::LUMA, [0.4, 0.51, 0.6], 0.5);
+    harness.state_mut().picked.apply(Some(&second));
+    harness.run();
+    assert!(
+        chosen(&harness).starts_with("Point 3:"),
+        "{}",
+        chosen(&harness)
+    );
+}
+
+/// The readout under the curve: a dash with no point at hand, the point under the pointer
+/// while it is over one, and the one a pick chose once it is not, in percent to a tenth.
+#[test]
+fn the_readout_shows_the_point_under_the_pointer_or_the_one_chosen() {
+    let mut state = untouched(&Curves);
+    let points = vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.5], [1.0, 1.0]];
+    set(
+        &mut state,
+        curves::LUMA,
+        ControlValue::Points(points),
+        Some(Mark::Kept),
+    );
+    let mut harness = panel(&Curves, state);
+    // Tall enough for the line under the curve.
+    harness.set_size(egui::vec2(400.0, 560.0));
+    harness.state_mut().on = Some(CURVES_AREA);
+    harness.run();
+    let shows = |harness: &Harness<'_, Panel>, input: &str, output: &str| {
+        harness.query_by_label(input).is_some() && harness.query_by_label(output).is_some()
+    };
+    assert!(shows(&harness, "Input –", "Output –"));
+    let plot = plot(&harness);
+    harness.hover_at(on(plot, 0.25, 0.3));
+    harness.run();
+    assert!(shows(&harness, "Input 25.0%", "Output 30.0%"));
+    let luma = curves_reading(curves::LUMA, [0.3, 0.5, 0.7], 0.5);
+    harness.state_mut().picked.apply(Some(&luma));
+    harness.hover_at(pos2(1.0, 1.0));
+    harness.run();
+    assert!(shows(&harness, "Input 50.0%", "Output 50.0%"));
 }
 
 #[test]
@@ -594,9 +758,9 @@ fn fit_zones_runs_once_the_zones_reading_has_come() {
     );
 }
 
-/// Curves' section with a curve drawn, on Luma, and on RGB with its Options open, in
-/// every theme and the pseudo-locale, as wide as the Tools panel at its narrowest, where
-/// its five tabs are tightest.
+/// Curves' section with a curve drawn, on Luma with Area's pick marked on it and its point
+/// chosen, and on RGB with its Options open, in every theme and the pseudo-locale, as wide
+/// as the Tools panel at its narrowest, where its five tabs are tightest.
 fn photograph_curves(which: Builtin, locale: Locale, name: &str) {
     let mut luma = untouched(&Curves);
     set(
@@ -619,8 +783,10 @@ fn photograph_curves(which: Builtin, locale: Locale, name: &str) {
         tab: 1,
     });
     let states = [luma.clone(), luma];
+    let mut picked = crate::pickers::Picked::new();
+    picked.apply(Some(&curves_reading(curves::LUMA, [0.32, 0.5, 0.71], 0.5)));
     let mut harness = harness()
-        .with_size(egui::vec2(320.0, 820.0))
+        .with_size(egui::vec2(320.0, 900.0))
         .with_context_setup(move |ctx| {
             apertrust_ui::install(ctx, Theme::builtin(which));
             apertrust_ui::set_locale(ctx, locale);
@@ -647,7 +813,12 @@ fn photograph_curves(which: Builtin, locale: Locale, name: &str) {
                         apertrust_ui::components::ShownAs::Sliders,
                         true,
                         None,
-                        &Pickers::NONE,
+                        &Pickers {
+                            drawn: &["curves"],
+                            on: Some(CURVES_AREA),
+                            picked: &picked,
+                            ..Pickers::NONE
+                        },
                         &crate::readouts::Readouts::default(),
                     )
                 });

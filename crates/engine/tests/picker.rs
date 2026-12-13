@@ -369,7 +369,10 @@ fn denoise_blurs_each_pixel_by_darktables_b_spline_before_its_statistics() {
     let group = Group {
         buffer: &image,
         size: [width, height],
-        layout: Layout::Rgba { denoise: true },
+        layout: Layout::Rgba {
+            denoise: true,
+            tone: None,
+        },
         boxes: &boxes,
     };
     let stats = groups(&gpu, &[group]);
@@ -410,8 +413,22 @@ fn a_buffer_larger_than_one_binding_is_read_in_row_windows_as_if_whole() {
         let mut stats = Vec::new();
         for (buffer, width, layout) in [
             (&mosaic, 400, Layout::Mosaic(&bayer)),
-            (&rgba, 150, Layout::Rgba { denoise: true }),
-            (&rgba, 150, Layout::Rgba { denoise: false }),
+            (
+                &rgba,
+                150,
+                Layout::Rgba {
+                    denoise: true,
+                    tone: None,
+                },
+            ),
+            (
+                &rgba,
+                150,
+                Layout::Rgba {
+                    denoise: false,
+                    tone: None,
+                },
+            ),
         ] {
             let boxes = [
                 [0, 0, width, height],
@@ -440,7 +457,10 @@ fn an_operations_input_and_output_are_reduced_together_each_in_its_own_place() {
     let input = buffer(&gpu, pixels.as_flattened());
     let written = buffer(&gpu, output.as_flattened());
     let bounds = [[7, 9, 80, 61]];
-    let layout = Layout::Rgba { denoise: false };
+    let layout = Layout::Rgba {
+        denoise: false,
+        tone: None,
+    };
     let both = groups(
         &gpu,
         &[

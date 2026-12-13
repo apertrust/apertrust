@@ -10,7 +10,7 @@ The constraints: the processing is darktable's exactly, instance by instance ([0
 
 ## Decision
 
-**A tool may bind several instances of one operation, each named by an instance number, run in a fixed order at the operation's place.** Users see one tool, never its instances, as [0034](0034-layers-masked-tool-instances-in-a-fixed-order.md) keeps for layers. Curves is the first such tool, over three `rgbcurve` instances. Built, but for readouts and pickers naming their instance, planned with Curves' pickers.
+**A tool may bind several instances of one operation, each named by an instance number, run in a fixed order at the operation's place.** Users see one tool, never its instances, as [0034](0034-layers-masked-tool-instances-in-a-fixed-order.md) keeps for layers. Curves is the first such tool, over three `rgbcurve` instances. Built, pickers reading at their instance (`ProcessingTool::picker_instance`) among it; readouts naming theirs are planned with Curves' histogram.
 
 - **An instance number on a `Setting`:** `Setting` gains `instance`, 0 the operation's first and the default, so every tool built today sets instance 0 and nothing it binds changes. `Owned` gains it too, so the ownership test holds one owner for each parameter of each instance.
 - **The plan** (`edit::instances`): an instance is an operation and its number. Instances of one operation run one after another at the operation's slot, in their numbers' order, and the slot stays the operation's ([0022](0022-pipeline-order-and-the-default-pipeline.md)). A tool's instance numbers are fixed by what each does, never by which run: Curves' are 0 for Luma's, 1 for RGB's and 2 for Red, Green and Blue's, so Red, Green and Blue's is 2 when the other two do not run.
