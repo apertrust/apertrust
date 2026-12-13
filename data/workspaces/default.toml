@@ -73,8 +73,8 @@ geometry = ["scopes"]
 effects = ["scopes"]
 raw = ["scopes"]
 
-# Each tab's tools top to bottom, in editing order, Raw's in processing order. AgX stands
-# for the edit's tone mapper. Detail is drawn disabled until its first tool.
+# Each tab's tools top to bottom, in editing order, Raw's in processing order. Tone mapping
+# holds the edit's tone mapper. Detail is drawn disabled until its first tool.
 [order]
 photos = ["collections", "metadata", "styles", "export"]
 adjust = [
@@ -82,7 +82,7 @@ adjust = [
     "colour_calibration",
     "exposure",
     "tones",
-    "agx",
+    "tone_mapping",
     "tone_equalizer",
     "hazeremoval",
     "curves",

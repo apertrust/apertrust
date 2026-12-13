@@ -20,14 +20,14 @@
 //! the tool's ⋯ with no button on the page (`docs/tools/agx.md`).
 
 use super::*;
-use apertrust_tools::processing::tone_mapping::Agx;
+use apertrust_tools::processing::tone_mapping::ToneMapping;
 
 /// The Tools panel on the Adjust tab with AgX's section open.
 fn agx_panel(folder: &crate::testing::settings::Folder) -> Harness<'static, ToolsPanel> {
     let mut harness = tools_panel(folder);
     let shell = &mut harness.state_mut().shell;
     shell.choose_tab(ADJUST);
-    shell.set_section_open("agx", true);
+    shell.set_section_open("tone_mapping", true);
     harness.run();
     harness
 }
@@ -64,11 +64,11 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
     harness
         .state_mut()
         .shell
-        .set_group_open("agx", "look", true);
+        .set_group_open("tone_mapping", "agx_look", true);
     harness
         .state_mut()
         .shell
-        .set_group_open("agx", "curve", true);
+        .set_group_open("tone_mapping", "agx_curve", true);
     harness.run();
     for label in [
         "Look gain",
@@ -111,7 +111,7 @@ fn agx_has_two_tabs_and_its_groups_closed_at_first() {
     harness
         .state_mut()
         .shell
-        .set_group_open("agx", "per_colour", true);
+        .set_group_open("tone_mapping", "agx_per_colour", true);
     harness.run();
     for label in [
         "Colour adjustments",
@@ -140,7 +140,7 @@ fn colour_adjustments_is_drawn_on_where_darktable_s_disable_adjustments_is_off()
     harness
         .state_mut()
         .shell
-        .set_group_open("agx", "per_colour", true);
+        .set_group_open("tone_mapping", "agx_per_colour", true);
     harness.run();
     let switch = harness.get_by_role_and_label(Role::Switch, "Colour adjustments");
     assert_eq!(
@@ -158,7 +158,7 @@ fn match_exposure_is_in_the_options_and_not_on_the_page() {
     assert!(drawn(&harness, "Fit to photo"));
     assert!(!drawn(&harness, "Match Exposure"));
     harness
-        .get_by_role_and_label(Role::Button, "AgX options")
+        .get_by_role_and_label(Role::Button, "Tone mapping options")
         .click();
     harness.run();
     let top = |h: &Harness<'_, ToolsPanel>, words: &str| {
@@ -173,7 +173,7 @@ fn tones_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
     let mut harness = bench(OperatingSystem::Nix);
     let bench = harness.state_mut();
     bench.shell.choose_tab(ADJUST);
-    bench.shell.set_section_open("agx", true);
+    bench.shell.set_section_open("tone_mapping", true);
     bench.open_folder_at("/photos", &["a.ARW"]);
     harness.run();
     harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
@@ -194,7 +194,10 @@ fn colours_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
 /// The session's values with AgX holding `set`, through the last command sent.
 fn report_agx(harness: &mut Harness<'static, Bench>, set: &[(&str, ControlValue)]) {
     let mut values = photo_values(0.0, harness.state().record.count());
-    let at = values.tools.iter().position(|tool| tool.tool == "agx");
+    let at = values
+        .tools
+        .iter()
+        .position(|tool| tool.tool == "tone_mapping");
     values.tools[at.expect("AgX among the tools")] = crate::testing::tool_panel::agx_holding(set);
     harness.state().queue(Event::Values(values));
     harness.run();
@@ -221,21 +224,23 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
     harness.get_by_label("Blender-like").click();
     harness.run();
     let applied = Command::ApplyPreset {
-        tool: "agx".to_owned(),
-        preset: "colour_style".to_owned(),
+        tool: "tone_mapping".to_owned(),
+        preset: "agx_colour_style".to_owned(),
         option: "blender_like".to_owned(),
     };
     assert_eq!(harness.state().commands(), [applied]);
 
     // The session writes the option's values and reports them.
     let image = apertrust_tools::testing::image();
-    let writes = Agx.preset("colour_style", "blender_like", &image).unwrap();
+    let writes = ToneMapping
+        .preset("agx_colour_style", "blender_like", &image)
+        .unwrap();
     let held: Vec<(&str, ControlValue)> = writes.iter().map(|(c, v)| (c, v.clone())).collect();
     report_agx(&mut harness, &held);
     assert_eq!(colour_style(&harness).as_deref(), Some("Blender-like"));
     for (control, moved) in [
-        ("contrast", ControlValue::Number(2.0)),
-        ("red_hue_shift", ControlValue::Number(10.0)),
+        ("agx_contrast", ControlValue::Number(2.0)),
+        ("agx_red_hue_shift", ControlValue::Number(10.0)),
     ] {
         let mut moved_held = held.clone();
         moved_held.push((control, moved));
@@ -248,7 +253,7 @@ fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
     }
 }
 
-const STRIP: &str = "AgX, graph of the tone curve";
+const STRIP: &str = "Tone mapping, graph of the tone curve";
 
 /// The points of the longest curve painted inside the strip: AgX's tone curve, 201 samples.
 fn strip_curve(harness: &Harness<'_, Bench>) -> Option<Vec<egui::Pos2>> {
@@ -274,9 +279,12 @@ fn the_strip_is_on_tones_and_follows_the_curve_s_controls() {
     let at_defaults = strip_curve(&harness).expect("the curve is drawn");
     assert_eq!(at_defaults.len(), 201);
 
-    report_agx(&mut harness, &[("saturation", ControlValue::Number(150.0))]);
+    report_agx(
+        &mut harness,
+        &[("agx_saturation", ControlValue::Number(150.0))],
+    );
     assert_eq!(strip_curve(&harness), Some(at_defaults.clone()));
-    report_agx(&mut harness, &[("contrast", ControlValue::Number(2.0))]);
+    report_agx(&mut harness, &[("agx_contrast", ControlValue::Number(2.0))]);
     let flatter = strip_curve(&harness).expect("the curve is drawn");
     assert_eq!(flatter.len(), 201);
     assert_ne!(flatter, at_defaults);

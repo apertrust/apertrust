@@ -59,9 +59,6 @@ fn every_collapsible_group_keeps_its_id() {
     assert_eq!(
         kept,
         [
-            ("agx", "curve"),
-            ("agx", "look"),
-            ("agx", "per_colour"),
             ("ashift", "manual_perspective"),
             ("colour_balance", "by_tone"),
             ("colour_balance", "hue_shift_and_contrast"),
@@ -96,6 +93,9 @@ fn every_collapsible_group_keeps_its_id() {
             ("metadata", "location"),
             ("metadata", "rights"),
             ("metadata", "status"),
+            ("tone_mapping", "agx_curve"),
+            ("tone_mapping", "agx_look"),
+            ("tone_mapping", "agx_per_colour"),
             ("white_balance", "raw_multipliers"),
         ]
     );

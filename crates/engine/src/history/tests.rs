@@ -652,7 +652,11 @@ fn the_default_tools_are_darktable_s_for_a_new_raw_in_its_history_order() {
     // Then those darktable's workflow auto-applies, in the pipe's order; Curves, which
     // no preset applies, has none, nor has any switched tool.
     let rest = &lines[7..];
-    assert_eq!(rest, ["exposure", "colour_calibration", "agx"], "{lines:?}");
+    assert_eq!(
+        rest,
+        ["exposure", "colour_calibration", "tone_mapping"],
+        "{lines:?}"
+    );
     let switched = |id: &&str| {
         apertrust_tools::TOOLS
             .iter()
@@ -728,15 +732,15 @@ fn a_later_build_s_new_default_tool_adds_no_step() {
     // leaves it not applied, and given them again a log that has steps adds none of it.
     let mut log = Log::default();
     log.add_defaults(&defaults, Clock::at(1, None, MachineId::UNKNOWN));
-    assert!(tools_of(&log).contains(&"agx"));
+    assert!(tools_of(&log).contains(&"tone_mapping"));
     log.set_end(0);
     log.add(step(9, changed(&Edit::default(), &brightened(0.5))));
-    assert!(!tools_of(&log).contains(&"agx"));
-    assert!(log.unapplied(log.end()).contains("agx"));
+    assert!(!tools_of(&log).contains(&"tone_mapping"));
+    assert!(log.unapplied(log.end()).contains("tone_mapping"));
     let steps = log.steps().len();
     log.add_defaults(&defaults, Clock::at(2, None, MachineId::UNKNOWN));
     assert_eq!(log.steps().len(), steps);
-    assert!(log.fold().unapplied.contains("agx"));
+    assert!(log.fold().unapplied.contains("tone_mapping"));
 }
 
 /// Below its default step, a tool darktable leaves off until its workflow applies it is
@@ -762,7 +766,7 @@ fn the_end_within_the_default_steps_applies_the_first_k() {
             .collect();
         assert_eq!(log.fold_to(end).unapplied, expected, "{end}");
     }
-    let original: BTreeSet<String> = ["agx", "colour_calibration", "exposure"]
+    let original: BTreeSet<String> = ["tone_mapping", "colour_calibration", "exposure"]
         .map(str::to_owned)
         .into();
     assert_eq!(log.fold_to(0).unapplied, original);
@@ -772,7 +776,7 @@ fn the_end_within_the_default_steps_applies_the_first_k() {
 /// The three tools darktable's workflow applies, which a log holding a default step leaves
 /// not applied while no step up to the end holds them.
 fn auto_applied() -> BTreeSet<String> {
-    ["agx", "colour_calibration", "exposure"]
+    ["tone_mapping", "colour_calibration", "exposure"]
         .map(str::to_owned)
         .into()
 }
@@ -786,7 +790,7 @@ fn auto_applied() -> BTreeSet<String> {
 fn a_change_within_the_default_steps_drops_the_later_ones() {
     let mut log = Log::default();
     log.add_defaults(
-        &["white_balance", "highlights", "exposure", "agx"],
+        &["white_balance", "highlights", "exposure", "tone_mapping"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     // The person's change of Highlight reconstruction, which no step up to the end holds.
@@ -817,7 +821,7 @@ fn a_change_within_the_default_steps_drops_the_later_ones() {
     // At Original, Temperature's default step is kept too, having no step up to the end.
     let mut log = Log::default();
     log.add_defaults(
-        &["white_balance", "exposure", "agx"],
+        &["white_balance", "exposure", "tone_mapping"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     log.set_end(0);
@@ -835,7 +839,9 @@ fn a_change_within_the_default_steps_drops_the_later_ones() {
     };
     log.add(exposure);
     assert_eq!(tools_of(&log), ["white_balance", "exposure"]);
-    let rest: BTreeSet<String> = ["agx", "colour_calibration"].map(str::to_owned).into();
+    let rest: BTreeSet<String> = ["tone_mapping", "colour_calibration"]
+        .map(str::to_owned)
+        .into();
     assert_eq!(log.fold().unapplied, rest);
 }
 
@@ -969,7 +975,7 @@ fn compress_keeps_a_default_step_where_the_tools_not_applied_need_one() {
     applied.add_defaults(&["sample"], Clock::at(1, None, MachineId::UNKNOWN));
     applied.add(step(2, changed(&Edit::default(), &brightened(0.5))));
     let mut exposed = applied.clone();
-    for tool in ["exposure", "colour_calibration", "agx"] {
+    for tool in ["exposure", "colour_calibration", "tone_mapping"] {
         exposed.add(Step {
             change: Change::Entry(Entry::Tool {
                 tool: tool.to_owned(),
@@ -1043,7 +1049,7 @@ fn compress_keeps_the_last_step_of_a_tool_the_workflow_applies() {
 fn defaults_then_steps() -> Log {
     let mut log = Log::default();
     log.add_defaults(
-        &["white_balance", "exposure", "agx"],
+        &["white_balance", "exposure", "tone_mapping"],
         Clock::at(1, None, MachineId::UNKNOWN),
     );
     let one = brightened(0.5);
@@ -1121,7 +1127,12 @@ fn an_edit_started_afresh_is_the_default_steps_and_a_step_of_each_tool_it_holds(
         .or_default()
         .set("p", param);
     let clock = Clock::at(5, None, MachineId::UNKNOWN);
-    let defaults = ["white_balance", "exposure", "colour_calibration", "agx"];
+    let defaults = [
+        "white_balance",
+        "exposure",
+        "colour_calibration",
+        "tone_mapping",
+    ];
     let log = Log::afresh(&edit, &defaults, clock);
     assert_eq!(
         tools_of(&log),
@@ -1157,14 +1168,18 @@ fn an_edit_started_afresh_is_the_default_steps_and_a_step_of_each_tool_it_holds(
 #[test]
 fn undo_s_fallback_stops_above_a_default_step_after_the_person_s() {
     let unapplied = Edit {
-        unapplied: ["agx", "exposure"].map(str::to_owned).into(),
+        unapplied: ["tone_mapping", "exposure"].map(str::to_owned).into(),
         ..brightened(0.5)
     };
     let clock = Clock::at(5, None, MachineId::UNKNOWN);
-    let mut log = Log::afresh(&unapplied, &["white_balance", "exposure", "agx"], clock);
+    let mut log = Log::afresh(
+        &unapplied,
+        &["white_balance", "exposure", "tone_mapping"],
+        clock,
+    );
     assert_eq!(
         tools_of(&log),
-        ["white_balance", "sample", "exposure", "agx"]
+        ["white_balance", "sample", "exposure", "tone_mapping"]
     );
     assert_eq!((log.end(), log.defaults()), (2, 1));
     // Redo applies Exposure's default step, which Undo never takes back.

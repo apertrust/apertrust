@@ -641,8 +641,8 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     assert_eq!(
         ids,
         [
-            "tool-agx-match_exposure",
-            "tool-agx-copy_from_before",
+            "tool-tone_mapping-agx_match_exposure",
+            "tool-tone_mapping-agx_copy_from_before",
             "tool-white_balance-fix",
             "tool-ashift-auto",
             "tool-flip-rotate_ccw",
@@ -692,13 +692,13 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
     }
     // Match Exposure runs, once ported (decision 107).
     let read = registry()
-        .named("tool-agx-match_exposure")
+        .named("tool-tone_mapping-agx_match_exposure")
         .expect("Match Exposure");
     assert_eq!(
         read.emits,
         Emit::Intent(Intent::ToolAction {
-            tool: "agx",
-            action: "match_exposure"
+            tool: "tone_mapping",
+            action: "agx_match_exposure"
         })
     );
     assert!(read.enabled(&everything()));

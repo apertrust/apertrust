@@ -94,7 +94,7 @@ fn punchy() -> Preset {
         / (2.2 * 1e-6f32.max(at_default).powf(2.2 - 1.0));
     Preset {
         id: "punchy",
-        tool: "agx",
+        tool: "tone_mapping",
         params: vec![
             ("curve_shoulder_power", Number(1.5)),
             ("curve_gamma", Number(gamma)),
@@ -187,7 +187,7 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .expect("a parameter");
             (found.control, found.scale)
         }
-        "agx" => {
+        "tone_mapping" => {
             let found = (tone_mapping::PARAMETERS.iter())
                 .find(|p| p.param == param)
                 .expect("a parameter");

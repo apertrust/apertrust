@@ -78,8 +78,8 @@
 //! [edit.sections]
 //! exposure = false
 //!
-//! [edit.groups.agx]
-//! curve = true
+//! [edit.groups.tone_mapping]
+//! agx_curve = true
 //!
 //! [edit.show_as_sliders]
 //! tone_equalizer = false

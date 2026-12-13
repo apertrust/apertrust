@@ -1268,12 +1268,12 @@ const WITH_BUTTON: &[&str] = &["white_balance", "highlights", "flip"];
 
 /// The modules darktable's default workflow, scene-referred, applies to a new raw as
 /// auto-applied presets after those (`_dev_auto_apply_presets`, `:1856`): Exposure, Colour
-/// calibration and the tone mapper, Apertrust's AgX. No other tool has a default step:
-/// Curves, which darktable leaves off and no preset applies, is switched, with none.
+/// calibration and the tone mapper, Apertrust's Tone mapping. No other tool has a default
+/// step: Curves, which darktable leaves off and no preset applies, is switched, with none.
 /// Every log Apertrust has written with default steps holds a default step of each, so
 /// [`Log::unapplied`] leaves one with no step up to the end not applied; adding a tool
 /// here is a change of the sidecar's format, with a migration (decision 48).
-const AUTO_APPLIED: &[&str] = &["exposure", "colour_calibration", "agx"];
+const AUTO_APPLIED: &[&str] = &["exposure", "colour_calibration", "tone_mapping"];
 
 /// Whether darktable has the module on by default (`default_enabled`), with an on/off
 /// button or none, so it runs at its defaults below its default step, and a change below

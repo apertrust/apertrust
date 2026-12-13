@@ -61,7 +61,7 @@ const DARKTABLE: &[(&str, &str, [&str; 4])] = &[
         ],
     ),
     (
-        "agx",
+        "tone_mapping",
         "agx.c",
         [
             "corrective and creative",
@@ -390,7 +390,11 @@ fn the_plain_words_are_the_designed_ones_for_the_tools_shown() {
         ("exposure", Kind::FixesAndShapes, WorksOn::Scene),
         ("white_balance", Kind::Fixes, WorksOn::Raw),
         ("colour_balance", Kind::FixesOrCreates, WorksOn::Scene),
-        ("agx", Kind::FixesAndShapes, WorksOn::SceneToDisplay),
+        (
+            "tone_mapping",
+            Kind::FixesAndShapes,
+            WorksOn::SceneToDisplay,
+        ),
         ("tone_equalizer", Kind::FixesAndShapes, WorksOn::Scene),
         ("colour_calibration", Kind::FixesOrCreates, WorksOn::Scene),
         ("highlights", Kind::Fixes, WorksOn::Raw),

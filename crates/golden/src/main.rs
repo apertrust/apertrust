@@ -193,9 +193,9 @@ enum Command {
         )]
         automatic: Option<Vec<f32>>,
         /// A tool on by default turned off on Apertrust's side, its module disabled in
-        /// darktable-cli's history (decision 115): `white_balance`,
-        /// `highlights`, `flip`, `exposure`, `colour_calibration` or `agx`. With no image, the
-        /// sample its case names. Not with a size, --add or --automatic.
+        /// darktable-cli's history (decision 115): `white_balance`, `highlights`, `flip`,
+        /// `exposure`, `colour_calibration` or `tone_mapping`. With no image, the sample its
+        /// case names. Not with a size, --add or --automatic.
         #[arg(long, value_name = "TOOL")]
         off: Option<String>,
     },
@@ -2054,7 +2054,7 @@ const OFF_CASES: [(&str, &str); 6] = [
         "colour_calibration",
         "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3",
     ),
-    ("agx", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
+    ("tone_mapping", "Canon/EOS 90D/Canon-90D-RAW-ISO-100.CR3"),
 ];
 
 /// `temperature` at coefficients 1, user modified, without the late correction: what

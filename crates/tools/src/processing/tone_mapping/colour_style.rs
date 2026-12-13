@@ -34,7 +34,7 @@ use apertrust_color::agx_curve::{DEFAULT_GAMMA, EPSILON};
 mod tests;
 
 /// The row's id.
-pub(super) const COLOUR_STYLE: &str = "colour_style";
+pub(super) const COLOUR_STYLE: &str = "agx_colour_style";
 
 /// The row's options, darktable's presets by their words, in the order of the list.
 pub(super) const OPTIONS: [&str; 7] = [
@@ -55,9 +55,9 @@ pub(super) const WRITTEN: [&str; 36] = [
     CONTRAST,
     HIGHLIGHT_ROLL_OFF,
     SHADOW_ROLL_OFF,
-    "gain",
-    "shadow_lift",
-    "brightness",
+    "agx_gain",
+    "agx_shadow_lift",
+    "agx_brightness",
     PIVOT,
     OUTPUT,
     HIGHLIGHTS_START,
@@ -67,24 +67,24 @@ pub(super) const WRITTEN: [&str; 36] = [
     KEEP_S_SHAPE,
     CURVE_GAMMA,
     SCALING,
-    "saturation",
-    "keep_hues",
+    "agx_saturation",
+    "agx_keep_hues",
     ADJUSTMENTS,
-    "red_fade",
-    "red_hue_shift",
-    "green_fade",
-    "green_hue_shift",
-    "blue_fade",
-    "blue_hue_shift",
+    "agx_red_fade",
+    "agx_red_hue_shift",
+    "agx_green_fade",
+    "agx_green_hue_shift",
+    "agx_blue_fade",
+    "agx_blue_hue_shift",
     REVERSE_ALL,
-    "restore_all",
-    "hue_back_all",
-    "red_restore",
-    "red_hue_back",
-    "green_restore",
-    "green_hue_back",
-    "blue_restore",
-    "blue_hue_back",
+    "agx_restore_all",
+    "agx_hue_back_all",
+    "agx_red_restore",
+    "agx_red_hue_back",
+    "agx_green_restore",
+    "agx_green_hue_back",
+    "agx_blue_restore",
+    "agx_blue_hue_back",
     BASE_PRIMARIES,
 ];
 
@@ -325,14 +325,14 @@ pub(super) fn writes(option: &str) -> Option<Controls> {
     number(SHADOWS_START, style.curve_linear_ratio_below_pivot)?;
     number(OUTPUT_WHITE, style.curve_target_display_white_ratio)?;
     number(OUTPUT_BLACK, style.curve_target_display_black_ratio)?;
-    number("gain", style.look_slope)?;
-    number("shadow_lift", style.look_lift)?;
-    number("brightness", style.look_brightness)?;
-    number("saturation", style.look_saturation)?;
-    number("keep_hues", style.look_original_hue_mix_ratio)?;
+    number("agx_gain", style.look_slope)?;
+    number("agx_shadow_lift", style.look_lift)?;
+    number("agx_brightness", style.look_brightness)?;
+    number("agx_saturation", style.look_saturation)?;
+    number("agx_keep_hues", style.look_original_hue_mix_ratio)?;
     let primaries = &style.primaries;
-    number("restore_all", primaries.master_outset)?;
-    number("hue_back_all", primaries.master_unrotation)?;
+    number("agx_restore_all", primaries.master_outset)?;
+    number("agx_hue_back_all", primaries.master_unrotation)?;
     for (at, colour) in ["red", "green", "blue"].into_iter().enumerate() {
         for (part, values) in [
             ("fade", primaries.insets),

@@ -168,22 +168,41 @@ fn set_and_reset_take_tool_controls() {
 fn set_and_reset_clamp_what_a_moved_range_leaves_outside() {
     use apertrust_tools::processing::tone_mapping::PIVOT;
     let pivot = |edit: &Edit| {
-        let values = edit.tool("agx").unwrap();
+        let values = edit.tool("tone_mapping").unwrap();
         (values.number(PIVOT), values.mark(PIVOT))
     };
     // Black raised past the pivot at −5 EV.
     let mut edit = Edit::default();
-    let raised = flags(&["agx.subject_exposure=-5", "agx.black_point=-4"], &[]);
+    let raised = flags(
+        &[
+            "tone_mapping.agx_subject_exposure=-5",
+            "tone_mapping.agx_black_point=-4",
+        ],
+        &[],
+    );
     apply(&mut edit, &raised, OPERATIONS, TOOLS).unwrap();
     assert_eq!(pivot(&edit), (Some(-4.0), Some(Mark::Kept)));
     // Black reset from −15 EV to its default of −10, past the pivot at −12.
     let mut edit = Edit::default();
-    let lowered = flags(&["agx.black_point=-15", "agx.subject_exposure=-12"], &[]);
+    let lowered = flags(
+        &[
+            "tone_mapping.agx_black_point=-15",
+            "tone_mapping.agx_subject_exposure=-12",
+        ],
+        &[],
+    );
     apply(&mut edit, &lowered, OPERATIONS, TOOLS).unwrap();
-    edit.keep(edit::tool(TOOLS, "agx").unwrap(), PIVOT, false)
+    edit.keep(edit::tool(TOOLS, "tone_mapping").unwrap(), PIVOT, false)
         .unwrap();
     let image = ImageContext::full(0, 0);
-    reset_control(&mut edit, OPERATIONS, TOOLS, "agx.black_point", &image).unwrap();
+    reset_control(
+        &mut edit,
+        OPERATIONS,
+        TOOLS,
+        "tone_mapping.agx_black_point",
+        &image,
+    )
+    .unwrap();
     assert_eq!(pivot(&edit), (Some(-10.0), Some(Mark::Kept)));
 }
 

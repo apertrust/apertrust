@@ -45,14 +45,16 @@ use apertrust_operations::agx::Agx as AgxOperation;
 use apertrust_plugin::{ImageContext, ImageDesc, Kind, Operation, ParamValues, Value};
 use apertrust_tools::pick::{PickKeys, Reading, Stats};
 use apertrust_tools::processing::tone_mapping::{
-    Agx, BASE_PRIMARIES, BLACK, BLACK_PARAM, FLAGS, PARAMETERS, PIVOT, PIVOT_PARAM, Parameter,
-    SCALING, WHITE, WHITE_PARAM, pivot_ev,
+    BASE_PRIMARIES, BASE_PRIMARIES_PARAM, BLACK, BLACK_PARAM, FLAGS, PARAMETERS, PIVOT,
+    PIVOT_PARAM, Parameter, SCALING, ToneMapping, WHITE, WHITE_PARAM, pivot_ev,
 };
 use apertrust_tools::{Base, ControlError, ControlValue, Mark, ProcessingTool, Row, TOOLS};
 
 use common::{BEFORE_THE_WORKING_SPACE, Bench, Picture, exact, id, jump, small_raw, sweep};
 use corpus::{CORPUS_VIEWPORT, NINETY_D, corpus_bench, each_corpus_raw, export_bench};
 
+/// The tool, and the operation it drives.
+const TONE_MAPPING: &str = "tone_mapping";
 const AGX: &str = "agx";
 
 /// The ramp (`docs/tools/README.md`, Test images): neutral greys one per 1/16 EV from
@@ -99,7 +101,7 @@ fn edit_of(set: &[(&str, f32)]) -> Edit {
 fn change(edit: &mut Edit, control: &str, value: ControlValue) -> Result<(), EditError> {
     let before = edit.clone();
     let photo = common::photo();
-    edit.set_control(&Agx, control, value, &photo)?;
+    edit.set_control(&ToneMapping, control, value, &photo)?;
     edit.clamp(&before, TOOLS, &photo)
 }
 
@@ -125,11 +127,16 @@ const PIPES: [Pipe; 2] = [
 fn untouched() -> Vec<Edit> {
     let mut written = Edit::default();
     let mut kept = Edit::default();
-    for control in Agx.definition().controls {
+    for control in ToneMapping.definition().controls {
         written
-            .set_control(&Agx, control.id, control.default(), &common::photo())
+            .set_control(
+                &ToneMapping,
+                control.id,
+                control.default(),
+                &common::photo(),
+            )
             .unwrap();
-        kept.keep(&Agx, control.id, true).unwrap();
+        kept.keep(&ToneMapping, control.id, true).unwrap();
     }
     vec![written, kept]
 }
@@ -140,10 +147,11 @@ fn a0_holds(bench: &mut Bench) {
     let none = bench.edit(&Edit::default(), Frame);
     let base = Base::new(OPERATIONS, &bench.image);
     for edit in untouched() {
-        let values = edit.tool(AGX).unwrap();
-        let defaults = Agx.defaults(&bench.image);
+        let values = edit.tool(TONE_MAPPING).unwrap();
+        let defaults = ToneMapping.defaults(&bench.image);
         assert!(
-            Agx.bind(&values.off_defaults(&defaults), &bench.image, &base)
+            ToneMapping
+                .bind(&values.off_defaults(&defaults), &bench.image, &base)
                 .is_empty()
         );
         assert!(
@@ -198,16 +206,16 @@ fn a0_on_the_corpus() {
 const MOVES: [&[(&str, f32)]; 7] = [
     &[(WHITE, 8.0)],
     &[(PIVOT, 1.0)],
-    &[("contrast", 2.0), ("shadow_roll_off", 2.5)],
-    &[("saturation", 140.0), ("shadow_lift", 0.05)],
+    &[("agx_contrast", 2.0), ("agx_shadow_roll_off", 2.5)],
+    &[("agx_saturation", 140.0), ("agx_shadow_lift", 0.05)],
     &[(BASE_PRIMARIES, 5.0)],
-    &[("colour_adjustments", 1.0)],
+    &[("agx_colour_adjustments", 1.0)],
     &[
         (BLACK, -8.0),
-        ("keep_s_shape", 1.0),
-        ("red_hue_shift", 10.0),
-        ("reverse_all", 1.0),
-        ("hue_back_all", 50.0),
+        ("agx_keep_s_shape", 1.0),
+        ("agx_red_hue_shift", 10.0),
+        ("agx_reverse_all", 1.0),
+        ("agx_hue_back_all", 50.0),
     ],
 ];
 
@@ -223,7 +231,7 @@ fn a1_holds(bench: &mut Bench) {
             "{set:?} changes the frame"
         );
         for (control, _) in set {
-            edit.reset_control(&Agx, control).unwrap();
+            edit.reset_control(&ToneMapping, control).unwrap();
         }
         assert_eq!(edit, Edit::default());
         assert!(
@@ -232,7 +240,7 @@ fn a1_holds(bench: &mut Bench) {
         );
         let mut edit = edit_of(set);
         bench.edit(&edit, Frame);
-        edit.reset_tool(&Agx);
+        edit.reset_tool(&ToneMapping);
         assert!(
             exact(&none, &bench.edit(&edit, Frame)),
             "{set:?}, the tool reset"
@@ -254,8 +262,8 @@ fn a1_a_control_moved_and_reset_renders_as_no_edit() {
 /// primaries with a primary.
 const PAIRS: [[(&str, f32); 2]; 3] = [
     [(WHITE, 8.0), (PIVOT, 1.0)],
-    [("gain", 1.2), (BLACK, -7.0)],
-    [(BASE_PRIMARIES, 4.0), ("green_fade", 40.0)],
+    [("agx_gain", 1.2), (BLACK, -7.0)],
+    [(BASE_PRIMARIES, 4.0), ("agx_green_fade", 40.0)],
 ];
 
 /// One pipeline sets `first`, then both; another sets `second`, then both: the two
@@ -298,7 +306,7 @@ fn a1_and_a2_on_the_corpus() {
 
 #[test]
 fn a3_it_works_on_the_background_only() {
-    let definition = Agx.definition();
+    let definition = ToneMapping.definition();
     assert!(
         !definition.layers,
         "the tone mapper's parameters are global"
@@ -330,7 +338,7 @@ const FIELDS: [&str; 36] = [
     "auto_gamma",
     "curve_target_display_black_ratio",
     "curve_target_display_white_ratio",
-    BASE_PRIMARIES,
+    BASE_PRIMARIES_PARAM,
     "disable_primaries_adjustments",
     "red_inset",
     "red_rotation",
@@ -367,7 +375,7 @@ fn darktable_params(case: &golden::cases::Case) -> Vec<(&'static str, Value)> {
         .zip(words)
         .filter(|(name, _)| **name != "dynamic_range_scaling")
         .map(|(&name, word)| {
-            let value = if name == BASE_PRIMARIES {
+            let value = if name == BASE_PRIMARIES_PARAM {
                 Value::Choice(u32::from_le_bytes(word))
             } else if FLAGS.iter().any(|(_, param)| *param == name) {
                 Value::Bool(i32::from_le_bytes(word) != 0)
@@ -390,17 +398,22 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
     let mut edit = Edit::default();
     for p in &PARAMETERS {
         let shown = ControlValue::Number(p.shown(float(p.param)));
-        edit.set_control(&Agx, p.control, shown, &common::photo())
+        edit.set_control(&ToneMapping, p.control, shown, &common::photo())
             .unwrap();
     }
     let pivot = pivot_ev(float(PIVOT_PARAM), float(BLACK_PARAM), float(WHITE_PARAM));
-    edit.set_control(&Agx, PIVOT, ControlValue::Number(pivot), &common::photo())
-        .unwrap();
-    let Value::Choice(base) = field(BASE_PRIMARIES) else {
+    edit.set_control(
+        &ToneMapping,
+        PIVOT,
+        ControlValue::Number(pivot),
+        &common::photo(),
+    )
+    .unwrap();
+    let Value::Choice(base) = field(BASE_PRIMARIES_PARAM) else {
         panic!("the base primaries are a choice");
     };
     edit.set_control(
-        &Agx,
+        &ToneMapping,
         BASE_PRIMARIES,
         ControlValue::Choice(base),
         &common::photo(),
@@ -410,8 +423,13 @@ fn edit_for(darktable: &[(&'static str, Value)]) -> Edit {
         let Value::Bool(on) = field(param) else {
             panic!("{param} is a toggle");
         };
-        edit.set_control(&Agx, control, ControlValue::Bool(on), &common::photo())
-            .unwrap();
+        edit.set_control(
+            &ToneMapping,
+            control,
+            ControlValue::Bool(on),
+            &common::photo(),
+        )
+        .unwrap();
     }
     edit
 }
@@ -463,7 +481,8 @@ fn stored_by_darktable(p: &Parameter, (min, max): (f32, f32), digits: u8, shown:
 
 /// The decimals the control's slider row shows, darktable's digits.
 fn decimals(control: &str) -> u8 {
-    Agx.definition()
+    ToneMapping
+        .definition()
         .rows()
         .find_map(|row| match row {
             Row::Slider(slider) if slider.control == control => Some(slider.decimals),
@@ -627,9 +646,9 @@ fn a7_the_pivot_s_range_follows_the_input_range_and_a_move_clamps_it() {
     let number = ControlValue::Number;
     let mut edit = Edit::default();
     change(&mut edit, PIVOT, number(-5.0)).unwrap();
-    edit.keep(&Agx, PIVOT, false).unwrap();
+    edit.keep(&ToneMapping, PIVOT, false).unwrap();
     let pivot = |edit: &Edit| {
-        let values = edit.tool(AGX).unwrap();
+        let values = edit.tool(TONE_MAPPING).unwrap();
         (values.number(PIVOT), values.mark(PIVOT))
     };
     assert_eq!(pivot(&edit), (Some(-5.0), None));
@@ -645,7 +664,7 @@ fn a7_the_pivot_s_range_follows_the_input_range_and_a_move_clamps_it() {
     assert_eq!(
         refused,
         EditError::Control {
-            tool: AGX,
+            tool: TONE_MAPPING,
             source: ControlError::OutOfRange {
                 control: PIVOT,
                 value: -5.0,
@@ -667,12 +686,15 @@ fn a7_the_pivot_s_range_follows_the_input_range_and_a_move_clamps_it() {
 fn a6_what_is_not_ported_is_refused() {
     let mut edit = Edit::default();
     let refused = |result: Result<_, EditError>| match result {
-        Err(EditError::Control { tool: AGX, source }) => source,
+        Err(EditError::Control {
+            tool: TONE_MAPPING,
+            source,
+        }) => source,
         other => panic!("{other:?}"),
     };
     assert_eq!(
         refused(edit.set_control(
-            &Agx,
+            &ToneMapping,
             BASE_PRIMARIES,
             ControlValue::Choice(0),
             &common::photo(),
@@ -697,7 +719,7 @@ fn a8_fit_margin_is_stored_and_changes_nothing_else() {
     let mut bench = Bench::picture(&picture, image, Pipe::Export);
     let none = bench.edit(&Edit::default(), Frame);
     let mut edit = edit_of(&[(SCALING, 20.0)]);
-    let values = edit.tool(AGX).unwrap();
+    let values = edit.tool(TONE_MAPPING).unwrap();
     assert_eq!(values.number(SCALING), Some(20.0));
     for id in [BLACK, WHITE, PIVOT] {
         assert_eq!(values.number(id), None, "{id}");
@@ -710,7 +732,7 @@ fn a8_fit_margin_is_stored_and_changes_nothing_else() {
     let xml = sidecar::to_xml(&edit, OPERATIONS, TOOLS, "test");
     let read = sidecar::from_xml(&xml, OPERATIONS, TOOLS, &[]).unwrap();
     assert_eq!(read.edit, edit, "{xml}");
-    edit.reset_control(&Agx, SCALING).unwrap();
+    edit.reset_control(&ToneMapping, SCALING).unwrap();
     assert_eq!(edit, Edit::default());
     assert!(exact(&none, &bench.edit(&edit, Frame)), "A8 reset");
 }
@@ -757,13 +779,15 @@ fn reading(pixels: &[[f32; 4]]) -> Reading {
 /// `picker`'s pick of `area` at the tool's defaults, written into an edit as the session
 /// writes it.
 fn picked(picker: &str, area: &[[f32; 4]], image: &ImageContext) -> Edit {
-    let values = Agx.defaults(image);
+    let values = ToneMapping.defaults(image);
     let keys = PickKeys::default();
     let reading = reading(area);
-    let picked = (Agx.pick(picker, &reading, &values, image, &[], None, None, keys)).unwrap();
+    let picked =
+        (ToneMapping.pick(picker, &reading, &values, image, &[], None, None, keys)).unwrap();
     let mut edit = Edit::default();
-    let declared = Agx.definition().picker(picker).unwrap();
-    edit.pick(&Agx, declared, &picked.writes, image).unwrap();
+    let declared = ToneMapping.definition().picker(picker).unwrap();
+    edit.pick(&ToneMapping, declared, &picked.writes, image)
+        .unwrap();
     edit
 }
 
@@ -791,8 +815,9 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
     let smallest = (darkest.iter())
         .flat_map(|p| p[..3].iter().copied())
         .fold(f32::MAX, f32::min);
-    let stored =
-        |edit: &Edit, control: &str| f64::from(edit.tool(AGX).unwrap().number(control).unwrap());
+    let stored = |edit: &Edit, control: &str| {
+        f64::from(edit.tool(TONE_MAPPING).unwrap().number(control).unwrap())
+    };
     let white = stored(&picked(WHITE, brightest, &image), WHITE);
     let black = stored(&picked(BLACK, darkest, &image), BLACK);
     let (want_white, want_black) = (scaled(largest), scaled(smallest));
@@ -815,8 +840,8 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
     let mut off = 0.0_f32;
     // The appended mid-grey, and the ramp's 2⁻⁴.
     for at in [steps, 16 * 12] {
-        let edit = picked("subject_brightness", &scene[at..=at], &image);
-        let values = edit.tool(AGX).unwrap();
+        let edit = picked("agx_subject_brightness", &scene[at..=at], &image);
+        let values = edit.tool(TONE_MAPPING).unwrap();
         assert!(
             values.number(PIVOT).is_some_and(|ev| ev != 0.0),
             "{values:?}"
@@ -840,7 +865,7 @@ fn a9_the_pickers_write_darktable_s_values_on_the_ramp() {
 
 /// The off rows every tool on by default has ([`on_by_default::OffRows`]).
 const OFF_ROWS: on_by_default::OffRows = on_by_default::OffRows {
-    tool: &apertrust_tools::processing::tone_mapping::Agx,
+    tool: &apertrust_tools::processing::tone_mapping::ToneMapping,
     letter: "A",
 };
 

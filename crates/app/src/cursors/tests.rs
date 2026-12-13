@@ -380,7 +380,7 @@ fn the_mode_follows_the_picker_on() {
     mode.follow(Some(REFERENCE_PICKER), Some(1), None);
     assert_eq!(mode.chosen().id, "reference");
     let agx = PhotoModeRef::Tool {
-        tool: "agx",
+        tool: "tone_mapping",
         mode: "white",
     };
     mode.follow(Some(agx), Some(1), None);
@@ -427,13 +427,13 @@ fn a_picker_turning_on_and_off_is_said_with_why() {
     // A picker with no cursor: its tool's title and its own name.
     let agx = Turned {
         on: Some(PhotoModeRef::Tool {
-            tool: "agx",
+            tool: "tone_mapping",
             mode: "white",
         }),
         off: None,
     };
     let said = turned_words(&words, tools, &agx, Some(1), &values);
-    assert!(said.starts_with("AgX · "), "{said}");
+    assert!(said.starts_with("Tone mapping · "), "{said}");
     let off = |why: Option<Ended>| Turned {
         on: None,
         off: Some((

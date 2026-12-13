@@ -23,22 +23,22 @@ tool-demosaic-control-cs_center-label = Sharp center
 tool-demosaic-control-cs_center-full = Capture sharpen sharp center
 tool-demosaic-control-cs_center-promise = Adjust to the sharp image center.
 
-## AgX
+## Tone mapping, its method AgX
 
 # Words that American English spells differently (docs/tools/agx.md).
-tool-agx-tab-colours = Colors
-tool-agx-collapsible-per_colour = Per color
-tool-agx-control-white_point-promise = How far above mid-gray the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure).
-tool-agx-control-black_point-promise = How far below mid-gray the black point is, in EV: darker than this is clipped to black (darktable: black relative exposure).
-tool-agx-control-subject_exposure-promise = Where the subject sits, in EV from mid-gray: the curve turns around it (darktable: pivot relative exposure).
-tool-agx-preset-colour_style-label = Color style
-tool-agx-preset-colour_style-full = Color style
-tool-agx-control-colour_adjustments-label = Color adjustments
-tool-agx-control-colour_adjustments-full = Color adjustments
-tool-agx-control-red_hue_back-promise = Reverses the color shift in reds (darktable: red reverse rotation).
-tool-agx-control-green_hue_back-promise = Reverses the color shift in greens (darktable: green reverse rotation).
-tool-agx-control-blue_hue_back-promise = Reverses the color shift in blues (darktable: blue reverse rotation).
-tool-agx-control-base_primaries-promise = Color space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output color profile.
+tool-tone_mapping-tab-agx_colours = Colors
+tool-tone_mapping-collapsible-agx_per_colour = Per color
+tool-tone_mapping-control-agx_white_point-promise = How far above mid-gray the white point is, in EV: lighter than this is clipped to white (darktable: white relative exposure).
+tool-tone_mapping-control-agx_black_point-promise = How far below mid-gray the black point is, in EV: darker than this is clipped to black (darktable: black relative exposure).
+tool-tone_mapping-control-agx_subject_exposure-promise = Where the subject sits, in EV from mid-gray: the curve turns around it (darktable: pivot relative exposure).
+tool-tone_mapping-preset-agx_colour_style-label = Color style
+tool-tone_mapping-preset-agx_colour_style-full = Color style
+tool-tone_mapping-control-agx_colour_adjustments-label = Color adjustments
+tool-tone_mapping-control-agx_colour_adjustments-full = Color adjustments
+tool-tone_mapping-control-agx_red_hue_back-promise = Reverses the color shift in reds (darktable: red reverse rotation).
+tool-tone_mapping-control-agx_green_hue_back-promise = Reverses the color shift in greens (darktable: green reverse rotation).
+tool-tone_mapping-control-agx_blue_hue_back-promise = Reverses the color shift in blues (darktable: blue reverse rotation).
+tool-tone_mapping-control-agx_base_primaries-promise = Color space primaries to use as the base for the adjustments below. Export profile uses the profile set in Output color profile.
 
 ## Input color profile
 
@@ -226,7 +226,7 @@ tool-vignette-control-center_y-promise = Vertical offset of center of the effect
 
 tool-highlights-description = Keeps clipped highlights from turning magenta and tries to recover their color. Reach for it when the brightest areas look flat or tinted.
 tool-demosaic-description = Turns the sensor’s mosaic of red, green and blue into full-color pixels. Usually left as it is: change it when fine detail shows mazes or false color.
-tool-agx-description = Fits the light the camera caught into what a screen or a print can show, with natural highlights and colors. The default tone mapper, inspired by Blender’s AgX.
+tool-tone_mapping-description = Fits the light the camera caught into what a screen or a print can show, with natural highlights and colors. The default tone mapper, inspired by Blender’s AgX.
 tool-colorin-description = Takes the camera’s colors into the color space every later tool works in. Usually left at the camera’s own matrix.
 tool-colorout-description = Converts the finished picture into the colors of the file you export. Usually left at sRGB, which suits screens and the web.
 tool-white_balance-description = The color of the light the photo was taken in, so white comes out white. Color calibration follows it unless you set the light there.

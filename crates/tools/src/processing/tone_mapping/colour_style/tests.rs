@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-use super::super::{Agx, DEFINITION, PARAMETERS, pivot_x};
+use super::super::{DEFINITION, PARAMETERS, ToneMapping, pivot_x};
 use super::*;
 use crate::ProcessingTool;
 use apertrust_plugin::ImageContext;
@@ -164,7 +164,7 @@ fn steps(a: f32, b: f32) -> u32 {
 fn param(writes: &Controls, control: &str) -> f32 {
     // Fit margin, which binds nothing, shows a percentage.
     let factor = match control {
-        "fit_margin" => 100.0,
+        "agx_fit_margin" => 100.0,
         _ => {
             PARAMETERS
                 .iter()
@@ -191,25 +191,25 @@ fn each_option_writes_darktable_s_values_to_one_f32_step() {
             assert!(writes.get(control).is_some(), "{option}: {control}");
         }
         let mut numbers = vec![
-            ("white_point", c.white),
-            ("black_point", c.black),
-            ("fit_margin", c.scaling),
-            ("contrast", c.contrast),
-            ("highlight_roll_off", c.shoulder),
-            ("shadow_roll_off", c.toe),
-            ("curve_gamma", c.gamma),
-            ("subject_brightness", c.pivot_y),
-            ("highlights_start", c.above),
-            ("shadows_start", c.below),
-            ("output_white", c.white_ratio),
-            ("output_black", c.black_ratio),
-            ("gain", c.slope),
-            ("shadow_lift", c.lift),
-            ("brightness", c.brightness),
-            ("saturation", c.saturation),
-            ("keep_hues", c.hue_mix),
-            ("restore_all", c.master_outset),
-            ("hue_back_all", c.master_unrotation),
+            ("agx_white_point", c.white),
+            ("agx_black_point", c.black),
+            ("agx_fit_margin", c.scaling),
+            ("agx_contrast", c.contrast),
+            ("agx_highlight_roll_off", c.shoulder),
+            ("agx_shadow_roll_off", c.toe),
+            ("agx_curve_gamma", c.gamma),
+            ("agx_subject_brightness", c.pivot_y),
+            ("agx_highlights_start", c.above),
+            ("agx_shadows_start", c.below),
+            ("agx_output_white", c.white_ratio),
+            ("agx_output_black", c.black_ratio),
+            ("agx_gain", c.slope),
+            ("agx_shadow_lift", c.lift),
+            ("agx_brightness", c.brightness),
+            ("agx_saturation", c.saturation),
+            ("agx_keep_hues", c.hue_mix),
+            ("agx_restore_all", c.master_outset),
+            ("agx_hue_back_all", c.master_unrotation),
         ];
         for (at, colour) in ["red", "green", "blue"].into_iter().enumerate() {
             numbers.push((control_of(colour, "fade"), c.insets[at]));
@@ -225,9 +225,9 @@ fn each_option_writes_darktable_s_values_to_one_f32_step() {
         }
         // The pivot's place in the range, where the tool stores the subject in EV.
         let at = pivot_x(
-            writes.number("subject_exposure"),
-            writes.number("black_point"),
-            writes.number("white_point"),
+            writes.number("agx_subject_exposure"),
+            writes.number("agx_black_point"),
+            writes.number("agx_white_point"),
         );
         let off = steps(at, c.pivot_x);
         largest = largest.max(off);
@@ -236,11 +236,11 @@ fn each_option_writes_darktable_s_values_to_one_f32_step() {
             "{option}: curve_pivot_x {at} against {}",
             c.pivot_x
         );
-        assert_eq!(writes.flag("keep_s_shape"), c.auto_gamma, "{option}");
+        assert_eq!(writes.flag("agx_keep_s_shape"), c.auto_gamma, "{option}");
         // Colour adjustments on, which stores disable adjustments off, and Reverse all off.
-        assert!(!writes.flag("colour_adjustments"), "{option}");
-        assert!(!writes.flag("reverse_all"), "{option}");
-        assert_eq!(writes.choice("base_primaries"), c.base, "{option}");
+        assert!(!writes.flag("agx_colour_adjustments"), "{option}");
+        assert!(!writes.flag("agx_reverse_all"), "{option}");
+        assert_eq!(writes.choice("agx_base_primaries"), c.base, "{option}");
     }
     assert!(largest <= 1);
 }
@@ -268,7 +268,7 @@ fn default_is_the_tool_s_defaults() {
         assert_eq!(defaults.get(control), Some(value), "{control}");
     }
     let image = ImageContext::full(8, 8);
-    let shown = Agx.matching(COLOUR_STYLE, &defaults, &image);
+    let shown = ToneMapping.matching(COLOUR_STYLE, &defaults, &image);
     assert_eq!(shown.as_deref(), Some("default"));
 }
 
@@ -287,7 +287,7 @@ fn holding(option: &str) -> Controls {
 #[test]
 fn the_row_shows_the_option_written_and_custom_once_a_value_moves() {
     let image = ImageContext::full(8, 8);
-    let shown = |values: &Controls| Agx.matching(COLOUR_STYLE, values, &image);
+    let shown = |values: &Controls| ToneMapping.matching(COLOUR_STYLE, values, &image);
     for option in OPTIONS {
         let held = holding(option);
         assert_eq!(shown(&held).as_deref(), Some(option));

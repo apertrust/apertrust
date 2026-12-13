@@ -37,7 +37,7 @@ use apertrust_tools::processing::input_colour_profile::InputColourProfile;
 use apertrust_tools::processing::output_colour_profile::OutputColourProfile;
 use apertrust_tools::processing::primaries::Primaries;
 use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
-use apertrust_tools::processing::tone_mapping::Agx;
+use apertrust_tools::processing::tone_mapping::ToneMapping;
 use apertrust_tools::processing::vignetting::Vignetting;
 use apertrust_tools::processing::white_balance::WhiteBalance;
 use apertrust_tools::testing::{self, Sample, Twin};
@@ -2582,7 +2582,7 @@ fn input_colour_profile_in_the_dark_theme() {
 /// while Reverse all is off the restores after it.
 #[test]
 fn agx_draws_tones_and_colours_its_actions_disabled() {
-    let mut harness = panel(&Agx, untouched(&Agx));
+    let mut harness = panel(&ToneMapping, untouched(&ToneMapping));
     harness.set_size(egui::vec2(400.0, 1600.0));
     harness.run();
     let tabs: Vec<String> = harness
@@ -2606,14 +2606,14 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
     assert!(harness.query_by_label("Curve gamma").is_none());
 
     // Opened by the shell, Curve shows its rows.
-    harness.state_mut().groups.insert("curve", true);
+    harness.state_mut().groups.insert("agx_curve", true);
     harness.run();
     assert!(!disabled(&harness, Role::Slider, "Subject exposure"));
     assert!(!disabled(&harness, Role::Slider, "Fit margin"));
     assert!(harness.query_by_label("Curve gamma").is_some());
     set(
         &mut harness.state_mut().state,
-        "keep_s_shape",
+        "agx_keep_s_shape",
         ControlValue::Bool(true),
         None,
     );
@@ -2621,10 +2621,10 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
     assert!(harness.query_by_label("Curve gamma").is_none());
 
     harness.state_mut().panels.apply(&Change::Tab {
-        tool: "agx",
+        tool: "tone_mapping",
         tab: 1,
     });
-    harness.state_mut().groups.insert("per_colour", true);
+    harness.state_mut().groups.insert("agx_per_colour", true);
     harness.run();
     assert!(!disabled(&harness, Role::ComboBox, "Colour style"));
     assert!(!disabled(&harness, Role::Button, "Copy from before"));
@@ -2639,8 +2639,8 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
         matches!(
             pressed,
             Some(Change::Action {
-                tool: "agx",
-                action: "copy_from_before",
+                tool: "tone_mapping",
+                action: "agx_copy_from_before",
                 ..
             })
         ),
@@ -2654,12 +2654,15 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
     assert!(harness.query_by_label("Red restore").is_none());
     assert!(disabled(&harness, Role::Button, "Copy from before"));
     let state = &harness.state().state;
-    let shown = state.actions.iter().find(|a| a.id == "copy_from_before");
+    let shown = state
+        .actions
+        .iter()
+        .find(|a| a.id == "agx_copy_from_before");
     assert_eq!(shown.map(|a| a.available), Some(false));
     // So is its registry action, as the mirror shows the change pending.
     let mirrored = crate::actions::tool_action_bits(std::slice::from_ref(state));
     let at = (crate::actions::tool_actions().iter())
-        .position(|a| a.id.0 == "tool-agx-copy_from_before")
+        .position(|a| a.id.0 == "tool-tone_mapping-agx_copy_from_before")
         .unwrap();
     assert_eq!(mirrored & (1 << at), 0);
     // Colour adjustments is drawn on, its stored value off; a press stores it on, and the
@@ -2678,8 +2681,8 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
         matches!(
             pressed,
             Some(Change::Set {
-                tool: "agx",
-                control: "colour_adjustments",
+                tool: "tone_mapping",
+                control: "agx_colour_adjustments",
                 value: ControlValue::Bool(true),
                 ..
             })
@@ -3383,7 +3386,7 @@ fn value_x(harness: &Harness<'_, impl Sized>, value: &str) -> f32 {
 /// Tones tab with the shadows' warning on, in each theme.
 #[test]
 fn shadow_roll_off_s_warning_follows_a_pending_change() {
-    let mut harness = panel(&Agx, untouched(&Agx));
+    let mut harness = panel(&ToneMapping, untouched(&ToneMapping));
     harness.set_size(egui::vec2(400.0, 700.0));
     harness.run();
     let slider = harness.get_by_role_and_label(Role::Slider, "Shadow roll-off");
@@ -3392,13 +3395,13 @@ fn shadow_roll_off_s_warning_follows_a_pending_change() {
     let (toe, shoulder) = (value_x(&harness, "1.50"), value_x(&harness, "3.30"));
     let state = &mut harness.state_mut().state;
     Pending::Control {
-        tool: "agx",
-        control: "black_point",
+        tool: "tone_mapping",
+        control: "agx_black_point",
         value: ControlValue::Number(-2.0),
     }
-    .show(&Agx, state, &testing::image());
+    .show(&ToneMapping, state, &testing::image());
     let warned = |id| state.warnings.iter().any(|w| w.id == id && w.on);
-    assert!(warned("shadow_roll_off") && !warned("highlight_roll_off"));
+    assert!(warned("agx_shadow_roll_off") && !warned("agx_highlight_roll_off"));
     harness.run();
     let slider = harness.get_by_role_and_label(Role::Slider, "Shadow roll-off");
     let message = slider.accesskit_node().description().unwrap_or_default();
@@ -3413,11 +3416,15 @@ fn shadow_roll_off_s_warning_follows_a_pending_change() {
     for (which, theme) in THEMES {
         let mut harness = toned(which);
         Pending::Control {
-            tool: "agx",
-            control: "black_point",
+            tool: "tone_mapping",
+            control: "agx_black_point",
             value: ControlValue::Number(-2.0),
         }
-        .show(&Agx, &mut harness.state_mut().state, &testing::image());
+        .show(
+            &ToneMapping,
+            &mut harness.state_mut().state,
+            &testing::image(),
+        );
         harness.run();
         harness.snapshot(format!("agx-tones-line-{theme}"));
         results.extend_harness(&mut harness);

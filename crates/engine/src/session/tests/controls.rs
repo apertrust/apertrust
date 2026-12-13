@@ -776,30 +776,30 @@ fn an_action_whose_tool_s_rule_panics_reads_available_and_is_warned_of_once() {
 /// a `SetControl` of Reverse all: Set from above can run only while it is off.
 #[test]
 fn agx_s_actions_follow_reverse_all() {
-    use apertrust_tools::processing::tone_mapping::Agx;
+    use apertrust_tools::processing::tone_mapping::ToneMapping;
     let path = scratch("agx-actions");
-    let mut driven = Driven::new(&[&Agx]);
+    let mut driven = Driven::new(&[&ToneMapping]);
     let available = |values: &Values, id: &str| -> bool {
         let found = (values.tools[0].actions.iter()).find(|action| action.id == id);
         found.unwrap_or_else(|| panic!("{id}")).available
     };
     let events = driven.open(&path);
     // On the photo, each action ported can run, Set from above among them.
-    for end in Agx.definition().action_ends() {
+    for end in ToneMapping.definition().action_ends() {
         let (id, unported) = (end.id, end.unported);
         assert_eq!(available(values(&events), id), !unported, "{id}");
     }
     let reverse = |on| Command::SetControl {
-        tool: "agx".to_owned(),
-        control: "reverse_all".to_owned(),
+        tool: "tone_mapping".to_owned(),
+        control: "agx_reverse_all".to_owned(),
         value: ControlValue::Bool(on),
         done: true,
     };
     let events = driven.run([reverse(true)]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    assert!(!available(values(&events), "copy_from_before"));
+    assert!(!available(values(&events), "agx_copy_from_before"));
     let events = driven.run([reverse(false)]);
-    assert!(available(values(&events), "copy_from_before"));
+    assert!(available(values(&events), "agx_copy_from_before"));
     // The toe's and the shoulder's warnings, off at the defaults, on as Contrast falls.
     let warned = |values: &Values| -> Vec<(&'static str, bool)> {
         (values.tools[0].warnings.iter())
@@ -808,20 +808,23 @@ fn agx_s_actions_follow_reverse_all() {
     };
     assert_eq!(
         warned(values(&events)),
-        [("highlight_roll_off", false), ("shadow_roll_off", false)]
+        [
+            ("agx_highlight_roll_off", false),
+            ("agx_shadow_roll_off", false)
+        ]
     );
     let events = driven.run([Command::SetControl {
-        tool: "agx".to_owned(),
-        control: "contrast".to_owned(),
+        tool: "tone_mapping".to_owned(),
+        control: "agx_contrast".to_owned(),
         value: ControlValue::Number(0.5),
         done: true,
     }]);
     assert!(failures(&events).is_empty(), "{events:?}");
-    let mut contrast = Agx.definition().defaults();
-    contrast.set("contrast", ControlValue::Number(0.5));
+    let mut contrast = ToneMapping.definition().defaults();
+    contrast.set("agx_contrast", ControlValue::Number(0.5));
     let image = &driven.engine.open.as_ref().unwrap().image;
-    let expected: Vec<(&str, bool)> = ["highlight_roll_off", "shadow_roll_off"]
-        .map(|id| (id, Agx.warning(id, &contrast, image)))
+    let expected: Vec<(&str, bool)> = ["agx_highlight_roll_off", "agx_shadow_roll_off"]
+        .map(|id| (id, ToneMapping.warning(id, &contrast, image)))
         .to_vec();
     assert_eq!(warned(values(&events)), expected);
     assert!(expected.iter().any(|(_, on)| *on));

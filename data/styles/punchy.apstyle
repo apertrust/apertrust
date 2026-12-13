@@ -10,13 +10,13 @@
     <rdf:Seq>
      <rdf:li>
       <rdf:Description
-        apertrust:tool="agx"
+        apertrust:tool="tone_mapping"
         apertrust:toolVersion="1"
-        control:contrast="2.4535246"
-        control:highlight_roll_off="1.5"
-        control:curve_gamma="2.4"
-        control:brightness="0.5486968"
-        control:saturation="140"/>
+        control:agx_contrast="2.4535246"
+        control:agx_highlight_roll_off="1.5"
+        control:agx_curve_gamma="2.4"
+        control:agx_brightness="0.5486968"
+        control:agx_saturation="140"/>
      </rdf:li>
     </rdf:Seq>
    </apertrust:tools>
