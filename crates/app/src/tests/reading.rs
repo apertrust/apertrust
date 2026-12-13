@@ -17,12 +17,14 @@
 //! The Tone equalizer's Adjust on the photo, through the app's frame (decision 139;
 //! `docs/cursors.md`, Photo modes): the pointer over the photo sent as it moves, a click or
 //! a drag fixing a place, the scroll and ↑ ↓ going to the mode, Ctrl+scroll still zooming,
-//! Esc ending it, and the system pointer hidden where its cursor is drawn.
+//! Esc ending it, and the system pointer hidden where its cursor is drawn; and the pointer
+//! over the Tones graph reading its zone onto the line, the mode on or off.
 
 use apertrust_engine::session::photo_modes::{
     Mark, MarkLabel, PhotoGesture, Shape, StepSize, Style, Tones,
 };
-use apertrust_engine::session::{ModeReading, PhotoModeOn, PlaceReading, Region};
+use apertrust_engine::session::{ModeReading, PhotoModeOn, PlaceReading, ReadoutState, Region};
+use apertrust_tools::pick::Readout;
 use apertrust_ui::Mode;
 use egui::accesskit::Action;
 use egui::{CursorIcon, MouseWheelSource, MouseWheelUnit, PointerButton, TouchPhase};
@@ -669,4 +671,114 @@ fn the_zone_read_at_the_fixed_place_reaches_the_graph() {
     );
     let read = zone(&harness).expect("a point read");
     assert_eq!((read.zone, read.span), (-4.0, None));
+}
+
+/// The bench with the photo live, the Tone equalizer's −4 EV band raised by a stop, its
+/// section open on Tones shown as the graph in a window tall enough for its page, and its
+/// controls as the session reports them.
+fn graphed() -> (Harness<'static, Bench>, apertrust_tools::Controls) {
+    let mut harness = bench_in(
+        OperatingSystem::Nix,
+        &Settings::default(),
+        egui::vec2(1200.0, 3000.0),
+        1.0,
+    );
+    harness.state().open_sized(EXTENT);
+    harness.state().frame_shown(EXTENT);
+    let through = harness.state().record.count();
+    let mut values = Values {
+        extent: EXTENT,
+        ..photo_values(0.0, through)
+    };
+    let state = (values.tools.iter_mut())
+        .find(|state| state.tool == "tone_equalizer")
+        .expect("the Tone equalizer among the tools");
+    for control in &mut state.controls {
+        if control.control == "ev_minus_4" {
+            control.value = ControlValue::Number(1.0);
+        }
+    }
+    let controls = crate::mirror::pending::values(state);
+    harness.state().queue(Event::Values(values));
+    let shell = &mut harness.state_mut().shell;
+    shell.set_section_open("tone_equalizer", true);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::RadioButton, "Show as Graph")
+        .click();
+    harness.run();
+    harness.run();
+    (harness, controls)
+}
+
+/// What the Tone equalizer's readout `readout` reads at the zone `zone` for `controls`.
+fn read_at(controls: &apertrust_tools::Controls, readout: &str, zone: f32) -> f32 {
+    use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+    let stats = apertrust_engine::session::PlaceStats {
+        mean: zone,
+        min: zone,
+        max: zone,
+    };
+    let image = ImageContext::full(EXTENT[0], EXTENT[1]);
+    let read = ToneEqualizer.readout(readout, controls, &image, Some(&stats));
+    read.and_then(|read| read.value).expect("a number")
+}
+
+/// The pointer over the Tone equalizer's graph reads the zone under it onto the line: Zone
+/// the exposure there and Change the curve's correction at it, whether or not Adjust on
+/// the photo is on; off the graph the line shows the mode's reading again, a dash with
+/// none.
+#[test]
+fn the_pointer_over_the_graph_reads_zone_and_change() {
+    let (mut harness, controls) = graphed();
+    let change = read_at(&controls, "change", -4.0);
+    assert!(change > 0.0, "the raised band's correction: {change}");
+    let changed = format!("Change {change:.2} EV");
+
+    // The mode off: a dash off the graph, the zone under the pointer on it.
+    harness.get_by_label("Zone –");
+    harness.get_by_label("Change –");
+    let node = harness.get_by_role_and_label(Role::Slider, "−4 EV, mid-tones");
+    node.hover();
+    harness.run();
+    harness.get_by_label("Zone −4.0 EV");
+    harness.get_by_label(&changed);
+    harness
+        .get_by_role_and_label(Role::Slider, "Curve smoothing")
+        .hover();
+    harness.run();
+    harness.get_by_label("Zone –");
+    harness.get_by_label("Change –");
+
+    // The mode on, its reading −6.3 EV: shown off the graph, the graph's zone on it.
+    let readout = |id, value| ReadoutState {
+        id,
+        readout: Some(Readout {
+            text: "ev",
+            value: Some(value),
+            swatch: None,
+        }),
+    };
+    let through = harness.state().record.count();
+    let reading = ModeReading {
+        through,
+        pointer: None,
+        fixed: None,
+        readouts: vec![readout("zone", -6.3), readout("change", 0.0)],
+    };
+    let on = Some(PhotoModeOn {
+        mode: ADJUST_ON_THE_PHOTO,
+        kind: PhotoModeKind::Adjust,
+        marks: Vec::new(),
+        reading: Some(reading),
+    });
+    harness.state().queue(Event::PhotoMode { through, on });
+    harness.run();
+    harness.get_by_label("Zone −6.3 EV");
+    harness
+        .get_by_role_and_label(Role::Slider, "−4 EV, mid-tones")
+        .hover();
+    harness.run();
+    harness.get_by_label("Zone −4.0 EV");
+    harness.get_by_label(&changed);
 }

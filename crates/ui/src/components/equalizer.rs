@@ -43,7 +43,9 @@
 //! - **Reading:** where a photo mode reads the photo (decision 139), the caller hands over
 //!   the zone it read ([`Equalizer::reading`]): a dashed line at it, the bands within
 //!   0.45 EV of it tinted and, while the pointer is not on the graph, a ring of the same
-//!   radius on the curve; for an area its darkest to brightest zones shaded.
+//!   radius on the curve; for an area its darkest to brightest zones shaded. The other
+//!   way, [`Equalizer::show_at`] hands the caller the exposure under the pointer, which
+//!   the app's readouts under the graph show in place of the photo mode's.
 //! - **Keys:** Tab focuses the graph. Page Up and Page Down choose the previous and the
 //!   next node, Home and End the first and the last; the arrow keys move the chosen one by
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
@@ -71,6 +73,7 @@ use egui::{
 };
 
 use super::band_graph::{self, BandGraph, Graph, REACH, Report};
+use super::under_pointer;
 use crate::Tip as _;
 use crate::{Theme, Translator, theme, translator};
 
@@ -277,6 +280,13 @@ impl<'a> Equalizer<'a> {
     }
 
     pub fn show(self, ui: &mut Ui) -> Option<EqualizerAction> {
+        self.show_at(ui).0
+    }
+
+    /// [`Equalizer::show`], with the exposure under the pointer in EV while it is over the
+    /// graph and the graph takes input, where the ring under it is drawn: the zone a
+    /// readout under the graph shows (decision 139). None with the pointer elsewhere.
+    pub fn show_at(self, ui: &mut Ui) -> (Option<EqualizerAction>, Option<f32>) {
         let t = theme(ui.ctx());
         let id = ui.make_persistent_id(("equalizer", self.graph.name()));
         let n = self.graph.len();
@@ -300,9 +310,13 @@ impl<'a> Equalizer<'a> {
             first: -(n.saturating_sub(1) as f32),
         };
         if n < 2 || graph_width <= 0.0 {
-            return None;
+            return (None, None);
         }
         let area = plot.area;
+        let at = (self.graph.is_enabled() && under_pointer(ui, area, Some(id)))
+            .then(|| ui.input(|i| i.pointer.hover_pos()))
+            .flatten()
+            .map(|p| plot.exposure_at(p.x).clamp(plot.first, 0.0));
         let tone = Tone {
             equalizer: &self,
             plot,
@@ -312,7 +326,7 @@ impl<'a> Equalizer<'a> {
         if let Some(histogram) = self.histogram {
             warning_tips(ui, id, area, histogram);
         }
-        action
+        (action, at)
     }
 }
 

@@ -267,7 +267,8 @@ pub struct ReadoutDef {
     /// (decision 139), as the Tone equalizer's Zone and Change; `None` for one the tool
     /// computes from its values alone, which goes out with its state. One of a mode has
     /// the text [`ReadoutDef::NONE`], its dash, which a client shows while the mode is off
-    /// or nothing is read.
+    /// or nothing is read. While the pointer is over the tool's band graph, mode on or
+    /// off, the app has the tool read the zone there instead, as a point's reading.
     pub mode: Option<&'static str>,
 }
 

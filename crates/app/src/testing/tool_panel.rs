@@ -459,6 +459,7 @@ pub(crate) fn panel(
                     None,
                     &pickers,
                     &panel.readouts,
+                    &panel.image,
                 );
                 for change in &changes {
                     panel.panels.apply(change);
@@ -624,6 +625,7 @@ pub(crate) fn toned(which: Builtin) -> Harness<'static, Toned> {
                     None,
                     &pickers,
                     &crate::readouts::Readouts::default(),
+                    &ImageContext::full(8, 8),
                 );
                 toned.changes.extend(changes);
             },

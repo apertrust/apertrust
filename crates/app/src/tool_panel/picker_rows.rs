@@ -19,7 +19,10 @@
 //! pickers with its readout, a reference row and the last pick's warnings, and a picker's input
 //! and target patches.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use apertrust_engine::session::{ControlValue, PhotoModeRef, ReadoutState};
+use apertrust_plugin::PlaceStats;
 use apertrust_tools::pick::Readout;
 use apertrust_tools::{PickerKind, ProcessingTool, ReadoutDef, Row, messages};
 use apertrust_ui::Tip as _;
@@ -32,6 +35,7 @@ use eframe::egui;
 
 use super::processing::Page;
 use super::{Change, colour};
+use crate::mirror::pending;
 use crate::pickers::Picked;
 use crate::settings::ToolSettings;
 
@@ -478,12 +482,15 @@ const WIDEST: f64 = -88.888;
 /// The readout `def` of `tool` as the session reports it: with the tool's state
 /// (`ToolState::readouts`), or for one of a photo mode's reading with that photo mode's
 /// reading while it is on (decision 139), its dash, [`ReadoutDef::NONE`], while it is off
-/// or nothing is read. Its text, its number in the language's numbers to its decimals, its
-/// tooltip, and its swatch, whose colour is handed to the screen as it is, as cairo paints
-/// darktable's. None before the session reports one with the tool's state.
+/// or nothing is read; while the pointer is over the band graph above it, whether or not
+/// the mode is on, as the tool reads the zone there ([`graph_readout`]). Its text, its
+/// number in the language's numbers to its decimals, its tooltip, and its swatch, whose
+/// colour is handed to the screen as it is, as cairo paints darktable's. None before the
+/// session reports one with the tool's state.
 pub(super) fn readout_words(page: &Page, tool: &str, def: &ReadoutDef) -> Option<ReadoutWords> {
-    let readout = match def.mode {
-        Some(mode) => {
+    let readout = match (def.mode, page.zone_at.get()) {
+        (Some(_), Some(zone)) => graph_readout(page, def, zone),
+        (Some(mode), None) => {
             let on = (page.pickers.on).is_some_and(|on| {
                 matches!(on, PhotoModeRef::Tool { tool: t, mode: m } if t == tool && m == mode)
             });
@@ -497,7 +504,7 @@ pub(super) fn readout_words(page: &Page, tool: &str, def: &ReadoutDef) -> Option
                 swatch: None,
             })
         }
-        None => {
+        (None, _) => {
             let state = (page.state.readouts.iter()).find(|state| state.id == def.id)?;
             state.readout?
         }
@@ -520,6 +527,27 @@ pub(super) fn readout_words(page: &Page, tool: &str, def: &ReadoutDef) -> Option
         widest: (def.texts.iter())
             .map(|id| text(id, Some(WIDEST)))
             .collect(),
+    })
+}
+
+/// The readout `def` of a photo mode's reading at the zone `zone` EV under the pointer on
+/// the tool's band graph, as the tool reads a point there (`ProcessingTool::readout`) for
+/// the values shown, a change pending included; its dash where the tool gives none, or its
+/// code panics: the tool's code never takes the UI thread down.
+fn graph_readout(page: &Page, def: &ReadoutDef, zone: f32) -> Readout {
+    let reading = PlaceStats {
+        mean: zone,
+        min: zone,
+        max: zone,
+    };
+    let values = pending::values(page.state);
+    let read = catch_unwind(AssertUnwindSafe(|| {
+        (page.tool).readout(def.id, &values, page.image, Some(&reading))
+    }));
+    read.ok().flatten().unwrap_or(Readout {
+        text: ReadoutDef::NONE,
+        value: None,
+        swatch: None,
     })
 }
 

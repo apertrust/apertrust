@@ -652,6 +652,7 @@ fn panel_body(
                             opening,
                             pickers,
                             &mirror.readouts,
+                            &image,
                         )
                     });
                     // Just after a switch, drawn as live but taking nothing ([`edit_tab`]),

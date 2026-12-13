@@ -1245,13 +1245,13 @@ tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: zones
 tool-tone_equalizer-cursor-adjust_on_the_photo = Adjust on the photo
 tool-tone_equalizer-cursor-adjust_on_the_photo-how = Point at a tone to see it on the graph; scroll to raise or lower the tones under the pointer. Click to fix a tone or drag a box to fix a range, then ↑ ↓ raise or lower them. Esc ends it.
 tool-tone_equalizer-readout-zone-ev = Zone { $value } EV
-tool-tone_equalizer-readout-zone-ev-promise = The zone of the tones under the pointer, or at the place a click or a drag fixed, an area's average.
+tool-tone_equalizer-readout-zone-ev-promise = The zone under the pointer on the graph or the photo, or at the place a click or a drag fixed, an area's average.
 tool-tone_equalizer-readout-zone-none = Zone –
-tool-tone_equalizer-readout-zone-none-promise = With Adjust on the photo on, point at the photo to read the zone of its tones.
+tool-tone_equalizer-readout-zone-none-promise = Point at the graph, or at the photo with Adjust on the photo on, to read a zone.
 tool-tone_equalizer-readout-change-ev = Change { $value } EV
 tool-tone_equalizer-readout-change-ev-promise = How far the bands raise or lower the tones in that zone.
 tool-tone_equalizer-readout-change-none = Change –
-tool-tone_equalizer-readout-change-none-promise = With Adjust on the photo on, point at the photo to read how far the bands change its tones.
+tool-tone_equalizer-readout-change-none-promise = Point at the graph, or at the photo with Adjust on the photo on, to read how far the bands change the tones there.
 # Adjust on the photo's words on the photo, beside its cursor and a fixed tone: the zone read there.
 tool-tone_equalizer-mark-zone = { NUMBER($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 # The same with nothing read there, darktable's "? EV".

@@ -24,6 +24,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use apertrust_engine::session::{
     ControlValue, LabelValue, Listed, ListedLabel, Mark, PhotoModeRef, ToolState,
 };
+use apertrust_plugin::ImageContext;
 use apertrust_tools::{
     ActionEnd, AutoAdjust, ButtonIcon, ChoiceStyle, Computed, ControlKind, End, Face, LineStart,
     ProcessingDefinition, ProcessingTool, Row, Slider, ToolDefinition, Unit, Widget, check,
@@ -66,7 +67,7 @@ use super::{Change, Panels, curve, mark, shown_as, track, widen};
 /// 77), hovering its rows says why. Its colour pickers are drawn as `pickers` says. Its
 /// presets button opens the pull-down of `head.presets`, the folder read as it opens, while
 /// `editable`, and is drawn disabled otherwise. Its ⋯'s items are `registry`'s actions.
-/// Returns what the user did.
+/// Its code is handed the photo as `image`. Returns what the user did.
 #[expect(
     clippy::too_many_arguments,
     reason = "the app's own state for the section, each part apart"
@@ -88,6 +89,7 @@ pub fn section(
     opening: Option<&str>,
     pickers: &Pickers,
     readouts: &Readouts,
+    image: &ImageContext,
 ) -> Vec<Change> {
     let definition = tool.definition();
     let id = definition.tool.id;
@@ -175,6 +177,8 @@ pub fn section(
         beside,
         controls: Default::default(),
         curve_at: Default::default(),
+        image,
+        zone_at: Default::default(),
     };
     // The rocker says whether the tool is applied; the header says it only where the
     // rocker is no button, an always-on tool the photo does not run.
@@ -325,6 +329,12 @@ pub(super) struct Page<'a> {
     /// The point at hand on the curve drawn last on the page, its input and output, which a
     /// curve readout under it shows (`LineStart::CurveReadout`): none with no point at hand.
     pub(super) curve_at: std::cell::Cell<Option<(f32, f32)>>,
+    /// The photo as the tool's code is handed it ([`crate::mirror::Mirror::tool_image`]).
+    pub(super) image: &'a ImageContext,
+    /// The exposure under the pointer on the band graph drawn last on the page, EV, which
+    /// the line's readouts of a photo mode's reading under it read in place of the photo
+    /// (decision 139): none with the pointer off the graph.
+    pub(super) zone_at: std::cell::Cell<Option<f32>>,
 }
 
 impl Page<'_> {

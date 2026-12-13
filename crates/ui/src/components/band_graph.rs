@@ -254,6 +254,11 @@ impl<'a> BandGraph<'a> {
         self
     }
 
+    /// Whether the graph takes input, not dimmed.
+    pub(super) fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
     /// The graph's full name.
     pub(super) fn name(&self) -> &'a str {
         self.name

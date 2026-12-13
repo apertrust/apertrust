@@ -355,6 +355,7 @@ fn a_collapsible_group_opened_stays_open_in_the_next_run() {
                     None,
                     &tool_panel::picker_rows::Pickers::NONE,
                     &crate::readouts::Readouts::default(),
+                    &apertrust_plugin::ImageContext::full(8, 8),
                 );
                 for change in changes {
                     if let Change::Group { tool, group } = change {
