@@ -103,6 +103,8 @@ pub enum DefinitionError {
     Unit(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a tool has one untitled tab, or every tab titled, each once")]
     Tabs,
+    #[error("rows follow the tab {0}, which the tool lacks or leaves untitled, or they are none")]
+    TabCondition(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("a row shows {0}, which the tool lacks")]
     UnknownControl(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(

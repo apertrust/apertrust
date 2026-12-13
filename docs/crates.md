@@ -1971,7 +1971,7 @@ darktable's color calibration over two tabs, Adaptation and Mixer, owning every 
 
 #### Colour equalizer
 
-- darktable's page in its default layout: the Hue, Saturation and Brightness tabs, each darktable's graph of its curve's eight nodes (`Widget::HueCurve`); under every tab (`after`), Node placement, then Options, collapsible, with White level and Hue curve first, the guided filter's four rows shown only while it is in use (`Row::When`).
+- darktable's page in its default layout: the Hue, Saturation and Brightness tabs, each darktable's graph of its curve's eight nodes (`Widget::HueCurve`); under every tab (`after`), Node placement, then Options, collapsible, with White level and Hue curve first, Hue curve on the Hue tab only (`Row::WhenTab`), the guided filter's four rows shown only while it is in use (`Row::When`).
 - Each control is one `colorequal` parameter; a saturation or brightness node is 100 times its gain less 100, Saturation threshold 100 times its parameter.
 - Switched (decision 32), version 1: no value of its is an identity, so it plans `colorequal` only while it is on, as in darktable.
 - The graph's curve is the operation's, through `ProcessingTool::curve`, from where `curve_offset` puts the red node, over darktable's colours from `curve_paint`. Node placement's picker and the show-mask quads wait for the renderer; White level's picker, in the definition, for its pick ([pickers.md](pickers.md), decision 79).

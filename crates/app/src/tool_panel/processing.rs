@@ -175,6 +175,7 @@ pub fn section(
         panels,
         readouts,
         view: two.then_some(shown),
+        tab: definition.tool.tabs.get(selected).and_then(|tab| tab.id),
         graph: graph.unwrap_or(&[]),
         beside,
         controls: Default::default(),
@@ -251,6 +252,8 @@ pub(super) struct Page<'a> {
     /// How the selected tab shows, where it has two views (`ProcessingDefinition::show_as`):
     /// its sliders or its second view, the rows of the other left out ([`Rows::hidden`]).
     pub(super) view: Option<ShownAs>,
+    /// The id of the selected tab, `None` for an untitled one (`Row::WhenTab`).
+    pub(super) tab: Option<&'static str>,
     /// The controls the selected tab's band graph or colour wheels name, which its sliders
     /// show too.
     pub(super) graph: &'a [&'static str],
@@ -303,6 +306,11 @@ impl Page<'_> {
             }
             if let Row::WhenSetting { setting, is, .. } = row
                 && !follows_setting(self, setting, is)
+            {
+                continue;
+            }
+            if let Row::WhenTab { tab, .. } = row
+                && !self.on_tab(tab)
             {
                 continue;
             }
@@ -430,6 +438,10 @@ impl Rows for Page<'_> {
             (Some(found), Some(shown)) => found.is_one_of(&shown.value, is),
             _ => false,
         }
+    }
+
+    fn on_tab(&self, tab: &str) -> bool {
+        self.tab == Some(tab)
     }
 
     fn on_edit(&self, rect: egui::Rect) {
@@ -572,6 +584,7 @@ impl Rows for Page<'_> {
             // The page drawer's own.
             Row::Group(_)
             | Row::When { .. }
+            | Row::WhenTab { .. }
             | Row::WhenSetting { .. }
             | Row::Setting(_)
             | Row::Fields(_)

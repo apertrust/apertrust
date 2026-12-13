@@ -72,6 +72,14 @@ pub enum Row {
         is: &'static [&'static str],
         rows: &'static [Row],
     },
+    /// Rows shown only while the tool's tab `tab` (a titled [`Tab::id`]) is chosen, among
+    /// the rows outside its notebook, as darktable's `gui_changed` shows the Colour
+    /// equalizer's Hue curve on its Hue tab alone. Otherwise they are hidden, as
+    /// [`Row::When`]'s are. Its rows hold no control that rows elsewhere show.
+    WhenTab {
+        tab: &'static str,
+        rows: &'static [Row],
+    },
     /// Rows shown while one of the tool's choice settings ([`Row::Setting`]) holds one of
     /// the options `is` names, as [`Row::When`] shows rows for a control's values, as
     /// Exposure's Lightness shows under Picker target while Lightness is chosen
@@ -638,6 +646,7 @@ impl Row {
             } => std::slice::from_ref(control),
             Row::Group(_)
             | Row::When { .. }
+            | Row::WhenTab { .. }
             | Row::WhenSetting { .. }
             | Row::Setting(_)
             | Row::Fields(_)
@@ -694,6 +703,7 @@ impl Row {
         match self {
             Row::Group(Group { rows, .. })
             | Row::When { rows, .. }
+            | Row::WhenTab { rows, .. }
             | Row::WhenSetting { rows, .. } => rows,
             _ => &[],
         }

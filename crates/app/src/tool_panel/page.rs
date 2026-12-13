@@ -90,6 +90,11 @@ pub trait Rows {
         false
     }
 
+    /// Whether the tab `tab` is the chosen one (`Row::WhenTab`); a utility has none.
+    fn on_tab(&self, _tab: &str) -> bool {
+        false
+    }
+
     /// Keeps `rect`, where a row of controls on the edit was drawn, which a photo opening
     /// says over (decision 77).
     fn on_edit(&self, _rect: egui::Rect) {}
@@ -300,6 +305,7 @@ pub(super) fn draw_row(
         row,
         Row::Group(_)
             | Row::When { .. }
+            | Row::WhenTab { .. }
             | Row::WhenSetting { .. }
             | Row::Setting(_)
             | Row::Fields(_)
@@ -357,6 +363,13 @@ fn draw_kind(ui: &mut egui::Ui, rows: &dyn Rows, row: &Row, top: f32, changes: &
             rows: inside,
         } => {
             if rows.follows(control, is) {
+                for row in *inside {
+                    draw_row(ui, rows, row, top, changes);
+                }
+            }
+        }
+        Row::WhenTab { tab, rows: inside } => {
+            if rows.on_tab(tab) {
                 for row in *inside {
                     draw_row(ui, rows, row, top, changes);
                 }

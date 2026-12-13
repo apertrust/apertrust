@@ -242,6 +242,7 @@ fn edits(row: &Row) -> Option<&'static str> {
         Row::Guides => Some("guides"),
         Row::Group(_)
         | Row::WhenSetting { .. }
+        | Row::WhenTab { .. }
         | Row::Setting(_)
         | Row::Fields(_)
         | Row::Fact(_)

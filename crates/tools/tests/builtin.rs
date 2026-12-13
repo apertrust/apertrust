@@ -286,8 +286,8 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         ),
         (
             "colorequal",
-            "custom custom custom slider group slider+picker slider toggle when slider slider \
-             slider slider",
+            "custom custom custom slider group slider+picker when_tab slider toggle when slider \
+             slider slider slider",
         ),
         ("tone_curve", "custom choice"),
         ("hazeremoval", "slider slider"),
@@ -318,6 +318,7 @@ fn every_built_in_tool_s_rows_keep_their_kinds() {
         Row::Group(_) => "group",
         Row::When { .. } => "when",
         Row::WhenSetting { .. } => "when_setting",
+        Row::WhenTab { .. } => "when_tab",
         Row::Custom { .. } => "custom",
         Row::Preset { .. } => "preset",
         Row::Setting(_) => "setting",
