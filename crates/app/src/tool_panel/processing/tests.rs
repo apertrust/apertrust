@@ -2524,8 +2524,8 @@ fn input_colour_profile_in_the_dark_theme() {
 /// AgX's page (decision 141): on Tones, Fit to photo's picker and no button for Match
 /// Exposure, White point and Black point live, and Look and Curve closed, Curve showing
 /// Curve gamma only while Keep S-shape is off; on Colours, Colour adjustments drawn on
-/// where darktable's disable adjustments is off, while it is on Reset primaries' menu
-/// button, the colours before the curve, Reverse all with Copy from before at its end,
+/// where darktable's disable adjustments is off, while it is on
+/// the colours before the curve, Reverse all with Copy from before at its end,
 /// which runs on the values shown and is disabled at once as Reverse all turns on, and
 /// while Reverse all is off the restores after it.
 #[test]
@@ -2574,7 +2574,7 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
     });
     harness.state_mut().groups.insert("per_colour", true);
     harness.run();
-    assert!(!disabled(&harness, Role::Button, "Reset primaries"));
+    assert!(!disabled(&harness, Role::ComboBox, "Colour style"));
     assert!(!disabled(&harness, Role::Button, "Copy from before"));
     assert!(harness.query_by_label("Red fade").is_some());
     assert!(harness.query_by_label("Red restore").is_some());
@@ -2634,7 +2634,7 @@ fn agx_draws_tones_and_colours_its_actions_disabled() {
         ),
         "{pressed:?}"
     );
-    for gone in ["Red fade", "Reset primaries", "Copy from before"] {
+    for gone in ["Red fade", "Copy from before"] {
         assert!(harness.query_by_label(gone).is_none(), "{gone}");
     }
     assert!(harness.query_by_label("Base primaries").is_some());

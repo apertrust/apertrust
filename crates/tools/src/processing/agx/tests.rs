@@ -213,6 +213,52 @@ fn colour_adjustments_stores_darktable_s_disable_adjustments_and_binds_it_as_it_
     assert!(matches!(rows[..], [Row::InvertedToggle { .. }]), "{rows:?}");
 }
 
+/// Colour style is a preset row on Colours, after Saturation and Keep hues and before Per
+/// colour, over darktable's seven presets, whose ids are their labels in snake_case, each
+/// with a tooltip, writing every control of the tool and never listing a photo's own.
+#[test]
+fn colour_style_is_a_preset_row_between_keep_hues_and_per_colour() {
+    let colours = DEFINITION.tool.tabs[1].rows;
+    let place: Vec<String> = colours
+        .iter()
+        .map(|row| match row {
+            Row::Preset { preset, .. } => (*preset).to_owned(),
+            Row::Group(group) => group.id.to_owned(),
+            other => other.controls().join(","),
+        })
+        .collect();
+    assert_eq!(
+        place,
+        ["saturation", "keep_hues", "colour_style", "per_colour"]
+    );
+    let [Row::Preset { style, end, .. }] = colours
+        .iter()
+        .filter(|row| matches!(row, Row::Preset { .. }))
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("one preset row");
+    };
+    assert_eq!(*style, ChoiceStyle::List);
+    assert!(end.is_empty());
+    let row = DEFINITION.preset("colour_style").expect("its preset row");
+    assert_eq!(
+        row.options,
+        [
+            "default",
+            "blender_like",
+            "blender_like_punchy",
+            "sigmoid_like",
+            "sigmoid_like_smooth",
+            "smooth",
+            "unmodified"
+        ]
+    );
+    assert_eq!(row.controls.len(), DEFINITION.controls.len());
+    assert!(row.layout.tips && !row.listed && row.pickers.is_empty());
+    assert!(!row.follows && row.typed.is_empty() && !row.custom);
+    assert_eq!(DEFINITION.preset_rows.len(), 1);
+}
+
 /// Match Exposure is an item of the tool's ⋯, after Reset, with no button on the page:
 /// a hidden action on Fit to photo's line, reading Exposure's effective exposure.
 #[test]
@@ -230,21 +276,13 @@ fn match_exposure_is_in_the_options_with_no_button() {
         .collect();
     assert_eq!(
         actions,
-        [
-            ("match_exposure", false),
-            ("reset_primaries", false),
-            ("copy_from_before", false)
-        ]
+        [("match_exposure", false), ("copy_from_before", false)]
     );
+    // Reset primaries' three actions are Colour style's options now, which are no
+    // action of the tool's: the row's list holds them.
     assert_eq!(
         DEFINITION.own_actions(),
-        [
-            ("match_exposure", false),
-            ("primaries_blender_like", false),
-            ("primaries_smooth", false),
-            ("primaries_unmodified", false),
-            ("copy_from_before", false)
-        ]
+        [("match_exposure", false), ("copy_from_before", false)]
     );
     let hidden: Vec<&ActionEnd> = DEFINITION
         .action_ends()
@@ -614,111 +652,20 @@ fn copy_from_before_copies_the_primaries_before_the_curve_after_it() {
     );
 }
 
-/// Each of Reset primaries' menu items writes darktable's primaries: adjustments on,
-/// Reverse all off, its base, and every primaries control, each binding to darktable's
-/// f32 parameter to the bit where some value of the control reaches it, else one f32
-/// step from it, A4's bound; and they leave the rest of the tool as it was.
+/// An action the tool lacks, among them Reset primaries' three of old, runs nothing.
 #[test]
-fn reset_primaries_menu_writes_darktable_s_primaries() {
+fn an_action_the_tool_lacks_runs_nothing() {
     let image = crate::testing::image();
-    // darktable's parameters for each, `agx.c:317-397`.
-    let rad = |deg: f32| deg * std::f32::consts::PI / 180.0;
-    let smooth_rotations = [rad(2.0), rad(-1.0), rad(-3.0)];
-    // Each: its id, the base primaries' option, the insets, the rotations, the master
-    // outset and unrotation, the outsets and the unrotations.
-    type Case = (
-        &'static str,
-        u32,
-        [f32; 3],
-        [f32; 3],
-        f32,
-        f32,
-        [f32; 3],
-        [f32; 3],
-    );
-    let cases: [Case; 3] = [
-        (
-            "primaries_blender_like",
-            2,
-            [0.29462451, 0.25861925, 0.14641371],
-            [0.03540329, -0.02108586, -0.06305724],
-            1.0,
-            0.0,
-            [0.290776401758, 0.263155400753, 0.045810721815],
-            [0.03540329, -0.02108586, -0.06305724],
-        ),
-        (
-            "primaries_smooth",
-            1,
-            [0.1, 0.1, 0.15],
-            smooth_rotations,
-            0.0,
-            1.0,
-            [0.1, 0.1, 0.15],
-            smooth_rotations,
-        ),
-        (
-            "primaries_unmodified",
-            2,
-            [0.0; 3],
-            [0.0; 3],
-            1.0,
-            1.0,
-            [0.0; 3],
-            [0.0; 3],
-        ),
-    ];
-    let mut values = DEFINITION.defaults();
-    values.set("colour_adjustments", ControlValue::Bool(true));
-    values.set("reverse_all", ControlValue::Bool(true));
-    values.set("saturation", ControlValue::Number(150.0));
-    for (id, base, insets, rotations, outset, unrotation, outsets, unrotations) in cases {
-        let writes = Agx
-            .action(id, &values, &PublishedValues::new(), &image)
-            .unwrap();
-        assert_eq!(writes.choice(BASE_PRIMARIES), base, "{id}");
-        assert!(!writes.flag("colour_adjustments"), "{id}");
-        assert!(!writes.flag("reverse_all"), "{id}");
-        assert_eq!(writes.get("saturation"), None, "{id}");
-        let mut expected = vec![("restore_all", outset), ("hue_back_all", unrotation)];
-        for (at, colour) in ["red", "green", "blue"].into_iter().enumerate() {
-            expected.push((control_of(colour, "fade"), insets[at]));
-            expected.push((control_of(colour, "hue_shift"), rotations[at]));
-            expected.push((control_of(colour, "restore"), outsets[at]));
-            expected.push((control_of(colour, "hue_back"), unrotations[at]));
-        }
-        // 3 choices and toggles and 14 numbers.
-        assert_eq!(writes.iter().count(), 3 + expected.len(), "{id}");
-        for (control, darktable) in expected {
-            let p = PARAMETERS.iter().find(|p| p.control == control).unwrap();
-            let shown = writes.number(control);
-            let bound = p.param(shown);
-            // Whether some value of the control binds to darktable's exactly.
-            let mut reached = false;
-            let (mut up, mut down) = (darktable * p.factor, darktable * p.factor);
-            for _ in 0..64 {
-                reached |= up / p.factor == darktable || down / p.factor == darktable;
-                (up, down) = (up.next_up(), down.next_down());
-            }
-            if reached {
-                assert_eq!(bound.to_bits(), darktable.to_bits(), "{id}: {control}");
-            } else {
-                let step = (darktable.next_up() - darktable).abs();
-                assert!((bound - darktable).abs() <= step, "{id}: {control}");
-            }
-            let range = DEFINITION.range(control).unwrap();
-            assert!(range.contains(shown), "{id}: {control} {shown}");
-        }
+    let values = DEFINITION.defaults();
+    for action in [
+        "primaries_nonexistent",
+        "primaries_blender_like",
+        "primaries_smooth",
+        "primaries_unmodified",
+    ] {
+        let none = Agx.action(action, &values, &PublishedValues::new(), &image);
+        assert!(none.is_none(), "{action}");
     }
-    assert!(
-        Agx.action(
-            "primaries_nonexistent",
-            &values,
-            &PublishedValues::new(),
-            &image
-        )
-        .is_none()
-    );
 }
 
 /// Read exposure is darktable's `_adjust_relative_exposure_from_exposure_params`,

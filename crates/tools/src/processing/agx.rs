@@ -24,9 +24,9 @@
 //!   groups Look (gain, shadow lift, brightness) and Curve (the subject's exposure and
 //!   brightness with their pickers, where the straight parts start, the output's white
 //!   and black, Keep S-shape, Curve gamma and Fit margin).
-//! - **Colours:** Saturation and Keep hues; then the closed group Per colour: Colour
-//!   adjustments, drawn the other way round from darktable's disable adjustments, and
-//!   while it is on Reset primaries, Before the curve (each primary's fade and hue shift),
+//! - **Colours:** Saturation and Keep hues, Colour style; then the closed group Per colour:
+//!   Colour adjustments, drawn the other way round from darktable's disable adjustments,
+//!   and while it is on Before the curve (each primary's fade and hue shift),
 //!   After the curve (Reverse all with Copy from before at its end, and while Reverse all
 //!   is off the restores and hue backs), and last Base primaries.
 //!
@@ -52,12 +52,12 @@
 //! The five pickers pick as darktable's `color_picker_apply` does ([`Agx::pick`]): the
 //! quads on White point and Black point, Fit to photo setting both, and the quads on
 //! Subject exposure and Subject brightness. Match Exposure, an item of the tool's ⋯ with
-//! no button, sets the range from Exposure's published effective exposure; Reset primaries
-//! opens a menu of darktable's three primaries to start from, Blender-like, Smooth and
-//! Unmodified, each one change; Copy from before copies the primaries before the curve to
-//! after it ([`Agx::action`]), unavailable while Reverse all is on or Colour adjustments
-//! is off ([`Agx::available`]). darktable's presets wait for the presets menu's built-in
-//! presets (decision 106).
+//! no button, sets the range from Exposure's published effective exposure; Copy from before
+//! copies the primaries before the curve to after it ([`Agx::action`]), unavailable while
+//! Reverse all is on or Colour adjustments is off ([`Agx::available`]). Colour style's
+//! options each write darktable's whole preset of their name (`colour_style`), one
+//! change, and the row shows the one whose values the tool holds, else Custom; the
+//! presets menu's built-in presets (decision 106) are still to come.
 
 #![allow(
     clippy::excessive_precision,
@@ -70,9 +70,9 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    ActionEnd, ButtonIcon, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind,
-    LineStart, MenuEntry, MenuItem, Picker, PickerKind, Place, ProcessingDefinition, Published,
-    Range, Reset, Row, Section, Slider, Space, Tab, ToolDefinition, Unit, slider_step,
+    ActionEnd, ChoiceStyle, Control, ControlKind, End, Face, Group, GroupKind, LineStart,
+    MenuEntry, MenuItem, Picker, PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition,
+    Published, Range, Reset, Row, Section, Slider, Space, Tab, ToolDefinition, Unit, slider_step,
 };
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
@@ -80,6 +80,9 @@ use crate::{
 };
 
 pub struct Agx;
+
+mod colour_style;
+use colour_style::COLOUR_STYLE;
 
 /// The operation it drives.
 const AGX: &str = "agx";
@@ -278,95 +281,11 @@ const INSETS: [f32; 3] = [0.29462451, 0.25861925, 0.14641371];
 const ROTATIONS: [f32; 3] = [0.03540329, -0.02108586, -0.06305724];
 const OUTSETS: [f32; 3] = [0.290776401758, 0.263155400753, 0.045810721815];
 
-/// Primaries to start from, as darktable's parameters: the base primaries by their option,
-/// each primary's attenuation and rotation before tone mapping, the two masters, and each
-/// purity boost and reverse rotation after it.
-struct Primaries {
-    base: &'static str,
-    insets: [f32; 3],
-    rotations: [f32; 3],
-    master_outset: f32,
-    master_unrotation: f32,
-    outsets: [f32; 3],
-    unrotations: [f32; 3],
-}
-
 /// What Match Exposure reads: Exposure's effective exposure (decision 107).
 const EXPOSURE_READ: Published = Published {
     tool: "exposure",
     id: "effective_exposure",
 };
-
-/// Reset primaries' menu, in darktable's order (`agx.c:2100-2121`).
-const RESET_PRIMARIES: [&str; 3] = [
-    "primaries_blender_like",
-    "primaries_smooth",
-    "primaries_unmodified",
-];
-
-/// darktable's `deg2radf`, in f32 as it computes it: `deg · π / 180`.
-fn deg2radf(deg: f32) -> f32 {
-    deg * std::f32::consts::PI / 180.0
-}
-
-/// The primaries the menu item `id` starts from, darktable's `_set_blenderlike_primaries`,
-/// `_set_smooth_primaries` and `_set_unmodified_primaries` (`agx.c:317-397`).
-fn primaries(id: &str) -> Option<Primaries> {
-    match id {
-        // Blender's AgX: the scene-referred defaults, the reverse rotations not applied.
-        "primaries_blender_like" => Some(Primaries {
-            base: "rec2020",
-            insets: INSETS,
-            rotations: ROTATIONS,
-            master_outset: 1.0,
-            master_unrotation: 0.0,
-            outsets: OUTSETS,
-            unrotations: ROTATIONS,
-        }),
-        // Sigmoid's smooth primaries over the working profile, the purity not restored.
-        "primaries_smooth" => {
-            let rotations = [deg2radf(2.0), deg2radf(-1.0), deg2radf(-3.0)];
-            let insets = [0.1, 0.1, 0.15];
-            Some(Primaries {
-                base: "working_profile",
-                insets,
-                rotations,
-                master_outset: 0.0,
-                master_unrotation: 1.0,
-                outsets: insets,
-                unrotations: rotations,
-            })
-        }
-        "primaries_unmodified" => Some(Primaries {
-            base: "rec2020",
-            insets: [0.0; 3],
-            rotations: [0.0; 3],
-            master_outset: 1.0,
-            master_unrotation: 1.0,
-            outsets: [0.0; 3],
-            unrotations: [0.0; 3],
-        }),
-        _ => None,
-    }
-}
-
-/// What a control shows for darktable's parameter `param`, the control showing its
-/// parameter times `factor`: the f32 nearest `param × factor` whose `/ factor` is `param`
-/// to the bit, where one within eight f32 steps is, else `param × factor`, one f32 step
-/// from it at most (A4's bound, `docs/tools/agx.md`).
-fn shown_for(param: f32, factor: f32) -> f32 {
-    let near = param * factor;
-    let (mut up, mut down) = (near, near);
-    for _ in 0..=8 {
-        for shown in [up, down] {
-            if shown / factor == param {
-                return shown;
-            }
-        }
-        (up, down) = (up.next_up(), down.next_down());
-    }
-    near
-}
 
 /// darktable's hard ranges are the controls', in the units its sliders show; its soft
 /// ranges are the rows' (`Slider::soft`). Every default is the operation's, darktable's
@@ -585,9 +504,15 @@ const MATCH_EXPOSURE: &str = "match_exposure";
 
 /// Colours: Saturation and Keep hues, then Per colour, closed at first, holding Colour
 /// adjustments, the rows below it while it is on, and Base primaries last.
-static COLOURS: [Row; 3] = [
+static COLOURS: [Row; 4] = [
     Row::soft_slider("saturation", 0.0, 200.0),
     Row::slider("keep_hues"),
+    // darktable's primaries presets and Reset primaries, over its whole presets.
+    Row::Preset {
+        preset: COLOUR_STYLE,
+        style: ChoiceStyle::List,
+        end: &[],
+    },
     Row::Group(Group {
         id: "per_colour",
         kind: GroupKind::Collapsible,
@@ -602,19 +527,6 @@ static COLOURS: [Row; 3] = [
                 control: ADJUSTMENTS,
                 is: &["false"],
                 rows: &[
-                    // darktable's labelled line with its menu of three primaries to start
-                    // from: Blender-like, Smooth and Unmodified. Colour style replaces it.
-                    Row::Line {
-                        start: LineStart::Label("reset_primaries"),
-                        readouts: &[],
-                        end: &[End::Action(ActionEnd {
-                            id: "reset_primaries",
-                            face: Face::Icon(ButtonIcon::PrimariesMenu),
-                            menu: &RESET_PRIMARIES,
-                            reads: &[],
-                            unported: false,
-                        })],
-                    },
                     Row::Group(Group {
                         id: "before_curve",
                         kind: GroupKind::Plain,
@@ -710,7 +622,21 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     always_on: false,
     reads_stage: false,
     controls: &CONTROLS,
-    preset_rows: &[],
+    preset_rows: &[PresetRow {
+        id: COLOUR_STYLE,
+        options: &colour_style::OPTIONS,
+        controls: &colour_style::WRITTEN,
+        pickers: &[],
+        follows: false,
+        typed: &[],
+        custom: false,
+        listed: false,
+        // Each option says what it gives.
+        layout: PresetLayout {
+            tips: true,
+            ..PresetLayout::PLAIN
+        },
+    }],
     views: &[],
     pickers: &PICKERS,
     // darktable's `description()` in src/iop/agx.c at the reference release.
@@ -757,6 +683,13 @@ impl ProcessingTool for Agx {
 
     fn owns(&self) -> &'static [Owned] {
         &OWNS
+    }
+
+    /// Colour style's option `option`: darktable's preset of its name (`colour_style`).
+    fn preset(&self, preset: &str, option: &str, _: &ImageContext) -> Option<Controls> {
+        (preset == COLOUR_STYLE)
+            .then(|| colour_style::writes(option))
+            .flatten()
     }
 
     /// The pivot's range is the input range, black to white relative exposure, its track
@@ -812,12 +745,7 @@ impl ProcessingTool for Agx {
     ///   `0.8` is a double, then taken to f32. The pivot keeps its exposure, clamped into the
     ///   new range, as a pick keeps it (`keep_pivot`). Curve gamma is never written
     ///   (decision 63). With no effective exposure read, it writes nothing;
-    /// - **Reset primaries' menu,** `primaries_blender_like`, `primaries_smooth` and
-    ///   `primaries_unmodified` (`primaries`): adjustments on, Reverse all off, the base
-    ///   primaries, and every primaries control as darktable sets it, in the units shown,
-    ///   each binding to darktable's parameter to the bit where a value of the control
-    ///   reaches it, else one f32 step from it (`shown_for`);
-    /// - **`set_from_above`,** `_set_post_curve_primaries_from_pre_callback`
+    /// - **`copy_from_before`,** `_set_post_curve_primaries_from_pre_callback`
     ///   (`agx.c:2123-2140`): both masters 100 %, each purity boost its primary's
     ///   attenuation and each reverse rotation its rotation, as shown, so each parameter is
     ///   darktable's to the bit: a boost and its attenuation, a reverse rotation and its
@@ -855,33 +783,7 @@ impl ProcessingTool for Agx {
                     writes.set(hue_back, ControlValue::Number(values.number(hue_shift)));
                 }
             }
-            id => {
-                let primaries = primaries(id)?;
-                let base = PRIMARIES
-                    .iter()
-                    .position(|option| *option == primaries.base)?;
-                writes.set(BASE_PRIMARIES, ControlValue::Choice(base as u32));
-                for flag in [ADJUSTMENTS, REVERSE_ALL] {
-                    writes.set(flag, ControlValue::Bool(false));
-                }
-                let mut number = |id: &'static str, param: f32| {
-                    let factor = PARAMETERS.iter().find(|p| p.control == id)?.factor;
-                    writes.set(id, ControlValue::Number(shown_for(param, factor)));
-                    Some(())
-                };
-                number("restore_all", primaries.master_outset)?;
-                number("hue_back_all", primaries.master_unrotation)?;
-                for (at, colour) in ["red", "green", "blue"].into_iter().enumerate() {
-                    for (part, values) in [
-                        ("fade", primaries.insets),
-                        ("hue_shift", primaries.rotations),
-                        ("restore", primaries.outsets),
-                        ("hue_back", primaries.unrotations),
-                    ] {
-                        number(control_of(colour, part), values[at])?;
-                    }
-                }
-            }
+            _ => return None,
         }
         Some(writes)
     }

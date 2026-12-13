@@ -306,6 +306,18 @@ pub(crate) fn white_balance_on(image: &ImageContext, set: &[(&str, ControlValue)
     state
 }
 
+/// AgX as the session reports it on the sample photo with the controls of `set` changed,
+/// its Colour style row reading what they hold.
+pub(crate) fn agx_holding(set: &[(&str, ControlValue)]) -> ToolState {
+    let image = testing::image();
+    let mut state = untouched(&Agx);
+    for (control, value) in set {
+        self::set(&mut state, control, value.clone(), None);
+    }
+    state.presets = presets(&Agx, &state, &image);
+    state
+}
+
 /// The sample photo with a camera bias of −⅔ EV and 1 EV held back by a
 /// highlight-preserving mode, which Exposure's camera rows act on (decision 88).
 pub(crate) fn camera_photo() -> ImageContext {
