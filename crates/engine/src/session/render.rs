@@ -897,6 +897,7 @@ impl Engine {
                 left,
                 ceiling,
                 Some(pipeline),
+                old.as_ref().filter(|old| old.reads(&source)),
             );
             let (planned, rounds) = match planned {
                 Ok(planned) => planned,

@@ -277,6 +277,8 @@ impl Results {
     /// where none fit within `limits`' budget, or less where `ceiling`, what the GPU's free
     /// memory leaves beside the fitted pipeline, less the detail too, is less, logged
     /// (decision 99), never past `ceiling` either way, the whole of it for the others.
+    /// The detail pipeline `made`, where it takes the plan in place, counts at the size of
+    /// its buffers, not the plan's.
     /// Refused, as an export is, where a held result binds more than the GPU allows
     /// ([`ExportError::HeldScratch`]) or no tiles fit ([`ExportError::NoTiles`]).
     #[allow(
@@ -293,6 +295,7 @@ impl Results {
         left: u64,
         ceiling: Option<u64>,
         fitted: Option<&Pipeline>,
+        made: Option<&Pipeline>,
     ) -> Result<(Plan, Rounds), ExportError> {
         let mut plan = region.keyed_on(key);
         let runs = pipeline::runs(&plan.operations, 0);
@@ -349,7 +352,13 @@ impl Results {
         let bound = (runs.iter())
             .map(|&run| bound_sizes(&mut plan, &whole, run))
             .collect::<Result<Vec<_>, _>>()?;
+        // A detail pipeline `made` that takes this plan in place keeps its buffers, which a
+        // smaller region at the same scale leaves larger than the plan needs: they are the
+        // detail's own, counted as made (#913).
         let own = pipeline::detail_bytes(&plan);
+        let own = made
+            .filter(|made| made.accepts(&plan))
+            .map_or(own, |made| own.max(made.detail_bytes_made(&plan)));
         // The parked results beside the detail's own buffers and the rounds' tiles, which
         // are sized first beside them, and where none fits there, within the ceiling, the
         // room they hold: a round sized into it lets them go before it makes its tiles
@@ -1024,6 +1033,7 @@ mod tests {
                 left,
                 ceiling,
                 None,
+                None,
             );
             planned.expect("a round").1
         };
@@ -1043,6 +1053,7 @@ mod tests {
                     &image,
                     &limits,
                     limits.budget,
+                    None,
                     None,
                     None,
                 )

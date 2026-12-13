@@ -391,6 +391,7 @@ fn detail(
         budget,
         None,
         Some(fitted),
+        None,
     );
     let (plan, rounds) = planned.unwrap();
     assert!(rounds.operations().is_empty(), "no whole-image results");
