@@ -409,7 +409,8 @@ fn a_tool_s_tabs_shown_as_a_graph_are_kept_in_settings_and_read_back() {
     );
     let mut shell = Shell::new(&kept, Locale::EnGb, OperatingSystem::Nix);
     assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Graph);
-    assert_eq!(shell.shown_as("colour_equalizer"), ShownAs::Sliders);
+    // The Colour equalizer's tabs open in their graph, kept for no tool but their own.
+    assert_eq!(shell.shown_as("colour_equalizer"), ShownAs::Graph);
     shell.toggle_shown_as("tone_equalizer");
     assert_eq!(shell.shown_as("tone_equalizer"), ShownAs::Sliders);
 }

@@ -36,7 +36,8 @@
 //! an identity: off, it renders nothing; any write of a control turns it on, with
 //! darktable's defaults for the others, until its reset turns it off.
 //!
-//! The graph is the nodes' only row (decision 31): its curve the operation's, from
+//! The graph is the nodes' second view beside their sliders, the one each tab opens in
+//! (decision 31; Show as): its curve the operation's, from
 //! `apertrust-color`, its colours darktable's. White point's picker is in the definition,
 //! as darktable's page has it; the renderer draws its quad once what it runs is built.
 //! Left out until the renderer can draw them: Range shift's picker, which only marks a
@@ -53,8 +54,9 @@ use apertrust_plugin::{ImageContext, Value};
 
 use crate::about::{Facts, Line, Purpose};
 use crate::definition::{
-    Control, ControlKind, End, Group, GroupKind, Picker, PickerKind, ProcessingDefinition, Reset,
-    Row, Slider, Space, Tab, ToolDefinition, Unit, Widget,
+    Control, ControlKind, End, Group, GroupKind, MenuEntry, MenuItem, NodeChannel, OpensIn, Picker,
+    PickerKind, Place, ProcessingDefinition, Reset, Row, SHOW_AS_SLIDERS, Section, ShowAsTab,
+    Slider, Space, Tab, ToolDefinition, Track, Unit, Widget,
 };
 use crate::values::{ControlValue, Controls};
 use crate::{Base, CurvePaint, Owned, ProcessingTool, Setting, ToolValues};
@@ -277,12 +279,49 @@ static CONTROLS: [Control; 32] = [
 ];
 
 /// darktable's graph of a curve's nodes, `controls`, red to magenta (decision 31): the
-/// nodes' only row, as darktable's default layout shows them.
+/// nodes' second view beside their sliders, the one a tab opens in, as darktable's default
+/// layout shows them.
 const fn graph(controls: &'static [&'static str]) -> Row {
     Row::Custom {
         widget: Widget::HueCurve,
         controls,
     }
+}
+
+/// The sliders row of node `node` of `channel`, darktable's slider of it: two decimals, its
+/// track painted in the node's colours, following Range shift (`_init_sliders`).
+const fn node_row(channel: NodeChannel, node: usize) -> Row {
+    let id = match channel {
+        NodeChannel::Hue => HUES[node],
+        NodeChannel::Saturation => SATURATIONS[node],
+        NodeChannel::Lightness => LIGHTNESSES[node],
+    };
+    Row::Slider(Slider::new(id).track(Track::Node {
+        channel,
+        node,
+        shift: "range_shift",
+    }))
+}
+
+/// A tab: the eight nodes of `channel` as sliders, or darktable's graph of them (Show as,
+/// `show_as`: the page draws one of the two views).
+macro_rules! nodes_tab {
+    ($id:literal, $channel:expr, $nodes:expr) => {
+        Tab {
+            id: Some($id),
+            rows: &[
+                node_row($channel, 0),
+                node_row($channel, 1),
+                node_row($channel, 2),
+                node_row($channel, 3),
+                node_row($channel, 4),
+                node_row($channel, 5),
+                node_row($channel, 6),
+                node_row($channel, 7),
+                graph(&$nodes),
+            ],
+        }
+    };
 }
 
 /// A slider row showing `decimals` decimals.
@@ -310,18 +349,9 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     tool: ToolDefinition {
         id: "colour_equalizer",
         tabs: &[
-            Tab {
-                id: Some("hue"),
-                rows: &[graph(&HUES)],
-            },
-            Tab {
-                id: Some("saturation"),
-                rows: &[graph(&SATURATIONS)],
-            },
-            Tab {
-                id: Some("lightness"),
-                rows: &[graph(&LIGHTNESSES)],
-            },
+            nodes_tab!("hue", NodeChannel::Hue, HUES),
+            nodes_tab!("saturation", NodeChannel::Saturation, SATURATIONS),
+            nodes_tab!("lightness", NodeChannel::Lightness, LIGHTNESSES),
         ],
         before: &[],
         after: &[
@@ -360,7 +390,13 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         reset: Reset::Tool,
         presets: true,
         open_at_first: false,
-        menus: &[],
+        // Show as Sliders, checked while the tabs show their sliders.
+        menus: &[MenuItem {
+            place: Place::Options,
+            section: Section::EDIT,
+            order: 200,
+            entry: MenuEntry::Action(SHOW_AS_SLIDERS),
+        }],
         toolbar: &[],
         cursors: &[],
         shortcuts: &[],
@@ -390,7 +426,21 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     follows_actions: &[],
-    show_as: &[],
+    // Each tab's eight nodes as sliders or as darktable's graph, which it opens in.
+    show_as: &[
+        ShowAsTab {
+            tab: "hue",
+            opens_in: OpensIn::Second,
+        },
+        ShowAsTab {
+            tab: "saturation",
+            opens_in: OpensIn::Second,
+        },
+        ShowAsTab {
+            tab: "lightness",
+            opens_in: OpensIn::Second,
+        },
+    ],
     readouts: &[],
 };
 

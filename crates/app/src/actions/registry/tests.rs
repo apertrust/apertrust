@@ -829,7 +829,10 @@ fn every_enable_action_has_its_words_in_every_language() {
 #[test]
 fn a_tool_with_two_views_has_an_action_showing_its_tab_as_sliders() {
     let tools: Vec<&str> = show_as_tools().collect();
-    assert_eq!(tools, ["tone_equalizer", "colour_balance"]);
+    assert_eq!(
+        tools,
+        ["tone_equalizer", "colour_balance", "colour_equalizer"]
+    );
     let action = registry()
         .named("tool-tone_equalizer-show_as_sliders")
         .expect("Show as Sliders");

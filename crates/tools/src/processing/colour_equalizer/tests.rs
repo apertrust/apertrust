@@ -145,27 +145,10 @@ const DARKTABLE: [DarktableSlider; 31] = [
 
 #[test]
 fn its_sliders_are_darktable_s() {
-    // The nodes have no slider: the graph draws each over its control's range, steps
-    // it by its control's step and rounds it to a slider's default decimals.
-    let (nodes, sliders) = DARKTABLE.split_at(3 * NODES);
+    // The nodes' sliders are the sliders view's; the graph draws the same controls.
     let differences =
-        crate::testing::slider_differences(&ColourEqualizer, &DEFINITION.defaults(), sliders);
+        crate::testing::slider_differences(&ColourEqualizer, &DEFINITION.defaults(), &DARKTABLE);
     assert!(differences.is_empty(), "{differences:#?}");
-    for theirs in nodes {
-        let Some(ControlKind::Number { min, max, step, .. }) =
-            DEFINITION.control(theirs.id).map(|c| c.kind)
-        else {
-            panic!("{}: not a number control", theirs.id);
-        };
-        assert_eq!((min, max), theirs.range(), "{}", theirs.id);
-        assert!((step - theirs.step()).abs() <= 1e-6, "{}", theirs.id);
-        assert_eq!(
-            Slider::new(theirs.id).decimals,
-            theirs.digits,
-            "{}",
-            theirs.id
-        );
-    }
     // The factor and offset each shows are the ones its binding goes back by.
     for p in &PARAMETERS {
         let darktable = DARKTABLE.iter().find(|s| s.id == p.control).unwrap();
@@ -330,4 +313,80 @@ fn each_tab_paints_its_strip_and_a_background_of_its_own() {
     let [r, g, b] = saturation.background[foot + 10];
     assert!((r - g).abs() < 2e-3 && (g - b).abs() < 2e-3, "{r} {g} {b}");
     assert!(lightness.background[foot + 10].iter().all(|&c| c < 1e-3));
+}
+
+/// Each tab lists both views of its eight nodes (decision 31): their sliders, red to magenta,
+/// each on darktable's track of its range (`_init_sliders`) following Range shift, and the
+/// graph over the same controls; the three open in the graph, as darktable does, and
+/// ⋯ names Show as Sliders.
+#[test]
+fn each_tab_lists_its_nodes_as_sliders_and_as_the_graph_and_opens_in_the_graph() {
+    assert!(DEFINITION.check().is_ok());
+    assert_eq!(
+        DEFINITION.show_as,
+        [
+            ShowAsTab {
+                tab: "hue",
+                opens_in: OpensIn::Second
+            },
+            ShowAsTab {
+                tab: "saturation",
+                opens_in: OpensIn::Second
+            },
+            ShowAsTab {
+                tab: "lightness",
+                opens_in: OpensIn::Second
+            },
+        ]
+    );
+    assert!(!DEFINITION.opens_in_sliders());
+    for (tab, nodes, channel) in [
+        ("hue", HUES, NodeChannel::Hue),
+        ("saturation", SATURATIONS, NodeChannel::Saturation),
+        ("lightness", LIGHTNESSES, NodeChannel::Lightness),
+    ] {
+        let rows = DEFINITION
+            .tool
+            .tabs
+            .iter()
+            .find(|found| found.id == Some(tab))
+            .unwrap()
+            .rows;
+        let sliders: Vec<(&str, Track)> = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Slider(slider) => Some((slider.control, slider.track)),
+                _ => None,
+            })
+            .collect();
+        let expected: Vec<(&str, Track)> = nodes
+            .iter()
+            .enumerate()
+            .map(|(node, &control)| {
+                let track = Track::Node {
+                    channel,
+                    node,
+                    shift: "range_shift",
+                };
+                (control, track)
+            })
+            .collect();
+        assert_eq!(sliders, expected, "{tab}");
+        let graphs: Vec<&[&str]> = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Custom {
+                    widget: Widget::HueCurve,
+                    controls,
+                } => Some(*controls),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(graphs, [&nodes[..]], "{tab}");
+    }
+    assert!(
+        DEFINITION.tool.menus.iter().any(
+            |item| matches!(item.entry, MenuEntry::Action(action) if action == SHOW_AS_SLIDERS)
+        )
+    );
 }

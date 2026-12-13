@@ -357,10 +357,11 @@ impl ProcessingDefinition {
                     }
                 }
             }
-            // A chroma track is coloured by a hue of the tool's, a number in degrees.
+            // A chroma track is coloured by a hue of the tool's, a node's by its Range shift,
+            // a number in degrees.
             if let Row::Slider(Slider {
                 control,
-                track: Track::Chroma { hue },
+                track: Track::Chroma { hue } | Track::Node { shift: hue, .. },
                 ..
             }) = row
                 && !self.control(hue).is_some_and(|hue| {
