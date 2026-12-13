@@ -10,15 +10,8 @@
 		<name>Apertrust developers</name>
 	</developer>
 	<description>
-		<p>
-			Apertrust is a raw photo editor for people who care how their pictures look and
-			want predictable results on their own computer. It processes photos on the GPU and
-			builds on darktable's colour science.
-		</p>
-		<p>
-			Everything runs locally: no account, no cloud, no subscription. Edits are saved in
-			a readable file beside the photo, and the original is never touched.
-		</p>
+		<p>Apertrust is a raw photo editor for people who care how their pictures look and want predictable results on their own computer. It processes photos on the GPU, with colour science proven over years of photographers' use.</p>
+		<p>Everything runs locally: no account, no cloud, no subscription. Edits are saved in a readable file beside the photo, and the original is never touched.</p>
 		<p>Apertrust is free software in early development, not yet ready for everyday use.</p>
 	</description>
 	<launchable type="desktop-id">org.apertrust.Apertrust.desktop</launchable>
