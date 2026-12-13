@@ -47,6 +47,7 @@ pub const PICKING: &[&str] = &[
     "colour_calibration",
     "colour_balance",
     "agx",
+    "curves",
 ];
 
 /// The colour pickers as a section draws them.

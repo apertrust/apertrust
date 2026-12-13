@@ -1573,7 +1573,7 @@ pub(super) fn spot_on(harness: &mut Harness<'_, Bench>) {
     let bench = harness.state_mut();
     let settings = bench.shell.tool_settings.of("white_balance");
     let on = PickerAction::On { area: true };
-    let command = pickers::pressed(SPOT_PICKER, on, PickKeys::default(), settings);
+    let command = pickers::pressed(SPOT_PICKER, on, PickKeys::default(), settings, None);
     bench.send_picker(command, &ctx);
     harness.run();
 }

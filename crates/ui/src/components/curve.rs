@@ -42,9 +42,14 @@
 //!   its own, after the plot in the focus order, with the slider row's keys; a double-click
 //!   or Delete puts it back at its end.
 //!
+//! - **A reading** ([`Curve::reading`]), as Curves' pickers give one: its darkest to
+//!   brightest inputs shaded in the accent, a dashed accent line at its average; and the
+//!   point it chose ([`Curve::choose`]) chosen, shown so while it is given, and for the
+//!   keys once the plot has focus.
+//!
 //! A drag reports every change and once more, marked done, on release, so history merges
-//! it into one step. While the pointer is over the plot, or it has focus, the point at
-//! hand (or the pointer) shows its input and output in a corner.
+//! it into one step. While the pointer is over the plot, or it has focus or a pick's
+//! choice holds, the point at hand (or the pointer) shows its input and output in a corner.
 
 use egui::accesskit::{Action, ActionData};
 use egui::epaint::Mesh;
@@ -84,6 +89,8 @@ const HISTOGRAM_OPACITY: f32 = 0.12;
 const READOUT_OPACITY: f32 = 0.7;
 /// How dim a disabled curve is, as a disabled slider row.
 const DISABLED: f32 = 0.6;
+/// How strong a reading's shading is: a share of the accent.
+const READING_OPACITY: f32 = 0.18;
 /// How far a point the caller added may sit from where it was asked for (the caller may
 /// round it), and for how many frames the curve looks for it.
 const ADDED_WITHIN: f32 = 1e-3;
@@ -186,6 +193,8 @@ pub struct Curve<'a> {
     step: f32,
     corners: bool,
     enabled: bool,
+    reading: Option<[f32; 3]>,
+    choose: Option<f32>,
 }
 
 impl<'a> Curve<'a> {
@@ -205,6 +214,8 @@ impl<'a> Curve<'a> {
             step: STEP,
             corners: false,
             enabled: true,
+            reading: None,
+            choose: None,
         }
     }
 
@@ -284,6 +295,25 @@ impl<'a> Curve<'a> {
     /// curve does.
     pub fn corners(mut self) -> Self {
         self.corners = true;
+        self
+    }
+
+    /// A reading of the inputs, from `low` to `high` with `mean` its average, marked on the
+    /// plot behind the curve: the range shaded in the accent, a dashed accent line at the
+    /// average. A reading of one input, `low` and `high` at `mean`, draws the line alone.
+    pub fn reading(mut self, low: f32, mean: f32, high: f32) -> Self {
+        self.reading = Some([low, mean, high]);
+        self
+    }
+
+    /// The point at the input `x` chosen, as a pick chooses the point it added or found,
+    /// shown chosen while `x` is given, and for the keys once the plot has focus, by a
+    /// click or Tab: once the curve has a point there, and once for each pick given in
+    /// turn, its `x` with the [`Curve::reading`] it comes with, so the keys may choose
+    /// another while it is still given. It takes no focus, which stays where it is: on the
+    /// photo, for a picker on it, whose arrows move its area there (decision 79).
+    pub fn choose(mut self, x: f32) -> Self {
+        self.choose = Some(x);
         self
     }
 
@@ -382,6 +412,24 @@ impl<'a> Curve<'a> {
                 None if frames > 1 => state.added = Some((x, frames - 1)),
                 None => {}
             }
+        }
+
+        // The point a pick chose, once the caller has it. The focus stays where it is, on
+        // the photo for a picker on it, so the arrows go on moving its area there.
+        let pick = self.choose.map(|x| (x, self.reading));
+        match pick {
+            Some((x, _)) if state.chosen != pick => {
+                if let Some(i) = self
+                    .points
+                    .iter()
+                    .position(|p| (p.0 - x).abs() <= ADDED_WITHIN)
+                {
+                    state.selected = Some(i);
+                    state.chosen = pick;
+                }
+            }
+            Some(_) => {}
+            None => state.chosen = None,
         }
 
         // Pressing takes the point under the pointer, or adds one.
@@ -665,6 +713,21 @@ impl<'a> Curve<'a> {
                 inside.vline(x, plot.area.y_range(), grid);
                 inside.hline(plot.area.x_range(), y, grid);
             }
+            if let Some([low, mean, high]) = self.reading {
+                let accent = fade(t.colors.accent);
+                let [low, high] = [low.min(high), high.max(low)].map(|v| plot.x_at(v));
+                if high > low {
+                    let band = Rect::from_x_y_ranges(low..=high, plot.area.y_range());
+                    inside.rect_filled(band, 0.0, accent.gamma_multiply(READING_OPACITY));
+                }
+                let x = plot.x_at(mean);
+                inside.extend(Shape::dashed_line(
+                    &[pos2(x, plot.area.top()), pos2(x, plot.area.bottom())],
+                    Stroke::new(t.shape.hairline, accent),
+                    4.0,
+                    4.0,
+                ));
+            }
             let identity: Vec<Pos2> = (0..=64)
                 .map(|k| {
                     let v = k as f32 / 64.0;
@@ -687,7 +750,8 @@ impl<'a> Curve<'a> {
             inside.line(line, Stroke::new(t.sizes.curve_line, fade(t.colors.text)));
 
             // The readout, under the points so it never hides one: the point dragged or
-            // under the pointer, else the pointer, else the chosen point while focused. Its
+            // under the pointer, else the pointer, else the chosen point while focused or
+            // while a pick's choice holds, the focus left on the photo. Its
             // backing is translucent, so the curve and histogram show through.
             let pointer = under_pointer(ui, frame, Some(id))
                 .then(|| ui.input(|i| i.pointer.hover_pos()))
@@ -696,11 +760,17 @@ impl<'a> Curve<'a> {
             let hovered = pointer.and_then(|p| self.point_near(&plot, p));
             let dragged = state.drag.map(|d| d.index).filter(|&i| i < n);
             let focused = response.has_focus();
+            let picked = pick.is_some() && state.chosen == pick;
             let readout = dragged
                 .or(hovered)
                 .map(|i| self.points[i])
                 .or_else(|| pointer.map(|p| plot.values(p)))
-                .or_else(|| state.selected.filter(|_| focused).map(|i| self.points[i]));
+                .or_else(|| {
+                    state
+                        .selected
+                        .filter(|_| focused || picked)
+                        .map(|i| self.points[i])
+                });
             if let Some((x, y)) = readout {
                 let galley = painter.layout_no_wrap(
                     value_text(&tr, x, y),
@@ -726,8 +796,8 @@ impl<'a> Curve<'a> {
                 CurvePoint {
                     hovered: hovered == Some(i),
                     dragged: dragged == Some(i),
-                    chosen: (focused || dragged.is_some()) && state.selected == Some(i),
-                    lit: (focused || dragged.is_some()) && state.selected == Some(i),
+                    chosen: (focused || picked || dragged.is_some()) && state.selected == Some(i),
+                    lit: (focused || picked || dragged.is_some()) && state.selected == Some(i),
                     focused,
                 }
                 .paint(painter, plot.at(point), &t, fade);
@@ -973,6 +1043,9 @@ struct State {
     /// The x of a point just asked for, and for how many more frames to look for it: it is
     /// chosen once the caller has it.
     added: Option<(f32, u8)>,
+    /// The input [`Curve::choose`] last chose a point at, with the reading it came with,
+    /// so each pick chooses once.
+    chosen: Option<(f32, Option<[f32; 3]>)>,
     /// How far a dragged handle sits from the pointer, in x.
     grab: f32,
 }

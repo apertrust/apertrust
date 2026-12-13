@@ -495,7 +495,7 @@ impl Rows for Page<'_> {
             Row::Custom {
                 widget: Widget::Curve,
                 controls: [points, ..],
-            } => curve_row(ui, words, tool, points, state, changes),
+            } => curve_row(ui, self, points, changes),
             Row::Custom {
                 widget: Widget::Equalizer,
                 controls,

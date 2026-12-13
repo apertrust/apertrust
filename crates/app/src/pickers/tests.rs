@@ -201,7 +201,7 @@ fn scene_on(os: OperatingSystem) -> Harness<'static, Scene> {
                     } = change
                     {
                         let picker = PhotoModeRef::Tool { tool, mode: picker };
-                        scene.send(pressed(picker, action, keys, Vec::new()), &ctx);
+                        scene.send(pressed(picker, action, keys, Vec::new(), None), &ctx);
                     }
                 }
                 // A sky over a pale wall over earth, as the wireframe's photo.

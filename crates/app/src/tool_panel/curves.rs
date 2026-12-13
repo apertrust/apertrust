@@ -25,7 +25,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use apertrust_color::colour_balance::Zones;
 use apertrust_color::tone_equalizer;
-use apertrust_engine::session::{ControlValue, ToolState};
+use apertrust_engine::session::{ControlValue, PhotoModeRef, ToolState};
 use apertrust_tools::{
     ControlKind, Controls, MAX_POINTS, ProcessingDefinition, ProcessingTool, Row, Slider, messages,
 };
@@ -69,15 +69,16 @@ pub(super) fn equalizer_curve(
 /// renders (`ProcessingTool::curve`), straight lines if it says none. Moving, adding and
 /// removing a point set the whole list; a double-click or Delete on an end puts it back at
 /// its corner, never removing it, so a curve keeps two. Resetting the curve resets its
-/// control.
+/// control. While one of the tool's pickers is on, its latest pick's reading of this curve
+/// is marked on it (`Shown::curve`), and the point it chose chosen, for the keys once the
+/// plot has focus; the focus stays on the photo.
 pub(super) fn curve_row(
     ui: &mut egui::Ui,
-    words: &Translator,
-    tool: &dyn ProcessingTool,
+    page: &Page<'_>,
     id: &'static str,
-    state: &ToolState,
     changes: &mut Vec<Change>,
 ) {
+    let (words, tool, state) = (page.words, page.tool, page.state);
     let definition = tool.definition();
     let Some(shown) = control(state, id) else {
         return;
@@ -97,6 +98,14 @@ pub(super) fn curve_row(
         curve = curve.function(drawn.as_ref());
     }
     let tool = definition.tool.id;
+    let picking =
+        matches!(page.pickers.on, Some(PhotoModeRef::Tool { tool: on, .. }) if on == tool);
+    if let Some(mark) = (page.pickers.picked.curve(tool)).filter(|mark| picking && mark.curve == id)
+    {
+        curve = curve
+            .reading(mark.low, mark.mean, mark.high)
+            .choose(mark.point);
+    }
     let mut points = points.clone();
     // The handles come with the controls they set; this curve draws none.
     let done = match curve.show(ui) {

@@ -50,9 +50,9 @@ use apertrust_engine::picker::{DEFAULT_AREA, DEFAULT_POINT};
 use apertrust_engine::session::{
     Command, ControlValue, PhotoModeCommand, PhotoModeRef, PickKeys, PickerReading, Region, Values,
 };
-use apertrust_tools::pick::{PRESSED, Patch, PickWarnings, Shown};
+use apertrust_tools::pick::{CurveMark, PRESSED, Patch, PickWarnings, Shown};
 use apertrust_tools::{
-    ControlKind, PickerKind, ProcessingDefinition, ProcessingTool, Row, messages,
+    ControlKind, PickerKind, ProcessingDefinition, ProcessingTool, Row, Space, messages,
 };
 use apertrust_ui::components::{PickerAction, PickerMarks, PickerPlace, keep_keys};
 use apertrust_ui::i18n::Args;
@@ -302,6 +302,13 @@ impl Picked {
         self.patches.get(tool)
     }
 
+    /// Where the latest pick of `tool`, its picker on, put the tone it read on one of its
+    /// curves (`Shown::curve`), as Curves' Point and Area mark it on their tab's curve.
+    pub fn curve(&self, tool: &str) -> Option<CurveMark> {
+        let (by, shown) = self.seen.as_ref()?;
+        (*by == tool).then_some(shown.curve).flatten()
+    }
+
     /// The warnings of `tool`'s last pick (decision 88).
     pub fn warnings(&self, tool: &str) -> Option<&PickWarnings> {
         self.warnings.get(tool).map(|(_, warnings)| warnings)
@@ -377,14 +384,15 @@ pub fn moved_to(command: &PhotoModeCommand) -> Option<Region> {
 }
 
 /// What a press on `picker`'s button sends, `keys` held: `On`, with the settings its
-/// tool's pickers read as the app keeps them, `settings`, and no channel tab until a tool
-/// reads one, or `Off` for the picker on, since `On` for it would start it again
+/// tool's pickers read as the app keeps them, `settings`, and the channel tab it reads
+/// ([`channel`]), or `Off` for the picker on, since `On` for it would start it again
 /// (`docs/pickers.md`, Against darktable).
 pub fn pressed(
     picker: PhotoModeRef,
     action: PickerAction,
     keys: PickKeys,
     settings: Vec<(&'static str, ControlValue)>,
+    channel: Option<&'static str>,
 ) -> PhotoModeCommand {
     match action {
         PickerAction::On { area } => PhotoModeCommand::On {
@@ -392,10 +400,30 @@ pub fn pressed(
             area,
             keys,
             settings,
-            channel: None,
+            channel,
         },
         PickerAction::Off => PhotoModeCommand::Off,
     }
+}
+
+/// The channel tab `picker` reads while its tool shows its tab `tab`, counted from 0: the
+/// tab's id for a picker that reads the tab's tone (`Space::Tone`), as Curves' Point and
+/// Area read at each tab's instance; none for any other, or a tool among `tools` that has
+/// no such picker or tab.
+pub fn channel(
+    tools: &[&dyn ProcessingTool],
+    picker: PhotoModeRef,
+    tab: usize,
+) -> Option<&'static str> {
+    let PhotoModeRef::Tool { tool, mode } = picker else {
+        return None;
+    };
+    let definition = tools
+        .iter()
+        .find(|t| t.definition().tool.id == tool)?
+        .definition();
+    let declared = definition.pickers.iter().find(|p| p.id == mode)?;
+    (declared.space == Space::Tone).then(|| definition.tool.tabs.get(tab)?.id)?
 }
 
 /// The whole photo, which a one-shot picker's button reads ([`once`]).

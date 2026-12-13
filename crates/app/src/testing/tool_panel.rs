@@ -399,6 +399,8 @@ pub(crate) struct Panel {
     pub(crate) mode_readouts: Vec<apertrust_engine::session::ReadoutState>,
     /// The zone that reading shows at its place, which the graph marks.
     pub(crate) mode_reading: Option<apertrust_ui::components::EqualizerReading>,
+    /// What the tools' picks showed, as the app keeps it.
+    pub(crate) picked: crate::pickers::Picked,
     pub(crate) why: Option<&'static str>,
     /// ⋯'s entries, as the shell gives them; none by default.
     pub(crate) options: Vec<popup::Entry>,
@@ -422,14 +424,15 @@ pub(crate) fn panel(
             |ui, panel: &mut Panel| {
                 panel.state.presets = presets(panel.tool, &panel.state, &panel.image);
                 let groups = |group: &str| panel.groups.get(group).copied().unwrap_or(GROUP_OPEN);
-                // Sample's pickers, and White balance's, at the end of Light.
+                // Sample's pickers, White balance's, at the end of Light, and Curves'.
                 let pickers = Pickers {
-                    drawn: &["sample", "white_balance"],
+                    drawn: &["sample", "white_balance", "curves"],
                     on: panel.on,
                     readouts: &panel.mode_readouts,
                     reading: panel.mode_reading,
                     enabled: panel.why.is_none(),
                     why: panel.why,
+                    picked: &panel.picked,
                     ..Pickers::NONE
                 };
                 let changes = section(
@@ -505,6 +508,7 @@ pub(crate) fn panel(
                 on: None,
                 mode_readouts: Vec::new(),
                 mode_reading: None,
+                picked: crate::pickers::Picked::new(),
                 why: None,
                 options: Vec::new(),
                 editable: true,

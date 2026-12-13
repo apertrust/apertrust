@@ -220,7 +220,21 @@ impl App {
             }
             Change::Group { tool, group } => self.shell.toggle_group(tool, group),
             Change::ShowAs { tool, shown } => self.shell.set_shown_as(tool, shown),
-            Change::Tab { .. } | Change::Wheel { .. } => self.panels.apply(&change),
+            Change::Wheel { .. } => self.panels.apply(&change),
+            // A picker on that reads the tab shown reads the new one's from its next pick.
+            Change::Tab { tool, tab } => {
+                self.panels.apply(&change);
+                let on = self.mirror.pickers.active();
+                if let Some(on) =
+                    on.filter(|on| matches!(on, PhotoModeRef::Tool { tool: t, .. } if *t == tool))
+                    && let Some(channel) = pickers::channel(self.mirror.tools(), on, tab)
+                {
+                    let command = PhotoModeCommand::Channel {
+                        channel: Some(channel),
+                    };
+                    self.send_picker(command, ctx);
+                }
+            }
             // An item of the tool's ⋯, run where it can run then, as its keys run it.
             Change::Run(id) => self.run_actions([id], ctx, &[]),
             Change::Show { tool } => self.shell.reveal(tool, ctx),
@@ -246,7 +260,9 @@ impl App {
                     }
                 } else {
                     let settings = self.shell.tool_settings.of(tool);
-                    let command = pickers::pressed(mode, action, keys, settings);
+                    let tab = self.panels.tab(tool);
+                    let channel = pickers::channel(self.mirror.tools(), mode, tab);
+                    let command = pickers::pressed(mode, action, keys, settings, channel);
                     self.send_picker(command, ctx);
                 }
             }

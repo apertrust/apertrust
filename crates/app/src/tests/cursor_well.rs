@@ -557,6 +557,7 @@ fn exposure_s_reference_cursor_turns_its_picker_on() {
         PickerAction::On { area: true },
         PickKeys::default(),
         settings,
+        None,
     );
     assert_eq!(picker_commands(&mut harness), [button]);
     let chosen = harness.state().shell.cursors.mode.chosen();

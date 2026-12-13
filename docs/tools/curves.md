@@ -6,7 +6,7 @@ It is darktable's rgb curve in the first pass (decision 2), a darktable tool wit
 
 It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
-**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers' pick and reading (`Curves::pick`). Planned: the pickers in the panel, the readout, darktable's presets and the histogram, and the import of darktable's edits (decision 51).
+**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve. Planned: the readout, darktable's presets and the histogram, and the import of darktable's edits (decision 51).
 
 - Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
 - A tolerance marked proposed is open.
@@ -52,6 +52,8 @@ It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve
       Any later pick does the same, so two clicks on the photo in a row leave one point, the second's; a point added by a pick stays once it is moved.
     - **Turning a picker on** applies its first reading, at the last or default box, as every picker's does (decision 79): it turns Curves on (decision 32) and adds or selects a point there, one history step.
     - **Stays on** while the curve is worked, as darktable's show color is keep-active (`rgbcurve.c:1502`), so a point picked can be dragged with the picker on.
+    - **The tab shown** goes with `On` as its channel, and a tab chosen while one is on sends `Channel`, so the next pick reads at the new tab's instance; the mark stays on the curve it was read for until then.
+    - **The point chosen** is chosen on the curve, ready for ↑ and ↓ and for Page Up and Page Down once the plot has focus, by a click or Tab. A pick takes no focus: it stays on the photo, where the arrows move the picker's point or area ([pickers.md](../pickers.md), decision 79's keys).
   - **What they read:** on Red, Green and Blue that channel alone; on Luma luminance; on RGB the mean of the three. They read at the input of the shown tab's instance, at its place whether or not it runs (decision 140), on the curve's axes.
   - **On:** only the icon turns the accent colour, with no plate behind it.
 
@@ -194,6 +196,6 @@ T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the f
 
 ## Phases
 
-- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers' pick, read at each tab's instance in its tone; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
-- **Planned:** the pickers in the panel and the readout; darktable's presets, with T29; the histogram, with T28; the import of darktable's edits as above (decision 51).
+- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
+- **Planned:** the readout; darktable's presets, with T29; the histogram, with T28; the import of darktable's edits as above (decision 51).
 - **Phase 4:** layers, with T20.
