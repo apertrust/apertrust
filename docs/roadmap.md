@@ -213,12 +213,12 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 5. The tonal ranges' graph.
   - [x] 6. The colour wheels, and the Show as switch on Colour grading, opening in Wheels.
   - [x] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
-- [ ] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, the tool still named AgX (decision 141; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
+- [x] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, the tool still named AgX (decision 141; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
   - [x] 3. Colour style: a preset row over darktable's primaries presets, with Custom, tested against darktable's preset values.
   - [x] 4. The read-only strip: the curve as the operation renders it from Black point to White point, the subject and where the straight part ends, from the tool's values alone.
-  - [ ] 5. The per-colour tracks painted as darktable paints them.
+  - [x] 5. The per-colour tracks painted as darktable paints them.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
   - [x] 1. The decision, and the page on the reference release: Tint shown as −100·ln(tint), + magenta, a lossless view; Temperature's track painted blue to amber and Tint's green to magenta; Temperature's and Tint's tooltips ending with the photo's As shot value.
   - [x] 2. The camera's presets in Settings' list, under the camera's model, with no Finetune: each writing its untuned coefficients and its id, a finetuned darktable preset reading as Custom. Checked against darktable's panel by hand (W14) still to do.

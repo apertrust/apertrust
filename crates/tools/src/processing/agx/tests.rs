@@ -21,6 +21,7 @@ use apertrust_plugin::{Kind, Operation};
 
 use super::*;
 use crate::check;
+use crate::painted::agx_stops;
 use crate::testing::{DarktablePicker, DarktableSlider};
 use crate::values::ControlValue;
 
@@ -1258,4 +1259,145 @@ fn a_picker_it_does_not_run_gives_nothing() {
     let values = DEFINITION.defaults();
     assert_eq!(pick("exposure", &flat([0.18; 3]), &values), None);
     assert_eq!(pick("", &flat([0.18; 3]), &values), None);
+}
+
+/// The sliders of `rows`, in the page's order, groups and modes opened.
+fn sliders_in(rows: &'static [Row]) -> Vec<&'static Slider> {
+    rows.iter()
+        .flat_map(|row| match row {
+            Row::Slider(slider) => vec![slider],
+            _ => sliders_in(row.rows()),
+        })
+        .collect()
+}
+
+/// darktable's HSV to RGB for a hue, saturation and value of 0 to 1, in the textbook form
+/// (`f(n) = V - V·S·max(0, min(k, 4 - k, 1))`, `k = (n + 6H) mod 6`, for n = 5, 3 and 1),
+/// not the six sectors `dt_HSV_2_RGB` writes out, so the two are compared.
+fn textbook_rgb(hue: f64, saturation: f64, value: f64) -> [f64; 3] {
+    [5.0, 3.0, 1.0].map(|n| {
+        let k = (n + 6.0 * hue) % 6.0;
+        value - value * saturation * k.min(4.0 - k).clamp(0.0, 1.0)
+    })
+}
+
+/// darktable's stop `stop` of a purity track (`_update_hsv_for_purity`, `agx.c`) of the
+/// primary at `hue_deg`, as `_paint_slider_gradient` places it over the hard range of a
+/// slider whose soft range is `soft` within `hard`: its place and colour.
+fn darktable_stop(
+    stop: usize,
+    hard: (f64, f64),
+    soft: (f64, f64),
+    hsv: impl Fn(f64) -> [f64; 3],
+) -> (f64, [f64; 3]) {
+    let position = stop as f64 / 19.0;
+    let in_soft = soft.0 + position * (soft.1 - soft.0);
+    let [h, s, v] = hsv(position);
+    (
+        (in_soft - hard.0) / (hard.1 - hard.0),
+        textbook_rgb(h, s, v),
+    )
+}
+
+/// Each colour's fade, restore, hue shift and hue back is painted as darktable paints it
+/// (`_setup_purity_slider`, `_setup_hue_slider`, `_paint_slider_gradient`, `agx.c` at the
+/// reference release): 20 stops, a fade from the colour at full saturation to white, a
+/// restore from white to the colour, a hue shift the colour's hue from −60° to +60° at
+/// 70 % saturation, a hue back the same reversed, red at 0°, green at 120°, blue at 240°;
+/// each stop's colour and place compared with darktable's formulas, written out here, for
+/// every primary and both directions. darktable gives them no soft range, so each stop
+/// sits at its place in the range, and the two master sliders have no painted track.
+#[test]
+fn the_per_colour_tracks_are_darktable_s_stops_for_each_primary_and_direction() {
+    let sliders = sliders_in(DEFINITION.tool.tabs[1].rows);
+    let track = |id: &str| sliders.iter().find(|slider| slider.control == id).unwrap();
+    for (colour, primary, hue_deg) in [
+        ("red", Primary::Red, 0.0_f64),
+        ("green", Primary::Green, 120.0),
+        ("blue", Primary::Blue, 240.0),
+    ] {
+        for (suffix, attenuate) in [("fade", true), ("restore", false)] {
+            let id = format!("{colour}_{suffix}");
+            let slider = track(&id);
+            assert_eq!(
+                slider.track,
+                Track::AgxPurity { primary, attenuate },
+                "{id}"
+            );
+            assert_eq!(slider.soft, None, "{id}");
+            let ControlKind::Number { min, max, .. } = DEFINITION.control(&id).unwrap().kind else {
+                panic!("{id} is a number");
+            };
+            let hard = (f64::from(min), f64::from(max));
+            let stops = agx_stops(slider.track, (min, max), (min, max)).unwrap();
+            assert_eq!(stops.len(), 20);
+            for (stop, (place, colour)) in stops.into_iter().enumerate() {
+                let (want_place, want) = darktable_stop(stop, hard, hard, |p| {
+                    [hue_deg / 360.0, if attenuate { 1.0 - p } else { p }, 1.0]
+                });
+                assert!((f64::from(place) - want_place).abs() < 1e-6, "{id} {stop}");
+                for c in 0..3 {
+                    let got = f64::from(colour[c]);
+                    assert!(
+                        (got - want[c]).abs() < 1e-5,
+                        "{id} {stop}: {colour:?} {want:?}"
+                    );
+                }
+            }
+        }
+        for (suffix, reverse) in [("hue_shift", false), ("hue_back", true)] {
+            let id = format!("{colour}_{suffix}");
+            let slider = track(&id);
+            assert_eq!(slider.track, Track::AgxHue { primary, reverse }, "{id}");
+            assert_eq!(slider.soft, None, "{id}");
+            let ControlKind::Number { min, max, .. } = DEFINITION.control(&id).unwrap().kind else {
+                panic!("{id} is a number");
+            };
+            let hard = (f64::from(min), f64::from(max));
+            let stops = agx_stops(slider.track, (min, max), (min, max)).unwrap();
+            for (stop, (place, colour)) in stops.into_iter().enumerate() {
+                let (want_place, want) = darktable_stop(stop, hard, hard, |p| {
+                    let offset = -60.0 + p * 120.0;
+                    let offset = if reverse { -offset } else { offset };
+                    [(hue_deg + offset + 360.0) % 360.0 / 360.0, 0.7, 1.0]
+                });
+                assert!((f64::from(place) - want_place).abs() < 1e-6, "{id} {stop}");
+                for c in 0..3 {
+                    let got = f64::from(colour[c]);
+                    assert!(
+                        (got - want[c]).abs() < 1e-5,
+                        "{id} {stop}: {colour:?} {want:?}"
+                    );
+                }
+            }
+        }
+    }
+    for id in ["restore_all", "hue_back_all"] {
+        assert_eq!(track(id).track, Track::Plain, "{id}");
+    }
+}
+
+/// The ends of darktable's tracks, which a person sees: a fade runs from the colour to
+/// white, a restore from white to the colour, a hue shift of red from magenta, 300°, to
+/// yellow, 60°, at 70 % saturation, and a hue back the other way.
+#[test]
+fn the_tracks_ends_are_the_colour_white_and_the_hues_either_side() {
+    let ends = |id: &str| {
+        let slider = sliders_in(DEFINITION.tool.tabs[1].rows)
+            .into_iter()
+            .find(|slider| slider.control == id)
+            .unwrap();
+        let stops = agx_stops(slider.track, (0.0, 1.0), (0.0, 1.0)).unwrap();
+        [stops[0].1, stops[19].1]
+    };
+    let near = |a: [f32; 3], b: [f32; 3]| (0..3).all(|c| (a[c] - b[c]).abs() < 1e-5);
+    assert!(near(ends("green_fade")[0], [0.0, 1.0, 0.0]));
+    assert!(near(ends("green_fade")[1], [1.0; 3]));
+    assert!(near(ends("blue_restore")[0], [1.0; 3]));
+    assert!(near(ends("blue_restore")[1], [0.0, 0.0, 1.0]));
+    // Red, 60° below 0° and 60° above, saturation 0.7: magenta then yellow.
+    assert!(near(ends("red_hue_shift")[0], [1.0, 0.3, 1.0]));
+    assert!(near(ends("red_hue_shift")[1], [1.0, 1.0, 0.3]));
+    assert!(near(ends("red_hue_back")[0], [1.0, 1.0, 0.3]));
+    assert!(near(ends("red_hue_back")[1], [1.0, 0.3, 1.0]));
 }
