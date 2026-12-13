@@ -217,7 +217,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - gethostname 1.1.0: Apache-2.0
 - getrandom 0.2.17: MIT OR Apache-2.0
 - getrandom 0.3.4: MIT OR Apache-2.0
-- getrandom 0.4.3: MIT OR Apache-2.0
+- getrandom 0.4.4: MIT OR Apache-2.0
 - gimli 0.34.0: MIT OR Apache-2.0
 - glow 0.17.0: MIT OR Apache-2.0 OR Zlib
 - glutin_wgl_sys 0.6.1: Apache-2.0
@@ -313,7 +313,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - miniz_oxide 0.8.9: MIT OR Zlib OR Apache-2.0
 - miniz_oxide 0.9.1: MIT OR Zlib OR Apache-2.0
 - moxcms 0.8.1: BSD-3-Clause OR Apache-2.0
-- muda 0.22.0: Apache-2.0 OR MIT
+- muda 0.22.2: Apache-2.0 OR MIT
 - multiversion 0.8.1: MIT OR Apache-2.0
 - multiversion-macros 0.8.1: MIT OR Apache-2.0
 - naga 30.0.2: MIT OR Apache-2.0
@@ -392,7 +392,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - quick-xml 0.42.0: MIT
 - quote 1.0.47: MIT OR Apache-2.0
 - r-efi 5.3.0: MIT OR Apache-2.0 OR LGPL-2.1-or-later
-- r-efi 6.0.0: MIT OR Apache-2.0 OR LGPL-2.1-or-later
+- r-efi 7.2.0: MIT OR Apache-2.0 OR LGPL-2.1-or-later
 - range-alloc 0.1.5: MIT OR Apache-2.0
 - raw-window-handle 0.6.2: MIT OR Apache-2.0 OR Zlib
 - raw-window-metal 1.1.0: MIT OR Apache-2.0
@@ -427,9 +427,9 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - sctk-adwaita 0.10.1: MIT
 - self_cell 1.3.0: Apache-2.0 OR GPL-2.0-only
 - send_wrapper 0.6.0: MIT/Apache-2.0
-- serde 1.0.229: MIT OR Apache-2.0
-- serde_core 1.0.229: MIT OR Apache-2.0
-- serde_derive 1.0.229: MIT OR Apache-2.0
+- serde 1.0.230: MIT OR Apache-2.0
+- serde_core 1.0.230: MIT OR Apache-2.0
+- serde_derive 1.0.230: MIT OR Apache-2.0
 - serde_json 1.0.157: MIT OR Apache-2.0
 - serde_repr 0.1.21: MIT OR Apache-2.0
 - serde_spanned 0.6.9: MIT OR Apache-2.0
@@ -580,7 +580,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - x11-dl 2.21.0: MIT
 - x11rb 0.13.2: MIT OR Apache-2.0
 - x11rb-protocol 0.13.2: MIT OR Apache-2.0
-- xcursor 0.3.11: MIT
+- xcursor 0.3.12: MIT
 - xkbcommon-dl 0.4.2: MIT
 - xkeysym 0.2.1: MIT OR Apache-2.0 OR Zlib
 - yoke 0.8.4: Unicode-3.0

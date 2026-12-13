@@ -3373,7 +3373,7 @@ copied, modified, or distributed except according to those terms.
 ````
 
 - r-efi 5.3.0
-- r-efi 6.0.0
+- r-efi 7.2.0
 
 ````text
 AUTHORS-MIT:
@@ -3398,7 +3398,7 @@ AUTHORS-MIT:
 ````
 
 - r-efi 5.3.0
-- r-efi 6.0.0
+- r-efi 7.2.0
 
 ````text
 COPYRIGHT: (ordered alphabetically)
@@ -5291,7 +5291,7 @@ DEALINGS IN THE SOFTWARE.
 
 ````
 
-- getrandom 0.4.3
+- getrandom 0.4.4
 
 ````text
 Copyright (c) 2018-2026 The rust-random Project Developers
@@ -7328,7 +7328,7 @@ SOFTWARE.
 
 ````
 
-- xcursor 0.3.11
+- xcursor 0.3.12
 
 ````text
 MIT License
@@ -7410,7 +7410,7 @@ SOFTWARE.
 
 ````
 
-- muda 0.22.0
+- muda 0.22.2
 
 ````text
 MIT License
@@ -8263,9 +8263,9 @@ DEALINGS IN THE SOFTWARE.
 - rustix 1.1.6
 - rustversion 1.0.23
 - send_wrapper 0.6.0
-- serde 1.0.229
-- serde_core 1.0.229
-- serde_derive 1.0.229
+- serde 1.0.230
+- serde_core 1.0.230
+- serde_derive 1.0.230
 - serde_json 1.0.157
 - serde_repr 0.1.21
 - simd_cesu8 1.2.0
