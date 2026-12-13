@@ -76,8 +76,9 @@ const TILE: u32 = 64;
 const PARTIAL_BYTES: u64 = 48;
 /// `PickerParams` in the kernel: the count, the dispatch's workgroups across, where they
 /// end and begin, the first box's place in the results and three words unused; the
-/// boxes, 32 bytes each; then a mosaic's pattern and its colours, 16 and 144 bytes.
-const PARAMS_BYTES: usize = 32 + MAX_BOXES * 32 + 16 + 144;
+/// boxes, 32 bytes each; then a mosaic's pattern and its colours, 16 and 144 bytes; and
+/// the tone's weights, 16 bytes.
+const PARAMS_BYTES: usize = 32 + MAX_BOXES * 32 + 16 + 144 + 16;
 /// The positions of the largest colour pattern the kernel holds: X-Trans's 6×6.
 const MAX_PATTERN: usize = 36;
 /// Each pass's start and end ticks, before the results in a staging buffer: a reduction
@@ -573,8 +574,12 @@ impl Cfa {
 #[derive(Debug, Clone, Copy)]
 pub enum Layout<'a> {
     /// `f32` RGBA, four channels a pixel, each pixel first blurred by darktable's
-    /// B-spline with `denoise` (`DT_COLOR_PICKER_DENOISE`).
-    Rgba { denoise: bool },
+    /// B-spline with `denoise` (`DT_COLOR_PICKER_DENOISE`), its fourth channel, with
+    /// `tone`, the sum of its three weighted by it (`Space::Tone`).
+    Rgba {
+        denoise: bool,
+        tone: Option<[f32; 3]>,
+    },
     /// A mosaic, one `f32` a photosite, read per CFA colour.
     Mosaic(&'a Cfa),
 }
@@ -604,7 +609,7 @@ impl Group<'_> {
     /// The rows its boxes read beyond their own: the B-spline's reach where denoised.
     fn halo(&self) -> u32 {
         match self.layout {
-            Layout::Rgba { denoise: true } => DENOISE_HALO,
+            Layout::Rgba { denoise: true, .. } => DENOISE_HALO,
             _ => 0,
         }
     }
@@ -747,7 +752,10 @@ impl<T> Reducer<T> {
         let group = Group {
             buffer,
             size,
-            layout: Layout::Rgba { denoise: false },
+            layout: Layout::Rgba {
+                denoise: false,
+                tone: None,
+            },
             boxes,
         };
         // The frame always fits one binding: the viewport's plan holds it whole.
@@ -1148,7 +1156,7 @@ fn params(group: &Group, dispatch: &Dispatch, results: u32) -> Vec<u8> {
     ];
     let mut push = |word: u32| params.extend_from_slice(&word.to_le_bytes());
     words.into_iter().for_each(&mut push);
-    let denoise = matches!(group.layout, Layout::Rgba { denoise: true });
+    let denoise = matches!(group.layout, Layout::Rgba { denoise: true, .. });
     let mut first = 0u32;
     for &[left, top, right, bottom] in group.boxes {
         let across = (right - left).div_ceil(TILE);
@@ -1177,7 +1185,17 @@ fn params(group: &Group, dispatch: &Dispatch, results: u32) -> Vec<u8> {
             push(cfa.colours.get(position).copied().unwrap_or(0));
         }
     }
-    params.resize(PARAMS_BYTES, 0);
+    params.resize(PARAMS_BYTES - 16, 0);
+    // The tone's weights, and 1 where the fourth channel is the tone.
+    let tone = match group.layout {
+        Layout::Rgba {
+            tone: Some([r, g, b]),
+            ..
+        } => [r, g, b, 1.0],
+        _ => [0.0; 4],
+    };
+    tone.iter()
+        .for_each(|v| params.extend_from_slice(&v.to_le_bytes()));
     let header = PassHeader {
         // The window's start, in 32-bit words of the whole buffer.
         input_base: (dispatch.window[0] / 4) as u32,
@@ -1264,6 +1282,66 @@ mod tests {
                 .collect()
         };
         assert_eq!(bits(&across_and_down), bits(&one_row));
+    }
+
+    /// With a tone (`Space::Tone`), each box's fourth channel is the tone of each pixel, the
+    /// weighted sum of its three: its minimum and maximum exactly the CPU's over the box, its
+    /// mean the CPU's within rounding, and the three channels as they are without it.
+    #[test]
+    fn a_tone_is_read_as_the_fourth_channel() {
+        let gpu = gpu();
+        let (width, height) = (300, 200);
+        let image = frame(&gpu, width, height);
+        let pixels: Vec<[f32; 4]> = image.download(&gpu).expect("it reads back");
+        let boxes = [[0, 0, width, height], [17, 23, 211, 160]];
+        let tone = [0.2627, 0.678, 0.0593];
+        let mut reducer = pollster::block_on(Reducer::new(&gpu)).expect("it compiles");
+        let measure = |reducer: &mut Reducer<()>, tone| {
+            let group = Group {
+                buffer: image.buffer(),
+                size: [width, height],
+                layout: Layout::Rgba {
+                    denoise: false,
+                    tone,
+                },
+                boxes: &boxes,
+            };
+            reducer
+                .measure_groups(&gpu, &[group], ())
+                .expect("it binds");
+            let mut reduced = reducer.wait(&gpu).expect("it reads back");
+            reduced.pop().expect("a reading").stats
+        };
+        let plain = measure(&mut reducer, None);
+        let toned = measure(&mut reducer, Some(tone));
+        for (b, &[left, top, right, bottom]) in boxes.iter().enumerate() {
+            let tones: Vec<f32> = (top..bottom)
+                .flat_map(|y| (left..right).map(move |x| (x, y)))
+                .map(|(x, y)| {
+                    let [r, g, b, _] = pixels[(y * width + x) as usize];
+                    // As the kernel's `dot` adds them, in f32.
+                    r * tone[0] + g * tone[1] + b * tone[2]
+                })
+                .collect();
+            let low = tones.iter().copied().fold(f32::MAX, f32::min);
+            let high = tones.iter().copied().fold(f32::MIN, f32::max);
+            let mean = tones.iter().map(|&t| f64::from(t)).sum::<f64>() / tones.len() as f64;
+            let near = |a: f32, b: f32| (a - b).abs() <= 1e-6 * b.abs().max(1.0);
+            assert!(near(toned[b].min[3], low), "{b}: {} {low}", toned[b].min[3]);
+            assert!(
+                near(toned[b].max[3], high),
+                "{b}: {} {high}",
+                toned[b].max[3]
+            );
+            let error = (f64::from(toned[b].mean[3]) - mean).abs();
+            assert!(error < 1e-5, "{b}: {} {mean}", toned[b].mean[3]);
+            for c in 0..3 {
+                assert_eq!(
+                    [toned[b].mean[c], toned[b].min[c], toned[b].max[c]],
+                    [plain[b].mean[c], plain[b].min[c], plain[b].max[c]],
+                );
+            }
+        }
     }
 
     #[test]

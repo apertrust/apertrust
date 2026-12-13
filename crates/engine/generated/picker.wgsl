@@ -57,6 +57,7 @@ struct PickerParams_std140_0
     @align(16) boxes_0 : _Array_std140_PickerBox64_0,
     @align(16) pattern_0 : vec4<u32>,
     @align(16) colours_0 : array<vec4<u32>, i32(9)>,
+    @align(16) tone_0 : vec4<f32>,
 };
 
 struct Params_std140_0
@@ -285,27 +286,33 @@ fn picker_rgba(@builtin(workgroup_id) group_1 : vec3<u32>, @builtin(local_invoca
                 if(_S18)
                 {
                     var v_0 : vec4<f32>;
+                    var _S19 : vec4<f32>;
                     if(_S13)
                     {
-                        v_0 = blurred_0(at_1);
+                        _S19 = blurred_0(at_1);
                     }
                     else
                     {
-                        v_0 = pixel_0(_S17, at_1.y);
+                        _S19 = pixel_0(_S17, at_1.y);
                     }
-                    var _S19 : vec4<f32> = min(low_2, v_0);
-                    var _S20 : vec4<f32> = max(high_2, v_0);
+                    v_0 = _S19;
+                    if((params_0.picker_0.tone_0.w) != 0.0f)
+                    {
+                        v_0[i32(3)] = dot(v_0.xyz, params_0.picker_0.tone_0.xyz);
+                    }
+                    var _S20 : vec4<f32> = min(low_2, v_0);
+                    var _S21 : vec4<f32> = max(high_2, v_0);
                     sum_2 = sum_2 + v_0;
-                    low_2 = _S19;
-                    high_2 = _S20;
+                    low_2 = _S20;
+                    high_2 = _S21;
                 }
                 bx_0 = bx_0 + u32(1);
             }
-            var _S21 : u32 = by_0 + u32(1);
+            var _S22 : u32 = by_0 + u32(1);
             sum_3 = sum_2;
             low_3 = low_2;
             high_3 = high_2;
-            by_0 = _S21;
+            by_0 = _S22;
         }
         sum_2 = sum_3;
         low_2 = low_3;
@@ -325,11 +332,11 @@ fn picker_rgba(@builtin(workgroup_id) group_1 : vec3<u32>, @builtin(local_invoca
 fn colour_0( x_3 : u32,  y_2 : u32) -> u32
 {
     var pattern_1 : vec4<u32> = params_0.picker_0.pattern_0;
-    var _S22 : u32 = (params_0.picker_0.pattern_0.w + y_2) % params_0.picker_0.pattern_0.y;
-    var _S23 : u32 = pattern_1.x;
-    var _S24 : u32 = _S22 * _S23;
-    var _S25 : u32 = (pattern_1.z + x_3) % _S23;
-    var i_0 : u32 = _S24 + _S25;
+    var _S23 : u32 = (params_0.picker_0.pattern_0.w + y_2) % params_0.picker_0.pattern_0.y;
+    var _S24 : u32 = pattern_1.x;
+    var _S25 : u32 = _S23 * _S24;
+    var _S26 : u32 = (pattern_1.z + x_3) % _S24;
+    var i_0 : u32 = _S25 + _S26;
     return params_0.picker_0.colours_0[i_0 / u32(4)][i_0 % u32(4)];
 }
 
@@ -348,17 +355,17 @@ fn set_at_0( v_2 : vec4<f32>,  c_1 : u32,  x_5 : f32) -> vec4<f32>
 fn picker_mosaic(@builtin(workgroup_id) group_2 : vec3<u32>, @builtin(local_invocation_id) local_2 : vec3<u32>, @builtin(local_invocation_index) index_3 : u32)
 {
     var p_3 : Place_0 = place_0(group_2, local_2);
-    var _S26 : vec4<f32> = vec4<f32>(0.0f);
-    var _S27 : vec4<f32> = vec4<f32>(3.4028234663852886e+38f);
-    var _S28 : vec4<f32> = vec4<f32>(-3.4028234663852886e+38f);
+    var _S27 : vec4<f32> = vec4<f32>(0.0f);
+    var _S28 : vec4<f32> = vec4<f32>(3.4028234663852886e+38f);
+    var _S29 : vec4<f32> = vec4<f32>(-3.4028234663852886e+38f);
     var sum_4 : vec4<f32>;
     var low_4 : vec4<f32>;
     var high_4 : vec4<f32>;
     if(p_3.working_0)
     {
-        var sum_5 : vec4<f32> = _S26;
-        var low_5 : vec4<f32> = _S27;
-        var high_5 : vec4<f32> = _S28;
+        var sum_5 : vec4<f32> = _S27;
+        var low_5 : vec4<f32> = _S28;
+        var high_5 : vec4<f32> = _S29;
         var by_1 : u32 = u32(0);
         loop
         {
@@ -383,34 +390,34 @@ fn picker_mosaic(@builtin(workgroup_id) group_2 : vec3<u32>, @builtin(local_invo
                     break;
                 }
                 var at_2 : vec2<u32> = p_3.corner_0 + vec2<u32>(bx_1, by_1) * vec2<u32>(u32(16));
-                var _S29 : u32 = at_2.x;
-                var _S30 : bool;
-                if((_S29 < (p_3.box_0.bounds_0.z)))
+                var _S30 : u32 = at_2.x;
+                var _S31 : bool;
+                if((_S30 < (p_3.box_0.bounds_0.z)))
                 {
-                    _S30 = ((at_2.y) < (p_3.box_0.bounds_0.w));
+                    _S31 = ((at_2.y) < (p_3.box_0.bounds_0.w));
                 }
                 else
                 {
-                    _S30 = false;
+                    _S31 = false;
                 }
-                if(_S30)
+                if(_S31)
                 {
-                    var _S31 : u32 = at_2.y;
-                    var v_3 : f32 = mosaic_0[_S31 * params_0.pass_0.width_0 + _S29 - params_0.pass_0.input_base_0];
-                    var c_2 : u32 = colour_0(_S29, _S31);
-                    var _S32 : vec4<f32> = set_at_0(low_4, c_2, min(low_4[c_2], v_3));
-                    var _S33 : vec4<f32> = set_at_0(high_4, c_2, max(high_4[c_2], v_3));
+                    var _S32 : u32 = at_2.y;
+                    var v_3 : f32 = mosaic_0[_S32 * params_0.pass_0.width_0 + _S30 - params_0.pass_0.input_base_0];
+                    var c_2 : u32 = colour_0(_S30, _S32);
+                    var _S33 : vec4<f32> = set_at_0(low_4, c_2, min(low_4[c_2], v_3));
+                    var _S34 : vec4<f32> = set_at_0(high_4, c_2, max(high_4[c_2], v_3));
                     sum_4 = add_at_0(sum_4, c_2, v_3);
-                    low_4 = _S32;
-                    high_4 = _S33;
+                    low_4 = _S33;
+                    high_4 = _S34;
                 }
                 bx_1 = bx_1 + u32(1);
             }
-            var _S34 : u32 = by_1 + u32(1);
+            var _S35 : u32 = by_1 + u32(1);
             sum_5 = sum_4;
             low_5 = low_4;
             high_5 = high_4;
-            by_1 = _S34;
+            by_1 = _S35;
         }
         sum_4 = sum_5;
         low_4 = low_5;
@@ -418,9 +425,9 @@ fn picker_mosaic(@builtin(workgroup_id) group_2 : vec3<u32>, @builtin(local_invo
     }
     else
     {
-        sum_4 = _S26;
-        low_4 = _S27;
-        high_4 = _S28;
+        sum_4 = _S27;
+        low_4 = _S28;
+        high_4 = _S29;
     }
     reduce_0(index_3, sum_4, low_4, high_4);
     partial_0(p_3, index_3);
@@ -431,30 +438,30 @@ fn picker_mosaic(@builtin(workgroup_id) group_2 : vec3<u32>, @builtin(local_invo
 @workgroup_size(16, 16, 1)
 fn picker_combine(@builtin(workgroup_id) group_3 : vec3<u32>, @builtin(local_invocation_index) index_4 : u32)
 {
-    var _S35 : u32 = group_3.x;
-    var _S36 : PickerBox_std140_0 = params_0.picker_0.boxes_0.data_0[_S35];
-    var _S37 : vec4<f32> = vec4<f32>(3.4028234663852886e+38f);
-    var _S38 : vec4<f32> = vec4<f32>(-3.4028234663852886e+38f);
+    var _S36 : u32 = group_3.x;
+    var _S37 : PickerBox_std140_0 = params_0.picker_0.boxes_0.data_0[_S36];
+    var _S38 : vec4<f32> = vec4<f32>(3.4028234663852886e+38f);
+    var _S39 : vec4<f32> = vec4<f32>(-3.4028234663852886e+38f);
     var sum_6 : vec4<f32> = vec4<f32>(0.0f);
-    var low_6 : vec4<f32> = _S37;
-    var high_6 : vec4<f32> = _S38;
+    var low_6 : vec4<f32> = _S38;
+    var high_6 : vec4<f32> = _S39;
     var i_1 : u32 = index_4;
     loop
     {
-        if((i_1 < (_S36.tiles_0.z)))
+        if((i_1 < (_S37.tiles_0.z)))
         {
         }
         else
         {
             break;
         }
-        var _S39 : vec4<f32> = sum_6 + partials_0[_S36.tiles_0.x + i_1].sum_0;
-        var _S40 : vec4<f32> = min(low_6, partials_0[_S36.tiles_0.x + i_1].low_0);
-        var _S41 : vec4<f32> = max(high_6, partials_0[_S36.tiles_0.x + i_1].high_0);
+        var _S40 : vec4<f32> = sum_6 + partials_0[_S37.tiles_0.x + i_1].sum_0;
+        var _S41 : vec4<f32> = min(low_6, partials_0[_S37.tiles_0.x + i_1].low_0);
+        var _S42 : vec4<f32> = max(high_6, partials_0[_S37.tiles_0.x + i_1].high_0);
         var i_2 : u32 = i_1 + u32(256);
-        sum_6 = _S39;
-        low_6 = _S40;
-        high_6 = _S41;
+        sum_6 = _S40;
+        low_6 = _S41;
+        high_6 = _S42;
         i_1 = i_2;
     }
     reduce_0(index_4, sum_6, low_6, high_6);
@@ -464,9 +471,9 @@ fn picker_combine(@builtin(workgroup_id) group_3 : vec3<u32>, @builtin(local_inv
         result_0.sum_0 = shared_sum_0[i32(0)];
         result_0.low_0 = shared_low_0[i32(0)];
         result_0.high_0 = shared_high_0[i32(0)];
-        results_1[params_0.picker_0.results_0 + _S35].sum_0 = result_0.sum_0;
-        results_1[params_0.picker_0.results_0 + _S35].low_0 = result_0.low_0;
-        results_1[params_0.picker_0.results_0 + _S35].high_0 = result_0.high_0;
+        results_1[params_0.picker_0.results_0 + _S36].sum_0 = result_0.sum_0;
+        results_1[params_0.picker_0.results_0 + _S36].low_0 = result_0.low_0;
+        results_1[params_0.picker_0.results_0 + _S36].high_0 = result_0.high_0;
     }
     return;
 }

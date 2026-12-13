@@ -709,6 +709,15 @@ pub trait ProcessingTool: Send + Sync {
         0
     }
 
+    /// The tone a [`Space::Tone`] picker `picker` reads as its fourth channel while the tool
+    /// shows the channel tab `channel`, as the weights of red, green and blue whose sum it
+    /// is: Curves' luminance on Luma, the mean of the three on RGB. Pure, from its
+    /// arguments alone. `None`, as provided, where it reads none, its fourth channel then the
+    /// stage's own.
+    fn tone(&self, _picker: &str, _channel: Option<&str>) -> Option<[f32; 3]> {
+        None
+    }
+
     /// Whether `picker` can start with the tool's settings as the client keeps them
     /// (decision 88): true, as provided. Pure, from the settings alone. A client draws a
     /// picker that is not ready disabled, its tooltip
