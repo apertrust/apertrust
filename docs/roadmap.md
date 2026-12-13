@@ -215,7 +215,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 7. The Show eyes: Show shadows, Show mid-tones and Show highlights, `View` end items.
 - [ ] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, the tool still named AgX (decision 141; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
-  - [ ] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
+  - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
   - [ ] 3. Colour style: a preset row over darktable's primaries presets, with Custom, tested against darktable's preset values.
   - [ ] 4. The read-only strip: the photo's light against White point and Black point, the subject and the curve's shape.
   - [ ] 5. The per-colour tracks painted as darktable paints them.
@@ -272,7 +272,7 @@ darktable's colour pickers and its Colour picker, one API (decision 79; [pickers
 - [x] 79.8 White balance's picker: Light's ◎ and Pick an area… turn it on, its pick makes the area neutral where every mean is above darktable's 0.001 floor and every coefficient inside 0 to 8, and once history is read again it reads what the coefficients match, user modified for most picks.
 - [x] 79.9 Colour calibration's picker: the readout row with the CCT and the light's colour, its Picker group live and kept in settings, its closed group's dot, its pick toward the group's target and a reference picker that measures.
 - [x] 79.10 Colour balance's six pickers: the four hues', the area's opposite colour or with Ctrl its own, with its chroma, and the white and contrast grey fulcrums'.
-- [x] 79.11 AgX's five pickers: white and black relative exposure, Auto tune levels setting both, the pivot and its target output, with Dynamic range scaling live as their margin.
+- [x] 79.11 AgX's five pickers: White point and Black point, Fit to photo setting both, Subject exposure and Subject brightness, with Fit margin live as the margin of White point's, Black point's and Fit to photo's.
 - [ ] 79.14 Stored samples through the session.
 - [ ] 79.15 The scopes restricted to the Colour picker's selection.
 - [ ] 79.16 The Colour picker, hidden by default, its place to be decided: the live sample, numbered stored samples, statistics and colour modes, samples on the photo; with it 105.5, a click for a point and a drag for an area, and the live sample's Point or Area choice.
@@ -314,7 +314,7 @@ Every pointer asked for by its meaning, the system's shape first and Apertrust's
 darktable's packed lines as one line row, and the buttons at a row's end as a closed list of end items (decision 107; [gui.md](gui.md#line-rows-and-end-items)), one pull request each, each reviewed before the next:
 
 - [x] 107.1 `Row::Line` and `end` replace `Row::Pickers`, `Row::Buttons`, `Row::Action` and the slider's quad, with no change of behaviour: every page as it is.
-- [x] 107.2 AgX's buttons: a press runs the tool's action; end items with their availability; Reset primaries with its menu, Set from above at Reverse all's end, unavailable while it is on; Read exposure through Exposure's published effective exposure; the toe and shoulder warnings; Auto tune levels and Read exposure back on one line, as darktable has them.
+- [x] 107.2 AgX's buttons: a press runs the tool's action; end items with their availability; Reset primaries with its menu, Copy from before at Reverse all's end, unavailable while it is on; Match Exposure, in the tool's ⋯, through Exposure's published effective exposure; the roll-offs' warnings.
 - [x] 107.3 `Row::Fields`, two or three compact controls on one line, folding into labelled rows when narrow, with Export's pixels line moved to it; the centimetre and inch lines and the scale stay `Widget::ExportSize`.
 - [ ] 107.4 The rest with each tool's port: computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and perspective's Auto), Adjust photo modes (decision 124) and the Geometry group with Straighten and the structure cursors, views (the `View` end item built with the tone equalizer's Show zones), a tab strip's end items, and the colour kind of setting.
 

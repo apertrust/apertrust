@@ -513,7 +513,7 @@ IMG_0001.ARW: 14 steps, the end at step 13; times in UTC
      14  exposure ↓                   2026-11-14 10:05
          1 undone: the next edit drops it
   12–13  2 steps · "Warmer look"
->    13    agx curve_pivot_x ↓        2026-11-14 10:04
+>    13    agx subject_exposure ↓     2026-11-14 10:04
      12    colour_balance contrast ↑  2026-11-14 10:04
      11  exposure ↑                   2026-11-14 10:02
    1–10  defaults: 10 tools every photo runs

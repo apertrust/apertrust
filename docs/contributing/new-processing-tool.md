@@ -444,7 +444,7 @@ Every row is a variant of `Row` in `crates/tools/src/definition/row.rs`:
 | `Custom { widget, controls }` | A painted widget from the closed `Widget` list | Curves' `Curve` (planned), the tone equalizer's `Equalizer` |
 | `Preset { preset, style }` | A preset row: one choice whose options write several controls | White balance's Light |
 | `Setting(SettingRow)` | One of darktable's own settings for the tool, kept in the app's settings, never the edit | Colour calibration's checker, the tone equalizer's mask display |
-| `Line { start, readout, end }` | darktable's packed line: a start (none, a label, or a control) and end items (`End::Picker`, `End::Action`), drawn in three shapes for now: a label or a readout with picker buttons at its end; a control's reset label with icon action buttons that write it; one text action alone, drawn disabled until it runs (decision 107) | AgX's Auto tune levels and buttons, Orientation's rotate and flip, the tests' `testing::Sample` |
+| `Line { start, readout, end }` | darktable's packed line: a start (none, a label, or a control) and end items (`End::Picker`, `End::Action`), drawn in three shapes for now: a label or a readout with picker buttons at its end; a control's reset label with icon action buttons that write it; one text action alone, drawn disabled until it runs (decision 107) | AgX's Fit to photo and buttons, Orientation's rotate and flip, the tests' `testing::Sample` |
 | `Computed(Computed)` | A read-only number the operation computes | Exposure's computed EC |
 | `Reference`, `PickWarnings` | A kept reference, and what went wrong with the last pick | Exposure's, and Colour calibration's `Reference` |
 | `Guides` | darktable's guides toggle | Orientation |
