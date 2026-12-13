@@ -90,7 +90,7 @@ A definition has five shapes for these today: `Row::Pickers`, `Row::Buttons`, `R
 2. AgX's buttons:
    - a press runs `ProcessingTool::action`;
    - end items with their availability;
-   - Reset primaries with its menu, and Copy from before (darktable's set from above) at the end of Reverse all's row;
+   - Copy from before (darktable's set from above) at the end of Reverse all's row, darktable's reset primaries menu now Colour style's preset row (decision 141);
    - Match Exposure (darktable's read exposure) through Exposure's published `effective_exposure`, an item of the tool's ⋯ with no button (decision 141);
    - the roll-offs' warnings (darktable's toe and shoulder);
    - Fit to photo (darktable's auto tune levels) on a line with its picker.

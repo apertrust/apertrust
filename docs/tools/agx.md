@@ -8,9 +8,9 @@ It is darktable's AgX in the first pass (decision 2), the tone mapper of the Def
 
 It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every photo runs, and owns all 35 of its parameters, each with its control. Its defaults are the operation's, darktable's scene-referred defaults ([README.md](README.md), rule 4), so an untouched tool sets nothing.
 
-**Status:** built, in `crates/tools/src/processing/agx.rs`; its page of Apertrust's own is built in its first two of five steps, decision 141 and the page's tabs, rows, groups, names and words, the rest planned ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/agx.rs`; its page of Apertrust's own is built in its first three of five steps, decision 141, the page's tabs, rows, groups, names and words, and Colour style, the rest planned ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
 
-- **As built** ([In the panel](#in-the-panel)) it has the page below: the Tones and Colours tabs and the groups Look, Curve and Per colour, each row shown where darktable's `gui_changed` shows it (decision 29), the ids the English labels' (decision 136), [Controls](#controls) giving each beside the parameter it stores. The read-only strip, Colour style and the painted tracks follow.
+- **As built** ([In the panel](#in-the-panel)) it has the page below: the Tones and Colours tabs and the groups Look, Curve and Per colour, each row shown where darktable's `gui_changed` shows it (decision 29), the ids the English labels' (decision 136), [Controls](#controls) giving each beside the parameter it stores. Colour style, a preset row on Colours, is built ([Colour style](#colour-style)); the read-only strip and the painted tracks follow.
 - Its rows are tests in `crates/tools/tests/agx.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/`: its page in `processing/tests.rs`, its pickers in `picker_rows/tests.rs` and its actions in `line_rows/tests.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - One tone mapper per edit, with sigmoid and filmic rgb as tools, is planned separately; the tool's name is open ([Open questions](#open-questions)).
@@ -18,7 +18,7 @@ It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every
 
 ## The page
 
-AgX's page is the wireframe's board for AgX, two tabs, Tones and Colours, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 141). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, Colour style, the read-only strip and the painted tracks. Where this page and the board differ, the board wins. Built, step 2: the tabs, rows, groups, names and words; planned, steps 3 to 5: Colour style, the strip and the tracks.
+AgX's page is the wireframe's board for AgX, two tabs, Tones and Colours, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 141). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, Colour style, the read-only strip and the painted tracks. Where this page and the board differ, the board wins. Built, steps 2 and 3: the tabs, rows, groups, names and words, and Colour style; planned, steps 4 and 5: the strip and the tracks.
 
 **The page follows how often each job comes:**
 
@@ -49,7 +49,7 @@ Every one of these jobs is on a tab's first view, with no group to open.
 **Colours,** top to bottom:
 
 1. **Saturation, Keep hues.**
-2. **Colour style** (step 3), a preset row (`Row::Preset`, `colour_style`) over darktable's primaries presets and its Reset primaries menu: Default, Blender-like, Blender-like punchy, Sigmoid-like, Sigmoid-like smooth, Smooth and Unmodified. Each option writes darktable's whole preset of its name, Default the scene-referred defaults, and so turns Colour adjustments on, as darktable's Reset primaries items do ([Colour style](#colour-style)). It shows Custom once a value it wrote moves.
+2. **Colour style,** a preset row (`Row::Preset`, `colour_style`) over darktable's primaries presets and its Reset primaries menu: Default, Blender-like, Blender-like punchy, Sigmoid-like, Sigmoid-like smooth, Smooth and Unmodified. Each option writes darktable's whole preset of its name, Default the scene-referred defaults, and so turns Colour adjustments on, as darktable's Reset primaries items do ([Colour style](#colour-style)). It shows Custom once a value it wrote moves.
 3. **Per colour,** a collapsible group, closed at first:
    1. **Colour adjustments,** a toggle drawn inverted: darktable's disable adjustments, on by default, its stored value darktable's. The rows below it but Base primaries show while it is on, as darktable shows them.
    2. **Before the curve,** a plain group: Red fade, Red hue shift, Green fade, Green hue shift, Blue fade, Blue hue shift.
@@ -102,7 +102,7 @@ One pull request each, a commit per piece, each reviewed before the next:
 
 1. **Built:** decision 141 and this page.
 2. **Built:** the page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed (decision 136); the words in the four languages; the frame and definition tests.
-3. Colour style: the preset row over darktable's primaries presets, with Custom, and its tests against darktable's preset values.
+3. **Built:** Colour style: the preset row over darktable's primaries presets, with Custom, and its tests against darktable's preset values.
 4. The read-only strip (Gaps, 1), drawn from the tool's curve.
 5. The painted tracks (Gaps, 5), with the painted track Primaries and Colour balance already use (`apertrust_tools::painted`).
 
@@ -142,7 +142,7 @@ Each control has its tab, group, label and id (decisions 136 and 141), darktable
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | — | Saturation (`saturation`) | Saturation | `look_saturation` | %, × 100 | 0 % to 1000 % | 1 % | 2 | 100 % | Always |
 | | Keep hues (`keep_hues`) | Preserve hue | `look_original_hue_mix_ratio` | %, × 100 | 0 % to 100 % | 1 % | 2 | 60 % | Always |
-| | Colour style (`colour_style`), a preset row | The primaries presets and Reset primaries | — (it writes its preset's controls) | a list: Default, Blender-like, Blender-like punchy, Sigmoid-like, Sigmoid-like smooth, Smooth, Unmodified; Custom | | | | — (stores nothing; shows Default at the defaults) | Always; planned, step 3 ([below](#colour-style)) |
+| | Colour style (`colour_style`), a preset row | The primaries presets and Reset primaries | — (it writes its preset's controls) | a list: Default, Blender-like, Blender-like punchy, Sigmoid-like, Sigmoid-like smooth, Smooth, Unmodified; Custom | | | | — (stores nothing; shows Default at the defaults) | Always ([below](#colour-style)) |
 | *Per colour* (`per_colour`), collapsible | Colour adjustments (`colour_adjustments`) | Disable adjustments, inverted | `disable_primaries_adjustments`, stored as darktable's | a toggle, drawn on while the parameter is off | | | | On | Always |
 | *Before the curve* (`before_curve`), plain, in Per colour | Red, Green and Blue fade (`red_fade`, `green_fade`, `blue_fade`) | Red, green and blue attenuation | `red_inset`, `green_inset`, `blue_inset` | %, × 100, unfilled | 0 % to 99 % | 1 % | 2 | 29.46 %, 25.86 %, 14.64 % | While Colour adjustments is on |
 | | Red, Green and Blue hue shift (`red_hue_shift`, …) | Red, green and blue rotation | `red_rotation`, `green_rotation`, `blue_rotation` | °, × 180/π, unfilled | ±30.0° | 0.1° | 1 | +2.0°, −1.2°, −3.6° | The same |
@@ -197,27 +197,28 @@ darktable's five, each an area picker, denoised, reading the operation's input, 
 
 ### The actions
 
-darktable's three buttons, each an `Action` end item that writes controls, one change and one history step, and is never stored (decision 107). Built, with Match Exposure and Copy from before renamed and Match Exposure moved to ⋯ (decision 141):
+darktable's two buttons, each an `Action` end item that writes controls, one change and one history step, and is never stored (decision 107). Built, with Match Exposure and Copy from before renamed and Match Exposure moved to ⋯ (decision 141). darktable's Reset primaries menu is Colour style's options ([Colour style](#colour-style)):
 
 - **Match Exposure** (`match_exposure`), darktable's read exposure, an item of the tool's ⋯ (`ToolDefinition::menus`), its action declared with `Face::Hidden` at the end of Fit to photo's line, so it has no button but keeps its reads and its availability: `_adjust_relative_exposure_from_exposure_params` (`agx.c:1042-1052`). It reads Exposure's published `effective_exposure` `e`, the exposure shown less what the operation takes off it, the stored one in Automatic mode too, and nothing else of the edit, and with `s` Fit margin sets Black point `(−8 + 0.5 e) · (1 + s)` held to −20 to −0.1 EV, in f32, and White point `(4 + 0.8 e) · (1 + s)` held to 0.1 to 20 EV, in f64 as darktable's `0.8` is a double. The subject keeps its exposure, clamped into the new range, as a pick keeps it; Curve gamma is never written (decision 63). With no effective exposure read it writes nothing.
-- **Reset primaries,** built, darktable's labelled line with its menu button (`agx.c:2280-2288`): a menu of Blender-like, Smooth and Unmodified (`:2100-2121`), each its own action, `primaries_blender_like`, `primaries_smooth` and `primaries_unmodified`, writing darktable's `_set_blenderlike_primaries`, `_set_smooth_primaries` and `_set_unmodified_primaries` (`:317-397`): Colour adjustments on, Reverse all off, the base primaries, Rec2020 or for Smooth the working profile, and every per-colour control, in the controls' units. Each binds to darktable's parameter to the bit where a value of its control reaches it, else one f32 step from it, A4's bound. Colour style's options replace it with step 3 ([Colour style](#colour-style)).
 - **Copy from before** (`copy_from_before`), darktable's set from above, a text button at the end of Reverse all's row (`agx.c:2339-2356`): `_set_post_curve_primaries_from_pre_callback` (`:2123-2140`), Restore all and Hue back all to 100 %, each restore its fade and each hue back its hue shift, as shown, each its parameter's copy to the bit. Unavailable while Reverse all is on or Colour adjustments is off, darktable's `post_curve_primaries_available` (`:1744-1746`): drawn disabled at once as Reverse all turns on, and its registry action rests.
 
 ### Colour style
 
-Planned, step 3: a preset row (`Row::Preset`, `colour_style`) whose options write darktable's presets' values, the primaries as each of darktable's `_set_…_primaries` does, Colour adjustments on.
+A preset row (`Row::Preset`, `colour_style`; `crates/tools/src/processing/agx/colour_style.rs`) after Saturation and Keep hues, before Per colour, in place of darktable's Reset primaries menu and presets. Choosing an option is one `ApplyPreset`, one change and one history step, and writes the values below in the controls' units, each binding to darktable's parameter to the bit where a value of its control reaches it, else one f32 step from it, A4's bound.
 
-| Option (id) | darktable's | Primaries it writes |
-| --- | --- | --- |
-| Default (`default`) | scene-referred default | `_set_blenderlike_primaries` |
-| Blender-like (`blender_like`) | blender-like, base | `_set_blenderlike_primaries` |
-| Blender-like punchy (`blender_like_punchy`) | blender-like, punchy | `_set_blenderlike_primaries` |
-| Sigmoid-like (`sigmoid_like`) | sigmoid-like, default | `_set_blenderlike_primaries` |
-| Sigmoid-like smooth (`sigmoid_like_smooth`) | sigmoid-like, smooth | `_set_smooth_primaries` |
-| Smooth (`smooth`) | Reset primaries' smooth | `_set_smooth_primaries` |
-| Unmodified (`unmodified`) | unmodified base primaries, and Reset primaries' unmodified | `_set_unmodified_primaries` |
+| Option (id) | darktable's preset | Curve and look | Primaries |
+| --- | --- | --- | --- |
+| Default (`default`) | scene-referred default (`_set_scene_referred_default_params`) | `_set_default_curve_and_look_params`: the tool's defaults | `_set_blenderlike_primaries` |
+| Blender-like (`blender_like`) | blender-like, base (`_set_blenderlike_params`) | shoulder and toe power 1.5, curve gamma 2.4, contrast `2.4 ×` the gamma compensation, 2.4535246 | `_set_blenderlike_primaries` |
+| Blender-like punchy (`blender_like_punchy`) | blender-like, punchy (`_make_punchy`) | Blender-like's, with look brightness 1/1.35², lift 0 and saturation 140 % | `_set_blenderlike_primaries` |
+| Sigmoid-like (`sigmoid_like`) | sigmoid-like, default | contrast 3.07, toe power 1.40, shoulder power 3.71, preserve hue 100 % | `_set_blenderlike_primaries` |
+| Sigmoid-like smooth (`sigmoid_like_smooth`) | sigmoid-like, smooth | contrast 2.98, toe power 1.61, shoulder power 3.02, preserve hue 0 % | `_set_smooth_primaries` |
+| Smooth (`smooth`) | smooth (`_set_smooth_params`) | the defaults | `_set_smooth_primaries` |
+| Unmodified (`unmodified`) | unmodified base primaries (`_set_neutral_params`) | the defaults | `_set_unmodified_primaries` |
 
-Each option writes its whole darktable preset, as darktable's presets do: blender-like base its shoulder and toe power, curve gamma and contrast besides the primaries, punchy its look brightness, lift and saturation too, the two sigmoid-like ones contrast, toe and shoulder power and preserve hue (`init_presets`, `agx.c:2562`), and Default the scene-referred defaults of every control the presets write. So the seven stay distinct. The row shows the option whose every written value the tool holds, and Custom once any of them moves, a Per colour slider or Contrast alike: the photo is then no longer that style.
+Each option writes its whole darktable preset, as `init_presets` (`agx.c:2562`) builds it, so every one writes all 36 controls: the input range, Fit margin, the curve (contrast, roll-offs, Curve gamma, Subject exposure at 0 EV, where each preset's `curve_pivot_x` is, Subject brightness, the straight parts, Output white and black, Keep S-shape off), the look, Saturation and Keep hues, the primaries (the base primaries, the masters and every fade, hue shift, restore and hue back), Colour adjustments on and Reverse all off. Default writes the controls' own defaults. So the seven stay distinct, and Blender-like's contrast is computed in f32 as darktable's `_calculate_slope_gamma_compensation` does (`colour_style::slope_gamma_compensation`), so that the operation's own division brings it back to 2.4.
+
+The row shows the option whose every written value the tool holds, as the provided `ProcessingTool::matching` compares them, exactly, and Custom once any of them moves, a Per colour slider, Fit margin or Contrast alike: the photo is then no longer that style. Its options are no actions of the tool's: they are the row's list, and the actions decision 98 generates for a row, planned, give them their keys as dropdown items of the row's action.
 
 ### The curve's warnings
 
@@ -233,7 +234,7 @@ The Ukrainian and Polish words are the page's own, drafts awaiting native review
 
 **Operation parameters in an edit.** The tool owns every `agx` parameter, so `apertrust-cli --param` refuses them. An edit that holds one as an operation parameter loses it with a warning when read ("the tool agx owns it now; left out") and stays editable.
 
-**Presets:** darktable's, by its names: unmodified base primaries, blender-like base and punchy, sigmoid-like default and smooth, smooth; the scene-referred default is the tool's defaults. They wait for darktable's built-in presets, which the presets menu gains in its phase 2 (decision 106; [Gaps](#gaps), 7). Colour style takes their primaries before then.
+**Presets:** darktable's, by its names: unmodified base primaries, blender-like base and punchy, sigmoid-like default and smooth, smooth; the scene-referred default is the tool's defaults. Colour style writes each of them, the scene-referred default as the tool's defaults ([Colour style](#colour-style)); they also wait for darktable's built-in presets, which the presets menu gains in its phase 2 (decision 106; [Gaps](#gaps), 7).
 
 ### Sliders against darktable
 
@@ -286,7 +287,7 @@ A control stores the value its slider shows (README, Sliders against darktable),
 
 darktable reaches them because its slider rounds a value set through it, dragged or typed, to its digits. `_slider_set_normalized` (`src/bauhaus/bauhaus.c`) stores `roundf(base · x) / base`, `base` 10^digits × its factor, then places it in the slider's range and reads it back, so 66.13 % is stored as 0.6613. A4 restates that path and holds it to the three values, so the one-step gap is the binding's, not darktable's arithmetic. Planned before the end of Phase 3, for every tool: each binding rounds a value as darktable's slider does, `roundf(base · x) / base`, so stored parameters are darktable's bit for bit, and the rows, A4's among them, are updated.
 
-Colour style's rows, its options against darktable's preset values, come with step 3.
+Colour style: each option against darktable's C values, every one of the 36 values written to one f32 step, the largest difference one step and most to the bit (`each_option_writes_darktable_s_values_to_one_f32_step`); Blender-like's contrast against the value darktable's own `powf` arithmetic gives (`blender_like_s_contrast_is_darktable_s_gamma_compensated_slope`); Default the tool's defaults (`default_is_the_tool_s_defaults`); the row showing each option right after it is written and Custom once any value moves (`the_row_shows_the_option_written_and_custom_once_a_value_moves`); the seven distinct (`the_seven_options_write_different_values`).
 
 ### Off (decision 115)
 
@@ -339,7 +340,7 @@ As built, the page of [The page](#the-page):
 - **Two tabs,** Tones and Colours (`agx_draws_tones_and_colours_its_actions_disabled`, `agx_has_two_tabs_and_its_groups_closed_at_first`). On Tones, Fit to photo's line with its picker, the rows in the page's order and, in that Tab order, no button after the picker (`tab_meets_fit_to_photo_s_picker_then_white_point`); the roll-offs with their warnings (`shadow_roll_off_s_warning_follows_a_pending_change`, `agx-tones-line-dark`, `-light`); then Look and Curve, closed at first, Curve gamma hidden while Keep S-shape is on.
 - **Fit margin** is live, at +10.00 % by default.
 - **The pickers:** a quad on White point, Black point, Subject exposure and Subject brightness, and Fit to photo's button, each named "…: pick from the photo", its tooltip what it sets from the selected area, Fit to photo's with darktable's word; a press sends `On` with the keys held (`agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys`). Tones is photographed with Fit to photo's picker on (`agx-tones-pickers-dark`, `-light`).
-- **On Colours,** Saturation and Keep hues, then Per colour, closed at first: Colour adjustments, drawn on while darktable's disable adjustments is off, its press storing the other value (`agx_draws_tones_and_colours_its_actions_disabled`, `colour_adjustments_is_drawn_on_where_darktable_s_disable_adjustments_is_off`); while it is on, Reset primaries' line with its menu button (`reset_primaries_opens_its_menu_and_smooth_sends_its_writes`), Before the curve's six sliders, After the curve with Reverse all and Copy from before after its switch, and while Reverse all is off the eight sliders after it; Base primaries last, Export profile drawn disabled (`agx-colours-dark`, `-light`, `agx-colours-menu-dark`).
+- **On Colours,** Saturation and Keep hues, then Colour style, a list of the seven options with Custom, choosing one sending one `ApplyPreset` (`colour_style_lists_the_seven_options_and_choosing_one_sends_it`, and through the frame `colour_style_sends_one_change_and_shows_the_option_the_values_hold`); then Per colour, closed at first: Colour adjustments, drawn on while darktable's disable adjustments is off, its press storing the other value (`agx_draws_tones_and_colours_its_actions_disabled`, `colour_adjustments_is_drawn_on_where_darktable_s_disable_adjustments_is_off`); while it is on, Before the curve's six sliders, After the curve with Reverse all and Copy from before after its switch, and while Reverse all is off the eight sliders after it; Base primaries last, Export profile drawn disabled (`agx-colours-dark`, `-light`, `agx-colours-style-dark`, Colour style's list open).
 - **While closed** the section shows its title and buttons; its presets button opens its presets ([gui.md](../gui.md#a-tools-presets)), and its options hold Reset, Copy Settings and Paste Settings, then Match Exposure (`match_exposure_is_in_the_options_and_not_on_the_page`).
 
 ## Gaps
@@ -349,10 +350,10 @@ What darktable's page has or does that the panel does not yet:
 1. **The curve's graph.** darktable draws the tone mapping curve, read-only, with its pivot, toe and shoulder, in its show curve section. The page has no Show curve group. Planned, step 4: the read-only strip at the top of Tones, the photo's light against White point and Black point, the subject and the curve's shape, a custom widget of the design system's registry drawing `ProcessingTool::curve` for no control, with the operation's curve restated, as the Tone curve's `LumaCurve` is, held to the kernel by a row.
 2. **Fit margin's write into the range.** Moving darktable's dynamic range scaling rescales black and white relative exposure by `(1 + new) / (1 + previous)`, keeping the pivot's exposure: a write between two quantities that depends on the value it replaces, so the order controls were set in would matter, which rule 13 and decision 30 leave out. Here it is the pickers' and Match Exposure's margin only, darktable's computation of the range, with no write into the range when it moves, so the order controls were set in never matters (principle 5): a deliberate difference ([below](#deliberate-differences)).
 3. **Keep S-shape's write.** While it is on, darktable's `gui_changed` and `color_picker_apply` write curve y gamma, hidden, to the gamma it computes, so turning it off leaves that gamma; here Curve gamma keeps the value it had, after a move and after a pick, a deliberate difference ([below](#deliberate-differences)).
-4. **The actions,** built: Match Exposure in ⋯, Reset primaries' menu and Copy from before at Reverse all's end ([The actions](#the-actions)). With step 3 Colour style replaces Reset primaries.
+4. **The actions,** built: Match Exposure in ⋯ and Copy from before at Reverse all's end ([The actions](#the-actions)); darktable's Reset primaries menu is Colour style.
 5. **The per-colour painted tracks,** darktable's gradients of each colour's hue and purity, planned, step 5, with the painted track Primaries (`docs/tools/primaries.md`) and Colour balance (`docs/tools/colour-balance.md`) already use.
 6. **The curve's warnings,** built: a `Warning` end item on the two roll-offs, with no preference to hide them ([The curve's warnings](#the-curves-warnings)).
-7. **darktable's presets** wait for the presets menu's built-in presets, its phase 2 (decision 106); Colour style takes their primaries with step 3.
+7. **darktable's presets** wait for the presets menu's built-in presets, its phase 2 (decision 106); Colour style writes them, the whole preset of each name.
 8. **A slider's own reset.** darktable's attenuation, rotation, purity boost and reverse rotation sliders reset to 0 on a double-click, and its two master sliders to 100 %, while its tool reset gives the scene-referred defaults; a control has one default here, the operation's (rule 4), which both a double-click and the tool's reset give.
 9. **The tool's tooltip,** darktable's "applies a tone mapping curve. inspired by Blender's AgX tone mapper": a definition implies no message for the tool's own tooltip.
 
@@ -364,7 +365,7 @@ darktable's optional curve tab and its preference to show Look always open are p
 - **Curve gamma under Keep S-shape** ([Gaps](#gaps), 3): it keeps the value it had, after a move and after a pick, where darktable's `gui_changed` and `color_picker_apply` write it with the gamma they compute from the pivot and the range, a write between controls of different quantities, which rule 13 refuses since they must commute (decision 63).
 - **Fit margin writes nothing into the range** ([Gaps](#gaps), 2): it is the pickers' and Match Exposure's margin only, where darktable's dynamic range scaling rescales black and white relative exposure as it moves.
 - **The curve's warnings always shown** ([The curve's warnings](#the-curves-warnings); decision 107): no preference hides them, where darktable's `plugins/darkroom/agx/enable_curve_warnings` can. Their tooltips keep darktable's words, but for its last line, which sends people to show curve's graph, not built yet ([Gaps](#gaps), 1), and the toe's cause, black relative exposure where darktable's says white.
-- **Reset primaries' three items are actions of their own** (decision 107), as built: `tool-agx-primaries_blender_like`, `-primaries_smooth` and `-primaries_unmodified`, each reachable by a shortcut, where darktable defines only the button, `reset primaries`, whose menu a shortcut opens. With step 3 they become Colour style's options, each a dropdown item of its row's action (decision 98).
+- **Reset primaries is Colour style** (decisions 98 and 141): darktable's menu of three primaries and its presets of the same names are one row's seven options, each writing the whole preset, where darktable's Reset primaries writes the primaries alone. The options are reachable as dropdown items of the row's action (decision 98, planned).
 - **Match Exposure in ⋯** (decision 141): darktable's read exposure is a camera button on auto tune levels' line; here an item of ⋯ with no button.
 
 ## Design choices
@@ -375,7 +376,7 @@ darktable's optional curve tab and its preference to show Look always open are p
 - **Fit margin:** a control binding no parameter, which only the pickers and Match Exposure read. darktable stores it in the edit, so it is no setting, and the operation has no parameter for it; darktable's write into the range is refused by rule 13 ([Gaps](#gaps), 2).
 - **The pickers:** darktable's five, each writing what its `color_picker_apply` writes; Subject exposure stored in EV, so a pick of the range writes it only where the new range clamps it; Subject brightness from `apertrust-color`'s curve, the operation's own, so a grey picked keeps its brightness in the frame with the look at its defaults ([A9](#invariants)).
 - **Fit to photo:** one line row (`Row::Line`), its label, then the `fit_to_photo` picker. Match Exposure's action, reading `Published { tool: "exposure", id: "effective_exposure" }`, sits at its end with `Face::Hidden`, no button, run from the tool's ⋯ (`ToolDefinition::menus`).
-- **The actions:** `Action` end items where darktable's lines have them, Match Exposure hidden (`Face::Hidden`), Reset primaries a line of its label and a menu button (`ActionEnd::menu`, `primaries-menu`, derived from Lucide's `list-restart`), and Copy from before a text button at the end of Reverse all's toggle row. Each runs `Agx::action` on the values shown; Copy from before's availability is `Agx::available`.
+- **The actions:** `Action` end items where darktable's lines have them, Match Exposure hidden (`Face::Hidden`), and Copy from before a text button at the end of Reverse all's toggle row. Each runs `Agx::action` on the values shown; Copy from before's availability is `Agx::available`.
 - **The warnings:** `End::Warning` at the two roll-offs' ends, `highlight_roll_off` and `shadow_roll_off`, `Agx::warning` the curve's own `fallback`, so the sign shows exactly when the operation renders the fallback.
 - **The strip:** none yet; the read-only strip of step 4 is the top of Tones.
 - **A4's bound:** bit for bit wherever the binding's `value / factor` reaches darktable's parameter from some value of the control. One f32 step for the three it reaches from none, each proved so and each reached by darktable's slider path, with the frame they render measured. Bindings that round as darktable's slider does are planned before the end of Phase 3 ([Invariants](#invariants)).
