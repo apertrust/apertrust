@@ -27,7 +27,7 @@ mod setup;
 use apertrust_color::RgbSpace;
 use apertrust_plugin::{
     Domain, ImageContext, ImageDesc, Kernel, Kind, Manifest, NotPorted, Operation, Param,
-    ParamValues, Provenance, Schema, Slot, Stage,
+    ParamValues, Provenance, ReadoutDecl, ReadoutValue, Schema, Slot, Stage,
 };
 pub use setup::*;
 
@@ -55,7 +55,12 @@ static MANIFEST: Manifest = Manifest {
     default_enabled: true,
     photo_mode_views: &[],
     views: &[],
-    readouts: &[],
+    // What its curve reads of the photo, for the tool's strip (decision 19), of the whole
+    // image.
+    readouts: &[ReadoutDecl {
+        id: INPUT_HISTOGRAM,
+        places: 0,
+    }],
     provenance: Some(Provenance {
         darktable_module: "agx",
         release: "5.6.2",
@@ -187,11 +192,17 @@ impl Operation for Agx {
     ) -> Result<apertrust_plugin::Prepared, NotPorted> {
         // Apertrust's working space is fixed: linear Rec2020.
         let prepared = prepare(&settings(params), &RgbSpace::LINEAR_REC2020)?;
-        Ok(apertrust_plugin::Prepared::per_pixel(
-            input,
-            prepared.params(),
-            Vec::new(),
-        ))
+        Ok(apertrust_plugin::Prepared {
+            readouts: prepared.readouts([input.width, input.height]),
+            ..apertrust_plugin::Prepared::per_pixel(input, prepared.params(), Vec::new())
+        })
+    }
+
+    fn readout(&self, id: &str, words: &[u32]) -> Option<ReadoutValue> {
+        match id {
+            INPUT_HISTOGRAM => input_histogram(words).map(ReadoutValue::Histogram),
+            _ => None,
+        }
     }
 }
 
@@ -248,6 +259,80 @@ mod tests {
             .unwrap();
         assert_eq!(prepared.passes.len(), 1);
         assert_eq!(prepared.passes[0].params.len(), PARAMS_SIZE);
+    }
+
+    /// The readout's pass counts the input whole, 4 × 4 pixels an invocation, into the
+    /// counts buffer, beside `main`, never among its passes.
+    #[test]
+    fn prepare_gives_the_input_histogram_s_pass_beside_main() {
+        let input = ImageDesc::rgba(150, 97);
+        let image = ImageContext::full(150, 97);
+        let prepared = Agx.prepare(&SCHEMA.defaults(), &image, &input).unwrap();
+        assert_eq!(prepared.passes.len(), 1);
+        let [readout] = &prepared.readouts[..] else {
+            panic!("{:?}", prepared.readouts);
+        };
+        assert_eq!(
+            (readout.id, readout.pass.entry_point),
+            (INPUT_HISTOGRAM, INPUT_HISTOGRAM)
+        );
+        assert_eq!(readout.words, HISTOGRAM_BINS as u32);
+        assert_eq!(readout.pass.size, Some([38, 25]));
+        assert_eq!(readout.pass.params.len(), PARAMS_SIZE);
+        assert_eq!(MANIFEST.readout(INPUT_HISTOGRAM).map(|r| r.places), Some(0));
+    }
+
+    /// The readout's uniforms hold only what it reads: the look and the curve's shape leave
+    /// them, and with them its key, while the range, the primaries before the curve and the
+    /// input's size move them.
+    #[test]
+    fn the_input_histogram_s_uniforms_move_only_with_what_it_reads() {
+        let uniforms = |set: &[(&str, Value)], size: u32| {
+            let mut values = ParamValues::new();
+            for &(name, value) in set {
+                values.set(name, value);
+            }
+            let params = SCHEMA.resolve(&values).unwrap();
+            let prepared = prepare(&settings(&params), &RgbSpace::LINEAR_REC2020).unwrap();
+            prepared.readout_params([size, size])
+        };
+        let defaults = uniforms(&[], 8);
+        for unread in [
+            ("look_slope", Value::Float(1.5)),
+            ("look_saturation", Value::Float(1.4)),
+            ("curve_contrast_around_pivot", Value::Float(2.0)),
+            ("curve_toe_power", Value::Float(2.5)),
+            ("master_outset_ratio", Value::Float(0.5)),
+        ] {
+            assert_eq!(uniforms(&[unread], 8), defaults, "{}", unread.0);
+        }
+        for read in [
+            ("range_white_relative_ev", Value::Float(8.0)),
+            ("range_black_relative_ev", Value::Float(-8.0)),
+            ("red_inset", Value::Float(0.1)),
+            ("base_primaries", Value::Choice(5)),
+        ] {
+            assert_ne!(uniforms(&[read], 8), defaults, "{}", read.0);
+        }
+        assert_ne!(uniforms(&[], 9), defaults);
+    }
+
+    /// The counts decode into one channel over the bins' centres, the pixels a third of the
+    /// counts; counts of another size decode to none.
+    #[test]
+    fn the_input_histogram_decodes_its_bins_and_pixels() {
+        let mut counts = vec![0; HISTOGRAM_BINS];
+        counts[0] = 6;
+        counts[100] = 3;
+        counts[255] = 3;
+        let Some(ReadoutValue::Histogram(histogram)) = Agx.readout(INPUT_HISTOGRAM, &counts) else {
+            panic!("a histogram");
+        };
+        assert_eq!(histogram.channels, [counts]);
+        assert_eq!(histogram.pixels, 4);
+        assert_eq!(histogram.range, [0.5 / 256.0, 255.5 / 256.0]);
+        assert_eq!(Agx.readout(INPUT_HISTOGRAM, &[0; 255]), None);
+        assert_eq!(Agx.readout("mask_histogram", &[0; HISTOGRAM_BINS]), None);
     }
 
     #[test]

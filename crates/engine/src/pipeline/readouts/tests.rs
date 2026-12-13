@@ -16,8 +16,9 @@
 
 //! Readouts of places in a pipeline (decision 139), through an operation of the tests' own
 //! whose kernel counts the pixels in each place, and the tone equalizer's `mask_at`
-//! ([`mask_at`]).
+//! ([`mask_at`]); AgX's whole-image `input_histogram` ([`input_histogram`]).
 
+mod input_histogram;
 mod mask_at;
 
 use apertrust_plugin::{
