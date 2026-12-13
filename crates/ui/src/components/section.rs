@@ -74,6 +74,9 @@ pub enum SectionAction {
     /// A click, or Space, on its rocker ([`Slot::Rocker`]): turn the tool on or off, the
     /// caller's command to send. Never with [`SectionAction::Toggle`] for the same click.
     Rocker,
+    /// A click on its wand ([`Section::auto_adjust`]): run the tool's auto adjust, the
+    /// caller's command to send (decision 143).
+    AutoAdjust,
     Reset,
     Presets,
     Options,
@@ -140,6 +143,9 @@ pub struct Section<'a> {
     /// The tool's second view, which the switch's second button shows.
     second_view: SecondView,
     edits: bool,
+    /// An editing tool's wand before its reset, its tooltip and whether it can run
+    /// ([`Self::auto_adjust`]).
+    auto_adjust: Option<(String, bool)>,
     reset: bool,
     /// A utility's reset button, by its name, where it has one.
     utility_reset: Option<&'a str>,
@@ -200,6 +206,7 @@ impl<'a> Section<'a> {
             show_as: None,
             second_view: SecondView::Graph,
             edits: false,
+            auto_adjust: None,
             reset: true,
             utility_reset: None,
             utility_presets: None,
@@ -293,6 +300,16 @@ impl<'a> Section<'a> {
     /// cannot run is.
     pub fn reset(mut self, enabled: bool) -> Self {
         self.reset = enabled;
+        self
+    }
+
+    /// An editing tool's wand, Lucide's `wand-sparkles`, before its reset (decision 143):
+    /// its click reported as [`SectionAction::AutoAdjust`], drawn disabled unless
+    /// `enabled`, its tooltip `tip`, translated: what it sets, or why it cannot. Screen
+    /// readers hear "Auto adjust" and the section's title (`section-auto-adjust`). Only an
+    /// editing tool's header ([`Self::edits`]) draws it.
+    pub fn auto_adjust(mut self, tip: impl Into<String>, enabled: bool) -> Self {
+        self.auto_adjust = Some((tip.into(), enabled));
         self
     }
 
@@ -459,7 +476,7 @@ impl<'a> Section<'a> {
         let end = (Section::body_margin(&t) - ink).max(0.0);
         let gap = t.spacing.section_button_gap;
         let count: u8 = if self.edits {
-            3
+            3 + u8::from(self.auto_adjust.is_some())
         } else {
             1 + u8::from(self.utility_reset.is_some())
                 + u8::from(self.rows_shown.is_some())
@@ -559,6 +576,15 @@ impl<'a> Section<'a> {
                 ui.spacing_mut().item_spacing.x = gap;
                 let name = say("section-options");
                 if self.edits {
+                    if let Some((tip, enabled)) = &self.auto_adjust
+                        && header_button(Icon::WandSparkles, &say("section-auto-adjust"), &t)
+                            .tip(tip)
+                            .enabled(*enabled)
+                            .show(ui)
+                            .clicked()
+                    {
+                        pressed.push(SectionAction::AutoAdjust);
+                    }
                     if header_button(Icon::Reset, &say("section-reset"), &t)
                         .enabled(self.reset)
                         .show(ui)

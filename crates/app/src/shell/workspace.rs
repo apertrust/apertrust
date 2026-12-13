@@ -840,6 +840,7 @@ impl Shell {
                     self.presets.menu(definition.id, alerts)
                 })
                 .flatten(),
+            unready: None,
         }
     }
 

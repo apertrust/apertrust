@@ -508,6 +508,7 @@ fn changed_by(change: &crate::tool_panel::Change) -> Option<&'static str> {
         | Change::Action { tool, .. }
         | Change::Compute { tool, .. }
         | Change::Once { tool, .. }
+        | Change::AutoAdjust { tool }
         | Change::ApplyPreset { tool, .. }
         | Change::Typed { tool, .. }
         | Change::Field { tool, .. } => Some(tool),

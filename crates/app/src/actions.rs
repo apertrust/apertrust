@@ -608,6 +608,9 @@ pub enum Intent {
     /// A tool that is not always on turned on or off, its values kept, as its header's
     /// rocker turns it, its action made as the app starts ([`Registry::new`]; decision 115).
     Enable(&'static str),
+    /// A processing tool's auto adjust, run as its wand runs it, its action made as the app
+    /// starts ([`Registry::new`]; decision 143).
+    AutoAdjust(&'static str),
     /// The tool's tabs with two views shown as sliders, or as their second view where they
     /// are shown as sliders: ⋯ › Show as Sliders, its action made as the app starts
     /// ([`Registry::new`]); view state, never part of the edit (decision 137).

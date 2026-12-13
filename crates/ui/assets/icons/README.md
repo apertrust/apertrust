@@ -14,6 +14,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `back` | Lucide's `chevron-left`, from Feather |
 | `up-down` | Lucide's `chevrons-up-down` |
 | `wand` | Lucide's `wand` |
+| `wand-sparkles` | Lucide's `wand-sparkles`: a tool's auto adjust (decision 143) |
 | `reset` | Lucide's `rotate-ccw` |
 | `presets`, `menu` | Lucide's `menu` |
 | `options` | Lucide's `ellipsis` |

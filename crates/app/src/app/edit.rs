@@ -31,7 +31,7 @@ use eframe::egui;
 use crate::mirror::PhotoState;
 use crate::mirror::pending::Pending;
 use crate::tool_panel::Change;
-use crate::{App, crop, cursors, photo_modes, pickers, tool_panel};
+use crate::{App, auto_adjust, crop, cursors, photo_modes, pickers, tool_panel};
 
 impl App {
     /// Sends `writes`, several of `tool`'s controls, as one change whose follow writes run
@@ -124,6 +124,7 @@ impl App {
                     ..
                 }
                 | Change::Once { .. }
+                | Change::AutoAdjust { .. }
         );
         // Only the open photo's values, once they have arrived, can be changed: not the
         // defaults drawn with no photo or while one opens, nor a photo open for viewing
@@ -271,6 +272,11 @@ impl App {
                 let mode = PhotoModeRef::Tool { tool, mode: picker };
                 let settings = self.shell.tool_settings.of(tool);
                 self.send_picker(pickers::once(mode, keys, settings), ctx);
+            }
+            // The tool's auto adjust, one change of source Auto (decision 143).
+            Change::AutoAdjust { tool } => {
+                let command = auto_adjust::command(&[tool], &self.shell.tool_settings);
+                self.send_edit(command, ctx);
             }
             // A utility's is routed to it as its section is drawn (`utility::route_settings`),
             // never to the tools' settings: one here is a bug, dropped.

@@ -86,6 +86,7 @@ tools-panel-position = Położenie
 
 ## Przyciski w nagłówku sekcji; $section to tytuł sekcji
 
+section-auto-adjust = Automatyczne dostosowanie: { $section }
 section-reset = Resetuj: { $section }
 section-presets = Ustawienia wstępne: { $section }
 section-options = Opcje: { $section }

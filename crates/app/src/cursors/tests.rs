@@ -681,7 +681,7 @@ fn clearing_the_reference_ends_a_picker_toward_it() {
 }
 
 /// Why a command turns a tool's picker off in the session, and why a change of the
-/// Tools panel's turns it off in the app: another tool's control, its own section
+/// Tools panel's turns it off in the app: another tool's control or wand, its own section
 /// closed; never its own tool's change, which the session ends, nor the Colour picker's.
 #[test]
 fn what_ends_a_picker_is_named() {
@@ -737,6 +737,12 @@ fn what_ends_a_picker_is_named() {
         None
     );
     assert_eq!(ended_by(&change("exposure"), None, open), None);
+    // Another tool's wand, whose run turns the picker off first.
+    let wand = Change::AutoAdjust { tool: "exposure" };
+    assert_eq!(
+        ended_by(&wand, Some(SPOT_PICKER), open),
+        Some(Ended::Tool("exposure".to_owned()))
+    );
     let toggle = |tool| Change::Toggle { tool, shift: false };
     assert_eq!(
         ended_by(&toggle("white_balance"), Some(SPOT_PICKER), open),

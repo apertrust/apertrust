@@ -59,6 +59,9 @@ pub(crate) enum Ask {
     /// A tool's `tool-<tool>-enable`: the tool turned on or off as its rocker does
     /// (decision 115).
     Enable(&'static str),
+    /// A tool's `tool-<tool>-auto_adjust`: its auto adjust run as its wand runs it
+    /// (decision 143).
+    AutoAdjust(&'static str),
     /// Open Recent: the folder its item showed opened, though the list has changed since.
     OpenRecent(PathBuf),
     /// File › Close: what is open closed.
@@ -104,9 +107,10 @@ impl Ask {
     /// When the app answers it, and its place in the order it answers asks in. After the
     /// action that asked: Settings, View › Jobs, Export Again, a task, Next or Previous
     /// Photo, a rating, Discard History, Create a Style, Copy Edit, Apply Edit, a tool's
-    /// action, a tool's enable, Open Recent, Close, Show Log, Help, Get Sample Photos, Grid
-    /// off and the View off, Help and Grid off asked outside an action, by a tool's ⋯ or Esc
-    /// in Grid say, at the frame's end. At the end of the frame: Open…,
+    /// action, a tool's enable, a tool's auto adjust, Open Recent, Close, Show Log, Help,
+    /// Get Sample Photos, Grid off and the View off, Help and Grid off asked outside an
+    /// action, by a tool's ⋯ or Esc in Grid say, at the frame's end. At the end of the
+    /// frame: Open…,
     /// else Open Folder…, the Import tool's Folder, then Locate… where no other dialog
     /// opens.
     #[deny(
@@ -127,17 +131,18 @@ impl Ask {
             Ask::ApplyEdit => (When::AfterAction, 9),
             Ask::ToolAction { .. } => (When::AfterAction, 10),
             Ask::Enable(_) => (When::AfterAction, 11),
-            Ask::OpenRecent(_) => (When::AfterAction, 12),
-            Ask::Close => (When::AfterAction, 13),
-            Ask::ShowLog => (When::AfterAction, 14),
-            Ask::Help(_) => (When::AfterAction, 15),
-            Ask::GetSamples => (When::AfterAction, 16),
-            Ask::GridOff => (When::AfterAction, 17),
-            Ask::ViewOff => (When::AfterAction, 18),
-            Ask::Open => (When::FrameEnd, 19),
-            Ask::OpenFolder => (When::FrameEnd, 20),
-            Ask::ImportFolder(_) => (When::FrameEnd, 21),
-            Ask::Locate(_) => (When::FrameEnd, 22),
+            Ask::AutoAdjust(_) => (When::AfterAction, 12),
+            Ask::OpenRecent(_) => (When::AfterAction, 13),
+            Ask::Close => (When::AfterAction, 14),
+            Ask::ShowLog => (When::AfterAction, 15),
+            Ask::Help(_) => (When::AfterAction, 16),
+            Ask::GetSamples => (When::AfterAction, 17),
+            Ask::GridOff => (When::AfterAction, 18),
+            Ask::ViewOff => (When::AfterAction, 19),
+            Ask::Open => (When::FrameEnd, 20),
+            Ask::OpenFolder => (When::FrameEnd, 21),
+            Ask::ImportFolder(_) => (When::FrameEnd, 22),
+            Ask::Locate(_) => (When::FrameEnd, 23),
         }
     }
 }

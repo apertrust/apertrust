@@ -60,6 +60,10 @@ pub struct Head {
     /// them (decision 106): its presets button opens their pull-down, else it is drawn
     /// disabled.
     pub presets: Option<crate::presets::Menu>,
+    /// Why a processing tool's auto adjust cannot run, as [`crate::auto_adjust::unready`]
+    /// says, its wand then drawn disabled (decision 143); none where it can, or the tool has
+    /// none.
+    pub unready: Option<Option<&'static str>>,
 }
 
 impl Head {
@@ -93,6 +97,8 @@ pub enum Pressed {
     /// ↺ where it is the tool's own: a processing tool's `ResetTool`, a utility's
     /// `UtilityTool::reset`.
     Reset,
+    /// A processing tool's wand: its auto adjust (decision 143).
+    AutoAdjust,
     /// A registry action: ↺'s where it runs one, as History's Reset Edit, or an item of ⋯.
     Run(ActionId),
     /// An item of ⋯ the tool has not declared yet, by its id: Collections'.
@@ -191,6 +197,7 @@ pub fn pressed(
             SectionAction::Toggle => Some(Pressed::Toggle),
             SectionAction::Tab(tab) => Some(Pressed::Tab(*tab)),
             SectionAction::Reset => reset.clone(),
+            SectionAction::AutoAdjust => Some(Pressed::AutoAdjust),
             // A processing tool's rocker is its own ([`section`]); a utility has none.
             SectionAction::Rocker
             | SectionAction::Presets

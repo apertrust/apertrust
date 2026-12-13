@@ -48,6 +48,7 @@ impl Shell {
                 tool_panel::header::Pressed::Run(id) => run = Some(id),
                 tool_panel::header::Pressed::Tab(_)
                 | tool_panel::header::Pressed::Reset
+                | tool_panel::header::Pressed::AutoAdjust
                 | tool_panel::header::Pressed::Own(_)
                 | tool_panel::header::Pressed::Preset(_) => {}
             }
