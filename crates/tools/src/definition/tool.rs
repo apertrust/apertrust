@@ -221,6 +221,12 @@ pub struct ProcessingDefinition {
     /// calibration's. Rotate and perspective lists its margins and `cropmode`, Crop its
     /// margins.
     pub followed: &'static [Followed],
+    /// The controls kept with no row (decision 126): a darktable value the render reads
+    /// that a page of Apertrust's own leaves out, bound as before, its value from
+    /// darktable's edits, presets, copy and paste and scripts, never from the page.
+    /// [`Self::check`] takes each in place of a row and refuses one with a row, and
+    /// [`crate::check::sweep`] one that binds nothing. None for a built tool yet.
+    pub kept: &'static [&'static str],
     /// The other tools' actions it follows (decision 27; `docs/tools/README.md`, rule 13):
     /// after each, its [`crate::ProcessingTool::after_action`] writes its own controls in
     /// the same change, as darktable's crop moves its margins after orientation's buttons.

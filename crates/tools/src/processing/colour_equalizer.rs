@@ -425,6 +425,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    kept: &[],
     follows_actions: &[],
     // Each tab's eight nodes as sliders or as darktable's graph, which it opens in.
     show_as: &[

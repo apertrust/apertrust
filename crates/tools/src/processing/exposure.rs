@@ -338,6 +338,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[EFFECTIVE_EXPOSURE],
     adjust: &[],
     followed: &[],
+    kept: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

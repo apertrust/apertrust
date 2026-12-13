@@ -139,6 +139,13 @@ impl ProcessingDefinition {
                 return Err(DefinitionError::Followed(found.control));
             }
         }
+        // Each kept control is the tool's, once.
+        let mut kept = BTreeSet::new();
+        for &id in self.kept {
+            if self.control(id).is_none() || !kept.insert(id) {
+                return Err(DefinitionError::Kept(id));
+            }
+        }
         // An action it follows is another tool's: its own action writes what it writes.
         if let Some(own) = (self.follows_actions.iter()).find(|found| found.tool == self.tool.id) {
             return Err(DefinitionError::FollowsItself(own.action));
@@ -697,9 +704,14 @@ impl ProcessingDefinition {
                         })
                     })
             };
-            // Or in no row at all, where the tool's follow writes it (decision 126).
+            // Or in no row at all, where the tool's follow writes it, or where it keeps a
+            // value a page of its own leaves out, which then has no row (decision 126).
             let followed = || self.followed.iter().any(|f| f.control == control.id);
-            if (rows.is_empty() && !viewed() && !preset_shown() && !followed()) || !apart {
+            let kept = self.kept.contains(&control.id);
+            if kept && !rows.is_empty() {
+                return Err(DefinitionError::Kept(control.id));
+            }
+            if (rows.is_empty() && !viewed() && !preset_shown() && !followed() && !kept) || !apart {
                 return Err(DefinitionError::Rows {
                     control: control.id,
                     rows: rows.len(),

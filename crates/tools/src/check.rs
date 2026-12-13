@@ -535,8 +535,10 @@ fn sweep_values(control: &Control) -> Vec<ControlValue> {
 /// other controls of the tool, or the control itself at its declared fallback or, where it
 /// declares [`crate::Rewrite::Any`], at any value (decision 126), each within its range,
 /// and some value must make them write each followed control in no row
-/// ([`crate::ProcessingDefinition::followed`]). Over the same states each number's range
-/// must hold (decision 30's rules). Returns what fails, empty when the binding holds.
+/// ([`crate::ProcessingDefinition::followed`]); some value of each control kept with no
+/// row ([`crate::ProcessingDefinition::kept`]) must bind a parameter (decision 126). Over
+/// the same states each number's range must hold (decision 30's rules). Returns what
+/// fails, empty when the binding holds.
 pub fn sweep(
     tool: &dyn ProcessingTool,
     operations: &[&dyn Operation],
@@ -552,6 +554,7 @@ pub fn sweep(
     let mut tries: Vec<(String, ToolValues)> = Vec::new();
     let mut written = BTreeSet::new();
     for control in definition.controls {
+        let mut binds = false;
         for value in sweep_values(control) {
             let mut values = ToolValues::new();
             let what = format!("{} {}", control.id, control.text(&value));
@@ -561,7 +564,16 @@ pub fn sweep(
             problems.extend(follows.problems);
             written.extend(follows.written);
             values.set(control.id, value);
+            let off = values.off_defaults(&defaults);
+            binds |= !off.is_empty() && !tool.bind(&off, image, &base).is_empty();
             tries.push((what, values));
+        }
+        // A control kept with no row is there for what it binds (decision 126).
+        if definition.kept.contains(&control.id) && !binds {
+            problems.push(format!(
+                "{}: {} is kept with no row and binds nothing",
+                definition.tool.id, control.id
+            ));
         }
     }
     // A followed control in no row is shown by its follow writes alone, so some value

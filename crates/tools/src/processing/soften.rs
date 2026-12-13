@@ -98,6 +98,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    kept: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

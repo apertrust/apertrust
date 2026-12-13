@@ -425,6 +425,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         scroll: true,
     }],
     followed: &[],
+    kept: &[],
     follows_actions: &[],
     show_as: &[ShowAsTab {
         tab: "tones",

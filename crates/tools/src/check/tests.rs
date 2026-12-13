@@ -83,6 +83,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             publishes: &[],
             adjust: &[],
             followed: &[],
+            kept: &[],
             follows_actions: &[],
             show_as: &[],
             readouts: &[],
@@ -540,6 +541,32 @@ fn a_sweep_takes_a_followed_choice_s_fallback_and_finds_one_never_written() {
     assert_eq!(
         sweep(&tool, OPERATIONS, &image),
         ["rowless: level has no row and no follow write sets it"]
+    );
+}
+
+/// A control kept with no row is there for what it binds (decision 126): one that binds
+/// nothing at any value is found.
+#[test]
+fn a_sweep_finds_a_kept_control_that_binds_nothing() {
+    let image = testing::image();
+    let kept = |sets: Vec<Setting>| {
+        let mut tool = fake("kept", &[Owned::new("exposure", "exposure")], sets);
+        tool.definition = Box::leak(Box::new(ProcessingDefinition {
+            controls: Box::leak(Box::new([
+                Control::number("amount", (0.0, 1.0), 0.01, 0.0, None),
+                Control::number("level", (0.0, 1.0), 0.01, 0.0, None),
+            ])),
+            kept: &["level"],
+            ..*tool.definition
+        }));
+        tool.definition.check().unwrap();
+        sweep(&tool, OPERATIONS, &image)
+    };
+    let exposure = Setting::new("exposure", "exposure", Value::Float(0.5));
+    assert!(kept(vec![exposure]).is_empty());
+    assert_eq!(
+        kept(Vec::new()),
+        ["kept: level is kept with no row and binds nothing"]
     );
 }
 

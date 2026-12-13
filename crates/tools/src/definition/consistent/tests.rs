@@ -2342,6 +2342,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         publishes: &[],
         adjust: &[],
         followed: &[],
+        kept: &[],
         follows_actions: &[],
         show_as: &[],
         readouts: &[],
@@ -2430,6 +2431,7 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
             publishes: &[],
             adjust: &[],
             followed: &[],
+            kept: &[],
             follows_actions: &[],
             show_as,
             readouts: &[],
@@ -2806,6 +2808,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         publishes: &[],
         adjust: &[],
         followed: &[],
+        kept: &[],
         follows_actions: &[],
         show_as: &[],
         readouts: &[],
@@ -3169,6 +3172,34 @@ fn a_control_in_no_row_is_one_the_follow_writes_list() {
     };
     assert_eq!(with_mode.fallback("mode"), Some(ControlValue::Choice(1)));
     assert_eq!(DEFINITION.fallback("mode"), None);
+}
+
+/// A control kept with no row (decision 126) is the tool's, listed once, and has no row.
+#[test]
+fn a_control_kept_with_no_row_is_the_tool_s_once_and_rowless() {
+    let tabs: &'static [Tab] = Box::leak(Box::new([Tab {
+        id: None,
+        rows: Box::leak(Box::new([ROWS[1].clone()])),
+    }]));
+    let rowless = |kept: &'static [&'static str]| ProcessingDefinition {
+        tool: ToolDefinition {
+            tabs,
+            ..DEFINITION.tool
+        },
+        adjust: &[],
+        kept,
+        ..DEFINITION
+    };
+    rowless(&["exposure"]).check().unwrap();
+    for (kept, wrong) in [
+        (&["lens"][..], "lens"),
+        (&["exposure", "exposure"], "exposure"),
+        // `mode` has its row.
+        (&["exposure", "mode"], "mode"),
+    ] {
+        let kept: &'static [&'static str] = Box::leak(kept.to_vec().into_boxed_slice());
+        assert_eq!(rowless(kept).check(), Err(DefinitionError::Kept(wrong)));
+    }
 }
 
 /// An icon of each of two states is an action's face (`Face::Either`), each state worded

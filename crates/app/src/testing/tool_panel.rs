@@ -720,6 +720,7 @@ pub(crate) static LOCAL_CONTRAST: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    kept: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

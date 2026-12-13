@@ -869,6 +869,7 @@ static BRITTLE: ProcessingDefinition = ProcessingDefinition {
     publishes: &[],
     adjust: &[],
     followed: &[],
+    kept: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],
