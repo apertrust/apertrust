@@ -564,8 +564,8 @@ pub struct ActionEnd {
     pub id: &'static str,
     pub face: Face,
     /// Empty for a button that runs its action. Otherwise an icon button that opens a menu
-    /// of these actions in place of running one, as AgX's Reset primaries offers
-    /// Blender-like, Smooth and Unmodified (`agx.c:2100-2121`): 2 to [`MOST_IN_SUBMENU`],
+    /// of these actions in place of running one, as a line of related
+    /// actions offers them: 2 to [`MOST_IN_SUBMENU`],
     /// each one of the tool's own, snake_case and unique among its actions, with an
     /// action's words, its registry action `tool-<tool>-<id>` and its availability, and
     /// none with a menu of its own. The button's words name the menu and it runs nothing,

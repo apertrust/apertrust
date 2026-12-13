@@ -216,7 +216,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
 - [ ] AgX's page as redesigned, Tones and Colours, a darktable tool with a page of Apertrust's own (decision 131), its processing and stored values darktable's, the tool still named AgX (decision 141; [tools/agx.md](tools/agx.md#the-page)), one pull request each:
   - [x] 1. The decision and the docs.
   - [x] 2. The page: the two tabs, the rows moved, renamed, grouped and ordered, Colour adjustments drawn inverted, Match Exposure in ⋯, the ids renamed (decision 136), the words in the four languages.
-  - [ ] 3. Colour style: a preset row over darktable's primaries presets, with Custom, tested against darktable's preset values.
+  - [x] 3. Colour style: a preset row over darktable's primaries presets, with Custom, tested against darktable's preset values.
   - [ ] 4. The read-only strip: the photo's light against White point and Black point, the subject and the curve's shape.
   - [ ] 5. The per-colour tracks painted as darktable paints them.
 - [ ] White balance and Colour calibration made easy, over darktable 5.8 (decision 27; [tools/white-balance.md](tools/white-balance.md#the-page-over-darktable-58)): White balance is where you set the light, and Colour calibration follows it, unless you choose a light there yourself. One pull request each, the move in two, White balance's processing then Colour calibration's ([Build](tools/white-balance.md#build)); the move ported from darktable's master ahead of 5.8.0's tag, the rest of the project and the exit test staying on the reference release:
@@ -314,7 +314,7 @@ Every pointer asked for by its meaning, the system's shape first and Apertrust's
 darktable's packed lines as one line row, and the buttons at a row's end as a closed list of end items (decision 107; [gui.md](gui.md#line-rows-and-end-items)), one pull request each, each reviewed before the next:
 
 - [x] 107.1 `Row::Line` and `end` replace `Row::Pickers`, `Row::Buttons`, `Row::Action` and the slider's quad, with no change of behaviour: every page as it is.
-- [x] 107.2 AgX's buttons: a press runs the tool's action; end items with their availability; Reset primaries with its menu, Copy from before at Reverse all's end, unavailable while it is on; Match Exposure, in the tool's ⋯, through Exposure's published effective exposure; the roll-offs' warnings.
+- [x] 107.2 AgX's buttons: a press runs the tool's action; end items with their availability; Copy from before at Reverse all's end (Reset primaries' menu became Colour style, decision 141), unavailable while it is on; Match Exposure, in the tool's ⋯, through Exposure's published effective exposure; the roll-offs' warnings.
 - [x] 107.3 `Row::Fields`, two or three compact controls on one line, folding into labelled rows when narrow, with Export's pixels line moved to it; the centimetre and inch lines and the scale stay `Widget::ExportSize`.
 - [ ] 107.4 The rest with each tool's port: computes (the tone equalizer's wands, built as Fit zones; demosaic's capture sharpen radius, Rotate and perspective's Auto), Adjust photo modes (decision 124) and the Geometry group with Straighten and the structure cursors, views (the `View` end item built with the tone equalizer's Show zones), a tab strip's end items, and the colour kind of setting.
 

@@ -20,6 +20,7 @@
 //! the tool's ⋯ with no button on the page (`docs/tools/agx.md`).
 
 use super::*;
+use apertrust_tools::processing::agx::Agx;
 
 /// The Tools panel on the Adjust tab with AgX's section open.
 fn agx_panel(folder: &crate::testing::settings::Folder) -> Harness<'static, ToolsPanel> {
@@ -164,4 +165,78 @@ fn match_exposure_is_in_the_options_and_not_on_the_page() {
         h.get_by_role_and_label(Role::MenuItem, words).rect().top()
     };
     assert!(top(&harness, "Reset") < top(&harness, "Match Exposure"));
+}
+
+/// The bench with AgX's section open in the Adjust tab on its Colours tab, the photo open
+/// from its folder and live with AgX holding `set`, what the app sent so far looked at.
+fn colours_bench(set: &[(&str, ControlValue)]) -> Harness<'static, Bench> {
+    let mut harness = bench(OperatingSystem::Nix);
+    let bench = harness.state_mut();
+    bench.shell.choose_tab(ADJUST);
+    bench.shell.set_section_open("agx", true);
+    bench.open_folder_at("/photos", &["a.ARW"]);
+    harness.run();
+    harness.state().queue(Event::Opened(photo_at(OPEN_PHOTO)));
+    report_agx(&mut harness, set);
+    harness.get_by_role_and_label(Role::Tab, "Colours").click();
+    harness.run();
+    harness.state_mut().forget_sent();
+    harness
+}
+
+/// The session's values with AgX holding `set`, through the last command sent.
+fn report_agx(harness: &mut Harness<'static, Bench>, set: &[(&str, ControlValue)]) {
+    let mut values = photo_values(0.0, harness.state().record.count());
+    let at = values.tools.iter().position(|tool| tool.tool == "agx");
+    values.tools[at.expect("AgX among the tools")] = crate::testing::tool_panel::agx_holding(set);
+    harness.state().queue(Event::Values(values));
+    harness.run();
+}
+
+/// What Colour style shows, as screen readers read it.
+fn colour_style(harness: &Harness<'static, Bench>) -> Option<String> {
+    let row = harness.get_by_role_and_label(Role::ComboBox, "Colour style");
+    row.accesskit_node().value().as_deref().map(str::to_owned)
+}
+
+/// Colour style, through the frame (decision 120): at the defaults it shows Default;
+/// choosing Blender-like sends one `ApplyPreset` and nothing else; once the session
+/// reports the controls that option wrote the row shows Blender-like, and once one of
+/// them moves, Contrast alike with a Per colour slider, it shows Custom.
+#[test]
+fn colour_style_sends_one_change_and_shows_the_option_the_values_hold() {
+    let mut harness = colours_bench(&[]);
+    assert_eq!(colour_style(&harness).as_deref(), Some("Default"));
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Colour style")
+        .click();
+    harness.run();
+    harness.get_by_label("Blender-like").click();
+    harness.run();
+    let applied = Command::ApplyPreset {
+        tool: "agx".to_owned(),
+        preset: "colour_style".to_owned(),
+        option: "blender_like".to_owned(),
+    };
+    assert_eq!(harness.state().commands(), [applied]);
+
+    // The session writes the option's values and reports them.
+    let image = apertrust_tools::testing::image();
+    let writes = Agx.preset("colour_style", "blender_like", &image).unwrap();
+    let held: Vec<(&str, ControlValue)> = writes.iter().map(|(c, v)| (c, v.clone())).collect();
+    report_agx(&mut harness, &held);
+    assert_eq!(colour_style(&harness).as_deref(), Some("Blender-like"));
+    for (control, moved) in [
+        ("contrast", ControlValue::Number(2.0)),
+        ("red_hue_shift", ControlValue::Number(10.0)),
+    ] {
+        let mut moved_held = held.clone();
+        moved_held.push((control, moved));
+        report_agx(&mut harness, &moved_held);
+        assert_eq!(
+            colour_style(&harness).as_deref(),
+            Some("Custom"),
+            "{control}"
+        );
+    }
 }

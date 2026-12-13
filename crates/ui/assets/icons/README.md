@@ -55,7 +55,7 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `rotate-left`, `rotate-right` | Lucide's `rotate-ccw-square` and `rotate-cw-square` |
 | `landscape`, `portrait` | Lucide's `rectangle-horizontal` and `rectangle-vertical`: Crop's frame's way up |
 | `flip-horizontal`, `flip-vertical` | Lucide's `triangles-centerline-dashed-vertical` and `triangles-centerline-dashed-horizontal` |
-| `primaries-menu` | Lucide's `list-restart`: AgX's Reset primaries menu (decision 107) |
+| `primaries-menu` | Lucide's `list-restart`: the menu button of a line's action (decision 107) |
 | `camera` | Lucide's `camera`: AgX's Read exposure (decision 107) |
 | `crop` | Lucide's `crop`: Crop's cursor and its photo mode's button (decision 124) |
 | `straighten`, `structure-vertical`, `structure-horizontal`, `structure-rectangle` | Drawn for Apertrust: Rotate and perspective's cursors (decision 107), a tilted line over a dotted level one with the angle between them, two converging uprights, two converging levels and a grid's four lines |

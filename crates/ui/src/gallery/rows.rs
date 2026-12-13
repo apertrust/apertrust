@@ -445,8 +445,8 @@ pub(super) fn field_wells(ui: &mut Ui, width: f32) {
 /// items: a label with a picker and an icon button, as AgX's Auto tune levels and Read
 /// exposure; a control's reset label with icon buttons, as Orientation's; a readout with
 /// its swatch and a picker, as Colour calibration's CCT; a label with a text button; a
-/// label with a menu button, as AgX's Reset primaries; and a toggle with a text button
-/// after its switch, as AgX's Reverse all and Set from above.
+/// label with a menu button; and a toggle with a text button after its switch, as AgX's
+/// Reverse all and Copy from before.
 pub(super) fn line_rows(ui: &mut Ui, t: &Theme, reverse_all: &mut bool) {
     ui.push_id("line rows", |ui| {
         ui.set_width(296.0);

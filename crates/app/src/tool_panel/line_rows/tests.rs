@@ -259,55 +259,47 @@ fn primaried(which: Builtin) -> Harness<'static, Toned> {
     harness
 }
 
-/// Reset primaries is a line: its label, then a menu button that opens a menu of
-/// Blender-like, Smooth and Unmodified, reported expanded while open; choosing Smooth
-/// runs its action on the values shown, sent as one change, one history step.
+/// Colour style is a list on Colours, Default to Unmodified in darktable's order, its
+/// row naming the option the values hold; choosing Smooth sends it as one change, one
+/// history step, for the session to write.
 #[test]
-fn reset_primaries_opens_its_menu_and_smooth_sends_its_writes() {
+fn colour_style_lists_the_seven_options_and_choosing_one_sends_it() {
     let mut harness = primaried(Builtin::Dark);
-    // Its label, then its button, named by the same words.
-    assert_eq!(harness.query_all_by_label("Reset primaries").count(), 2);
-    let button = harness.get_by_role_and_label(Role::Button, "Reset primaries");
-    assert_eq!(button.accesskit_node().data().is_expanded(), Some(false));
-    button.click();
+    // At the defaults it shows Default.
+    let row = harness.get_by_role_and_label(Role::ComboBox, "Colour style");
+    assert_eq!(row.accesskit_node().value().as_deref(), Some("Default"));
+    row.click();
     harness.run();
-    let menu = harness.get_by_role_and_label(Role::Menu, "Reset primaries");
-    let items: Vec<String> = menu
-        .query_all_by_role(Role::MenuItem)
+    let items: Vec<String> = harness
+        .get_all_by_role(Role::MenuItemCheckBox)
         .filter_map(|node| node.accesskit_node().label())
         .collect();
-    assert_eq!(items, ["Blender-like", "Smooth", "Unmodified"]);
-    harness
-        .get_by_role_and_label(Role::MenuItem, "Smooth")
-        .click();
-    harness.run();
-    let Some(Change::Action {
-        tool: "agx",
-        action: "primaries_smooth",
-        values,
-    }) = harness.state().changes.last().cloned()
-    else {
-        panic!("{:?}", harness.state().changes);
-    };
-    let image = testing::image();
-    let writes = action_writes(
-        &[&Agx],
-        &[],
-        "agx",
-        "primaries_smooth",
-        &values,
-        &image,
-        false,
+    assert_eq!(
+        items,
+        [
+            "Default",
+            "Blender-like",
+            "Blender-like punchy",
+            "Sigmoid-like",
+            "Sigmoid-like smooth",
+            "Smooth",
+            "Unmodified"
+        ]
     );
-    let read = PublishedValues::new();
-    let smooth = Agx
-        .action("primaries_smooth", &values, &read, &image)
-        .unwrap();
-    assert_eq!(writes, [("agx", smooth)]);
+    harness.get_by_label("Smooth").click();
+    harness.run();
+    assert_eq!(
+        harness.state().changes,
+        [Change::ApplyPreset {
+            tool: "agx",
+            preset: "colour_style",
+            option: "smooth".to_owned()
+        }]
+    );
 }
 
-/// AgX's Colours tab, Reset primaries' menu button and Copy from before at Reverse
-/// all's end, in each theme, and the menu open in the dark one.
+/// AgX's Colours tab, Colour style and Copy from before at Reverse all's end, in each
+/// theme, and Colour style's list open in the dark one.
 #[test]
 fn agx_s_colours() {
     let mut results = egui_kittest::SnapshotResults::new();
@@ -318,10 +310,10 @@ fn agx_s_colours() {
     }
     let mut harness = primaried(Builtin::Dark);
     harness
-        .get_by_role_and_label(Role::Button, "Reset primaries")
+        .get_by_role_and_label(Role::ComboBox, "Colour style")
         .click();
     harness.run();
-    harness.snapshot("agx-colours-menu-dark");
+    harness.snapshot("agx-colours-style-dark");
     results.extend_harness(&mut harness);
 }
 

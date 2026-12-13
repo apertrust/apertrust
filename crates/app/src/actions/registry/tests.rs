@@ -642,9 +642,6 @@ fn every_tool_s_own_actions_are_registry_actions_found_by_id() {
         ids,
         [
             "tool-agx-match_exposure",
-            "tool-agx-primaries_blender_like",
-            "tool-agx-primaries_smooth",
-            "tool-agx-primaries_unmodified",
             "tool-agx-copy_from_before",
             "tool-white_balance-fix",
             "tool-ashift-auto",
