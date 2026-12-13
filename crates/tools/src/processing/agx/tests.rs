@@ -176,15 +176,6 @@ fn strip_matches(values: &Controls, settings: &CurveSettings, tolerance: f32, wh
         );
     }
     let near = |a: f32, b: f32| (a - b).abs() <= tolerance;
-    assert!(
-        near(strip.range[0], settings.range_black_relative_ev),
-        "{what}"
-    );
-    assert!(
-        near(strip.range[1], settings.range_white_relative_ev),
-        "{what}"
-    );
-    assert!(near(strip.gamma, curve.gamma), "{what}");
     for (drawn, rendered) in [
         (strip.subject, [curve.pivot_x, curve.pivot_y]),
         (

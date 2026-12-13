@@ -139,11 +139,6 @@ pub struct CurvePaint {
 /// (`_agx_draw_curve`, `agx.c`). Plain data: the curve's inputs run from 0 at the black
 /// point to 1 at the white point, its outputs display-encoded, from 0 to 1.
 pub struct CurveStrip {
-    /// The black point and the white point, in EV from mid-grey.
-    pub range: [f32; 2],
-    /// The power that takes the curve's output to linear output, where darktable puts its
-    /// guide lines.
-    pub gamma: f32,
     /// The curve the operation renders.
     pub curve: Box<dyn Fn(f32) -> f32>,
     /// The subject, darktable's pivot, as an input and an output.

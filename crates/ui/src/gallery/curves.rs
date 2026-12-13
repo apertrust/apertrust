@@ -454,7 +454,7 @@ pub(super) fn agx_curve(ui: &mut Ui, t: &Theme) {
         ] {
             ui.allocate_ui(vec2(width, 0.0), |ui| {
                 let ends = (end(0.45, fallback), end(0.75, false));
-                AgxCurve::new(name, &samples, [-10.0, 6.5], 2.2, [0.6, at(0.6)], ends).show(ui);
+                AgxCurve::new(name, &samples, [0.6, at(0.6)], ends).show(ui);
             });
         }
     });

@@ -38,12 +38,11 @@ fn s_curve() -> Vec<f32> {
     (0..=200).map(|k| s_at(k as f32 / 200.0)).collect()
 }
 
-/// The strip over the range −10 to 6.5 EV, the subject and the ends of the straight part
-/// on the curve, `fallback` on the shadows' side where it has lost its S shape there.
+/// The strip with the subject and the ends of the straight part on the curve, `fallback` on the shadows' side where it has lost its S shape there.
 fn strip(theme: Builtin, fallback: bool) -> Harness<'static> {
     let samples = s_curve();
     let mut harness = harness()
-        .with_size(vec2(320.0, 90.0))
+        .with_size(vec2(320.0, 150.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(theme)))
         .build_ui(move |ui| {
             ui.set_width(296.0);
@@ -53,7 +52,7 @@ fn strip(theme: Builtin, fallback: bool) -> Harness<'static> {
             };
             let ends = (end(0.45, fallback), end(0.75, false));
             let subject = [0.6, s_at(0.6)];
-            AgxCurve::new(NAME, &samples, [-10.0, 6.5], 2.2, subject, ends).show(ui);
+            AgxCurve::new(NAME, &samples, subject, ends).show(ui);
         });
     harness.run();
     harness
@@ -73,25 +72,19 @@ fn the_strip_is_a_label_of_its_name() {
     );
 }
 
-/// With little to draw, one sample, none, or a range of no width or under a whole EV, it
-/// still shows and does not fail.
+/// With little to draw, one sample or none, it still shows and does not fail.
 #[test]
 fn a_strip_with_little_to_draw_still_shows() {
-    for (samples, range) in [
-        (vec![0.5], [-10.0, 6.5]),
-        (vec![], [-10.0, 6.5]),
-        (s_curve(), [3.0, 3.0]),
-        (s_curve(), [-0.4, 0.4]),
-    ] {
+    for samples in [vec![0.5], vec![]] {
         let mut harness = harness()
-            .with_size(vec2(320.0, 90.0))
+            .with_size(vec2(320.0, 150.0))
             .with_context_setup(|ctx| apertrust_ui::install(ctx, Theme::builtin(Builtin::Dark)))
             .build_ui(move |ui| {
                 let end = CurveEnd {
                     at: [0.5, 0.5],
                     fallback: true,
                 };
-                AgxCurve::new(NAME, &samples, range, 2.2, [0.5, 0.5], (end, end)).show(ui);
+                AgxCurve::new(NAME, &samples, [0.5, 0.5], (end, end)).show(ui);
             });
         harness.run();
         assert!(harness.query_by_label(NAME).is_some());

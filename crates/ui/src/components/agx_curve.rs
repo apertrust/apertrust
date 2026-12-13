@@ -15,36 +15,21 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! AgX's strip: the tone curve over the input range, read-only, as darktable's show curve
-//! draws it (`_agx_draw_curve`, `src/iop/agx.c`) in Apertrust's theme and the Zones
-//! strip's size. The curve runs from the black point at the left to the white point at the
-//! right, its output from the foot to the top; behind it the diagonal, a dashed line at
-//! each whole EV and one at each of darktable's linear outputs (mid-grey and the stops
-//! about it), and under it the EVs, every fifth and the first and the last. On it, the
-//! subject and where the straight part ends at each side are dots, in the text's colour
-//! so that none reads as the warning's, and a side that has lost its S shape is drawn in
-//! the warning colour.
+//! draws it (`_agx_draw_curve`, `src/iop/agx.c`) in Apertrust's theme. The curve runs from
+//! the black point at the left to the white point at the right, its output from the foot to
+//! the top, in a box 130 high for every 296 wide, as the design draws it, with a centre
+//! cross behind it, the Curves graph's grid lines. On it, the subject and where the
+//! straight part ends at each side are dots, in the text's colour so that none reads as the
+//! warning's, and a side that has lost its S shape is drawn in the warning colour.
 //!
 //! It knows no tool: the caller gives the curve sampled and the marks as places.
 
-use egui::{Align2, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, pos2, vec2};
+use egui::{Painter, Pos2, Response, Sense, Shape, Stroke, Ui, pos2, vec2};
 
-use super::equalizer::STRIP;
-use crate::{Theme, theme, translator};
+use crate::{Theme, theme};
 
-/// darktable's linear outputs the horizontal guides stand for, mid-grey and the stops about
-/// it, and white.
-const GUIDES: [f32; 8] = [
-    0.18 / 16.0,
-    0.18 / 8.0,
-    0.18 / 4.0,
-    0.18 / 2.0,
-    0.18,
-    0.18 * 2.0,
-    0.18 * 4.0,
-    1.0,
-];
-/// How much of its colour darktable's guide lines keep.
-const GUIDE_ALPHA: f32 = 0.4;
+/// The box's height for each point of its width, the design's 130 for 296.
+const ASPECT: f32 = 130.0 / 296.0;
 
 /// Where the curve's straight part ends at one side.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,8 +43,6 @@ pub struct CurveEnd {
 pub struct AgxCurve<'a> {
     name: &'a str,
     samples: &'a [f32],
-    range: [f32; 2],
-    gamma: f32,
     subject: [f32; 2],
     shadows: CurveEnd,
     highlights: CurveEnd,
@@ -68,43 +51,37 @@ pub struct AgxCurve<'a> {
 impl<'a> AgxCurve<'a> {
     /// `name` is its full, translated name, what screen readers say. `samples` are the
     /// curve's outputs, from 0 to 1, display-encoded, sampled evenly over its inputs from
-    /// 0 at the black point to 1 at the white point, at least two (darktable draws 201);
-    /// `range` is the black point and the white point, in EV from
-    /// mid-grey, and `gamma` the power that takes an output to linear light, where the
-    /// horizontal guides lie. `subject` is the place of the subject, an input and an
-    /// output, and `shadows` and `highlights` where the straight part ends at each side.
+    /// 0 at the black point to 1 at the white point, at least two (darktable draws 201).
+    /// `subject` is the place of the subject, an input and an output, and `shadows` and
+    /// `highlights` where the straight part ends at each side.
     pub fn new(
         name: &'a str,
         samples: &'a [f32],
-        range: [f32; 2],
-        gamma: f32,
         subject: [f32; 2],
         (shadows, highlights): (CurveEnd, CurveEnd),
     ) -> Self {
         AgxCurve {
             name,
             samples,
-            range,
-            gamma,
             subject,
             shadows,
             highlights,
         }
     }
 
-    /// Draws it, the strip with the EVs under it. It takes no input: the response is for a
-    /// tooltip.
+    /// Draws it. It takes no input: the response is for a tooltip.
     pub fn show(self, ui: &mut Ui) -> Response {
         let t = theme(ui.ctx());
-        let (outer, response) = ui.allocate_exact_size(
-            vec2(ui.available_width(), STRIP + t.spacing.xs + t.text.caption),
-            Sense::hover(),
-        );
+        let width = ui.available_width();
+        let (area, response) =
+            ui.allocate_exact_size(vec2(width, (width * ASPECT).round()), Sense::hover());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, self.name));
-        let area = Rect::from_min_size(outer.min, vec2(outer.width(), STRIP));
-        let painter = ui.painter_at(outer);
+        let painter = ui.painter_at(area);
         painter.rect_filled(area, t.shape.radius_small, t.colors.sunken);
-        // The curve and its dots drawn whole inside the strip.
+        let grid = Stroke::new(t.shape.hairline, t.colors.divider);
+        painter.vline(area.center().x, area.y_range(), grid);
+        painter.hline(area.x_range(), area.center().y, grid);
+        // The curve and its dots drawn whole inside the box.
         let plot = area.shrink(t.sizes.curve_point / 2.0 + t.shape.hairline);
         let place = |x: f32, y: f32| {
             pos2(
@@ -112,46 +89,9 @@ impl<'a> AgxCurve<'a> {
                 plot.bottom() - y * plot.height(),
             )
         };
-        self.paint_guides(&painter, &t, plot, &place);
         self.paint_curve(&painter, &t, &place);
         self.paint_marks(&painter, &t, &place);
-        self.paint_exposures(ui, &painter, &t, plot, outer);
         response
-    }
-
-    /// The diagonal, and the dashed lines: one at each whole EV, one at each linear output.
-    fn paint_guides(
-        &self,
-        painter: &Painter,
-        t: &Theme,
-        plot: Rect,
-        place: &dyn Fn(f32, f32) -> Pos2,
-    ) {
-        painter.line_segment(
-            [place(0.0, 0.0), place(1.0, 1.0)],
-            Stroke::new(t.shape.hairline, t.colors.border.gamma_multiply(0.5)),
-        );
-        let stroke = Stroke::new(
-            t.shape.hairline,
-            t.colors.text_secondary.gamma_multiply(GUIDE_ALPHA),
-        );
-        let dash = t.spacing.xxs;
-        let [black, white] = self.range;
-        if white - black > f32::EPSILON {
-            for ev in whole(black, white) {
-                let x = (ev as f32 - black) / (white - black);
-                let line = [place(x, 0.0), place(x, 1.0)];
-                painter.extend(Shape::dashed_line(&line, stroke, dash, dash));
-            }
-        }
-        for linear in GUIDES {
-            let y = linear.powf(1.0 / self.gamma).clamp(0.0, 1.0);
-            let line = [
-                pos2(plot.left(), place(0.0, y).y),
-                pos2(plot.right(), place(0.0, y).y),
-            ];
-            painter.extend(Shape::dashed_line(&line, stroke, dash, dash));
-        }
     }
 
     /// The curve, and over it in the warning colour the side that has lost its S shape,
@@ -184,37 +124,4 @@ impl<'a> AgxCurve<'a> {
             painter.circle_filled(place(x, y), t.sizes.curve_point / 2.0, t.colors.text);
         }
     }
-
-    /// The whole EVs, every fifth and the first and the last, under their lines.
-    fn paint_exposures(&self, ui: &Ui, painter: &Painter, t: &Theme, plot: Rect, outer: Rect) {
-        let tr = translator(ui.ctx());
-        let font = FontId::proportional(t.text.caption);
-        let [black, white] = self.range;
-        if white - black <= f32::EPSILON {
-            return;
-        }
-        let evs: Vec<i32> = whole(black, white).collect();
-        let (Some(&first), Some(&last)) = (evs.first(), evs.last()) else {
-            return;
-        };
-        let y = outer.bottom() - t.text.caption / 2.0;
-        for ev in evs {
-            if ev % 5 != 0 && ev != first && ev != last {
-                continue;
-            }
-            let x = plot.left() + (ev as f32 - black) / (white - black) * plot.width();
-            let text = tr.format_number(f64::from(ev), 0, false);
-            let galley = painter.layout_no_wrap(text, font.clone(), t.colors.text_secondary);
-            // Kept inside the strip's width, as darktable keeps its labels.
-            let left =
-                (x - galley.size().x / 2.0).clamp(outer.left(), outer.right() - galley.size().x);
-            let at = Align2::LEFT_CENTER.anchor_size(pos2(left, y), galley.size());
-            painter.galley(at.min, galley, t.colors.text_secondary);
-        }
-    }
-}
-
-/// The whole EVs from `black` to `white`, darktable's `ceilf(black)` to `floorf(white)`.
-fn whole(black: f32, white: f32) -> impl Iterator<Item = i32> {
-    (black.ceil() as i32)..=(white.floor() as i32)
 }
