@@ -959,12 +959,12 @@ impl App {
         viewport::install(state);
         dialogs.attach(state.clone(), cc.winit_window().cloned());
         let dialogs = dialog_host::AppDialogs::of(dialogs);
-        let gpu = GpuContext {
-            adapter: state.adapter.clone(),
-            device: state.device.clone(),
-            queue: state.queue.clone(),
+        let gpu = GpuContext::shared(
+            state.adapter.clone(),
+            state.device.clone(),
+            state.queue.clone(),
             gate,
-        };
+        );
         // What Settings' In use line says: the adapter the window opened, the engine's
         // (decision 82), whether the setting chose it, the graphics APIs this build has,
         // and how its list of graphics cards is made; and the values this run started

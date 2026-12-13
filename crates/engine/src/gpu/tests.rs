@@ -515,3 +515,31 @@ fn direct3d_12_compiles_with_fxc_unless_the_environment_says_otherwise() {
         assert!(matches!(compiler, wgpu::Dx12Compiler::Fxc), "{compiler:?}");
     }
 }
+
+/// What polls a lost device ends in an error, where wgpu's own `Device::poll` panics.
+#[test]
+fn polling_a_lost_device_is_an_error_and_never_a_panic() {
+    let gpu = pollster::block_on(GpuContext::new(&GpuOptions::default()))
+        .expect("a GPU adapter, hardware or software");
+    gpu.poll(wgpu::PollType::Poll).expect("a live device polls");
+    assert!(gpu.lost().is_none());
+    // wgpu reports a destroyed device lost, as it does the driver's loss, at the first
+    // poll after, with the reason Destroyed: that poll, ours, is the error already, though
+    // wgpu's returns Ok for a device idle then.
+    gpu.device.destroy();
+    assert!(matches!(
+        gpu.poll(wgpu::PollType::Poll),
+        Err(ComputeError::DeviceLost(_))
+    ));
+    assert!(gpu.lost().is_some());
+    // And every poll after.
+    assert!(matches!(
+        gpu.poll(wgpu::PollType::Poll),
+        Err(ComputeError::DeviceLost(_))
+    ));
+    // Waiting for work that will never finish returns, too.
+    assert!(matches!(
+        gpu.wait_for(&gpu.done()),
+        Err(ComputeError::DeviceLost(_))
+    ));
+}

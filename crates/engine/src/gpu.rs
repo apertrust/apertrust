@@ -17,10 +17,14 @@
 //! GPU adapter and device setup.
 
 use std::cell::Cell;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use apertrust_base::settings::Choice;
 use thiserror::Error;
+
+use crate::compute::ComputeError;
 
 /// How the engine chooses its GPU adapter, and the device it opens on it.
 #[derive(Debug, Clone, Default)]
@@ -166,9 +170,71 @@ pub struct GpuContext {
     /// Held round each of the engine's submissions ([`GpuContext::submit`]); a client
     /// that shares the device holds it while it may reconfigure a window's surface.
     pub gate: SubmitGate,
+    /// Why the device is lost, once it is (decision 145).
+    lost: Lost,
 }
 
+/// Why a device was lost, set once by the driver's report and shared by every clone of
+/// its [`GpuContext`].
+#[derive(Debug, Clone, Default)]
+struct Lost(Arc<OnceLock<String>>);
+
 impl GpuContext {
+    /// A context over a device a client opened, the window's, which the engine shares
+    /// (decision 17): it takes the device's report of its loss, so a lost device ends
+    /// the engine's work in an error ([`Self::lost`]), never in wgpu's panic.
+    pub fn shared(
+        adapter: wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        gate: SubmitGate,
+    ) -> Self {
+        let lost = Lost::default();
+        let told = lost.clone();
+        device.set_device_lost_callback(move |reason, message| {
+            // On one line: the driver's message runs over several.
+            let message = message.split_whitespace().collect::<Vec<_>>().join(" ");
+            let why = format!("{reason:?}: {message}");
+            tracing::error!(target: "gpu", "the GPU device is lost, {why}");
+            let _ = told.0.set(why);
+        });
+        Self {
+            adapter,
+            device,
+            queue,
+            gate,
+            lost,
+        }
+    }
+
+    /// Why the device was lost, once the driver has said so: a reset of the GPU, the
+    /// card gone, the driver ended or the device destroyed. Nothing more can be drawn
+    /// or computed on it; the edit, which no GPU holds, is saved as ever.
+    pub fn lost(&self) -> Option<&str> {
+        self.lost.0.get().map(String::as_str)
+    }
+
+    /// Polls the device, as `Device::poll` does, but a lost device is an error, where
+    /// wgpu panics.
+    pub fn poll(&self, poll: wgpu::PollType) -> Result<wgpu::PollStatus, ComputeError> {
+        if let Some(reason) = self.lost() {
+            return Err(ComputeError::DeviceLost(reason.to_owned()));
+        }
+        // The poll that finds the device lost panics after the driver's report has set the
+        // loss, or, for a device idle when it was destroyed, returns once the report is
+        // in: either is the loss, any other panic goes on.
+        match catch_unwind(AssertUnwindSafe(|| self.device.poll(poll))) {
+            Ok(polled) => match self.lost() {
+                Some(reason) => Err(ComputeError::DeviceLost(reason.to_owned())),
+                None => Ok(polled?),
+            },
+            Err(panic) => match self.lost() {
+                Some(reason) => Err(ComputeError::DeviceLost(reason.to_owned())),
+                None => resume_unwind(panic),
+            },
+        }
+    }
+
     /// Submits `buffers` to the queue, holding the [`SubmitGate`]. Every submission of
     /// the engine's goes through here.
     ///
@@ -777,12 +843,7 @@ impl GpuContext {
             );
         }
 
-        Ok(Self {
-            adapter,
-            device,
-            queue,
-            gate: SubmitGate::default(),
-        })
+        Ok(Self::shared(adapter, device, queue, SubmitGate::default()))
     }
 }
 

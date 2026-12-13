@@ -38,6 +38,7 @@ pub use apertrust_base::jobs::{
 };
 use thiserror::Error;
 
+use crate::compute::ComputeError;
 use crate::edit::panic_message;
 use crate::gpu::GpuContext;
 use crate::session::Inbox;
@@ -414,7 +415,13 @@ impl Background {
             return true;
         };
         let start = Instant::now();
-        if let Err(error) = gpu.device.poll(wgpu::PollType::Poll) {
+        if let Err(error) = gpu.poll(wgpu::PollType::Poll) {
+            // A lost device never finishes what it was given: the next step meets the
+            // loss and fails its job.
+            if gpu.lost().is_some() {
+                self.in_flight = None;
+                return true;
+            }
             tracing::error!(target: "gpu", "polling the GPU: {error}");
         }
         let heard = in_flight.heard.try_recv();
@@ -467,6 +474,10 @@ impl Background {
 /// Runs one step inside error scopes of its own, a panic caught: whether the task is
 /// over, or why it failed, the GPU's first error for the step included.
 fn stepped(gpu: &GpuContext, task: &mut dyn Stepping) -> Result<Stepped, String> {
+    // A lost device finishes nothing: a task waiting on its readback would wait for ever.
+    if let Some(reason) = gpu.lost() {
+        return Err(ComputeError::DeviceLost(reason.to_owned()).to_string());
+    }
     let memory = gpu.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
     let validation = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
     let outcome = panic::catch_unwind(AssertUnwindSafe(|| task.step(gpu)));
@@ -478,6 +489,35 @@ fn stepped(gpu: &GpuContext, task: &mut dyn Stepping) -> Result<Stepped, String>
     match errors.into_iter().flatten().next() {
         Some(error) => Err(format!("the GPU: {error}")),
         None => outcome,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::gpu;
+
+    /// A task that always has another step, as one waiting on a readback does.
+    struct Waiting;
+
+    impl Stepping for Waiting {
+        fn step(&mut self, _: &GpuContext) -> Result<Stepped, String> {
+            Ok(Stepped::Again)
+        }
+        fn answer(&mut self) {}
+        fn fail(&mut self, _: String) {}
+    }
+
+    /// A step on a lost device fails its task, which would else wait for ever on a
+    /// readback the device never completes.
+    #[test]
+    fn a_step_on_a_lost_device_fails() {
+        let gpu = gpu();
+        assert!(matches!(stepped(&gpu, &mut Waiting), Ok(Stepped::Again)));
+        gpu.device.destroy();
+        let _ = gpu.device.poll(wgpu::PollType::Poll);
+        let failure = stepped(&gpu, &mut Waiting).err().expect("the step fails");
+        assert!(failure.contains("stopped answering"), "{failure}");
     }
 }
 

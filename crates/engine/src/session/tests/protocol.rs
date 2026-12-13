@@ -1716,6 +1716,7 @@ fn every_event() -> Vec<Event> {
             ))),
             SessionError::Compute(ComputeError::Poll(wgpu::PollError::Timeout)),
             SessionError::Compute(ComputeError::Map(wgpu::BufferAsyncError)),
+            SessionError::Compute(ComputeError::DeviceLost("Destroyed".to_owned())),
             SessionError::Gpu("out of memory".to_owned()),
             SessionError::Scopes("mapping failed".to_owned()),
             SessionError::Readouts("mapping failed".to_owned()),

@@ -219,7 +219,7 @@ impl<T> Readback<T> {
         if !self.pending() {
             return Ok(());
         }
-        gpu.device.poll(wgpu::PollType::Poll)?;
+        gpu.poll(wgpu::PollType::Poll)?;
         let mut arrived: Vec<usize> = (0..self.staging.len())
             .filter(|&slot| self.staging[slot].1.arrived())
             .collect();
