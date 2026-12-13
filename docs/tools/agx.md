@@ -222,7 +222,7 @@ The row shows the option whose every written value the tool holds, as the provid
 
 ### The strip
 
-The read-only strip at the top of Tones (`Widget::AgxCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is darktable's show curve (`_agx_draw_curve`, `agx.c`) at the Zones strip's height, drawn from the tool's values alone, with no histogram of the photo ([Design choices](#design-choices)). The app asks the tool for what it draws, `ProcessingTool::curve_strip`, from the values shown, a change pending included, so it redraws as any control it depends on moves, and samples the curve at darktable's 201 points; the design system's `AgxCurve` (`components/agx_curve.rs`) draws it.
+The read-only strip at the top of Tones (`Widget::AgxCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is darktable's show curve (`_agx_draw_curve`, `agx.c`) in a box 130 high for every 296 wide, as the design draws it, drawn from the tool's values alone, with no histogram of the photo ([Design choices](#design-choices)). The app asks the tool for what it draws, `ProcessingTool::curve_strip`, from the values shown, a change pending included, so it redraws as any control it depends on moves, and samples the curve at darktable's 201 points; the design system's `AgxCurve` (`components/agx_curve.rs`) draws it.
 
 | What | As darktable draws it |
 | --- | --- |
@@ -230,10 +230,9 @@ The read-only strip at the top of Tones (`Widget::AgxCurve`, a `Row::Custom` nam
 | The subject | A dot at the pivot, the curve's `pivot_x` and `pivot_y` |
 | Where the straight part ends | A dot at each of the toe's and the shoulder's transitions, Shadows start and Highlights start; they lie on the subject while both are at 0 % |
 | A side that has lost its S shape | Drawn over in the warning colour, from the foot to the toe's end or from the shoulder's start to the top, as darktable overdraws it, the warning sign's own condition ([The curve's warnings](#the-curves-warnings)) |
-| The diagonal and the guides | The diagonal; a dashed line at each whole EV; a dashed line at each of darktable's linear outputs, 0.18 and its stops from 1/16 to 4 and white, at their gamma-encoded heights |
-| The EVs | Under the strip, every fifth whole EV and the first and the last, as darktable labels them: Black point's and White point's ends read as the nearest whole EVs inside the range |
+| The grid | A centre cross, the Curves graph's grid lines |
 
-darktable's linear-output labels, in per cent at the left, are left out: at the strip's height they would crowd the lines. Its dots are in the text's colour, not the accent's, so that none reads as the warning's. It takes no click, drag or focus; its row has a tooltip naming what it shows, and to screen readers its name (`agx-curve-tip` and `agx-curve-name` in the four `ui.ftl`).
+darktable's guides are left out: its diagonal, its dashed line at each whole EV and at each of its linear outputs, and their labels, the EVs under the graph and the outputs in per cent at its left. The range's ends read on White point's and Black point's rows. Its dots are in the text's colour, not the accent's, so that none reads as the warning's. It takes no click, drag or focus; its row has a tooltip naming what it shows, and to screen readers its name (`agx-curve-tip` and `agx-curve-name` in the four `ui.ftl`).
 
 ### The curve's warnings
 
