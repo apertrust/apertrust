@@ -164,6 +164,7 @@ Where a row fails, its proposed bound stays in an ignored test while it is open,
 | T16 | Holds: curves to 0 and to 1 between their ends, a falling curve, points the gap apart, a step from 0 to 1 and the ends at the opposite corners, with every preserve colours option, render finite at the tool's output and in the frame, on the sweep and the extended ramp |
 | T17 | Holds with every option: each option's measure of the output is the curve of its measure of the input within 5.0e-7 on the ramp and 5.7e-7 on the sweep, but luminance, 3.5e-6 on the sweep's out-of-gamut blues (hue 250°, saturation 1.1), where luminance's terms nearly cancel in the kernel's f32. It is T4 that sum and norm fail |
 | T21 | Holds: on RGB, Red, Green and Blue black renders at the black end's y and white at the white end's, within 1e-5, the other channels unchanged; on Luma black stays black and the darkest grey of the ramp rises; past the white end the curve renders finite |
+| T22 | Holds against darktable's three rgb curve instances set up the same way (`curves-tabs`, below), within `Tolerance::DARKTABLE`: a mean ΔE2000 of 0.0039 and a max of 0.099, no pixel over 2.3. Each tab alone: Luma 0.0015 and 0.037, RGB 0.0036 and 0.052, Red, Green and Blue 0.0029 and 0.028 ([the port's results](../ports/rgbcurve.md#curves-tabs)). On mire1.cr2; the ramp, the sweep and the chart are not run |
 | T23 | Holds, exactly: instance 0 while the tool is on, every value of it bound; 1 and 2 only with one of their values off its default; a first point at (0.1, 0.1) is off the straight line |
 | T24 | Holds on the sweep: the other two channels within 6.0e-7, relative, up to 1, and 1.1e-6 above it, where `rgbcurve` extends the straight curve by its fit |
 | T25 | Holds on the ramp and the sweep for T4's curves: each channel within 7.1e-7 of the rendered curve |
@@ -186,6 +187,6 @@ T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the f
 
 ## Phases
 
-- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values; rows T0, T1, T4 to T8, T11, T16, T17, T21 and T23 to T27 ([Results](#results)).
-- **Planned:** darktable's presets, with T29; T22, against darktable; then the pickers, the readout and the histogram, with T28; the import of darktable's edits as above (decision 51).
+- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
+- **Planned:** darktable's presets, with T29; then the pickers, the readout and the histogram, with T28; the import of darktable's edits as above (decision 51).
 - **Phase 4:** layers, with T20.

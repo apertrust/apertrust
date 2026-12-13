@@ -148,6 +148,36 @@ static RGBCURVE_GRADIENTS: &[RgbCurveGradient] = &[
         names: LINKED_COMPENSATED_NAMES,
         slots: LINKED_COMPENSATED,
     },
+    RgbCurveGradient {
+        case: "curves-luma",
+        names: ["R2 y", "R3 tangent", "R1 x", "R end power"],
+        slots: [
+            slot(0, 2, SlotKind::Y),
+            slot(0, 3, SlotKind::Tangent),
+            slot(0, 1, SlotKind::X),
+            slot(0, 0, SlotKind::EndPower),
+        ],
+    },
+    RgbCurveGradient {
+        case: "curves-rgb",
+        names: ["R1 y", "R2 tangent", "R2 x", "R end power"],
+        slots: [
+            slot(0, 1, SlotKind::Y),
+            slot(0, 2, SlotKind::Tangent),
+            slot(0, 2, SlotKind::X),
+            slot(0, 0, SlotKind::EndPower),
+        ],
+    },
+    RgbCurveGradient {
+        case: "curves-channels",
+        names: ["R1 y", "G1 tangent", "B1 x", "B end value"],
+        slots: [
+            slot(0, 1, SlotKind::Y),
+            slot(1, 1, SlotKind::Tangent),
+            slot(2, 1, SlotKind::X),
+            slot(2, 0, SlotKind::EndValue),
+        ],
+    },
 ];
 
 pub(super) fn rgbcurve_gradient(case: &Case) -> Option<&'static RgbCurveGradient> {
@@ -178,6 +208,12 @@ pub(super) fn rgbcurve_inputs(prepared: &rgbcurve::Prepared) -> KernelInputs {
 #[cfg(test)]
 mod tests {
     use apertrust_operations::rgbcurve::{Interpolation, Mode, Norm};
+
+    use apertrust_operations::OPERATIONS;
+    use apertrust_tools::ProcessingTool as _;
+    use apertrust_tools::check;
+    use apertrust_tools::mapping::Params;
+    use apertrust_tools::processing::curves::{Curves, read_by_setup};
 
     use super::*;
     use crate::cases;
@@ -245,8 +281,45 @@ mod tests {
             rgbcurve_settings(cases::find("rgbcurve").unwrap().xmp).unwrap(),
         ];
         assert_eq!(settings, expected);
-        for case in cases::CASES.iter().filter(|c| c.name != case.name) {
+        let several = [case.name, "curves-tabs"];
+        for case in cases::CASES.iter().filter(|c| !several.contains(&c.name)) {
             assert!(rgbcurve_instances(case).unwrap().is_none(), "{}", case.name);
+        }
+    }
+
+    /// Each Curves case's instances are what Curves sets up for its tabs: each comes back
+    /// from Curves' `unbind` then `bind` (decision 51), so the case's ΔE is Curves'.
+    #[test]
+    fn each_curves_case_is_what_curves_binds() {
+        let image = apertrust_tools::testing::image();
+        let reads = |_: &str, param: &str, stored: &ParamValues| read_by_setup(param, stored);
+        for name in [
+            "curves-luma",
+            "curves-rgb",
+            "curves-channels",
+            "curves-tabs",
+        ] {
+            let case = cases::find(name).unwrap();
+            let instances = match rgbcurve_instances(case).unwrap() {
+                Some(instances) => instances,
+                None => vec![decoded(module_params(case.xmp, "rgbcurve").unwrap()).unwrap()],
+            };
+            let mut params = Params::new();
+            let mut tabs = Vec::new();
+            for values in instances {
+                let instance = Curves.instance_of("rgbcurve", &values);
+                tabs.push(instance);
+                params.set("rgbcurve", instance, values);
+            }
+            let expected: &[u32] = match name {
+                "curves-luma" => &[0],
+                "curves-rgb" => &[1],
+                "curves-channels" => &[2],
+                _ => &[0, 1, 2],
+            };
+            assert_eq!(tabs, expected, "{name}");
+            let problems = check::round_trip(&Curves, OPERATIONS, &params, &image, &reads);
+            assert!(problems.is_empty(), "{name}: {problems:#?}");
         }
     }
 

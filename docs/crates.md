@@ -1838,7 +1838,7 @@ Tools (decision 28): what the user edits with, bound to operation parameters. No
 | Tone equalizer | `tone_equalizer` | tone equalizer | toneequal | Q0–Q4 |
 | Colour balance | `colour_balance` | color balance rgb | colorbalancergb | B0–B4, B6–B9 |
 | Colour equalizer | `colour_equalizer` | color equalizer | colorequal | H0–H4, H6 |
-| Curves | `curves` | rgb curve | rgbcurve | T0, T1, T4–T8, T11, T16, T17, T21, T23–T27 |
+| Curves | `curves` | rgb curve | rgbcurve | T0, T1, T4–T8, T11, T16, T17, T21, T23–T27 (T22 in the golden cases) |
 | Haze removal | `haze_removal` | haze removal | hazeremoval | Z0–Z4, Z6 |
 | Primaries | `primaries` | rgb primaries | primaries | P0–P4, P6 |
 | Grain | `grain` | grain | grain | G0–G5 |
