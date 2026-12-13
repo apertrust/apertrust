@@ -16,11 +16,13 @@
 
 //! The Toolbar's menus (decision 92): an action's own menu, Guides' alone, and what » holds
 //! for it ([`ACTION_MENUS`]); an action's list, which a chevron beside its button opens,
-//! Clipping warnings' alone ([`ACTION_LISTS`]), and the viewer bar's Overlays list built
-//! beside them ([`overlays_list`]); the toolbar menu a right-click on the
+//! Clipping warnings' alone ([`ACTION_LISTS`]), Auto adjust's, whose items are tools, not
+//! actions ([`auto_adjust_checks`], [`auto_adjust_folded`]), and the viewer bar's Overlays
+//! list built beside them ([`overlays_list`]); the toolbar menu a right-click on the
 //! Toolbar opens ([`toolbar_items`]); and the customise mode's menu with its Add ▸
 //! ([`customise`]).
 
+use apertrust_tools::ProcessingTool;
 use apertrust_ui::{Translator, popup};
 use eframe::egui::{Rect, os::OperatingSystem};
 
@@ -29,6 +31,7 @@ use super::bar::{
     Entry, GUIDE_TYPES, GUIDES, GUIDES_FLIP, Lists, Menu, Role, Steps, action_item, drawn,
 };
 use crate::actions::{ActionId, Bound, Platforms, State};
+use crate::auto_adjust;
 
 /// Guides' own menu on the Toolbar (decision 92): darktable's types, then Flip, View ›
 /// Guides' items but Guides itself, which the button's click is.
@@ -115,6 +118,41 @@ pub fn list_entries(
         .filter_map(|id| action_item(*id, bound, state, &steps, os, tr))
         .map(Into::into)
         .collect()
+}
+
+/// Auto adjust's list (decision 143; `docs/gui.md`, Auto adjust): a check item for each of
+/// `tools`, which the app hands in in the pipeline's order, named by its title, checked
+/// unless `skipped` holds it, and the ids the items answer with, each its tool's. The
+/// chevron's list holds them as they are; under » they follow the action itself
+/// ([`auto_adjust_folded`]).
+pub fn auto_adjust_checks(
+    tools: &[&'static dyn ProcessingTool],
+    skipped: &[String],
+    tr: &Translator,
+) -> (Vec<popup::Entry>, Vec<&'static str>) {
+    let ids: Vec<&'static str> = tools.iter().map(|tool| tool.definition().tool.id).collect();
+    let checks = ids.iter().map(|id| {
+        let title = crate::tool_panel::tool_title(tr, id);
+        popup::Item::new(*id, title).checked(auto_adjust::checked(skipped, id))
+    });
+    (checks.map(popup::Entry::from).collect(), ids)
+}
+
+/// What » holds for Auto adjust: the action itself, as the menus draw it, a line, then
+/// its list's items, `checks` ([`auto_adjust_checks`]).
+pub fn auto_adjust_folded(
+    checks: &[popup::Entry],
+    os: OperatingSystem,
+    bound: Bound<'_>,
+    state: &State,
+    tr: &Translator,
+) -> Vec<popup::Entry> {
+    let steps = Steps::default();
+    let face = action_item(ActionId::AUTO_ADJUST, bound, state, &steps, os, tr);
+    let mut entries: Vec<popup::Entry> = face.into_iter().map(Into::into).collect();
+    entries.push(popup::Entry::Separator);
+    entries.extend(checks.iter().cloned());
+    entries
 }
 
 /// A line of the viewer bar's Overlays list (decision 133; `docs/gui.md`, Overlays), declared

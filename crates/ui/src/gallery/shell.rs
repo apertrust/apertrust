@@ -378,6 +378,7 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
             "browser",
             "browser-grid",
             "import",
+            "auto-adjust",
             "guides",
             "clipping",
             "learn",
@@ -395,6 +396,11 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         button("reset", Icon::Reset),
         button("undo", Icon::Undo),
         button("redo", Icon::Redo),
+        ToolbarEntry::Button(auto_adjust(
+            made("auto-adjust", Icon::WandSparkles),
+            &words,
+            &SAMPLE_TOOLS,
+        )),
         ToolbarEntry::FlexibleSpace,
         ToolbarEntry::Cursors,
         ToolbarEntry::Jobs,
@@ -407,6 +413,36 @@ pub fn toolbar_entries(ctx: &egui::Context, disabled: &[&str]) -> Vec<ToolbarEnt
         button("learn", Icon::Learn),
         ToolbarEntry::Button(made("tools-panel", Icon::ToolsPanelRight).toggled(true)),
     ]
+}
+
+/// The tools Auto adjust's list holds in the gallery, each with whether it is checked: the
+/// ones the app lists, by their ids, in the pipeline's order.
+const SAMPLE_TOOLS: [(&str, bool); 3] = [
+    ("exposure", true),
+    ("colour_balance", true),
+    ("tone_equalizer", false),
+];
+
+/// `button`, Auto adjust (decision 143; `docs/gui.md`, Auto adjust), as the app draws it with
+/// `tools`, each tool's id with whether it is checked, in the pipeline's order, in the
+/// language of `words`: a chevron opening their list, a check item each named by its tool's
+/// title, which opens while the face is disabled too; and under » a submenu, Auto adjust,
+/// a line, then the same items, with no line in its tooltip for a right-click it lacks.
+pub fn auto_adjust(
+    button: ToolbarButton,
+    words: &crate::Translator,
+    tools: &[(&'static str, bool)],
+) -> ToolbarButton {
+    let ids: Vec<&'static str> = tools.iter().map(|(id, _)| *id).collect();
+    let checks: Vec<Entry> = (tools.iter())
+        .map(|(id, on)| Item::new(*id, words.text(&format!("tool-{id}-title"))).checked(*on))
+        .map(Entry::from)
+        .collect();
+    let face = Item::new(button.id(), button.name().to_owned());
+    let mut folded = vec![Entry::from(face), Entry::Separator];
+    folded.extend(checks.iter().cloned());
+    let name = words.text("toolbar-auto-adjust-options");
+    (button.list(name, checks, ids.clone()).list_always()).menu(folded, ids, "")
 }
 
 /// `button`, Clipping warnings, as the app draws it with the highlight and the shadow

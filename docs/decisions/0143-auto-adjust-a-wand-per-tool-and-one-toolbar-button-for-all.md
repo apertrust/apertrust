@@ -4,7 +4,7 @@
 
 Many photos want the same first moves: the exposure set, then each tool that can measure the photo set from what it measures. darktable gives some modules a picker or a wand for this, one module at a time. Decision [0028](0028-tools-bound-to-operations.md) gave a definition a flag for an Auto, `ProcessingDefinition::auto: bool`, with no button in the header and the Photo menu's Auto as its only door; every tool has it `false`, and how an Auto reads the photo was left open. Decision [0088](0088-exposures-page-as-redesigned.md) dropped Auto from Exposure, its automatic mode being its one automatic way.
 
-The question is how a person adjusts a photo in one click with every tool that knows how, without a second way of working beside the tools' pickers and wands, and within the principles: an explicit request, visible as ordinary values, one undo away (principles 7 and 8). Built: the declaration, the session's command and the header's wand; planned: Exposure's auto adjust and the Toolbar's.
+The question is how a person adjusts a photo in one click with every tool that knows how, without a second way of working beside the tools' pickers and wands, and within the principles: an explicit request, visible as ordinary values, one undo away (principles 7 and 8). Built: the declaration, the session's command, the header's wand and the Toolbar's Auto adjust; planned: Exposure's auto adjust.
 
 ## Decision
 

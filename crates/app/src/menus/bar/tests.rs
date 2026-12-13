@@ -42,7 +42,7 @@ use crate::testing::menus::{PLATFORMS, everything, guide_lines, items, placed, p
 /// on its job alone (decision 91); and the cursors', the well's and their keys' alone
 /// (decision 104); and the toolbar menu's Hide, which acts on its item alone (decision
 /// 92).
-const LEFT_OUT: [ActionId; 74] = [
+const LEFT_OUT: [ActionId; 75] = [
     ActionId::EDIT_VIEW,
     ActionId::NEXT_REGION,
     ActionId::PREVIOUS_REGION,
@@ -101,6 +101,9 @@ const LEFT_OUT: [ActionId; 74] = [
     // Learn's panel hangs from its Toolbar button; Help › Apertrust Guide opens the
     // Guide's start page in the menus (decision 97).
     ActionId::LEARN,
+    // The Toolbar's Auto adjust, which the Photo menu's Auto Adjust ▸ will list beside the
+    // tools' own (decision 143).
+    ActionId::AUTO_ADJUST,
     ActionId::ZOOM_SMALL,
     ActionId::ZOOM_FILL,
     ActionId::ZOOM_50,

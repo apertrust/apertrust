@@ -1500,6 +1500,12 @@ action-guides-flip-both = Обидва
 guides-flip-unavailable = Віддзеркалюються лише гармонійні трикутники та золоті напрямні
 toolbar-guides-menu = Клацніть правою кнопкою, щоб вибрати тип напрямних
 toolbar-clipping-options = Параметри попереджень про обрізання
+action-auto-adjust = Автоналаштування
+    .toolbar = Авто
+toolbar-auto-adjust-options = Параметри автоналаштування
+action-auto-adjust-not-live = Автоналаштування доступне, коли фото відкрито
+action-auto-adjust-view-only = Фото, відкрите лише для перегляду, не можна змінити
+action-auto-adjust-none = Жоден позначений інструмент не може налаштувати це фото
 key-space = Пробіл
 
 ## Назви меню; меню застосунку називається app-name

@@ -181,6 +181,7 @@ pub struct ToolbarButton {
     toggled: Option<bool>,
     menu: Option<OwnMenu>,
     list: Option<OwnList>,
+    list_always: bool,
     first: bool,
     last: bool,
     at_rest: bool,
@@ -223,6 +224,7 @@ impl ToolbarButton {
             toggled: None,
             menu: None,
             list: None,
+            list_always: false,
             first: false,
             last: false,
             at_rest: false,
@@ -269,7 +271,8 @@ impl ToolbarButton {
     /// `ids`; on the panel its right-click and menu keys still ask for
     /// [`ToolbarAction::ContextMenu`], which the app builds with its own items first. `tip`
     /// names the menu on a line of its own in its tooltip, after its words and keys: "Right-
-    /// click for the guide type". No badge marks it.
+    /// click for the guide type", none where it is empty, as for a button whose right-click
+    /// opens the toolbar menu and whose submenu under » alone is its own. No badge marks it.
     pub fn menu(
         mut self,
         entries: Vec<popup::Entry>,
@@ -306,6 +309,15 @@ impl ToolbarButton {
         self
     }
 
+    /// Its list's chevron opens it while the face is disabled too, its tooltip then giving
+    /// no reason: for a list whose items change nothing in what the face acts on, as Auto
+    /// adjust's checks. Still drawn disabled and at rest where `enabled` is false for the
+    /// whole Toolbar, as under a sheet.
+    pub fn list_always(mut self) -> Self {
+        self.list_always = true;
+        self
+    }
+
     /// The width its chevron adds to it, `labelled` or not: none without a list, nor
     /// labelled in Standard mode, where the chevron stands inside its column
     /// ([`chevron_inside`]).
@@ -319,7 +331,9 @@ impl ToolbarButton {
 
     /// The line naming its own menu in its tooltip, if it has one.
     fn menu_tip(&self) -> Option<&str> {
-        self.menu.as_ref().map(|menu| menu.tip.as_str())
+        (self.menu.as_ref())
+            .map(|menu| menu.tip.as_str())
+            .filter(|tip| !tip.is_empty())
     }
 
     /// A dot, `accent` and 6 points, at its icon's top end, labels on or off, while `says`
@@ -2281,7 +2295,7 @@ fn list_chevron(
 ) -> (egui::Response, Option<&'static str>) {
     let ctx = ui.ctx();
     let t = theme(ctx);
-    let enabled = button.enabled && ui.is_enabled();
+    let enabled = (button.enabled || button.list_always) && ui.is_enabled();
     let sense = if enabled && !button.at_rest {
         Sense::click()
     } else {
@@ -2312,7 +2326,7 @@ fn list_chevron(
         paint_chevron(&undimmed_painter(ui), rect, middle, touch, open, &t);
     }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &list.name));
-    let tip = match button.reason() {
+    let tip = match button.reason().filter(|_| !button.list_always) {
         Some(why) => format!("{why}\n{}", list.name),
         None => list.name.clone(),
     };

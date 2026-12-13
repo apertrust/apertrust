@@ -51,6 +51,7 @@ impl Shell {
             panel_width: self.panel_width,
             viewer: self.viewer,
             guides: self.guide,
+            auto_adjust_skipped: self.auto_adjust_skipped.clone(),
             workspace: self.workspace.kept.clone(),
             edit: settings::ViewState {
                 sections: self.workspace.sections.clone(),

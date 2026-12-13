@@ -31,8 +31,8 @@ use crate::actions::{ActionId, State};
 use crate::menus::{Opened, context_popup};
 use crate::window::TitleBar;
 use crate::{
-    FromToolbar, Shell, ToolbarAsked, actions, cursors, customise, help, menus, reveal, tool_panel,
-    toolbar, workspaces,
+    FromToolbar, Shell, ToolbarAsked, actions, auto_adjust, cursors, customise, help, menus,
+    reveal, tool_panel, toolbar, workspaces,
 };
 
 /// The Toolbar's customise mode as the shell keeps it (decision 92): its draft while the
@@ -211,13 +211,9 @@ impl Shell {
                         let ids = menus::held(menu.folded).into_iter().map(|id| id.0);
                         button = button.menu(entries, ids.collect(), words.text(menu.tip));
                     }
-                    // A list beside it, its chevron's: Clipping warnings' overlays each alone.
-                    if let Some(list) = menus::action_list(action.id.0) {
-                        let entries =
-                            menus::list_entries(list, ctx.os(), self.bound(), state, &words);
-                        let ids = list.items.iter().map(|id| id.0).collect();
-                        button = button.list(words.text(list.name), entries, ids);
-                    }
+                    // A list beside it, its chevron's: Clipping warnings' overlays each alone,
+                    // Auto adjust's tools.
+                    button = self.own_list(button, action.id, ctx.os(), state, &words);
                     if let Some(tip) = self.keymap.tip(action.id, ctx.os(), &words) {
                         tips.push((ToolbarAction::Button(action.id.0), tip));
                     }
@@ -295,11 +291,68 @@ impl Shell {
             ToolbarAction::Menu => Some(FromToolbar::Action(ActionId::MENU)),
             // The edit state's, drawn only while customising ([`Shell::customising_toolbar`]).
             ToolbarAction::Edit(_) => None,
-            ToolbarAction::Button(id) => self
-                .registry
-                .named(id)
-                .map(|action| FromToolbar::Action(action.id)),
+            ToolbarAction::Button(id) => match self.registry.named(id) {
+                Some(action) => Some(FromToolbar::Action(action.id)),
+                // An item of Auto adjust's list, its tool's id.
+                None => auto_adjust::listed()
+                    .iter()
+                    .map(|tool| tool.definition().tool.id)
+                    .find(|tool| *tool == id)
+                    .map(FromToolbar::AutoAdjustTool),
+            },
         }
+    }
+
+    /// `button` of the action `id` with the list beside it its chevron opens, where the
+    /// action has one (decision 92): Clipping warnings' overlays each alone, or Auto
+    /// adjust's tools ([`Shell::auto_adjust_list`]).
+    fn own_list(
+        &self,
+        button: ToolbarButton,
+        id: ActionId,
+        os: egui::os::OperatingSystem,
+        state: &State,
+        words: &apertrust_ui::Translator,
+    ) -> ToolbarButton {
+        if id == ActionId::AUTO_ADJUST {
+            return self.auto_adjust_list(button, os, state, words);
+        }
+        let Some(list) = menus::action_list(id.0) else {
+            return button;
+        };
+        let entries = menus::list_entries(list, os, self.bound(), state, words);
+        let ids = list.items.iter().map(|id| id.0).collect();
+        button.list(words.text(list.name), entries, ids)
+    }
+
+    /// Auto adjust's list of tools on `button` (decision 143; `docs/gui.md`, Auto adjust):
+    /// its chevron opens a check item for each tool with an auto adjust, in the pipeline's
+    /// order, while the face is disabled too, but not where no tool has one, there being
+    /// nothing to open; under » the button is a submenu, the action itself, a line, then
+    /// the items. It has no menu of its own, so no line in its tooltip says one.
+    fn auto_adjust_list(
+        &self,
+        button: ToolbarButton,
+        os: egui::os::OperatingSystem,
+        state: &State,
+        words: &apertrust_ui::Translator,
+    ) -> ToolbarButton {
+        let tools = auto_adjust::listed();
+        let (checks, ids) = menus::auto_adjust_checks(&tools, &self.auto_adjust_skipped, words);
+        let folded = menus::auto_adjust_folded(&checks, os, self.bound(), state, words);
+        let name = words.text("toolbar-auto-adjust-options");
+        let button = button.list(name, checks, ids.clone()).menu(folded, ids, "");
+        if tools.is_empty() {
+            button
+        } else {
+            button.list_always()
+        }
+    }
+
+    /// Checks `tool` in Auto adjust's list where it was unchecked and unchecks it where it
+    /// was checked (decision 143), kept at once in `auto_adjust.skipped`.
+    pub(crate) fn toggle_auto_adjust(&mut self, tool: &str) {
+        auto_adjust::toggle(&mut self.auto_adjust_skipped, tool);
     }
 
     /// The Toolbar in its edit state, as the customise mode draws `draft` (decision 92;

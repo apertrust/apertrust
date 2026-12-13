@@ -391,6 +391,9 @@ impl ActionId {
     /// Each clipping overlay alone on or off, as the Scopes' corner toggles turn it.
     pub const CLIPPING_HIGHLIGHTS: ActionId = ActionId("clipping-highlights");
     pub const CLIPPING_SHADOWS: ActionId = ActionId("clipping-shadows");
+    /// The Toolbar's Auto adjust: the auto adjust of every checked tool that can run, as one
+    /// change (decision 143; `docs/gui.md`, Auto adjust).
+    pub const AUTO_ADJUST: ActionId = ActionId("auto-adjust");
     /// Guides, on or off: darktable's guide lines over the photo, the type and flip
     /// `guides.type` and `guides.flip` say (decision 92).
     pub const GUIDES: ActionId = ActionId("guides");
@@ -611,6 +614,9 @@ pub enum Intent {
     /// A processing tool's auto adjust, run as its wand runs it, its action made as the app
     /// starts ([`Registry::new`]; decision 143).
     AutoAdjust(&'static str),
+    /// The Toolbar's Auto adjust ([`ActionId::AUTO_ADJUST`]): every checked tool's auto adjust
+    /// that can run, in one command (decision 143).
+    AutoAdjustChecked,
     /// The tool's tabs with two views shown as sliders, or as their second view where they
     /// are shown as sliders: ⋯ › Show as Sliders, its action made as the app starts
     /// ([`Registry::new`]); view state, never part of the edit (decision 137).
@@ -769,6 +775,10 @@ pub struct State {
     /// Why Get Sample Photos… cannot run, as its item says ([`why_unavailable`]): a
     /// message's id, `samples::why_not`'s.
     pub samples_why: Option<&'static str>,
+    /// Why the Toolbar's Auto adjust cannot run, as its item says ([`why_unavailable`]): a
+    /// message's id, `auto_adjust::why_not`'s; none where it can, or where only a dialog
+    /// holds it.
+    pub auto_adjust_why: Option<&'static str>,
     /// Whether the photo open can be exported: one open for viewing only is left out, as the
     /// Export tool leaves it, so File › Export Again rests.
     pub exportable: bool,
@@ -881,7 +891,7 @@ pub struct State {
 
 /// Every action a fact is told of ([`State::can`], [`State::checked`]), each at its bit of
 /// an [`ActionSet`].
-const FACTS: [ActionId; 31] = [
+const FACTS: [ActionId; 32] = [
     ActionId::RESET,
     ActionId::ZOOM_IN,
     ActionId::ZOOM_IN_ALL,
@@ -913,6 +923,7 @@ const FACTS: [ActionId; 31] = [
     ActionId::TOUCH_MODE,
     ActionId::GUIDE,
     ActionId::SAMPLE_PHOTOS,
+    ActionId::AUTO_ADJUST,
 ];
 
 const _: () = assert!(FACTS.len() <= u32::BITS as usize);

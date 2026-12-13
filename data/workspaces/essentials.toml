@@ -25,6 +25,7 @@ toolbar = [
     "reset",
     "undo",
     "redo",
+    "auto-adjust",
     "flexible-space",
     "cursors",
     "jobs",

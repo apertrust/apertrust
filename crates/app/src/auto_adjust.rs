@@ -14,15 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-//! Auto adjust (decision 143; `docs/gui.md`, A section's header): a processing tool's
-//! wand, and the one command it sends, whose rule the Toolbar's Auto adjust shares.
+//! Auto adjust (decision 143; `docs/gui.md`, A section's header and Auto adjust): a
+//! processing tool's wand, the one command it sends and the Toolbar's Auto adjust sends
+//! with every checked tool, the tools its list holds in the pipeline's order, and which of
+//! them can run now.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use apertrust_engine::session::{AutoAdjustTool, Command, ControlValue};
-use apertrust_plugin::ImageContext;
-use apertrust_tools::{Controls, ProcessingTool};
+use apertrust_engine::session::{AutoAdjustTool, Command, ControlValue, ToolState};
+use apertrust_plugin::{ImageContext, Operation};
+use apertrust_tools::{AutoAdjust, Controls, ProcessingTool};
 
+use crate::App;
+use crate::mirror::pending;
 use crate::settings::ToolSettings;
 
 /// `Command::AutoAdjust` for `tools`, each with its pickers' settings as the app keeps
@@ -58,9 +62,128 @@ pub fn unready(
     }
 }
 
+/// The tools with an auto adjust among `tools`, which the Toolbar's list holds, in the
+/// pipeline's order as the session runs them: by the place of the operation their auto
+/// adjust reads in `operations`, the tools' own order between two that read the same one.
+/// A tool whose operation the pipeline lacks is left out, as the session skips it.
+pub fn offered(
+    tools: &[&'static dyn ProcessingTool],
+    operations: &[&dyn Operation],
+) -> Vec<&'static dyn ProcessingTool> {
+    let at = |tool: &dyn ProcessingTool| {
+        let operation = tool.definition().auto_adjust?.operation();
+        operations
+            .iter()
+            .position(|op| op.manifest().id == operation)
+    };
+    let mut found: Vec<_> = (tools.iter().copied())
+        .filter_map(|tool| Some((at(tool)?, tool)))
+        .collect();
+    found.sort_by_key(|(place, _)| *place);
+    found.into_iter().map(|(_, tool)| tool).collect()
+}
+
+/// [`offered`] of this build's tools and pipeline: what the Toolbar's list holds.
+pub fn listed() -> Vec<&'static dyn ProcessingTool> {
+    offered(apertrust_tools::TOOLS, apertrust_operations::OPERATIONS)
+}
+
+/// Whether `tool` is checked in the Toolbar's list while `skipped` holds the tools
+/// unchecked (`auto_adjust.skipped`): any other is, so a tool new to a build starts checked.
+pub fn checked(skipped: &[String], tool: &str) -> bool {
+    !skipped.iter().any(|skipped| skipped == tool)
+}
+
+/// `skipped` with `tool` checked where it was not and unchecked where it was, the ids of
+/// tools this build lacks left where they are.
+pub fn toggle(skipped: &mut Vec<String>, tool: &str) {
+    match skipped.iter().position(|skipped| skipped == tool) {
+        Some(at) => {
+            skipped.remove(at);
+        }
+        None => skipped.push(tool.to_owned()),
+    }
+}
+
+/// Whether `tool`'s auto adjust can run on the photo with `state` its tool's values as the
+/// app shows them, on `image`, as its wand draws it enabled (`ProcessingTool::
+/// auto_adjust_ready`, and for one that picks its picker's: ready for the tool's settings
+/// and allowed by the tool's rule for these values). Not the photo's own state, which the
+/// session refuses a command on.
+pub fn runs(
+    tool: &dyn ProcessingTool,
+    state: &ToolState,
+    image: &ImageContext,
+    settings: &ToolSettings,
+) -> bool {
+    let Some(auto_adjust) = tool.definition().auto_adjust else {
+        return false;
+    };
+    let kept = settings.of(tool.definition().tool.id);
+    if unready(tool, &pending::values(state), image, &kept).is_some() {
+        return false;
+    }
+    match auto_adjust {
+        AutoAdjust::Pick(picker) => {
+            let allowed = (state.actions.iter())
+                .find(|action| action.id == picker.id)
+                .is_none_or(|action| action.available);
+            tool.picker_ready(picker.id, &kept) && allowed
+        }
+    }
+}
+
+/// Why the Toolbar's Auto adjust cannot run, as a message's id: no photo takes edits
+/// (`editable` false), because the photo open is for viewing only, `view_only`, or is
+/// not live yet, or no checked tool can run (`ready` false); none where it can.
+pub fn why_not(editable: bool, view_only: bool, ready: bool) -> Option<&'static str> {
+    if !editable {
+        return Some(if view_only {
+            "action-auto-adjust-view-only"
+        } else {
+            "action-auto-adjust-not-live"
+        });
+    }
+    (!ready).then_some("action-auto-adjust-none")
+}
+
+impl App {
+    /// The tools the Toolbar's Auto adjust runs now, in the pipeline's order: those of its
+    /// list that are checked and can run on the values the mirror shows
+    /// ([`runs`]); none while the photo takes no edits, as the session refuses them then.
+    pub(crate) fn auto_adjust_tools(&self) -> Vec<&'static str> {
+        if !self.mirror.takes_edits() {
+            return Vec::new();
+        }
+        let listed = offered(self.mirror.tools(), apertrust_operations::OPERATIONS);
+        let skipped = &self.shell.auto_adjust_skipped;
+        let settings = &self.shell.tool_settings;
+        let shown = &self.mirror.values.tools;
+        let runnable = listed.into_iter().filter(|tool| {
+            let id = tool.definition().tool.id;
+            let state = shown.iter().find(|state| state.tool == id);
+            let image = self.mirror.tool_image(id);
+            checked(skipped, id) && state.is_some_and(|state| runs(*tool, state, &image, settings))
+        });
+        runnable.map(|tool| tool.definition().tool.id).collect()
+    }
+
+    /// The Toolbar's Auto adjust: one command with every checked tool that can run
+    /// ([`App::auto_adjust_tools`]), each with its pickers' settings as the app keeps them;
+    /// the session orders them by the pipeline and makes one change of them.
+    pub(crate) fn auto_adjust_checked(&mut self, ctx: &eframe::egui::Context) {
+        let tools = self.auto_adjust_tools();
+        if tools.is_empty() {
+            return;
+        }
+        let command = command(&tools, &self.shell.tool_settings);
+        self.send_edit(command, ctx);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use apertrust_tools::testing::{self, LIFTING_BRIGHT, Lifting, Sample};
+    use apertrust_tools::testing::{self, LIFTING_BRIGHT, Leveling, Lifting, Sample};
 
     use super::*;
 
@@ -89,5 +212,62 @@ mod tests {
         assert_eq!(why, Some(Some(LIFTING_BRIGHT)));
         let sample = Sample.defaults(&image);
         assert_eq!(unready(&Sample, &sample, &image, &[]), None);
+    }
+
+    /// The list holds the tools with an auto adjust in the pipeline's order, whatever the
+    /// order they are given in: exposure's before grain's; one with none is not in it.
+    #[test]
+    fn the_list_holds_the_tools_with_an_auto_adjust_in_the_pipeline_s_order() {
+        let given: [&'static dyn ProcessingTool; 3] = [&Leveling, &Sample, &Lifting];
+        let listed = offered(&given, apertrust_operations::OPERATIONS);
+        let ids: Vec<_> = listed
+            .iter()
+            .map(|tool| tool.definition().tool.id)
+            .collect();
+        assert_eq!(ids, ["lifting", "leveling"]);
+        assert!(offered(&[&Sample], apertrust_operations::OPERATIONS).is_empty());
+    }
+
+    /// A tool is checked unless `skipped` holds it, and a click flips it, leaving the ids
+    /// of tools this build lacks where they are.
+    #[test]
+    fn a_tool_is_checked_unless_it_is_skipped_and_a_click_flips_it() {
+        let mut skipped = vec!["gone".to_owned()];
+        assert!(checked(&skipped, "lifting"));
+        toggle(&mut skipped, "lifting");
+        assert_eq!(skipped, ["gone", "lifting"]);
+        assert!(!checked(&skipped, "lifting"));
+        toggle(&mut skipped, "lifting");
+        assert_eq!(skipped, ["gone"]);
+    }
+
+    /// The face runs a tool where the tool says it is ready and its picker can start, and
+    /// not where its rule gives a reason.
+    #[test]
+    fn a_tool_runs_where_it_is_ready() {
+        let image = testing::image();
+        let settings = ToolSettings::new();
+        let state = crate::testing::tool_panel::untouched(&Lifting);
+        assert!(runs(&Lifting, &state, &image, &settings));
+        let mut bright = crate::testing::tool_panel::untouched(&Lifting);
+        crate::testing::tool_panel::set(&mut bright, "brightness", ControlValue::Number(2.5), None);
+        assert!(!runs(&Lifting, &bright, &image, &settings));
+        let none = crate::testing::tool_panel::untouched(&Sample);
+        assert!(!runs(&Sample, &none, &image, &settings));
+    }
+
+    /// The reason it cannot run: the photo's state first, then that no checked tool can.
+    #[test]
+    fn its_reason_is_the_photo_s_then_the_tools() {
+        assert_eq!(why_not(true, false, true), None);
+        assert_eq!(
+            why_not(false, false, true),
+            Some("action-auto-adjust-not-live")
+        );
+        assert_eq!(
+            why_not(false, true, false),
+            Some("action-auto-adjust-view-only")
+        );
+        assert_eq!(why_not(true, false, false), Some("action-auto-adjust-none"));
     }
 }
