@@ -1075,6 +1075,25 @@ fn a_pick_reads_the_channel_and_keys_shown_as_it_reads() {
     remove(&path);
 }
 
+/// A picker reads at its instance's place whether or not that instance runs (decision
+/// 140): at its own index where it runs, else at the next operation's, the input there
+/// its input; past the last where nothing follows; nowhere where no instance runs.
+#[test]
+fn a_picker_reads_at_its_instance_s_place_whether_or_not_it_runs() {
+    let planned = [("colorin", 0), ("rgbcurve", 0), ("rgbcurve", 2), ("agx", 0)];
+    let place = |operation, number| {
+        crate::session::pickers::place(planned.iter().copied(), operation, number)
+    };
+    assert_eq!(place("rgbcurve", 0), Some(1));
+    // Instance 1 does not run: read at instance 2's input, which is its own.
+    assert_eq!(place("rgbcurve", 1), Some(2));
+    assert_eq!(place("rgbcurve", 2), Some(2));
+    // Instance 3 would run after 2: agx's input.
+    assert_eq!(place("rgbcurve", 3), Some(3));
+    assert_eq!(place("agx", 1), Some(4));
+    assert_eq!(place("exposure", 0), None);
+}
+
 /// A tool with one area picker on temperature's input, the mosaic, as White balance's
 /// `spot` reads it, which writes nothing: its one control is temperature's red
 /// coefficient, which it owns and binds to nothing.

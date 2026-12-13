@@ -135,6 +135,9 @@ struct OnTool {
     picker: &'static Picker,
     /// The channel tab the tool shows.
     channel: Option<&'static str>,
+    /// The instance of its operation it reads at, for that tab
+    /// (`ProcessingTool::picker_instance`, decision 140).
+    instance: u32,
     /// What its last measurement at the operation read: [`Probing::key`].
     measured: Option<u64>,
     /// The next reading to apply, with the command that asked for it.
@@ -360,8 +363,8 @@ impl Pickers {
             || self.probe.as_ref().is_some_and(Reducer::pending)
     }
 
-    /// Drops the readings on their way, of a frame a GPU error dropped: the next render
-    /// measures again at the operation.
+    /// Drops the readings on their way, of a frame a GPU error dropped, or read on the tab
+    /// shown before: the next measurement reads again at the operation.
     pub(super) fn discard(&mut self) {
         // The newest reading to apply, the one due or on its way, is asked for again, by
         // the next measurement, which stands for all of them: whether its drag is
@@ -527,13 +530,11 @@ pub(super) fn probing(
     let active = pickers.active?;
     let on = active.tool?;
     let operation = on.picker.operation;
-    let op = plan
-        .operations
-        .iter()
-        .position(|planned| planned.id == operation)?;
-    let before = instances
-        .iter()
-        .position(|instance| instance.operation.manifest().id == operation)?;
+    let planned = (plan.operations.iter()).map(|planned| (planned.id, planned.instance));
+    let op = place(planned, operation, on.instance).filter(|&op| op < plan.operations.len())?;
+    let bound =
+        (instances.iter()).map(|instance| (instance.operation.manifest().id, instance.number));
+    let before = place(bound, operation, on.instance)?;
     // A one-shot pick measures for its one reading alone.
     if active.once.is_some() && on.due.is_none() {
         return None;
@@ -640,10 +641,28 @@ impl Engine {
                 return Ok(PickerEffect::default());
             }
             PhotoModeCommand::Channel { channel } => {
+                let on = (self.pickers.active).and_then(|active| active.tool);
+                let instance = on.and_then(|on| {
+                    let tool = edit::tool(&self.tools, on.tool).ok()?;
+                    Some(tool.picker_instance(on.picker.id, channel))
+                });
+                let mut changed = false;
                 if let Some(on) = (self.pickers.active.as_mut()).and_then(|a| a.tool.as_mut()) {
+                    changed = on.channel != channel;
                     on.channel = channel;
+                    // Read at the tab's own instance from its next reading on.
+                    on.instance = instance.unwrap_or(0);
                 }
-                return Ok(PickerEffect::default());
+                // A reading on its way read the tab before: dropped, and the one held asked
+                // again at the new tab's instance, so it never lands in this tab's curve.
+                let stale = changed && self.pickers.pending();
+                if stale {
+                    self.pickers.discard();
+                }
+                return Ok(PickerEffect {
+                    moved: stale,
+                    ..Default::default()
+                });
             }
             PhotoModeCommand::Settings { tool, settings } => {
                 return self.picker_settings(tool, settings, events);
@@ -837,11 +856,10 @@ impl Engine {
             // Planned with the photo's own context: the Adjust photo mode on ends as the
             // picker turns on (decision 124).
             let bound = edit::instances(&edit, self.operations, &self.tools, &open.image);
-            let planned = bound
-                .instances
-                .iter()
-                .any(|instance| instance.operation.manifest().id == declared.operation);
-            if !planned {
+            let instance = found.picker_instance(name, channel);
+            let numbered = (bound.instances.iter())
+                .map(|instance| (instance.operation.manifest().id, instance.number));
+            if place(numbered, declared.operation, instance).is_none() {
                 return Err(SessionError::UnknownPhotoMode);
             }
             turned = Some(Geometries::of(&bound.instances, &open.image)?);
@@ -923,6 +941,7 @@ impl Engine {
                     tool: found.definition().tool.id,
                     picker: declared,
                     channel,
+                    instance,
                     measured: None,
                     // Its first reading is applied, darktable's forced `changed`.
                     due: Some(Due {
@@ -1852,6 +1871,28 @@ fn read_once(region: Region, kind: Option<PickerKind>, aspect: f32) -> Region {
         }
         Region::Point(at) => Region::Point(picker::clamped(at)),
     }
+}
+
+/// Where instance `number` of `operation` reads among `planned`, each an operation's id
+/// and its instance's number in the order they run: its own index where it runs, else the
+/// index of the first after it, whose input is its input at its place whether or not it
+/// runs (decision 140), past the last where none follows. `None` where no instance of the
+/// operation runs.
+pub(super) fn place<'a>(
+    planned: impl Iterator<Item = (&'a str, u32)>,
+    operation: &str,
+    number: u32,
+) -> Option<usize> {
+    let mut after = None;
+    for (i, (id, n)) in planned.enumerate() {
+        if id == operation {
+            if n >= number {
+                return Some(i);
+            }
+            after = Some(i + 1);
+        }
+    }
+    after
 }
 
 /// What a reading at the operation waiting for a staging buffer passes on to the newer one

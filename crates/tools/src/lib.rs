@@ -700,6 +700,15 @@ pub trait ProcessingTool: Send + Sync {
         Vec::new()
     }
 
+    /// The instance of `picker`'s operation it reads at while the tool shows the channel
+    /// tab `channel` (decision 140; `docs/pickers.md`, Where): the input of that instance,
+    /// at its place whether or not it runs, as Curves' pickers read on each tab at that
+    /// tab's own `rgbcurve` instance. Pure, from its arguments alone. 0, as provided, for
+    /// a tool that drives one instance.
+    fn picker_instance(&self, _picker: &str, _channel: Option<&str>) -> u32 {
+        0
+    }
+
     /// Whether `picker` can start with the tool's settings as the client keeps them
     /// (decision 88): true, as provided. Pure, from the settings alone. A client draws a
     /// picker that is not ready disabled, its tooltip
