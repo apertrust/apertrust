@@ -1726,6 +1726,8 @@ pub trait ProcessingTool: Send + Sync {
         -> Option<f32>;                                      // where a hue curve's first node sits across; None: 0
     fn curve_paint(&self, control: &str, values: &Controls)
         -> Option<CurvePaint>;                               // a hue curve's strip and background colours; None: the ground
+    fn curve_strip(&self, values: &Controls)
+        -> Option<CurveStrip>;                               // AgX's strip: the curve the operation renders and its marks, from all the values; None: no strip
     fn preset(&self, preset: &str, option: &str, image: &ImageContext)
         -> Option<Controls>;                                 // a preset row's option, own or listed, for this photo: some or all of the row's controls (decision 31)
     fn matching(&self, preset: &str, values: &Controls, image: &ImageContext)
@@ -1746,12 +1748,13 @@ pub trait ProcessingTool: Send + Sync {
 
 **`available`** (decision 30) says whether a control can change anything on the photo, with the tool's controls at their values: the edit's over the defaults. Use camera bias cannot on a photo that records no bias, and vignetting's width/height ratio follows automatic ratio. The session asks again after every change and reports it with each control. A panel draws a control that cannot as disabled, while it still takes a value and keeps it; while a change is pending, the app follows it through the same pure function ([gui.md](gui.md), Tool panels from definitions).
 
-**`curve`, `curve_width`, `curve_offset` and `curve_paint`** (decision 31).
+**`curve`, `curve_width`, `curve_offset`, `curve_paint` and `curve_strip`** (decision 31).
 
 - `curve` gives the curve a curve row draws through a control's points, its output at an input on the row's axes, so the curve drawn is the curve the operation renders. The renderer calls it with the values it shows, so the curve follows a drag at once, and the tool's invariant rows hold it to the kernel (Curves' T4). As provided it returns `None`, and the row joins the points with straight lines.
 - A band graph, the tone equalizer's, takes its curve from `curve` of its first band: the operation's own, from the fit `apertrust-color` holds for the setup and the graph alike. `ProcessingTool::curve` always returns the fit, the panel drawing it while the tool is off too, through the values it keeps (decision 115), and `None` where the fit fails, which the graph draws in the warning colour. A drag settles the bands on that curve after each step, as darktable's does, by `apertrust_color::tone_equalizer::raise`, the rule the tool's scroll on the photo follows too (decision 139).
 - `curve_width`, provided as `None`, gives the width σ of the Gaussians the curve is a sum of, which sets how far the drag reaches; with `None` the graph takes darktable's default, √2.
 - A hue curve, the colour equalizer's, takes its curve from `curve` of its first node, as a function of the hue in degrees from that node: the operation's own periodic RBF, from `apertrust-color` as the setup's. `curve_offset` says where that node sits across the graph, Range shift over 360°, and `curve_paint` the colours behind the curve, its hue strip and background (`CurvePaint`), colours that are data.
+- `curve_strip` gives AgX's read-only strip (`Widget::AgxCurve`, a custom row naming no control) what it draws from all the tool's values: the curve the operation renders, over its input range, the subject and where the straight part ends at each side (`CurveStrip`), the app sampling the curve at darktable's 201 points.
 - All are pure, and the app calls them guarded, as it calls `view` and `unview`, so a tool that panics draws no curve and moves nothing.
 
 **`options`** (decision 30) gives the options a choice lists on this photo, as darktable lists them: demosaic's methods for the sensor, highlight reconstruction's, the photo's own input profiles, as shot in camera on a colour raw.

@@ -8,9 +8,9 @@ It is darktable's AgX in the first pass (decision 2), the tone mapper of the Def
 
 It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every photo runs, and owns all 35 of its parameters, each with its control. Its defaults are the operation's, darktable's scene-referred defaults ([README.md](README.md), rule 4), so an untouched tool sets nothing.
 
-**Status:** built, in `crates/tools/src/processing/agx.rs`; its page of Apertrust's own is built in its first three of five steps, decision 141, the page's tabs, rows, groups, names and words, and Colour style, the rest planned ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
+**Status:** built, in `crates/tools/src/processing/agx.rs`; its page of Apertrust's own is built in its first four of five steps, decision 141, the page's tabs, rows, groups, names and words, Colour style and the read-only strip, the painted tracks planned ([Steps](#steps)). The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Exposure and before the Tone equalizer, in [README.md](README.md)'s order (decision 38).
 
-- **As built** ([In the panel](#in-the-panel)) it has the page below: the Tones and Colours tabs and the groups Look, Curve and Per colour, each row shown where darktable's `gui_changed` shows it (decision 29), the ids the English labels' (decision 136), [Controls](#controls) giving each beside the parameter it stores. Colour style, a preset row on Colours, is built ([Colour style](#colour-style)); the read-only strip and the painted tracks follow.
+- **As built** ([In the panel](#in-the-panel)) it has the page below: the Tones and Colours tabs and the groups Look, Curve and Per colour, each row shown where darktable's `gui_changed` shows it (decision 29), the ids the English labels' (decision 136), [Controls](#controls) giving each beside the parameter it stores. Colour style, a preset row on Colours, and the read-only strip over Tones are built ([Colour style](#colour-style), [The strip](#the-strip)); the painted tracks follow.
 - Its rows are tests in `crates/tools/tests/agx.rs` and the tool's source, and the panel's in `crates/app/src/tool_panel/`: its page in `processing/tests.rs`, its pickers in `picker_rows/tests.rs` and its actions in `line_rows/tests.rs`; [Results](#results) gives what they measured.
 - A choice marked proposed is open; the [design choices](#design-choices) are settled.
 - One tone mapper per edit, with sigmoid and filmic rgb as tools, is planned separately; the tool's name is open ([Open questions](#open-questions)).
@@ -18,7 +18,7 @@ It drives one operation, `agx` ([../ports/agx.md](../ports/agx.md)), which every
 
 ## The page
 
-AgX's page is the wireframe's board for AgX, two tabs, Tones and Colours, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 141). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, Colour style, the read-only strip and the painted tracks. Where this page and the board differ, the board wins. Built, steps 2 and 3: the tabs, rows, groups, names and words, and Colour style; planned, steps 4 and 5: the strip and the tracks.
+AgX's page is the wireframe's board for AgX, two tabs, Tones and Colours, making it a darktable tool with a page of Apertrust's own in the first pass (decisions 2, 29, 131 and 134; decision 141). Its operation, its parameters, their ranges, defaults and bindings are as [Controls](#controls) has them, so no render or golden case changes and edits from darktable render as they did. Only the page is Apertrust's: names, tabs, groups, row order, what shows where, tooltips, Colour style, the read-only strip and the painted tracks. Where this page and the board differ, the board wins. Built, steps 2 to 4: the tabs, rows, groups, names and words, Colour style and the strip; planned, step 5: the tracks.
 
 **The page follows how often each job comes:**
 
@@ -34,7 +34,7 @@ Every one of these jobs is on a tab's first view, with no group to open.
 
 **Tones,** top to bottom:
 
-1. **The read-only strip** (step 4): the photo's light against White point and Black point, the subject, and the curve's shape, drawn from the tool's curve, `apertrust-color`'s `agx_curve`, the one the operation renders ([Gaps](#gaps), 1).
+1. **The read-only strip** (`Widget::AgxCurve`): darktable's show curve, the curve over the input range from Black point to White point, the subject and where the straight part ends at each side, drawn from the tool's curve, `apertrust-color`'s `agx_curve`, the one the operation renders, with no histogram of the photo ([The strip](#the-strip), [Gaps](#gaps), 1).
 2. **Fit to photo,** a line row, its label then the `fit_to_photo` area picker at its end: darktable's auto tune levels, setting White point and Black point, one history step ([The pickers](#the-pickers)).
 3. **White point** and **Black point,** each with its picker.
 4. **Contrast, Highlight roll-off, Shadow roll-off,** the roll-offs with darktable's warnings at their ends ([The curve's warnings](#the-curves-warnings)).
@@ -103,7 +103,7 @@ One pull request each, a commit per piece, each reviewed before the next:
 1. **Built:** decision 141 and this page.
 2. **Built:** the page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed (decision 136); the words in the four languages; the frame and definition tests.
 3. **Built:** Colour style: the preset row over darktable's primaries presets, with Custom, and its tests against darktable's preset values.
-4. The read-only strip (Gaps, 1), drawn from the tool's curve.
+4. **Built:** the read-only strip (Gaps, 1), drawn from the tool's curve: `Widget::AgxCurve`, `ProcessingTool::curve_strip`, the design system's `AgxCurve`, its words in the four languages and its tests.
 5. The painted tracks (Gaps, 5), with the painted track Primaries and Colour balance already use (`apertrust_tools::painted`).
 
 ## Controls
@@ -116,7 +116,7 @@ Each control has its tab, group, label and id (decisions 136 and 141), darktable
 
 | Group | Control (id) | darktable's label | Parameter | Shown as | Range | Step | Decimals | Default | Shows |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| — | The read-only strip | Show curve's graph | — | | | | | | Always; planned, step 4 ([Gaps](#gaps), 1) |
+| — | The read-only strip (`Widget::AgxCurve`), no control | Show curve's graph | — (it reads the curve's controls, stores nothing) | | | | | | Always, first on Tones ([below](#the-strip)) |
 | | Fit to photo (`fit_to_photo`), a line: its label and its picker | Auto tune levels | — (the `fit_to_photo` picker) | | | | | | Always ([below](#the-pickers)) |
 | | White point (`white_point`) | White relative exposure | `range_white_relative_ev` | EV | 0.1 to 20 EV | 0.1 EV | 2 | 6.5 EV | Always, with its picker |
 | | Black point (`black_point`) | Black relative exposure | `range_black_relative_ev` | EV | −20 to −0.1 EV | 0.1 EV | 2 | −10 EV | Always, with its picker |
@@ -220,6 +220,21 @@ Each option writes its whole darktable preset, as `init_presets` (`agx.c:2562`) 
 
 The row shows the option whose every written value the tool holds, as the provided `ProcessingTool::matching` compares them, exactly, and Custom once any of them moves, a Per colour slider, Fit margin or Contrast alike: the photo is then no longer that style. Its options are no actions of the tool's: they are the row's list, and the actions decision 98 generates for a row, planned, give them their keys as dropdown items of the row's action.
 
+### The strip
+
+The read-only strip at the top of Tones (`Widget::AgxCurve`, a `Row::Custom` naming no control, so it stores nothing and sends nothing) is darktable's show curve (`_agx_draw_curve`, `agx.c`) at the Zones strip's height, drawn from the tool's values alone, with no histogram of the photo ([Design choices](#design-choices)). The app asks the tool for what it draws, `ProcessingTool::curve_strip`, from the values shown, a change pending included, so it redraws as any control it depends on moves, and samples the curve at darktable's 201 points; the design system's `AgxCurve` (`components/agx_curve.rs`) draws it.
+
+| What | As darktable draws it |
+| --- | --- |
+| The curve | `Curve::eval` of `apertrust-color`'s `agx_curve`, the one the operation renders, from the input at Black point (left) to White point (right), its output display-encoded from the foot to the top |
+| The subject | A dot at the pivot, the curve's `pivot_x` and `pivot_y` |
+| Where the straight part ends | A dot at each of the toe's and the shoulder's transitions, Shadows start and Highlights start; they lie on the subject while both are at 0 % |
+| A side that has lost its S shape | Drawn over in the warning colour, from the foot to the toe's end or from the shoulder's start to the top, as darktable overdraws it, the warning sign's own condition ([The curve's warnings](#the-curves-warnings)) |
+| The diagonal and the guides | The diagonal; a dashed line at each whole EV; a dashed line at each of darktable's linear outputs, 0.18 and its stops from 1/16 to 4 and white, at their gamma-encoded heights |
+| The EVs | Under the strip, every fifth whole EV and the first and the last, as darktable labels them: Black point's and White point's ends read as the nearest whole EVs inside the range |
+
+darktable's linear-output labels, in per cent at the left, are left out: at the strip's height they would crowd the lines. Its dots are in the text's colour, not the accent's, so that none reads as the warning's. It takes no click, drag or focus; its row has a tooltip naming what it shows, and to screen readers its name (`agx-curve-tip` and `agx-curve-name` in the four `ui.ftl`).
+
 ### The curve's warnings
 
 Shadow roll-off and Highlight roll-off show darktable's warning sign before their values while the curve has lost its S shape and the fallback takes over, darktable's `need_convex_toe` and `need_concave_shoulder` (`agx.c:903`, `:948`, `:1727-1735`), from the curve the operation renders (`Curve::new`, its segments' `fallback`). The tooltip, and what screen readers hear first, is darktable's quad tooltip (`:1856-1880`): why, and what to change, under the page's names. The sign's place is kept while it is hidden, so the value never moves. darktable's preference to hide them is not offered (decision 107).
@@ -289,6 +304,8 @@ darktable reaches them because its slider rounds a value set through it, dragged
 
 Colour style: each option against darktable's C values, every one of the 36 values written to one f32 step, the largest difference one step and most to the bit (`each_option_writes_darktable_s_values_to_one_f32_step`); Blender-like's contrast against the value darktable's own `powf` arithmetic gives (`blender_like_s_contrast_is_darktable_s_gamma_compensated_slope`); Default the tool's defaults (`default_is_the_tool_s_defaults`); the row showing each option right after it is written and Custom once any value moves (`the_row_shows_the_option_written_and_custom_once_a_value_moves`); the seven distinct (`the_seven_options_write_different_values`).
 
+The strip: the curve it draws against the operation's `Curve::eval` at 201 inputs, and its marks and range, for the defaults and for each Colour style option laid over them, against darktable's own preset values (`the_strip_draws_the_curve_the_operation_renders`, within 1e-6 at the defaults and 1e-4 over the options, whose controls hold the f32 nearest their parameter); it follows Contrast and the range and no control it does not depend on (`the_strip_follows_the_curve_s_controls_and_no_others`).
+
 ### Off (decision 115)
 
 A tool on by default, so its table has the off rows ([README.md](README.md#rows-every-table-has)), tests of `crates/tools/tests/on_by_default` called from its test file, and the golden harness's whole-pipeline case.
@@ -337,6 +354,7 @@ The sliders: none differs from darktable's, Subject exposure's at the defaults a
 
 As built, the page of [The page](#the-page):
 
+- **The strip** is Tones' first row and Colours has none (`tones_first_row_is_the_strip_and_colours_has_none`, `the_strip_is_on_tones_and_follows_the_curve_s_controls` through the app's frame, which redraws it as the session reports Contrast moved); it is photographed in each theme (`agx-curve-dark`, `-light`, and in the gallery) and on Tones (`agx-tones-line-dark`, `-light`).
 - **Two tabs,** Tones and Colours (`agx_draws_tones_and_colours_its_actions_disabled`, `agx_has_two_tabs_and_its_groups_closed_at_first`). On Tones, Fit to photo's line with its picker, the rows in the page's order and, in that Tab order, no button after the picker (`tab_meets_fit_to_photo_s_picker_then_white_point`); the roll-offs with their warnings (`shadow_roll_off_s_warning_follows_a_pending_change`, `agx-tones-line-dark`, `-light`); then Look and Curve, closed at first, Curve gamma hidden while Keep S-shape is on.
 - **Fit margin** is live, at +10.00 % by default.
 - **The pickers:** a quad on White point, Black point, Subject exposure and Subject brightness, and Fit to photo's button, each named "…: pick from the photo", its tooltip what it sets from the selected area, Fit to photo's with darktable's word; a press sends `On` with the keys held (`agx_draws_its_five_pickers_and_a_press_sends_on_with_the_keys`). Tones is photographed with Fit to photo's picker on (`agx-tones-pickers-dark`, `-light`).
@@ -347,7 +365,7 @@ As built, the page of [The page](#the-page):
 
 What darktable's page has or does that the panel does not yet:
 
-1. **The curve's graph.** darktable draws the tone mapping curve, read-only, with its pivot, toe and shoulder, in its show curve section. The page has no Show curve group. Planned, step 4: the read-only strip at the top of Tones, the photo's light against White point and Black point, the subject and the curve's shape, a custom widget of the design system's registry drawing `ProcessingTool::curve` for no control, with the operation's curve restated, as the Tone curve's `LumaCurve` is, held to the kernel by a row.
+1. **The curve's graph,** built: darktable draws the tone mapping curve, read-only, with its pivot, toe and shoulder, in its show curve section; the page has no Show curve group, and the read-only strip at the top of Tones draws it, from the tool's values alone ([The strip](#the-strip)). Left out: darktable's linear-output labels.
 2. **Fit margin's write into the range.** Moving darktable's dynamic range scaling rescales black and white relative exposure by `(1 + new) / (1 + previous)`, keeping the pivot's exposure: a write between two quantities that depends on the value it replaces, so the order controls were set in would matter, which rule 13 and decision 30 leave out. Here it is the pickers' and Match Exposure's margin only, darktable's computation of the range, with no write into the range when it moves, so the order controls were set in never matters (principle 5): a deliberate difference ([below](#deliberate-differences)).
 3. **Keep S-shape's write.** While it is on, darktable's `gui_changed` and `color_picker_apply` write curve y gamma, hidden, to the gamma it computes, so turning it off leaves that gamma; here Curve gamma keeps the value it had, after a move and after a pick, a deliberate difference ([below](#deliberate-differences)).
 4. **The actions,** built: Match Exposure in ⋯ and Copy from before at Reverse all's end ([The actions](#the-actions)); darktable's Reset primaries menu is Colour style.
@@ -364,8 +382,9 @@ darktable's optional curve tab and its preference to show Look always open are p
 - **A slider's own reset** ([Gaps](#gaps), 8): the tool's default, where darktable's per-colour sliders reset to 0 and its masters to 100 %.
 - **Curve gamma under Keep S-shape** ([Gaps](#gaps), 3): it keeps the value it had, after a move and after a pick, where darktable's `gui_changed` and `color_picker_apply` write it with the gamma they compute from the pivot and the range, a write between controls of different quantities, which rule 13 refuses since they must commute (decision 63).
 - **Fit margin writes nothing into the range** ([Gaps](#gaps), 2): it is the pickers' and Match Exposure's margin only, where darktable's dynamic range scaling rescales black and white relative exposure as it moves.
-- **The curve's warnings always shown** ([The curve's warnings](#the-curves-warnings); decision 107): no preference hides them, where darktable's `plugins/darkroom/agx/enable_curve_warnings` can. Their tooltips keep darktable's words, but for its last line, which sends people to show curve's graph, not built yet ([Gaps](#gaps), 1), and the toe's cause, black relative exposure where darktable's says white.
+- **The curve's warnings always shown** ([The curve's warnings](#the-curves-warnings); decision 107): no preference hides them, where darktable's `plugins/darkroom/agx/enable_curve_warnings` can. Their tooltips keep darktable's words, but for its last line, which sends people to show curve's graph, a group this page does not have, the strip over Tones showing the curve already ([Gaps](#gaps), 1), and the toe's cause, black relative exposure where darktable's says white.
 - **Reset primaries is Colour style** (decisions 98 and 141): darktable's menu of three primaries and its presets of the same names are one row's seven options, each writing the whole preset, where darktable's Reset primaries writes the primaries alone. The options are reachable as dropdown items of the row's action (decision 98, planned).
+- **The strip has no histogram** (decision 141; [The strip](#the-strip)): darktable's show curve draws the curve alone, as the strip does, and leaves out its linear-output labels.
 - **Match Exposure in ⋯** (decision 141): darktable's read exposure is a camera button on auto tune levels' line; here an item of ⋯ with no button.
 
 ## Design choices
@@ -378,7 +397,7 @@ darktable's optional curve tab and its preference to show Look always open are p
 - **Fit to photo:** one line row (`Row::Line`), its label, then the `fit_to_photo` picker. Match Exposure's action, reading `Published { tool: "exposure", id: "effective_exposure" }`, sits at its end with `Face::Hidden`, no button, run from the tool's ⋯ (`ToolDefinition::menus`).
 - **The actions:** `Action` end items where darktable's lines have them, Match Exposure hidden (`Face::Hidden`), and Copy from before a text button at the end of Reverse all's toggle row. Each runs `Agx::action` on the values shown; Copy from before's availability is `Agx::available`.
 - **The warnings:** `End::Warning` at the two roll-offs' ends, `highlight_roll_off` and `shadow_roll_off`, `Agx::warning` the curve's own `fallback`, so the sign shows exactly when the operation renders the fallback.
-- **The strip:** none yet; the read-only strip of step 4 is the top of Tones.
+- **The strip:** the top of Tones, a custom row of no control, from the tool's values alone: the curve the operation renders and darktable's marks on it, with no histogram of the photo, which would need a readout of the operation's input, as the Tone equalizer's zones histogram has (decision 19), a follow-up. Its widget is `Widget::AgxCurve`, what it draws `ProcessingTool::curve_strip`, so the curve is `apertrust-color`'s, never restated.
 - **A4's bound:** bit for bit wherever the binding's `value / factor` reaches darktable's parameter from some value of the control. One f32 step for the three it reaches from none, each proved so and each reached by darktable's slider path, with the frame they render measured. Bindings that round as darktable's slider does are planned before the end of Phase 3 ([Invariants](#invariants)).
 - **Rows:** A0 to A9. No first step, since every photo runs AgX; a row for Subject exposure's coordinates, one for what is not ported, one for its range following the input range, one for Fit margin and one for the pickers.
 - **In `TOOLS`:** after Raw black/white point, Highlight reconstruction and Demosaic, and before Output colour profile. The Default workspace's Adjust tab lists it after Exposure (decision 38, `TAB_TOOLS`).
@@ -386,4 +405,3 @@ darktable's optional curve tab and its preference to show Look always open are p
 ## Open questions
 
 1. **The tool's name.** The wireframe's board titles it Tone mapping, one tool over the tone mappers with a Method row, AgX, Sigmoid, Filmic and Spektrafilm, the row shown once a second tone mapper is ported. Until that is decided with the second tone mapper, the tool is AgX.
-2. **How the strip reads the photo's light** (step 4): from a readout of the operation's input, as the Tone equalizer's zones histogram is (decision 19), or drawn from the tool's values alone, the curve and the two points with no histogram.

@@ -7,7 +7,7 @@ Status: ported.
 - **Code:** the kernel is `slang/agx.slang` in `crates/op/agx`, its setup `src/setup.rs`, with shared helpers in `apertrust-color` (`src/lib.rs` and `slang/color.slang`) and the curve's coefficients and evaluation there too (`src/agx_curve.rs`), which the AgX tool's Subject brightness picker evaluates too.
 - **Coverage:** every setting of params version 7 except base primaries "export profile", which returns `NotPorted`.
 - **Checks:** all four golden cases pass, and the gradient check passes on every case and on the synthetic sweep (Gradients). Checked on the Apple M4 and the AMD Radeon 780M (below).
-- **Tool:** AgX, a page of Apertrust's own, Tones and Colours, built with Colour style, its strip and painted tracks planned (decision 141; [../tools/agx.md](../tools/agx.md#the-page)), in the Default workspace's Adjust tab (decision 38), owning every parameter ([../tools/agx.md](../tools/agx.md)). A tool set to each golden case's values binds its parameters bit for bit but three of `agx`'s, one f32 step off.
+- **Tool:** AgX, a page of Apertrust's own, Tones and Colours, built with Colour style and its strip, its painted tracks planned (decision 141; [../tools/agx.md](../tools/agx.md#the-page)), in the Default workspace's Adjust tab (decision 38), owning every parameter ([../tools/agx.md](../tools/agx.md)). A tool set to each golden case's values binds its parameters bit for bit but three of `agx`'s, one f32 step off.
 
 Golden result, Apple M4:
 
@@ -209,7 +209,7 @@ None that change results. `agx.cl` reduces the hue difference with `x − rint(x
 - **The hue difference uses `x − round(x)`**, as darktable's OpenCL does; WGSL's `round` rounds half to even, like `remainderf`.
 - **No NaN mapping**, as above.
 - **Base primaries "export profile" returns `NotPorted`**: the image context carries the output profile (decision 26), but AgX does not read it yet. Once it does, its primaries come from `ImageContext::output_profile`, colorout's `type` as the edit sets it, as darktable's `dt_ioppr_get_export_profile_type` reads colorout's `type` from the edit, the working profile when there is none (`None`), and a profile without a matrix falling back to Rec2020 as darktable's does. darktable takes the edit's profile even when an export overrides it; when Apertrust's export gains its own profile, this reads the edit's, a field of its own then (decision 26). Its golden case, `agx-export-profile`, renders with an sRGB output profile, compared after colorout. "Working profile" is Rec2020, Apertrust's fixed working space.
-- **Not ported (GUI only):** the curve graph, planned as the tool's read-only strip. Read exposure (Match Exposure), the curve's warnings, dynamic range scaling (Fit margin) and the pickers act on parameters in the interface and belong to the AgX tool ([../tools/agx.md](../tools/agx.md)), built.
+- **Not ported (GUI only):** the curve graph, drawn instead as the tool's read-only strip on Tones. Read exposure (Match Exposure), the curve's warnings, dynamic range scaling (Fit margin) and the pickers act on parameters in the interface and belong to the AgX tool ([../tools/agx.md](../tools/agx.md)), built.
 - **Params version 8 is refused**, where darktable silently substitutes defaults.
 
 ## Tool binding notes
@@ -224,7 +224,7 @@ None that change results. `agx.cl` reduces the hue difference with `x − rint(x
   | `exposure range/read exposure`, a button (`:2081`) | `tool-agx-match_exposure`, ported |
   | `reset primaries`, a button opening its menu (`:2283`) | none: Colour style's preset row, whose options write darktable's whole presets of the same names, the primaries among them (decision 141) |
   | `reverse pre-mapping primaries`, Copy from before's button (`:2354`) | `tool-agx-copy_from_before` |
-  | `curve/graph` and `page` | none: the graph waits for Show curve, and the tabs are the panel's |
+  | `curve/graph` and `page` | none: the graph is the read-only strip on Tones, and the tabs are the panel's |
 - A purity boost of 50% at a master purity boost of 200% (any product of 1), or reverse rotations turning two primaries opposite each other, blacks the image out (Precision; darktable shows noise there), and close to either the colours are boosted without bound. The defaults (master purity boost 100%, master rotation reversal 0) are far from both: a purity boost reaches the first only with the master purity boost above 101%, and the second needs green's and blue's reverse rotations, times the master rotation reversal, turned about 39° (sRGB) to 55° (Rec2020) further apart, so a master rotation reversal of at least about 65% to 92%, or reverse all with green's and blue's rotations that far apart.
 
 ## Gradients
