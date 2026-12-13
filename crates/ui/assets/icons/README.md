@@ -21,6 +21,8 @@ The interface's icons, one SVG file each, drawn by `apertrust-ui` (`src/icons.rs
 | `more`, `toolbar-more` | Lucide's `chevrons-right`, from Feather: the Tools panel's » at 14 points, the Toolbar's at 16 |
 | `pick`, `pick-filled` | Lucide's `pipette` |
 | `pick-white-balance`, `pick-exposure`, `pick-exposure-reference`, `pick-colour-calibration`, `pick-colour-balance-rgb` | Lucide's `pipette`, with a badge at its lower right: White balance's picker cursor a neutral square, Exposure's a dot and its reference's a triangle, Colour calibration's a diamond, and Colour balance's four hue picker cursors, one icon for the four, a triangle too (decision 104) |
+| `pick-point` | Lucide's `crosshair`, from Feather: a picker reading one spot, Curves' Point |
+| `pick-area` | Lucide's `square-dashed`: a picker reading an area, Curves' Area |
 | `select` | Lucide's `mouse-pointer-2`: the Select cursor (decision 104) |
 | `pan` | Lucide's `hand`: the Pan cursor (decision 104) |
 | `line`, `line-filled` | Drawn for Apertrust |

@@ -322,6 +322,7 @@ pub(crate) const LEVEL: Picker = Picker {
     settings: &["chart"],
     words_by: None,
     once: None,
+    icon: None,
 };
 
 /// An action at a line's end: `id`, its face and whether it is ported.

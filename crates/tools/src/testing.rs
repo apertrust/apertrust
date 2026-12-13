@@ -262,6 +262,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             settings: &[],
             words_by: None,
             once: None,
+            icon: None,
         },
         Picker {
             id: "spread",
@@ -275,6 +276,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             settings: &[],
             words_by: None,
             once: None,
+            icon: None,
         },
         Picker {
             id: "show",
@@ -288,6 +290,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
             settings: &[],
             words_by: None,
             once: None,
+            icon: None,
         },
     ],
     facts: None,

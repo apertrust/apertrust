@@ -212,6 +212,8 @@ pub fn icon(icon: ButtonIcon) -> apertrust_ui::Icon {
         ButtonIcon::Crop => apertrust_ui::Icon::Crop,
         ButtonIcon::Eye => apertrust_ui::Icon::Eye,
         ButtonIcon::Adjust => apertrust_ui::Icon::Adjust,
+        ButtonIcon::PickPoint => apertrust_ui::Icon::PickPoint,
+        ButtonIcon::PickArea => apertrust_ui::Icon::PickArea,
     }
 }
 

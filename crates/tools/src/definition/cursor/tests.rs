@@ -52,6 +52,7 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
     const ONCE: Picker = Picker {
         id: "once",
         once: Some(Face::Text),
+        icon: None,
         ..LEVEL
     };
     let rows = [

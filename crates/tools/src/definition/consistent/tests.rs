@@ -800,6 +800,7 @@ fn a_one_shot_picker_is_a_line_s_icon_or_text() {
     const CONTRAST: Row = Row::Slider(Slider::new("contrast"));
     let once = |face| Picker {
         once: Some(face),
+        icon: None,
         ..LEVEL
     };
     let alone = line(&[End::Picker("level")]);

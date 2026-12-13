@@ -20,9 +20,9 @@
 
 use super::consistent::Placed;
 use super::{
-    ActionEnd, ComputeEnd, Computed, Control, ControlKind, End, Face, Field, Gesture, LineStart,
-    MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef, Space, Tab,
-    ToolCursor, ToolbarItem, View, ViewEnd,
+    ActionEnd, ButtonIcon, ComputeEnd, Computed, Control, ControlKind, End, Face, Field, Gesture,
+    LineStart, MenuItem, PickerKind, PresetRow, Range, ReadoutDef, Row, SettingRow, ShortcutDef,
+    Space, Tab, ToolCursor, ToolbarItem, View, ViewEnd,
 };
 #[cfg(doc)]
 use super::{FieldOf, MOST_ON_TOOLBAR, Place, Section};
@@ -389,6 +389,10 @@ pub struct Picker {
     /// white point. On a line's end alone, with no cursor. `None` for a picker its button
     /// turns on and off.
     pub once: Option<Face>,
+    /// Its button's icon where it is not darktable's pipette, as Curves' Point and Area,
+    /// whose crosshair and dashed square tell its two kinds apart; `None` for the pipette.
+    /// A one-shot picker's button shows its [`Picker::once`] face instead.
+    pub icon: Option<ButtonIcon>,
 }
 
 impl Picker {

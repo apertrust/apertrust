@@ -271,6 +271,7 @@ fn a_tool_s_setting_implies_its_words_and_options() {
         settings: &["chart"],
         words_by: Some("chart"),
         once: None,
+        icon: None,
     };
     static QUAD: &[Tab] = &[Tab {
         id: None,

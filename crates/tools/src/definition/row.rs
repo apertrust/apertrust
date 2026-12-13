@@ -632,6 +632,10 @@ pub enum ButtonIcon {
     /// The Adjust tab's sliders: the Tone equalizer's Adjust on the photo, until its own
     /// icon is drawn.
     Adjust,
+    /// A crosshair: a picker reading one spot, Curves' Point ([`crate::Picker::icon`]).
+    PickPoint,
+    /// A dashed square: a picker reading an area, Curves' Area.
+    PickArea,
 }
 
 impl Row {

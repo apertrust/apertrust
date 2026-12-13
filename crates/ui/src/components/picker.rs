@@ -63,6 +63,7 @@ pub enum PickerAction {
 pub struct PickerButton<'a> {
     name: &'a str,
     on: bool,
+    icon: Icon,
     tip: Option<&'a str>,
     area: bool,
     quad: bool,
@@ -80,6 +81,7 @@ impl<'a> PickerButton<'a> {
         PickerButton {
             name,
             on,
+            icon: Icon::Pick,
             tip: None,
             area: false,
             quad: false,
@@ -88,6 +90,14 @@ impl<'a> PickerButton<'a> {
             state: None,
             focus: false,
         }
+    }
+
+    /// Its icon, in place of the pipette, for a picker that has its own, as Curves' Point
+    /// and Area tell their two kinds apart: while on, its filled form where it has one, else
+    /// the icon itself, in `accent_text` all the same.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = icon;
+        self
     }
 
     /// Its tooltip, translated: darktable's words for it ("set the exposure adjustment
@@ -153,7 +163,7 @@ impl<'a> PickerButton<'a> {
             Some(why) => why.to_owned(),
             None => self.words(&ctx),
         };
-        let mut button = IconButton::new(Icon::Pick, self.name)
+        let mut button = IconButton::new(self.icon, self.name)
             .tip(&tip)
             .toggled(self.on)
             .enabled(enabled)

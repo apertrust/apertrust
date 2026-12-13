@@ -1148,6 +1148,7 @@ static SPOT: ProcessingDefinition = ProcessingDefinition {
         settings: &[],
         words_by: None,
         once: None,
+        icon: None,
     }],
     facts: None,
 };
@@ -1701,6 +1702,7 @@ static CONFIGURED: ProcessingDefinition = ProcessingDefinition {
         settings: &["gain"],
         words_by: None,
         once: None,
+        icon: None,
     }],
     facts: None,
 };
@@ -3564,6 +3566,7 @@ static SWITCHED: ProcessingDefinition = ProcessingDefinition {
         settings: &[],
         words_by: None,
         once: None,
+        icon: None,
     }],
     facts: None,
 };

@@ -298,6 +298,7 @@ static PICKERS: [Picker; 7] = [
     picker("contrast_pivot", &["contrast_pivot"]),
     Picker {
         once: Some(Face::Text),
+        icon: None,
         ..picker(FIT_WHITE_POINT, &["white_point"])
     },
 ];
@@ -340,6 +341,7 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
         settings: &[],
         words_by: None,
         once: None,
+        icon: None,
     }
 }
 
