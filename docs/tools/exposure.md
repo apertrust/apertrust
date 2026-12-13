@@ -1,6 +1,6 @@
 # Exposure
 
-Tool `exposure`, version 3. It works on layers and has no Auto: automatic mode is its one automatic way (decision 88; [The page as redesigned](#the-page-as-redesigned)). It drives one operation, `exposure`, which an unedited photo runs, and owns every parameter of it.
+Tool `exposure`, version 3. It works on layers. Automatic mode is its one automatic mode, and, planned, auto adjust its picker read once over the whole photo (decisions 88 and 143; [Auto adjust](#auto-adjust)). It drives one operation, `exposure`, which an unedited photo runs, and owns every parameter of it.
 
 Its header's tooltip says what it is for (`tool-exposure-description`, [gui.md](../gui.md#the-headers-tooltip)): "Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colours. Usually the first tool to reach for."
 
@@ -251,7 +251,17 @@ darktable's picker on Exposure (`exposure.c:1211-1218`), an area picker of the e
 - **Undo highlight protection** takes its held-back exposure off what the pick writes where it is on: darktable's `_auto_set_exposure` adds it to the exposure it inverts (`:957-959`).
 - **A change of Picker target or Lightness** applies the latest reading again toward the new target, as darktable's settings callback does (`:1170-1175`).
 - **From the well** (decision 104; built, 104.6): the Exposure picker cursor, with no default key, its icon `pick-exposure` (the pipette with a dot badge), turns the `exposure` picker on as its quad does, the same `PhotoModeCommand::On`: the pick applies at once from the area the picker holds, toward Picker target, then follows the area live, its warnings following, and the cursor stays chosen while the picker is on ([cursors.md](../cursors.md#a-cursor), [pickers.md](../pickers.md#on-the-photo)). Its face is disabled while the picker is not ready, toward Reference with none set. The `reference` picker has a cursor of its own, the Exposure reference picker, with no default key, its icon `pick-exposure-reference` (the pipette with a triangle badge), which turns it on as the Reference row's button does; its face is disabled while `--conf` gives the reference, as the row's button is.
+- **Auto adjust** reads this picker once over the whole photo ([Auto adjust](#auto-adjust)).
 - **darktable's measure mode is gone** (decision 88): the reference row's picker, `reference`, measures an area instead, by measure mode's arithmetic: the L the area renders at at the current exposure, held to 0 to 100, handed back as `reference_lightness` and written nowhere in the edit.
+
+## Auto adjust
+
+Planned (decision 143). Exposure's auto adjust is `AutoAdjust::Pick` of its `exposure` picker: the picker read once over the whole photo, never shown on the photo, its pick written toward Picker target, Middle grey by default, or Lightness or Reference as the person has chosen, exactly as a pick of the whole photo writes ([The picker](#the-picker)). It overwrites Exposure, and Black level correction where the pick moves it, as the picker does.
+
+- **From** the wand in the header, left of ↺, the Photo menu's Auto Adjust ▸ and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), with no default key: `tool-exposure-auto_adjust`.
+- **In Automatic mode** the wand is disabled, its tooltip "Automatic mode already sets the exposure" (`ProcessingTool::auto_adjust_ready`), never switching the mode, and the Toolbar's run skips Exposure.
+- **Toward Reference with no reference set** it is disabled, as the picker is (`picker_ready`).
+- **A shortcut, not a second mode:** what the picker already does in Manual mode, in one click, one change of source Auto that one Undo reverts.
 
 ## Design choices
 
@@ -280,4 +290,5 @@ darktable's picker on Exposure (`exposure.c:1211-1218`), an area picker of the e
 - **Built (Phase 2, decision 88, step 4):** the reference: its row, its picker, its two settings, Exposure's picker waiting for one, with E53 and E54.
 - **Built (Phase 2, decision 88, step 5):** the two warnings, `Reading::input_maximum` filled by the session, and the live region saying the warnings' words.
 - **Built (Phase 2, decision 88, step 6):** the page checked against the board, its differences fixed, and the camera's rows first, as darktable's stack has them.
+- **Planned (Phase 2, decision 143, step 3):** auto adjust, the picker read once over the whole photo from the wand, disabled in Automatic mode and toward Reference with none set ([Auto adjust](#auto-adjust)).
 - **Phase 4:** layers, with E60.

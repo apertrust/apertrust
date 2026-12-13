@@ -159,6 +159,7 @@ You can show or tell it what you want:
 The editor then sets the sliders, working around what you have already decided:
 
 - Sliders you have set yourself stay fixed until you release them.
+- A request you make on a tool, its picker, its wand or auto adjust, sets that tool's sliders as you asked, over what is there, as one change one undo reverts.
 - Matching has a strength control.
 - *Rules out:*
   - one-click filters that produce pixels you cannot adjust;
