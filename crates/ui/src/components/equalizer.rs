@@ -41,11 +41,12 @@
 //!   on the curve, of radius σ/√2, shows how far a drag reaches, and the node in reach of
 //!   it is drawn larger. A double-click resets every band, as the tooltip says.
 //! - **Reading:** where a photo mode reads the photo (decision 139), the caller hands over
-//!   the zone it read ([`Equalizer::reading`]): a dashed line at it, the bands within
-//!   0.45 EV of it tinted and, while the pointer is not on the graph, a ring of the same
-//!   radius on the curve; for an area its darkest to brightest zones shaded. The other
-//!   way, [`Equalizer::show_at`] hands the caller the exposure under the pointer, which
-//!   the app's readouts under the graph show in place of the photo mode's.
+//!   the zone it read ([`Equalizer::reading`]): a dashed line at it and, while the pointer
+//!   is not on the graph, a ring of the same radius on the curve; for an area also the
+//!   bands within 0.45 EV of it tinted and its darkest to brightest zones shaded, a point
+//!   shading no band. The other way, [`Equalizer::show_at`] hands the caller the exposure
+//!   under the pointer, which the app's readouts under the graph show in place of the
+//!   photo mode's.
 //! - **Keys:** Tab focuses the graph. Page Up and Page Down choose the previous and the
 //!   next node, Home and End the first and the last; the arrow keys move the chosen one by
 //!   its step (Shift ten steps, Ctrl a tenth, Option on the Mac), up and right raising it,
@@ -648,9 +649,9 @@ impl Graph for Tone<'_, '_> {
 }
 
 impl Tone<'_, '_> {
-    /// What the photo mode reads, under the curve: the bands within 0.45 EV of its zone
-    /// tinted, the nodes' spacing being 1 EV, and an area's darkest to brightest zones
-    /// shaded.
+    /// What an area the photo mode reads shows under the curve: the bands within 0.45 EV
+    /// of its zone tinted, the nodes' spacing being 1 EV, and its darkest to brightest
+    /// zones shaded. A point shades nothing: its dashed line and ring show it.
     fn shade_reading(
         &self,
         painter: &Painter,
@@ -669,14 +670,15 @@ impl Tone<'_, '_> {
                 painter.rect_filled(rect, 0.0, fade(colour));
             }
         };
+        let Some([low, high]) = reading.span else {
+            return;
+        };
         shade(
             reading.zone - NEAR,
             reading.zone + NEAR,
             t.colors.accent_subtle,
         );
-        if let Some([low, high]) = reading.span {
-            shade(low, high, t.colors.accent.gamma_multiply(SPAN_SHADE));
-        }
+        shade(low, high, t.colors.accent.gamma_multiply(SPAN_SHADE));
     }
 
     /// The labels, the tone bars at the start and under the graph, its ground, grid and
