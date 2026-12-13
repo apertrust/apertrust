@@ -508,6 +508,28 @@ pub enum Command {
     /// picker that takes one kind ([`SessionError::OneKind`]); a setting no picker of the
     /// tool reads ([`SessionError::UnknownSetting`]).
     PhotoMode(PhotoModeCommand),
+    /// Each tool's auto adjust (decision 143; `docs/gui.md`, A section's header and Auto
+    /// adjust), as the wand sends it with its one tool and the Toolbar's Auto adjust with
+    /// the checked ones: run in the pipeline's order, each measured on the render with the
+    /// earlier ones' writes, an [`apertrust_tools::AutoAdjust::Pick`] its picker read once
+    /// over the whole photo as [`PhotoModeCommand::Once`] reads it, with the settings its
+    /// entry gives, its tool turned on as `Once` turns it on. A tool with no auto adjust,
+    /// one not ready (`ProcessingTool::auto_adjust_ready`, `picker_ready` and the picker
+    /// offered) and one whose picker cannot start is skipped. What they write is one
+    /// completed change of source Auto, a step of each tool it writes, in one batch where
+    /// there are several, so one Undo takes it back whole; it never merges, and makes no
+    /// step where nothing changes. A picker on is turned off first. A picker turned on or
+    /// off, or a move through the history, before the last reading arrives ends it, what
+    /// it wrote so far a change of its own, the tool being measured and those after it
+    /// dropped; a command on the edit ends it so too, but the tool being measured still
+    /// applies its reading, as a step of its own; a pick refused ends it, the earlier
+    /// tools' writes one step, the rest dropped, the command answered
+    /// [`SessionError::Refused`]. Not on the edit, as `PhotoMode` is not, though its picks
+    /// write it. Refused as `Once` is: before the photo is live ([`SessionError::NotLive`]),
+    /// on a photo open for viewing only ([`SessionError::ViewOnly`]), while `Hide` hides a
+    /// tool ([`SessionError::Hidden`]), for a tool the session lacks and a setting none of
+    /// a tool's pickers reads ([`SessionError::UnknownSetting`]).
+    AutoAdjust { tools: Vec<AutoAdjustTool> },
     /// Cancel a job, as its progress's cancel does (decision 57): a queued job never
     /// runs, and a running one stops at its body's next check, its GPU task dropped
     /// before its next step. Refused for a job that cannot be cancelled
@@ -637,6 +659,16 @@ pub enum Access {
     Person,
 }
 
+/// A tool whose auto adjust [`Command::AutoAdjust`] runs, with its pickers' settings as
+/// the client keeps them, as [`PhotoModeCommand::Once`] takes them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AutoAdjustTool {
+    #[serde(deserialize_with = "apertrust_base::wire::id")]
+    pub tool: Id,
+    #[serde(deserialize_with = "apertrust_base::wire::id::pairs")]
+    pub settings: Vec<(&'static str, ControlValue)>,
+}
+
 /// How [`Command::ApplyStyle`] applies a style (decision 106), as the person chooses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum StyleMode {
@@ -681,6 +713,7 @@ pub(super) fn on_edit(command: &Command) -> bool {
         | Command::Hide { .. }
         | Command::ShowView(_)
         | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
@@ -800,6 +833,7 @@ impl Command {
                 | PhotoModeCommand::Gesture { .. } => Access::Person,
                 PhotoModeCommand::Once { .. } => Access::EditOpenPhoto,
             },
+            Command::AutoAdjust { .. } => Access::EditOpenPhoto,
             // It can stop, or run again, an export, a folder's open or a cache's Clear.
             Command::CancelJob { .. } | Command::RetryJob { .. } => Access::Organise,
             Command::Export { .. } | Command::PreviewExport { .. } => Access::Export,

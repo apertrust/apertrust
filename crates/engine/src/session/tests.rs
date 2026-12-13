@@ -17,6 +17,7 @@
 //! The session's tests, by what they test, beside the harness and the helpers they share
 //! (`support`).
 
+mod auto_adjust;
 mod batch;
 mod chunks;
 mod classifiers;

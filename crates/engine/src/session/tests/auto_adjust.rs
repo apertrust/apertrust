@@ -1,0 +1,410 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! `Command::AutoAdjust` (decision 143): each tool's auto adjust in the pipeline's order,
+//! one change of source Auto.
+
+use apertrust_tools::testing::{Leveling, Lifting};
+
+use super::*;
+use crate::history::{BatchId, Change, Entry, StepSource};
+use crate::picker::PhotoModeCommand;
+
+static BOTH: [&dyn ProcessingTool; 2] = [&Lifting, &Leveling];
+
+/// `Command::AutoAdjust` for `tools`, each with no settings.
+fn auto_adjust(tools: &[&'static str]) -> Command {
+    let tools = (tools.iter())
+        .map(|&tool| AutoAdjustTool {
+            tool,
+            settings: Vec::new(),
+        })
+        .collect();
+    Command::AutoAdjust { tools }
+}
+
+/// The steps of the open photo's log after its first `from`: each one's source, tool and
+/// batch.
+fn steps_after(driven: &Driven, from: usize) -> Vec<(StepSource, String, Option<BatchId>)> {
+    let open = driven.engine.open.as_ref().unwrap();
+    (open.history.log().steps()[from..].iter())
+        .map(|step| {
+            let tool = match &step.change {
+                Change::Entry(Entry::Tool { tool, .. }) => tool.clone(),
+                other => format!("{other:?}"),
+            };
+            (step.source, tool, step.batch)
+        })
+        .collect()
+}
+
+fn steps(driven: &Driven) -> usize {
+    let open = driven.engine.open.as_ref().unwrap();
+    open.history.log().steps().len()
+}
+
+fn number(values: &Values, tool: &str, id: &str) -> f32 {
+    match control(values, tool, id).value {
+        ControlValue::Number(number) => number,
+        ref other => panic!("{other:?}"),
+    }
+}
+
+fn enabled(values: &Values, tool: &str) -> bool {
+    (values.tools.iter()).any(|state| state.tool == tool && state.enabled)
+}
+
+/// The newest command a `Saved` in `writes` is through.
+fn saved_through(writes: &[Event]) -> Option<u64> {
+    (writes.iter())
+        .filter_map(|e| match e {
+            Event::Saved { through, .. } => Some(*through),
+            _ => None,
+        })
+        .max()
+}
+
+/// `tools`' auto adjust run on a fresh photo at `path` to its end: the values after it.
+fn adjusted(path: &Path, tools: &[&[&'static str]]) -> Values {
+    let mut driven = Driven::new(&BOTH);
+    let mut last = driven.open(path);
+    for run in tools {
+        let events = driven.run([auto_adjust(run)]);
+        assert!(failures(&events).is_empty(), "{events:?}");
+        last = driven.picked();
+    }
+    values(&last).clone()
+}
+
+/// One tool's auto adjust: its picker read once over the whole photo, what it writes one
+/// step of its tool of source Auto, the command answered by its save, nothing left on.
+#[test]
+fn an_auto_adjust_is_one_step_of_auto_answered_by_its_save() {
+    let path = scratch("auto-adjust-one");
+    let mut driven = Driven::new(&[&Lifting]);
+    driven.open(&path);
+    driven.writes();
+    let before = steps(&driven);
+    let events = driven.run([auto_adjust(&["lifting"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let command = driven.engine.applied;
+    let picked = driven.picked();
+    let output = (picked.iter())
+        .find_map(|e| match e {
+            Event::Picker {
+                reading: Some(reading),
+                ..
+            } => reading.tool.as_ref()?.output,
+            _ => None,
+        })
+        .expect("its output read");
+    let grey = (output.mean[0] + output.mean[1] + output.mean[2]) / 3.0;
+    let brightness = number(values(&picked), "lifting", "brightness");
+    let expected = (0.18 / grey).log2();
+    assert!(
+        (brightness - expected).abs() < 1e-6,
+        "{brightness} against {expected}"
+    );
+    assert!(picked.iter().any(|e| matches!(e, Event::History(_))));
+    assert_eq!(
+        steps_after(&driven, before),
+        [(StepSource::Auto, "lifting".to_owned(), None)]
+    );
+    assert!(!driven.engine.pickers.on());
+    assert!(driven.engine.pickers.owed.is_empty());
+    assert!(driven.engine.pickers.auto_adjust.is_none());
+    let writes = driven.writes();
+    assert_eq!(written(&writes).len(), 1, "{writes:?}");
+    assert!(saved_through(&writes).is_some_and(|t| t >= command));
+    remove(&path);
+}
+
+/// Two tools' auto adjust, named out of the pipeline's order: run in its order, Leveling
+/// on grain measured after Lifting on exposure wrote, as two runs one after the other
+/// give, never as Leveling's alone; one change, a step of each tool sharing a batch, which
+/// one Undo takes back whole, Leveling off again.
+#[test]
+fn two_tools_auto_adjust_in_the_pipeline_s_order_as_one_change() {
+    let path = scratch("auto-adjust-two");
+    let mut driven = Driven::new(&BOTH);
+    let opened = driven.open(&path);
+    assert!(!enabled(values(&opened), "leveling"));
+    let before = steps(&driven);
+    let events = driven.run([auto_adjust(&["leveling", "lifting"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    let both = values(&picked).clone();
+    assert!(enabled(&both, "leveling"));
+    let made = steps_after(&driven, before);
+    let tools: BTreeSet<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
+    assert_eq!(tools, BTreeSet::from(["leveling", "lifting"]), "{made:?}");
+    assert!(made.iter().all(|(source, ..)| *source == StepSource::Auto));
+    assert!(made[0].2.is_some() && made.iter().all(|step| step.2 == made[0].2));
+    assert!(!driven.engine.pickers.on());
+    // One Undo takes both back.
+    let undone = driven.run([Command::Undo]);
+    assert!(failures(&undone).is_empty(), "{undone:?}");
+    let undone = values(&undone);
+    assert_eq!(number(undone, "lifting", "brightness"), 0.0);
+    assert!(!enabled(undone, "leveling"));
+    remove(&path);
+
+    let level = |values: &Values| number(values, "leveling", "level");
+    let alone = scratch("auto-adjust-alone");
+    let one_then_other = scratch("auto-adjust-one-then-other");
+    let alone_level = level(&adjusted(&alone, &[&["leveling"]]));
+    let sequential = adjusted(&one_then_other, &[&["lifting"], &["leveling"]]);
+    let lifted = number(&both, "lifting", "brightness");
+    assert!((lifted - number(&sequential, "lifting", "brightness")).abs() < 1e-6);
+    assert!(
+        (level(&both) - level(&sequential)).abs() < 1e-5,
+        "{} against {}",
+        level(&both),
+        level(&sequential)
+    );
+    assert!(
+        (level(&both) - alone_level).abs() > 1e-3,
+        "{} against {alone_level}",
+        level(&both)
+    );
+    remove(&alone);
+    remove(&one_then_other);
+}
+
+/// A tool whose auto adjust is not ready is skipped, its values as they were; with none
+/// ready the command is answered all the same, no step made.
+#[test]
+fn a_tool_not_ready_is_skipped_and_none_ready_still_answers() {
+    let path = scratch("auto-adjust-not-ready");
+    let mut driven = Driven::new(&BOTH);
+    driven.open(&path);
+    let bright = Command::SetControl {
+        tool: "lifting".to_owned(),
+        control: "brightness".to_owned(),
+        value: ControlValue::Number(2.5),
+        done: true,
+    };
+    let events = driven.run([bright]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    driven.writes();
+    let before = steps(&driven);
+    // Lifting alone, not ready: nothing written, answered.
+    let events = driven.run([auto_adjust(&["lifting"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let command = driven.engine.applied;
+    assert!(!driven.engine.pickers.on());
+    assert_eq!(steps(&driven), before);
+    let writes = driven.writes();
+    assert!(
+        saved_through(&writes).is_some_and(|t| t >= command),
+        "{writes:?}"
+    );
+    assert!(driven.engine.pickers.owed.is_empty());
+    // With Leveling, Leveling's alone.
+    driven.run([auto_adjust(&["lifting", "leveling"])]);
+    let picked = driven.picked();
+    assert_eq!(number(values(&picked), "lifting", "brightness"), 2.5);
+    assert_eq!(
+        steps_after(&driven, before),
+        [(StepSource::Auto, "leveling".to_owned(), None)]
+    );
+    remove(&path);
+}
+
+/// Refused before a photo is live, for a tool the session lacks, for a setting none of a
+/// tool's pickers reads, while a tool is hidden and once the pickers have failed.
+#[test]
+fn an_auto_adjust_is_refused_as_a_one_shot_pick_is() {
+    let mut driven = Driven::new(&BOTH);
+    let events = driven.run([auto_adjust(&["lifting"])]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::NotLive]),
+        "{events:?}"
+    );
+    let path = scratch("auto-adjust-refused");
+    driven.open(&path);
+    let events = driven.run([auto_adjust(&["nothing"])]);
+    assert!(
+        matches!(
+            failures(&events)[..],
+            [SessionError::Edit(EditError::UnknownTool(_))]
+        ),
+        "{events:?}"
+    );
+    let unread = Command::AutoAdjust {
+        tools: vec![AutoAdjustTool {
+            tool: "lifting",
+            settings: vec![("gain", ControlValue::Number(1.0))],
+        }],
+    };
+    let events = driven.run([unread]);
+    assert!(
+        matches!(
+            failures(&events)[..],
+            [SessionError::UnknownSetting("gain")]
+        ),
+        "{events:?}"
+    );
+    let events = driven.run([hide("lifting", true), auto_adjust(&["lifting"])]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::Hidden]),
+        "{events:?}"
+    );
+    driven.run([hide("lifting", false)]);
+    let mut failed = Vec::new();
+    (driven.engine).pickers_fail("refused".to_owned(), &mut failed);
+    let events = driven.run([auto_adjust(&["lifting"])]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::Pickers(_)]),
+        "{events:?}"
+    );
+    assert!(!driven.engine.pickers.on());
+    assert!(driven.engine.pickers.auto_adjust.is_none());
+    remove(&path);
+}
+
+/// Refused on a photo open for viewing only, its file untouched.
+#[test]
+fn an_auto_adjust_is_refused_on_a_photo_open_for_viewing_only() {
+    let path = scratch("auto-adjust-view-only");
+    let newer =
+        brightened_log("0.9.0").replace(r#"apertrust:version="2""#, r#"apertrust:version="3""#);
+    std::fs::write(sidecar::path_for(&path), &newer).unwrap();
+    let mut driven = Driven::new(&BOTH);
+    driven.open(&path);
+    let events = driven.run([auto_adjust(&["lifting"])]);
+    assert!(
+        matches!(failures(&events)[..], [SessionError::ViewOnly(_)]),
+        "{events:?}"
+    );
+    assert!(!driven.engine.pickers.on());
+    assert!(driven.engine.pickers.owed.is_empty());
+    assert_eq!(
+        std::fs::read_to_string(sidecar::path_for(&path)).unwrap(),
+        newer
+    );
+    remove(&path);
+}
+
+/// A tool whose auto adjust writes the values already there makes no step, its command
+/// answered all the same.
+#[test]
+fn an_auto_adjust_writing_what_is_there_makes_no_step() {
+    let path = scratch("auto-adjust-unchanged");
+    let mut driven = Driven::new(&BOTH);
+    driven.open(&path);
+    driven.run([auto_adjust(&["leveling"])]);
+    let first = driven.picked();
+    assert!(failures(&first).is_empty(), "{first:?}");
+    let level = number(values(&first), "leveling", "level");
+    driven.writes();
+    let before = steps(&driven);
+    // Leveling reads grain's input, which its own write leaves as it was.
+    let events = driven.run([auto_adjust(&["leveling"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let command = driven.engine.applied;
+    let again = driven.picked();
+    assert!(failures(&again).is_empty(), "{again:?}");
+    assert_eq!(number(values(&again), "leveling", "level"), level);
+    assert_eq!(steps(&driven), before);
+    assert!(driven.engine.pickers.owed.is_empty());
+    let writes = driven.writes();
+    assert!(
+        saved_through(&writes).is_some_and(|t| t >= command),
+        "{writes:?}"
+    );
+    remove(&path);
+}
+
+/// An Undo before the run's reading arrives ends it: the Undo takes back the step before
+/// it, no run and no answer owed are left, and the reading writes nothing.
+#[test]
+fn an_undo_ends_an_auto_adjust_under_way() {
+    let path = scratch("auto-adjust-undo");
+    let mut driven = Driven::new(&BOTH);
+    driven.open(&path);
+    let bright = Command::SetControl {
+        tool: "lifting".to_owned(),
+        control: "brightness".to_owned(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    };
+    driven.run([bright]);
+    let events = driven.run([auto_adjust(&["lifting", "leveling"]), Command::Undo]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    assert!(driven.engine.pickers.auto_adjust.is_none());
+    assert!(driven.engine.pickers.owed.is_empty());
+    assert!(!driven.engine.pickers.on());
+    let open = driven.engine.open.as_mut().unwrap();
+    let values = open.values(driven.engine.operations, &driven.engine.tools, 0);
+    assert_eq!(number(&values, "lifting", "brightness"), 0.0);
+    assert!(!enabled(&values, "leveling"));
+    remove(&path);
+}
+
+/// A picker turned off before the run's reading arrives ends it, nothing written and no
+/// step made, its command answered.
+#[test]
+fn a_picker_off_ends_an_auto_adjust_under_way() {
+    let path = scratch("auto-adjust-off");
+    let mut driven = Driven::new(&BOTH);
+    driven.open(&path);
+    driven.writes();
+    let before = steps(&driven);
+    let events = driven.run([
+        auto_adjust(&["lifting", "leveling"]),
+        Command::PhotoMode(PhotoModeCommand::Off),
+    ]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let command = driven.engine.applied;
+    driven.picked();
+    assert!(driven.engine.pickers.auto_adjust.is_none());
+    assert!(!driven.engine.pickers.on());
+    assert!(driven.engine.pickers.owed.is_empty());
+    assert_eq!(steps(&driven), before);
+    let writes = driven.writes();
+    assert!(
+        saved_through(&writes).is_some_and(|t| t >= command - 1),
+        "{writes:?}"
+    );
+    remove(&path);
+}
+
+/// A slider's gesture under way ends as a step of its own source before the run, so the
+/// run never takes it in, though no tool it names is ready.
+#[test]
+fn a_gesture_under_way_is_a_step_of_its_own_before_an_auto_adjust() {
+    let path = scratch("auto-adjust-gesture");
+    let mut driven = Driven::new(&BOTH);
+    driven.open(&path);
+    let before = steps(&driven);
+    let dragging = Command::SetControl {
+        tool: "lifting".to_owned(),
+        control: "brightness".to_owned(),
+        value: ControlValue::Number(2.5),
+        done: false,
+    };
+    let events = driven.run([dragging, auto_adjust(&["lifting"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert_eq!(
+        steps_after(&driven, before),
+        [(StepSource::You, "lifting".to_owned(), None)]
+    );
+    remove(&path);
+}

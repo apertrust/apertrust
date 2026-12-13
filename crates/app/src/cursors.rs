@@ -430,6 +430,7 @@ pub fn left_by(command: &Command, own: &str) -> Option<Ended> {
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }

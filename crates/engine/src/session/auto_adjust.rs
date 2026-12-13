@@ -1,0 +1,231 @@
+// Apertrust, a free, non-destructive, cross-platform raw photo editor
+// Copyright (C) 2026  Apertrust developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+//! Auto adjust (decision 143; `docs/gui.md`, Auto adjust): [`Command::AutoAdjust`] runs
+//! each named tool's own measure of the photo in the pipeline's order, each on the render
+//! with the earlier ones' writes, what they write one change of source Auto.
+//!
+//! A tool's auto adjust that picks, [`AutoAdjust::Pick`], is its picker read once over
+//! the whole photo, as [`PhotoModeCommand::Once`] reads it: the run starts each tool's
+//! one-shot pick as the one before it is handled, and holds back the step each would make,
+//! so the run's end makes one step per tool it wrote, sharing a batch, which Undo takes
+//! back whole.
+//!
+//! [`Command::AutoAdjust`]: super::Command::AutoAdjust
+//! [`PhotoModeCommand::Once`]: crate::picker::PhotoModeCommand::Once
+
+use std::collections::VecDeque;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use apertrust_tools::{AutoAdjust, ControlValue, ProcessingTool};
+
+use crate::edit::{self, panic_message};
+use crate::history::StepSource;
+use crate::picker::{PhotoModeRef, PickKeys, Region};
+
+use super::pickers::{PickerEffect, Start, check_settings};
+use super::{AutoAdjustTool, Engine, Event, SessionError, values};
+
+/// The whole photo, which an auto adjust reads.
+const WHOLE: Region = Region::Area([0.0, 0.0, 1.0, 1.0]);
+
+/// The drag a run's owed answer waits for ([`super::pickers::Pickers::owed`]): none
+/// completes it, so only the run's end answers the command.
+pub(super) const RUN_END: u64 = u64::MAX;
+
+/// An auto adjust under way: the tools still to measure.
+pub(super) struct Run {
+    /// The command that asked for it: a refused pick names it, and no write before the
+    /// run's end answers it.
+    command: u64,
+    /// The tools still to measure, in the pipeline's order, with their pickers' settings.
+    queue: VecDeque<Entry>,
+}
+
+/// A tool a run is to measure, with its pickers' settings.
+type Entry = (
+    &'static dyn ProcessingTool,
+    Vec<(&'static str, ControlValue)>,
+);
+
+impl Engine {
+    /// [`super::Command::AutoAdjust`]: refused as a one-shot pick is, then the first tool
+    /// that can start started; with none, the command answered at once, nothing written.
+    pub(super) fn auto_adjust(
+        &mut self,
+        tools: Vec<AutoAdjustTool>,
+        events: &mut Vec<Event>,
+    ) -> Result<PickerEffect, SessionError> {
+        self.pickers_usable()?;
+        self.edit_pickable()?;
+        let mut queue = Vec::new();
+        for AutoAdjustTool { tool, settings } in tools {
+            let tool = edit::tool(&self.tools, tool)?;
+            check_settings(tool.definition().pickers, &settings)?;
+            queue.push((tool, settings));
+        }
+        // In the pipeline's order, each measured with what those before it wrote; a tool
+        // with no auto adjust skipped.
+        let at = |tool: &dyn ProcessingTool| {
+            let operation = tool.definition().auto_adjust?.operation();
+            (self.operations.iter()).position(|op| op.manifest().id == operation)
+        };
+        queue.retain(|(tool, _)| at(*tool).is_some());
+        queue.sort_by_key(|(tool, _)| at(*tool));
+        // A picker on, or a run under way, ends first, and a slider's gesture under way as
+        // a step of its own source, so the run's step holds only what the run writes.
+        self.picker_off(events);
+        self.end_gesture();
+        let run = Run {
+            command: self.applied,
+            queue: queue.into(),
+        };
+        // Owed an answer until the run ends, whatever its tools' picks write meanwhile.
+        self.pickers.owed.push((run.command, RUN_END));
+        match self.auto_adjust_next(run, events) {
+            Some(effect) => Ok(effect),
+            // Answered here, the edit reported held.
+            None => {
+                self.auto_adjust_over();
+                Ok(PickerEffect::default())
+            }
+        }
+    }
+
+    /// Starts the run's next tool that can start, the run kept while it measures; `None`
+    /// where none can.
+    fn auto_adjust_next(&mut self, mut run: Run, events: &mut Vec<Event>) -> Option<PickerEffect> {
+        while let Some((tool, settings)) = run.queue.pop_front() {
+            if !self.auto_adjust_ready(tool, &settings) {
+                continue;
+            }
+            let Some(AutoAdjust::Pick(picker)) = tool.definition().auto_adjust else {
+                continue;
+            };
+            let mode = PhotoModeRef::Tool {
+                tool: tool.definition().tool.id,
+                mode: picker.id,
+            };
+            let start = Start::Once(WHOLE);
+            let keys = PickKeys::default();
+            match self.picker_on(mode, start, run.command, keys, settings, None, events) {
+                Ok(effect) => {
+                    self.pickers.auto_adjust = Some(run);
+                    return Some(effect);
+                }
+                Err(error) => {
+                    let id = tool.definition().tool.id;
+                    tracing::info!(target: "pipe", "auto adjust skips {id}: {error}");
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether `tool`'s auto adjust can start over the edit as it stands
+    /// ([`ProcessingTool::auto_adjust_ready`]); a tool that panics there is not ready.
+    fn auto_adjust_ready(
+        &self,
+        tool: &dyn ProcessingTool,
+        settings: &[(&'static str, ControlValue)],
+    ) -> bool {
+        let Some(open) = &self.open else {
+            return false;
+        };
+        let asked = catch_unwind(AssertUnwindSafe(|| {
+            let image =
+                values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
+            let values = open.edit.every(tool, &image);
+            tool.auto_adjust_ready(&values, &image, settings)
+        }));
+        let id = tool.definition().tool.id;
+        match asked {
+            Ok(Ok(())) => true,
+            Ok(Err(reason)) => {
+                tracing::info!(target: "pipe", "auto adjust skips {id}: {}", reason.0);
+                false
+            }
+            Err(panic) => {
+                let message = panic_message(&*panic);
+                tracing::warn!(target: "pipe", "tool {id}'s auto adjust not ready: {message}");
+                false
+            }
+        }
+    }
+
+    /// A run's one-shot pick handled: the next tool started, the picker off first with
+    /// nothing saved; with none left, the run's end. Whether a run was under way.
+    pub(super) fn auto_adjust_picked(&mut self, events: &mut Vec<Event>) -> bool {
+        let Some(run) = self.pickers.auto_adjust.take() else {
+            return false;
+        };
+        self.pickers.gesture = None;
+        self.picker_off(events);
+        match self.auto_adjust_next(run, events) {
+            Some(effect) => {
+                if effect.values
+                    && let Some(open) = &mut self.open
+                {
+                    let values = open.values(self.operations, &self.tools, self.applied);
+                    events.push(Event::Values(values));
+                }
+                if effect.render {
+                    match self.render(std::time::Instant::now(), false, events) {
+                        Ok(Some(frame)) => events.push(Event::Frame(frame)),
+                        Ok(None) => {}
+                        Err(error) => events.push(Event::Failed(error)),
+                    }
+                }
+                self.probe_alone(events);
+            }
+            None => {
+                self.auto_adjust_over();
+                events.extend(self.history_event());
+            }
+        }
+        true
+    }
+
+    /// Ends a run under way, as a picker turning off, a command on the edit, a move
+    /// through the history or the pickers' failure ends it: what it wrote so far its
+    /// change, its step sent by the caller. Whether one was under way.
+    pub(super) fn auto_adjust_end(&mut self) -> bool {
+        let ended = self.pickers.auto_adjust.take().is_some();
+        if ended {
+            self.pickers.gesture = None;
+            self.auto_adjust_over();
+        }
+        ended
+    }
+
+    /// A run's end: what its tools wrote one step of source Auto, a step of each tool, and
+    /// its command answered, by that step's save or, where it wrote nothing, by the edit
+    /// reported held.
+    fn auto_adjust_over(&mut self) {
+        self.pickers.owed.retain(|&(_, drag)| drag != RUN_END);
+        self.step(StepSource::Auto, None);
+        if self.needs_save() {
+            self.save();
+        } else if !self.unsaved() {
+            self.save_held();
+        }
+    }
+
+    /// Whether an auto adjust is under way: its steps wait for its end.
+    pub(super) fn auto_adjusting(&self) -> bool {
+        self.pickers.auto_adjust.is_some()
+    }
+}

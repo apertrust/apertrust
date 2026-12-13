@@ -352,6 +352,7 @@ fn writes(command: &Command) -> bool {
         | Command::WarpInterpolator(_)
         | Command::LowerSlowDrags(_)
         | Command::PhotoMode(_)
+        | Command::AutoAdjust { .. }
         | Command::CancelJob { .. }
         | Command::RetryJob { .. }
         | Command::Export { .. }
