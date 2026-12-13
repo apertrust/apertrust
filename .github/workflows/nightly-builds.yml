@@ -5,7 +5,8 @@ name: Nightly builds
 # (docs/packaging.md, Nightly builds). Nothing is built when main has not changed since
 # the last nightly, unless a run by hand forces it; nothing is published when a desktop
 # build fails, or from a branch other than main. A failing Android build publishes the
-# rest without its APK (decision 122: an Android bug holds back no release).
+# rest without its APK (decision 122: an Android bug holds back no release), and a failing
+# snap job without its snap (an expired store token holds back no release).
 on:
   schedule:
     - cron: "0 0 * * *"   # midnight UTC
@@ -36,6 +37,8 @@ env:
   RUSTUP: 1.29.3
   APPIMAGETOOL: 1.9.1
   APPIMAGE_RUNTIME: "20251108"
+  # The snapcraft the snap jobs install, a snap channel: 9.3.0 when it was last checked.
+  SNAPCRAFT: 9.x/stable
 
 jobs:
   check:
@@ -312,6 +315,92 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Apertrust Nightly's snap (decision 144), packed from the Linux job's tarball by
+  # tools/package.sh --snap-from, with snapcraft's destructive mode on the runner, which is
+  # Ubuntu 24.04 as core24 is, and released to the Snap Store's edge channel, as its grade
+  # devel allows, with the token of the `nightly` environment, which deploys from main alone;
+  # a run from another branch takes no environment. Without the token, as in a fork or from a
+  # branch, the snap is still packed, and attached to the release by publish, but not
+  # uploaded, and the job succeeds with a notice. Its failure fails the job alone, shown in
+  # the run: a failed pack and publish goes on without the snap; a failed upload, an expired
+  # token among them, and publish still attaches the snap packed. The same job in snap-arm,
+  # with Arm's tarball.
+  snap:
+    needs: [check, linux]
+    if: needs.check.outputs.build == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    environment: ${{ github.ref == 'refs/heads/main' && 'nightly' || '' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TARBALLS: packages-linux
+      SNAPS: packages-snap
+    steps: &snap-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.TARBALLS }}
+          path: tarballs
+      - run: sudo snap install snapcraft --classic --channel="$SNAPCRAFT"
+      # The snap is written beside its tarball, as root, since destructive mode installs the
+      # build snaps and packages on the runner. stdin is empty, so that nothing waits for a
+      # prompt.
+      - name: Pack the snap
+        env:
+          SNAPCRAFT_BUILD_ENVIRONMENT: host
+        run: |
+          mapfile -t found < <(find tarballs -name '*.tar.gz')
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "error: one tarball expected, found: ${found[*]}" >&2
+            exit 1
+          fi
+          sudo --preserve-env=SNAPCRAFT_BUILD_ENVIRONMENT \
+            tools/package.sh --snap-from "${found[0]}" --nightly </dev/null
+          find tarballs -name '*.snap' -ls
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.SNAPS }}
+          path: tarballs/**/*.snap
+          if-no-files-found: error
+          retention-days: 7
+      # snapcraft reads the token from SNAPCRAFT_STORE_CREDENTIALS, with no login. It is
+      # given to this step alone, which only uploads the snap the step before packed.
+      - name: Look for the token
+        id: token
+        env:
+          PRESENT: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
+        run: |
+          echo "present=$PRESENT" >>"$GITHUB_OUTPUT"
+          if [ "$PRESENT" != true ]; then
+            echo "::notice title=No Snap Store upload::The nightly environment's SNAPCRAFT_STORE_CREDENTIALS was not given to this run, so the snap is not uploaded to the edge channel."
+          fi
+      - name: Release to the edge channel
+        if: steps.token.outputs.present == 'true'
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          mapfile -t built < <(find tarballs -name '*.snap')
+          snapcraft upload --release=edge "${built[@]}" </dev/null
+
+  snap-arm:
+    needs: [check, linux-arm]
+    if: needs.check.outputs.build == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-24.04-arm
+    environment: ${{ github.ref == 'refs/heads/main' && 'nightly' || '' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TARBALLS: packages-linux-arm
+      SNAPS: packages-snap-arm
+    steps: *snap-steps
+
   # Apertrust Nightly's APK for Android tablets, experimental (decision 122), signed with
   # its own key from the `nightly` environment, which deploys from main alone; a run from
   # another branch takes no environment. Without the key, as in a fork or from a branch,
@@ -400,10 +489,10 @@ jobs:
         if: always()
         run: df -h /
 
-  # Only after every desktop build succeeded, with Android's APK when it built, and only
-  # from main.
+  # Only after every desktop build succeeded, with Android's APK and the snaps when they
+  # built, and only from main.
   publish:
-    needs: [check, macos, windows, windows-arm, linux, linux-arm, android]
+    needs: [check, macos, windows, windows-arm, linux, linux-arm, snap, snap-arm, android]
     if: needs.check.outputs.build == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30

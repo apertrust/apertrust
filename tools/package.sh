@@ -23,6 +23,7 @@
 # target/package/<target>/out.
 #
 #   tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly] [--snap]
+#   tools/package.sh --snap-from TARBALL [--nightly]
 #   tools/package.sh --android [--nightly]
 #
 # --nightly packages Apertrust Nightly, a development build that installs and keeps its
@@ -33,7 +34,11 @@
 #
 # --snap (Linux) also packs the snap (decision 144; docs/packaging.md, Linux, the snap) from
 # the tarball with snapcraft, which builds it in LXD, as apertrust-<version>-linux-amd64.snap
-# or -linux-arm64.snap.
+# or -linux-arm64.snap. --snap-from TARBALL packs the snap of a tarball made earlier, beside
+# it, with no build: the name, the version and the architecture come from the tarball's
+# name (--nightly, if given, must agree with it), as the nightly builds' snap jobs use it.
+# snapcraft builds in LXD, or on this machine with SNAPCRAFT_BUILD_ENVIRONMENT=host, as CI's
+# Ubuntu runners do.
 #
 # On macOS it packages each architecture apart, a disk image for Apple silicon and one for
 # Intel, into target/package/aarch64-apple-darwin/out and x86_64-apple-darwin/out, for
@@ -91,11 +96,15 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 usage() {
     cat <<'EOF'
 usage: tools/package.sh [--target TRIPLE] [--finder-layout] [--nightly] [--snap]
+       tools/package.sh --snap-from TARBALL [--nightly]
        tools/package.sh --android [--nightly]
        tools/package.sh --check-versions
 
 --snap (Linux) also packs the snap from the tarball with snapcraft, built in LXD,
       for this machine's architecture alone.
+--snap-from TARBALL packs the snap of a Linux tarball made earlier, beside it, with no
+      build; the tarball's name gives the version, the architecture and Apertrust
+      Nightly's identity (SNAPCRAFT_BUILD_ENVIRONMENT=host builds on this machine, not in LXD).
 --android builds the release APK, signed with the key these name:
   APERTRUST_ANDROID_KEYSTORE        the keystore
   APERTRUST_ANDROID_KEY_ALIAS       its key's alias
@@ -110,6 +119,7 @@ EOF
 finder_layout=false
 nightly=false
 snap=false
+snap_from=
 android=false
 check_versions=false
 only=
@@ -120,6 +130,10 @@ while [[ $# -gt 0 ]]; do
     --finder-layout) finder_layout=true ;;
     --nightly) nightly=true ;;
     --snap) snap=true ;;
+    --snap-from)
+        snap_from=${2:?--snap-from needs a tarball}
+        shift
+        ;;
     --target)
         only=${2:?--target needs a target triple}
         shift
@@ -367,6 +381,26 @@ if [[ "$android" = true ]]; then
     exit 0
 fi
 
+# --snap-from packs the snap of a tarball made earlier, whose name gives the identity, the
+# version and the architecture the build would have: Apertrust Nightly's tarball is named
+# apertrust-nightly-..., and --nightly, where given, must agree with it.
+if [[ -n "$snap_from" ]]; then
+    snap_file=${snap_from##*/}
+    case "$snap_file" in
+    apertrust-nightly-*-linux-*.tar.gz) from_nightly=true ;;
+    apertrust-[0-9]*-linux-*.tar.gz) from_nightly=false ;;
+    *)
+        echo "error: $snap_file is not a Linux tarball of this script's: apertrust[-nightly]-<version>-linux-<arch>.tar.gz" >&2
+        exit 1
+        ;;
+    esac
+    if [[ "$nightly" = true ]] && [[ "$from_nightly" = false ]]; then
+        echo "error: --nightly packs Apertrust Nightly's, but $snap_file is Apertrust's tarball" >&2
+        exit 1
+    fi
+    nightly=$from_nightly
+fi
+
 # The package's identity: its files' and binaries' name, the name it shows, its id.
 if [[ "$nightly" = true ]]; then
     # Read by apertrust-base's build script: the binaries name themselves Apertrust Nightly
@@ -401,6 +435,80 @@ with_identity() {
     printf '%s\n' "$text"
 }
 
+# The top folder as the platform's programs read it: C:/... on Windows, not /c/...
+root=$(pwd -W 2>/dev/null || pwd)
+target_dir=${CARGO_TARGET_DIR:-$root/target}
+
+# snapcraft, with LXD to build in unless SNAPCRAFT_BUILD_ENVIRONMENT=host (CI's Ubuntu).
+check_snapcraft() {
+    if [[ "$(uname -s)" != Linux ]]; then
+        echo "error: the snap is Linux's, which needs a Linux computer" >&2
+        exit 1
+    fi
+    if ! command -v snapcraft >/dev/null; then
+        echo "error: snapcraft is needed for the snap, with LXD to build in:" >&2
+        echo "  sudo snap install snapcraft --classic; sudo snap install lxd; sudo lxd init --auto" >&2
+        exit 1
+    fi
+}
+
+# The snap, packed beside the tarball $1 (Linux, --snap and --snap-from): packaging/linux/
+# snap/snapcraft.yaml filled in with the package's binaries, desktop id and grade and the
+# tarball it unpacks, in a folder of its own that snapcraft builds, in LXD or, where
+# SNAPCRAFT_BUILD_ENVIRONMENT=host says so, on this machine, then named as the other
+# packages are, its version the .deb's and its architecture $2, Debian's. The snap is
+# always `apertrust`: Apertrust Nightly's is its grade devel build, for the store's edge
+# channel.
+pack_snap() {
+    local tarball=$1 arch=${2#linux-} dir=$stage/snap grade=stable
+    if [[ "$nightly" = true ]]; then
+        grade=devel
+    fi
+    rm -rf "$dir"
+    mkdir -p "$dir/snap/local" "$dir/snap/gui"
+    cp "$tarball" "$dir/"
+    cp crates/app/assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png \
+        "$dir/snap/gui/icon.png"
+    cp packaging/linux/snap/xdg-env.sh "$dir/snap/local/"
+    sed -e "s|@BINARY@|$package|g" -e "s|@ID@|$id|g" \
+        -e "s|@GRADE@|$grade|g" -e "s|@VERSION@|$version|g" -e "s|@ARCH@|$arch|g" \
+        -e "s|@TARBALL@|${tarball##*/}|g" packaging/linux/snap/snapcraft.yaml \
+        >"$dir/snap/snapcraft.yaml"
+    # snapcraft packs in LXD, which sees only the project folder, so the snap is packed
+    # there under snapcraft's own name and moved beside the tarball.
+    (cd "$dir" && snapcraft pack)
+    mv "$dir/apertrust_${version}_$arch.snap" "${tarball%/*}/$package-$version-linux-$arch.snap"
+}
+
+# --snap-from: the snap of the tarball, then nothing else, with no build and no cargo-packager.
+if [[ -n "$snap_from" ]]; then
+    if [[ ! -f "$snap_from" ]]; then
+        echo "error: --snap-from names no file: $snap_from" >&2
+        exit 1
+    fi
+    check_snapcraft
+    snap_from=$(realpath "$snap_from")
+    # <package>-<version>-linux-<arch>.tar.gz, the arch the tarball's, as Debian writes it.
+    rest=${snap_file#"$package"-}
+    rest=${rest%.tar.gz}
+    version=${rest%%-linux-*}
+    if ! grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(~[ab])?(\+[0-9]+)?' <<<"$version"; then
+        echo "error: $snap_file has no version of this script's: $version" >&2
+        exit 1
+    fi
+    case "${rest#*-linux-}" in
+    x86_64) deb_arch=linux-amd64 ;;
+    aarch64) deb_arch=linux-arm64 ;;
+    *)
+        echo "error: $snap_file is for no architecture the snap has: ${rest#*-linux-}" >&2
+        exit 1
+        ;;
+    esac
+    stage=$target_dir/package/snap-from
+    pack_snap "$snap_from" "$deb_arch"
+    exit 0
+fi
+
 installed=$(cargo packager --version 2>/dev/null | awk '{ print $2 }') || true
 if [[ "$installed" != "$PACKAGER" ]]; then
     echo "error: cargo-packager $PACKAGER is needed (found: ${installed:-none}):" >&2
@@ -408,9 +516,6 @@ if [[ "$installed" != "$PACKAGER" ]]; then
     exit 1
 fi
 
-# The top folder as the platform's programs read it: C:/... on Windows, not /c/...
-root=$(pwd -W 2>/dev/null || pwd)
-target_dir=${CARGO_TARGET_DIR:-$root/target}
 host=$(rustc -vV | sed -n 's/^host: //p')
 
 case "$(uname -s)" in
@@ -433,15 +538,7 @@ if [[ "$platform" = linux ]]; then
 fi
 
 if [[ "$snap" = true ]]; then
-    if [[ "$platform" != linux ]]; then
-        echo "error: --snap packs Linux's snap, which needs a Linux computer" >&2
-        exit 1
-    fi
-    if ! command -v snapcraft >/dev/null; then
-        echo "error: snapcraft is needed for --snap, with LXD to build in:" >&2
-        echo "  sudo snap install snapcraft --classic; sudo snap install lxd; sudo lxd init --auto" >&2
-        exit 1
-    fi
+    check_snapcraft
 fi
 
 build() {
@@ -596,32 +693,6 @@ apprun() {
         exit 1
     fi
     chmod 755 "$file"
-}
-
-# The snap, packed beside the tarball in $out (Linux, --snap): packaging/linux/snap/
-# snapcraft.yaml filled in with the package's binaries, desktop id and grade and the
-# tarball it unpacks, in a folder of its own that snapcraft builds in LXD, then named as the
-# other packages are, its version the .deb's. The snap is always `apertrust`: Apertrust
-# Nightly's is its grade devel build, for the store's edge channel.
-pack_snap() {
-    local arch=${1#linux-} dir=$stage/snap grade=stable
-    if [[ "$nightly" = true ]]; then
-        grade=devel
-    fi
-    rm -rf "$dir"
-    mkdir -p "$dir/snap/local" "$dir/snap/gui"
-    cp "$out/$base.tar.gz" "$dir/"
-    cp crates/app/assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png \
-        "$dir/snap/gui/icon.png"
-    cp packaging/linux/snap/xdg-env.sh "$dir/snap/local/"
-    sed -e "s|@BINARY@|$package|g" -e "s|@ID@|$id|g" \
-        -e "s|@GRADE@|$grade|g" -e "s|@VERSION@|$version|g" -e "s|@ARCH@|$arch|g" \
-        -e "s|@TARBALL@|$base.tar.gz|g" packaging/linux/snap/snapcraft.yaml \
-        >"$dir/snap/snapcraft.yaml"
-    # snapcraft packs in LXD, which sees only the project folder, so the snap is packed
-    # there under snapcraft's own name and moved to $out.
-    (cd "$dir" && snapcraft pack)
-    mv "$dir/apertrust_${version}_$arch.snap" "$out/$package-$version-linux-$arch.snap"
 }
 
 package() {
@@ -781,7 +852,7 @@ package() {
         # The tarball, for ~/.local or /usr/local.
         tar -C "$stage/tarball" -czf "$out/$base.tar.gz" "$base"
         if [[ "$snap" = true ]]; then
-            pack_snap "$deb_name"
+            pack_snap "$out/$base.tar.gz" "$deb_name"
         fi
         ;;
     windows)
