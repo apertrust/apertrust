@@ -316,7 +316,8 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - memoffset 0.9.1: MIT
 - miniz_oxide 0.8.9: MIT OR Zlib OR Apache-2.0
 - miniz_oxide 0.9.1: MIT OR Zlib OR Apache-2.0
-- moxcms 0.8.1: BSD-3-Clause OR Apache-2.0
+- moxcms 0.8.2: BSD-3-Clause OR Apache-2.0
+- moxcms 0.9.3: BSD-3-Clause OR Apache-2.0
 - muda 0.22.2: Apache-2.0 OR MIT
 - multiversion 0.8.1: MIT OR Apache-2.0
 - multiversion-macros 0.8.1: MIT OR Apache-2.0
@@ -390,7 +391,7 @@ The libraries Apertrust and its command line are built from, on every platform, 
 - proc-macro2 1.0.107: MIT OR Apache-2.0
 - profiling 1.0.18: MIT OR Apache-2.0
 - pulldown-cmark 0.13.6: MIT
-- pxfm 0.1.30: BSD-3-Clause OR Apache-2.0
+- pxfm 0.2.1: BSD-3-Clause OR Apache-2.0
 - quick-error 2.0.1: MIT/Apache-2.0
 - quick-xml 0.41.0: MIT
 - quick-xml 0.42.0: MIT
