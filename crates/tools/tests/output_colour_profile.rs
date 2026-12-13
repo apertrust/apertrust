@@ -305,7 +305,7 @@ fn o3_every_profile_but_srgb_is_refused() {
 fn o4_it_is_never_offered_on_a_layer() {
     let definition = OutputColourProfile.definition();
     assert!(!definition.layers);
-    assert!(!definition.auto);
+    assert!(definition.auto_adjust.is_none());
 }
 
 // O5: darktable's match.

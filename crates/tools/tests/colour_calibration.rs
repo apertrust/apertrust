@@ -505,7 +505,7 @@ fn c2_two_controls_render_the_same_whichever_came_first() {
 fn c3_it_works_on_the_background_only() {
     let definition = ColourCalibration.definition();
     assert!(!definition.layers);
-    assert!(!definition.auto);
+    assert!(definition.auto_adjust.is_none());
 }
 
 /// C4: darktable's match. Every channelmixerrgb golden case's parameters, the Adaptation tab's

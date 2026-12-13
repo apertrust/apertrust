@@ -121,7 +121,7 @@ fn its_page_is_darktable_s_in_gui_init_s_order_on_one_untitled_tab() {
             "scales",
         ]
     );
-    assert!(!DEFINITION.layers && !DEFINITION.auto);
+    assert!(!DEFINITION.layers && DEFINITION.auto_adjust.is_none());
 }
 
 /// The controls `rows` show while the tool's controls hold `values`, every control,

@@ -311,7 +311,7 @@ fn a3_it_works_on_the_background_only() {
         !definition.layers,
         "the tone mapper's parameters are global"
     );
-    assert!(!definition.auto);
+    assert!(definition.auto_adjust.is_none());
 }
 
 // A4: darktable's golden cases.

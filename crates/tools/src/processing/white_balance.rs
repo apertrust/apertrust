@@ -322,7 +322,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 2,
     // Background only, as the raw stage.
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,

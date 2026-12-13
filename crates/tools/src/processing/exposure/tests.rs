@@ -284,7 +284,7 @@ fn picker_target_lists_middle_grey_lightness_and_reference() {
 /// exposure, then Black level correction with darktable's four decimals.
 #[test]
 fn its_mode_is_a_switch_and_it_has_no_auto() {
-    assert!(!DEFINITION.auto);
+    assert!(DEFINITION.auto_adjust.is_none());
     let mode = DEFINITION
         .rows()
         .find(|row| row.controls() == ["mode"])

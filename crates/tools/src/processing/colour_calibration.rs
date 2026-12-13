@@ -823,7 +823,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 2,
     // Background only until Phase 4's layers (`docs/tools/colour-calibration.md`).
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: false,
     reads_stage: false,

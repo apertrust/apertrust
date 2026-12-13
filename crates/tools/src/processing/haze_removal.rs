@@ -85,7 +85,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     },
     version: 2,
     layers: true,
-    auto: false,
+    auto_adjust: None,
     switched: true,
     always_on: false,
     reads_stage: false,

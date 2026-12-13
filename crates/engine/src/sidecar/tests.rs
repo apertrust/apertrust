@@ -203,7 +203,7 @@ static LOOK: ProcessingDefinition = ProcessingDefinition {
     },
     version: 2,
     layers: true,
-    auto: true,
+    auto_adjust: None,
     switched: false,
     always_on: true,
     reads_stage: false,

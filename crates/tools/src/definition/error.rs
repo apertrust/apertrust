@@ -131,9 +131,9 @@ pub enum DefinitionError {
     DuplicateSetting(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("two actions are called {0}")]
     DuplicateAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
-    /// `tabs` is the tool's tabs' action, `tool-<tool>-tabs` (decision 98), so no
-    /// action end item may take it.
-    #[error("{0} is reserved for the tool's tabs")]
+    /// `tabs` is the tool's tabs' action, `tool-<tool>-tabs` (decision 98), and
+    /// `auto_adjust` its wand's (decision 143), so no action end item may take either.
+    #[error("{0} is reserved for one of the tool's own actions")]
     ReservedAction(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// A tab named for Show as that cannot show two views: it has no band graph row, or
     /// more than one, or a control of the graph has no slider on the tab, or the tool has
@@ -244,6 +244,9 @@ pub enum DefinitionError {
         "the readout {0}: a line with a label too, no texts, an id named twice or not snake_case, or of no reading Adjust photo mode of its tool's or with no dash"
     )]
     Readout(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// The tool's auto adjust picks with a picker it does not declare (decision 143).
+    #[error("the auto adjust picks with {0}, none of the tool's pickers")]
+    AutoAdjustPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
         "the picker {picker} is in {rows} places, rows and preset options; each is in exactly one"
     )]

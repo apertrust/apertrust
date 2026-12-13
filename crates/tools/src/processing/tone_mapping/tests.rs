@@ -475,7 +475,7 @@ fn match_exposure_is_in_the_options_with_no_button() {
         .collect();
     assert_eq!(hidden.len(), 1);
     assert_eq!(hidden[0].reads, [EXPOSURE_READ]);
-    assert!(!DEFINITION.layers && !DEFINITION.auto);
+    assert!(!DEFINITION.layers && DEFINITION.auto_adjust.is_none());
 }
 
 /// The tool owns every parameter of `agx`, each with its control, and each number

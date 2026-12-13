@@ -127,7 +127,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     ),
     version: 1,
     layers: false,
-    auto: false,
+    auto_adjust: None,
     switched: false,
     always_on: true,
     reads_stage: false,
@@ -344,7 +344,7 @@ mod tests {
         );
         let controls: Vec<&str> = CONTROLS.iter().map(|c| c.id).collect();
         assert_eq!(controls, shown);
-        assert!(!DEFINITION.layers && !DEFINITION.auto);
+        assert!(!DEFINITION.layers && DEFINITION.auto_adjust.is_none());
     }
 
     /// The tool owns every parameter of `rawprepare`, each level's control named as its

@@ -292,7 +292,7 @@ fn d1_on_the_corpus() {
 fn d2_it_is_never_offered_on_a_layer() {
     let definition = Demosaic.definition();
     assert!(!definition.layers);
-    assert!(!definition.auto);
+    assert!(definition.auto_adjust.is_none());
 }
 
 // D3: darktable's match.
