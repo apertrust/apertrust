@@ -2343,6 +2343,7 @@ fn a_control_in_no_row_or_two_or_the_wrong_one_is_refused() {
         adjust: &[],
         followed: &[],
         kept: &[],
+        mapping: &[],
         follows_actions: &[],
         show_as: &[],
         readouts: &[],
@@ -2432,6 +2433,7 @@ fn a_tab_offers_show_as_only_with_one_band_graph_over_sliders_of_its_own() {
             adjust: &[],
             followed: &[],
             kept: &[],
+            mapping: &[],
             follows_actions: &[],
             show_as,
             readouts: &[],
@@ -2809,6 +2811,7 @@ fn only_the_band_graphs_are_a_second_view_of_number_controls() {
         adjust: &[],
         followed: &[],
         kept: &[],
+        mapping: &[],
         follows_actions: &[],
         show_as: &[],
         readouts: &[],
@@ -3199,6 +3202,38 @@ fn a_control_kept_with_no_row_is_the_tool_s_once_and_rowless() {
     ] {
         let kept: &'static [&'static str] = Box::leak(kept.to_vec().into_boxed_slice());
         assert_eq!(rowless(kept).check(), Err(DefinitionError::Kept(wrong)));
+    }
+}
+
+/// A mapping row names a control of the tool with a transfer of its kind, a choice's
+/// pairing every option once with a stored value of its own (decision 51).
+#[test]
+fn a_mapping_row_fits_its_control() {
+    use crate::mapping::{Map, Mapping};
+    use crate::testing::MAPPED;
+    MAPPED.check().unwrap();
+    let with = |control: &'static str, map: Map| ProcessingDefinition {
+        mapping: Box::leak(Box::new([Mapping {
+            control,
+            param: crate::Owned::new("grain", "strength"),
+            map,
+        }])),
+        ..MAPPED
+    };
+    let missing = &[("smooth", 0), ("balanced", 1)];
+    let twice = &[("smooth", 0), ("balanced", 1), ("no_overshoot", 1)];
+    for (control, map) in [
+        ("lens", Map::Same),
+        ("shape", Map::Same),
+        ("middle_grey", Map::Choice(missing)),
+        ("strength", Map::Choice(missing)),
+        ("shape", Map::Choice(missing)),
+        ("shape", Map::Choice(twice)),
+    ] {
+        assert_eq!(
+            with(control, map).check(),
+            Err(DefinitionError::Mapping(control))
+        );
     }
 }
 

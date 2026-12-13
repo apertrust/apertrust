@@ -29,6 +29,7 @@ use super::{
 };
 #[cfg(doc)]
 use super::{AdjustDef, FieldOf, ShortcutDef, ToolCursor};
+use crate::mapping::{Map, Mapping};
 
 /// snake_case ASCII: a lowercase letter, then lowercase letters, digits and single
 /// underscores, not ending in one. Message ids join ids with hyphens, so none can
@@ -145,6 +146,9 @@ impl ProcessingDefinition {
             if self.control(id).is_none() || !kept.insert(id) {
                 return Err(DefinitionError::Kept(id));
             }
+        }
+        if let Some(row) = self.mapping.iter().find(|row| !self.maps(row)) {
+            return Err(DefinitionError::Mapping(row.control));
         }
         // An action it follows is another tool's: its own action writes what it writes.
         if let Some(own) = (self.follows_actions.iter()).find(|found| found.tool == self.tool.id) {
@@ -869,6 +873,27 @@ impl ProcessingDefinition {
             && !graph.controls().is_empty()
             && (graph.controls().iter()).all(|control| shows_slider(rows, control))
             && wheels_grouped
+    }
+
+    /// Whether a mapping row's transfer fits its control: [`Map::Same`] a number or a flag,
+    /// [`Map::Choice`] a choice whose every option it pairs once with a stored value of its
+    /// own.
+    fn maps(&self, row: &Mapping) -> bool {
+        let Some(control) = self.control(row.control) else {
+            return false;
+        };
+        match (row.map, control.kind) {
+            (Map::Same, ControlKind::Number { .. } | ControlKind::Bool { .. }) => true,
+            (Map::Choice(pairs), ControlKind::Choice { options, .. }) => {
+                let ids: BTreeSet<&str> = pairs.iter().map(|(id, _)| *id).collect();
+                let stored: BTreeSet<u32> = pairs.iter().map(|(_, value)| *value).collect();
+                pairs.len() == options.len()
+                    && ids.len() == pairs.len()
+                    && stored.len() == pairs.len()
+                    && options.iter().all(|option| ids.contains(option))
+            }
+            _ => false,
+        }
     }
 
     /// Whether `controls` are four colour wheels' ([`Widget::ColourWheels`]): twelve, each

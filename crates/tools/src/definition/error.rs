@@ -353,6 +353,10 @@ pub enum DefinitionError {
     #[error("the kept control {0}: the tool lacks it, it is listed twice, or it has a row")]
     Kept(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
+        "the mapping row of {0}: the tool lacks the control, or its transfer does not fit the control's kind or options"
+    )]
+    Mapping(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    #[error(
         "the end item {0} turns on no Adjust photo mode of the tool, or computes from no readout of the tool: it must be unported"
     )]
     EndNotBuilt(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),

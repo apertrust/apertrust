@@ -33,6 +33,7 @@ use crate::definition::{
     Separator, SettingRow, ShortcutDef, Slider, Space, Tab, ToolDefinition, Typed, Unit, View,
     slider_step,
 };
+use crate::mapping::{Map, Mapping};
 use crate::photo_modes::{Mark, OperationGesture, PlaceRead, Shape, Stage, Style};
 use crate::pick::{Patch, PickKeys, Picked, Reading, Shown, Stats};
 use crate::transfer::{Linear, Transfer};
@@ -187,6 +188,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     }],
     followed: &[],
     kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],
@@ -929,6 +931,7 @@ static FAULTY: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],
@@ -1017,6 +1020,98 @@ impl ProcessingTool for Stacked {
             settings.extend([top(rgb).at_instance(1), none.at_instance(1)]);
         }
         settings
+    }
+}
+
+/// A switched tool whose binding is its mapping table alone (decision 51): `strength` and
+/// `bias`, grain's strength and midtones bias as they are, and `middle_grey` and `shape`,
+/// rgb curve's instance 1's middle grey compensation and first curve's interpolation
+/// (decision 140). For the tests of [`crate::mapping`] and
+/// [`crate::check::round_trip`].
+pub struct Mapped;
+
+/// [`Mapped`]'s `shape` options against rgb curve's `curve_type` values.
+const SHAPES: [(&str, u32); 3] = [("smooth", 0), ("balanced", 1), ("no_overshoot", 2)];
+
+pub static MAPPED: ProcessingDefinition = ProcessingDefinition {
+    tool: ToolDefinition::processing(
+        "mapped",
+        &[Tab {
+            id: None,
+            rows: &[
+                Row::Slider(Slider::new("strength")),
+                Row::Slider(Slider::new("bias")),
+                Row::Toggle {
+                    control: "middle_grey",
+                    end: &[],
+                },
+                Row::Choice {
+                    control: "shape",
+                    style: ChoiceStyle::List,
+                    end: &[],
+                },
+            ],
+        }],
+    ),
+    switched: true,
+    controls: &[
+        Control::number("strength", (0.0, 100.0), 1.0, 25.0, None),
+        Control::number("bias", (0.0, 100.0), 1.0, 100.0, None),
+        Control::flag("middle_grey", false),
+        Control {
+            id: "shape",
+            kind: ControlKind::Choice {
+                options: &["smooth", "balanced", "no_overshoot"],
+                default: 2,
+                unported: &[],
+            },
+            unit: None,
+            unported: false,
+        },
+    ],
+    mapping: &[
+        Mapping {
+            control: "strength",
+            param: Owned::new("grain", "strength"),
+            map: Map::Same,
+        },
+        Mapping {
+            control: "bias",
+            param: Owned::new("grain", "midtones_bias"),
+            map: Map::Same,
+        },
+        Mapping {
+            control: "middle_grey",
+            param: Owned::new("rgbcurve", "compensate_middle_grey").at_instance(1),
+            map: Map::Same,
+        },
+        Mapping {
+            control: "shape",
+            param: Owned::new("rgbcurve", "curve_type_0").at_instance(1),
+            map: Map::Choice(&SHAPES),
+        },
+    ],
+    ..FAULTY
+};
+
+static MAPPED_OWNS: [Owned; 4] = [
+    Owned::new("grain", "strength"),
+    Owned::new("grain", "midtones_bias"),
+    Owned::new("rgbcurve", "compensate_middle_grey").at_instance(1),
+    Owned::new("rgbcurve", "curve_type_0").at_instance(1),
+];
+
+impl ProcessingTool for Mapped {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        &MAPPED
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        &MAPPED_OWNS
+    }
+
+    fn bind(&self, values: &ToolValues, _: &ImageContext, _: &Base) -> Vec<Setting> {
+        crate::mapping::bind(&MAPPED, values)
     }
 }
 
@@ -1139,6 +1234,7 @@ static DEFAULTLESS: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],
@@ -1208,6 +1304,7 @@ static TWIN: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

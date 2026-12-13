@@ -227,6 +227,12 @@ pub struct ProcessingDefinition {
     /// [`Self::check`] takes each in place of a row and refuses one with a row, and
     /// [`crate::check::sweep`] one that binds nothing. None for a built tool yet.
     pub kept: &'static [&'static str],
+    /// Its mapping table to darktable (decision 51; [`crate::mapping`]): each control
+    /// against the darktable parameter it binds, of one instance, and its transfer, from
+    /// which [`crate::mapping::bind`] and [`crate::ProcessingTool::unbind`] are derived.
+    /// [`Self::check`] holds each row to a control of the tool and a transfer of its kind.
+    /// None for a built tool yet.
+    pub mapping: &'static [crate::mapping::Mapping],
     /// The other tools' actions it follows (decision 27; `docs/tools/README.md`, rule 13):
     /// after each, its [`crate::ProcessingTool::after_action`] writes its own controls in
     /// the same change, as darktable's crop moves its margins after orientation's buttons.

@@ -346,6 +346,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
         },
     ],
     kept: &[],
+    mapping: &[],
     follows_actions: &TURNS,
     show_as: &[],
     readouts: &[],

@@ -843,6 +843,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[],
     readouts: &[],

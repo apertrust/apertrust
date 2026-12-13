@@ -45,6 +45,7 @@ pub mod about;
 pub mod check;
 mod definition;
 pub mod help;
+pub mod mapping;
 pub mod messages;
 pub mod painted;
 pub mod photo_modes;
@@ -199,6 +200,21 @@ pub trait ProcessingTool: Send + Sync {
     /// of them to its default explicitly. A control relative to the photo's default is
     /// written over `base`.
     fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting>;
+
+    /// The controls darktable's values `params` give, the reverse of [`Self::bind`], for
+    /// the import of darktable's edits (decision 51): its mapping table's
+    /// ([`mapping::unbind`]), and a tool whose binding does more than its table writes that
+    /// part by hand around it. [`check::round_trip`] holds the two together.
+    fn unbind(&self, params: &mapping::Params) -> Result<Controls, mapping::Unbound> {
+        mapping::unbind(self.definition(), params)
+    }
+
+    /// The tool's instance of `operation` that darktable's instance holding `params` is,
+    /// for a tool over several instances of one operation (decision 140), by the setup
+    /// `params` hold: 0, the first, as provided.
+    fn instance_of(&self, _operation: &str, _params: &ParamValues) -> u32 {
+        0
+    }
 
     /// Whether the control can change anything on this photo while the tool's controls
     /// hold `values`, every control, the edit's over the defaults: true unless the photo

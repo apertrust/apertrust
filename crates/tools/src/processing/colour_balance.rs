@@ -574,6 +574,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     adjust: &[],
     followed: &[],
     kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[ShowAsTab {
         tab: COLOUR_GRADING,

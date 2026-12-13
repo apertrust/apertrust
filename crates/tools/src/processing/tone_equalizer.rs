@@ -426,6 +426,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     }],
     followed: &[],
     kept: &[],
+    mapping: &[],
     follows_actions: &[],
     show_as: &[ShowAsTab {
         tab: "tones",

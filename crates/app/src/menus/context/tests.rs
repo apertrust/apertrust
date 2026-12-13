@@ -78,6 +78,7 @@ fn tool(id: &'static str, menus: &[MenuItem]) -> &'static ProcessingDefinition {
         adjust: &[],
         followed: &[],
         kept: &[],
+        mapping: &[],
         follows_actions: &[],
         show_as: &[],
         readouts: &[],

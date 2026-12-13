@@ -84,6 +84,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             adjust: &[],
             followed: &[],
             kept: &[],
+            mapping: &[],
             follows_actions: &[],
             show_as: &[],
             readouts: &[],
@@ -557,6 +558,7 @@ fn a_sweep_finds_a_kept_control_that_binds_nothing() {
                 Control::number("level", (0.0, 1.0), 0.01, 0.0, None),
             ])),
             kept: &["level"],
+            mapping: &[],
             ..*tool.definition
         }));
         tool.definition.check().unwrap();
@@ -724,4 +726,59 @@ fn a_sweep_finds_a_binding_that_sets_what_it_does_not_own_or_too_much() {
         vec![Setting::new("grain", "strength", Value::Float(50.0))],
     );
     assert!(sweep(&fine, OPERATIONS, &image).is_empty());
+}
+
+/// [`testing::Mapped`] with its binding losing `strength`, as a hand-written part that
+/// disagrees with the table would.
+struct Lossy;
+
+impl ProcessingTool for Lossy {
+    fn definition(&self) -> &'static ProcessingDefinition {
+        testing::Mapped.definition()
+    }
+
+    fn owns(&self) -> &'static [Owned] {
+        testing::Mapped.owns()
+    }
+
+    fn bind(&self, values: &ToolValues, image: &ImageContext, base: &Base) -> Vec<Setting> {
+        let mut settings = testing::Mapped.bind(values, image, base);
+        settings.retain(|setting| setting.param != "strength");
+        settings
+    }
+}
+
+fn mapped_params(strength: f32, compensate: bool) -> Params {
+    let mut grain = ParamValues::new();
+    grain.set("strength", Value::Float(strength));
+    grain.set("midtones_bias", Value::Float(50.0));
+    let mut curve = ParamValues::new();
+    curve.set("compensate_middle_grey", Value::Bool(compensate));
+    curve.set("curve_type_0", Value::Choice(0));
+    let mut params = Params::new();
+    params.set("grain", 0, grain);
+    params.set("rgbcurve", 1, curve);
+    params
+}
+
+/// darktable's values come back from a binding that is its table, the parameters the
+/// tool does not bind at their defaults; a binding that loses a value fails, and a value
+/// `reads` leaves out is not compared (decision 51).
+#[test]
+fn a_round_trip_gives_back_every_value_the_setup_reads() {
+    let image = testing::image();
+    let every = |_: &str, _: &str, _: &ParamValues| true;
+    let params = mapped_params(40.0, true);
+    assert_eq!(
+        round_trip(&testing::Mapped, OPERATIONS, &params, &image, &every),
+        Vec::<String>::new()
+    );
+    let lost = round_trip(&Lossy, OPERATIONS, &params, &image, &every);
+    assert_eq!(lost.len(), 1, "{lost:?}");
+    assert!(lost[0].contains("strength"), "{lost:?}");
+    let not_read = |_: &str, param: &str, _: &ParamValues| param != "strength";
+    assert!(round_trip(&Lossy, OPERATIONS, &params, &image, &not_read).is_empty());
+    // At grain's default the lost value comes back as the default all the same.
+    let at_default = mapped_params(25.0, false);
+    assert!(round_trip(&Lossy, OPERATIONS, &at_default, &image, &every).is_empty());
 }
