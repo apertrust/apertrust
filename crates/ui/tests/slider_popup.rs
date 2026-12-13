@@ -30,6 +30,8 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 /// A slider, and every action it reported.
 struct Exposure {
     value: f64,
+    /// Where the row begins.
+    row: Pos2,
     actions: Vec<SliderAction>,
 }
 
@@ -41,6 +43,7 @@ fn exposure() -> Harness<'static, Exposure> {
             |ui, state: &mut Exposure| {
                 ui.add_space(100.0);
                 ui.set_max_width(160.0);
+                state.row = ui.cursor().min;
                 let action = SliderRow::new("Exposure", state.value, -4.0..=4.0)
                     .step(0.01)
                     .decimals(2)
@@ -59,6 +62,7 @@ fn exposure() -> Harness<'static, Exposure> {
             },
             Exposure {
                 value: 1.0,
+                row: Pos2::ZERO,
                 actions: Vec::new(),
             },
         );
@@ -142,6 +146,50 @@ fn the_value_follows_the_pointer_live_and_a_release_keeps_it() {
         harness.state().actions
     );
     assert!((harness.state().value - held).abs() < 0.5);
+}
+
+/// The window's pixels that are outside `frame`, the popup's, as the harness draws them.
+fn outside(harness: &mut Harness<'_, Exposure>, frame: egui::Rect) -> Vec<u8> {
+    let image = harness.render().expect("rendered");
+    let scale = image.width() as f32 / 400.0;
+    let inside = egui::Rect::from_min_max(frame.min * scale, frame.max * scale);
+    let mut kept = Vec::new();
+    for (x, y, pixel) in image.enumerate_pixels() {
+        if !inside.contains(pos2(x as f32 + 0.5, y as f32 + 0.5)) {
+            kept.extend_from_slice(&pixel.0);
+        }
+    }
+    kept
+}
+
+/// The fan and the value's line are cut at the popup's edges, as darktable's are by its
+/// window: with the value moved far from where the popup opened, whose line then curves
+/// out past the width, nothing is drawn beside the popup.
+#[test]
+fn a_value_far_from_where_it_opened_draws_nothing_outside_the_popup() {
+    let mut harness = exposure();
+    let strip = track(&harness);
+    let at = open(&mut harness);
+    // The popup's content is the row's width square from its top left, its frame a margin
+    // round it, which the stroke may add a point to.
+    let margin = Theme::default().spacing.s + 2.0;
+    let frame = egui::Rect::from_min_size(harness.state().row, vec2(160.0, 160.0)).expand(margin);
+    let unmoved = outside(&mut harness, frame);
+    for to in [strip.right() - 12.0, strip.left() + 12.0] {
+        let mut moved = exposure();
+        open(&mut moved);
+        button(&mut moved, pos2(to, at.y), PointerButton::Primary, true);
+        assert!(
+            (moved.state().value - 1.0).abs() > 2.0,
+            "{}",
+            moved.state().value
+        );
+        assert!(
+            outside(&mut moved, frame) == unmoved,
+            "something is drawn outside the popup with the value at {}",
+            moved.state().value
+        );
+    }
 }
 
 #[test]

@@ -504,7 +504,9 @@ impl State {
             ends,
             secondary,
         );
-        // The fan, under the track, and the line through the value.
+        // The fan, under the track, and the line through the value, both cut at the
+        // popup's edges as darktable's are by its window: the lines curve out past them
+        // where the value is far from the one the popup opened at.
         let height = self.geometry.width;
         let fan_rect = Rect::from_min_max(content.min + vec2(0.0, self.geometry.top), content.max);
         let fanned = painter.with_clip_rect(fan_rect.intersect(painter.clip_rect()));
@@ -521,7 +523,8 @@ impl State {
         let now = spec.curve.set(fraction(self.value, spec.low, spec.high));
         let through = line_through(&self.geometry, self.position, now, scale, height);
         let points = through.iter().map(|p| content.min + p.to_vec2()).collect();
-        painter.add(Shape::line(points, Stroke::new(2.0, text)));
+        let within = painter.with_clip_rect(content.intersect(painter.clip_rect()));
+        within.add(Shape::line(points, Stroke::new(2.0, text)));
     }
 
     /// `value` as the row writes it, with its unit.
