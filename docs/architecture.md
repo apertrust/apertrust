@@ -43,7 +43,7 @@ flowchart TB
     protocol["<b>Session protocol</b><br/>commands in, events out<br/>in-process today; IPC, WebSocket or WebTransport later"]
     subgraph session["Session · the engine thread"]
         direction LR
-        tools["<b>Tools</b><br/>White balance, Exposure, AgX, …<br/>bound to operation parameters"]
+        tools["<b>Tools</b><br/>White balance, Exposure, Tone mapping, …<br/>bound to operation parameters"]
         jobs["<b>Jobs</b><br/>export, a folder's reading, …"]
     end
     subgraph engine["Engine · Rust, no UI dependencies"]

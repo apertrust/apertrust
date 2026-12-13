@@ -3326,7 +3326,7 @@ A workspace is its tabs, each tab's tools, the tools it hides and the toolbar's 
 - **What one holds:** its tabs in order, each with its id, title and icon; each tab's pinned tools and the rest, in order; the tools it hides, shown only in the Hidden tab ([Hidden tools](#hidden-tools)); the sections that float, and the tab each left (decision 83, Phase 3); the Toolbar's items (decision 92, built, [Customising the Toolbar](#customising-the-toolbar)); and whether the second Tools panel is on, with the tabs it holds (decision 121, planned, [The second Tools panel](#the-second-tools-panel)). Not the two Tools panels' widths nor a floating panel's place and width, which suit a screen rather than a task; not a section's open state, the Viewer's layout, the theme or the keys; never a photo or an edit.
 - **Built in,** each a data file in the repository's `data/workspaces/`, in the format below, embedded by the app and read as a person's own is (`crates/app/src/workspaces.rs`, `Layout::defaults`), the one source of its tabs and tools; with no file in the user data folder until a person first changes one:
   - **Default,** id `default`, `data/workspaces/default.toml`, the one shown where settings name none: Photos, Adjust, Detail, Geometry, Effects, Raw and History, the tools grouped by editing stage between Apertrust's own two (decision 38; [The tabs](#the-tabs-by-editing-stage)), with Collections pinned in Photos and Scopes in the editing tabs, Layers to join them (Phase 4). It opens on Adjust.
-  - **Essentials,** id `essentials`, `data/workspaces/essentials.toml`, for the tools most edits need: Photos, Collections pinned over Export; Adjust, Scopes pinned over White balance, Exposure, AgX, Tones, Colour balance, Orientation and Crop, Tones in the Tone equalizer's place (decision 131); History. Every other tool is in no tab, so hidden, still processed: a workspace decides only what is shown. It opens on Adjust ([The Essentials workspace](#the-essentials-workspace)).
+  - **Essentials,** id `essentials`, `data/workspaces/essentials.toml`, for the tools most edits need: Photos, Collections pinned over Export; Adjust, Scopes pinned over White balance, Exposure, Tone mapping, Tones, Colour balance, Orientation and Crop, Tones in the Tone equalizer's place (decision 131); History. Every other tool is in no tab, so hidden, still processed: a workspace decides only what is shown. It opens on Adjust ([The Essentials workspace](#the-essentials-workspace)).
   - **No darktable workspace:** a person who wants darktable's module groups writes them as a workspace of their own (decision 38).
   - **Photos,** in Phase 3, for culling and sorting (the wireframe's "Photo · culling · Photos workspace" frame): the Photos tab first, holding Collections and the photo's camera data with Scopes pinned, and opening there; Adjust next, for White balance and Exposure; then the rest.
   - **Map,** with the map: the Photos tab first, holding the Location section; then the rest.
@@ -3778,7 +3778,7 @@ Built: the Default workspace's tabs by editing stage with their labels and icons
 Built (decision 96, Phase 2's step 2): a built-in workspace beside Default, id `essentials`, named Essentials (`workspace-essentials`), chosen from View › Workspace, `data/workspaces/essentials.toml`, embedded by the app.
 
 - **The bar:** Photos, Adjust, History; Ctrl+1 to Ctrl+3 reach them. It opens on Adjust.
-- **Adjust** pins Scopes over White balance, Exposure, AgX, Tones, Colour balance, Orientation and Crop, in that order, Tones in the Tone equalizer's place, the Tone equalizer hidden there (decision 131); Photos pins Collections over Export, History holds its section.
+- **Adjust** pins Scopes over White balance, Exposure, Tone mapping, Tones, Colour balance, Orientation and Crop, in that order, Tones in the Tone equalizer's place, the Tone equalizer hidden there (decision 131); Photos pins Collections over Export, History holds its section.
 - **Every other tool is in no tab,** so hidden: a workspace decides only what is shown, and a hidden tool is still processed, in the Hidden tab ([Hidden tools](#hidden-tools)). A new build's tool its lists leave out is hidden too.
 - **The Info tool** is in no tab of either built-in workspace ([The Info tool](#the-info-tool)): Default's Hidden tab holds it alone, Essentials' holds it among the others.
 - **An unknown tab id** kept for it opens Adjust with a warning, as Default's does.
@@ -3968,7 +3968,7 @@ Description
 Tools
 ☐ White balance     (tooltip: Usually belongs to one photo)
 ☐ Exposure          (tooltip: Usually belongs to one photo)
-☑ AgX
+☑ Tone mapping
 ☑ Grain
                          Cancel  [Create]
 ```
@@ -4967,7 +4967,7 @@ Every tool, a processing tool or a utility, has one header, one page and one ⋯
 Each tool is darktable's page as darktable has it, with no Advanced controls toggle and no Basic/Advanced split (decisions 2 and 29).
 
 - **Content tabs.** Every darktable tab is an ordinary content tab in darktable's order, masking, masks, options and advanced included: colour balance's page being Apertrust's own (decision 138), filmic rgb's Scene, Reconstruct, Look, Display and Options. Each tab has its rows, its collapsible groups among them. A tool without content tabs has one untitled tab.
-- **Rows under every tab.** Rows darktable shows under every tab, outside its notebook, sit before or after the tab's rows, the definition's `before` and `after`, drawn whichever tab is open: `before` under the tab strip, above the tab's rows, as the colour equalizer's Range shift sits under darktable's notebook tabs; `after` below them.
+- **Rows under every tab.** Rows darktable shows under every tab, outside its notebook, sit before or after the tab's rows, the definition's `before` and `after`, drawn whichever tab is open: `before` above the tab strip, as darktable packs a widget before its notebook and as Tone mapping's Method row sits under its header (decision 142; `Section::above_tabs`), or, with a lone tab and so no strip, above its rows; `after` below them, as the colour equalizer's Range shift sits under darktable's notebook.
 - White balance is darktable's white balance page, and Colour calibration's two tabs, Adaptation, darktable's CAT tab, with Light first, the adaptation (Method) after the light's rows, then the closed Picker group, darktable's area colour mapping drawn as Exposure's picker settings (Target: Neutral, Colour or Reference, and Include the Mixer), and the colour checker's group last, and Mixer, darktable's R, G, B, Colourfulness, Brightness and Grey tabs as six collapsible groups (decision 27; [tools/README.md](tools/README.md)). Both become pages of Apertrust's own over darktable 5.8, White balance's Light and Prepare for Colour calibration and Colour calibration's Picker group built ([tools/colour-calibration.md](tools/colour-calibration.md#the-picker-group)), White balance's Auto planned (decision 27).
 - **Groups,** one parent of two kinds, each holding its rows (decision 100; `Row::Group(Group { id, kind, rows })`): a plain group (`GroupKind::Plain`) is darktable's section label, a title over its rows, always open; a collapsible group (`GroupKind::Collapsible`, decision 29) is darktable's collapsible section, at darktable's place and under its label. A plain group may sit inside a collapsible one; no other group sits inside a group. Changing a group's kind is a one-word change to its `kind`, its title then the new kind's message ([The section and its words](#the-section-and-its-words)).
   - It is closed at first. Its open state is kept app-wide per group in settings, keyed by tool and group beside `Shell::section_open` (`Shell::group_open`, `[edit.groups.<tool>]` in `settings.toml`, `<group> = true`, beside `[edit.sections]`; planned to move with them to `[tools_panel.groups.<module>]`), never in the edit. Reset tool leaves it alone.
@@ -5309,7 +5309,7 @@ Over a section's header, its title, its empty space and a slot that is no button
 - **Values are what the row shows:** a definition's 0.01 is f32's 0.0099999998, so the renderer widens each f32 to the decimal it was written as before the slider steps and clamps in f64, and a key step lands on +2.00, not on +1.9999999. A value is then rounded to the row's decimals before it is sent, so nothing finer than the row shows is ever set: a Contrast of 0.1 would run colour balance rgb while its row read "0". A key's move is never less than that last decimal (darktable's `min_visible`), so Ctrl's tenth of a step still moves where the step is the last decimal, as on Global offset chroma.
 - **Which tools a tab shows** is the workspace's: the Default workspace's lists are `data/workspaces/default.toml`'s, in [tools/README.md](tools/README.md)'s order (decision 38; [The tabs](#the-tabs-by-editing-stage)), and the layout shown is worked out from them and the workspace's file in the user data folder, if any, as it is read (`crates/app/src/workspaces.rs`; decisions 83 and 96). The Tools panel draws the tab shown's tools by id, the pinned over the band (`panel_body`). History has a tab of its own only as the Default workspace places it: alone in a tab, wherever that is, it keeps its header at the top and scrolls its end into sight as it moves; beside other tools it is a section as any, which never scrolls the tab.
   - **Built:** the Default workspace's tabs by editing stage, each list in editing order, Raw's in processing order; a test holds the file's lists as decision 38 records them, for the tools built, each tool in exactly one of its tabs, Scopes in the five it pins it in:
-    - Adjust: White balance, Colour calibration, Exposure, Tones, AgX (the edit's tone mapper), the Tone equalizer, Haze removal, Curves, Colour balance and Primaries;
+    - Adjust: White balance, Colour calibration, Exposure, Tones, Tone mapping (the edit's tone mapper), the Tone equalizer, Haze removal, Curves, Colour balance and Primaries;
     - Detail: nothing yet, so it is drawn disabled;
     - Geometry: Rotate and perspective and Orientation;
     - Effects: Vignetting, Grain and Soften;
@@ -6253,8 +6253,8 @@ tab = "adjust"              # read only for its move into state.toml, decision 9
 [edit.sections]
 exposure = false
 
-[edit.groups.agx]
-curve = true
+[edit.groups.tone_mapping]
+agx_curve = true
 
 [browser]
 position = "right"
