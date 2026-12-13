@@ -5411,7 +5411,7 @@ darktable's fine control, nothing removed (`_popup_show`, `_popup_draw`, `_windo
 - **What it draws:**
   - the label, the value with its unit, the track and the handle, as the row draws them;
   - the span's two ends under the track, in `text_secondary` (deviation 12; darktable's insensitive colour fails 4.5:1);
-  - the fan: with `scale = 5·10^−decimals / span`, a line every `scale` of the span, each from its place on the track to where the popup's full width spans ±5 units of the last decimal around the value it opened with (`_slider_draw_line`, 64 segments), half a point wide in `text`, its opacity the scale over its distance from that value. Lines whose opacity is below 1/16 are left out, as a line that faint is only the graphics card's rounding, so at most 33 are drawn;
+  - the fan: with `scale = 5·10^−decimals / span`, a line every `scale` of the span, each from its place on the track to where the popup's full width spans ±5 units of the last decimal around the value it opened with (`_slider_draw_line`, 64 segments), half a point wide in `text`, its opacity the scale over its distance from that value. Lines whose opacity is below 1/16 are left out, as a line that faint is only the graphics card's rounding, so at most 33 are drawn. The fan and the line through the value are cut at the popup's edges, as darktable's are by its window, since they curve out past them where the value is far from the one it opened with;
   - the current value's line, 2 points wide.
 - **The pointer:**
   - opening it moves nothing;
