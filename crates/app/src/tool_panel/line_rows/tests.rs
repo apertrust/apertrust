@@ -218,7 +218,7 @@ fn copy_from_before_is_sent_as_one_change() {
 /// shows them.
 fn primaried(which: Builtin) -> Harness<'static, Toned> {
     let mut harness = harness()
-        .with_size(egui::vec2(400.0, 820.0))
+        .with_size(egui::vec2(400.0, 1000.0))
         .with_context_setup(move |ctx| apertrust_ui::install(ctx, Theme::builtin(which)))
         .build_ui_state(
             |ui, toned: &mut Toned| {

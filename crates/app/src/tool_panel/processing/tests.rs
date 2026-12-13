@@ -2143,6 +2143,43 @@ fn primaries_paints_its_tracks_and_a_purity_follows_its_hue() {
     assert_eq!(at(90.0), at(90.0));
 }
 
+/// AgX's per-colour tracks are fixed gradients of darktable's 20 stops, a soft range
+/// showing the whole ramp over its span (`_paint_slider_gradient`), and no control moves
+/// them.
+#[test]
+fn agx_paints_its_per_colour_tracks_whole_over_the_span_in_view() {
+    use apertrust_tools::Track;
+    use apertrust_tools::painted::Primary;
+    use apertrust_ui::components::Track::Gradient;
+    let tracks = [
+        Track::AgxPurity {
+            primary: Primary::Green,
+            attenuate: false,
+        },
+        Track::AgxHue {
+            primary: Primary::Blue,
+            reverse: true,
+        },
+    ];
+    for painted in tracks {
+        let hard = (0.0, 99.0);
+        let whole = crate::tool_panel::track(painted, hard, hard, |_| None);
+        let soft = crate::tool_panel::track(painted, hard, (20.0, 80.0), |_| Some(90.0));
+        let [Gradient(whole), Gradient(soft)] = [whole, soft] else {
+            panic!("{painted:?} is painted");
+        };
+        // The same colours at the same places, to the rounding of the rescale.
+        assert_eq!(whole.len(), 20);
+        for ((place, colour), (soft_place, soft_colour)) in whole.iter().zip(&soft) {
+            assert!((place - soft_place).abs() < 1e-5);
+            assert_eq!(colour, soft_colour);
+        }
+        let stops = whole;
+        assert_eq!(stops[0].0, 0.0);
+        assert_eq!(stops[19].0, 1.0);
+    }
+}
+
 #[test]
 fn vignetting_draws_darktable_s_page_in_order() {
     let mut harness = vignetting(untouched(&Vignetting));

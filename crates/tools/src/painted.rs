@@ -1,5 +1,6 @@
 // Apertrust, a free, non-destructive, cross-platform raw photo editor
 // Copyright (C) 2026  Apertrust developers
+// Copyright (C) 2022-2026  darktable developers (ported from src/iop/agx.c, src/iop/colorequal.c and src/iop/primaries.c)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -25,6 +26,10 @@
 //! The Colour equalizer's node tracks are here too (`_draw_sliders_saturation_gradient`
 //! and its siblings in `src/iop/colorequal.c`), painted in its own colours
 //! ([`apertrust_color::colour_equalizer::Gradients`]).
+//!
+//! AgX's per-colour tracks are here too, [`agx_stops`]: darktable's HSV ramps of each
+//! primary's purity and hue (`_paint_slider_gradient`, `src/iop/agx.c`), whose colours are
+//! display values as they are, and whose stops it places by its soft range over the hard one.
 //!
 //! The working profile is linear Rec2020, the one every tool works in, and the display is
 //! taken as sRGB, as the pickers' patches and the lightness ramp are painted: a wide-gamut
@@ -65,6 +70,12 @@ impl Primary {
             Primary::Blue => 2,
         }
     }
+
+    /// The hue AgX's tracks start from, in degrees: red 0°, green 120°, blue 240°
+    /// (`red_hue`, `green_hue`, `blue_hue` in `agx.c`'s `gui_init`).
+    fn hue(self) -> f32 {
+        120.0 * self.index() as f32
+    }
 }
 
 /// The colours of `track`, a painted one, for a control shown over `hard` in the units it
@@ -94,6 +105,100 @@ pub fn stops(track: Track, hard: (f32, f32), hue: f32) -> Option<[[f32; 3]; STOP
         Track::Node { channel, node, .. } => node_stops(channel, node, hue),
         _ => return None,
     })
+}
+
+/// darktable's width of AgX's hue tracks on each side of the primary's hue, in degrees
+/// (`hue_range_deg` in `_update_hsv_for_hue`).
+const AGX_HUE_RANGE: f32 = 60.0;
+
+/// The saturation of AgX's hue tracks (`_update_hsv_for_hue`).
+const AGX_HUE_SATURATION: f32 = 0.7;
+
+/// AgX's track, one of [`Track::AgxPurity`] and [`Track::AgxHue`], as darktable paints it
+/// (`_paint_slider_gradient`): at each of [`STOPS`] places across the slider's soft range
+/// `soft` its HSV ramp's colour through `dt_HSV_2_RGB`, as the display shows it, with its
+/// place in the hard range `hard`, 0 to 1: bauhaus paints by the soft limits, so darktable
+/// rescales each stop from the soft range onto the hard one (`value_in_hard_range`), and
+/// the part of the track in view, the soft range, shows the whole ramp. `soft` and `hard`
+/// are in the units the control shows. `None` for any other track.
+pub fn agx_stops(
+    track: Track,
+    hard: (f32, f32),
+    soft: (f32, f32),
+) -> Option<[(f32, [f32; 3]); STOPS]> {
+    let ramp = match track {
+        Track::AgxPurity { primary, attenuate } => Ramp::Purity {
+            hue: primary.hue(),
+            attenuate,
+        },
+        Track::AgxHue { primary, reverse } => Ramp::Hue {
+            hue: primary.hue(),
+            reverse,
+        },
+        _ => return None,
+    };
+    Some(std::array::from_fn(|stop| {
+        let position = stop as f32 / (STOPS - 1) as f32;
+        let in_soft_range = soft.0 + position * (soft.1 - soft.0);
+        let in_hard_range = (in_soft_range - hard.0) / (hard.1 - hard.0);
+        (in_hard_range, hsv_to_rgb(ramp.hsv(position)))
+    }))
+}
+
+/// One of AgX's two kinds of ramp, of a primary's `hue` in degrees.
+#[derive(Clone, Copy)]
+enum Ramp {
+    Purity { hue: f32, attenuate: bool },
+    Hue { hue: f32, reverse: bool },
+}
+
+impl Ramp {
+    /// The ramp's HSV colour `position` of the way along the track, 0 to 1
+    /// (`_update_hsv_for_purity`, `_update_hsv_for_hue`).
+    fn hsv(self, position: f32) -> [f32; 3] {
+        match self {
+            // The hue, the saturation rising along the track, or falling where it
+            // attenuates, at full value.
+            Ramp::Purity { hue, attenuate } => {
+                let saturation = if attenuate { 1.0 - position } else { position };
+                [hue / 360.0, saturation, 1.0]
+            }
+            // The hue offset by −60° to +60° along the track, reversed where `reverse`, at
+            // 70 % saturation and full value.
+            Ramp::Hue { hue, reverse } => {
+                let mut offset = -AGX_HUE_RANGE + position * (2.0 * AGX_HUE_RANGE);
+                if reverse {
+                    offset = -offset;
+                }
+                [
+                    (hue + offset + 360.0) % 360.0 / 360.0,
+                    AGX_HUE_SATURATION,
+                    1.0,
+                ]
+            }
+        }
+    }
+}
+
+/// `dt_HSV_2_RGB` (`colorspaces_inline_conversions.h`): hue, saturation and value, each 0
+/// to 1, to RGB, "almost straight from" the Wikipedia article, six sectors of the hue.
+fn hsv_to_rgb([hue, saturation, value]: [f32; 3]) -> [f32; 3] {
+    let chroma = saturation * value;
+    let min = value - chroma;
+    let scaled = hue * 6.0;
+    let sector = scaled.floor();
+    let fraction = scaled - sector;
+    let top = chroma + min;
+    let rising = fraction * chroma + min;
+    let falling = top - fraction * chroma;
+    match sector as usize {
+        0 => [top, rising, min],
+        1 => [falling, top, min],
+        2 => [min, top, rising],
+        3 => [min, falling, top],
+        4 => [rising, min, top],
+        _ => [top, min, falling],
+    }
 }
 
 /// The colours of a Colour equalizer node's track at [`STOPS`] places, darktable's, for the
@@ -316,5 +421,26 @@ mod tests {
         for track in [Track::Plain, Track::Hue, Track::Lightness, Track::Tint] {
             assert_eq!(stops(track, HUE, 0.0), None);
         }
+    }
+
+    /// AgX's tracks are painted over the soft range and placed in the hard one
+    /// (`_paint_slider_gradient`): over a soft 20 to 80 of a hard 0 to 99, stop 0 is at
+    /// 20/99, stop 19 at 80/99 and each between at `(20 + 60 i/19) / 99`, with the colours
+    /// the full range gives, the ramp in view whole.
+    #[test]
+    fn an_agx_track_is_rescaled_from_the_soft_range_onto_the_hard_one() {
+        let track = Track::AgxPurity {
+            primary: Primary::Blue,
+            attenuate: true,
+        };
+        let whole = agx_stops(track, (0.0, 99.0), (0.0, 99.0)).unwrap();
+        let soft = agx_stops(track, (0.0, 99.0), (20.0, 80.0)).unwrap();
+        for (i, ((place, colour), (_, whole))) in soft.into_iter().zip(whole).enumerate() {
+            let want = (20.0 + 60.0 * i as f32 / 19.0) / 99.0;
+            assert!((place - want).abs() < 1e-6, "{i}: {place} for {want}");
+            assert_eq!(colour, whole);
+        }
+        assert!(agx_stops(Track::Plain, (0.0, 1.0), (0.0, 1.0)).is_none());
+        assert!(stops(track, (0.0, 99.0), 0.0).is_none());
     }
 }

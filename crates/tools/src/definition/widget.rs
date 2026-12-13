@@ -60,6 +60,23 @@ pub enum Track {
     TintPurity {
         hue: &'static str,
     },
+    /// darktable's AgX track of a primary's purity (`_update_hsv_for_purity`, painted by
+    /// `_paint_slider_gradient`, `agx.c`): the HSV colour of the primary's hue, at full
+    /// value, from no saturation to full across the track, or from full to none where
+    /// `attenuate`, a fade's. Fixed: it follows no control. Painted by
+    /// [`crate::painted::agx_stops`].
+    AgxPurity {
+        primary: Primary,
+        attenuate: bool,
+    },
+    /// darktable's AgX track of a primary's hue shift (`_update_hsv_for_hue`): the primary's
+    /// hue turned from −60° to +60° across the track, at 70 % saturation and full value, the
+    /// other way where `reverse`, a hue back's. Fixed. Painted by
+    /// [`crate::painted::agx_stops`].
+    AgxHue {
+        primary: Primary,
+        reverse: bool,
+    },
     /// darktable's track of one of the Colour equalizer's nodes on its sliders view
     /// (`_draw_sliders_saturation_gradient` and its siblings, `colorequal.c`), the colours
     /// of the node's range: a node's `channel` and place, 0 for red to 7 for magenta. It
@@ -95,7 +112,9 @@ impl Track {
             | Track::Saturation
             | Track::Luminance
             | Track::Lightness
-            | Track::PrimaryHue(_) => None,
+            | Track::PrimaryHue(_)
+            | Track::AgxPurity { .. }
+            | Track::AgxHue { .. } => None,
         }
     }
 }

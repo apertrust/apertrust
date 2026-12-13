@@ -29,7 +29,9 @@
 //!   Colour adjustments, drawn the other way round from darktable's disable adjustments,
 //!   and while it is on Before the curve (each primary's fade and hue shift),
 //!   After the curve (Reverse all with Copy from before at its end, and while Reverse all
-//!   is off the restores and hue backs), and last Base primaries.
+//!   is off the restores and hue backs), and last Base primaries. The fades, restores,
+//!   hue shifts and hue backs have darktable's painted tracks (`Track::AgxPurity` and
+//!   `Track::AgxHue`).
 //!
 //! Each control is shown as darktable's slider shows its parameter: its percentages as
 //! percentages, so the binding divides them by 100, its rotations in degrees, and the
@@ -76,10 +78,11 @@ use crate::definition::{
     Published, Range, Reset, Row, Section, Slider, Space, Tab, ToolDefinition, Unit, Widget,
     slider_step,
 };
+use crate::painted::Primary;
 use crate::pick::{PickKeys, Picked, Reading, Shown};
 use crate::{
     Base, ControlValue, Controls, CurveStrip, Owned, ProcessingTool, PublishedValues, Setting,
-    StripEnd, ToolValues,
+    StripEnd, ToolValues, Track,
 };
 
 pub struct Agx;
@@ -427,14 +430,25 @@ const fn picker(id: &'static str, writes: &'static [&'static str]) -> Picker {
     }
 }
 
-/// A colour's fade or restore, unfilled, as darktable's `set_feedback(0)` draws it.
-const fn purity_row(control: &'static str) -> Row {
-    Row::Slider(Slider::new(control).no_fill())
+/// A colour's fade, `attenuate`, or restore, unfilled, as darktable's `set_feedback(0)`
+/// draws it, its track darktable's ramp of the colour's purity, painted once.
+const fn purity_row(control: &'static str, primary: Primary, attenuate: bool) -> Row {
+    Row::Slider(
+        Slider::new(control)
+            .track(Track::AgxPurity { primary, attenuate })
+            .no_fill(),
+    )
 }
 
-/// A colour's hue shift or hue back, unfilled, with one decimal.
-const fn rotation_row(control: &'static str) -> Row {
-    Row::Slider(Slider::new(control).decimals(1).no_fill())
+/// A colour's hue shift or, `reverse`, hue back, unfilled, with one decimal, its track
+/// darktable's ramp of the colour's hue, painted once.
+const fn rotation_row(control: &'static str, primary: Primary, reverse: bool) -> Row {
+    Row::Slider(
+        Slider::new(control)
+            .track(Track::AgxHue { primary, reverse })
+            .decimals(1)
+            .no_fill(),
+    )
 }
 
 /// Tones: the read-only strip of the curve, Fit to photo's line, White point and Black
@@ -539,12 +553,12 @@ static COLOURS: [Row; 4] = [
                         id: "before_curve",
                         kind: GroupKind::Plain,
                         rows: &[
-                            purity_row("red_fade"),
-                            rotation_row("red_hue_shift"),
-                            purity_row("green_fade"),
-                            rotation_row("green_hue_shift"),
-                            purity_row("blue_fade"),
-                            rotation_row("blue_hue_shift"),
+                            purity_row("red_fade", Primary::Red, true),
+                            rotation_row("red_hue_shift", Primary::Red, false),
+                            purity_row("green_fade", Primary::Green, true),
+                            rotation_row("green_hue_shift", Primary::Green, false),
+                            purity_row("blue_fade", Primary::Blue, true),
+                            rotation_row("blue_hue_shift", Primary::Blue, false),
                         ],
                     }),
                     Row::Group(Group {
@@ -569,12 +583,12 @@ static COLOURS: [Row; 4] = [
                                 rows: &[
                                     Row::slider("restore_all"),
                                     Row::slider("hue_back_all"),
-                                    purity_row("red_restore"),
-                                    rotation_row("red_hue_back"),
-                                    purity_row("green_restore"),
-                                    rotation_row("green_hue_back"),
-                                    purity_row("blue_restore"),
-                                    rotation_row("blue_hue_back"),
+                                    purity_row("red_restore", Primary::Red, false),
+                                    rotation_row("red_hue_back", Primary::Red, true),
+                                    purity_row("green_restore", Primary::Green, false),
+                                    rotation_row("green_hue_back", Primary::Green, true),
+                                    purity_row("blue_restore", Primary::Blue, false),
+                                    rotation_row("blue_hue_back", Primary::Blue, true),
                                 ],
                             },
                         ],

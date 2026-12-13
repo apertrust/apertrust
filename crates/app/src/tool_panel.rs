@@ -444,6 +444,26 @@ fn over_range(stops: &[[f32; 3]], (min, max): (f32, f32), (low, high): (f32, f32
     )
 }
 
+/// AgX's `stops`, each at its place in the hard range `range`, as the part of it in view
+/// over `span`, the soft range.
+fn agx_track(
+    stops: &[(f32, [f32; 3])],
+    range: (f32, f32),
+    (low, high): (f32, f32),
+) -> parts::Track {
+    let width = range.1 - range.0;
+    let (from, to) = ((low - range.0) / width, (high - range.0) / width);
+    if to <= from {
+        return parts::Track::Plain;
+    }
+    parts::Track::Gradient(
+        stops
+            .iter()
+            .map(|&(place, srgb)| (((place - from) / (to - from)).clamp(0.0, 1.0), colour(srgb)))
+            .collect(),
+    )
+}
+
 /// The design system's track for a definition's, over `span`, what the track spans in the
 /// row's units, of a control whose range is `range`: the lightness ramp's greys follow
 /// the span, darktable's luminance ramp and Primaries' lie over the range, and darktable's
@@ -472,6 +492,14 @@ fn track(
                 .map_or(parts::Track::Plain, |stops| {
                     over_range(&stops, range, (min, max))
                 })
+        }
+        // darktable's AgX ramps, fixed: each stop at its place in the hard range, the soft
+        // range in view, so the span shows the whole ramp (`_paint_slider_gradient`).
+        Track::AgxPurity { .. } | Track::AgxHue { .. } => {
+            let places = apertrust_tools::painted::agx_stops(track, range, (min, max));
+            places.map_or(parts::Track::Plain, |stops| {
+                agx_track(&stops, range, (min, max))
+            })
         }
         Track::Temperature => parts::Track::temperature(),
         // Neutral where 0 sits, its green below and its magenta above.
