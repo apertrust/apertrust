@@ -11,9 +11,6 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
-# The person's home, Pictures and Desktop, which an export's variables name; the engine
-# reads no platform folder (decision 43).
-directories.workspace = true
 pollster.workspace = true
 apertrust-base = { workspace = true, features = ["cache", "folders", "log"] }
 apertrust-engine.workspace = true

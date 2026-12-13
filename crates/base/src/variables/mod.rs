@@ -36,7 +36,7 @@
 //! darktable's list of variables with its descriptions, for the dialog's `$(` list.
 
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -581,4 +581,27 @@ pub struct Places {
     /// with nothing open, and from the CLI, which has none (decision 85).
     #[serde(default)]
     pub open_folder: Option<PathBuf>,
+}
+
+impl Places {
+    /// The places on this machine, which the app and the CLI send beside an export's or an
+    /// import's settings: the home folder as [`fs::home_dir`](crate::fs::home_dir) finds it,
+    /// the platform's Pictures and Desktop, the login name from `USER`, `USERNAME` or
+    /// `LOGNAME`; no folder open.
+    pub fn of_this_machine() -> Places {
+        let dirs = directories::UserDirs::new();
+        let folder = |pick: fn(&directories::UserDirs) -> Option<&Path>| {
+            dirs.as_ref().and_then(pick).map(Path::to_owned)
+        };
+        Places {
+            home: crate::fs::home_dir(),
+            pictures: folder(directories::UserDirs::picture_dir),
+            desktop: folder(directories::UserDirs::desktop_dir),
+            user_name: ["USER", "USERNAME", "LOGNAME"]
+                .iter()
+                .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
+                .unwrap_or_default(),
+            open_folder: None,
+        }
+    }
 }

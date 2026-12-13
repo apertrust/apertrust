@@ -456,20 +456,7 @@ pub fn asks_before(on_conflict: OnConflict) -> bool {
 /// engine reads from no platform folder itself (decision 43); no folder open, which the app
 /// adds for Import and Export (decision 85).
 pub fn places() -> Places {
-    let dirs = directories::UserDirs::new();
-    let folder = |pick: fn(&directories::UserDirs) -> Option<&Path>| {
-        dirs.as_ref().and_then(pick).map(Path::to_owned)
-    };
-    Places {
-        home: folder(|dirs| Some(dirs.home_dir())),
-        pictures: folder(directories::UserDirs::picture_dir),
-        desktop: folder(directories::UserDirs::desktop_dir),
-        user_name: ["USER", "USERNAME", "LOGNAME"]
-            .iter()
-            .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
-            .unwrap_or_default(),
-        open_folder: None,
-    }
+    Places::of_this_machine()
 }
 
 /// The session's preview of what `values` would export for the photo open at `photo`: what
