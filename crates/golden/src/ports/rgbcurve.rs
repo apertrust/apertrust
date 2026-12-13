@@ -17,73 +17,30 @@
 //! darktable's `rgbcurve` parameters, as the golden cases' sidecars store them, as the
 //! inputs of Apertrust's kernel or plan.
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::Result;
 use apertrust_color::WorkingProfile;
-use apertrust_operations::rgbcurve::{self, Interpolation, Mode, Norm, Slot, SlotKind};
-use apertrust_plugin::{ParamValues, Value};
+use apertrust_operations::rgbcurve::{self, RgbCurve, Slot, SlotKind};
+use apertrust_plugin::darktable::DarktableParams;
+use apertrust_plugin::{Operation, ParamValues};
 
-use super::{KernelInputs, words};
+use super::KernelInputs;
 use crate::cases::Case;
 use crate::xmp::{ModuleParams, instance_params, module_params};
 
-/// The sidecar's active rgbcurve entry's settings ([`decoded`]).
+/// The sidecar's active rgbcurve entry's settings, read through the operation's decoder
+/// ([`decoded`]).
 fn rgbcurve_settings(xmp: &str) -> Result<rgbcurve::Settings> {
-    decoded(module_params(xmp, "rgbcurve")?)
+    let values = decoded(module_params(xmp, "rgbcurve")?)?;
+    Ok(rgbcurve::settings(&RgbCurve.schema().resolve(&values)?))
 }
 
-/// darktable `dt_iop_rgbcurve_params_t`, version 1, the only one: 516 bytes, the nodes
-/// `curve_nodes[3][20]` as (x, y) f32 pairs, then `curve_num_nodes[3]`,
-/// `curve_type[3]`, `curve_autoscale`, `compensate_middle_grey` and `preserve_colors`,
-/// all i32.
-fn decoded(params: ModuleParams) -> Result<rgbcurve::Settings> {
-    ensure!(
-        params.version == 1,
-        "rgbcurve params version {} is not supported",
-        params.version
-    );
-    ensure!(
-        params.bytes.len() == 516,
-        "rgbcurve v1 params are {} bytes, expected 516",
-        params.bytes.len()
-    );
-    let word = words(&params.bytes);
-    let f = |i: usize| f32::from_le_bytes(word[i]);
-    let int = |i: usize| i32::from_le_bytes(word[i]);
-    let max_nodes = rgbcurve::MAX_NODES;
-    let curve = |c: usize| -> Result<rgbcurve::Curve> {
-        let count = usize::try_from(int(120 + c))
-            .ok()
-            .filter(|n| (2..=max_nodes).contains(n))
-            .with_context(|| format!("rgbcurve curve {c} has {} nodes", int(120 + c)))?;
-        let kind = int(123 + c);
-        Ok(rgbcurve::Curve {
-            nodes: (0..count)
-                .map(|k| {
-                    let at = 2 * (c * max_nodes + k);
-                    rgbcurve::Node {
-                        x: f(at),
-                        y: f(at + 1),
-                    }
-                })
-                .collect(),
-            interpolation: Interpolation::from_darktable(kind)
-                .with_context(|| format!("unknown rgbcurve curve type {kind}"))?,
-        })
-    };
-    let mode = int(126);
-    let preserve = int(128);
-    Ok(rgbcurve::Settings {
-        curves: [curve(0)?, curve(1)?, curve(2)?],
-        mode: Mode::from_darktable(mode)
-            .with_context(|| format!("unknown rgbcurve autoscale {mode}"))?,
-        compensate_middle_grey: match int(127) {
-            0 => false,
-            1 => true,
-            v => bail!("rgbcurve compensate_middle_grey is {v}"),
-        },
-        preserve_colors: Norm::from_darktable(preserve)
-            .with_context(|| format!("unknown rgbcurve preserve colors {preserve}"))?,
-    })
+/// The schema's values of one rgbcurve entry, read through the operation's decoder of
+/// darktable's parameters (decision 51).
+fn decoded(params: ModuleParams) -> Result<ParamValues> {
+    Ok(RgbCurve.darktable_params(&DarktableParams {
+        version: params.version,
+        bytes: params.bytes,
+    })?)
 }
 
 /// The schema values of each rgbcurve instance of a case whose sidecar holds several
@@ -94,36 +51,11 @@ pub(super) fn rgbcurve_instances(case: &Case) -> Result<Option<Vec<ParamValues>>
     if instances.len() < 2 {
         return Ok(None);
     }
-    let values = instances
+    instances
         .into_iter()
-        .map(|params| Ok(values(&decoded(params)?)));
-    values.collect::<Result<_>>().map(Some)
-}
-
-/// `settings` as the operation's schema values: each curve's nodes, node count and type,
-/// then the mode, middle grey and preserve colours, darktable's numbers as the schema's
-/// choices.
-fn values(settings: &rgbcurve::Settings) -> ParamValues {
-    let mut values = ParamValues::new();
-    let choice = |darktable: i32| Value::Choice(darktable as u32);
-    for (c, curve) in settings.curves.iter().enumerate() {
-        for (k, node) in curve.nodes.iter().enumerate() {
-            values.set(&format!("curve_nodes_{c}_{k}_x"), Value::Float(node.x));
-            values.set(&format!("curve_nodes_{c}_{k}_y"), Value::Float(node.y));
-        }
-        values.set(
-            &format!("curve_num_nodes_{c}"),
-            Value::Int(curve.nodes.len() as i64),
-        );
-        let kind = curve.interpolation.to_darktable();
-        values.set(&format!("curve_type_{c}"), choice(kind));
-    }
-    values.set("curve_autoscale", choice(settings.mode.to_darktable()));
-    let middle_grey = settings.compensate_middle_grey;
-    values.set("compensate_middle_grey", Value::Bool(middle_grey));
-    let norm = settings.preserve_colors.to_darktable();
-    values.set("preserve_colors", choice(norm));
-    values
+        .map(decoded)
+        .collect::<Result<_>>()
+        .map(Some)
 }
 
 /// The gradient slots an rgbcurve case checks, and their names: a knot's x, y or tangent
@@ -245,6 +177,8 @@ pub(super) fn rgbcurve_inputs(prepared: &rgbcurve::Prepared) -> KernelInputs {
 
 #[cfg(test)]
 mod tests {
+    use apertrust_operations::rgbcurve::{Interpolation, Mode, Norm};
+
     use super::*;
     use crate::cases;
     use crate::ports::{gradient_parameters, kernel_inputs, perturbed_inputs};
@@ -298,7 +232,6 @@ mod tests {
     /// independent ones.
     #[test]
     fn the_instances_case_reads_each_instance_as_its_schema_values() {
-        use apertrust_plugin::Operation;
         let case = cases::find("rgbcurve-instances").unwrap();
         let instances = rgbcurve_instances(case).unwrap().unwrap();
         let settings: Vec<_> = (instances.iter())

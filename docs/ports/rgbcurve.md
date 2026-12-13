@@ -58,6 +58,8 @@ The defaults are darktable's (`init`): an identity curve per channel, (0, 0) to 
 | --- | --- | --- |
 | 1 | The only version (`DT_MODULE_INTROSPECTION(1, …)`); no `legacy_params` | None |
 
+`Operation::darktable_params` reads version 1 (`src/darktable.rs`, decision 51), every field as darktable stores it, and refuses any other version or size. The golden harness reads its cases' sidecars through it.
+
 ## Setup on the CPU (`commit_params`, `_generate_curve_lut`)
 
 ### darktable
