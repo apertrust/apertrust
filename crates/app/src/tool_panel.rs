@@ -115,6 +115,9 @@ pub enum Change {
         value: ControlValue,
         done: bool,
     },
+    /// A slider popup closed putting back what it opened with, after its value had moved
+    /// (decision 42): `CancelGesture`, the tool as it was before the gesture's first change.
+    Cancel { tool: &'static str },
     /// A control back to its default, by a double-click or Delete: `ResetControl`.
     Reset {
         tool: &'static str,

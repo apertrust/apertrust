@@ -56,6 +56,13 @@ pub enum Pending {
         control: &'static str,
         kept: bool,
     },
+    /// A tool back to what it was before the gesture a slider popup cancelled
+    /// (`Command::CancelGesture`): the state shown then, in place of what the gesture's
+    /// changes showed.
+    Cancelled {
+        tool: &'static str,
+        before: Box<ToolState>,
+    },
     /// Every control of a tool back to its default (`Command::ResetTool`).
     ResetTool { tool: &'static str },
     /// A tool that is not always on turned on or off, its values kept (`Command::Enable`,
@@ -71,6 +78,7 @@ impl Pending {
             | Pending::Controls { tool, .. }
             | Pending::Reset { tool, .. }
             | Pending::Keep { tool, .. }
+            | Pending::Cancelled { tool, .. }
             | Pending::ResetTool { tool }
             | Pending::Enable { tool, .. } => tool,
         }
@@ -139,6 +147,7 @@ impl Pending {
                     }
                 }
             }
+            Pending::Cancelled { ref before, .. } => state.clone_from(before),
             Pending::ResetTool { .. } => {
                 for shown in &mut state.controls {
                     shown.value = shown.default.clone();

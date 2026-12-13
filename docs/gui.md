@@ -412,7 +412,7 @@ An interface for photo editing must not be too contrasty, so:
   - tooltip, carrying the control's promise and its shortcut;
   - value field: typed values in the locale's number format, units accepted; a slider's, in its edit state, a number only, for now ([The value field](#the-value-field));
   - text field and path field (`TextField`, `PathField`): a one-line text well, every edit reported whole, a hint and an error outline; the path field with its list of variables ([The Export tool](#as-built));
-  - the slider popup, darktable's fine control, a kind of the popup service drawn on every platform (decision 42, [The slider popup](#the-slider-popup), planned);
+  - the slider popup, darktable's fine control, a kind of the popup service drawn on every platform (decision 42, [The slider popup](#the-slider-popup); its pointer, fan and cancel built);
   - colour swatches, channel toggles;
   - the cursors' well (`CursorWell`, decision 104; [cursors.md](cursors.md#the-well)): a `sunken` track of one button per group of cursors, a face choosing the group's active cursor and a chevron opening its list of cursors and settings, no plates, the chosen icon in `accent_text` and heavier; built in the gallery, and on the Toolbar between two empty strips (`Toolbar::cursors`).
 - **Rows and frames:**
@@ -1590,7 +1590,7 @@ Native popup menus on the Mac for plain lists and context menus; drawn everywher
 - A heading among a menu's lines (`popup::Entry::Heading`): words over the items under it, in the caption's size and `text_secondary`, never chosen and skipped by the keys and the pointer, a label to screen readers, on the Mac a disabled line; the cursors' well's lists put one over each choice ([cursors.md](cursors.md#group-settings)), and a choice row's list over its listed options (`Choice::heading_before`), White balance's Light over the camera's presets.
 - On the Mac, the native service, which shows every one of them, ⋯, », ⋮ and `Choice`'s list, as AppKit's menu, in the main window and in a dialog's (below). Windows and Linux keep the drawn ones.
 
-Context menus are built as a pull-down at the pointer, or under the control from the keys (`components::context_menu`), native on the Mac as every pull-down is: the photo, a thumbnail, the surround, the Browser's empty space, the browser bar, Collections' folder rows and a History step have one. Where context menus open and what tools add to them is [Context menus](#context-menus) (decision 91). Not built: the slider popup, darktable's fine control, drawn on every platform (decision 42; [The slider popup](#the-slider-popup), planned in [its cards](#slider-values-the-build-in-cards)).
+Context menus are built as a pull-down at the pointer, or under the control from the keys (`components::context_menu`), native on the Mac as every pull-down is: the photo, a thumbnail, the surround, the Browser's empty space, the browser bar, Collections' folder rows and a History step have one. Where context menus open and what tools add to them is [Context menus](#context-menus) (decision 91). The slider popup, darktable's fine control, is drawn on every platform, never native (decision 42; [The slider popup](#the-slider-popup), [its cards](#slider-values-the-build-in-cards)).
 
 | Popup | macOS | Windows, Linux, web browser |
 | --- | --- | --- |
@@ -5302,7 +5302,7 @@ Over a section's header, its title, its empty space and a slot that is no button
 - **What it asks for:** the readouts of the custom rows it draws this frame, the tone equalizer's band graph while its section is open on the Tones tab shown as a graph and its Zones strip while it is open on the Zones tab, in one `Command::Readouts` holding them all, sent only when that set changes, as the Scopes section asks for its graph (decision 19; `src/readouts.rs`). A widget asks for nothing and emits nothing about a readout: it draws what the renderer hands it.
 - **What it reports** is a `Change`:
   - `Set`, `Reset`, `Keep`, `ResetTool` and `Enable`, the rocker's, which the app sends as `SetControl`, `ResetControl`, `Keep`, `ResetTool` and `Enable` and shows at once through its pending values until a report includes them, so a slider never jumps back;
-  - `Cancel`, a slider popup's cancelled gesture (decision 42), which it sends as `CancelGesture` and shows as the tool was reported when the gesture began, until a report includes it (planned with the popup);
+  - `Cancel`, a slider popup's cancelled gesture (decision 42), which it sends as `CancelGesture` and shows as the tool was shown when the gesture's first change was sent (`Pending::Cancelled`), until a report includes it;
   - `ApplyPreset`, which it sends as `ApplyPreset` and shows once the session reports it, since the option's values are the photo's;
   - `PhotoMode`, a picker's button pressed, which it sends as `Command::PhotoMode` and shows at once, the picker on or off ([pickers.md](pickers.md#the-picker-button));
   - `Toggle`, `Tab` and `Group`, which change the app's own state after the section is drawn.
@@ -5343,7 +5343,7 @@ None of these blocks a tool built so far:
 
 How a slider's value is shown, typed and fine-tuned, and the two styles of choice rows (decision 42), drawn on the wireframe's `SliderPopup`, `SliderRows`, `Controls` and `ModulePanel` boards. The reference is darktable's `src/bauhaus/bauhaus.c` and `src/common/calculator.c`, read at the tag. What the edit stores does not change: a number in the control's units.
 
-Built: the value at rest, the number-only value field, the calculator (unused), the session's cancel, the Blended style and the drawn dropdown with darktable's filter. The slider popup is [still to build](#slider-values-the-build-in-cards).
+Built: the value at rest, the number-only value field, the calculator (unused), the session's cancel, the Blended style and the drawn dropdown with darktable's filter. The slider popup's pointer, fan and cancel are built; its keys beyond Enter and Esc, typing, screen readers, zoom and wheel are [still to build](#slider-values-the-build-in-cards).
 
 ### The value at rest
 
@@ -5355,14 +5355,14 @@ Built: the value at rest, the number-only value field, the calculator (unused), 
 - **Digits** in the language's CLDR format, with U+2212.
 - **Where it sits:** in the small text, 12 points, right-aligned 5 points from the row's end, where the field's text sits, so nothing moves when editing starts. No box, and the value is never cut: the label is cut instead, at its end with …, whole in its tooltip (before the promise) and for screen readers, as darktable's `_widget_draw` cuts it. The value has no fixed column at rest; the label gets what the value, the marker and the row's buttons leave. The handle, the track and the 39-point row are as [the tool panels](#how-the-rows-are-laid-out) lay them out.
 - **Under the pointer** the value takes the neutral `hover` band and an I-beam. Only the track's strip moves the slider, so a click on the value never does; darktable sets the value from a click on the lower half of its top line, which here holds the value and the buttons.
-- **Its tooltip** says how to type a value (`slider-value-tip`; deviation 16), the control's promise staying on the label and the track. Until the popup comes it says only what works: "Click, or press Enter on the slider, to type a value.", Return on the Mac; with the popup it says how to fine-tune too.
+- **Its tooltip** says how to type a value (`slider-value-tip`; deviation 16), the control's promise staying on the label and the track. "Click the value to type one. Right-click, or press Enter on the slider, to fine-tune.", Return on the Mac.
 - **Disabled,** the value is dimmed with the row and still read (deviation 17).
 - **Focus and screen readers.** The Tab order is the marker, the quad, the track, and the field a stop only while open. AccessKit hears the value text with its unit, the hard range, the step and Enter (Return on the Mac) as the shortcut.
 
 ### The value field
 
 - **It opens** on a click on the value, or on a digit, a minus sign or the decimal separator (`Translator::decimal_separator`) typed on the focused slider, the field starting with that character and the caret after it. Typing on a slider never rates the photo. A click opens the field on the next frame, since egui takes the focus from a widget a click lands beside and the field is new under the pointer.
-  - Enter opens the field too until the popup comes; then Enter opens the popup ([below](#the-slider-popup)). So a value can be typed by keyboard at every step of the build.
+  - Enter opens the slider popup ([below](#the-slider-popup)), not the field. A digit, a minus or the decimal separator typed on the focused track opens the field holding it, so a value can be typed by keyboard at every step of the build.
 - **It looks** as the value field always has: 54 by 18 points, `sunken`, the small radius and the small text, right-aligned 5 points from its end, holding the number alone, selected; nothing in it turns the accent. It is wider only when the number with its padding needs it, growing towards the label, so typing starts with the whole number in view (`ValueField::width`).
 - **It takes a number only, for now** (decision 42, `ValueField::number_only`), until there is a need for more:
   - digits, a minus at the number's start, `-` or U+2212, and one decimal separator, the point or the language's own, so "0,5" works in Ukrainian and Polish, and in English a comma is none;
@@ -5397,7 +5397,7 @@ Built: the value at rest, the number-only value field, the calculator (unused), 
 
 ### The slider popup
 
-darktable's fine control, nothing removed (`_popup_show`, `_popup_draw`, `_window_motion_notify`, `_popup_key_press`). It is a kind of the popup service, `popup::Kind::Slider`, drawn on every platform, since it holds a control (decision 40), its keys its own through the service's plugin (decision 40), not an `Area` of the slider row's own, which would own no keys. Its request is plain data: the row's rectangle, its label and full name, the value, the span shown, the range, the decimals, the step, the unit's message, the track's look and its fill. Its answers come a value per change, `Live`, `Set` or `Cancelled`. Planned.
+darktable's fine control, nothing removed (`_popup_show`, `_popup_draw`, `_window_motion_notify`, `_popup_key_press`). It is a kind of the popup service, `popup::Kind::Slider`, drawn on every platform, since it holds a control (decision 40), its keys its own through the service's plugin (decision 40), not an `Area` of the slider row's own, which would own no keys. Its request is plain data: the row's rectangle, its label and full name, the value, the span shown, the range, the decimals, the step, the unit's message, the track's look and its fill. Its answers come a value per change, `Live`, `Set` or `Cancelled`. Built: its opening, geometry, drawing, pointer, fan and cancel, with Enter and Esc as its only keys; planned: its other keys, typing and screen readers' node (card 8), the zoom and the middle click (card 9), the colour wheel (card 10) and Touch mode's long press and keypad.
 
 - **It opens on:**
   - Enter on the focused slider, as darktable's `_widget_key_press`;
@@ -5411,7 +5411,7 @@ darktable's fine control, nothing removed (`_popup_show`, `_popup_draw`, `_windo
 - **What it draws:**
   - the label, the value with its unit, the track and the handle, as the row draws them;
   - the span's two ends under the track, in `text_secondary` (deviation 12; darktable's insensitive colour fails 4.5:1);
-  - the fan: with `scale = 5·10^−decimals / span`, a line every `scale` of the span, each from its place on the track to where the popup's full width spans ±5 units of the last decimal around the value it opened with (`_slider_draw_line`, 64 segments), half a point wide in `text`, its opacity the scale over its distance from that value. Lines whose opacity rounds to nothing are left out, so at most 511 are drawn;
+  - the fan: with `scale = 5·10^−decimals / span`, a line every `scale` of the span, each from its place on the track to where the popup's full width spans ±5 units of the last decimal around the value it opened with (`_slider_draw_line`, 64 segments), half a point wide in `text`, its opacity the scale over its distance from that value. Lines whose opacity is below 1/16 are left out, as a line that faint is only the graphics card's rounding, so at most 33 are drawn;
   - the current value's line, 2 points wide.
 - **The pointer:**
   - opening it moves nothing;
@@ -5591,9 +5591,9 @@ Against darktable's combobox and the wireframe's `Controls` and `ModulePanel` bo
 
 ### Slider values: the build, in cards
 
-Each card one deliverable, reviewed before the next, one after another, since each touches the popup's files, `slider.rs`, the renderer and the gallery, whose snapshots photograph every component. Cards 1 to 6 and 11 are built (the value at rest, the calculator, the number field, the session's cancel, the Blended style, the drawn dropdown, the marker's shapes and ends) and described above. What is left:
+Each card one deliverable, reviewed before the next, one after another, since each touches the popup's files, `slider.rs`, the renderer and the gallery, whose snapshots photograph every component. Cards 1 to 7 and 11 are built (the value at rest, the calculator, the number field, the session's cancel, the Blended style, the drawn dropdown, the marker's shapes and ends, the popup's pointer and its cancel) and described above. What is left:
 
-- **7. The popup's pointer and its cancel.** A new `crates/ui/src/popup/slider.rs` with `Kind::Slider` in `popup.rs`: its request and answers, the geometry, the fan, the pick-up rule, the precision curve, the press and the release, the 50 and 400 point tolerances, a press outside and a right-click inside. `slider.rs`: opening on a right-click, a Control-click on the Mac, Enter, Shift+F10, the Menu key and ShowContextMenu, Enter no longer opening the field; `SliderAction::Cancel`. `crates/app/src/actions/dispatch.rs`: Shift+F10 and the Menu key kept by a focused slider. `crates/app/src/tool_panel/processing.rs` and `app/edit.rs`: `Change::Cancel` sent as `CancelGesture`, the pending display showing the tool as reported when the gesture began. Tests in a new `crates/ui/tests/slider_popup.rs` and the app's. Out of scope: typing and the keys inside (card 8), the zoom (card 9), the colour wheel (card 10).
+- **7. The popup's pointer and its cancel** (built). A new `crates/ui/src/popup/slider.rs` with `Kind::Slider` in `popup.rs`: its request and answers, the geometry, the fan, the pick-up rule, the precision curve, the press and the release, the 50 and 400 point tolerances, a press outside and a right-click inside. `slider.rs`: opening on a right-click, a Control-click on the Mac, Enter, Shift+F10, the Menu key and ShowContextMenu, Enter no longer opening the field; `SliderAction::Cancel`. `crates/app/src/actions/dispatch.rs`: Shift+F10 and the Menu key kept by a focused slider. `crates/app/src/tool_panel/processing.rs` and `app/edit.rs`: `Change::Cancel` sent as `CancelGesture`, the pending display showing the tool as reported when the gesture began. Tests in a new `crates/ui/tests/slider_popup.rs` and the app's. Out of scope: typing and the keys inside (card 8), the zoom (card 9), the colour wheel (card 10).
 - **8. The popup's keys, typing and screen readers.** `popup/slider.rs`: the key table, the typed number drawn large, taking what the value field takes (`value_field.rs`'s `number_char` and `takes`, shared), the cursor, Paste taken whole or not at all, Enter setting the number, or the current value with no digit typed; the plugin giving the popup the arrows with Ctrl, Option on the Mac, and Paste, and an app key cancelling it before it runs; the SpinButton, its description and the live region. The locales: `slider-popup-keys`, saying "Type a value." Out of scope: the zoom; darktable's characters, Enter through the calculator and the error text, which wait with the expressions.
 - **9. The zoom and the middle click.** `popup/slider.rs`: the wheel's √2 zoom and the wait for the line; `slider.rs`: the row keeping a zoomed span narrower than the soft range until reset, the middle click on the row and in the popup. Out of scope: Ctrl+Shift's steps.
 - **10. The colour wheel.** `popup/slider.rs`: darktable's wheel for a ° slider whose span shown is 360°, its angles, the inner quarter, the ticks without a gradient, the wheel's notches ignored over it.
@@ -5824,7 +5824,7 @@ Decision 19; engine.md's [Scopes](engine.md#scopes). Built for the histogram, th
 | Page Up, Page Down | Ten steps; with Ctrl, the app's |
 | Home, End | The two ends of the track's span |
 | Delete or double-click on the label or the track | Reset to the default |
-| Enter | Open darktable's popup, as darktable's own key does (decision 42); until the popup is built, the value field |
+| Enter | Open darktable's popup, as darktable's own key does (decision 42) |
 | Shift+F10, the Menu key | Open the popup, as a context menu opens; also AccessKit's ShowContextMenu (with the popup) |
 | A digit, a minus sign or the decimal separator | Open the value field starting with it, the caret after it, so the rating's digits never reach the photo from a focused slider |
 | A click on the value | Open the value field, the number selected; a double-click there selects the number and never resets |
