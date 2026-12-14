@@ -24,7 +24,8 @@
 //! centre, in points, the y axis down, flipped where the guide takes a flip, and the grid
 //! at darktable's defaults, three lines each way with three subdivisions. [`draw`] strokes
 //! them over the photo as secondary marks, darktable's solid dark line under its dashed
-//! light one, the grid's lines at darktable's lower opacities.
+//! light one, at the theme's `overlay.guide_opacity` so they never stand between a person
+//! and the photo, the grid's lines at darktable's lower opacities on top of it.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -185,14 +186,16 @@ pub fn lines(guide: Guide, flip: GuideFlip, size: Vec2) -> Vec<Lines> {
 
 /// Strokes `guide`, flipped as `flip` says, over the whole photo `photo`, a rectangle on
 /// screen in points, with `painter`, which the caller clips to the part shown: each line a
-/// secondary mark of the overlay, the grid's at its opacities.
+/// secondary mark of the overlay at the theme's `overlay.guide_opacity`, the grid's at its
+/// opacities of it.
 pub fn draw(painter: &Painter, photo: Rect, guide: Guide, flip: GuideFlip) {
     let size = photo.size();
     // About the centre in points, to the photo's coordinates, 0 to 1 across it.
     let to_photo = |p: Pos2| pos2(p.x / size.x + 0.5, p.y / size.y + 0.5);
+    let opacity = crate::theme(painter.ctx()).overlay.guide_opacity;
     for group in lines(guide, flip, size) {
         let mut faded = painter.clone();
-        faded.multiply_opacity(group.opacity);
+        faded.multiply_opacity(opacity * group.opacity);
         let overlay = Overlay::new(&faded, photo, 1.0);
         let mark = (group.lines.iter()).fold(Mark::new(Weight::Secondary), |mark, line| {
             mark.line(line.iter().map(|&p| to_photo(p)))

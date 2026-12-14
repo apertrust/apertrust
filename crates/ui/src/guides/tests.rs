@@ -319,3 +319,49 @@ fn an_empty_photo_has_no_guides() {
         assert!(lines(guide, GuideFlip::None, Vec2::ZERO).is_empty());
     }
 }
+
+/// The guides are drawn at the theme's `overlay.guide_opacity`: the rules of thirds' halo
+/// and line each at that fraction of the overlay's alpha, and the grid's at its own 30 %
+/// and 50 % of it, within a step of rounding, so the photo shows through.
+#[test]
+fn the_guides_are_drawn_at_their_opacity() {
+    use crate::theme::{Builtin, Theme};
+
+    let ctx = egui::Context::default();
+    crate::install(&ctx, Theme::builtin(Builtin::Dark));
+    let theme = crate::theme(&ctx);
+    let (c, opacity) = (&theme.colors, theme.overlay.guide_opacity);
+    for (guide, groups) in [
+        (Guide::RulesOfThirds, &[1.0][..]),
+        (Guide::Grid, &[0.3, 0.5][..]),
+    ] {
+        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let photo = Rect::from_min_size(pos2(0.0, 0.0), SIZE);
+            draw(ui.painter(), photo, guide, GuideFlip::None);
+        });
+        let mut alphas: Vec<u8> = (output.shapes.iter())
+            .map(|clipped| match &clipped.shape {
+                egui::Shape::Path(path) => match path.stroke.color {
+                    egui::epaint::ColorMode::Solid(colour) => colour.a(),
+                    ref other => panic!("a solid line, not {other:?}"),
+                },
+                other => panic!("a line, not {other:?}"),
+            })
+            .collect();
+        output.drop_without_applying_deltas();
+        alphas.sort_unstable();
+        alphas.dedup();
+        let mut expected: Vec<f32> = (groups.iter())
+            .flat_map(|group| [c.overlay_halo.a(), c.overlay_line.a()].map(|a| (a, group)))
+            .map(|(alpha, group)| (f32::from(alpha) * opacity * group).round())
+            .collect();
+        expected.sort_by(f32::total_cmp);
+        assert_eq!(alphas.len(), expected.len(), "{guide:?}: {alphas:?}");
+        for (alpha, expected) in alphas.iter().zip(&expected) {
+            assert!(
+                (f32::from(*alpha) - expected).abs() <= 1.0,
+                "{guide:?}: {alphas:?} against {expected:?}"
+            );
+        }
+    }
+}
