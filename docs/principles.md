@@ -185,7 +185,7 @@ Requirements every feature meets. They are not principles, because nobody would 
 
 - **Immediate.**
   - A slider moves and the picture follows, on a large file or a modest laptop.
-  - Presets and styles preview on hover.
+  - Styles preview on hover.
   - There are no progress bars while editing.
   - Without a GPU it still runs, more slowly.
 - **First-class on Windows, macOS and Linux:** the same features and the same results on each.
