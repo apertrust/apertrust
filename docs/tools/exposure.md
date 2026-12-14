@@ -1,6 +1,6 @@
 # Exposure
 
-Tool `exposure`, version 3. It works on layers. Automatic mode is its one automatic mode, and auto adjust its picker read once over the whole photo (decisions 88 and 143; [Auto adjust](#auto-adjust)). It drives one operation, `exposure`, which an unedited photo runs, and owns every parameter of it.
+Tool `exposure`, version 3. It works on layers. Automatic mode is its one automatic mode, and auto adjust its picker read once over its default area (decisions 88 and 143; [Auto adjust](#auto-adjust)). It drives one operation, `exposure`, which an unedited photo runs, and owns every parameter of it.
 
 Its header's tooltip says what it is for (`tool-exposure-description`, [gui.md](../gui.md#the-headers-tooltip)): "Brightens or darkens the photo as if you had exposed it differently in the camera, keeping its colours. Usually the first tool to reach for."
 
@@ -17,7 +17,7 @@ Exposure is darktable's slider, `exposure.exposure` itself, its default the phot
 - Rows E0, E3, E4, E6 to E9, E14, E30 to E37, E50 to E54 but E51, and E56 are tests in `crates/tools/tests/exposure.rs`, with the migration's, and E55 is the session's, in `crates/engine/src/session/tests/auto_adjust.rs`; [Results](#results) gives what they measured.
 - Automatic mode is built, darktable's deflicker: the raw's histogram counted on the GPU once per photo while it is on, and the exposure it computes shown as a computed value ([Automatic mode](#automatic-mode); [port spec](../ports/exposure.md#automatic-mode-deflicker); decision 87).
 - Its picker is built ([The picker](#the-picker); [pickers.md](../pickers.md), decision 79): its quad on Exposure, its pick toward Picker target's lightness, and Picker target and Lightness kept in settings.
-- Its auto adjust is built ([Auto adjust](#auto-adjust); decision 143): the picker read once over the whole photo from the wand in its header and the Toolbar's Auto adjust.
+- Its auto adjust is built ([Auto adjust](#auto-adjust); decision 143): the picker read once over its default area from the wand in its header and the Toolbar's Auto adjust.
 - A tolerance or a choice marked "proposed" is open; the [design choices](#design-choices) are settled.
 - Measures and test images are in [README.md](README.md).
 - Its page as redesigned is built (decision 88): [The page as redesigned](#the-page-as-redesigned), in six steps, the last its check against the board; the sections below describe the page as built.
@@ -165,7 +165,7 @@ These are the tooltips (`tool-exposure-control-<control>-promise`), each turned 
 | E52 | Picker target (decision 88) | A pick toward Middle grey and toward Lightness at 50 %, on the same area, Lightness holding 0, 50 or 92 % for Middle grey | The values written | The same | Exact | E50's patches, on colour raws with biases 0 and −0.67 EV |
 | E53 | The reference (decision 88) | A reference set on one photo, then a pick toward it on another, Black level correction at 0 on both | Exposure's output: the area's L | The reference's L. The pick leaves Black level correction aside, as darktable's does, so with one set the area lands off by what the black moves it (0.27 EV short for an area of 0.05 toward 0.184 with a black of 0.01), that case is not this row's | 0.01 EV (proposed) | E50's patches on photos with biases 0 and −0.67 EV |
 | E54 | The reference picker (decision 88) | A pick of the reference | The edit and its history | Unchanged, no step | Exact | E50's patches, and the session's picker tests |
-| E55 | Auto adjust (decision 143) | Run toward Middle grey, Lightness at 70 % and Reference at L 62 %; then, for Middle grey, the whole photo measured by the reference picker | The Exposure written; the whole photo's L, by measure mode's arithmetic; the history | The Exposure `PhotoModeCommand::Once` of the `exposure` picker over the whole photo writes with the same settings, each target its own; the whole photo at L 50; one step of Exposure, of source Auto | Exact; 0.01 EV, E50's; exact | The session's synthetic raw (`crates/engine/src/session/tests/auto_adjust.rs`) |
+| E55 | Auto adjust (decision 143) | Run toward Middle grey, Lightness at 70 % and Reference at L 62 %; then, for Middle grey, the picker's default area measured by the reference picker | The Exposure written; the default area's L, by measure mode's arithmetic; the history | The Exposure the `exposure` picker turned on at its default area (`PhotoModeCommand::On`) writes with the same settings, and not the one a pick of the whole photo writes, each target its own; the default area at L 50; one step of Exposure, of source Auto | Exact; 0.01 EV, E50's; exact | The session's synthetic raw (`crates/engine/src/session/tests/auto_adjust.rs`) |
 | E56 | Auto adjust's readiness (decision 143) | Manual and automatic mode, toward Middle grey, Lightness, a reference set and none | Whether it can run (`auto_adjust_ready`, and its picker's `picker_ready`) | Ready in manual mode with a target; not in automatic mode, its reason `tool-exposure-auto_adjust-automatic`; not toward Reference with none set, as its picker is not | Exact | None: the values and settings |
 | E60 | Each control on a layer, Phase 4 | E4's and E30's values on a full-mask layer at 100 % | Scene, inside the mask | Changes the image as the same values do on the background | As the row it repeats | Ramp |
 
@@ -222,7 +222,7 @@ A synthetic image is already white balanced, so the tests' colour calibration ad
 | E52 | Holds, exactly: Middle grey writes what Lightness at 50 % writes on every patch at both biases, whatever Lightness holds |
 | E53 | Holds, at Exposure's output: every patch measured on one photo lands within 0.0065 EV of the reference's L on the other, from a bias of 0 to −0.67 EV and back; the furthest is the darkest, as in E50 |
 | E54 | Holds, exactly: the reference picker writes nothing on every patch at both biases, handing its L back alone; in the session it makes no history step |
-| E55 | Holds, exactly: auto adjust writes the Exposure a one-shot pick of the whole photo writes toward each of the three targets, each different; toward Middle grey the whole photo measures L 50.0, 0 EV off, one step of Exposure of source Auto |
+| E55 | Holds, exactly: auto adjust writes the Exposure the picker turned on at its default area writes toward each of the three targets, each different, and a pick of the whole photo writes another; toward Middle grey the default area measures L 50.0, 0 EV off, one step of Exposure of source Auto |
 | E56 | Holds, exactly |
 
 ## In the panel
@@ -257,12 +257,12 @@ darktable's picker on Exposure (`exposure.c:1211-1218`), an area picker of the e
 - **Undo highlight protection** takes its held-back exposure off what the pick writes where it is on: darktable's `_auto_set_exposure` adds it to the exposure it inverts (`:957-959`).
 - **A change of Picker target or Lightness** applies the latest reading again toward the new target, as darktable's settings callback does (`:1170-1175`).
 - **From the well** (decision 104; built, 104.6): the Exposure picker cursor, with no default key, its icon `pick-exposure` (the pipette with a dot badge), turns the `exposure` picker on as its quad does, the same `PhotoModeCommand::On`: the pick applies at once from the area the picker holds, toward Picker target, then follows the area live, its warnings following, and the cursor stays chosen while the picker is on ([cursors.md](../cursors.md#a-cursor), [pickers.md](../pickers.md#on-the-photo)). Its face is disabled while the picker is not ready, toward Reference with none set. The `reference` picker has a cursor of its own, the Exposure reference picker, with no default key, its icon `pick-exposure-reference` (the pipette with a triangle badge), which turns it on as the Reference row's button does; its face is disabled while `--conf` gives the reference, as the row's button is.
-- **Auto adjust** reads this picker once over the whole photo ([Auto adjust](#auto-adjust)).
+- **Auto adjust** reads this picker once over its default area ([Auto adjust](#auto-adjust)).
 - **darktable's measure mode is gone** (decision 88): the reference row's picker, `reference`, measures an area instead, by measure mode's arithmetic: the L the area renders at at the current exposure, held to 0 to 100, handed back as `reference_lightness` and written nowhere in the edit.
 
 ## Auto adjust
 
-Built (decision 143). Exposure's auto adjust is `AutoAdjust::Pick` of its `exposure` picker: the picker read once over the whole photo, never shown on the photo, its pick written toward Picker target, Middle grey by default, or Lightness or Reference as the person has chosen, exactly as a pick of the whole photo writes ([The picker](#the-picker)). It overwrites Exposure, and Black level correction where the pick moves it, as the picker does.
+Built (decision 143). Exposure's auto adjust is `AutoAdjust::Pick` of its `exposure` picker: the picker read once over its default area, darktable's 2 % to 98 % of the photo on each axis, never shown on the photo, its pick written toward Picker target, Middle grey by default, or Lightness or Reference as the person has chosen, exactly as the picker turned on at its default area writes ([The picker](#the-picker)): the wand and the picker are two doors to one measure. It overwrites Exposure, and Black level correction where the pick moves it, as the picker does.
 
 - **From** the wand in the header, left of ↺, and the Toolbar's Auto adjust ([gui.md](../gui.md#auto-adjust)), with no default key: `tool-exposure-auto_adjust`, its tooltip "Set the exposure from the photo"; the Photo menu's Auto Adjust ▸ is planned.
 - **In Automatic mode** the wand is disabled, its tooltip "Automatic mode already sets the exposure" (`ProcessingTool::auto_adjust_ready`, `tool-exposure-auto_adjust-automatic`), never switching the mode, and the Toolbar's run skips Exposure.
@@ -296,5 +296,5 @@ Built (decision 143). Exposure's auto adjust is `AutoAdjust::Pick` of its `expos
 - **Built (Phase 2, decision 88, step 4):** the reference: its row, its picker, its two settings, Exposure's picker waiting for one, with E53 and E54.
 - **Built (Phase 2, decision 88, step 5):** the two warnings, `Reading::input_maximum` filled by the session, and the live region saying the warnings' words.
 - **Built (Phase 2, decision 88, step 6):** the page checked against the board, its differences fixed, and the camera's rows first, as darktable's stack has them.
-- **Built (Phase 2, decision 143, step 3):** auto adjust, the picker read once over the whole photo from the wand, disabled in Automatic mode and toward Reference with none set, with E55 and E56 ([Auto adjust](#auto-adjust)).
+- **Built (Phase 2, decision 143, step 3):** auto adjust, the picker read once over its default area from the wand, disabled in Automatic mode and toward Reference with none set, with E55 and E56 ([Auto adjust](#auto-adjust)).
 - **Phase 4:** layers, with E60.
