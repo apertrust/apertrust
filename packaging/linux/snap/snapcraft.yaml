@@ -15,7 +15,8 @@ source-code: https://github.com/apertrust/apertrust
 website: https://apertrust.org
 base: core24
 grade: "@GRADE@"
-# The store's icon, Apertrust's on every channel; the desktop file keeps its own id's.
+# The snap's icon, the package's own (Apertrust Nightly's on edge), which snapcraft also
+# makes the desktop file's Icon.
 icon: snap/gui/icon.png
 confinement: strict
 

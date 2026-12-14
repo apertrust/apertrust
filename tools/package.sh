@@ -467,8 +467,9 @@ pack_snap() {
     rm -rf "$dir"
     mkdir -p "$dir/snap/local" "$dir/snap/gui"
     cp "$tarball" "$dir/"
-    cp crates/app/assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png \
-        "$dir/snap/gui/icon.png"
+    # The snap's icon, which its desktop file's Icon names: the package's own, Apertrust
+    # Nightly's for --nightly.
+    cp "crates/app/assets/icons/png/linux/hicolor/256x256/apps/$id.png" "$dir/snap/gui/icon.png"
     cp packaging/linux/snap/xdg-env.sh "$dir/snap/local/"
     sed -e "s|@BINARY@|$package|g" -e "s|@ID@|$id|g" \
         -e "s|@GRADE@|$grade|g" -e "s|@VERSION@|$version|g" -e "s|@ARCH@|$arch|g" \

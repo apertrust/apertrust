@@ -10,7 +10,7 @@ The store updates these from `snapcraft.yaml` at each release to `stable`, so th
 | --- | --- |
 | Title | `title` in `snapcraft.yaml`: Apertrust |
 | Summary and description | The AppStream metadata, `packaging/linux/org.apertrust.Apertrust.metainfo.xml`, through `adopt-info` |
-| Icon | `snap/gui/icon.png`, Apertrust's 256-pixel icon, which `tools/package.sh` copies from `crates/app/assets/icons/png/linux/hicolor/256x256/apps/` |
+| Icon | Apertrust's 256-pixel icon, `crates/app/assets/icons/png/linux/hicolor/256x256/apps/org.apertrust.Apertrust.png`, set on the store's page: the snap's own `snap/gui/icon.png`, which `tools/package.sh` copies from there, is Apertrust Nightly's in an edge build |
 | Licence, website, contact, issues, source code | `snapcraft.yaml` |
 
 The text and links as they stand:
