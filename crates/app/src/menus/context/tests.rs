@@ -572,7 +572,7 @@ fn the_photo_s_and_a_thumbnail_s_menus_hold_reset_export_and_background_in_order
         let line = |entry: &popup::Entry| match entry {
             popup::Entry::Item(item) => item.text.clone(),
             popup::Entry::Submenu(submenu) => format!("{} ▸", submenu.text),
-            popup::Entry::Heading(text) => text.clone(),
+            popup::Entry::Heading(text) | popup::Entry::Group(text) => text.clone(),
             popup::Entry::Separator => "-".into(),
         };
         menu.entries.iter().map(line).collect()
@@ -685,7 +685,7 @@ fn the_batch_bar_holds_a_thumbnail_s_items_for_several_photos_disabled_where_the
                 });
                 (format!("{} ▸", submenu.text), runs)
             }
-            popup::Entry::Heading(text) => (text.clone(), false),
+            popup::Entry::Heading(text) | popup::Entry::Group(text) => (text.clone(), false),
             popup::Entry::Separator => ("-".into(), true),
         };
         batch(&ctx, bound(&keymap), state)
@@ -1129,7 +1129,7 @@ fn the_browser_s_menu_is_select_all_select_none_then_the_browser_bar_s_options()
                 popup::Entry::Separator => {
                     lines.push(("-".into(), String::new(), false, None, false));
                 }
-                popup::Entry::Heading(text) => {
+                popup::Entry::Heading(text) | popup::Entry::Group(text) => {
                     lines.push(("#".into(), text.clone(), false, None, false));
                 }
                 popup::Entry::Submenu(submenu) => {

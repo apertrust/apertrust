@@ -22,9 +22,13 @@
 //! - **The items** ([`entries`]): Default settings, then the presets built in, darktable's
 //!   ([`tool_builtins`]), then the person's presets by name in the file browser's order, ✓
 //!   before each whose values the tool holds now ([`matches()`]), a parked file disabled
-//!   with why as its tooltip, then Save as Preset…, Update "…"
-//!   while the values differ from the preset last applied or saved on the tool this run,
-//!   Rename… and Delete…, which act on that preset.
+//!   with why as its tooltip, then Save as Preset…, Update "…" while the values differ from
+//!   the preset last applied or saved on the tool this run, Rename… and Delete…, which act
+//!   on that preset.
+//! - **Groups** (`groups`): a preset named `Group | Name`, split at the last ` | `, is in a
+//!   group, shown under the group's heading with its own name alone; in each of the two
+//!   blocks the presets in no group come first, then the groups in the order their first
+//!   preset comes.
 //! - **Choosing** a preset is one history step, `Step { source: You }` noted with its name,
 //!   holding `SetTool` ([`apply`]), a built-in one with every control of the tool
 //!   ([`builtin`]); Default settings the same holding `ResetTool` ([`default_settings`]).
@@ -35,6 +39,8 @@
 //!   and alerts over the settings its page stores ([`Settings`]): its built-in presets
 //!   after Default settings ([`builtins`]), then the person's ([`read_settings`]), each
 //!   applied through the settings store with no history step (`export.rs`).
+
+mod groups;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -323,8 +329,10 @@ pub struct Line {
 }
 
 /// The pull-down of a tool's presets in `words`, every tool's: Default settings, ✓ while
-/// `at_defaults`; then the built-in presets and the person's, `lines`, each group after a
-/// line, ✓ on one that matches, a parked one disabled with why; a line, then Save as
+/// `at_defaults`; then the built-in presets and the person's, `lines`, each block after a
+/// line: the presets in no group, then each group under a heading, its presets indented
+/// under it with their own names alone (`groups`), ✓ on one that matches, a parked one
+/// disabled with why; a line, then Save as
 /// Preset…, Update "…" while the values differ from the chosen preset's, Rename… and
 /// Delete…, the last three on the person's preset `menu.chosen`, disabled with "Choose a
 /// preset first" while there is none, and Update and Delete while the platform cannot ask
@@ -338,16 +346,26 @@ pub fn pull_down(
     let mut entries = vec![MenuEntry::Item(
         MenuItem::new(Item::Default.id(), words.text("presets-default")).checked(at_defaults),
     )];
-    for group in &lines {
-        if !group.is_empty() {
+    for block in &lines {
+        if !block.is_empty() {
             entries.push(MenuEntry::Separator);
         }
-        for line in group {
-            let item = MenuItem::new(line.item.id(), line.name.clone());
-            entries.push(MenuEntry::Item(match &line.checked {
-                Ok(checked) => item.checked(*checked),
-                Err(why) => item.checked(false).enabled(false).tip(why.clone()),
-            }));
+        for (group, members) in groups::arrange(block) {
+            if let Some(title) = group {
+                entries.push(MenuEntry::Group(title.to_owned()));
+            }
+            for line in members {
+                // Under its heading a preset shows its own name alone, indented.
+                let (text, indent) = match group {
+                    Some(_) => (groups::split(&line.name).1, 1),
+                    None => (line.name.as_str(), 0),
+                };
+                let item = MenuItem::new(line.item.id(), text).indented(indent);
+                entries.push(MenuEntry::Item(match &line.checked {
+                    Ok(checked) => item.checked(*checked),
+                    Err(why) => item.checked(false).enabled(false).tip(why.clone()),
+                }));
+            }
         }
     }
     entries.push(MenuEntry::Separator);

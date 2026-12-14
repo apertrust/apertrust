@@ -170,7 +170,7 @@ fn entries(lines: &[Entry], top: bool, space: &str) -> Vec<MenuEntry> {
             Entry::Item(item) => MenuEntry::Item(menu_item(item, space)),
             Entry::Separator => MenuEntry::Separator,
             // AppKit's way before its section headers: a line that cannot be chosen.
-            Entry::Heading(text) => MenuEntry::Item(MenuItem {
+            Entry::Heading(text) | Entry::Group(text) => MenuEntry::Item(MenuItem {
                 id: String::new(),
                 title: text.clone(),
                 enabled: false,

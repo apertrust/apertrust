@@ -441,7 +441,9 @@ fn a_workspace_given_by_conf_cannot_be_switched() {
         let each = entries.iter().flat_map(|entry| match entry {
             popup::Entry::Item(item) => vec![item],
             popup::Entry::Submenu(submenu) => items(&submenu.entries),
-            popup::Entry::Separator | popup::Entry::Heading(_) => Vec::new(),
+            popup::Entry::Separator | popup::Entry::Heading(_) | popup::Entry::Group(_) => {
+                Vec::new()
+            }
         });
         each.collect()
     }

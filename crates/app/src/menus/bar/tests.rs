@@ -1344,7 +1344,9 @@ fn select_holds_the_selection_s_items_between_photo_and_view() {
                     (item.text.clone(), item.shortcut.clone(), item.enabled)
                 }
                 popup::Entry::Separator => ("—".to_owned(), None, false),
-                popup::Entry::Heading(text) => panic!("a heading in Select: {text}"),
+                popup::Entry::Heading(text) | popup::Entry::Group(text) => {
+                    panic!("a heading in Select: {text}")
+                }
                 popup::Entry::Submenu(s) => panic!("a submenu in Select: {}", s.id),
             }
         };

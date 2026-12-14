@@ -664,7 +664,7 @@ pub(super) fn pared(entries: Vec<popup::Entry>, waits: bool) -> Vec<popup::Entry
                 }
                 popup::Entry::Separator
             }
-            heading @ popup::Entry::Heading(_) => heading,
+            heading @ (popup::Entry::Heading(_) | popup::Entry::Group(_)) => heading,
         };
         kept.push(entry);
     }

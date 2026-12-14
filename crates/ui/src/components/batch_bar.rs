@@ -93,7 +93,7 @@ impl<'a> BatchBar<'a> {
             let text = match entry {
                 Entry::Item(item) => &item.text,
                 Entry::Submenu(submenu) => &submenu.text,
-                Entry::Separator | Entry::Heading(_) => continue,
+                Entry::Separator | Entry::Heading(_) | Entry::Group(_) => continue,
             };
             if ToolButton::new(text).width(ui) + gap + done_width > ui.available_width() {
                 break;
@@ -110,12 +110,12 @@ impl<'a> BatchBar<'a> {
                     let enabled = submenu.entries.iter().any(|entry| match entry {
                         Entry::Item(item) => item.enabled,
                         Entry::Submenu(_) => true,
-                        Entry::Separator | Entry::Heading(_) => false,
+                        Entry::Separator | Entry::Heading(_) | Entry::Group(_) => false,
                     });
                     let button = ToolButton::new(&submenu.text).enabled(enabled).show(ui);
                     pull_down(ui, &button, &submenu.text, || submenu.entries.clone())
                 }
-                Entry::Separator | Entry::Heading(_) => None,
+                Entry::Separator | Entry::Heading(_) | Entry::Group(_) => None,
             };
             output.chosen = output.chosen.or(chosen);
         }

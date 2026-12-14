@@ -56,6 +56,12 @@ pub enum Entry {
     /// choice's name over its options. Never chosen, and skipped by the keys and the
     /// pointer; on the Mac a disabled line.
     Heading(String),
+    /// A group's title over the items indented under it, drawn as a tool's group titles are
+    /// (small capitals in `text_secondary`) and read as a heading: a preset's group in a tool's
+    /// presets. Never chosen and skipped by the keys and the pointer, as a heading; the
+    /// drawn popup reads each item under it with the group, "Group, Item"; on the Mac a
+    /// disabled line, the items under it indented.
+    Group(String),
 }
 
 /// An item that answers with its id when chosen.
@@ -369,7 +375,7 @@ impl Request {
             entries.iter().any(|entry| match entry {
                 Entry::Item(item) => item.detail.is_some(),
                 Entry::Submenu(submenu) => any(&submenu.entries),
-                Entry::Separator | Entry::Heading(_) => false,
+                Entry::Separator | Entry::Heading(_) | Entry::Group(_) => false,
             })
         }
         any(&self.entries)
@@ -382,7 +388,7 @@ impl Request {
             entries.iter().any(|entry| match entry {
                 Entry::Item(item) => item.accessible_name.is_some(),
                 Entry::Submenu(submenu) => any(&submenu.entries),
-                Entry::Separator | Entry::Heading(_) => false,
+                Entry::Separator | Entry::Heading(_) | Entry::Group(_) => false,
             })
         }
         any(&self.entries)
