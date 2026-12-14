@@ -2321,7 +2321,7 @@ The sample photos (decision 129; [library.md](library.md#the-sample-photos)), wh
 - darktable's `.xmp`'s keywords (decision 51), and its history, `darktable::history` and `DarktableHistory`, read up to `history_end` with each entry's `enabled`, `multi_priority`, blend and the module order, for the import of darktable's edits (decision 51, step 51.6).
 - Include subfolders, a folder's `.apertrust/` albums and smart albums, and Move to… and Copy to…, on the checked copy (decision 101, steps 19 to 19d); then, in Phase 5, the saved index, folder records, Libraries, Keep Available Offline and Keep Edits on This Computer (steps 21 to 33).
 - A storage interface only when a second backend comes, the server's, later, if asked (decisions 54 and 71).
-- **Built-in presets** (decision 106): Import's two, and in phase 2 darktable's presets of the other ported tools, embedded by `presets` as Export's are.
+- **Built-in presets** (decision 106): Import's two, and darktable's presets of each tool as it is ported, embedded by `presets` as Export's are.
 
 ## Planned crates
 

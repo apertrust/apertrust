@@ -3954,7 +3954,7 @@ Delete…
 - **Update "<name>", Rename… and Delete…** act on the preset applied or saved last on this tool in this run; with none, Rename… and Delete… are disabled with "Choose a preset first". Update shows only while the values differ from it. Update asks "Update the preset "<name>" with the tool's current values?" (Update, Cancel) and Delete "Delete the preset "<name>"?" (Delete, destructive, and Cancel, the default), as darktable's "update preset?" and "delete preset?", both the system's alerts; where the platform shows no alert, both are disabled with why. Rename… is the name dialog with Name alone.
 - **Keys:** ↑ and ↓ move through the list, Return chooses and Esc closes, as any pull-down; every item is reachable without a pointer. No item has a default shortcut, and none is a registry action yet: a preset's actions are phase 2 (decision 98).
 - **Export's presets** are the same pull-down, dialogs and alerts over the settings its page stores, with For sharing and Full size JPEG built in ([Its header and presets](#its-header-and-presets)).
-- **Not yet:** darktable's built-in presets of the other tools, F2 on an item to rename it, and styles.
+- **Not yet:** the Tone equalizer's presets that wait (mask blending and the guided filter's), F2 on an item to rename it, and styles.
 
 #### Creating a style
 

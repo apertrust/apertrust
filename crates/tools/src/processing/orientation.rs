@@ -26,8 +26,8 @@
 //! with its turn or mirror as darktable's `do_rotate`, `_flip_h` and `_flip_v` do
 //! (`ProcessingTool::action`), a `SetControls` of the orientation; then darktable's guides
 //! widget, show guides with the global guide settings button at its end, no edit's, drawn
-//! disabled until the tool's guides come. darktable's presets wait for the header's presets
-//! menu.
+//! disabled until the tool's guides come. darktable's presets are not built in: each is one
+//! orientation, Reset or the buttons' (`docs/ports/flip.md`, Tool binding notes).
 
 use apertrust_plugin::{ImageContext, Value};
 
