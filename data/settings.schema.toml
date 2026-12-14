@@ -486,13 +486,14 @@ applies = "at-once"
 
 # The tools the Toolbar's Auto adjust leaves out (decision 143; docs/gui.md, Auto adjust):
 # the ids of the tools unchecked in its list, so a tool given an auto adjust later starts
-# checked. Chosen from the Toolbar's Auto adjust list, not on a page of the Settings
+# checked. Colour calibration by default, which excludes White balance, both setting the
+# light. Chosen from the Toolbar's Auto adjust list, not on a page of the Settings
 # dialog. An id no tool of this build has stays in the file.
 [auto_adjust.skipped]
 owner = "app"
 kind = "list"
 of = "text"
-default = []
+default = ["colour_calibration"]
 applies = "at-once"
 
 # Edit's Tools panel tab, by its id, as earlier builds kept it: read only where state.toml

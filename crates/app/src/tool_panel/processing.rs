@@ -272,7 +272,8 @@ pub fn section(
 /// whether it can run. What stops it is what [`Page::picker_blocked`] says of a picker:
 /// the pickers off, with why; else the tool's own reason, `unready`
 /// ([`crate::auto_adjust::unready`]), in its words; else, for one that picks, what stops
-/// its picker. Where nothing stops it, or nothing words why, its tooltip says what it
+/// its picker, but for the reason it hands back ([`crate::auto_adjust::hands_back`]), as
+/// White balance's in the handed-over state. Where nothing stops it, or nothing words why, its tooltip says what it
 /// sets (`tool-<tool>-auto_adjust`).
 fn wand(
     page: &Page,
@@ -285,7 +286,10 @@ fn wand(
         Some(why.map(|id| page.words.text(id)))
     } else {
         match auto_adjust {
-            AutoAdjust::Pick(picker) => page.picker_blocked(picker.id),
+            AutoAdjust::Pick(picker) => {
+                let handing_back = crate::auto_adjust::hands_back(page.tool, page.state, picker.id);
+                page.picker_stopped(picker.id, handing_back)
+            }
         }
     };
     let enabled = blocked.is_none();

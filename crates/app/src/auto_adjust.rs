@@ -95,21 +95,39 @@ pub fn checked(skipped: &[String], tool: &str) -> bool {
 }
 
 /// `skipped` with `tool` checked where it was not and unchecked where it was, the ids of
-/// tools this build lacks left where they are.
-pub fn toggle(skipped: &mut Vec<String>, tool: &str) {
+/// tools this build lacks left where they are. Checked, the tools its auto adjust
+/// `excludes` are unchecked (`ProcessingDefinition::auto_adjust_excludes`), so of two
+/// that exclude each other one at most is checked.
+pub fn toggle(skipped: &mut Vec<String>, tool: &str, excludes: &[&str]) {
     match skipped.iter().position(|skipped| skipped == tool) {
         Some(at) => {
             skipped.remove(at);
+            for excluded in excludes {
+                if checked(skipped, excluded) {
+                    skipped.push((*excluded).to_owned());
+                }
+            }
         }
         None => skipped.push(tool.to_owned()),
     }
 }
 
+/// Whether `tool`'s auto adjust hands back what stops its `picker` in `state`, the
+/// reason the session reports the picker unavailable for (`ToolState::unavailable`): there
+/// that reason does not stop it (`ProcessingDefinition::hand_back`), as White balance's in
+/// the handed-over state.
+pub fn hands_back(tool: &dyn ProcessingTool, state: &ToolState, picker: &str) -> bool {
+    let why = (state.unavailable.iter()).find(|reported| reported.id == picker);
+    (tool.definition())
+        .hand_back(why.map(|reported| reported.why))
+        .is_some()
+}
+
 /// Whether `tool`'s auto adjust can run on the photo with `state` its tool's values as the
 /// app shows them, on `image`, as its wand draws it enabled (`ProcessingTool::
 /// auto_adjust_ready`, and for one that picks its picker's: ready for the tool's settings
-/// and allowed by the tool's rule for these values). Not the photo's own state, which the
-/// session refuses a command on.
+/// and allowed by the tool's rule for these values, or stopped only by what it hands back,
+/// [`hands_back`]). Not the photo's own state, which the session refuses a command on.
 pub fn runs(
     tool: &dyn ProcessingTool,
     state: &ToolState,
@@ -128,6 +146,7 @@ pub fn runs(
             let allowed = (state.actions.iter())
                 .find(|action| action.id == picker.id)
                 .is_none_or(|action| action.available);
+            let allowed = allowed || hands_back(tool, state, picker.id);
             tool.picker_ready(picker.id, &kept) && allowed
         }
     }
@@ -234,11 +253,24 @@ mod tests {
     fn a_tool_is_checked_unless_it_is_skipped_and_a_click_flips_it() {
         let mut skipped = vec!["gone".to_owned()];
         assert!(checked(&skipped, "lifting"));
-        toggle(&mut skipped, "lifting");
+        toggle(&mut skipped, "lifting", &[]);
         assert_eq!(skipped, ["gone", "lifting"]);
         assert!(!checked(&skipped, "lifting"));
-        toggle(&mut skipped, "lifting");
+        toggle(&mut skipped, "lifting", &[]);
         assert_eq!(skipped, ["gone"]);
+    }
+
+    /// Checking a tool unchecks those its auto adjust excludes, once; unchecking it
+    /// leaves them as they are.
+    #[test]
+    fn checking_a_tool_unchecks_those_it_excludes() {
+        let mut skipped = vec!["lifting".to_owned()];
+        toggle(&mut skipped, "lifting", &["leveling"]);
+        assert_eq!(skipped, ["leveling"]);
+        toggle(&mut skipped, "leveling", &["lifting"]);
+        assert_eq!(skipped, ["lifting"]);
+        toggle(&mut skipped, "leveling", &["lifting"]);
+        assert_eq!(skipped, ["lifting", "leveling"]);
     }
 
     /// The face runs a tool where the tool says it is ready and its picker can start, and
