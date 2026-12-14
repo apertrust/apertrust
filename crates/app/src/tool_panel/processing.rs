@@ -188,8 +188,9 @@ pub fn section(
     if let Some(menu) = presets {
         let words = std::sync::Arc::clone(&words);
         section = section.presets(true).presets_menu(move || {
+            let builtins = crate::presets::tool_builtins(tool);
             let listed = crate::presets::read(&menu.folder, tool);
-            crate::presets::entries(tool, state, &listed, &menu, &words)
+            crate::presets::entries(tool, state, (&builtins, &listed), &menu, &words)
         });
     }
     if definition.tool.strip() {

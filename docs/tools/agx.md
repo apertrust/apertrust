@@ -215,7 +215,7 @@ A preset row (`Row::Preset`, `agx_colour_style`; `crates/tools/src/processing/to
 
 Each option writes the 17 controls its darktable function sets, and no other: the base primaries, each colour's fade, hue shift, restore and hue back, Restore all, Hue back all, Colour adjustments on and Reverse all off. **It never writes Saturation, Keep hues, the range or a control of the curve or the look**, as darktable's menu leaves its curve and look alone, so choosing an option over an edit moves nothing on Tones. The scene-referred default's primaries are Blender-like's, so Default and Blender-like are one option, and the row reads Blender-like at the defaults.
 
-darktable's presets (`init_presets`, `agx.c:2562`: blender-like base and punchy, sigmoid-like default and smooth, smooth, unmodified base primaries and the scene-referred default) are whole parameter sets that also write the curve and the look, as a preset does; they wait for the presets menu's built-in presets, not for this row ([Gaps](#gaps), 7).
+darktable's presets (`init_presets`, `agx.c:2562`: blender-like base and punchy, sigmoid-like default and smooth, smooth, unmodified base primaries and the scene-referred default) are whole parameter sets that also write the curve and the look, as a preset does, so they are built in the presets pull-down, not in this row, all but the scene-referred default ([What is not ported](#what-is-not-ported), Presets).
 
 The row shows the option whose every written value the tool holds, as the provided `ProcessingTool::matching` compares them, exactly, and Custom once any of them moves, a Per colour slider alike: the photo is then no longer that style. A value it does not write moving, Contrast or Saturation, leaves it. Its options are no actions of the tool's: they are the row's list, and the actions decision 98 generates for a row, planned, give them their keys as dropdown items of the row's action.
 
@@ -257,7 +257,7 @@ The Ukrainian and Polish words are the page's own, drafts awaiting native review
 
 **Operation parameters in an edit.** The tool owns every `agx` parameter, so `apertrust-cli --param` refuses them. An edit that holds one as an operation parameter loses it with a warning when read ("the tool tone_mapping owns it now; left out") and stays editable.
 
-**Presets:** darktable's, by its names: unmodified base primaries, blender-like base and punchy, sigmoid-like default and smooth, smooth; the scene-referred default is the tool's defaults. Colour style writes the primaries of three of them, as Reset primaries does ([Colour style](#colour-style)); the presets themselves, whole parameter sets that write the curve and the look too, wait for darktable's built-in presets, which the presets menu gains in its phase 2 (decision 106; [Gaps](#gaps), 7).
+**Presets:** darktable's, by its names: unmodified base primaries, blender-like base and punchy, sigmoid-like default and smooth, smooth; the scene-referred default is the tool's defaults. Colour style writes the primaries of three of them, as Reset primaries does ([Colour style](#colour-style)); the six presets themselves, whole parameter sets that write the curve and the look too, are built in after Default settings in the header's presets, named AgX · Unmodified base primaries, Blender-like · base, Blender-like · punchy, Sigmoid-like · default, Sigmoid-like · smooth and Smooth, with Method at AgX (decision 106; `docs/ports/agx.md`, Presets).
 
 ### Sliders against darktable
 
@@ -381,7 +381,7 @@ What darktable's page has or does that the panel does not yet:
 4. **The actions,** built: Match Exposure in ⋯ and Copy from before at Reverse all's end ([The actions](#the-actions)); darktable's Reset primaries menu is Colour style.
 5. **The per-colour painted tracks,** built: darktable's gradients of each colour's purity and hue, `Track::AgxPurity` and `Track::AgxHue`, painted as Primaries' (`docs/tools/primaries.md`) and Colour balance's (`docs/tools/colour-balance.md`) tracks are.
 6. **The curve's warnings,** built: a `Warning` end item on the two roll-offs, with no preference to hide them ([The curve's warnings](#the-curves-warnings)).
-7. **darktable's presets** wait for the presets menu's built-in presets, its phase 2 (decision 106); they are whole parameter sets, the curve and look among them, which Colour style does not write.
+7. **darktable's presets,** built: whole parameter sets, the curve and look among them, in the header's presets, Method at AgX; once one is applied, Colour style shows the option of its primaries ([What is not ported](#what-is-not-ported), Presets; `docs/ports/agx.md`, Presets).
 8. **A slider's own reset.** darktable's attenuation, rotation, purity boost and reverse rotation sliders reset to 0 on a double-click, and its two master sliders to 100 %, while its tool reset gives the scene-referred defaults; a control has one default here, the operation's (rule 4), which both a double-click and the tool's reset give.
 9. **The tool's tooltip,** darktable's "applies a tone mapping curve. inspired by Blender's AgX tone mapper": a definition implies no message for the tool's own tooltip.
 

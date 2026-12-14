@@ -73,8 +73,12 @@ impl App {
                 }
                 _ => tracing::warn!(target: "settings", "{tool}'s preset {name} cannot be applied"),
             },
-            // No processing tool has presets built in yet.
-            presets::Item::Builtin(_) => {}
+            presets::Item::Builtin(id) => match presets::builtin(found, &id, &words) {
+                Some(step) => {
+                    self.send_edit(step, ctx);
+                }
+                None => tracing::warn!(target: "settings", "{tool} has no preset built in as {id}"),
+            },
             presets::Item::Save | presets::Item::Rename(_) => {
                 let taken = presets::taken(&folder, found, &words);
                 self.name_preset(tool, title, taken, item, ctx);

@@ -584,7 +584,7 @@ fn the_built_in_presets_are_export_s_two_written_in_the_one_layout() {
     };
     assert_eq!(setting(0, "export.size.width").as_deref(), Some("2048"));
     assert_eq!(setting(1, "export.size.width").as_deref(), Some("0"));
-    assert!(presets::builtins("exposure").is_empty());
+    assert!(presets::builtins("crop").is_empty());
 }
 
 /// The Metadata tool's three, views of its rows and groups (decision 110), each in the one
@@ -606,6 +606,118 @@ fn the_metadata_tool_s_built_in_presets_are_its_three_views() {
     let open = (builtins[0].1.settings.iter()).find(|(key, _)| key == "metadata.open");
     let open = open.map(|(_, value)| value.as_str());
     assert_eq!(open, Some("basic exposure lens content"));
+}
+
+/// The processing tools' built-in presets, darktable's: each one tool's entry with nothing a
+/// write would drop, in the one layout, in its tool's order, and its British English name.
+/// The app's tests hold their values to darktable's.
+#[test]
+fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
+    let expected: &[(&str, &[(&str, &str)])] = &[
+        (
+            "exposure",
+            &[("magic-lantern-defaults", "Magic Lantern defaults")],
+        ),
+        ("vignette", &[("lomo", "Lomo")]),
+        (
+            "colour_balance",
+            &[
+                ("standard-colour", "Standard colour"),
+                ("natural-colour", "Natural colour"),
+                ("vibrant-colour", "Vibrant colour"),
+                ("legacy-colour", "Legacy colour"),
+            ],
+        ),
+        (
+            "colour_calibration",
+            &[
+                ("monochrome-luminance", "Monochrome · luminance-based"),
+                ("ilford-hp5", "Monochrome · ILFORD HP5+"),
+                ("ilford-delta-100", "Monochrome · ILFORD DELTA 100"),
+                (
+                    "ilford-delta-400-3200",
+                    "Monochrome · ILFORD DELTA 400 - 3200",
+                ),
+                ("ilford-fp4", "Monochrome · ILFORD FP4+"),
+                ("fuji-acros-100", "Monochrome · Fuji Acros 100"),
+                ("basic-channel-mixer", "Basic channel mixer"),
+                ("swap-g-and-b", "Channel swap · G and B"),
+                ("swap-g-and-r", "Channel swap · G and R"),
+                ("swap-r-and-b", "Channel swap · R and B"),
+            ],
+        ),
+        (
+            "colour_equalizer",
+            &[
+                ("bleach-bypass", "Bleach bypass"),
+                ("kodachrome-64", "Kodachrome 64 like"),
+                ("kodak-portra-400", "Kodak Portra 400 like"),
+                ("teal-and-orange", "Teal & orange"),
+            ],
+        ),
+        (
+            "tone_equalizer",
+            &[
+                ("simple-tone-curve", "Simple tone curve"),
+                ("compress-soft", "Compress shadows and highlights · soft"),
+                (
+                    "compress-medium",
+                    "Compress shadows and highlights · medium",
+                ),
+                (
+                    "compress-strong",
+                    "Compress shadows and highlights · strong",
+                ),
+                ("contrast-soft", "Contrast tone curve · soft"),
+                ("contrast-medium", "Contrast tone curve · medium"),
+                ("contrast-strong", "Contrast tone curve · strong"),
+                ("fill-light", "Fill light"),
+            ],
+        ),
+        (
+            "curves",
+            &[
+                ("contrast-compression", "Contrast · compression"),
+                ("linear", "Linear (gamma 1.0)"),
+                ("contrast-medium-linear", "Contrast · medium (linear)"),
+                ("contrast-high-linear", "Contrast · high (linear)"),
+                ("contrast-medium-gamma", "Contrast · medium (gamma 2.2)"),
+                ("contrast-high-gamma", "Contrast · high (gamma 2.2)"),
+                ("gamma-2", "Non-contrast curve · gamma 2.0"),
+                ("gamma-0-5", "Non-contrast curve · gamma 0.5"),
+                ("logarithm", "Non-contrast curve · logarithm (base 2)"),
+                ("exponential", "Non-contrast curve · exponential (base 2)"),
+            ],
+        ),
+        (
+            "tone_mapping",
+            &[
+                ("agx-unmodified", "AgX · Unmodified base primaries"),
+                ("agx-blender-like", "AgX · Blender-like · base"),
+                ("agx-blender-like-punchy", "AgX · Blender-like · punchy"),
+                ("agx-sigmoid-like", "AgX · Sigmoid-like · default"),
+                ("agx-sigmoid-like-smooth", "AgX · Sigmoid-like · smooth"),
+                ("agx-smooth", "AgX · Smooth"),
+            ],
+        ),
+    ];
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/presets");
+    for &(tool, presets) in expected {
+        let builtins = presets::builtins(tool);
+        let read: Vec<(&str, &str)> = (builtins.iter())
+            .map(|(id, stored)| (*id, stored.name.as_str()))
+            .collect();
+        assert_eq!(read, presets, "{tool}");
+        for (id, stored) in &builtins {
+            assert_eq!(stored.kind, Kind::Preset, "{id}");
+            assert_eq!(stored.entries.len(), 1, "{id}");
+            assert!(stored.settings_tool.is_none(), "{id}");
+            assert_eq!(stored.newer(), None, "{id}");
+            let path = data.join(tool).join(format!("{id}.appreset"));
+            let text = std::fs::read_to_string(path).unwrap();
+            assert_eq!(stored.to_xml("0.1.0"), text, "{id}");
+        }
+    }
 }
 
 /// The built-in styles: eight, in their order, each a style of one tool's entry with

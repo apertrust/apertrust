@@ -103,7 +103,7 @@ British English the source, American English, Ukrainian and Polish (`tool-colour
 
 The header's tooltip says each tonal range is picked out by its zone, with no "mask".
 
-**Presets,** named when the presets menu comes: Standard colour, Natural colour and Vibrant colour, darktable's basic colorfulness standard, natural skin and vibrant colors; darktable's legacy one is named with the menu.
+**Presets,** built in, in the header's presets after Default settings: Standard colour, Natural colour, Vibrant colour and Legacy colour, darktable's basic colorfulness standard, natural skin, vibrant colors and legacy.
 
 ### Steps
 
@@ -157,7 +157,7 @@ The promises, the tooltips, give the effect first and darktable's word after it 
 
 `contrast` is Yrg luminance's power around `grey_fulcrum`, `1 + contrast`, at constant Yrg chromaticity; `grey_fulcrum` 18.45 % keeps RGB grey 0.1744 fixed, and RGB 0.18 is 19.04 % (`docs/ports/colorbalancergb.md`, Tool binding notes). A script sends `SetControl { tool: "colour_balance", control: "contrast", value: 20, done: true }`, and `apertrust-cli edit --set colour_balance.contrast=20` does the same; as `colour_balance.contrast`.
 
-**Presets:** none yet. darktable's basic colourfulness presets (legacy, natural skin, vibrant colours, standard; the legacy one JzAzBz, the others darktable UCS) come with the header's presets menu (Phase 3), all of whose values the tool takes, named as [Words](#words) has them.
+**Presets:** darktable's four basic colourfulness presets, built in (decision 106), named as [Words](#words) has them: Standard colour, Natural colour and Vibrant colour, darktable UCS, and Legacy colour, JzAzBz, each setting every control (`docs/ports/colorbalancergb.md`, Presets).
 
 ### The pickers
 

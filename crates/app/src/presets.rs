@@ -19,14 +19,15 @@
 //!
 //! - **The folder** is `<user data>/presets/<tool>/`, read through
 //!   `apertrust_library::presets` as the pull-down opens ([`read`]), never watched.
-//! - **The items** ([`entries`]): Default settings, then the person's presets by name in the
-//!   file browser's order, ✓ before each whose values the tool holds now ([`matches()`]), a
-//!   parked file disabled with why as its tooltip, then Save as Preset…, Update "…"
+//! - **The items** ([`entries`]): Default settings, then the presets built in, darktable's
+//!   ([`tool_builtins`]), then the person's presets by name in the file browser's order, ✓
+//!   before each whose values the tool holds now ([`matches()`]), a parked file disabled
+//!   with why as its tooltip, then Save as Preset…, Update "…"
 //!   while the values differ from the preset last applied or saved on the tool this run,
 //!   Rename… and Delete…, which act on that preset.
 //! - **Choosing** a preset is one history step, `Step { source: You }` noted with its name,
-//!   holding `SetTool` ([`apply`]); Default settings the same holding `ResetTool`
-//!   ([`default_settings`]).
+//!   holding `SetTool` ([`apply`]), a built-in one with every control of the tool
+//!   ([`builtin`]); Default settings the same holding `ResetTool` ([`default_settings`]).
 //! - **Save as Preset…** and **Rename…** ask for a name in a dialog of the host's
 //!   ([`NameDialog`]), a sheet on the Mac; **Update** and **Delete** ask first with the
 //!   system's alert (`alerts.rs`), and rest where the platform shows none.
@@ -271,25 +272,34 @@ impl Item {
 
     /// Whether choosing it applies values: Default settings, a built-in preset or the
     /// person's. A processing tool's then change the photo's edit; Export's change its
-    /// settings alone, and none of a processing tool's is built in yet.
+    /// settings alone.
     pub fn edits(&self) -> bool {
         matches!(self, Item::Default | Item::Builtin(_) | Item::Apply(_))
     }
 }
 
-/// The pull-down of `tool`'s presets, `listed` ([`read`]), with the values `state` holds
-/// now, in `words` ([`pull_down`]): Default settings, ✓ while the tool is at its defaults,
-/// then each preset, ✓ while the tool holds its values, a parked one disabled with why.
+/// The pull-down of `tool`'s presets, `builtins` ([`tool_builtins`]) and `listed`
+/// ([`read`]), with the values `state` holds now, in `words` ([`pull_down`]): Default
+/// settings, ✓ while the tool is at its defaults, then each built-in preset and each of the
+/// person's, ✓ while the tool holds its values, a parked one disabled with why.
 pub fn entries(
     tool: &dyn ProcessingTool,
     state: &ToolState,
-    listed: &[Listed],
+    (builtins, listed): (&[(&str, ToolValues)], &[Listed]),
     menu: &Menu,
     words: &Translator,
 ) -> Vec<MenuEntry> {
     let definition = tool.definition();
-    let title = words.text(&messages::title(definition.tool.id));
+    let id = definition.tool.id;
+    let title = words.text(&messages::title(id));
     let at_defaults = matches(definition, state, &ToolValues::new());
+    let builtins = (builtins.iter())
+        .map(|(builtin, values)| Line {
+            item: Item::Builtin((*builtin).to_owned()),
+            name: builtin_name(id, builtin, words),
+            checked: Ok(matches(definition, state, values)),
+        })
+        .collect();
     let lines = (listed.iter())
         .map(|preset| Line {
             item: Item::Apply(preset.name.clone()),
@@ -300,7 +310,7 @@ pub fn entries(
             },
         })
         .collect();
-    pull_down(at_defaults, [Vec::new(), lines], menu, words)
+    pull_down(at_defaults, [builtins, lines], menu, words)
 }
 
 /// One preset as the pull-down lists it: its item, its name, and whether the values now
@@ -494,12 +504,43 @@ fn path_of<V>(listed: Vec<Listed<V>>, name: &str) -> Result<PathBuf, PresetError
         .ok_or(PresetError::NotAPreset)
 }
 
-/// The names a new preset of `tool` cannot take in `folder`: its presets' and Default
-/// settings', as `words` show it (decision 106).
+/// The names a new preset of `tool` cannot take in `folder`: its presets', Default
+/// settings' and its built-in presets', as `words` show them (decision 106).
 pub fn taken(folder: &Path, tool: &dyn ProcessingTool, words: &Translator) -> Vec<String> {
-    let mut names: Vec<String> = read(folder, tool).into_iter().map(|p| p.name).collect();
+    let id = tool.definition().tool.id;
+    let own = read(folder, tool).into_iter().map(|p| p.name);
+    let builtins = (tool_builtins(tool).into_iter()).map(|(b, _)| builtin_name(id, b, words));
+    let mut names: Vec<String> = own.chain(builtins).collect();
     names.push(words.text("presets-default"));
     names
+}
+
+/// The processing tool `tool`'s presets built in, darktable's, in their order, each by its
+/// id with its values, its file's one entry made the tool's values as a person's preset's
+/// is (`apertrust_library::presets::builtins`); one that does not read, which a test rules
+/// out, is left out with a warning under `-d settings`.
+pub fn tool_builtins(tool: &dyn ProcessingTool) -> Vec<(&'static str, ToolValues)> {
+    let id = tool.definition().tool.id;
+    (files::builtins(id).into_iter())
+        .filter_map(|(builtin, stored)| {
+            let read = match stored.entries.as_slice() {
+                [entry] => tool_values(entry, &[tool], apertrust_tools::RETIRED).ok(),
+                _ => None,
+            };
+            if read.is_none() {
+                tracing::warn!(target: "settings", "{id}'s preset {builtin} is not read: left out");
+            }
+            read.map(|(_, values)| (builtin, values))
+        })
+        .collect()
+}
+
+/// The step that applies `tool`'s preset built in as `id`, every control of the tool, noted
+/// with its name in `words` ([`apply`]); none where it has no such preset.
+pub fn builtin(tool: &dyn ProcessingTool, id: &str, words: &Translator) -> Option<Command> {
+    let of = tool.definition().tool.id;
+    let (_, values) = (tool_builtins(tool).into_iter()).find(|(own, _)| *own == id)?;
+    Some(apply(of, &builtin_name(of, id, words), values))
 }
 
 /// The utility `tool`'s presets in `folder`, by name in the file browser's order, each

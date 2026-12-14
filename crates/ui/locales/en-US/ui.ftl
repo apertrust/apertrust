@@ -13,6 +13,13 @@ panel-customise-tabs = Customize tabs…
 style-builtin-natural-colour = Natural color
 style-builtin-vibrant-colour = Vibrant color
 
+## A tool's presets
+
+preset-colour_balance-standard-colour = Standard color
+preset-colour_balance-natural-colour = Natural color
+preset-colour_balance-vibrant-colour = Vibrant color
+preset-colour_balance-legacy-colour = Legacy color
+
 ## Themes
 
 theme-grey = Gray

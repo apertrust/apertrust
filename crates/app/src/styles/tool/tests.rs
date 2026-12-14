@@ -25,6 +25,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use super::*;
 use crate::settings::Settings;
 use crate::testing::actions::registry;
+use crate::testing::darktable;
 use crate::tool_panel::header::{self, Head};
 use apertrust_engine::sidecar::Parked;
 use apertrust_library::presets::{self as files, Kind};
@@ -956,8 +957,6 @@ fn two_styles_of_one_name_are_told_apart_and_act_on_their_own_files() {
     assert_eq!(said("Bright (Bright.apstyle)").as_deref(), Some("Grain"));
 }
 
-mod darktable;
-
 /// Each built-in style sets exactly what its darktable preset sets: one entry of the
 /// preset's tool, on where the tool is switched, each parameter the preset sets off the
 /// module's defaults read back to darktable's value as the tool's control shows it, and no
@@ -983,7 +982,7 @@ fn each_built_in_style_reads_back_to_its_darktable_preset_control_by_control() {
         assert!(definition.in_styles, "{id}");
         assert_eq!(values.enabled(), definition.switched, "{id}");
         let wanted: Vec<(&str, apertrust_tools::ControlValue)> = (preset.params.iter())
-            .map(|(param, value)| darktable::control(preset.tool, param, *value))
+            .map(|(param, value)| darktable::control(preset.tool, param, value.clone()))
             .collect();
         for control in definition.controls {
             let read = values.get(control.id);

@@ -115,7 +115,7 @@ The restatement is darktable's arithmetic, in `f32` as darktable's, but for `xy_
 
 A monochrome raw gets darktable's plain channel mixer (illuminant `pipe`, adaptation none). Any other image keeps the introspection defaults. On a monochrome raw or an image that is not a raw, colour calibration is off by default, as darktable leaves it, and switched (decision 32): an unedited photo runs only the operations whose manifest's `default_enabled` is set, and a switched tool turns its operation on once a control is written (decision 32). That is built when Apertrust first opens such an image; every image it opens today is a colour raw. These defaults are every binding's `base`, and what an unedited photo renders.
 
-The presets (`init_presets`, all at version 3): "monochrome | luminance-based" (grey 0, 1, 0), "monochrome | ILFORD HP5+" (0.25304098, 0.25958747, 0.48737156), "ILFORD DELTA 100" (0.24552374, 0.25366007, 0.50081619), "ILFORD DELTA 400 - 3200" (0.24376712, 0.23613559, 0.52009729), "ILFORD FP4+" (0.24149085, 0.22149272, 0.53701643), "Fuji Acros 100" (0.333, 0.313, 0.353), each with illuminant `pipe`, adaptation XYZ, clip on, gamut 0, `normalize_grey` on; "basic channel mixer" and three "channel swap" presets with adaptation none and normalised rows. `init_presets` builds them from a no-op starting point (illuminant `pipe`, adaptation XYZ, gamut 0, clip off, identity mixer, zero arrays) that no preset keeps as it is: the monochrome ones turn clip on.
+darktable's presets (`init_presets`, all at version 3), but its scene-referred default, which Apertrust's defaults already are, are built in (Presets).
 
 ## Setup on the CPU (`commit_params`)
 
@@ -283,7 +283,7 @@ As built. None changes a golden case's render beyond rounding (Results).
 
 ## Tool binding notes
 
-**In the first pass** (decision 27), Colour calibration is darktable's color calibration over two tabs and owns every parameter: the Adaptation tab's adaptation, illuminant, F and LED sources, temperature, hue and chroma (a view of `x` and `y`), gamut compression and clip, in the wireframe's order (Light, the readout row and the light's own rows before Method) and shown or hidden as darktable's `_update_illuminants` shows them, with darktable's GUI writes that keep the light consistent across a mode change as follow writes, and the mixer rows, colourfulness, brightness, the grey weights and their normalisations, with darktable's monochrome, channel mixer and channel swap presets (`docs/tools/README.md`, `docs/tools/colour-calibration.md`).
+**In the first pass** (decision 27), Colour calibration is darktable's color calibration over two tabs and owns every parameter: the Adaptation tab's adaptation, illuminant, F and LED sources, temperature, hue and chroma (a view of `x` and `y`), gamut compression and clip, in the wireframe's order (Light, the readout row and the light's own rows before Method) and shown or hidden as darktable's `_update_illuminants` shows them, with darktable's GUI writes that keep the light consistent across a mode change as follow writes, and the mixer rows, colourfulness, brightness, the grey weights and their normalisations, with darktable's monochrome, channel mixer and channel swap presets built in (Presets; `docs/tools/README.md`, `docs/tools/colour-calibration.md`).
 
 - **Layers,** planned with them (Phase 4). A layer's instance runs after the background's at the same position and sees an image already adapted to D50 (Pipeline), so the same settings cannot mean the same thing there without a translation, while the `tool-bindings` rules ask that "a slider means the same on a layer as on the background" and that every control at zero is a no-op.
   - **A layer's setting is written against the background's illuminant:** `LMS_i = D50 ∘ LMS(the layer's setting) / LMS(the background's setting)`, stored as `custom` `x`, `y`. Temperature and tint then mean the scene's light on a layer too, and "the same as the background" is the zero. It is exact for the linear adaptations in the same space as the background's; non-linear Bradford does not compose this way.
@@ -291,6 +291,26 @@ As built. None changes a golden case's render beyond rounding (Results).
   - **An untouched layer adds no instance.** No parameter setting is an exact no-op: darktable's no-op starting point (illuminant `pipe`, adaptation XYZ, gamut 0, clip off) still rescales colours with x + y ≥ 1, floors y at 2⁻¹⁶, gives a pixel with X + Y + Z ≤ 0 D50's chromaticity and raises norms below 2⁻¹⁶ (Test plan, Other tests: the no-op starting point). So an exact zero on a layer needs the instance left out of the plan, as `docs/layers.md` does for untouched tools (Sequencing: "only adjusted controls create instances") and decision 28 provides.
 
 **Fixed:** `version` at `V_3`, and the colour checker's frame, `checker_box_set` and `checker_box`, unset, owned by Colour calibration with no control. Every other parameter is Colour calibration's control, as it is: the mixer rows, colourfulness, brightness and grey, with their normalisations, and the Adaptation tab's, specified by decision 27 (`docs/tools/colour-calibration.md`). The Adaptation tab's `x` and `y` have widened ranges, which change none of the fourteen golden cases' results.
+
+## Presets
+
+darktable's ten presets but its scene-referred default (`init_presets`, `channelmixerrgb.c` at the reference release, unchanged on master) are built in as Colour calibration's (decision 106; `data/presets/colour_calibration/<id>.appreset`), every control written, as darktable's presets set every field. `init_presets` starts from a no-op: Light no correction (`pipe`), Method XYZ (`simple`), the fluorescent F3 and LED B5, 5003 K, `x`, `y` at the pipeline's D50 (0.34567, 0.3585), gamut compression 0, clipping off, the identity mixer, colourfulness, brightness and grey 0, and only the grey normalised; each preset changes some of it and keeps the rest, as darktable's carry the one before:
+
+| Preset | id | darktable's preset | Changed from the no-op |
+| --- | --- | --- | --- |
+| Monochrome · luminance-based | `monochrome-luminance` | monochrome \| luminance-based | Clipping on; grey 0, 1, 0 |
+| Monochrome · ILFORD HP5+ | `ilford-hp5` | monochrome \| ILFORD HP5+ | Clipping on; grey 0.25304098, 0.25958747, 0.48737156 |
+| Monochrome · ILFORD DELTA 100 | `ilford-delta-100` | monochrome \| ILFORD DELTA 100 | Clipping on; grey 0.24552374, 0.25366007, 0.50081619 |
+| Monochrome · ILFORD DELTA 400 - 3200 | `ilford-delta-400-3200` | monochrome \| ILFORD DELTA 400 - 3200 | Clipping on; grey 0.24376712, 0.23613559, 0.52009729 |
+| Monochrome · ILFORD FP4+ | `ilford-fp4` | monochrome \| ILFORD FP4+ | Clipping on; grey 0.24149085, 0.22149272, 0.53701643 |
+| Monochrome · Fuji Acros 100 | `fuji-acros-100` | monochrome \| Fuji Acros 100 | Clipping on; grey 0.333, 0.313, 0.353 |
+| Basic channel mixer | `basic-channel-mixer` | basic channel mixer | Method none (RGB); red, green and blue normalised, the grey not |
+| Channel swap · G and B | `swap-g-and-b` | channel swap \| swap G and B | The basic channel mixer's, output green from input blue and blue from green |
+| Channel swap · G and R | `swap-g-and-r` | channel swap \| swap G and R | The basic channel mixer's, output red from input green and green from red |
+| Channel swap · R and B | `swap-r-and-b` | channel swap \| swap R and B | The basic channel mixer's, output red from input blue and blue from red |
+
+- **Every parameter but the fixed ones has its control,** so a preset leaves nothing to the operation's defaults: `version` is `V_3`, darktable's, and the colour checker's frame unset, as the presets' (Tool binding notes, Fixed).
+- **The names** are darktable's, its submenu's `|` a `·`, as the presets pull-down lists them flat, in `init_presets`' order.
 
 ## Gradients
 

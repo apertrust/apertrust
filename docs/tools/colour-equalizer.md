@@ -28,7 +28,7 @@ It drives one operation, `colorequal` ([../ports/colorequal.md](../ports/coloreq
 **Status:** built, in `crates/tools/src/processing/colour_equalizer.rs`. The app draws it from its definition (`docs/gui.md`, Tool panels from definitions). Its tab is the Default workspace's Adjust, after Colour balance and before Primaries (decision 38).
 
 - Its rows are tests in `crates/tools/tests/colour_equalizer.rs`; [Results](#results) gives what they measured.
-- To come: Range shift's picker, which marks the picked hue on the graph; the show-mask quads; darktable's presets, with the presets API every tool shares ([To come](#to-come)).
+- To come: Range shift's picker, which marks the picked hue on the graph; the show-mask quads ([To come](#to-come)).
 
 **Switched** (decision 32; [README.md](README.md), rule 4). The Colour equalizer is off on a new photo, as darktable's color equalizer is, and renders nothing. No value of its is an identity: at darktable's defaults the guided filter's prefilter smooths the chromaticity the output is rebuilt from, and without the filter the curves still ripple between their nodes and the gamut mapping compresses saturations past 0.8 of the boundary (`docs/ports/colorequal.md`, Tool binding notes). Any write of a control turns it on, whatever the value, with the values it kept and darktable's defaults for the others it holds none for, until `Enable` turns it off, keeping its values, or its reset turns it off and clears them; resetting one control leaves it on. Its defaults are darktable's, the operation's own: on at its defaults, the operation runs at its own defaults, darktable's new instance.
 
@@ -86,7 +86,7 @@ The promises, the tooltips, give the effect first, then darktable's word in brac
 
 **White point's picker** (`white_point`) is darktable's, an area: the area's brightest luminance in EV, darktable's `log2f` of its maximum's Y (`color_picker_apply`). It is in the definition, as darktable's page has it; the renderer draws its quad once what it runs is built (decision 79, [pickers.md](../pickers.md)).
 
-**Presets:** darktable's, all version 4 with the guided filter, come with the presets API every tool shares.
+**Presets:** darktable's four, Bleach bypass, Kodachrome 64 like, Kodak Portra 400 like and Teal & orange, all with the guided filter, built in after Default settings in the header's presets (decision 106; `docs/ports/colorequal.md`, Presets).
 
 ### Sliders against darktable
 
@@ -139,5 +139,4 @@ Measured on the Radeon 780M (RADV):
 
 - **Range shift's picker,** which only marks the picked hue on the graph (`_draw_color_picker`).
 - **The show-mask quads** of Saturation threshold and Effect radius, `View` end items named Show weighting and Show changes (decision 134), with the views on the photo (Phase 3).
-- **darktable's presets,** with the presets API.
 - **The viewport's target** on four corpus renders, which `docs/engine.md` puts before the tool ships ([Pipes](../engine.md)).

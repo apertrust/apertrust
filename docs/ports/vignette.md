@@ -47,7 +47,7 @@ darktable params version 4, 44 bytes: `scale`, `falloff_scale`, `brightness`, `s
 | `dithering` | `dithering` | choice | `off`, `8bit`, `16bit` | `off` | Random noise against banding, at 1/256 or 1/65536; not ported | none: `NotPorted` (Dithering) |
 | `unbound` | `unbound` | bool | | true | Values stay unclipped; off, every channel of a pixel with weight above 0 is clipped to [0, 1] after each step | Vignetting, fixed on (Tool binding notes) |
 
-The defaults are darktable's introspection defaults (the module has no `init` or `reload_defaults`). darktable's one preset, "lomo": scale 40, falloff 100, brightness −1, saturation 0.5, centre 0, ratio fixed at 1, shape 1, no dithering, unbound.
+The defaults are darktable's introspection defaults (the module has no `init` or `reload_defaults`). darktable's one preset, "lomo", is built in (Presets).
 
 ## Parameter versions
 
@@ -161,9 +161,19 @@ That difference is ΔE2000 mean 0.133, p95 0.77, max 2.98, with 621 pixels over 
 In the first pass (decision 2) the Vignetting tool, built (`docs/tools/vignetting.md`), is darktable's:
 
 - **Controls:** brightness, saturation, fall-off start and radius, centre, shape, automatic ratio and width/height ratio.
-- **Defaults:** darktable's, brightness and saturation −0.5 among them; the tool is switched (decision 32), so off it leaves the plan. darktable's lomo is a preset, to come with the presets menu (`docs/tools/README.md`).
+- **Defaults:** darktable's, brightness and saturation −0.5 among them; the tool is switched (decision 32), so off it leaves the plan. darktable's lomo is its built-in preset (Presets).
 - **Brightness and saturation at 0 are a no-op** when `unbound` is on, darktable's default: brightness 0 and saturation 0 give every pixel back bit for bit, whatever the radii, ratio, shape and centre (`col + w · 0`, `col − (mv − col) · 0`; `crates/golden/tests/vignette.rs`).
 - **Clipping stays off:** the binding owns `unbound` and fixes it on, with no control, as darktable shows none. With `unbound` off, darktable clips the vignetted pixels to [0, 1] after each step, which also makes brightness 0 change pixels outside [0, 1] beyond the inner radius. After the tone mapper Apertrust's values mostly lie within [0, 1], but not always (HDR headroom, out-of-gamut colours).
+
+## Presets
+
+darktable's one preset (`init_presets`, `vignette.c`) is built in as Vignetting's (decision 106; `data/presets/vignette/lomo.appreset`), every control written, as darktable's preset sets every field:
+
+| Preset | id | darktable's parameters | Vignetting's controls |
+| --- | --- | --- | --- |
+| Lomo | `lomo` | `scale` 40, `falloff_scale` 100, `brightness` −1, `saturation` 0.5, `center` 0, 0, `autoratio` off, `whratio` 1, `shape` 1, `dithering` off, `unbound` on | Fall-off start 40 %, Fall-off radius 100 %, Brightness −1, Saturation 0.5, Horizontal and Vertical centre 0, Automatic ratio off, Width/height ratio 1, Shape 1, Dithering off; the tool on |
+
+- **`unbound`,** which no control holds, is on, as the tool fixes it (Tool binding notes): the preset's value.
 
 ## Gradients
 

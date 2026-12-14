@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Non-contrast curve · exponential (base 2)">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="curves"
+        apertrust:toolVersion="1"
+        apertrust:enabled="true"
+        control:luma="0,0 0.08,0.05701804 0.17,0.12505853 0.5,0.41421354 0.83,0.7776853 0.92,0.89211535 1,1"
+        control:rgb="0,0 1,1"
+        control:red="0,0 1,1"
+        control:green="0,0 1,1"
+        control:blue="0,0 1,1"
+        control:luma_curve_shape="no_overshoot"
+        control:rgb_curve_shape="no_overshoot"
+        control:red_curve_shape="no_overshoot"
+        control:green_curve_shape="no_overshoot"
+        control:blue_curve_shape="no_overshoot"
+        control:luma_middle_grey_in_centre="true"
+        control:rgb_middle_grey_in_centre="false"
+        control:channels_middle_grey_in_centre="false"
+        control:preserve_colours="luminance"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>

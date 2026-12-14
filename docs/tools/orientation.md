@@ -44,7 +44,7 @@ Each tooltip and screen-reader name is the button's full name, darktable's `rota
 - The buttons send `SetControls { tool: "flip", values: [("orientation", …)] }`, the value their action computes, with Crop on and its frame moved a `Step` of it and Crop's `SetControls`; a script sends the same, or `SetControl`, and `apertrust-cli edit --set flip.orientation=rotate_cw_90` does too, neither moving Crop's frame.
 - `--param flip.orientation=…` is refused, since the tool owns it.
 
-**Presets:** darktable's auto (its auto-applied preset, the tool's default), no rotation, flip horizontally, flip vertically, rotate by -90 degrees, rotate by 90 degrees and rotate by 180 degrees (`init_presets`), each one value, waiting for the header's presets menu. darktable's header shows "auto" after the module's name while the auto preset's orientation applies; Apertrust's section header shows no such label yet.
+**Presets:** none of darktable's are built in. darktable's are auto (its auto-applied preset, the tool's default), no rotation, flip horizontally, flip vertically, rotate by -90 degrees, rotate by 90 degrees and rotate by 180 degrees (`init_presets`), each one stored orientation: auto is Reset, and every other is two presses of the buttons at most, which also move Crop's frame with the photo where a preset would not, so they add nothing a person needs (`docs/ports/flip.md`, Tool binding notes). The header's presets hold Default settings and the person's own. darktable's header shows "auto" after the module's name while the auto preset's orientation applies; Apertrust's section header shows no such label yet.
 
 The words are darktable's label, button names and the guides widget's in British English, capitalised as the other tools' are; Ukrainian and Polish from darktable's `uk.po` and `pl.po` at the tag. The promise is darktable's module description, "flip or rotate image by step of 90 degrees"; the buttons' promises are Apertrust's drafts.
 
@@ -102,7 +102,7 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/orientation.rs` and the 
 ## Gaps
 
 1. **Show guides** waits for the tool's guides: an overlay, which darktable shows while the module has focus and Apertrust, with no focused tool, has yet to place, and the global guide settings the button opens.
-2. **The presets** wait for the header's presets menu, and the header's "auto" label for a label in Apertrust's section header.
+2. **The header's "auto" label** waits for a label in Apertrust's section header. darktable's presets are left out ([Controls](#controls), Presets).
 
 ## Deliberate differences
 

@@ -178,6 +178,20 @@ In the first pass (decision 2) the Colour equalizer tool is darktable's and owns
 - **What is an identity:** none. At darktable's defaults the guided filter's prefilter smooths the chromaticity the output is rebuilt from, wherever the saturation is past the threshold (up to half a pixel's largest channel on a test image of patches); without the filter the curves through nodes at 1 still dip to 0.99854 between the nodes, the gamut mapping compresses every saturation past 0.8 of the boundary, and negative XYZ is clipped (`no_setting_is_an_identity`). So the Colour equalizer tool is switched (decision 32): untouched while off, its controls at darktable's defaults, any change turning it on with them and its reset turning it off.
 - **Derivatives:** the hue, saturation and brightness curves' red nodes and the white level are the gradient slots (Gradients).
 
+## Presets
+
+darktable's four presets (`init_presets`, `colorequal.c`) are built in as the Colour equalizer's (decision 106; `data/presets/colour_equalizer/<id>.appreset`), every control written, as each preset sets every field. Each has White point 1, Hue radius 1.5 and Follow colour areas on; a saturation or lightness node shows darktable's gain less 1 as a percentage (`1.0f - 0.2215f` is −22.15 %), a hue node darktable's degrees:
+
+| Preset | id | darktable's preset | Saturation threshold, Threshold sharpness, Effect radius, Curve smoothing, Range shift |
+| --- | --- | --- | --- |
+| Bleach bypass | `bleach-bypass` | bleach bypass | 0 %, 0, 1, 1, 0 |
+| Kodachrome 64 like | `kodachrome-64` | Kodachrome 64 like | 19.3 %, −0.345, 19, 1, 0 |
+| Kodak Portra 400 like | `kodak-portra-400` | Kodak Portra 400 like | 19.9 %, −0.375, 1, 1, −23 |
+| Teal & orange | `teal-and-orange` | teal & orange | 18.4 %, −0.3, 1, 0.52, 0 |
+
+- **The nodes** are darktable's, every one of the 24 written; the fixture in `crates/app/src/testing/darktable.rs` lists them as `init_presets` does.
+- **Every parameter has its control,** so a preset leaves nothing to the operation's defaults.
+
 ## Gradients
 
 The derivative entry points are those of `main`, the pass that writes the output, over the scratch the forward render left (decision 15), against four slots, in this order: `hue_red` (degrees), `sat_red`, `bright_red`, `white_level` (EV). The curves are linear in their nodes, so a curve's derivative with respect to its red node is the curve through a 1 at red and 0 elsewhere, per degree for the hue's, and 0 where the saturation or brightness curve is clipped; `prepare` tabulates it beside the curves, and `main`'s per-pixel function adds `table · (slot − value)`, which is 0 in value and carries the derivative, as RGB curve substitutes its slots. The white level goes through `Y_to_dt_UCS_L_star(2^white_level)` in the kernel.

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Bleach bypass">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="colour_equalizer"
+        apertrust:toolVersion="1"
+        apertrust:enabled="true"
+        control:red_hue="15.46"
+        control:orange_hue="0"
+        control:yellow_hue="-2.21"
+        control:green_hue="28.72"
+        control:cyan_hue="16.57"
+        control:blue_hue="0"
+        control:purple_hue="0"
+        control:magenta_hue="0"
+        control:red_saturation="-22.150002"
+        control:orange_saturation="-17.720001"
+        control:yellow_saturation="-38.61"
+        control:green_saturation="-39.24"
+        control:cyan_saturation="-45.570004"
+        control:blue_saturation="-41.77"
+        control:purple_saturation="-24.68"
+        control:magenta_saturation="-25.32"
+        control:red_lightness="-25"
+        control:orange_lightness="-25"
+        control:yellow_lightness="-25"
+        control:green_lightness="-35"
+        control:cyan_lightness="-35"
+        control:blue_lightness="-25"
+        control:purple_lightness="-25"
+        control:magenta_lightness="-25"
+        control:range_shift="0"
+        control:white_point="1"
+        control:curve_smoothing="1"
+        control:follow_colour_areas="true"
+        control:hue_radius="1.5"
+        control:saturation_threshold="0"
+        control:threshold_sharpness="0"
+        control:effect_radius="1"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>

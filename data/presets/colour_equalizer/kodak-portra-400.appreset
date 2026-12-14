@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Kodak Portra 400 like">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="colour_equalizer"
+        apertrust:toolVersion="1"
+        apertrust:enabled="true"
+        control:red_hue="9.88"
+        control:orange_hue="-4.39"
+        control:yellow_hue="15.37"
+        control:green_hue="8.78"
+        control:cyan_hue="2.2"
+        control:blue_hue="-19.76"
+        control:purple_hue="-3.29"
+        control:magenta_hue="0"
+        control:red_saturation="6.920006"
+        control:orange_saturation="5.029999"
+        control:yellow_saturation="0"
+        control:green_saturation="0"
+        control:cyan_saturation="0"
+        control:blue_saturation="0"
+        control:purple_saturation="0"
+        control:magenta_saturation="0"
+        control:red_lightness="8.809998"
+        control:orange_lightness="6.2899933"
+        control:yellow_lightness="6.2899933"
+        control:green_lightness="-10.689995"
+        control:cyan_lightness="-10.689995"
+        control:blue_lightness="-10.059998"
+        control:purple_lightness="-1.8899994"
+        control:magenta_lightness="0"
+        control:range_shift="-23"
+        control:white_point="1"
+        control:curve_smoothing="1"
+        control:follow_colour_areas="true"
+        control:hue_radius="1.5"
+        control:saturation_threshold="19.9"
+        control:threshold_sharpness="-0.375"
+        control:effect_radius="1"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>

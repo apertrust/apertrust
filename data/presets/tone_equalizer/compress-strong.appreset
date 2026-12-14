@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Compress shadows and highlights · strong">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="tone_equalizer"
+        apertrust:toolVersion="2"
+        apertrust:enabled="true"
+        control:ev_minus_8="0.65"
+        control:ev_minus_7="1.0833333"
+        control:ev_minus_6="1.0833333"
+        control:ev_minus_5="0.65"
+        control:ev_minus_4="0"
+        control:ev_minus_3="-0.65"
+        control:ev_minus_2="-1.0833333"
+        control:ev_minus_1="-1.0833333"
+        control:ev_0="-0.65"
+        control:curve_smoothing="0"
+        control:zone_shift="-1.57"
+        control:zone_spread="0"
+        control:brightness_from="rgb_euclidean_norm"
+        control:preserve_details="full"
+        control:smoothing_passes="5"
+        control:smoothing_size="2"
+        control:follow_edges="20"
+        control:zone_steps="0"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
