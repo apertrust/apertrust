@@ -71,7 +71,7 @@ One pull request each, each reviewed before the next:
 - **The session refusing both at once, or the app keeping both checked:** two lights set in one click, the second undoing the first; the list keeps one checked, and the session runs what it is sent.
 - **The exclusion and the hand-back written in the app or the session:** tool ids in code that a new pair would have to change; both are declared with the tools.
 - **The list as the face's own menu alone, or in Settings:** one click further away, and nowhere to see what the button will run.
-- **The list on a right-click too, as Guides' menu:** a second door to the same checks, and a right-click on the Toolbar that no longer opens the toolbar menu there; the chevron alone, as Clipping warnings', keeps decision 92's rule.
+- **The list on a right-click too, as a menu of its own on the item:** a second door to the same checks, and a right-click on the Toolbar that no longer opens the toolbar menu there; the chevron alone, as Clipping warnings', keeps decision 92's rule.
 - **A command per entry point:** the wand and the Toolbar each with their own rule for readiness, order and the step.
 - **Default shortcuts:** keys are scarce, and either is one click on screen.
 

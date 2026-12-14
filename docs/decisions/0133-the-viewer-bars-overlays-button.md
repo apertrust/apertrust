@@ -2,7 +2,7 @@
 
 ## Context
 
-What is drawn over the photo without changing the edit has no one place. Guides is a Toolbar button with its own menu ([0092](0092-the-toolbar.md)); the clipping warnings, highlights and shadows, are a second Toolbar button with its own list, J and View › Clipping Warnings, and the Scopes section's corner toggles. Later overlays, the mask overlay and annotations among them, would each want a button of their own. The viewer bar's third photo button had no use before Phase 3's Before and after, which belongs with the Toolbar's actions. The viewer bar holds controls and no status ([0118](0118-notices-over-the-photo-states-where-they-live.md)), and the Toolbar is drawn from the workspace's list (92).
+What is drawn over the photo without changing the edit has no one place. Guides is a Toolbar button with a list of its own beside it ([0092](0092-the-toolbar.md)); the clipping warnings, highlights and shadows, are a second Toolbar button with its own list, J and View › Clipping Warnings, and the Scopes section's corner toggles. Later overlays, the mask overlay and annotations among them, would each want a button of their own. The viewer bar's third photo button had no use before Phase 3's Before and after, which belongs with the Toolbar's actions. The viewer bar holds controls and no status ([0118](0118-notices-over-the-photo-states-where-they-live.md)), and the Toolbar is drawn from the workspace's list (92).
 
 ## Decision
 
@@ -27,9 +27,9 @@ What is drawn over the photo without changing the edit has no one place. Guides 
   3. **Clipping warnings** (`clipping`, J), checked while both overlays are on, turning both on or off as View › Clipping Warnings does; under it, indented, **Highlights** and **Shadows**, each checked while its overlay is on and setting it alone (`clipping-highlights`, `clipping-shadows`).
   4. Later overlays, planned, join with their features in order of use: the mask overlay (layers), annotations, the Colour picker's stored samples ([0079](0079-colour-pickers-one-api-for-tools-and-the-colour-picker.md)'s marks on the photo), maybe focus peaking.
 
-  Every item runs the registry action View's item runs, or the Toolbar list's, so the list adds no action of its own. Guides' settings stand under it as its Toolbar menu's choices, one level of submenu each, so turning an overlay on or off stays one click, its settings show their value without opening, and the list stays one block per overlay as later ones join.
+  Every item runs the registry action View's item runs, or the Toolbar list's, so the list adds no action of its own. Guides' settings stand under it as its Toolbar list's choices, one level of submenu each, so turning an overlay on or off stays one click, its settings show their value without opening, and the list stays one block per overlay as later ones join.
 
-**Two doors to one state.** Guides keeps its own Toolbar button and menu, used often; the list's Guides is the same state. J and View › Clipping Warnings still turn both clipping warnings on or off together, and the Scopes section's corner toggles each alone, the same state as the list's items.
+**Two doors to one state.** Guides keeps its own Toolbar button and list, used often; the list's Guides is the same state. J and View › Clipping Warnings still turn both clipping warnings on or off together, and the Scopes section's corner toggles each alone, the same state as the list's items.
 
 **Clipping warnings leaves the Toolbar's default list:** the default becomes `…, flexible-space, guides, space, copy-edit, …`. `clipping` stays one of the app's placeable actions, with its own list as now, so a person can put it back; a workspace's file that holds a list keeps it as it is. It stays reachable by the Overlays list, J and View › Clipping Warnings.
 
@@ -52,7 +52,7 @@ What is drawn over the photo without changing the edit has no one place. Guides 
 - **Each overlay a submenu holding its toggle and settings.** Turning one on or off would take two steps.
 - **Guides' types inline in the list.** Fourteen items for one overlay, and the list grows past reading as later overlays bring settings of their own.
 - **A registry action, a menu item and a key for hiding every overlay.** Not needed yet: the face is one click on the bar over the photo; one can follow once there are more overlays.
-- **Taking Guides off the Toolbar as well.** It is used often, and its right-click menu is one click away there.
+- **Taking Guides off the Toolbar as well.** It is used often, and its list is one click away there.
 - **Overlays on the Toolbar.** It acts on the photo below it; the viewer bar is where the photo's toggles are, and the Toolbar keeps its room for the edit's actions.
 
 ## Consequences
