@@ -234,6 +234,7 @@ Goal: open, edit, save and reopen a photo with the first pass's tools. Migration
   - [x] 2. The shared API: `ProcessingDefinition::auto_adjust` in place of `auto`, `ProcessingTool::auto_adjust_ready`, `Command::AutoAdjust` and the header's wand.
   - [x] 3. Exposure's auto adjust: its picker read once over its default area toward Picker target, disabled in Automatic mode and toward Reference with none set.
   - [x] 4. The Toolbar's Auto adjust after Redo in the Default and Essentials workspaces, its chevron's list, and `auto_adjust.skipped`.
+  - [x] 5. White balance's and Colour calibration's auto adjust, each its light picker's, the two exclusive in the Toolbar's list, White balance's handing the light back first in the handed-over state.
 - [x] Switched tools (decision 32): tools darktable leaves off on a new photo start off, turn on with darktable's defaults when a control changes, and turn off again on reset; the Tone equalizer, Colour balance, Primaries, Haze removal, Vignetting, Soften and Grain, each version 2 with its migration.
 - [x] A tool's on state at its header's start (decision 115; [gui.md](gui.md#a-tools-on-state)), one pull request each, each reviewed before the next:
   - [x] 1. The engine: a switched tool off with its values kept in the edit and the sidecar (`apertrust:enabled="false"`), `Command::Enable`, `ToolState::switched` and `edited`, the step and its merge.
