@@ -189,6 +189,16 @@ preset-tone_equalizer-contrast-soft = Krzywa tonalna kontrastu · delikatna
 preset-tone_equalizer-contrast-medium = Krzywa tonalna kontrastu · średnia
 preset-tone_equalizer-contrast-strong = Krzywa tonalna kontrastu · mocna
 preset-tone_equalizer-fill-light = Doświetlanie: wypełnienie
+preset-curves-contrast-compression = Kontrast · kompresja
+preset-curves-linear = Liniowa (gamma 1.0)
+preset-curves-contrast-medium-linear = Kontrast · średni (liniowy)
+preset-curves-contrast-high-linear = Kontrast · wysoki (liniowy)
+preset-curves-contrast-medium-gamma = Kontrast · średni (gamma 2.2)
+preset-curves-contrast-high-gamma = Kontrast · wysoki (gamma 2.2)
+preset-curves-gamma-2 = Krzywa nie-kontrastowa · gamma 2.0
+preset-curves-gamma-0-5 = Krzywa nie-kontrastowa · gamma 0.5
+preset-curves-logarithm = Krzywa nie-kontrastowa · logarytmiczna (podstawa 2)
+preset-curves-exponential = Krzywa nie-kontrastowa · wykładnicza (podstawa 2)
 
 ## Tworzenie stylu
 

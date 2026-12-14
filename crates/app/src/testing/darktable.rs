@@ -31,12 +31,17 @@ use apertrust_tools::processing::{colour_balance, colour_equalizer, tone_mapping
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
 
 /// A parameter's value as darktable's preset sets it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum Dt {
     Number(f32),
     /// An enum's value, by the option's id the tool gives it.
     Choice(&'static str),
     Flag(bool),
+    /// An enum's value as darktable stores it, for a tool read by its own `unbind`.
+    Enum(u32),
+    /// A curve's nodes, darktable's `curve_nodes[c]` up to `curve_num_nodes[c]`, for a
+    /// tool read by its own `unbind`.
+    Nodes(Vec<[f32; 2]>),
 }
 
 /// One built-in style or preset: its id, its tool's, and each parameter its darktable
@@ -256,7 +261,7 @@ fn with(
 ) -> Vec<(&'static str, Dt)> {
     for (name, value) in set {
         let slot = (params.iter_mut()).find(|(param, _)| param == name);
-        slot.expect("a parameter the preset sets").1 = *value;
+        slot.expect("a parameter the preset sets").1 = value.clone();
     }
     params
 }
@@ -548,9 +553,108 @@ fn tone_equalizer_presets() -> [Preset; 8] {
     ]
 }
 
+/// darktable's `float` field less or plus `step`, a `double`: `y -= 0.020` computes in
+/// double and narrows to float.
+fn nudged(y: f32, step: f64) -> f32 {
+    (f64::from(y) + step) as f32
+}
+
+/// `powf(v, e)`, correctly rounded from f64, as every platform gives the same.
+fn powf(v: f32, e: f32) -> f32 {
+    f64::from(v).powf(f64::from(e)) as f32
+}
+
+/// Curves' preset `id`, as darktable's rgb curve's (`rgbcurve.c`, `init_presets`): one
+/// instance, linked and preserving colours by luminance with middle grey compensated, its
+/// first curve `nodes` of `curve_type` `kind`, its other two straight through seven nodes
+/// and unread, as a linked instance never reads them.
+fn curve(id: &'static str, nodes: Vec<[f32; 2]>, kind: u32) -> Preset {
+    use Dt::{Enum, Flag, Nodes};
+    const LINEAR_AB: [f32; 7] = [0.0, 0.08, 0.3, 0.5, 0.7, 0.92, 1.0];
+    let straight: Vec<[f32; 2]> = LINEAR_AB.iter().map(|&v| [v, v]).collect();
+    Preset {
+        id,
+        tool: "curves",
+        params: vec![
+            ("curve_nodes_0", Nodes(nodes)),
+            ("curve_nodes_1", Nodes(straight.clone())),
+            ("curve_nodes_2", Nodes(straight)),
+            ("curve_type_0", Enum(kind)),
+            ("curve_type_1", Enum(CUBIC_SPLINE)),
+            ("curve_type_2", Enum(CUBIC_SPLINE)),
+            // `DT_S_SCALE_AUTOMATIC_RGB`, linked.
+            ("curve_autoscale", Enum(0)),
+            ("compensate_middle_grey", Flag(true)),
+            ("preserve_colors", Enum(1)),
+        ],
+    }
+}
+
+/// darktable's `CUBIC_SPLINE` and `MONOTONE_HERMITE`.
+const CUBIC_SPLINE: u32 = 0;
+const MONOTONE_HERMITE: u32 = 2;
+
+/// Curves' ten presets, as `init_presets` lists them: contrast compression, from Samsung
+/// NX's −2 contrast; linear; the contrast curves, nudged off linear, then the same raised
+/// to the power 2.2 but at the ends; and the non-contrast curves, with no overshoot.
+fn curves_presets() -> Vec<Preset> {
+    const LINEAR_L: [f32; 7] = [0.0, 0.08, 0.17, 0.50, 0.83, 0.92, 1.0];
+    let compression = vec![
+        [0.000000, 0.000000],
+        [0.003862, 0.007782],
+        [0.076613, 0.156182],
+        [0.169355, 0.290352],
+        [0.774194, 0.773852],
+        [1.000000, 1.000000],
+    ];
+    let linear: Vec<[f32; 2]> = LINEAR_L.iter().map(|&v| [v, v]).collect();
+    let contrast = |by: f64, gamma: bool| -> Vec<[f32; 2]> {
+        let steps = [0.0, -by, -1.5 * by, 0.0, 1.5 * by, by, 0.0];
+        (linear.iter().zip(steps).enumerate())
+            .map(|(k, (&[x, y], step))| {
+                let y = if step == 0.0 { y } else { nudged(y, step) };
+                match (gamma, k) {
+                    (true, 1..=5) => [powf(x, 2.2), powf(y, 2.2)],
+                    _ => [x, y],
+                }
+            })
+            .collect()
+    };
+    let flat = |f: fn(f32) -> f32| -> Vec<[f32; 2]> {
+        (LINEAR_L.iter().enumerate())
+            .map(|(k, &x)| [x, if (1..=5).contains(&k) { f(x) } else { x }])
+            .collect()
+    };
+    vec![
+        curve("contrast-compression", compression, CUBIC_SPLINE),
+        curve("linear", linear.clone(), CUBIC_SPLINE),
+        curve(
+            "contrast-medium-linear",
+            contrast(0.020, false),
+            CUBIC_SPLINE,
+        ),
+        curve("contrast-high-linear", contrast(0.040, false), CUBIC_SPLINE),
+        curve("contrast-medium-gamma", contrast(0.020, true), CUBIC_SPLINE),
+        curve("contrast-high-gamma", contrast(0.040, true), CUBIC_SPLINE),
+        curve("gamma-2", flat(|x| x * x), MONOTONE_HERMITE),
+        curve("gamma-0-5", flat(f32::sqrt), MONOTONE_HERMITE),
+        // `logf(x + 1.0f) / logf(2.0f)`, each `logf` rounded to float.
+        curve(
+            "logarithm",
+            flat(|x| (f64::from(x + 1.0).ln() as f32) / (2f64.ln() as f32)),
+            MONOTONE_HERMITE,
+        ),
+        curve(
+            "exponential",
+            flat(|x| powf(2.0, x) - 1.0),
+            MONOTONE_HERMITE,
+        ),
+    ]
+}
+
 /// Every built-in preset's darktable preset, by tool in the library's order and each
 /// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
-/// legacy one last, then Colour calibration's, the Colour equalizer's and the tone equalizer's.
+/// legacy one last, then Colour calibration's, the Colour equalizer's, the tone equalizer's and Curves'.
 pub fn builtins() -> Vec<Preset> {
     let mut presets = vec![
         magic_lantern_defaults(),
@@ -579,6 +683,7 @@ pub fn builtins() -> Vec<Preset> {
     ];
     presets.extend(colour_equalizer_presets());
     presets.extend(tone_equalizer_presets());
+    presets.extend(curves_presets());
     presets
 }
 
@@ -589,16 +694,53 @@ pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
 
 /// Each control of `preset`'s tool with its value from darktable's preset, by the
 /// parameter it comes from: by [`control`], a value darktable never reads at the
-/// control's default ([`unread`]).
+/// control's default ([`unread`]), or for Curves by its own `unbind` of darktable's one
+/// instance as its first, Luma's, every control `unbind` gives no value at its default,
+/// as `SetTool` leaves the other tabs straight.
 pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
-    (preset.params.iter())
-        .map(|(param, value)| {
-            let (control, value) = control(preset.tool, param, *value);
-            if unread(preset, param) {
-                let found = tool(preset.tool).definition().control(control);
-                return (*param, control, found.expect("a control").default());
+    if preset.tool != "curves" {
+        return (preset.params.iter())
+            .map(|(param, value)| {
+                let (control, value) = control(preset.tool, param, value.clone());
+                if unread(preset, param) {
+                    let found = tool(preset.tool).definition().control(control);
+                    return (*param, control, found.expect("a control").default());
+                }
+                (*param, control, value)
+            })
+            .collect();
+    }
+    use apertrust_plugin::{ParamValues, Value};
+    let mut stored = ParamValues::new();
+    for (param, value) in &preset.params {
+        match value {
+            Dt::Nodes(nodes) => {
+                let c = param.strip_prefix("curve_nodes_").expect("a curve");
+                for (k, [x, y]) in nodes.iter().enumerate() {
+                    stored.set(&format!("{param}_{k}_x"), Value::Float(*x));
+                    stored.set(&format!("{param}_{k}_y"), Value::Float(*y));
+                }
+                let count = i64::try_from(nodes.len()).unwrap();
+                stored.set(&format!("curve_num_nodes_{c}"), Value::Int(count));
             }
-            (*param, control, value)
+            Dt::Enum(value) => stored.set(param, Value::Choice(*value)),
+            Dt::Flag(flag) => stored.set(param, Value::Bool(*flag)),
+            Dt::Number(number) => stored.set(param, Value::Float(*number)),
+            Dt::Choice(option) => panic!("{param}: {option} is a control's option"),
+        }
+    }
+    let mut params = apertrust_tools::mapping::Params::new();
+    params.set("rgbcurve", 0, stored);
+    let found = tool(preset.tool);
+    let unbound = found.unbind(&params).expect("darktable's preset unbinds");
+    (found.definition().controls.iter())
+        .map(|control| {
+            let value = unbound.get(control.id).cloned();
+            (
+                control.id,
+                control.id,
+                value.unwrap_or_else(|| control.default()),
+            )
         })
         .collect()
 }
@@ -688,11 +830,12 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
     // The tone equalizer's σ as Curve smoothing's s, σ = √2^(1 + s).
     let value = match (tool_id, param, value) {
         ("tone_equalizer", "smoothing", Dt::Number(sigma)) => Dt::Number(2.0 * sigma.log2() - 1.0),
-        _ => value,
+        (_, _, value) => value,
     };
     let value = match value {
         Dt::Number(number) => ControlValue::Number(number * factor - offset),
         Dt::Flag(flag) => ControlValue::Bool(flag),
+        Dt::Enum(_) | Dt::Nodes(_) => panic!("{param} is read by the tool's unbind"),
         Dt::Choice(option) => {
             let apertrust_tools::ControlKind::Choice { options, .. } = found.kind else {
                 panic!("{control} is no choice");

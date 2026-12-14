@@ -157,11 +157,32 @@ In the first pass (decision 2) Curves runs this operation as up to three instanc
 - **The ends are nodes like the rest** (decision 31): each curve starts with two, at (0, 0) and (1, 1), both movable, as darktable's are; 2 to 20 nodes, x 0.0025 or more apart, darktable's editor's `DT_IOP_RGBCURVE_MIN_X_DISTANCE`, each coordinate 0 to 1. A black end moved off (0, 0) lifts black in the channel setups, while the norm setup, Luma's, leaves a pixel whose norm is 0 unchanged ([Per pixel](#per-pixel-process), 3), so black stays black there (Curves' T21). An end is never removed: a double-click resets it to its corner, as darktable's right-click on an end node does (`rgbcurve.c:1406-1416`).
 - **Interpolation:** Curve shape, Smooth, Balanced and No overshoot, darktable's cubic spline, centripetal spline (Catmull-Rom) and monotonic spline (monotone Hermite), one a tab: `luma_curve_shape` instance 0's `curve_type[0]`, `rgb_curve_shape` instance 1's, `red_curve_shape`, `green_curve_shape` and `blue_curve_shape` instance 2's three. No overshoot is the default, darktable's, the only one that never overshoots between monotone nodes. darktable's interpolation list writes an instance's three `curve_type`s at once (`interpolator_callback`); Curves writes the shown tab's.
 - **compensate_middle_grey:** Middle grey in the centre, off by default, darktable's, one an instance: `luma_middle_grey_in_centre`, `rgb_middle_grey_in_centre` and `channels_middle_grey_in_centre`, whose row Red, Green and Blue share. It puts middle grey at 0.5 of the curve's axes. Turning it on or off moves every node of the instance's three curves to the new scale, as darktable's `gui_changed` does, so the render keeps.
-- **Presets:** darktable's (`init_presets`) are Curves' presets: contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. Each is linked, preserving colours by luminance, with middle grey compensated, so each sets the Luma tab and leaves the RGB, Red, Green and Blue tabs as they are; all use cubic splines, the non-contrast ones monotone Hermite.
+- **Presets:** darktable's (`init_presets`) are Curves' built-in presets (Presets).
 - **Preserve colours:** Luma's is luminance; the other five norms are kept with no row (decision 126), for darktable's edits, each checked by a golden case.
 - **Values a setup never reads are not kept** (decision 51): a linked instance's green and blue curves, their nodes, node counts and `curve_type`s, and the independent instance's `preserve_colors`. The binding writes darktable's defaults there, and the import's round trip compares the values the setup reads. RGB levels has the same `preserve_colors` with the same seven norms, darktable's shared `dt_rgb_norm`, here `rgb_norm` in `color.slang` and `RgbNorm` in `apertrust-color`, which both ports use.
 - **Left out:** darktable's mode, which the tabs replace, and the "create curve" picker.
 - **The identity curve is not a no-op in every mode.** It changes no pixel within 1e-5 when linked with a norm. In the channel modes, independent and linked with `none`, it turns negative channels to 0, as darktable does: a channel below the first node's x reads the table at index 0 (`rgbcurve.c:1902-1918`; `crates/golden/tests/rgbcurve.rs`). So Curves never runs instances 1 and 2 at their defaults, and instance 0, linked with a norm, runs at darktable's defaults while the tool is on, darktable's new instance (decision 32); the no-op invariant test is the binding's. Instance 1 or 2 with straight curves runs only while its `curve_type` or `compensate_middle_grey` is changed, and then turns negatives to 0, as darktable's does. A darktable instance on in a channel setup at every default, its curves straight, imports as its tab at the defaults, which Curves does not run: a departure that keeps negative channels where darktable's sets them to 0 (decision 51; `docs/tools/curves.md`).
+
+## Presets
+
+darktable's ten presets (`init_presets`, `rgbcurve.c`) are built in as Curves' (decision 106; `data/presets/curves/<id>.appreset`). Each is one rgb curve instance, linked (`DT_S_SCALE_AUTOMATIC_RGB`), preserving colours by luminance, with middle grey compensated, its green and blue curves straight through seven nodes, which a linked instance never reads. The tool's own `unbind` reads it as Luma's instance (decision 140): its first curve as the Luma curve, its `curve_type` as Curve shape, Middle grey in the centre on, preserve colours luminance. Every other control is at its default, so a preset leaves the RGB, Red, Green and Blue tabs straight, as `SetTool` sets the whole tool.
+
+| Preset | id | darktable's preset | Luma's curve | Curve shape |
+| --- | --- | --- | --- | --- |
+| Contrast · compression | `contrast-compression` | contrast \| compression | Six nodes from Samsung NX's −2 contrast | Smooth (cubic spline) |
+| Linear (gamma 1.0) | `linear` | linear (gamma 1.0) | The diagonal through 0, 0.08, 0.17, 0.5, 0.83, 0.92 and 1 | Smooth |
+| Contrast · medium (linear) | `contrast-medium-linear` | contrast \| medium (linear) | The same, its second and sixth nodes 0.02 and its third and fifth 0.03 off the diagonal, darkening below the middle and lightening above | Smooth |
+| Contrast · high (linear) | `contrast-high-linear` | contrast \| high (linear) | The same at 0.04 and 0.06 | Smooth |
+| Contrast · medium (gamma 2.2) | `contrast-medium-gamma` | contrast \| medium (gamma 2.2) | The medium curve's inner nodes raised to the power 2.2, x and y | Smooth |
+| Contrast · high (gamma 2.2) | `contrast-high-gamma` | contrast \| high (gamma 2.2) | The high curve's, the same | Smooth |
+| Non-contrast curve · gamma 2.0 | `gamma-2` | non-contrast curve \| gamma 2.0 | The seven xs, each inner y x² | No overshoot (monotone Hermite) |
+| Non-contrast curve · gamma 0.5 | `gamma-0-5` | non-contrast curve \| gamma 0.5 | The same, √x | No overshoot |
+| Non-contrast curve · logarithm (base 2) | `logarithm` | non-contrast curve \| logarithm (base 2) | The same, log₂(x + 1) | No overshoot |
+| Non-contrast curve · exponential (base 2) | `exponential` | non-contrast curve \| exponential (base 2) | The same, 2ˣ − 1 | No overshoot |
+
+- **darktable's arithmetic:** `y -= 0.020` computes in double and narrows to float; `powf` and `logf` are taken correctly rounded from f64, so every platform writes the same nodes (`crates/app/src/testing/darktable.rs`).
+- **The blend colour space,** darktable's display RGB for these presets, has no counterpart until blending comes; a preset holds the tool's controls alone.
+- **T29** (`docs/tools/curves.md`) holds each preset applied over an edit: every control the preset's.
 
 ## Gradients
 

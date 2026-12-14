@@ -264,6 +264,16 @@ preset-tone_equalizer-contrast-soft = Contrast tone curve · soft
 preset-tone_equalizer-contrast-medium = Contrast tone curve · medium
 preset-tone_equalizer-contrast-strong = Contrast tone curve · strong
 preset-tone_equalizer-fill-light = Fill light
+preset-curves-contrast-compression = Contrast · compression
+preset-curves-linear = Linear (gamma 1.0)
+preset-curves-contrast-medium-linear = Contrast · medium (linear)
+preset-curves-contrast-high-linear = Contrast · high (linear)
+preset-curves-contrast-medium-gamma = Contrast · medium (gamma 2.2)
+preset-curves-contrast-high-gamma = Contrast · high (gamma 2.2)
+preset-curves-gamma-2 = Non-contrast curve · gamma 2.0
+preset-curves-gamma-0-5 = Non-contrast curve · gamma 0.5
+preset-curves-logarithm = Non-contrast curve · logarithm (base 2)
+preset-curves-exponential = Non-contrast curve · exponential (base 2)
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 

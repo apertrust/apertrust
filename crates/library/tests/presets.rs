@@ -674,6 +674,21 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
                 ("fill-light", "Fill light"),
             ],
         ),
+        (
+            "curves",
+            &[
+                ("contrast-compression", "Contrast · compression"),
+                ("linear", "Linear (gamma 1.0)"),
+                ("contrast-medium-linear", "Contrast · medium (linear)"),
+                ("contrast-high-linear", "Contrast · high (linear)"),
+                ("contrast-medium-gamma", "Contrast · medium (gamma 2.2)"),
+                ("contrast-high-gamma", "Contrast · high (gamma 2.2)"),
+                ("gamma-2", "Non-contrast curve · gamma 2.0"),
+                ("gamma-0-5", "Non-contrast curve · gamma 0.5"),
+                ("logarithm", "Non-contrast curve · logarithm (base 2)"),
+                ("exponential", "Non-contrast curve · exponential (base 2)"),
+            ],
+        ),
     ];
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/presets");
     for &(tool, presets) in expected {

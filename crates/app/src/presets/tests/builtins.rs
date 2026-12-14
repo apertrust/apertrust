@@ -33,6 +33,7 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
     "colour_calibration",
     "colour_equalizer",
     "tone_equalizer",
+    "curves",
 ];
 
 /// Every processing tool's built-in preset, each by its tool's id and its own, with its file
@@ -157,8 +158,8 @@ fn each_built_in_preset_has_a_name_in_every_language() {
 }
 
 /// A value of `control` other than `kept`, which the photo takes: a number a third of the
-/// way along its range, past it where that is `kept`, an option not ported never; `kept`
-/// itself where the control has no other.
+/// way along its range, past it where that is `kept`, an option not ported never, a curve
+/// bent; `kept` itself where the control has no other.
 fn other(control: &apertrust_tools::Control, kept: &ControlValue) -> ControlValue {
     match (control.kind, kept) {
         (ControlKind::Number { min, max, .. }, ControlValue::Number(kept)) => {
@@ -182,6 +183,11 @@ fn other(control: &apertrust_tools::Control, kept: &ControlValue) -> ControlValu
                 ControlValue::Choice(index)
             }),
         (_, ControlValue::Bool(kept)) => ControlValue::Bool(!kept),
+        (_, ControlValue::Points(kept)) => {
+            let bent = vec![[0.0, 0.0], [0.5, 0.6], [1.0, 1.0]];
+            let other = vec![[0.0, 0.0], [0.5, 0.4], [1.0, 1.0]];
+            ControlValue::Points(if *kept == bent { other } else { bent })
+        }
         (_, kept) => kept.clone(),
     }
 }

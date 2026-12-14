@@ -153,6 +153,16 @@ const PRESETS: &[(&str, Builtin)] = &[
     preset!("tone_equalizer", "contrast-medium"),
     preset!("tone_equalizer", "contrast-strong"),
     preset!("tone_equalizer", "fill-light"),
+    preset!("curves", "contrast-compression"),
+    preset!("curves", "linear"),
+    preset!("curves", "contrast-medium-linear"),
+    preset!("curves", "contrast-high-linear"),
+    preset!("curves", "contrast-medium-gamma"),
+    preset!("curves", "contrast-high-gamma"),
+    preset!("curves", "gamma-2"),
+    preset!("curves", "gamma-0-5"),
+    preset!("curves", "logarithm"),
+    preset!("curves", "exponential"),
 ];
 
 /// A style built in, `data/styles/<id>.apstyle`.

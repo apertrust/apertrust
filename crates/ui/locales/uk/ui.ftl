@@ -189,6 +189,16 @@ preset-tone_equalizer-contrast-soft = Крива тонального контр
 preset-tone_equalizer-contrast-medium = Крива тонального контрасту · середній контраст
 preset-tone_equalizer-contrast-strong = Крива тонального контрасту · сильний контраст
 preset-tone_equalizer-fill-light = Заповнення світлом
+preset-curves-contrast-compression = Контраст · стиснення контрасту
+preset-curves-linear = Лінійна (гамма 1.0)
+preset-curves-contrast-medium-linear = Контраст · середній (лінійна)
+preset-curves-contrast-high-linear = Контраст · високий (лінійна)
+preset-curves-contrast-medium-gamma = Контраст · середній (гамма 2.2)
+preset-curves-contrast-high-gamma = Контраст · високий (гамма 2.2)
+preset-curves-gamma-2 = Неконтрастна крива · гамма 2.0
+preset-curves-gamma-0-5 = Неконтрастна крива · гамма 0.5
+preset-curves-logarithm = Неконтрастна крива · логарифм (основа 2)
+preset-curves-exponential = Неконтрастна крива · експоненціальна (основа 2)
 
 ## Створення стилю
 

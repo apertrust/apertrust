@@ -982,7 +982,7 @@ fn each_built_in_style_reads_back_to_its_darktable_preset_control_by_control() {
         assert!(definition.in_styles, "{id}");
         assert_eq!(values.enabled(), definition.switched, "{id}");
         let wanted: Vec<(&str, apertrust_tools::ControlValue)> = (preset.params.iter())
-            .map(|(param, value)| darktable::control(preset.tool, param, *value))
+            .map(|(param, value)| darktable::control(preset.tool, param, value.clone()))
             .collect();
         for control in definition.controls {
             let read = values.get(control.id);

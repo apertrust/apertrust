@@ -6,7 +6,7 @@ It is darktable's rgb curve in the first pass (decision 2), a darktable tool wit
 
 It drives up to three instances of one operation, `rgbcurve` ([../ports/rgbcurve.md](../ports/rgbcurve.md)), at darktable's place, working 42, before RGB levels and the tone mapper (decision 22): 0 Luma's, 1 RGB's, then 2 for Red, Green and Blue together (decision 140). Users see one tool, never its instances.
 
-**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout. Planned: darktable's presets and the histogram, and the import of darktable's edits (decision 51).
+**Status:** built: the five tabs over three instances, movable ends, the dot on a tab off the straight line, the Options, the mapping table, `rgbcurve`'s decoder of darktable's values, and the pickers, Point and Area, under the curve, each reading the tab shown and marking its reading on the curve, and the Input and Output readout, and darktable's presets, built in ([Presets](#presets)). Planned: the histogram, and the import of darktable's edits (decision 51).
 
 - Its tab is the Default workspace's Adjust, after Haze removal and before RGB levels (decision 38).
 - A tolerance marked proposed is open.
@@ -78,7 +78,7 @@ A closed group under the pickers on every tab, two rows:
 
 ### Presets
 
-darktable's (`init_presets`), in the header's presets pull-down: contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. Each is a linked setup preserving colours by luminance, with middle grey compensated, so each sets the Luma tab: its curve, Curve shape and Middle grey in the centre, and preserve colours. The RGB, Red, Green and Blue tabs are left as they are.
+darktable's ten (`init_presets`), built in after Default settings in the header's presets pull-down (decision 106; `docs/ports/rgbcurve.md`, Presets): contrast compression; linear (gamma 1.0); contrast medium and high, linear and gamma 2.2; non-contrast curves gamma 2.0, gamma 0.5, logarithm base 2 and exponential base 2. Each is darktable's one linked instance preserving colours by luminance, with middle grey compensated, so it is the Luma tab's: its curve, Curve shape and Middle grey in the centre, and preserve colours, read by the tool's own `unbind`. A preset sets the whole tool, as every preset does (decision 106), so the RGB, Red, Green and Blue tabs go straight, at their defaults.
 
 ## Controls
 
@@ -151,11 +151,11 @@ Rows that measure the tool's output against its input plan the tool's operations
 | T26 | Each instance's Middle grey in the centre | Turned on and off with its curves set; `channels_middle_grey_in_centre` from each of the Red, Green and Blue tabs | The points; the frame before and after | Every point of the instance's curves moves to the new scale, the other instances' none; the frame is unchanged, but where RGB's or Red, Green and Blue's instance starts or stops with straight curves, where only pixels with a negative channel change, as T24 says; the three tabs show one value | 1e-5 relative (proposed) | Ramp; sweep |
 | T27 | Each tab's Curve shape | Each of the three options with T4's curves, on each tab | Tool output, on the ramp; the bound values | Through each point, and between them as darktable's interpolation, by the CPU twin; only the tab's own `curve_type` changes | As T4 | Ramp |
 | T28 | The histogram | Each tab shown, Middle grey in the centre on and off, the tool on and off | The readout against a CPU count of the instance's input | 256 bins of that channel, of luminance or of the mean of three, on the curve's axes; none while the tool is off | Exact counts, a pixel on a bin's edge either side | Ramp; sweep |
-| T29 | A darktable preset | Each preset, applied with every other tab off the straight line | The values | The Luma tab's values as the preset's; the RGB, Red, Green and Blue tabs unchanged | Exact | CPU |
+| T29 | A darktable preset | Each preset, applied with every other tab off the straight line | The values | The Luma tab's values as the preset's; the RGB, Red, Green and Blue tabs straight, at their defaults | Exact | CPU |
 
 ## Results
 
-T0 to T17 were measured on the Apple M4 (Metal) on the Luma curve, through `rgbcurve` and its binding, with the six preserve colours options; T7 again and T21 to T27, the other tabs, the movable ends and the Options, on an RTX 5060 (Vulkan). They run on CI's software GPUs too. The corpus raws and the chart the rows name are not run yet.
+T0 to T17 were measured on the Apple M4 (Metal) on the Luma curve, through `rgbcurve` and its binding, with the six preserve colours options; T7 again and T21 to T27, the other tabs, the movable ends and the Options, on an RTX 5060 (Vulkan). T29 is checked on the CPU, by the app's tests of the built-in presets. They run on CI's software GPUs too. The corpus raws and the chart the rows name are not run yet.
 
 Where a row fails, its proposed bound stays in an ignored test while it is open, and CI checks the parts of it that hold; the bound itself is unchanged (decision 30).
 
@@ -178,6 +178,7 @@ Where a row fails, its proposed bound stays in an ignored test while it is open,
 | T25 | Holds on the ramp and the sweep for T4's curves: each channel within 7.1e-7 of the rendered curve |
 | T26 | Holds: the frame before and after turning each instance's Middle grey in the centre on or off within 2.4e-6, relative; the other instances' points unmoved; the three channel tabs show one value |
 | T27 | Holds for the bound values: each option on each tab sets only that tab's `curve_type`. Rendering through the points is measured with No overshoot alone, by T4 and T25 |
+| T29 | Holds, exactly, for each of the ten: applied over an edit with every control at another value, every other tab bent, each control is the preset's, the Luma tab's darktable's through `unbind` and the others straight (`a_built_in_preset_applied_over_an_edit_sets_every_control` and `each_built_in_preset_reads_back_to_its_darktable_preset_control_by_control`, `crates/app/src/presets/tests/builtins.rs`) |
 
 **The rendered curve is not the line drawn.** `rgbcurve` makes the nodes linear (`uncompensate_middle_grey`) and runs its interpolation through them, as darktable's render does, so read back on lightness axes the rendered curve bends near black, where a small lightness range is a tiny linear one: with one point at (0.47, 0.72) and middle grey compensated it leaves black at slope 2.7 and has turned to 1.4 by lightness 0.09. The line drawn passes through each point and the ends, and between them it differs from the rendered curve, most near black. The render is held to darktable's (decision 2); making it as the line is shown is for after the migration. T4 measures the rendered curve.
 
@@ -196,6 +197,6 @@ T4's bound with sum and norm is kept in an ignored test; CI checks T4 with the f
 
 ## Phases
 
-- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen, and the readout; rows T0, T1, T4 to T8, T11, T16, T17 and T21 to T27 ([Results](#results)).
-- **Planned:** darktable's presets, with T29; the histogram, with T28; the import of darktable's edits as above (decision 51).
+- **Built:** Curves, its five tabs over three instances (decision 140) with movable ends, the dot and the Options, its mapping table and `rgbcurve`'s decoder of darktable's values, and its pickers, read at each tab's instance in its tone, marked on the curve, the point chosen, and the readout; rows T0, T1, T4 to T8, T11, T16, T17, T21 to T27 and T29 ([Results](#results)); darktable's presets, built in.
+- **Planned:** the histogram, with T28; the import of darktable's edits as above (decision 51).
 - **Phase 4:** layers, with T20.
