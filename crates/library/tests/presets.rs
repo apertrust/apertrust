@@ -655,6 +655,25 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
                 ("teal-and-orange", "Teal & orange"),
             ],
         ),
+        (
+            "tone_equalizer",
+            &[
+                ("simple-tone-curve", "Simple tone curve"),
+                ("compress-soft", "Compress shadows and highlights · soft"),
+                (
+                    "compress-medium",
+                    "Compress shadows and highlights · medium",
+                ),
+                (
+                    "compress-strong",
+                    "Compress shadows and highlights · strong",
+                ),
+                ("contrast-soft", "Contrast tone curve · soft"),
+                ("contrast-medium", "Contrast tone curve · medium"),
+                ("contrast-strong", "Contrast tone curve · strong"),
+                ("fill-light", "Fill light"),
+            ],
+        ),
     ];
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/presets");
     for &(tool, presets) in expected {

@@ -76,7 +76,7 @@ The definition holds it as two `Row::When`s over Preserve details, one for the F
 
 The en-US file overrides one message, Zone steps' ("posterize", "quantization").
 
-**Presets,** named by their result when the presets menu comes: Compress shadows and highlights · soft, medium and strong (darktable's EIGF ones), Fill light (relight: fill-in), Simple tone curve and Contrast tone curve · soft, medium and strong. The two "mask blending" presets get names without "mask" then; the three guided filter ones wait for that filter.
+**Presets,** named by their result, built in after Default settings in the header's presets: Simple tone curve, Compress shadows and highlights · soft, medium and strong (darktable's EIGF ones), Contrast tone curve · soft, medium and strong, and Fill light (relight: fill-in) (decision 106; `docs/ports/toneequal.md`, Presets). Simple tone curve's Smoothing size is the control's default, darktable's 0 unread with no filter; the two "mask blending" presets wait for layers, to get names without "mask", and the three guided filter ones for that filter.
 
 **Steps,** one pull request each, each reviewed before the next, each leaving the tool usable:
 
@@ -166,7 +166,7 @@ Smoothing passes' step is the 1 `dt_bauhaus_slider_from_params` gives an int; ev
 
 The promises, the tooltips, are darktable's in British English. darktable gives a band none, so a band's says which tones it corrects in darktable's words for them ("blacks" for −8 EV, "mid-tones" for −4 EV). Its full name, what screen readers say, adds them to the label ("−4 EV, mid-tones"). A script sends `SetControl { tool: "tone_equalizer", control: "ev_minus_4", value: 0.5, done: true }`, and `apertrust-cli edit --set tone_equalizer.ev_minus_4=0.5` does the same: half a stop more for the −4 EV band.
 
-**Presets:** none yet. darktable's thirteen (simple tone curve; mask blending for all purposes and for people with backlight; compress shadows and highlights with EIGF, strong, medium or soft; contrast tone curve, soft, medium or strong; relight: fill-in) come with the header's presets menu (Phase 3); its three with the guided filter wait for that filter.
+**Presets:** eight of darktable's thirteen, built in: simple tone curve; compress shadows and highlights with EIGF, soft, medium and strong; contrast tone curve, soft, medium and strong; and relight: fill-in ([The page](#the-page), Presets). The two mask blending ones and the three with the guided filter wait.
 
 ## Invariants
 

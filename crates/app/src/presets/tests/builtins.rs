@@ -32,6 +32,7 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
     "colour_balance",
     "colour_calibration",
     "colour_equalizer",
+    "tone_equalizer",
 ];
 
 /// Every processing tool's built-in preset, each by its tool's id and its own, with its file
@@ -59,8 +60,7 @@ fn noise(tool: &str, param: &str, number: f32, ulps: f32) -> f32 {
 fn values_of(preset: &Preset) -> ToolValues {
     let definition = darktable::tool(preset.tool).definition();
     let mut values = ToolValues::new();
-    for (param, value) in &preset.params {
-        let (control, value) = darktable::control(preset.tool, param, *value);
+    for (param, control, value) in darktable::controls(preset) {
         let value = match (value, definition.control(control).map(|c| c.default())) {
             (ControlValue::Number(number), Some(ControlValue::Number(default)))
                 if (default - number).abs() <= noise(preset.tool, param, number, 4.0) =>
@@ -127,10 +127,11 @@ fn each_built_in_preset_reads_back_to_its_darktable_preset_control_by_control() 
         assert!(values.is_on(definition), "{id}");
         for control in definition.controls {
             let read = values.get(control.id);
-            let want = (preset.params.iter())
-                .map(|(param, value)| (param, darktable::control(tool, param, *value)))
-                .find(|(_, (c, _))| *c == control.id)
-                .map(|(param, (_, v))| (*param, v));
+            // A field darktable's setup never reads, simple tone curve's blending, is
+            // skipped: `controls` gives its control's default, which the file holds.
+            let want = (darktable::controls(preset).into_iter())
+                .find(|(_, c, _)| *c == control.id)
+                .map(|(param, _, v)| (param, v));
             match (read, want) {
                 (Some(Number(read)), Some((param, Number(want)))) => {
                     let near = (read - want).abs() <= noise(tool, param, want, 4.0);

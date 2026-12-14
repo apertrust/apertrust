@@ -256,6 +256,14 @@ preset-colour_equalizer-bleach-bypass = Bleach bypass
 preset-colour_equalizer-kodachrome-64 = Kodachrome 64 like
 preset-colour_equalizer-kodak-portra-400 = Kodak Portra 400 like
 preset-colour_equalizer-teal-and-orange = Teal & orange
+preset-tone_equalizer-simple-tone-curve = Simple tone curve
+preset-tone_equalizer-compress-soft = Compress shadows and highlights · soft
+preset-tone_equalizer-compress-medium = Compress shadows and highlights · medium
+preset-tone_equalizer-compress-strong = Compress shadows and highlights · strong
+preset-tone_equalizer-contrast-soft = Contrast tone curve · soft
+preset-tone_equalizer-contrast-medium = Contrast tone curve · medium
+preset-tone_equalizer-contrast-strong = Contrast tone curve · strong
+preset-tone_equalizer-fill-light = Fill light
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 

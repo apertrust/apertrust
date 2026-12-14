@@ -181,6 +181,14 @@ preset-colour_equalizer-bleach-bypass = Pominięcie wybielacza
 preset-colour_equalizer-kodachrome-64 = Jak Kodachrome 64
 preset-colour_equalizer-kodak-portra-400 = Jak Kodak Portra 400
 preset-colour_equalizer-teal-and-orange = Błękit i pomarańcz
+preset-tone_equalizer-simple-tone-curve = Podstawowa krzywa tonalna
+preset-tone_equalizer-compress-soft = Kompresja cieni i świateł · delikatna
+preset-tone_equalizer-compress-medium = Kompresja cieni i świateł · średnia
+preset-tone_equalizer-compress-strong = Kompresja cieni i świateł · mocna
+preset-tone_equalizer-contrast-soft = Krzywa tonalna kontrastu · delikatna
+preset-tone_equalizer-contrast-medium = Krzywa tonalna kontrastu · średnia
+preset-tone_equalizer-contrast-strong = Krzywa tonalna kontrastu · mocna
+preset-tone_equalizer-fill-light = Doświetlanie: wypełnienie
 
 ## Tworzenie stylu
 

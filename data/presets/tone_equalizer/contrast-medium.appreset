@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Contrast tone curve · medium">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="tone_equalizer"
+        apertrust:toolVersion="2"
+        apertrust:enabled="true"
+        control:ev_minus_8="-0.74999994"
+        control:ev_minus_7="-0.7"
+        control:ev_minus_6="-0.6"
+        control:ev_minus_5="-0.4"
+        control:ev_minus_4="0"
+        control:ev_minus_3="0.4"
+        control:ev_minus_2="0.6"
+        control:ev_minus_1="0.7"
+        control:ev_0="0.74999994"
+        control:curve_smoothing="0"
+        control:zone_shift="-1.57"
+        control:zone_spread="0"
+        control:brightness_from="rgb_euclidean_norm"
+        control:preserve_details="off"
+        control:smoothing_passes="1"
+        control:smoothing_size="5"
+        control:follow_edges="500"
+        control:zone_steps="0"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>

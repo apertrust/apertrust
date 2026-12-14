@@ -181,6 +181,14 @@ preset-colour_equalizer-bleach-bypass = Утримання срібла (про�
 preset-colour_equalizer-kodachrome-64 = Kodachrome 64
 preset-colour_equalizer-kodak-portra-400 = Kodak Portra 400
 preset-colour_equalizer-teal-and-orange = Бірюзовий + оранжевий
+preset-tone_equalizer-simple-tone-curve = Проста тонова крива
+preset-tone_equalizer-compress-soft = Стиснення тіней і світлих тонів · м'яке
+preset-tone_equalizer-compress-medium = Стиснення тіней і світлих тонів · середнє
+preset-tone_equalizer-compress-strong = Стиснення тіней і світлих тонів · сильне
+preset-tone_equalizer-contrast-soft = Крива тонального контрасту · м'який контраст
+preset-tone_equalizer-contrast-medium = Крива тонального контрасту · середній контраст
+preset-tone_equalizer-contrast-strong = Крива тонального контрасту · сильний контраст
+preset-tone_equalizer-fill-light = Заповнення світлом
 
 ## Створення стилю
 

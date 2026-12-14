@@ -145,6 +145,14 @@ const PRESETS: &[(&str, Builtin)] = &[
     preset!("colour_equalizer", "kodachrome-64"),
     preset!("colour_equalizer", "kodak-portra-400"),
     preset!("colour_equalizer", "teal-and-orange"),
+    preset!("tone_equalizer", "simple-tone-curve"),
+    preset!("tone_equalizer", "compress-soft"),
+    preset!("tone_equalizer", "compress-medium"),
+    preset!("tone_equalizer", "compress-strong"),
+    preset!("tone_equalizer", "contrast-soft"),
+    preset!("tone_equalizer", "contrast-medium"),
+    preset!("tone_equalizer", "contrast-strong"),
+    preset!("tone_equalizer", "fill-light"),
 ];
 
 /// A style built in, `data/styles/<id>.apstyle`.

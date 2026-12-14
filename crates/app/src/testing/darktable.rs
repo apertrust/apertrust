@@ -116,24 +116,32 @@ fn punchy() -> Preset {
 /// `init_presets` and `compress_shadows_highlight_preset_set_exposure_params` at 0.45).
 fn compress_medium() -> Preset {
     use Dt::Number;
-    let step = 0.45f32;
+    const BANDS: [&str; 9] = [
+        "ev_minus_8",
+        "ev_minus_7",
+        "ev_minus_6",
+        "ev_minus_5",
+        "ev_minus_4",
+        "ev_minus_3",
+        "ev_minus_2",
+        "ev_minus_1",
+        "ev_0",
+    ];
+    // The bands the preset moves off 0, its centre left at the default.
+    let bands = BANDS.into_iter().zip(compress(0.45));
+    let mut params: Vec<_> = (bands.filter(|&(_, value)| value != 0.0))
+        .map(|(band, value)| (band, Number(value)))
+        .collect();
+    params.extend([
+        ("zone_shift", Number(-1.57)),
+        ("smoothing_size", Number(3.0)),
+        ("follow_edges", Number(7.0)),
+        ("smoothing_passes", Number(3.0)),
+    ]);
     Preset {
         id: "open-shadows-highlights",
         tool: "tone_equalizer",
-        params: vec![
-            ("ev_minus_8", Number(step)),
-            ("ev_minus_7", Number(5.0 / 3.0 * step)),
-            ("ev_minus_6", Number(5.0 / 3.0 * step)),
-            ("ev_minus_5", Number(step)),
-            ("ev_minus_3", Number(-step)),
-            ("ev_minus_2", Number(-5.0 / 3.0 * step)),
-            ("ev_minus_1", Number(-5.0 / 3.0 * step)),
-            ("ev_0", Number(-step)),
-            ("zone_shift", Number(-1.57)),
-            ("smoothing_size", Number(3.0)),
-            ("follow_edges", Number(7.0)),
-            ("smoothing_passes", Number(3.0)),
-        ],
+        params,
     }
 }
 
@@ -448,10 +456,101 @@ fn colour_equalizer_presets() -> [Preset; 4] {
     ]
 }
 
+/// A tone equalizer preset's zones and filter (`toneequal.c`, `init_presets`): `details`,
+/// `blending`, `feathering`, `iterations`, `exposure_boost` and the nine bands, with the
+/// Euclidean norm but where a preset sets its own, no contrast boost or quantization and
+/// darktable's σ of √2.
+fn tone_equalizer(
+    id: &'static str,
+    details: &'static str,
+    [blending, feathering, iterations, exposure_boost]: [f32; 4],
+    bands: [f32; 9],
+) -> Preset {
+    use Dt::{Choice, Number};
+    use apertrust_tools::processing::tone_equalizer::{BANDS, PARAMS};
+    let mut params = vec![
+        ("method", Choice("rgb_euclidean_norm")),
+        ("details", Choice(details)),
+        ("blending", Number(blending)),
+        ("feathering", Number(feathering)),
+        ("iterations", Number(iterations)),
+        ("exposure_boost", Number(exposure_boost)),
+        ("contrast_boost", Number(0.0)),
+        ("quantization", Number(0.0)),
+        ("smoothing", Number(std::f32::consts::SQRT_2)),
+    ];
+    for (band, value) in BANDS.iter().zip(bands) {
+        let (_, param) = PARAMS.iter().find(|(c, _)| c == band).expect("a band");
+        params.push((param, Number(value)));
+    }
+    Preset {
+        id,
+        tool: "tone_equalizer",
+        params,
+    }
+}
+
+/// The bands of compress shadows/highlights at `step`
+/// (`compress_shadows_highlight_preset_set_exposure_params`): lifted below −4 EV, lowered
+/// above.
+fn compress(step: f32) -> [f32; 9] {
+    let more = 5.0 / 3.0 * step;
+    [step, more, more, step, 0.0, -step, -more, -more, -step]
+}
+
+/// The bands of the contrast tone curve at `step`
+/// (`dilate_shadows_highlight_preset_set_exposure_params`): compress's undone, as a flat
+/// tone curve.
+fn dilate(step: f32) -> [f32; 9] {
+    [-15.0, -14.0, -12.0, -8.0, 0.0, 8.0, 12.0, 14.0, 15.0].map(|n: f32| n / 9.0 * step)
+}
+
+/// The tone equalizer's presets but the mask blending and guided filter ones: simple tone
+/// curve, with the power norm and no filter, its blending of 0 unread ([`unread`]);
+/// compress shadows/highlights with EIGF, gentle to strong, each carrying zone shift −1.57
+/// from the shadows/highlights block; the contrast tone curves, which carry the guided
+/// filter's soft smoothing; and relight: fill-in.
+fn tone_equalizer_presets() -> [Preset; 8] {
+    let contrast = [5.0, 500.0, 1.0, -1.57];
+    let simple = tone_equalizer("simple-tone-curve", "off", [0.0, 1.0, 1.0, -0.5], [0.0; 9]);
+    [
+        Preset {
+            params: with(simple.params, &[("method", Dt::Choice("rgb_power_norm"))]),
+            ..simple
+        },
+        tone_equalizer(
+            "compress-soft",
+            "full",
+            [5.0, 1.0, 1.0, -1.57],
+            compress(0.25),
+        ),
+        tone_equalizer(
+            "compress-medium",
+            "full",
+            [3.0, 7.0, 3.0, -1.57],
+            compress(0.45),
+        ),
+        tone_equalizer(
+            "compress-strong",
+            "full",
+            [2.0, 20.0, 5.0, -1.57],
+            compress(0.65),
+        ),
+        tone_equalizer("contrast-soft", "off", contrast, dilate(0.25)),
+        tone_equalizer("contrast-medium", "off", contrast, dilate(0.45)),
+        tone_equalizer("contrast-strong", "off", contrast, dilate(0.65)),
+        tone_equalizer(
+            "fill-light",
+            "full",
+            [5.0, 1.0, 1.0, -0.5],
+            [0.0, 0.15, 0.6, 1.15, 1.33, 1.15, 0.6, 0.15, 0.0],
+        ),
+    ]
+}
+
 /// Every built-in preset's darktable preset, by tool in the library's order and each
 /// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
-/// legacy one last, then Colour calibration's and the Colour equalizer's, as darktable lists
-/// them.
+/// legacy one last, then Colour calibration's, the Colour equalizer's and the tone equalizer's.
 pub fn builtins() -> Vec<Preset> {
     let mut presets = vec![
         magic_lantern_defaults(),
@@ -479,6 +578,7 @@ pub fn builtins() -> Vec<Preset> {
         channel_swap("swap-r-and-b", [2, 1, 0]),
     ];
     presets.extend(colour_equalizer_presets());
+    presets.extend(tone_equalizer_presets());
     presets
 }
 
@@ -486,6 +586,31 @@ pub fn builtins() -> Vec<Preset> {
 /// `reload_defaults`), −2⁻¹², which Black level correction is an offset over: a preset's
 /// black is darktable's on a colour raw, the raws its automatic mode meters.
 pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
+
+/// Each control of `preset`'s tool with its value from darktable's preset, by the
+/// parameter it comes from: by [`control`], a value darktable never reads at the
+/// control's default ([`unread`]).
+pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
+    (preset.params.iter())
+        .map(|(param, value)| {
+            let (control, value) = control(preset.tool, param, *value);
+            if unread(preset, param) {
+                let found = tool(preset.tool).definition().control(control);
+                return (*param, control, found.expect("a control").default());
+            }
+            (*param, control, value)
+        })
+        .collect()
+}
+
+/// Whether darktable's `param` of `preset` is a value its setup never reads, which the
+/// tool keeps at its control's default (decision 51): the tone equalizer's blending with
+/// no filter, as simple tone curve's 0, below Smoothing size's least, stores.
+fn unread(preset: &Preset, param: &str) -> bool {
+    let off =
+        (preset.params.iter()).any(|(p, v)| *p == "details" && matches!(v, Dt::Choice("off")));
+    preset.tool == "tone_equalizer" && param == "blending" && off
+}
 
 /// What [`control`] takes from darktable's parameter `param` after scaling it: Exposure's
 /// black's colour raw's own black, the Colour equalizer's gains' 100, nothing elsewhere. A
@@ -508,12 +633,13 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 }
 
 /// darktable's parameter `param` of the tool `tool` as the tool's control shows it, by the
-/// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour
-/// balance RGB's and AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula
-/// by its option; the Colour equalizer's by its `PARAMETERS`' factor and offset, its guided
-/// filter as Follow colour areas; Exposure's black as Black level correction, its offset over a colour
-/// raw's own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo exposure
-/// compensation; the tone equalizer's and vignetting's by name, as they are.
+/// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour balance RGB's and
+/// AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula by its option; the
+/// Colour equalizer's by its `PARAMETERS`' factor and offset, its guided filter as Follow
+/// colour areas; Exposure's black as Black level correction, its offset over a colour raw's
+/// own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo exposure
+/// compensation; the tone equalizer's by its `PARAMS`, its σ as Curve smoothing; and
+/// vignetting's by name, as they are.
 pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlValue) {
     let definition = tool(tool_id).definition();
     let offset = offset(tool_id, param);
@@ -545,6 +671,12 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .expect("a parameter");
             (found.control, found.shown(1.0))
         }
+        "tone_equalizer" => {
+            use apertrust_tools::processing::tone_equalizer::PARAMS;
+            // The built-in style names the controls themselves.
+            let found = PARAMS.iter().find(|(_, p)| *p == param);
+            (found.map_or(param, |(control, _)| *control), 1.0)
+        }
         "exposure" => match param {
             "black" => ("black_level", 1.0),
             "compensate_exposure_bias" => ("camera_bias", 1.0),
@@ -553,6 +685,11 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
         _ => (param, 1.0),
     };
     let found = definition.control(control).expect("a control");
+    // The tone equalizer's σ as Curve smoothing's s, σ = √2^(1 + s).
+    let value = match (tool_id, param, value) {
+        ("tone_equalizer", "smoothing", Dt::Number(sigma)) => Dt::Number(2.0 * sigma.log2() - 1.0),
+        _ => value,
+    };
     let value = match value {
         Dt::Number(number) => ControlValue::Number(number * factor - offset),
         Dt::Flag(flag) => ControlValue::Bool(flag),

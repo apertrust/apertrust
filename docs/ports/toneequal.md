@@ -530,23 +530,32 @@ The tool is darktable's whole tone equalizer, so the guided filters join it with
 - **The bands interact.** Neighbouring Gaussians overlap (σ = √2 EV against 8/7 EV spacing) and the fit is least squares over all nine, so a band's gain moves the curve over about ±2 EV and slightly beyond. The invariants table should test what stays fixed on rendered values, not on band values.
 - **Off is a no-op** with the instance absent (`docs/layers.md`, Sequencing: only adjusted controls create instances). The tool is switched (decision 32): off, the operation is out of the plan; a control's first change turns it on until its reset, and switches darktable's ripple on everywhere at once, up to 0.025 EV at the default smoothing, which the first-step row measures and reports without a bound, as darktable's behaviour (`tool-bindings`).
 - **EIGF is exposure-independent** (Masking paths, 6): with it, `exposure_boost` only slides the bands, so a binding can treat it as a band offset. The guided filter smooths shadows more than highlights.
-- **Presets** (`init_presets`), all with darktable's RGB scene blend colour space. They are the Tone equalizer's presets.
-
-  | Preset | Settings |
-  | --- | --- |
-  | simple tone curve | no filter, power norm, exposure −0.5 |
-  | mask blending \| all purposes | EIGF, euclidean norm, 5%, feathering 1, 1 iteration |
-  | mask blending \| people with backlight | 1%, feathering 10, 3 iterations |
-  | compress shadows/highlights \| EIGF \| strong, medium, soft | euclidean norm, exposure −1.57; bands set by `compress_shadows_highlight_preset_set_exposure_params` at steps 0.65, 0.45 and 0.25: +1⅔ step at −7 and −6 EV down to −1⅔ step at −2 and −1 EV; feathering 20, 7 or 1 with blending 2, 3 or 5 and 5, 3 or 1 iterations |
-  | compress shadows/highlights \| GF \| strong, medium, soft | as the EIGF ones, with feathering 500 |
-  | contrast tone curve \| soft, medium, strong | no filter, the inverse curve, 15/9 of the step at the ends |
-  | relight: fill-in | EIGF, exposure −0.5, bands 0, 0.15, 0.6, 1.15, 1.33, 1.15, 0.6, 0.15, 0 |
+- **Presets** (`init_presets`), all with darktable's RGB scene blend colour space, eight of them built in (Presets).
 - **Mask preview:** darktable's Display exposure mask shows item 11's grey; it is the tool's Show zones, a view state of the viewport, not part of the edit (Mask display). darktable's toggle turns the module on; Show zones is refused while the tool is off, as Fit zones is.
 - **The wands** need the mask's histogram. darktable's (`compute_log_histogram_and_stats`) bins `log2 L` over −10 to +6 EV in 512 bins and finds the 5th and 95th percentiles (which it calls deciles). Its wands then solve, on those two percentiles with the current compensations undone, for the exposure and contrast compensation that map them to −7 and −1 EV:
   - `e = F(s₁ + s₂) / (s₂ · p₅ + s₁ · p₉₅)` and `c = (s₂ · p₅ + s₁ · p₉₅) / (F (p₉₅ − p₅))`, with `F = 2^−4`, `s₁ = 2^−4 − 2^−7`, `s₂ = 2^−1 − 2^−4`;
   - the contrast wand adds an empirical correction for the guided filter (`0.0235 + 1.1225 c`) and for EIGF at feathering below 10.
 
   The histogram and its percentiles are the operation's `mask_histogram` readout (decision 19; `docs/engine.md`, Readouts), which the session hands the tool's `apply` for Fit zones, both wands as one change: Zone shift, then Zone spread from the same reading, an approximation of darktable's contrast wand after its exposure wand (Deliberate differences); Zone shift alone where Zone spread is hidden (`crates/tools/src/processing/tone_equalizer/fit.rs`). Built.
+
+## Presets
+
+Eight of darktable's thirteen presets (`init_presets`, `toneequal.c`) are built in as the Tone equalizer's (decision 106; `data/presets/tone_equalizer/<id>.appreset`), named by their result (decision 137), every control written, as each preset sets every field, in `init_presets`' order but for compress shadows and highlights, listed soft to strong where `init_presets` adds strong first. Each has Brightness from the Euclidean norm but Simple tone curve, from the power norm, Zone spread 0, Zone steps 0 and Curve smoothing 0, darktable's σ of √2; `init_presets` carries each field from the preset before, so the contrast tone curves keep the guided filter's soft smoothing, unused with no filter:
+
+| Preset | id | darktable's preset | Preserve details | Zone shift | Smoothing size, Follow edges, Smoothing passes | Bands, −8 to 0 EV |
+| --- | --- | --- | --- | --- | --- | --- |
+| Simple tone curve | `simple-tone-curve` | simple tone curve | Off | −0.5 EV | 5 % (darktable's 0, unread), 1, 1 | all 0 |
+| Compress shadows and highlights · soft | `compress-soft` | compress shadows/highlights \| EIGF \| soft | Full (EIGF) | −1.57 EV | 5 %, 1, 1 | `compress_shadows_highlight_preset_set_exposure_params` at 0.25: step, 5/3 step, 5/3 step, step, 0, −step, −5/3 step, −5/3 step, −step |
+| Compress shadows and highlights · medium | `compress-medium` | compress shadows/highlights \| EIGF \| medium | Full (EIGF) | −1.57 EV | 3 %, 7, 3 | the same at 0.45 |
+| Compress shadows and highlights · strong | `compress-strong` | compress shadows/highlights \| EIGF \| strong | Full (EIGF) | −1.57 EV | 2 %, 20, 5 | the same at 0.65 |
+| Contrast tone curve · soft | `contrast-soft` | contrast tone curve \| soft | Off | −1.57 EV | 5 %, 500, 1 | `dilate_shadows_highlight_preset_set_exposure_params` at 0.25: −15/9, −14/9, −12/9, −8/9, 0, 8/9, 12/9, 14/9 and 15/9 of the step |
+| Contrast tone curve · medium | `contrast-medium` | contrast tone curve \| medium | Off | −1.57 EV | 5 %, 500, 1 | the same at 0.45 |
+| Contrast tone curve · strong | `contrast-strong` | contrast tone curve \| strong | Off | −1.57 EV | 5 %, 500, 1 | the same at 0.65 |
+| Fill light | `fill-light` | relight: fill-in | Full (EIGF) | −0.5 EV | 5 %, 1, 1 | 0, 0.15, 0.6, 1.15, 1.33, 1.15, 0.6, 0.15, 0 |
+
+- **Every parameter has its control,** so a preset leaves nothing to the operation's defaults; the tool is on.
+- **Simple tone curve's `blending`** is 0 from its `memset`, below the parameter's and Smoothing size's 0.01; with no filter nothing reads it, so the preset holds Smoothing size at its default, 5 %, as a value the setup never reads is not kept (decision 51).
+- **Left out:** the two mask blending presets, which wait for layers; and the three with the guided filter, which wait for that filter (Planned).
 
 ## Gradients
 

@@ -137,7 +137,7 @@ const CONTRASTED: [&str; 2] = ["full", "full_guided"];
 /// Each control with the `toneequal` parameter it sets, darktable's name, which is not the
 /// control's: the bands' below −2 EV are not their labels (`shadows` is the −4 EV band;
 /// `docs/ports/toneequal.md`, Parameters).
-const PARAMS: [(&str, &str); 18] = [
+pub const PARAMS: [(&str, &str); 18] = [
     (BANDS[0], "noise"),
     (BANDS[1], "ultra_deep_blacks"),
     (BANDS[2], "deep_blacks"),
