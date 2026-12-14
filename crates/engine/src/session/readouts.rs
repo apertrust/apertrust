@@ -222,6 +222,13 @@ impl Readouts {
         mode.boxes = boxes(mode.readout.operation, places, plan, instances, image);
     }
 
+    /// Whether the reading photo mode has a place among `places`, the pointer's and the
+    /// fixed one, other than those it was last asked at, so not asked yet.
+    fn mode_moved(&self, places: [Option<Place>; 2]) -> bool {
+        (self.mode.as_ref())
+            .is_some_and(|mode| mode.places != places && places.iter().any(Option::is_some))
+    }
+
     /// The reading photo mode's places as boxes in its operation's input, as last asked.
     #[cfg(test)]
     pub(super) fn mode_boxes(&self) -> Option<[ReadoutPlace; 2]> {
@@ -529,14 +536,18 @@ impl Engine {
     /// asked that has no count at its key, a render from the newest cache point before the
     /// operation that counts it, the frame unchanged, without the operation's output where
     /// the reading photo mode's is asked of it (decision 139). Counts a sample-only render
-    /// made since are read back too, as a tool picker's that counted a due readout.
+    /// made since are read back too, as a tool picker's that counted a due readout. With the
+    /// memory freed, a frame first where the photo mode's place moved.
     pub(super) fn read_out_alone(&mut self, events: &mut Vec<Event>) {
         if self.readouts.failed || self.lowered() {
             return;
         }
+        let places = self.photo_modes.places();
+        // With the memory freed (decision 122), a frame measures a place moved, which then
+        // owes no sample-only render.
+        self.render_freed(self.readouts.mode_moved(places), events);
         // The frame shown, which a count with no render is of.
         let through = (self.display.as_ref()).map_or(self.applied, |display| display.through);
-        let places = self.photo_modes.places();
         let Some(open) = &mut self.open else {
             return;
         };

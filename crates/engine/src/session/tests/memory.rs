@@ -294,6 +294,59 @@ fn a_picker_turned_on_after_a_free_gets_its_reading() {
     remove(&path);
 }
 
+/// After a free, a reading Adjust photo mode's place moved with no change to the edit
+/// still gets its reading (decision 139): the frame that builds the pipeline again counts
+/// it at the place.
+#[test]
+fn a_place_moved_after_a_free_gets_its_reading() {
+    use apertrust_tools::processing::tone_equalizer::ToneEqualizer;
+    let path = scratch("free-memory-place");
+    let mut driven = Driven::new(&[&ToneEqualizer]);
+    driven.open(&path);
+    let adjust = Command::PhotoMode(PhotoModeCommand::On {
+        mode: PhotoModeRef::Tool {
+            tool: "tone_equalizer",
+            mode: "adjust_on_the_photo",
+        },
+        area: false,
+        keys: PickKeys::default(),
+        settings: Vec::new(),
+        channel: None,
+    });
+    let equalize = Command::SetControl {
+        tool: "tone_equalizer".into(),
+        control: "ev_minus_4".into(),
+        value: ControlValue::Number(1.0),
+        done: true,
+    };
+    let events = driven.run([equalize, adjust]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    turn(&mut driven, [Command::FreeMemory]);
+    assert!(viewport(&driven).pipeline.is_none());
+    let pointer = Command::PhotoMode(PhotoModeCommand::Pointer {
+        at: Some([0.5, 0.5]),
+    });
+    let mut events = turn(&mut driven, [pointer]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    assert!(viewport(&driven).pipeline.is_some(), "built again");
+    let start = Instant::now();
+    loop {
+        events.extend(driven.engine.readout_readings());
+        if !driven.engine.readouts.reading() {
+            break;
+        }
+        assert!(start.elapsed() < TEST_WAIT, "no reading");
+        std::thread::sleep(POLL_INTERVAL);
+    }
+    driven.engine.tell_photo_mode(&mut events);
+    let read = (events.iter().rev()).find_map(|event| match event {
+        Event::PhotoMode { on, .. } => Some(on.as_ref()?.reading.as_ref()?.pointer?.stats),
+        _ => None,
+    });
+    assert!(matches!(read, Some(Some(_))), "{events:?}");
+    remove(&path);
+}
+
 /// How long a test waits for a thumbnail's still, far less than [`TEST_WAIT`]: one that
 /// never comes fails rather than hangs.
 const STILL_WAIT: Duration = Duration::from_secs(30);

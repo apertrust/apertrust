@@ -1360,17 +1360,8 @@ impl Engine {
             return;
         }
         let through = self.applied;
-        // With the memory freed (decision 122), a reading due is measured by the frame
-        // that builds the pipeline again, from the raw stage's output it kept.
-        let freed = (self.open.as_ref()).is_some_and(|open| {
-            open.viewport.pipeline.is_none() && open.viewport.trimmed.is_some()
-        });
-        if freed && self.pickers.due() {
-            match self.render(std::time::Instant::now(), false, events) {
-                Ok(Some(frame)) => events.push(Event::Frame(frame)),
-                Ok(None) => {}
-                Err(error) => events.push(Event::Failed(error)),
-            }
+        // With the memory freed (decision 122), a frame measures a reading due.
+        if self.render_freed(self.pickers.due(), events) {
             return;
         }
         let Some(open) = &mut self.open else {
