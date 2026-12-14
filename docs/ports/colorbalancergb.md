@@ -202,7 +202,21 @@ What the binding needs:
 - **The pivot's untouched value is its default** (decision 28, for a control whose unit has no natural zero): `grey_fulcrum` at 0.1845 with contrast 0 sets nothing.
 - **One tool, one operation:** the Colour balance tool owns every parameter, so none can be set at operation level (`Set`, `--param`; decision 28); the operation is planned while the tool is on, as one instance (decision 32).
 - **Derivatives:** `contrast` is the second of the kernel's four gradient slots; `grey_fulcrum` is not differentiated.
-- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, the Zones tab's first row on the page (decision 138); darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders.
+- **Saturation formula:** `saturation_formula`, darktable's "saturation formula" on its Masks tab, the Zones tab's first row on the page (decision 138); darktable UCS by default, JzAzBz the other choice (decision 22). darktable's presets set it: "basic colorfulness | legacy" JzAzBz, "natural skin", "vibrant colors" and "standard" darktable UCS, all of which the port renders (Presets).
+
+## Presets
+
+darktable's four (`init_presets`, `colorbalancergb.c`) are built in as Colour balance's (decision 106; `data/presets/colour_balance/<id>.appreset`), every control written, as darktable's presets set every field. Each starts from every field 0 but the fall-offs, 1, the fulcrums, 0.1845, and the formula, the module's defaults but the formula, so a preset leaves every control it does not name at its default; each percentage is the parameter times 100, as the tool's table has it:
+
+| Preset | id | darktable's preset | Formula | Chroma | Saturation | Saturation: shadows, mid-tones, highlights |
+| --- | --- | --- | --- | --- | --- | --- |
+| Standard colour | `standard-colour` | basic colorfulness \| standard | darktable UCS | 0 | +20 % | +25 %, 0, −25 % |
+| Natural colour | `natural-colour` | basic colorfulness \| natural skin | darktable UCS | 0 | +20 % | +30 %, 0, −50 % |
+| Vibrant colour | `vibrant-colour` | basic colorfulness \| vibrant colors | darktable UCS | 0 | +20 % | +50 %, 0, −25 % |
+| Legacy colour | `legacy-colour` | basic colorfulness \| legacy | JzAzBz | +20 % | 0 | +10 %, +5 %, −5 % |
+
+- **Every parameter has its control,** so a preset leaves nothing to the operation's defaults; the tool is on.
+- **The order** is the menu's, gentle to strong, darktable's older legacy one last; darktable lists them by name.
 
 ## Gradients
 

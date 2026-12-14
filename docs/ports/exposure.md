@@ -219,6 +219,18 @@ Exposure owns every parameter (`docs/tools/exposure.md`).
 - **The picker** adds the held-back exposure as darktable's `_auto_set_exposure` does: correction writes `−log2(Y / Y_target)` plus the compensated bias less the held-back exposure, and measure reads the area at the exposure the operation applies.
 - **Automatic mode:** Mode takes automatic where the photo is a raw, every raw the engine develops being one of 16 bits in one channel, darktable's test, and is drawn disabled elsewhere; an edit holding automatic on an image that is not a raw renders as manual mode, as darktable's `commit_params` leaves it. Mode, Percentile and Target level are their parameters, written where set. Percentile, Target level and the computed EC, a computed value (`Row::Computed`, `computed_exposure`, the operation's `computed`, two decimals in EV) show in automatic mode; Compensate camera exposure, Highlight preservation mode, Exposure and its picker in manual mode only, as darktable's stack has them, with Picker target in place of darktable's Area exposure mapping (decision 88); Black level correction in both. Defaults do not change, so the tool keeps version 3 with no migration; E32 now holds that every value is taken.
 
+## Presets
+
+darktable's one preset but its scene-referred default, which Apertrust's defaults already are (`init_presets`, `exposure.c:316-322`), is built in as Exposure's (decision 106; `data/presets/exposure/magic-lantern-defaults.appreset`), every control written, as darktable's preset sets every field:
+
+| Preset | id | darktable's parameters | Exposure's controls |
+| --- | --- | --- | --- |
+| Magic Lantern defaults | `magic-lantern-defaults` | `mode` automatic, `black` 0, `exposure` 0, `deflicker_percentile` 50, `deflicker_target_level` −4, `compensate_exposure_bias` and `compensate_hilite_pres` off | Mode Automatic, Black level correction +2⁻¹² (0.000244140625), Exposure 0 EV, Percentile 50 %, Target level −4 EV, Undo exposure compensation (`camera_bias`) and Undo highlight protection off |
+
+- **Every parameter has its control,** so the preset leaves nothing to the operation's defaults.
+- **Black level correction** is an offset over the photo's own black (decision 22), so the preset holds +2⁻¹², chosen so the black is darktable's 0 on a colour raw, whose own black is −2⁻¹², darktable's scene-referred default; a test binds it there and gets 0 exactly. Automatic mode meters only raws.
+- **Automatic** is an option only on a raw (Tool binding notes), so on another image the preset is refused, as `SetTool` refuses an option the photo does not list.
+
 ## Gradients
 
 Parameters (black, exposure), the kernel's order. The compensations, and automatic mode's exposure, are computed on the CPU, so the kernel and its derivatives are unchanged; Target level's derivative is the kernel's exposure's (Gradients in automatic mode).

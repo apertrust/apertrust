@@ -4,7 +4,7 @@ Tool `vignette`, version 2. It works on layers, has no Auto and is switched (dec
 
 Its header's tooltip says what it is for (`tool-vignette-description`, [gui.md](../gui.md#the-headers-tooltip)): "Darkens or lightens the photo towards its edges, as a lens does. Reach for it to draw the eye to the centre."
 
-It is darktable's vignetting in the first pass (decision 2). darktable's page has no tabs, collapsible sections or presets of its own but darktable's lomo. Its controls are in `gui_init`'s order under darktable's labels in British spelling, with the position / form label before the centres (decision 29).
+It is darktable's vignetting in the first pass (decision 2). darktable's page has no tabs, collapsible sections or presets of its own but darktable's lomo, built in. Its controls are in `gui_init`'s order under darktable's labels in British spelling, with the position / form label before the centres (decision 29).
 
 It drives one operation, `vignette` ([../ports/vignette.md](../ports/vignette.md), ported without dithering), which an unedited photo does not run. It is planned while the tool is on. The tool owns all eleven of the operation's parameters; `unbound`, which darktable shows no widget for, stays at the operation's default, on, darktable's.
 
@@ -53,7 +53,7 @@ The promises, the tooltips, are darktable's in British English: "The radii scale
 
 A script sends `SetControl { tool: "vignette", control: "brightness", value: -0.5, done: true }`, and `apertrust-cli edit --set vignette.brightness=-0.5` does the same.
 
-**Presets:** darktable's lomo (fall-off from 40 % over 100 %, brightness −1, saturation +0.5, the ratio fixed at 1, shape 1), planned with darktable's built-in presets in presets' phase 2 (decision 106).
+**Presets:** darktable's lomo, built in as Lomo, after Default settings in the header's presets (fall-off from 40 % over 100 %, brightness −1, saturation +0.5, the ratio fixed at 1, shape 1; decision 106; `docs/ports/vignette.md`, Presets).
 
 ### Sliders against darktable
 
@@ -124,9 +124,8 @@ Measured on the Apple M4 (Metal) by `crates/tools/tests/vignetting.rs`. The synt
 What darktable's page has or does that the panel does not yet:
 
 1. **The vignette on the image.** darktable draws the vignette's outline over the image, with handles for its inner and outer radii and its centre that a drag moves, and Ctrl keeps the ratio (`gui_post_expose`, `mouse_moved`, `mouse_actions`). Apertrust's on-photo controls come later, their points mapped by the engine (decision 16).
-2. **Presets:** darktable's lomo waits for the header's presets menu.
-3. **Dithering's noises,** not ported, and with them the raised-cosine fall-off darktable's CPU path uses only with dithering (`docs/ports/vignette.md`, Dithering and Deliberate differences).
-4. **The tool's tooltip,** darktable's "simulate a lens fall-off close to edges": a definition implies no message for the tool's own tooltip.
+2. **Dithering's noises,** not ported, and with them the raised-cosine fall-off darktable's CPU path uses only with dithering (`docs/ports/vignette.md`, Dithering and Deliberate differences).
+3. **The tool's tooltip,** darktable's "simulate a lens fall-off close to edges": a definition implies no message for the tool's own tooltip.
 
 ## Design choices
 

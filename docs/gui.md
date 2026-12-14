@@ -3933,6 +3933,8 @@ Every processing tool's header has a presets button (decision 106, its phase 1; 
 ```text
 Default settings
 ──────────────────
+  Magic Lantern defaults
+──────────────────
 ✓ Bright interiors
   Night street
   Old look              (parked: disabled, why as its tooltip)
@@ -3944,14 +3946,15 @@ Delete…
 ```
 
 - **Default settings,** built in, first: the tool's reset, `ResetTool`, as one history step noted "Default settings" (`history-default-settings`). ✓ while the tool is at its defaults.
+- **The built-in presets,** darktable's for the tool, after a line (`presets::tool_builtins`): Exposure's Magic Lantern defaults, Vignetting's Lomo, and Colour balance's Standard colour, Natural colour, Vibrant colour and Legacy colour, each named `preset-<tool>-<id>` and listed in the port spec's Presets. ✓ before one whose values the tool holds now. Choosing one sends the same step with every control of the tool, noted with its name in the language shown (`presets::builtin`): darktable's preset sets the whole tool. They are never updated, renamed or deleted, and their names are taken for a new preset.
 - **The person's presets,** by name in the file browser's order. ✓ before each whose values the tool holds now. Choosing one sends `Step { source: You, note: history-preset with its name, commands: [SetTool] }`: one step, which History lists under the tool's title with the note in its tooltip, and one Undo.
 - **Matching:** a preset matches when, for every control, the tool's value is the preset's, or its default where the preset holds none, its mark is the preset's, and a switched tool is on or off as the preset says. A value at its default counts as unset.
 - **Parked:** a file a newer Apertrust wrote (a format version or a field this build does not know, or a value at the tool's version this build cannot keep) or one for a newer version of its tool is listed disabled, its tooltip saying why ("Made by a newer Apertrust", "Made for a newer Exposure: version 3"). A file of another tool, or holding no one tool, is left out with a warning under `-d settings`.
-- **Save as Preset…** opens a dialog of the dialog host (decision 41), a sheet on the Mac: Name, focused, filled with the tool's title and the first free number ("Exposure 1"), and Description, optional; Save, the default, and Cancel. An empty name, or one the tool's presets or Default settings already have, disables Save and says why under the field. Saving writes `<Name>.appreset` with the tool's values off their defaults, every mark, and `enabled` for a switched tool that is on.
+- **Save as Preset…** opens a dialog of the dialog host (decision 41), a sheet on the Mac: Name, focused, filled with the tool's title and the first free number ("Exposure 1"), and Description, optional; Save, the default, and Cancel. An empty name, or one the tool's presets, its built-in presets or Default settings already have, disables Save and says why under the field. Saving writes `<Name>.appreset` with the tool's values off their defaults, every mark, and `enabled` for a switched tool that is on.
 - **Update "<name>", Rename… and Delete…** act on the preset applied or saved last on this tool in this run; with none, Rename… and Delete… are disabled with "Choose a preset first". Update shows only while the values differ from it. Update asks "Update the preset "<name>" with the tool's current values?" (Update, Cancel) and Delete "Delete the preset "<name>"?" (Delete, destructive, and Cancel, the default), as darktable's "update preset?" and "delete preset?", both the system's alerts; where the platform shows no alert, both are disabled with why. Rename… is the name dialog with Name alone.
 - **Keys:** ↑ and ↓ move through the list, Return chooses and Esc closes, as any pull-down; every item is reachable without a pointer. No item has a default shortcut, and none is a registry action yet: a preset's actions are phase 2 (decision 98).
 - **Export's presets** are the same pull-down, dialogs and alerts over the settings its page stores, with For sharing and Full size JPEG built in ([Its header and presets](#its-header-and-presets)).
-- **Not yet:** darktable's built-in presets, F2 on an item to rename it, and styles.
+- **Not yet:** darktable's built-in presets of the other tools, F2 on an item to rename it, and styles.
 
 #### Creating a style
 
