@@ -76,7 +76,8 @@ fn items(
     };
     let words = Translator::new(Locale::EnGb);
     let listed = read(folder, &Exposure);
-    (entries(&Exposure, state, &listed, &menu, &words).into_iter())
+    let builtins = tool_builtins(&Exposure);
+    (entries(&Exposure, state, (&builtins, &listed), &menu, &words).into_iter())
         .filter_map(|entry| match entry {
             MenuEntry::Item(item) => Some((item.text, item.checked, item.enabled, item.tip)),
             _ => None,
@@ -143,13 +144,16 @@ fn opened(harness: &mut Harness<'_, Panel>) {
     harness.run();
 }
 
+/// With no files, the pull-down holds Default settings and Exposure's built-in preset.
 #[test]
-fn the_button_opens_default_settings_alone_with_no_files() {
+fn the_button_opens_default_settings_and_the_built_ins_with_no_files() {
     let folder = scratch("none");
     let mut harness = panel(Builtin::Dark, &folder, untouched());
     opened(&mut harness);
     let default = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Default settings");
     assert_eq!(default.accesskit_node().toggled(), Some(Toggled::True));
+    let builtin = harness.get_by_role_and_label(Role::MenuItemCheckBox, "Magic Lantern defaults");
+    assert_eq!(builtin.accesskit_node().toggled(), Some(Toggled::False));
     harness.get_by_role_and_label(Role::MenuItem, "Save as Preset…");
     for words in ["Rename…", "Delete…"] {
         let item = harness.get_by_role_and_label(Role::MenuItem, words);
@@ -194,7 +198,7 @@ fn save_as_preset_writes_the_tool_s_values() {
     let folder = scratch("save");
     let words = Translator::new(Locale::EnGb);
     let taken = taken(&folder, &Exposure, &words);
-    assert_eq!(taken, ["Default settings"]);
+    assert_eq!(taken, ["Magic Lantern defaults", "Default settings"]);
     let name = free_name("Exposure", 1, &taken, &words);
     assert_eq!(name, "Exposure 1");
     let dialog = NameDialog::save("exposure", "Exposure".to_owned(), taken, name);
@@ -289,6 +293,7 @@ fn a_preset_is_checked_until_a_slider_moves_and_update_shows() {
         words,
         [
             "Default settings",
+            "Magic Lantern defaults",
             "Bright",
             "Dim",
             "Save as Preset…",

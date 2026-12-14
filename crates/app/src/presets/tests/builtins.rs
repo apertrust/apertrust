@@ -223,3 +223,82 @@ fn magic_lantern_defaults_binds_darktable_s_black_on_a_colour_raw() {
         .map(|setting| setting.value);
     assert_eq!(black, Some(Value::Float(0.0)));
 }
+
+/// What Vignetting's pull-down holds with the person's preset `Soft` in `folder`, Soft
+/// chosen last, as (item, words) each.
+fn vignetting_items(folder: &Path, state: &ToolState) -> Vec<(Option<Item>, String)> {
+    use apertrust_tools::processing::vignetting::Vignetting;
+    let menu = Menu {
+        folder: folder.to_owned(),
+        chosen: Some("Soft".to_owned()),
+        alerts: true,
+    };
+    let words = Translator::new(Locale::EnGb);
+    let listed = read(folder, &Vignetting);
+    let builtins = tool_builtins(&Vignetting);
+    (entries(&Vignetting, state, (&builtins, &listed), &menu, &words).into_iter())
+        .filter_map(|entry| match entry {
+            MenuEntry::Item(item) => Some((Item::of(&item.id), item.text)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A processing tool's built-in presets come after Default settings and before the
+/// person's, chosen by their ids; Rename… and Delete… act on the person's alone, and a
+/// built-in's name is taken for a new preset.
+#[test]
+fn a_tool_s_built_in_presets_come_between_default_settings_and_the_person_s() {
+    use apertrust_tools::processing::vignetting::Vignetting;
+    let folder = scratch("builtins");
+    let mut soft = state_of(&Vignetting);
+    (soft.off, soft.enabled) = (false, true);
+    save(&folder, &Vignetting, &soft, ("Soft", None), "0.1.0").unwrap();
+    let items = vignetting_items(&folder, &soft);
+    let builtin = Some(Item::Builtin("lomo".to_owned()));
+    let soft_item = Some(Item::Apply("Soft".to_owned()));
+    let order: Vec<&Option<Item>> = items.iter().take(3).map(|(item, _)| item).collect();
+    assert_eq!(order, [&Some(Item::Default), &builtin, &soft_item]);
+    assert_eq!(items[1].1, "Lomo");
+    assert!(
+        items
+            .iter()
+            .any(|(item, _)| *item == Some(Item::Rename("Soft".into())))
+    );
+    assert!(
+        !items
+            .iter()
+            .any(|(item, _)| *item == Some(Item::Rename("Lomo".into())))
+    );
+    let words = Translator::new(Locale::EnGb);
+    assert!(taken(&folder, &Vignetting, &words).contains(&"Lomo".to_owned()));
+    let _ = fs::remove_dir_all(&folder);
+}
+
+/// Choosing a built-in preset is one step of `SetTool` with every control of the tool,
+/// noted with its name in the language shown; an id the tool has none of sends nothing.
+#[test]
+fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
+    use apertrust_engine::session::Command;
+    use apertrust_tools::processing::vignetting::Vignetting;
+    let words = Translator::new(Locale::Uk);
+    let Some(Command::Step { note, commands, .. }) = builtin(&Vignetting, "lomo", &words) else {
+        panic!("a step");
+    };
+    let args = vec![("name".to_owned(), "Ломо".to_owned())];
+    assert_eq!(
+        note,
+        Some(Note::Message {
+            id: NOTE.to_owned(),
+            args
+        })
+    );
+    let [Command::SetTool { tool, values }] = commands.as_slice() else {
+        panic!("one SetTool");
+    };
+    assert_eq!(tool, "vignette");
+    for control in Vignetting.definition().controls {
+        assert!(values.get(control.id).is_some(), "{}", control.id);
+    }
+    assert!(builtin(&Vignetting, "none", &words).is_none());
+}
