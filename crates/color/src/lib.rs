@@ -626,6 +626,24 @@ pub fn as_shot_multipliers(
     raw.map(|v| v / raw[1])
 }
 
+/// [`as_shot_multipliers`] as an operation and its tool hold them, darktable's
+/// `chr->as_shot`: each within the schema's range, 0 to 8, and 1 for one that is no
+/// number, as darktable's fourth on a three-colour sensor, so a strange camera cannot stop
+/// planning.
+pub fn as_shot_coefficients(
+    white_balance: Option<&[f32]>,
+    xyz_to_camera: Option<&Mat3>,
+    first_preset: Option<&[f64; 4]>,
+) -> [f32; 4] {
+    as_shot_multipliers(white_balance, xyz_to_camera, first_preset).map(|c| {
+        if c.is_finite() {
+            c.clamp(0.0, 8.0) as f32
+        } else {
+            1.0
+        }
+    })
+}
+
 /// The reference release's late correction, `chr->D65coeffs / chr->as_shot`: the camera's
 /// daylight multipliers over its as-shot ones. colorin and highlight reconstruction take
 /// theirs from what temperature applied (`AppliedWhiteBalance::correction`, decision 27);
@@ -829,6 +847,26 @@ pub fn jzazbz_gamut_lut(rgb_to_xyz_d65: &Mat3) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn as_shot_coefficients_are_the_multipliers_within_the_range() {
+        assert_eq!(
+            as_shot_coefficients(Some(&[2.0, 1.0, 1.5]), None, None),
+            [2.0, 1.0, 1.5, 1.0]
+        );
+        // Over 8 after the division by green is held to 8.
+        assert_eq!(
+            as_shot_coefficients(Some(&[20.0, 2.0, 1.0]), None, None),
+            [8.0, 1.0, 0.5, 1.0]
+        );
+        // Nothing recorded, no matrix, no preset: darktable's last resort.
+        assert_eq!(as_shot_coefficients(None, None, None), [2.0, 1.0, 1.5, 1.0]);
+        // A preset whose green is 0 divides to no number, which becomes 1.
+        assert_eq!(
+            as_shot_coefficients(None, None, Some(&[2.0, 0.0, 1.0, 1.0])),
+            [1.0; 4]
+        );
+    }
 
     #[test]
     fn rec2020_white_maps_to_d50() {

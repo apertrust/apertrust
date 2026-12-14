@@ -455,10 +455,10 @@ impl ProcessingTool for WhiteBalance {
     /// coefficient 1, as shot, no late correction.
     fn defaults(&self, image: &ImageContext) -> Controls {
         let mut defaults = DEFINITION.defaults();
-        let Some(camera) = colour_raw(image) else {
+        if colour_raw(image).is_none() {
             return defaults;
-        };
-        for (control, value) in FOUR.into_iter().zip(as_shot_coefficients(camera)) {
+        }
+        for (control, value) in FOUR.into_iter().zip(as_shot(image)) {
             defaults.set(control, ControlValue::Number(value));
         }
         defaults.set(
@@ -986,34 +986,20 @@ fn matrices(image: &ImageContext) -> Matrices {
     matrix(image).map_or_else(Matrices::srgb, |m| Matrices::camera(&m))
 }
 
-/// darktable's `_find_coeffs` normalised to green, as `reload_defaults` keeps it in
-/// `chr->as_shot`, held as the operation's defaults hold it: the camera's as-shot
-/// multipliers, else daylight's from its matrix, else its first white balance preset
-/// entry, else 2, 1, 1.5, the fourth the fourth recorded or green's; each within the
-/// range, and 1 for one that is no number, as darktable's fourth on a three-colour
-/// sensor, so a strange camera cannot stop planning.
-fn as_shot_coefficients(camera: &Camera) -> [f32; 4] {
-    let multipliers = apertrust_color::as_shot_multipliers(
-        camera.white_balance.as_deref(),
-        camera.xyz_to_camera.as_ref(),
-        camera
-            .white_balance_presets
-            .first()
-            .map(|preset| &preset.channels),
-    );
-    multipliers.map(|c| {
-        if c.is_finite() {
-            c.clamp(0.0, 8.0) as f32
-        } else {
-            1.0
-        }
-    })
-}
-
-/// The as-shot coefficients `chr->as_shot` holds for `image`: every one 1 but on a
-/// colour raw, as `reload_defaults` leaves them.
+/// The as-shot coefficients `chr->as_shot` holds for `image`, as the operation's defaults
+/// hold them (`apertrust_color::as_shot_coefficients`): every one 1 but on a colour raw, as
+/// `reload_defaults` leaves them.
 fn as_shot(image: &ImageContext) -> [f32; 4] {
-    colour_raw(image).map_or([1.0; 4], as_shot_coefficients)
+    colour_raw(image).map_or([1.0; 4], |camera| {
+        apertrust_color::as_shot_coefficients(
+            camera.white_balance.as_deref(),
+            camera.xyz_to_camera.as_ref(),
+            camera
+                .white_balance_presets
+                .first()
+                .map(|preset| &preset.channels),
+        )
+    })
 }
 
 /// The camera's D65 coefficients, darktable's `chr->D65coeffs`, as

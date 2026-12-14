@@ -133,27 +133,17 @@ pub fn from_version_4(preset: i32) -> (i32, bool) {
 /// The largest colour pattern the kernel holds: X-Trans's 6×6.
 const MAX_PATTERN: usize = 36;
 
-/// darktable `_find_coeffs`, normalised: the as-shot multipliers, else daylight's from
-/// the camera's matrix, else the camera's first white balance preset entry, else
-/// darktable's last resort (`apertrust-color`), each within the schema's range and 1 for
-/// one that is no number, so a strange camera cannot stop planning. darktable's
-/// `chr->as_shot`, which the defaults store and As shot applies.
+/// darktable's `chr->as_shot`, which the defaults store and As shot applies
+/// (`apertrust_color::as_shot_coefficients`).
 fn as_shot(camera: &Camera) -> [f32; 4] {
-    let multipliers = apertrust_color::as_shot_multipliers(
+    apertrust_color::as_shot_coefficients(
         camera.white_balance.as_deref(),
         camera.xyz_to_camera.as_ref(),
         camera
             .white_balance_presets
             .first()
             .map(|preset| &preset.channels),
-    );
-    multipliers.map(|c| {
-        if c.is_finite() {
-            c.clamp(0.0, 8.0) as f32
-        } else {
-            1.0
-        }
-    })
+    )
 }
 
 /// The camera's D65 coefficients, darktable's `D65coeffs`, as `reload_defaults` finds
