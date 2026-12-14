@@ -706,6 +706,9 @@ pub struct OverlaySizes {
     /// A square's side of a view's checkerboard (`colors.checkerboard_light`), 8 points,
     /// darktable's default size.
     pub checkerboard: f32,
+    /// How opaque the composition guides are drawn, 0.6: their lines the overlay's
+    /// secondary mark, quieter than the marks a person acts on so the photo shows through.
+    pub guide_opacity: f32,
 }
 
 /// A section header's tooltip's own sizes, in points (`docs/gui.md`, The header's
