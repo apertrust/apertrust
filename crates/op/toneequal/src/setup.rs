@@ -695,8 +695,8 @@ fn to_f32(values: [f64; 8]) -> [f32; 8] {
 /// The readout of the mask's histogram, by its id: the tone equalizer's graph and its
 /// Zones strip draw it, and Fit zones reads its percentiles (decisions 19 and 137).
 pub const MASK_HISTOGRAM: &str = "mask_histogram";
-/// The readout of the mask at places, by its id: the zone at the pointer and at a place a
-/// click or a drag fixes, for the tool's Adjust on the photo (decision 139).
+/// The readout of the mask at places, by its id: the zone at the pointer and at a point a
+/// click fixes, for the tool's Adjust on the photo (decision 139).
 pub const MASK_AT: &str = "mask_at";
 /// The places one pass of `mask_at` reads, the pointer's and the fixed one, as
 /// `MASK_AT_PLACES` in the kernel.

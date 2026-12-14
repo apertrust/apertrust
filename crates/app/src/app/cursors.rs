@@ -191,7 +191,7 @@ impl App {
 
     /// The reading Adjust photo mode `adjust` on, over the photo area `area` that `response`
     /// reads, the whole photo's rectangle on the screen `photo`, `pixels` of the frame's
-    /// scale: the pointer, the places a press fixes, the scroll the Viewer took from the
+    /// scale: the pointer, the point a click fixes, the scroll the Viewer took from the
     /// input (`scrolled`) and the keys, each sent to the session, its marks drawn with the
     /// system pointer hidden where its cursor is, and its live region (decision 139). The
     /// session's places are sent once it has told the photo mode on with its readings.
@@ -212,7 +212,6 @@ impl App {
         let on = reading::Reading {
             area,
             photo,
-            pixels,
             reading: self.mirror.photo_modes.reading(),
             marks: self.mirror.photo_modes.marks(),
             panning,
@@ -223,14 +222,11 @@ impl App {
         } else {
             reading::Done::default()
         };
-        // The pointer a mark of the fact asks to hide, the move pointer over what a press
-        // moves.
+        // The pointer a mark of the fact asks to hide.
         let pointer_at = ui
             .input(|i| i.pointer.hover_pos())
             .filter(|_| response.hovered());
-        if reading::moves(&on, pointer_at) {
-            pointer::request(&ctx, Pointer::Move);
-        } else if reading::cursor_drawn(&on, pointer_at) {
+        if reading::cursor_drawn(&on, pointer_at) {
             pointer::request(&ctx, Pointer::Hidden);
         }
         let words = translator(&ctx);
@@ -239,7 +235,7 @@ impl App {
         let overlay = apertrust_ui::overlay::Overlay::new(&painter, photo, zoom);
         let focused = ctx.memory(|m| m.has_focus(reading::fixed_id()));
         let tone = pointer_at.filter(|_| reading::cursor_drawn(&on, pointer_at));
-        reading::paint(&overlay, photo, on.marks, tone, focused, &words, area);
+        reading::paint(&overlay, photo, on.marks, tone, focused, &words);
         adjust::name_marks(ui, area, photo, on.marks);
         for command in done.commands {
             self.session.send(Command::PhotoMode(command));

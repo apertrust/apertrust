@@ -335,7 +335,7 @@ fn a_reading_mode_reads_its_operation_at_places() {
                 id: "adjust_on_the_photo",
                 operation,
                 view: None,
-                gestures: &[Gesture::Click, Gesture::Area],
+                gestures: &[Gesture::Click],
                 secondary: &[],
                 guides: None,
                 reads: Some(readout),

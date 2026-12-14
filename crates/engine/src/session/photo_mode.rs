@@ -25,8 +25,8 @@
 //! which tells which is on as it changes.
 //!
 //! An Adjust photo mode that reads (decision 139) has places, not gestures: the pointer's
-//! while it is over the photo and one a click or a drag fixes, kept in the original image's
-//! coordinates as a picker's region, the fixed one dropped as another photo opens. The
+//! while it is over the photo and a point a click fixes, kept in the original image's
+//! coordinates as a picker's point, the fixed one dropped as another photo opens. The
 //! session asks its tool's readout there itself (`session/readouts.rs`), and its readings
 //! ride in the fact ([`ModeReading`]). A scroll there writes through its tool from the
 //! reading at its place, waiting for that reading where it is not current (`scroll`).
@@ -42,13 +42,13 @@ use apertrust_tools::photo_modes::{
 use apertrust_tools::{AdjustDef, Controls};
 
 use super::history::Target;
-use super::pickers::{PickerEffect, spanned};
+use super::pickers::PickerEffect;
 use super::tool_view::ViewOn;
 use super::{Command, Effect, Engine, Event, Open, ReadoutState, SessionError, StepSource, values};
 use crate::edit;
 use crate::picker::{
     ModeReading, PhotoGesture, PhotoModeCommand, PhotoModeKind, PhotoModeOn, PhotoModeRef, Place,
-    PlaceReading, Region,
+    PlaceReading,
 };
 use crate::pipeline::{self, Map};
 
@@ -65,11 +65,11 @@ pub(super) struct PhotoModes {
     /// Whether the `Step` applied now is a gesture's writes, which are set together
     /// ([`PhotoModes::writing`]).
     writing: bool,
-    /// A reading Adjust photo mode's places (decision 139), in the original image's
-    /// coordinates: the pointer's while it is over the photo, and the one a click or a
-    /// drag fixed; none while no such mode is on.
-    pointer: Option<Place>,
-    fixed: Option<Place>,
+    /// A reading Adjust photo mode's places (decision 139), points in the original image's
+    /// coordinates: the pointer's while it is over the photo, and the one a click fixed;
+    /// none while no such mode is on.
+    pointer: Option<[f32; 2]>,
+    fixed: Option<[f32; 2]>,
     /// A reading Adjust photo mode's scroll waiting for its place's reading (decision 139).
     scroll: Option<scroll::Waiting>,
     /// The target of the `Step` applied now where it is a scroll's writes: its photo mode,
@@ -89,7 +89,7 @@ impl PhotoModes {
     /// A reading Adjust photo mode's places, the pointer's and the fixed one, in the
     /// original image's coordinates (decision 139).
     pub(super) fn places(&self) -> [Option<Place>; 2] {
-        [self.pointer, self.fixed]
+        [self.pointer, self.fixed].map(|at| at.map(Place::Point))
     }
 
     /// The photo mode a scroll's writes applied now have as their target, which a run of
@@ -160,12 +160,7 @@ impl Engine {
             PhotoModeCommand::Gesture { .. } => return Err(SessionError::NoGesture),
             PhotoModeCommand::Pointer { .. } if !reading => return Err(SessionError::NoGesture),
             PhotoModeCommand::Pointer { at } => return self.pointer_at(*at),
-            PhotoModeCommand::Point { at, .. } if reading => {
-                return self.fix(Region::Point(*at));
-            }
-            PhotoModeCommand::Area { from, to, .. } if reading => {
-                return self.fix(spanned(*from, *to));
-            }
+            PhotoModeCommand::Point { at, .. } if reading => return self.fix(*at),
             PhotoModeCommand::Point { .. }
             | PhotoModeCommand::Area { .. }
             | PhotoModeCommand::Switch
@@ -193,21 +188,20 @@ impl Engine {
     /// after the turn's commands, nothing rendered or written.
     fn pointer_at(&mut self, at: Option<[f32; 2]>) -> Result<PickerEffect, SessionError> {
         self.photo_modes.pointer = match at {
-            Some(at) if self.open.is_some() => {
-                Some(Place::of(Region::Point(at), &self.geometries()?))
-            }
+            Some(at) if self.open.is_some() => Some(self.geometries()?.back(at)),
             Some(_) | None => None,
         };
         self.photo_modes.drop_moved_scroll();
         Ok(PickerEffect::default())
     }
 
-    /// [`PhotoModeCommand::Point`] or [`PhotoModeCommand::Area`] for the reading Adjust
-    /// photo mode on (decision 139): the place it fixes, `region`, in the photo's
-    /// coordinates, kept in the original image's; refused with no photo open
-    /// ([`SessionError::NotLive`]). View state, as [`Self::pointer_at`].
-    fn fix(&mut self, region: Region) -> Result<PickerEffect, SessionError> {
-        self.photo_modes.fixed = Some(Place::of(region, &self.geometries()?));
+    /// [`PhotoModeCommand::Point`] for the reading Adjust photo mode on (decision 139): the
+    /// point it fixes, `at`, in the photo's coordinates, kept in the original image's;
+    /// refused with no photo open ([`SessionError::NotLive`]). View state, as
+    /// [`Self::pointer_at`]. An `Area` is refused, as for every Adjust photo mode
+    /// ([`SessionError::NotPick`]): a drag fixes nothing.
+    fn fix(&mut self, at: [f32; 2]) -> Result<PickerEffect, SessionError> {
+        self.photo_modes.fixed = Some(self.geometries()?.back(at));
         self.photo_modes.drop_moved_scroll();
         Ok(PickerEffect::default())
     }
@@ -233,12 +227,13 @@ impl Engine {
             .and_then(|open| open.viewport.pipeline.as_ref())
             .is_some_and(|pipeline| pipeline.readout_key(operation, readout).is_some());
         let geometries = self.geometries().ok();
-        let places = self.photo_modes.places();
+        let points = [self.photo_modes.pointer, self.photo_modes.fixed];
         let at = |index: usize| {
-            let place = places[index]?;
-            let read = read.filter(|_| planned && self.readouts.read_at(index, place));
+            let point = points[index]?;
+            let read =
+                read.filter(|_| planned && self.readouts.read_at(index, Place::Point(point)));
             Some(PlaceReading {
-                region: place.region(geometries.as_ref()?),
+                at: geometries.as_ref()?.forward(point),
                 stats: read.and_then(|read| read.stats[index]),
             })
         };
@@ -690,18 +685,12 @@ impl Around {
     }
 
     /// A reading mode's places as its tool's marks read them (decision 139), the fixed one
-    /// first, then the pointer's, whose mark is drawn over it: each in the operation's
-    /// output, back through every map after it from the photo, an area by its corners
-    /// clockwise from the top left, with what was read there.
+    /// first, then the pointer's, whose mark is drawn over it: the fixed point in the
+    /// operation's output, back through every map after it from the photo, each with what
+    /// was read there.
     fn read(&self, reading: &ModeReading) -> Vec<PlaceRead> {
-        let output = |point: [f32; 2]| self.at(point).output;
         let fixed = reading.fixed.map(|place| PlaceRead {
-            place: match place.region {
-                Region::Point(point) => Placed::Point(output(point)),
-                Region::Area([left, top, right, bottom]) => Placed::Area(
-                    [[left, top], [right, top], [right, bottom], [left, bottom]].map(output),
-                ),
-            },
+            place: Placed::Point(self.at(place.at).output),
             stats: place.stats,
         });
         let pointer = (reading.pointer).map(|place| PlaceRead {

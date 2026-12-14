@@ -21,11 +21,8 @@
 //!
 //! - **The pointer** over the photo is sent as `PhotoModeCommand::Pointer`, once a frame at
 //!   most and only as it moves, and `None` as it leaves the photo or the Viewer.
-//! - **A press** fixes a place, as a picker that takes both kinds does: a click a point
-//!   ([`PhotoModeCommand::Point`]), a drag past the click's 6 points an area, from the press
-//!   to the pointer, at each move and once more, done, at the release
-//!   ([`PhotoModeCommand::Area`]). A drag that starts inside the area already fixed moves
-//!   it, at its size and inside the photo. The focus goes to the fixed place's mark.
+//! - **A click** fixes a point ([`PhotoModeCommand::Point`]), as a point picker's does, and
+//!   the focus goes to its mark. A drag past the click's 6 points fixes nothing.
 //! - **The scroll** over the photo, plain and with Shift, is the mode's, in notches as the
 //!   Tools panel's rows count them ([`take_scroll`]); Ctrl+scroll (Cmd on the Mac) and
 //!   the pinch still zoom, and A held pans.
@@ -35,7 +32,7 @@
 //!   pointer hidden where the cursor is drawn ([`cursor_drawn`]).
 
 use apertrust_engine::session::photo_modes::{Mark, MarkLabel, PhotoGesture, Shape, Style};
-use apertrust_engine::session::{ModeReading, PhotoModeCommand, PickKeys, Region, StepSize};
+use apertrust_engine::session::{ModeReading, PhotoModeCommand, PickKeys, StepSize};
 use apertrust_ui::components::{in_notches, key_scale};
 use apertrust_ui::overlay::{Overlay, Tones, Weight};
 use apertrust_ui::{Translator, popup};
@@ -96,13 +93,11 @@ pub struct Reading<'a> {
     pub area: Rect,
     /// The whole photo's rectangle on the screen at the zoom, which a place is mapped over.
     pub photo: Rect,
-    /// The whole photo's size in pixels of the frame's scale: an area is at least a pixel.
-    pub pixels: [u32; 2],
     /// What the session's latest fact read at its places; none until it tells one.
     pub reading: Option<&'a ModeReading>,
-    /// Its tool's marks, the fixed range's among them, which a press inside moves.
+    /// Its tool's marks.
     pub marks: &'a [Mark],
-    /// A held: the pan takes the pointer, and a drag under way ends where it was.
+    /// A held: the pan takes the pointer, and a press under way fixes nothing.
     pub panning: bool,
 }
 
@@ -122,24 +117,13 @@ struct Press {
     origin: Pos2,
     /// Where it went down on the photo, mapped once.
     from: [f32; 2],
-    /// The fixed area it went down inside, which its drag moves: left, top, right, bottom.
-    moving: Option<[f32; 4]>,
-    /// Where its drag was sent to last, once past the click's 6 points, as the area's two
-    /// corners.
-    last: Option<([f32; 2], [f32; 2])>,
+    /// Whether it has gone past the click's 6 points, a drag, which fixes nothing.
+    dragged: bool,
 }
 
 /// `at`, in the photo's coordinates, held inside the photo.
 fn held(at: [f32; 2]) -> [f32; 2] {
     at.map(|share| share.clamp(0.0, 1.0))
-}
-
-/// The area the fixed place is, if it is one.
-fn fixed_area(reading: Option<&ModeReading>) -> Option<[f32; 4]> {
-    match reading?.fixed?.region {
-        Region::Area(area) => Some(area),
-        Region::Point(_) => None,
-    }
 }
 
 /// What the pointer and the presses over the photo sent this frame, `response` the area
@@ -167,7 +151,7 @@ pub fn on_photo(ui: &egui::Ui, response: &Response, on: &Reading<'_>) -> Done {
         ctx.data_mut(|d| d.insert_temp(pointer_key(), at));
     }
 
-    // A press fixes a place. A pinch or A held ends a drag where it was.
+    // A click fixes a point; a drag, a pinch or A held fixes nothing.
     let pinching = on.panning || multi;
     let mut press: Option<Press> = ctx.data(|d| d.get_temp(press_key()));
     // One whose release this never saw, as the mode turned off under it, is over.
@@ -182,47 +166,20 @@ pub fn on_photo(ui: &egui::Ui, response: &Response, on: &Reading<'_>) -> Done {
         press = Some(Press {
             origin,
             from,
-            moving: fixed_area(on.reading).filter(|_| moves(on, Some(origin))),
-            last: None,
+            dragged: false,
         });
     }
     if let Some(mut p) = press {
-        let pixel = [0, 1].map(|axis| 1.0 / on.pixels[axis].max(1) as f32);
-        let past =
-            pos.filter(|pos| !pinching && (p.last.is_some() || pickers::dragging(p.origin, *pos)));
-        let now = past
-            .map(|pos| place(&p, held(crate::viewer::photo_point(on.photo, pos)), pixel))
-            .or(p.last);
+        p.dragged |= pos.is_some_and(|pos| pickers::dragging(p.origin, pos));
         let ended = released || pinching;
-        let keys = PickKeys::default();
-        if ended {
-            // A click is a point, though not one a pinch cut short.
-            let command = match now {
-                Some((from, to)) => Some(PhotoModeCommand::Area {
-                    from,
-                    to,
-                    done: true,
-                    keys,
-                }),
-                None if released && !pinching => Some(PhotoModeCommand::Point {
-                    at: p.from,
-                    done: true,
-                    keys,
-                }),
-                None => None,
-            };
-            if let Some(command) = command {
-                done.commands.push(command);
-                ctx.data_mut(|d| d.insert_temp(focus_key(), true));
-            }
-        } else if let (Some((from, to)), true) = (now, now != p.last) {
-            done.commands.push(PhotoModeCommand::Area {
-                from,
-                to,
-                done: false,
-                keys,
+        // A click is a point, though not one a pinch cut short.
+        if released && !pinching && !p.dragged {
+            done.commands.push(PhotoModeCommand::Point {
+                at: p.from,
+                done: true,
+                keys: PickKeys::default(),
             });
-            p.last = now;
+            ctx.data_mut(|d| d.insert_temp(focus_key(), true));
         }
         press = (!ended).then_some(p);
     }
@@ -235,21 +192,6 @@ pub fn on_photo(ui: &egui::Ui, response: &Response, on: &Reading<'_>) -> Done {
 
     done.scrolls = keys(ui);
     done
-}
-
-/// The area a drag of `press` has made with the pointer at `to`, in the photo's coordinates:
-/// the area it went down inside moved with the pointer, at its size and held inside the
-/// photo; else one from the press to the pointer, at least a frame pixel `pixel` each way.
-fn place(press: &Press, to: [f32; 2], pixel: [f32; 2]) -> ([f32; 2], [f32; 2]) {
-    let Some([left, top, right, bottom]) = press.moving else {
-        let to = pickers::at_least_a_pixel(press.from, to, pixel);
-        return (press.from, to);
-    };
-    // `max` then `min`, never `clamp`: an area kept from before a tighter crop may be
-    // wider than the photo, its bounds then crossed.
-    let dx = (to[0] - press.from[0]).max(-left).min(1.0 - right);
-    let dy = (to[1] - press.from[1]).max(-top).min(1.0 - bottom);
-    ([left + dx, top + dy], [right + dx, bottom + dy])
 }
 
 /// The scroll the keys and screen readers make while the fixed place's mark has the focus:
@@ -388,26 +330,18 @@ pub fn take_scroll(ui: &egui::Ui, area: Rect, photo: Rect) -> Vec<PhotoGesture> 
         .collect()
 }
 
-/// Whether a press at `pos`, on the screen, moves the fixed area, which then shows the move
-/// pointer: inside the range mark the tool gives it, which grabs.
-pub fn moves(on: &Reading<'_>, pos: Option<Pos2>) -> bool {
-    let at = |pos: Pos2| on.area.contains(pos) && adjust::grabs(on.marks, on.photo, pos);
-    !on.panning && pos.is_some_and(at)
-}
-
 /// Whether the cursor is drawn at the pointer `pos`, hiding the system's: over the photo
-/// area, with a `Tone` mark among its marks to draw, outside the fixed area, which shows the
-/// move pointer.
+/// area, with a `Tone` mark among its marks to draw, while A held is not panning.
 pub fn cursor_drawn(on: &Reading<'_>, pos: Option<Pos2>) -> bool {
     let tone = on.marks.iter().any(|mark| mark.style == Style::Tone);
     let over = pos.is_some_and(|pos| on.area.contains(pos));
-    tone && over && !on.panning && !moves(on, pos)
+    tone && over && !on.panning
 }
 
 /// Draws `marks` with the on-photo overlay by their style, `photo` the whole photo's
-/// rectangle on the screen: darktable's exposure cursor at the pointer `pointer`, where it is drawn ([`cursor_drawn`]), a fixed point's pin and a
-/// fixed area's range with the focus ring while its node has the focus, `focused`, each
-/// with its words in `words`, the range's label kept inside `shown`.
+/// rectangle on the screen: darktable's exposure cursor at the pointer `pointer`, where it
+/// is drawn ([`cursor_drawn`]), and a fixed point's pin with the focus ring while its node
+/// has the focus, `focused`, each with its words in `words`.
 pub fn paint(
     overlay: &Overlay<'_>,
     photo: Rect,
@@ -415,7 +349,6 @@ pub fn paint(
     pointer: Option<Pos2>,
     focused: bool,
     words: &Translator,
-    shown: Rect,
 ) {
     let at = |[x, y]: [f32; 2]| egui::pos2(x, y);
     for mark in marks {
@@ -438,13 +371,6 @@ pub fn paint(
                 overlay.pin(at(*point), tones, &label);
                 if focused {
                     overlay.focus_circle(at(*point), PIN, Weight::Normal);
-                }
-            }
-            (Shape::Outline(corners), Style::Range) => {
-                let area = Rect::from_points(&corners.iter().map(|&c| at(c)).collect::<Vec<_>>());
-                overlay.range(area, &label, shown);
-                if focused {
-                    overlay.focus_rect(area, Weight::Secondary);
                 }
             }
             _ => {}

@@ -1346,14 +1346,10 @@ fn every_message_a_definition_implies_is_translated() {
         // read and not.
         let stats = Some(PlaceStats {
             mean: -4.0,
-            min: -6.0,
-            max: -2.0,
+            min: -4.0,
+            max: -4.0,
         });
         let read = [
-            (
-                Placed::Area([[0.2, 0.2], [0.4, 0.2], [0.4, 0.4], [0.2, 0.4]]),
-                stats,
-            ),
             (Placed::Point([0.5, 0.5]), stats),
             (Placed::Pointer, stats),
             (Placed::Pointer, None),

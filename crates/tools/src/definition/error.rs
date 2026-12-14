@@ -209,7 +209,7 @@ pub enum DefinitionError {
     #[error("two photo modes are called {0}, pickers or Adjust photo modes")]
     DuplicatePhotoMode(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
-        "the photo mode {0} reads, so its presses are its places: Click and Area, and no secondary gesture"
+        "the photo mode {0} reads, so its click is its place: Click alone, and no secondary gesture"
     )]
     ReadingGestures(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error("the photo mode {0} takes the scroll, so it reads: a scroll acts on its reading")]

@@ -487,8 +487,8 @@ pub enum Command {
     /// commands for it are refused ([`SessionError::NotPick`]). Its gestures write the
     /// edit through its tool, a drag one history step ([`PhotoModeCommand::Gesture`]),
     /// and its marks, its tool's controls on the photo, ride in the fact. One that reads
-    /// (decision 139) takes `Pointer`, `Point` and `Area` as its places, view state kept
-    /// in the original image's coordinates, the fixed one dropped as another photo opens;
+    /// (decision 139) takes `Pointer` and `Point` as its places, view state kept in the
+    /// original image's coordinates, the fixed one dropped as another photo opens;
     /// its tool's readout is measured there, at most one sample-only render a turn, and
     /// its readings ride in the fact ([`crate::picker::ModeReading`]). `Pointer` is
     /// refused with no such mode on ([`SessionError::NoGesture`]).
@@ -1758,8 +1758,9 @@ pub enum SessionError {
     #[error("no colour picker of the tool reads the setting {0}")]
     UnknownSetting(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     /// A picker's command for an Adjust photo mode (decision 124): its `On` with `area`,
-    /// `settings` or a `channel`, a [`PhotoModeCommand::Once`] naming one, or a point, an
-    /// area, a switch or a reset while one is on, which no picker is then.
+    /// `settings` or a `channel`, a [`PhotoModeCommand::Once`] naming one, an area, a
+    /// switch or a reset while one is on, which no picker is then, or a point while one
+    /// that reads nothing is on (decision 139).
     #[error("an Adjust photo mode takes no picker's command")]
     NotPick,
     /// A colour picker's point, area, switch or reset with no picker on, or with only a

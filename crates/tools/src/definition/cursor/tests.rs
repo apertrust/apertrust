@@ -91,7 +91,7 @@ fn with_cursors(cursors: &[ToolCursor]) -> Result<(), DefinitionError> {
                 id: "read",
                 operation: "exposure",
                 view: None,
-                gestures: &[Gesture::Click, Gesture::Area],
+                gestures: &[Gesture::Click],
                 secondary: &[],
                 guides: None,
                 reads: Some("mask_at"),

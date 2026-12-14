@@ -18,16 +18,16 @@
 //! A reading photo mode's marks (decision 139), the Tone equalizer's Adjust on the photo
 //! first: darktable's exposure cursor at the pointer (`toneequal.c`, `gui_post_expose`,
 //! `draw_exposure_cursor`, `match_color_to_background` and `cairo_draw_hatches` at the
-//! reference release), a fixed tone's pin and a fixed range. The cursor's sizes are
-//! darktable's, in points at every zoom; its greys are the photo's own tones, darktable's
-//! `(2^EV)^(1/2.2)`, which the overlay alone draws in place of its white and black.
+//! reference release) and a fixed tone's pin. The cursor's sizes are darktable's, in points
+//! at every zoom; its greys are the photo's own tones, darktable's `(2^EV)^(1/2.2)`, which
+//! the overlay alone draws in place of its white and black.
 
 use std::f32::consts::{FRAC_PI_4, PI};
 
 use egui::emath::GuiRounding as _;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, pos2, vec2};
 
-use super::{Labelled, Mark, Overlay, Weight};
+use super::{Mark, Overlay, Weight};
 
 /// The outer disc's radius, the tone as it is (`outer_radius`).
 const OUTER: f32 = 16.0;
@@ -110,21 +110,6 @@ impl Overlay<'_> {
                 self.label(at, vec2(ARC, 0.0), Align2::LEFT_CENTER, label);
             }
         }
-    }
-
-    /// A fixed range over `area`, in the photo's coordinates: the pickers' area mark at the
-    /// secondary weight, its line dashed, and `label`, its darkest to brightest zones, where
-    /// the pickers put an area's ([`Overlay::mark_label`]), inside `shown`.
-    pub fn range(&self, area: Rect, label: &str, shown: Rect) {
-        self.stroke(&Mark::new(Weight::Secondary).rect(area));
-        self.mark_label(
-            Labelled::Area {
-                area,
-                focused: false,
-            },
-            label,
-            shown,
-        );
     }
 
     /// The cursor's discs at `centre`, on screen: the outer in the grey of the tone before,

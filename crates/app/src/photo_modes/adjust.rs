@@ -582,7 +582,7 @@ fn bounds(corners: &[[f32; 2]]) -> Rect {
 
 /// Names `marks` to screen readers, each a node over where it is drawn inside `area`, the
 /// photo area shown, placed over `photo`, the whole photo: by its style, a crop area, a
-/// frame, a fixed tone or range of tones, a line or an outline, its value its label's
+/// frame, a fixed tone, a line or an outline, its value its label's
 /// words where it has them, else where it lies in percent of the photo, a line's from its
 /// start to its end, an outline's from its box's top left to its bottom right. A frame's
 /// node takes the focus, after the photo's, and the arrows ([`nudge`]). A mark wholly out
@@ -596,7 +596,6 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
             (Shape::Pointer, _) => continue,
             (_, Style::Crop) => "photo-mark-crop",
             (_, Style::Frame) => "photo-mark-frame",
-            (_, Style::Range) => "photo-mark-range",
             (_, Style::Tone | Style::Pin) | (Shape::Point(_), Style::Normal) => "photo-mark-tone",
             (Shape::Line(_), Style::Normal) => "photo-mark-line",
             (Shape::Outline(_), Style::Normal) => "photo-mark-outline",
@@ -628,9 +627,9 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
             };
             keep_keys(ui.ctx(), frame_id(), keeps);
             ui.interact(rect, frame_id(), Sense::focusable_noninteractive())
-        } else if matches!(mark.style, Style::Pin | Style::Range) {
-            // A reading mode's fixed place takes the focus after the photo's, and ↑ ↓
-            // ([`super::reading::keys`]), where a click or a drag has just fixed it.
+        } else if mark.style == Style::Pin {
+            // A reading mode's fixed point takes the focus after the photo's, and ↑ ↓
+            // ([`super::reading::keys`]), where a click has just fixed it.
             let keeps = egui::EventFilter {
                 vertical_arrows: true,
                 ..Default::default()
@@ -659,7 +658,7 @@ pub fn name_marks(ui: &mut egui::Ui, area: Rect, photo: Rect, marks: &[Mark]) {
             None => words.text_with("photo-mark-at", Some(&args)),
         };
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Group, true, &label));
-        let fixed = matches!(mark.style, Style::Pin | Style::Range);
+        let fixed = mark.style == Style::Pin;
         (ui.ctx()).accesskit_node_builder(response.id, |node| {
             node.set_value(value);
             // A fixed place's ↑ ↓, as a screen reader offers them ([`super::reading::keys`]).

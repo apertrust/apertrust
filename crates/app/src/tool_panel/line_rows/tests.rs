@@ -529,10 +529,8 @@ fn the_tone_equalizer_s_graph_marks_the_zone_its_photo_mode_reads() {
     harness.state_mut().shown = apertrust_ui::components::ShownAs::Graph;
     harness.run();
     assert_eq!(dashes(&harness), 0);
-    harness.state_mut().mode_reading = Some(apertrust_ui::components::EqualizerReading {
-        zone: -3.5,
-        span: None,
-    });
+    harness.state_mut().mode_reading =
+        Some(apertrust_ui::components::EqualizerReading { zone: -3.5 });
     harness.run();
     assert!(dashes(&harness) > 0);
 }

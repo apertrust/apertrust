@@ -455,8 +455,8 @@ pub struct AdjustDef {
     /// The gestures a press on the photo makes while it is on, which a client sends as
     /// `PhotoModeCommand::Gesture` and the session takes ([`Self::takes`]): [`Gesture::Area`]
     /// or [`Gesture::Shape`] for a drag. None for one that takes no press. A mode that
-    /// reads ([`Self::reads`]) lists [`Gesture::Click`] and [`Gesture::Area`], its places,
-    /// which a client sends as the pickers' `Point` and `Area` (decision 139).
+    /// reads ([`Self::reads`]) lists [`Gesture::Click`] alone, its fixed place, which a
+    /// client sends as the pickers' `Point` (decision 139).
     pub gestures: &'static [Gesture],
     /// The gestures a secondary press makes while it is on, the right press, Control and
     /// the press on the Mac or a long press on touch, which the photo's menu then leaves
@@ -469,12 +469,11 @@ pub struct AdjustDef {
     /// that setting or the Toolbar's Guides are on. None for one that leaves the guides
     /// over the whole photo, as Straighten.
     pub guides: Option<&'static str>,
-    /// The readout it reads at its places, the pointer's and the one a click or a drag
-    /// fixes (decision 139): one its operation's manifest lists as taking places, by its
-    /// id, which [`crate::check::accept`] holds it to, the Tone equalizer's `mask_at`. A
-    /// mode that reads takes [`Gesture::Click`] and [`Gesture::Area`] as its places, and
-    /// no secondary press ([`ProcessingDefinition::check`]); its cursor is in the Pick
-    /// group. None for one that reads nothing, as Straighten and Crop's frame.
+    /// The readout it reads at its places, the pointer's and the point a click fixes
+    /// (decision 139): one its operation's manifest lists as taking places, by its id,
+    /// which [`crate::check::accept`] holds it to, the Tone equalizer's `mask_at`. A mode
+    /// that reads takes [`Gesture::Click`] alone as its fixed place, and no secondary
+    /// press ([`ProcessingDefinition::check`]); its cursor is in the Pick group. None for one that reads nothing, as Straighten and Crop's frame.
     pub reads: Option<&'static str>,
     /// Whether it takes the scroll over the photo, and ↑ ↓ on its fixed place, as the
     /// gesture that raises or lowers what it reads there (decision 139): the Tone

@@ -84,15 +84,11 @@ impl Mirror {
         }
     }
 
-    /// The zone a reading Adjust photo mode reads at the place shown, and an area's
-    /// darkest and brightest, which the Tone equalizer's graph marks (decision 139): none
-    /// where nothing is read there.
+    /// The zone a reading Adjust photo mode reads at the place shown, which the Tone
+    /// equalizer's graph marks (decision 139): none where nothing is read there.
     pub fn zone(&self) -> Option<apertrust_ui::components::EqualizerReading> {
         let stats = self.reading()?.shown()?.stats?;
-        Some(apertrust_ui::components::EqualizerReading {
-            zone: stats.mean,
-            span: (stats.max > stats.min).then_some([stats.min, stats.max]),
-        })
+        Some(apertrust_ui::components::EqualizerReading { zone: stats.mean })
     }
 
     /// A reading Adjust photo mode's readings at its places (decision 139), as the session's

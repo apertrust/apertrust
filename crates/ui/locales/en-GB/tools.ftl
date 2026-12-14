@@ -1245,9 +1245,9 @@ tool-tone_equalizer-view-zones-full = Show zones
 tool-tone_equalizer-view-zones-promise = Shows the zones on the photo in place of the render (darktable: display exposure mask).
 tool-tone_equalizer-view-zones-shown = { tool-tone_equalizer-title }: zones
 tool-tone_equalizer-cursor-adjust_on_the_photo = Adjust on the photo
-tool-tone_equalizer-cursor-adjust_on_the_photo-how = Point at a tone to see it on the graph; scroll to raise or lower the tones under the pointer. Click to fix a tone or drag a box to fix a range, then ↑ ↓ raise or lower them. Esc ends it.
+tool-tone_equalizer-cursor-adjust_on_the_photo-how = Point at a tone to see it on the graph; scroll to raise or lower the tones under the pointer. Click to fix a tone, then ↑ ↓ raise or lower it. Esc ends it.
 tool-tone_equalizer-readout-zone-ev = Zone { $value } EV
-tool-tone_equalizer-readout-zone-ev-promise = The zone under the pointer on the graph or the photo, or at the place a click or a drag fixed, an area's average.
+tool-tone_equalizer-readout-zone-ev-promise = The zone under the pointer on the graph or the photo, or at the point a click fixed.
 tool-tone_equalizer-readout-zone-none = Zone –
 tool-tone_equalizer-readout-zone-none-promise = Point at the graph, or at the photo with Adjust on the photo on, to read a zone.
 tool-tone_equalizer-readout-change-ev = Change { $value } EV
@@ -1258,10 +1258,6 @@ tool-tone_equalizer-readout-change-none-promise = Point at the graph, or at the 
 tool-tone_equalizer-mark-zone = { NUMBER($zone, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 # The same with nothing read there, darktable's "? EV".
 tool-tone_equalizer-mark-none = –
-# A fixed area's words: its darkest to its brightest zone.
-tool-tone_equalizer-mark-range = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } to { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
-# What screen readers hear of a fixed area, its average zone too.
-tool-tone_equalizer-mark-range-spoken = { NUMBER($darkest, minimumFractionDigits: 1, maximumFractionDigits: 1) } to { NUMBER($brightest, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV, average { NUMBER($average, minimumFractionDigits: 1, maximumFractionDigits: 1) } EV
 
 ## Colour balance (docs/tools/colour-balance.md): darktable's color balance rgb as a page of
 ## Apertrust's own, its labels and tooltips in British English. A full name says which group a
