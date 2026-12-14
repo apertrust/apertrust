@@ -36,6 +36,8 @@ struct State {
     dimmed: Vec<usize>,
     page: usize,
     width: f32,
+    /// The room kept free of tabs at the strip's end.
+    end: f32,
 }
 
 /// The toolbar over `names`, a button after it, in `width` points, in the language the
@@ -52,6 +54,7 @@ fn toolbar(
         dimmed: dimmed.to_vec(),
         page: 0,
         width,
+        end: 0.0,
     };
     draw(state, Locale::EnGb)
 }
@@ -74,7 +77,8 @@ fn draw(state: State, locale: Locale) -> Harness<'static, State> {
                         dimmed: state.dimmed.contains(&i),
                     })
                     .collect();
-                if let Some(chosen) = PageTabs::new("Pages", &pages, state.page, "Later").show(ui) {
+                let tabs = PageTabs::new("Pages", &pages, state.page, "Later").keep_end(state.end);
+                if let Some(chosen) = tabs.show(ui) {
                     state.page = chosen;
                 }
                 // Something after it, for Tab to reach.
@@ -113,6 +117,7 @@ fn in_locale(locale: Locale) -> Harness<'static, State> {
         dimmed: Vec::new(),
         page: 0,
         width: 960.0,
+        end: 0.0,
     };
     draw(state, locale)
 }
@@ -338,4 +343,39 @@ fn the_arrows_home_and_end_choose_a_tab_that_can_be_chosen_and_stop_at_the_ends(
             .get_by_role_and_label(Role::Tab, "Processing")
             .is_focused()
     );
+}
+
+/// The tabs are centred in the strip; where they would reach the room kept at its end, as
+/// the Settings dialog keeps for Find a setting, they move toward the start just enough to
+/// clear it, and never past the start.
+#[test]
+fn the_tabs_are_centred_and_clear_the_room_kept_at_the_end() {
+    let row = |harness: &Harness<'_, State>| {
+        let tabs = harness.query_all_by_role(Role::Tab).map(|tab| tab.rect());
+        tabs.reduce(|a, b| a.union(b)).expect("the tabs")
+    };
+    let mut harness = toolbar(&PAGES, &[], &[], 600.0);
+    let strip = harness.get_by_role(Role::TabList).rect();
+    let tabs = row(&harness);
+    assert!(
+        near(tabs.center().x, strip.center().x),
+        "{tabs:?} {strip:?}"
+    );
+    // A little room at the end leaves them centred.
+    harness.state_mut().end = 20.0;
+    harness.run();
+    assert_eq!(row(&harness), tabs);
+    // More than centred tabs leave: they end where it starts.
+    harness.state_mut().end = 200.0;
+    harness.run();
+    let moved = row(&harness);
+    assert!(
+        near(moved.right(), strip.right() - 200.0),
+        "{moved:?} {strip:?}"
+    );
+    assert!(near(moved.width(), tabs.width()));
+    // More than the strip has: they start at its start.
+    harness.state_mut().end = 500.0;
+    harness.run();
+    assert!(near(row(&harness).left(), strip.left()), "{strip:?}");
 }

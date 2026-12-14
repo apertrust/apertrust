@@ -2660,16 +2660,36 @@ fn find_a_setting_dims_the_pages_with_no_match() {
 
 /// Where Find a setting sits: in the window's frame strip, the title bar's row, left of
 /// its close, where the host draws one (Windows and Linux), so the toolbar has the whole
-/// width under it; on a row of its own at the end above the toolbar where the window's
-/// frame is the system's (the Mac), and where Touch mode's field is too tall for the strip.
+/// width under it, its tabs centred; at the toolbar's end, centred on its tabs, where the
+/// window's frame is the system's (the Mac), and where Touch mode's field is too tall for
+/// the strip, the tabs clear of it.
 #[test]
-fn find_a_setting_is_in_the_title_bar_where_the_app_draws_it_and_above_the_toolbar_elsewhere() {
+fn find_a_setting_is_in_the_title_bar_where_the_app_draws_it_and_on_the_toolbar_elsewhere() {
     let keeper = Keeper::nowhere().0;
     let strip = dialog_host::FRAME;
     let find_in =
         |harness: &Harness<'_, Bench>| rect_of(harness, Role::TextInput, "Find a setting");
     // The Mac names its window for the page shown.
     let window_of = |harness: &Harness<'_, Bench>, name| rect_of(harness, Role::Dialog, name);
+    // The tabs' row, from the first tab's start to the last's end.
+    let tabs_of = |harness: &Harness<'_, Bench>| {
+        let tabs = harness.query_all_by_role(Role::Tab).map(|tab| tab.rect());
+        tabs.reduce(|a, b| a.union(b)).expect("the tabs")
+    };
+    // On the toolbar: centred on its tabs, at the window's end, the tabs clear of it.
+    let on_the_toolbar = |harness: &Harness<'_, Bench>, find: Rect, dialog: Rect| {
+        let tabs = tabs_of(harness);
+        assert!(
+            (find.center().y - tabs.center().y).abs() < 1.0,
+            "centred on the tabs: {find:?} {tabs:?}"
+        );
+        assert!(
+            find.left() > tabs.right(),
+            "the tabs clear of it: {find:?} {tabs:?}"
+        );
+        let gap = dialog.right() - find.right();
+        assert!((0.0..=24.0).contains(&gap), "at the end: {gap}");
+    };
     for os in [OperatingSystem::Windows, OperatingSystem::Nix] {
         let harness = dialog_on(&keeper, Builtin::Dark, Locale::EnGb, os);
         let (find, dialog) = (find_in(&harness), window_of(&harness, "Settings"));
@@ -2694,18 +2714,18 @@ fn find_a_setting_is_in_the_title_bar_where_the_app_draws_it_and_above_the_toolb
             list.right() > find.left(),
             "{os:?}: the toolbar runs under it: {list:?}"
         );
+        // Its tabs centred in the window.
+        let tabs = tabs_of(&harness);
+        assert!(
+            (tabs.center().x - dialog.center().x).abs() < 1.0,
+            "{os:?}: centred: {tabs:?} {dialog:?}"
+        );
     }
-    // The Mac: a row of its own at the end, above the toolbar.
+    // The Mac: at the toolbar's end.
     let harness = dialog_of(&keeper, Builtin::Dark);
     let (find, dialog) = (find_in(&harness), window_of(&harness, "General"));
-    let list = rect_of(&harness, Role::TabList, "Pages");
-    assert!(
-        find.bottom() <= list.top(),
-        "above the toolbar: {find:?} {list:?}"
-    );
-    let gap = dialog.right() - find.right();
-    assert!((0.0..=24.0).contains(&gap), "at the end: {gap}");
-    // Touch mode's 44-point field is taller than the strip: a row of its own on Windows too.
+    on_the_toolbar(&harness, find, dialog);
+    // Touch mode's 44-point field is taller than the strip: on the toolbar on Windows too.
     let mut touch = dialog_on(
         &keeper,
         Builtin::Dark,
@@ -2715,15 +2735,11 @@ fn find_a_setting_is_in_the_title_bar_where_the_app_draws_it_and_above_the_toolb
     apertrust_ui::set_mode(&touch.ctx, Mode::Touch);
     touch.run();
     let (find, dialog) = (find_in(&touch), window_of(&touch, "Settings"));
-    let list = rect_of(&touch, Role::TabList, "Pages");
     assert!(
         find.top() >= dialog.top() + strip,
         "below the strip: {find:?}"
     );
-    assert!(
-        find.bottom() <= list.top(),
-        "above the toolbar: {find:?} {list:?}"
-    );
+    on_the_toolbar(&touch, find, dialog);
 }
 
 /// Typed in the frame strip, Find a setting finds as it does anywhere: the pages with no
@@ -2816,14 +2832,14 @@ fn the_toolbar_is_one_tab_stop_and_the_arrows_home_and_end_move_within_it() {
         Page::General,
         "stops at the start"
     );
-    // The Mac: Find a setting is first, then the toolbar.
+    // The Mac: the toolbar is first, then Find a setting at its end.
     let mut mac = dialog();
     mac.key_press(Key::Tab);
     mac.run();
-    assert!(focused(&mac, Role::TextInput, "Find a setting"));
+    assert!(focused(&mac, Role::Tab, "General"));
     mac.key_press(Key::Tab);
     mac.run();
-    assert!(focused(&mac, Role::Tab, "General"));
+    assert!(focused(&mac, Role::TextInput, "Find a setting"));
 }
 
 /// Ctrl+Tab shows the next page and Ctrl+Shift+Tab the previous one, from anywhere in the

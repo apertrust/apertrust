@@ -18,10 +18,12 @@
 //! window's: [`PageTabs`], one tab a page across the dialog's top, its icon above its name.
 //!
 //! - **A tab** is as wide as its name with [`SIDE`] points at each end, and [`LEAST`]
-//!   points at least, one after another from the strip's start. A name wider than [`WRAP`]
-//!   wraps at its spaces onto a second line, centred; one word wider than that stays whole
-//!   and widens its tab: a name is never cut with … or clipped. Every tab is as high as the
-//!   tallest, the icons on one line and the names under them.
+//!   points at least, one after another, the row centred in the strip; where it would
+//!   reach the room kept at the strip's end ([`PageTabs::keep_end`]), as Find a setting's,
+//!   it moves toward the start just enough to clear it, never past the start. A name
+//!   wider than [`WRAP`] wraps at its spaces onto a second line, centred; one word wider
+//!   than that stays whole and widens its tab: a name is never cut with … or clipped. Every
+//!   tab is as high as the tallest, the icons on one line and the names under them.
 //! - **The chosen tab's** icon and name are in `accent_text` on a `raised` plate; a tab that
 //!   holds nothing yet is `text_disabled`, takes no click and says why in its tooltip; one
 //!   that is only dimmed (nothing matches Find a setting) is `text_secondary`, and is chosen
@@ -77,6 +79,7 @@ pub struct PageTabs<'a> {
     tabs: &'a [PageTab<'a>],
     selected: usize,
     later: &'a str,
+    end: f32,
 }
 
 impl<'a> PageTabs<'a> {
@@ -88,7 +91,14 @@ impl<'a> PageTabs<'a> {
             tabs,
             selected,
             later,
+            end: 0.0,
         }
+    }
+
+    /// Keeps `width` points at the strip's end free of tabs, for what the caller draws there.
+    pub fn keep_end(mut self, width: f32) -> Self {
+        self.end = width;
+        self
     }
 
     /// Returns the tab the user chose this frame, by a click, or by ← and →, Home and End
@@ -130,11 +140,17 @@ impl<'a> PageTabs<'a> {
                 .accessibility_parent(list.id),
         );
         let painter = ui.painter();
-        let mut left = strip.left();
+        let widths: Vec<f32> = (names.iter())
+            .map(|name| (name.size().x + 2.0 * SIDE).max(LEAST))
+            .collect();
+        let row = widths.iter().sum::<f32>() + GAP * widths.len().saturating_sub(1) as f32;
+        let centred = strip.center().x - row / 2.0;
+        let mut left = centred
+            .min(strip.right() - self.end - row)
+            .max(strip.left());
         let mut chosen = None;
         let mut moved = None;
-        for (i, (tab, name)) in self.tabs.iter().zip(names).enumerate() {
-            let width = (name.size().x + 2.0 * SIDE).max(LEAST);
+        for (i, ((tab, name), width)) in self.tabs.iter().zip(names).zip(widths).enumerate() {
             let rect = Rect::from_min_size(pos2(left, strip.top()), vec2(width, high));
             left += width + GAP;
             let shown = i == self.selected;
