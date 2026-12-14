@@ -49,7 +49,7 @@ Local edits need masks. darktable gives each module instance its own mask and le
 
 **Limits:** a notice past the count where editing slows, and a hard limit only where the engine can no longer render within its memory budget, both set by the stress test; brush strokes and AI parts count as well as layers.
 
-**Presets preview on hover;** styles apply as layers with opacity (planned).
+**Styles preview on hover,** and apply as layers with opacity (planned).
 
 ## Options considered
 

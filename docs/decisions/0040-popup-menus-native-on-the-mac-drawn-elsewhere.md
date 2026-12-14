@@ -12,7 +12,7 @@ Dropdowns, pull-downs and context menus appear everywhere in the interface. On t
 
 **On the Mac** the app's service hands every plain list but one that takes typed text to `apertrust_display::pop_up_menu`: dropdowns for a value (`Choice`, the chosen item placed over the control, with AppKit's type-to-jump), pull-downs from a button and context menus. The display crate builds an `NSMenu` from plain data of its own, `autoenablesItems` off, every item's target an object that only notes the tag chosen, and shows it with `popUpMenuPositioningItem:atLocation:inView:` from the main run loop, outside winit's event handler, so the window does not freeze; the menu's appearance follows the theme, the font the system's times the interface's scale.
 
-**Drawn everywhere:** every popup on Windows, Linux and in the browser, and on the Mac whatever previews on hover (presets, styles), holds controls, colour, thumbnails or a search field, a list that takes typed text, which AppKit's has no field for, and tooltips.
+**Drawn everywhere:** every popup on Windows, Linux and in the browser, and on the Mac whatever previews on hover (styles), holds controls, colour, thumbnails or a search field, a list that takes typed text, which AppKit's has no field for, and tooltips.
 
 **How the drawn popups work:**
 
