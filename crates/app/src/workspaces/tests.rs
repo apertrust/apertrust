@@ -1299,6 +1299,11 @@ fn written(folder: &Folder, id: &str) -> Layout {
     parsed(&std::fs::read_to_string(file).expect("written"))
 }
 
+/// The ids of `layout`'s tabs, in order.
+fn tab_ids(layout: &Layout) -> Vec<&str> {
+    layout.tabs.iter().map(|tab| tab.id.as_str()).collect()
+}
+
 /// `change`, made in `workspace`, handed to `files` at `now`.
 fn move_in(files: &mut Files, workspace: &mut Workspace, change: Move, now: Instant) {
     moved(workspace, change.clone());
@@ -1335,7 +1340,7 @@ fn moves_are_written_once_the_layout_has_stood_still() {
     assert_eq!(layout.pinned["adjust"], ["scopes", "exposure"]);
     assert!(layout.hidden.iter().any(|t| t == "grain"));
     assert!(known().iter().all(|t| layout.seen.iter().any(|s| s == t)));
-    assert_eq!(layout.tabs, default_layout().tabs);
+    assert_eq!(tab_ids(&layout), tab_ids(&default_layout()));
     let (read, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(read.shown, workspace.shown);
@@ -1417,6 +1422,69 @@ fn a_write_keeps_a_hand_edit() {
     assert_eq!(table["toolbar"].as_array().map(Vec::len), Some(2));
 }
 
+/// A built-in workspace's first write, from a move, names no `icon` for its tabs, each
+/// shown with the icon the build gives its id, so a later build's new icon reaches it.
+#[test]
+fn a_built_in_s_first_write_names_no_tab_icon() {
+    for id in builtin_ids() {
+        let folder = Folder::new(&format!("workspace-icons-{id}"));
+        let mut files = Files::new(folder.0.clone());
+        let (mut workspace, _) = Workspaces::builtin().open(id);
+        let hide = hiding(&workspace, "undo");
+        move_in(&mut files, &mut workspace, hide, Instant::now());
+        files.flush();
+        let layout = written(&folder, id);
+        let defaults = Layout::defaults(id).expect("built in");
+        assert_eq!(tab_ids(&layout), tab_ids(&defaults), "{id}");
+        assert!(layout.tabs.iter().all(|tab| tab.icon.is_none()), "{id}");
+        let text = std::fs::read_to_string(folder.0.join(format!("{id}.toml"))).unwrap();
+        assert!(!text.contains("icon ="), "{id}: {text}");
+        // Each tab shows what a build gives its id: the bundled file's icon.
+        let (read, warnings) = Workspace::open(Some(&folder.0), id);
+        assert!(warnings.is_empty(), "{id}: {warnings:?}");
+        for entry in &defaults.tabs {
+            let given = entry.icon.as_deref().and_then(icon).expect("an icon");
+            assert_eq!(shown_tab(&read, &entry.id).icon, given, "{id} {}", entry.id);
+        }
+    }
+}
+
+/// An `icon` a person writes by hand for a known tab in a built-in's file is kept by a later
+/// write and shown, over the bundled one; the tabs it names none for show the bundled file's.
+#[test]
+fn a_hand_written_tab_icon_is_kept_by_a_write() {
+    let folder = Folder::new("workspace-icon-kept");
+    let mut files = Files::new(folder.0.clone());
+    let mut workspace = default_workspace();
+    let hide = hiding(&workspace, "undo");
+    move_in(&mut files, &mut workspace, hide, Instant::now());
+    files.write_now();
+    files.wait();
+    // The person gives Photos another icon, by hand.
+    let file = folder.0.join("default.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(!text.contains("icon ="), "{text}");
+    let at = text.find("id = \"photos\"").expect("the Photos tab");
+    let end = at + "id = \"photos\"".len();
+    let edited = format!("{}\nicon = \"folder\"{}", &text[..end], &text[end..]);
+    std::fs::write(&file, edited).unwrap();
+    let pin = Move::Pin {
+        tool: "exposure",
+        tab: "adjust".to_owned(),
+    };
+    move_in(&mut files, &mut workspace, pin, Instant::now());
+    files.flush();
+    let layout = written(&folder, DEFAULT);
+    for entry in &layout.tabs {
+        let hand = (entry.id == "photos").then_some("folder");
+        assert_eq!(entry.icon.as_deref(), hand, "{}", entry.id);
+    }
+    let (read, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(shown_tab(&read, "photos").icon, Icon::Folder);
+    assert_eq!(shown_tab(&read, "geometry").icon, Icon::Compass);
+}
+
 /// A newer build's file is never written: a workspace read from one takes no move, and one
 /// that became a newer build's since it was read is left as it is.
 #[test]
@@ -1465,7 +1533,7 @@ fn a_file_gone_or_damaged_since_read() {
     assert!(folder.0.join("default.toml.bak").exists());
     let layout = written(&folder, DEFAULT);
     assert!(layout.hidden.iter().any(|t| t == "grain"));
-    assert_eq!(layout.tabs, default_layout().tabs);
+    assert_eq!(tab_ids(&layout), tab_ids(&default_layout()));
     // Deleted by hand: the bundled file, with the next move alone.
     std::fs::remove_file(&default).unwrap();
     let pin = [Move::Pin {
@@ -2107,7 +2175,7 @@ fn hiding(workspace: &Workspace, id: &str) -> Move {
 }
 
 /// A Toolbar change to a built-in workspace writes its file in the user data folder from
-/// its bundled one, the id gone, its tabs as bundled; read back at the next start, the
+/// its bundled one, the id gone, its tabs as bundled but for their icons; read back at the next start, the
 /// Toolbar is the same. The bundled list is unchanged, and so is a second write of it.
 #[test]
 fn a_toolbar_change_writes_a_built_in_s_file_from_its_bundled_one() {
@@ -2122,7 +2190,7 @@ fn a_toolbar_change_writes_a_built_in_s_file_from_its_bundled_one() {
     assert_eq!(folder.files(), ["default.toml"]);
     let layout = written(&folder, DEFAULT);
     assert_eq!(layout.toolbar.as_deref(), Some(&owned(&without)[..]));
-    assert_eq!(layout.tabs, default_layout().tabs);
+    assert_eq!(tab_ids(&layout), tab_ids(&default_layout()));
     let (read, warnings) = Workspace::open(Some(&folder.0), DEFAULT);
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(read.toolbar(), without);
