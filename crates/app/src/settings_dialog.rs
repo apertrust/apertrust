@@ -61,8 +61,8 @@
 //!   rows that match have their labels underlined. It sits at the end of the window's
 //!   frame strip, its title bar's row, where the host draws one (Windows and Linux, and
 //!   inside the main window: [`Dialog::in_frame`]); where it does not, on the Mac, whose
-//!   system title bar the content does not run under, or where the field is taller than
-//!   the strip, in Touch mode, at the toolbar's end, centred on its tabs.
+//!   system title bar holds the title and the window's buttons, or where the field is
+//!   taller than the strip, in Touch mode, at the toolbar's end, centred on its tabs.
 //!   Ctrl+F (Cmd+F) gives it the focus, and Escape clears it while it holds anything: in
 //!   it, which keeps the focus, or from a control that is not a field, a field being typed
 //!   in keeping its own.
@@ -308,6 +308,11 @@ impl Dialog for Settings {
             background: t.colors.panel,
             margin: 0.0,
         }
+    }
+
+    /// The header's: the frame strip and the toolbar one band, a shade darker than the page.
+    fn title_bar(&self, t: &Theme) -> Option<egui::Color32> {
+        Some(t.colors.dialog_header)
     }
 
     fn keys(&self, os: OperatingSystem) -> Keys {
@@ -819,12 +824,13 @@ impl Settings {
         }
     }
 
-    /// The toolbar: each page a tab, its icon above its name, Find a setting at its end
-    /// where the window's frame strip has none for it ([`find_in_frame`]), the shown one's in the accent
-    /// on a plate, those that hold nothing yet dimmed, saying they come later, and never
-    /// chosen, a hairline under it. While Find a setting holds something, the pages with no
-    /// row that matches it are dimmed too, but chosen still. A click, or ← and →, Home and
-    /// End while a tab has the focus, chooses one. Returns the page chosen.
+    /// The toolbar, on the header's colour with no line under it: each page a tab, its icon
+    /// above its name, Find a setting at its end where the window's frame strip has none for
+    /// it ([`find_in_frame`]). The shown one's is in the accent on a plate; those that hold
+    /// nothing yet are dimmed, saying they come later, and never chosen. While Find a
+    /// setting holds something, the pages with no row that matches it are dimmed too, but
+    /// chosen still. A click, or ← and →, Home and End while a tab has the focus, chooses
+    /// one. Returns the page chosen.
     fn toolbar(&mut self, ui: &mut Ui, t: &Theme) -> Option<Page> {
         let ctx = ui.ctx().clone();
         let os = ctx.os();
@@ -855,6 +861,8 @@ impl Settings {
         } else {
             0.0
         };
+        let top = ui.cursor().min;
+        let fill = ui.painter().add(egui::Shape::Noop);
         let bar = egui::Frame::NONE.inner_margin(side).show(ui, |ui| {
             PageTabs::new(&pages, &tabs, at.unwrap_or_default(), &later)
                 .keep_end(end)
@@ -868,9 +876,12 @@ impl Settings {
             );
             self.find(ui, field);
         }
-        // A `separator` hairline under it, as the footer's above it.
-        let (line, _) = ui.allocate_exact_size(vec2(WIDTH, t.shape.hairline), Sense::hover());
-        ui.painter().rect_filled(line, 0.0, t.colors.separator);
+        // The header's colour under it, the frame strip's above it, with no line under it.
+        let band = Rect::from_min_max(top, pos2(top.x + WIDTH, bar.response.rect.bottom()));
+        ui.painter().set(
+            fill,
+            egui::Shape::rect_filled(band, 0.0, t.colors.dialog_header),
+        );
         bar.inner.map(|i| Page::ALL[i])
     }
 
@@ -1029,8 +1040,8 @@ fn bottom_id() -> egui::Id {
 
 /// Whether Find a setting sits in the window's frame strip, in the title bar's row, as the
 /// host draws one ([`crate::dialog_host::framed`]) and the field fits in it: not on the
-/// Mac, whose system frame the content does not run under, nor where Touch mode makes the
-/// field taller than the strip, which puts it at the toolbar's end.
+/// Mac, whose system title bar holds the title and the window's buttons, nor where Touch
+/// mode makes the field taller than the strip, which puts it at the toolbar's end.
 fn find_in_frame(ctx: &egui::Context, t: &Theme) -> bool {
     crate::dialog_host::framed(ctx) && t.sizes.setting_control <= crate::dialog_host::FRAME
 }

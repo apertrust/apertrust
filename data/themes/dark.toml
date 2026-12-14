@@ -8,6 +8,7 @@ dark = true
 [colors]
 surface = "#2D2D2D"
 panel = "#2D2D2D"
+dialog_header = "#2A2A2A"
 raised = "#363636"
 scrim = "#00000066"
 sunken = "#232323"
