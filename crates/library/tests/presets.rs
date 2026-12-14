@@ -646,6 +646,15 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
                 ("swap-r-and-b", "Channel swap · R and B"),
             ],
         ),
+        (
+            "colour_equalizer",
+            &[
+                ("bleach-bypass", "Bleach bypass"),
+                ("kodachrome-64", "Kodachrome 64 like"),
+                ("kodak-portra-400", "Kodak Portra 400 like"),
+                ("teal-and-orange", "Teal & orange"),
+            ],
+        ),
     ];
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/presets");
     for &(tool, presets) in expected {

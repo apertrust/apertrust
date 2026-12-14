@@ -31,6 +31,7 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
     "vignette",
     "colour_balance",
     "colour_calibration",
+    "colour_equalizer",
 ];
 
 /// Every processing tool's built-in preset, each by its tool's id and its own, with its file
@@ -39,6 +40,14 @@ fn stored() -> Vec<(&'static str, &'static str, Stored)> {
     (TOOLS_WITH_BUILTINS.iter())
         .flat_map(|tool| (files::builtins(tool).into_iter()).map(|(id, s)| (*tool, id, s)))
         .collect()
+}
+
+/// How far f32's rounding may take a control's `number` from darktable's parameter
+/// `param` scaled: `ulps` units of the larger of the number and what scaling it took off
+/// ([`darktable::offset`]), at least 1.
+fn noise(tool: &str, param: &str, number: f32, ulps: f32) -> f32 {
+    let size = number.abs() + darktable::offset(tool, param).abs();
+    ulps * f32::EPSILON * size.max(1.0)
 }
 
 /// `preset`'s values as its file holds them: every control at darktable's parameter as the
@@ -54,7 +63,7 @@ fn values_of(preset: &Preset) -> ToolValues {
         let (control, value) = darktable::control(preset.tool, param, *value);
         let value = match (value, definition.control(control).map(|c| c.default())) {
             (ControlValue::Number(number), Some(ControlValue::Number(default)))
-                if (default - number).abs() <= 4.0 * f32::EPSILON * number.abs().max(1.0) =>
+                if (default - number).abs() <= noise(preset.tool, param, number, 4.0) =>
             {
                 ControlValue::Number(default)
             }
@@ -119,15 +128,15 @@ fn each_built_in_preset_reads_back_to_its_darktable_preset_control_by_control() 
         for control in definition.controls {
             let read = values.get(control.id);
             let want = (preset.params.iter())
-                .map(|(param, value)| darktable::control(tool, param, *value))
-                .find(|(c, _)| *c == control.id)
-                .map(|(_, v)| v);
+                .map(|(param, value)| (param, darktable::control(tool, param, *value)))
+                .find(|(_, (c, _))| *c == control.id)
+                .map(|(param, (_, v))| (*param, v));
             match (read, want) {
-                (Some(Number(read)), Some(Number(want))) => {
-                    let near = (read - want).abs() <= 2.0 * f32::EPSILON * want.abs().max(1.0);
+                (Some(Number(read)), Some((param, Number(want)))) => {
+                    let near = (read - want).abs() <= noise(tool, param, want, 4.0);
                     assert!(near, "{id}: {} is {read}, darktable's {want}", control.id);
                 }
-                (Some(read), Some(want)) => assert_eq!(*read, want, "{id}: {}", control.id),
+                (Some(read), Some((_, want))) => assert_eq!(*read, want, "{id}: {}", control.id),
                 (read, want) => panic!("{id}: {} is {read:?}, darktable's {want:?}", control.id),
             }
         }

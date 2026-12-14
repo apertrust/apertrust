@@ -177,6 +177,10 @@ preset-colour_calibration-basic-channel-mixer = Prosty mikser kanałów
 preset-colour_calibration-swap-g-and-b = Zamiana kanałów · zamień G na B
 preset-colour_calibration-swap-g-and-r = Zamiana kanałów · zamień G na R
 preset-colour_calibration-swap-r-and-b = Zamiana kanałów · zamień R na B
+preset-colour_equalizer-bleach-bypass = Pominięcie wybielacza
+preset-colour_equalizer-kodachrome-64 = Jak Kodachrome 64
+preset-colour_equalizer-kodak-portra-400 = Jak Kodak Portra 400
+preset-colour_equalizer-teal-and-orange = Błękit i pomarańcz
 
 ## Tworzenie stylu
 

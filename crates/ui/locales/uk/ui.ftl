@@ -177,6 +177,10 @@ preset-colour_calibration-basic-channel-mixer = Спрощений змішув�
 preset-colour_calibration-swap-g-and-b = Обмін каналами · поміняти G і B
 preset-colour_calibration-swap-g-and-r = Обмін каналами · поміняти G і R
 preset-colour_calibration-swap-r-and-b = Обмін каналами · поміняти R і B
+preset-colour_equalizer-bleach-bypass = Утримання срібла (пропуск відбілювання)
+preset-colour_equalizer-kodachrome-64 = Kodachrome 64
+preset-colour_equalizer-kodak-portra-400 = Kodak Portra 400
+preset-colour_equalizer-teal-and-orange = Бірюзовий + оранжевий
 
 ## Створення стилю
 

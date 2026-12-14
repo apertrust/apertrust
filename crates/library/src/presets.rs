@@ -141,6 +141,10 @@ const PRESETS: &[(&str, Builtin)] = &[
     preset!("colour_calibration", "swap-g-and-b"),
     preset!("colour_calibration", "swap-g-and-r"),
     preset!("colour_calibration", "swap-r-and-b"),
+    preset!("colour_equalizer", "bleach-bypass"),
+    preset!("colour_equalizer", "kodachrome-64"),
+    preset!("colour_equalizer", "kodak-portra-400"),
+    preset!("colour_equalizer", "teal-and-orange"),
 ];
 
 /// A style built in, `data/styles/<id>.apstyle`.

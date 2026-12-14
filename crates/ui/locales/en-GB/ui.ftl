@@ -252,6 +252,10 @@ preset-colour_calibration-basic-channel-mixer = Basic channel mixer
 preset-colour_calibration-swap-g-and-b = Channel swap · G and B
 preset-colour_calibration-swap-g-and-r = Channel swap · G and R
 preset-colour_calibration-swap-r-and-b = Channel swap · R and B
+preset-colour_equalizer-bleach-bypass = Bleach bypass
+preset-colour_equalizer-kodachrome-64 = Kodachrome 64 like
+preset-colour_equalizer-kodak-portra-400 = Kodak Portra 400 like
+preset-colour_equalizer-teal-and-orange = Teal & orange
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 

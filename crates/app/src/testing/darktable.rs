@@ -27,7 +27,7 @@
     reason = "darktable's presets are copied digit for digit"
 )]
 
-use apertrust_tools::processing::{colour_balance, tone_mapping};
+use apertrust_tools::processing::{colour_balance, colour_equalizer, tone_mapping};
 use apertrust_tools::{ControlValue, ProcessingTool, TOOLS};
 
 /// A parameter's value as darktable's preset sets it.
@@ -334,11 +334,126 @@ fn channel_swap(id: &'static str, rows: [usize; 3]) -> Preset {
     }
 }
 
+/// A Colour equalizer preset's options (`colorequal.c`, `init_presets`): `threshold`,
+/// `smoothing_hue`, `contrast`, `param_size` and `hue_shift`; every preset has white level
+/// 1, hue analysis radius 1.5 and the guided filter on.
+struct Options {
+    threshold: f32,
+    smoothing_hue: f32,
+    contrast: f32,
+    param_size: f32,
+    hue_shift: f32,
+}
+
+/// The Colour equalizer's preset `id`: its options, then its saturation, hue and
+/// brightness nodes, red to magenta, each gain as its change from 1, as darktable writes
+/// them, `1.0f - 0.2215f`, which is `1.0f + -0.2215f` in f32.
+fn colour_equalizer(
+    id: &'static str,
+    options: &Options,
+    [sat, hue, bright]: [[f32; 8]; 3],
+) -> Preset {
+    use Dt::{Flag, Number};
+    const COLOURS: [&str; 8] = [
+        "red", "orange", "yellow", "green", "cyan", "blue", "lavender", "magenta",
+    ];
+    let mut params = vec![
+        ("threshold", Number(options.threshold)),
+        ("smoothing_hue", Number(options.smoothing_hue)),
+        ("contrast", Number(options.contrast)),
+        ("white_level", Number(1.0)),
+        ("chroma_size", Number(1.5)),
+        ("param_size", Number(options.param_size)),
+        ("use_filter", Flag(true)),
+        ("hue_shift", Number(options.hue_shift)),
+    ];
+    for (prefix, values) in [("sat", sat), ("hue", hue), ("bright", bright)] {
+        let gain = prefix != "hue";
+        for (colour, value) in COLOURS.iter().zip(values) {
+            let value = if gain { 1.0 + value } else { value };
+            let param = (colour_equalizer::PARAMETERS.iter())
+                .find(|p| p.param.strip_prefix(prefix) == Some(&format!("_{colour}")))
+                .expect("a node");
+            params.push((param.param, Number(value)));
+        }
+    }
+    Preset {
+        id,
+        tool: "colour_equalizer",
+        params,
+    }
+}
+
+/// The Colour equalizer's four presets, as `init_presets` lists them.
+fn colour_equalizer_presets() -> [Preset; 4] {
+    let options = |threshold, smoothing_hue, contrast, param_size, hue_shift| Options {
+        threshold,
+        smoothing_hue,
+        contrast,
+        param_size,
+        hue_shift,
+    };
+    [
+        colour_equalizer(
+            "bleach-bypass",
+            &options(0.0, 1.0, 0.0, 1.0, 0.0),
+            [
+                [
+                    -0.2215, -0.1772, -0.3861, -0.3924, -0.4557, -0.4177, -0.2468, -0.2532,
+                ],
+                [15.46, 0.0, -2.21, 28.72, 16.57, 0.0, 0.0, 0.0],
+                [
+                    -0.250, -0.250, -0.250, -0.350, -0.350, -0.250, -0.250, -0.250,
+                ],
+            ],
+        ),
+        colour_equalizer(
+            "kodachrome-64",
+            &options(0.193, 1.0, -0.345, 19.0, 0.0),
+            [
+                [
+                    0.2390, 0.0377, -0.1761, -0.1635, -0.0126, 0.0126, -0.0000, 0.1384,
+                ],
+                [-2.20, -17.56, -3.29, 32.93, 14.27, 6.59, -7.68, 0.0],
+                [
+                    -0.0063, 0.1824, -0.1950, -0.2390, -0.2453, 0.0377, -0.1572, -0.1384,
+                ],
+            ],
+        ),
+        colour_equalizer(
+            "kodak-portra-400",
+            &options(0.199, 1.0, -0.375, 1.0, -23.0),
+            [
+                [
+                    0.0692, 0.0503, -0.0000, -0.0000, -0.0000, -0.0000, -0.0000, -0.0000,
+                ],
+                // `hue_orange`'s -4.39 is a double, narrowed to f32 as -4.39f.
+                [9.88, -4.39, 15.37, 8.78, 2.20, -19.76, -3.29, 0.0],
+                [
+                    0.0881, 0.0629, 0.0629, -0.1069, -0.1069, -0.1006, -0.0189, -0.0000,
+                ],
+            ],
+        ),
+        colour_equalizer(
+            "teal-and-orange",
+            &options(0.184, 0.52, -0.3, 1.0, 0.0),
+            [
+                [
+                    0.1572, -0.0063, -0.3270, -0.0377, -0.0000, 0.0126, -0.0000, -0.0000,
+                ],
+                [15.37, -24.15, 75.74, 42.81, 2.20, -36.22, 2.20, 42.81],
+                [0.0; 8],
+            ],
+        ),
+    ]
+}
+
 /// Every built-in preset's darktable preset, by tool in the library's order and each
 /// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
-/// legacy one last, then Colour calibration's, as darktable lists them.
+/// legacy one last, then Colour calibration's and the Colour equalizer's, as darktable lists
+/// them.
 pub fn builtins() -> Vec<Preset> {
-    vec![
+    let mut presets = vec![
         magic_lantern_defaults(),
         lomo_preset(),
         colourfulness_preset("standard-colour", "ucs_22", 0.0, [0.2, 0.25, 0.0, -0.25]),
@@ -362,13 +477,28 @@ pub fn builtins() -> Vec<Preset> {
         channel_swap("swap-g-and-b", [0, 2, 1]),
         channel_swap("swap-g-and-r", [1, 0, 2]),
         channel_swap("swap-r-and-b", [2, 1, 0]),
-    ]
+    ];
+    presets.extend(colour_equalizer_presets());
+    presets
 }
 
 /// A colour raw's own black, darktable's scene-referred default (`exposure.c`,
 /// `reload_defaults`), −2⁻¹², which Black level correction is an offset over: a preset's
 /// black is darktable's on a colour raw, the raws its automatic mode meters.
 pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
+
+/// What [`control`] takes from darktable's parameter `param` after scaling it: Exposure's
+/// black's colour raw's own black, the Colour equalizer's gains' 100, nothing elsewhere. A
+/// control's value is as near as f32 rounds a number of this size and its own.
+pub fn offset(tool_id: &str, param: &str) -> f32 {
+    match (tool_id, param) {
+        ("exposure", "black") => COLOUR_RAW_BLACK,
+        ("colour_equalizer", param) => (colour_equalizer::PARAMETERS.iter())
+            .find(|p| p.param == param)
+            .map_or(0.0, |p| -p.offset),
+        _ => 0.0,
+    }
+}
 
 /// The tool `id`.
 pub fn tool(id: &str) -> &'static dyn ProcessingTool {
@@ -380,16 +510,21 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 /// darktable's parameter `param` of the tool `tool` as the tool's control shows it, by the
 /// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour
 /// balance RGB's and AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula
-/// by its option; Exposure's black as Black level correction, its offset over a colour
+/// by its option; the Colour equalizer's by its `PARAMETERS`' factor and offset, its guided
+/// filter as Follow colour areas; Exposure's black as Black level correction, its offset over a colour
 /// raw's own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo exposure
 /// compensation; the tone equalizer's and vignetting's by name, as they are.
 pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlValue) {
     let definition = tool(tool_id).definition();
-    let offset = match (tool_id, param) {
-        ("exposure", "black") => COLOUR_RAW_BLACK,
-        _ => 0.0,
-    };
+    let offset = offset(tool_id, param);
     let (control, factor) = match tool_id {
+        "colour_equalizer" if param == "use_filter" => (colour_equalizer::FOLLOW_COLOUR_AREAS, 1.0),
+        "colour_equalizer" => {
+            let found = (colour_equalizer::PARAMETERS.iter())
+                .find(|p| p.param == param)
+                .expect("a parameter");
+            (found.control, found.factor)
+        }
         "colour_calibration" => {
             use apertrust_tools::processing::colour_calibration::{CAT, PARAMS};
             let mixer = (CAT.iter().chain(PARAMS.iter()))

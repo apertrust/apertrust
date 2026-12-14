@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Apertrust 0.1.0">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:apertrust="https://apertrust.org/ns/xmp/"
+    xmlns:control="https://apertrust.org/ns/xmp/control/"
+    apertrust:preset="1"
+    apertrust:name="Kodachrome 64 like">
+   <apertrust:tools>
+    <rdf:Seq>
+     <rdf:li>
+      <rdf:Description
+        apertrust:tool="colour_equalizer"
+        apertrust:toolVersion="1"
+        apertrust:enabled="true"
+        control:red_hue="-2.2"
+        control:orange_hue="-17.56"
+        control:yellow_hue="-3.29"
+        control:green_hue="32.93"
+        control:cyan_hue="14.27"
+        control:blue_hue="6.59"
+        control:purple_hue="-7.68"
+        control:magenta_hue="0"
+        control:red_saturation="23.899994"
+        control:orange_saturation="3.7700043"
+        control:yellow_saturation="-17.61"
+        control:green_saturation="-16.349998"
+        control:cyan_saturation="-1.2600021"
+        control:blue_saturation="1.2599945"
+        control:purple_saturation="0"
+        control:magenta_saturation="13.839996"
+        control:red_lightness="-0.62999725"
+        control:orange_lightness="18.239998"
+        control:yellow_lightness="-19.5"
+        control:green_lightness="-23.899994"
+        control:cyan_lightness="-24.529999"
+        control:blue_lightness="3.7700043"
+        control:purple_lightness="-15.720001"
+        control:magenta_lightness="-13.840004"
+        control:range_shift="0"
+        control:white_point="1"
+        control:curve_smoothing="1"
+        control:follow_colour_areas="true"
+        control:hue_radius="1.5"
+        control:saturation_threshold="19.300001"
+        control:threshold_sharpness="-0.345"
+        control:effect_radius="19"/>
+     </rdf:li>
+    </rdf:Seq>
+   </apertrust:tools>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
