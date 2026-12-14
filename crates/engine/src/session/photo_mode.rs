@@ -220,7 +220,7 @@ impl Engine {
     /// at the place and the operation is planned, not while its tool is off; no place with
     /// no photo open. Then its tool's readouts of the reading at the place shown
     /// ([`Self::mode_readouts`]).
-    fn mode_reading(&self, id: &str, adjust: &AdjustDef, readout: &str) -> ModeReading {
+    fn mode_reading(&mut self, id: &str, adjust: &AdjustDef, readout: &str) -> ModeReading {
         let operation = adjust.operation;
         let read = self.readouts.mode_read(operation, readout);
         let planned = (self.open.as_ref())
@@ -251,21 +251,31 @@ impl Engine {
     /// Each readout of the tool `id`'s lines that shows its photo mode `mode`'s reading
     /// (`ReadoutDef::mode`), as the tool gives it for `shown`, what was read at the place
     /// shown, and its controls now, the edit's over the defaults: Change follows the bands.
-    /// With no photo open, or where the tool's code panics, each reads none.
-    fn mode_readouts(&self, id: &str, mode: &str, shown: Option<&PlaceStats>) -> Vec<ReadoutState> {
+    /// With no photo open, or where the tool's code panics, each reads none, and a warning
+    /// says so once for the photo, as the tool's state's readouts' does.
+    fn mode_readouts(
+        &mut self,
+        id: &str,
+        mode: &str,
+        shown: Option<&PlaceStats>,
+    ) -> Vec<ReadoutState> {
         let Ok(tool) = edit::tool(&self.tools, id) else {
             return Vec::new();
         };
         let definition = tool.definition();
-        let read = self.open.as_ref().and_then(|open| {
+        let read = self.open.as_mut().and_then(|open| {
             let values = open.edit.every(tool, &open.image);
             let image =
                 values::for_tool(tool, &open.edit, &self.tools, self.operations, &open.image);
-            catch_unwind(AssertUnwindSafe(|| {
+            let read = catch_unwind(AssertUnwindSafe(|| {
                 (definition.mode_readouts(mode))
                     .map(|readout| tool.readout(readout.id, &values, &image, shown))
                     .collect::<Vec<_>>()
-            }))
+            }));
+            read.map_err(|panic| {
+                open.failed
+                    .readouts_panicked(definition.tool.id, panic.as_ref())
+            })
             .ok()
         });
         (definition.mode_readouts(mode))
@@ -574,7 +584,7 @@ impl Engine {
     /// The photo mode on, of either kind: a picker turned on by `On`, a one-shot pick's
     /// being no photo mode of the person's; or the Adjust photo mode, with its marks, and
     /// a reading one's readings.
-    fn photo_mode_on(&self) -> Option<PhotoModeOn> {
+    fn photo_mode_on(&mut self) -> Option<PhotoModeOn> {
         if let Some(mode) = self.pickers.on_picker() {
             return Some(PhotoModeOn {
                 mode,

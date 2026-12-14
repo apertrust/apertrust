@@ -22,6 +22,7 @@
 //!
 //! [`Event::Values`]: super::Event::Values
 
+use std::any::Any;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -60,6 +61,17 @@ pub(super) struct Failed {
     pub(super) ranges: BTreeSet<&'static str>,
     /// The tools whose views failed.
     pub(super) views: BTreeSet<&'static str>,
+}
+
+impl Failed {
+    /// A warning that the tool `id`'s readouts, of its state or of a photo mode's reading,
+    /// read none as its code panicked with `panic`, the first time for the photo.
+    pub(super) fn readouts_panicked(&mut self, id: &'static str, panic: &(dyn Any + Send)) {
+        if self.readouts.insert(id) {
+            let message = panic_message(panic);
+            tracing::warn!(target: "pipe", "tool {id}'s readouts read none: {message}");
+        }
+    }
 }
 
 /// What `computed`'s operation computes from the photo as `instances` render it
@@ -626,12 +638,9 @@ impl Open {
                 .collect()
         }));
         read.unwrap_or_else(|panic| {
-            let id = definition.tool.id;
             // The values are reported after every change: once is enough.
-            if self.failed.readouts.insert(id) {
-                let message = panic_message(panic.as_ref());
-                tracing::warn!(target: "pipe", "tool {id}'s readouts read none: {message}");
-            }
+            self.failed
+                .readouts_panicked(definition.tool.id, panic.as_ref());
             (definition.value_readouts())
                 .map(|readout| ReadoutState {
                     id: readout.id,
