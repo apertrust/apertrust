@@ -234,14 +234,14 @@ darktable's six presets but its scene-referred default, which Apertrust's defaul
 
 | Preset | id | darktable's preset | Primaries | Changed from the curve and look |
 | --- | --- | --- | --- | --- |
-| AgX · Unmodified base primaries | `agx-unmodified` | unmodified base primaries | Rec. 2020 as it is, nothing attenuated, rotated or restored but the masters at 100 % | None |
-| AgX · Blender-like · base | `agx-blender-like` | blender-like\|base | Blender's, Rec. 2020: its insets, rotations and purity boosts, rotation reversal 0 % | Shoulder and toe power 1.5, curve gamma 2.4, contrast 2.4 compensated for gamma 2.4 against 2.2 |
-| AgX · Blender-like · punchy | `agx-blender-like-punchy` | blender-like\|punchy | Blender's | The same, brightness 1 / 1.35², saturation 140 % |
-| AgX · Sigmoid-like · default | `agx-sigmoid-like` | sigmoid-like\|default | Blender's | Hue kept 100 %, contrast 3.07, toe power 1.40, shoulder power 3.71 |
-| AgX · Sigmoid-like · smooth | `agx-sigmoid-like-smooth` | sigmoid-like\|smooth | Sigmoid's smooth, the working profile: attenuation 10, 10 and 15 %, rotations 2°, −1° and −3°, restored by none until the master moves, reversed | Hue kept 0 %, contrast 2.98, toe power 1.61, shoulder power 3.02 |
-| AgX · Smooth | `agx-smooth` | smooth | Sigmoid's smooth | None |
+| AgX \| Unmodified base primaries | `agx-unmodified` | unmodified base primaries | Rec. 2020 as it is, nothing attenuated, rotated or restored but the masters at 100 % | None |
+| AgX \| Blender-like \| Base | `agx-blender-like` | blender-like\|base | Blender's, Rec. 2020: its insets, rotations and purity boosts, rotation reversal 0 % | Shoulder and toe power 1.5, curve gamma 2.4, contrast 2.4 compensated for gamma 2.4 against 2.2 |
+| AgX \| Blender-like \| Punchy | `agx-blender-like-punchy` | blender-like\|punchy | Blender's | The same, brightness 1 / 1.35², saturation 140 % |
+| AgX \| Sigmoid-like \| Default | `agx-sigmoid-like` | sigmoid-like\|default | Blender's | Hue kept 100 %, contrast 3.07, toe power 1.40, shoulder power 3.71 |
+| AgX \| Sigmoid-like \| Smooth | `agx-sigmoid-like-smooth` | sigmoid-like\|smooth | Sigmoid's smooth, the working profile: attenuation 10, 10 and 15 %, rotations 2°, −1° and −3°, restored by none until the master moves, reversed | Hue kept 0 %, contrast 2.98, toe power 1.61, shoulder power 3.02 |
+| AgX \| Smooth | `agx-smooth` | smooth | Sigmoid's smooth | None |
 
-- **The names** are darktable's, its submenu's `|` a `·`, as the presets pull-down lists them flat, each after "AgX ·", since Tone mapping's pull-down will hold every method's presets (decision 142) and Sigmoid has a smooth of its own.
+- **The names** are darktable's with its submenu's `|` kept: `Group | Name`, each after "AgX |", since Tone mapping's pull-down will hold every method's presets (decision 142) and Sigmoid has a smooth of its own. The pull-down groups them at the last ` | `: under the title AgX the unmodified base primaries and Smooth, under AgX | Blender-like Base and Punchy, under AgX | Sigmoid-like Default and Smooth (`docs/gui.md`, A tool's presets).
 - **Every parameter has its control,** Fit margin among them, which stores dynamic range scaling unread by the render; the pivot is shown as Subject exposure, in EV over the range (Tool binding notes).
 - **Colour style** writes the primaries alone (decision 141): once a preset is applied, it shows the option of the preset's primaries, Unmodified for unmodified base primaries, Blender-like for blender-like base and punchy and sigmoid-like default, Smooth for sigmoid-like smooth and smooth, which a test holds.
 

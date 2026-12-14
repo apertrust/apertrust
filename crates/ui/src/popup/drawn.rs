@@ -63,6 +63,7 @@ use egui::{
 use super::{Answer, Entry, Item, Kind, Request, Service, Submenu, filter, slider, words};
 use crate::Tip as _;
 use crate::access_key::underlined;
+use crate::components::group_label_text;
 use crate::{Icon, Mode, Theme, fonts, theme};
 
 /// How long the pointer rests on a line before its submenu opens, or another closes.
@@ -720,6 +721,7 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
                     if typed_line > 0.0 {
                         typed_text(ui, &t, &layout, &open.filter);
                     }
+                    let groups = groups_of(entries);
                     for (index, entry) in entries.iter().enumerate() {
                         let open_below = level < deepest && open.path[level] == Some(index);
                         // The line keeps the item's id, so the focus stays on it as Option
@@ -727,12 +729,13 @@ fn draw(ctx: &Context, id: Id, open: &mut Open) -> Pointer {
                         let held = held(entry, alt);
                         let line = Line {
                             entry: &held,
-                            id: line_id(id, entry),
+                            id: line_id(id, entry, index),
                             chosen: shown == Some(index),
                             open: open_below,
                             top: level == 0,
                             underline: alt && level == 0,
                             filter: if dropdown { &open.filter } else { "" },
+                            group: groups[index],
                         };
                         if let Some(response) = line.show(ui, &t, &layout) {
                             lines.push((index, response));
@@ -873,10 +876,11 @@ fn focus(id: Id, ctx: &Context, open: &Open) {
     let mut target = None;
     let mut entries = open.request.entries.as_slice();
     for chosen in &open.path {
-        let Some(entry) = chosen.and_then(|index| entries.get(index)) else {
+        let Some((index, entry)) = chosen.and_then(|index| Some((index, entries.get(index)?)))
+        else {
             break;
         };
-        target = Some(line_id(id, entry));
+        target = Some(line_id(id, entry, index));
         if let Entry::Submenu(submenu) = entry {
             entries = &submenu.entries;
         }
@@ -950,7 +954,7 @@ fn shown(entry: &Entry, top: bool) -> (String, Option<(usize, char)>) {
         Entry::Submenu(submenu) if top => words(&submenu.text),
         Entry::Submenu(submenu) => (submenu.text.clone(), None),
         Entry::Item(item) => (item.text.clone(), None),
-        Entry::Heading(text) => (text.clone(), None),
+        Entry::Heading(text) | Entry::Group(text) => (text.clone(), None),
         Entry::Separator => (String::new(), None),
     }
 }
@@ -985,14 +989,33 @@ fn held(entry: &Entry, alt: bool) -> Cow<'_, Entry> {
     }
 }
 
-/// A line's widget id: the popup's with the entry's id, so the focus follows the entry.
-fn line_id(popup: Id, entry: &Entry) -> Id {
+/// A line's widget id: the popup's with the entry's id, so the focus follows the entry. A
+/// title, which takes no focus, is told apart by its place, so two of one text (a group of
+/// the built-in presets and one of a person's own) never share an id.
+fn line_id(popup: Id, entry: &Entry, index: usize) -> Id {
     match entry {
         Entry::Item(item) => popup.with(("item", &item.id)),
         Entry::Submenu(submenu) => popup.with(("submenu-line", &submenu.id)),
-        Entry::Heading(text) => popup.with(("heading", text)),
+        Entry::Heading(text) => popup.with(("heading", text, index)),
+        Entry::Group(text) => popup.with(("group", text, index)),
         Entry::Separator => popup.with("separator"),
     }
+}
+
+/// The title of the group each of `entries` is under, if it is: an item indented after a
+/// [`Entry::Group`], up to the next line that is not indented.
+fn groups_of(entries: &[Entry]) -> Vec<Option<&str>> {
+    let mut group = None;
+    (entries.iter())
+        .map(|entry| {
+            group = match entry {
+                Entry::Group(title) => Some(title.as_str()),
+                Entry::Item(Item { indent: 1.., .. }) => group,
+                _ => None,
+            };
+            group
+        })
+        .collect()
 }
 
 /// The room `levels` levels of indentation take: `spacing.l` a level, as AppKit's menus
@@ -1054,6 +1077,10 @@ impl Layout {
                 Entry::Heading(text) => {
                     heading = heading.max(measure(text, heading_font(t)));
                 }
+                Entry::Group(text) => {
+                    let job = group_label_text(t, text, f32::INFINITY, t.colors.text_secondary);
+                    heading = heading.max(ctx.fonts_mut(|f| f.layout_job(job).size().x));
+                }
                 Entry::Separator => {}
             }
         }
@@ -1104,6 +1131,46 @@ fn key_font(t: &Theme) -> FontId {
     FontId::proportional(t.text.small)
 }
 
+/// A heading's line: a line high, so a dropdown's height stays its lines'; its words at the
+/// line's start in the caption's size and `text_secondary`, as the mock's choices' names.
+/// Read as a label, which the keys never focus and the pointer never chooses.
+fn heading(ui: &mut Ui, t: &Theme, layout: &Layout, text: &str) {
+    let (id, rect) = ui.allocate_space(vec2(layout.width, t.sizes.menu_line));
+    let painter = ui.painter();
+    let galley = painter.layout_no_wrap(text.to_owned(), heading_font(t), t.colors.text_secondary);
+    painter.galley(
+        pos2(
+            rect.left() + t.spacing.m,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        t.colors.text_secondary,
+    );
+    ui.interact(rect, id, Sense::hover())
+        .widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+}
+
+/// A group's title line, where a heading's words start, in a group title's capitals
+/// (`group_label_text`). Read as a heading, which the keys never focus and the pointer
+/// never chooses.
+fn group_title(ui: &mut Ui, t: &Theme, layout: &Layout, text: &str) {
+    let (id, rect) = ui.allocate_space(vec2(layout.width, t.sizes.menu_line));
+    let width = layout.width - 2.0 * t.spacing.m;
+    let job = group_label_text(t, text, width, t.colors.text_secondary);
+    let painter = ui.painter();
+    let galley = painter.layout_job(job);
+    painter.galley(
+        pos2(
+            rect.left() + t.spacing.m,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        t.colors.text_secondary,
+    );
+    ui.interact(rect, id, Sense::hover())
+        .widget_info(|| WidgetInfo::labeled(Role::Heading, true, text));
+}
+
 /// The font of a heading's words.
 fn heading_font(t: &Theme) -> FontId {
     FontId::proportional(t.text.caption)
@@ -1123,6 +1190,8 @@ struct Line<'a> {
     underline: bool,
     /// What is typed to filter a dropdown, empty when nothing is or it is not one.
     filter: &'a str,
+    /// The title of the group the item is indented under ([`Entry::Group`]).
+    group: Option<&'a str>,
 }
 
 impl Line<'_> {
@@ -1146,23 +1215,11 @@ impl Line<'_> {
             return None;
         }
         if let Entry::Heading(text) = self.entry {
-            // A line high, so a dropdown's height stays its lines'; its words at the line's
-            // start in the caption's size and `text_secondary`, as the mock's choices' names.
-            let (id, rect) = ui.allocate_space(vec2(layout.width, t.sizes.menu_line));
-            let painter = ui.painter();
-            let galley =
-                painter.layout_no_wrap(text.clone(), heading_font(t), t.colors.text_secondary);
-            painter.galley(
-                pos2(
-                    rect.left() + t.spacing.m,
-                    rect.center().y - galley.size().y / 2.0,
-                ),
-                galley,
-                t.colors.text_secondary,
-            );
-            // Read as a label, which the keys never focus and the pointer never chooses.
-            ui.interact(rect, id, Sense::hover())
-                .widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+            heading(ui, t, layout, text);
+            return None;
+        }
+        if let Entry::Group(text) = self.entry {
+            group_title(ui, t, layout, text);
             return None;
         }
         let height = line_height(ui.ctx(), t, self.entry);
@@ -1251,9 +1308,21 @@ impl Line<'_> {
                 );
             }
         }
-        // Its accessible name where it has one, else its words.
-        let name = match self.entry {
-            Entry::Item(item) => item.accessible_name.as_deref().unwrap_or(&shown),
+        // Its accessible name where it has one, else its words, with its group's before
+        // them where it is indented under one.
+        let grouped;
+        let name = match (self.entry, self.group) {
+            (
+                Entry::Item(Item {
+                    accessible_name: Some(name),
+                    ..
+                }),
+                _,
+            ) => name,
+            (Entry::Item(_), Some(group)) => {
+                grouped = format!("{group}, {shown}");
+                &grouped
+            }
             _ => &shown,
         };
         response.widget_info(|| match checked {
@@ -1352,6 +1421,24 @@ mod tests {
         assert_eq!(step(&entries, Some(1), 1), Some(3));
         assert_eq!(step(&entries, Some(3), 1), Some(1));
         assert_eq!(starting_with(&entries, Some(1), 'a', false), Some(1));
+    }
+
+    #[test]
+    fn steps_and_letters_skip_group_titles() {
+        let entries = vec![
+            Item::new("plain", "Plain").into(),
+            Entry::Group("Portraits".into()),
+            Item::new("warm", "Warm").indented(1).into(),
+            Entry::Group("Pastels".into()),
+            Item::new("soft", "Soft").indented(1).into(),
+        ];
+        assert_eq!(step(&entries, None, 1), Some(0));
+        assert_eq!(step(&entries, Some(0), 1), Some(2));
+        assert_eq!(step(&entries, Some(2), 1), Some(4));
+        assert_eq!(step(&entries, Some(4), -1), Some(2));
+        assert_eq!(step(&entries, Some(2), -1), Some(0));
+        assert_eq!(starting_with(&entries, Some(0), 'p', false), Some(0));
+        assert_eq!(starting_with(&entries, Some(0), 'w', false), Some(2));
     }
 
     #[test]

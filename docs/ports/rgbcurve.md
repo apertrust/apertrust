@@ -169,17 +169,18 @@ darktable's ten presets (`init_presets`, `rgbcurve.c`) are built in as Curves' (
 
 | Preset | id | darktable's preset | Luma's curve | Curve shape |
 | --- | --- | --- | --- | --- |
-| Contrast · compression | `contrast-compression` | contrast \| compression | Six nodes from Samsung NX's −2 contrast | Smooth (cubic spline) |
+| Contrast \| Compression | `contrast-compression` | contrast \| compression | Six nodes from Samsung NX's −2 contrast | Smooth (cubic spline) |
 | Linear (gamma 1.0) | `linear` | linear (gamma 1.0) | The diagonal through 0, 0.08, 0.17, 0.5, 0.83, 0.92 and 1 | Smooth |
-| Contrast · medium (linear) | `contrast-medium-linear` | contrast \| medium (linear) | The same, its second and sixth nodes 0.02 and its third and fifth 0.03 off the diagonal, darkening below the middle and lightening above | Smooth |
-| Contrast · high (linear) | `contrast-high-linear` | contrast \| high (linear) | The same at 0.04 and 0.06 | Smooth |
-| Contrast · medium (gamma 2.2) | `contrast-medium-gamma` | contrast \| medium (gamma 2.2) | The medium curve's inner nodes raised to the power 2.2, x and y | Smooth |
-| Contrast · high (gamma 2.2) | `contrast-high-gamma` | contrast \| high (gamma 2.2) | The high curve's, the same | Smooth |
-| Non-contrast curve · gamma 2.0 | `gamma-2` | non-contrast curve \| gamma 2.0 | The seven xs, each inner y x² | No overshoot (monotone Hermite) |
-| Non-contrast curve · gamma 0.5 | `gamma-0-5` | non-contrast curve \| gamma 0.5 | The same, √x | No overshoot |
-| Non-contrast curve · logarithm (base 2) | `logarithm` | non-contrast curve \| logarithm (base 2) | The same, log₂(x + 1) | No overshoot |
-| Non-contrast curve · exponential (base 2) | `exponential` | non-contrast curve \| exponential (base 2) | The same, 2ˣ − 1 | No overshoot |
+| Contrast \| Medium (linear) | `contrast-medium-linear` | contrast \| medium (linear) | The same, its second and sixth nodes 0.02 and its third and fifth 0.03 off the diagonal, darkening below the middle and lightening above | Smooth |
+| Contrast \| High (linear) | `contrast-high-linear` | contrast \| high (linear) | The same at 0.04 and 0.06 | Smooth |
+| Contrast \| Medium (gamma 2.2) | `contrast-medium-gamma` | contrast \| medium (gamma 2.2) | The medium curve's inner nodes raised to the power 2.2, x and y | Smooth |
+| Contrast \| High (gamma 2.2) | `contrast-high-gamma` | contrast \| high (gamma 2.2) | The high curve's, the same | Smooth |
+| Non-contrast curve \| Gamma 2.0 | `gamma-2` | non-contrast curve \| gamma 2.0 | The seven xs, each inner y x² | No overshoot (monotone Hermite) |
+| Non-contrast curve \| Gamma 0.5 | `gamma-0-5` | non-contrast curve \| gamma 0.5 | The same, √x | No overshoot |
+| Non-contrast curve \| Logarithm (base 2) | `logarithm` | non-contrast curve \| logarithm (base 2) | The same, log₂(x + 1) | No overshoot |
+| Non-contrast curve \| Exponential (base 2) | `exponential` | non-contrast curve \| exponential (base 2) | The same, 2ˣ − 1 | No overshoot |
 
+- **The names** are `Group | Name`, as darktable's submenus, the pull-down grouping them at the last ` | `: under the title Contrast, Compression, Medium and High (linear and gamma 2.2), under Non-contrast curve, Gamma 2.0 and 0.5, Logarithm and Exponential; Linear in no group (`docs/gui.md`, A tool's presets).
 - **darktable's arithmetic:** `y -= 0.020` computes in double and narrows to float; `powf` and `logf` are taken correctly rounded from f64, so every platform writes the same nodes (`crates/app/src/testing/darktable.rs`).
 - **The blend colour space,** darktable's display RGB for these presets, has no counterpart until blending comes; a preset holds the tool's controls alone.
 - **T29** (`docs/tools/curves.md`) holds each preset applied over an edit: every control the preset's.

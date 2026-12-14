@@ -74,7 +74,9 @@ pub(crate) fn items(entries: &[popup::Entry]) -> Vec<&popup::Item> {
         .flat_map(|entry| match entry {
             popup::Entry::Item(item) => vec![item],
             popup::Entry::Submenu(submenu) => items(&submenu.entries),
-            popup::Entry::Separator | popup::Entry::Heading(_) => Vec::new(),
+            popup::Entry::Separator | popup::Entry::Heading(_) | popup::Entry::Group(_) => {
+                Vec::new()
+            }
         })
         .collect()
 }
@@ -86,7 +88,7 @@ pub(crate) fn lines(menu: &popup::Request) -> Vec<(String, bool, bool)> {
         .map(|entry| match entry {
             popup::Entry::Item(item) => (item.id.clone(), item.enabled, item.shortcut.is_some()),
             popup::Entry::Separator => ("-".into(), true, false),
-            popup::Entry::Heading(text) => (text.clone(), false, false),
+            popup::Entry::Heading(text) | popup::Entry::Group(text) => (text.clone(), false, false),
             popup::Entry::Submenu(submenu) => (submenu.id.clone(), true, false),
         })
         .collect()
@@ -108,7 +110,7 @@ pub(crate) fn guide_lines(entries: &[popup::Entry]) -> Vec<Line> {
                 item.tip.clone(),
             ),
             popup::Entry::Submenu(submenu) => (submenu.text.clone(), true, None, None, None),
-            popup::Entry::Separator | popup::Entry::Heading(_) => {
+            popup::Entry::Separator | popup::Entry::Heading(_) | popup::Entry::Group(_) => {
                 ("—".to_owned(), false, None, None, None)
             }
         })

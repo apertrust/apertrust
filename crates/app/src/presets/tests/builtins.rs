@@ -23,6 +23,7 @@ use apertrust_engine::edit::Edit;
 use apertrust_tools::{ControlKind, TOOLS};
 
 use super::*;
+use crate::presets::groups;
 use crate::testing::darktable::{self, Preset};
 
 /// The processing tools that have presets built in, in the library's order.
@@ -156,6 +157,78 @@ fn each_built_in_preset_has_a_name_in_every_language() {
             assert_ne!(name, format!("preset-{tool}-{id}"), "{locale:?}");
         }
     }
+}
+
+/// The built-in presets fall into the same families in every language as in British
+/// English: two of a tool's presets share a group in one exactly where they share it in the
+/// other, and one in no group is in none, so the families sit under a heading whichever
+/// language the person reads; no name is still written with the `·` of the flat list.
+#[test]
+fn each_built_in_preset_groups_alike_in_every_language() {
+    let english = Translator::new(Locale::EnGb);
+    let groups_in = |words: &Translator| -> Vec<(&str, Option<String>)> {
+        stored()
+            .into_iter()
+            .map(|(tool, id, _)| {
+                let name = builtin_name(tool, id, words);
+                let (group, own) = groups::split(&name);
+                assert!(!own.is_empty() && !name.contains(" · "), "{id}: {name}");
+                (tool, group.map(str::to_owned))
+            })
+            .collect()
+    };
+    // Whether presets `a` and `b` share a group: the same tool's, and one of a name.
+    let shared =
+        |of: &[(&str, Option<String>)], a: usize, b: usize| of[a].1.is_some() && of[a] == of[b];
+    let in_english = groups_in(&english);
+    for locale in [Locale::EnUs, Locale::Uk, Locale::Pl] {
+        let there = groups_in(&Translator::new(locale));
+        for a in 0..there.len() {
+            let grouped = (there[a].1.is_some(), in_english[a].1.is_some());
+            assert_eq!(
+                grouped.0, grouped.1,
+                "{locale:?}: preset {a}, {:?}",
+                there[a]
+            );
+            for b in 0..there.len() {
+                assert_eq!(
+                    shared(&there, a, b),
+                    shared(&in_english, a, b),
+                    "{locale:?}: {:?} and {:?}",
+                    there[a],
+                    there[b]
+                );
+            }
+        }
+    }
+    // The families of presets are the groups with more than one preset: each tool's.
+    let mut groups: Vec<(&str, String)> = Vec::new();
+    for (tool, id, _) in stored() {
+        let name = builtin_name(tool, id, &english);
+        if let Some(group) = groups::split(&name).0 {
+            groups.push((tool, group.to_owned()));
+        }
+    }
+    groups.dedup();
+    let groups: Vec<String> = groups
+        .into_iter()
+        .map(|(tool, group)| format!("{tool}: {group}"))
+        .collect();
+    assert_eq!(
+        groups,
+        [
+            "colour_calibration: Monochrome",
+            "colour_calibration: Channel swap",
+            "tone_equalizer: Compress shadows and highlights",
+            "tone_equalizer: Contrast tone curve",
+            "curves: Contrast",
+            "curves: Non-contrast curve",
+            "tone_mapping: AgX",
+            "tone_mapping: AgX | Blender-like",
+            "tone_mapping: AgX | Sigmoid-like",
+            "tone_mapping: AgX",
+        ]
+    );
 }
 
 /// A value of `control` other than `kept`, which the photo takes: a number a third of the

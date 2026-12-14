@@ -5,7 +5,7 @@
     xmlns:apertrust="https://apertrust.org/ns/xmp/"
     xmlns:control="https://apertrust.org/ns/xmp/control/"
     apertrust:preset="1"
-    apertrust:name="Compress shadows and highlights · medium">
+    apertrust:name="Compress shadows and highlights | Medium">
    <apertrust:tools>
     <rdf:Seq>
      <rdf:li>
