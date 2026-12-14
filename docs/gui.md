@@ -5415,7 +5415,7 @@ darktable's fine control, nothing removed (`_popup_show`, `_popup_draw`, `_windo
   - the current value's line, 2 points wide.
 - **The pointer:**
   - opening it moves nothing;
-  - the value follows the pointer once the pointer crosses the line through it, or once a button is pressed (darktable's `change_active`);
+  - the value follows the pointer once the pointer crosses the line through it, or once a button is pressed (darktable's `change_active`); opened by the pointer on the marker, within half its width, the pointer is on that line, so its first move either way picks the value up, where darktable's waits for a crossing whichever way it goes (deviation 18);
   - over the label line and the track the mapping is 1:1; below them the precision grows with the square of the depth (`_slider_get_line_offset`), and at the bottom the full width is 10 units of the last decimal;
   - a press sets the value, and the release closes the popup keeping it;
   - the photo follows live: `SetControl { done: false }` from the first move, `done: true` as it closes keeping the value, nothing at all when the value never moved.
@@ -5560,6 +5560,7 @@ Nothing new but the cancel. The client evaluates what is typed and sends numbers
 | 15 | The wheel does nothing on the colour wheel |
 | 16 | The value's tooltip always says how to type and fine-tune; darktable hints only at the track's ends |
 | 17 | U+2212 and CLDR digits; hues typed past ±180° clamp, where darktable wraps them; a disabled slider shows its dimmed value |
+| 18 | Opened by the pointer on the marker, the popup's value follows the first move either way; darktable's counts no first move, so a first move away from its side of the line moves nothing until the pointer comes back across |
 
 Numbers 2 and 8 are not used. The track's curves ([How the rows are laid out](#how-the-rows-are-laid-out)) are darktable's, with none.
 

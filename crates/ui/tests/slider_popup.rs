@@ -91,6 +91,11 @@ fn button(harness: &mut Harness<'_, Exposure>, at: Pos2, button: PointerButton, 
 /// Opens the popup with a right-click on the track and leaves the pointer there.
 fn open(harness: &mut Harness<'_, Exposure>) -> Pos2 {
     let at = track(harness).center();
+    open_at(harness, at)
+}
+
+/// Opens the popup with a right-click at `at` and leaves the pointer there.
+fn open_at(harness: &mut Harness<'_, Exposure>, at: Pos2) -> Pos2 {
     harness.hover_at(at);
     harness.run();
     for pressed in [true, false] {
@@ -190,6 +195,52 @@ fn a_value_far_from_where_it_opened_draws_nothing_outside_the_popup() {
             moved.state().value
         );
     }
+}
+
+#[test]
+fn opened_on_the_marker_the_value_follows_the_first_move_either_way() {
+    for dx in [-30.0, 30.0] {
+        let mut harness = exposure();
+        // At 0 the marker sits at the middle of the track; the right-click lands on it, a
+        // little right of its line.
+        harness.state_mut().value = 0.0;
+        harness.run();
+        let on_the_marker = track(&harness).center() + vec2(3.0, 0.0);
+        let at = open_at(&mut harness, on_the_marker);
+        harness.hover_at(at + vec2(dx, 0.0));
+        harness.run();
+        let value = harness.state().value;
+        assert!(value * f64::from(dx) > 0.0, "a move of {dx}: {value}");
+    }
+}
+
+#[test]
+fn opened_on_the_marker_the_value_waits_for_the_pointer_to_move() {
+    let mut harness = exposure();
+    harness.state_mut().value = 0.0;
+    harness.run();
+    let on_the_marker = track(&harness).center() + vec2(3.0, 0.0);
+    open_at(&mut harness, on_the_marker);
+    // Repaints with the pointer where it opened the popup move nothing.
+    for _ in 0..3 {
+        harness.hover_at(on_the_marker);
+        harness.run();
+    }
+    assert!(is_open(&harness));
+    assert_eq!(harness.state().value, 0.0);
+    assert!(harness.state().actions.is_empty());
+}
+
+#[test]
+fn opened_away_from_the_marker_the_value_waits_for_the_pointer_to_cross_its_line() {
+    // At 1 the marker sits right of the middle, where `open` right-clicks; moving left
+    // never crosses its line.
+    let mut harness = exposure();
+    let at = open(&mut harness);
+    harness.hover_at(at + vec2(-30.0, 0.0));
+    harness.run();
+    assert_eq!(harness.state().value, 1.0);
+    assert!(harness.state().actions.is_empty());
 }
 
 #[test]
