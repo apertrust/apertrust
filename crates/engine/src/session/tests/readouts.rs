@@ -131,6 +131,37 @@ fn tone_mapping_s_histogram_counts_the_frame_with_the_tool_untouched() {
     remove(&path);
 }
 
+/// Two operations' readouts asked together with no count at their keys: each counted in
+/// that turn, with no frame, the later operation's too.
+#[test]
+fn two_operations_readouts_asked_together_are_both_counted() {
+    let path = scratch("readouts-two");
+    let mut driven = Driven::new(&TOOLS);
+    driven.open(&path);
+    driven.run([equalize(BAND, ControlValue::Number(1.0), true)]);
+    let events = driven.run([Command::Readouts(vec![
+        ReadoutId {
+            tool: "tone_equalizer".to_owned(),
+            readout: "mask_histogram".to_owned(),
+        },
+        ReadoutId {
+            tool: "tone_mapping".to_owned(),
+            readout: "input_histogram".to_owned(),
+        },
+    ])]);
+    assert!(
+        !framed(&events) && failures(&events).is_empty(),
+        "{events:?}"
+    );
+    let readings = driven.readout_readings();
+    let mut read: Vec<_> = (readings.iter())
+        .map(|reading| (reading.tool.as_str(), reading.value.is_some()))
+        .collect();
+    read.sort_unstable();
+    assert_eq!(read, [("tone_equalizer", true), ("tone_mapping", true)]);
+    remove(&path);
+}
+
 #[test]
 fn asked_it_counts_the_mask_once_and_again_only_as_its_key_changes() {
     let path = scratch("readouts-counted");
