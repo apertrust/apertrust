@@ -50,7 +50,9 @@ pub enum Icon {
     UpDown,
     /// Auto.
     Wand,
-    /// Auto adjust (decision 143): a processing tool's wand in its header, left of ↺.
+    /// Auto adjust (decision 143): a processing tool's wand in its header, left of ↺. Its
+    /// drawing fills Lucide's box where ↺'s leaves a margin, so it is drawn at 12 points
+    /// to look ↺'s size at 14.
     WandSparkles,
     Reset,
     Presets,
@@ -69,7 +71,8 @@ pub enum Icon {
     More,
     /// The Toolbar's », at its icons' 16 points: the actions that don't fit.
     ToolbarMore,
-    /// A quad's eyedropper: pick from the photo.
+    /// A quad's eyedropper: pick from the photo. Drawn at 12 points, as the wand, its
+    /// drawing filling Lucide's box.
     Pick,
     /// The Select cursor's arrow (decision 104).
     Select,
@@ -544,7 +547,7 @@ impl Icon {
             Icon::Back => derived!("back", "chevron-left", 12.0),
             Icon::UpDown => derived!("up-down", "chevrons-up-down", 12.0),
             Icon::Wand => derived!("wand", "wand", 14.0),
-            Icon::WandSparkles => derived!("wand-sparkles", "wand-sparkles", 14.0),
+            Icon::WandSparkles => derived!("wand-sparkles", "wand-sparkles", 12.0),
             Icon::Reset => derived!("reset", "rotate-ccw", 14.0),
             Icon::Presets => derived!("presets", "menu", 14.0),
             Icon::ChooseFolder => derived!("folder-open", "folder-open", 14.0),
@@ -553,7 +556,7 @@ impl Icon {
             Icon::OptionsVertical => derived!("options-vertical", "ellipsis-vertical", 14.0),
             Icon::More => derived!("more", "chevrons-right", 14.0),
             Icon::ToolbarMore => derived!("toolbar-more", "chevrons-right", 16.0),
-            Icon::Pick => derived!("pick", "pipette", 14.0),
+            Icon::Pick => derived!("pick", "pipette", 12.0),
             Icon::Select => derived!("select", "mouse-pointer-2", 16.0),
             Icon::Pan => derived!("pan", "hand", 16.0),
             Icon::PickWhiteBalance => derived!("pick-white-balance", "pipette", 16.0),
@@ -682,7 +685,7 @@ impl Icon {
             Icon::OverlaysFilled => derived!("overlays-filled", "scan-eye", 16.0),
             Icon::GridFilled => derived!("grid-filled", "grid-3x3", 16.0),
             Icon::StarFilled => derived!("star-filled", "star", 12.0),
-            Icon::PickFilled => derived!("pick-filled", "pipette", 14.0),
+            Icon::PickFilled => derived!("pick-filled", "pipette", 12.0),
             Icon::LineFilled => own!("line-filled", 14.0),
             Icon::Cpu => derived!("cpu", "cpu", 16.0),
             Icon::HardDrive => derived!("hard-drive", "hard-drive", 16.0),
