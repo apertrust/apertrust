@@ -572,3 +572,212 @@ fn e55_exposure_s_auto_adjust_writes_what_its_picker_at_its_default_area_writes(
         "{written:?}"
     );
 }
+
+/// The value of `tool`'s choice `id`.
+fn choice(values: &Values, tool: &str, id: &str) -> u32 {
+    match control(values, tool, id).value {
+        ControlValue::Choice(at) => at,
+        ref other => panic!("{other:?}"),
+    }
+}
+
+/// Colour calibration's Light at `option`, a step of its own.
+fn light(option: &str) -> Command {
+    use apertrust_tools::processing::colour_calibration::ILLUMINANTS;
+    let at = ILLUMINANTS.iter().position(|o| *o == option).unwrap();
+    Command::SetControl {
+        tool: "colour_calibration".to_owned(),
+        control: "light".to_owned(),
+        value: ControlValue::Choice(at as u32),
+        done: true,
+    }
+}
+
+/// Whether White balance's Light reads From Colour calibration: the handed-over state.
+fn handed_over(values: &Values) -> bool {
+    let state = (values.tools.iter()).find(|state| state.tool == "white_balance");
+    let rows = state
+        .map(|state| state.presets.iter())
+        .into_iter()
+        .flatten();
+    (rows.filter(|row| row.preset == "light_presets"))
+        .any(|row| row.matching.as_deref() == Some("from_colour_calibration"))
+}
+
+/// Colour calibration's Picker target: Neutral, and a Colour at L 60, h 40°, c 20, as the
+/// app keeps them.
+fn light_targets() -> [Vec<(&'static str, ControlValue)>; 2] {
+    [
+        vec![("picker_target", ControlValue::Choice(0))],
+        vec![
+            ("picker_target", ControlValue::Choice(1)),
+            ("target_lightness", ControlValue::Number(60.0)),
+            ("target_hue", ControlValue::Number(40.0)),
+            ("target_chroma", ControlValue::Number(20.0)),
+        ],
+    ]
+}
+
+/// White balance, Exposure and Colour calibration on a fresh synthetic raw at `path`, then
+/// either `tool`'s `picker` turned on as an area with `settings`, so at its default area,
+/// or, `adjusting`, its auto adjust run with them: the values after its first reading.
+fn light_picked(
+    path: &Path,
+    tool: &'static str,
+    picker: &'static str,
+    settings: Vec<(&'static str, ControlValue)>,
+    adjusting: bool,
+) -> Values {
+    let mut driven = Driven::new(DEFAULTS);
+    driven.open(path);
+    let command = if adjusting {
+        Command::AutoAdjust {
+            tools: vec![AutoAdjustTool { tool, settings }],
+        }
+    } else {
+        Command::PhotoMode(PhotoModeCommand::On {
+            mode: PhotoModeRef::Tool { tool, mode: picker },
+            area: true,
+            keys: PickKeys::default(),
+            settings,
+            channel: None,
+        })
+    };
+    let events = driven.run([command]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    values(&picked).clone()
+}
+
+/// W17 and C9: White balance's and Colour calibration's auto adjust (decision 143) each
+/// write exactly what its light picker turned on at its default area writes, Colour
+/// calibration's toward Neutral and toward a Colour; after Colour calibration's, which
+/// takes the light, White balance is handed over, with nothing more written.
+#[test]
+fn w17_c9_the_light_s_auto_adjust_writes_what_its_picker_at_its_default_area_writes() {
+    use apertrust_tools::processing::colour_calibration::ColourCalibration;
+    use apertrust_tools::processing::white_balance::WhiteBalance;
+    let [neutral, colour] = light_targets();
+    let cases = [
+        ("white_balance", "spot", Vec::new()),
+        ("colour_calibration", "light", neutral),
+        ("colour_calibration", "light", colour),
+    ];
+    for (at, (tool, picker, settings)) in cases.into_iter().enumerate() {
+        let writes = if tool == "white_balance" {
+            WhiteBalance.definition().picker(picker).unwrap().writes
+        } else {
+            ColourCalibration
+                .definition()
+                .picker(picker)
+                .unwrap()
+                .writes
+        };
+        let adjusting = scratch(&format!("auto-adjust-light-{at}"));
+        let adjusted = light_picked(&adjusting, tool, picker, settings.clone(), true);
+        let picking = scratch(&format!("auto-adjust-light-picker-{at}"));
+        let picked = light_picked(&picking, tool, picker, settings, false);
+        for id in writes {
+            assert_eq!(
+                control(&adjusted, tool, id).value,
+                control(&picked, tool, id).value,
+                "{tool}.{id}"
+            );
+        }
+        // Colour calibration's pick takes the light; White balance's leaves it there.
+        assert_eq!(
+            handed_over(&adjusted),
+            tool == "colour_calibration",
+            "{tool}"
+        );
+        remove(&adjusting);
+        remove(&picking);
+    }
+}
+
+/// W17: White balance's auto adjust while Colour calibration holds a light of its own, the
+/// handed-over state its ◎ is locked in, hands the light back first: Colour calibration's
+/// Light ends From White balance, White balance holds the pick, one step of each tool of
+/// source Auto in one batch, and one Undo takes back both.
+#[test]
+fn w17_white_balance_s_auto_adjust_hands_the_light_back_first_as_one_change() {
+    let path = scratch("auto-adjust-hand-back");
+    let mut driven = Driven::new(DEFAULTS);
+    driven.open(&path);
+    let events = driven.run([light("daylight")]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let before = values(&events).clone();
+    assert!(handed_over(&before));
+    let steps_before = steps(&driven);
+    let events = driven.run([auto_adjust(&["white_balance"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    let after = values(&picked).clone();
+    assert!(!handed_over(&after));
+    let from_white_balance = 9;
+    assert_eq!(
+        choice(&after, "colour_calibration", "light"),
+        from_white_balance
+    );
+    // From image area, the pick's own.
+    assert_eq!(choice(&after, "white_balance", "light"), 1);
+    assert_ne!(
+        number(&after, "white_balance", "red"),
+        number(&before, "white_balance", "red")
+    );
+    let made = steps_after(&driven, steps_before);
+    let tools: BTreeSet<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
+    assert_eq!(
+        tools,
+        BTreeSet::from(["colour_calibration", "white_balance"]),
+        "{made:?}"
+    );
+    assert!(made.iter().all(|(source, ..)| *source == StepSource::Auto));
+    assert!(made[0].2.is_some() && made.iter().all(|step| step.2 == made[0].2));
+    assert!(!driven.engine.pickers.on());
+    assert!(driven.engine.pickers.owed.is_empty());
+    let undone = driven.run([Command::Undo]);
+    assert!(failures(&undone).is_empty(), "{undone:?}");
+    let undone = values(&undone);
+    assert!(handed_over(undone));
+    for (tool, id) in [
+        ("colour_calibration", "light"),
+        ("white_balance", "light"),
+        ("white_balance", "red"),
+        ("white_balance", "blue"),
+    ] {
+        assert_eq!(
+            control(undone, tool, id).value,
+            control(&before, tool, id).value,
+            "{tool}.{id}"
+        );
+    }
+    driven.writes();
+    remove(&path);
+}
+
+/// A command naming both White balance and Colour calibration, whose auto adjusts exclude
+/// each other, runs both in the pipeline's order, refusing nothing: White balance first,
+/// then Colour calibration, whose pick ends holding the light.
+#[test]
+fn naming_both_lights_runs_both_and_colour_calibration_ends_holding_the_light() {
+    let path = scratch("auto-adjust-both-lights");
+    let mut driven = Driven::new(DEFAULTS);
+    driven.open(&path);
+    let before = steps(&driven);
+    let events = driven.run([auto_adjust(&["colour_calibration", "white_balance"])]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    assert!(handed_over(values(&picked)));
+    let made = steps_after(&driven, before);
+    let tools: BTreeSet<&str> = made.iter().map(|(_, tool, _)| tool.as_str()).collect();
+    assert_eq!(
+        tools,
+        BTreeSet::from(["colour_calibration", "white_balance"]),
+        "{made:?}"
+    );
+    remove(&path);
+}
