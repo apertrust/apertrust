@@ -168,6 +168,33 @@ fn crop_s_custom_terms_are_never_grouped() {
     }
 }
 
+/// `SIGNED` writes a number as `NUMBER` does with a `+` on a positive value, zero included
+/// as `format_number`'s `signed` does, a negative one with U+2212, in each language's
+/// decimal separator; the Tone equalizer's marks and readouts take it.
+#[test]
+fn signed_numbers_in_messages_take_a_plus_in_each_language_s_numbers() {
+    let mark = |locale, zone: f32| {
+        let mut args = Args::new();
+        args.set("zone", zone);
+        Translator::new(locale).text_with("tool-tone_equalizer-mark-zone", Some(&args))
+    };
+    let change = |locale, value: f32| {
+        let mut args = Args::new();
+        args.set("number", value);
+        Translator::new(locale).text_with("tool-tone_equalizer-readout-change-ev", Some(&args))
+    };
+    assert_eq!(mark(Locale::EnGb, 0.5), "+0.5 EV");
+    assert_eq!(mark(Locale::EnUs, 0.5), "+0.5 EV");
+    assert_eq!(mark(Locale::Uk, 0.5), "+0,5 EV");
+    assert_eq!(mark(Locale::Pl, 1.5), "+1,5 EV");
+    assert_eq!(mark(Locale::EnGb, -6.3), "−6.3 EV");
+    assert_eq!(mark(Locale::Uk, -6.3), "−6,3 EV");
+    assert_eq!(mark(Locale::EnGb, 0.0), "+0.0 EV");
+    assert_eq!(change(Locale::EnGb, 0.4), "Change +0.40 EV");
+    assert_eq!(change(Locale::Pl, 0.4), "Zmiana +0,40 EV");
+    assert_eq!(change(Locale::Uk, -1.25), "Зміна −1,25 EV");
+}
+
 #[test]
 fn numbers_in_messages_are_grouped_in_each_language_s_way() {
     assert_eq!(

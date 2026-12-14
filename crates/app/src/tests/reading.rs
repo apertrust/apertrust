@@ -606,7 +606,7 @@ fn the_pointer_over_the_graph_reads_zone_and_change() {
     let (mut harness, controls) = graphed();
     let change = read_at(&controls, "change", -4.0);
     assert!(change > 0.0, "the raised band's correction: {change}");
-    let changed = format!("Change {change:.2} EV");
+    let changed = format!("Change {change:+.2} EV");
 
     // The mode off: a dash off the graph, the zone under the pointer on it.
     harness.get_by_label("Zone –");

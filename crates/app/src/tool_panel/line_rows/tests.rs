@@ -434,12 +434,17 @@ fn the_tone_equalizer_s_line_shows_zone_and_change_of_its_photo_mode() {
     // any Zone.
     harness.state_mut().on = Some(mode);
     harness.run();
-    let placed = left(&harness, "Change 0.40 EV").left();
+    let placed = left(&harness, "Change +0.40 EV").left();
     harness.get_by_label("Zone −6.3 EV");
     harness.state_mut().mode_readouts = reported(-12.0, -1.25);
     harness.run();
     harness.get_by_label("Zone −12.0 EV");
     assert_eq!(left(&harness, "Change −1.25 EV").left(), placed);
+    // A positive zone carries its sign, as darktable's "%+.1f EV".
+    harness.state_mut().mode_readouts = reported(0.5, 0.0);
+    harness.run();
+    harness.get_by_label("Zone +0.5 EV");
+    harness.get_by_label("Change +0.00 EV");
     // On with nothing read: the dash again.
     harness.state_mut().mode_readouts = vec![
         ReadoutState {

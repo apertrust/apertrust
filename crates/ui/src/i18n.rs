@@ -387,6 +387,11 @@ fn bundle(locale: Locale) -> FluentBundle<FluentResource> {
     bundle
         .add_builtins()
         .expect("a new bundle has no functions yet");
+    bundle
+        .add_function("SIGNED", move |positional, named| {
+            signed_function(locale, positional, named)
+        })
+        .expect("SIGNED is not a builtin");
     bundle.set_formatter(Some(match locale.numbers() {
         1 => number_in::<1, _>,
         2 => number_in::<2, _>,
@@ -467,18 +472,49 @@ fn number_in<const L: usize, M>(value: &FluentValue, _: &M) -> Option<String> {
         return None;
     };
     let locale = [Locale::EnGb, Locale::Uk, Locale::Pl, Locale::EnUs][L];
-    // As many decimals as the value needs, at least its minimum and at most its maximum.
-    let options = &number.options;
-    let decimals = (options.minimum_fraction_digits.unwrap_or(0))
-        .max(natural_decimals(number.value))
-        .min(options.maximum_fraction_digits.unwrap_or(usize::MAX));
     Some(signed_number(
         locale,
         number.value,
-        decimals,
+        fraction_digits(number),
         false,
         number.options.use_grouping,
     ))
+}
+
+/// Fluent's `SIGNED(number, options)`: `NUMBER` with the same options, writing a positive
+/// value with a `+`, as C's `%+.1f` does in darktable's "+0.5 EV". Zero takes the `+` too,
+/// as `format_number` with `signed` does ("+0.0", a value that rounds to zero included);
+/// a negative value takes the minus sign, U+2212. The language's decimal separator is
+/// kept. Anything but a number is left as it is.
+fn signed_function<'a>(
+    locale: Locale,
+    positional: &[FluentValue<'a>],
+    named: &fluent_bundle::FluentArgs,
+) -> FluentValue<'a> {
+    match positional.first() {
+        Some(FluentValue::Number(number)) => {
+            let mut number = number.clone();
+            number.options.merge(named);
+            FluentValue::String(Cow::Owned(signed_number(
+                locale,
+                number.value,
+                fraction_digits(&number),
+                true,
+                number.options.use_grouping,
+            )))
+        }
+        Some(other) => other.clone(),
+        None => FluentValue::None,
+    }
+}
+
+/// The decimals a number is written with: as many as the value needs, at least its minimum
+/// and at most its maximum.
+fn fraction_digits(number: &fluent_bundle::types::FluentNumber) -> usize {
+    let options = &number.options;
+    (options.minimum_fraction_digits.unwrap_or(0))
+        .max(natural_decimals(number.value))
+        .min(options.maximum_fraction_digits.unwrap_or(usize::MAX))
 }
 
 /// The decimal places a value needs, up to six: 1.5 needs one, 2 none.
