@@ -15,8 +15,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 //! Exposure's wand through the app's frame (decision 120; decision 143, `docs/gui.md`, A
-//! section's header): its auto adjust, its picker read once over the whole photo, sent as
-//! `Command::AutoAdjust`, and drawn disabled with why where it cannot run.
+//! section's header): its auto adjust, its picker read once over its default area, sent
+//! as `Command::AutoAdjust`, and drawn disabled with why where it cannot run.
 
 use std::sync::Arc;
 

@@ -752,11 +752,11 @@ fn e54_the_reference_picker_writes_nothing() {
     }
 }
 
-// E55 and E56: auto adjust (decision 143). E55, its writes against a one-shot pick's, is
-// the session's (`crates/engine/src/session/tests/auto_adjust.rs`).
+// E55 and E56: auto adjust (decision 143). E55, its writes against its picker's at its
+// default area, is the session's (`crates/engine/src/session/tests/auto_adjust.rs`).
 
-/// E56: auto adjust is Exposure's picker, which writes Exposure, read once over the whole
-/// photo; not ready in automatic mode, with its own reason, which has its words, and not
+/// E56: auto adjust is Exposure's picker, which writes Exposure, read once over its
+/// default area; not ready in automatic mode, with its own reason, which has its words, and not
 /// ready toward Reference with none set, as its picker is not; ready in manual mode
 /// toward Middle grey, Lightness and a reference set.
 #[test]

@@ -19,10 +19,10 @@
 //! with the earlier ones' writes, what they write one change of source Auto.
 //!
 //! A tool's auto adjust that picks, [`AutoAdjust::Pick`], is its picker read once over
-//! the whole photo, as [`PhotoModeCommand::Once`] reads it: the run starts each tool's
-//! one-shot pick as the one before it is handled, and holds back the step each would make,
-//! so the run's end makes one step per tool it wrote, sharing a batch, which Undo takes
-//! back whole.
+//! its default area, [`DEFAULT_AREA`], as [`PhotoModeCommand::Once`] reads it, so it
+//! writes what the picker turned on there writes: the run starts each tool's one-shot pick
+//! as the one before it is handled, and holds back the step each would make, so the run's
+//! end makes one step per tool it wrote, sharing a batch, which Undo takes back whole.
 //!
 //! [`Command::AutoAdjust`]: super::Command::AutoAdjust
 //! [`PhotoModeCommand::Once`]: crate::picker::PhotoModeCommand::Once
@@ -34,13 +34,10 @@ use apertrust_tools::{AutoAdjust, ControlValue, ProcessingTool};
 
 use crate::edit::{self, panic_message};
 use crate::history::StepSource;
-use crate::picker::{PhotoModeRef, PickKeys, Region};
+use crate::picker::{DEFAULT_AREA, PhotoModeRef, PickKeys};
 
 use super::pickers::{PickerEffect, Start, check_settings};
 use super::{AutoAdjustTool, Engine, Event, SessionError, values};
-
-/// The whole photo, which an auto adjust reads.
-const WHOLE: Region = Region::Area([0.0, 0.0, 1.0, 1.0]);
 
 /// The drag a run's owed answer waits for ([`super::pickers::Pickers::owed`]): none
 /// completes it, so only the run's end answers the command.
@@ -119,7 +116,7 @@ impl Engine {
                 tool: tool.definition().tool.id,
                 mode: picker.id,
             };
-            let start = Start::Once(WHOLE);
+            let start = Start::Once(DEFAULT_AREA);
             let keys = PickKeys::default();
             match self.picker_on(mode, start, run.command, keys, settings, None, events) {
                 Ok(effect) => {

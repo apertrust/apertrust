@@ -43,8 +43,8 @@
 //!   exposure that maps the area to Target's lightness, its tooltip and its hint
 //!   over the photo following Target (decision 88). Its cursor, `exposure`, with
 //!   no key, picks with it from a click or a drag on the photo (decision 104).
-//! - **Its auto adjust,** from the wand in its header: its picker read once over the
-//!   whole photo, toward Target (decision 143); not ready in automatic mode
+//! - **Its auto adjust,** from the wand in its header: its picker read once over its
+//!   default area, toward Target (decision 143); not ready in automatic mode
 //!   ([`ProcessingTool::auto_adjust_ready`]), nor where the picker is not.
 //!
 //! It drives `exposure`, which every photo runs, and owns every parameter of it. Contrast
@@ -322,7 +322,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     },
     version: 3,
     layers: true,
-    // Its picker read once over the whole photo, toward Picker target (decision 143).
+    // Its picker read once over its default area, toward Picker target (decision 143).
     auto_adjust: Some(AutoAdjust::Pick(&PICKER)),
     switched: false,
     always_on: false,

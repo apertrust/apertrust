@@ -22,7 +22,7 @@ use apertrust_tools::testing::{Leveling, Lifting};
 
 use super::*;
 use crate::history::{BatchId, Change, Entry, StepSource};
-use crate::picker::{PhotoModeCommand, PhotoModeRef, PickKeys, Region};
+use crate::picker::{DEFAULT_AREA, PhotoModeCommand, PhotoModeRef, PickKeys, Region};
 
 static BOTH: [&dyn ProcessingTool; 2] = [&Lifting, &Leveling];
 static EXPOSURE: [&dyn ProcessingTool; 1] = [&Exposure];
@@ -91,7 +91,7 @@ fn adjusted(path: &Path, tools: &[&[&'static str]]) -> Values {
     values(&last).clone()
 }
 
-/// One tool's auto adjust: its picker read once over the whole photo, what it writes one
+/// One tool's auto adjust: its picker read once over its default area, what it writes one
 /// step of its tool of source Auto, the command answered by its save, nothing left on.
 #[test]
 fn an_auto_adjust_is_one_step_of_auto_answered_by_its_save() {
@@ -411,7 +411,7 @@ fn a_gesture_under_way_is_a_step_of_its_own_before_an_auto_adjust() {
     remove(&path);
 }
 
-/// The whole photo, as an auto adjust reads it.
+/// The whole photo, which an auto adjust does not read: E55's photo picks otherwise there.
 const WHOLE: Region = Region::Area([0.0, 0.0, 1.0, 1.0]);
 
 /// Exposure's Picker target: Middle grey, Lightness at 70 % and Reference at L 62 %
@@ -430,18 +430,52 @@ fn exposure_targets() -> [Vec<(&'static str, ControlValue)>; 3] {
     ]
 }
 
-/// Exposure's `picker` read once over the whole photo with `settings`.
-fn exposure_once(picker: &'static str, settings: Vec<(&'static str, ControlValue)>) -> Command {
+/// Exposure's `picker` read once over `region` with `settings`.
+fn exposure_once(
+    picker: &'static str,
+    region: Region,
+    settings: Vec<(&'static str, ControlValue)>,
+) -> Command {
     Command::PhotoMode(PhotoModeCommand::Once {
         mode: PhotoModeRef::Tool {
             tool: "exposure",
             mode: picker,
         },
-        region: WHOLE,
+        region,
         keys: PickKeys::default(),
         settings,
         channel: None,
     })
+}
+
+/// Exposure's `exposure` picker on a fresh synthetic raw at `path`, turned on as an area
+/// with `settings`, so at its default area, or read once over `region`: the exposure its
+/// first reading writes.
+fn exposure_picked(
+    path: &Path,
+    region: Option<Region>,
+    settings: Vec<(&'static str, ControlValue)>,
+) -> f32 {
+    let mut driven = Driven::new(&EXPOSURE);
+    driven.open(path);
+    let command = match region {
+        Some(region) => exposure_once("exposure", region, settings),
+        None => Command::PhotoMode(PhotoModeCommand::On {
+            mode: PhotoModeRef::Tool {
+                tool: "exposure",
+                mode: "exposure",
+            },
+            area: true,
+            keys: PickKeys::default(),
+            settings,
+            channel: None,
+        }),
+    };
+    let events = driven.run([command]);
+    assert!(failures(&events).is_empty(), "{events:?}");
+    let picked = driven.picked();
+    assert!(failures(&picked).is_empty(), "{picked:?}");
+    number(values(&picked), "exposure", "exposure")
 }
 
 /// Exposure on a fresh synthetic raw at `path`, its auto adjust run with `settings`: the
@@ -460,11 +494,12 @@ fn exposure_adjusted(path: &Path, settings: Vec<(&'static str, ControlValue)>) -
     number(values(&picked), "exposure", "exposure")
 }
 
-/// Exposure's auto adjust (decision 143) on the synthetic raw: the whole photo's mean, as
-/// Exposure's reference picker measures it at the exposure written, lands at Middle grey's
-/// L 50 within the picker's own 0.01 EV (E50), one step of Exposure of source Auto.
+/// Exposure's auto adjust (decision 143) on the synthetic raw: the mean over the picker's
+/// default area, as Exposure's reference picker measures it there at the exposure written,
+/// lands at Middle grey's L 50 within the picker's own 0.01 EV (E50), one step of Exposure
+/// of source Auto.
 #[test]
-fn exposure_s_auto_adjust_lands_the_whole_photo_at_middle_grey_as_one_step() {
+fn exposure_s_auto_adjust_lands_the_picker_s_default_area_at_middle_grey_as_one_step() {
     let path = scratch("auto-adjust-exposure");
     let mut driven = Driven::new(&EXPOSURE);
     let opened = driven.open(&path);
@@ -484,8 +519,8 @@ fn exposure_s_auto_adjust_lands_the_whole_photo_at_middle_grey_as_one_step() {
         [(StepSource::Auto, "exposure".to_owned(), None)]
     );
     assert!(!driven.engine.pickers.on());
-    // The whole photo measured at the exposure written, a reading that writes nothing.
-    driven.run([exposure_once("reference", Vec::new())]);
+    // The default area measured at the exposure written, a reading that writes nothing.
+    driven.run([exposure_once("reference", DEFAULT_AREA, Vec::new())]);
     let measured = driven.picked();
     let lightness = (measured.iter().rev())
         .find_map(|e| match e {
@@ -497,7 +532,7 @@ fn exposure_s_auto_adjust_lands_the_whole_photo_at_middle_grey_as_one_step() {
                 .map(|(_, value)| value.clone()),
             _ => None,
         })
-        .unwrap_or_else(|| panic!("the whole photo measured in {measured:?}"));
+        .unwrap_or_else(|| panic!("the default area measured in {measured:?}"));
     let ControlValue::Number(lightness) = lightness else {
         panic!("{lightness:?}")
     };
@@ -508,27 +543,29 @@ fn exposure_s_auto_adjust_lands_the_whole_photo_at_middle_grey_as_one_step() {
     remove(&path);
 }
 
-/// E55: Exposure's auto adjust writes the same Exposure as its picker's one-shot pick of
-/// the whole photo with the same settings, toward Middle grey, Lightness and Reference,
-/// each target its own.
+/// E55: Exposure's auto adjust writes exactly the Exposure its `exposure` picker turned on
+/// at its default area writes with the same settings, toward Middle grey, Lightness and
+/// Reference, each target its own. A pick of the whole photo writes another on this photo,
+/// so the area the two read is what they agree on.
 #[test]
-fn e55_exposure_s_auto_adjust_writes_what_a_one_shot_pick_of_the_whole_photo_writes() {
+fn e55_exposure_s_auto_adjust_writes_what_its_picker_at_its_default_area_writes() {
     let mut written = Vec::new();
     for (at, settings) in exposure_targets().into_iter().enumerate() {
         let adjusting = scratch(&format!("auto-adjust-exposure-{at}"));
         let adjusted = exposure_adjusted(&adjusting, settings.clone());
-        let picking = scratch(&format!("auto-adjust-exposure-once-{at}"));
-        let mut driven = Driven::new(&EXPOSURE);
-        driven.open(&picking);
-        let events = driven.run([exposure_once("exposure", settings)]);
-        assert!(failures(&events).is_empty(), "{events:?}");
-        let picked = driven.picked();
-        assert!(failures(&picked).is_empty(), "{picked:?}");
-        let once = number(values(&picked), "exposure", "exposure");
-        assert_eq!(adjusted, once, "E55: target {at}");
+        let picking = scratch(&format!("auto-adjust-exposure-picker-{at}"));
+        let picked = exposure_picked(&picking, None, settings.clone());
+        assert_eq!(adjusted, picked, "E55: target {at}");
+        let whole = scratch(&format!("auto-adjust-exposure-whole-{at}"));
+        assert_ne!(
+            adjusted,
+            exposure_picked(&whole, Some(WHOLE), settings),
+            "E55: target {at}, the whole photo"
+        );
         written.push(adjusted);
         remove(&adjusting);
         remove(&picking);
+        remove(&whole);
     }
     assert!(
         written[0] != written[1] && written[1] != written[2],
