@@ -32,7 +32,7 @@ use crate::{Base, ControlValue, Controls, Owned, ProcessingTool, Reason, Setting
 /// added to the photo's default exposure as [`Sample`]'s is (`exposure.exposure`), and
 /// its picker `brightness`, an area at exposure's output, which moves brightness by what
 /// brings the area's mean to 18 % grey, as Sample's does. Its auto adjust is that picker
-/// read once over the whole photo, not ready while brightness is over 2 EV
+/// read once over its default area, not ready while brightness is over 2 EV
 /// ([`LIFTING_BRIGHT`]).
 pub struct Lifting;
 
@@ -143,7 +143,7 @@ impl ProcessingTool for Lifting {
 /// A switched tool whose auto adjust picks, off by default: `level`, from 0 to 10 at 0,
 /// owning grain's strength, so grain runs while it is on, and binding nothing; its picker
 /// `level`, an area at grain's input, which writes ten times the area's mean grey. Its
-/// auto adjust is that picker read once over the whole photo, always ready.
+/// auto adjust is that picker read once over its default area, always ready.
 pub struct Leveling;
 
 static LEVELING_PICKERS: [Picker; 1] = [Picker {

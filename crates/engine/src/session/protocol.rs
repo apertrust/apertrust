@@ -512,7 +512,7 @@ pub enum Command {
     /// adjust), as the wand sends it with its one tool and the Toolbar's Auto adjust with
     /// the checked ones: run in the pipeline's order, each measured on the render with the
     /// earlier ones' writes, an [`apertrust_tools::AutoAdjust::Pick`] its picker read once
-    /// over the whole photo as [`PhotoModeCommand::Once`] reads it, with the settings its
+    /// over its default area as [`PhotoModeCommand::Once`] reads it, with the settings its
     /// entry gives, its tool turned on as `Once` turns it on. A tool with no auto adjust,
     /// one not ready (`ProcessingTool::auto_adjust_ready`, `picker_ready` and the picker
     /// offered) and one whose picker cannot start is skipped. What they write is one

@@ -423,8 +423,9 @@ impl Picker {
 /// as a compute the tool already has, come with the tools that need them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutoAdjust {
-    /// One of the tool's pickers read once over the whole photo, never shown on it, its
-    /// pick applied as a one-shot pick's (`PhotoModeCommand::Once`).
+    /// One of the tool's pickers read once over its default area, darktable's 2 % to 98 %
+    /// of the photo on each axis, never shown on it, its pick applied as a one-shot pick's
+    /// (`PhotoModeCommand::Once`): what the picker turned on there writes.
     Pick(&'static Picker),
 }
 
