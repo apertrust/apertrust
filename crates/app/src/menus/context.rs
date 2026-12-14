@@ -33,7 +33,7 @@ use super::bar::{
     BACKGROUND, COLOUR_LABEL, Lists, Menu, RATING, Role, Steps, action_item, drawn, item,
 };
 use super::chosen;
-use super::toolbar::{action_menu, toolbar_items};
+use super::toolbar::toolbar_items;
 use crate::actions::{self, ActionId, Bound, Platforms, State};
 
 /// A History step's menu (decision 91), the app's alone: Go to Step and Show Tool, then
@@ -408,20 +408,6 @@ pub(super) fn built(
 ) -> popup::Request {
     if let Place::Browser | Place::Toolbar = place {
         let entries = match (place, target) {
-            // An item's own menu first, where its action has one (decision 92).
-            (Place::Toolbar, Target::Toolbar { item }) => {
-                let own = item.and_then(action_menu).map(|menu| {
-                    let lists = Lists::default();
-                    let drawn = drawn(menu.own, os, bound, state, lists, steps, tr);
-                    keyless(drawn.entries)
-                });
-                let mut entries = own.unwrap_or_default();
-                if !entries.is_empty() {
-                    entries.push(popup::Entry::Separator);
-                }
-                entries.extend(toolbar_items(bound, state, os, tr));
-                entries
-            }
             (Place::Toolbar, _) => toolbar_items(bound, state, os, tr),
             _ => browser_items(bound, state, os, tr),
         };
@@ -607,10 +593,6 @@ pub(super) fn name(place: Place, target: &Target, tr: &Translator) -> String {
     match (place, target) {
         (Place::Surround, _) => tr.text(BACKGROUND.title),
         (Place::Browser, _) => tr.text("browser"),
-        // An item's own menu is named for it, as its submenu under » is.
-        (Place::Toolbar, Target::Toolbar { item: Some(item) }) if action_menu(item).is_some() => {
-            action_menu(item).map_or_default(|menu| tr.text(menu.folded.title))
-        }
         (Place::Toolbar, _) => tr.text("toolbar"),
         (Place::Step, target) => {
             let mut args = Args::new();

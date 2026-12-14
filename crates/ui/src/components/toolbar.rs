@@ -44,8 +44,8 @@
 //! its empty areas, title bar or not, but the caption buttons and, on the title bar, the
 //! menu button, asks for it with the entry under the pointer, as do the menu key, Shift+F10 and a screen reader's
 //! ShowContextMenu on a focused button, a button's chevron, the menu button, the spinner
-//! or a face or chevron of the well ([`ToolbarAction::ContextMenu`]); the app builds it, a button's own menu's
-//! items first where its action has one, which » shows as a submenu
+//! or a face or chevron of the well ([`ToolbarAction::ContextMenu`]); the app builds it, the toolbar menu's
+//! items alone, a button with a list shown under » as a submenu
 //! ([`ToolbarButton::menu`]). Where the panel is the
 //! title bar, a right-click on the menu button asks for the window's menu instead, as on a
 //! title bar's icon ([`ToolbarAction::WindowMenu`]), which also stays on the system's own
@@ -168,9 +168,9 @@ pub enum ToolbarEntry {
 
 /// A button of the Toolbar that runs an action: its icon, drawn at 22 points with labels
 /// on or off, its translated name, its word under its icon while labels are on, whether it
-/// can run now, drawn disabled where it cannot, for a toggle whether it is on, a menu of
-/// its own where its action has one, a list beside it where its action has one, and
-/// whether it rests under a sheet.
+/// can run now, drawn disabled where it cannot, for a toggle whether it is on, a list
+/// beside it where its action has one, what » holds for it where that is more than the
+/// button, and whether it rests under a sheet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolbarButton {
     id: &'static str,
@@ -200,15 +200,13 @@ struct OwnList {
     ids: Vec<&'static str>,
 }
 
-/// A button's own menu (decision 92; [`ToolbarButton::menu`]).
+/// What » holds for a button (decision 92; [`ToolbarButton::menu`]).
 #[derive(Clone, Debug, PartialEq)]
 struct OwnMenu {
     /// What » holds for it, as a submenu.
     entries: Vec<popup::Entry>,
     /// The ids its items may answer with, each reported as a button's.
     ids: Vec<&'static str>,
-    /// The line its tooltip names it with.
-    tip: String,
 }
 
 impl ToolbarButton {
@@ -265,25 +263,13 @@ impl ToolbarButton {
         self
     }
 
-    /// A menu of its own (decision 92, An action's own menu): under » the button is a
+    /// What » holds for it (decision 92, An action's own list): under » the button is a
     /// submenu under its name holding `entries`, the action itself first as the app builds
     /// them, an item chosen there reported as [`ToolbarAction::Button`] with its id, one of
-    /// `ids`; on the panel its right-click and menu keys still ask for
-    /// [`ToolbarAction::ContextMenu`], which the app builds with its own items first. `tip`
-    /// names the menu on a line of its own in its tooltip, after its words and keys: "Right-
-    /// click for the guide type", none where it is empty, as for a button whose right-click
-    /// opens the toolbar menu and whose submenu under » alone is its own. No badge marks it.
-    pub fn menu(
-        mut self,
-        entries: Vec<popup::Entry>,
-        ids: Vec<&'static str>,
-        tip: impl Into<String>,
-    ) -> Self {
-        self.menu = Some(OwnMenu {
-            entries,
-            ids,
-            tip: tip.into(),
-        });
+    /// `ids`. On the panel it changes nothing: its right-click and menu keys ask for
+    /// [`ToolbarAction::ContextMenu`], the toolbar menu's, and its tooltip names no menu.
+    pub fn menu(mut self, entries: Vec<popup::Entry>, ids: Vec<&'static str>) -> Self {
+        self.menu = Some(OwnMenu { entries, ids });
         self
     }
 
@@ -327,13 +313,6 @@ impl ToolbarButton {
         } else {
             theme(ctx).sizes.cursor_chevron
         }
-    }
-
-    /// The line naming its own menu in its tooltip, if it has one.
-    fn menu_tip(&self) -> Option<&str> {
-        (self.menu.as_ref())
-            .map(|menu| menu.tip.as_str())
-            .filter(|tip| !tip.is_empty())
     }
 
     /// A dot, `accent` and 6 points, at its icon's top end, labels on or off, while `says`
@@ -389,12 +368,10 @@ impl ToolbarButton {
         self.reason().or_else(|| self.says())
     }
 
-    /// The lines its tooltip has after its words and keys: the dot's, its own line, then its
-    /// menu's.
+    /// The lines its tooltip has after its words and keys: the dot's, then its own line.
     fn tip_lines(&self) -> Option<String> {
         let lines: Vec<&str> = (self.dot.as_deref().into_iter())
             .chain(self.tip.as_deref())
-            .chain(self.menu_tip())
             .collect();
         (!lines.is_empty()).then(|| lines.join("\n"))
     }
@@ -1554,7 +1531,7 @@ impl<'a> Toolbar<'a> {
                     pull_down(ui, &more, &name, || {
                         (hidden.iter())
                             .map(|button| {
-                                // An item with a menu of its own is a submenu.
+                                // An item given entries for » ([`ToolbarButton::menu`]) is a submenu.
                                 if let Some(menu) = &button.menu {
                                     let name = button.name.as_str();
                                     let entries = menu.entries.clone();
@@ -1578,7 +1555,7 @@ impl<'a> Toolbar<'a> {
                     })
                 })
                 .inner;
-            // A button, or an item of one's own menu, by its id.
+            // A button, or an item of one's list, by its id.
             let chosen = chosen.and_then(|chosen| {
                 hidden.iter().find_map(|b| {
                     let ids = b.menu.iter().flat_map(|menu| menu.ids.iter().copied());
@@ -1620,7 +1597,7 @@ impl<'a> Toolbar<'a> {
         // The toolbar menu, asked for on whatever is under the pointer or from the keys,
         // in place of a press its Control-click on the Mac made; never on the caption
         // buttons, which are the platform's, nor a Control-click on », the well or a
-        // button's chevron, whose own menus that click opens.
+        // button's chevron, whose list that click opens.
         // Where the panel is the title bar, a right-click on the menu button is the window's
         // menu, as on a title bar's icon; its keys still ask for the toolbar menu.
         let mut window_menu = false;

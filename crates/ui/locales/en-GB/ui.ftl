@@ -1957,9 +1957,8 @@ action-guides-flip-vertically = Vertically
 action-guides-flip-both = Both
 # Flip's items' tooltip while the guide type is one darktable never flips.
 guides-flip-unavailable = Only harmonious triangles and the golden guides flip
-# The Toolbar's Guides' tooltip, a line after its words and keys: what its right-click
-# opens (decision 92).
-toolbar-guides-menu = Right-click for the guide type
+# The chevron beside Guides on the Toolbar, opening its list: the guide types and Flip.
+toolbar-guides-options = Guides options
 # The chevron beside Clipping warnings on the Toolbar, opening its list: Highlights and
 # Shadows.
 toolbar-clipping-options = Clipping warnings options

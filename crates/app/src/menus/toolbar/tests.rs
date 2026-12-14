@@ -62,84 +62,105 @@ fn toolbar_menu(item: Option<&'static str>, state: &State, os: OperatingSystem) 
     )
 }
 
-/// Decision 92: on Guides, the toolbar menu opens Guides' own menu first, named Guides:
-/// darktable's ten types, the one in use checked, a line, Flip ▸ with its four, a line,
-/// then the toolbar menu's entries, Toolbar Labels first and Help last. None shows its keys. Elsewhere
-/// on the Toolbar it is the toolbar menu alone.
+/// Decision 92: on Guides, as on any item and the empty areas, the toolbar menu is the
+/// toolbar menu alone, named Toolbar: Toolbar Labels, Customise Toolbar…, a line, Help;
+/// none shows its keys, and none of Guides' types is in it.
 #[test]
-fn guides_opens_its_own_menu_then_the_toolbar_menu() {
-    use apertrust_ui::guides::{Guide, GuideFlip};
-    let mut state = everything();
-    state.guide = Guide::Perspective;
-    state.guide_flip = GuideFlip::Both;
+fn guides_opens_the_toolbar_menu_alone() {
+    let state = everything();
     for os in PLATFORMS {
-        let menu = toolbar_menu(Some("guides"), &state, os);
-        assert_eq!(menu.name, "Guides");
-        let lines = guide_lines(&menu.entries);
-        let words: Vec<&str> = lines.iter().map(|line| line.0.as_str()).collect();
-        assert_eq!(
-            words,
-            [
-                "Grid",
-                "Rules of thirds",
-                "Metering",
-                "Perspective",
-                "Diagonal method",
-                "Harmonious triangles",
-                "Golden sections",
-                "Golden spiral",
-                "Golden spiral sections",
-                "Golden mean (all guides)",
-                "—",
-                "Flip",
-                "—",
-                "Toolbar labels",
-                "Customise toolbar…",
-                "—",
-                "Help",
-            ],
-            "{os:?}"
-        );
-        let checked: Vec<&str> = (lines.iter())
-            .filter(|line| line.2 == Some(true))
-            .map(|line| line.0.as_str())
-            .collect();
-        assert_eq!(checked, ["Perspective", "Toolbar labels"]);
-        assert!(lines.iter().all(|line| line.3.is_none()), "keys shown");
-        // Perspective takes no flip: Flip's four are disabled, keyless, saying why.
-        let popup::Entry::Submenu(flip) = &menu.entries[11] else {
-            panic!("no Flip ▸");
-        };
-        assert_eq!(flip.entries.len(), 4);
-        for line in guide_lines(&flip.entries) {
-            assert!(!line.1 && line.3.is_none(), "{line:?}");
-            assert!(line.4.is_some(), "{line:?}");
-        }
-        // The Toolbar's empty area and an item without one: the toolbar menu alone.
-        for item in [None, Some("undo")] {
+        for item in [Some("guides"), Some("undo"), None] {
             let menu = toolbar_menu(item, &state, os);
-            assert_eq!(menu.name, "Toolbar");
-            assert!(!(guide_lines(&menu.entries).iter()).any(|line| line.0 == "Grid"));
+            assert_eq!(menu.name, "Toolbar", "{os:?} {item:?}");
+            let lines = guide_lines(&menu.entries);
+            let words: Vec<&str> = lines.iter().map(|line| line.0.as_str()).collect();
+            let expected = ["Toolbar labels", "Customise toolbar…", "—", "Help"];
+            assert_eq!(words, expected, "{os:?} {item:?}");
+            assert!(lines.iter().all(|line| line.3.is_none()), "keys shown");
         }
     }
 }
 
-/// Decision 92 (and 91): every item of an action's own menu on the Toolbar, and of what
-/// » holds for it, is reachable without a right-click, in the menu bar on every platform;
-/// » holds the action itself first.
+/// Decision 92: Guides' list holds darktable's ten types, the one in use checked, a line,
+/// then Flip ▸ with its four, disabled while the type takes none; » holds the action
+/// itself first, checked while on, then the same, as View › Guides ▸ does.
 #[test]
-fn every_item_of_an_action_s_own_menu_is_in_the_menu_bar() {
+fn guides_list_holds_the_types_then_flip() {
+    use apertrust_ui::guides::{Guide, GuideFlip};
+    let types = [
+        "Grid",
+        "Rules of thirds",
+        "Metering",
+        "Perspective",
+        "Diagonal method",
+        "Harmonious triangles",
+        "Golden sections",
+        "Golden spiral",
+        "Golden spiral sections",
+        "Golden mean (all guides)",
+    ];
+    let tr = Translator::new(Locale::EnGb);
+    for os in PLATFORMS {
+        let keymap = Keymap::defaults(registry(), os);
+        for (guide, flips) in [(Guide::Perspective, false), (Guide::GoldenSpiral, true)] {
+            let mut state = everything();
+            state.guide = guide;
+            state.guide_flip = GuideFlip::Both;
+            let (entries, ids) = guides_list(os, bound(&keymap), &state, &tr);
+            let lines = guide_lines(&entries);
+            let words: Vec<&str> = lines.iter().map(|line| line.0.as_str()).collect();
+            let mut expected = types.to_vec();
+            expected.extend(["—", "Flip"]);
+            assert_eq!(words, expected, "{os:?}");
+            let checked: Vec<&str> = (lines.iter())
+                .filter(|line| line.2 == Some(true))
+                .map(|line| line.0.as_str())
+                .collect();
+            let in_use = types[ActionId::GUIDE_TYPES
+                .iter()
+                .position(|id| registry().action(*id).and_then(|a| a.checked(&state)) == Some(true))
+                .expect("a type in use")];
+            assert_eq!(checked, [in_use], "{os:?}");
+            let popup::Entry::Submenu(flip) = entries.last().expect("Flip ▸") else {
+                panic!("no Flip ▸");
+            };
+            let flip_lines = guide_lines(&flip.entries);
+            assert_eq!(flip_lines.len(), 4);
+            assert!(flip_lines.iter().all(|line| line.1 == flips), "{guide:?}");
+            // Its ids: the ten types and the four flips, no more.
+            let held: Vec<&str> = ActionId::GUIDE_TYPES
+                .iter()
+                .chain(&ActionId::GUIDE_FLIPS)
+                .map(|id| id.0)
+                .collect();
+            assert_eq!(ids, held);
+            // Under »: Guides first, a line, the types, a line, Flip ▸.
+            let (folded, folded_ids) = guides_folded(os, bound(&keymap), &state, &tr);
+            let lines = guide_lines(&folded);
+            let words: Vec<&str> = lines.iter().map(|line| line.0.as_str()).collect();
+            let mut expected = vec!["Guides", "—"];
+            expected.extend(types);
+            expected.extend(["—", "Flip"]);
+            assert_eq!(words, expected, "{os:?}");
+            assert_eq!(folded_ids.first(), Some(&"guides"));
+            assert_eq!(folded_ids[1..], ids[..]);
+        }
+    }
+}
+
+/// Decision 92 (and 91): every item of Guides' list, and of what » holds for it, is
+/// reachable without the chevron, in the menu bar on every platform.
+#[test]
+fn every_item_of_guides_list_is_in_the_menu_bar() {
     for os in PLATFORMS {
         let placed = placed(os);
-        for menu in &ACTION_MENUS {
-            let own = held(menu.own);
-            assert!(!own.is_empty());
-            for id in own.iter().chain(&held(menu.folded)) {
-                assert!(placed.contains(id), "{os:?}: {} is in no menu", id.0);
-            }
-            assert_eq!(held(menu.folded).first(), Some(&menu.action));
-            assert!(!own.contains(&menu.action), "{}", menu.action.0);
+        let list = held(&GUIDES_LIST);
+        assert!(!list.is_empty());
+        for id in list.iter().chain(&held(&GUIDES)) {
+            assert!(placed.contains(id), "{os:?}: {} is in no menu", id.0);
         }
+        assert_eq!(held(&GUIDES).first(), Some(&ActionId::GUIDES));
+        assert!(!list.contains(&ActionId::GUIDES));
     }
 }
 

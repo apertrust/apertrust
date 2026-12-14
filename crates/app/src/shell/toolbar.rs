@@ -204,15 +204,8 @@ impl Shell {
                     if action.id == ActionId::APPLY_EDIT {
                         button = button.tip(self.copied.as_ref().map(|copied| copied.tip(&words)));
                     }
-                    // A menu of its own (decision 92): a submenu under », named in its
-                    // tooltip.
-                    if let Some(menu) = menus::action_menu(action.id.0) {
-                        let entries = menus::folded(menu, ctx.os(), self.bound(), state, &words);
-                        let ids = menus::held(menu.folded).into_iter().map(|id| id.0);
-                        button = button.menu(entries, ids.collect(), words.text(menu.tip));
-                    }
                     // A list beside it, its chevron's: Clipping warnings' overlays each alone,
-                    // Auto adjust's tools.
+                    // Guides' types and flips, Auto adjust's tools.
                     button = self.own_list(button, action.id, ctx.os(), state, &words);
                     if let Some(tip) = self.keymap.tip(action.id, ctx.os(), &words) {
                         tips.push((ToolbarAction::Button(action.id.0), tip));
@@ -304,8 +297,9 @@ impl Shell {
     }
 
     /// `button` of the action `id` with the list beside it its chevron opens, where the
-    /// action has one (decision 92): Clipping warnings' overlays each alone, or Auto
-    /// adjust's tools ([`Shell::auto_adjust_list`]).
+    /// action has one (decision 92): Clipping warnings' overlays each alone, Guides' types
+    /// and flips ([`Shell::guides_list`]), or Auto adjust's tools
+    /// ([`Shell::auto_adjust_list`]).
     fn own_list(
         &self,
         button: ToolbarButton,
@@ -317,6 +311,9 @@ impl Shell {
         if id == ActionId::AUTO_ADJUST {
             return self.auto_adjust_list(button, os, state, words);
         }
+        if id == ActionId::GUIDES {
+            return self.guides_list(button, os, state, words);
+        }
         let Some(list) = menus::action_list(id.0) else {
             return button;
         };
@@ -325,11 +322,28 @@ impl Shell {
         button.list(words.text(list.name), entries, ids)
     }
 
+    /// Guides' list on `button` (decision 92; `docs/gui.md`, An action's own list): its
+    /// chevron opens the ten guide types, the one in use checked, a line, then Flip ▸; under
+    /// » the button is a submenu, the action itself, a line, the types, a line and Flip ▸, as
+    /// View › Guides ▸.
+    fn guides_list(
+        &self,
+        button: ToolbarButton,
+        os: egui::os::OperatingSystem,
+        state: &State,
+        words: &apertrust_ui::Translator,
+    ) -> ToolbarButton {
+        let (entries, ids) = menus::guides_list(os, self.bound(), state, words);
+        let (folded, folded_ids) = menus::guides_folded(os, self.bound(), state, words);
+        let name = words.text("toolbar-guides-options");
+        button.list(name, entries, ids).menu(folded, folded_ids)
+    }
+
     /// Auto adjust's list of tools on `button` (decision 143; `docs/gui.md`, Auto adjust):
     /// its chevron opens a check item for each tool with an auto adjust, in the pipeline's
     /// order, while the face is disabled too, but not where no tool has one, there being
     /// nothing to open; under » the button is a submenu, the action itself, a line, then
-    /// the items. It has no menu of its own, so no line in its tooltip says one.
+    /// the items.
     fn auto_adjust_list(
         &self,
         button: ToolbarButton,
@@ -341,7 +355,7 @@ impl Shell {
         let (checks, ids) = menus::auto_adjust_checks(&tools, &self.auto_adjust_skipped, words);
         let folded = menus::auto_adjust_folded(&checks, os, self.bound(), state, words);
         let name = words.text("toolbar-auto-adjust-options");
-        let button = button.list(name, checks, ids.clone()).menu(folded, ids, "");
+        let button = button.list(name, checks, ids.clone()).menu(folded, ids);
         if tools.is_empty() {
             button
         } else {

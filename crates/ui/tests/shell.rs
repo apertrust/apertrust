@@ -229,11 +229,16 @@ fn the_actions_come_first_in_order_and_saved_last() {
     assert_eq!(rect("Export…").left() - rect("Import…").right(), 2.0);
     assert_eq!(rect("Reset").left() - rect("Export…").right(), 2.0);
     // The empty strip that moves the window, the save state in its middle, which shows
-    // nothing while saving works: no word, no tick; then Guides and, a group of their own 16
-    // points on with no line, Copy edit and Apply edit at the end.
+    // nothing while saving works: no word, no tick; then Guides with its chevron against it
+    // and, a group of their own 16 points on with no line, Copy edit and Apply edit at the
+    // end.
     assert!(rect("Redo").right() < bar.center().x);
     assert!(rect("Guides").left() > bar.center().x);
-    assert_eq!(rect("Copy edit").left() - rect("Guides").right(), 16.0);
+    assert_eq!(rect("Guides options").left(), rect("Guides").right());
+    assert_eq!(
+        rect("Copy edit").left() - rect("Guides options").right(),
+        16.0
+    );
     assert_eq!(rect("Apply edit").left() - rect("Copy edit").right(), 2.0);
     for word in ["Saved", "Saving…", "Not saved"] {
         assert!(harness.query_by_label(word).is_none(), "{word}");
@@ -277,13 +282,13 @@ fn a_placed_clipping_warnings_keeps_its_place_and_its_hit_areas() {
         );
     harness.run();
     let rect = |harness: &Harness<'_, _>, name: &str| harness.get_by_label(name).rect();
-    let (guides, face, chevron, copy) = (
-        rect(&harness, "Guides"),
+    let (guides_chevron, face, chevron, copy) = (
+        rect(&harness, "Guides options"),
         rect(&harness, "Clipping warnings"),
         rect(&harness, "Clipping warnings options"),
         rect(&harness, "Copy edit"),
     );
-    assert_eq!(face.left() - guides.right(), 2.0);
+    assert_eq!(face.left() - guides_chevron.right(), 2.0);
     assert_eq!(chevron.left(), face.right());
     assert_eq!(copy.left() - chevron.right(), 16.0);
     let areas = harness
@@ -416,7 +421,12 @@ fn labels_stand_under_their_icons_in_a_taller_toolbar() {
         assert!((text.center().x - button.center().x).abs() < 0.01, "{name}");
         assert!((icon.center().x - button.center().x).abs() < 0.51, "{name}");
         assert!(text.height() < caption * 1.5, "{name}: one line");
-        assert_eq!(button.width(), text.width().max(22.0) + 16.0, "{name}");
+        // A button with a list is at least 56 points wide, its chevron standing inside its
+        // column.
+        let listed = ["Guides", "Auto adjust"].contains(name);
+        let least = if listed { 56.0 } else { 0.0 };
+        let width = (text.width().max(22.0) + 16.0).max(least);
+        assert_eq!(button.width(), width, "{name}");
     }
     let rect = |name: &str| harness.get_by_label(name).rect();
     assert_eq!(rect("Export…").left() - rect("Import…").right(), 2.0);
@@ -776,11 +786,11 @@ fn the_more_menu_opened_with_the_pointer_gives_the_focus_to_its_button() {
     assert_eq!(focused(&harness).as_deref(), Some("More actions"));
 }
 
-/// Decision 92: a button with a menu of its own is, under », a submenu under its name
-/// holding what the app gives it, the action first; an item chosen there is reported as the
-/// button of its id. On the panel its tooltip names the menu on a line of its own.
+/// Decision 92: a button with entries for » is, under », a submenu under its name holding
+/// what the app gives it, the action first; an item chosen there is reported as the button of
+/// its id. On the panel its tooltip is its words and keys alone.
 #[test]
-fn a_folded_button_with_a_menu_of_its_own_is_a_submenu_under_more() {
+fn a_folded_button_with_entries_for_more_is_a_submenu_under_more() {
     let with_menu = |ctx: &egui::Context| {
         (toolbar_entries(ctx, &[]).into_iter())
             .map(|entry| match entry {
@@ -792,8 +802,7 @@ fn a_folded_button_with_a_menu_of_its_own_is_a_submenu_under_more() {
                         egui_popup_item("guides-rules-of-thirds", "Rules of thirds", Some(true)),
                     ];
                     let ids = vec!["guides", "guides-grid", "guides-rules-of-thirds"];
-                    let tip = "Right-click for the guide type";
-                    ToolbarEntry::Button(button.menu(entries, ids, tip))
+                    ToolbarEntry::Button(button.menu(entries, ids))
                 }
                 entry => entry,
             })
@@ -818,15 +827,12 @@ fn a_folded_button_with_a_menu_of_its_own_is_a_submenu_under_more() {
                 Vec::new(),
             )
     };
-    // On the panel: its words, its key, then the menu's line.
+    // On the panel: its words and its key.
     let mut wide = bar(1400.0);
     wide.run();
     wide.get_by_role_and_label(Role::Button, "Guides").hover();
     wide.run();
-    assert!(
-        wide.query_by_label("Guides (G)\nRight-click for the guide type")
-            .is_some()
-    );
+    assert!(wide.query_by_label("Guides (G)").is_some());
     // Folded: a submenu, its items chosen as buttons of their ids.
     let mut narrow = bar(240.0);
     narrow.run();
@@ -972,18 +978,22 @@ fn fold_widths(locale: Locale, menu: Option<MenuButtonStyle>, labels: bool) -> [
             with_well(0, |well| bar.cursors(well).show(ui));
         });
     let words = Translator::new(locale);
-    let [browser, guides, copy, more, undo, failed] = [
+    let [browser, guides, options, copy, more, undo, failed] = [
         "action-browser",
         "action-guides",
+        "toolbar-guides-options",
         "action-copy-edit",
         "toolbar-more",
         "action-undo",
         "status-not-saved",
     ]
     .map(|id| words.text(id));
-    // The room between Guides' end and Copy edit, the fixed space's, while both show.
+    // The room between Guides' end, its chevron's where that stands outside its face, and
+    // Copy edit, the fixed space's, while both show.
     let space = |harness: &Harness<'_>| {
-        let end = harness.query_by_label(&guides)?.rect().right();
+        let face = harness.query_by_label(&guides)?.rect();
+        let chevron = harness.query_by_label(&options)?.rect();
+        let end = face.right().max(chevron.right());
         Some(harness.query_by_label(&copy)?.rect().left() - end)
     };
     let sign = 2.0 * Theme::default().spacing.s + Icon::Warning.size();
@@ -1152,32 +1162,32 @@ fn the_toolbar_folds_where_gui_md_says() {
         (
             Locale::EnGb,
             None,
-            [1060, 1052, 1046, 540, 481, 423],
-            [828, 820, 814, 495, 461, 403],
+            [1066, 1058, 1052, 540, 481, 423],
+            [839, 831, 825, 495, 461, 403],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Icon),
-            [1185, 1177, 1171, 665, 606, 548],
-            [953, 945, 939, 620, 586, 528],
+            [1191, 1183, 1177, 665, 606, 548],
+            [964, 956, 950, 620, 586, 528],
         ),
         (
             Locale::EnGb,
             Some(MenuButtonStyle::Menu),
-            [1174, 1166, 1160, 654, 595, 537],
-            [942, 934, 928, 609, 575, 517],
+            [1180, 1172, 1166, 654, 595, 537],
+            [953, 945, 939, 609, 575, 517],
         ),
         (
             Locale::Uk,
             None,
             [1257, 1249, 1243, 625, 564, 480],
-            [855, 847, 841, 522, 488, 403],
+            [866, 858, 852, 522, 488, 403],
         ),
         (
             Locale::Pl,
             None,
             [1229, 1221, 1215, 588, 506, 433],
-            [843, 835, 829, 510, 476, 403],
+            [854, 846, 840, 510, 476, 403],
         ),
     ];
     for (locale, menu, on, off) in cases {

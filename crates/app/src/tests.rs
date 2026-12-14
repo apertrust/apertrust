@@ -115,6 +115,7 @@ mod find_tool;
 mod frame_steps;
 mod guide_layout;
 mod guide_screenshots;
+mod guides_list;
 mod help_guide;
 mod help_places;
 mod history_tab;
