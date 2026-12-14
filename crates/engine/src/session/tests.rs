@@ -23,6 +23,7 @@ mod chunks;
 mod classifiers;
 mod controls;
 mod crop_frame;
+mod device_lost;
 mod disk_cache;
 mod drag_scale;
 mod fields;

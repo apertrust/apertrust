@@ -1841,6 +1841,12 @@ pub enum SessionError {
     /// The engine thread has ended, so nothing more will render.
     #[error("the engine stopped")]
     Stopped,
+    /// The graphics card's device is lost, as `reason` says (a reset of the GPU, the card
+    /// gone, the driver ended): told once, with the open photo's edit saved and the photo
+    /// closed, and every later command refused with it, since nothing more computes or
+    /// draws on that device (decision 145).
+    #[error("the graphics card stopped answering: {0}")]
+    DeviceLost(String),
     /// A [`Command::Rate`], [`Command::SetMetadata`] or [`Command::RenameCopy`] with no
     /// photo open or opening.
     #[error("no photo is open")]

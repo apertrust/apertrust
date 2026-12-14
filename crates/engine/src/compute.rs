@@ -98,6 +98,9 @@ pub enum ComputeError {
     #[error("reading back from the GPU failed")]
     #[serde(with = "BufferAsyncErrorDef")]
     Map(#[from] wgpu::BufferAsyncError),
+    /// The graphics card's device is lost ([`GpuContext::lost`]): nothing more computes.
+    #[error("the graphics card stopped answering: {0}")]
+    DeviceLost(String),
 }
 
 /// wgpu's `PollError` for serde, which wgpu's own `serde` feature does not cover; public
@@ -784,7 +787,7 @@ impl GpuContext {
     /// than a moment: polls without waiting every [`POLL_INTERVAL`].
     pub(crate) fn wait_for(&self, done: &Done) -> Result<(), ComputeError> {
         loop {
-            self.device.poll(wgpu::PollType::Poll)?;
+            self.poll(wgpu::PollType::Poll)?;
             if done.0.try_recv().is_ok() {
                 return Ok(());
             }

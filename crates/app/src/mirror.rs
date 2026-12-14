@@ -1043,17 +1043,32 @@ impl Mirror {
         if matches!(error, SessionError::Readouts(_)) {
             self.readouts.forget();
         }
-        // The open under way failed, or the engine ended before it could finish; anything
-        // else is no open's.
+        // The open under way failed, or the engine ended before it could finish, or, its
+        // device lost, refused the open asked for after the loss was told; anything else is
+        // no open's.
         let ends_open = matches!(
             error,
-            SessionError::Open { .. } | SessionError::Panicked(_) | SessionError::Stopped
+            SessionError::Open { .. }
+                | SessionError::Panicked(_)
+                | SessionError::Stopped
+                | SessionError::DeviceLost(_)
+        ) || matches!(
+            &error,
+            SessionError::Refused { error: refused, .. }
+                if matches!(**refused, SessionError::DeviceLost(_))
         );
-        // No job the engine ran will report again: they end as failed.
-        if matches!(error, SessionError::Panicked(_) | SessionError::Stopped) {
+        if matches!(
+            error,
+            SessionError::Panicked(_) | SessionError::Stopped | SessionError::DeviceLost(_)
+        ) {
             self.saving.stopped();
             self.photo_modes = photo_modes::Mirror::default();
             self.pickers.forget();
+        }
+        // No job the engine ran will report again: they end as failed. A lost device leaves
+        // the engine running: its jobs end, as failed where the GPU was theirs, by their
+        // own events, and a batch's photos it hands to the writer are written.
+        if matches!(error, SessionError::Panicked(_) | SessionError::Stopped) {
             let show = self.jobs.engine_stopped();
             jobs_reaction(show, reactions);
         }

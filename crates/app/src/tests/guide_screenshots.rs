@@ -92,12 +92,12 @@ fn guide_screenshots() {
     copy(&photos, &folder);
 
     let device = apertrust_ui::testing::render_state_with(apertrust_engine::gpu::device_descriptor);
-    let gpu = GpuContext {
-        adapter: device.adapter.clone(),
-        device: device.device.clone(),
-        queue: device.queue.clone(),
-        gate: SubmitGate::default(),
-    };
+    let gpu = GpuContext::shared(
+        device.adapter.clone(),
+        device.device.clone(),
+        device.queue.clone(),
+        SubmitGate::default(),
+    );
     let (woken, wakes) = mpsc::channel();
     let session = Session::start(
         gpu,
