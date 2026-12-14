@@ -1152,6 +1152,7 @@ pub(super) fn slider_row(
             active: mode.on,
             enabled: mode.enabled,
             tip: Some(&mode.tip),
+            shows: false,
         });
     }
     // A view at the row's end, darktable's show-mask quad (decision 138): its eye lit while
@@ -1176,6 +1177,7 @@ pub(super) fn slider_row(
             active: *on,
             enabled: *enabled,
             tip: Some(promise),
+            shows: true,
         });
     }
     // A warning at the row's end, its place kept while it is off (decision 107).

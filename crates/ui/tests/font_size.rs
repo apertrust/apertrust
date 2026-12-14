@@ -191,6 +191,7 @@ fn colour_calibration_s_tabs_and_rows_at_the_largest_font_size() {
                                     active: false,
                                     enabled: true,
                                     tip: None,
+                                    shows: false,
                                 })
                                 .show(ui);
                         });

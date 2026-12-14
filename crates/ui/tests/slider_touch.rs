@@ -375,6 +375,7 @@ fn a_long_label_s_marker_target_stops_before_the_quad() {
                     active: false,
                     enabled: true,
                     tip: None,
+                    shows: false,
                 })
                 .show(ui);
         });

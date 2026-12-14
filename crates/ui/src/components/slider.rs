@@ -275,6 +275,16 @@ pub struct Quad<'a> {
     /// A line of its tooltip after its name, translated, where it says more: why it is
     /// drawn disabled. A slider row also gives it to screen readers as its description.
     pub tip: Option<&'a str>,
+    /// Whether it only shows, editing nothing, so it stays usable while its row is
+    /// disabled: a view's eye on a photo open for viewing only.
+    pub shows: bool,
+}
+
+impl Quad<'_> {
+    /// Whether it can be pressed in a row `enabled` or not ([`Self::shows`]).
+    pub fn usable(&self, enabled: bool) -> bool {
+        self.enabled && (enabled || self.shows)
+    }
 }
 
 /// What the user did to the row this frame.
@@ -912,7 +922,7 @@ impl<'a> SliderRow<'a> {
             let mut button = IconButton::new(quad.icon, quad.name)
                 .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
-                .enabled(self.enabled && quad.enabled);
+                .enabled(quad.usable(self.enabled));
             if let Some(tip) = quad.tip {
                 button = button.tip_line(tip);
             }

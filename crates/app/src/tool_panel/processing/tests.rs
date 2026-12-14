@@ -104,11 +104,17 @@ fn type_into(harness: &mut Harness<'_, Panel>, name: &str, text: &str) {
 
 /// Colour balance's Show eyes, `View` end items on its Tonal ranges' three sliders, drawn
 /// as their quads (decision 138): disabled while the tool is off, each pressed asking for
-/// its view, and pressed again while on for none.
+/// its view, and pressed again while on for none; on a photo open for viewing only too,
+/// since a view edits nothing.
 #[test]
 fn colour_balance_s_eyes_ask_for_their_views_and_again_for_none() {
-    let press = |state: ToolState, eye: &str| {
+    let press_on = |mut state: ToolState, eye: &str, editable: bool| {
+        // A photo open for viewing only: every control reported unavailable.
+        for control in state.controls.iter_mut().filter(|_| !editable) {
+            control.available = false;
+        }
         let mut harness = panel(&ColourBalance, state);
+        harness.state_mut().editable = editable;
         harness.set_size(egui::vec2(400.0, 900.0));
         harness.run();
         harness.get_by_role_and_label(Role::Tab, "Zones").click();
@@ -121,6 +127,7 @@ fn colour_balance_s_eyes_ask_for_their_views_and_again_for_none() {
         harness.run();
         (disabled, harness.state().changes.clone())
     };
+    let press = |state: ToolState, eye: &str| press_on(state, eye, true);
     let off = untouched(&ColourBalance);
     let on = ToolState {
         enabled: true,
@@ -147,6 +154,11 @@ fn colour_balance_s_eyes_ask_for_their_views_and_again_for_none() {
             ..on.clone()
         };
         assert_eq!(press(shown, eye), (false, vec![asked(None)]), "{eye}");
+        assert_eq!(
+            press_on(on.clone(), eye, false),
+            (false, vec![asked(Some(view))]),
+            "{eye} on a photo open for viewing only"
+        );
     }
 }
 

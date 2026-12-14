@@ -658,7 +658,7 @@ impl<'a> Choice<'a> {
             let pressed = button
                 .size(t.sizes.target_of(t.sizes.field))
                 .toggled(quad.active)
-                .enabled(self.enabled && quad.enabled)
+                .enabled(quad.usable(self.enabled))
                 .show(&mut ui.new_child(UiBuilder::new().max_rect(places.buttons)))
                 .clicked();
             if pressed {
