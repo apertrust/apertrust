@@ -70,8 +70,8 @@ pub use row::{
 pub use setting_row::{Field, FieldOf, Fields, Separator, SettingRow, SettingWords, Word};
 pub use shortcut::ShortcutDef;
 pub use tool::{
-    AUTO_ADJUST, ActionRef, AdjustDef, AutoAdjust, Followed, Lives, OpensIn, OperationReadout,
-    PhotoModeDef, Picker, ProcessingDefinition, Published, Reset, Rewrite, SHOW_AS_SLIDERS,
-    ShowAsTab, ToolDefinition,
+    AUTO_ADJUST, ActionRef, AdjustDef, AutoAdjust, Excluded, Followed, HandBack, Lives, OpensIn,
+    OperationReadout, PhotoModeDef, Picker, ProcessingDefinition, Published, Reset, Rewrite,
+    SHOW_AS_SLIDERS, ShowAsTab, ToolDefinition,
 };
 pub use widget::{ChoiceStyle, NodeChannel, Track, Widget};

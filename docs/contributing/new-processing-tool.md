@@ -342,6 +342,7 @@ static DEFINITION: ProcessingDefinition = ProcessingDefinition {
     version: 2,
     layers: true,
     auto_adjust: None,
+    auto_adjust_excludes: &[],
     switched: true,
     controls: &CONTROLS,
     preset_rows: &[],

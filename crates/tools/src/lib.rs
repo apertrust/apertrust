@@ -67,14 +67,15 @@ use serde::{Deserialize, Serialize};
 pub use definition::{
     AUTO_ADJUST, ActionEnd, ActionRef, AdjustDef, AutoAdjust, ButtonIcon, ChoiceStyle, ComputeEnd,
     Computed, Control, ControlError, ControlKind, Coordinate, CursorDef, CursorGroup,
-    CursorGroupDef, Curve, Cut, DefinitionError, End, Face, Fact, FactEnd, Field, FieldOf,
-    FieldRow, Fields, Followed, Gesture, Group, GroupKind, LineStart, Listed, ListedLabel, Lives,
-    MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR, MenuEntry, MenuItem,
-    ModeEnd, NodeChannel, OpensIn, OperationReadout, PhotoModeDef, Picker, PickerKind, Place,
-    PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef, Reset, Rewrite,
-    Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords, ShortcutDef, ShowAsTab,
-    Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem, Track, Typed, Unit, View,
-    ViewEnd, Widget, Word, check_menus, check_section, check_toolbar, slider_step,
+    CursorGroupDef, Curve, Cut, DefinitionError, End, Excluded, Face, Fact, FactEnd, Field,
+    FieldOf, FieldRow, Fields, Followed, Gesture, Group, GroupKind, HandBack, LineStart, Listed,
+    ListedLabel, Lives, MAX_POINTS, MIN_GAP, MIN_POINTS, MOST_IN_SUBMENU, MOST_ON_TOOLBAR,
+    MenuEntry, MenuItem, ModeEnd, NodeChannel, OpensIn, OperationReadout, PhotoModeDef, Picker,
+    PickerKind, Place, PresetLayout, PresetRow, ProcessingDefinition, Published, Range, ReadoutDef,
+    Reset, Rewrite, Row, SHOW_AS_SLIDERS, Section, Separator, SettingRow, SettingWords,
+    ShortcutDef, ShowAsTab, Slider, Space, Surface, Tab, ToolCursor, ToolDefinition, ToolbarItem,
+    Track, Typed, Unit, View, ViewEnd, Widget, Word, check_menus, check_section, check_toolbar,
+    slider_step,
 };
 use photo_modes::{OperationGesture, PlaceRead, Stage};
 use pick::{PickKeys, Picked, Reading, Readout};

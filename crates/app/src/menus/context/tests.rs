@@ -69,6 +69,7 @@ fn tool(id: &'static str, menus: &[MenuItem]) -> &'static ProcessingDefinition {
         version: 1,
         layers: false,
         auto_adjust: None,
+        auto_adjust_excludes: &[],
         switched: false,
         always_on: false,
         reads_stage: false,

@@ -247,6 +247,14 @@ pub enum DefinitionError {
     /// The tool's auto adjust picks with a picker it does not declare (decision 143).
     #[error("the auto adjust picks with {0}, none of the tool's pickers")]
     AutoAdjustPicker(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// An auto adjust excluding a tool that is no other tool's id or named twice, or a tool
+    /// with no auto adjust excluding one (decision 143).
+    #[error("its auto adjust cannot exclude {0}")]
+    AutoAdjustExcludes(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
+    /// A hand-back of a tool whose auto adjust does not pick, or whose control, option or
+    /// reason is no snake_case id (decision 143), by the tool it hands back to.
+    #[error("its auto adjust cannot hand back to {0}")]
+    AutoAdjustHandBack(#[serde(deserialize_with = "apertrust_base::wire::id")] Id),
     #[error(
         "the picker {picker} is in {rows} places, rows and preset options; each is in exactly one"
     )]

@@ -75,6 +75,7 @@ fn fake(id: &'static str, owns: &[Owned], sets: Vec<Setting>) -> Fake {
             version: 1,
             layers: true,
             auto_adjust: None,
+            auto_adjust_excludes: &[],
             switched: false,
             always_on: false,
             reads_stage: false,
@@ -207,6 +208,71 @@ fn a_parameter_has_one_owner_at_each_instance() {
             param: "curve_nodes_0_1_y"
         })
     );
+}
+
+/// Two tools' auto adjusts exclude each other both ways, whichever comes first, and a
+/// hand-back sets an option of a choice the other tool has (decision 143): one side alone
+/// is refused, as is a hand-back of a number or of a control the other lacks.
+#[test]
+fn an_exclusion_holds_both_ways_and_a_hand_back_an_option_of_the_other_s() {
+    use crate::definition::{Excluded, HandBack};
+    use crate::testing::{Leveling, Lifting};
+    // `tool` excluding `excludes`, its hand-back setting `control` where given.
+    let excluding =
+        |tool: &dyn ProcessingTool, excludes: &'static str, control: Option<&'static str>| {
+            let hand_back = control.map(|control| HandBack {
+                control,
+                option: "from_lifting",
+                ends: "handed_over",
+            });
+            let excluded = Excluded {
+                tool: excludes,
+                hand_back,
+            };
+            Fake {
+                definition: Box::leak(Box::new(ProcessingDefinition {
+                    auto_adjust_excludes: Box::leak(Box::new([excluded])),
+                    ..*tool.definition()
+                })),
+                owns: tool.owns(),
+                sets: Vec::new(),
+            }
+        };
+    let ids = |tools: &[&dyn ProcessingTool]| {
+        let (accepted, rejected) = accept(tools, OPERATIONS);
+        let accepted: Vec<_> = (accepted.iter())
+            .map(|tool| tool.definition().tool.id)
+            .collect();
+        let rejected: Vec<_> = rejected.into_iter().map(|r| (r.tool, r.error)).collect();
+        (accepted, rejected)
+    };
+    let lifting = excluding(&Lifting, "leveling", None);
+    let leveling = excluding(&Leveling, "lifting", None);
+    assert_eq!(ids(&[&lifting, &leveling]).1, []);
+    // One side alone, in either order.
+    let one_sided = |other| ToolError::AutoAdjustOneSided(other);
+    assert_eq!(
+        ids(&[&lifting, &Leveling]),
+        (vec!["lifting"], vec![("leveling", one_sided("lifting"))])
+    );
+    assert_eq!(
+        ids(&[&Leveling, &lifting]),
+        (vec!["leveling"], vec![("lifting", one_sided("leveling"))])
+    );
+    // A hand-back of Leveling's number, or of a control it lacks, either side first.
+    for control in ["level", "missing"] {
+        let handing = excluding(&Lifting, "leveling", Some(control));
+        let refused = ToolError::HandBack {
+            tool: "leveling",
+            control,
+            option: "from_lifting",
+        };
+        assert_eq!(
+            ids(&[&handing, &leveling]).1,
+            [("leveling", refused.clone())]
+        );
+        assert_eq!(ids(&[&leveling, &handing]).1, [("lifting", refused)]);
+    }
 }
 
 #[test]

@@ -72,7 +72,9 @@ impl ProcessingDefinition {
     /// tool if any, and is in exactly one place: a row's end item, a reference row, or a
     /// drawn preset row's option that turns it on, an option of the row named once; a
     /// one-shot one ([`Picker::once`]) on a line's end, an icon or a text. An auto adjust
-    /// that picks reads one of the tool's pickers ([`AutoAdjust::Pick`]). A
+    /// that picks reads one of the tool's pickers ([`AutoAdjust::Pick`]); one that excludes
+    /// others names each other tool once, and hands back only where it picks, its
+    /// control, option and reason snake_case ([`Self::auto_adjust_excludes`]). A
     /// line holds at least one end item, each action at a row's end has a snake_case id
     /// unique among the tool's actions, no control's and not a reserved one, `tabs` or
     /// [`AUTO_ADJUST`], a slider's end item is a picker,
@@ -778,6 +780,24 @@ impl ProcessingDefinition {
             && !self.pickers.contains(picker)
         {
             return Err(DefinitionError::AutoAdjustPicker(picker.id));
+        }
+        // The tools its auto adjust excludes: others, each once, and a hand-back only where
+        // it picks.
+        for (i, excluded) in self.auto_adjust_excludes.iter().enumerate() {
+            let tool = excluded.tool;
+            let twice = self.auto_adjust_excludes[..i]
+                .iter()
+                .any(|e| e.tool == tool);
+            if self.auto_adjust.is_none() || !is_id(tool) || tool == self.tool.id || twice {
+                return Err(DefinitionError::AutoAdjustExcludes(tool));
+            }
+            if let Some(hand_back) = excluded.hand_back {
+                let ids = [hand_back.control, hand_back.option, hand_back.ends];
+                let picks = matches!(self.auto_adjust, Some(AutoAdjust::Pick(_)));
+                if !picks || !ids.into_iter().all(is_id) {
+                    return Err(DefinitionError::AutoAdjustHandBack(tool));
+                }
+            }
         }
         for picker in self.pickers {
             self.check_picker(picker, &settings)?;
