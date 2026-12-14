@@ -93,24 +93,31 @@ fn colourfulness(id: &'static str, [global, shadows, highlights]: [f32; 3]) -> P
     }
 }
 
-/// AgX's blender-like punchy (`agx.c`, `_set_blenderlike_params` then `_make_punchy`):
-/// Blender's curve, its contrast of 2.4 compensated for gamma 2.4 against 2.2, and a look
-/// of power 1.35 and saturation 1.4.
-fn punchy() -> Preset {
-    use Dt::Number;
+/// Blender's curve gamma, 2.4, and its contrast of 2.4 compensated for that gamma against
+/// 2.2 (`agx.c`, `_set_blenderlike_params`).
+fn blender_curve() -> (f32, f32) {
     let gamma = 2.4f32;
     let pivot_y = 0.18f32.powf(1.0 / gamma);
     // `_calculate_slope_gamma_compensation`, `_epsilon` 1e-6, `_default_gamma` 2.2.
     let at_default = 0.18f32.clamp(0.0, 1.0).powf(1.0 / 2.2);
     let compensation = (gamma * 1e-6f32.max(pivot_y).powf(gamma - 1.0))
         / (2.2 * 1e-6f32.max(at_default).powf(2.2 - 1.0));
+    (gamma, 2.4 * compensation)
+}
+
+/// AgX's blender-like punchy (`agx.c`, `_set_blenderlike_params` then `_make_punchy`):
+/// Blender's curve, its contrast of 2.4 compensated for gamma 2.4 against 2.2, and a look
+/// of power 1.35 and saturation 1.4.
+fn punchy() -> Preset {
+    use Dt::Number;
+    let (gamma, contrast) = blender_curve();
     Preset {
         id: "punchy",
         tool: "tone_mapping",
         params: vec![
             ("curve_shoulder_power", Number(1.5)),
             ("curve_gamma", Number(gamma)),
-            ("curve_contrast_around_pivot", Number(2.4 * compensation)),
+            ("curve_contrast_around_pivot", Number(contrast)),
             ("look_brightness", Number(1.0 / (1.35 * 1.35))),
             ("look_saturation", Number(1.4)),
         ],
@@ -652,9 +659,157 @@ fn curves_presets() -> Vec<Preset> {
     ]
 }
 
+/// AgX's curve and look (`agx.c`, `_set_default_curve_and_look_params`), with the tool's
+/// Method at AgX, which every AgX preset holds.
+fn agx_curve_and_look() -> Vec<(&'static str, Dt)> {
+    use Dt::{Choice, Flag, Number};
+    let (black, white) = (-10.0f32, 6.5f32);
+    vec![
+        (tone_mapping::METHOD, Choice("agx")),
+        ("look_slope", Number(1.0)),
+        ("look_brightness", Number(1.0)),
+        ("look_lift", Number(0.0)),
+        ("look_saturation", Number(1.0)),
+        ("look_original_hue_mix_ratio", Number(0.6)),
+        ("range_black_relative_ev", Number(black)),
+        ("range_white_relative_ev", Number(white)),
+        ("dynamic_range_scaling", Number(0.1)),
+        ("curve_contrast_around_pivot", Number(3.0)),
+        ("curve_linear_ratio_below_pivot", Number(0.0)),
+        ("curve_linear_ratio_above_pivot", Number(0.0)),
+        ("curve_toe_power", Number(1.5)),
+        ("curve_shoulder_power", Number(3.3)),
+        ("curve_target_display_black_ratio", Number(0.0)),
+        ("curve_target_display_white_ratio", Number(1.0)),
+        ("auto_gamma", Flag(false)),
+        ("curve_gamma", Number(2.2)),
+        ("curve_pivot_x", Number(-black / (white - black))),
+        ("curve_pivot_y_linear_output", Number(0.18)),
+    ]
+}
+
+/// AgX's primaries: the base, the insets and rotations, red to blue, before the curve, the
+/// master purity boost and rotation reversal, and the purity boosts and reverse rotations
+/// after it, the adjustments on and Reverse all off (`agx.c`, `_set_*_primaries`).
+fn agx_primaries(
+    base: &'static str,
+    [insets, rotations]: [[f32; 3]; 2],
+    [master_outset, master_unrotation]: [f32; 2],
+    [outsets, unrotations]: [[f32; 3]; 2],
+) -> Vec<(&'static str, Dt)> {
+    use Dt::{Choice, Flag, Number};
+    let mut params = vec![
+        (tone_mapping::BASE_PRIMARIES_PARAM, Choice(base)),
+        ("disable_primaries_adjustments", Flag(false)),
+        ("completely_reverse_primaries", Flag(false)),
+        ("master_outset_ratio", Number(master_outset)),
+        ("master_unrotation_ratio", Number(master_unrotation)),
+    ];
+    let names = [
+        ["red_inset", "green_inset", "blue_inset"],
+        ["red_rotation", "green_rotation", "blue_rotation"],
+        ["red_outset", "green_outset", "blue_outset"],
+        ["red_unrotation", "green_unrotation", "blue_unrotation"],
+    ];
+    for (names, values) in names.iter().zip([insets, rotations, outsets, unrotations]) {
+        params.extend(names.iter().zip(values).map(|(n, v)| (*n, Number(v))));
+    }
+    params
+}
+
+/// AgX's unmodified primaries: Rec. 2020 as it is, everything restored.
+fn unmodified_primaries() -> Vec<(&'static str, Dt)> {
+    agx_primaries("rec2020", [[0.0; 3]; 2], [1.0, 1.0], [[0.0; 3]; 2])
+}
+
+/// AgX's Blender primaries, the same matrices under D50 as Blender's, the rotations not
+/// reversed but ready to be.
+fn blender_primaries() -> Vec<(&'static str, Dt)> {
+    let insets = [0.29462451, 0.25861925, 0.14641371];
+    let rotations = [0.03540329, -0.02108586, -0.06305724];
+    let outsets = [0.290776401758, 0.263155400753, 0.045810721815];
+    agx_primaries(
+        "rec2020",
+        [insets, rotations],
+        [1.0, 0.0],
+        [outsets, rotations],
+    )
+}
+
+/// AgX's smooth primaries, sigmoid's smooth, in the working profile: purity not restored
+/// but ready to be, the rotations reversed.
+fn smooth_primaries() -> Vec<(&'static str, Dt)> {
+    // `deg2radf`: `deg * M_PI_F / 180.f`.
+    let rotations = [2.0f32, -1.0, -3.0].map(|deg| deg * std::f32::consts::PI / 180.0);
+    let insets = [0.1, 0.1, 0.15];
+    agx_primaries(
+        "working_profile",
+        [insets, rotations],
+        [0.0, 1.0],
+        [insets, rotations],
+    )
+}
+
+/// AgX's six presets, as `init_presets` lists them, each building on its curve and look
+/// and the primaries; the scene-referred default is the tool's defaults.
+fn tone_mapping_presets() -> Vec<Preset> {
+    use Dt::Number;
+    let preset = |id, parts: [Vec<(&'static str, Dt)>; 2], set: &[(&'static str, Dt)]| {
+        let [look, primaries] = parts;
+        Preset {
+            id,
+            tool: "tone_mapping",
+            params: with(look.into_iter().chain(primaries).collect(), set),
+        }
+    };
+    let (gamma, contrast) = blender_curve();
+    let blender = [
+        ("curve_shoulder_power", Number(1.5)),
+        ("curve_toe_power", Number(1.5)),
+        ("curve_gamma", Number(gamma)),
+        ("curve_contrast_around_pivot", Number(contrast)),
+    ];
+    let punchy = [
+        ("look_brightness", Number(1.0 / (1.35 * 1.35))),
+        ("look_lift", Number(0.0)),
+        ("look_saturation", Number(1.4)),
+    ];
+    let sigmoid = [
+        ("look_original_hue_mix_ratio", Number(1.0)),
+        ("curve_contrast_around_pivot", Number(3.07)),
+        ("curve_toe_power", Number(1.40)),
+        ("curve_shoulder_power", Number(3.71)),
+    ];
+    let sigmoid_smooth = [
+        ("look_original_hue_mix_ratio", Number(0.0)),
+        ("curve_contrast_around_pivot", Number(2.98)),
+        ("curve_toe_power", Number(1.61)),
+        ("curve_shoulder_power", Number(3.02)),
+    ];
+    let look = agx_curve_and_look;
+    vec![
+        preset("agx-unmodified", [look(), unmodified_primaries()], &[]),
+        preset("agx-blender-like", [look(), blender_primaries()], &blender),
+        preset(
+            "agx-blender-like-punchy",
+            [look(), blender_primaries()],
+            &[&blender[..], &punchy].concat(),
+        ),
+        preset("agx-sigmoid-like", [look(), blender_primaries()], &sigmoid),
+        // sigmoid-like smooth carries sigmoid-like default's curve and look.
+        preset(
+            "agx-sigmoid-like-smooth",
+            [with(look(), &sigmoid), smooth_primaries()],
+            &sigmoid_smooth,
+        ),
+        preset("agx-smooth", [look(), smooth_primaries()], &[]),
+    ]
+}
+
 /// Every built-in preset's darktable preset, by tool in the library's order and each
 /// tool's in its list's: Exposure's, Vignetting's, Colour balance's, gentle to strong, the
-/// legacy one last, then Colour calibration's, the Colour equalizer's, the tone equalizer's and Curves'.
+/// legacy one last, then Colour calibration's, the Colour equalizer's, the tone equalizer's, Curves' and
+/// Tone mapping's AgX ones.
 pub fn builtins() -> Vec<Preset> {
     let mut presets = vec![
         magic_lantern_defaults(),
@@ -684,6 +839,7 @@ pub fn builtins() -> Vec<Preset> {
     presets.extend(colour_equalizer_presets());
     presets.extend(tone_equalizer_presets());
     presets.extend(curves_presets());
+    presets.extend(tone_mapping_presets());
     presets
 }
 
@@ -700,13 +856,19 @@ pub const COLOUR_RAW_BLACK: f32 = -1.0 / 4096.0;
 pub fn controls(preset: &Preset) -> Vec<(&'static str, &'static str, ControlValue)> {
     if preset.tool != "curves" {
         return (preset.params.iter())
-            .map(|(param, value)| {
-                let (control, value) = control(preset.tool, param, value.clone());
-                if unread(preset, param) {
-                    let found = tool(preset.tool).definition().control(control);
-                    return (*param, control, found.expect("a control").default());
+            .map(|(param, value)| match (preset.tool, *param) {
+                ("tone_mapping", tone_mapping::PIVOT_PARAM) => {
+                    (*param, tone_mapping::PIVOT, pivot(preset))
                 }
-                (*param, control, value)
+                _ if unread(preset, param) => {
+                    let (control, _) = control(preset.tool, param, value.clone());
+                    let found = tool(preset.tool).definition().control(control);
+                    (*param, control, found.expect("a control").default())
+                }
+                _ => {
+                    let (control, value) = control(preset.tool, param, value.clone());
+                    (*param, control, value)
+                }
             })
             .collect();
     }
@@ -754,6 +916,19 @@ fn unread(preset: &Preset, param: &str) -> bool {
     preset.tool == "tone_equalizer" && param == "blending" && off
 }
 
+/// AgX's pivot as Subject exposure shows it, in EV over the preset's range.
+fn pivot(preset: &Preset) -> ControlValue {
+    let number = |name: &str| match preset.params.iter().find(|(p, _)| *p == name) {
+        Some((_, Dt::Number(number))) => *number,
+        _ => panic!("{name}: a number"),
+    };
+    ControlValue::Number(tone_mapping::pivot_ev(
+        number(tone_mapping::PIVOT_PARAM),
+        number(tone_mapping::BLACK_PARAM),
+        number(tone_mapping::WHITE_PARAM),
+    ))
+}
+
 /// What [`control`] takes from darktable's parameter `param` after scaling it: Exposure's
 /// black's colour raw's own black, the Colour equalizer's gains' 100, nothing elsewhere. A
 /// control's value is as near as f32 rounds a number of this size and its own.
@@ -776,12 +951,14 @@ pub fn tool(id: &str) -> &'static dyn ProcessingTool {
 
 /// darktable's parameter `param` of the tool `tool` as the tool's control shows it, by the
 /// tool's own tables: Colour calibration's by `CAT` and `PARAMS`; Colour balance RGB's and
-/// AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula by its option; the
-/// Colour equalizer's by its `PARAMETERS`' factor and offset, its guided filter as Follow
-/// colour areas; Exposure's black as Black level correction, its offset over a colour raw's
-/// own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo exposure
-/// compensation; the tone equalizer's by its `PARAMS`, its σ as Curve smoothing; and
-/// vignetting's by name, as they are.
+/// AgX's numbers by their `PARAMETERS`' scale, Colour balance's formula by its option,
+/// AgX's toggles by its `FLAGS`, its base primaries by their option and Fit margin as a
+/// percentage; the Colour equalizer's by its `PARAMETERS`' factor and offset, its guided
+/// filter as Follow colour areas; Exposure's black as Black level correction, its offset
+/// over a colour raw's own black ([`COLOUR_RAW_BLACK`]), and its bias compensation as Undo
+/// exposure compensation; the tone equalizer's by its `PARAMS`, its σ as Curve smoothing;
+/// and vignetting's by name, as they are. AgX's pivot is read with its range
+/// ([`controls`]).
 pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlValue) {
     let definition = tool(tool_id).definition();
     let offset = offset(tool_id, param);
@@ -807,12 +984,22 @@ pub fn control(tool_id: &str, param: &str, value: Dt) -> (&'static str, ControlV
                 .expect("a parameter");
             (found.control, found.scale)
         }
-        "tone_mapping" => {
-            let found = (tone_mapping::PARAMETERS.iter())
-                .find(|p| p.param == param)
-                .expect("a parameter");
-            (found.control, found.shown(1.0))
-        }
+        "tone_mapping" => match param {
+            tone_mapping::METHOD => (param, 1.0),
+            tone_mapping::BASE_PRIMARIES_PARAM => (tone_mapping::BASE_PRIMARIES, 1.0),
+            tone_mapping::PIVOT_PARAM => panic!("the pivot is read with its range"),
+            // Fit margin, a percentage of darktable's ratio.
+            "dynamic_range_scaling" => (tone_mapping::SCALING, 100.0),
+            param => match tone_mapping::FLAGS.iter().find(|(_, p)| *p == param) {
+                Some((control, _)) => (*control, 1.0),
+                None => {
+                    let found = (tone_mapping::PARAMETERS.iter())
+                        .find(|p| p.param == param)
+                        .expect("a parameter");
+                    (found.control, found.shown(1.0))
+                }
+            },
+        },
         "tone_equalizer" => {
             use apertrust_tools::processing::tone_equalizer::PARAMS;
             // The built-in style names the controls themselves.

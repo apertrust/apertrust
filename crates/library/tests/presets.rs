@@ -689,6 +689,17 @@ fn the_processing_tools_built_in_presets_are_darktable_s_in_the_one_layout() {
                 ("exponential", "Non-contrast curve · exponential (base 2)"),
             ],
         ),
+        (
+            "tone_mapping",
+            &[
+                ("agx-unmodified", "AgX · Unmodified base primaries"),
+                ("agx-blender-like", "AgX · Blender-like · base"),
+                ("agx-blender-like-punchy", "AgX · Blender-like · punchy"),
+                ("agx-sigmoid-like", "AgX · Sigmoid-like · default"),
+                ("agx-sigmoid-like-smooth", "AgX · Sigmoid-like · smooth"),
+                ("agx-smooth", "AgX · Smooth"),
+            ],
+        ),
     ];
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/presets");
     for &(tool, presets) in expected {

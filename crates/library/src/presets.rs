@@ -163,6 +163,12 @@ const PRESETS: &[(&str, Builtin)] = &[
     preset!("curves", "gamma-0-5"),
     preset!("curves", "logarithm"),
     preset!("curves", "exponential"),
+    preset!("tone_mapping", "agx-unmodified"),
+    preset!("tone_mapping", "agx-blender-like"),
+    preset!("tone_mapping", "agx-blender-like-punchy"),
+    preset!("tone_mapping", "agx-sigmoid-like"),
+    preset!("tone_mapping", "agx-sigmoid-like-smooth"),
+    preset!("tone_mapping", "agx-smooth"),
 ];
 
 /// A style built in, `data/styles/<id>.apstyle`.

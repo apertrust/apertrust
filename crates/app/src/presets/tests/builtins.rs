@@ -34,6 +34,7 @@ const TOOLS_WITH_BUILTINS: &[&str] = &[
     "colour_equalizer",
     "tone_equalizer",
     "curves",
+    "tone_mapping",
 ];
 
 /// Every processing tool's built-in preset, each by its tool's id and its own, with its file
@@ -54,8 +55,8 @@ fn noise(tool: &str, param: &str, number: f32, ulps: f32) -> f32 {
 
 /// `preset`'s values as its file holds them: every control at darktable's parameter as the
 /// tool's tables show it, in f32 as they compute it, so a preset's values are those an
-/// import of darktable's preset gives and those a preset row writes for the same preset
-/// (AgX's Colour style); a number within f32's rounding of the control's default is the
+/// import of darktable's preset gives and those a preset row writes for the same values
+/// (AgX's Colour style, its primaries); a number within f32's rounding of the control's default is the
 /// default, as the tool holds it (Colour balance's fulcrums' 18.45 %). On where the tool is
 /// switched, as darktable's preset turns its module on.
 fn values_of(preset: &Preset) -> ToolValues {
@@ -322,4 +323,31 @@ fn a_built_in_preset_is_applied_as_one_step_with_every_control() {
         assert!(values.get(control.id).is_some(), "{}", control.id);
     }
     assert!(builtin(&Vignetting, "none", &words).is_none());
+}
+
+/// Each of Tone mapping's built-in presets reads, once applied, as the Colour style option
+/// of its primaries: both write darktable's primaries, value for value.
+#[test]
+fn each_agx_built_in_preset_shows_its_primaries_colour_style_option() {
+    use apertrust_tools::Controls;
+    let image = apertrust_tools::testing::image();
+    let found = darktable::tool("tone_mapping");
+    let agx = stored()
+        .into_iter()
+        .filter(|(tool, _, _)| *tool == "tone_mapping");
+    for (_, id, file) in agx {
+        let (_, values) = tool_values(&file.entries[0], TOOLS, apertrust_tools::RETIRED).unwrap();
+        let mut controls = Controls::new();
+        for control in found.definition().controls {
+            let value = values.get(control.id).expect("every control held");
+            controls.set(control.id, value.clone());
+        }
+        let option = match id {
+            "agx-unmodified" => "unmodified",
+            "agx-blender-like" | "agx-blender-like-punchy" | "agx-sigmoid-like" => "blender_like",
+            _ => "smooth",
+        };
+        let shown = found.matching("agx_colour_style", &controls, &image);
+        assert_eq!(shown.as_deref(), Some(option), "{id}");
+    }
 }

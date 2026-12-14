@@ -274,6 +274,12 @@ preset-curves-gamma-2 = Non-contrast curve · gamma 2.0
 preset-curves-gamma-0-5 = Non-contrast curve · gamma 0.5
 preset-curves-logarithm = Non-contrast curve · logarithm (base 2)
 preset-curves-exponential = Non-contrast curve · exponential (base 2)
+preset-tone_mapping-agx-unmodified = AgX · Unmodified base primaries
+preset-tone_mapping-agx-blender-like = AgX · Blender-like · base
+preset-tone_mapping-agx-blender-like-punchy = AgX · Blender-like · punchy
+preset-tone_mapping-agx-sigmoid-like = AgX · Sigmoid-like · default
+preset-tone_mapping-agx-sigmoid-like-smooth = AgX · Sigmoid-like · smooth
+preset-tone_mapping-agx-smooth = AgX · Smooth
 
 ## Create a Style…: its dialog, from History's options or Edit › Save Edit as Style…
 

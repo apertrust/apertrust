@@ -66,8 +66,8 @@
 //! options each write the primaries of darktable's Reset primaries item of their name
 //! (`agx_colour_style`) and nothing of the curve, the look, Saturation or Keep hues, one
 //! change, and the row shows the one whose values the tool holds, else Custom; the
-//! presets menu's built-in presets, which write the curve and look too (decision 106), are
-//! still to come.
+//! header's presets build darktable's six whole presets in, the curve and look with the
+//! primaries (`data/presets/tone_mapping/`, decision 106).
 
 #![allow(
     clippy::excessive_precision,

@@ -199,6 +199,12 @@ preset-curves-gamma-2 = Неконтрастна крива · гамма 2.0
 preset-curves-gamma-0-5 = Неконтрастна крива · гамма 0.5
 preset-curves-logarithm = Неконтрастна крива · логарифм (основа 2)
 preset-curves-exponential = Неконтрастна крива · експоненціальна (основа 2)
+preset-tone_mapping-agx-unmodified = AgX · Немодифіковані основні кольори
+preset-tone_mapping-agx-blender-like = AgX · Blender-like · base
+preset-tone_mapping-agx-blender-like-punchy = AgX · Blender-like · punchy
+preset-tone_mapping-agx-sigmoid-like = AgX · Sigmoid-like · default
+preset-tone_mapping-agx-sigmoid-like-smooth = AgX · Sigmoid-like · smooth
+preset-tone_mapping-agx-smooth = AgX · Плавно
 
 ## Створення стилю
 

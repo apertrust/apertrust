@@ -199,6 +199,12 @@ preset-curves-gamma-2 = Krzywa nie-kontrastowa · gamma 2.0
 preset-curves-gamma-0-5 = Krzywa nie-kontrastowa · gamma 0.5
 preset-curves-logarithm = Krzywa nie-kontrastowa · logarytmiczna (podstawa 2)
 preset-curves-exponential = Krzywa nie-kontrastowa · wykładnicza (podstawa 2)
+preset-tone_mapping-agx-unmodified = AgX · Niezmienione barwy podstawowe
+preset-tone_mapping-agx-blender-like = AgX · Jak-blender · bazowy
+preset-tone_mapping-agx-blender-like-punchy = AgX · Jak-blender · wyrazisty
+preset-tone_mapping-agx-sigmoid-like = AgX · Sigmoidalny · domyślny
+preset-tone_mapping-agx-sigmoid-like-smooth = AgX · Sigmoidalny · gładki
+preset-tone_mapping-agx-smooth = AgX · Gładko
 
 ## Tworzenie stylu
 
