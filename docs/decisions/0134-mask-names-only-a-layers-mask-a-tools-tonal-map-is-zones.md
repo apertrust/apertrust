@@ -58,7 +58,7 @@ The names:
 | AgX (rule 5) | Keep the pivot on the diagonal, Curve y gamma | Keep S-shape, Curve gamma |
 | AgX (rule 5) | Dynamic range scaling | Fit margin |
 | AgX (rule 5) | Saturation, Preserve hue | Saturation, Keep hues |
-| AgX (rule 5) | The primaries presets, Reset primaries | Colour style |
+| AgX (rule 5) | Reset primaries | Colour style |
 | AgX (rule 5) | Disable adjustments | Colour adjustments, drawn inverted: on by default, its stored value darktable's |
 | AgX (rule 5) | Before tone mapping, After tone mapping (sections) | Before the curve, After the curve |
 | AgX (rule 5) | Red attenuation, Red rotation | Red fade, Red hue shift (green and blue alike) |

@@ -48,7 +48,7 @@ Every one of these jobs is on a tab's first view, with no group to open. Each ta
 **Colours,** top to bottom:
 
 1. **Saturation, Keep hues.**
-2. **Colour style,** a preset row (`Row::Preset`) over darktable's primaries presets and its Reset primaries menu. Its options are Default, Blender-like, Blender-like punchy, Sigmoid-like, Sigmoid-like smooth, Smooth and Unmodified. Each writes darktable's whole preset of its name, its curve, look and per-colour values, Default the scene-referred defaults of every control the presets write, and so turns Colour adjustments on, as darktable's Reset primaries items do. It shows the option whose every written value the tool holds, and Custom once any of them moves.
+2. **Colour style,** a preset row (`Row::Preset`) over darktable's Reset primaries menu. Its options are Blender-like, Smooth and Unmodified, darktable's three items. Each writes the primaries of its name, the base primaries and every fade, hue shift, restore and hue back with the two masters, and so turns Colour adjustments on and Reverse all off, as darktable's `_set_*_primaries` do, and nothing else: never Saturation, Keep hues or a control of Tones, as darktable's menu leaves its curve and look alone. The scene-referred default's primaries are Blender-like's, so the row reads Blender-like at the defaults. It shows the option whose every written value the tool holds, and Custom once any of them moves. darktable's presets, whole parameter sets that write the curve and look too, are the presets menu's ([tools/agx.md](../tools/agx.md#gaps), 7).
 3. **Per colour,** a collapsible group, closed at first:
    1. **Colour adjustments,** a toggle, darktable's disable adjustments drawn inverted: on by default, its stored value darktable's. The rows below it but Base primaries show while it is on, as darktable shows them.
    2. **Before the curve,** a plain group: each colour's fade and hue shift, red, green, then blue.
@@ -86,7 +86,7 @@ Every one of these jobs is on a tab's first view, with no group to open. Each ta
 | curve y gamma | Curve gamma |
 | dynamic range scaling | Fit margin |
 | saturation, preserve hue | Saturation, Keep hues |
-| the primaries presets, Reset primaries | Colour style |
+| Reset primaries | Colour style |
 | disable adjustments | Colour adjustments, inverted: on by default, its stored value darktable's |
 | before tone mapping, after tone mapping | Before the curve, After the curve |
 | red attenuation, red rotation | Red fade, Red hue shift (green and blue alike) |
@@ -102,7 +102,7 @@ Every one of these jobs is on a tab's first view, with no group to open. Each ta
 - Tones: `range_white_relative_ev` and `range_black_relative_ev` become `white_point` and `black_point`, `curve_contrast_around_pivot` `contrast`, `curve_shoulder_power` and `curve_toe_power` `highlight_roll_off` and `shadow_roll_off`, `look_slope`, `look_lift` and `look_brightness` `gain`, `shadow_lift` and `brightness`, `curve_pivot_x` `subject_exposure`, `curve_pivot_y_linear_output` `subject_brightness`, `curve_linear_ratio_above_pivot` and `curve_linear_ratio_below_pivot` `highlights_start` and `shadows_start`, `curve_target_display_white_ratio` and `curve_target_display_black_ratio` `output_white` and `output_black`, `auto_gamma` `keep_s_shape` and `dynamic_range_scaling` `fit_margin`; `curve_gamma` keeps its id;
 - Colours: `look_saturation` becomes `saturation`, `look_original_hue_mix_ratio` `keep_hues`, `disable_primaries_adjustments` `colour_adjustments`, the id naming what the row shows while the stored value is the inverse; each colour's `<colour>_inset`, `_rotation`, `_outset` and `_unrotation` become `<colour>_fade`, `_hue_shift`, `_restore` and `_hue_back`; `master_outset_ratio` and `master_unrotation_ratio` `restore_all` and `hue_back_all`; `completely_reverse_primaries` `reverse_all`; `base_primaries` and its options keep theirs;
 - the groups `look`, `curve`, `per_colour`, `before_curve` and `after_curve`, in place of `input_exposure_range`, `basic_curve_parameters`, `show_curve`, `advanced_curve_parameters`, `before_tone_mapping` and `after_tone_mapping`;
-- the preset row `colour_style`, its options `default`, `blender_like`, `blender_like_punchy`, `sigmoid_like`, `sigmoid_like_smooth`, `smooth` and `unmodified`, in place of Reset primaries' menu `reset_primaries` and its three actions;
+- the preset row `colour_style`, its options `blender_like`, `smooth` and `unmodified`, in place of Reset primaries' menu `reset_primaries` and its three actions;
 - the pickers take their controls' ids, `white_point`, `black_point`, `subject_exposure` and `subject_brightness`, and Fit to photo's is `fit_to_photo`, its line's label too; the warnings take their rows', `highlight_roll_off` and `shadow_roll_off`;
 - the actions `match_exposure` and `copy_from_before`, from `read_exposure` and `set_from_above`.
 
@@ -112,7 +112,8 @@ The operation and its parameters keep darktable's names, `curve_pivot_x` for Sub
 
 ## Options considered
 
-- **Colour style writing the primaries alone:** four of darktable's presets share one set of primaries and two another, so the row could not tell them apart and would keep three of the seven names.
+- **Colour style writing darktable's whole presets, the curve and look with the primaries:** choosing a colour style on Colours moved Contrast and the roll-offs on Tones, which darktable's Reset primaries never does, and a style put a hand-set tone back to the defaults. A whole preset is the presets menu's, where it replaces the tool's values as any preset does.
+- **A second row, Tone style, on Tones for the curve's half of the presets:** it adds a row and four languages' words to put in the tool what the presets menu will give whole.
 - **darktable's page as it is:** the range a person nudges most under a label beside a margin, four ways to brighten, colour controls split over both tabs, and labels naming toes, shoulders, pivots and purity.
 - **darktable's two tabs, renamed:** keeps Saturation and Preserve hue on the curve's tab, and seventeen rows of primaries with no first choice.
 - **Read exposure kept on Fit to photo's line:** it reads as a second way to fit; ⋯ keeps it one click away for the rare edit that needs it.
@@ -129,7 +130,7 @@ The operation and its parameters keep darktable's names, `curve_pivot_x` for Sub
 - **Built:** steps 1 to 6. The steps, one pull request each, a commit per piece, each reviewed before the next:
   1. This record and the docs.
   2. The page: the two tabs, the rows moved, renamed, grouped and ordered as above; Colour adjustments drawn inverted; Match Exposure in ⋯; the ids renamed; the words in British English, American English, Ukrainian and Polish, Exposure's Black level correction tooltip naming Black point among them; the frame and definition tests.
-  3. Colour style: the preset row over darktable's primaries presets, with Custom, and its tests against darktable's preset values.
+  3. Colour style: the preset row over darktable's Reset primaries menu, with Custom, and its tests against darktable's values.
   4. The read-only strip, drawn from the tool's curve (`apertrust-color`'s `agx_curve`, the one the operation renders), through a custom widget of its own, `Widget::AgxCurve`, and `ProcessingTool::curve_strip`.
   5. The painted tracks, darktable's own for AgX, `Track::AgxPurity` and `Track::AgxHue`, painted in `apertrust_tools::painted` beside Primaries' and Colour balance's.
   6. The photo's light behind the strip: `agx`'s `input_histogram` readout, an entry point of its kernel the engine dispatches in the viewport alone ([0019](0019-scopes-and-readouts-counted-on-the-gpu.md)), declared by the tool and drawn by `AgxCurve` behind the curve.

@@ -223,7 +223,7 @@ None that change results. `agx.cl` reduces the hue difference with `x − rint(x
   | --- | --- |
   | `exposure range/auto tune levels`, a toggle (`agx.c:2074`) | `tool-tone_mapping-picker-agx_fit_to_photo` |
   | `exposure range/read exposure`, a button (`:2081`) | `tool-tone_mapping-agx_match_exposure`, ported |
-  | `reset primaries`, a button opening its menu (`:2283`) | none: Colour style's preset row, whose options write darktable's whole presets of the same names, the primaries among them (decision 141) |
+  | `reset primaries`, a button opening its menu (`:2283`) | none: Colour style's preset row, whose three options write the primaries of the same names, and nothing else (decision 141) |
   | `reverse pre-mapping primaries`, Copy from before's button (`:2354`) | `tool-tone_mapping-agx_copy_from_before` |
   | `curve/graph` and `page` | none: the graph is the read-only strip on Tones, and the tabs are the panel's |
 - A purity boost of 50% at a master purity boost of 200% (any product of 1), or reverse rotations turning two primaries opposite each other, blacks the image out (Precision; darktable shows noise there), and close to either the colours are boosted without bound. The defaults (master purity boost 100%, master rotation reversal 0) are far from both: a purity boost reaches the first only with the master purity boost above 101%, and the second needs green's and blue's reverse rotations, times the master rotation reversal, turned about 39° (sRGB) to 55° (Rec2020) further apart, so a master rotation reversal of at least about 65% to 92%, or reverse all with green's and blue's rotations that far apart.
